@@ -58,8 +58,16 @@ export const NEW = {
   "relay.update.tag.added": ["Added", "Incluído"],
   "relay.update.tag.removed": ["Removed", "Removido"],
   "relay.update.see_all": ["See the whole program", "Ver o treino inteiro"],
-  "relay.update.history": ["Your history and past programs stay. The update starts with your next session.", "Seu histórico e os treinos anteriores continuam. A atualização vale a partir da próxima sessão."],
-  "relay.update.history_draft": ["Your workout in progress stays as it is. The update starts with your next session, and your history stays.", "Sua sessão em andamento continua como está. A atualização vale a partir da próxima sessão, e seu histórico continua."],
+  "relay.update.history": ["Your history and past programs stay.", "Seu histórico e os treinos anteriores continuam."],
+  "relay.update.history_draft": ["Your workout in progress stays as it is, and your history stays.", "Sua sessão em andamento continua como está, e seu histórico continua."],
+  // The week line that follows the history sentence (owner, 2026-11-28; recorded from the shipped strings)
+  "relay.update.week.same": ["You stay in week {n} of {total}. The update starts with your next session.", "Você continua na semana {n} de {total}. A atualização vale a partir da próxima sessão."],
+  "relay.update.week.length": ["You stay in week {n}. Your block is now {total} weeks.", "Você continua na semana {n}. Seu bloco agora tem {total} semanas."],
+  "relay.update.week.deload": ["Deload is now in week {weeks}.", "O deload agora é na semana {weeks}."],
+  "relay.update.week.deload_many": ["Deload is now in weeks {weeks}.", "O deload agora é nas semanas {weeks}."],
+  "relay.update.week.no_deload": ["There is no deload week left in this block.", "Não há mais semana de deload neste bloco."],
+  "relay.update.week.restart": ["This update has {total} weeks and you are in week {n}, so it starts a new block at week 1.", "Esta atualização tem {total} semanas e você está na semana {n}, então ela começa um bloco novo na semana 1."],
+  "relay.update.week.new": ["This program starts a new block at week 1.", "Este treino começa um bloco novo na semana 1."],
   "relay.update.use": ["Use the update", "Usar a atualização"],
   "relay.update.keep": ["Keep my current program", "Manter meu treino atual"],
 
@@ -98,6 +106,14 @@ export const NEW = {
 
 /** Revision 2 (owner decisions, 2026-11-26). `edited` applies the owner's own wording ("device", the Today card);
  *  `added` are new strings for the collapsed attribution row, the first-send card and the Program row: they need approval. */
+/* Slice 3, after revision 2. The owner approved the week lines and the shorter history sentence in conversation on
+   2026-11-28, after this file was written; they are recorded here from the shipped strings. Two were not in that
+   approval and wait for the owner: the plural deload line and the workout-in-progress sentence as shipped. */
+export const REV3 = {
+  approved: ["relay.update.history", "relay.update.week.same", "relay.update.week.length", "relay.update.week.deload",
+    "relay.update.week.no_deload", "relay.update.week.restart", "relay.update.week.new"],
+  pending: ["relay.update.week.deload_many", "relay.update.history_draft"],
+};
 export const REV2 = {
   edited: ["relay.share.qr_hint", "relay.share.expiry", "relay.gate.body", "relay.gate.body_anon", "relay.send.card_body.one",
     "relay.send.card_body.other", "relay.send.stays", "relay.send.unavailable"],
