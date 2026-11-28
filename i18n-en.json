@@ -3446,9 +3446,6 @@
   "entry.other": "Other ways to start",
   "entry.build": "Build my program",
   "entry.optionalShort": "Optional",
-  "entry.adjust": "Review",
-  "entry.no": "No",
-  "entry.equipment": "Change equipment",
   "entry.paste": "Paste your program to convert it with ChatGPT or Claude.",
   "entry.how": "How this works",
   "entry.question.split": "How should your training week be structured?",
@@ -3459,6 +3456,5 @@
   "entry.gym_caption.warehouse_gym": "Mostly free weights, with some machines",
   "entry.gym_caption.basic_gym": "Free weights and a cable station",
   "entry.gym_caption.full_home": "Rack, barbell, bench and dumbbells",
-  "entry.gym_caption.limited_home": "Dumbbells, bands and a pull-up bar only",
-  "entry.skipTune": "Continue · skip adjustments"
+  "entry.gym_caption.limited_home": "Dumbbells, bands and a pull-up bar only"
 }

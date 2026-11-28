@@ -24698,32 +24698,43 @@ function renderOnboarding({pageTransition=null}={}){
   const eyebrow=$("#onbEyebrow");
   if(eyebrow){const duplicate=eyebrowText===titleText;
     eyebrow.textContent=duplicate?"":eyebrowText;
-    eyebrow.classList.toggle("hidden",duplicate)}
+    eyebrow.classList.add("hidden")}
   title.textContent=titleText;
   const editorTitle=$("#onbEditorTitle");
   if(editorTitle){editorTitle.textContent=isEditor?titleText:"";editorTitle.hidden=!isEditor}
+  const optionalQuestion=entryIsB()&&!hub&&ENTRY_OPTIONAL_QUESTIONS.includes(stepId);
+  const requiredQuestion=entryIsB()&&!hub&&ENTRY_REQUIRED_QUESTIONS.includes(stepId);
+  const question=optionalQuestion||requiredQuestion;
+  const questionIndex=(optionalQuestion?ENTRY_OPTIONAL_QUESTIONS:ENTRY_REQUIRED_QUESTIONS).indexOf(stepId);
   const progress=entryProgressSections(route);
-  const showProgress=Boolean(route)&&progress.show;
+  const showProgress=entryIsB()?question:Boolean(route)&&progress.show;
   /* #onbStepLabel is a live region: rewriting it with the same text re-announces it
      on every answer, so it is written only when the section changes (R7 J-12). */
-  if(step){const stepText=showProgress?t("entry.step",{n:progress.n,total:progress.total}):"";
+  if(step){const stepText=question?`${optionalQuestion?t("entry.optionalShort")+" ":""}${questionIndex+1} / ${optionalQuestion?ENTRY_OPTIONAL_QUESTIONS.length:ENTRY_REQUIRED_QUESTIONS.length}`:
+      showProgress?t("entry.step",{n:progress.n,total:progress.total}):"";
     if(step.textContent!==stepText)step.textContent=stepText;
     step.classList.toggle("hidden",!showProgress)}
   const seg=$("#onbSegbar");
   if(seg){const total=showProgress?progress.total:0,current=progress.n-1;
-    seg.innerHTML=Array.from({length:total},(_,i)=>`<span class="segbar__seg${i<=current?" is-current":""}${i<current?" is-done":""}"></span>`).join("");
+    seg.innerHTML=question?`<span class="segbar__seg is-current" style="flex:0 0 ${(questionIndex+1)/(optionalQuestion?ENTRY_OPTIONAL_QUESTIONS.length:ENTRY_REQUIRED_QUESTIONS.length+ENTRY_OPTIONAL_QUESTIONS.length)*100}%"></span>`:
+      Array.from({length:total},(_,i)=>`<span class="segbar__seg${i<=current?" is-current":""}${i<current?" is-done":""}"></span>`).join("");
     seg.classList.toggle("hidden",!showProgress)}
   const cancel=$("#onbCancel");if(cancel)cancel.textContent=t("entry.cancel");
   const skipButton=$("#onbSkip");
-  if(skipButton){skipButton.textContent=t("entry.skip");skipButton.hidden=!entrySkippable(stepId)||hub||isEditor||dialogOpen}
+  if(skipButton){skipButton.textContent=t("entry.skip");skipButton.hidden=optionalQuestion||!entrySkippable(stepId)||hub||isEditor||dialogOpen}
   /* The pinned region holds the one primary action. It is out of the way while
      the hub is up, an editor owns the screen, or a dialog is asking something. */
-  const hideNext=(hub&&resuming)||stepId==="building"||stepId==="preview"||stepId==="result"||stepId==="catalogue"||stepId==="import_source"||stepId==="activation_conflict";
+  const hideNext=hub||stepId==="building"||stepId==="preview"||stepId==="result"||stepId==="catalogue"||stepId==="import_source"||stepId==="activation_conflict";
   const nav=$("#onboarding .onb__nav");if(nav)nav.classList.toggle("hidden",hideNext||isEditor||dialogOpen);
   if(back){back.classList.toggle("hidden",hub||isEditor);back.textContent=t("entry.back");back.setAttribute("aria-label",t("entry.back"))}
+  const build=$("#onbBuild");
+  if(build){build.hidden=!optionalQuestion;build.textContent=t("entry.build")}
+  const answerKey={desired_result:"desiredResult",background:"structuredExperience",days_per_week:"daysPerWeek",session_length:"sessionMinutes",environment:"environment"}[stepId];
+  const unansweredSingle=requiredQuestion&&entrySingleQuestion(stepId)&&!entryEditor&&!entryVisitedQuestions.has(stepId)&&!entryState.answers[answerKey];
   const reason=$("#onbNextReason");
   if(next){
-    next.classList.toggle("hidden",hideNext||isEditor);
+    next.classList.toggle("btn--cta",!optionalQuestion);next.classList.toggle("btn--steel",optionalQuestion);
+    next.classList.toggle("hidden",hideNext||isEditor||unansweredSingle);
     next.textContent=stepId==="build_setup"?t("entry.build_setup.open"):
       stepId==="custom_shape"?t("entry.custom_shape.generate"):t("entry.next");
     const pendingReason=stepId==="exercise_preferences"&&entryPendingAvoid;
@@ -24731,7 +24742,7 @@ function renderOnboarding({pageTransition=null}={}){
     const blocked=!hideNext&&!isEditor&&(needsChoice||!hub&&ProgramEntry.validationIssues(entryState).length>0);
     next.disabled=!!pendingReason||blocked;
     /* A blocked primary says why, in text above it, and drops its arrow. */
-    const showReason=blocked&&!pendingReason;
+    const showReason=blocked&&!pendingReason&&!unansweredSingle;
     if(reason){reason.hidden=!showReason;reason.textContent=showReason?t(stepId==="build_setup"?"entry.pinned.reason_name":needsChoice?"entry.required":"entry.pinned.reason"):""}
     next.classList.toggle("btn--noarrow",next.disabled);
     if(pendingReason)next.setAttribute("aria-describedby","entryPendingAvoidNote");
@@ -24786,7 +24797,6 @@ function renderOnboarding({pageTransition=null}={}){
     const anchor=lede||heading;
     if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(validation,anchor.nextSibling);
   }
-  renderEntryQuestionChrome();
   wireEntryDom();
   const otherWays=$("#entryOtherWays");if(otherWays)otherWays.onclick=()=>entrySetState({...entryState,step:"entry"});
   if(isEditor){
@@ -28313,7 +28323,7 @@ function init(){
   $("#installBannerAction").onclick=triggerInstall;
   $("#firstRunInstallLink").onclick=event=>{reportLandingAction("install");return triggerInstall(event)};
   $("#firstRunPrivacy").onclick=()=>{reportLandingAction("privacy");openPrivacySheet()};
-  const openFirstRunCreate=()=>{reportLandingAction("create");closeFirstRun();startOnboarding("first-run");if(entryUiNotice!=="resume")entrySelectRoute("recommend")};
+  const openFirstRunCreate=()=>{reportLandingAction("create");closeFirstRun();startOnboarding("first-run");if(!entryState?.route)entrySelectRoute("recommend")};
   // Resume setup opens the same chooser and goes on from the saved step. Telemetry is frozen: it counts as create.
   $("#firstRunResumeSetup").onclick=()=>{
     reportLandingAction("create");closeFirstRun();startOnboarding("first-run");
@@ -29292,26 +29302,3 @@ async function runBoot(){
 runBoot();
 
 function exerciseActionIcon(name){return `<span class="icon-mask icon-mask--${name}" aria-hidden="true"></span>`}
-
-function renderEntryQuestionChrome(){
-  const hub=entryHubMode(),body=$("#onbBody"),next=$("#onbNext"),nav=$("#onboarding .onb__nav"),step=entryState.step;
-  next?.classList.remove("btn--steel");next?.classList.add("btn--cta");
-  $("#onbEyebrow")?.classList.add("hidden");
-  $("#onbBuild").hidden=true;
-  if(hub){next?.classList.add("hidden");nav?.classList.add("hidden");return}
-  if(!entryIsB())return;
-  const steps=ProgramEntry.ROUTE_STEPS.recommend.filter(s=>!["building","result"].includes(s));
-  const index=steps.indexOf(step),label=$("#onbStepLabel"),bar=$("#onbSegbar");
-  if(index>=0){label.textContent=`${index+1} / ${steps.length}`;label.classList.remove("hidden");bar.innerHTML=`<span class="segbar__seg is-current" style="flex:0 0 ${(index+1)/steps.length*100}%"></span>`;bar.classList.remove("hidden")}
-  const build=$("#onbBuild");
-  build.hidden=!ENTRY_OPTIONAL_QUESTIONS.includes(step);
-  build.textContent=t("entry.build");
-  if(ENTRY_OPTIONAL_QUESTIONS.includes(step)){
-    label.textContent=`${t("entry.optionalShort")} ${ENTRY_OPTIONAL_QUESTIONS.indexOf(step)+1} / ${ENTRY_OPTIONAL_QUESTIONS.length}`;bar.firstElementChild.style.flexBasis=`${(ENTRY_OPTIONAL_QUESTIONS.indexOf(step)+1)/ENTRY_OPTIONAL_QUESTIONS.length*100}%`;next.classList.remove("btn--cta");next.classList.add("btn--steel");
-  }else if(index>=0)label.textContent=`${index+1} / 6`;
-  if(ENTRY_OPTIONAL_QUESTIONS.includes(step))$("#onbSkip").hidden=true;
-  if(entrySingleQuestion(step)&&!entryEditor){
-    const answerKey={desired_result:"desiredResult",background:"structuredExperience",days_per_week:"daysPerWeek",session_length:"sessionMinutes",environment:"environment",split:"splitPreference"}[step];
-    const seen=entryVisitedQuestions.has(step)||!!(answerKey?entryState.answers[answerKey]:step==="sex"?entryBasics().sex:entryBasics().cardioExperience);if(!seen&&!(ENTRY_OPTIONAL_QUESTIONS.includes(step))){next.classList.add("hidden");$("#onbNextReason").hidden=true}
-  }
-}

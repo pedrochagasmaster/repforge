@@ -10078,10 +10078,10 @@ body.is-entry-editor #entryProgramName,
 /* Onboarding question controls. */
 #onboarding .entry-disclosure { border-bottom: 1px solid var(--rule); padding: 16px 0; }
 #onboarding .entry-disclosure summary { cursor: pointer; font-weight: 600; }
-#onboarding .onb__nav #onbNext.btn--steel { background: var(--surface); color: var(--ink); border: 1px solid var(--rule-strong); }
-#onboarding:has(#onbBody.entry-route--recommend) #onbNext.btn--steel { background: var(--surface); color: var(--ink); border-color: var(--rule-strong); }
-#onboarding #onbBody .radio-card__body { flex: 1 1 0; width: 0; }
-#onboarding #onbBody .radio-card__cap { max-width: 100%; overflow-wrap: anywhere; }
+#onbBuild[hidden] { display: none; }
+#onboarding:has(#onbBody.entry-route--recommend) .onb__nav #onbNext.btn--steel { background: var(--control-secondary-bg); color: var(--control-secondary-ink); border: 1px solid var(--control-secondary-boundary); }
+.onb #onbBody .radio-card__body { flex: 1 1 0; width: 0; }
+.onb #onbBody .radio-card__cap { max-width: 100%; overflow-wrap: anywhere; }
 /* Focus exercise actions and session controls. */
 #exActionsSheet .exactions__section { margin:0; padding:0; gap:0; }
 #exActionsSheet .sheetgroup__head { margin:4px 0; }

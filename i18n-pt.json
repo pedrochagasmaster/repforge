@@ -3446,9 +3446,6 @@
   "entry.other": "Outras formas de começar",
   "entry.build": "Montar meu treino",
   "entry.optionalShort": "Opcional",
-  "entry.adjust": "Revisar",
-  "entry.no": "Não",
-  "entry.equipment": "Alterar equipamentos",
   "entry.paste": "Cole seu treino para convertê-lo com o ChatGPT ou o Claude.",
   "entry.how": "Como funciona",
   "entry.question.split": "Como você quer organizar sua semana de treino?",
@@ -3459,6 +3456,5 @@
   "entry.gym_caption.warehouse_gym": "Principalmente pesos livres e algumas máquinas",
   "entry.gym_caption.basic_gym": "Pesos livres e uma estação de cabos",
   "entry.gym_caption.full_home": "Rack, barra, banco e halteres",
-  "entry.gym_caption.limited_home": "Apenas halteres, elásticos e barra fixa",
-  "entry.skipTune": "Continuar · pular ajustes"
+  "entry.gym_caption.limited_home": "Apenas halteres, elásticos e barra fixa"
 }

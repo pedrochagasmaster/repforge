@@ -3448,9 +3448,6 @@ const EN = {
   "entry.other": "Other ways to start",
   "entry.build": "Build my program",
   "entry.optionalShort": "Optional",
-  "entry.adjust": "Review",
-  "entry.no": "No",
-  "entry.equipment": "Change equipment",
   "entry.paste": "Paste your program to convert it with ChatGPT or Claude.",
   "entry.how": "How this works",
   "entry.question.split": "How should your training week be structured?",
@@ -3462,7 +3459,6 @@ const EN = {
   "entry.gym_caption.basic_gym": "Free weights and a cable station",
   "entry.gym_caption.full_home": "Rack, barbell, bench and dumbbells",
   "entry.gym_caption.limited_home": "Dumbbells, bands and a pull-up bar only",
-  "entry.skipTune": "Continue · skip adjustments",
 };
 const PT = {
   "catalog.unavailable.title": "Biblioteca de exercícios indisponível",
@@ -6912,9 +6908,6 @@ const PT = {
   "entry.other": "Outras formas de começar",
   "entry.build": "Montar meu treino",
   "entry.optionalShort": "Opcional",
-  "entry.adjust": "Revisar",
-  "entry.no": "Não",
-  "entry.equipment": "Alterar equipamentos",
   "entry.paste": "Cole seu treino para convertê-lo com o ChatGPT ou o Claude.",
   "entry.how": "Como funciona",
   "entry.question.split": "Como você quer organizar sua semana de treino?",
@@ -6926,7 +6919,6 @@ const PT = {
   "entry.gym_caption.basic_gym": "Pesos livres e uma estação de cabos",
   "entry.gym_caption.full_home": "Rack, barra, banco e halteres",
   "entry.gym_caption.limited_home": "Apenas halteres, elásticos e barra fixa",
-  "entry.skipTune": "Continuar · pular ajustes",
 };
 (function (root) {
   const STRINGS = { en: EN, pt: PT };
