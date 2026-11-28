@@ -41,6 +41,7 @@ export const ALPHA_EVENT_NAMES = Object.freeze([
   "history_session_outcome",
   "share_setup_outcome",
   "relay_update_outcome",
+  "relay_send_outcome",
   "guide_replay",
 ]);
 
@@ -87,6 +88,7 @@ export const VALID_ALPHA_EVENTS = Object.freeze([
   ["history_session_outcome", { action: "edit_save", status: "success" }],
   ["share_setup_outcome", { action: "link_refused", program_kind: "generated_edited", form: "full", size_vs_limit: "over_2x" }],
   ["relay_update_outcome", { action: "used" }],
+  ["relay_send_outcome", { action: "link_ready" }],
   ["guide_replay", { guideId: "progress" }],
   ["relay_share_outcome", { action: "link_ready" }],
 ]);
@@ -97,6 +99,9 @@ export const INVALID_EVENTS = Object.freeze([
   ["relay_share_outcome", { action: "link_ready", link: "https://taurifer.com/#r=id.key" }],
   ["relay_update_outcome", { action: "closed" }],
   ["relay_update_outcome", { action: "used", changes: 3 }],
+  ["relay_send_outcome", { action: "sent" }],
+  ["relay_send_outcome", { action: "link_ready", sessions: 10 }],
+  ["relay_send_outcome", { action: "link_ready", trainer: "Rafael Lima" }],
   ["workout_completed", {}],
   ["landing_action", { action: "proof_chapter", chapter: 0 }],
   ["landing_action", { action: "proof_chapter", chapter: 6 }],
@@ -190,6 +195,7 @@ export const EVENT_DUPLICATE_POLICIES = Object.freeze({
   history_session_outcome: "repeatable",
   share_setup_outcome: "repeatable",
   relay_update_outcome: "repeatable",
+  relay_send_outcome: "repeatable",
   guide_replay: "repeatable",
   relay_share_outcome: "repeatable",
 });

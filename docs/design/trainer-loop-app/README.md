@@ -55,7 +55,7 @@ Still a design choice, not separately decided: the QR code stays black on white 
 
 ## Slice 4 as built (2026-11-28)
 
-The send screens are in the app and in the screen catalog (`today/relay-send-card`, `today/relay-send`, `today/relay-send-ready`, `today/relay-send-too-many`, `today/relay-send-unavailable`, `today/relay-send-nothing`, `program/relay-send-row`). Differences from the frames above, each waiting for the owner:
+The send screens are in the app and in the screen catalog (`today/relay-send-card`, `today/relay-send`, `today/relay-send-ready`, `today/relay-send-too-many`, `today/relay-send-unavailable`, `today/relay-send-nothing`, `program/relay-send-row`). Differences from the frames above. The owner decided on 2026-11-28: the message stays out (item 1, a question for the slice 7 interviews), and the strings in items 7 and 8 are approved.
 
 1. **No message field on the send sheet.** The version 1 training update has no message field, and the approved Privacy text lists what a send carries without one. Adding it means a new document version, a Privacy change and a place for it on the trainer site.
 2. **"Link for {name} created {when}"** has no frame. It is a second line on the nothing-new sheet, with the date of the link.
@@ -63,7 +63,8 @@ The send screens are in the app and in the screen catalog (`today/relay-send-car
 4. **"Sessions you already sent"** is listed under what stays only when something was sent before.
 5. **While the link is being created** Send is disabled and busy; there is no status line, because no string was approved for it.
 6. **Copy link** confirms with the existing "Copied" string.
-7. **Create the link again** on the nothing-new sheet (new, needs approval: "Create the link again" / "Criar o link de novo"). A link that was created but never handed over would otherwise strand its sessions; this makes a new link for the same sessions without moving the marker.
+7. **Create the link again** on the nothing-new sheet (approved 2026-11-28: "Create the link again" / "Criar o link de novo"). A link that was created but never handed over would otherwise strand its sessions; this makes a new link for the same sessions without moving the marker.
+8. **The failure line** reads "Couldn't create the link. Your trainer received nothing.", because an encrypted upload may have left the device before the failure.
 
 ## Out of scope here
 

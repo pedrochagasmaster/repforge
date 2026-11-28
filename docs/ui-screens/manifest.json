@@ -3098,7 +3098,7 @@
       "id": "relay-send-unavailable",
       "flow": "today",
       "label": "Today — send sessions, relay unavailable",
-      "scenario": "The link could not be created: nothing left this device, and Try again is the only action.",
+      "scenario": "The link could not be created: the trainer received nothing, and Try again is the only action.",
       "variants": "localized"
     },
     {

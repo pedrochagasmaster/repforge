@@ -98,7 +98,10 @@ export const NEW = {
   "relay.send.too_many": ["That's {n} sessions, and one send carries at most 120.", "São {n} sessões, e cada envio leva no máximo 120."],
   "relay.send.too_many_action": ["Send the first 120", "Enviar as primeiras 120"],
   "relay.send.too_many_rest": ["The other {m} go in your next send.", "As outras {m} vão no próximo envio."],
-  "relay.send.unavailable": ["Couldn't create the link. Nothing left this device.", "Não foi possível criar o link. Nada saiu deste dispositivo."],
+  "relay.send.too_many_rest.one": ["The other 1 goes in your next send.", "A outra vai no próximo envio."],
+  "relay.send.unavailable": ["Couldn't create the link. Your trainer received nothing.", "Não foi possível criar o link. Seu personal não recebeu nada."],
+  "relay.send.go_sessions.one": ["1 session since {date}: exercises, loads, reps, effort and notes", "1 sessão desde {date}: exercícios, cargas, repetições, esforço e notas"],
+  "relay.send.again": ["Create the link again", "Criar o link de novo"],
   "relay.send.unavailable_hint": ["Check your connection and try again.", "Confira sua conexão e tente de novo."],
   "relay.send.nothing": ["No new sessions since you last sent, on {date}.", "Nenhuma sessão nova desde o último envio, em {date}."],
   "relay.send.nothing_hint": ["Finish a session of this program, then send again.", "Termine uma sessão deste treino e envie de novo."],
@@ -114,9 +117,15 @@ export const REV3 = {
     "relay.update.week.no_deload", "relay.update.week.restart", "relay.update.week.new"],
   pending: ["relay.update.week.deload_many", "relay.update.history_draft"],
 };
+/* Slice 4, as built. The owner approved these on 2026-11-28: the singular forms, Create the link again (a link that
+   was never handed over), and the failure line, which no longer says nothing left the device because an encrypted
+   upload may have. The send sheet's optional message stays out; it is a question for the slice 7 interviews. */
+export const REV4 = {
+  approved: ["relay.send.go_sessions.one", "relay.send.again", "relay.send.too_many_rest.one", "relay.send.unavailable"],
+};
 export const REV2 = {
   edited: ["relay.share.qr_hint", "relay.share.expiry", "relay.gate.body", "relay.gate.body_anon", "relay.send.card_body.one",
-    "relay.send.card_body.other", "relay.send.stays", "relay.send.unavailable"],
+    "relay.send.card_body.other", "relay.send.stays"],
   added: ["relay.share.who_row", "relay.share.who_row_sub", "relay.send.card_body_first.one", "relay.send.card_body_first.other",
     "relay.send.row_title", "relay.send.row_none"],
 };

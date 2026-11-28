@@ -29632,7 +29632,8 @@ window.__repforgeRelayUpdate={
    Today card and a permanent Program row. Both open one sheet that lists what goes and what stays. Nothing leaves
    the device before Send, every time: the training update (trainer-documents.js) is built from the current block's
    sessions since the last send, encrypted here and uploaded as ciphertext, and the link opens the trainer site.
-   No handoff cookie, no telemetry, no automatic sending. A relay that cannot be reached offers Try again only. */
+   No handoff cookie and no automatic sending; telemetry is one closed event when a link is ready. A relay that
+   cannot be reached offers Try again only. */
 const RELAY_SEND_SNOOZE_MS=7*864e5;
 let relaySend=null,relaySendReturn=null,relaySendRequest=0,relaySendMemo=null;
 const programTrainer=()=>TrainerDocuments?normalizeTrainerAttribution(state?.programMeta?.trainer):null;
@@ -29749,7 +29750,7 @@ function renderRelaySend(){
   const status=$("#relaySendStatus");
   if(status){status.textContent=nothing&&send.linkCreatedAt?relaySendStatusLine(send):"";show(status,!!status.textContent)}
   const hint=$("#relaySendHint");
-  if(hint){hint.textContent=many?t("relay.send.too_many_rest",{m:fmt(send.count-send.batch)}):down?t("relay.send.unavailable_hint"):nothing?t("relay.send.nothing_hint"):"";
+  if(hint){hint.textContent=many?t(`relay.send.too_many_rest.${send.count-send.batch===1?"one":"other"}`,{m:fmt(send.count-send.batch)}):down?t("relay.send.unavailable_hint"):nothing?t("relay.send.nothing_hint"):"";
     show(hint,many||down||nothing)}
   const goes=$("#relaySendGoes");
   if(goes)goes.innerHTML=review?relaySendListHtml([t(`relay.send.go_sessions.${send.count===1?"one":"other"}`,{n:fmt(send.count),date:send.since}),t("relay.send.go_program")],"check"):"";
@@ -29844,6 +29845,8 @@ async function createRelaySend(event,{again=false}={}){
   await commitTrainerSend(again?{linkCreatedAt}:{prevSentAt:since,lastSentAt:batch.at(-1).completedAt,linkCreatedAt});
   if(relaySend!==send)return true;
   send.phase="ready";send.link=sent.link;send.expiresAt=sent.expiresAt;
+  // One closed event with no count, link, id or name (owner, 2026-11-28).
+  captureEvent("relay_send_outcome",{action:"link_ready"});
   renderRelaySend();refreshRelaySendEntries();
   return true}
 async function copyRelaySendLink(){

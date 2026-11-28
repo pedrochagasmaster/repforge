@@ -330,7 +330,7 @@ async function main() {
     await page.locator("#relaySendSend").click();
     await waitSheet(page, "unavailable");
     s = await sheet(page);
-    check(s.warn === "Couldn't create the link. Nothing left this device." && s.hint === "Check your connection and try again." && s.buttons.join("|") === "Try again",
+    check(s.warn === "Couldn't create the link. Your trainer received nothing." && s.hint === "Check your connection and try again." && s.buttons.join("|") === "Try again",
       "with the relay unreachable the sheet offers Try again only", s);
     check(s.goes.length === 0 && !s.qr && s.link === "" && !/file/i.test(s.all), "there is no link, no code and no file fallback");
     d = await durable(page);
@@ -380,9 +380,11 @@ async function main() {
     check(!outbound.includes("Upper/Lower"), "the share carries no program name");
     const events = await page.evaluate(() => ({ list: window.__captured, error: window.__telemetryBootError || null }));
     const eventText = JSON.stringify(events.list);
-    check(events.error === null && events.list.length > 0 && !eventText.includes("Rafael") && !eventText.includes("studio.taurifer") && !eventText.includes(recordId)
-      && !events.list.some(([name]) => /relay|send|trainer/i.test(name)),
-      "telemetry is running and says nothing about the send: no event for it, no name, no link, no record id", events.list.map(([name]) => name));
+    const sendEvents = events.list.filter(([name]) => name === "relay_send_outcome").map(([, properties]) => properties);
+    check(events.error === null && sendEvents.length === 1 && sendEvents[0].action === "link_ready", "a link that is ready sends one relay_send_outcome link_ready event, and the failed attempt sent none", sendEvents);
+    check(!eventText.includes("Rafael") && !eventText.includes("CREF") && !eventText.includes("studio.taurifer") && !eventText.includes(recordId) && !eventText.includes(key)
+      && !events.list.some(([, properties]) => Object.values(properties).includes(10)),
+      "no event carries the name, registration, link, record id, key or the number of sessions", events.list.map(([name]) => name));
     await closeSheet(page);
 
     // ---- Afterwards: the status says a link was created, never "Sent" ---------------------------------------------
