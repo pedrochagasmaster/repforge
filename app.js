@@ -26159,7 +26159,9 @@ function renderFirstRunProgramMode(){
     // none, so it keeps the setup link's sentence.
     const loads=Array.isArray(relay?.startingLoads)&&relay.startingLoads.length>0;
     body.textContent=opening?t("relay.gate.opening_note"):relay&&ready&&loads
-      ?(trainer?t("relay.gate.body",{name:trainer.displayName.trim().split(/\s+/)[0]}):t("relay.gate.body_anon")):t("entry.shared.body")}
+      ?(trainer?t("relay.gate.body",{name:trainer.displayName.trim().split(/\s+/)[0]}):t("relay.gate.body_anon"))
+      // A setup link reads as a program to look at first (owner, 2026-11-28); a relay handoff keeps its own wording.
+      :t(relay?"landing.shared.body":"entry.shared.body")}
   const title=$("#firstRunSharedTitle"),nameLine=$("#firstRunSharedName"),start=$("#firstRunSharedStart");
   if(opening){
     if(title)title.textContent=t("setup.shared.view");
@@ -26267,9 +26269,10 @@ function setFirstRunOffer(offer){
  *  a setup left half done or a dismissed install prompt does not change it. */
 function renderFirstRunHeroCopy(){
   const shared=sharedSetupReady()||sharedSetupOpening(),invalid=sharedSetupInvalid(),relayError=relayGateError();
+  const relay=!!sharedSetupDraft.relay;
   const headline=$("#firstRunHeadline"),lede=$("#firstRunLede");
-  if(headline)headline.textContent=t(shared?"setup.shared.view":relayError?`relay.open.${relayError}.title`:invalid?"landing.shared.invalid_headline":"landing.headline");
-  if(lede)lede.textContent=t(shared?"entry.shared.body":relayError?`relay.open.${relayError}.sub`:invalid?"landing.shared.invalid_body":"landing.hero.sub");
+  if(headline)headline.textContent=t(shared?(relay?"setup.shared.title":"setup.shared.view"):relayError?`relay.open.${relayError}.title`:invalid?"landing.shared.invalid_headline":"landing.headline");
+  if(lede)lede.textContent=t(shared?(relay?"landing.shared.body":"entry.shared.body"):relayError?`relay.open.${relayError}.sub`:invalid?"landing.shared.invalid_body":"landing.hero.sub");
 }
 /** Chrome accepted the install, or the app reports itself installed. Either way
  *  there is nothing left to install: the section goes, the choices stay. */
