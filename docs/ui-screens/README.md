@@ -1,7 +1,7 @@
 # UI screen catalog
 
-Phone-frame captures of every user-visible Taurifer surface — 327 screens,
-2020 frames. This folder is the visual reference for UI and Brand Designers.
+Phone-frame captures of every user-visible Taurifer surface — 334 screens,
+2066 frames. This folder is the visual reference for UI and Brand Designers.
 
 The catalog is **mobile only**. Taurifer is a phone PWA and a desktop frame was
 evidence nobody reviewed, so the manifest rejects non-phone viewports.
@@ -202,6 +202,12 @@ was inserted or removed. Flow order lives in the manifest and is reflected below
 | [Today — program update, relay unavailable](screens/today/relay-update-unavailable__phone-390-light-en.png) | 3 | The update cannot be opened: the relay is unavailable, nothing changes, and Try again stays. |
 | [Today — program update, link expired](screens/today/relay-update-expired__phone-390-light-en.png) | 3 | The update link has expired: nothing changes, and the sheet only closes. |
 | [Today — program update from a newer version](screens/today/relay-update-newer__phone-390-light-en.png) | 3 | The update needs a newer Taurifer: reload, then open the link again. |
+| [Today — sessions waiting for the trainer](screens/today/relay-send-card__phone-390-light-en.png) | 8 | The Today card for a program that came from a trainer: ten sessions since the last send, Send to Rafael and Not now, above last week's card. |
+| [Today — send sessions, what goes and what stays](screens/today/relay-send__phone-390-light-en.png) | 8 | The send sheet: the ten sessions and the current program go; earlier programs, sessions already sent, body weight, setup answers and settings stay; the 7-day and bearer disclosure, then Send. |
+| [Today — send sessions, link ready](screens/today/relay-send-ready__phone-390-light-en.png) | 8 | The link to the trainer site as a QR code, with its 7-day expiry, Copy link and Share link. |
+| [Today — send sessions, more than 120](screens/today/relay-send-too-many__phone-390-light-en.png) | 8 | A first send with 134 sessions waiting: Send the first 120, and the other 14 go in the next send. |
+| [Today — send sessions, relay unavailable](screens/today/relay-send-unavailable__phone-390-light-en.png) | 3 | The link could not be created: nothing left this device, and Try again is the only action. |
+| [Today — send sessions, nothing new](screens/today/relay-send-nothing__phone-390-light-en.png) | 3 | Nothing new since the last send: its date, the line that a link was created, and Close. |
 | [Today row actions](screens/today/context-menu__phone-390-light-en.png) | 8 | A Today exercise lifted above its context menu, opened through its visible actions button. |
 | [Today — skipped exercise](screens/today/skipped__phone-390-light-en.png) | 8 | A context-menu skip acknowledged on Today, stored only in the workout draft: the skip opens today's session, so the live card leads and the row reads Skipped today. |
 | [Today — last week](screens/today/week-card__phone-390-light-en.png) | 8 | Two sentences about last week with Review and Dismiss. |
@@ -408,6 +414,7 @@ was inserted or removed. Flow order lives in the manifest and is reflected below
 | [Program — share, who it's from](screens/program/share-relay-who__phone-390-light-en.png) | 8 | The collapsed row opened: an optional name, registration and message, encrypted into the handoff. |
 | [Program — relay link ready](screens/program/share-relay-ready__phone-390-light-en.png) | 8 | The encrypted relay link as a QR code, with the camera hint, its 7-day expiry and Copy and Share. |
 | [Program — relay down, setup link](screens/program/share-relay-fallback__phone-390-light-en.png) | 3 | The relay is unavailable: the sheet falls back to the setup link, says what it loses, and offers Try again. |
+| [Program — send your sessions row](screens/program/relay-send-row__phone-390-light-en.png) | 8 | The permanent row above Share setup link, with the count since the last send. |
 | [Program — text export](screens/program/text-export__phone-390-light-en.png) | 3 | The plain-text program export sheet. |
 | [Program — planned weekly volume](screens/program/volume-audit__phone-390-light-en.png) | 3 | See audit opens the read-only planned weekly volume sheet, its first muscle open. |
 | [Program row actions](screens/program/editor-context-menu__phone-390-light-en.png) | 8 | An installed editor exercise lifted above Move, Day and Remove actions. |
