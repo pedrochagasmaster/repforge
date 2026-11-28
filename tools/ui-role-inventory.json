@@ -121,7 +121,7 @@
     "onboarding-start/hub": {
       "owner": "plan-072",
       "content": "flat",
-      "scenario": "B's hub: Recommend, Build and Import as choice cards, the setup-link note, Continue held until a choice."
+      "scenario": "Other ways to start: Generate, Build and Import as cards that open their route on the tap, and the setup-link note."
     },
     "onboarding-start/hub-guide": {
       "owner": "tip-modal-2026-10-17",
@@ -136,12 +136,12 @@
     "onboarding-recommend/desired-result": {
       "owner": "plan-072",
       "content": "flat",
-      "scenario": "Muscle growth, Strength and Both."
+      "scenario": "Muscle growth, Strength and Both, each moving on when tapped, and Other ways to start below."
     },
     "onboarding-recommend/background": {
       "owner": "plan-072",
       "content": "flat",
-      "scenario": "None, Beginner, Intermediate and Advanced with the engine's bands; required, no Skip."
+      "scenario": "None, Beginner, Intermediate and Advanced with the engine's bands; a tap answers and moves on."
     },
     "onboarding-recommend/environment": {
       "owner": "plan-072",
@@ -151,7 +151,7 @@
     "onboarding-recommend/abilities": {
       "owner": "plan-072",
       "content": "flat",
-      "scenario": "Seven yes, no or not sure questions in B's wording, with Skip pinned under Continue."
+      "scenario": "Seven yes, no or not sure questions in B's wording, with Build my program over Continue."
     },
     "onboarding-recommend/result": {
       "owner": "plan-072",
@@ -1251,7 +1251,7 @@
     "onboarding-recommend/split": {
       "owner": "plan-072",
       "content": "flat",
-      "scenario": "Three days: the three authored weekly structures, the recommended one preselected and marked."
+      "scenario": "Three days: the note that everything from here is optional, the three authored weekly structures with the recommended one preselected and marked, and Build my program over Continue."
     },
     "onboarding-recommend/session-length": {
       "owner": "plan-072",
