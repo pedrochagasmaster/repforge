@@ -22008,7 +22008,7 @@ function entryPatchAnswers(patch){
   // An open answer editor edits its own copy: nothing is persisted or rendered until Update program.
   if(entryEditorSwap){entryState=ProgramEntry.setAnswers(entryState,patch);entryEditorRerender=true;return}
   entryPinnedVersionsExecutable=false;
-  entrySetState(ProgramEntry.setAnswers(entryState,patch),{persist:true})}
+  entrySetState(ProgramEntry.setAnswers(entryState,patch))}
 /* The questionnaire's sections, as the lifter counts them. Goal and background
    share one section (Q627): the semantic steps stay separate, and a UI adapter
    may group closely related questions on one screen. Browse's list is the
@@ -22116,7 +22116,6 @@ function entryBChoice(key,value,label,sub,selected,{icon="",tag="",cap=false}={}
     `<span class="radio-card__mark" aria-hidden="true"></span></button>`}
 function entryBGroup(inner,{compact=false}={}){
   return `<div class="onb__opts${compact?" onb__num entry-b__compact":""}" role="radiogroup" aria-labelledby="entryHeading">${inner}</div>`}
-
 function renderSexStep(){
   const current=entryBasics().sex;
   return entryHeading(t("entry.sex.title"))+entryBGroup(["female","male","undisclosed"].map(value=>
@@ -24232,7 +24231,8 @@ function renderFreeformSourceStep(){
       `<button type="button" class="btn btn--ghost btn--destructive" id="entryFreeformStartOver">${esc(t("entry.freeform.start_over"))}</button></div>`;
   }
 
-  return entryHeading(t("entry.freeform.title"))+(`<p class="onb__explain">${esc(t("entry.freeform.paste_intro"))}</p><details class="entry-disclosure"><summary>${esc(t("entry.freeform.how"))}</summary><p>${esc(t("entry.freeform.lede"))}</p></details>`)+`<p class="onb__explain" id="entryManagedLede" hidden>${esc(t(entryFreeformStage===1&&managedImportState==="ready"?"entry.freeform.managed_lede":"entry.freeform.lede"))}</p>`+
+  return entryHeading(t("entry.freeform.title"))+`<p class="onb__explain">${esc(t("entry.freeform.paste_intro"))}</p>`+
+    `<details class="entry-disclosure"><summary>${esc(t("entry.freeform.how"))}</summary><p>${esc(t("entry.freeform.lede"))}</p></details>`+`<p class="onb__explain" id="entryManagedLede" hidden>${esc(t(entryFreeformStage===1&&managedImportState==="ready"?"entry.freeform.managed_lede":"entry.freeform.lede"))}</p>`+
     (hasActiveProgram()?`<p class="entry__active" role="status">${esc(t("entry.active_notice"))}</p>`:"")+
     summaryHtml+
     `<div class="entry__freeform ph-no-capture">${bodyHtml}</div>`+
@@ -24556,8 +24556,8 @@ function setupEntryRovingFocus(){
       const delta=event.key==="ArrowLeft"||event.key==="ArrowUp"?-1:1;
       const next=event.key==="Home"?0:event.key==="End"?options.length-1:(index+delta+options.length)%options.length;
       options.forEach(option=>option.tabIndex=-1);
+      // Focus only: a tap or Space chooses, and on a question a choice moves on.
       options[next].tabIndex=0;options[next].focus({preventScroll:true});
-
     });
   }
 }

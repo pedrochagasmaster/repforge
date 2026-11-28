@@ -1371,7 +1371,6 @@
   "toast.beginner_loaded": "Beginner-friendly program loaded. Your log is unchanged.",
   "toast.settings_saved": "Settings saved.",
   "toast.log_deleted": "Workout history deleted.",
-  "toast.onboarding_saved": "Program saved.",
   "toast.tweak_program": "Tweak your program, then save when ready.",
   "toast.installing": "Installing Taurifer…",
   "toast.transfer_expired": "Transfer expired.",
