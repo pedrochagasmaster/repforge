@@ -505,7 +505,10 @@ async function onboardingBNavigation(browser) {
   await page.click("#onbBack");
   await page.waitForSelector("#firstRun:not(.hidden)");
   check(await page.locator("#onboarding.active").count() === 0, "Back from the first question returns to landing");
+  // The setup it started is kept: Create offers to resume it, and Resume goes back to the goal.
   await page.click("#firstRunCreate");
+  await page.click("#entryResumeContinue");
+  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "desired_result");
   await page.click("#entryOtherWays");
 
   await page.evaluate(() => {
@@ -645,7 +648,7 @@ async function onboardingResume(browser) {
   const { page } = run;
   await page.click("#firstRunCreate");
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
-  await answerRecommend(page, { skipBasics: true, until: "session_length" });
+  await answerRecommend(page, { skipBasics: true, until: "split" });
   // A draft saved by the release before B, on the screen that asked days and
   // minutes together.
   await page.evaluate(() => {
@@ -1374,8 +1377,8 @@ async function recommendSplitStep(browser) {
     await page.click("#onbBack");
     await page.waitForFunction(() => window.__repforgeEntryState?.()?.step !== "muscle_priorities");
     const back = await entry(page);
-    check(forward.step === "muscle_priorities" && back.step === "split",
-      "split step: a single compatible split retains the optional Build boundary", { forward: forward.step, back: back.step });
+    check(forward.step === "muscle_priorities" && forward.answers.splitPreference === "auto" && back.step === "equipment",
+      "split step: a single compatible split is passed both ways and keeps the automatic split", { forward: forward.step, back: back.step });
     errors.push(...run.errors);
     await run.context.close();
   }
@@ -1385,7 +1388,7 @@ async function recommendSplitStep(browser) {
 /**
  * Exercise preferences in Recommend (owner, 2026-10-23): an exercise left out reaches the request as an excluded
  * exercise and is absent from the program; one kept in reaches it as a preferred exercise and is present where it
- * fits; Skip clears both. Ids never leave the device (telemetry sends counts; telemetry-unit).
+ * fits; untouched, the screen changes neither. Ids never leave the device (telemetry sends counts; telemetry-unit).
  */
 async function recommendExercisePreferences(browser) {
   const LEAVE_OUT = "1a05c6f170d88058a3a0c07e098a9605"; // Smith machine bench press, in the default 4-day program
