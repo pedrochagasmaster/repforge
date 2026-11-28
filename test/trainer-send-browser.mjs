@@ -39,6 +39,16 @@ async function fresh(browser, relay, { url = BASE, context = null } = {}) {
     // The system share sheet does not exist in automation: record what the app hands it.
     await context.addInitScript(() => {
       window.__shared = [];
+      // Telemetry is on, and every event the app captures is kept for the privacy checks.
+      window.localStorage.setItem("repforge_telemetry_enabled_v1", "true");
+      window.__captured = [];
+      let installed;
+      Object.defineProperty(window, "RepForgeTelemetry", { configurable: true, get: () => installed, set(next) {
+        installed = next;
+        try { next.boot({ adapter: { capture: (name, properties) => window.__captured.push([name, { ...properties }]), setEnabled() {} },
+          appVersion: "test", crypto: window.crypto, location: window.location, now: () => new Date(), releaseChannel: "preview", storage: window.localStorage }); }
+        catch (error) { window.__telemetryBootError = String(error); }
+      } });
       Object.defineProperty(navigator, "share", { configurable: true, value: async (data) => { window.__shared.push(data); } });
     });
   }
@@ -181,7 +191,7 @@ async function closeSheet(page) {
 }
 const rowLine = (page) => page.evaluate(() => {
   const row = document.getElementById("sendProgramSessions");
-  return row ? { title: row.querySelector(".listrow__title")?.textContent, sub: row.querySelector(".listrow__sub")?.textContent } : null;
+  return row ? { title: row.querySelector(".listrow__title")?.textContent, sub: row.querySelector(".listrow__sub")?.textContent ?? null } : null;
 });
 const cookieOf = async (context) => (await context.cookies()).find((cookie) => cookie.name === COOKIE)?.value ?? null;
 
@@ -260,14 +270,14 @@ async function main() {
     await page.locator('nav button[data-view="program"]').click();
     await page.waitForSelector("#sendProgramSessions");
     let row = await rowLine(page);
-    check(row?.title === "Send your sessions to Rafael" && row?.sub === "0 sessions since you started this program", "the Program row is there from the start", row);
+    check(row?.title === "Send your sessions to Rafael" && row?.sub === null, "the Program row is there from the start, with no second line before a session exists", row);
     const order = await page.evaluate(() => [...document.querySelectorAll("#programOverview > button.listrow")].map((button) => button.id));
     check(order.indexOf("sendProgramSessions") === order.indexOf("shareProgramSetup") - 1 && order.indexOf("sendProgramSessions") > order.indexOf("exportProgramText"),
       "the row sits above Share setup link", order);
     await openFromRow(page);
     await waitSheet(page, "nothing");
     let s = await sheet(page);
-    check(s.title === "Send to Rafael" && s.lead === "0 sessions since you started this program" && s.hint === "Finish a session of this program, then send again."
+    check(s.title === "Send to Rafael" && s.lead === "" && s.hint === "Finish a session of this program, then send again."
       && s.buttons.join("|") === "Close" && s.status === "", "with no session yet the sheet says there is nothing to send", s);
     await closeSheet(page);
 
@@ -368,6 +378,11 @@ async function main() {
     check(shared.length === 1 && Object.keys(shared[0]).join(",") === "url" && shared[0].url === firstLink, "Share link hands the system the link and nothing else", shared);
     const outbound = await page.evaluate(() => JSON.stringify(window.__shared));
     check(!outbound.includes("Upper/Lower"), "the share carries no program name");
+    const events = await page.evaluate(() => ({ list: window.__captured, error: window.__telemetryBootError || null }));
+    const eventText = JSON.stringify(events.list);
+    check(events.error === null && events.list.length > 0 && !eventText.includes("Rafael") && !eventText.includes("studio.taurifer") && !eventText.includes(recordId)
+      && !events.list.some(([name]) => /relay|send|trainer/i.test(name)),
+      "telemetry is running and says nothing about the send: no event for it, no name, no link, no record id", events.list.map(([name]) => name));
     await closeSheet(page);
 
     // ---- Afterwards: the status says a link was created, never "Sent" ---------------------------------------------
@@ -380,7 +395,7 @@ async function main() {
     s = await sheet(page);
     check(/^No new sessions since you last sent, on .+\.$/.test(s.lead) && s.hint === "Finish a session of this program, then send again." && s.buttons.join("|") === "Close",
       "the sheet says nothing is new and when the last send was", s);
-    check(s.status === "Link for Rafael created today" && !/\bSent\b/.test(s.all), "the status reads \"Link for Rafael created today\", never \"Sent\"", s.status);
+    check(/^Link for Rafael created [A-Z][a-z]+ \d{1,2}$/.test(s.status) && !/\bSent\b/.test(s.all), "the status reads \"Link for Rafael created\" with the date, never \"Sent\"", s.status);
     check(relay.requests.filter((request) => request.path === "/v1/relay/records").length === 1, "and nothing was uploaded again", relay.requests);
     await closeSheet(page);
 
@@ -481,6 +496,44 @@ async function main() {
     check(JSON.stringify(d.send) === JSON.stringify(sendBefore), "an update in place keeps what was already sent", d.send);
     check((await card(page))?.label === "For Ana Souza", "and the card names them", await card(page));
     check(await cookieOf(context) === null, "the answered update leaves no cookie");
+
+    // ---- The trainer's name and the sending record stay out of everything else that leaves the device ----------------
+    const download = page.waitForEvent("download");
+    await page.evaluate(() => document.getElementById("exportProgram").click());
+    const programFile = await (await import("node:fs/promises")).readFile(await (await download).path(), "utf8");
+    check(JSON.parse(programFile).kind === "taurifer-program" && !/Ana Souza|Rafael|trainerSend|lastSentAt/.test(programFile), "a program file carries neither");
+    await page.locator('nav button[data-view="program"]').click();
+    await page.locator("#shareProgramSetup").scrollIntoViewIfNeeded();
+    await page.locator("#shareProgramSetup").click();
+    await page.waitForSelector('#shareSetupSheet[data-relay="start"]', { timeout: 20000 });
+    await page.locator("#shareSetupCreate").click();
+    await page.waitForSelector('#shareSetupSheet[data-relay="ready"]', { timeout: 20000 });
+    const ownShare = await page.evaluate(async (origin) => (await window.RepForgeTrainerRelay.receive(document.getElementById("shareSetupLink").textContent, { serviceOrigin: origin })).text || "", RELAY_ORIGIN);
+    check(ownShare.includes("taurifer-program-handoff") && !/Ana Souza|Rafael|trainerSend|lastSentAt/.test(ownShare), "a program the client shares themselves carries neither");
+    await page.locator("#shareSetupClose").click();
+    await page.waitForFunction(() => document.getElementById("shareSetupSheet")?.hidden === true, undefined, { timeout: 10000 });
+    const laterEvents = JSON.stringify(await page.evaluate(() => window.__captured));
+    check(!/Ana Souza|Rafael/.test(laterEvents), "and telemetry still names no trainer");
+
+    // ---- A new program starts a new block: the sending record goes, and so does a trainer it does not name ---------
+    const other = await page.evaluate(() => {
+      const catalog = window.RepForgeExerciseCatalog.snapshot();
+      const mapped = window.RepForgeProgramEntryAdapter.programRequestFromAnswers({ desiredResult: "muscle_growth", structuredExperience: "6_to_24m",
+        daysPerWeek: 3, sessionMinutes: 60, environment: { kind: "commercial_gym" } }, catalog);
+      return window.RepForgeProgramCompiler.generateProgram(mapped.value, catalog).value;
+    });
+    const newHash = await sealHandoff(page, relay, { name: "Full body", definition: other });
+    const oldBlock = (await durable(page)).blockId;
+    await page.evaluate((value) => { location.hash = value; }, newHash);
+    await page.waitForFunction(() => document.getElementById("relayUpdateSheet")?.dataset.relayUpdate === "ready", undefined, { timeout: 20000 });
+    await page.locator("#relayUpdateUse").click();
+    await page.waitForFunction(() => document.getElementById("relayUpdateSheet")?.hidden === true, undefined, { timeout: 20000 });
+    await page.evaluate(() => window.__repforgeStorage.flush());
+    d = await durable(page);
+    check(d.blockId !== oldBlock && d.name === "Full body" && d.send === null && d.trainer === null, "a new program without a name starts a new block with no trainer and no sending record", { send: d.send, trainer: d.trainer });
+    await page.locator('nav button[data-view="program"]').click();
+    await page.waitForSelector("#shareProgramSetup");
+    check(await rowLine(page) === null && await card(page) === null, "and the card and the row are gone");
 
     // ---- The Privacy page ------------------------------------------------------------------------------------------
     const privacy = await page.evaluate(() => document.getElementById("privacySheet")?.textContent || "");

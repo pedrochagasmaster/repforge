@@ -29651,8 +29651,9 @@ function relaySendBatch(pending){
 function relaySendDate(value){
   try{const date=new Date(value);return Number.isFinite(date.getTime())?date.toLocaleDateString(locTag(),{day:"numeric",month:"long"}):""}
   catch{return""}}
+/** The count while sessions wait; "nothing new" once a send is on record; nothing before the first session. */
 function relaySendCountLine(n,sent){
-  if(sent&&n===0)return t("relay.send.row_none");
+  if(n===0)return sent?t("relay.send.row_none"):"";
   return t(`relay.send.${sent?"card_body":"card_body_first"}.${n===1?"one":"other"}`,{n:fmt(n)})}
 /** The date a send counts from: the day of the last send, or the day this block started. */
 function relaySendSince(record,pending){
@@ -29684,14 +29685,21 @@ function renderSendCard(){
 function relaySendRowHtml(){
   const context=relaySendContext();
   if(!context)return"";
+  const line=relaySendCountLine(context.pending.length,context.sent);
   return`<button type="button" class="listrow" id="sendProgramSessions" data-action-role="navigation"><div class="listrow__main">`+
     `<div class="listrow__title">${esc(t("relay.send.row_title",{name:context.first}))}</div>`+
-    `<div class="listrow__sub">${esc(relaySendCountLine(context.pending.length,context.sent))}</div></div><span class="chevron" aria-hidden="true"></span></button>`}
+    (line?`<div class="listrow__sub">${esc(line)}</div>`:"")+`</div><span class="chevron" aria-hidden="true"></span></button>`}
 /** After a send or Not now: the card and the row's count follow the record without redrawing the Program tab. */
 function refreshRelaySendEntries(){
   renderSendCard();
-  const context=relaySendContext(),sub=$("#sendProgramSessions .listrow__sub");
-  if(context&&sub)sub.textContent=relaySendCountLine(context.pending.length,context.sent)}
+  const context=relaySendContext(),main=$("#sendProgramSessions .listrow__main");
+  if(!context||!main)return;
+  // The row itself stays in place: it may be what the open sheet returns focus to.
+  const line=relaySendCountLine(context.pending.length,context.sent);
+  let sub=main.querySelector(".listrow__sub");
+  if(!line){sub?.remove();return}
+  if(!sub){sub=document.createElement("div");sub.className="listrow__sub";main.append(sub)}
+  sub.textContent=line}
 async function commitTrainerSend(change){
   const blockId=snapshotBlockId(state);
   if(!blockId||!state.programMeta)return false;
@@ -29719,7 +29727,7 @@ function renderRelaySend(){
   const warn=$("#relaySendWarn");
   if(warn){warn.textContent=many?t("relay.send.too_many",{n:fmt(send.count)}):down?t("relay.send.unavailable"):"";show(warn,many||down)}
   const lead=$("#relaySendLead");
-  if(lead){lead.textContent=nothing?(send.sent?t("relay.send.nothing",{date:send.since}):relaySendCountLine(0,false)):"";show(lead,nothing)}
+  if(lead){lead.textContent=nothing&&send.sent?t("relay.send.nothing",{date:send.since}):"";show(lead,!!lead.textContent)}
   const status=$("#relaySendStatus");
   if(status){status.textContent=nothing&&send.linkCreatedAt?relaySendStatusLine(send):"";show(status,!!status.textContent)}
   const hint=$("#relaySendHint");
@@ -29752,9 +29760,7 @@ function renderRelaySend(){
   sheet.dataset.relaySend=phase+(send.creating?"-creating":"")}
 /** "Link for {name} created {when}": the app never says Sent, because it only knows a link was made. */
 function relaySendStatusLine(send){
-  const created=new Date(send.linkCreatedAt),now=new Date();
-  const sameDay=created.getFullYear()===now.getFullYear()&&created.getMonth()===now.getMonth()&&created.getDate()===now.getDate();
-  return t("relay.send.status",{name:send.first,when:sameDay?t("relay.send.when_today"):t("relay.send.when_date",{date:relaySendDate(send.linkCreatedAt)})})}
+  return t("relay.send.status",{name:send.first,when:relaySendDate(send.linkCreatedAt)})}
 function openRelaySend(){
   const sheet=$("#relaySendSheet"),scrim=$("#relaySendScrim");
   const context=relaySendContext();

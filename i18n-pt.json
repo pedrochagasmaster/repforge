@@ -3523,8 +3523,6 @@
   "relay.send.unavailable_hint": "Confira sua conexão e tente de novo.",
   "relay.send.nothing": "Nenhuma sessão nova desde o último envio, em {date}.",
   "relay.send.nothing_hint": "Termine uma sessão deste treino e envie de novo.",
-  "relay.send.when_today": "hoje",
-  "relay.send.when_date": "em {date}",
   "privacy.trainer.title": "Links do personal e envio das suas sessões",
   "privacy.trainer.handoff": "Um personal pode enviar um treino por link ou QR code. Ele é criptografado no dispositivo do personal com uma chave que só existe no link. O Taurifer guarda a cópia criptografada na Cloudflare, na UE, por até sete dias e depois a apaga; a entrada global da Cloudflare pode receber a solicitação antes. O serviço que guarda a cópia nunca recebe a chave, por isso não consegue ler o treino. Quem tiver o link pode abri-lo até ele expirar.",
   "privacy.trainer.storage": "O serviço guarda a cópia criptografada, o tamanho e quando ela foi criada e expira. Ele não guarda nome, conta nem identificador do dispositivo e não liga uma cópia a outra. Os limites contra abuso usam resumos com chave de endereços IP, apagados em até uma hora. No iPhone e no iPad, para abrir o treino do personal no app que você adicionou à Tela de Início, o cookie repforge_setup_v1 leva o identificador e a chave do link. Ele é enviado com as solicitações do app ao site que serve o Taurifer, também hospedado na Cloudflare. Ele é apagado assim que o app que você adicionou à Tela de Início abre o treino, ou quando você começa o treino ou escolhe outro no navegador. Também é apagado quando o link expirou, precisa de uma versão mais nova do Taurifer ou está incompleto, e em no máximo sete dias. Ele nunca é usado para as sessões que você envia.",
