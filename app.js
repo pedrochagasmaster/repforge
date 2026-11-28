@@ -1,18 +1,3 @@
-const ENTRY_REQUIRED_QUESTIONS=["desired_result","background","days_per_week","session_length","environment","equipment"];
-const ENTRY_OPTIONAL_QUESTIONS=["split","muscle_priorities","exercise_preferences","deload","abilities","weight","sex","birth_date","height","cardio_experience"];
-const entrySingleQuestion=step=>["desired_result","background","days_per_week","session_length","environment","split","sex","cardio_experience"].includes(step);
-const entryVisitedQuestions=new Set();
-function entryContinueQuestions(build=false){
-  entryCommitPicker(entryState.step);entryApplyShownDefaults(entryState.step);
-  if(build||entryState.step==="cardio_experience")for(const step of [...ENTRY_REQUIRED_QUESTIONS,...ENTRY_OPTIONAL_QUESTIONS])entryApplyShownDefaults(step);
-  const advanced=build?{ok:true,state:{...entryState,step:"building"}}:ProgramEntry.advance(entryState);
-  if(!advanced.ok){renderOnboarding();return}
-  const previous=entryState;
-  entryState=advanced.state;
-  if(entryState.step==="split")entryApplyShownDefaults("split");
-  const next=entryState;entryState=previous;
-  entrySetState(next);
-}
 let fallbackGestureController=null;
 const fallbackFocusTimers=new Set();
 function fallbackFocusLater(callback,delay){
@@ -21488,6 +21473,12 @@ function writeImportedRepRanges(candidate,ranges){
   catch{clearImportedRepRanges(candidate.draftId)}}
 const ProgramEntry=typeof window!=="undefined"?window.RepForgeProgramEntry:null;
 const ProgramEntryAdapter=typeof window!=="undefined"?window.RepForgeProgramEntryAdapter:null;
+/* Generate (owner, 2026-11-28): six required questions, then ten optional ones
+   that each offer Build my program. A single-choice question moves on when tapped. */
+const ENTRY_REQUIRED_QUESTIONS=ProgramEntry?ProgramEntry.RECOMMEND_REQUIRED_STEPS:[];
+const ENTRY_OPTIONAL_QUESTIONS=ProgramEntry?ProgramEntry.ROUTE_STEPS.recommend.filter(step=>
+  !ENTRY_REQUIRED_QUESTIONS.includes(step)&&step!=="building"&&step!=="result"):[];
+const ENTRY_SINGLE_CHOICE_QUESTIONS=new Set(["desired_result","background","days_per_week","session_length","environment","split","sex","cardio_experience"]);
 const ENTRY_MUSCLES=ProgramEntry.ENTRY_MUSCLES;
 const ENTRY_MOVEMENTS=ProgramEntry.ENTRY_MOVEMENTS;
 const ENTRY_ENVIRONMENTS=ProgramEntry.ENTRY_ENVIRONMENTS;
@@ -22021,10 +22012,10 @@ function entryPatchAnswers(patch){
 /* The questionnaire's sections, as the lifter counts them. Goal and background
    share one section (Q627): the semantic steps stay separate, and a UI adapter
    may group closely related questions on one screen. Browse's list is the
-   result of its two questions, not a third. */
+   result of its two questions, not a third. Generate counts its questions
+   instead (renderOnboarding). */
 function entrySections(route){
   const sections={
-    recommend:ENTRY_B_SECTIONS.map(([,steps])=>steps),
     custom:[["desired_result","background"],["schedule"],["environment"],["abilities"],["priorities"],["exercise_preferences"],["custom_shape"]],
     browse:[["schedule"],["environment"]]}[route]||[];
   return route==="custom"&&!entryCustomShapeRequired()?sections.filter(group=>group[0]!=="custom_shape"):sections}
@@ -22055,7 +22046,6 @@ function entryOpt(key,val,label,sub,{multi=false,selected=null,disabled=false,ro
 function entryGroupLab(text,_icon,attrs=""){
   return `<p class="entry__group-lab entry__question"${attrs}><span>${esc(text)}</span></p>`}
 function entryHeading(title){
-  if(title===t("entry.custom_shape.title"))title=t("entry.question.split");if(title===t("entry.exercise_preferences.title"))title=t("entry.question.exercises")
   return `<h2 class="onb__q" id="entryHeading" tabindex="-1">${esc(title)}</h2>`}
 function entryLegacyBanner(){
   if(!entryState?.legacyHints||!Object.keys(entryState.legacyHints).length)return"";
@@ -22109,15 +22099,6 @@ function entryChooseHubRoute(){
     setImportSourceMode("file",{render:false});
     captureEvent("program_import_started",{source:"file"})}
   entrySelectRoute(route)}
-/* B's three sections, as the header counts them. The section map and the
-   result sit outside them. */
-const ENTRY_B_SECTIONS=Object.freeze([
-  ["basics",["sex","birth_date","height","weight","background","cardio_experience"]],
-  ["gym",["environment","equipment"]],
-  ["program",["desired_result","days_per_week","session_length","split","muscle_priorities","exercise_preferences","deload","abilities"]]]);
-function entryBSection(stepId){
-  const index=ENTRY_B_SECTIONS.findIndex(([,steps])=>steps.includes(stepId));
-  return index<0?null:{n:index+1,total:ENTRY_B_SECTIONS.length,name:ENTRY_B_SECTIONS[index][0]}}
 const entryIsB=()=>entryState?.route==="recommend";
 function entryBasics(){return entryState?.answers?.basics||{}}
 function entryPatchBasics(patch){
@@ -22224,7 +22205,7 @@ function ensureEntrySplitEstimates(choices){
 function stopEntrySplitEstimates(){if(entrySplitEstimates&&!entrySplitEstimates.done)entrySplitEstimates.controller.abort()}
 function renderSplitStep(){
   const choices=entrySplitChoices(),current=entrySplitFor(entryState.answers),run=ensureEntrySplitEstimates(choices);
-  return entryHeading(t(entryStepTitleKey("split")))+`<p class="onb__explain">${esc(t("entry.custom_shape.lede"))}</p>`+
+  return entryHeading(t("entry.split.question"))+`<p class="onb__explain">${esc(t("entry.custom_shape.lede"))}</p>`+
     entryBGroup(choices.map(choice=>entryBChoice("splitPreference",choice.id,splitDisplayName(choice),
       entrySplitEstimateText(choice,run),current===choice.id,{tag:choice.default?t("aria.recommended"):"",cap:true})).join(""))}
 function renderSessionLengthStep(){
@@ -22515,28 +22496,8 @@ function entryCommitPicker(stepId){
   if(stepId==="height")entryState=ProgramEntry.setAnswers(entryState,{basics:{...entryBasics(),heightCm:entryHeightDisplayedCm(),heightUnit:entryHeightUnit()}});
   if(stepId==="weight")entryState=ProgramEntry.setAnswers(entryState,{basics:{...entryBasics(),weightKg:entryWeightDisplayedValue(),weightUnit:entryWeightUnit()}});
   entryPickerDraft={}}
-const ENTRY_SKIP_CLEARS=Object.freeze({sex:["sex"],birth_date:["birthDate"],height:["heightCm"],weight:["weightKg"],cardio_experience:["cardioExperience"]});
-function entrySkippable(stepId){
-  return entryIsB()&&(Object.prototype.hasOwnProperty.call(ENTRY_SKIP_CLEARS,stepId)||stepId==="muscle_priorities"||stepId==="abilities"||stepId==="exercise_preferences")}
-function entrySkip(){
-  if(entryIsB()){entryContinueQuestions();return}
-  const stepId=entryState?.step;
-  if(!entrySkippable(stepId))return;
-  entryPickerDraft={};entryPriorityLimitShown=false;
-  if(ENTRY_SKIP_CLEARS[stepId]){
-    const basics={...entryBasics()};
-    for(const key of ENTRY_SKIP_CLEARS[stepId])delete basics[key];
-    entryState=ProgramEntry.setAnswers(entryState,{basics})}
-  if(stepId==="muscle_priorities")entryState=ProgramEntry.setAnswers(entryState,{primaryMuscles:[],deEmphasizedMuscles:[],ignoredMuscles:[]});
-  if(stepId==="abilities")entryState=ProgramEntry.setAnswers(entryState,{competencyAnswers:{}});
-  if(stepId==="exercise_preferences")entryState=ProgramEntry.setAnswers(entryState,{exerciseConstraints:[],mustHaveExercises:[]});
-  const advanced=ProgramEntry.advance(entryState);
-  if(!advanced.ok){renderOnboarding();return}
-  if(advanced.state.step==="result"&&!advanced.state.result?.preview){startEntryResult(advanced.state);return}
-  if(advanced.state.step==="building"){entrySetState(advanced.state);return}
-  entrySetState(advanced.state)}
-/* Continue is held until a choice exists on the Basics choice screens; Skip is
-   the way past them without an answer. */
+/* Continue is held until a choice exists on the Basics choice screens; a tap
+   on a choice moves on, and Build my program is the way past without one. */
 function entryNeedsChoice(stepId){
   if(entryHubMode())return !entryHubChoice;
   if(!entryIsB())return false;
@@ -22781,7 +22742,7 @@ function entryExerciseSearchSection(id,labelKey,queryValue,matches,addAttr,headi
 function renderExercisePreferencesB(){
   const a=entryState.answers||{};
   const leftOut=(a.exerciseConstraints||[]).map(item=>item.exerciseId),kept=a.mustHaveExercises||[];
-  return entryHeading(t("entry.exercise_preferences.title"))+`<p class="onb__explain">${esc(t("entry.exercise_preferences.lede_b"))}</p>`+
+  return entryHeading(t("entry.exercise_preferences.question"))+`<p class="onb__explain">${esc(t("entry.exercise_preferences.lede_b"))}</p>`+
     entryExerciseSearchSection("entryAvoidSearch","entry.priorities.avoid_search",entryAvoidQuery,entryAvoidMatches(entryAvoidQuery),
       "data-entry-leave-out",t("entry.exercise_preferences.leave_out"),"",entryExerciseChips(leftOut,"data-entry-avoid-remove"))+
     entryExerciseSearchSection("entryMustSearch","entry.priorities.must_search",entryMustQuery,entryMustMatches(entryMustQuery),
@@ -24271,7 +24232,7 @@ function renderFreeformSourceStep(){
       `<button type="button" class="btn btn--ghost btn--destructive" id="entryFreeformStartOver">${esc(t("entry.freeform.start_over"))}</button></div>`;
   }
 
-  return entryHeading(t("entry.freeform.title"))+(`<p class="onb__explain">${esc(t("entry.paste"))}</p><details class="entry-disclosure"><summary>${esc(t("entry.how"))}</summary><p>${esc(t("entry.freeform.lede"))}</p></details>`)+`<p class="onb__explain" id="entryManagedLede" hidden>${esc(t(entryFreeformStage===1&&managedImportState==="ready"?"entry.freeform.managed_lede":"entry.freeform.lede"))}</p>`+
+  return entryHeading(t("entry.freeform.title"))+(`<p class="onb__explain">${esc(t("entry.freeform.paste_intro"))}</p><details class="entry-disclosure"><summary>${esc(t("entry.freeform.how"))}</summary><p>${esc(t("entry.freeform.lede"))}</p></details>`)+`<p class="onb__explain" id="entryManagedLede" hidden>${esc(t(entryFreeformStage===1&&managedImportState==="ready"?"entry.freeform.managed_lede":"entry.freeform.lede"))}</p>`+
     (hasActiveProgram()?`<p class="entry__active" role="status">${esc(t("entry.active_notice"))}</p>`:"")+
     summaryHtml+
     `<div class="entry__freeform ph-no-capture">${bodyHtml}</div>`+
@@ -24794,15 +24755,7 @@ function renderOnboarding({pageTransition=null}={}){
   onboarding?.classList.toggle("entry-hub-active",hub);
   onboarding?.classList.toggle("program-editor-onboarding",isEditor);
   document.body.classList.toggle("is-entry-editor",isEditor);
-  /* On a single-step route the chrome eyebrow and the page heading are the
-     same string ("Import a program" twice, 60px apart). Show one of them. */
-  const bSection=entryIsB()?entryBSection(stepId):null;
-  const eyebrowText=bSection?t(`entry.section.${bSection.name}`):route?entryRouteLabel(route):t("entry.eyebrow");
   const titleText=isEditor?t("entry.build_editor_title"):t(route?entryStepTitleKey(stepId):"entry.hub.title")||t("entry.eyebrow");
-  const eyebrow=$("#onbEyebrow");
-  if(eyebrow){const duplicate=eyebrowText===titleText;
-    eyebrow.textContent=duplicate?"":eyebrowText;
-    eyebrow.classList.add("hidden")}
   title.textContent=titleText;
   const editorTitle=$("#onbEditorTitle");
   if(editorTitle){editorTitle.textContent=isEditor?titleText:"";editorTitle.hidden=!isEditor}
@@ -24814,7 +24767,7 @@ function renderOnboarding({pageTransition=null}={}){
   const showProgress=entryIsB()?question:Boolean(route)&&progress.show;
   /* #onbStepLabel is a live region: rewriting it with the same text re-announces it
      on every answer, so it is written only when the section changes (R7 J-12). */
-  if(step){const stepText=question?`${optionalQuestion?t("entry.optionalShort")+" ":""}${questionIndex+1} / ${optionalQuestion?ENTRY_OPTIONAL_QUESTIONS.length:ENTRY_REQUIRED_QUESTIONS.length}`:
+  if(step){const stepText=question?`${optionalQuestion?t("entry.optional")+" ":""}${questionIndex+1} / ${optionalQuestion?ENTRY_OPTIONAL_QUESTIONS.length:ENTRY_REQUIRED_QUESTIONS.length}`:
       showProgress?t("entry.step",{n:progress.n,total:progress.total}):"";
     if(step.textContent!==stepText)step.textContent=stepText;
     step.classList.toggle("hidden",!showProgress)}
@@ -24824,17 +24777,16 @@ function renderOnboarding({pageTransition=null}={}){
       Array.from({length:total},(_,i)=>`<span class="segbar__seg${i<=current?" is-current":""}${i<current?" is-done":""}"></span>`).join("");
     seg.classList.toggle("hidden",!showProgress)}
   const cancel=$("#onbCancel");if(cancel)cancel.textContent=t("entry.cancel");
-  const skipButton=$("#onbSkip");
-  if(skipButton){skipButton.textContent=t("entry.skip");skipButton.hidden=optionalQuestion||!entrySkippable(stepId)||hub||isEditor||dialogOpen}
   /* The pinned region holds the one primary action. It is out of the way while
      the hub is up, an editor owns the screen, or a dialog is asking something. */
   const hideNext=hub||stepId==="building"||stepId==="preview"||stepId==="result"||stepId==="catalogue"||stepId==="import_source"||stepId==="activation_conflict";
   const nav=$("#onboarding .onb__nav");if(nav)nav.classList.toggle("hidden",hideNext||isEditor||dialogOpen);
   if(back){back.classList.toggle("hidden",hub||isEditor);back.textContent=t("entry.back");back.setAttribute("aria-label",t("entry.back"))}
   const build=$("#onbBuild");
-  if(build){build.hidden=!optionalQuestion;build.textContent=t("entry.build")}
+  if(build){build.hidden=!optionalQuestion;build.textContent=t("entry.build_now")}
   const answerKey={desired_result:"desiredResult",background:"structuredExperience",days_per_week:"daysPerWeek",session_length:"sessionMinutes",environment:"environment"}[stepId];
-  const unansweredSingle=requiredQuestion&&entrySingleQuestion(stepId)&&!entryEditor&&!entryVisitedQuestions.has(stepId)&&!entryState.answers[answerKey];
+  // A required single choice has no Continue until it is answered: the tap is the way on.
+  const unansweredSingle=requiredQuestion&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(stepId)&&!entryEditor&&!entryState.answers[answerKey];
   const reason=$("#onbNextReason");
   if(next){
     next.classList.toggle("btn--cta",!optionalQuestion);next.classList.toggle("btn--steel",optionalQuestion);
@@ -24858,9 +24810,9 @@ function renderOnboarding({pageTransition=null}={}){
   const bStep=entryIsB()&&ENTRY_B_RENDERERS[stepId];
   if(hub)html+=renderEntryHub();
   else if(bStep){
-    if(stepId==="split")html+=`<p class="onb__explain">${esc(t("entry.optional"))}</p>`;
+    if(stepId==="split")html+=`<p class="onb__explain">${esc(t("entry.optional_note"))}</p>`;
     html+=bStep();
-    if(stepId===ENTRY_REQUIRED_QUESTIONS[0])html+=`<button type="button" class="btn btn--ghost" id="entryOtherWays">${esc(t("entry.other"))}</button>`;
+    if(stepId===ENTRY_REQUIRED_QUESTIONS[0])html+=`<button type="button" class="btn btn--ghost" id="entryOtherWays">${esc(t("entry.other_ways"))}</button>`;
   }
   else if(stepId==="desired_result")html+=entryRailAfterTitle(renderDesiredResultStep(),rail);
   else if(stepId==="background")html+=entryRailAfterTitle(renderBackgroundStep(),rail);
@@ -24920,10 +24872,8 @@ function renderOnboarding({pageTransition=null}={}){
         // The editor has no #entryHeading: on the render that opens it, focus takes its title (R7 J-05).
         else if(isEditor&&!wasEditor)focusRoute($("#onbEditorTitle"))}}
     if(entryValidationNotice){const alert=$("#entryValidation");if(alert)try{alert.focus({preventScroll:true})}catch{}}}
-  // The "entry" guide explains the five-job chooser, so it shows here rather
-  // than on the landing that opens it. Not while a saved draft is asking first.
   syncEntryDialog();
-}
+  if(pageTransition)startEntryPageTransition(pageTransition);else startEntryEdgeSwipeSync()}
 /** O3: draw the generated program in reading order, one block every 55ms
  *  (`.motion-build > .motion-build-item`, `--build-i` counting from zero): the
  *  name, where it came from, the four facts, what just changed, the week's
@@ -24965,8 +24915,6 @@ function wireEntryDom(){
   if(equipmentReset)equipmentReset.onclick=()=>{const env=entryState.answers.environment;if(env?.kind)entryPatchAnswers({environment:{kind:env.kind}})};
   const deloadSwitch=$("#entryDeloadSwitch");
   if(deloadSwitch)deloadSwitch.onclick=()=>entryPatchAnswers({deload:deloadSwitch.getAttribute("aria-checked")!=="true"});
-  const skipButton=$("#onbSkip");
-  if(skipButton)skipButton.onclick=()=>entrySkip();
   mountEntryPickers();
   mountEntryBuilding();
   $$("[data-entry-rail]").forEach(btn=>btn.onclick=()=>entrySetState({...entryState,step:btn.dataset.entryRail}));
@@ -25063,9 +25011,7 @@ function wireEntryDom(){
       entryFreeformGapErrors.delete(input.dataset.gapKey);
     };
   });
-  $$("[data-entry-pick]").forEach(btn=>{
-    const step=entryState.step,advance=entryIsB()&&!entryEditor&&entrySingleQuestion(step);
-    const pick=()=>{
+  const pick=btn=>{
     const key=btn.dataset.entryPick,raw=btn.dataset.entryVal,multi=btn.dataset.entryMulti==="1";
     if(key==="environment"){
       entryPatchAnswers({environment:{kind:raw}});
@@ -25125,8 +25071,10 @@ function wireEntryDom(){
       entryPatchAnswers({[key]:current});
       return}
     entryPatchAnswers({[key]:raw})};
-    btn.onclick=()=>{pick();if(advance){entryVisitedQuestions.add(step);entryContinueQuestions()}};
-  });
+  $$("[data-entry-pick]").forEach(btn=>btn.onclick=()=>{
+    const advance=entryIsB()&&!entryEditor&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(entryState.step);
+    pick(btn);
+    if(advance)entryAdvance()});
   const clear=$("[data-entry-action='clear-priorities']");if(clear)clear.onclick=()=>entryPatchAnswers({primaryMuscles:[]});
   const avoidSearch=$("#entryAvoidSearch");
   if(avoidSearch){
@@ -25345,10 +25293,11 @@ async function surfaceEntryDurableConflict(){
   renderOnboarding();
   return recovered;
 }
-function entryAdvance(){
+/* Continue, a tapped single choice, and Build my program (build: true), which
+   takes every later Generate question at the default its screen would show. */
+function entryAdvance({build=false}={}){
   if(!ProgramEntry||!entryState||entryGeneration.status===ENTRY_GENERATION_STATUS.GENERATING_RESULT)return;
   if(entryHubMode()){entryChooseHubRoute();return}
-  if(entryIsB()&&!entryEditor){entryContinueQuestions();return}
   entryGoalOpen=false;
   if(entryState.step==="split")stopEntrySplitEstimates();
   if(entryIsB()){entryCommitPicker(entryState.step);entryApplyShownDefaults(entryState.step);entryPriorityLimitShown=false}
@@ -25375,13 +25324,11 @@ function entryAdvance(){
   const advanced=ProgramEntry.advance(entryState);
   if(!advanced.ok){renderOnboarding();return}
   let nextState=advanced.state;
+  if(entryIsB()&&(build||nextState.step==="building"))nextState=entryBuildDefaults(nextState);
   // The split step only asks when there is a choice to make; otherwise the default stands and the step is passed.
   if(nextState.route==="recommend"&&nextState.step==="split"){
-    if(entrySplitStepShown(nextState.answers)){
-      const split=entrySplitFor(nextState.answers);
-      if(split!==nextState.answers.splitPreference)nextState=ProgramEntry.setAnswers(nextState,{splitPreference:split});
-    }else{
-      if(nextState.answers.splitPreference!=="auto")nextState=ProgramEntry.setAnswers(nextState,{splitPreference:"auto"});
+    nextState=entrySplitDefault(nextState);
+    if(!entrySplitStepShown(nextState.answers)){
       const skipped=ProgramEntry.advance(nextState);
       if(skipped.ok)nextState=skipped.state}}
   if(nextState.step==="custom_shape"){
@@ -25397,14 +25344,29 @@ function entryAdvance(){
   if(nextState.step==="result"&&!nextState.result?.preview){startEntryResult(nextState);return}
   if(nextState.step==="building"){guardEntryRebuild(()=>entrySetState(nextState));return}
   entrySetState(nextState)}
+/* The split Generate shows, or "auto" when there is no choice to make. */
+function entrySplitDefault(state){
+  const split=entrySplitStepShown(state.answers)?entrySplitFor(state.answers):"auto";
+  return split===state.answers.splitPreference?state:ProgramEntry.setAnswers(state,{splitPreference:split})}
+/* Before the program is built, every question the lifter did not reach keeps
+   the default its screen would have shown, as if they had continued past it. */
+function entryBuildDefaults(state){
+  const steps=ProgramEntry.ROUTE_STEPS.recommend;
+  let built=state;
+  if(steps.indexOf(state.step)<=steps.indexOf("split")||built.answers.splitPreference==null)built=entrySplitDefault(built);
+  if(built.answers.sessionMinutes==null)built=ProgramEntry.setAnswers(built,{sessionMinutes:60});
+  if(built.answers.deload==null)built=ProgramEntry.setAnswers(built,{deload:true});
+  return {...built,step:"building"}}
 function entryBack(){
-  if(entryIsB()&&!entryEditor&&entryState.step===ENTRY_REQUIRED_QUESTIONS[0]){closeOnboarding();openFirstRun();return}
   if(!ProgramEntry||!entryState)return;
   if(entryDialog||entryUiNotice==="cancel"){dismissEntryDialog();return}
   if(setupEditorOpen){requestEntryCancel();return}
   if(entryUiNotice==="resume"||entryState.step==="entry"||!entryState.route){requestEntryCancel();return}
   // An open answer editor closes first; Back then leaves the review as before.
   if(entryEditor){closeEntryEditor();return}
+  // Landing opened Generate on its first question, so Back returns there.
+  if(entryState.route==="recommend"&&entryState.step===ENTRY_REQUIRED_QUESTIONS[0]&&onboardingOrigin==="first-run"){
+    closeOnboarding();openFirstRun();return}
   entryGoalOpen=false;
   if(entryState.step==="split")stopEntrySplitEstimates();
   if(entryState.step==="result"&&entryState.result?.preview)entryLastPreview={draftId:entryState.draftId,preview:entryState.result.preview};
@@ -25425,6 +25387,7 @@ function entryBack(){
     return}
   if(entryState.route==="custom"&&previous.step==="custom_shape"&&!entryCustomShapeRequired())
     previous={...previous,step:"exercise_preferences"};
+  if(previous.route==="recommend"&&previous.step==="split"&&!entrySplitStepShown(previous.answers))previous=ProgramEntry.back(previous);
   entrySetState(previous)}
 function onInstalledEditorPopState(){
   // Explicit editor exits release the same sentinel with history.back(). Its
@@ -25614,8 +25577,6 @@ async function activateEntryPreview({destination="log",manualBuild=false,skipRep
     ?(entryState.result?.compilerContext||null):null;
   if(compilerContext)baseProposal.programMeta.compilerContext=cloneSnapshot(compilerContext);
   const telemetryRoute=route==="recommend"||route==="custom"||route==="browse"||route==="build"||route==="import"||route==="shared"?route:"custom";
-  const activationRevision=readRevision(state);
-  let chosenEffort=null;
   const result=await finalizeProgramSetup({
     exercises,
     name,
@@ -25634,7 +25595,6 @@ async function activateEntryPreview({destination="log",manualBuild=false,skipRep
     replace:route==="shared",
     expectedFirstRunEmpty:route==="shared",
     reviewChanges:entryReviewChanges()});
-  if(result?.committed===true&&chosenEffort!==null)setUiPref("effortChosen",true);
   if(result?.setupDraftConflict){
     reportActivationFailed("setup_conflict");
     entryUiNotice="save_conflict";
@@ -28938,7 +28898,7 @@ function init(){
   $("#createProgram").onclick=()=>startOnboarding("settings");
   $("#onbBack").onclick=()=>entryBack();
   $("#onbNext").onclick=()=>entryAdvance();
-  $("#onbBuild").onclick=()=>entryContinueQuestions(true);
+  $("#onbBuild").onclick=()=>entryAdvance({build:true});
   ["#jumpPct","#minJump","#rirHigh","#hardRir","#restSec","#unit","#lang"].forEach(sel=>$(sel).onchange=commitChangedSettings);
   // Appearance lives in UI prefs, so it never joins a state proposal.
   const themeSel=$("#theme");if(themeSel)themeSel.onchange=()=>setTheme(themeSel.value);
