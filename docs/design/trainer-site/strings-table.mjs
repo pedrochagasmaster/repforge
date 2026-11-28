@@ -14,7 +14,7 @@ const starts = (...prefixes) => (k) => prefixes.some((p) => k.startsWith(p));
 const groups = [
   ["Shell · navigation on a phone and a laptop", starts("studio.name", "studio.nav.", "studio.rail.", "studio.back.")],
   ["Slice 5 · first run", starts("studio.first.")],
-  ["Slice 5 · client list", starts("studio.clients.", "studio.status.", "studio.backup.prompt_", "studio.lost.", "studio.stale.")],
+  ["Slice 5 · client list", starts("studio.clients.", "studio.status.", "studio.backup.prompt_", "studio.lost.", "studio.stale.", "studio.safari.")],
   ["Slice 5 · add client, choose or build a program", starts("studio.add.", "studio.program.", "studio.editor.")],
   ["Slice 5 · starting loads and the message", starts("studio.loads.", "studio.message_to")],
   ["Slice 5 · handoff", starts("studio.handoff.")],
@@ -26,7 +26,7 @@ const groups = [
   ["Slice 6 · all sessions", starts("studio.sessions.")],
   ["Slice 6 · adjust and send the update", starts("studio.adjust.", "studio.update.")],
 ];
-let out = "# Trainer site · proposed strings (EN and PT)\n\nGenerated from `strings.mjs` by `strings-table.mjs`; edit the source, not this file. Keys are working names: the slice that ships a string gives it its final key. **Every row in the slice tables is new and needs approval.** `{name}` is a person's name (the client's first name in titles and buttons), `{program}` a program's name, `{date}`, `{from}` and `{to}` localized dates, `{when}` a relative day (\"today\", \"yesterday\", \"on Nov 23\").\n\nPortuguese uses \"personal\" for the trainer and \"aluno/aluna\" for the client; the plural and the tab are \"Alunos\", and the singular is written \"aluno ou aluna\" where no name is known (decision 9 in the README). No string says a link was seen, opened or delivered.\n";
+let out = "# Trainer site · proposed strings (EN and PT)\n\nGenerated from `strings.mjs` by `strings-table.mjs`; edit the source, not this file. Keys are working names: the slice that ships a string gives it its final key. **Every row in the slice tables is new and needs approval.** `{name}` is a person's name (the client's first name in titles and buttons), `{program}` a program's name, `{date}`, `{from}` and `{to}` localized dates, `{when}` a relative day (\"today\", \"yesterday\", \"on Nov 23\").\n\nPortuguese uses \"personal\" for the trainer and \"aluno/aluna\" for the client; the plural and the tab are \"Alunos\", and the singular is written \"aluno ou aluna\" where no name is known (open decision 6 in the README). No string says a link was seen, opened or delivered.\n";
 let count = 0;
 for (const [title, test] of groups) {
   const keys = Object.keys(NEW).filter(test);

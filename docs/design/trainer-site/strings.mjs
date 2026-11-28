@@ -59,6 +59,9 @@ export const NEW = {
   "studio.stale.body": ["Your client list changed in another tab, or a backup was imported. Nothing can be saved from this tab.", "Sua lista de alunos mudou em outra aba, ou um backup foi importado. Nada pode ser salvo a partir desta aba."],
   "studio.stale.reload": ["Reload", "Recarregar"],
 
+  "studio.safari.line": ["In Safari, this site's data can be deleted after seven days without a visit. Add Taurifer Studio to the Home Screen to keep it.", "No Safari, os dados deste site podem ser apagados depois de sete dias sem visita. Adicione o Taurifer Studio à Tela de Início para manter."],
+  "studio.safari.how": ["How to add it", "Como adicionar"],
+  "studio.backup.prompt_added": ["{name} is saved on this device only. Back up now, so the list survives if this browser's data is cleared.", "{name} está só neste dispositivo. Faça um backup agora, para a lista sobreviver se os dados deste navegador forem apagados."],
   "studio.clients.none": ["No client matches \"{q}\".", "Nenhum aluno corresponde a \"{q}\"."],
   "studio.clients.clear_search": ["Clear search", "Limpar busca"],
 
@@ -235,7 +238,7 @@ export const EXISTING = [
   "relay.share.create", "relay.share.preparing", "relay.share.expiry", "relay.share.unavailable_file", "relay.retry",
   "relay.open.incomplete.sub", "relay.open.incomplete.hint", "relay.open.unavailable.hint",
   "program.share_setup_copy", "program.share_setup_share", "program.share_setup_file",
-  "settings.storage.last_backup_never", "settings.storage.backup_now",
+  "settings.storage.last_backup_never", "settings.storage.backup_now", "summary.backup.dismiss",
   "settings.language", "settings.appearance", "settings.appearance.system",
   "dialog.import.title", "dialog.import.replace_all", "dialog.import.cancel", "dialog.done",
   "program.editor.keep_editing",

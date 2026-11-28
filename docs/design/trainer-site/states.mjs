@@ -32,7 +32,7 @@ const linkLine = (origin) => `<p class="share-setup__link" tabindex="0">${esc(or
 const first = (name) => name.split(" ")[0];
 
 /** The client list: the list pane of every Clients state. */
-function clientList(t, d, { selected = "", stage = "received", query = "", prompt = "quiet", unassigned = false } = {}) {
+function clientList(t, d, { selected = "", stage = "received", query = "", prompt = "quiet", unassigned = false, safari = false } = {}) {
   const marina = {
     none: null,
     handed: t("studio.status.handoff_link", { when: d("today"), date: d("expiresShort") }),
@@ -56,6 +56,7 @@ function clientList(t, d, { selected = "", stage = "received", query = "", promp
     <div class="ts-tools"><button type="button" class="text-link">${esc(t("studio.link.title"))}</button>${!query && prompt === "quiet" ? `<button type="button" class="text-link ts-backupline">${esc(t("studio.clients.last_backup", { when: d("backupWhen") }))}</button>` : ""}</div>
     ${query || prompt === "quiet" ? ""
     : `<div class="ts-notice" role="status"><p>${esc(prompt === "old" ? t("studio.backup.prompt_old", { when: d("backupOld") }) : t("studio.backup.prompt_never"))}</p>${link(t("settings.storage.backup_now"))}</div>`}
+    ${safari ? `<div class="ts-notice" role="note"><p>${esc(t("studio.safari.line"))}</p>${link(t("studio.safari.how"))}</div>` : ""}
     ${query && !shown.length ? `<div class="ts-none"><p>${esc(t("studio.clients.none", { q: query }))}</p>${link(t("studio.clients.clear_search"))}</div>` : ""}
     <div class="ts-rows">${unassigned ? row(t("studio.clients.unassigned"), `${d("program")} · ${t("studio.status.received.other", { n: 10, when: d("today") })}`, { on: true }) : ""}${shown.map(([name, sub, meta]) => row(name, sub, { meta, on: name === selected })).join("")}</div>`;
 }
@@ -149,6 +150,9 @@ export const STATES = [
   { id: "clients-search-none", slice: 5, title: "Clients · a search with no results", build: (t, d) => ({
     kind: "site", tab: "clients", list: clientList(t, d, { stage: "received", query: d("queryNone") }), main: null, placeholder: pick(t("studio.clients.pick")),
   }) },
+  { id: "clients-safari", slice: 5, title: "Clients in a Safari tab · the standing line until the site is on the Home Screen", build: (t, d) => ({
+    kind: "site", tab: "clients", list: clientList(t, d, { stage: "received", safari: true }), main: null, placeholder: pick(t("studio.clients.pick")),
+  }) },
   { id: "clients-backup-old", slice: 5, title: "Clients · the calm reminder when the last backup is old", build: (t, d) => ({
     kind: "site", tab: "clients", list: clientList(t, d, { stage: "received", prompt: "old" }), main: null, placeholder: pick(t("studio.clients.pick")),
   }) },
@@ -222,15 +226,16 @@ export const STATES = [
       ${caption(t("studio.handoff.unavailable_saved", { name: first(d("client")) }))}${link(t("relay.retry"))}`,
     foot: steel(t("program.share_setup_file")),
   }) },
-  { id: "client-handed", slice: 5, title: "Client · program handed over, no sessions yet", build: (t, d) => {
+  ...[["client-handed", "Client · program handed over, no sessions yet", false], ["client-handed-backup", "Client · the backup prompt after each new client", true]].map(([id, title, ask]) => ({ id, slice: 5, title, build: (t, d) => {
     const name = first(d("client"));
     return { kind: "site", tab: "clients", list: clientList(t, d, { stage: "handed", selected: d("client") }),
       main: `${head(t("studio.back.clients"), d("client"), `${d("program")} · ${t("studio.program.meta", { d: 3, w: 7 })}`)}
+        ${ask ? `<div class="ts-notice" role="status"><p>${esc(t("studio.backup.prompt_added", { name }))}</p><div class="ts-notice__actions">${link(t("settings.storage.backup_now"))}${link(t("summary.backup.dismiss"))}</div></div>` : ""}
         <div class="ts-status" role="status">${icon("check")}<div><p>${esc(t("studio.status.handoff_link", { when: d("today"), date: d("expires") }))}</p>${caption(t("studio.client.cant_tell"))}${link(t("studio.client.show_link"))}</div></div>
         ${caption(t("studio.client.waiting", { name }), "ts-gap")}
         <div class="ts-rows ts-sec">${row(t("studio.client.program_row"), d("program"))}${row(t("studio.loads.title"), t("studio.client.loads_row.other", { n: 6, m: 14 }))}${row(t("studio.client.new_link"), "")}${row(t("studio.client.replace_row"), "")}${row(t("studio.client.rename"), "")}</div>
         <div class="ts-sec">${link(t("studio.client.remove"), "ts-danger")}</div>` };
-  } },
+  } })),
   { id: "client-replace", slice: 5, title: "Client · replacing the program discards the changes made for this client", build: (t, d, x) => {
     const name = first(d("client"));
     return { kind: "site", tab: "clients", list: clientList(t, d, { stage: "updated", selected: d("client") }),
@@ -265,7 +270,7 @@ export const STATES = [
   { id: "program-open", slice: 5, title: "Your programs · one opened in the app's own editor", build: (t, d) => ({
     kind: "editor", tab: "programs", list: programList(t, d, { selected: d("program") }), steps: ["day2"],
   }) },
-  ...[["backup", "Backup · export, import and the plain warning", false], ["backup-alt", "Backup, alternative · your name here instead of on Programs", true]].map(([id, title, alt]) => ({ id, slice: 5, title, build: (t, d) => ({
+  ...[["backup", "Backup · export, import and the plain warning", false], ["backup-alt", "Backup, rejected alternative (owner, 2026-11-28) · your name here instead of on Programs", true]].map(([id, title, alt]) => ({ id, slice: 5, title, build: (t, d) => ({
     kind: "site", tab: "backup", single: true,
     main: `<div class="pagehead ts-head"><div class="pagehead__titles"><h2 class="page-title">${esc(t("studio.nav.backup"))}</h2></div></div>
       <div class="ts-notice ts-notice--warn"><p class="ts-notice__title">${esc(t("studio.backup.warning_title"))}</p><p>${esc(t("studio.backup.warning"))}</p></div>

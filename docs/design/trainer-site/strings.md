@@ -2,7 +2,7 @@
 
 Generated from `strings.mjs` by `strings-table.mjs`; edit the source, not this file. Keys are working names: the slice that ships a string gives it its final key. **Every row in the slice tables is new and needs approval.** `{name}` is a person's name (the client's first name in titles and buttons), `{program}` a program's name, `{date}`, `{from}` and `{to}` localized dates, `{when}` a relative day ("today", "yesterday", "on Nov 23").
 
-Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the plural and the tab are "Alunos", and the singular is written "aluno ou aluna" where no name is known (decision 9 in the README). No string says a link was seen, opened or delivered.
+Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the plural and the tab are "Alunos", and the singular is written "aluno ou aluna" where no name is known (open decision 6 in the README). No string says a link was seen, opened or delivered.
 
 ## Shell · navigation on a phone and a laptop
 
@@ -64,6 +64,9 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.stale.title` | **new, needs approval** | This tab is out of date. | Esta aba está desatualizada. |
 | `studio.stale.body` | **new, needs approval** | Your client list changed in another tab, or a backup was imported. Nothing can be saved from this tab. | Sua lista de alunos mudou em outra aba, ou um backup foi importado. Nada pode ser salvo a partir desta aba. |
 | `studio.stale.reload` | **new, needs approval** | Reload | Recarregar |
+| `studio.safari.line` | **new, needs approval** | In Safari, this site's data can be deleted after seven days without a visit. Add Taurifer Studio to the Home Screen to keep it. | No Safari, os dados deste site podem ser apagados depois de sete dias sem visita. Adicione o Taurifer Studio à Tela de Início para manter. |
+| `studio.safari.how` | **new, needs approval** | How to add it | Como adicionar |
+| `studio.backup.prompt_added` | **new, needs approval** | {name} is saved on this device only. Back up now, so the list survives if this browser's data is cleared. | {name} está só neste dispositivo. Faça um backup agora, para a lista sobreviver se os dados deste navegador forem apagados. |
 | `studio.clients.none` | **new, needs approval** | No client matches "{q}". | Nenhum aluno corresponde a "{q}". |
 | `studio.clients.clear_search` | **new, needs approval** | Clear search | Limpar busca |
 
@@ -285,6 +288,7 @@ Not yet in the i18n files; read from `../trainer-loop-app/strings.mjs`.
 | `program.share_setup_file` | Share as file | Compartilhar como arquivo |
 | `settings.storage.last_backup_never` | No backup exported yet. | Nenhum backup exportado. |
 | `settings.storage.backup_now` | Back up now | Fazer backup agora |
+| `summary.backup.dismiss` | Not now | Agora não |
 | `settings.language` | Language | Idioma |
 | `settings.appearance` | Appearance | Aparência |
 | `settings.appearance.system` | System | Sistema |
