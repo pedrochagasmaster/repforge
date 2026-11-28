@@ -213,6 +213,9 @@
     // A relay link was created from the Share sheet (Plan 086, owner 2026-11-27). Only that it happened: never
     // the payload, link, record id, key, trainer name or message.
     relay_share_outcome: event({ action: values("link_ready") }, "Encrypted relay link created from the Share sheet", "repeatable"),
+    // A client answered a trainer's program update (Plan 086 slice 3, owner 2026-11-27): used it or kept the current
+    // program. Only the answer: never the program, the changes, the link, record id, key, trainer name or message.
+    relay_update_outcome: event({ action: values("used", "kept") }, "Program update from a trainer: used or kept", "repeatable"),
     guide_replay: event({ guideId: values("entry", "first-set", "focus-utilities", "progress", "block-transition", "backup", "install", "privacy") }, "Contextual guide replayed", "repeatable"),
     late_install_transfer: Object.freeze({
       phase: "install_transfer",

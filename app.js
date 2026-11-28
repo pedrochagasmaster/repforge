@@ -29587,6 +29587,7 @@ async function useRelayUpdate(){
   update.committing=false;
   if(persisted?.committed===true&&persisted?.settled===true){
     clearRelayHandoff(update.locator);removeRelayFragment();
+    captureEvent("relay_update_outcome",{action:"used"});
     await closeRelayUpdateSheet();
     // A workout in progress keeps its day. Otherwise a new block opens on its first day, and an update in place on
     // the day after the last one trained in this block that the update still has (as at boot).
@@ -29606,7 +29607,7 @@ function keepRelayUpdate(){
   const update=relayUpdate;
   if(update?.committing)return;
   // Keep my current program writes nothing. The link is answered, so its cookie and fragment go.
-  if(update?.phase==="ready"){clearRelayHandoff(update.locator);removeRelayFragment()}
+  if(update?.phase==="ready"){clearRelayHandoff(update.locator);removeRelayFragment();captureEvent("relay_update_outcome",{action:"kept"})}
   void closeRelayUpdateSheet()}
 function relayUpdateAction(){
   const update=relayUpdate;
