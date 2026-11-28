@@ -2993,7 +2993,7 @@
       "id": "relay-update",
       "flow": "today",
       "label": "Today — program update from a trainer",
-      "scenario": "A related update in week 4 of 7, same length: one swap, one change, one removal, the trainer's message, and the line that the client stays in week 4 of 7.",
+      "scenario": "A related update in week 4 of 6, same length: one swap, one change, one removal, the trainer's message, and the line that the client stays in week 4 of 6.",
       "variants": "demandingText"
     },
     {
@@ -3007,7 +3007,7 @@
       "id": "relay-update-length",
       "flow": "today",
       "label": "Today — program update that changes the block length",
-      "scenario": "An update in week 4 of 7 that makes the block 9 weeks: the client stays in week 4 and the sheet says the block is now 9 weeks.",
+      "scenario": "An update in week 4 that makes the block 9 weeks: the client stays in week 4 and the sheet says the block is now 9 weeks.",
       "variants": "localized"
     },
     {
@@ -3035,7 +3035,7 @@
       "id": "relay-update-draft",
       "flow": "today",
       "label": "Today — program update during a workout",
-      "scenario": "The same update with a workout in progress: the note says the workout and history stay, and the client stays in week 4 of 7.",
+      "scenario": "The same update with a workout in progress: the note says the workout and history stay, and the client stays in week 4 of 6.",
       "variants": "localized"
     },
     {
