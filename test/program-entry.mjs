@@ -1022,3 +1022,24 @@ test("saved Recommend steps resume in the new order without losing answers", () 
     assert.deepEqual(resumed.value.state.answers, original.answers, step);
   }
 });
+
+test("a saved Recommend draft without its required answers resumes on the first one missing", () => {
+  const basics = { sex: "female", weightKg: 70, weightUnit: "kg" };
+  const resume = (answers, step) => Entry.resumeSetupDraft(JSON.stringify({
+    ...Entry.setAnswers(Entry.selectRoute(fresh(), "recommend"), answers), step,
+  }), { currentVersions: VERSIONS, liveActiveProgramRevision: 12 }).value.state;
+  // The earlier order asked the Basics first: a draft left there has no goal yet.
+  for (const step of ["intro", "sex", "birth_date", "height", "weight"]) {
+    const state = resume({ basics }, step);
+    assert.equal(state.step, "desired_result", step);
+    assert.deepEqual(state.answers.basics, basics, step);
+  }
+  // Left on the old Basics screen after background: the goal and the days are still to come.
+  const partial = { basics, desiredResult: "strength", structuredExperience: "under_6m", recentConsistency: "most" };
+  assert.equal(resume(partial, "cardio_experience").step, "days_per_week");
+  // Left on the old background screen, before any goal: the goal comes first now.
+  assert.equal(resume({ basics }, "background").step, "desired_result");
+  // A screen with every earlier required answer keeps its place.
+  assert.equal(resume({ ...partial, daysPerWeek: 3 }, "environment").step, "environment");
+  assert.equal(resume({ basics }, "desired_result").step, "desired_result");
+});
