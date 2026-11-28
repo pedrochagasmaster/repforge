@@ -75,6 +75,7 @@ export async function verifyEffortChoice(browser) {
   for (const { key, selector } of [
     { key: "onboarding-build/editor-ready", selector: "#entryEditorActivate" },
     { key: "onboarding-shared/preview", selector: "#entryActivate" },
+    { key: "onboarding-import/preview", selector: "#entryActivate" },
     { key: "onboarding-recommend/result", selector: "#entryActivate" },
   ]) {
     const { context, page } = await openCatalogState(browser, key, 390, "en", "normal",

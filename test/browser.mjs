@@ -354,6 +354,13 @@ export async function openShelfField(page, locatorOrSelector) {
   await page.waitForSelector("#wheelSheet", { state: "hidden" });
 }
 
+/** Enter a chooser route through the same controls as a fresh or returning lifter. */
+export async function selectEntryRoute(page, route) {
+  const otherWays = page.locator("#entryOtherWays");
+  if (await otherWays.isVisible()) await otherWays.click();
+  await page.locator(`[data-entry-hub="${route}"]`).click();
+}
+
 /** Choose the current set's numeric effort through the same chips a lifter uses. */
 export async function chooseRepsLeft(page, value) {
   const shelf = "#workout .exercise.is-current:not(.is-peek) .focus-shelf";

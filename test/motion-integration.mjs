@@ -1622,22 +1622,19 @@ async function entrySelectionInk(browser, { reducedMotion = "no-preference", col
   await settle(page);
   const step = (name) => page.waitForFunction((n) => window.__repforgeEntryState?.()?.step === n, name, { timeout: 15000 });
   await page.evaluate(() => window.startOnboarding("settings"));
-  await page.click('[data-entry-hub="recommend"]');
-  await page.click("#onbNext");
-  await step("intro");
-  await page.click("#onbNext");
-  for (const skipStep of ["sex", "birth_date", "height", "weight"]) { await step(skipStep); await page.click("#onbSkip"); }
-  await step("background");
-  await page.click('[data-entry-pick="structuredExperience"][data-entry-val="6_to_24m"]');
-  await page.click("#onbNext");
-  await step("cardio_experience");
-  await page.click("#onbSkip");
-  await step("environment");
+  await answerRecommend(page, { skipBasics: true, until: "environment", lifting: "6_to_24m" });
+  const returnToEnvironment = async () => {
+    await step("equipment");
+    await page.click("#onbBack");
+    await step("environment");
+    await page.waitForFunction(() => !document.querySelector("#onbBody .is-push-over, #onbBody .is-push-under"));
+  };
 
   phase(`O2: a chosen row is marked by its accent mark alone and nothing about the row moves${tag}`);
   // "schedule" (days + minutes on one screen) is gone; "environment" is now
   // the nearest single-choice radiogroup step to carry this proof.
   await page.click('[data-entry-pick="environment"][data-entry-val="commercial_gym"]');
+  await returnToEnvironment();
   const list = await page.evaluate(() => window.__entrySel());
   assert(list.cards.length === 1, "the chosen row is a selected row", String(list.cards.length));
   assert(list.cards.every((c) => c.shadow === "none"), "the selected row draws no ring", JSON.stringify(list.cards.map((c) => c.shadow)));
@@ -1646,6 +1643,7 @@ async function entrySelectionInk(browser, { reducedMotion = "no-preference", col
   assert(list.cards.every((c) => c.transform === "none"), "a selected card does not lift", JSON.stringify(list.cards.map((c) => c.transform)));
   const sizes = await page.evaluate(() => window.__entryRects());
   await page.click('[data-entry-pick="environment"][data-entry-val="warehouse_gym"]');
+  await returnToEnvironment();
   const resized = await page.evaluate(() => window.__entryRects());
   assert(sizes.length > 0 && sizes.length === resized.length && sizes.every((r, i) => r[0] === resized[i][0] && r[1] === resized[i][1]),
     "choosing a different row leaves every card the same size", JSON.stringify({ sizes, resized }));
@@ -1655,7 +1653,6 @@ async function entrySelectionInk(browser, { reducedMotion = "no-preference", col
   // Home leaves most equipment groups unticked, so the checkbox run below
   // has rows to choose.
   await page.click('[data-entry-pick="environment"][data-entry-val="limited_home"]');
-  await page.click("#onbNext");
   await step("equipment");
 
   phase(`O2: a chosen checkbox is an accent disc with a check, and the row stays plain${tag}`);

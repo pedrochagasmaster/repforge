@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { selectEntryRoute } from "./browser.mjs";
 /**
  * Route-owned recovery for setup drafts saved under older rules.
  *
@@ -72,8 +73,7 @@ async function walkGenerate(page) {
 }
 
 async function walkBuild(page) {
-  await page.click('[data-entry-hub="build"]');
-  await page.click("#onbNext");
+  await selectEntryRoute(page, "build");
   await page.locator("#entryProgramName").fill("Saved build");
   await page.click('[data-entry-pick="daysPerWeek"][data-entry-val="2"]');
   await page.waitForFunction(() => !document.querySelector("#onbNext")?.disabled, undefined, { timeout: 5000 });

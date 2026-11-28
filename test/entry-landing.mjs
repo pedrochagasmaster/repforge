@@ -557,7 +557,7 @@ try {
     await waitForFirstRun(page);
 
     await page.click("#firstRunCreate");
-    await page.waitForSelector('[data-entry-hub="recommend"]', { timeout: 10000 });
+    await page.waitForSelector("#entryOtherWays", { timeout: 10000 });
 
     // Advance Recommend through steps, far enough that the goal is answered.
     await answerRecommend(page, { lifting: "6_to_24m", goal: "muscle_growth", skipBasics: true, until: "days_per_week" });
@@ -1287,6 +1287,18 @@ try {
       `[${lang}] Resume setup goes straight on from the saved step (${saved.route} / ${saved.step})`, JSON.stringify({ step, resumeCard: after.resumeCard }));
     const kept = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "null")?.state?.answers, SETUP_DRAFT);
     assert(JSON.stringify(kept) === JSON.stringify(saved.answers), `[${lang}] the saved answers are kept`, null);
+    // The shipped release stored the same envelope with intro as Recommend's first step.
+    await page.evaluate(key => {
+      const envelope = JSON.parse(localStorage.getItem(key));
+      envelope.state.step = "intro";
+      localStorage.setItem(key, JSON.stringify(envelope));
+    }, SETUP_DRAFT);
+    await reloadToLanding(page);
+    await page.click("#firstRunResumeSetup");
+    await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "desired_result");
+    const migrated = await page.evaluate(() => window.__repforgeEntryState());
+    assert(JSON.stringify(migrated.answers) === JSON.stringify(saved.answers),
+      `[${lang}] the current release's intro resumes at the goal without losing its answers`, null);
     await context.close();
   }
   {
@@ -1453,7 +1465,7 @@ try {
     // Plan 072 §7 and ADR 0020 (owner-approved, 2026-10-11) supersede the #295 adaptive-landing presentation
     // for the received-link gate: it is headed Começar este treino, names the program on its card, and stands
     // alone, with no landing tour below it. The generic landing keeps its full page (Phase 9 above).
-    assert(shared.headline === CATALOG[shared.lang]["setup.shared.title"],
+    assert(shared.headline === CATALOG[shared.lang]["setup.shared.view"],
       "the shared landing keeps its own headline and offers no resume action", JSON.stringify(shared));
     assert(gate.startVisible && gate.startCap?.includes(SENTINELS.name) && !gate.createVisible && !gate.importVisible,
       "the shared landing offers See the program for the named program and neither Build nor Track", JSON.stringify(gate));

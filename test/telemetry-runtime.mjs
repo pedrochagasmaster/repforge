@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { selectEntryRoute } from "./browser.mjs";
 import { openProgressPage } from "./browser.mjs";
 /**
  * What the running app actually emits.
@@ -344,8 +345,7 @@ try {
       "an automatic open reports nothing",
       namesOf(events).join(","),
     );
-    await page.click('[data-entry-hub="recommend"]');
-    await page.click("#onbNext");
+    await selectEntryRoute(page, "recommend");
     events = await captured(page);
     assert(countOf(events, "program_path_selected") === 1, "choosing a route selects it once");
     assert(countOf(events, "generator_started") === 1, "recommend starts the generator once");
@@ -428,14 +428,14 @@ try {
     await context.close();
   }
 
-  phase("Opening Create program shows the hub without selecting a route");
+  phase("Landing Create opens the Generate questionnaire");
   {
     const { context, page } = await openApp(browser);
     await page.click("#firstRunCreate");
     const events = await captured(page);
-    assert(countOf(events, "program_path_selected") === 0, "Create program alone selects no route");
-    assert(countOf(events, "generator_started") === 0, "Create program alone starts no generator");
-    assert(await page.locator('[data-entry-hub="recommend"]').count(), "the entry hub is visible");
+    assert(countOf(events, "program_path_selected") === 1, "Create selects Generate once");
+    assert(countOf(events, "generator_started") === 1, "entering Generate records its existing start event once");
+    assert(await page.locator("#entryOtherWays").count(), "the first Generate question is visible");
     await context.close();
   }
 
@@ -488,8 +488,7 @@ try {
     assert(reached, "the flow reaches the step that offers Start over");
     await page.click("#entryRestart");
     await page.click("#entryRestartConfirm");
-    await page.click('[data-entry-hub="recommend"]');
-    await page.click("#onbNext");
+    await selectEntryRoute(page, "recommend");
     const events = await captured(page);
     assert(
       countOf(events, "program_path_selected") === 1 && countOf(events, "generator_started") === 1,
@@ -641,8 +640,7 @@ try {
   {
     const { context, page } = await openApp(browser);
     await page.click("#firstRunCreate");
-    await page.click('[data-entry-hub="import"]');
-    await page.click("#onbNext");
+    await selectEntryRoute(page, "import");
     await page.setInputFiles("#importProgram", {
       name: "reviewed-program.json",
       mimeType: "application/json",

@@ -177,7 +177,7 @@ try {
   // pain note left the catalog with Recommend's avoidance step in Plan 072; other onboarding accent uses are out of
   // this finding's scope and come back in `outside`.)
   console.log("\nThe onboarding accent budget (owner decision #295 comment 5965828337)");
-  const v12 = ["onboarding-start/hub", "onboarding-start/hub-chosen", "onboarding-start/hub-existing", "onboarding-start/hub-guide"];
+  const v12 = ["onboarding-start/hub", "onboarding-start/hub-existing", "onboarding-start/hub-guide"];
   for (const theme of ["light", "dark"]) {
     const onboarding = await runOnboardingOrange({ states: v12, locales: ["pt", "en"], theme, browser, manifest });
     check(onboarding.rendered.length === v12.length * 2, `every hub state rendered in PT and EN (${theme})`, JSON.stringify(onboarding.rendered));

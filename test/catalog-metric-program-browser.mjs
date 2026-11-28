@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { selectEntryRoute } from "./browser.mjs";
 /**
  * Plan 067's first complete production slice: Build from the raw UUID catalog,
  * record source-ordered metric values, reload, inspect History, and round-trip
@@ -216,8 +217,7 @@ async function releaseStorageLockGate(page) {
 async function buildProgram(page) {
   await page.click("#firstRunCreate");
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
-  await page.click('[data-entry-hub="build"]');
-  await page.click("#onbNext");
+  await selectEntryRoute(page, "build");
   await page.fill("#entryProgramName", "Catalog metrics proof");
   await page.click('[data-entry-pick="daysPerWeek"][data-entry-val="2"]');
   await page.click("#onbNext");

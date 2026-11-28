@@ -725,10 +725,10 @@ async function onboardingBuilding(browser) {
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
   await answerRecommend(page, { skipBasics: true, until: "abilities" });
   await holdGeneration(page);
-  await page.click("#onbNext");
+  await page.click("#onbBuild");
   await page.waitForSelector("#entryBuilding", { timeout: 10000 });
   check((await entry(page)).step === "building" && await page.locator("#entryBuilding .entry-building__steps li").count() === 4,
-    "Continue on the last question opens the building moment with its four lines");
+    "Build from an optional question opens the building moment with its four lines");
   await page.waitForSelector("#entryBuilding.is-done", { timeout: 10000 });
   const waiting = await page.evaluate(() => {
     const wait = document.querySelector("#entryBuildingWait");
@@ -753,9 +753,12 @@ async function onboardingBuilding(browser) {
   check(true, "the result opens once the held program lands");
 
   // Skip ends the checklist at once but still waits for the program.
-  await page.click("#onbBack");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "abilities");
-  await page.click("#onbNext");
+  while ((await entry(page)).step !== "abilities") {
+    const previous = (await entry(page)).step;
+    await page.click("#onbBack");
+    await page.waitForFunction(step => window.__repforgeEntryState?.()?.step !== step, previous);
+  }
+  await page.click("#onbBuild");
   await page.waitForSelector("#entryBuildingSkip", { timeout: 10000 });
   await page.click("#entryBuildingSkip");
   const skippedWait = await page.evaluate(() => {
@@ -770,16 +773,22 @@ async function onboardingBuilding(browser) {
   check(true, "after skipping, the result opens when the program lands");
 
   // Back from building supersedes the job: its program, when it lands, is dropped.
-  await page.click("#onbBack");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "abilities");
-  await page.click("#onbNext");
+  while ((await entry(page)).step !== "abilities") {
+    const previous = (await entry(page)).step;
+    await page.click("#onbBack");
+    await page.waitForFunction(step => window.__repforgeEntryState?.()?.step !== step, previous);
+  }
+  await page.click("#onbBuild");
   await page.waitForSelector("#entryBuilding", { timeout: 10000 });
   await page.waitForFunction(() => window.__heldGenerations?.length > 0);
-  await page.click("#onbBack");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "abilities");
+  while ((await entry(page)).step !== "abilities") {
+    const previous = (await entry(page)).step;
+    await page.click("#onbBack");
+    await page.waitForFunction(step => window.__repforgeEntryState?.()?.step !== step, previous);
+  }
   const workerBefore = await page.evaluate(() => window.__repforgeProgramEngine?.stats().worker || 0);
   await page.locator('[data-entry-pick="competencyAnswer"][data-entry-val="benchPress10|yes"]').click();
-  await page.click("#onbNext");
+  await page.click("#onbBuild");
   await page.waitForSelector("#entryBuilding", { timeout: 10000 });
   await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "building"
     && window.__repforgeEntryState?.()?.answers?.competencyAnswers?.benchPress10 === true);
@@ -810,7 +819,7 @@ async function onboardingBuildingReduced(browser) {
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
   await answerRecommend(page, { skipBasics: true, until: "abilities" });
   await holdGeneration(page);
-  await page.click("#onbNext");
+  await page.click("#onbBuild");
   await page.waitForSelector("#entryBuilding", { timeout: 10000 });
   const drawn = await page.evaluate(() => [...document.querySelectorAll("#entryBuilding .entry-building__steps li")].every((li) => li.classList.contains("is-done")));
   await page.waitForFunction(() => window.__heldGenerations?.length > 0);
@@ -1334,10 +1343,11 @@ async function recommendSplitStep(browser) {
     const run = await open("split", { days: 3 });
     const { page } = run;
     await pick(page, "splitPreference", "push_pull_legs");
-    await page.click("#onbBack");
-    await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "session_length");
-    await page.click("#onbBack");
-    await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "days_per_week");
+    while ((await entry(page)).step !== "days_per_week") {
+      const previous = (await entry(page)).step;
+      await page.click("#onbBack");
+      await page.waitForFunction(step => window.__repforgeEntryState?.()?.step !== step, previous);
+    }
     await pick(page, "daysPerWeek", 4);
     const answers = (await entry(page)).answers;
     const fourDefault = Services.splitChoices(answers).choices.find((choice) => choice.default)?.id;
@@ -1364,8 +1374,8 @@ async function recommendSplitStep(browser) {
     await page.click("#onbBack");
     await page.waitForFunction(() => window.__repforgeEntryState?.()?.step !== "muscle_priorities");
     const back = await entry(page);
-    check(forward.step === "muscle_priorities" && back.step === "session_length",
-      "split step: with a single split it is passed going forward and going back", { forward: forward.step, back: back.step });
+    check(forward.step === "muscle_priorities" && back.step === "split",
+      "split step: a single compatible split retains the optional Build boundary", { forward: forward.step, back: back.step });
     errors.push(...run.errors);
     await run.context.close();
   }

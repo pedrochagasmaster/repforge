@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Plan 072: production-backed Basics picker contract. */
-import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { launchChromium, waitForAppBoot, answerRecommend } from "./browser.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const failures = [];
@@ -24,24 +24,20 @@ async function fresh(browser) {
   await waitForAppBoot(page, { base: BASE });
   await page.click("#firstRunCreate");
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
-  await page.locator('[data-entry-hub="recommend"]').click();
-  await page.click("#onbNext");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "intro", undefined, { timeout: 10000 });
-  await page.click("#onbNext");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "sex", undefined, { timeout: 10000 });
-  await page.click("#onbSkip");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "birth_date", undefined, { timeout: 10000 });
+  await answerRecommend(page, { skipBasics: true, until: "birth_date" });
   return { context, page, errors };
 }
 
-async function go(page, nextStep) {
+async function go(page, target) {
+  const previous = (await entry(page)).step;
   await page.click("#onbNext");
-  await page.waitForFunction((step) => window.__repforgeEntryState?.()?.step === step, nextStep, { timeout: 10000 });
-}
-
-async function skip(page, nextStep) {
-  await page.click("#onbSkip");
-  await page.waitForFunction((step) => window.__repforgeEntryState?.()?.step === step, nextStep, { timeout: 10000 });
+  await page.waitForFunction(step => window.__repforgeEntryState?.()?.step !== step, previous);
+  // Weight now precedes sex and the date/height wheels. Revisit it through Back.
+  while ((await entry(page)).step !== target) {
+    const before = (await entry(page)).step;
+    await page.click("#onbBack");
+    await page.waitForFunction(step => window.__repforgeEntryState?.()?.step !== step, before);
+  }
 }
 
 async function reloadResume(page, step) {
@@ -76,7 +72,7 @@ async function confirmTyped(dialog) {
 }
 
 async function untouchedContinue(browser) {
-  console.log("\nPlan 072 §3.2: Continue stores displayed picker defaults; Skip leaves them unset");
+  console.log("\nPlan 072 §3.2: Continue stores displayed picker defaults through the reordered questions");
   const run = await fresh(browser);
   const { page } = run;
   const shown = await page.evaluate(() => ({
@@ -100,9 +96,9 @@ async function untouchedContinue(browser) {
     await page.locator("#entryWheelDay").getAttribute("aria-valuetext") === "14",
   "Back restores the date Continue saved");
 
-  await skip(page, "height");
-  check(!Object.hasOwn((await entry(page)).answers.basics || {}, "birthDate"),
-    "Skip leaves the birth date unset");
+  await go(page, "height");
+  check((await entry(page)).answers.basics?.birthDate === "1993-05-14",
+    "revisiting and continuing keeps the saved date");
   await go(page, "weight");
   basics = (await entry(page)).answers.basics;
   check(basics?.heightCm === 174 && basics?.heightUnit === "cm",
@@ -214,8 +210,8 @@ async function typedFallback(browser) {
   await run.context.close();
 
   const pounds = await fresh(browser);
-  await skip(pounds.page, "height");
-  await skip(pounds.page, "weight");
+  await go(pounds.page, "height");
+  await go(pounds.page, "weight");
   await pounds.page.getByRole("radio", { name: /pounds|libras/i }).tap();
   const lbButton = pounds.page.getByRole("button", { name: /weight in lb|peso em lb/i });
   typed = await typeDialog(pounds.page, async () => {

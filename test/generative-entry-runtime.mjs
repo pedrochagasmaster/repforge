@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { selectEntryRoute } from "./browser.mjs";
 /**
  * Production-backed entry property. Unlike the pure model suite this drives
  * the shipped app and crosses the real draft/activation transaction. Each
@@ -46,7 +47,7 @@ async function recommend(page, days) {
 
 async function importRoute(page, label) {
   await page.evaluate(() => window.startOnboarding("settings"));
-  await page.click('[data-entry-hub="import"]'); await page.click("#onbNext");
+  await selectEntryRoute(page, "import");
   await page.setInputFiles("#importProgram", { name: "runtime.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ meta: { name: label }, exercises: [{ id: "r", day: "Day 1", name: "Barbell bench press", sets: 2, repLow: 6, repHigh: 10, muscles: ["Chest"] }] })) });
   await page.waitForSelector("#importReview.active", { timeout: 10000 }); await page.click("#importCommit");
   await page.waitForSelector("#entryActivate", { timeout: 10000 });
@@ -63,7 +64,7 @@ async function addEditorExercise(page, index) {
 
 async function buildRoute(page, days) {
   await page.evaluate(() => window.startOnboarding("settings"));
-  await page.click('[data-entry-hub="build"]'); await page.click("#onbNext");
+  await selectEntryRoute(page, "build");
   await page.fill("#entryProgramName", "Built runtime"); await page.click(`[data-entry-pick="daysPerWeek"][data-entry-val="${days}"]`); await page.click("#onbNext");
   await page.waitForSelector('#onbProgramEditor [data-role="day"]', { timeout: 10000 });
   await addEditorExercise(page, 0);
