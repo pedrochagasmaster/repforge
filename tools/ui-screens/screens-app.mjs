@@ -301,7 +301,7 @@ const D_FIXTURE_STATES = new Set([
   "workout/max-set-prompt", "workout/max-set-recheck", "workout/max-set-guess", "workout/max-set-active", "workout/max-set-result", // Plan 077 PR 3
   "workout/effort-stage-a", "workout/effort-stage-b", "workout/effort-menu", "workout/stage-tip", // Plan 077 PR 2
   "workout/reorder", "workout/skipped-actions", "workout/substituted-actions", // R3d
-  "workout/actions", "workout/exercise-actions", // R3x: the redrawn sheet, on the lifter the drawing shows
+  "workout/exercise-actions", // R3x: the redrawn sheet, on the lifter the drawing shows
   "workout/swap-alternates", // #317: the swap picker leads with the squat slot's alternates
   "workout/abandon", "workout/swap-reason", // Plan 071 §10: end-without-saving and the swap reason chips
   "history/list", "history/list-scrolled", "history/session", "history/session-share", "history/edit-dirty", "history/edit-invalid", // R3j, R3j2
@@ -325,7 +325,7 @@ const DIRECTION_D_BEFORE_SESSION = new Set([
   "today/skipped", "today/context-menu", "today/ready", "today/dock-viewer", "today/ready-scrolled", "today/day-picker", "today/rest-bar", "today/draft-resume",
   "today/in-progress", "progress/minibar", "history/minibar-rest", "program/minibar-rest-done",
   // Plan 086 slice 3: a trainer's program update over the same Today.
-  "today/relay-update", "today/relay-update-new", "today/relay-update-draft", "today/relay-update-unavailable", "today/relay-update-expired", "today/relay-update-newer",
+  "today/relay-update", "today/relay-update-new", "today/relay-update-length", "today/relay-update-deload", "today/relay-update-no-deload", "today/relay-update-shorter", "today/relay-update-draft", "today/relay-update-unavailable", "today/relay-update-expired", "today/relay-update-newer",
   "workout/why-this-weight", "workout/why-in-session",
   "workout/fatigue", // owner, 2026-11-06: the fatigue banner on the day two lifts did worse than the session before
   "workout/rest-running", "workout/rest-done", "workout/rest-sheet", "workout/rest-sheet-idle",
@@ -1340,7 +1340,7 @@ async function relayUpdateTo(page, step) {
   const relay = fakeRelay();
   await page.route("https://relay.taurifer.com/**", relay.handler);
   const portuguese = await page.evaluate(() => { window.__repforgeLocalRelay = true; return document.documentElement.lang === "pt-BR"; });
-  const revised = await page.evaluate(() => {
+  const revised = await page.evaluate((step) => {
     const state = JSON.parse(localStorage.getItem("repforge_v1"));
     const payload = window.__repforgeSharedSetup.buildPayload();
     const next = JSON.parse(JSON.stringify(payload.program.definition));
@@ -1351,8 +1351,28 @@ async function relayUpdateTo(page, step) {
     first.slots[0] = { ...copy, id: first.slots[0].id, order: first.slots[0].order };
     second.slots = second.slots.filter((slot) => slot !== moved).map((slot, index) => ({ ...slot, order: index + 1 }));
     for (const cycle of second.slots[0].prescriptionsByCycle) for (const set of cycle.sets) set.targets.reps = { min: 10, max: 12 };
+    // The catalog client is in week 4 of 7 with no deload. These steps change the block itself: its length or its deload.
+    const resize = (cycles) => {
+      for (const day of next.days) for (const slot of day.slots || []) {
+        const list = slot.prescriptionsByCycle.slice(0, cycles);
+        while (list.length < cycles) {
+          const index = list.length + 1, copied = JSON.parse(JSON.stringify(list.at(-1)));
+          copied.cycleIndex = index;
+          for (const set of copied.sets) { set.id = `${set.id}-w${index}`; set.cycleIndex = index; }
+          list.push(copied);
+        }
+        slot.prescriptionsByCycle = list;
+      }
+      next.cycles = cycles;
+      if (next.request) next.request.cycles = cycles;
+    };
+    if (step === "length") resize(9);
+    if (step === "shorter") resize(3);
+    if (step === "deload") next.deloadCycles = [6];
+    if (step === "no-deload") next.deloadCycles = [2];
+    if (next.request) next.request.deloadCycles = next.deloadCycles;
     return { definition: next, customExercises: payload.program.customExercises || [], name: state.programMeta.name, now: Date.now() };
-  });
+  }, step);
   if (step === "new") {
     // A program that shares no slot with the current one: a three-day full body the trainer generated.
     Object.assign(revised, await page.evaluate(() => {
@@ -1375,7 +1395,7 @@ async function relayUpdateTo(page, step) {
   if (step === "unavailable") relay.mode = "down";
   if (step === "expired") relay.records.clear();
   await page.evaluate((value) => { location.hash = value; }, hash);
-  const expected = ["update", "draft", "new"].includes(step) ? "ready" : `error-${step}`;
+  const expected = ["update", "draft", "new", "length", "deload", "no-deload", "shorter"].includes(step) ? "ready" : `error-${step}`;
   await page.waitForFunction((value) => document.getElementById("relayUpdateSheet")?.dataset.relayUpdate === value, expected, { timeout: 20000 });
   await page.waitForFunction(() => {
     const toast = document.querySelector("#toast");
@@ -2330,7 +2350,7 @@ async function rampFixture(page,{bodyweight=true,ratio=false,substitute=false}={
     await seed(page,state);
     await page.evaluate(id=>window.__repforgeGoToLogExercise(id),squat.id);
     if(substitute){
-      await page.locator("#woOverflowBtn").click();await page.locator('[data-workout-action="exercise"]').click();
+      await page.locator("#workout [data-ex-actions]").click();
       await page.locator("#exActionSubstBtn").click();await page.locator("#exPickSearch").fill("Pendulum squat");
       await page.locator(`#exPickList [data-pick="${source.id}"]`).click();
       await page.locator('[data-pick-reason="equipment"]').click();
@@ -2442,7 +2462,7 @@ export const APP_SCENARIOS = {
     await rampFixture(page,{ratio:true});
     await page.locator("#workout .exercise.is-current [data-ramp-start]").click();await rampAnswer(page,"easy",1);
     const id=await page.evaluate(()=>window.RepForgeExerciseCatalog.snapshot().exercises.find(ex=>ex.name==="Barbell bench press").id);
-    await page.locator("#woOverflowBtn").click();await page.locator('[data-workout-action="exercise"]').click();
+    await page.locator("#workout [data-ex-actions]").click();
     await page.locator("#exActionSubstBtn").click();await page.locator("#exPickSearch").fill("Barbell bench press");
     await page.locator(`#exPickList [data-pick="${id}"]`).click();await page.locator('[data-pick-reason="equipment"]').click();
     await page.locator('#workout .exercise.is-current [data-ramp-start][data-ramp-load="22.5"][data-ramp-basis="prior"]').waitFor();
@@ -2760,11 +2780,11 @@ export const APP_SCENARIOS = {
     await page.locator('#sessionAbandonReasons [data-abandon-reason="time"]').click();
     await pinSheetScrollToEnd(page, ".session-sheet__body");
   },
-  "workout/exercise-actions": async page => { await focusMode(page); await page.locator("#woOverflowBtn").click(); await page.locator('[data-workout-action="exercise"]').click(); await resetSheetScroll(page, "#exActionsSheet .exactions-sheet__body"); },
+  "workout/exercise-actions": async page => { await focusMode(page); await page.locator("#workout [data-ex-actions]").click(); await resetSheetScroll(page, "#exActionsSheet .exactions-sheet__body"); },
   "workout/skipped-actions": async page => {
     await focusMode(page);
     const id=await page.locator("#workout .exercise.is-current").getAttribute("data-ex");
-    await page.locator("#woOverflowBtn").click(); await page.locator('[data-workout-action="exercise"]').click();
+    await page.locator("#workout [data-ex-actions]").click();
     await page.locator("#exActionSkipBtn").click();
     await page.locator('[data-skip-reason="other"]').click();
     await page.locator("#skipReasonSheet").waitFor({state:"hidden"});
@@ -2776,13 +2796,13 @@ export const APP_SCENARIOS = {
   },
   "workout/substituted-actions": async page => {
     await focusMode(page);
-    await page.locator("#woOverflowBtn").click(); await page.locator('[data-workout-action="exercise"]').click();
+    await page.locator("#workout [data-ex-actions]").click();
     await page.locator("#exActionSubstBtn").click();
     await page.locator("#exPickList .pickrow").first().click();
     await page.locator("#exPickSheet.is-reason-step").waitFor();
     await page.locator("#exPickReasonSkip").click();
     await page.locator("#exPickSheet").waitFor({state:"hidden"});
-    await page.locator("#woOverflowBtn").click(); await page.locator('[data-workout-action="exercise"]').click();
+    await page.locator("#workout [data-ex-actions]").click();
     // The reopened sheet keeps its body's last scroll until it has opened; a reset before then was undone, and the frame
     // showed the body scrolled past its first heading (full lane, 2026-10-24). Reset once it has settled.
     await page.locator("#exActionsSheet.is-open").waitFor();
@@ -2792,14 +2812,14 @@ export const APP_SCENARIOS = {
   },
   "workout/swap-alternates": async page => {
     await focusMode(page);
-    await page.locator("#woOverflowBtn").click(); await page.locator('[data-workout-action="exercise"]').click();
+    await page.locator("#workout [data-ex-actions]").click();
     await page.locator("#exActionSubstBtn").click();
     await page.locator("#exPickSheet.is-open .pick__section").first().waitFor();
     await sleep(page, 400);
   },
   "workout/swap-reason": async page => {
     await focusMode(page);
-    await page.locator("#woOverflowBtn").click(); await page.locator('[data-workout-action="exercise"]').click();
+    await page.locator("#workout [data-ex-actions]").click();
     await page.locator("#exActionSubstBtn").click();
     await page.locator("#exPickSheet.is-open .pick__section").first().waitFor();
     // The reason is asked after the pick (refinement audit A4): pick the first alternate, then the sheet asks why.
@@ -2807,7 +2827,38 @@ export const APP_SCENARIOS = {
     await page.locator("#exPickSheet.is-reason-step .pick__followup").waitFor();
     await sleep(page, 400);
   },
-  "workout/warmup-actions": async page => { await focusMode(page); await page.locator("#woOverflowBtn").click(); await page.locator('[data-workout-action="exercise"]').click(); await page.locator("#exActionsWarmupList [data-warm-toggle-set]").first().click(); await page.evaluate(() => window.__repforgeWorkoutDraft.flush()); await resetSheetScroll(page, "#exActionsSheet .exactions-sheet__body"); },
+  "workout/prelude-add-limit": async page => {
+    await APP_SCENARIOS["workout/prelude"](page);
+    await page.locator("[data-wu-skip]").click();
+    for(let n=0;n<6;n++){
+      await page.locator("[data-ex-actions]").click();
+      await page.locator("#exActionAddWarmup").click();
+      await page.locator("#exActionsSheet").waitFor({state:"hidden"});
+      await page.waitForFunction(()=>Object.values(window.__repforgeWorkoutDraft.current().exercises).some(ex=>ex.warmupPrelude?.steps.some(step=>step.completion==="pending")));
+      await page.evaluate(async()=>{
+        const hook=window.__repforgeWorkoutDraft,draft=hook.current();
+        const id=draft.exerciseOrder.find(id=>draft.exercises[id].warmupPrelude?.steps.some(step=>step.completion==="pending"));
+        const step=draft.exercises[id].warmupPrelude.steps.find(step=>step.completion==="pending");
+        const result=await hook.dispatch("completeWarmupStep",{exerciseInstanceId:id,stepId:step.stepId,completedAt:new Date().toISOString()});
+        if(result.status!=="applied")throw Error("warm-up completion failed");
+        renderWorkout();
+      });
+    }
+    await page.locator("[data-ex-actions]").click();
+    await page.locator("#toast").waitFor({state:"hidden"});
+    await resetSheetScroll(page,"#exActionsSheet .exactions-sheet__body");
+  },
+  // The Voice input row shows only with the setting on, in a browser that has speech recognition.
+  "workout/session-voice": async page => {
+    await focusMode(page);
+    await page.evaluate(() => { state.settings.voiceInputEnabled = true; updateVoiceBtn(); });
+    await page.click("#sessionSheetBtn");
+    await page.locator("#voiceBtn").waitFor();
+    // The row sits under Details, below the first screenful: the frame shows the end of the list.
+    await page.evaluate(() => { const body = document.querySelector(".session-sheet__body"); body.scrollTop = body.scrollHeight; });
+  },
+  "workout/prelude-add-disabled": async page => { await APP_SCENARIOS["workout/prelude"](page); await page.locator("#workout [data-ex-actions]").click(); await resetSheetScroll(page, "#exActionsSheet .exactions-sheet__body"); },
+  "workout/warmup-actions": async page => { await focusMode(page); await page.locator("#workout [data-ex-actions]").click(); await page.locator("#exActionsWarmupList [data-warm-toggle-set]").first().click(); await page.evaluate(() => window.__repforgeWorkoutDraft.flush()); await resetSheetScroll(page, "#exActionsSheet .exactions-sheet__body"); },
   // The session map reorders as the editor does: the row's menu (long-press, or its button for the keyboard) moves it.
   "workout/reorder": async page => {
     await focusMode(page);
@@ -2991,8 +3042,7 @@ export const APP_SCENARIOS = {
   // With no rest running there is no tab; the ⋯ sheet's Rest timer row opens the sheet idle, on Start.
   "workout/rest-sheet-idle": async (page) => {
     await focusMode(page);
-    await page.locator("#woOverflowBtn").click();
-    await page.locator('[data-workout-action="rest"]').click();
+    await page.locator("#workoutRestBtn").click();
     await page.waitForSelector("#restSheet.is-open", { timeout: 20000 });
     await sleep(page, 500);
   },
@@ -3022,7 +3072,7 @@ export const APP_SCENARIOS = {
   "workout/exercise-note": async (page) => {
     await focusMode(page);
     // The header's ⋯ has Exercise note directly (owner, 2026-11-05).
-    await page.locator("#woOverflowBtn").click({ timeout: 20000 }); await page.locator('[data-workout-action="note"]').click();
+    await page.locator("#workout .is-current [data-fnote]").click();
     await page.waitForSelector("#exNoteSheet.is-open", { timeout: 20000 });
     await sleep(page, 400);
   },
@@ -3030,7 +3080,7 @@ export const APP_SCENARIOS = {
   // line under the prescription, cut with an ellipsis, in place of the note icon.
   "workout/exercise-note-line": async (page) => {
     await focusMode(page);
-    await page.locator("#woOverflowBtn").click({ timeout: 20000 }); await page.locator('[data-workout-action="note"]').click();
+    await page.locator("#workout .is-current [data-fnote]").click();
     await page.waitForSelector("#exNoteSheet.is-open", { timeout: 20000 });
     const lang = await page.evaluate(() => document.documentElement.lang);
     await page.fill("#exNoteText", lifterExerciseNote(/^pt/i.test(lang) ? "pt" : "en"));
@@ -3374,21 +3424,18 @@ export const APP_SCENARIOS = {
   },
   "today/week-card": async page => {await page.locator("#todayWeekCard:not(.hidden)").waitFor();},
   "workout/pain-swap": async page => {
-    await focusMode(page);await page.locator("#woOverflowBtn").click();
-    await page.locator('[data-workout-action="exercise"]').click();
+    await focusMode(page);await page.locator("#workout [data-ex-actions]").click();
     await page.locator("#exActionDiscomfortBtn").click();
     await page.locator("#exPickSheet.is-open .pick__section").first().waitFor();
   },
   "workout/discomfort-mark": async page => {
-    await focusMode(page);await page.locator("#woOverflowBtn").click();
-    await page.locator('[data-workout-action="exercise"]').click();
+    await focusMode(page);await page.locator("#workout [data-ex-actions]").click();
     await page.locator("#exActionDiscomfortBtn").click();
     await page.locator("#exActionDiscomfortStatus:not(.hidden)").waitFor();
     await page.locator("#exActionDiscomfortStatus").scrollIntoViewIfNeeded();
   },
   "workout/skip-reason": async page => {
-    await focusMode(page);await page.locator("#woOverflowBtn").click();
-    await page.locator('[data-workout-action="exercise"]').click();
+    await focusMode(page);await page.locator("#workout [data-ex-actions]").click();
     await page.locator("#exActionSkipBtn").click();
     await page.locator("#skipReasonSheet:not([hidden])").waitFor();
   },
@@ -3821,6 +3868,10 @@ export const APP_SCENARIOS = {
   "program/share-relay-fallback": (page) => relayShareTo(page, "fallback"),
   "today/relay-update": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "update"); },
   "today/relay-update-new": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "new"); },
+  "today/relay-update-length": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "length"); },
+  "today/relay-update-deload": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "deload"); },
+  "today/relay-update-no-deload": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "no-deload"); },
+  "today/relay-update-shorter": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "shorter"); },
   "today/relay-update-draft": async (page) => { await APP_SCENARIOS["today/in-progress"](page); await relayUpdateTo(page, "draft"); },
   "today/relay-update-unavailable": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "unavailable"); },
   "today/relay-update-expired": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "expired"); },
@@ -3884,10 +3935,6 @@ export const APP_SCENARIOS = {
     await dismissChrome(page);
     await page.locator('#todayExList [data-context-row]').first().click({ button: 'right' });
     await page.waitForSelector('#nativeContextMenu[open]');
-  },
-  "workout/actions": async page => {
-    await focusMode(page); await page.click('#woOverflowBtn');
-    await page.waitForSelector('#workoutActionSheet.is-open');
   },
   "program/editor-context-menu": async page => {
     await openProgram(page); await openEditorA(page); await editorSheetAtRest(page);

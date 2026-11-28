@@ -8201,7 +8201,7 @@ function setWorkoutActive(on){const was=workoutActive;workoutActive=!!on;if(was&
   document.body.classList.toggle("is-workout",workoutActive);
   if(dash)dash.classList.toggle("hidden",workoutActive);
   if(shell)shell.classList.toggle("hidden",!workoutActive);
-  if(!workoutActive){abandonVoiceOp();document.body.classList.remove("is-focus-wo");if(activeModal?.el===$("#workoutActionSheet"))closeWorkoutActions()}
+  if(!workoutActive){abandonVoiceOp();document.body.classList.remove("is-focus-wo")}
   updateFocusChrome();
   if(workoutActive!==was){
     if(settle)settle();
@@ -10175,8 +10175,10 @@ function renderExActionsSheet(exId) {
   const setupTextEl = $("#exActionsSetupText");
   const setupText = draftEx.programmed?.notes || progEx?.notes || "";
   if (setupTextEl) {
-    setupTextEl.textContent = setupText || t("ex.actions.no_setup_notes");
+    setupTextEl.textContent = setupText;
   }
+
+  $("#exActionsSetupSection").hidden=!setupText;
 
   // Repeat last session
   const repeatBtn = $("#exActionRepeatBtn");
@@ -10200,6 +10202,8 @@ function renderExActionsSheet(exId) {
   if (substLabel) substLabel.textContent = t(isSubstituted ? "ex.actions.change_substitution" : "ex.actions.substitute");
   if (restoreOrigBtn) restoreOrigBtn.classList.toggle("hidden", !isSubstituted);
 
+  $("#exActionDiscomfortBtn .icon-mask")?.remove();
+  $("#exActionDiscomfortBtn").insertAdjacentHTML("afterbegin",exerciseActionIcon("alert"));
   renderPreludeActions(exId, sheet);
 
   // Warmup sets list
@@ -10209,17 +10213,8 @@ function renderExActionsSheet(exId) {
       const set = draftEx.sets[sid];
       if (!set) return "";
       const isWarmup = set.role === "warmup";
-      const roleLabel = t(isWarmup ? "ex.actions.role_warmup" : "ex.actions.role_working");
-      // A switch per set (the native UI kit, owner 2026-10-24): on is a warm-up set, named for the set it changes.
       const switchLabel = t("ex.actions.warmup_switch", { n: idx + 1 });
-      return `<div class="exactions__warmup-row">` +
-        `<div class="exactions__warmup-info">` +
-        `<span class="exactions__warmup-num">${esc(t("log.set"))} ${idx + 1}</span>` +
-        `<span class="exactions__warmup-role ${isWarmup ? "is-warmup" : ""}">${esc(roleLabel)}</span>` +
-        `</div>` +
-        `<span class="exactions__warmup-ctl"><span class="exactions__warmup-cap" aria-hidden="true">${esc(t("ex.actions.warmup_caption"))}</span>` +
-        `<button type="button" class="toggle exactions__warmup-switch" role="switch" aria-checked="${isWarmup}" aria-label="${esc(switchLabel)}" data-warm-toggle-set="${esc(sid)}"></button></span>` +
-        `</div>`;
+      return `<button type="button" class="exactions__warm-chip" aria-pressed="${isWarmup}" aria-label="${esc(switchLabel)}" data-warm-toggle-set="${esc(sid)}">${isWarmup?exerciseActionIcon("check"):""}<span>${esc(t("log.set"))} ${idx + 1}</span></button>`;
     }).filter(Boolean);
     warmupList.innerHTML = rows.join("");
     $$("#exActionsWarmupList [data-warm-toggle-set]").forEach(btn => {
@@ -10241,6 +10236,8 @@ function renderExActionsSheet(exId) {
       };
     });
   }
+
+
 
   // Skip / restore exercise
   const skipLabel = $("#exActionSkipLabel");
@@ -10945,17 +10942,20 @@ function renderPreludeActions(exId,sheet){
   if(!warmupOn()){section.classList.add("hidden");return}
   const ex=warmupExerciseById(exId),de=activeWorkoutDraft?.exercises?.[exId];
   const record=de?.warmupPrelude,logged=record?record.steps.filter(step=>!warmupPending(step)):[];
-  const lift=de?warmupLift(de):null,canAdd=!!lift&&!record?.steps.some(warmupPending)&&(record?record.steps.length<6&&record.nextOrdinal<=6:true);
-  section.classList.toggle("hidden",!logged.length&&!canAdd);
+  const suggestedPending=preludeView(ex)?.stage==="warm";
+  const lift=de?warmupLift(de):null,canAdd=!!lift&&!suggestedPending&&!record?.steps.some(warmupPending)&&(record?record.steps.length<6&&record.nextOrdinal<=6:true);
+  const showUnavailable=!!lift&&!canAdd;
+  section.classList.toggle("hidden",!logged.length&&!canAdd&&!showUnavailable);
   const unit=unitLabel();
   const rows=logged.map(step=>{
     const facts=warmupStepFacts(step,null),n=step.completion.ordinal;
     const figure=facts.loadMetric?`${warmupLoadText(facts.loadKg)} ${unit} × ${fmt(facts.reps)}`:t(facts.reps===1?"prelude.reps.one":"prelude.reps.many",{n:fmt(facts.reps)});
     return `<div class="exactions__warmup-row" data-wu-row="${esc(step.stepId)}"><div class="exactions__warmup-info"><span class="exactions__warmup-num">${esc(t("ledger.set.warmup"))}${n}</span>`+
       `<span class="exactions__warmup-role">${esc(figure)}</span></div>`+
-      `<span class="exactions__warmup-ctl"><button type="button" class="text-link" data-wu-edit="${esc(step.stepId)}">${esc(t("prelude.manage.edit"))}</button>`+
-      `<button type="button" class="text-link" data-wu-remove="${esc(step.stepId)}">${esc(t("prelude.manage.remove"))}</button></span></div>`}).join("");
-  list.innerHTML=rows+(canAdd?`<button type="button" class="exactions__act" id="exActionAddWarmup"><span class="exactions__act-text"><span>${esc(t("prelude.manage.add"))}</span></span></button>`:"");
+      `<span class="exactions__warmup-ctl"><button type="button" class="text-link" data-wu-edit="${esc(step.stepId)}">${exerciseActionIcon("pencil")}${esc(t("prelude.manage.edit"))}</button>`+
+      `<button type="button" class="text-link" data-wu-remove="${esc(step.stepId)}">${exerciseActionIcon("minus")}${esc(t("prelude.manage.remove"))}</button></span></div>`}).join("");
+  const unavailable=showUnavailable?`<button type="button" class="exactions__act" id="exActionAddWarmup" disabled aria-disabled="true">${exerciseActionIcon("plus")}<span class="exactions__act-text"><span>${esc(t("prelude.manage.add"))}</span><span class="exactions__hint">${esc(t(suggestedPending||record?.steps.some(warmupPending)?"prelude.manage.pending":"prelude.manage.limit"))}</span></span></button>`:"";
+  list.innerHTML=rows+unavailable+(canAdd?`<button type="button" class="exactions__act" id="exActionAddWarmup">${exerciseActionIcon("plus")}<span class="exactions__act-text"><span>${esc(t("prelude.manage.add"))}</span></span></button>`:"");
   list.querySelectorAll("[data-wu-remove]").forEach(button=>button.onclick=async()=>{
     const result=await WorkoutSession.dispatch("removeWarmupStep",{exerciseInstanceId:exId,stepId:button.dataset.wuRemove});
     if(result.status!=="applied")return;
@@ -12268,7 +12268,7 @@ function focusCardHtml(ex,r,draft,prev,opts){
     // and it never sits over the cue. A neighbour carries the same bar, inert, so a swipe lands on what it showed.
     focusSkipbarHtml(peek)+
     // The header names the exercise (layout D), so its row here is the prescription line alone.
-    `<div class="fx-head"><div class="fx-head__row"><p class="focus-ex__meta">${esc(focusExMeta(ex))}</p>${noteAdd}</div>${note}</div>`+
+    `<div class="fx-head"><div class="fx-head__row"><p class="focus-ex__meta">${esc(focusExMeta(ex))}</p>${noteAdd}<button type="button" class="fx-actions"${peek?dead():` data-ex-actions="${esc(ex.id)}" aria-haspopup="dialog" aria-controls="exActionsSheet"`} aria-label="${esc(t("ex.actions.title"))}">${exerciseActionIcon("overflow")}<span class="fx-actions__label">${esc(t("ex.actions.open"))}</span></button></div>${note}</div>`+
     slotHtml+quietRow+
     `<div class="fcard__ledger">`+
     `${focusLedgerHtml(ex,r,draft,prev,{peek})}</div>`+nextRow+`</div>`+
@@ -12356,49 +12356,8 @@ function updateWorkoutHeader(fl,at){
     title.firstChild.onclick=()=>openExerciseView(ex.id,"log")}
   else if(title){title.removeAttribute("aria-label");title.textContent=dayLabel(day)}
   renderFocusDeloadLine();
-  syncWorkoutMore()}
+}
 // @ci-domain global
-/** Session actions share one modal, including the optional voice command. */
-function syncWorkoutMore(){
-  const button=$("#woOverflowBtn");if(!button)return;
-  button.setAttribute("aria-haspopup","dialog");button.setAttribute("aria-controls","workoutActionSheet");
-  button.setAttribute("aria-expanded",String(!$("#workoutActionSheet")?.hidden));
-}
-function openWorkoutMore(){
-  if(!activeWorkoutDraft)return;
-  const sheet=$("#workoutActionSheet"),scrim=$("#workoutActionScrim");
-  const voice=sheet.querySelector('[data-workout-action="voice"]');
-  voice.hidden=voice.classList.contains("hidden");
-  document.body.classList.add("is-sheet-open");
-  if(!openModal(sheet,{scrim,onEscape:closeWorkoutActions,delayHide:280,initialFocus:sheet.querySelector("button")}))return;
-  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim.classList.add("is-open");window.RepForgeMotion?.animateActionSheet?.(sheet,true)});syncWorkoutMore();
-}
-let workoutActionsClosing=null;
-function closeWorkoutActions(){
-  if(workoutActionsClosing)return workoutActionsClosing;
-  workoutActionsClosing=(async()=>{
-    const sheet=$("#workoutActionSheet");
-    const animated=await window.RepForgeMotion?.animateActionSheet?.(sheet,false);
-    if(animated&&activeModal?.el===sheet)activeModal.delayHide=0;
-    await closeModal(sheet);sheet.style.removeProperty("transform");syncWorkoutMore();
-  })().finally(()=>{workoutActionsClosing=null});
-  return workoutActionsClosing;
-}
-async function performWorkoutAction(action){
-  await closeWorkoutActions();
-  if(!activeWorkoutDraft)return;
-  if(action==="finish"){saveWorkout(null);return}
-  if(action==="reorder"){openSessionSheet();return}
-  if(action==="abandon"){await WorkoutSession.flush();openSessionSheet();openAbandonPrompt({from:"actions"});return}
-  if(action==="voice"){startVoiceInput();return}
-  // With no rest running there is no tab; the sheet opens from here (rest timer redesign).
-  if(action==="rest"){openRestSheet();return}
-  const card=focusCard();if(!card)return;
-  // The exercise note is one tap from the menu (owner, 2026-11-05), beside the exercise's other actions.
-  if(action==="note"){openExNoteSheet(card.dataset.ex);return}
-  openExActionsSheet(card.dataset.ex);
-}
-
 /* A native dialog permits a context menu over an editor sheet without tearing
    down that sheet's modal lifetime. The dialog's own top layer owns inertness.
    motion-layer.js owns the long press, slide-to-select and the menu's motion;
@@ -12512,7 +12471,7 @@ function openSkipReasonSheet(exerciseInstanceId){
     if(result.status==="applied"){
       if(workoutActive)renderWorkout();else renderToday();
       if(skipReasonTarget===target)await closeSkipReasonSheet();
-      else if(!activeModal)quietFocus(workoutActive?$("#woOverflowBtn"):$("#startWorkout"));
+      else if(!activeModal)quietFocus(workoutActive?$("#sessionSheetBtn"):$("#startWorkout"));
     }else if(skipReasonTarget===target)choices.querySelectorAll("button").forEach(control=>control.disabled=false);
   });
   openModal(sheet,{initialFocus:sheet,returnFocus:document.activeElement,onEscape:closeSkipReasonSheet,scrim});
@@ -13064,6 +13023,7 @@ function bindWorkout(){
     $w("[data-ledgermore]").forEach(b=>b.onclick=()=>toggleFocusLedger(b));
     $w("[data-slow]").forEach(b=>b.onclick=()=>answerLastRepSlow(b.dataset.slow,b.dataset.v==="1"));
     $w("[data-slowclear]").forEach(b=>b.onclick=()=>answerLastRepSlow(b.dataset.slowclear,null));
+    $w("[data-ex-actions]").forEach(b=>b.onclick=()=>openExActionsSheet(b.dataset.exActions));
     $w("[data-fnote]").forEach(b=>b.onclick=()=>openExNoteSheet(b.dataset.fnote));
     $w("[data-maxset-cancel]").forEach(b=>b.onclick=()=>{const key=b.dataset.maxsetCancel,at=key.lastIndexOf("_");
       cancelMaxSet(key.slice(0,at),+key.slice(at+1))});
@@ -14806,6 +14766,8 @@ window.__repforgeEquipmentSupportsSplit=equipmentSupportsSplit;
 window.__repforgeTestDeltas=(prevRows,currentRows)=>buildSessionDelta(prevRows,currentRows);
 window.__repforgeCompareExercise=(ex,currentRows,readerContext=null)=>compareExerciseSession(ex,currentRows,readerContext);
 window.__repforgeMesocycleWeek=mesocycleWeek;
+// Read-only seams for the trainer-update suite: the week's scheduled rows, whether this is a deload week, the day Today opens.
+window.__repforgeBlockPlace=()=>({day,deload:isProgramDeloadWeek(),rows:cloneSnapshot(scheduledProgramRows())});
 window.__repforgeBuildBlockReview=buildBlockReview;
 window.__repforgeCommitNextBlock=commitNextBlock;
 window.__repforgeFinalizeProgramSetup=(opts,io)=>finalizeProgramSetup(Object.assign({},opts,{io:io||opts?.io||storageIO}));
@@ -15042,7 +15004,46 @@ const repforgeProgramTransitionAdapter = {
       catalogSnapshot: rawExerciseCatalog,
     });
     if (!created?.ok) return created;
-    return { ...created, diff, handoff: { name: String(input.name || "").trim(), customExercises: merged.customExercises } };
+    return { ...created, diff, handoff: { name: String(input.name || "").trim(), customExercises: merged.customExercises },
+      token: installedEditorToken(state) };
+  },
+
+  // A related update changes the current block in place, the way an edit in the program editor does (owner,
+  // 2026-11-28): the block keeps its id, start and therefore its week, deload and review; history, the archive and a
+  // workout in progress are not touched. The weeks already trained stay in the block's planned-volume record. The
+  // previous version is not archived, so the app cannot restore it; the trainer sends it again if needed.
+  async updateInPlace(params = {}) {
+    const { proposal, handoff, expectedToken } = params;
+    const definition = proposal?.successor?.programDefinition;
+    if (!definition || !isPlainStateObject(handoff) || !Array.isArray(handoff.customExercises) || !isPlainStateObject(expectedToken))
+      return { ok: false, committed: false, invalid: true, code: "update_invalid", localOk: false, idbOk: false };
+    if (!Object.prototype.hasOwnProperty.call(params, "acknowledgedDraftRaw") || params.acknowledgedDraftRaw !== readDraftRaw())
+      return { ok: false, committed: false, draftConflict: true, conflict: true, code: "draft_mismatch", localOk: false, idbOk: false };
+    if (!editorTokenEqual(expectedToken, installedEditorToken(state)))
+      return { ok: false, committed: false, stale: true, code: "stale_proposal", localOk: false, idbOk: false };
+    const updated = new Date().toISOString();
+    const build = (head) => {
+      const document = editorDocumentFromSnapshot(head);
+      const nextDefinition = cloneSnapshot(definition);
+      // The block's length changes only when the update's number of weeks does.
+      const lengthChanged = nextDefinition.cycles !== document.programMeta?.programDefinition?.cycles;
+      const meta = { ...document.programMeta, programDefinition: nextDefinition,
+        mesocycleLengthWeeks: lengthChanged ? nextDefinition.cycles : document.programMeta.mesocycleLengthWeeks,
+        daysPerWeek: nextDefinition.days.filter((day) => day.kind === "training").length, updated };
+      if (handoff.name) meta.name = handoff.name;
+      if (isPlainStateObject(meta.programStructure)) meta.programStructure = programStructureForDefinition(meta.programStructure, nextDefinition);
+      document.programMeta = meta;
+      document.customExercises = cloneSnapshot(handoff.customExercises);
+      document.program = durableProgramRows(nextDefinition, document.customExercises, meta);
+      return editorSnapshotFromDocument(document, head);
+    };
+    return commitProposedState(build(state), storageIO, {
+      effect: draftPreservationEffect(params.acknowledgedDraftRaw),
+      expectedProgramId: expectedToken.programId, expectedBlockId: expectedToken.blockId,
+      preflight: ({ head }) => editorTokenEqual(expectedToken, installedEditorToken(head))
+        ? { proposal: build(head) }
+        : { reject: true, result: { ok: false, stale: true, code: "stale_proposal", localOk: false, idbOk: false } },
+    });
   },
 
   async confirmTransition(params = {}) {
@@ -15313,7 +15314,7 @@ async function applyCommandText(text,{current=()=>true}={}){
   toast(t("toast.command_applied",{load:fmt(parsed.load),reps:parsed.reps,rir:rirBit}));
   return true}
 window.__repforgeApplyCommandText=applyCommandText;
-function updateVoiceBtn(){const b=$("#voiceBtn");if(!b)return;b.classList.toggle("hidden",!(SR&&state.settings.voiceInputEnabled));syncWorkoutMore()}
+function updateVoiceBtn(){const b=$("#voiceBtn");if(!b)return;b.classList.toggle("hidden",!(SR&&state.settings.voiceInputEnabled))}
 /* One voice command at a time. Idle is no operation; listening and resolving are
    its two phases. The operation keeps the recognizer and the draft it was started
    for, so a transcript that arrives after the lifter has left that workout, or
@@ -28700,7 +28701,7 @@ function init(){
   // opens the day that follows the one already done rather than repeating it.
   const another=$("#logAnotherSession");if(another)another.onclick=()=>enterWorkout({day:dayAfterTrainedToday()||day});
   const leaveWo=$("#leaveWorkout");if(leaveWo)leaveWo.onclick=leaveWorkout;
-  const woOv=$("#woOverflowBtn");if(woOv)woOv.onclick=e=>{e.stopPropagation();openWorkoutMore()};
+  $("#workoutRestBtn").onclick=()=>openRestSheet();
   document.addEventListener("keydown",e=>{if(e.key==="Escape")closeEffortPop()});
   // The effort explainer dismisses like any popover: a tap anywhere off it, or
   // a swipe of the card underneath. Capture, so a card drag never outlives it.
@@ -28718,9 +28719,7 @@ function init(){
     if(el&&el.closest("button,a,input,select,textarea,[contenteditable],[role=spinbutton]"))return;
     if(e.key==="ArrowRight")focusAnimateTo(1);
     else if(e.key==="ArrowLeft")focusAnimateTo(-1)});
-  $("#workoutActionCancel").onclick=closeWorkoutActions;
-  $("#workoutActionScrim").onclick=closeWorkoutActions;
-  $$("[data-workout-action]").forEach(button=>button.onclick=()=>performWorkoutAction(button.dataset.workoutAction));
+  $("#voiceBtn").onclick=async()=>{await closeSessionSheet();startVoiceInput()};
   document.addEventListener("rowcontext",event=>{
     const row=event.target.closest?.("#todayExList [data-context-row]");
     if(row)todayRowContext(row,event.target);
@@ -28745,6 +28744,12 @@ function init(){
   });
 
   // The sheet's head takes its hairline once content is under it (UI kit §4).
+  for(const [body,edge] of [[$("#sessionSheetBody"),$("#sessionEarlySection")],[$("#exActionsSheet .exactions-sheet__body"),$("#exActionsSheet .exactions-sheet__body")]]){
+    const update=()=>edge.classList.toggle("has-more",body.scrollTop+body.clientHeight<body.scrollHeight-1);
+    body.addEventListener("scroll",update,{passive:true});
+    new ResizeObserver(update).observe(body);
+    new MutationObserver(update).observe(body,{childList:true,subtree:true});
+  }
   const sessBody=$("#sessionSheetBody");if(sessBody)sessBody.addEventListener("scroll",()=>{
     sessBody.closest(".sheet")?.querySelector(".sheetband")?.classList.toggle("is-scrolled",sessBody.scrollTop>0)},{passive:true});
 
@@ -28755,6 +28760,8 @@ function init(){
 
   const earlyBtn=$("#sessionEarlyFinish");if(earlyBtn)earlyBtn.onclick=async()=>{
     await WorkoutSession.flush();
+    if(activeWorkoutDraft&&normalFinishIssues(activeWorkoutDraft).length===0){
+      await closeSessionSheet();const finishPromise=saveWorkout(null);window.__repforgeLastWorkoutFinish=finishPromise;await finishPromise;return}
     const restReason=restOverrunReasonPending;restOverrunReasonPending=false;
     if(!activeWorkoutDraft)return;
     if(!WorkoutSession.captureEarlyFinish(activeWorkoutDraft)){
@@ -29355,11 +29362,41 @@ function relayUpdateRowHtml({day,name,tag="",was="",now=""}){
     (tag?`<span class="relay-update__tag">${esc(tag)}</span>`:"")+
     (was?`<p class="relay-update__was"><s>${esc(was)}</s></p>`:"")+
     (now?`<p class="relay-update__now">${esc(now)}</p>`:"")+`</div>`}
-function relayUpdateDiffHtml(update){
+/* What Use the update does to the client's block (owner rules, 2026-11-28). A related update keeps the client's
+   place: week, deload and review stay unless the update itself changes them. One that ends before the client's
+   current week, or one for a finished block, starts a new block at week 1; so does a new program. */
+function relayUpdatePlan(update){
+  const meta=state.programMeta||{},life=mesocycleLifecycle(meta);
+  const week=Number.isInteger(life.current)&&life.current>0?life.current:1;
+  const before=meta.programDefinition||{},after=update.proposal.successor.programDefinition;
+  // The block's length changes only when the update's does: the same number of weeks keeps the client's block length.
+  const lengthChanged=after.cycles!==before.cycles,total=lengthChanged?after.cycles:life.total;
+  if(!update.diff.related||life.isComplete)return{mode:"new",week,total,nextCycle:1};
+  if(total<week)return{mode:"restart",week,total,nextCycle:1};
+  const deloads=list=>(Array.isArray(list)?list:[]).filter(Number.isInteger).sort((a,b)=>a-b);
+  const was=deloads(before.deloadCycles),now=deloads(after.deloadCycles);
+  const ahead=now.filter(n=>n>=week);
+  const deload=JSON.stringify(was)===JSON.stringify(now)?null:ahead.length?{kind:"moved",weeks:ahead}:{kind:"none"};
+  return{mode:"in-place",week,total,lengthChanged,deload,nextCycle:week}}
+function relayUpdateWeekLine(plan){
+  if(plan.mode==="new")return t("relay.update.week.new");
+  if(plan.mode==="restart")return t("relay.update.week.restart",{n:fmt(plan.week),total:fmt(plan.total)});
+  const lines=[plan.lengthChanged?t("relay.update.week.length",{n:fmt(plan.week),total:fmt(plan.total)})
+    :t("relay.update.week.same",{n:fmt(plan.week),total:fmt(plan.total)})];
+  if(plan.deload?.kind==="moved"){
+    const weeks=plan.deload.weeks.map(n=>fmt(n));
+    let joined=weeks.join(", ");
+    try{joined=new Intl.ListFormat(locTag(),{type:"conjunction"}).format(weeks)}catch{}
+    lines.push(t(weeks.length===1?"relay.update.week.deload":"relay.update.week.deload_many",{weeks:joined}))}
+  if(plan.deload?.kind==="none")lines.push(t("relay.update.week.no_deload"));
+  return lines.join(" ")}
+function relayUpdateDiffHtml(update,plan=relayUpdatePlan(update)){
   const before=state.programMeta.programDefinition,after=update.proposal.successor.programDefinition;
+  // The old figures are the client's current week; the new ones are the week they train next with the update: the
+  // same week when it changes the block in place, week 1 when it starts a new block.
   const cycle=mesocycleLifecycle(state.programMeta)?.current||1;
   const old=relayUpdateRows(before,customExercises(),cycle);
-  const next=relayUpdateRows(after,update.handoff.customExercises,1);
+  const next=relayUpdateRows(after,update.handoff.customExercises,plan.nextCycle);
   return update.diff.changes.map(change=>{
     const was=old.get(change.slotId),now=next.get(change.slotId);
     if(change.kind==="removed")return relayUpdateRowHtml({day:was?.day||"",name:was?.name||change.exerciseId,tag:t("relay.update.tag.removed")});
@@ -29368,8 +29405,8 @@ function relayUpdateDiffHtml(update){
     if(change.kind==="added")return relayUpdateRowHtml({day:now?.day||"",name:now?.name||change.exerciseId,tag:t("relay.update.tag.added"),now:nowFigures});
     return relayUpdateRowHtml({day:now?.day||"",name:now?.name||change.exerciseId,tag:t("relay.update.tag.changed"),
       was:wasFigures&&wasFigures!==nowFigures?wasFigures:"",now:nowFigures})}).join("")}
-function relayUpdateAllHtml(update){
-  const next=relayUpdateLocalRows(update.proposal.successor.programDefinition,update.handoff.customExercises,1);
+function relayUpdateAllHtml(update,plan=relayUpdatePlan(update)){
+  const next=relayUpdateLocalRows(update.proposal.successor.programDefinition,update.handoff.customExercises,plan.nextCycle);
   return next.map(row=>relayUpdateRowHtml({day:row.day,name:row.name,now:relayUpdateFigures(row)})).join("")}
 function relayUpdateSentDate(expiresAt){
   // The record says when it expires; the app's records live seven days, so it was sent seven days before.
@@ -29383,6 +29420,7 @@ function renderRelayUpdate(){
   const show=(el,on)=>{if(el){el.classList.toggle("hidden",!on);el.hidden=!on}};
   const ready=update.phase==="ready",error=update.phase==="error",opening=update.phase==="opening";
   const related=ready&&update.diff.related;
+  const plan=ready?relayUpdatePlan(update):null;
   const title=$("#relayUpdateTitle");
   if(title)title.textContent=t(ready&&!related?"relay.update.title_new":"relay.update.title");
   const sub=$("#relayUpdateFor");
@@ -29404,7 +29442,7 @@ function renderRelayUpdate(){
   if(hint)hint.textContent=error?t(`relay.open.${update.kind}.hint`):"";
   show(errorText,error);show(hint,error);
   const diff=$("#relayUpdateDiff");
-  if(diff){diff.innerHTML=related?relayUpdateDiffHtml(update):"";diff.setAttribute("role","list");show(diff,related&&update.diff.changes.length>0)}
+  if(diff){diff.innerHTML=related?relayUpdateDiffHtml(update,plan):"";diff.setAttribute("role","list");show(diff,related&&update.diff.changes.length>0)}
   const message=ready?update.value.message||"":"",first=ready?update.value.trainer?.displayName?.trim().split(/\s+/)[0]||"":"";
   const box=$("#relayUpdateMessageBox");
   const label=$("#relayUpdateMessageLabel");if(label){label.textContent=message&&first?t("relay.message_from",{name:first}):"";show(label,!!label.textContent)}
@@ -29413,10 +29451,10 @@ function renderRelayUpdate(){
   // A new program shows the whole program at once; an update keeps it behind See the whole program.
   const all=$("#relayUpdateAll"),seeAll=$("#relayUpdateSeeAll");
   const expanded=ready&&(!related||update.expanded===true);
-  if(all){all.innerHTML=expanded?relayUpdateAllHtml(update):"";all.setAttribute("role","list");show(all,expanded)}
+  if(all){all.innerHTML=expanded?relayUpdateAllHtml(update,plan):"";all.setAttribute("role","list");show(all,expanded)}
   if(seeAll){show(seeAll,related&&!expanded);seeAll.setAttribute("aria-expanded",String(expanded))}
   const note=$("#relayUpdateNote");
-  if(note)note.textContent=ready?t(draftHasProgress()?"relay.update.history_draft":"relay.update.history"):"";
+  if(note)note.textContent=ready?`${t(draftHasProgress()?"relay.update.history_draft":"relay.update.history")} ${relayUpdateWeekLine(plan)}`:"";
   show(note,ready);
   const use=$("#relayUpdateUse"),keep=$("#relayUpdateKeep");
   show(use,ready);show(keep,ready);
@@ -29479,17 +29517,20 @@ async function openRelayUpdate(candidate){
   if(request!==relayUpdateRequest)return;
   if(!proposed?.ok){failRelayUpdate(update,"relay-incomplete",proposed?.code||"propose-failed");return}
   relayUpdate={phase:"ready",source,locator:isStandalone()?null:locator,value,expiresAt:received.expiresAt,
-    proposal:proposed.proposal,diff:proposed.diff,handoff:proposed.handoff};
+    proposal:proposed.proposal,diff:proposed.diff,handoff:proposed.handoff,token:proposed.token};
   renderRelayUpdate()}
 async function useRelayUpdate(){
   const update=relayUpdate;
   if(update?.phase!=="ready"||update.committing)return;
   update.committing=true;renderRelayUpdate();
-  const p=update.proposal;
+  const p=update.proposal,inPlace=relayUpdatePlan(update).mode==="in-place";
   let persisted=null;
-  try{persisted=await repforgeProgramTransitionAdapter.confirmTransition({proposal:p,proposalHash:p.proposalHash,
-    transitionId:p.transitionId,successorProgramId:p.successor.programId,confirmedAt:new Date().toISOString(),
-    acknowledgedDraftRaw:readDraftRaw(),handoff:update.handoff})}
+  try{persisted=inPlace
+    ?await repforgeProgramTransitionAdapter.updateInPlace({proposal:p,handoff:update.handoff,expectedToken:update.token,
+      acknowledgedDraftRaw:readDraftRaw()})
+    :await repforgeProgramTransitionAdapter.confirmTransition({proposal:p,proposalHash:p.proposalHash,
+      transitionId:p.transitionId,successorProgramId:p.successor.programId,confirmedAt:new Date().toISOString(),
+      acknowledgedDraftRaw:readDraftRaw(),handoff:update.handoff})}
   catch{persisted=null}
   if(relayUpdate!==update)return;
   update.committing=false;
@@ -29497,8 +29538,9 @@ async function useRelayUpdate(){
     clearRelayHandoff(update.locator);removeRelayFragment();
     captureEvent("relay_update_outcome",{action:"used"});
     await closeRelayUpdateSheet();
-    // A workout in progress keeps its day; otherwise Today opens on the new program's first day.
-    if(!draftHasProgress())day=days()[0]||"Day 1";
+    // A workout in progress keeps its day. Otherwise a new block opens on its first day, and an update in place on
+    // the day after the last one trained in this block that the update still has (as at boot).
+    if(!draftHasProgress())day=inPlace?defaultPlannedDay():days()[0]||"Day 1";
     render();toast(t("toast.onboarding_saved"));
     return}
   if(persisted?.stale||persisted?.staleRevision||persisted?.draftConflict){
@@ -29507,7 +29549,7 @@ async function useRelayUpdate(){
     try{again=await repforgeProgramTransitionAdapter.proposeHandoff({programDefinition:update.value.program.definition,
       customExercises:update.value.program.customExercises||[],name:update.value.program.name})}catch{}
     if(relayUpdate!==update)return;
-    if(again?.ok){update.proposal=again.proposal;update.diff=again.diff;update.handoff=again.handoff}}
+    if(again?.ok){update.proposal=again.proposal;update.diff=again.diff;update.handoff=again.handoff;update.token=again.token}}
   renderRelayUpdate();
   toast(t("setup.shared.commit_failed"),{assertive:true})}
 function keepRelayUpdate(){
@@ -29812,3 +29854,5 @@ async function runBoot(){
   try{return await boot()}
   catch(error){showBootFailure("boot-error");throw error}}
 runBoot();
+
+function exerciseActionIcon(name){return `<span class="icon-mask icon-mask--${name}" aria-hidden="true"></span>`}

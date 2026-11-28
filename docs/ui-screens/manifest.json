@@ -2993,7 +2993,7 @@
       "id": "relay-update",
       "flow": "today",
       "label": "Today — program update from a trainer",
-      "scenario": "A trainer's update over Today: the changes (swapped, changed, removed), the trainer's message, then Use the update or Keep my current program.",
+      "scenario": "A related update in week 4 of 7, same length: one swap, one change, one removal, the trainer's message, and the line that the client stays in week 4 of 7.",
       "variants": "demandingText"
     },
     {
@@ -3004,10 +3004,38 @@
       "variants": "localized"
     },
     {
+      "id": "relay-update-length",
+      "flow": "today",
+      "label": "Today — program update that changes the block length",
+      "scenario": "An update in week 4 of 7 that makes the block 9 weeks: the client stays in week 4 and the sheet says the block is now 9 weeks.",
+      "variants": "localized"
+    },
+    {
+      "id": "relay-update-deload",
+      "flow": "today",
+      "label": "Today — program update that moves the deload",
+      "scenario": "An update in week 4 that puts a deload in week 6: the client stays in week 4 and the sheet names the new deload week.",
+      "variants": "localized"
+    },
+    {
+      "id": "relay-update-no-deload",
+      "flow": "today",
+      "label": "Today — program update with no deload left",
+      "scenario": "An update in week 4 whose only deload is in week 2, already past: the sheet says there is no deload week left in this block.",
+      "variants": "localized"
+    },
+    {
+      "id": "relay-update-shorter",
+      "flow": "today",
+      "label": "Today — program update shorter than the weeks done",
+      "scenario": "A three-week update for a client in week 4: the sheet says it starts a new block at week 1.",
+      "variants": "localized"
+    },
+    {
       "id": "relay-update-draft",
       "flow": "today",
       "label": "Today — program update during a workout",
-      "scenario": "The same update with a workout in progress: the action bar says the workout stays and the update starts with the next session.",
+      "scenario": "The same update with a workout in progress: the note says the workout and history stay, and the client stays in week 4 of 7.",
       "variants": "localized"
     },
     {
@@ -3092,13 +3120,6 @@
       "flow": "today",
       "label": "Today row actions",
       "scenario": "A Today exercise lifted above its context menu, opened through its visible actions button.",
-      "variants": "demandingText"
-    },
-    {
-      "id": "actions",
-      "flow": "workout",
-      "label": "Workout actions",
-      "scenario": "Focus session actions with a separate Cancel, before any action commits.",
       "variants": "demandingText"
     },
     {
@@ -3317,6 +3338,27 @@
       "label": "Today estimate explanation",
       "scenario": "The estimate info control opens the existing sheet pattern with affected lifts and their evidence reason.",
       "variants": "todayEstimateEstimateinfo"
+    },
+    {
+      "id": "session-voice",
+      "flow": "workout",
+      "label": "Session with voice input",
+      "scenario": "workout/session-voice",
+      "variants": "demandingText"
+    },
+    {
+      "id": "prelude-add-disabled",
+      "flow": "workout",
+      "label": "Suggested warm-ups pending",
+      "scenario": "workout/prelude-add-disabled",
+      "variants": "demandingText"
+    },
+    {
+      "id": "prelude-add-limit",
+      "flow": "workout",
+      "label": "Warm-up limit reached",
+      "scenario": "workout/prelude-add-limit",
+      "variants": "demandingText"
     }
   ]
 }

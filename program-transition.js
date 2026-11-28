@@ -674,9 +674,13 @@
     return entries;
   }
 
-  function slotContent(slot) {
+  // A slot's content over the weeks both programs have. Weeks only one of them has are the block's length, which
+  // the update sheet reports on its own, so a length change alone does not mark every slot as changed.
+  function slotContent(slot, cycles) {
     const content = copyJson(slot, "slot");
     delete content.order;
+    if (Array.isArray(content.prescriptionsByCycle))
+      content.prescriptionsByCycle = content.prescriptionsByCycle.filter((entry) => !(entry?.cycleIndex > cycles));
     return canonicalJson(content);
   }
 
@@ -685,17 +689,21 @@
       return resultInvalid("definition_invalid");
     }
     const old = new Map(trainingSlotEntries(before).map((entry) => [entry.slot.id, entry]));
+    const sharedCycles = Math.min(Number(before.cycles) || Infinity, Number(after.cycles) || Infinity);
     const next = trainingSlotEntries(after);
-    const related = next.some((entry) => old.has(entry.slot.id));
+    // An update is related when at least half of the current program's training slots are still in it (a swapped
+    // slot keeps its id, so it counts). Below that it is another program, which starts a new block (owner, 2026-11-28).
+    const kept = new Set(next.map((entry) => entry.slot.id));
+    const sharedSlots = [...old.keys()].filter((id) => kept.has(id)).length;
+    const related = old.size > 0 && sharedSlots * 2 >= old.size;
     const changes = [];
     for (const entry of next) {
       const prior = old.get(entry.slot.id);
       const base = { dayId: entry.day.id, slotId: entry.slot.id, exerciseId: entry.slot.exerciseId };
       if (!prior) changes.push({ kind: "added", ...base });
       else if (prior.slot.exerciseId !== entry.slot.exerciseId) changes.push({ kind: "swapped", ...base, previousExerciseId: prior.slot.exerciseId });
-      else if (slotContent(prior.slot) !== slotContent(entry.slot) || prior.day.id !== entry.day.id) changes.push({ kind: "changed", ...base });
+      else if (slotContent(prior.slot, sharedCycles) !== slotContent(entry.slot, sharedCycles) || prior.day.id !== entry.day.id) changes.push({ kind: "changed", ...base });
     }
-    const kept = new Set(next.map((entry) => entry.slot.id));
     // A removed slot stays where it was: after the received slots of the day it left.
     for (const entry of old.values()) {
       if (!kept.has(entry.slot.id)) changes.push({ kind: "removed", dayId: entry.day.id, slotId: entry.slot.id, exerciseId: entry.slot.exerciseId });
@@ -707,7 +715,7 @@
       return inAfter ? inAfter.slotIndex : Number.MAX_SAFE_INTEGER;
     };
     changes.sort((a, b) => (dayOrder.get(a.dayId) - dayOrder.get(b.dayId)) || (position(a) - position(b)));
-    return { ok: true, related, changes: deepFreeze(changes) };
+    return { ok: true, related, sharedSlots, currentSlots: old.size, changes: deepFreeze(changes) };
   }
 
   const ADAPTATION_PATTERNS = ["recurring_skip","recurring_pain","recurring_fatigue","stall_hard"];

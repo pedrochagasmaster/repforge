@@ -1,7 +1,7 @@
 # UI screen catalog
 
-Phone-frame captures of every user-visible Taurifer surface — 321 screens,
-1992 frames. This folder is the visual reference for UI and Brand Designers.
+Phone-frame captures of every user-visible Taurifer surface — 327 screens,
+2020 frames. This folder is the visual reference for UI and Brand Designers.
 
 The catalog is **mobile only**. Taurifer is a phone PWA and a desktop frame was
 evidence nobody reviewed, so the manifest rejects non-phone viewports.
@@ -192,9 +192,13 @@ was inserted or removed. Flow order lives in the manifest and is reflected below
 | [Today — deload week](screens/today/deload-week__phone-390-light-en.png) | 3 | The active program's deload cycle shows its recovery note. |
 | [Resume saved draft](screens/today/draft-resume__phone-390-light-en.png) | 8 | Resume saved draft through production controls: the live card under the program block, one set filled. |
 | [Workout in progress](screens/today/in-progress__phone-390-light-en.png) | 8 | Option A's live card while a session is open: one lift done, one part done, one skipped and the next one current, each with its status mark. |
-| [Today — program update from a trainer](screens/today/relay-update__phone-390-light-en.png) | 8 | A trainer's update over Today: the changes (swapped, changed, removed), the trainer's message, then Use the update or Keep my current program. |
+| [Today — program update from a trainer](screens/today/relay-update__phone-390-light-en.png) | 8 | A related update in week 4 of 7, same length: one swap, one change, one removal, the trainer's message, and the line that the client stays in week 4 of 7. |
 | [Today — new program from a trainer](screens/today/relay-update-new__phone-390-light-en.png) | 3 | A trainer's program that shares no exercise slot with the current one: titled New program and shown whole, then Use the update or Keep my current program. |
-| [Today — program update during a workout](screens/today/relay-update-draft__phone-390-light-en.png) | 3 | The same update with a workout in progress: the action bar says the workout stays and the update starts with the next session. |
+| [Today — program update that changes the block length](screens/today/relay-update-length__phone-390-light-en.png) | 3 | An update in week 4 of 7 that makes the block 9 weeks: the client stays in week 4 and the sheet says the block is now 9 weeks. |
+| [Today — program update that moves the deload](screens/today/relay-update-deload__phone-390-light-en.png) | 3 | An update in week 4 that puts a deload in week 6: the client stays in week 4 and the sheet names the new deload week. |
+| [Today — program update with no deload left](screens/today/relay-update-no-deload__phone-390-light-en.png) | 3 | An update in week 4 whose only deload is in week 2, already past: the sheet says there is no deload week left in this block. |
+| [Today — program update shorter than the weeks done](screens/today/relay-update-shorter__phone-390-light-en.png) | 3 | A three-week update for a client in week 4: the sheet says it starts a new block at week 1. |
+| [Today — program update during a workout](screens/today/relay-update-draft__phone-390-light-en.png) | 3 | The same update with a workout in progress: the note says the workout and history stay, and the client stays in week 4 of 7. |
 | [Today — program update, relay unavailable](screens/today/relay-update-unavailable__phone-390-light-en.png) | 3 | The update cannot be opened: the relay is unavailable, nothing changes, and Try again stays. |
 | [Today — program update, link expired](screens/today/relay-update-expired__phone-390-light-en.png) | 3 | The update link has expired: nothing changes, and the sheet only closes. |
 | [Today — program update from a newer version](screens/today/relay-update-newer__phone-390-light-en.png) | 3 | The update needs a newer Taurifer: reload, then open the link again. |
@@ -269,7 +273,6 @@ was inserted or removed. Flow order lives in the manifest and is reflected below
 | [Substituted exercise actions](screens/workout/substituted-actions__phone-390-light-en.png) | 8 | workout/substituted-actions |
 | [Swap picker with alternates](screens/workout/swap-alternates__phone-390-light-en.png) | 3 | workout/swap-alternates |
 | [Swap picker with a reason chosen](screens/workout/swap-reason__phone-390-light-en.png) | 3 | workout/swap-reason |
-| [Workout actions](screens/workout/actions__phone-390-light-en.png) | 8 | Focus session actions with a separate Cancel, before any action commits. |
 | [Workout — discomfort recorded](screens/workout/discomfort-mark__phone-390-light-en.png) | 8 | Exercise actions acknowledge a discomfort mark for this session. |
 | [Workout — skip reason](screens/workout/skip-reason__phone-390-light-en.png) | 8 | Closed skip reasons, with no reason chosen before the tap. |
 | [Finding an opening load](screens/workout/focus-ramp__phone-390-light-en.png) | 8 | A fresh generated program with bodyweight 80 kg offers the declared opening and the skip. |
@@ -281,6 +284,9 @@ was inserted or removed. Flow order lives in the manifest and is reflected below
 | [Workout — Why, standing](screens/workout/why-standing__phone-390-light-en.png) | 3 | The standing block for a learning lift after a 50-day break, with few sets and few sessions. |
 | [Workout — test-set re-check](screens/workout/max-set-recheck__phone-390-light-en.png) | 8 | A solid calibrated lift, its last check 60 days ago with regular sessions since. The invite explains that it has been a while since the last check. |
 | [Workout: immediate pain swap](screens/workout/pain-swap__phone-390-light-en.png) | 3 | Second marked session on the same movement and slot opens the dismissible swap picker, with different equipment classes first. |
+| [Session with voice input](screens/workout/session-voice__phone-390-light-en.png) | 8 | workout/session-voice |
+| [Suggested warm-ups pending](screens/workout/prelude-add-disabled__phone-390-light-en.png) | 8 | workout/prelude-add-disabled |
+| [Warm-up limit reached](screens/workout/prelude-add-limit__phone-390-light-en.png) | 8 | workout/prelude-add-limit |
 
 ### Session summary
 

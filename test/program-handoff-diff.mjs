@@ -87,6 +87,50 @@ check(() => {
 }, "a program that shares no slot is unrelated");
 
 check(() => {
+  // Related means at least half of the current program's training slots are still in the update.
+  const slots = training(current).flatMap((day) => day.slots.map((slot) => slot.id));
+  const keeping = (count) => {
+    const next = copy(current);
+    let left = count;
+    for (const day of training(next)) for (const slot of day.slots) { if (left > 0) left--; else slot.id = `other-${slot.id}`; }
+    return Transition.diffProgramDefinitions(current, next);
+  };
+  const half = Math.ceil(slots.length / 2);
+  const atHalf = keeping(half);
+  assert.equal(atHalf.related, true, "half of the slots kept: an update");
+  assert.equal(atHalf.sharedSlots, half);
+  assert.equal(atHalf.currentSlots, slots.length);
+  assert.equal(keeping(half - 1).related, false, "fewer than half kept: a new program");
+  const swappedAll = copy(current);
+  for (const day of training(swappedAll)) for (const slot of day.slots) slot.exerciseId = `${slot.exerciseId}-swapped`;
+  assert.equal(Transition.diffProgramDefinitions(current, swappedAll).related, true, "a swapped slot keeps its id, so it counts");
+}, "related needs at least half of the current slots");
+
+check(() => {
+  // A block made longer repeats its last week; one made shorter drops weeks. Neither changes a slot by itself.
+  const resized = (cycles) => {
+    const next = copy(current);
+    for (const day of training(next)) for (const slot of day.slots) {
+      const list = slot.prescriptionsByCycle.slice(0, cycles);
+      while (list.length < cycles) {
+        const week = copy(list.at(-1));
+        week.cycleIndex = list.length + 1;
+        list.push(week);
+      }
+      slot.prescriptionsByCycle = list;
+    }
+    next.cycles = cycles;
+    return next;
+  };
+  assert.deepEqual(Transition.diffProgramDefinitions(current, resized(current.cycles + 2)).changes, []);
+  assert.deepEqual(Transition.diffProgramDefinitions(current, resized(3)).changes, []);
+  const later = resized(current.cycles + 2);
+  training(later)[0].slots[0].prescriptionsByCycle[1].sets.pop();
+  assert.deepEqual(Transition.diffProgramDefinitions(current, later).changes.map((change) => change.kind), ["changed"],
+    "a change inside the weeks both programs have still counts");
+}, "a different block length alone is not a slot change");
+
+check(() => {
   assert.equal(Transition.diffProgramDefinitions(null, current).ok, false);
   assert.equal(Transition.diffProgramDefinitions(current, { days: "x" }).ok, false);
 }, "malformed input is refused");

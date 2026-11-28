@@ -95,14 +95,15 @@ async function fresh(browser, relay, { standalone = false, url = BASE, context =
 }
 
 /** Activates a generated program, or the given definition, through the production setup boundary. */
-async function activate(page, { name, definition = null, days = 4 }) {
-  return page.evaluate(async ({ name, definition, days }) => {
+async function activate(page, { name, definition = null, days = 4, request = null }) {
+  return page.evaluate(async ({ name, definition, days, request }) => {
     if (!definition) {
       const catalog = window.RepForgeExerciseCatalog.snapshot();
       const mapped = window.RepForgeProgramEntryAdapter.programRequestFromAnswers({
         desiredResult: "muscle_growth", structuredExperience: "6_to_24m", daysPerWeek: days, sessionMinutes: 60,
         environment: { kind: "commercial_gym" },
       }, catalog);
+      if (request) Object.assign(mapped.value, request);
       definition = window.RepForgeProgramCompiler.generateProgram(mapped.value, catalog).value;
     }
     const result = await window.__repforgeFinalizeProgramSetup({
@@ -112,7 +113,7 @@ async function activate(page, { name, definition = null, days = 4 }) {
     });
     await window.__repforgeStorage.flush();
     return !!(result?.localOk || result?.idbOk);
-  }, { name, definition, days });
+  }, { name, definition, days, request });
 }
 
 /** Logs a workout on a training day: every set when it is saved as history, else one set left in progress. */
@@ -147,7 +148,8 @@ async function logWorkout(page, dayIndex, { save }) {
 const durable = (page) => page.evaluate(() => {
   const state = JSON.parse(localStorage.getItem("repforge_v1"));
   return {
-    programId: state.programMeta.id, name: state.programMeta.name,
+    programId: state.programMeta.id, name: state.programMeta.name, blockId: state.programMeta.blockId,
+    started: state.programMeta.started, weeks: state.programMeta.mesocycleLengthWeeks,
     definition: JSON.stringify(state.programMeta.programDefinition),
     log: JSON.stringify(state.log), logCount: state.log.length,
     archive: (state.programHistory || []).map((entry) => entry.id),
@@ -194,6 +196,104 @@ async function revise(page, definition) {
     return { definition: JSON.stringify(next), swapped: swapped.id, changed: changed.id, removed: moved.id };
   }, definition);
 }
+
+/** The trainer's side: activate the given program and create a relay link for it. */
+async function shareFrom(browser, relay, definition, name) {
+  const trainer = await fresh(browser, relay);
+  const ok = await activate(trainer.page, { name, definition });
+  if (!ok) {
+    const issues = await trainer.page.evaluate((value) => JSON.stringify(window.RepForgeProgramCompiler
+      .validateProgramDefinition(value, window.RepForgeExerciseCatalog.snapshot())).slice(0, 600), definition);
+    throw new Error(`the trainer's program did not activate: ${issues}`);
+  }
+  await trainer.page.locator('nav button[data-view="program"]').click();
+  await trainer.page.locator("#shareProgramSetup").click();
+  await trainer.page.waitForSelector("#shareSetupSheet:not(.hidden)", { timeout: 15000 });
+  await trainer.page.locator("#shareSetupCreate").click();
+  await trainer.page.waitForFunction(() => document.querySelector("#shareSetupSheet").dataset.relay === "ready", undefined, { timeout: 15000 });
+  const link = await trainer.page.evaluate(() => document.querySelector("#shareSetupLink").textContent);
+  const errors = trainer.errors;
+  await trainer.context.close();
+  return { ok, link, errors };
+}
+
+/** Opens a relay link in the client's tab and answers Use the update; returns the sheet as it was shown. */
+async function useLink(page, link) {
+  await page.evaluate((hash) => { location.hash = hash; }, new URL(link).hash);
+  await waitSheet(page, "ready");
+  const shown = await sheet(page);
+  await page.locator("#relayUpdateUse").click();
+  await waitClosed(page);
+  await page.evaluate(() => window.__repforgeStorage.flush());
+  return shown;
+}
+
+const DAY = 864e5;
+/** Moves the client's clock and boots the app again, as the next day's visit would. */
+async function at(page, time) {
+  await page.clock.setSystemTime(time);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForAppBoot(page, { base: BASE });
+}
+
+/** Where the client stands in the block, read from the app's own lifecycle, deload and recommendation code. */
+const place = (page) => page.evaluate(() => {
+  const life = window.__repforgeMesocycleWeek(), here = window.__repforgeBlockPlace();
+  const recs = {};
+  for (const row of here.rows) {
+    const rec = window.__repforgeRecommendation(row);
+    // Key order is not a difference: a received definition is canonicalized, so its objects may list keys in another order.
+    const sorted = (value) => Array.isArray(value) ? value.map(sorted) : value && typeof value === "object"
+      ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])])) : value;
+    recs[row.slotId || row.id] = JSON.stringify(sorted({ load: rec?.load ?? null, status: rec?.status ?? null, sets: rec?.targetSets ?? null }));
+  }
+  const week = window.__repforgeWeeklySnapshot();
+  return { week: life.current, total: life.total, final: life.isFinalWeek, deload: here.deload, day: here.day, recs,
+    rows: here.rows, planned: week.plannedDays, done: week.completedDays };
+});
+
+/** The rest of the block: which weeks are deload weeks and when the block review is due, from week 4 to one past the end. */
+async function schedule(page, start) {
+  const out = [];
+  for (const week of [4, 5, 6, 7]) {
+    await at(page, start + ((week - 1) * 7 + 1) * DAY);
+    const here = await place(page);
+    out.push({ week: here.week, deload: here.deload, review: here.final });
+  }
+  return JSON.stringify(out);
+}
+
+/** A copy of a definition with another block length: later weeks repeat the last week's prescription. */
+function withCycles(json, cycles, deloadCycles) {
+  const next = JSON.parse(json);
+  for (const day of next.days) for (const slot of day.slots || []) {
+    const list = slot.prescriptionsByCycle.slice(0, cycles);
+    while (list.length < cycles) {
+      const index = list.length + 1, last = JSON.parse(JSON.stringify(list.at(-1)));
+      last.cycleIndex = index;
+      for (const set of last.sets) { set.id = `${set.id}-w${index}`; set.cycleIndex = index; }
+      list.push(last);
+    }
+    slot.prescriptionsByCycle = list;
+  }
+  next.cycles = cycles;
+  next.deloadCycles = deloadCycles;
+  if (next.request) { next.request.cycles = cycles; next.request.deloadCycles = deloadCycles; }
+  return next;
+}
+
+function firstDifference(a, b, path = "") {
+  if (JSON.stringify(a) === JSON.stringify(b)) return null;
+  if (a && b && typeof a === "object" && typeof b === "object") {
+    for (const key of new Set([...Object.keys(a), ...Object.keys(b)])) {
+      const found = firstDifference(a[key], b[key], `${path}.${key}`);
+      if (found) return found;
+    }
+  }
+  return { path, before: JSON.stringify(a)?.slice(0, 160), after: JSON.stringify(b)?.slice(0, 160) };
+}
+
+const figures = (row) => row ? `${row.sets} × ${row.min === row.max ? row.min : `${row.min}–${row.max}`}` : "";
 
 async function main() {
   console.log("Plan 086 slice 3: a program update for an existing client");
@@ -243,7 +343,7 @@ async function main() {
       "a change strikes the old figures and shows the new ones", s.rows[1]);
     check(s.rows[2].tag === "Removed" && !s.rows[2].now, "a removal is named with no figures", s.rows[2]);
     check(s.label === "Message from Rafael" && s.message === "Bench goes to 10–12 this block.", "the trainer's message", s);
-    check(s.note === "Your workout in progress stays as it is. The update starts with your next session, and your history stays." && s.use && s.keep,
+    check(/^Your workout in progress stays as it is, and your history stays\. You stay in week 1 of \d+\. The update starts with your next session\.$/.test(s.note) && s.use && s.keep,
       "with a workout in progress, the action bar says it stays; Use the update and Keep my current program", s);
     check(s.hash === "" && await cookieOf(client.context) !== null, "the key leaves the address bar; the tab keeps the cookie while it is unanswered");
     check(s.seeAll && s.all === 0, "the whole program waits behind See the whole program");
@@ -288,13 +388,14 @@ async function main() {
     await client.page.evaluate(() => window.__repforgeStorage.flush());
     after = await durable(client.page);
     const received = JSON.parse(after.definition);
-    check(after.programId !== before.programId && after.name === "Upper/Lower block v2" &&
+    check(after.programId === before.programId && after.blockId === before.blockId && after.started === before.started &&
+      after.name === "Upper/Lower block v2" &&
       received.days.some((day) => day.slots?.some((slot) => slot.id === revision.swapped)) &&
       !received.days.some((day) => day.slots?.some((slot) => slot.id === revision.removed)),
-    "Use the update makes the received program the current one", { name: after.name });
+    "Use the update changes the current block in place: the received program, the same program and block", { name: after.name });
     check(after.log === before.log, "the history is untouched");
-    check(after.archive.length === 2 && after.archive[0] === before.archive[0] && after.archive[1] === before.programId,
-      "the archive keeps the first program and adds the one it replaced", after.archive);
+    check(JSON.stringify(after.archive) === JSON.stringify(before.archive),
+      "the archive is as it was: an update in place archives nothing", after.archive);
     check(after.draft === before.draft, "the workout in progress is left exactly as it was");
     check(await cookieOf(client.context) === null, "no cookie is left behind");
     // Each answer is told once, and only as used or kept (owner, 2026-11-27). Opening the link changed only the
@@ -317,10 +418,154 @@ async function main() {
     errors.push(installed.errors);
     await waitSheet(installed.page, "ready");
     s = await sheet(installed.page);
-    check(s.title === "New program" && s.lead === "" && s.all > 10 && s.note === "Your history and past programs stay. The update starts with your next session.",
+    check(s.title === "New program" && s.lead === "" && s.all > 10 && s.note === "Your history and past programs stay. This program starts a new block at week 1.",
       "a program that shares nothing with the current one is a new program, shown whole", s);
     check(await cookieOf(installedContext) === null, "the installed app clears the cookie once it has opened the update");
     await installedContext.close();
+
+    // ---- Week 4 of 6: a one-exercise swap keeps the client's place in the block (owner, 2026-11-28) -------------
+    // A linear six-week block with its deload in week 6, so every week prescribes differently. The client trains
+    // two sessions a week for three weeks, then opens the update in week 4 with a workout in progress.
+    const T0 = Date.parse("2026-10-05T09:00:00Z");
+    const blockContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await blockContext.clock.install({ time: T0 });
+    const block = await fresh(browser, relay, { context: blockContext });
+    errors.push(block.errors);
+    check(await activate(block.page, { name: "Six-week block", request: { periodization: "linear", cycles: 6, deloadCycles: [6] } }),
+      "a six-week linear block with a deload in week 6");
+    let trained = true;
+    for (let week = 0; week < 3; week++) {
+      await at(block.page, T0 + (week * 7 + 1) * DAY);
+      for (const index of [0, 1]) trained = (await logWorkout(block.page, index, { save: true })).saved === true && trained;
+    }
+    check(trained, "three weeks of training are in the history");
+    const scheduleBefore = await schedule(block.page, T0);
+    await at(block.page, T0 + 22 * DAY);
+    await logWorkout(block.page, 2, { save: false });
+    const blockBefore = await durable(block.page), placeBefore = await place(block.page);
+    check(placeBefore.week === 4 && placeBefore.total === 6 && !!blockBefore.draft, "the client is in week 4 of 6 with a workout in progress", placeBefore.week);
+
+    const swap = await block.page.evaluate((json) => {
+      const definition = JSON.parse(json), catalog = window.RepForgeExerciseCatalog.snapshot();
+      const slot = definition.days.find((day) => day.kind === "training").slots[0];
+      const used = new Set(definition.days.flatMap((day) => (day.slots || []).map((entry) => entry.exerciseId)));
+      const from = catalog.exercises.find((entry) => entry.id === slot.exerciseId);
+      const same = (entry) => JSON.stringify(entry.primaryMuscleIds || entry.primaryMuscles || []) === JSON.stringify(from.primaryMuscleIds || from.primaryMuscles || []);
+      for (const entry of catalog.exercises.filter((entry) => !used.has(entry.id) && same(entry))) {
+        const result = window.RepForgeProgramReview.applyEdit(JSON.parse(json), { kind: "swap", slotId: slot.id, exerciseId: entry.id },
+          { compiler: window.RepForgeProgramCompiler, catalog, metrics: window.RepForgeExerciseMetrics });
+        if (result.ok) return { definition: result.definition, slotId: slot.id };
+      }
+      return null;
+    }, blockBefore.definition);
+    check(!!swap, "the trainer swaps one exercise");
+    const swapped = await shareFrom(browser, relay, swap.definition, "Six-week block");
+    errors.push(swapped.errors);
+    const swapSheet = await useLink(block.page, swapped.link);
+    check(swapSheet.note === "Your workout in progress stays as it is, and your history stays. You stay in week 4 of 6. The update starts with your next session.",
+      "the sheet says the client stays in week 4 of 6", swapSheet.note);
+    const blockAfter = await durable(block.page), placeAfter = await place(block.page);
+    const swappedRow = placeAfter.rows.find((row) => (row.slotId || row.id) === swap.slotId);
+    check(swapSheet.rows.length === 1 && swapSheet.rows[0].tag === "Swapped" && swapSheet.rows[0].now === figures(swappedRow),
+      "the swap's figures are week 4's, the week the client trains next", { shown: swapSheet.rows[0]?.now, week4: figures(swappedRow) });
+    check(placeAfter.week === 4 && placeAfter.total === 6 && blockAfter.started === blockBefore.started && blockAfter.blockId === blockBefore.blockId &&
+      blockAfter.programId === blockBefore.programId, "after Use the update the client is still in week 4 of the same block", placeAfter.week);
+    const kept = Object.keys(placeBefore.recs).filter((slot) => slot !== swap.slotId);
+    const differing = kept.filter((slot) => placeBefore.recs[slot] !== placeAfter.recs[slot]);
+    check(kept.length > 5 && differing.length === 0, "every unchanged exercise has the same next suggested load and sets as without the update",
+      differing.map((slot) => firstDifference(JSON.parse(placeBefore.recs[slot]), JSON.parse(placeAfter.recs[slot]))));
+    check(blockAfter.log === blockBefore.log && JSON.stringify(blockAfter.archive) === JSON.stringify(blockBefore.archive) &&
+      blockAfter.draft === blockBefore.draft, "history, archive and the workout in progress are byte-identical");
+
+    // Rule a: an update shorter than the weeks already done cannot keep the client's place; it starts a new block.
+    const shorter = await shareFrom(browser, relay, withCycles(blockAfter.definition, 3, []), "Three-week block");
+    errors.push(shorter.errors);
+    const shortSheet = await useLink(block.page, shorter.link);
+    check(shortSheet.note === "Your workout in progress stays as it is, and your history stays. This update has 3 weeks and you are in week 4, so it starts a new block at week 1.",
+      "a three-week update in week 4 says it starts a new block at week 1", shortSheet.note);
+    const restarted = await durable(block.page), restartPlace = await place(block.page);
+    check(restartPlace.week === 1 && restarted.blockId !== blockAfter.blockId && restarted.archive.length === blockAfter.archive.length + 1 &&
+      restarted.log === blockAfter.log && restarted.draft === blockAfter.draft,
+    "and it does: week 1 of a new block, the previous one archived, history and the workout in progress kept", { week: restartPlace.week });
+
+    // The deload week and the review: the schedule of the in-place block, from week 4 on, is the one before the update.
+    // (Read on a second client whose block took only the swap, as the first one has moved on.)
+    const replay = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await replay.clock.install({ time: T0 });
+    const second = await fresh(browser, relay, { context: replay });
+    errors.push(second.errors);
+    await activate(second.page, { name: "Six-week block", definition: JSON.parse(blockBefore.definition) });
+    await at(second.page, T0 + 22 * DAY);
+    const again = await shareFrom(browser, relay, swap.definition, "Six-week block");
+    errors.push(again.errors);
+    await useLink(second.page, again.link);
+    const scheduleAfter = await schedule(second.page, T0);
+    check(scheduleAfter === scheduleBefore && JSON.parse(scheduleAfter)[2].deload === true && JSON.parse(scheduleAfter)[2].review === true,
+      "the deload stays in week 6 and the end-of-block review falls where it did", { before: scheduleBefore, after: scheduleAfter });
+    await replay.close();
+    await blockContext.close();
+
+    // ---- Days per week changed part-way through a week ----------------------------------------------------------
+    // 4 to 3: the client trained day 1 and day 4 this week, and the update removes day 4. The next session is the
+    // one after the latest day the update still has (day 2); the week counts the days it still has (1 of 3).
+    const four = await fresh(browser, relay);
+    errors.push(four.errors);
+    await activate(four.page, { name: "Four days" });
+    await logWorkout(four.page, 0, { save: true });
+    await logWorkout(four.page, 3, { save: true });
+    const fourBefore = await durable(four.page), fourPlace = await place(four.page);
+    const fewer = JSON.parse(fourBefore.definition);
+    const trainingDays = fewer.days.filter((day) => day.kind === "training");
+    // A definition is a seven-day week, so the trainer turns day 4 into a rest day.
+    const dropped = fewer.days.find((day) => day.id === trainingDays[3].id);
+    Object.assign(dropped, { kind: "rest", name: "Rest", slots: [] });
+    if (fewer.request) fewer.request.daysPerWeek = 3;
+    const toThree = await shareFrom(browser, relay, fewer, "Three days");
+    errors.push(toThree.errors);
+    const threeSheet = await useLink(four.page, toThree.link);
+    const threePlace = await place(four.page);
+    check(/^Your history and past programs stay\. You stay in week 1 of \d+\./.test(threeSheet.note), "4 to 3 days is an update that keeps the week", threeSheet.note);
+    check(threePlace.week === fourPlace.week && threePlace.day === trainingDays[1].name && threePlace.planned === 3 && threePlace.done === 1,
+      "4 to 3 days: the same week, next is day 2, and the week counts 1 of 3", { day: threePlace.day, planned: threePlace.planned, done: threePlace.done });
+    await four.context.close();
+
+    // 3 to 4: the client trained all three days, and the update adds a fourth. Next is the new day; the week is 3 of 4.
+    const three = await fresh(browser, relay);
+    errors.push(three.errors);
+    await activate(three.page, { name: "Three days", days: 3 });
+    for (const index of [0, 1, 2]) await logWorkout(three.page, index, { save: true });
+    const threeBefore = await durable(three.page), beforeAdd = await place(three.page);
+    // The trainer turns the last rest day of the week into a fourth training day: one exercise the program does not
+    // use yet (a generated program never repeats one), on the third day's prescription.
+    const added = await three.page.evaluate((json) => {
+      const definition = JSON.parse(json), catalog = window.RepForgeExerciseCatalog.snapshot();
+      const training = definition.days.filter((day) => day.kind === "training"), last = training.at(-1);
+      const day = definition.days.filter((entry) => entry.kind === "rest").at(-1);
+      const slot = JSON.parse(JSON.stringify(last.slots[0]));
+      slot.id = `${slot.id}-trainer`;
+      slot.order = 1;
+      for (const cycle of slot.prescriptionsByCycle) for (const set of cycle.sets) set.id = `${set.id}-trainer`;
+      Object.assign(day, { kind: "training", name: `${last.name} 2`, slots: [slot] });
+      if (definition.request) definition.request.daysPerWeek = 4;
+      const used = new Set(definition.days.flatMap((entry) => (entry.slots || []).map((item) => item.exerciseId)));
+      let lastTry = null;
+      for (const entry of catalog.exercises.filter((item) => !used.has(item.id)).slice(0, 400)) {
+        const result = window.RepForgeProgramReview.applyEdit(JSON.parse(JSON.stringify(definition)), { kind: "swap", slotId: slot.id, exerciseId: entry.id },
+          { compiler: window.RepForgeProgramCompiler, catalog, metrics: window.RepForgeExerciseMetrics });
+        if (result.ok) return { definition: result.definition, name: day.name };
+        lastTry = result;
+      }
+      throw new Error(JSON.stringify(lastTry).slice(0, 800));
+    }, threeBefore.definition);
+    check(!!added, "the trainer adds a fourth day");
+    const more = added.definition;
+    const toFour = await shareFrom(browser, relay, more, "Four days");
+    errors.push(toFour.errors);
+    await useLink(three.page, toFour.link);
+    const fourAfter = await place(three.page);
+    check(fourAfter.week === beforeAdd.week && fourAfter.day === added.name && fourAfter.planned === 4 && fourAfter.done === 3,
+      "3 to 4 days: the same week, next is the new day, and the week counts 3 of 4", { day: fourAfter.day, planned: fourAfter.planned, done: fourAfter.done });
+    await three.context.close();
 
     // ---- The relay's failures: the gate's errors in the sheet -------------------------------------------------
     const failing = await fresh(browser, relay);
