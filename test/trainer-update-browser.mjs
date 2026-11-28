@@ -662,6 +662,49 @@ async function main() {
     check(unchanged.name === "Upper/Lower block", "none of the failures changed the program");
     await failing.context.close();
 
+    // ---- An archive but no active program: the setup link's never-apply rule still holds (ADR 0026) -----------
+    // The device archived a program and is not onboarded (the state the setup-link suite uses for the same rule).
+    const archived = await fresh(browser, relay);
+    errors.push(archived.errors);
+    await activate(archived.page, { name: "First block" });
+    await activate(archived.page, { name: "Second block" });
+    await archived.page.evaluate(async () => {
+      const state = JSON.parse(localStorage.getItem("repforge_v1"));
+      state.programMeta.onboarded = false;
+      localStorage.setItem("repforge_v1", JSON.stringify(state));
+      const db = await new Promise((resolve, reject) => {
+        const open = indexedDB.open("repforge", 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("kv");
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction("kv", "readwrite");
+        tx.objectStore("kv").put(state, "repforge_v1");
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    });
+    await archived.page.reload({ waitUntil: "domcontentloaded" });
+    await waitForAppBoot(archived.page, { base: BASE });
+    const archivedBefore = await archived.page.evaluate(() => localStorage.getItem("repforge_v1"));
+    const held = JSON.parse(archivedBefore);
+    const archivedReads = relay.requests.length;
+    const stillValid = await shareFrom(browser, relay, JSON.parse(before.definition), "Upper/Lower block");
+    errors.push(stillValid.errors);
+    const readsAfterShare = relay.requests.length;
+    await archived.page.evaluate((hash) => { location.hash = hash; }, new URL(stillValid.link).hash);
+    await archived.page.waitForFunction(() => /initial setup/i.test(document.querySelector("#toast")?.textContent || ""), undefined, { timeout: 10000 });
+    await archived.page.evaluate(() => window.__repforgeStorage.flush());
+    const archivedSheet = await sheet(archived.page);
+    check(held.programMeta.onboarded === false && held.programHistory.length > 0 && readsAfterShare > archivedReads &&
+      relay.requests.length === readsAfterShare && !archivedSheet.open && archivedSheet.hash === "" && await cookieOf(archived.context) === null &&
+      await archived.page.evaluate(() => localStorage.getItem("repforge_v1")) === archivedBefore,
+    "a device with an archive but no active program is told the link only works at initial setup: no relay read, no sheet, no cookie, nothing written",
+    { onboarded: held.programMeta.onboarded, archive: held.programHistory.length, open: archivedSheet.open, hash: archivedSheet.hash });
+    await archived.context.close();
+
     check(errors.flat().length === 0, "no page errors", errors.flat());
   } catch (error) {
     failures.push(String(error?.stack || error));

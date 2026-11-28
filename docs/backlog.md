@@ -27,6 +27,7 @@ The only list of open, deferred and paused work. Order is top to bottom within e
 - #692: after another tab commits, Review → Confirm → Try again repeats stale errors until reload; with a pending reduce-volume journal and a removed typed set, retry keeps the successor while reload rolls back; reproduce both and reconcile settlement without losing draft bytes, including read-throw/corrupt journals that claim settled then refuse retry.
 - #698: hold a rest-preset save, tap a later preset, then fail the held save; the old write still announces a storage error although the latest preset owns the clock; decide whether that error should be silent.
 - #704: reproduce Escape leaving History's delete confirmation open, Library reload adding Back entries with no visible change, text inputs dragging sheets about 8 px, a second finger taking over a held stepper, and an ended rest returning after both remove/write fail and the tab is lost; fix only cases still present.
+- #851 review: a trainer's `#r=` link opened while another sheet is open (hash change in the same tab) is dropped with no message, and the fragment with its key stays in the address bar; a reload opens the update. Decide whether the update should wait for the open sheet to close, and remove the fragment either way.
 - #314: large archived blocks still take about 290 KB; per-set metric definitions were deduplicated, so measure repeated provenance and long set IDs before a reviewed compact-schema migration and size proof.
 
 ## Paid tier (gated)
