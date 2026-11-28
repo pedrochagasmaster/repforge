@@ -96,31 +96,12 @@
   // Routes whose result screen is where the candidate is reviewed and activated.
   const RESULT_ROUTES = new Set(["recommend", "custom"]);
   const ROUTE_STEPS = Object.freeze({
-    // Onboarding B (ADR 0020, Plan 072): Basics, then gym and equipment, then
-    // the program. Each id names what the step asks.
+    // Required questions, optional adjustments, then review.
     recommend: Object.freeze([
-      "intro",
-      "sex",
-      "birth_date",
-      "height",
-      "weight",
-      "background",
-      "cardio_experience",
-      "environment",
-      "equipment",
-      "desired_result",
-      "days_per_week",
-      "session_length",
-      // After the session length, so each choice can show what a session costs. Shown only when there are two or
-      // more authored splits; skipped either way otherwise.
-      "split",
-      "muscle_priorities",
-      // Optional: exercises to leave out and exercises to keep in (owner, 2026-10-23).
-      "exercise_preferences",
-      "deload",
-      "abilities",
-      "building",
-      "result",
+      "desired_result", "background", "days_per_week", "session_length",
+      "environment", "equipment", "split", "muscle_priorities",
+      "exercise_preferences", "deload", "abilities", "weight", "sex",
+      "birth_date", "height", "cardio_experience", "building", "result",
     ]),
     custom: Object.freeze([
       "desired_result",
@@ -140,7 +121,7 @@
   });
   // A Recommend draft saved on a screen B split or replaced resumes on the
   // screen that now asks that question.
-  const RETIRED_RECOMMEND_STEPS = Object.freeze({ schedule: "days_per_week", priorities: "muscle_priorities" });
+  const RETIRED_RECOMMEND_STEPS = Object.freeze({ intro: "desired_result", schedule: "days_per_week", priorities: "muscle_priorities" });
   const SHARED_GENERATOR_KEYS = Object.freeze([
     "desiredResult",
     "structuredExperience",

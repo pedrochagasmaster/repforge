@@ -312,7 +312,7 @@ test("required omissions block only their owning step", () => {
     split: ["split_preference_required", { splitPreference: "auto" }],
   };
   let state = Entry.selectRoute(fresh(), "recommend");
-  assert.equal(state.step, "intro");
+  assert.equal(state.step, "desired_result");
   const visited = [];
   while (state.step !== "result") {
     visited.push(state.step);
@@ -1004,5 +1004,21 @@ test("preview day identity uses the 96-character token boundary independently of
     const staged = Entry.setResult(Entry.selectRoute(fresh(), "recommend"), result);
     const checked = Entry.normalizeSetupDraft(staged);
     assert.equal(checked.ok, length <= 96, JSON.stringify(checked.issues));
+  }
+});
+
+test("Recommend uses the approved required then optional question order", () => {
+  assert.deepEqual(Entry.ROUTE_STEPS.recommend, ["desired_result", "background", "days_per_week", "session_length", "environment", "equipment", "split", "muscle_priorities", "exercise_preferences", "deload", "abilities", "weight", "sex", "birth_date", "height", "cardio_experience", "building", "result"]);
+});
+
+
+test("saved Recommend steps resume in the new order without losing answers", () => {
+  const original = Entry.setAnswers(Entry.selectRoute(fresh(), "recommend"), validAnswers("recommend"));
+  const oldSteps = ["intro", "sex", "birth_date", "height", "weight", "background", "cardio_experience", "environment", "equipment", "desired_result", "days_per_week", "session_length", "split", "muscle_priorities", "exercise_preferences", "deload", "abilities", "building", "result"];
+  for (const step of oldSteps) {
+    const resumed = Entry.resumeSetupDraft(JSON.stringify({...original, step}), {currentVersions: VERSIONS, liveActiveProgramRevision: 12});
+    assert.equal(resumed.ok, true, step);
+    assert.equal(resumed.value.state.step, step === "intro" ? "desired_result" : step);
+    assert.deepEqual(resumed.value.state.answers, original.answers, step);
   }
 });
