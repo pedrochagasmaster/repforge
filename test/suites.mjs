@@ -20,7 +20,7 @@ const TIER_VOCABULARY = new Set(["feedback", "packet", "candidate"]);
  */
 export const CI_SHARDS = 5;
 export const FULL_SHARDS = 14;
-export const UI_SYSTEM_SHARDS = 13;
+export const UI_SYSTEM_SHARDS = 14;
 /* The slowest measured cost of one UI-system render on ubuntu-latest: 7.12 s
  * (826 s for 116 states, `--shard 5/10`, run 44780322830, 2026-11-20), rounded up.
  * test/ci.mjs holds every shard's states × this cost under 85% of its
@@ -215,6 +215,7 @@ export const FULL_SUITES = {
     s("test/share-program-browser.mjs", [], { domains: ["entry", "privacy", "persistence"], seconds: 58 }),
     s("test/trainer-handoff-browser.mjs", [], { domains: ["entry", "privacy"], seconds: 40 }),
     s("test/trainer-update-browser.mjs", [], { domains: ["transition", "persistence", "privacy"], seconds: 100 }),
+    s("test/trainer-send-browser.mjs", [], { domains: ["program", "persistence", "privacy"], seconds: 90 }),
     s("test/studio-shell-browser.mjs", [], { domains: ["privacy", "persistence"], seconds: 20 }),
     s("test/ui-catalog-contract.mjs", [], { seconds: 71 }),
     s("test/install-modes.mjs", [], { seconds: 179 }),

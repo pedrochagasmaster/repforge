@@ -104,7 +104,10 @@ Generated from `strings.mjs` by `strings-table.mjs`; edit the source, not this f
 | `relay.send.too_many` | approved | That's {n} sessions, and one send carries at most 120. | São {n} sessões, e cada envio leva no máximo 120. |
 | `relay.send.too_many_action` | approved | Send the first 120 | Enviar as primeiras 120 |
 | `relay.send.too_many_rest` | approved | The other {m} go in your next send. | As outras {m} vão no próximo envio. |
-| `relay.send.unavailable` | approved, edited to your wording | Couldn't create the link. Nothing left this device. | Não foi possível criar o link. Nada saiu deste dispositivo. |
+| `relay.send.too_many_rest.one` | approved 2026-11-28 | The other 1 goes in your next send. | A outra vai no próximo envio. |
+| `relay.send.unavailable` | approved 2026-11-28 | Couldn't create the link. Your trainer received nothing. | Não foi possível criar o link. Seu personal não recebeu nada. |
+| `relay.send.go_sessions.one` | approved 2026-11-28 | 1 session since {date}: exercises, loads, reps, effort and notes | 1 sessão desde {date}: exercícios, cargas, repetições, esforço e notas |
+| `relay.send.again` | approved 2026-11-28 | Create the link again | Criar o link de novo |
 | `relay.send.unavailable_hint` | approved | Check your connection and try again. | Confira sua conexão e tente de novo. |
 | `relay.send.nothing` | approved | No new sessions since you last sent, on {date}. | Nenhuma sessão nova desde o último envio, em {date}. |
 | `relay.send.nothing_hint` | approved | Finish a session of this program, then send again. | Termine uma sessão deste treino e envie de novo. |
