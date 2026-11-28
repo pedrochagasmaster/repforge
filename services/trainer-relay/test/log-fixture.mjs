@@ -3,9 +3,11 @@
 // workout-draft.js toHistoryRows writes them (metric fields, loading context,
 // session body weight, exercise and session notes). Deterministic.
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { ROOT } from "./local-relay.mjs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
+// The repository root, computed here so a suite that has not installed the Worker's tooling can use this fixture.
+const ROOT = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
 const SESSION_NOTES = [
   "",
   "Dormi mal, treino mais pesado que o normal.",
