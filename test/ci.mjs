@@ -1421,6 +1421,13 @@ test("affected selection is narrow when proven and fail-safe when it is not", ()
   for (const file of ["services/trainer-relay/src/index.js", "trainer-relay.js", "trainer-relay-contract.js", "trainer-documents.js"]) {
     assert.deepEqual(lanes(selectAffected([file])), ["service"], `${file} selects the relay service gate`);
   }
+  for (const file of ["studio/studio-model.js", "studio/index.html", "studio/test/model.test.mjs", "scripts/build-studio-dist.mjs"]) {
+    const studio = selectAffected([file]);
+    assert.equal(studio.mode, "selected", `${file} does not widen to everything`);
+    for (const owner of ["test/install-transfer-service.mjs", "test/studio-shell-browser.mjs", "test/pages-deploy-boundary.mjs"]) {
+      assert.ok(suiteFiles(studio).includes(owner), `${file} selects ${owner}`);
+    }
+  }
   assert.equal(selectAffected(["mystery.bin"]).mode, "all");
 });
 
