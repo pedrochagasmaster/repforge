@@ -215,6 +215,7 @@ export const FULL_SUITES = {
     s("test/share-program-browser.mjs", [], { domains: ["entry", "privacy", "persistence"], seconds: 58 }),
     s("test/trainer-handoff-browser.mjs", [], { domains: ["entry", "privacy"], seconds: 40 }),
     s("test/trainer-update-browser.mjs", [], { domains: ["transition", "persistence", "privacy"], seconds: 100 }),
+    s("test/studio-shell-browser.mjs", [], { domains: ["privacy", "persistence"], seconds: 20 }),
     s("test/ui-catalog-contract.mjs", [], { seconds: 71 }),
     s("test/install-modes.mjs", [], { seconds: 179 }),
     s("test/onboarding-cancel.mjs", [], { domains: ["entry"], seconds: 18 }),
