@@ -121,6 +121,24 @@ try {
   check(JSON.stringify(reloaded) === JSON.stringify({ clients: ["Bruno Lima", "Carla Dias"], handoffs: 2, programs: 3, trainer: "Ana Souza", cleared: false }),
     "the workspace survives a reload from IndexedDB", reloaded);
 
+  console.log("two tabs");
+  const secondTab = await context.newPage();
+  await secondTab.goto(SITE);
+  await booted(secondTab);
+  const firstWrite = await page.evaluate(async (id) => (await window.TauriferStudio).studio.editClient({ id, note: "Escrito na primeira aba" }), made.first.id);
+  const staleWrite = await secondTab.evaluate(async (id) => {
+    const { studio } = await window.TauriferStudio;
+    const refused = await studio.editClient({ id, name: "Renomeado na segunda aba" });
+    const reloaded = await studio.reload();
+    return { refused, reloaded, note: studio.workspace.clients[id].note, name: studio.workspace.clients[id].name, retry: await studio.editClient({ id, name: "Bruno L." }) };
+  }, made.first.id);
+  check(firstWrite.ok && staleWrite.refused.ok === false && staleWrite.refused.code === "stale" && staleWrite.note === "Escrito na primeira aba" && staleWrite.name === "Bruno Lima" && staleWrite.retry.ok,
+    "a second tab with an older workspace is refused as stale in real IndexedDB, the first tab's write survives, and a reload lets it write", staleWrite);
+  await page.evaluate(async () => (await window.TauriferStudio).studio.reload());
+  await secondTab.evaluate(async (id) => (await window.TauriferStudio).studio.editClient({ id, name: "Bruno Lima" }), made.first.id);
+  await page.evaluate(async () => (await window.TauriferStudio).studio.reload());
+  await secondTab.close();
+
   console.log("the app's origin");
   const appPage = await context.newPage();
   await appPage.goto(new URL("icons/icon.svg", APP).href);
@@ -181,7 +199,7 @@ try {
     const imported = await studio.importBackup(text);
     return { imported, again: (await studio.exportBackup()).text };
   }, backup);
-  const strip = (text) => { const parsed = JSON.parse(text); parsed.exportedAt = null; parsed.workspace.meta.lastBackupAt = null; return JSON.stringify(parsed); };
+  const strip = (text) => { const parsed = JSON.parse(text); parsed.exportedAt = null; parsed.workspace.meta.lastBackupAt = null; parsed.workspace.meta.epoch = null; parsed.workspace.meta.rev = null; return JSON.stringify(parsed); };
   check(restored.imported.ok && strip(restored.again) === strip(backup), "the backup restores every record exactly", restored.imported);
   await page.reload();
   await booted(page);

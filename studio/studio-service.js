@@ -6,6 +6,9 @@
  *     trainer sees is what is on the device;
  *   - a received update is decoded and validated by trainer-documents.js
  *     before anything is stored, and any failure stores nothing;
+ *   - a write another tab made first is never overwritten: the store refuses
+ *     the command as `stale`, nothing is written, and reload() reads what is
+ *     on the device now;
  *   - a relay link exists only in the value returned to the caller. It is
  *     never stored, and this module never logs.
  */
@@ -54,9 +57,11 @@
     /** Run a model command; keep its result only when the store committed it. */
     async function commit(result, { create = false } = {}) {
       if (!result.ok) return result;
-      const changes = create ? [...Model.initialChanges(result.workspace), ...result.changes.filter((change) => change.store !== "meta")] : result.changes;
+      if (create) result = Model.withCreation(result);
+      const changes = result.changes;
       if (changes.length) {
-        const written = await store.apply(changes);
+        // A new workspace has no stored epoch to compare; its meta record must not exist yet.
+        const written = await store.apply(changes, create ? {} : { epoch: workspace.meta.epoch });
         if (!written.ok) return written;
       }
       workspace = result.workspace;
@@ -68,7 +73,7 @@
     /** The first write creates the workspace; until then nothing is stored. */
     function run(command, input, ...rest) {
       const creating = workspace === null;
-      const base = creating ? Model.createWorkspace({ now: now() }) : workspace;
+      const base = creating ? Model.createWorkspace({ now: now(), epoch: newId() }) : workspace;
       return commit(command(base, input, ...rest), { create: creating });
     }
 
@@ -102,6 +107,21 @@
         return store.requestPersistence ? store.requestPersistence() : { ok: true, persisted: false };
       },
 
+      /**
+       * Read the workspace again from the device. Call after a `stale` result
+       * (another tab wrote first) and when another tab says it changed something.
+       */
+      async reload() {
+        const again = await store.load();
+        if (!again.ok) return again;
+        if (!again.empty) {
+          const checked = Model.validateSnapshot(again.workspace, setupOptions, { bodies: false });
+          if (!checked.ok) return fail(checked.code === "newer-schema" ? "newer-schema" : "invalid-stored-data", checked.issues);
+        }
+        workspace = again.workspace;
+        return { ok: true, isEmpty: workspace === null };
+      },
+
       setTrainer: (trainer) => run(Model.setTrainer, trainer),
       addClient: ({ name, note }) => run(Model.addClient, { id: newId(), name, note, now: now() }),
       editClient: (input) => run(Model.editClient, input),
@@ -109,6 +129,9 @@
       removeClient: (input) => run(Model.removeClient, input),
       saveProgram: (program) => run(Model.saveProgram, { ...program, id: program.id || newId(), now: now() }, setupOptions),
       removeProgram: (input) => run(Model.removeProgram, input),
+      /** What assigning would discard (direct edits to the client's copy, slots, starting loads), without doing it. */
+      previewAssignProgram: (input) => (workspace === null ? fail("unknown-client") : Model.previewAssign(workspace, input)),
+      /** Refused with `confirm-discard` and what would be lost when the client's copy has direct edits, unless `confirmDiscard: true`. */
       assignProgram: (input) => run(Model.assignProgram, { ...input, copyId: newId(), now: now() }, setupOptions),
       setStartingLoads: (input) => run(Model.setStartingLoads, input),
       assignUpdate: (input) => run(Model.assignUpdate, input),
@@ -183,9 +206,11 @@
       async importBackup(text) {
         const imported = Backup.importBackup(text, setupOptions);
         if (!imported.ok) return imported;
-        const written = await store.replaceAll(imported.snapshot);
+        // A new epoch: a tab that still holds the workspace from before the import can no longer write.
+        const snapshot = { ...imported.snapshot, meta: { ...imported.snapshot.meta, epoch: newId() } };
+        const written = await store.replaceAll(snapshot);
         if (!written.ok) return written;
-        const { updateBodies: _bodies, ...rest } = imported.snapshot;
+        const { updateBodies: _bodies, ...rest } = snapshot;
         workspace = rest;
         if (marker) StoreModule.writeMarker(workspace.meta, marker);
         return { ok: true, clients: Object.keys(workspace.clients).length, exportedAt: imported.exportedAt };

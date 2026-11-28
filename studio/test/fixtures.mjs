@@ -99,13 +99,13 @@ export function nextId(prefix = "id") {
 /** A workspace with a trainer, `names.length` clients and one saved program. */
 export function seededWorkspace(names = ["Bruno Lima", "Carla Dias"]) {
   const { options } = fixture();
-  let workspace = Model.createWorkspace({ now: NOW });
+  let workspace = Model.createWorkspace({ now: NOW, epoch: nextId("epoch") });
   const step = (result) => {
     if (!result.ok) throw new Error("seed failed: " + result.code + " " + JSON.stringify(result.issues || []));
     workspace = result.workspace;
     return result;
   };
-  step(Model.setTrainer(workspace, TRAINER));
+  step(Model.withCreation(Model.setTrainer(workspace, TRAINER)));
   const clients = names.map((name) => step(Model.addClient(workspace, { id: nextId("client"), name, now: NOW })).id);
   const program = step(Model.saveProgram(workspace, { id: nextId("program"), ...programInput(), now: NOW }, options)).id;
   return { workspace, clients, program, options };

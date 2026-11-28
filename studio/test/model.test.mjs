@@ -25,10 +25,15 @@ function handOff(workspace, options, clientId, programId, recordId = RECORD_ID) 
 
 describe("workspace", () => {
   test("a new workspace is valid, empty and versioned", () => {
-    const workspace = Model.createWorkspace({ now: NOW });
+    const workspace = Model.createWorkspace({ now: NOW, epoch: "epoch-1" });
     assert.equal(workspace.schema, Model.SCHEMA);
     assert.deepEqual([workspace.clients, workspace.programs, workspace.handoffs, workspace.updates], [{}, {}, {}, {}]);
-    assert.equal(Model.validateSnapshot({ ...workspace, updateBodies: {} }, fixture().options).ok, true);
+    assert.equal(workspace.meta.rev, 0, "not stored yet");
+    // The first command also stores the workspace record, and it must not exist yet.
+    const first = Model.withCreation(must(Model.addClient(workspace, { id: "client-1", name: "Bruno Lima", now: NOW })));
+    assert.deepEqual(first.changes.map(({ op, store, expect }) => [op, store, expect]), [["put", "meta", 0], ["put", "clients", 0]]);
+    assert.equal(first.workspace.meta.rev, 1);
+    assert.equal(Model.validateSnapshot({ ...first.workspace, updateBodies: {} }, fixture().options).ok, true);
   });
 
   test("a command returns a new workspace and the record writes that produce it, and never mutates its input", () => {
@@ -39,6 +44,12 @@ describe("workspace", () => {
     assert.equal(added.workspace.clients["client-new"].name, "Davi Rocha");
     assert.deepEqual(added.changes.map(({ op, store, key }) => [op, store, key]), [["put", "clients", "client-new"]]);
     assert.deepEqual(Model.applyChanges(workspace, added.changes), added.workspace, "the changes alone rebuild the result");
+    // Every write names the revision it replaces and stores the next one.
+    assert.deepEqual([added.changes[0].expect, added.workspace.clients["client-new"].rev], [0, 1]);
+    const edited = must(Model.editClient(added.workspace, { id: "client-new", note: "Prefere treinar cedo" }));
+    assert.deepEqual([edited.changes[0].expect, edited.workspace.clients["client-new"].rev], [1, 2]);
+    const removed = must(Model.removeClient(edited.workspace, { id: "client-new" }));
+    assert.deepEqual(removed.changes.map(({ op, expect }) => [op, expect]), [["delete", 2]]);
   });
 
   test("refuses a client without a usable name, a repeated id and a control character", () => {
@@ -162,7 +173,7 @@ describe("program handoff", () => {
     const whole = { ok: true, ...sent(), link: "https://taurifer.com/#r=" + RECORD_ID + "." + key, key };
     const recorded = must(Model.recordHandoff(workspace, { id: "handoff-1", clientId: clients[0], programId: program, document: built.encoded.value, sent: whole, now: NOW }));
     const record = recorded.workspace.handoffs["handoff-1"];
-    assert.deepEqual(Object.keys(record).sort(), ["clientId", "expiresAt", "id", "message", "programId", "recordId", "sentAt", "slotIds", "startingLoads"]);
+    assert.deepEqual(Object.keys(record).sort(), ["clientId", "expiresAt", "id", "message", "programId", "recordId", "rev", "sentAt", "slotIds", "startingLoads"]);
     assert.equal(record.recordId, RECORD_ID);
     assert.equal(JSON.stringify(recorded.changes).includes(key), false);
     assert.equal(JSON.stringify(recorded.workspace).includes("#r="), false);
@@ -210,6 +221,50 @@ describe("a client's own copy of a program", () => {
     assert.ok(after.every((id) => beforeIds.includes(id)), "every surviving slot keeps its id");
     assert.equal(clientProgram(workspace, clients[0]).name, "Compact four-day, adjusted");
     assert.deepEqual(workspace.clients[clients[0]].startingLoads, [{ slotId: kept, openingKg: 42.5 }], "the starting load stays with its slot");
+  });
+
+  test("a refresh that would discard the trainer's direct edits to a client's copy is refused until confirmed, and says what it discards", () => {
+    const { workspace: seeded, clients, program, options } = seededWorkspace();
+    let workspace = assign(seeded, options, clients[0], program);
+    const copyId = workspace.clients[clients[0]].currentProgramId;
+    assert.deepEqual(Model.previewAssign(workspace, { clientId: clients[0], programId: program }),
+      { ok: true, kind: "refresh", discards: { directEdits: false, removedSlotIds: [], startingLoads: [] }, requiresConfirm: false });
+    assert.equal(workspace.programs[copyId].directEdits, false);
+    // Slice 6: the trainer adjusts this client's program by hand (drops the first day's last exercise) and sets a load.
+    const adjusted = clientProgram(workspace, clients[0]);
+    adjusted.definition = structuredClone(adjusted.definition);
+    const day = adjusted.definition.days.find((entry) => entry.kind === "training");
+    day.slots = day.slots.slice(0, -1);
+    workspace = must(Model.saveProgram(workspace, { id: copyId, ...adjusted, name: "Ajustado para o Bruno", now: NOW }, options)).workspace;
+    assert.equal(workspace.programs[copyId].directEdits, true, "the copy remembers it was edited by hand");
+    assert.equal(workspace.programs[program].directEdits, false, "the trainer's own program has no such state");
+    const slot = trainingSlots(adjusted.definition)[0].id;
+    workspace = must(Model.setStartingLoads(workspace, { clientId: clients[0], startingLoads: [{ slotId: slot, openingKg: 50 }] })).workspace;
+    const before = JSON.stringify(workspace);
+
+    const preview = Model.previewAssign(workspace, { clientId: clients[0], programId: program });
+    assert.deepEqual([preview.kind, preview.requiresConfirm, preview.discards.directEdits], ["refresh", true, true]);
+    const refused = Model.assignProgram(workspace, { clientId: clients[0], programId: program, copyId: nextId("copy"), now: NOW }, options);
+    assert.deepEqual([refused.ok, refused.code, refused.kind, refused.discards.directEdits], [false, "confirm-discard", "refresh", true]);
+    assert.equal("workspace" in refused || "changes" in refused, false);
+    assert.equal(JSON.stringify(workspace), before, "nothing changed");
+
+    // Moving the client to another program, or to none, discards the same work and needs the same answer.
+    const other = must(Model.saveProgram(workspace, { id: "program-other", ...distinctProgram("-b"), now: NOW }, options)).workspace;
+    const replace = Model.previewAssign(other, { clientId: clients[0], programId: "program-other" });
+    assert.deepEqual([replace.kind, replace.requiresConfirm, replace.discards.startingLoads], ["replace", true, [{ slotId: slot, openingKg: 50 }]]);
+    assert.equal(replace.discards.removedSlotIds.length, trainingSlots(adjusted.definition).length);
+    assert.equal(Model.assignProgram(other, { clientId: clients[0], programId: "program-other", copyId: nextId("copy"), now: NOW }, options).code, "confirm-discard");
+    assert.equal(Model.assignProgram(other, { clientId: clients[0], programId: null }, options).code, "confirm-discard");
+    assert.equal(Model.previewAssign(other, { clientId: clients[1], programId: "program-other" }).requiresConfirm, false, "another client is not affected");
+
+    const confirmed = must(Model.assignProgram(workspace, { clientId: clients[0], programId: program, copyId: nextId("copy"), now: NOW, confirmDiscard: true }, options));
+    assert.deepEqual([confirmed.kind, confirmed.discards.directEdits], ["refresh", true]);
+    const refreshed = confirmed.workspace.programs[copyId];
+    assert.deepEqual([refreshed.directEdits, refreshed.name], [false, seeded.programs[program].name], "the copy is the trainer's program again");
+    assert.equal(trainingSlots(refreshed.definition).length, trainingSlots(seeded.programs[program].definition).length);
+    assert.deepEqual(confirmed.workspace.clients[clients[0]].startingLoads, [{ slotId: slot, openingKg: 50 }], "a load whose slot survives stays");
+    assert.equal(Model.previewAssign(workspace, { clientId: "nobody", programId: program }).code, "unknown-client");
   });
 
   test("the trainer can edit a client's copy directly; it stays that client's and keeps its ids", () => {

@@ -19,13 +19,19 @@ function must(result) {
   return result;
 }
 
+/** A workspace without the name an import gives it: an imported workspace is a new epoch on that device. */
+function sameWorkspace(workspace) {
+  return { ...workspace, meta: { ...workspace.meta, epoch: null } };
+}
+
 function memoryMarker() {
   const items = new Map();
   return { getItem: (key) => (items.has(key) ? items.get(key) : null), setItem: (key, value) => { items.set(key, String(value)); }, items };
 }
 
+// Ids are unique across every studio a test opens, as crypto.randomUUID is across tabs.
+let ids = 0;
 async function openStudio({ store = Store.createMemoryStore(), marker = memoryMarker(), origin = STUDIO } = {}) {
-  let ids = 0;
   const opened = must(await Service.open({
     store, marker, setupOptions: fixture().options,
     relay: { serviceOrigin: "https://relay.test", fetch: relay.fetchFrom("198.51.100.7", origin) },
@@ -91,7 +97,7 @@ describe("storage", () => {
     const fresh = await openStudio();
     assert.equal(fresh.studio.storageWasCleared, false, "a first visit is not a loss");
     must(await cleared.studio.importBackup(backup.text));
-    assert.deepEqual((await store.exportAll()).workspace, before, "every record is back, update bodies included");
+    assert.deepEqual(sameWorkspace((await store.exportAll()).workspace), sameWorkspace(before), "every record is back, update bodies included");
     assert.equal(must(await cleared.studio.reviewClient(first)).review.attendance.length, 3);
   });
 
@@ -113,6 +119,53 @@ describe("storage", () => {
     assert.deepEqual([lost.hadDataBefore, lost.isEmpty, lost.lastBackupAt, lost.installedAsApp], [true, true, NOW, true],
       "after a loss the site still knows a backup exists and when it was made");
     assert.deepEqual(await studio.requestPersistence(), { ok: true, persisted: false }, "persistence is asked for, never assumed");
+  });
+
+  test("a second tab holding an older workspace cannot overwrite the first tab's write: refused whole as stale", async () => {
+    const first = await studioWithHandoff();
+    const store = first.store;
+    // A second tab opens the same device and loads the same workspace.
+    const second = await openStudio({ store, marker: first.marker });
+    const clientId = first.first;
+    must(await first.studio.editClient({ id: clientId, note: "Escrito na primeira aba" }));
+    const before = JSON.stringify((await store.exportAll()).workspace);
+    const memory = JSON.stringify(second.studio.workspace);
+
+    assert.deepEqual(await second.studio.editClient({ id: clientId, name: "Renomeado na segunda aba" }), { ok: false, code: "stale" });
+    // A command that touches several records, one of them stale, writes none of them.
+    assert.deepEqual(await second.studio.removeClient({ id: clientId }), { ok: false, code: "stale" });
+    assert.equal(JSON.stringify((await store.exportAll()).workspace), before, "the first tab's write survives untouched");
+    assert.equal(JSON.stringify(second.studio.workspace), memory, "the stale tab's memory did not move either");
+    assert.equal((await store.exportAll()).workspace.clients[clientId].note, "Escrito na primeira aba");
+
+    // Records the first tab did not touch are still writable from the second, and after a reload so is the rest.
+    must(await second.studio.editClient({ id: first.second, note: "Outra cliente" }));
+    must(await second.studio.reload());
+    assert.equal(second.studio.workspace.clients[clientId].note, "Escrito na primeira aba");
+    must(await second.studio.editClient({ id: clientId, name: "Bruno L." }));
+    assert.deepEqual([(await store.exportAll()).workspace.clients[clientId].name, (await store.exportAll()).workspace.clients[clientId].note], ["Bruno L.", "Escrito na primeira aba"]);
+    // And now the first tab is the stale one.
+    assert.equal((await first.studio.editClient({ id: clientId, note: "x" })).code, "stale");
+  });
+
+  test("two tabs that both start on an empty device do not create two workspaces; a tab from before a backup import cannot write", async () => {
+    const store = Store.createMemoryStore();
+    const a = await openStudio({ store });
+    const b = await openStudio({ store });
+    must(await a.studio.addClient({ name: "Bruno Lima" }));
+    assert.deepEqual(await b.studio.addClient({ name: "Carla Dias" }), { ok: false, code: "stale" });
+    assert.equal(Object.keys((await store.exportAll()).workspace.clients).length, 1);
+    must(await b.studio.reload());
+    const added = must(await b.studio.addClient({ name: "Carla Dias" }));
+    must(await a.studio.reload());
+    const backup = must(await a.studio.exportBackup());
+    must(await b.studio.reload());
+    must(await b.studio.importBackup(backup.text));
+    const before = JSON.stringify((await store.exportAll()).workspace);
+    // Tab a still holds the workspace from before the import. Its revisions may even match by number; the epoch does not.
+    assert.deepEqual(await a.studio.editClient({ id: added.id, note: "da aba antiga" }), { ok: false, code: "stale" });
+    assert.deepEqual(await a.studio.addClient({ name: "Novo na aba antiga" }), { ok: false, code: "stale" });
+    assert.equal(JSON.stringify((await store.exportAll()).workspace), before);
   });
 
   test("a full device refuses the write whole: nothing is partly stored and memory does not move", async () => {
@@ -147,6 +200,23 @@ describe("storage", () => {
     assert.equal(opened.ok, false);
     assert.equal(opened.code, "invalid-stored-data");
     assert.equal(JSON.stringify((await store.exportAll()).workspace), before);
+  });
+});
+
+describe("refreshing a client's program", () => {
+  test("direct edits are reported and kept unless the trainer confirms discarding them", async () => {
+    const { studio, store, first, program } = await studioWithHandoff();
+    const copyId = studio.workspace.clients[first].currentProgramId;
+    must(await studio.saveProgram({ id: copyId, ...clientProgram(studio.workspace, first), name: "Ajustado para o Bruno" }));
+    const preview = must(studio.previewAssignProgram({ clientId: first, programId: program }));
+    assert.deepEqual([preview.kind, preview.requiresConfirm, preview.discards.directEdits], ["refresh", true, true]);
+    const before = JSON.stringify((await store.exportAll()).workspace);
+    const refused = await studio.assignProgram({ clientId: first, programId: program });
+    assert.deepEqual([refused.ok, refused.code, refused.discards.directEdits], [false, "confirm-discard", true]);
+    assert.equal(JSON.stringify((await store.exportAll()).workspace), before, "the trainer's adjustment is still on the device");
+    assert.equal(studio.workspace.programs[copyId].name, "Ajustado para o Bruno");
+    must(await studio.assignProgram({ clientId: first, programId: program, confirmDiscard: true }));
+    assert.deepEqual([studio.workspace.programs[copyId].directEdits, studio.workspace.programs[copyId].name], [false, studio.workspace.programs[program].name]);
   });
 });
 
@@ -270,7 +340,8 @@ describe("backup", () => {
     const target = await openStudio();
     const imported = must(await target.studio.importBackup(backup.text));
     assert.equal(imported.clients, 2);
-    assert.deepEqual((await target.store.exportAll()).workspace, parsed.workspace);
+    assert.deepEqual(sameWorkspace((await target.store.exportAll()).workspace), sameWorkspace(parsed.workspace));
+    assert.notEqual((await target.store.exportAll()).workspace.meta.epoch, parsed.workspace.meta.epoch, "the restored workspace is a new epoch");
     assert.deepEqual(target.studio.workspace.clients, parsed.workspace.clients);
     // The next export of the restored device is the same workspace again.
     assert.deepEqual(JSON.parse(must(await target.studio.exportBackup()).text).workspace.clients, parsed.workspace.clients);

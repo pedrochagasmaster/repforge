@@ -7,7 +7,11 @@
  *
  * Contract (every method resolves { ok, ... } or { ok: false, code }):
  *   load()              the workspace without update bodies, or `empty`
- *   apply(changes)      every change in one transaction, or none
+ *   apply(changes, { epoch })  every change in one transaction, or none. A change
+ *                       carries the revision it expects to replace (`expect`,
+ *                       0 for a record that must not exist); when the stored
+ *                       revision differs, or the stored workspace is not
+ *                       `epoch`, nothing is written and the result is `stale`
  *   bodies(ids)         the update documents for those ids
  *   exportAll()         the complete snapshot, bodies included
  *   replaceAll(snapshot) replace everything in one transaction
@@ -15,7 +19,8 @@
  *
  * Failure codes: `storage-unavailable` (no IndexedDB, private mode, blocked),
  * `storage-full` (quota; the transaction aborted and nothing was written),
- * `newer-schema` (written by a newer site; refuse to write), `storage-error`.
+ * `newer-schema` (written by a newer site; refuse to write), `stale` (another
+ * tab changed the record first; reload), `storage-error`.
  * This module never logs and never reads or writes a relay key or link.
  */
 (function trainerSiteStore(root) {
@@ -43,6 +48,17 @@
     return Array.isArray(changes) && changes.every((change) => change && (change.op === "put" || change.op === "delete")
       && Model.STORES.includes(change.store) && typeof change.key === "string" && change.key
       && (change.op === "delete" || change.value !== undefined));
+  }
+
+  /** Whether the stored record is the revision this change expects to replace. */
+  function expected(change, stored) {
+    if (!Number.isSafeInteger(change.expect)) return true;
+    const rev = stored && Number.isSafeInteger(stored.rev) ? stored.rev : 0;
+    return rev === change.expect;
+  }
+
+  function sameEpoch(epoch, meta) {
+    return epoch === undefined || epoch === null || (meta ? meta.epoch === epoch : false);
   }
 
   function emptySnapshot() {
@@ -93,8 +109,10 @@
         if (!result.ok && result.code === "newer-schema") writable = false;
         return result;
       },
-      async apply(changes) {
+      async apply(changes, { epoch } = {}) {
         if (!validChanges(changes)) return fail("invalid-changes");
+        if (!sameEpoch(epoch, records.meta[Model.META_KEY])) return fail("stale");
+        if (changes.some((change) => !expected(change, records[change.store][change.key]))) return fail("stale");
         const next = clone(records);
         for (const change of changes) {
           if (change.op === "put") next[change.store][change.key] = clone(change.value);
@@ -212,17 +230,37 @@
         if (!result.ok && result.code === "newer-schema") refused = result.code;
         return result;
       },
-      async apply(changes) {
+      async apply(changes, { epoch } = {}) {
         if (!validChanges(changes)) return fail("invalid-changes");
         if (!changes.length) return { ok: true };
-        const stores = [...new Set(changes.map((change) => change.store))];
+        const checkEpoch = epoch !== undefined && epoch !== null;
+        const stores = [...new Set([...changes.map((change) => change.store), ...(checkEpoch ? ["meta"] : [])])];
+        let stale = false;
         const result = await transact(stores, "readwrite", (transaction) => {
-          for (const change of changes) {
-            const store = transaction.objectStore(change.store);
-            if (change.op === "put") store.put(change.value, change.key);
-            else store.delete(change.key);
+          // Read every record a change expects to replace, inside the same transaction, and write only when all match.
+          const checks = changes.filter((change) => Number.isSafeInteger(change.expect)).map((change) => ({ change, store: change.store, key: change.key }));
+          if (checkEpoch) checks.push({ change: null, store: "meta", key: Model.META_KEY });
+          let pending = checks.length;
+          const write = () => {
+            for (const change of changes) {
+              const store = transaction.objectStore(change.store);
+              if (change.op === "put") store.put(change.value, change.key);
+              else store.delete(change.key);
+            }
+          };
+          if (!pending) { write(); return; }
+          for (const check of checks) {
+            const request = transaction.objectStore(check.store).get(check.key);
+            request.onsuccess = () => {
+              if (stale) return;
+              const matches = check.change ? expected(check.change, request.result) : sameEpoch(epoch, request.result);
+              if (!matches) { stale = true; transaction.abort(); return; }
+              pending -= 1;
+              if (pending === 0) write();
+            };
           }
         });
+        if (stale) return fail("stale");
         return result.ok ? { ok: true } : result;
       },
       async bodies(ids) {

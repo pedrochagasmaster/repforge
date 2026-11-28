@@ -18,6 +18,10 @@
  *   { ok: true, workspace, changes }   a new workspace and the record writes that produce it, or
  *   { ok: false, code, issues }        and nothing else.
  * The store applies `changes` in one transaction, so a command is all or nothing.
+ * Every record carries a revision (`rev`), and every change says which revision
+ * it expects to replace (`expect`, 0 for a record that must not exist yet). The
+ * store refuses the whole transaction when one does not match, so a second tab
+ * holding an older workspace cannot overwrite what the first one wrote.
  * Ids and times are supplied by the caller. This module never logs.
  */
 (function trainerSiteModel(root) {
@@ -44,12 +48,12 @@
     adoptedSlotSets: 20,
   });
 
-  const META_KEYS = ["schema", "createdAt", "lastBackupAt", "trainer"];
-  const CLIENT_KEYS = ["id", "name", "note", "createdAt", "archivedAt", "currentProgramId", "startingLoads", "adoptedSlotSets"];
-  const PROGRAM_KEYS = ["id", "name", "definition", "customExercises", "settings", "language", "createdAt", "updatedAt",
-    "clientId", "sourceProgramId", "slotMap", "slotCounter"];
-  const HANDOFF_KEYS = ["id", "clientId", "programId", "recordId", "expiresAt", "sentAt", "slotIds", "startingLoads", "message"];
-  const UPDATE_KEYS = ["id", "clientId", "candidates", "match", "receivedAt", "recordId", "expiresAt", "sessionIds",
+  const META_KEYS = ["schema", "rev", "epoch", "createdAt", "lastBackupAt", "trainer"];
+  const CLIENT_KEYS = ["id", "rev", "name", "note", "createdAt", "archivedAt", "currentProgramId", "startingLoads", "adoptedSlotSets"];
+  const PROGRAM_KEYS = ["id", "rev", "name", "definition", "customExercises", "settings", "language", "createdAt", "updatedAt",
+    "clientId", "sourceProgramId", "slotMap", "slotCounter", "directEdits"];
+  const HANDOFF_KEYS = ["id", "rev", "clientId", "programId", "recordId", "expiresAt", "sentAt", "slotIds", "startingLoads", "message"];
+  const UPDATE_KEYS = ["id", "rev", "clientId", "candidates", "match", "receivedAt", "recordId", "expiresAt", "sessionIds",
     "firstDate", "lastDate", "slotIds"];
   const MATCHES = Object.freeze(["exact", "overlap", "ambiguous", "unknown", "assigned"]);
   // eslint-disable-next-line no-control-regex
@@ -153,8 +157,14 @@
     return { ok: true, value: checked.value };
   }
 
+  function validRev(record) {
+    return Number.isSafeInteger(record.rev) && record.rev >= 1;
+  }
+
   function validateMeta(meta, issues) {
     if (!exactKeys(meta, META_KEYS, META_KEYS, "meta", issues)) return;
+    if (!validRev(meta)) issues.push("meta.rev: invalid");
+    if (!validId(meta.epoch)) issues.push("meta.epoch: invalid");
     if (!iso(meta.createdAt)) issues.push("meta.createdAt: invalid");
     if (!(meta.lastBackupAt === null || iso(meta.lastBackupAt))) issues.push("meta.lastBackupAt: invalid");
     if (!(meta.trainer === null || validTrainer(meta.trainer))) issues.push("meta.trainer: invalid");
@@ -164,6 +174,7 @@
     const path = "clients." + key;
     if (!exactKeys(client, CLIENT_KEYS, CLIENT_KEYS, path, issues)) return;
     if (client.id !== key || !validId(client.id)) issues.push(path + ".id: invalid");
+    if (!validRev(client)) issues.push(path + ".rev: invalid");
     if (!text(client.name, { max: LIMITS.clientNameChars })) issues.push(path + ".name: invalid");
     if (!text(client.note, { max: LIMITS.clientNoteChars, min: 0, multiline: true })) issues.push(path + ".note: invalid");
     if (!iso(client.createdAt)) issues.push(path + ".createdAt: invalid");
@@ -180,12 +191,14 @@
     const path = "programs." + key;
     if (!exactKeys(program, PROGRAM_KEYS, PROGRAM_KEYS, path, issues)) return;
     if (program.id !== key || !validId(program.id)) issues.push(path + ".id: invalid");
+    if (!validRev(program)) issues.push(path + ".rev: invalid");
     // A client's copy belongs to exactly that client, as their current program.
     if (program.clientId !== null && workspace.clients?.[program.clientId]?.currentProgramId !== program.id) issues.push(path + ".clientId: not that client's current program");
     if (!(program.sourceProgramId === null || validId(program.sourceProgramId))) issues.push(path + ".sourceProgramId: invalid");
     if (!isPlainObject(program.slotMap) || Object.entries(program.slotMap).some(([from, to]) => !text(from, { max: 200 }) || !text(to, { max: 200 }))
       || new Set(Object.values(program.slotMap || {})).size !== Object.keys(program.slotMap || {}).length) issues.push(path + ".slotMap: invalid");
     if (!Number.isSafeInteger(program.slotCounter) || program.slotCounter < 0) issues.push(path + ".slotCounter: invalid");
+    if (typeof program.directEdits !== "boolean" || (program.clientId === null && program.directEdits)) issues.push(path + ".directEdits: invalid");
     if (program.clientId === null && (program.sourceProgramId !== null || program.slotCounter !== 0 || Object.keys(program.slotMap || {}).length)) issues.push(path + ": only a client's copy has a source and a slot map");
     if (!iso(program.createdAt) || !iso(program.updatedAt)) issues.push(path + ".createdAt/updatedAt: invalid");
     const checked = validateProgramParts(program, setupOptions);
@@ -196,6 +209,7 @@
     const path = "handoffs." + key;
     if (!exactKeys(handoff, HANDOFF_KEYS, HANDOFF_KEYS, path, issues)) return;
     if (handoff.id !== key || !validId(handoff.id)) issues.push(path + ".id: invalid");
+    if (!validRev(handoff)) issues.push(path + ".rev: invalid");
     if (!isPlainObject(workspace.clients?.[handoff.clientId])) issues.push(path + ".clientId: unknown client");
     // The program may have been deleted since; the handoff keeps what it needs.
     if (!(handoff.programId === null || validId(handoff.programId))) issues.push(path + ".programId: invalid");
@@ -210,6 +224,7 @@
     const path = "updates." + key;
     if (!exactKeys(update, UPDATE_KEYS, UPDATE_KEYS, path, issues)) return;
     if (update.id !== key || !validId(update.id)) issues.push(path + ".id: invalid");
+    if (!validRev(update)) issues.push(path + ".rev: invalid");
     if (!(update.clientId === null || isPlainObject(workspace.clients?.[update.clientId]))) issues.push(path + ".clientId: unknown client");
     if (!idList(update.candidates, LIMITS.candidates) || update.candidates.some((id) => !isPlainObject(workspace.clients?.[id]))) {
       issues.push(path + ".candidates: invalid");
@@ -291,6 +306,29 @@
     return { op: "delete", store, key };
   }
 
+  function currentRecord(workspace, store, key) {
+    if (store === "meta") return workspace.meta;
+    return workspace[store] ? workspace[store][key] : undefined;
+  }
+
+  /**
+   * Give each change the revision it expects to replace and each written
+   * record the next one. Update bodies are written and removed only together
+   * with their update record, whose revision guards them.
+   */
+  function stamp(workspace, changes) {
+    const seen = new Set();
+    return changes.map((change) => {
+      if (change.store === "updateBodies") return change;
+      const id = change.store + "\u0000" + change.key;
+      if (seen.has(id)) throw new Error("a command wrote one record twice");
+      seen.add(id);
+      const current = currentRecord(workspace, change.store, change.key);
+      const expect = current && Number.isSafeInteger(current.rev) ? current.rev : 0;
+      return change.op === "put" ? { ...change, expect, value: { ...change.value, rev: expect + 1 } } : { ...change, expect };
+    });
+  }
+
   /** Apply record changes to a workspace copy. The memory store and the commands share it. */
   function applyChanges(workspace, changes) {
     const next = { ...workspace };
@@ -312,21 +350,33 @@
   }
 
   function done(workspace, changes, extra = {}) {
-    return { ok: true, workspace: applyChanges(workspace, changes), changes, ...extra };
+    const stamped = stamp(workspace, changes);
+    return { ok: true, workspace: applyChanges(workspace, stamped), changes: stamped, ...extra };
   }
 
-  function createWorkspace({ now }) {
+  /**
+   * A new workspace that is not stored yet (its meta record has revision 0).
+   * `epoch` names this workspace; a backup import gives the device a new one,
+   * so a tab that still holds the workspace from before the import is refused.
+   */
+  function createWorkspace({ now, epoch }) {
     if (!iso(now)) throw new TypeError("createWorkspace needs an ISO time");
+    if (!validId(epoch)) throw new TypeError("createWorkspace needs an epoch id");
     return {
       schema: SCHEMA,
-      meta: { schema: SCHEMA, createdAt: now, lastBackupAt: null, trainer: null },
+      meta: { schema: SCHEMA, rev: 0, epoch, createdAt: now, lastBackupAt: null, trainer: null },
       clients: {}, programs: {}, handoffs: {}, updates: {},
     };
   }
 
-  /** The record writes that store a new, empty workspace. */
-  function initialChanges(workspace) {
-    return [put("meta", workspace.meta)];
+  /**
+   * The first command on a new workspace must also store its meta record.
+   * Returns the command's result with that write added when it is missing.
+   */
+  function withCreation(result) {
+    if (!result.ok || result.workspace.meta.rev !== 0) return result;
+    const meta = { ...result.workspace.meta, rev: 1 };
+    return { ...result, workspace: { ...result.workspace, meta }, changes: [{ ...put("meta", meta), expect: 0 }, ...result.changes] };
   }
 
   function setTrainer(workspace, trainer) {
@@ -346,7 +396,8 @@
   function addClient(workspace, { id, name, note = "", now }) {
     if (!validId(id) || own(workspace.clients, id)) return fail("invalid-id");
     if (Object.keys(workspace.clients).length >= LIMITS.clients) return fail("too-many-clients");
-    const client = { id, name: typeof name === "string" ? name.trim() : name, note, createdAt: now, archivedAt: null,
+    // `rev` here is a placeholder for validation; done() stamps the real revision.
+    const client = { id, rev: 1, name: typeof name === "string" ? name.trim() : name, note, createdAt: now, archivedAt: null,
       currentProgramId: null, startingLoads: [], adoptedSlotSets: [] };
     const issues = [];
     validateClient(client, id, workspace, issues);
@@ -412,6 +463,8 @@
       sourceProgramId: existing ? existing.sourceProgramId : null,
       slotMap: existing ? existing.slotMap : {},
       slotCounter: existing ? existing.slotCounter : 0,
+      // Saving a client's copy is a direct edit: a later refresh from the trainer's program would discard it.
+      directEdits: Boolean(existing && existing.clientId !== null),
     };
     const changes = [put("programs", program)];
     // A client on this program keeps only the starting loads whose slot still exists.
@@ -448,6 +501,47 @@
     return copy;
   }
 
+  function planAssign(workspace, { clientId, programId, copyId }) {
+    const client = workspace.clients[clientId];
+    if (!client) return fail("unknown-client");
+    const current = client.currentProgramId === null ? null : workspace.programs[client.currentProgramId];
+    const source = programId === null ? null : workspace.programs[programId];
+    if (programId !== null && (!source || source.clientId !== null)) return fail("unknown-program");
+    const kind = programId === null ? "clear" : current === null ? "new" : current.sourceProgramId === programId ? "refresh" : "replace";
+    const id = kind === "refresh" ? current.id : copyId;
+    const slotMap = {};
+    let slotCounter = kind === "refresh" ? current.slotCounter : 0;
+    for (const slotId of source ? trainingSlotIds(source.definition) : []) {
+      if (kind === "refresh" && own(current.slotMap, slotId)) slotMap[slotId] = current.slotMap[slotId];
+      else {
+        slotCounter += 1;
+        slotMap[slotId] = "slot-" + id + "-" + slotCounter;
+      }
+    }
+    const kept = new Set(Object.values(slotMap));
+    const discards = {
+      // The trainer changed this client's copy by hand since it was created or last refreshed; those changes go.
+      directEdits: Boolean(current && current.directEdits),
+      removedSlotIds: current ? trainingSlotIds(current.definition).filter((slotId) => !kept.has(slotId)) : [],
+      startingLoads: client.startingLoads.filter((entry) => !kept.has(entry.slotId)).map((entry) => ({ slotId: entry.slotId, openingKg: entry.openingKg })),
+    };
+    return { ok: true, kind, client, current, source, id, slotMap, slotCounter, kept, discards, requiresConfirm: discards.directEdits };
+  }
+
+  /**
+   * What assigning `programId` to this client would do, without doing it:
+   *   kind             "new", "refresh" (same trainer program again), "replace" or "clear"
+   *   discards         directEdits: the client's copy was edited by hand and those edits would be lost;
+   *                    removedSlotIds: the copy's slots that would no longer exist;
+   *                    startingLoads: the loads that go with them
+   *   requiresConfirm  the assignment is refused unless `confirmDiscard: true` is passed
+   */
+  function previewAssign(workspace, { clientId, programId }) {
+    const plan = planAssign(workspace, { clientId, programId, copyId: "preview" });
+    if (!plan.ok) return plan;
+    return { ok: true, kind: plan.kind, discards: plan.discards, requiresConfirm: plan.requiresConfirm };
+  }
+
   /**
    * Give a client one of the trainer's programs as their current program.
    * The client gets a copy whose training slots have ids of their own
@@ -455,30 +549,24 @@
    * again refreshes the copy and keeps the id of every slot that is still
    * there, so starting loads stay and the client's app pairs the update with
    * its history. `programId: null` leaves the client without a program.
+   *
+   * The copy is rebuilt from the trainer's program, so changes the trainer
+   * made to the client's copy by hand are lost. When there are any, the
+   * command is refused with `confirm-discard` and what would be lost, unless
+   * `confirmDiscard: true` says the trainer agreed.
    */
-  function assignProgram(workspace, { clientId, programId, copyId, now }, setupOptions = {}) {
-    const client = workspace.clients[clientId];
-    if (!client) return fail("unknown-client");
-    const current = client.currentProgramId === null ? null : workspace.programs[client.currentProgramId];
-    if (programId === null) {
+  function assignProgram(workspace, { clientId, programId, copyId, now, confirmDiscard = false }, setupOptions = {}) {
+    const plan = planAssign(workspace, { clientId, programId, copyId });
+    if (!plan.ok) return plan;
+    const { client, current, source, kind, id, slotMap, slotCounter, kept } = plan;
+    if (plan.requiresConfirm && confirmDiscard !== true) return { ok: false, code: "confirm-discard", issues: [], kind, discards: plan.discards };
+    if (kind === "clear") {
       return done(workspace, [put("clients", { ...client, currentProgramId: null, startingLoads: [] }),
-        ...(current ? [remove("programs", current.id)] : [])]);
+        ...(current ? [remove("programs", current.id)] : [])], { kind, discards: plan.discards });
     }
-    const source = workspace.programs[programId];
-    if (!source || source.clientId !== null) return fail("unknown-program");
     if (!iso(now)) return fail("invalid-time");
-    const refresh = current !== null && current.sourceProgramId === programId;
-    const id = refresh ? current.id : copyId;
+    const refresh = kind === "refresh";
     if (!refresh && (!validId(id) || own(workspace.programs, id))) return fail("invalid-id");
-    const slotMap = {};
-    let slotCounter = refresh ? current.slotCounter : 0;
-    for (const slotId of trainingSlotIds(source.definition)) {
-      if (refresh && own(current.slotMap, slotId)) slotMap[slotId] = current.slotMap[slotId];
-      else {
-        slotCounter += 1;
-        slotMap[slotId] = "slot-" + id + "-" + slotCounter;
-      }
-    }
     const checked = validateProgramParts({ name: source.name, definition: remapSlots(source.definition, slotMap),
       customExercises: source.customExercises, settings: source.settings, language: source.language }, setupOptions);
     if (!checked.ok) return checked;
@@ -491,13 +579,12 @@
       language: checked.value.language,
       createdAt: refresh ? current.createdAt : now,
       updatedAt: now,
-      clientId, sourceProgramId: programId, slotMap, slotCounter,
+      clientId, sourceProgramId: programId, slotMap, slotCounter, directEdits: false,
     };
-    const slots = new Set(Object.values(slotMap));
     const changes = [put("programs", copy), put("clients", { ...client, currentProgramId: id,
-      startingLoads: client.startingLoads.filter((entry) => slots.has(entry.slotId)) })];
+      startingLoads: client.startingLoads.filter((entry) => kept.has(entry.slotId)) })];
     if (current && !refresh) changes.splice(0, 0, remove("programs", current.id));
-    return done(workspace, changes, { id });
+    return done(workspace, changes, { id, kind, discards: plan.discards });
   }
 
   /** Replace a client's starting loads: [{ slotId, openingKg }], one per training slot at most. */
@@ -545,7 +632,7 @@
     if (!workspace.clients[clientId]) return fail("unknown-client");
     if (Object.keys(workspace.handoffs).length >= LIMITS.handoffs) return fail("too-many-handoffs");
     const handoff = {
-      id, clientId,
+      id, rev: 1, clientId,
       programId: workspace.programs[programId] ? programId : null,
       recordId: sent?.id,
       expiresAt: sent?.expiresAt,
@@ -609,7 +696,7 @@
       && JSON.stringify(update.slotIds) === JSON.stringify(described.slotIds));
     if (duplicate) return { ok: true, workspace, changes: [], id: duplicate.id, duplicate: true, clientId: duplicate.clientId, match: duplicate.match };
     const matched = matchUpdate(workspace, described.slotIds);
-    const update = { id, ...matched, receivedAt: now, recordId, expiresAt, ...described };
+    const update = { id, rev: 1, ...matched, receivedAt: now, recordId, expiresAt, ...described };
     const issues = [];
     validateUpdate(update, id, workspace, issues);
     if (issues.length) return fail("invalid-update", issues);
@@ -666,9 +753,9 @@
   const api = Object.freeze({
     SCHEMA, STORES, META_KEY, LIMITS, MATCHES,
     trainingSlotIds, validateSnapshot, applyChanges, describeUpdateBody,
-    createWorkspace, initialChanges, setTrainer, markBackedUp,
+    createWorkspace, withCreation, setTrainer, markBackedUp,
     addClient, editClient, archiveClient, removeClient,
-    saveProgram, removeProgram, assignProgram, setStartingLoads,
+    saveProgram, removeProgram, previewAssign, assignProgram, setStartingLoads,
     buildHandoff, recordHandoff, matchUpdate, receiveUpdate, assignUpdate, removeUpdate,
     updatesForClient, unassignedUpdates, handoffsForClient, trainerPrograms, remapSlots,
   });

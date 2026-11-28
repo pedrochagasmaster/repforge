@@ -23,7 +23,15 @@ The page is written to be served from the root of its own origin. The app's shar
 
 The two sites are separate: the trainer site is not in the app's `sw.js`, `ASSETS` or revision line, loads no `app.js`, `durable-state.js` or telemetry, and shares no storage with the app.
 
-Hosting is a second Cloudflare Pages project. Nothing has been created; the steps are in the pull request that added this directory.
+Hosting is a second Cloudflare Pages project. Nothing has been created. The steps, for whoever holds wrangler access, once the owner has chosen the mode:
+
+1. `node scripts/build-studio-dist.mjs`
+2. `npx wrangler pages project create taurifer-studio --production-branch main` (a project created this way is a Direct Upload project; Cloudflare's documentation says it cannot be switched to Git integration later. For a project that builds from `main`, create it in the dashboard instead: build command `node scripts/build-studio-dist.mjs`, output directory `dist-studio`, no framework preset.)
+3. `npx wrangler pages deploy dist-studio --project-name taurifer-studio --branch preview`, and check the preview boots (`document.documentElement.dataset.studio === "ready"`).
+4. `npx wrangler pages deploy dist-studio --project-name taurifer-studio --branch main`
+5. Custom domain `studio.taurifer.com`: wrangler has no command for it. Add it in the dashboard (the project's Custom domains), which creates the CNAME to `taurifer-studio.pages.dev`. **Unverified:** the API equivalent is believed to be `POST /accounts/{account_id}/pages/projects/taurifer-studio/domains` with `{"name":"studio.taurifer.com"}`; check Cloudflare's API reference before using it.
+
+No environment variables, bindings or secrets. The relay already allows the origin. A `*.pages.dev` preview cannot call the relay, so it proves boot and storage only.
 
 ## Service worker (decided, not built)
 
@@ -43,6 +51,7 @@ Until then the site needs a connection to load, and a release reaches the traine
 - IndexedDB only. One training update is 170–600 KB of JSON, which `localStorage` cannot hold for a client list.
 - Object stores: `meta`, `clients`, `programs`, `handoffs`, `updates` (metadata) and `updateBodies` (the validated update documents, loaded per client).
 - A command is pure and returns the record writes that produce its result; the store applies them in one transaction. A refused or failed command changes neither memory nor the device.
+- Every record has a revision, and every write names the revision it replaces. When the stored one differs (another tab wrote first), or the workspace was replaced by a backup import since this tab loaded it, the whole transaction is refused as `stale` and nothing is written; `studio.reload()` reads what is on the device. A screen still needs a cross-tab signal to reload by itself; until then a stale tab is refused, never silently wrong on the device.
 - Schema `1` is the IndexedDB version and is recorded in `meta`. Data written by a newer site is not opened and not overwritten (`newer-schema`).
 - Stored records are validated when the site opens. Records that fail are left exactly as they are and the site reports `invalid-stored-data`.
 - A handoff record keeps the relay record id and expiry, for a later "withdraw this link". The link and its key exist only in the value returned to the caller.
@@ -57,7 +66,7 @@ Since Safari 17 a site can ask for persistent storage; WebKit "grants a request 
 
 So a trainer who uses the site in a Safari tab and does not open it for a week of browsing can lose the client list. This was read from WebKit's posts, not reproduced on a device. The foundation exposes what a screen needs to act on it (`studio.storageStatus()`): whether data was here before and is gone, when the last backup was made, whether the browser granted persistence, and whether the site runs as an installed app. `studio.requestPersistence()` asks the browser after a user action. What the site says and does about it is a design decision.
 
-Because the marker that records "data was here" lives in `localStorage`, Safari's deletion removes it together with the database. After that deletion the site looks like a first visit. Only a partial loss (the database evicted, `localStorage` kept) is detected.
+**The marker does not survive that deletion.** The marker that records "data was here" (`taurifer_studio_marker_v1`) lives in `localStorage`, and Safari's seven-day deletion removes `localStorage` together with the database. After it, the site looks like a first visit and `hadDataBefore` is false. Only a partial loss (the database evicted or cleared, `localStorage` kept) is detected. A screen must not present `hadDataBefore: false` as proof that nothing was lost.
 
 ## Which client an update belongs to
 
@@ -65,6 +74,7 @@ A training update names no client and a program definition has no id. So each cl
 
 - the same program given to two clients yields two distinct id sets, and each update matches its own client exactly;
 - refreshing a client's copy from the trainer's edited program keeps the id of every slot that is still there, so the client's app pairs the update with its history;
+- a refresh rebuilds the copy from the trainer's program, so changes the trainer made to that client's copy by hand would be lost. The copy records that state (`directEdits`), `previewAssignProgram` reports what an assignment would discard (direct edits, slots, starting loads), and `assignProgram` is refused with `confirm-discard` unless `confirmDiscard: true` is passed;
 - a program the client edited in their app still matches by the slots it shares;
 - an update for a program the site never sent (shared from the app, for example) is held as unknown and applied to nobody. When the trainer assigns it, the site remembers that program for the client and the next update matches.
 
