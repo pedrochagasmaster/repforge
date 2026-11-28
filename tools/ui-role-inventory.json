@@ -14159,7 +14159,8 @@
         "progress/volume-reduction-preview",
         "progress/sibling-shorter-session",
         "progress/sibling-lower-frequency",
-        "program/relay-send-row"
+        "program/relay-send-row",
+        "today/relay-send-card"
       ]
     },
     {
