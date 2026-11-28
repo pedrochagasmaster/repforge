@@ -3817,7 +3817,8 @@ function normalizeProgramMeta(m,log=[],program=[],options={}){const now=new Date
   return metaObj;}
 /* Plan 086 slice 4. `trainer` is the attribution a relay program handoff carried (ADR 0026): text only, kept with the
    program so the app can name who the lifter's sessions go to. `trainerSend` is the lifter's own record of sending:
-   the completion time of the newest session sent, when that link was created, and when "Not now" was last tapped.
+   the completion time of the newest session sent, the marker before that send, when the last link was created, and
+   when "Not now" was last tapped.
    It counts only for the block it names. Backups and the install transfer carry both with the program; a training
    update, a setup link, a relay share, a program file and telemetry never do. */
 // eslint-disable-next-line no-control-regex
@@ -3831,7 +3832,9 @@ function normalizeTrainerAttribution(value){
 function normalizeTrainerSend(value){
   if(!isPlainStateObject(value)||typeof value.blockId!=="string"||!value.blockId||value.blockId.length>200)return null;
   const time=entry=>typeof entry==="string"&&entry.length<=40&&Number.isFinite(Date.parse(entry))?entry:null;
-  return{blockId:value.blockId,lastSentAt:time(value.lastSentAt),linkCreatedAt:time(value.linkCreatedAt),snoozedAt:time(value.snoozedAt)}}
+  // prevSentAt is the marker before the last send (null: the block's start), so the last batch can be linked again.
+  return{blockId:value.blockId,lastSentAt:time(value.lastSentAt),prevSentAt:time(value.prevSentAt),
+    linkCreatedAt:time(value.linkCreatedAt),snoozedAt:time(value.snoozedAt)}}
 /* Per-movement smallest load change in canonical kg; anything else is dropped. */
 function normalizeLoadingConfiguration(value){
   const source=isPlainStateObject(value)&&isPlainStateObject(value.byExerciseId)?value.byExerciseId:null;
@@ -29655,6 +29658,13 @@ function relaySendBatch(pending){
   const next=Date.parse(pending[limit].completedAt);
   while(end>0&&Date.parse(pending[end-1].completedAt)===next)end--;
   return pending.slice(0,end)}
+/** The sessions of the last send: after the marker before it, up to the newest one sent. A link that was created but
+ *  never handed over can be made again from these; the marker does not move and no key or link is kept. */
+function relaySendLastBatch(record){
+  if(!record?.lastSentAt)return[];
+  const found=TrainerDocuments?.sessionsForUpdate?.(state,{lastSentAt:record.prevSentAt||null});
+  const end=Date.parse(record.lastSentAt);
+  return found?.ok?found.value.filter(session=>Date.parse(session.completedAt)<=end).slice(-TrainerDocuments.LIMITS.sessions):[]}
 function relaySendDate(value){
   try{const date=new Date(value);return Number.isFinite(date.getTime())?date.toLocaleDateString(locTag(),{day:"numeric",month:"long"}):""}
   catch{return""}}
@@ -29711,7 +29721,7 @@ async function commitTrainerSend(change){
   const blockId=snapshotBlockId(state);
   if(!blockId||!state.programMeta)return false;
   const proposal=cloneSnapshot(state);
-  const record=trainerSendRecord()||{blockId,lastSentAt:null,linkCreatedAt:null,snoozedAt:null};
+  const record=trainerSendRecord()||{blockId,lastSentAt:null,prevSentAt:null,linkCreatedAt:null,snoozedAt:null};
   proposal.programMeta.trainerSend={...record,...change,blockId};
   let result=null;
   try{result=await commitProposedState(proposal)}catch{result=null}
@@ -29761,6 +29771,9 @@ function renderRelaySend(){
   show($("#relaySendRetry"),down);
   show($("#relaySendCopy"),ready);
   show($("#relaySendShare"),ready&&typeof navigator.share==="function");
+  const again=$("#relaySendAgain");
+  if(again){again.disabled=!!send.creating;if(send.creating)again.setAttribute("aria-busy","true");else again.removeAttribute("aria-busy");
+    show(again,nothing&&send.sent&&send.lastBatch>0)}
   show($("#relaySendDismiss"),nothing);
   // Link ready puts Copy and Share side by side, as the Share sheet does; every other state stacks one action.
   $("#relaySendFoot")?.classList.toggle("relay-update__foot",!ready);
@@ -29775,7 +29788,8 @@ function openRelaySend(){
   const count=context.pending.length,batch=count?relaySendBatch(context.pending).length:0;
   const phase=count===0?"nothing":count>TrainerDocuments.LIMITS.sessions?"too-many":"review";
   relaySend={phase,origin:phase,first:context.first,sent:context.sent,count,batch,since:relaySendSince(context.record,context.pending),
-    linkCreatedAt:context.record?.linkCreatedAt||null,creating:false,link:"",expiresAt:null};
+    linkCreatedAt:context.record?.linkCreatedAt||null,lastBatch:relaySendLastBatch(context.record).length,again:false,
+    creating:false,link:"",expiresAt:null};
   renderRelaySend();
   if(activeModal?.el===sheet)return true;
   // With enlarged text the band, body and actions scroll as one column, as the share sheet does (Plan 086 slice 1b).
@@ -29794,15 +29808,21 @@ function closeRelaySendSheet(){
   const sheet=$("#relaySendSheet");
   if(!sheet||sheet.hidden&&activeModal?.el!==sheet)return Promise.resolve(false);
   return closeModal(sheet)}
-/** Send, and Try again: build the update from what is waiting now, encrypt it here, upload the ciphertext. */
-async function createRelaySend(){
+/** Send, Try again, and Create the link again: build the update from what is waiting now (or from the last batch),
+ *  encrypt it here, upload the ciphertext. */
+async function createRelaySend(event,{again=false}={}){
   const send=relaySend;
-  if(!send||send.creating||!["review","too-many","unavailable"].includes(send.phase))return false;
+  if(!send||send.creating)return false;
+  again=again||send.again;
+  if(!(again?["nothing","unavailable"]:["review","too-many","unavailable"]).includes(send.phase))return false;
   const context=relaySendContext();
-  if(!context?.pending.length){send.phase="nothing";send.count=0;renderRelaySend();return false}
-  const batch=relaySendBatch(context.pending);
+  if(!context)return false;
+  if(!again&&!context.pending.length){send.phase="nothing";send.count=0;renderRelaySend();return false}
+  // Again: the same sessions as the last send, counted from the marker before it. Otherwise the oldest waiting ones.
+  const batch=again?relaySendLastBatch(context.record):relaySendBatch(context.pending);
+  const since=again?context.record?.prevSentAt||null:context.record?.lastSentAt||null;
   const request=++relaySendRequest;
-  send.creating=true;send.phase=send.origin;
+  send.creating=true;send.again=again;send.phase=send.origin;
   renderRelaySend();
   let sent=null;
   try{
@@ -29811,15 +29831,16 @@ async function createRelaySend(){
       // The encoder reads the program, the block id and these rows' allowlisted fields, and nothing else of the state.
       const encoded=TrainerDocuments.encodeTrainingUpdate({program:buildSharedSetupPayload().program,
         programMeta:{blockId:snapshotBlockId(state)},log:state.log.filter(row=>ids.has(row?.session))},
-        sharedSetupCodecOptions(),{lastSentAt:context.record?.lastSentAt||null});
+        sharedSetupCodecOptions(),{lastSentAt:since});
       sent=encoded.ok?await TrainerDocuments.send(encoded,{serviceOrigin:RELAY_SERVICE_ORIGIN,linkBase:RELAY_STUDIO_ORIGIN+"/"}):null}}
   catch{sent=null}
   if(relaySend!==send||request!==relaySendRequest)return false;
   send.creating=false;
   if(!sent?.ok){send.phase="unavailable";renderRelaySend();return false}
-  // The next send starts after the newest session in this one. The marker is this device's own record.
+  // The next send starts after the newest session in this one; a link made again moves nothing. The marker is this
+  // device's own record: if it cannot be saved, the link still works and the next send repeats these sessions.
   const linkCreatedAt=new Date().toISOString();
-  await commitTrainerSend({lastSentAt:batch.at(-1).completedAt,linkCreatedAt});
+  await commitTrainerSend(again?{linkCreatedAt}:{prevSentAt:since,lastSentAt:batch.at(-1).completedAt,linkCreatedAt});
   if(relaySend!==send)return true;
   send.phase="ready";send.link=sent.link;send.expiresAt=sent.expiresAt;
   renderRelaySend();refreshRelaySendEntries();
@@ -29845,6 +29866,7 @@ function bindRelaySend(){
   on("#relaySendCopy",copyRelaySendLink);
   on("#relaySendShare",shareRelaySendLink);
   on("#relaySendClose",closeRelaySendSheet);
+  on("#relaySendAgain",event=>createRelaySend(event,{again:true}));
   on("#relaySendDismiss",closeRelaySendSheet)}
 let pendingRelayHandoff=null;
 async function prepareSharedSetup(candidate){

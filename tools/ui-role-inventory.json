@@ -1386,7 +1386,7 @@
     "today/relay-update": {
       "owner": "plan-086",
       "content": "flat",
-      "scenario": "A related update in week 4 of 7, same length: one swap, one change, one removal, the trainer's message, and the line that the client stays in week 4 of 7."
+      "scenario": "A related update in week 4 of 6, same length: one swap, one change, one removal, the trainer's message, and the line that the client stays in week 4 of 6."
     },
     "today/relay-update-new": {
       "owner": "plan-086",
@@ -1396,7 +1396,7 @@
     "today/relay-update-length": {
       "owner": "plan-086",
       "content": "flat",
-      "scenario": "An update in week 4 of 7 that makes the block 9 weeks: the client stays in week 4 and the sheet says the block is now 9 weeks."
+      "scenario": "An update in week 4 that makes the block 9 weeks: the client stays in week 4 and the sheet says the block is now 9 weeks."
     },
     "today/relay-update-deload": {
       "owner": "plan-086",
@@ -1431,7 +1431,7 @@
     "today/relay-update-draft": {
       "owner": "plan-086",
       "content": "flat",
-      "scenario": "The same update with a workout in progress: the note says the workout and history stay, and the client stays in week 4 of 7."
+      "scenario": "The same update with a workout in progress: the note says the workout and history stay, and the client stays in week 4 of 6."
     },
     "progress/minibar": {
       "owner": "plan-057",
@@ -17530,6 +17530,28 @@
       "owner": "plan-086",
       "catalogStates": [
         "program/relay-send-row",
+        "today/relay-send-nothing"
+      ]
+    },
+    {
+      "id": "relaysendagain",
+      "selector": "#relaySendAgain",
+      "roles": {
+        "control": "primary"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled",
+        "loading"
+      ],
+      "rationale": "Create the link again: makes a new link for the sessions of the last send when the first was never handed over; the marker does not move.",
+      "owner": "plan-086",
+      "catalogStates": [
         "today/relay-send-nothing"
       ]
     }

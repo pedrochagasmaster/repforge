@@ -63,6 +63,7 @@ The send screens are in the app and in the screen catalog (`today/relay-send-car
 4. **"Sessions you already sent"** is listed under what stays only when something was sent before.
 5. **While the link is being created** Send is disabled and busy; there is no status line, because no string was approved for it.
 6. **Copy link** confirms with the existing "Copied" string.
+7. **Create the link again** on the nothing-new sheet (new, needs approval: "Create the link again" / "Criar o link de novo"). A link that was created but never handed over would otherwise strand its sessions; this makes a new link for the same sessions without moving the marker.
 
 ## Out of scope here
 

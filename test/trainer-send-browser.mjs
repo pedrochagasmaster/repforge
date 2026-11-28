@@ -393,11 +393,27 @@ async function main() {
     await openFromRow(page);
     await waitSheet(page, "nothing");
     s = await sheet(page);
-    check(/^No new sessions since you last sent, on .+\.$/.test(s.lead) && s.hint === "Finish a session of this program, then send again." && s.buttons.join("|") === "Close",
-      "the sheet says nothing is new and when the last send was", s);
+    check(/^No new sessions since you last sent, on .+\.$/.test(s.lead) && s.hint === "Finish a session of this program, then send again." && s.buttons.join("|") === "Create the link again|Close",
+      "the sheet says nothing is new and when the last send was, and offers to create the link again", s);
     check(/^Link for Rafael created [A-Z][a-z]+ \d{1,2}$/.test(s.status) && !/\bSent\b/.test(s.all), "the status reads \"Link for Rafael created\" with the date, never \"Sent\"", s.status);
     check(relay.requests.filter((request) => request.path === "/v1/relay/records").length === 1, "and nothing was uploaded again", relay.requests);
+
+    // ---- A link that was never handed over can be made again: the same sessions, and the marker does not move -----
+    const markerBefore = (await durable(page)).send;
+    check(markerBefore.prevSentAt === null, "the record keeps the marker before the last send (the block's start here)", markerBefore);
+    await page.locator("#relaySendAgain").click();
+    await waitSheet(page, "ready");
+    await page.evaluate(() => window.__repforgeStorage.flush());
+    s = await sheet(page);
+    const againUpload = await openUpload(page, s.link);
+    check(s.link !== firstLink && s.title === "Ready for Rafael" && s.qr && againUpload.ok
+      && againUpload.sessions.map((session) => session.id).join() === upload.sessions.map((session) => session.id).join(),
+      "Create the link again makes a new link that carries exactly the sessions of the last send", { n: againUpload.sessions?.length });
+    check(excludedLeaks(againUpload.text).length === 0, "with none of the excluded data", excludedLeaks(againUpload.text));
+    d = await durable(page);
+    check(d.send.lastSentAt === markerBefore.lastSentAt && d.send.prevSentAt === null, "the marker does not move", d.send);
     await closeSheet(page);
+    check(await card(page) === null && (await rowLine(page))?.sub === "No new sessions since your last send", "and nothing new is offered");
 
     // ---- The next send starts where the last one stopped ---------------------------------------------------------
     await page.locator('nav button[data-view="log"]').click();
@@ -421,6 +437,7 @@ async function main() {
     d = await durable(page);
     check(upload.ok && upload.sessions.length === 1 && upload.sessions[0].id === d.sessions.at(-1).id && s.link !== firstLink,
       "the second send carries only the new session, under a new link", upload.sessions);
+    check(d.send.prevSentAt === markerBefore.lastSentAt, "the record now keeps the first send's marker as the one before", d.send);
     check(excludedLeaks(upload.text).length === 0, "and still none of the excluded data", excludedLeaks(upload.text));
     await closeSheet(page);
 
@@ -477,6 +494,38 @@ async function main() {
     relay.mode = "up";
     check(JSON.stringify((await durable(page)).send) === JSON.stringify(before), "closing the sheet before the link exists marks nothing as sent");
 
+    // ---- The marker cannot be saved: the link still works and the next send repeats those sessions ---------------
+    await openFromCard(page);
+    await waitSheet(page, "review");
+    await page.evaluate(() => {
+      const setItem = Storage.prototype.setItem;
+      window.__restoreStorage = () => { Storage.prototype.setItem = setItem; };
+      Storage.prototype.setItem = function (key, value) {
+        if (String(key).startsWith("repforge_pending_v1") || key === "repforge_v1") throw new DOMException("quota", "QuotaExceededError");
+        return setItem.call(this, key, value);
+      };
+    });
+    await page.locator("#relaySendSend").click();
+    await waitSheet(page, "ready");
+    s = await sheet(page);
+    const unsaved = await openUpload(page, s.link);
+    await page.evaluate(() => window.__restoreStorage());
+    check(unsaved.ok && unsaved.sessions.length >= 1 && s.qr, "when the record cannot be saved the link is still created and shown", { n: unsaved.sessions?.length });
+    await closeSheet(page);
+    c = await card(page);
+    check(JSON.stringify((await durable(page)).send) === JSON.stringify(before) && new RegExp(`^${unsaved.sessions.length} sessions? since your last send$`).test(c?.body || ""),
+      "nothing is claimed as sent: the marker is unchanged and the card still offers the sessions", { card: c });
+    await openFromCard(page);
+    await waitSheet(page, "review");
+    await page.locator("#relaySendSend").click();
+    await waitSheet(page, "ready");
+    await page.evaluate(() => window.__repforgeStorage.flush());
+    upload = await openUpload(page, (await sheet(page)).link);
+    check(upload.ok && upload.sessions.map((session) => session.id).join() === unsaved.sessions.map((session) => session.id).join()
+      && (await durable(page)).send.lastSentAt === upload.sessions.at(-1).completedAt,
+      "the next send repeats those sessions and records them", { n: upload.sessions?.length });
+    await closeSheet(page);
+
     // ---- What must not carry the trainer or the sending record ---------------------------------------------------
     const outside = await page.evaluate(() => JSON.stringify(window.__repforgeSharedSetup.buildPayload()));
     check(!outside.includes("Rafael") && !outside.includes("trainerSend") && !outside.includes("lastSentAt"), "a setup link carries neither the trainer nor the sending record");
@@ -494,7 +543,9 @@ async function main() {
     d = await durable(page);
     check(d.trainer?.displayName === "Ana Souza" && !d.trainer.registration, "a program update from another trainer changes who the sessions go to", d.trainer);
     check(JSON.stringify(d.send) === JSON.stringify(sendBefore), "an update in place keeps what was already sent", d.send);
-    check((await card(page))?.label === "For Ana Souza", "and the card names them", await card(page));
+    await page.locator('nav button[data-view="program"]').click();
+    await page.waitForSelector("#sendProgramSessions");
+    check((await rowLine(page))?.title === "Send your sessions to Ana", "and the Program row names them", await rowLine(page));
     check(await cookieOf(context) === null, "the answered update leaves no cookie");
 
     // ---- The trainer's name and the sending record stay out of everything else that leaves the device ----------------

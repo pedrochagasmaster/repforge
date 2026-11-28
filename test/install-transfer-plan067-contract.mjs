@@ -393,7 +393,7 @@ assert.equal(accepted.ok, true, `canonical clone passes validation: ${accepted.c
   const fromTrainer = currentEnvelope();
   const meta = fromTrainer.durableState.programMeta;
   meta.trainer = { displayName: "Rafael Lima", registration: "CREF 012345-G/SP" };
-  meta.trainerSend = { blockId: "block_from-a-trainer", lastSentAt: "2026-11-20T18:00:00.000Z", linkCreatedAt: "2026-11-20T18:05:00.000Z", snoozedAt: null };
+  meta.trainerSend = { blockId: "block_from-a-trainer", lastSentAt: "2026-11-20T18:00:00.000Z", prevSentAt: "2026-11-10T18:00:00.000Z", linkCreatedAt: "2026-11-20T18:05:00.000Z", snoozedAt: null };
   fromTrainer.integrity.canonicalPayloadHash = canonicalHash(fromTrainer);
   const carried = await Contract.validateEnvelopeIntegrity(fromTrainer, webcrypto);
   assert.equal(carried.ok, true, `a clone of a trainer's program transfers: ${carried.code || ""}`);
