@@ -10100,7 +10100,13 @@
         "onboarding-shared/relay-unavailable",
         "onboarding-shared/relay-expired",
         "onboarding-shared/relay-newer",
-        "onboarding-shared/relay-incomplete"
+        "onboarding-shared/relay-incomplete",
+        "onboarding-import/freeform-empty",
+        "onboarding-import/freeform-filled",
+        "onboarding-import/freeform-managed",
+        "onboarding-import/freeform-managed-limit",
+        "onboarding-import/freeform-unreadable",
+        "onboarding-import/freeform-stage3"
       ]
     },
     {
@@ -16618,13 +16624,12 @@
         "focus-visible",
         "disabled"
       ],
-      "rationale": "Opens the alternative entry routes from the first question.",
+      "rationale": "Opens the chooser's other routes from Generate's first question.",
       "owner": "onboarding",
       "catalogStates": [
-        "onboarding-recommend/desired-result"
-      ],
-      "sourceOnly": true,
-      "sourceOnlyReason": "pending: the History calendar sheet opens from the calendar button and no catalog state captures it open (history/list is the closed list); the accessibility suite exercises it. A catalog state for the open sheet is an open question for the orchestrator."
+        "onboarding-recommend/desired-result",
+        "onboarding-recovery/rules-drift"
+      ]
     },
     {
       "id": "entry-hub-choice",
@@ -16648,9 +16653,7 @@
         "onboarding-start/hub",
         "onboarding-start/hub-existing",
         "onboarding-start/hub-guide"
-      ],
-      "sourceOnly": true,
-      "sourceOnlyReason": "pending: the History calendar sheet opens from the calendar button and no catalog state captures it open (history/list is the closed list); the accessibility suite exercises it. A catalog state for the open sheet is an open question for the orchestrator."
+      ]
     }
   ],
   "contextualVariants": [
