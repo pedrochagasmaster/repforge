@@ -470,9 +470,9 @@ async function main() {
       "the swap's figures are week 4's, the week the client trains next", { shown: swapSheet.rows[0]?.now, week4: figures(swappedRow) });
     check(placeAfter.week === 4 && placeAfter.total === 6 && blockAfter.started === blockBefore.started && blockAfter.blockId === blockBefore.blockId &&
       blockAfter.programId === blockBefore.programId, "after Use the update the client is still in week 4 of the same block", placeAfter.week);
-    const kept = Object.keys(placeBefore.recs).filter((slot) => slot !== swap.slotId);
-    const differing = kept.filter((slot) => placeBefore.recs[slot] !== placeAfter.recs[slot]);
-    check(kept.length > 5 && differing.length === 0, "every unchanged exercise has the same next suggested load and sets as without the update",
+    const untouched = Object.keys(placeBefore.recs).filter((slot) => slot !== swap.slotId);
+    const differing = untouched.filter((slot) => placeBefore.recs[slot] !== placeAfter.recs[slot]);
+    check(untouched.length > 5 && differing.length === 0, "every unchanged exercise has the same next suggested load and sets as without the update",
       differing.map((slot) => firstDifference(JSON.parse(placeBefore.recs[slot]), JSON.parse(placeAfter.recs[slot]))));
     check(blockAfter.log === blockBefore.log && JSON.stringify(blockAfter.archive) === JSON.stringify(blockBefore.archive) &&
       blockAfter.draft === blockBefore.draft, "history, archive and the workout in progress are byte-identical");
