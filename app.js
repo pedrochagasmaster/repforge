@@ -21945,14 +21945,14 @@ async function discardEntryDraftAndCancel(){
   if(!removed.ok)return renderOnboarding();
   reportEntryExit("discard_draft");
   cancelOnboarding()}
-function entrySetState(next,{persist=true}={}){
+function entrySetState(next,{persist=true,motion=true}={}){
   // Anything that moves the flow on supersedes a program still generating for it.
   supersedeEntryGeneration();
   const offerKey=entryOfferKey(next);
   if(entryOfferJob&&(next?.step!=="result"||offerKey!==entryOfferJob.key)){
     entryOfferJob.controller.abort();entryOfferJob=null}
   if(next?.step!=="result"||entryOfferState.key!==offerKey)entryOfferState={key:offerKey,offers:[]};
-  const direction=entrySwipeCommitting?null:entryMotionDirection(entryState,next);
+  const direction=entrySwipeCommitting||!motion?null:entryMotionDirection(entryState,next);
   clearEntryMotion();
   const outgoing=direction&&entryMotionAvailable()?cloneEntryMotionPage(entryMotionLivePage()):null;
   if(next?.step!==entryState?.step||next?.route!==entryState?.route){
@@ -21980,7 +21980,7 @@ function collapseSingleCustomShape(){
   entryState=advanced.state;
   persistSetupDraft(entryState);
   return true}
-function entrySelectRoute(route,{goal=null}={}){
+function entrySelectRoute(route,{goal=null,motion=true}={}){
   if(!ProgramEntry||!entryState)return;
   reportEntryRoute(route);
   entryPinnedVersionsExecutable=false;
@@ -21999,7 +21999,7 @@ function entrySelectRoute(route,{goal=null}={}){
     const answered=ProgramEntry.setAnswers(selected,{desiredResult:goal});
     const advanced=ProgramEntry.advance(answered);
     selected=advanced.ok?advanced.state:answered}
-  entrySetState(selected);
+  entrySetState(selected,{motion});
   // Back from the first screen after a goal tap returns to the hub the goal was
   // asked on, not to a second goal screen.
   entryGoalFromHub=route==="recommend"&&!!goal&&selected.step==="background"}
@@ -22486,7 +22486,9 @@ function mountEntryPickers(){
           const index=(value-range.min)/range.step;
           return Math.abs(index-Math.round(index))<1e-7?Math.round(index):null},
         apply:index=>type.set(index)})})}}
-/* What Continue stores from a picker step, and what Skip clears. */
+const ENTRY_PICKER_TOUCHED=Object.freeze({birth_date:"birthTouched",height:"heightTouched",weight:"weightTouched"});
+function entryPickerTouched(stepId){return !!entryPickerDraft[ENTRY_PICKER_TOUCHED[stepId]]}
+/* What Continue stores from a picker step. */
 function entryCommitPicker(stepId){
   if(stepId==="birth_date"){
     const b=entryBirthValue();
@@ -24810,7 +24812,8 @@ function renderOnboarding({pageTransition=null}={}){
   const bStep=entryIsB()&&ENTRY_B_RENDERERS[stepId];
   if(hub)html+=renderEntryHub();
   else if(bStep){
-    if(stepId==="split")html+=`<p class="onb__explain">${esc(t("entry.optional_note"))}</p>`;
+    // The first optional screen says the rest is optional: the split, or the next one when the split is passed.
+    if(stepId==="split"||stepId==="muscle_priorities"&&!entrySplitStepShown())html+=`<p class="onb__explain">${esc(t("entry.optional_note"))}</p>`;
     html+=bStep();
     if(stepId===ENTRY_REQUIRED_QUESTIONS[0])html+=`<button type="button" class="btn btn--ghost" id="entryOtherWays">${esc(t("entry.other_ways"))}</button>`;
   }
@@ -25300,7 +25303,10 @@ function entryAdvance({build=false}={}){
   if(entryHubMode()){entryChooseHubRoute();return}
   entryGoalOpen=false;
   if(entryState.step==="split")stopEntrySplitEstimates();
-  if(entryIsB()){entryCommitPicker(entryState.step);entryApplyShownDefaults(entryState.step);entryPriorityLimitShown=false}
+  if(entryIsB()){
+    // Build keeps a Basics picker only when the lifter moved it: a starting value is not an answer.
+    if(!build||entryPickerTouched(entryState.step))entryCommitPicker(entryState.step);else entryPickerDraft={};
+    entryApplyShownDefaults(entryState.step);entryPriorityLimitShown=false}
   if(entryState.step==="build_setup"){
     const nameInput=$("#entryProgramName");
     if(nameInput)entryState=ProgramEntry.setAnswers(entryState,{programName:nameInput.value.trim()});
@@ -28423,7 +28429,8 @@ function init(){
   $("#installBannerAction").onclick=triggerInstall;
   $("#firstRunInstallLink").onclick=event=>{reportLandingAction("install");return triggerInstall(event)};
   $("#firstRunPrivacy").onclick=()=>{reportLandingAction("privacy");openPrivacySheet()};
-  const openFirstRunCreate=()=>{reportLandingAction("create");closeFirstRun();startOnboarding("first-run");if(!entryState?.route)entrySelectRoute("recommend")};
+  // Create opens Generate's first question in place: the chooser it passes through never slides out under it.
+  const openFirstRunCreate=()=>{reportLandingAction("create");closeFirstRun();startOnboarding("first-run");if(!entryState?.route)entrySelectRoute("recommend",{motion:false})};
   // Resume setup opens the same chooser and goes on from the saved step. Telemetry is frozen: it counts as create.
   $("#firstRunResumeSetup").onclick=()=>{
     reportLandingAction("create");closeFirstRun();startOnboarding("first-run");
