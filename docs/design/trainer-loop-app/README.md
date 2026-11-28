@@ -53,6 +53,17 @@ Every frame is real `styles.css` and real fonts. Tokens drive light and dark, an
 
 Still a design choice, not separately decided: the QR code stays black on white in dark mode, because cameras read dark modules on a light ground.
 
+## Slice 4 as built (2026-11-28)
+
+The send screens are in the app and in the screen catalog (`today/relay-send-card`, `today/relay-send`, `today/relay-send-ready`, `today/relay-send-too-many`, `today/relay-send-unavailable`, `today/relay-send-nothing`, `program/relay-send-row`). Differences from the frames above, each waiting for the owner:
+
+1. **No message field on the send sheet.** The version 1 training update has no message field, and the approved Privacy text lists what a send carries without one. Adding it means a new document version, a Privacy change and a place for it on the trainer site.
+2. **"Link for {name} created {when}"** has no frame. It is a second line on the nothing-new sheet, with the date of the link.
+3. **Before the first session**, the Program row has no second line and the nothing-new sheet shows only "Finish a session of this program, then send again."
+4. **"Sessions you already sent"** is listed under what stays only when something was sent before.
+5. **While the link is being created** Send is disabled and busy; there is no status line, because no string was approved for it.
+6. **Copy link** confirms with the existing "Copied" string.
+
 ## Out of scope here
 
 The trainer site (studio.taurifer.com), any production file, i18n keys, `sw.js` and the cache. The update diff here is a fixed example. Slice 3 builds the real one from the two `ProgramDefinition`s through `program-transition.js`.
