@@ -15,9 +15,14 @@ const picks = {
   environment: ["environment", "commercial_gym"], sex: ["basicsSex", "male"],
   cardio_experience: ["basicsCardio", "under_1y"],
 };
-const browser = await launchChromium({ guides: "live" });
-try {
-  for (const width of [390, 320]) for (const theme of ["light", "dark"]) for (const language of ["en", "pt"]) {
+const MATRIX = [390, 320].flatMap(width => ["light", "dark"].flatMap(theme => ["en", "pt"].map(language => ({ width, theme, language }))));
+
+/** Walk the fast path (Build on the first optional screen) and the full path
+ *  (every optional screen at its default) for each cell, from a fresh device to
+ *  the first set screen. Returns the number of walks. */
+export async function verifyApprovedPath(browser, cells = MATRIX) {
+  let walks = 0;
+  for (const { width, theme, language } of cells) {
     let baseline;
     for (const full of [false, true]) {
       const cell = `${full ? "full" : "fast"}-${width}-${theme}-${language}${text200 ? "-text200" : ""}`;
@@ -85,7 +90,14 @@ try {
         assert.deepEqual(errors, []);
         if (output) writeFileSync(join(output, cell, "walk.json"), JSON.stringify({ cell, taps, screens }, null, 2));
         console.log(`${cell}: ${taps} taps, ${screens.length} screens: ${screens.join(", ")}`);
+        walks++;
       } finally { await context.close(); }
     }
   }
-} finally { await browser.close(); }
+  return walks;
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  const browser = await launchChromium({ guides: "live" });
+  try { await verifyApprovedPath(browser); } finally { await browser.close(); }
+}

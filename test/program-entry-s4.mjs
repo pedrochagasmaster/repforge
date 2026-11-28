@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /** Packet 1.3 production journey: review deload edit → activation → Today/Focus. */
 import { verifyEffortChoice } from "./effort-choice.mjs";
+import { verifyApprovedPath } from "./onboarding-approved-path.mjs";
 import assert from "node:assert/strict";
 import { answerRecommend, launchChromium, waitForAppBoot } from "./browser.mjs";
 
@@ -305,6 +306,8 @@ async function activationWaitsForPendingAnswerRebuild(browser) {
 const browser = await launchChromium();
 try {
   console.log(`${await verifyEffortChoice(browser)} effort-choice assertions passed`);
+  // The approved Generate path in one cell; the full lane walks every width, theme and language.
+  console.log(`${await verifyApprovedPath(browser, [{ width: 390, theme: "light", language: "en" }])} approved-path walks passed`);
   await sameStateAnswerRebuild(browser);
   await returnToCommittedAnswerWhileRebuildPending(browser);
   await activationWaitsForPendingAnswerRebuild(browser);

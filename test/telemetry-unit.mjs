@@ -355,7 +355,7 @@ for (const name of Telemetry.getEventNames("all")) {
   assert.deepEqual(answered(completedFor("recommend", "days_per_week", "session_length")), { days_per_week: "4" });
   assert.deepEqual(answered(completedFor("recommend", "session_length", "muscle_priorities")), { session_length: "90" });
   assert.deepEqual(answered(completedFor("recommend", "environment", "equipment")), { gym_preset: "basic_gym" });
-  assert.deepEqual(answered(completedFor("recommend", "equipment", "desired_result")), { equipment_changes: "0" });
+  assert.deepEqual(answered(completedFor("recommend", "equipment", "split")), { equipment_changes: "0" });
   assert.deepEqual(answered(completedFor("custom", "custom_shape", "result")), { split: "upper_lower" });
   // B's split step (owner, 2026-10-23) sends the closed split id it asked, and nothing for a value outside the list.
   assert.deepEqual(answered(completedFor("recommend", "split", "muscle_priorities")), { split: "upper_lower" });
@@ -369,7 +369,7 @@ for (const name of Telemetry.getEventNames("all")) {
     .find(([name]) => name === "onboarding_step_completed")?.[1] || {}), {});
   assert.deepEqual(answered(completedFor("recommend", "abilities", "result")), {}, "a step with no closed answer sends none");
   assert.deepEqual(answered(completedFor("recommend", "muscle_priorities", "deload")), {}, "muscle priorities are not sent");
-  for (const step of ["intro", "sex", "birth_date", "height", "weight", "cardio_experience"]) {
+  for (const step of ["sex", "birth_date", "height", "weight", "cardio_experience"]) {
     const next = steps.recommend[steps.recommend.indexOf(step) + 1];
     assert.deepEqual(answered(completedFor("recommend", step, next)), {}, `the ${step} step sends no answer`);
   }
@@ -386,7 +386,7 @@ for (const name of Telemetry.getEventNames("all")) {
     { route: "recommend", step: "exercise_preferences", at: 5000, answers: { ...answers, ignoredMuscles: ["calves"] } }, steps)
     .find(([name]) => name === "onboarding_step_completed")?.[1] || {}), {}, "muscle priorities, a skipped muscle included, are not sent");
   const adjusted = Telemetry.entryFunnelEvents({ route: "recommend", step: "equipment", at: 0 },
-    { route: "recommend", step: "desired_result", at: 5000, answers: { ...answers,
+    { route: "recommend", step: "split", at: 5000, answers: { ...answers,
       environment: { kind: "limited_home", adjust: { add: ["bench", "barbell"], remove: ["bands"] } } } }, steps)[0][1];
   assert.equal(adjusted.equipment_changes, "2_3", "equipment changes are a bucketed count, never the groups");
   const hub = Telemetry.entryFunnelEvents({ route: null, step: "entry", at: 0 }, { route: "recommend", step: "background", at: 1, answers }, steps)[0][1];

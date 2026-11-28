@@ -1,6 +1,5 @@
 #!/usr/bin/env node
-import { selectEntryRoute } from "./browser.mjs";
-import { openProgressPage } from "./browser.mjs";
+import { openProgressPage, selectEntryRoute } from "./browser.mjs";
 /**
  * What the running app actually emits.
  *
@@ -353,12 +352,9 @@ try {
     assert(countOf(events, "onboarding_started") === 0, "an automatic open is never reported as started");
     assert(countOf(events, "onboarding_step_completed") === 1 && countOf(events, "onboarding_step_viewed") === 1,
       "once the lifter picks a route the funnel follows them", namesOf(events).join(","));
-    // B's order lands on "intro" first; walk Basics (skipped) to "background" before answering it.
-    await page.click("#onbNext");
-    for (const step of ["sex", "birth_date", "height", "weight"]) {
-      await page.waitForFunction((s) => window.__repforgeEntryState?.()?.step === s, step);
-      await page.click("#onbSkip");
-    }
+    // Generate opens on its goal question; the tap answers it and moves on to "background".
+    await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "desired_result");
+    await page.click('[data-entry-pick="desiredResult"][data-entry-val="strength"]');
     await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "background");
     await page.click('[data-entry-pick="structuredExperience"][data-entry-val="6_to_24m"]');
     events = await captured(page);

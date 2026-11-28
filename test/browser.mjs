@@ -215,10 +215,10 @@ export function traceWorkerLifecycle(page) {
   });
 }
 
-/** Onboarding B's Recommend route (Plan 072), from the open entry hub to the
- *  generated review. Every answer is optional except where the flow requires
- *  one; `skipBasics` skips every Basics screen that offers Skip. Callers that
- *  need a specific screen state stop with `until`. */
+/** Generate (Recommend), from its first question or the open entry hub to the
+ *  generated review. A single-choice pick moves on by itself; `skipBasics`
+ *  taps Build my program on the first Basics screen, as does an unset `sex`.
+ *  Callers that need a specific screen state stop with `until`. */
 export async function answerRecommend(page, {
   sex = "female", birth = null, heightCm = null, weightSteps = 0, lifting = "6_to_24m", cardio = null,
   environment = "commercial_gym", equipment = [], goal = "muscle_growth", days = 4, minutes = 60,
@@ -243,12 +243,6 @@ export async function answerRecommend(page, {
     await page.click("#onbNext");
     await page.waitForFunction((prev) => window.__repforgeEntryState?.()?.step !== prev, before, { timeout: 15000 });
   };
-  const skip = async () => {
-    await settle();
-    const before = await step();
-    await page.click("#onbSkip");
-    await page.waitForFunction((prev) => window.__repforgeEntryState?.()?.step !== prev, before, { timeout: 15000 });
-  };
   const recommendChoice = livePage().locator('[data-entry-hub="recommend"]');
   if (await recommendChoice.count()) await recommendChoice.click();
   for (let guard = 0; guard < 24; guard++) {
@@ -259,8 +253,7 @@ export async function answerRecommend(page, {
       await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "result", null, { timeout: 30000 });
       return "result";
     }
-    if (current === "intro") await next();
-    else if (current === "sex") { if (skipBasics || !sex) await pick("basicsSex", "undisclosed"); else { await pick("basicsSex", sex); } }
+    if (current === "sex") { if (skipBasics || !sex) await pick("basicsSex", "undisclosed"); else { await pick("basicsSex", sex); } }
     else if (current === "birth_date") {
       if (skipBasics || !birth) await next();
       else {
