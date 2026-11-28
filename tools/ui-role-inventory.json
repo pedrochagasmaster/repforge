@@ -181,7 +181,7 @@
     "onboarding-recommend/review-sheet-execution-mode": {
       "owner": "plan-072",
       "content": "flat",
-      "scenario": "The production exercise sheet for an ambiguous per-side catalog movement, with the mode question, both answers, and unresolved Review cue."
+      "scenario": "The exercise sheet asks how an ambiguous per-side movement is performed, with both approved answers and the unresolved Review cue."
     },
     "onboarding-recommend/review-sheet-swap": {
       "owner": "plan-070",
@@ -1141,27 +1141,27 @@
     "onboarding-recommend/sex": {
       "owner": "plan-072",
       "content": "flat",
-      "scenario": "Female, Male and Prefer not to say; the local-only note; Continue held until a choice; Skip."
+      "scenario": "Female, Male and Prefer not to say; the local-only note; Continue held until a choice; Build my program skips the remaining optional questions."
     },
     "onboarding-recommend/birth-date": {
       "owner": "plan-072",
       "content": "flat",
-      "scenario": "Day, month and year wheels at their starting date; the local-only note; Skip."
+      "scenario": "Day, month and year wheels at their starting date; the local-only note; Build my program skips the remaining optional questions."
     },
     "onboarding-recommend/birth-date-typed": {
       "owner": "plan-072",
       "content": "flat",
-      "scenario": "The typed-value dialog over the birth-date screen with Year ready to edit."
+      "scenario": "The year value opened for direct entry over the birth-date wheels."
     },
     "onboarding-recommend/birth-date-typed-invalid": {
       "owner": "plan-072",
       "content": "flat",
-      "scenario": "The year field remains open, marked invalid, with its calendar-date validation message."
+      "scenario": "The year field remains open with its validation message after an unsupported value."
     },
     "onboarding-recommend/height": {
       "owner": "plan-072",
       "content": "flat",
-      "scenario": "The centimeters/feet-and-inches toggle over the centimeter wheel; the local-only note; Skip."
+      "scenario": "The centimeters/feet-and-inches toggle over the centimeter wheel; the local-only note; Build my program skips the remaining optional questions."
     },
     "onboarding-recommend/height-ftin": {
       "owner": "plan-072",
@@ -1171,7 +1171,7 @@
     "onboarding-recommend/weight": {
       "owner": "plan-072",
       "content": "flat",
-      "scenario": "The kilograms/pounds toggle over the ruler and its value; the note that weight sets bodyweight loads; Skip."
+      "scenario": "The kilograms/pounds toggle over the ruler and its value; the note that weight sets bodyweight loads; Build my program skips the remaining optional questions."
     },
     "onboarding-recommend/weight-lb": {
       "owner": "plan-072",
@@ -1181,7 +1181,7 @@
     "onboarding-recommend/cardio-experience": {
       "owner": "plan-072",
       "content": "flat",
-      "scenario": "Four cardio choices; the local-only note; Skip."
+      "scenario": "Four cardio choices; the local-only note; Build my program skips the remaining optional questions."
     },
     "onboarding-recommend/equipment": {
       "owner": "plan-072",
@@ -1211,7 +1211,7 @@
     "onboarding-recommend/muscle-priorities": {
       "owner": "plan-072",
       "content": "flat",
-      "scenario": "Twenty-two muscles, each Skip, Less, Normal or More; glutes set to More and calves to Less; Skip."
+      "scenario": "Twenty-two muscles, each Skip, Less, Normal or More; glutes set to More and calves to Less; Build my program skips the remaining optional questions."
     },
     "onboarding-recommend/exercise-preferences": {
       "owner": "plan-072",
@@ -1246,7 +1246,7 @@
     "onboarding-recommend/result-equipment-conflict": {
       "owner": "plan-072",
       "content": "flat",
-      "scenario": "The result explains that Home equipment cannot cover vertical pull, says nothing was saved, and offers Back to equipment with the adjustment preserved."
+      "scenario": "The result explains that the available candidates cannot complete the program, says nothing was saved, and offers Back to equipment with the adjustment preserved."
     },
     "workout/why-per-side": {
       "owner": "plan-069",
@@ -1256,12 +1256,12 @@
     "onboarding-recommend/result-block-sheet": {
       "owner": "plan-072",
       "content": "flat",
-      "scenario": "The result block sheet at seven regular weeks, undulating selected, and deload on."
+      "scenario": "The result's block sheet with its length stepper at seven regular weeks and the undulating rep pattern selected; the additional deload is off after exercising its switch."
     },
     "onboarding-recommend/result-block-5": {
       "owner": "plan-076",
       "content": "flat",
-      "scenario": "The result block sheet with the length stepper at five regular weeks."
+      "scenario": "The result's block sheet with the length stepper stepped down to five regular weeks (Plan 076), before Apply."
     },
     "onboarding-build/editor-alternates": {
       "owner": "plan-074",
@@ -4812,7 +4812,7 @@
     },
     {
       "id": "onbnext",
-      "selector": "#onbNext",
+      "selector": "#onbNext:not(.btn--steel)",
       "roles": {
         "control": "primary"
       },
@@ -8855,7 +8855,7 @@
     },
     {
       "id": "radio-card-not-id",
-      "selector": ".radio-card:not([id])",
+      "selector": ".radio-card:not([id]):not(.entry-hub__choice)",
       "roles": {
         "control": "selection",
         "elevation": [
@@ -12166,39 +12166,6 @@
       ]
     },
     {
-      "id": "onbskip",
-      "selector": "#onbSkip",
-      "roles": {
-        "control": "secondary"
-      },
-      "variant": null,
-      "facets": [],
-      "states": [
-        "default",
-        "hover",
-        "pressed",
-        "focus-visible",
-        "disabled"
-      ],
-      "rationale": "Leaves an optional onboarding answer unset and moves on.",
-      "owner": "plan-072",
-      "catalogStates": [
-        "onboarding-recommend/abilities",
-        "onboarding-recommend/birth-date",
-        "onboarding-recommend/cardio-experience",
-        "onboarding-recommend/height",
-        "onboarding-recommend/height-ftin",
-        "onboarding-recommend/muscle-priorities",
-        "onboarding-recommend/exercise-preferences",
-        "onboarding-recommend/exercise-preferences-chosen",
-        "onboarding-recommend/muscle-priorities-limit",
-        "onboarding-recommend/sex",
-        "onboarding-recommend/weight",
-        "onboarding-recommend/weight-lb",
-        "onboarding-recommend/muscle-priorities-skip"
-      ]
-    },
-    {
       "id": "entryweightruler",
       "selector": "#entryWeightRuler",
       "roles": {
@@ -14064,76 +14031,6 @@
       "catalogStates": [
         "workout/focus-ramp-floor"
       ]
-    },
-    {
-      "id": "effort-choice-sheet",
-      "selector": "#effortChoiceSheet",
-      "roles": {
-        "elevation": "modal"
-      },
-      "variant": null,
-      "facets": [],
-      "states": [
-        "default"
-      ],
-      "rationale": "One device-only question before the first activation writes its program.",
-      "owner": "plan-078/pr2",
-      "catalogStates": []
-    },
-    {
-      "id": "effort-choice-continue",
-      "selector": "#effortChoiceContinue",
-      "roles": {
-        "control": "primary"
-      },
-      "variant": null,
-      "facets": [],
-      "states": [
-        "default",
-        "hover",
-        "pressed",
-        "focus-visible"
-      ],
-      "rationale": "Commits the selected effort stage with program activation.",
-      "owner": "plan-078/pr2",
-      "catalogStates": [],
-      "neverDisabledReason": "The question remains answerable or dismissible until its choice is submitted."
-    },
-    {
-      "id": "effort-choice-close",
-      "selector": "#effortChoiceClose",
-      "roles": {
-        "control": "quiet-navigation"
-      },
-      "variant": null,
-      "facets": [
-        "icon-only"
-      ],
-      "states": [
-        "default",
-        "hover",
-        "pressed",
-        "focus-visible"
-      ],
-      "rationale": "Returns to the unchanged candidate without acknowledging a choice.",
-      "owner": "plan-078/pr2",
-      "catalogStates": [],
-      "neverDisabledReason": "The question remains answerable or dismissible until its choice is submitted."
-    },
-    {
-      "id": "effort-choice-scrim",
-      "selector": "#effortChoiceScrim",
-      "roles": {
-        "elevation": "modal"
-      },
-      "variant": "scrim",
-      "facets": [],
-      "states": [
-        "default"
-      ],
-      "rationale": "Dims the program activation behind the effort choice.",
-      "owner": "plan-078/pr2",
-      "catalogStates": []
     },
     {
       "id": "weekly-adaptation-cause",
@@ -16320,6 +16217,133 @@
       "catalogStates": [
         "workout/session-voice"
       ]
+    },
+    {
+      "id": "onbbuild",
+      "selector": "#onbBuild",
+      "roles": {
+        "control": "primary"
+      },
+      "variant": null,
+      "facets": [
+        "disabled"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled",
+        "loading"
+      ],
+      "rationale": "Builds with the answers so far and the existing optional defaults.",
+      "owner": "onboarding",
+      "catalogStates": [
+        "onboarding-recommend/abilities",
+        "onboarding-recommend/birth-date",
+        "onboarding-recommend/cardio-experience",
+        "onboarding-recommend/split",
+        "onboarding-recommend/deload",
+        "onboarding-recommend/height",
+        "onboarding-recommend/height-ftin",
+        "onboarding-recommend/muscle-priorities",
+        "onboarding-recommend/exercise-preferences",
+        "onboarding-recommend/exercise-preferences-chosen",
+        "onboarding-recommend/muscle-priorities-limit",
+        "onboarding-recommend/sex",
+        "onboarding-recommend/weight",
+        "onboarding-recommend/weight-lb",
+        "onboarding-recommend/muscle-priorities-skip",
+        "onboarding-recommend/deload-start"
+      ]
+    },
+    {
+      "id": "onbnext-optional",
+      "selector": "#onbNext.btn--steel",
+      "roles": {
+        "control": "secondary"
+      },
+      "variant": null,
+      "facets": [
+        "disabled"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled",
+        "loading"
+      ],
+      "rationale": "Continues optional adjustments alongside Build my program.",
+      "owner": "onboarding",
+      "catalogStates": [
+        "onboarding-recommend/abilities",
+        "onboarding-recommend/birth-date",
+        "onboarding-recommend/cardio-experience",
+        "onboarding-recommend/split",
+        "onboarding-recommend/deload",
+        "onboarding-recommend/height",
+        "onboarding-recommend/height-ftin",
+        "onboarding-recommend/muscle-priorities",
+        "onboarding-recommend/exercise-preferences",
+        "onboarding-recommend/exercise-preferences-chosen",
+        "onboarding-recommend/muscle-priorities-limit",
+        "onboarding-recommend/sex",
+        "onboarding-recommend/weight",
+        "onboarding-recommend/weight-lb",
+        "onboarding-recommend/muscle-priorities-skip",
+        "onboarding-recommend/deload-start"
+      ]
+    },
+    {
+      "id": "entry-other-ways",
+      "selector": "#entryOtherWays",
+      "roles": {
+        "control": "quiet-navigation"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Opens the alternative entry routes from the first question.",
+      "owner": "onboarding",
+      "catalogStates": [
+        "onboarding-recommend/desired-result"
+      ],
+      "sourceOnly": true,
+      "sourceOnlyReason": "pending: the History calendar sheet opens from the calendar button and no catalog state captures it open (history/list is the closed list); the accessibility suite exercises it. A catalog state for the open sheet is an open question for the orchestrator."
+    },
+    {
+      "id": "entry-hub-choice",
+      "selector": ".entry-hub__choice",
+      "roles": {
+        "control": "quiet-navigation",
+        "elevation": "flat"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Opens the chosen entry route immediately.",
+      "owner": "onboarding",
+      "catalogStates": [
+        "onboarding-start/hub",
+        "onboarding-start/hub-existing",
+        "onboarding-start/hub-guide"
+      ],
+      "sourceOnly": true,
+      "sourceOnlyReason": "pending: the History calendar sheet opens from the calendar button and no catalog state captures it open (history/list is the closed list); the accessibility suite exercises it. A catalog state for the open sheet is an open question for the orchestrator."
     }
   ],
   "contextualVariants": [

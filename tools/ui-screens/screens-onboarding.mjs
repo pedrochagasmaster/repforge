@@ -1083,6 +1083,9 @@ export const ONBOARDING_SCENARIOS = {
   "onboarding-recommend/environment": async (page) => {
     await recommendStep(page, "environment");
     await pick(page, "environment", "limited_home");
+    await page.waitForFunction(() => window.__repforgeEntryState()?.step === "equipment");
+    await page.click("#onbBack");
+    await page.waitForFunction(() => window.__repforgeEntryState()?.step === "environment");
   },
   "onboarding-recommend/equipment": (page) => recommendStep(page, "equipment", { environment: "limited_home" }),
   "onboarding-recommend/equipment-adjusted": async (page) => {
@@ -1094,6 +1097,9 @@ export const ONBOARDING_SCENARIOS = {
   "onboarding-recommend/days-per-week": async (page) => {
     await recommendStep(page, "days_per_week");
     await pick(page, "daysPerWeek", "4");
+    await page.waitForFunction(() => window.__repforgeEntryState()?.step === "session_length");
+    await page.click("#onbBack");
+    await page.waitForFunction(() => window.__repforgeEntryState()?.step === "days_per_week");
   },
   "onboarding-recommend/split": async (page) => {
     await recommendStep(page, "split");
