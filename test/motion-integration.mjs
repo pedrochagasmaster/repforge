@@ -959,8 +959,7 @@ async function generatedProgramMotion(browser, { reducedMotion = "no-preference"
   await settle(page);
   const walk = async () => {
     await page.evaluate(() => window.startOnboarding("settings"));
-    // B's order (Plan 072 S2) puts "abilities" last, immediately before
-    // "result" - that is the question whose Continue generates the program.
+    // Stop on an optional question: its Build my program generates the program.
     await answerRecommend(page, {
       lifting: "6_to_24m", days: 4, minutes: 60, environment: "commercial_gym", goal: "muscle_growth",
       skipBasics: true, until: "abilities",
@@ -971,7 +970,7 @@ async function generatedProgramMotion(browser, { reducedMotion = "no-preference"
   const built = await page.evaluate(async () => {
     const out = { frames: [] };
     const t0 = performance.now();
-    document.querySelector("#onbNext").click();
+    document.querySelector("#onbBuild").click();
     let busy = true;
     // The window is timed from the first built frame, so a slow generation on
     // the runner does not eat into the build being measured.
@@ -1038,7 +1037,8 @@ async function generatedProgramMotion(browser, { reducedMotion = "no-preference"
       }
       requestAnimationFrame(sample);
     };
-    document.querySelector("#onbNext").click();
+    // Back from the result is the last optional question: Build my program goes forward again.
+    document.querySelector("#onbBuild").click();
     requestAnimationFrame(sample);
   });
   await page.waitForFunction(() => window.__motionRepeatBuildProbe?.done === true, undefined, { timeout: 5000 });
@@ -1049,8 +1049,12 @@ async function generatedProgramMotion(browser, { reducedMotion = "no-preference"
   });
   assert(again.review && again.max === 0, "going back and forward draws the program at rest", JSON.stringify(again));
   phase(`O3: a fresh result after a changed answer keeps its first reveal${tag}`);
-  await page.click("#onbBack");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "abilities", undefined, { timeout: 5000 });
+  // Back past the Basics to the abilities question.
+  while (await page.evaluate(() => window.__repforgeEntryState?.()?.step) !== "abilities") {
+    const before = await page.evaluate(() => window.__repforgeEntryState?.()?.step);
+    await page.click("#onbBack");
+    await page.waitForFunction((step) => window.__repforgeEntryState?.()?.step !== step, before, { timeout: 5000 });
+  }
   await page.locator('[data-entry-pick="competencyAnswer"][data-entry-val="pullups5|yes"]').click();
   await page.evaluate(() => {
     const probe = window.__motionFreshBuildProbe = { max: 0, review: false, done: false, quietFrames: 0, fingerprint: null };
@@ -1066,7 +1070,7 @@ async function generatedProgramMotion(browser, { reducedMotion = "no-preference"
       }
       requestAnimationFrame(sample);
     };
-    document.querySelector("#onbNext").click();
+    document.querySelector("#onbBuild").click();
     requestAnimationFrame(sample);
   });
   await page.waitForFunction(() => window.__motionFreshBuildProbe?.done === true, undefined, { timeout: 20000 });

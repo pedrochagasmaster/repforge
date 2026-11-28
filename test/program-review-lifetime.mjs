@@ -824,7 +824,8 @@ async function revisionF22(browser) {
 
 async function continueReviewRebuild(page) {
   const previous = (await entry(page)).step;
-  await page.click("#onbNext");
+  // Back from the result lands on the last optional question; Build my program rebuilds from there.
+  await page.click("#onbBuild");
   await page.waitForFunction(step => window.__repforgeEntryState().step !== step ||
     !!document.querySelector("#reviewConfirmGo")?.getClientRects().length, previous);
   if (await page.locator("#reviewConfirmGo").isVisible()) await page.click("#reviewConfirmGo");
@@ -840,9 +841,10 @@ async function backNextAsksBeforeDiscard(browser) {
   await page.waitForFunction(() => !document.querySelector("#entryReview[aria-busy]"));
   await closeSheet(page);
   const edited = await reviewed(page), log = await reviewLog(page);
+  // Back from the result is the last optional question; Build my program goes forward from it.
   await page.click("#onbBack");
   const previous = (await entry(page)).step;
-  await page.click("#onbNext");
+  await page.click("#onbBuild");
   const asked = await page.locator("#reviewConfirmGo").waitFor({ timeout: 3000 }).then(() => true, () => false);
   check(asked && (await entry(page)).step === previous,
     "#679: Back then Next asks before discarding landed edits");
@@ -850,7 +852,7 @@ async function backNextAsksBeforeDiscard(browser) {
     await page.keyboard.press("Escape");
     check(JSON.stringify(await reviewed(page)) === JSON.stringify(edited) &&
       JSON.stringify(await reviewLog(page)) === JSON.stringify(log), "#679: Keep preserves the saved edit and its log");
-    await page.click("#onbNext");
+    await page.click("#onbBuild");
     await page.click("#reviewConfirmGo");
     await page.waitForFunction(() => window.__repforgeEntryState().step === "result");
     await page.locator("#entryReview [data-review-slot]").first().waitFor();

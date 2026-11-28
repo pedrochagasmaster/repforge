@@ -851,7 +851,7 @@ async function onboardingBuildingMainFallback(browser) {
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
   await answerRecommend(page, { skipBasics: true, until: "abilities" });
   const started = await page.evaluate(() => performance.now());
-  await page.click("#onbNext");
+  await page.click("#onbBuild");
   await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "result", undefined, { timeout: 15000 });
   const outcome = await page.evaluate((before) => ({ elapsed: performance.now() - before,
     stats: window.__repforgeProgramEngine?.stats() }), started);
@@ -868,7 +868,7 @@ async function onboardingConflict(browser) {
   await page.click("#firstRunCreate");
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
   await answerRecommend(page, { skipBasics: true, environment: "limited_home", equipment: ["pullup_bar", "bands"], until: "abilities" });
-  await page.click("#onbNext");
+  await page.click("#onbBuild");
   const notice = page.locator("#onbBody .entry__notice[role=alert]");
   await notice.waitFor({ state: "visible", timeout: 15000 });
   const text = await notice.innerText();

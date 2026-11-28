@@ -876,12 +876,15 @@ async function run() {
       await context.close();
     }
 
-    // The relocated "entry" guide's supporting copy, now at the chooser.
+    // The "entry" guide's supporting copy over the chooser. It no longer opens by itself (owner,
+    // 2026-11-28), so it is replayed there, as Settings replays it.
     {
       const { context, page, errors } = await firstRunPage(browser, { ua: IOS_UA, width: 390 });
       await page.waitForSelector("#firstRun:not(.hidden)");
       await page.click("#firstRunCreate");
-      await page.waitForSelector("#onboarding.active");
+      await page.click("#entryOtherWays");
+      await page.waitForSelector("#onboarding.active [data-entry-hub]");
+      await page.evaluate(() => window.__repforgeUi.replayGuide("entry"));
       await page.waitForSelector("dialog#guideDialog[open][data-guide='entry'] .entry-dialog__body");
       // Sample the settled colour, not a mid-transition frame.
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));

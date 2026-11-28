@@ -507,9 +507,10 @@ try {
       "Create program opens one fresh first-run entry", JSON.stringify(started));
     const viewed = funnel.filter(([n]) => n === "onboarding_step_viewed").map(([, p]) => `${p.route}/${p.step}`);
     const order = await page.evaluate(() => window.RepForgeProgramEntry.ROUTE_STEPS.recommend);
-    // B's hub no longer answers desired_result itself (Plan 072 S2), so every
-    // one of B's steps - including desired_result - gets its own screen now.
-    const expected = ["none/entry", ...order.map((step) => `recommend/${step}`)];
+    // The walk taps Build my program on the weight screen: the Basics screens after it are
+    // never shown, so they never report (owner, 2026-11-28). Every shown screen reports once.
+    const skipped = ["sex", "birth_date", "height", "cardio_experience"];
+    const expected = ["none/entry", ...order.filter((step) => !skipped.includes(step)).map((step) => `recommend/${step}`)];
     assert(JSON.stringify(viewed) === JSON.stringify(expected),
       "each screen is viewed once, in the route's order, keyed by step id", JSON.stringify({ viewed, expected }));
     const completed = funnel.filter(([n]) => n === "onboarding_step_completed").map(([, p]) => p);

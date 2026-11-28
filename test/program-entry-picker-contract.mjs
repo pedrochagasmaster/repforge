@@ -167,7 +167,10 @@ async function typedFallback(browser) {
   check(basics?.heightCm === 172 && basics?.heightUnit === "cm",
     "typed centimeters survive reload", basics);
 
-  await page.click("#onbBack");
+  // Height follows sex and birth date: answer sex (the tap moves on) and continue past the date.
+  await page.click('[data-entry-pick="basicsSex"][data-entry-val="undisclosed"]');
+  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "birth_date", undefined, { timeout: 10000 });
+  await page.click("#onbNext");
   await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "height", undefined, { timeout: 10000 });
   await page.getByRole("radio", { name: /feet and inches|pés e polegadas/i }).tap();
   for (const [selector, label, value] of [["#entryWheelFt", "Feet", "5"], ["#entryWheelIn", "Inches", "8"]]) {
