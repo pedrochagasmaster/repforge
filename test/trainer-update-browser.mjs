@@ -128,7 +128,7 @@ const durable = (page) => page.evaluate(() => {
     started: state.programMeta.started, weeks: state.programMeta.mesocycleLengthWeeks,
     definition: JSON.stringify(state.programMeta.programDefinition),
     log: JSON.stringify(state.log), logCount: state.log.length,
-    archive: (state.programHistory || []).map((entry) => entry.id),
+    archive: (state.programHistory || []).map((entry) => entry.id), archiveBytes: JSON.stringify(state.programHistory || []),
     draft: localStorage.getItem("repforge_draft_v1"),
   };
 });
@@ -201,6 +201,16 @@ async function useLink(page, link) {
   await page.locator("#relayUpdateUse").click();
   await waitClosed(page);
   await page.evaluate(() => window.__repforgeStorage.flush());
+  return shown;
+}
+
+/** Opens a relay link in the client's tab and answers Keep my current program; returns the sheet as it was shown. */
+async function keepLink(page, link) {
+  await page.evaluate((hash) => { location.hash = hash; }, new URL(link).hash);
+  await waitSheet(page, "ready");
+  const shown = await sheet(page);
+  await page.locator("#relayUpdateKeep").click();
+  await waitClosed(page);
   return shown;
 }
 
@@ -332,7 +342,7 @@ async function main() {
     await waitClosed(client.page);
     let after = await durable(client.page);
     check(after.programId === before.programId && after.definition === before.definition && after.log === before.log &&
-      JSON.stringify(after.archive) === JSON.stringify(before.archive) && after.draft === before.draft,
+      after.archiveBytes === before.archiveBytes && after.draft === before.draft,
     "Keep my current program writes nothing: program, history, archive and the workout in progress are as they were");
     check(await cookieOf(client.context) === null, "and the answered link's cookie is cleared");
 
@@ -363,12 +373,35 @@ async function main() {
       !received.days.some((day) => day.slots?.some((slot) => slot.id === revision.removed)),
     "Use the update changes the current block in place: the received program, the same program and block", { name: after.name });
     check(after.log === before.log, "the history is untouched");
-    check(JSON.stringify(after.archive) === JSON.stringify(before.archive),
-      "the archive is as it was: an update in place archives nothing", after.archive);
+    check(after.archiveBytes === before.archiveBytes,
+      "the archive is byte-identical: an update in place archives nothing", after.archive);
     check(after.draft === before.draft, "the workout in progress is left exactly as it was");
     check(await cookieOf(client.context) === null, "no cookie is left behind");
     const toast = await client.page.evaluate(() => document.querySelector("#toast")?.textContent || "");
     check(/Program saved/.test(toast), "a toast confirms it", toast);
+    // The workout in progress is on the day the update changed: its completed set is on the exercise the update
+    // removed. It is the client's own record of what they did, so it still saves, and the update stays in place.
+    const finished = await client.page.evaluate(async () => {
+      const draft = window.__repforgeWorkoutDraft.current();
+      for (const exerciseInstanceId of draft.exerciseOrder) {
+        const exercise = draft.exercises[exerciseInstanceId];
+        for (const setId of exercise.setOrder) {
+          for (const metric of exercise.sets[setId].programmed.metrics || [])
+            await window.__repforgeWorkoutDraft.dispatch("editMetricValue", { exerciseInstanceId, setId, metricId: metric.id, value: metric.semantic === "loadKg" ? "40" : "8" });
+          await window.__repforgeWorkoutDraft.dispatch("editSetField", { exerciseInstanceId, setId, field: "rir", value: "2" });
+          await window.__repforgeWorkoutDraft.dispatch("completeSet", { exerciseInstanceId, setId, completedAt: new Date().toISOString() });
+        }
+      }
+      await window.__repforgeWorkoutDraft.flush();
+      const result = await window.__repforgeSaveWorkout();
+      await window.__repforgeStorage.flush();
+      const state = JSON.parse(localStorage.getItem("repforge_v1"));
+      return { saved: !!(result?.localOk || result?.idbOk), issues: result?.issues || null, log: JSON.stringify(state.log), exercises: draft.exerciseOrder.length,
+        definition: JSON.stringify(state.programMeta.programDefinition), draft: localStorage.getItem("repforge_draft_v1") };
+    });
+    check(finished.saved === true && finished.exercises > 1 && finished.log.startsWith(before.log.slice(0, -1)) && finished.log.length > before.log.length &&
+      finished.definition === after.definition && !finished.draft,
+    "the workout in progress still saves after the update: its sets join the history and the update stays", { saved: finished.saved, issues: finished.issues });
     await client.context.close();
 
     // ---- The installed app opens an update from the handoff cookie, then clears it -----------------------------
@@ -396,6 +429,8 @@ async function main() {
     await blockContext.clock.install({ time: T0 });
     const block = await fresh(browser, relay, { context: blockContext });
     errors.push(block.errors);
+    // An earlier program, so the archive the update must leave alone is not empty.
+    await activate(block.page, { name: "Earlier block", days: 3 });
     check(await activate(block.page, { name: "Six-week block", request: { periodization: "linear", cycles: 6, deloadCycles: [6] } }),
       "a six-week linear block with a deload in week 6");
     let trained = true;
@@ -439,7 +474,7 @@ async function main() {
     const differing = untouched.filter((slot) => placeBefore.recs[slot] !== placeAfter.recs[slot]);
     check(untouched.length > 5 && differing.length === 0, "every unchanged exercise has the same next suggested load and sets as without the update",
       differing.map((slot) => firstDifference(JSON.parse(placeBefore.recs[slot]), JSON.parse(placeAfter.recs[slot]))));
-    check(blockAfter.log === blockBefore.log && JSON.stringify(blockAfter.archive) === JSON.stringify(blockBefore.archive) &&
+    check(blockAfter.log === blockBefore.log && blockBefore.archive.length === 1 && blockAfter.archiveBytes === blockBefore.archiveBytes &&
       blockAfter.draft === blockBefore.draft, "history, archive and the workout in progress are byte-identical");
 
     // Rule a: an update shorter than the weeks already done cannot keep the client's place; it starts a new block.
@@ -469,6 +504,39 @@ async function main() {
       "the deload stays in week 6 and the end-of-block review falls where it did", { before: scheduleBefore, after: scheduleAfter });
     await replay.close();
     await blockContext.close();
+
+    // ---- The block's own changes: its length and its deload weeks (owner, 2026-11-28) -------------------------
+    // The same client in week 4 of 6, deload in week 6. Each update changes only the block; Keep leaves it as it is.
+    const weeksContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await weeksContext.clock.install({ time: T0 });
+    const weeks = await fresh(browser, relay, { context: weeksContext });
+    errors.push(weeks.errors);
+    await activate(weeks.page, { name: "Six-week block", definition: JSON.parse(blockBefore.definition) });
+    await at(weeks.page, T0 + 22 * DAY);
+    const STAYS = "Your history and past programs stay.";
+    const noteOf = async (definition) => {
+      const shared = await shareFrom(browser, relay, definition, "Six-week block");
+      errors.push(shared.errors);
+      return shared.link;
+    };
+    const longer = await keepLink(weeks.page, await noteOf(withCycles(blockBefore.definition, 8, [8])));
+    check(longer.note === `${STAYS} You stay in week 4. Your block is now 8 weeks. Deload is now in week 8.`,
+      "a longer update says the client stays in week 4 and gives the new length and deload week", longer.note);
+    const passed = await keepLink(weeks.page, await noteOf(withCycles(blockBefore.definition, 6, [2])));
+    check(passed.note === `${STAYS} You stay in week 4 of 6. The update starts with your next session. There is no deload week left in this block.`,
+      "a deload the update puts before the current week does not happen: no deload week is left", passed.note);
+    const scheduleKept = await durable(weeks.page);
+    check(scheduleKept.definition === blockBefore.definition, "Keep left the block as it was");
+    const movedSheet = await useLink(weeks.page, await noteOf(withCycles(blockBefore.definition, 6, [5])));
+    check(movedSheet.note === `${STAYS} You stay in week 4 of 6. The update starts with your next session. Deload is now in week 5.`,
+      "an update that moves the deload says where it is now", movedSheet.note);
+    const movedBlock = await durable(weeks.page);
+    const movedSchedule = await schedule(weeks.page, T0);
+    check(movedBlock.blockId === scheduleKept.blockId && movedBlock.started === scheduleKept.started &&
+      movedSchedule === JSON.stringify([{ week: 4, deload: false, review: false }, { week: 5, deload: true, review: false },
+        { week: 6, deload: false, review: true }, { week: 6, deload: false, review: true }]),
+    "the deload follows the update from the current week on: week 5 is the deload week, week 6 is not, and the review stays in week 6", movedSchedule);
+    await weeksContext.close();
 
     // ---- Days per week changed part-way through a week ----------------------------------------------------------
     // 4 to 3: the client trained day 1 and day 4 this week, and the update removes day 4. The next session is the
