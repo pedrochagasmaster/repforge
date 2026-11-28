@@ -31,16 +31,24 @@ the tap. Equipment is a multi-choice screen with Continue.
 
 Then come `split`, `muscle_priorities`, `exercise_preferences`, `deload`,
 `abilities`, `weight`, `sex`, `birth_date`, `height`, `cardio_experience`.
-Build my program is available throughout those optional screens. It keeps the
-answers already given and applies the same existing defaults to unanswered
-questions. The split screen is therefore visible on the fast path. Building
-leads to result, where the lifter reviews and edits before Use this program.
+The split screen asks only when the day count offers two or more weekly
+structures; otherwise `auto` stands and the step is passed. Build my program is
+on every optional screen, so the fast path is the six required questions, the
+first optional screen, Build my program, the result and Use this program. Build
+keeps the answers already given and applies the defaults the skipped screens
+would have shown (the recommended split, the deload on), so it generates the
+program the earlier flow produced when every optional screen was passed
+unchanged. Building leads to result, where the lifter reviews and edits before
+Use this program.
 
-Back preserves answers and follows that order. Back from the first Generate
-question returns to landing. An old saved `intro` resumes at `desired_result`;
-other retained steps keep their answers and identity. No activation route asks
-how to log effort. A new device keeps its words default, and a shared program
-keeps its validated shared setting.
+Back preserves answers and follows that order. On a first open, Back from the
+first Generate question returns to landing; opened from Settings it returns to
+the chooser. A saved draft resumes on its step with its answers kept. A saved
+`intro` resumes at `desired_result`, and a draft saved after a required question
+it never answered (the earlier order asked the Basics first) resumes on the
+first unanswered required question. No activation route asks how to log
+effort. A new device keeps its words default, and a shared program keeps its
+validated shared setting.
 
 ## Other route transitions
 
