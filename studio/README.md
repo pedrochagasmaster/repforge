@@ -56,6 +56,7 @@ Until then the site needs a connection to load, and a release reaches the traine
 - Stored records are validated when the site opens. Records that fail are left exactly as they are and the site reports `invalid-stored-data`.
 - A handoff record keeps the relay record id and expiry, for a later "withdraw this link". The link and its key exist only in the value returned to the caller.
 - A full device (`QuotaExceededError`) aborts the transaction: `storage-full`, nothing partly written. A received update is not lost, because its link stays readable for seven days. Export only reads, so it still works.
+- The same batch received again is not stored twice (compared on its sessions and program, not on the link). Overlapping updates are each stored whole and the review counts each session once, by the app's session id; when a session arrives again with different content, the most recently received copy is used. Stored duplication is not compacted (see the backlog).
 - Backup is one JSON document (`taurifer-studio-backup`, version 1). Import validates the whole file and then replaces the stored workspace in one transaction; it does not merge. A corrupt or newer file is refused whole.
 
 ### Browsers delete site storage on their own

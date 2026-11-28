@@ -187,7 +187,7 @@
         if (!read.ok) return read;
         const missing = updates.filter((update) => !read.bodies[update.id]);
         if (missing.length) return fail("invalid-stored-data");
-        return { ok: true, review: Review.reviewClient(updates.map((update) => read.bodies[update.id])) };
+        return { ok: true, review: Review.reviewUpdates(updates.map((update) => ({ receivedAt: update.receivedAt, document: read.bodies[update.id] }))) };
       },
 
       /** The backup file's text. Records the backup time only after the text exists. */

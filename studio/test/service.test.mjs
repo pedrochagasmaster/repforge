@@ -31,11 +31,11 @@ function memoryMarker() {
 
 // Ids are unique across every studio a test opens, as crypto.randomUUID is across tabs.
 let ids = 0;
-async function openStudio({ store = Store.createMemoryStore(), marker = memoryMarker(), origin = STUDIO } = {}) {
+async function openStudio({ store = Store.createMemoryStore(), marker = memoryMarker(), origin = STUDIO, now = () => NOW } = {}) {
   const opened = must(await Service.open({
     store, marker, setupOptions: fixture().options,
     relay: { serviceOrigin: "https://relay.test", fetch: relay.fetchFrom("198.51.100.7", origin) },
-    now: () => NOW, newId: () => "id-" + String(ids += 1).padStart(4, "0"),
+    now, newId: () => "id-" + String(ids += 1).padStart(4, "0"),
   }));
   return { studio: opened.studio, store, marker };
 }
@@ -284,6 +284,31 @@ describe("training update through the relay", () => {
     assert.deepEqual(review.attendance.map((row) => [row.planned, row.done]), [[4, 4], [4, 4], [4, 4]]);
     assert.equal(must(await studio.receiveUpdate(sent.link)).duplicate, true, "the same link opened on a second visit adds nothing");
     assert.equal(Object.keys((await store.exportAll()).workspace.updates).length, 1);
+  });
+
+  test("a session the client edited and sent again: the most recently received copy is the one in the review", async () => {
+    let time = NOW;
+    const { studio, first } = await studioWithHandoff({ now: () => time });
+    const program = clientProgram(studio.workspace, first);
+    const edited = "2026-09-16"; // a session in the second week
+    // Received first: weeks two and three, with the session as it was first logged.
+    const weekOne = trainingUpdate({ program, weeks: 1 }).value.sessions.at(-1).completedAt;
+    const earlier = await clientSendsUpdate({ program, weeks: 3, lastSentAt: weekOne });
+    must(await studio.receiveUpdate(earlier.link));
+    const original = must(await studio.reviewClient(first)).review.sessionNotes.find((note) => note.date === edited);
+    // Received later: all three weeks again, after the client corrected that session in History.
+    time = "2026-11-29T09:00:00.000Z";
+    const later = await clientSendsUpdate({ program, weeks: 3, mutateLog: (log) => log.map((row) => (
+      row.date === edited ? { ...row, notes: "Corrigido: senti o joelho, parei na segunda série.", load: row.load === null ? null : 7.5 } : row)) });
+    must(await studio.receiveUpdate(later.link));
+    assert.equal(Object.keys(studio.workspace.updates).length, 2, "an overlapping update is a second update, not a duplicate");
+    const review = must(await studio.reviewClient(first)).review;
+    const note = review.sessionNotes.find((entry) => entry.date === edited);
+    assert.equal(note.text, "Corrigido: senti o joelho, parei na segunda série.", "the corrected session, not the first copy");
+    assert.notEqual(original?.text, note.text);
+    assert.deepEqual(review.attendance.map((row) => [row.planned, row.done]), [[4, 4], [4, 4], [4, 4]], "each session still counts once");
+    assert.deepEqual(review.attendance.flatMap((row) => row.sessions.map((session) => session.date)),
+      [...review.attendance.flatMap((row) => row.sessions.map((session) => session.date))].sort(), "and the history stays in date order");
   });
 
   test("an update from a program nobody was sent is held as unknown until the trainer assigns it", async () => {

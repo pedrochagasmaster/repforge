@@ -40,7 +40,8 @@
   /**
    * Every session once, oldest first, each with the program it was logged
    * under. A session that arrives in two updates (a link opened twice, or
-   * overlapping sends) is taken from the update listed last.
+   * overlapping sends) is taken from the update listed last; reviewUpdates
+   * lists them in the order they were received.
    */
   function sessionsOf(documents) {
     const byId = new Map();
@@ -202,7 +203,20 @@
     };
   }
 
-  const api = Object.freeze({ reviewClient, sessionsOf, weekStart, dayNumber });
+  /**
+   * The review for one client from their stored updates: [{ receivedAt, document }].
+   * When the same session arrives more than once with different content (the
+   * client corrected it in History and sent again), the copy the trainer
+   * received most recently is the one used. The order sessions are shown in
+   * does not change: it is always the order they were trained.
+   */
+  function reviewUpdates(updates) {
+    const byReceipt = [...(Array.isArray(updates) ? updates : [])]
+      .sort((left, right) => String(left.receivedAt).localeCompare(String(right.receivedAt)));
+    return reviewClient(byReceipt.map((update) => update.document));
+  }
+
+  const api = Object.freeze({ reviewClient, reviewUpdates, sessionsOf, weekStart, dayNumber });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TauriferStudioReview = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
