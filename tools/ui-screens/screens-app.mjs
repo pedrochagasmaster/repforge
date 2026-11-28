@@ -1389,7 +1389,7 @@ async function relayUpdateTo(page, step) {
     first.slots[0] = { ...copy, id: first.slots[0].id, order: first.slots[0].order };
     second.slots = second.slots.filter((slot) => slot !== moved).map((slot, index) => ({ ...slot, order: index + 1 }));
     for (const cycle of second.slots[0].prescriptionsByCycle) for (const set of cycle.sets) set.targets.reps = { min: 10, max: 12 };
-    // The catalog client is in week 4 of 7 with no deload. These steps change the block itself: its length or its deload.
+    // The catalog client is in week 4 of 6, as Today shows, with no deload. These steps change the block itself: its length or its deload.
     const resize = (cycles) => {
       for (const day of next.days) for (const slot of day.slots || []) {
         const list = slot.prescriptionsByCycle.slice(0, cycles);
