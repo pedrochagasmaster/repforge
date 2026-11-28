@@ -1463,7 +1463,7 @@ try {
     assert(shared.open && shared.kind === "shared",
       "a valid handoff opens the shared landing, not the generic one", JSON.stringify(shared));
     // Plan 072 §7 and ADR 0020 (owner-approved, 2026-10-11) supersede the #295 adaptive-landing presentation
-    // for the received-link gate: it is headed Começar este treino, names the program on its card, and stands
+    // for the received-link gate: it is headed Ver o treino (amended 2026-11-28), names the program on its card, and stands
     // alone, with no landing tour below it. The generic landing keeps its full page (Phase 9 above).
     assert(shared.headline === CATALOG[shared.lang]["setup.shared.view"],
       "the shared landing keeps its own headline and offers no resume action", JSON.stringify(shared));

@@ -1085,7 +1085,7 @@ async function run() {
       assert(encoded?.ok, "shared iOS Safari: payload encodes", JSON.stringify(encoded));
       const shown = await page.evaluate(card);
       const gate = await page.evaluate(sharedGateSnapshot);
-      // Plan 072 §7 (ADR 0020): the received-link gate is headed Start this program, with the approved
+      // Plan 072 §7 (ADR 0020): the received-link gate is headed See the program (amended 2026-11-28), with the approved
       // no-history/no-change disclosure on its card and See the program as its action.
       assert(shown.heroTitle === SHARED_COPY.en.title, "shared iOS Safari: landing adapts to the received program", shown.heroTitle);
       assert(shown.section, "shared iOS Safari: install card remains", JSON.stringify(shown));

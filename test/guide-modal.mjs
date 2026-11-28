@@ -212,15 +212,18 @@ if (process.env.GUIDE_MODAL_ONLY !== "reload") {
   await context.close();
 }
 
-// Entry: the chooser's guide opens over the hub.
+// Entry (owner, 2026-11-28): Create opens Generate's first question, and neither it
+// nor the chooser behind Other ways to start opens the entry guide by itself.
 {
   const { context, page } = await freshPage({ seed: false });
   await page.click("#firstRunCreate");
-  await page.waitForSelector("#onboarding.active", { timeout: 20000 });
-  await expectGuideDialog(page, "entry", "Entry");
-  await page.click("#guideDialogOk");
-  await expectClosed(page, "Entry");
-  ok(await guideStatus(page, "entry") === "dismissed", "Entry: Got it records dismissed");
+  await page.waitForSelector("#onboarding.active #entryOtherWays", { timeout: 20000 });
+  await page.click("#entryOtherWays");
+  await page.waitForSelector("#onboarding.active [data-entry-hub]", { timeout: 20000 });
+  // Guides open from a microtask after render; a settled frame is past it.
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  ok(await page.locator("dialog#guideDialog[open]").count() === 0, "Entry: the first question and the chooser open no guide");
+  ok(await guideStatus(page, "entry") === "unseen", "Entry: the guide stays unseen");
   await context.close();
 }
 

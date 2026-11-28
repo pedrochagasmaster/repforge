@@ -73,9 +73,10 @@ export const SHARED_DOM = Object.freeze({
 
 export const SHARED_COPY = Object.freeze({
   en: {
-    lede: "This link carries a program and its settings. No history comes with it. Nothing changes until you tap Use this program.",
-    ledeInstalled: "This link carries a program and its settings. No history comes with it. Nothing changes until you tap Use this program.",
-    title: "Start this program",
+    // A setup link is a program to look at first (owner, 2026-11-28).
+    lede: "See the program and settings in this link. No history comes with it. Nothing changes until you tap Use this program.",
+    ledeInstalled: "See the program and settings in this link. No history comes with it. Nothing changes until you tap Use this program.",
+    title: "See the program",
     view: "See the program",
     createFromScratch: "Create a program from scratch",
     capOne: (name) => `${name} · 1 day per week`,
@@ -93,9 +94,9 @@ export const SHARED_COPY = Object.freeze({
     shareBody: "Program, settings and app language · no workout history",
   },
   pt: {
-    lede: "Este link traz um treino e seus ajustes. Nenhum histórico vem junto. Nada muda até você tocar em Usar este treino.",
-    ledeInstalled: "Este link traz um treino e seus ajustes. Nenhum histórico vem junto. Nada muda até você tocar em Usar este treino.",
-    title: "Começar este treino",
+    lede: "Veja o treino e as configurações deste link. Ele não inclui histórico. Nada muda até você tocar em Usar este treino.",
+    ledeInstalled: "Veja o treino e as configurações deste link. Ele não inclui histórico. Nada muda até você tocar em Usar este treino.",
+    title: "Ver o treino",
     view: "Ver o treino",
     createFromScratch: "Criar um treino do zero",
     capOne: (name) => `${name} · 1 dia por semana`,
