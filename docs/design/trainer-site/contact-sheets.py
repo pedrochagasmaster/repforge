@@ -70,5 +70,5 @@ for state, group in by_state.items():
             if match:
                 with Image.open(match['file']) as image:
                     sheet.paste(image.convert('RGB'), (x, y + label))
-        sheet.save(out / f'{state}-laptop.webp', quality=82, method=6)
+        sheet.save(out / f'{state}-laptop.webp', quality=74, method=6)
         print(out / f'{state}-laptop.webp')

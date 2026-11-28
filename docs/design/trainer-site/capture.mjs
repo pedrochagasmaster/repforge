@@ -3,14 +3,14 @@
 // catalog state of the app through the screen catalog's own harness (test/fixtures/catalog-state.mjs) and draws one
 // state from states.mjs with the app's stylesheet, tokens, fonts and components.
 //
-//   REPFORGE_URL=http://127.0.0.1:<port>/ node docs/design/trainer-site/capture.mjs [--only id,id] [--out dir] [--quick]
+//   REPFORGE_URL=http://127.0.0.1:<port>/ node docs/design/trainer-site/capture.mjs [--only id,id] [--text normal|text200] [--width 390,320] [--out dir] [--quick] [--sheets-only]
 //
 // Serve the repository root first (python3 -m http.server 0 --bind 127.0.0.1). Frames go to --out (a temporary
 // directory by default); ./sheets/<state>.webp is the phone contact sheet and ./sheets/<state>-laptop.webp the
 // laptop one. Mock data only: the links and QR codes point at no record. PW_CHROMIUM names a Chromium binary when
 // the Playwright under test/ has no browser of its own installed. --quick draws one frame per width, for a look.
 import { createRequire } from "node:module";
-import { mkdtemp, readFile, writeFile, mkdir } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, writeFile, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -120,6 +120,7 @@ function render(spec) {
     dialog.querySelector(".btnrow").innerHTML = spec.dialog.buttons;
     dialog.showModal();
     document.activeElement?.blur?.();
+    dialog.scrollTop = 0;
   }
   window.scrollTo(0, 0);
   if (spec.scroll) { section.querySelector(spec.scroll)?.scrollIntoView({ block: "start" }); window.scrollBy(0, -64); }
@@ -142,7 +143,9 @@ async function editorSteps(page, steps) {
       await page.locator('#reviewSheet [data-role="swap-search"]').click();
       await page.waitForSelector("#exPickSheet.is-open", { timeout: 20000 });
       await page.fill("#exPickSearch", library.get(NEW_PRESS).name);
-      await page.locator(`#exPickList [data-pick="${NEW_PRESS}"]`).click({ timeout: 20000 });
+      // At 200% text on a small phone the picker's own search field and footer cover the row, so the row is activated directly.
+      await page.locator(`#exPickList [data-pick="${NEW_PRESS}"]`).first().waitFor({ timeout: 20000 });
+      await page.locator(`#exPickList [data-pick="${NEW_PRESS}"]`).first().evaluate((node) => node.click());
       await page.waitForSelector("#exPickSheet", { state: "hidden", timeout: 20000 });
       await idle();
       await page.waitForFunction(() => document.querySelector("#toast")?.classList.contains("hidden") !== false, undefined, { timeout: 20000 });
@@ -156,9 +159,12 @@ for (const width of [390, 320]) for (const text of ["normal", "text200"]) for (c
 for (const lang of ["en", "pt"]) for (const theme of ["light", "dark"]) variants.push({ width: 1280, height: 800, text: "normal", lang, theme });
 // The narrowest laptop the layout serves; below 1024 the site falls back to the phone layout.
 variants.push({ width: 1024, height: 768, text: "normal", lang: "en", theme: "light" }, { width: 1024, height: 768, text: "normal", lang: "pt", theme: "dark" });
-const chosen = quick ? variants.filter((v) => v.lang === "en" && v.theme === "light" && v.text === "normal") : variants;
+const onlyText = arg("--text"), onlyWidth = arg("--width")?.split(",").map(Number);
+const chosen = (quick ? variants.filter((v) => v.lang === "en" && v.theme === "light" && v.text === "normal") : variants)
+  .filter((v) => (!onlyText || v.text === onlyText) && (!onlyWidth || onlyWidth.includes(v.width)));
 const states = STATES.filter((s) => !only || only.includes(s.id));
-const jobs = states.flatMap((state) => chosen.map((v) => ({ state, ...v })));
+// --sheets-only lays the sheets out again from the frames already in --out.
+const jobs = process.argv.includes("--sheets-only") ? [] : states.flatMap((state) => chosen.map((v) => ({ state, ...v })));
 const cells = [];
 const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
 try {
@@ -184,6 +190,13 @@ try {
     } finally { await opened.context.close(); }
   });
 } finally { await browser.close(); }
-await writeFile(join(out, "cells.json"), JSON.stringify(cells, null, 1));
+// The sheets are laid out from every frame in --out, so a partial run (--only, --text, --width) into the same
+// directory refreshes its frames and rebuilds whole sheets.
+const titles = new Map(STATES.map((s) => [s.id, s]));
+const all = (await readdir(out)).filter((name) => name.endsWith(".png")).map((name) => {
+  const [state, rest] = name.slice(0, -4).split("__"), [width, theme, lang, text] = rest.split("-");
+  return titles.has(state) && (!only || only.includes(state)) ? { state, title: titles.get(state).title, slice: titles.get(state).slice, width: Number(width), theme, lang, text, file: join(out, name) } : null;
+}).filter(Boolean);
+await writeFile(join(out, "cells.json"), JSON.stringify(all, null, 1));
 if (!quick) execFileSync("python3", [join(here, "contact-sheets.py"), join(out, "cells.json"), join(here, "sheets")], { stdio: "inherit" });
 console.log(`${cells.length} frames in ${out}`);

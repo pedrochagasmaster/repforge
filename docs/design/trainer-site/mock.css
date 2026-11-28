@@ -120,7 +120,9 @@ html.ts-large .ts-foot-space{display:none}
 .ts-note__meta{margin:2px 0 var(--space-8);font-size:var(--font-size-caption);color:var(--color-ink-secondary)}
 
 /* Loads since the first week. */
-.ts-table{width:100%;border-collapse:collapse;table-layout:auto}
+/* The app gives every table a 520px minimum for its scrolling history table; this one fits the page. */
+.ts-table{width:100%;min-width:0;border-collapse:collapse;table-layout:auto}
+.ts-table th,.ts-table td{border-bottom:0;white-space:normal}
 .ts-table th{padding:0 0 var(--space-8);font-size:var(--font-size-label,var(--font-size-caption));font-weight:var(--weight-semibold);letter-spacing:.06em;text-transform:uppercase;color:var(--color-ink-secondary);text-align:right;vertical-align:bottom}
 .ts-table th:first-child{text-align:left}
 .ts-table td{padding:var(--space-12) 0;border-top:1px solid var(--boundary-decorative);font-size:var(--font-size-body);line-height:var(--line-standard);vertical-align:top;overflow-wrap:anywhere}
@@ -164,6 +166,12 @@ html.ts-large .ts-effort__bar{grid-column:1/-1;grid-row:2}
 .ts-edtag b{font-weight:var(--weight-semibold);color:var(--accent-deep);margin-right:.5em}
 .ts-edfor{margin:var(--space-4) 0 0;font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
 
+/* At 200% text a page title takes the subtitle size, as the sheet titles do in #841, so a long word still fits 320. */
+html.ts-large #studio .page-title{font-size:var(--font-size-subtitle);line-height:var(--line-tight)}
+html.ts-large .ts-dialog{max-height:calc(100dvh - 24px);overflow-y:auto}
+.ts-dialog .importchoice__title,.ts-dialog .importchoice__body{overflow-wrap:anywhere}
+html.ts-large .ts-dialog .importchoice__title{font-size:var(--font-size-body);hyphens:auto;-webkit-hyphens:auto}
+
 /* The import dialog is the app's own (.importchoice); its buttons stack so three fit at any width. */
 .ts-dialog .btnrow{flex-direction:column}
 .ts-dialog .btnrow .btn{width:100%;flex:none}
@@ -178,7 +186,7 @@ html.ts-wide .ts-shell{display:grid;grid-template-columns:var(--ts-rail) var(--t
 html.ts-wide .ts-shell--single{grid-template-columns:var(--ts-rail) minmax(0,1fr)}
 html.ts-wide .ts-shell--bare{grid-template-columns:minmax(0,1fr)}
 html.ts-wide .ts-shell[data-show] .ts-list,html.ts-wide .ts-shell[data-show] .ts-main{display:block}
-html.ts-wide .ts-shell--single .ts-list,html.ts-wide .ts-shell--bare .ts-list,html.ts-wide .ts-shell--bare .ts-rail{display:none}
+html.ts-wide .ts-shell.ts-shell--single[data-show] .ts-list,html.ts-wide .ts-shell.ts-shell--bare[data-show] .ts-list,html.ts-wide .ts-shell.ts-shell--bare .ts-rail{display:none}
 html.ts-wide .ts-rail{display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-26) var(--space-16);border-right:1px solid var(--rule);background:var(--surface)}
 .ts-rail__brand{display:flex;align-items:center;gap:var(--space-12);margin:0 0 var(--space-26);padding:0 var(--space-8)}
 .ts-rail__brand img{width:32px;height:32px;border-radius:var(--radius-control)}
@@ -216,3 +224,15 @@ html.ts-wide #program.sheet>.sheet__grab,html.ts-wide #programEditGrab{display:n
 html.ts-wide #program.sheet>.pagehead{padding:var(--space-16) var(--ts-pad) var(--space-12)}
 html.ts-wide #program.sheet>#programEditorWrap{padding-left:var(--ts-pad);padding-right:max(var(--ts-pad),calc(100% - 640px))}
 html.ts-wide #programEditScrim,html.ts-wide .is-editor-pushed-back{display:none!important}
+.ts-main .share-setup__link{margin-top:var(--space-12)}
+/* At 200% text the loads table keeps fixed columns so the figures never leave the page. */
+html.ts-large .ts-table{table-layout:fixed}
+html.ts-large .ts-table th:first-child{width:44%}
+html.ts-large .ts-table th:nth-child(2){width:22%}
+html.ts-large .ts-table th{white-space:normal;overflow-wrap:anywhere;letter-spacing:0;font-size:var(--font-size-caption)}
+html.ts-large .ts-table td+td,html.ts-large .ts-table th+th{padding-left:var(--space-4);font-size:var(--font-size-body-small)}
+html.ts-large .ts-up,html.ts-large .ts-flat{margin-right:.15em}
+html.ts-large .ts-dialog .importchoice__body{hyphens:auto;-webkit-hyphens:auto}
+html.ts-large .ts-table th{font-size:calc(var(--font-size-caption) * .78);overflow-wrap:break-word}
+html.ts-large .ts-table th:first-child{width:46%}
+html.ts-large .ts-table th+th{font-size:calc(var(--font-size-caption) * .78)}
