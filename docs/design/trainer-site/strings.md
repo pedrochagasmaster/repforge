@@ -30,6 +30,7 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.first.ios_title` | **new, needs approval** | On iPhone and iPad | No iPhone e no iPad |
 | `studio.first.ios` | **new, needs approval** | Add this site to the Home Screen. Safari can delete a site's data after seven days without a visit; a site on the Home Screen keeps it. | Adicione este site à Tela de Início. O Safari pode apagar os dados de um site depois de sete dias sem visita; um site na Tela de Início mantém os dados. |
 | `studio.first.ios_how` | **new, needs approval** | Tap Share, then Add to Home Screen. | Toque em Compartilhar e depois em Adicionar à Tela de Início. |
+| `studio.first.ios_links` | **new, needs approval** | A link you tap in a chat opens in Safari, not in the Home Screen site. Copy it and use Open a link there, or scan your client's code from inside the site. | Um link tocado numa conversa abre no Safari, não no site da Tela de Início. Copie o link e use Abrir um link por lá, ou leia o código do aluno ou da aluna de dentro do site. |
 | `studio.first.start` | **new, needs approval** | Start | Começar |
 | `studio.first.import` | **new, needs approval** | I have a backup to import | Tenho um backup para importar |
 
@@ -63,6 +64,8 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.stale.title` | **new, needs approval** | This tab is out of date. | Esta aba está desatualizada. |
 | `studio.stale.body` | **new, needs approval** | Your client list changed in another tab, or a backup was imported. Nothing can be saved from this tab. | Sua lista de alunos mudou em outra aba, ou um backup foi importado. Nada pode ser salvo a partir desta aba. |
 | `studio.stale.reload` | **new, needs approval** | Reload | Recarregar |
+| `studio.clients.none` | **new, needs approval** | No client matches "{q}". | Nenhum aluno corresponde a "{q}". |
+| `studio.clients.clear_search` | **new, needs approval** | Clear search | Limpar busca |
 
 ## Slice 5 · add client, choose or build a program
 
@@ -111,6 +114,12 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.replace.title` | **new, needs approval** | Replace {name}'s program? | Substituir o treino de {name}? |
 | `studio.replace.body` | **new, needs approval** | {name}'s copy of {program} has 1 change you made only for {name}:<br>{change}<br><br>Replacing it with {other} discards that change. The sessions you received stay. | A cópia de {program} de {name} tem 1 mudança que você fez só para {name}:<br>{change}<br><br>Substituir por {other} descarta essa mudança. As sessões recebidas continuam. |
 | `studio.replace.confirm` | **new, needs approval** | Replace and discard the change | Substituir e descartar a mudança |
+| `studio.client.rename` | **new, needs approval** | Rename | Renomear |
+| `studio.client.rename_title` | **new, needs approval** | Rename client | Renomear aluno |
+| `studio.client.save` | **new, needs approval** | Save | Salvar |
+| `studio.remove.title` | **new, needs approval** | Remove {name}? | Remover {name}? |
+| `studio.remove.body` | **new, needs approval** | This deletes from this device {name}'s copy of {program}, the record of the links you created and the {n} sessions you received.<br><br>Links you already sent keep working until they expire. You can't undo this. | Isso apaga deste dispositivo a cópia de {program} de {name}, o registro dos links que você criou e as {n} sessões recebidas.<br><br>Os links já enviados continuam funcionando até expirar. Você não pode desfazer. |
+| `studio.remove.confirm` | **new, needs approval** | Remove and delete the sessions | Remover e apagar as sessões |
 | `studio.client.remove` | **new, needs approval** | Remove client | Remover aluno |
 
 ## Slice 5 · your programs
@@ -147,6 +156,23 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 
 | Key | Status | EN | PT |
 | --- | --- | --- | --- |
+| `studio.link.title` | **new, needs approval** | Open a link | Abrir um link |
+| `studio.link.lede` | **new, needs approval** | Open the sessions a client sent you: scan the code on their device, or paste the link they sent. | Abra as sessões que um aluno ou uma aluna enviou: leia o código no dispositivo da pessoa ou cole o link recebido. |
+| `studio.link.scan` | **new, needs approval** | Scan a code | Ler um código |
+| `studio.link.paste_label` | **new, needs approval** | Or paste the link | Ou cole o link |
+| `studio.link.open` | **new, needs approval** | Open | Abrir |
+| `studio.link.scan_hint` | **new, needs approval** | Point the camera at the code on your client's device. | Aponte a câmera para o código no dispositivo do aluno ou da aluna. |
+| `studio.link.scan_local` | **new, needs approval** | The camera is used only to read the code. No picture is saved or sent. | A câmera é usada só para ler o código. Nenhuma imagem é salva ou enviada. |
+| `studio.link.camera_refused` | **new, needs approval** | Taurifer Studio can't use the camera. | O Taurifer Studio não pode usar a câmera. |
+| `studio.link.camera_refused_hint` | **new, needs approval** | Allow the camera for this site in the browser's settings, or paste the link instead. | Permita a câmera para este site nos ajustes do navegador, ou cole o link. |
+| `studio.link.not_taurifer` | **new, needs approval** | That code isn't a Taurifer link. Nothing was opened. | Esse código não é um link do Taurifer. Nada foi aberto. |
+| `studio.link.scan_again` | **new, needs approval** | Scan again | Ler de novo |
+| `studio.link.paste_invalid` | **new, needs approval** | That isn't a Taurifer link. Copy the whole link, from https:// to the end, and paste it again. | Isso não é um link do Taurifer. Copie o link inteiro, de https:// até o fim, e cole de novo. |
+| `studio.browser.title` | **new, needs approval** | This link opened in the browser. | Este link abriu no navegador. |
+| `studio.browser.body` | **new, needs approval** | This browser has no client list, so nothing was saved here. | Este navegador não tem lista de alunos, então nada foi salvo aqui. |
+| `studio.browser.hint` | **new, needs approval** | If you use Taurifer Studio from the Home Screen, copy the link, open Taurifer Studio there and choose Open a link on Clients. | Se você usa o Taurifer Studio pela Tela de Início, copie o link, abra o Taurifer Studio por lá e escolha Abrir um link em Alunos. |
+| `studio.browser.continue` | **new, needs approval** | Continue in this browser | Continuar neste navegador |
+| `studio.open.already.body` | **new, needs approval** | These {n} sessions are already saved to {name}. Nothing was added twice. | Estas {n} sessões já estão salvas em {name}. Nada foi adicionado em dobro. |
 | `studio.open.opening` | **new, needs approval** | Opening the sessions… | Abrindo as sessões… |
 | `studio.open.opening_note` | **new, needs approval** | Downloading and decrypting on this device. This needs a connection. | Baixando e descriptografando neste dispositivo. Isso precisa de internet. |
 | `studio.open.matched.title` | **new, needs approval** | Sessions from {name} | Sessões de {name} |
@@ -168,7 +194,7 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.open.unknown.new` | **new, needs approval** | A new client | Um novo aluno |
 | `studio.open.expired.title` | **new, needs approval** | This sessions link has expired. | Este link de sessões expirou. |
 | `studio.open.expired.sub` | **new, needs approval** | Links work for 7 days. Nothing was saved. | Links funcionam por 7 dias. Nada foi salvo. |
-| `studio.open.expired.hint` | **new, needs approval** | Ask your client to send their sessions again. | Peça para enviar as sessões de novo. |
+| `studio.open.expired.hint` | **new, needs approval** | Ask your client to create the link again in the app. | Peça para criar o link de novo no app. |
 | `studio.open.newer.title` | **new, needs approval** | These sessions need a newer Taurifer Studio. | Estas sessões precisam de um Taurifer Studio mais novo. |
 | `studio.open.newer.sub` | **new, needs approval** | They were sent from a newer version of the app. Nothing was saved. | Elas foram enviadas de uma versão mais nova do app. Nada foi salvo. |
 | `studio.open.newer.hint` | **new, needs approval** | Reload this page to update it, then open the link again. It works until it expires. | Recarregue esta página para atualizar e abra o link de novo. Ele funciona até expirar. |

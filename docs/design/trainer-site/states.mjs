@@ -53,8 +53,10 @@ function clientList(t, d, { selected = "", stage = "received", query = "", promp
   return `<div class="pagehead ts-head"><div class="pagehead__titles"><h2 class="page-title">${esc(t("studio.nav.clients"))}</h2><p class="lede ts-sub">${esc(count)}</p></div>
       <div class="pagehead__actions"><button type="button" class="link-accent ts-add">${icon("plus")}${esc(t("studio.clients.add"))}</button></div></div>
     <div class="hist-search ts-search"><input type="search" value="${esc(query)}" placeholder="${esc(t("studio.clients.search"))}" aria-label="${esc(t("studio.clients.search"))}" autocomplete="off"></div>
-    ${query ? "" : prompt === "quiet" ? `<button type="button" class="text-link ts-backupline">${esc(t("studio.clients.last_backup", { when: d("backupWhen") }))}</button>`
+    <div class="ts-tools"><button type="button" class="text-link">${esc(t("studio.link.title"))}</button>${!query && prompt === "quiet" ? `<button type="button" class="text-link ts-backupline">${esc(t("studio.clients.last_backup", { when: d("backupWhen") }))}</button>` : ""}</div>
+    ${query || prompt === "quiet" ? ""
     : `<div class="ts-notice" role="status"><p>${esc(prompt === "old" ? t("studio.backup.prompt_old", { when: d("backupOld") }) : t("studio.backup.prompt_never"))}</p>${link(t("settings.storage.backup_now"))}</div>`}
+    ${query && !shown.length ? `<div class="ts-none"><p>${esc(t("studio.clients.none", { q: query }))}</p>${link(t("studio.clients.clear_search"))}</div>` : ""}
     <div class="ts-rows">${unassigned ? row(t("studio.clients.unassigned"), `${d("program")} · ${t("studio.status.received.other", { n: 10, when: d("today") })}`, { on: true }) : ""}${shown.map(([name, sub, meta]) => row(name, sub, { meta, on: name === selected })).join("")}</div>`;
 }
 
@@ -132,7 +134,7 @@ export const STATES = [
     kind: "site", tab: null, bare: true, single: true,
     main: `<p class="ts-eyebrow">${esc(t("studio.name"))}</p><h1 class="page-title ts-hero">${esc(t("studio.first.title"))}</h1>
       <section class="ts-sec">${label(t("studio.first.where_title"))}<p class="ts-body">${esc(t("studio.first.where"))}</p><p class="ts-warn">${esc(t("studio.first.loss"))}</p></section>
-      <section class="ts-sec">${label(t("studio.first.ios_title"))}<p class="ts-body">${esc(t("studio.first.ios"))}</p>${caption(t("studio.first.ios_how"))}</section>
+      <section class="ts-sec">${label(t("studio.first.ios_title"))}<p class="ts-body">${esc(t("studio.first.ios"))}</p>${caption(t("studio.first.ios_how"))}${caption(t("studio.first.ios_links"))}</section>
       <section class="ts-sec">${label(t("studio.first.you_title"))}
         ${field(t("relay.share.name_label"), "")}${field(t("relay.share.registration_label"), "", { placeholder: t("relay.share.registration_placeholder") })}
         ${caption(t("studio.first.you_note"), "ts-gap")}</section>
@@ -143,6 +145,9 @@ export const STATES = [
   }) },
   { id: "clients-search", slice: 5, title: "Clients · searching", build: (t, d) => ({
     kind: "site", tab: "clients", list: clientList(t, d, { stage: "received", query: d("query") }), main: null, placeholder: pick(t("studio.clients.pick")),
+  }) },
+  { id: "clients-search-none", slice: 5, title: "Clients · a search with no results", build: (t, d) => ({
+    kind: "site", tab: "clients", list: clientList(t, d, { stage: "received", query: d("queryNone") }), main: null, placeholder: pick(t("studio.clients.pick")),
   }) },
   { id: "clients-backup-old", slice: 5, title: "Clients · the calm reminder when the last backup is old", build: (t, d) => ({
     kind: "site", tab: "clients", list: clientList(t, d, { stage: "received", prompt: "old" }), main: null, placeholder: pick(t("studio.clients.pick")),
@@ -223,7 +228,7 @@ export const STATES = [
       main: `${head(t("studio.back.clients"), d("client"), `${d("program")} · ${t("studio.program.meta", { d: 3, w: 7 })}`)}
         <div class="ts-status" role="status">${icon("check")}<div><p>${esc(t("studio.status.handoff_link", { when: d("today"), date: d("expires") }))}</p>${caption(t("studio.client.cant_tell"))}${link(t("studio.client.show_link"))}</div></div>
         ${caption(t("studio.client.waiting", { name }), "ts-gap")}
-        <div class="ts-rows ts-sec">${row(t("studio.client.program_row"), d("program"))}${row(t("studio.loads.title"), t("studio.client.loads_row.other", { n: 6, m: 14 }))}${row(t("studio.client.new_link"), "")}${row(t("studio.client.replace_row"), "")}</div>
+        <div class="ts-rows ts-sec">${row(t("studio.client.program_row"), d("program"))}${row(t("studio.loads.title"), t("studio.client.loads_row.other", { n: 6, m: 14 }))}${row(t("studio.client.new_link"), "")}${row(t("studio.client.replace_row"), "")}${row(t("studio.client.rename"), "")}</div>
         <div class="ts-sec">${link(t("studio.client.remove"), "ts-danger")}</div>` };
   } },
   { id: "client-replace", slice: 5, title: "Client · replacing the program discards the changes made for this client", build: (t, d, x) => {
@@ -233,6 +238,20 @@ export const STATES = [
         <div class="ts-rows ts-sec">${row(t("studio.client.program_row"), d("program"))}${row(t("studio.client.replace_row"), "")}</div>`,
       dialog: { title: t("studio.replace.title", { name }), body: t("studio.replace.body", { name, program: d("program"), other: d("p2"), change: `${d("day2")} · ${x.names.newpress}` }),
         buttons: `<button type="button" class="btn btn--danger">${esc(t("studio.replace.confirm"))}</button>${steel(t("dialog.import.cancel"))}` } };
+  } },
+  { id: "client-rename", slice: 5, title: "Client · renaming", build: (t, d) => ({
+    kind: "site", tab: "clients", list: clientList(t, d, { stage: "handed", selected: d("client") }),
+    main: `${head(t("studio.back.client", { name: first(d("client")) }), t("studio.client.rename_title"))}
+      ${field(t("studio.add.name"), d("client"))}${caption(t("studio.add.name_note"), "ts-gap")}`,
+    foot: cta(t("studio.client.save")),
+  }) },
+  { id: "client-remove", slice: 5, title: "Client · removing deletes the links' record and the received sessions", build: (t, d) => {
+    const name = first(d("client"));
+    return { kind: "site", tab: "clients", list: clientList(t, d, { stage: "saved", selected: d("client") }),
+      main: `${head(t("studio.back.clients"), d("client"), `${d("program")} · ${t("studio.program.meta", { d: 3, w: 7 })}`)}
+        <div class="ts-rows ts-sec">${row(t("studio.client.program_row"), d("program"))}${row(t("studio.client.rename"), "")}</div><div class="ts-sec">${link(t("studio.client.remove"), "ts-danger")}</div>`,
+      dialog: { title: t("studio.remove.title", { name: d("client") }), body: t("studio.remove.body", { name, program: d("program"), n: 10 }),
+        buttons: `<button type="button" class="btn btn--danger">${esc(t("studio.remove.confirm"))}</button>${steel(t("dialog.import.cancel"))}` } };
   } },
   { id: "programs", slice: 5, title: "Your programs · the trainer's own library", build: (t, d) => ({
     kind: "site", tab: "programs", list: programList(t, d), main: null, placeholder: pick(t("studio.programs.pick")),
@@ -274,6 +293,52 @@ export const STATES = [
   }) },
 
   // ---- Slice 6 ------------------------------------------------------------------------------------------------
+  { id: "link-open", slice: 6, title: "Open a link · scan the client's code or paste the link", build: (t, d) => ({
+    kind: "site", tab: "clients", list: clientList(t, d, { stage: "handed" }),
+    main: `${head(t("studio.back.clients"), t("studio.link.title"))}${caption(t("studio.link.lede"))}
+      <div class="ts-actions">${cta(t("studio.link.scan"))}</div>
+      <section class="ts-sec">${field(t("studio.link.paste_label"), "", { placeholder: "https://studio.taurifer.com/#r=…" })}<div class="ts-actions">${steel(t("studio.link.open"))}</div></section>`,
+  }) },
+  { id: "link-scan", slice: 6, title: "Open a link · scanning", build: (t, d) => ({
+    kind: "site", tab: "clients", list: clientList(t, d, { stage: "handed" }),
+    main: `${head(t("studio.back.client", { name: t("studio.link.title") }), t("studio.link.scan"))}
+      <div class="ts-camera" role="img" aria-label="${esc(t("studio.link.scan"))}"><span></span></div>
+      ${caption(t("studio.link.scan_hint"), "ts-caption--center")}${caption(t("studio.link.scan_local"), "ts-caption--center")}`,
+    foot: steel(t("dialog.import.cancel")),
+  }) },
+  { id: "link-camera-refused", slice: 6, title: "Open a link · camera permission refused", build: (t, d) => ({
+    kind: "site", tab: "clients", list: clientList(t, d, { stage: "handed" }),
+    main: `${head(t("studio.back.clients"), t("studio.link.title"))}
+      <p class="ts-warn" role="status">${esc(t("studio.link.camera_refused"))}</p>${caption(t("studio.link.camera_refused_hint"))}
+      <section class="ts-sec">${field(t("studio.link.paste_label"), "", { placeholder: "https://studio.taurifer.com/#r=…" })}<div class="ts-actions">${steel(t("studio.link.open"))}</div></section>`,
+  }) },
+  { id: "link-not-taurifer", slice: 6, title: "Open a link · the code is not a Taurifer link", build: (t, d) => ({
+    kind: "site", tab: "clients", list: clientList(t, d, { stage: "handed" }),
+    main: `${head(t("studio.back.clients"), t("studio.link.title"))}
+      <p class="ts-warn" role="status">${esc(t("studio.link.not_taurifer"))}</p>
+      <div class="ts-actions">${cta(t("studio.link.scan_again"))}</div>
+      <section class="ts-sec">${field(t("studio.link.paste_label"), "", { placeholder: "https://studio.taurifer.com/#r=…" })}<div class="ts-actions">${steel(t("studio.link.open"))}</div></section>`,
+  }) },
+  { id: "link-paste-invalid", slice: 6, title: "Open a link · the pasted text is not a link", build: (t, d) => ({
+    kind: "site", tab: "clients", list: clientList(t, d, { stage: "handed" }),
+    main: `${head(t("studio.back.clients"), t("studio.link.title"))}${caption(t("studio.link.lede"))}
+      <div class="ts-actions">${cta(t("studio.link.scan"))}</div>
+      <section class="ts-sec">${field(t("studio.link.paste_label"), d("pasted"))}<p class="ts-warn" role="alert">${esc(t("studio.link.paste_invalid"))}</p><div class="ts-actions">${steel(t("studio.link.open"))}</div></section>`,
+  }) },
+  { id: "open-in-browser", slice: 6, title: "Sessions link · opened in a browser that has no client list", build: (t) => ({
+    kind: "site", tab: null, bare: true, single: true,
+    main: `<p class="ts-eyebrow">${esc(t("studio.name"))}</p><h1 class="page-title ts-hero">${esc(t("studio.browser.title"))}</h1>
+      <p class="ts-body">${esc(t("studio.browser.body"))}</p>${caption(t("studio.browser.hint"))}
+      <p class="share-setup__link" tabindex="0">https://studio.taurifer.com/#r=Qm9vdHN0cmFwRGVtb0lkAA.ZGVtby1rZXktbm90LXJlYWwtbm90LWEtcmVjb3JkLXh5</p>
+      <div class="ts-actions">${cta(t("program.share_setup_copy"))}${steel(t("studio.browser.continue"))}</div>`,
+  }) },
+  { id: "open-already", slice: 6, title: "Sessions link · these sessions are already saved", build: (t, d) => {
+    const name = first(d("client"));
+    return { kind: "site", tab: "clients", list: clientList(t, d, { stage: "saved", selected: d("client") }),
+      main: `${head(t("studio.back.clients"), t("studio.open.matched.title", { name: d("client") }))}
+        <div class="ts-status" role="status">${icon("check")}<div><p>${esc(t("studio.open.already.body", { n: 10, name }))}</p>${caption(summary(t, d))}</div></div>`,
+      foot: cta(t("studio.open.review")) };
+  } },
   { id: "open-opening", slice: 6, title: "Sessions link · opening", build: (t, d) => ({
     kind: "site", tab: "clients", list: clientList(t, d, { stage: "handed" }),
     main: `${head(t("studio.back.clients"), t("studio.open.opening"))}<p class="ts-busy ts-caption" role="status">${esc(t("studio.open.opening_note"))}</p>`,

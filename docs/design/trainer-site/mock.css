@@ -236,3 +236,14 @@ html.ts-large .ts-dialog .importchoice__body{hyphens:auto;-webkit-hyphens:auto}
 html.ts-large .ts-table th{font-size:calc(var(--font-size-caption) * .78);overflow-wrap:break-word}
 html.ts-large .ts-table th:first-child{width:46%}
 html.ts-large .ts-table th+th{font-size:calc(var(--font-size-caption) * .78)}
+
+/* The list's quiet tools: bring a link in, and the last backup. */
+.ts-tools{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 var(--space-12);margin-bottom:var(--space-4)}
+.ts-tools .text-link{text-align:left}
+.ts-tools .ts-backupline{padding:8px 0}
+.ts-none{padding:var(--space-16) 0}
+.ts-none p{margin:0;font-size:var(--font-size-body);line-height:var(--line-reading);color:var(--color-ink-secondary);overflow-wrap:anywhere}
+/* The camera view while scanning: a dark field with a square to aim at. No image is drawn in a mock. */
+.ts-camera{position:relative;width:100%;max-width:420px;aspect-ratio:1;margin:var(--space-8) auto var(--space-12);border-radius:var(--radius-surface);background:#141312}
+.ts-camera span{position:absolute;inset:18%;border-radius:var(--radius-control);box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+html.ts-wide .ts-camera{margin-inline:0}
