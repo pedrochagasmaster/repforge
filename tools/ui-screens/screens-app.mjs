@@ -325,7 +325,7 @@ const DIRECTION_D_BEFORE_SESSION = new Set([
   "today/skipped", "today/context-menu", "today/ready", "today/dock-viewer", "today/ready-scrolled", "today/day-picker", "today/rest-bar", "today/draft-resume",
   "today/in-progress", "progress/minibar", "history/minibar-rest", "program/minibar-rest-done",
   // Plan 086 slice 3: a trainer's program update over the same Today.
-  "today/relay-update", "today/relay-update-new", "today/relay-update-draft", "today/relay-update-unavailable", "today/relay-update-expired", "today/relay-update-newer",
+  "today/relay-update", "today/relay-update-new", "today/relay-update-length", "today/relay-update-deload", "today/relay-update-no-deload", "today/relay-update-shorter", "today/relay-update-draft", "today/relay-update-unavailable", "today/relay-update-expired", "today/relay-update-newer",
   "workout/why-this-weight", "workout/why-in-session",
   "workout/fatigue", // owner, 2026-11-06: the fatigue banner on the day two lifts did worse than the session before
   "workout/rest-running", "workout/rest-done", "workout/rest-sheet", "workout/rest-sheet-idle",
@@ -1340,7 +1340,7 @@ async function relayUpdateTo(page, step) {
   const relay = fakeRelay();
   await page.route("https://relay.taurifer.com/**", relay.handler);
   const portuguese = await page.evaluate(() => { window.__repforgeLocalRelay = true; return document.documentElement.lang === "pt-BR"; });
-  const revised = await page.evaluate(() => {
+  const revised = await page.evaluate((step) => {
     const state = JSON.parse(localStorage.getItem("repforge_v1"));
     const payload = window.__repforgeSharedSetup.buildPayload();
     const next = JSON.parse(JSON.stringify(payload.program.definition));
@@ -1351,8 +1351,28 @@ async function relayUpdateTo(page, step) {
     first.slots[0] = { ...copy, id: first.slots[0].id, order: first.slots[0].order };
     second.slots = second.slots.filter((slot) => slot !== moved).map((slot, index) => ({ ...slot, order: index + 1 }));
     for (const cycle of second.slots[0].prescriptionsByCycle) for (const set of cycle.sets) set.targets.reps = { min: 10, max: 12 };
+    // The catalog client is in week 4 of 7 with no deload. These steps change the block itself: its length or its deload.
+    const resize = (cycles) => {
+      for (const day of next.days) for (const slot of day.slots || []) {
+        const list = slot.prescriptionsByCycle.slice(0, cycles);
+        while (list.length < cycles) {
+          const index = list.length + 1, copied = JSON.parse(JSON.stringify(list.at(-1)));
+          copied.cycleIndex = index;
+          for (const set of copied.sets) { set.id = `${set.id}-w${index}`; set.cycleIndex = index; }
+          list.push(copied);
+        }
+        slot.prescriptionsByCycle = list;
+      }
+      next.cycles = cycles;
+      if (next.request) next.request.cycles = cycles;
+    };
+    if (step === "length") resize(9);
+    if (step === "shorter") resize(3);
+    if (step === "deload") next.deloadCycles = [6];
+    if (step === "no-deload") next.deloadCycles = [2];
+    if (next.request) next.request.deloadCycles = next.deloadCycles;
     return { definition: next, customExercises: payload.program.customExercises || [], name: state.programMeta.name, now: Date.now() };
-  });
+  }, step);
   if (step === "new") {
     // A program that shares no slot with the current one: a three-day full body the trainer generated.
     Object.assign(revised, await page.evaluate(() => {
@@ -1375,7 +1395,7 @@ async function relayUpdateTo(page, step) {
   if (step === "unavailable") relay.mode = "down";
   if (step === "expired") relay.records.clear();
   await page.evaluate((value) => { location.hash = value; }, hash);
-  const expected = ["update", "draft", "new"].includes(step) ? "ready" : `error-${step}`;
+  const expected = ["update", "draft", "new", "length", "deload", "no-deload", "shorter"].includes(step) ? "ready" : `error-${step}`;
   await page.waitForFunction((value) => document.getElementById("relayUpdateSheet")?.dataset.relayUpdate === value, expected, { timeout: 20000 });
   await page.waitForFunction(() => {
     const toast = document.querySelector("#toast");
@@ -3821,6 +3841,10 @@ export const APP_SCENARIOS = {
   "program/share-relay-fallback": (page) => relayShareTo(page, "fallback"),
   "today/relay-update": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "update"); },
   "today/relay-update-new": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "new"); },
+  "today/relay-update-length": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "length"); },
+  "today/relay-update-deload": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "deload"); },
+  "today/relay-update-no-deload": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "no-deload"); },
+  "today/relay-update-shorter": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "shorter"); },
   "today/relay-update-draft": async (page) => { await APP_SCENARIOS["today/in-progress"](page); await relayUpdateTo(page, "draft"); },
   "today/relay-update-unavailable": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "unavailable"); },
   "today/relay-update-expired": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "expired"); },

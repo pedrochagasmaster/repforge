@@ -14806,6 +14806,8 @@ window.__repforgeEquipmentSupportsSplit=equipmentSupportsSplit;
 window.__repforgeTestDeltas=(prevRows,currentRows)=>buildSessionDelta(prevRows,currentRows);
 window.__repforgeCompareExercise=(ex,currentRows,readerContext=null)=>compareExerciseSession(ex,currentRows,readerContext);
 window.__repforgeMesocycleWeek=mesocycleWeek;
+// Read-only seams for the trainer-update suite: the week's scheduled rows, whether this is a deload week, the day Today opens.
+window.__repforgeBlockPlace=()=>({day,deload:isProgramDeloadWeek(),rows:cloneSnapshot(scheduledProgramRows())});
 window.__repforgeBuildBlockReview=buildBlockReview;
 window.__repforgeCommitNextBlock=commitNextBlock;
 window.__repforgeFinalizeProgramSetup=(opts,io)=>finalizeProgramSetup(Object.assign({},opts,{io:io||opts?.io||storageIO}));
@@ -15042,7 +15044,46 @@ const repforgeProgramTransitionAdapter = {
       catalogSnapshot: rawExerciseCatalog,
     });
     if (!created?.ok) return created;
-    return { ...created, diff, handoff: { name: String(input.name || "").trim(), customExercises: merged.customExercises } };
+    return { ...created, diff, handoff: { name: String(input.name || "").trim(), customExercises: merged.customExercises },
+      token: installedEditorToken(state) };
+  },
+
+  // A related update changes the current block in place, the way an edit in the program editor does (owner,
+  // 2026-11-28): the block keeps its id, start and therefore its week, deload and review; history, the archive and a
+  // workout in progress are not touched. The weeks already trained stay in the block's planned-volume record. The
+  // previous version is not archived, so the app cannot restore it; the trainer sends it again if needed.
+  async updateInPlace(params = {}) {
+    const { proposal, handoff, expectedToken } = params;
+    const definition = proposal?.successor?.programDefinition;
+    if (!definition || !isPlainStateObject(handoff) || !Array.isArray(handoff.customExercises) || !isPlainStateObject(expectedToken))
+      return { ok: false, committed: false, invalid: true, code: "update_invalid", localOk: false, idbOk: false };
+    if (!Object.prototype.hasOwnProperty.call(params, "acknowledgedDraftRaw") || params.acknowledgedDraftRaw !== readDraftRaw())
+      return { ok: false, committed: false, draftConflict: true, conflict: true, code: "draft_mismatch", localOk: false, idbOk: false };
+    if (!editorTokenEqual(expectedToken, installedEditorToken(state)))
+      return { ok: false, committed: false, stale: true, code: "stale_proposal", localOk: false, idbOk: false };
+    const updated = new Date().toISOString();
+    const build = (head) => {
+      const document = editorDocumentFromSnapshot(head);
+      const nextDefinition = cloneSnapshot(definition);
+      // The block's length changes only when the update's number of weeks does.
+      const lengthChanged = nextDefinition.cycles !== document.programMeta?.programDefinition?.cycles;
+      const meta = { ...document.programMeta, programDefinition: nextDefinition,
+        mesocycleLengthWeeks: lengthChanged ? nextDefinition.cycles : document.programMeta.mesocycleLengthWeeks,
+        daysPerWeek: nextDefinition.days.filter((day) => day.kind === "training").length, updated };
+      if (handoff.name) meta.name = handoff.name;
+      if (isPlainStateObject(meta.programStructure)) meta.programStructure = programStructureForDefinition(meta.programStructure, nextDefinition);
+      document.programMeta = meta;
+      document.customExercises = cloneSnapshot(handoff.customExercises);
+      document.program = durableProgramRows(nextDefinition, document.customExercises, meta);
+      return editorSnapshotFromDocument(document, head);
+    };
+    return commitProposedState(build(state), storageIO, {
+      effect: draftPreservationEffect(params.acknowledgedDraftRaw),
+      expectedProgramId: expectedToken.programId, expectedBlockId: expectedToken.blockId,
+      preflight: ({ head }) => editorTokenEqual(expectedToken, installedEditorToken(head))
+        ? { proposal: build(head) }
+        : { reject: true, result: { ok: false, stale: true, code: "stale_proposal", localOk: false, idbOk: false } },
+    });
   },
 
   async confirmTransition(params = {}) {
@@ -29355,11 +29396,41 @@ function relayUpdateRowHtml({day,name,tag="",was="",now=""}){
     (tag?`<span class="relay-update__tag">${esc(tag)}</span>`:"")+
     (was?`<p class="relay-update__was"><s>${esc(was)}</s></p>`:"")+
     (now?`<p class="relay-update__now">${esc(now)}</p>`:"")+`</div>`}
-function relayUpdateDiffHtml(update){
+/* What Use the update does to the client's block (owner rules, 2026-11-28). A related update keeps the client's
+   place: week, deload and review stay unless the update itself changes them. One that ends before the client's
+   current week, or one for a finished block, starts a new block at week 1; so does a new program. */
+function relayUpdatePlan(update){
+  const meta=state.programMeta||{},life=mesocycleLifecycle(meta);
+  const week=Number.isInteger(life.current)&&life.current>0?life.current:1;
+  const before=meta.programDefinition||{},after=update.proposal.successor.programDefinition;
+  // The block's length changes only when the update's does: the same number of weeks keeps the client's block length.
+  const lengthChanged=after.cycles!==before.cycles,total=lengthChanged?after.cycles:life.total;
+  if(!update.diff.related||life.isComplete)return{mode:"new",week,total,nextCycle:1};
+  if(total<week)return{mode:"restart",week,total,nextCycle:1};
+  const deloads=list=>(Array.isArray(list)?list:[]).filter(Number.isInteger).sort((a,b)=>a-b);
+  const was=deloads(before.deloadCycles),now=deloads(after.deloadCycles);
+  const ahead=now.filter(n=>n>=week);
+  const deload=JSON.stringify(was)===JSON.stringify(now)?null:ahead.length?{kind:"moved",weeks:ahead}:{kind:"none"};
+  return{mode:"in-place",week,total,lengthChanged,deload,nextCycle:week}}
+function relayUpdateWeekLine(plan){
+  if(plan.mode==="new")return t("relay.update.week.new");
+  if(plan.mode==="restart")return t("relay.update.week.restart",{n:fmt(plan.week),total:fmt(plan.total)});
+  const lines=[plan.lengthChanged?t("relay.update.week.length",{n:fmt(plan.week),total:fmt(plan.total)})
+    :t("relay.update.week.same",{n:fmt(plan.week),total:fmt(plan.total)})];
+  if(plan.deload?.kind==="moved"){
+    const weeks=plan.deload.weeks.map(n=>fmt(n));
+    let joined=weeks.join(", ");
+    try{joined=new Intl.ListFormat(locTag(),{type:"conjunction"}).format(weeks)}catch{}
+    lines.push(t(weeks.length===1?"relay.update.week.deload":"relay.update.week.deload_many",{weeks:joined}))}
+  if(plan.deload?.kind==="none")lines.push(t("relay.update.week.no_deload"));
+  return lines.join(" ")}
+function relayUpdateDiffHtml(update,plan=relayUpdatePlan(update)){
   const before=state.programMeta.programDefinition,after=update.proposal.successor.programDefinition;
+  // The old figures are the client's current week; the new ones are the week they train next with the update: the
+  // same week when it changes the block in place, week 1 when it starts a new block.
   const cycle=mesocycleLifecycle(state.programMeta)?.current||1;
   const old=relayUpdateRows(before,customExercises(),cycle);
-  const next=relayUpdateRows(after,update.handoff.customExercises,1);
+  const next=relayUpdateRows(after,update.handoff.customExercises,plan.nextCycle);
   return update.diff.changes.map(change=>{
     const was=old.get(change.slotId),now=next.get(change.slotId);
     if(change.kind==="removed")return relayUpdateRowHtml({day:was?.day||"",name:was?.name||change.exerciseId,tag:t("relay.update.tag.removed")});
@@ -29368,8 +29439,8 @@ function relayUpdateDiffHtml(update){
     if(change.kind==="added")return relayUpdateRowHtml({day:now?.day||"",name:now?.name||change.exerciseId,tag:t("relay.update.tag.added"),now:nowFigures});
     return relayUpdateRowHtml({day:now?.day||"",name:now?.name||change.exerciseId,tag:t("relay.update.tag.changed"),
       was:wasFigures&&wasFigures!==nowFigures?wasFigures:"",now:nowFigures})}).join("")}
-function relayUpdateAllHtml(update){
-  const next=relayUpdateLocalRows(update.proposal.successor.programDefinition,update.handoff.customExercises,1);
+function relayUpdateAllHtml(update,plan=relayUpdatePlan(update)){
+  const next=relayUpdateLocalRows(update.proposal.successor.programDefinition,update.handoff.customExercises,plan.nextCycle);
   return next.map(row=>relayUpdateRowHtml({day:row.day,name:row.name,now:relayUpdateFigures(row)})).join("")}
 function relayUpdateSentDate(expiresAt){
   // The record says when it expires; the app's records live seven days, so it was sent seven days before.
@@ -29383,6 +29454,7 @@ function renderRelayUpdate(){
   const show=(el,on)=>{if(el){el.classList.toggle("hidden",!on);el.hidden=!on}};
   const ready=update.phase==="ready",error=update.phase==="error",opening=update.phase==="opening";
   const related=ready&&update.diff.related;
+  const plan=ready?relayUpdatePlan(update):null;
   const title=$("#relayUpdateTitle");
   if(title)title.textContent=t(ready&&!related?"relay.update.title_new":"relay.update.title");
   const sub=$("#relayUpdateFor");
@@ -29404,7 +29476,7 @@ function renderRelayUpdate(){
   if(hint)hint.textContent=error?t(`relay.open.${update.kind}.hint`):"";
   show(errorText,error);show(hint,error);
   const diff=$("#relayUpdateDiff");
-  if(diff){diff.innerHTML=related?relayUpdateDiffHtml(update):"";diff.setAttribute("role","list");show(diff,related&&update.diff.changes.length>0)}
+  if(diff){diff.innerHTML=related?relayUpdateDiffHtml(update,plan):"";diff.setAttribute("role","list");show(diff,related&&update.diff.changes.length>0)}
   const message=ready?update.value.message||"":"",first=ready?update.value.trainer?.displayName?.trim().split(/\s+/)[0]||"":"";
   const box=$("#relayUpdateMessageBox");
   const label=$("#relayUpdateMessageLabel");if(label){label.textContent=message&&first?t("relay.message_from",{name:first}):"";show(label,!!label.textContent)}
@@ -29413,10 +29485,10 @@ function renderRelayUpdate(){
   // A new program shows the whole program at once; an update keeps it behind See the whole program.
   const all=$("#relayUpdateAll"),seeAll=$("#relayUpdateSeeAll");
   const expanded=ready&&(!related||update.expanded===true);
-  if(all){all.innerHTML=expanded?relayUpdateAllHtml(update):"";all.setAttribute("role","list");show(all,expanded)}
+  if(all){all.innerHTML=expanded?relayUpdateAllHtml(update,plan):"";all.setAttribute("role","list");show(all,expanded)}
   if(seeAll){show(seeAll,related&&!expanded);seeAll.setAttribute("aria-expanded",String(expanded))}
   const note=$("#relayUpdateNote");
-  if(note)note.textContent=ready?t(draftHasProgress()?"relay.update.history_draft":"relay.update.history"):"";
+  if(note)note.textContent=ready?`${t(draftHasProgress()?"relay.update.history_draft":"relay.update.history")} ${relayUpdateWeekLine(plan)}`:"";
   show(note,ready);
   const use=$("#relayUpdateUse"),keep=$("#relayUpdateKeep");
   show(use,ready);show(keep,ready);
@@ -29479,25 +29551,29 @@ async function openRelayUpdate(candidate){
   if(request!==relayUpdateRequest)return;
   if(!proposed?.ok){failRelayUpdate(update,"relay-incomplete",proposed?.code||"propose-failed");return}
   relayUpdate={phase:"ready",source,locator:isStandalone()?null:locator,value,expiresAt:received.expiresAt,
-    proposal:proposed.proposal,diff:proposed.diff,handoff:proposed.handoff};
+    proposal:proposed.proposal,diff:proposed.diff,handoff:proposed.handoff,token:proposed.token};
   renderRelayUpdate()}
 async function useRelayUpdate(){
   const update=relayUpdate;
   if(update?.phase!=="ready"||update.committing)return;
   update.committing=true;renderRelayUpdate();
-  const p=update.proposal;
+  const p=update.proposal,inPlace=relayUpdatePlan(update).mode==="in-place";
   let persisted=null;
-  try{persisted=await repforgeProgramTransitionAdapter.confirmTransition({proposal:p,proposalHash:p.proposalHash,
-    transitionId:p.transitionId,successorProgramId:p.successor.programId,confirmedAt:new Date().toISOString(),
-    acknowledgedDraftRaw:readDraftRaw(),handoff:update.handoff})}
+  try{persisted=inPlace
+    ?await repforgeProgramTransitionAdapter.updateInPlace({proposal:p,handoff:update.handoff,expectedToken:update.token,
+      acknowledgedDraftRaw:readDraftRaw()})
+    :await repforgeProgramTransitionAdapter.confirmTransition({proposal:p,proposalHash:p.proposalHash,
+      transitionId:p.transitionId,successorProgramId:p.successor.programId,confirmedAt:new Date().toISOString(),
+      acknowledgedDraftRaw:readDraftRaw(),handoff:update.handoff})}
   catch{persisted=null}
   if(relayUpdate!==update)return;
   update.committing=false;
   if(persisted?.committed===true&&persisted?.settled===true){
     clearRelayHandoff(update.locator);removeRelayFragment();
     await closeRelayUpdateSheet();
-    // A workout in progress keeps its day; otherwise Today opens on the new program's first day.
-    if(!draftHasProgress())day=days()[0]||"Day 1";
+    // A workout in progress keeps its day. Otherwise a new block opens on its first day, and an update in place on
+    // the day after the last one trained in this block that the update still has (as at boot).
+    if(!draftHasProgress())day=inPlace?defaultPlannedDay():days()[0]||"Day 1";
     render();toast(t("toast.onboarding_saved"));
     return}
   if(persisted?.stale||persisted?.staleRevision||persisted?.draftConflict){
@@ -29506,7 +29582,7 @@ async function useRelayUpdate(){
     try{again=await repforgeProgramTransitionAdapter.proposeHandoff({programDefinition:update.value.program.definition,
       customExercises:update.value.program.customExercises||[],name:update.value.program.name})}catch{}
     if(relayUpdate!==update)return;
-    if(again?.ok){update.proposal=again.proposal;update.diff=again.diff;update.handoff=again.handoff}}
+    if(again?.ok){update.proposal=again.proposal;update.diff=again.diff;update.handoff=again.handoff;update.token=again.token}}
   renderRelayUpdate();
   toast(t("setup.shared.commit_failed"),{assertive:true})}
 function keepRelayUpdate(){
