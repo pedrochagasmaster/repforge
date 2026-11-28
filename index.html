@@ -33,7 +33,7 @@
   <link rel="apple-touch-startup-image" href="icons/splash-1640x2360.png" media="screen and (device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="apple-touch-startup-image" href="icons/splash-1668x2224.png" media="screen and (device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="apple-touch-startup-image" href="icons/splash-1536x2048.png" media="screen and (device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
-  <link rel="stylesheet" href="styles.css?v=807">
+  <link rel="stylesheet" href="styles.css?v=809">
   <link rel="stylesheet" href="motion-polish.css?v=643">
   <!-- Runs before the first paint, and only reads.
        Theme: app.js owns the Appearance setting, but it is the last script on the
@@ -156,6 +156,9 @@
         </div>
         <div id="todayProgram" class="today-prog hidden"></div>
         <p id="todayProfileNeed" class="profile-next-evidence hidden"></p>
+        <!-- Plan 086 slice 4: for a program that came from a trainer, the sessions waiting to be sent. Nothing leaves
+             the device from this card; Send opens the sheet that lists what goes and what stays. -->
+        <section id="todaySendCard" class="week-card hidden" aria-labelledby="todaySendLabel"></section>
         <section id="todayWeekCard" class="week-card hidden" aria-label="Last week" data-i18n-aria="review.week.last"></section>
         <!-- A device that has not been through onboarding has no program. Today
              says exactly that and points back at the entry hub, rather than
@@ -1112,7 +1115,7 @@ Triceps pushdown 3x12-15</pre>
       <span class="sheetband__handle" aria-hidden="true"></span>
       <h2 class="sheetband__title" id="privacyTitle" data-i18n="privacy.title">Privacy</h2>
       <button type="button" class="sheetband__close" id="privacyClose" data-i18n-aria="dialog.close" aria-label="Close"><span class="icon-mask icon-mask--close" aria-hidden="true"></span></button>
-      <p class="sheetband__sub" data-i18n="privacy.local_first">Your training data stays on this device except when you explicitly create an install transfer.</p>
+      <p class="sheetband__sub" data-i18n="privacy.local_first">Your training data stays on this device except when you explicitly create an install transfer or send your sessions to your trainer.</p>
     </div>
     <div class="privacy-sheet">
       <div class="privacy-sheet__body" data-sheet-scroll>
@@ -1121,9 +1124,11 @@ Triceps pushdown 3x12-15</pre>
           <p data-i18n="privacy.setup.body">A setup link carries a program proposal in its #setup= fragment. It is an unencrypted bearer link, so anyone you forward it to can read and use it. For the iOS Home Screen handoff, the temporary repforge_setup_v1 cookie carries that proposal to the static host for up to seven days. It never includes workout logs or program history.</p>
         </section>
         <section aria-labelledby="privacyTrainerTitle">
-          <h3 id="privacyTrainerTitle" data-i18n="privacy.trainer.title">Trainer links</h3>
+          <h3 id="privacyTrainerTitle" data-i18n="privacy.trainer.title">Trainer links and sending your sessions</h3>
           <p data-i18n="privacy.trainer.handoff">A trainer can send you a program by link or QR code. It is encrypted on the trainer's device with a key that exists only in the link. Taurifer stores the encrypted copy with Cloudflare in the EU for up to seven days and then deletes it; Cloudflare's global edge can handle the request first. The relay service never receives the key, so it cannot read the program. Anyone with the link can open it until it expires.</p>
+          <p data-i18n="privacy.trainer.sending">Your sessions leave this device only when you tap Send, every time. Nothing is sent automatically, and your trainer cannot request it. A send carries your current program and the sessions you logged under it since your last send, up to 120 at a time: exercises, loads, reps, effort and notes. It never includes earlier programs, body weight, your setup answers, settings or device preferences. It is encrypted on this device and kept the same way, for up to seven days.</p>
           <p data-i18n="privacy.trainer.storage">The service stores the encrypted copy, its size, and when it was created and expires. It keeps no name, account or device identifier and does not link one copy to another. Abuse limits use keyed hashes of IP addresses that are deleted within an hour. On iPhone and iPad, to open a trainer's program in the app you added to the Home Screen, the repforge_setup_v1 cookie carries the link's record id and key. It is sent with the app's requests to the site that serves Taurifer, which Cloudflare also hosts, and is deleted as soon as the app has opened the program, or after seven days at most. It is never used for the sessions you send.</p>
+          <p data-i18n="privacy.trainer.recipient">Your trainer keeps what you send on their own device. Taurifer cannot see it there or delete it for you.</p>
         </section>
         <section aria-labelledby="privacyTransferTitle">
           <h3 id="privacyTransferTitle" data-i18n="privacy.transfer.title">Temporary install transfer</h3>
@@ -1525,6 +1530,40 @@ Triceps pushdown 3x12-15</pre>
       <button type="button" class="btn btn--steel hidden" id="relayUpdateDismiss" data-i18n="dialog.close">Close</button>
     </div>
   </div>
+  <!-- Plan 086 slice 4 (approved mocks send-sheet, send-ready, send-too-many, send-unavailable, send-nothing): the
+       client sends their sessions to their trainer. The sheet lists what goes and what stays; nothing leaves the
+       device before Send. The link opens the trainer site and is shown as a QR code, Copy link and Share link. -->
+  <div id="relaySendScrim" class="sheet-scrim hidden"></div>
+  <div id="relaySendSheet" class="sheet sheet--setup hidden ph-no-capture" role="dialog" aria-modal="true" aria-labelledby="relaySendTitle" hidden>
+    <div class="sheetband">
+      <span class="sheetband__handle" aria-hidden="true"></span>
+      <h2 class="sheetband__title" id="relaySendTitle"></h2>
+      <button type="button" class="sheetband__close" id="relaySendClose" data-i18n-aria="dialog.close" aria-label="Close"><span class="icon-mask icon-mask--close" aria-hidden="true"></span></button>
+      <p class="sheetband__sub hidden" id="relaySendFor"></p>
+    </div>
+    <div class="sheet__body share-setup relay-send" id="relaySendBody">
+      <p class="share-setup__warn hidden" id="relaySendWarn" role="status"></p>
+      <p class="relay-update__lead hidden" id="relaySendLead"></p>
+      <p class="share-setup__caption hidden" id="relaySendStatus"></p>
+      <p class="share-setup__caption hidden" id="relaySendHint"></p>
+      <p class="section-label relay-send__label hidden" id="relaySendGoesLabel" data-i18n="relay.send.goes">What goes</p>
+      <ul class="relay-send__list hidden" id="relaySendGoes" aria-labelledby="relaySendGoesLabel"></ul>
+      <p class="section-label relay-send__label hidden" id="relaySendStaysLabel" data-i18n="relay.send.stays">What stays on this device</p>
+      <ul class="relay-send__list relay-send__list--stays hidden" id="relaySendStays" aria-labelledby="relaySendStaysLabel"></ul>
+      <!-- The code repeats the link below it, so assistive technology reads the link once. -->
+      <div id="relaySendQr" class="share-setup__qr hidden" aria-hidden="true"></div>
+      <p id="relaySendReady" class="share-setup__caption hidden"></p>
+      <p id="relaySendLink" class="share-setup__link" tabindex="0"></p>
+    </div>
+    <div class="sheet__foot sheet__foot--actions relay-update__foot" id="relaySendFoot">
+      <p class="share-setup__caption relay-update__note hidden" id="relaySendNote" data-i18n="relay.send.disclosure">An encrypted copy is kept for up to 7 days. Anyone with the link can open it.</p>
+      <button type="button" class="btn btn--cta btn--noarrow hidden" id="relaySendSend"></button>
+      <button type="button" class="btn btn--cta btn--noarrow hidden" id="relaySendRetry" data-i18n="relay.retry">Try again</button>
+      <button type="button" class="btn btn--steel hidden" id="relaySendCopy" data-i18n="program.share_setup_copy">Copy link</button>
+      <button type="button" class="btn btn--cta btn--noarrow hidden" id="relaySendShare" data-i18n="program.share_setup_share">Share link</button>
+      <button type="button" class="btn btn--steel hidden" id="relaySendDismiss" data-i18n="dialog.close">Close</button>
+    </div>
+  </div>
   <div id="exPickScrim" class="sheet-scrim hidden"></div>
   <div id="exPickSheet" class="sheet sheet--pick hidden" role="dialog" aria-modal="true" aria-labelledby="exPickTitle" tabindex="-1" hidden>
     <div class="sheetband">
@@ -1687,7 +1726,7 @@ Triceps pushdown 3x12-15</pre>
   <script src="posthog-init.js"></script>
   <script src="schedule.js"></script>
   <script src="notify.js"></script>
-  <script src="i18n.js?v=807"></script>
+  <script src="i18n.js?v=809"></script>
   <script src="exercises.js?v=797"></script>
   <script src="generation-identity.js?v=459"></script>
   <script src="exercise-catalog.js?v=459"></script>
@@ -1732,6 +1771,6 @@ Triceps pushdown 3x12-15</pre>
   <script src="history-ui.js?v=772"></script>
   <script src="share-cards.js?v=771"></script>
   <script src="warmup-suggestions.js?v=772"></script>
-  <script src="app.js?v=807"></script>
+  <script src="app.js?v=809"></script>
 </body>
 </html>
