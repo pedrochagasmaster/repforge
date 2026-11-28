@@ -27,6 +27,7 @@ export const ALPHA_EVENT_NAMES = Object.freeze([
   "first_set_logged",
   "set_saved",
   "recommendation_explained",
+  "relay_share_outcome",
   "exercise_skipped",
   "substitution_used",
   "session_completed",
@@ -87,10 +88,13 @@ export const VALID_ALPHA_EVENTS = Object.freeze([
   ["share_setup_outcome", { action: "link_refused", program_kind: "generated_edited", form: "full", size_vs_limit: "over_2x" }],
   ["relay_update_outcome", { action: "used" }],
   ["guide_replay", { guideId: "progress" }],
+  ["relay_share_outcome", { action: "link_ready" }],
 ]);
 
 export const INVALID_EVENTS = Object.freeze([
   ["unknown_event", {}],
+  ["relay_share_outcome", { action: "copied" }],
+  ["relay_share_outcome", { action: "link_ready", link: "https://taurifer.com/#r=id.key" }],
   ["relay_update_outcome", { action: "closed" }],
   ["relay_update_outcome", { action: "used", changes: 3 }],
   ["workout_completed", {}],
@@ -187,6 +191,7 @@ export const EVENT_DUPLICATE_POLICIES = Object.freeze({
   share_setup_outcome: "repeatable",
   relay_update_outcome: "repeatable",
   guide_replay: "repeatable",
+  relay_share_outcome: "repeatable",
 });
 
 /* Onboarding B's Basics (Plan 072) never reach telemetry, not even bucketed
