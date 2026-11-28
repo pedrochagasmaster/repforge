@@ -26,7 +26,10 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.first.where` | **new, needs approval** | There is no account and nothing syncs. Your client list, your programs and the sessions you receive are stored in this browser, on this device. Another device starts empty. | Não há conta e nada sincroniza. Sua lista de alunos, seus treinos e as sessões que você recebe ficam neste navegador, neste dispositivo. Outro dispositivo começa vazio. |
 | `studio.first.loss` | **new, needs approval** | Clearing this browser's data erases them. Export a backup regularly; you can import it here or on another device. | Apagar os dados deste navegador apaga tudo isso. Exporte um backup com frequência; você pode importá-lo aqui ou em outro dispositivo. |
 | `studio.first.you_title` | **new, needs approval** | Your name on programs | Seu nome nos treinos |
-| `studio.first.you_note` | **new, needs approval** | Clients see this on every program you hand over. Taurifer doesn't check names or registrations. You can change it later in Backup. | Aparece em todo treino que você entregar. O Taurifer não confere nomes nem registros. Dá para mudar depois em Backup. |
+| `studio.first.you_note` | **new, needs approval** | Clients see this on every program you hand over. Taurifer doesn't check names or registrations. You can change it later in Programs. | Aparece em todo treino que você entregar. O Taurifer não confere nomes nem registros. Dá para mudar depois em Treinos. |
+| `studio.first.ios_title` | **new, needs approval** | On iPhone and iPad | No iPhone e no iPad |
+| `studio.first.ios` | **new, needs approval** | Add this site to the Home Screen. Safari can delete a site's data after seven days without a visit; a site on the Home Screen keeps it. | Adicione este site à Tela de Início. O Safari pode apagar os dados de um site depois de sete dias sem visita; um site na Tela de Início mantém os dados. |
+| `studio.first.ios_how` | **new, needs approval** | Tap Share, then Add to Home Screen. | Toque em Compartilhar e depois em Adicionar à Tela de Início. |
 | `studio.first.start` | **new, needs approval** | Start | Começar |
 | `studio.first.import` | **new, needs approval** | I have a backup to import | Tenho um backup para importar |
 
@@ -50,6 +53,16 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.status.link_expired` | **new, needs approval** | Program link expired {date} · no sessions received | O link do treino expirou em {date} · nenhuma sessão recebida |
 | `studio.status.no_link` | **new, needs approval** | No program handed over yet | Nenhum treino entregue ainda |
 | `studio.backup.prompt_never` | **new, needs approval** | No backup yet. Clearing this browser's data erases your client list. | Nenhum backup ainda. Apagar os dados deste navegador apaga sua lista de alunos. |
+| `studio.backup.prompt_old` | **new, needs approval** | Last backup {when}. You have added clients or sessions since. | Último backup {when}. Você adicionou alunos ou sessões desde então. |
+| `studio.clients.last_backup` | **new, needs approval** | Last backup {when} | Último backup {when} |
+| `studio.clients.unassigned` | **new, needs approval** | Unassigned sessions | Sessões não atribuídas |
+| `studio.lost.title` | **new, needs approval** | Your client list isn't in this browser any more. | Sua lista de alunos não está mais neste navegador. |
+| `studio.lost.body` | **new, needs approval** | This browser had clients before and now has none. Browsers can clear a site's data, and Safari does after seven days without a visit. Taurifer has no copy. | Este navegador já teve alunos e agora não tem nenhum. Navegadores podem apagar os dados de um site, e o Safari faz isso depois de sete dias sem visita. O Taurifer não tem cópia. |
+| `studio.lost.hint` | **new, needs approval** | If you exported a backup, import it to get the list back. | Se você exportou um backup, importe para recuperar a lista. |
+| `studio.lost.empty` | **new, needs approval** | Start with an empty list | Começar com a lista vazia |
+| `studio.stale.title` | **new, needs approval** | This tab is out of date. | Esta aba está desatualizada. |
+| `studio.stale.body` | **new, needs approval** | Your client list changed in another tab, or a backup was imported. Nothing can be saved from this tab. | Sua lista de alunos mudou em outra aba, ou um backup foi importado. Nada pode ser salvo a partir desta aba. |
+| `studio.stale.reload` | **new, needs approval** | Reload | Recarregar |
 
 ## Slice 5 · add client, choose or build a program
 
@@ -94,6 +107,10 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.client.cant_tell` | **new, needs approval** | Taurifer Studio can't tell whether a link was opened. | O Taurifer Studio não sabe se um link foi aberto. |
 | `studio.client.program_row` | **new, needs approval** | Program | Treino |
 | `studio.client.loads_row.other` | **new, needs approval** | Starting loads set for {n} of {m} exercises | Cargas iniciais definidas em {n} de {m} exercícios |
+| `studio.client.replace_row` | **new, needs approval** | Replace the program | Substituir o treino |
+| `studio.replace.title` | **new, needs approval** | Replace {name}'s program? | Substituir o treino de {name}? |
+| `studio.replace.body` | **new, needs approval** | {name}'s copy of {program} has 1 change you made only for {name}:<br>{change}<br><br>Replacing it with {other} discards that change. The sessions you received stay. | A cópia de {program} de {name} tem 1 mudança que você fez só para {name}:<br>{change}<br><br>Substituir por {other} descarta essa mudança. As sessões recebidas continuam. |
+| `studio.replace.confirm` | **new, needs approval** | Replace and discard the change | Substituir e descartar a mudança |
 | `studio.client.remove` | **new, needs approval** | Remove client | Remover aluno |
 
 ## Slice 5 · your programs
@@ -134,13 +151,18 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.open.opening_note` | **new, needs approval** | Downloading and decrypting on this device. This needs a connection. | Baixando e descriptografando neste dispositivo. Isso precisa de internet. |
 | `studio.open.matched.title` | **new, needs approval** | Sessions from {name} | Sessões de {name} |
 | `studio.open.summary.other` | **new, needs approval** | {n} sessions of {program}, {from} to {to}. | {n} sessões de {program}, de {from} a {to}. |
-| `studio.open.matched.body` | **new, needs approval** | The link carries no name. This device matched it to {name} by the program you handed over. | O link não leva nome. Este dispositivo ligou as sessões a {name} pelo treino que você entregou. |
-| `studio.open.save_note` | **new, needs approval** | Saving keeps the sessions on this device. The link works until {date}, so you can also open it on another device. | Salvar guarda as sessões neste dispositivo. O link funciona até {date}, então você também pode abrir em outro dispositivo. |
+| `studio.open.matched.body` | **new, needs approval** | Saved to {name} on this device. The link carries no name; it was matched by the program you handed over. | Salvas em {name} neste dispositivo. O link não leva nome; a ligação foi feita pelo treino que você entregou. |
+| `studio.open.save_note` | **new, needs approval** | The link works until {date}, so you can also open it on another device. | O link funciona até {date}, então você também pode abrir em outro dispositivo. |
+| `studio.open.review` | **new, needs approval** | Review the sessions | Ver as sessões |
+| `studio.open.move` | **new, needs approval** | Not {name}? Move to another client | Não é {name}? Mover para outro aluno |
 | `studio.open.save` | **new, needs approval** | Save to {name} | Salvar em {name} |
-| `studio.open.other` | **new, needs approval** | Choose another client | Escolher outro aluno |
-| `studio.open.discard` | **new, needs approval** | Don't save | Não salvar |
+| `studio.open.later` | **new, needs approval** | Decide later | Decidir depois |
+| `studio.open.unknown.held` | **new, needs approval** | Until you choose, these sessions stay on this device as unassigned. After you choose, later sessions from this client match automatically. | Até você escolher, estas sessões ficam neste dispositivo como não atribuídas. Depois da escolha, as próximas sessões deste aluno ou aluna são ligadas automaticamente. |
+| `studio.open.full.title` | **new, needs approval** | Couldn't save these sessions. | Não foi possível salvar estas sessões. |
+| `studio.open.full.sub` | **new, needs approval** | This browser has no storage left for Taurifer Studio. Nothing was partly saved. | Este navegador não tem mais espaço para o Taurifer Studio. Nada foi salvo pela metade. |
+| `studio.open.full.hint` | **new, needs approval** | The link works until {date}. Free some space on this device, then try again. | O link funciona até {date}. Libere espaço neste dispositivo e tente de novo. |
 | `studio.open.unknown.title` | **new, needs approval** | Whose sessions are these? | De quem são estas sessões? |
-| `studio.open.unknown.body` | **new, needs approval** | The link carries no name, and this device hasn't handed that program to anyone. | O link não leva nome, e este dispositivo não entregou esse treino a ninguém. |
+| `studio.open.unknown.body` | **new, needs approval** | The link carries no name, and this device hasn't handed that program to anyone. That usually means it was shared from the app. | O link não leva nome, e este dispositivo não entregou esse treino a ninguém. Isso costuma acontecer quando o treino foi compartilhado pelo app. |
 | `studio.open.unknown.hint` | **new, needs approval** | This happens on a device that doesn't have your client list. If the list is on another device, import a backup first. | Isso acontece em um dispositivo que não tem sua lista de alunos. Se a lista está em outro dispositivo, importe um backup antes. |
 | `studio.open.unknown.choose` | **new, needs approval** | Save to | Salvar em |
 | `studio.open.unknown.new` | **new, needs approval** | A new client | Um novo aluno |

@@ -31,7 +31,7 @@ def find(group, width, text, lang, theme):
 for state, group in by_state.items():
     first = group[0]
     title = f"Slice {first['slice']} · {first['title']}"
-    if any(m['width'] != 1280 for m in group):
+    if any(m['width'] < 1024 for m in group):
         height = top + sum(h + label + gap for _, _, h in rows)
         sheet = Image.new('RGB', (gap + len(cols) * (cw + gap), height), paper)
         draw = ImageDraw.Draw(sheet)
@@ -49,8 +49,8 @@ for state, group in by_state.items():
             y += h + label + gap
         sheet.save(out / f'{state}.webp', quality=82, method=6)
         print(out / f'{state}.webp')
-    if any(m['width'] == 1280 for m in group):
-        sheet = Image.new('RGB', (gap + 2 * (lw + gap), top + 2 * (lh + label + gap)), paper)
+    if any(m['width'] >= 1024 for m in group):
+        sheet = Image.new('RGB', (gap + 2 * (lw + gap), top + 2 * (lh + label + gap) + 768 + label + gap), paper)
         draw = ImageDraw.Draw(sheet)
         draw.text((gap, 14), f'{title} · laptop', fill=ink, font=heading)
         draw.text((gap, 44), 'Candidate for owner approval · mock data · 1280 × 800 · EN above, PT below; light left, dark right', fill=ink, font=font)
@@ -62,5 +62,13 @@ for state, group in by_state.items():
                 if match:
                     with Image.open(match['file']) as image:
                         sheet.paste(image.convert('RGB'), (x, y + label))
+        y = top + 2 * (lh + label + gap)
+        for c, (lang, theme) in enumerate((('en', 'light'), ('pt', 'dark'))):
+            x = gap + c * (lw + gap)
+            match = find(group, 1024, 'normal', lang, theme)
+            draw.text((x, y + 2), f'1024 × 768, the narrowest laptop layout · {lang.upper()} {theme}', fill=ink, font=font)
+            if match:
+                with Image.open(match['file']) as image:
+                    sheet.paste(image.convert('RGB'), (x, y + label))
         sheet.save(out / f'{state}-laptop.webp', quality=82, method=6)
         print(out / f'{state}-laptop.webp')

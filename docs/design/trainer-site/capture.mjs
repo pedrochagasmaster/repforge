@@ -154,6 +154,8 @@ async function editorSteps(page, steps) {
 const variants = [];
 for (const width of [390, 320]) for (const text of ["normal", "text200"]) for (const lang of ["en", "pt"]) for (const theme of ["light", "dark"]) variants.push({ width, text, lang, theme });
 for (const lang of ["en", "pt"]) for (const theme of ["light", "dark"]) variants.push({ width: 1280, height: 800, text: "normal", lang, theme });
+// The narrowest laptop the layout serves; below 1024 the site falls back to the phone layout.
+variants.push({ width: 1024, height: 768, text: "normal", lang: "en", theme: "light" }, { width: 1024, height: 768, text: "normal", lang: "pt", theme: "dark" });
 const chosen = quick ? variants.filter((v) => v.lang === "en" && v.theme === "light" && v.text === "normal") : variants;
 const states = STATES.filter((s) => !only || only.includes(s.id));
 const jobs = states.flatMap((state) => chosen.map((v) => ({ state, ...v })));
