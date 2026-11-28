@@ -1,0 +1,416 @@
+// The trainer site end to end without a screen: storage, a program handoff
+// through a real local relay, a training update received back, backup
+// round trip, storage loss and a full device, and the privacy rules.
+import assert from "node:assert/strict";
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { after, before, describe, test } from "node:test";
+import { startRelay } from "../../services/trainer-relay/test/local-relay.mjs";
+import { Backup, Contract, Docs, Model, NOW, ROOT, Service, Store, TRAINER, clientProgram, distinctProgram, fixture, programInput, trainingSlots, trainingUpdate } from "./fixtures.mjs";
+
+const APP = "https://taurifer.com";
+const STUDIO = "https://studio.taurifer.com";
+let relay;
+before(async () => { relay = await startRelay(); });
+after(async () => { await relay?.stop(); });
+
+function must(result) {
+  assert.equal(result.ok, true, result.code + " " + JSON.stringify(result.issues || []));
+  return result;
+}
+
+function memoryMarker() {
+  const items = new Map();
+  return { getItem: (key) => (items.has(key) ? items.get(key) : null), setItem: (key, value) => { items.set(key, String(value)); }, items };
+}
+
+async function openStudio({ store = Store.createMemoryStore(), marker = memoryMarker(), origin = STUDIO } = {}) {
+  let ids = 0;
+  const opened = must(await Service.open({
+    store, marker, setupOptions: fixture().options,
+    relay: { serviceOrigin: "https://relay.test", fetch: relay.fetchFrom("198.51.100.7", origin) },
+    now: () => NOW, newId: () => "id-" + String(ids += 1).padStart(4, "0"),
+  }));
+  return { studio: opened.studio, store, marker };
+}
+
+/** A studio with a trainer, two clients and a program handed to the first with one starting load. */
+async function studioWithHandoff(extra = {}) {
+  const opened = await openStudio(extra);
+  const { studio } = opened;
+  must(await studio.setTrainer(TRAINER));
+  const first = must(await studio.addClient({ name: "Bruno Lima", note: "Lesão antiga no ombro esquerdo" })).id;
+  const second = must(await studio.addClient({ name: "Carla Dias", note: "Hérnia lombar em acompanhamento" })).id;
+  const program = must(await studio.saveProgram(programInput())).id;
+  must(await studio.assignProgram({ clientId: first, programId: program }));
+  const slot = trainingSlots(clientProgram(studio.workspace, first).definition)[0].id;
+  must(await studio.setStartingLoads({ clientId: first, startingLoads: [{ slotId: slot, openingKg: 42.5 }] }));
+  const handoff = must(await studio.sendHandoff({ clientId: first, message: "Começa leve na primeira semana." }));
+  return { ...opened, first, second, program, slot, handoff };
+}
+
+/** The client's app: encode an update with the app's encoder and send it to the trainer site's origin. */
+async function clientSendsUpdate(options = {}) {
+  const encoded = trainingUpdate(options);
+  return must(await Docs.send(encoded, { serviceOrigin: "https://relay.test", linkBase: STUDIO + "/", fetch: relay.fetchFrom("203.0.113.9", APP) }));
+}
+
+describe("storage", () => {
+  test("nothing is stored until the first write, and a reopened site loads exactly what was committed", async () => {
+    const { studio, store, marker } = await openStudio();
+    assert.equal(studio.isEmpty, true);
+    assert.equal((await store.load()).empty, true, "opening the site writes nothing");
+    assert.equal(marker.items.size, 0);
+    must(await studio.addClient({ name: "Bruno Lima" }));
+    const reopened = await openStudio({ store, marker });
+    assert.deepEqual(reopened.studio.workspace, studio.workspace);
+    assert.equal(reopened.studio.storageWasCleared, false);
+    assert.deepEqual(JSON.parse(marker.items.get(Store.MARKER_KEY)), { createdAt: NOW, lastBackupAt: null }, "the marker holds two times and no names");
+  });
+
+  test("a refused command changes neither memory nor the device", async () => {
+    const { studio, store } = await openStudio();
+    must(await studio.addClient({ name: "Bruno Lima" }));
+    const before = JSON.stringify((await store.exportAll()).workspace);
+    assert.equal((await studio.addClient({ name: "   " })).code, "invalid-client");
+    assert.equal((await studio.saveProgram(programInput({ settings: { theme: "dark" } }))).code, "invalid-program");
+    assert.equal(JSON.stringify((await store.exportAll()).workspace), before);
+    assert.equal(Object.keys(studio.workspace.clients).length, 1);
+  });
+
+  test("cleared storage boots empty, says the data was cleared, and a backup restores everything", async () => {
+    const { studio, store, marker, first } = await studioWithHandoff();
+    const link = (await clientSendsUpdate({ program: clientProgram(studio.workspace, first) })).link;
+    must(await studio.receiveUpdate(link));
+    const before = (await store.exportAll()).workspace;
+    const backup = must(await studio.exportBackup());
+    await store.clear(); // the browser evicted the database, or the trainer cleared site data
+    const cleared = await openStudio({ store, marker });
+    assert.equal(cleared.studio.isEmpty, true);
+    assert.equal(cleared.studio.storageWasCleared, true, "the marker outlived the database");
+    const fresh = await openStudio();
+    assert.equal(fresh.studio.storageWasCleared, false, "a first visit is not a loss");
+    must(await cleared.studio.importBackup(backup.text));
+    assert.deepEqual((await store.exportAll()).workspace, before, "every record is back, update bodies included");
+    assert.equal(must(await cleared.studio.reviewClient(first)).review.attendance.length, 3);
+  });
+
+  test("the storage status tells a screen what it needs: last backup, persistence, installed, and data that was lost", async () => {
+    const store = Store.createMemoryStore();
+    const marker = memoryMarker();
+    const open = async (installed) => must(await Service.open({ store, marker, setupOptions: fixture().options, now: () => NOW,
+      newId: () => "id-" + Math.random().toString(36).slice(2), installedAsApp: () => installed })).studio;
+    let studio = await open(false);
+    assert.deepEqual(await studio.storageStatus(), { ok: true, hadDataBefore: false, isEmpty: true, lastBackupAt: null,
+      persisted: false, installedAsApp: false, usage: (await store.estimate()).usage, quota: null });
+    must(await studio.addClient({ name: "Bruno Lima" }));
+    assert.equal((await studio.storageStatus()).lastBackupAt, null, "never backed up");
+    must(await studio.exportBackup());
+    assert.equal((await studio.storageStatus()).lastBackupAt, NOW);
+    await store.clear();
+    studio = await open(true);
+    const lost = await studio.storageStatus();
+    assert.deepEqual([lost.hadDataBefore, lost.isEmpty, lost.lastBackupAt, lost.installedAsApp], [true, true, NOW, true],
+      "after a loss the site still knows a backup exists and when it was made");
+    assert.deepEqual(await studio.requestPersistence(), { ok: true, persisted: false }, "persistence is asked for, never assumed");
+  });
+
+  test("a full device refuses the write whole: nothing is partly stored and memory does not move", async () => {
+    const { studio, store, first } = await studioWithHandoff({ store: Store.createMemoryStore({ quotaBytes: 350_000 }) });
+    const link = (await clientSendsUpdate({ program: clientProgram(studio.workspace, first) })).link;
+    const before = JSON.stringify((await store.exportAll()).workspace);
+    const refused = await studio.receiveUpdate(link);
+    assert.deepEqual(refused, { ok: false, code: "storage-full" });
+    assert.equal(JSON.stringify((await store.exportAll()).workspace), before, "no update record without its body, and no body without its record");
+    assert.deepEqual(Object.keys(studio.workspace.updates), []);
+    assert.equal(must(await studio.exportBackup()).text.length > 1000, true, "export only reads, so it still works when the device is full");
+    assert.equal((await studio.reviewClient(first)).review.attendance.length, 0);
+  });
+
+  test("data written by a newer site is left alone: the site refuses to open it", async () => {
+    const { store } = await studioWithHandoff();
+    const all = (await store.exportAll()).workspace;
+    const newer = { ...all, schema: Model.SCHEMA + 1, meta: { ...all.meta, schema: Model.SCHEMA + 1, futureField: true } };
+    await store.replaceAll(newer);
+    const opened = await Service.open({ store, setupOptions: fixture().options });
+    assert.deepEqual(opened, { ok: false, code: "newer-schema" });
+    assert.equal((await store.apply([{ op: "delete", store: "clients", key: "id-0001" }])).code, "newer-schema", "and nothing can write over it");
+  });
+
+  test("a stored record that no longer validates is reported and left exactly as it is", async () => {
+    const { store } = await studioWithHandoff();
+    const all = (await store.exportAll()).workspace;
+    const client = Object.values(all.clients)[0];
+    await store.apply([{ op: "put", store: "clients", key: client.id, value: { ...client, startingLoads: "corrupt" } }]);
+    const before = JSON.stringify((await store.exportAll()).workspace);
+    const opened = await Service.open({ store, setupOptions: fixture().options });
+    assert.equal(opened.ok, false);
+    assert.equal(opened.code, "invalid-stored-data");
+    assert.equal(JSON.stringify((await store.exportAll()).workspace), before);
+  });
+});
+
+describe("program handoff through the relay", () => {
+  test("the client's app opens the link and reads the program, starting loads, message and trainer", async () => {
+    const { studio, handoff, first, slot, program } = await studioWithHandoff();
+    assert.equal(handoff.link.startsWith(APP + "/#r="), true, "a handoff opens in the app");
+    assert.equal(handoff.recorded, true);
+    const opened = must(await Docs.receive(handoff.link, Docs.HANDOFF_KIND, fixture().options,
+      { serviceOrigin: "https://relay.test", fetch: relay.fetchFrom("203.0.113.9", APP) }));
+    assert.deepEqual(opened.value.startingLoads, [{ slotId: slot, openingKg: 42.5 }]);
+    assert.equal(opened.value.message, "Começa leve na primeira semana.");
+    assert.deepEqual(opened.value.trainer, TRAINER);
+    assert.deepEqual(opened.value.program.definition, clientProgram(studio.workspace, first).definition, "the client's own copy travels");
+    assert.notDeepEqual(opened.value.program.definition, studio.workspace.programs[program].definition);
+    const [record] = Model.handoffsForClient(studio.workspace, first);
+    assert.equal(record.recordId, Contract.parseLocator(handoff.link).id, "the record id is kept for a later withdraw");
+    assert.equal(record.expiresAt, handoff.expiresAt);
+  });
+
+  test("the link and its key exist only in the returned value: not on the device, not in memory, not in a backup", async () => {
+    const { studio, store, handoff } = await studioWithHandoff();
+    const key = Contract.parseLocator(handoff.link).key;
+    const stored = JSON.stringify((await store.exportAll()).workspace);
+    const backup = must(await studio.exportBackup()).text;
+    for (const [where, text] of [["store", stored], ["memory", JSON.stringify(studio.workspace)], ["backup", backup]]) {
+      assert.equal(text.includes(key), false, "key in " + where);
+      assert.equal(text.includes("#r="), false, "link in " + where);
+    }
+  });
+
+  test("when the relay refuses, nothing is recorded and no link exists", async () => {
+    const down = await startRelay({ RELAY_KILL_SWITCH: "true" });
+    try {
+      const store = Store.createMemoryStore();
+      const opened = must(await Service.open({ store, setupOptions: fixture().options, now: () => NOW,
+        newId: (() => { let n = 0; return () => "id-" + (n += 1); })(),
+        relay: { serviceOrigin: "https://relay.test", fetch: down.fetchFrom("198.51.100.7", STUDIO) } }));
+      const { studio } = opened;
+      const client = must(await studio.addClient({ name: "Bruno Lima" })).id;
+      const program = must(await studio.saveProgram(programInput())).id;
+      must(await studio.assignProgram({ clientId: client, programId: program }));
+      const refused = await studio.sendHandoff({ clientId: client });
+      assert.equal(refused.ok, false);
+      assert.equal("link" in refused, false);
+      assert.deepEqual(studio.workspace.handoffs, {});
+      assert.deepEqual((await store.exportAll()).workspace.handoffs, {});
+    } finally {
+      await down.stop();
+    }
+  });
+});
+
+describe("training update through the relay", () => {
+  test("an update link is decoded, validated, matched to the client it came from and stored", async () => {
+    const { studio, store, first } = await studioWithHandoff();
+    const sent = await clientSendsUpdate({ program: clientProgram(studio.workspace, first) });
+    assert.equal(sent.link.startsWith(STUDIO + "/#r="), true, "an update opens on the trainer site");
+    const received = must(await studio.receiveUpdate(sent.link));
+    assert.deepEqual([received.clientId, received.match, received.duplicate], [first, "exact", false]);
+    const all = (await store.exportAll()).workspace;
+    assert.deepEqual(all.updateBodies[received.id], trainingUpdate({ program: clientProgram(studio.workspace, first) }).value, "the stored body is the validated document");
+    assert.equal(all.updates[received.id].recordId, sent.id);
+    const review = must(await studio.reviewClient(first)).review;
+    assert.deepEqual(review.attendance.map((row) => [row.planned, row.done]), [[4, 4], [4, 4], [4, 4]]);
+    assert.equal(must(await studio.receiveUpdate(sent.link)).duplicate, true, "the same link opened on a second visit adds nothing");
+    assert.equal(Object.keys((await store.exportAll()).workspace.updates).length, 1);
+  });
+
+  test("an update from a program nobody was sent is held as unknown until the trainer assigns it", async () => {
+    const { studio, second } = await studioWithHandoff();
+    const sent = await clientSendsUpdate({ program: distinctProgram("-x") });
+    const received = must(await studio.receiveUpdate(sent.link));
+    assert.deepEqual([received.clientId, received.match], [null, "unknown"]);
+    assert.deepEqual(Model.unassignedUpdates(studio.workspace).map((update) => update.id), [received.id]);
+    assert.equal(must(await studio.reviewClient(second)).review.attendance.length, 0, "it is in nobody's review yet");
+    must(await studio.assignUpdate({ id: received.id, clientId: second }));
+    assert.equal(must(await studio.reviewClient(second)).review.attendance.length, 3);
+  });
+
+  test("a wrong key, a handoff link, an unknown record, a broken link and a newer document store nothing", async () => {
+    const { studio, store, handoff } = await studioWithHandoff();
+    const sent = await clientSendsUpdate();
+    const { id, key } = Contract.parseLocator(sent.link);
+    const wrongKey = STUDIO + "/#r=" + id + "." + (key[0] === "A" ? "B" : "A") + key.slice(1);
+    const newer = must(await Docs.send({ ok: true, text: JSON.stringify({ ...trainingUpdate().value, version: 2 }) },
+      { serviceOrigin: "https://relay.test", linkBase: STUDIO + "/", fetch: relay.fetchFrom("203.0.113.9", APP) }));
+    const before = JSON.stringify((await store.exportAll()).workspace);
+    const cases = [
+      [wrongKey, "decrypt-failed"],
+      [handoff.link, "unsupported-kind"],
+      [STUDIO + "/#r=" + "A".repeat(22) + "." + key, "unavailable"],
+      [STUDIO + "/#r=broken", "invalid-link"],
+      ["", "invalid-link"],
+      [newer.link, "unsupported-version"],
+    ];
+    for (const [link, code] of cases) {
+      assert.deepEqual(await studio.receiveUpdate(link), { ok: false, code }, code);
+    }
+    assert.equal(JSON.stringify((await store.exportAll()).workspace), before, "the device is exactly as it was");
+    assert.deepEqual(studio.workspace.updates, {});
+  });
+});
+
+describe("backup", () => {
+  async function populated() {
+    const made = await studioWithHandoff();
+    must(await made.studio.receiveUpdate((await clientSendsUpdate({ program: clientProgram(made.studio.workspace, made.first) })).link));
+    must(await made.studio.receiveUpdate((await clientSendsUpdate({ program: distinctProgram("-x") })).link));
+    must(await made.studio.archiveClient({ id: made.second }));
+    return made;
+  }
+
+  test("export then import on an empty device restores every record, byte for byte", async () => {
+    const { studio, store } = await populated();
+    const backup = must(await studio.exportBackup());
+    const parsed = JSON.parse(backup.text);
+    assert.deepEqual([parsed.kind, parsed.version, parsed.exportedAt], [Backup.KIND, 1, NOW]);
+    assert.deepEqual(Object.keys(parsed.workspace).sort(), ["clients", "handoffs", "meta", "programs", "schema", "updateBodies", "updates"]);
+    assert.equal(Object.keys(parsed.workspace.updateBodies).length, 2);
+    const target = await openStudio();
+    const imported = must(await target.studio.importBackup(backup.text));
+    assert.equal(imported.clients, 2);
+    assert.deepEqual((await target.store.exportAll()).workspace, parsed.workspace);
+    assert.deepEqual(target.studio.workspace.clients, parsed.workspace.clients);
+    // The next export of the restored device is the same workspace again.
+    assert.deepEqual(JSON.parse(must(await target.studio.exportBackup()).text).workspace.clients, parsed.workspace.clients);
+    assert.equal(studio.workspace.meta.lastBackupAt, NOW, "the source remembers it was backed up");
+    assert.equal((await store.exportAll()).workspace.meta.lastBackupAt, NOW);
+  });
+
+  test("import replaces what is on the device; it does not merge", async () => {
+    const { studio } = await populated();
+    const backup = must(await studio.exportBackup());
+    const target = await openStudio();
+    must(await target.studio.addClient({ name: "Só neste aparelho" }));
+    must(await target.studio.importBackup(backup.text));
+    assert.equal(Object.values(target.studio.workspace.clients).some((client) => client.name === "Só neste aparelho"), false);
+  });
+
+  test("a corrupt or newer file is refused whole and the device keeps what it had", async () => {
+    const { studio } = await populated();
+    const good = JSON.parse(must(await studio.exportBackup()).text);
+    const change = (edit) => { const copy = structuredClone(good); edit(copy); return JSON.stringify(copy); };
+    const updateId = Object.keys(good.workspace.updates)[0];
+    const clientId = Object.keys(good.workspace.clients)[0];
+    const handoffId = Object.keys(good.workspace.handoffs)[0];
+    const cases = [
+      ["truncated", JSON.stringify(good).slice(0, -40), "invalid-json"],
+      ["not json", "PK\u0003\u0004 not a backup", "invalid-json"],
+      ["another kind", change((file) => { file.kind = "taurifer-backup"; }), "unsupported-kind"],
+      ["the app's own backup", JSON.stringify({ program: [], log: [], settings: {} }), "unsupported-kind"],
+      ["newer file version", change((file) => { file.version = 2; }), "unsupported-version"],
+      ["newer schema", change((file) => { file.workspace.schema = 2; file.workspace.meta.schema = 2; }), "newer-schema"],
+      ["unknown top-level field", change((file) => { file.extra = 1; }), "invalid-schema"],
+      ["unknown record field", change((file) => { file.workspace.clients[clientId].email = "x@example.com"; }), "invalid-schema"],
+      ["a client with no name", change((file) => { file.workspace.clients[clientId].name = ""; }), "invalid-schema"],
+      ["a handoff for a missing client", change((file) => { file.workspace.handoffs[handoffId].clientId = "gone"; }), "invalid-schema"],
+      ["a handoff with a link in place of its record id", change((file) => { file.workspace.handoffs[handoffId].recordId = "https://taurifer.com/#r=x.y"; }), "invalid-schema"],
+      ["an update without its body", change((file) => { delete file.workspace.updateBodies[updateId]; }), "invalid-schema"],
+      ["a body without its update", change((file) => { delete file.workspace.updates[updateId]; }), "invalid-schema"],
+      ["a body that is not a valid update", change((file) => { file.workspace.updateBodies[updateId].sessions[0].sets[0].bodyweight = 80; }), "invalid-schema"],
+      ["a body from a newer update version", change((file) => { file.workspace.updateBodies[updateId].version = 2; }), "invalid-schema"],
+      ["a body swapped for another update's sessions", change((file) => { file.workspace.updateBodies[updateId].sessions.pop(); }), "invalid-schema"],
+      ["a program the validator refuses", change((file) => { Object.values(file.workspace.programs)[0].settings.theme = "dark"; }), "invalid-schema"],
+      ["a starting load for a slot the program lacks", change((file) => { file.workspace.clients[clientId].startingLoads[0].slotId = "nope"; }), "invalid-schema"],
+      ["a missing store", change((file) => { delete file.workspace.handoffs; }), "invalid-schema"],
+    ];
+    const target = await openStudio();
+    must(await target.studio.addClient({ name: "Fica aqui" }));
+    const before = JSON.stringify((await target.store.exportAll()).workspace);
+    const memory = JSON.stringify(target.studio.workspace);
+    for (const [name, text, code] of cases) {
+      const refused = await target.studio.importBackup(text);
+      assert.equal(refused.ok, false, name);
+      assert.equal(refused.code, code, name);
+      assert.equal("snapshot" in refused, false, name);
+      assert.equal(JSON.stringify((await target.store.exportAll()).workspace), before, name + ": device untouched");
+      assert.equal(JSON.stringify(target.studio.workspace), memory, name + ": memory untouched");
+    }
+    assert.equal(must(Backup.importBackup(JSON.stringify(good), fixture().options)).exportedAt, NOW, "and the untouched file still imports");
+  });
+
+  test("a full device refuses the import whole", async () => {
+    const { studio } = await populated();
+    const backup = must(await studio.exportBackup());
+    const target = await openStudio({ store: Store.createMemoryStore({ quotaBytes: 50_000 }) });
+    must(await target.studio.addClient({ name: "Fica aqui" }));
+    const before = JSON.stringify((await target.store.exportAll()).workspace);
+    assert.deepEqual(await target.studio.importBackup(backup.text), { ok: false, code: "storage-full" });
+    assert.equal(JSON.stringify((await target.store.exportAll()).workspace), before);
+    assert.equal(Object.values(target.studio.workspace.clients)[0].name, "Fica aqui");
+  });
+});
+
+describe("privacy", () => {
+  const SITE_FILES = readdirSync(join(ROOT, "studio")).filter((name) => name.endsWith(".js"));
+
+  test("the whole loop writes nothing to any console, and the site's modules cannot log or send telemetry", async (t) => {
+    const calls = [];
+    for (const method of ["log", "info", "warn", "error", "debug", "trace"]) {
+      t.mock.method(console, method, (...args) => { calls.push([method, args.map(String).join(" ")]); });
+    }
+    const { studio, handoff, first } = await studioWithHandoff();
+    const sent = await clientSendsUpdate({ program: clientProgram(studio.workspace, first) });
+    must(await studio.receiveUpdate(sent.link));
+    await studio.receiveUpdate(handoff.link);
+    await studio.receiveUpdate(sent.link.slice(0, -3) + "AAA");
+    await studio.importBackup("{broken");
+    await studio.importBackup(must(await studio.exportBackup()).text);
+    must(await studio.reviewClient(first));
+    assert.deepEqual(calls, [], "no console output at all");
+    assert.ok(SITE_FILES.length >= 5);
+    for (const name of SITE_FILES) {
+      const source = readFileSync(join(ROOT, "studio", name), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/gu, "");
+      assert.equal(/\bconsole\s*\./u.test(source), false, name + " must not log");
+      assert.equal(/telemetry|posthog|captureEvent|sendBeacon|navigator\.sendBeacon/iu.test(source), false, name + " must not reach telemetry");
+      assert.equal(/\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource/u.test(source), false, name + " makes no request of its own; only the relay client does");
+    }
+  });
+
+  test("failure results carry a code and issue paths, never a name, a note, a link, a key or a record id", async () => {
+    const { studio, handoff } = await studioWithHandoff();
+    const sent = await clientSendsUpdate();
+    const { id, key } = Contract.parseLocator(sent.link);
+    const results = [
+      await studio.receiveUpdate(handoff.link),
+      await studio.receiveUpdate(STUDIO + "/#r=" + id + "." + key.slice(0, -1) + (key.at(-1) === "A" ? "B" : "A")),
+      await studio.addClient({ name: "Nome Secreto\u0000" }),
+      await studio.editClient({ id: Object.keys(studio.workspace.clients)[0], note: "Nota secreta\u0000" }),
+      await studio.setTrainer({ displayName: "Treinadora Secreta".repeat(10) }),
+      await studio.importBackup(JSON.stringify({ kind: Backup.KIND, version: 1, exportedAt: NOW, workspace: { schema: 1, secret: sent.link } })),
+    ];
+    for (const result of results) {
+      assert.equal(result.ok, false);
+      const text = JSON.stringify(result);
+      for (const secret of [id, key, "#r=", "Secreto", "secreta", "Secreta", TRAINER.displayName, "Bruno", "Carla"]) {
+        assert.equal(text.includes(secret), false, result.code + " leaks " + secret);
+      }
+    }
+  });
+
+  test("the relay service received and stored ciphertext only: no name, note, message, load or trainer", async () => {
+    const own = await startRelay();
+    try {
+      const store = Store.createMemoryStore();
+      let n = 0;
+      const { studio } = must(await Service.open({ store, setupOptions: fixture().options, now: () => NOW, newId: () => "id-" + (n += 1),
+        relay: { serviceOrigin: "https://relay.test", fetch: own.fetchFrom("198.51.100.7", STUDIO) } }));
+      must(await studio.setTrainer(TRAINER));
+      const client = must(await studio.addClient({ name: "Bruno Lima", note: "Lesão antiga no ombro esquerdo" })).id;
+      const program = must(await studio.saveProgram(programInput())).id;
+      must(await studio.assignProgram({ clientId: client, programId: program }));
+      const handoff = must(await studio.sendHandoff({ clientId: client, message: "Mensagem particular do personal" }));
+      const key = Contract.parseLocator(handoff.link).key;
+      const seen = own.received.map((entry) => entry.url + entry.headers + entry.body).join("\n")
+        + own.storedFiles().map((file) => file.bytes.toString("latin1")).join("\n");
+      for (const secret of [key, "Bruno Lima", "Lesão", "Mensagem particular", TRAINER.displayName, TRAINER.registration, "taurifer-program-handoff"]) {
+        assert.equal(seen.includes(secret), false, "the service saw " + secret);
+        assert.equal(seen.includes(Buffer.from(secret, "utf8").toString("latin1")), false);
+      }
+      assert.equal(own.received.every((entry) => !entry.url.includes(Contract.parseLocator(handoff.link).id)), true, "the record id is never in a URL");
+    } finally {
+      await own.stop();
+    }
+  });
+});
