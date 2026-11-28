@@ -106,7 +106,8 @@ async function verifySeed(page, state) {
 // Ordinary catalog states show a device that has already read this week's card.
 // Behavioural journeys opt out by default; the dedicated card state stays unseen.
 function catalogUiPrefs(capture, now) {
-  if (`${capture.flow}/${capture.screen}` === "today/week-card") return {};
+  // The send card's approved mock shows it above last week's card, so that state keeps this week's card unseen too.
+  if (["today/week-card", "today/relay-send-card"].includes(`${capture.flow}/${capture.screen}`)) return {};
   const thursday = new Date(now), day = thursday.getUTCDay() || 7;
   thursday.setUTCDate(thursday.getUTCDate() + 4 - day);
   const year = thursday.getUTCFullYear();

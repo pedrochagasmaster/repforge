@@ -387,6 +387,20 @@ assert.equal(accepted.ok, true, `canonical clone passes validation: ${accepted.c
     "an alternate naming a custom movement the clone does not carry is refused");
 }
 
+// Plan 086 slice 4: a program from a trainer keeps the trainer's attribution and the lifter's record of what was
+// already sent. The clone carries both, so the installed app does not offer to send the same sessions again.
+{
+  const fromTrainer = currentEnvelope();
+  const meta = fromTrainer.durableState.programMeta;
+  meta.trainer = { displayName: "Rafael Lima", registration: "CREF 012345-G/SP" };
+  meta.trainerSend = { blockId: "block_from-a-trainer", lastSentAt: "2026-11-20T18:00:00.000Z", prevSentAt: "2026-11-10T18:00:00.000Z", linkCreatedAt: "2026-11-20T18:05:00.000Z", snoozedAt: null };
+  fromTrainer.integrity.canonicalPayloadHash = canonicalHash(fromTrainer);
+  const carried = await Contract.validateEnvelopeIntegrity(fromTrainer, webcrypto);
+  assert.equal(carried.ok, true, `a clone of a trainer's program transfers: ${carried.code || ""}`);
+  assert.deepEqual(carried.value.durableState.programMeta.trainer, meta.trainer, "the clone keeps the trainer's attribution");
+  assert.deepEqual(carried.value.durableState.programMeta.trainerSend, meta.trainerSend, "the clone keeps the record of what was sent");
+}
+
 // An open workout on a movement whose composition has no repetitions (here
 // weight plus per-side distance) carries no flat rep range, and still transfers.
 {

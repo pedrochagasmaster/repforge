@@ -7254,6 +7254,14 @@ body.is-firstrun>nav,body.is-firstrun #installBtn,body.is-firstrun #restBar{disp
 .sheet--setup .relay-update__foot{flex-direction:column;align-items:stretch}
 .sheet--setup .relay-update__foot .btn{flex:none;width:100%}
 .relay-update__note{margin:0 0 var(--space-4)}
+/* Sending sessions to a trainer (Plan 086 slice 4, approved mocks send-*). What goes and what stays are two short
+   lists, an ink check and a quiet dash. The link-ready state puts Copy and Share side by side, as the Share sheet does. */
+.relay-send__list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-8)}
+.relay-send__list li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:var(--space-8);align-items:start;
+  font-size:var(--font-size-body);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
+.relay-send__list li .icon-mask{width:20px;height:20px;margin-top:.15em}
+.relay-send__list--stays li{color:var(--color-ink-secondary)}
+.relay-send__label{margin:var(--space-8) 0 0}
 .installsheet{
   display:flex;flex-direction:column;min-height:0;overflow-y:auto;overscroll-behavior:contain;
   -webkit-overflow-scrolling:touch;padding:0 22px 20px;

@@ -2717,6 +2717,13 @@
       "variants": "localized"
     },
     {
+      "id": "relay-send-row",
+      "flow": "program",
+      "label": "Program — send your sessions row",
+      "scenario": "The permanent row above Share setup link, with the count since the last send.",
+      "variants": "demandingText"
+    },
+    {
       "id": "text-export",
       "flow": "program",
       "label": "Program — text export",
@@ -3057,6 +3064,48 @@
       "flow": "today",
       "label": "Today — program update from a newer version",
       "scenario": "The update needs a newer Taurifer: reload, then open the link again.",
+      "variants": "localized"
+    },
+    {
+      "id": "relay-send-card",
+      "flow": "today",
+      "label": "Today — sessions waiting for the trainer",
+      "scenario": "The Today card for a program that came from a trainer: the sessions since the last send, Send to Rafael and Not now, above last week's card.",
+      "variants": "demandingText"
+    },
+    {
+      "id": "relay-send",
+      "flow": "today",
+      "label": "Today — send sessions, what goes and what stays",
+      "scenario": "The send sheet: the sessions since the last send and the current program go; earlier programs, sessions already sent, body weight, setup answers and settings stay; the 7-day and bearer disclosure, then Send.",
+      "variants": "demandingText"
+    },
+    {
+      "id": "relay-send-ready",
+      "flow": "today",
+      "label": "Today — send sessions, link ready",
+      "scenario": "The link to the trainer site as a QR code, with its 7-day expiry, Copy link and Share link.",
+      "variants": "demandingText"
+    },
+    {
+      "id": "relay-send-too-many",
+      "flow": "today",
+      "label": "Today — send sessions, more than 120",
+      "scenario": "A first send with 134 sessions waiting: Send the first 120, and the other 14 go in the next send.",
+      "variants": "demandingText"
+    },
+    {
+      "id": "relay-send-unavailable",
+      "flow": "today",
+      "label": "Today — send sessions, relay unavailable",
+      "scenario": "The link could not be created: the trainer received nothing, and Try again is the only action.",
+      "variants": "localized"
+    },
+    {
+      "id": "relay-send-nothing",
+      "flow": "today",
+      "label": "Today — send sessions, nothing new",
+      "scenario": "Nothing new since the last send: its date, the line that a link was created, and Close.",
       "variants": "localized"
     },
     {

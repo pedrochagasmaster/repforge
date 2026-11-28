@@ -326,6 +326,8 @@ const DIRECTION_D_BEFORE_SESSION = new Set([
   "today/in-progress", "progress/minibar", "history/minibar-rest", "program/minibar-rest-done",
   // Plan 086 slice 3: a trainer's program update over the same Today.
   "today/relay-update", "today/relay-update-new", "today/relay-update-length", "today/relay-update-deload", "today/relay-update-no-deload", "today/relay-update-shorter", "today/relay-update-draft", "today/relay-update-unavailable", "today/relay-update-expired", "today/relay-update-newer",
+  // Plan 086 slice 4: the same lifter, whose program came from a trainer, sending their sessions.
+  "today/relay-send-card", "today/relay-send", "today/relay-send-ready", "today/relay-send-too-many", "today/relay-send-unavailable", "today/relay-send-nothing",
   "workout/why-this-weight", "workout/why-in-session",
   "workout/fatigue", // owner, 2026-11-06: the fatigue banner on the day two lifts did worse than the session before
   "workout/rest-running", "workout/rest-done", "workout/rest-sheet", "workout/rest-sheet-idle",
@@ -492,7 +494,43 @@ function profileFinishState(event,lang){
 /** A Portuguese frame draws what a Portuguese lifter's device holds (see portugueseLifterState). */
 export function appState(key, lang) {
   const state = appStateFor(key, lang);
-  return lang === "pt" ? portugueseLifterState(state) : state;
+  return relaySendFixture(key, lang === "pt" ? portugueseLifterState(state) : state);
+}
+/**
+ * Plan 086 slice 4. The catalog lifter's program came from a trainer, Rafael Lima, and this block's sessions carry
+ * its block id, as every program started from a handoff does. About ten sessions are waiting since the last send. The
+ * "too many" state is a first send with 134 waiting (short older sessions fill the count), and "nothing" has the
+ * newest session already sent, in a link created the day the catalog draws.
+ */
+const RELAY_SEND_STATES = new Set(["today/relay-send-card", "program/relay-send-row", "today/relay-send", "today/relay-send-ready",
+  "today/relay-send-too-many", "today/relay-send-unavailable", "today/relay-send-nothing"]);
+function relaySendFixture(key, state) {
+  if (!RELAY_SEND_STATES.has(key)) return state;
+  const meta = state.programMeta, blockId = "block_catalog-trainer-program";
+  meta.blockId = blockId;
+  meta.trainer = { displayName: "Rafael Lima", registration: "CREF 012345-G/SP" };
+  const first = new Map();
+  for (const row of state.log) {
+    if (String(row.date) < meta.started) continue;
+    row.blockId = blockId;
+    if (!first.has(row.session)) first.set(row.session, row.created);
+  }
+  const completed = [...first.values()].sort((left, right) => Date.parse(left) - Date.parse(right));
+  if (key === "today/relay-send-too-many") {
+    const template = state.log.filter((row) => row.blockId === blockId).slice(0, 2);
+    const start = Date.parse(`${meta.started}T09:00:00.000Z`);
+    for (let index = 0; first.size + index < 134; index++) {
+      // Short morning sessions through the block, each at its own minute, so every one counts once.
+      const at = new Date(start + (index % 20) * 864e5 + Math.floor(index / 20) * 6e4);
+      for (const row of template) state.log.push({ ...structuredClone(row), session: `catalog-send-${index + 1}`, created: at.toISOString(), date: at.toISOString().slice(0, 10) });
+    }
+    return state;
+  }
+  // The newest session already sent: the latest one that leaves ten waiting (two of this lifter's sessions share a time).
+  const waitingAfter = (time) => completed.filter((other) => Date.parse(other) > Date.parse(time)).length;
+  const sent = key === "today/relay-send-nothing" ? completed.at(-1) : completed.findLast((time) => waitingAfter(time) >= 10);
+  if (sent) meta.trainerSend = { blockId, lastSentAt: sent, linkCreatedAt: key === "today/relay-send-nothing" ? CAPTURE_NOW : sent, snoozedAt: null };
+  return state;
 }
 function appStateFor(key, lang) {
   if (key.includes("/past-zero")) return pastZeroState(lang, !key.startsWith("workout/"));
@@ -1401,6 +1439,38 @@ async function relayUpdateTo(page, step) {
     const toast = document.querySelector("#toast");
     return !toast || toast.classList.contains("hidden");
   }, undefined, { timeout: 10000 });
+  await sleep(page, 400);
+}
+
+/** Plan 086 slice 4: the send sheet over Today, against a fake relay with a fixed record id, expiry and key. */
+async function relaySendTo(page, step) {
+  const relay = fakeRelay({ fixedId: "BwcHBwcHBwcHBwcHBwcHBw", fixedExpiresAt: "2026-09-07T12:00:00.000Z" });
+  await page.route("https://relay.taurifer.com/**", relay.handler);
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "share", { configurable: true, value: async () => {} });
+    window.__repforgeLocalRelay = true;
+    crypto.getRandomValues = (array) => { for (let i = 0; i < array.length; i++) array[i] = (i * 37 + 11) & 255; return array; };
+  });
+  if (step === "nothing") {
+    // Nothing is waiting, so there is no card: the sheet opens from the Program row.
+    await openProgram(page);
+    await page.locator("#sendProgramSessions").evaluate((row) => row.scrollIntoView({ block: "center", behavior: "instant" }));
+    await page.click("#sendProgramSessions");
+  } else {
+    await page.locator("#todaySendCard:not(.hidden)").waitFor({ timeout: 20000 });
+    await page.click("#sendCardSend");
+  }
+  const opened = step === "nothing" ? "nothing" : step === "too-many" ? "too-many" : "review";
+  await page.waitForFunction((value) => {
+    const sheet = document.getElementById("relaySendSheet");
+    return sheet?.dataset.relaySend === value && sheet.classList.contains("is-open");
+  }, opened, { timeout: 20000 });
+  if (step === "unavailable") relay.mode = "down";
+  if (step === "ready" || step === "unavailable") {
+    await page.click("#relaySendSend");
+    await page.waitForFunction((value) => document.getElementById("relaySendSheet")?.dataset.relaySend === value, step, { timeout: 20000 });
+  }
+  await page.evaluate(() => { document.activeElement?.blur(); document.querySelector("#relaySendSheet .sheet__body").scrollTop = 0; document.querySelector("#relaySendSheet").scrollTop = 0; });
   await sleep(page, 400);
 }
 
@@ -3866,6 +3936,21 @@ export const APP_SCENARIOS = {
   "program/share-relay-who": (page) => relayShareTo(page, "who"),
   "program/share-relay-ready": (page) => relayShareTo(page, "ready"),
   "program/share-relay-fallback": (page) => relayShareTo(page, "fallback"),
+  "today/relay-send-card": async (page) => { await APP_SCENARIOS["today/ready"](page); await page.locator("#todaySendCard:not(.hidden)").waitFor({ timeout: 20000 });
+    // As in the approved mock: the card just under the page bar, so large text shows it whole.
+    await page.evaluate(() => { document.getElementById("todaySendCard").scrollIntoView({ block: "start", behavior: "instant" }); window.scrollBy({ top: -72, behavior: "instant" }); });
+    await sleep(page, 300);
+  },
+  "program/relay-send-row": async (page) => {
+    await openProgram(page);
+    await page.locator("#sendProgramSessions").evaluate((row) => row.scrollIntoView({ block: "center", behavior: "instant" }));
+    await sleep(page, 300);
+  },
+  "today/relay-send": async (page) => { await APP_SCENARIOS["today/ready"](page); await relaySendTo(page, "sheet"); },
+  "today/relay-send-ready": async (page) => { await APP_SCENARIOS["today/ready"](page); await relaySendTo(page, "ready"); },
+  "today/relay-send-too-many": async (page) => { await APP_SCENARIOS["today/ready"](page); await relaySendTo(page, "too-many"); },
+  "today/relay-send-unavailable": async (page) => { await APP_SCENARIOS["today/ready"](page); await relaySendTo(page, "unavailable"); },
+  "today/relay-send-nothing": async (page) => { await APP_SCENARIOS["today/ready"](page); await relaySendTo(page, "nothing"); },
   "today/relay-update": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "update"); },
   "today/relay-update-new": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "new"); },
   "today/relay-update-length": async (page) => { await APP_SCENARIOS["today/ready"](page); await relayUpdateTo(page, "length"); },
