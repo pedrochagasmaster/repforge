@@ -2320,6 +2320,16 @@
       "baselineLane": "service",
       "disposition": "retained",
       "evidence": "Inexpensive production module/protocol/release/runner proof retained."
+    },
+    {
+      "baselineCommand": "node test/effort-choice.mjs (composed into program-entry-s4)",
+      "baselineLane": "entry",
+      "disposition": "consolidated",
+      "evidence": "Approved onboarding removes the activation effort question. Retired sheet cancellation, focus and answer tests; program-entry-s4 retains default-mode migration and direct activation proofs for build, generate and shared setup.",
+      "owners": [
+        "test/program-entry-s4.mjs",
+        "test/effort-choice.mjs"
+      ]
     }
   ]
 }

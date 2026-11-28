@@ -7,9 +7,11 @@ function entryContinueQuestions(build=false){
   if(build||entryState.step==="cardio_experience")for(const step of [...ENTRY_REQUIRED_QUESTIONS,...ENTRY_OPTIONAL_QUESTIONS])entryApplyShownDefaults(step);
   const advanced=build?{ok:true,state:{...entryState,step:"building"}}:ProgramEntry.advance(entryState);
   if(!advanced.ok){renderOnboarding();return}
+  const previous=entryState;
   entryState=advanced.state;
   if(entryState.step==="split")entryApplyShownDefaults("split");
-  entrySetState(entryState);
+  const next=entryState;entryState=previous;
+  entrySetState(next);
 }
 let fallbackGestureController=null;
 const fallbackFocusTimers=new Set();
@@ -24666,7 +24668,6 @@ function renderOnboarding({pageTransition=null}={}){
   if(!pageTransition)clearEntryMotion();
   const body=$("#onbBody"),title=$("#onbTitle"),step=$("#onbStepLabel"),back=$("#onbBack"),next=$("#onbNext");
   if(!body||!ProgramEntry||!entryState)return;
-  $$("[data-entry-build]").forEach(el=>el.remove());
   collapseSingleCustomShape();
   const focusToken=entryFocusToken();
   const headerFocus=document.activeElement?.closest?.(".onb__bar")?document.activeElement.id:"";
@@ -24785,6 +24786,7 @@ function renderOnboarding({pageTransition=null}={}){
     const anchor=lede||heading;
     if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(validation,anchor.nextSibling);
   }
+  renderEntryQuestionChrome();
   wireEntryDom();
   const otherWays=$("#entryOtherWays");if(otherWays)otherWays.onclick=()=>entrySetState({...entryState,step:"entry"});
   if(isEditor){
@@ -24807,7 +24809,6 @@ function renderOnboarding({pageTransition=null}={}){
   // The "entry" guide explains the five-job chooser, so it shows here rather
   // than on the landing that opens it. Not while a saved draft is asking first.
   syncEntryDialog();
-  renderEntryQuestionChrome();
 }
 /** O3: draw the generated program in reading order, one block every 55ms
  *  (`.motion-build > .motion-build-item`, `--build-i` counting from zero): the
@@ -24948,7 +24949,9 @@ function wireEntryDom(){
       entryFreeformGapErrors.delete(input.dataset.gapKey);
     };
   });
-  $$("[data-entry-pick]").forEach(btn=>btn.onclick=()=>{
+  $$("[data-entry-pick]").forEach(btn=>{
+    const step=entryState.step,advance=entryIsB()&&!entryEditor&&entrySingleQuestion(step);
+    const pick=()=>{
     const key=btn.dataset.entryPick,raw=btn.dataset.entryVal,multi=btn.dataset.entryMulti==="1";
     if(key==="environment"){
       entryPatchAnswers({environment:{kind:raw}});
@@ -25007,7 +25010,9 @@ function wireEntryDom(){
       else current.push(raw);
       entryPatchAnswers({[key]:current});
       return}
-    entryPatchAnswers({[key]:raw})});
+    entryPatchAnswers({[key]:raw})};
+    btn.onclick=()=>{pick();if(advance){entryVisitedQuestions.add(step);entryContinueQuestions()}};
+  });
   const clear=$("[data-entry-action='clear-priorities']");if(clear)clear.onclick=()=>entryPatchAnswers({primaryMuscles:[]});
   const avoidSearch=$("#entryAvoidSearch");
   if(avoidSearch){
@@ -28782,6 +28787,7 @@ function init(){
   $("#createProgram").onclick=()=>startOnboarding("settings");
   $("#onbBack").onclick=()=>entryBack();
   $("#onbNext").onclick=()=>entryAdvance();
+  $("#onbBuild").onclick=()=>entryContinueQuestions(true);
   ["#jumpPct","#minJump","#rirHigh","#hardRir","#restSec","#unit","#lang"].forEach(sel=>$(sel).onchange=commitChangedSettings);
   // Appearance lives in UI prefs, so it never joins a state proposal.
   const themeSel=$("#theme");if(themeSel)themeSel.onchange=()=>setTheme(themeSel.value);
@@ -29291,19 +29297,21 @@ function renderEntryQuestionChrome(){
   const hub=entryHubMode(),body=$("#onbBody"),next=$("#onbNext"),nav=$("#onboarding .onb__nav"),step=entryState.step;
   next?.classList.remove("btn--steel");next?.classList.add("btn--cta");
   $("#onbEyebrow")?.classList.add("hidden");
+  $("#onbBuild").hidden=true;
   if(hub){next?.classList.add("hidden");nav?.classList.add("hidden");return}
   if(!entryIsB())return;
   const steps=ProgramEntry.ROUTE_STEPS.recommend.filter(s=>!["building","result"].includes(s));
   const index=steps.indexOf(step),label=$("#onbStepLabel"),bar=$("#onbSegbar");
   if(index>=0){label.textContent=`${index+1} / ${steps.length}`;label.classList.remove("hidden");bar.innerHTML=`<span class="segbar__seg is-current" style="flex:0 0 ${(index+1)/steps.length*100}%"></span>`;bar.classList.remove("hidden")}
+  const build=$("#onbBuild");
+  build.hidden=!ENTRY_OPTIONAL_QUESTIONS.includes(step);
+  build.textContent=t("entry.build");
   if(ENTRY_OPTIONAL_QUESTIONS.includes(step)){
-    const build=document.createElement("button");build.dataset.entryBuild="true";build.className="btn btn--cta";build.textContent=t("entry.build");build.onclick=()=>entryContinueQuestions(true);nav.prepend(build);
     label.textContent=`${t("entry.optionalShort")} ${ENTRY_OPTIONAL_QUESTIONS.indexOf(step)+1} / ${ENTRY_OPTIONAL_QUESTIONS.length}`;bar.firstElementChild.style.flexBasis=`${(ENTRY_OPTIONAL_QUESTIONS.indexOf(step)+1)/ENTRY_OPTIONAL_QUESTIONS.length*100}%`;next.classList.remove("btn--cta");next.classList.add("btn--steel");
   }else if(index>=0)label.textContent=`${index+1} / 6`;
   if(ENTRY_OPTIONAL_QUESTIONS.includes(step))$("#onbSkip").hidden=true;
   if(entrySingleQuestion(step)&&!entryEditor){
     const answerKey={desired_result:"desiredResult",background:"structuredExperience",days_per_week:"daysPerWeek",session_length:"sessionMinutes",environment:"environment",split:"splitPreference"}[step];
     const seen=entryVisitedQuestions.has(step)||!!(answerKey?entryState.answers[answerKey]:step==="sex"?entryBasics().sex:entryBasics().cardioExperience);if(!seen&&!(ENTRY_OPTIONAL_QUESTIONS.includes(step))){next.classList.add("hidden");$("#onbNextReason").hidden=true}
-    body.querySelectorAll("[data-entry-pick]").forEach(el=>{const handler=el.onclick;el.onclick=event=>{entryVisitedQuestions.add(step);handler(event);entryContinueQuestions()}});
   }
 }

@@ -129,7 +129,7 @@ function landingSnapshot() {
 /** Walk the real chooser far enough to leave an owned setup draft behind. */
 async function leaveRecommendDraft(page) {
   await page.click("#firstRunCreate");
-  await page.waitForSelector('[data-entry-hub="recommend"]', { timeout: 10000 });
+  await page.waitForSelector("#entryOtherWays", { timeout: 10000 });
   await answerRecommend(page, { skipBasics: true, until: "background" });
   await page.waitForFunction((key) => {
     try { return JSON.parse(localStorage.getItem(key) || "{}").state?.route === "recommend"; } catch { return false; }
@@ -481,23 +481,17 @@ try {
         return hook ? hook.entry() : null;
       });
 
-    // 1. Recommend route. Plan 072 S2's hub offers three equal radio choices
-    // ([data-entry-hub="recommend"|"build"|"import"]); a choice only selects
-    // it, and Continue enters the route on its own first step, "intro" -
-    // unlike the retired hub, the goal (desiredResult) is not asked here, so
-    // it is not yet answered.
-    await page.click('[data-entry-hub="recommend"]');
-    await page.click("#onbNext");
+    // Landing enters Generate before any choice is answered.
     await page.waitForSelector("#entryHeading", { timeout: 10000 });
     let entry = await getEntryState();
     assert(entry?.route === "recommend", "Recommend route selected");
-    assert(entry?.step === "intro" && entry?.answers?.desiredResult === undefined,
-      "Recommend reaches its semantic first step intro, with the goal still unanswered");
+    assert(entry?.step === "desired_result" && entry?.answers?.desiredResult === undefined,
+      "Recommend reaches its semantic first step desired_result, with the goal still unanswered");
     let heading = await page.textContent("#entryHeading");
     assert(heading && heading.length > 0, "Recommend displays step title", heading);
 
-    // Return to entry hub
-    await page.click("#onbBack");
+    // Other ways opens the chooser from the first Generate question.
+    await page.click("#entryOtherWays");
     await page.waitForSelector('[data-entry-hub="recommend"]', { timeout: 10000 });
 
     // 2. Browse is retired (Plan 067) and Custom's hub door is gone (Plan 072
@@ -509,7 +503,6 @@ try {
 
     // 3. Build route
     await page.click('[data-entry-hub="build"]');
-    await page.click("#onbNext");
     await page.waitForSelector("#entryProgramName", { timeout: 10000 });
     entry = await getEntryState();
     assert(entry?.route === "build", "Build route selected");
@@ -521,7 +514,6 @@ try {
 
     // 4. Import route
     await page.click('[data-entry-hub="import"]');
-    await page.click("#onbNext");
     await page.waitForSelector("#entryImportPick, #entryFreeformIn", { timeout: 10000 });
     entry = await getEntryState();
     assert(entry?.route === "import", "Import route selected");
@@ -1089,16 +1081,9 @@ try {
 
       await page.click("#firstRunCreate");
       await page.waitForSelector("#onboarding.active");
-      await page.waitForSelector('dialog#guideDialog[open][data-guide="entry"]');
-      const chooserGuide = await page.evaluate(() => {
-        const dialog = document.querySelector("dialog#guideDialog");
-        return {
-          cueOpen: !!dialog?.matches(":modal") && dialog.dataset.guide === "entry",
-          recommendShown: !!document.querySelector('[data-entry-hub="recommend"]')?.getClientRects().length,
-        };
-      });
-      assert(chooserGuide.cueOpen, "entry guidance opens at the chooser");
-      assert(chooserGuide.recommendShown, "entry guidance belongs to the hub's Recommend choice, not the landing");
+      assert(!await page.locator("dialog#guideDialog[open]").count(), "Generate opens without an entry guide");
+      assert((await page.evaluate(() => window.__repforgeEntryState?.()?.step)) === "desired_result",
+        "landing opens the first Generate question");
 
       const uiPrefs = await page.evaluate(() => window.__repforgeUi?.loadUiPrefs?.());
       assert(typeof uiPrefs === "object" && uiPrefs != null, "window.__repforgeUi.loadUiPrefs returns prefs object");

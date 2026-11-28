@@ -1142,24 +1142,10 @@
       "variants": "accessibility"
     },
     {
-      "id": "hub-chosen",
-      "flow": "onboarding-start",
-      "label": "Entry hub — Recommend chosen",
-      "scenario": "The hub with Recommend chosen and Continue enabled.",
-      "variants": "localized"
-    },
-    {
       "id": "hub-existing",
       "flow": "onboarding-start",
       "label": "Entry hub — existing program",
       "scenario": "Opened from Settings while a program is active, so replacement consequences are in view.",
-      "variants": "localized"
-    },
-    {
-      "id": "intro",
-      "flow": "onboarding-recommend",
-      "label": "Recommend — section map",
-      "scenario": "B's section map: Basics, Gym and equipment, Program, with Start with the basics.",
       "variants": "localized"
     },
     {
@@ -3086,13 +3072,6 @@
       "label": "New opening after a ramp and movement change",
       "scenario": "After a machine squat ramp, a free-bar press opens from its own prior. The completed squat warm-up stays recorded.",
       "variants": "demandingText"
-    },
-    {
-      "id": "effort-choice",
-      "flow": "onboarding-start",
-      "label": "Effort choice at activation",
-      "scenario": "At durable activation on a fresh device, choose words or reps left. Words are selected.",
-      "variants": "accessibility"
     },
     {
       "id": "why-standing",

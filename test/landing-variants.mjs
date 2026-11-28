@@ -343,7 +343,7 @@ async function characterize(browser) {
     // Build: opens the hub without writing a program.
     await page.click("#firstRunCreate");
     await page.waitForSelector("#onboarding.active", { timeout: 10000 });
-    await page.waitForSelector('[data-entry-hub="recommend"]', { timeout: 10000 });
+    await page.waitForSelector("#entryOtherWays", { timeout: 10000 });
     const afterBuild = await page.evaluate(() => ({
       gate: !document.querySelector("#firstRun")?.classList.contains("hidden"),
       route: window.__repforgeOnboarding?.entry?.()?.route ?? null,
@@ -1320,7 +1320,7 @@ async function finalPage(browser) {
     await scrollLanding(page, '#firstRun [data-landing-section="data"]');
     await page.click("#firstRunCreateDock");
     await page.waitForSelector("#onboarding.active", { timeout: 10000 });
-    await page.waitForSelector('[data-entry-hub="recommend"]', { timeout: 10000 });
+    await page.waitForSelector("#entryOtherWays", { timeout: 10000 });
     const snap = await storageSnapshot(page);
     assert(!snap.onboarded && snap.programRows === 0 && snap.logRows === 0, "the dock opens the hub like Build, without saving a program", JSON.stringify(snap));
     await context.close();

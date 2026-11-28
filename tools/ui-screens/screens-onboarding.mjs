@@ -78,6 +78,7 @@ async function openHub(page, { existing = false } = {}) {
   }
   await page.evaluate(() => window.openFirstRun());
   await page.click("#firstRunCreate");
+  await page.click("#entryOtherWays");
   await step("hub did not open from first run", () =>
     page.waitForSelector("#onboarding.active .entry__hub", { timeout: 20000 }));
 }
@@ -86,8 +87,7 @@ async function openHub(page, { existing = false } = {}) {
 async function route(page, name, { existing = false } = {}) {
   await openHub(page, { existing });
   await page.click(`[data-entry-hub="${name}"]`);
-  await next(page);
-  if (name === "recommend") await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "intro", undefined, { timeout: 20000 });
+  if (name === "recommend") await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "desired_result", undefined, { timeout: 20000 });
 }
 
 async function routeWithFixedDraftId(page, draftId) {
@@ -106,8 +106,7 @@ async function routeWithFixedDraftId(page, draftId) {
   }, draftId);
   await openHub(page);
   await page.click('[data-entry-hub="recommend"]');
-  await next(page);
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "intro", undefined, { timeout: 20000 });
+  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "desired_result", undefined, { timeout: 20000 });
   const actual = await page.evaluate(() => window.__repforgeEntryState?.()?.draftId || null);
   if (actual !== draftId) throw new Error(`recommend route did not retain its fixed draft identity (${actual || "missing"})`);
 }
@@ -123,7 +122,7 @@ async function recommendToReviewWithFixedDraftId(page, draftId, answers = {}) {
 /** B's Recommend screens, answered as a lifter would, stopping on `until`. */
 async function recommendStep(page, until, answers = {}) {
   await route(page, "recommend");
-  if (until === "intro") return;
+  if (until === "desired_result") return;
   await answerRecommend(page, { skipBasics: true, days: 3, environment: "commercial_gym", ...answers, until });
 }
 
@@ -1050,13 +1049,9 @@ export const ONBOARDING_SCENARIOS = {
   "onboarding-start/hub": (page) => openHub(page),
   "onboarding-start/hub-existing": (page) => openHub(page, { existing: true }),
   "onboarding-start/hub-guide": async (page) => { await openHub(page); await replayGuide(page, "entry"); },
-  "onboarding-start/hub-chosen": async (page) => {
-    await openHub(page);
-    await page.click('[data-entry-hub="recommend"]');
-  },
 
   // Onboarding B (Plan 072): one question per screen.
-  "onboarding-recommend/intro": (page) => recommendStep(page, "intro"),
+
   "onboarding-recommend/sex": (page) => recommendStep(page, "sex"),
   "onboarding-recommend/birth-date": (page) => recommendStep(page, "birth_date"),
   "onboarding-recommend/birth-date-typed": async (page) => {
@@ -1431,12 +1426,6 @@ export const ONBOARDING_SCENARIOS = {
     await editorAnnouncementSettled(page);
   },
 
-  "onboarding-start/effort-choice": async (page) => {
-    await buildTo(page, "editor-ready");
-    await page.evaluate(() => window.__repforgeUi.setPref("effortChosen", false));
-    await page.click("#entryEditorActivate");
-    await page.waitForSelector("#effortChoiceSheet.is-open");
-  },
   "onboarding-shared/gate": (page) => sharedTo(page, "gate"),
   "onboarding-shared/invalid": sharedInvalidTo,
   "onboarding-shared/preview": (page) => sharedTo(page, "preview"),

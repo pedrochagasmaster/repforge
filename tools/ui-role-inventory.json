@@ -1138,16 +1138,6 @@
       "content": "flat",
       "scenario": "The lifter retries while the catalog remains unavailable; the dialog reports the failed retry and keeps the retry action available."
     },
-    "onboarding-start/hub-chosen": {
-      "owner": "plan-072",
-      "content": "flat",
-      "scenario": "The hub with Recommend chosen and Continue enabled."
-    },
-    "onboarding-recommend/intro": {
-      "owner": "plan-072",
-      "content": "flat",
-      "scenario": "B's section map: Basics, Gym and equipment, Program, with Start with the basics."
-    },
     "onboarding-recommend/sex": {
       "owner": "plan-072",
       "content": "flat",
@@ -1417,11 +1407,6 @@
       "owner": "plan-079",
       "content": "flat",
       "scenario": "Without bodyweight the opening uses the equipment floor and offers the existing Session bodyweight field."
-    },
-    "onboarding-start/effort-choice": {
-      "owner": "plan-078/pr2",
-      "content": "flat",
-      "scenario": "The once-per-device effort choice at program activation, with words selected."
     },
     "onboarding-start/first-run-proof-test": {
       "owner": "plan-083/pr1",
@@ -4714,7 +4699,6 @@
         "onboarding-recommend/equipment-adjusted",
         "onboarding-recommend/height",
         "onboarding-recommend/height-ftin",
-        "onboarding-recommend/intro",
         "onboarding-recommend/muscle-priorities",
         "onboarding-recommend/exercise-preferences",
         "onboarding-recommend/exercise-preferences-chosen",
@@ -4791,7 +4775,6 @@
         "onboarding-recommend/equipment-adjusted",
         "onboarding-recommend/height",
         "onboarding-recommend/height-ftin",
-        "onboarding-recommend/intro",
         "onboarding-recommend/muscle-priorities",
         "onboarding-recommend/exercise-preferences",
         "onboarding-recommend/exercise-preferences-chosen",
@@ -4812,7 +4795,6 @@
         "onboarding-recovery/rules-drift",
         "onboarding-shared/preview",
         "onboarding-start/hub",
-        "onboarding-start/hub-chosen",
         "onboarding-start/hub-existing",
         "onboarding-recommend/building",
         "onboarding-recommend/building-pending",
@@ -4863,7 +4845,6 @@
         "onboarding-recommend/equipment-adjusted",
         "onboarding-recommend/height",
         "onboarding-recommend/height-ftin",
-        "onboarding-recommend/intro",
         "onboarding-recommend/muscle-priorities",
         "onboarding-recommend/exercise-preferences",
         "onboarding-recommend/exercise-preferences-chosen",
@@ -4874,7 +4855,6 @@
         "onboarding-recommend/weight-lb",
         "onboarding-recovery/rules-drift",
         "onboarding-start/hub",
-        "onboarding-start/hub-chosen",
         "onboarding-start/hub-existing",
         "onboarding-recommend/muscle-priorities-skip",
         "onboarding-recommend/deload-start"
@@ -8912,7 +8892,6 @@
         "onboarding-recommend/sex",
         "onboarding-recovery/rules-drift",
         "onboarding-start/hub",
-        "onboarding-start/hub-chosen",
         "onboarding-start/hub-existing",
         "progress/schedule-diagnosis",
         "onboarding-recommend/result-block-sheet",
@@ -8921,8 +8900,7 @@
         "program/editor-suggest-loads",
         "program/editor-issue-field",
         "onboarding-recommend/deload",
-        "onboarding-recommend/deload-start",
-        "onboarding-start/effort-choice"
+        "onboarding-recommend/deload-start"
       ]
     },
     {
@@ -8955,7 +8933,6 @@
         "onboarding-recommend/sex",
         "onboarding-recovery/rules-drift",
         "onboarding-start/hub",
-        "onboarding-start/hub-chosen",
         "onboarding-start/hub-existing",
         "progress/schedule-diagnosis",
         "onboarding-recommend/result-block-sheet",
@@ -8964,8 +8941,7 @@
         "program/editor-suggest-loads",
         "program/editor-issue-field",
         "onboarding-recommend/deload",
-        "onboarding-recommend/deload-start",
-        "onboarding-start/effort-choice"
+        "onboarding-recommend/deload-start"
       ]
     },
     {
@@ -10013,7 +9989,6 @@
         "workout/why-standing",
         "workout/skip-reason",
         "workout/discomfort-mark",
-        "onboarding-start/effort-choice",
         "workout/pain-swap",
         "session/summary-share-edit",
         "session/summary-share-line",
@@ -14103,9 +14078,7 @@
       ],
       "rationale": "One device-only question before the first activation writes its program.",
       "owner": "plan-078/pr2",
-      "catalogStates": [
-        "onboarding-start/effort-choice"
-      ]
+      "catalogStates": []
     },
     {
       "id": "effort-choice-continue",
@@ -14123,9 +14096,7 @@
       ],
       "rationale": "Commits the selected effort stage with program activation.",
       "owner": "plan-078/pr2",
-      "catalogStates": [
-        "onboarding-start/effort-choice"
-      ],
+      "catalogStates": [],
       "neverDisabledReason": "The question remains answerable or dismissible until its choice is submitted."
     },
     {
@@ -14146,9 +14117,7 @@
       ],
       "rationale": "Returns to the unchanged candidate without acknowledging a choice.",
       "owner": "plan-078/pr2",
-      "catalogStates": [
-        "onboarding-start/effort-choice"
-      ],
+      "catalogStates": [],
       "neverDisabledReason": "The question remains answerable or dismissible until its choice is submitted."
     },
     {
@@ -14164,9 +14133,7 @@
       ],
       "rationale": "Dims the program activation behind the effort choice.",
       "owner": "plan-078/pr2",
-      "catalogStates": [
-        "onboarding-start/effort-choice"
-      ]
+      "catalogStates": []
     },
     {
       "id": "weekly-adaptation-cause",

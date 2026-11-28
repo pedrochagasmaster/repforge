@@ -579,12 +579,15 @@ try {
     resultFingerprint: oldVerifier.resultFingerprint, answersFingerprint: oldVerifier.answersFingerprint,
     draftMatchesOperation: oldVerifier.draftMatchesOperation, responseResultFingerprint: oldVerifier.responseResultFingerprint,
   }));
-  await page.click("#onbBack");
-  await page.waitForFunction(() => window.__repforgeEntryState()?.step === "abilities", undefined, { timeout: 5000 });
+  while ((await entry(page)).step !== "abilities") {
+    const previous = (await entry(page)).step;
+    await page.click("#onbBack");
+    await page.waitForFunction(step => window.__repforgeEntryState()?.step !== step, previous);
+  }
   await page.waitForFunction((workerId) => window.__repforgeOfferWorkerHarness?.terminated.includes(workerId),
     oldVerifier.workerId, { timeout: 5000 });
   await page.locator('[data-entry-pick="competencyAnswer"][data-entry-val="benchPress10|yes"]').click();
-  await page.click("#onbNext");
+  await page.click("#onbBuild");
   await page.waitForFunction(() => window.__repforgeEntryState()?.step === "result", undefined, { timeout: 20000 });
   const pendingOfferResult = await entry(page);
   assert.equal(pendingOfferResult.answers.competencyAnswers.benchPress10, true,
@@ -605,9 +608,12 @@ try {
   assert.equal(await page.locator("#entryReview [data-review-confirm-offer]").count(), 0,
     "a stale verifier reply cannot attach its old offer to the current result");
   await page.evaluate(() => { window.__repforgeOfferWorkerHarness.hold = false; window.__repforgeOfferWorkerHarness.releaseHeld(); });
-  await page.click("#onbBack");
-  await page.waitForFunction(() => window.__repforgeEntryState()?.step === "abilities", undefined, { timeout: 5000 });
-  await page.click("#onbNext");
+  while ((await entry(page)).step !== "abilities") {
+    const previous = (await entry(page)).step;
+    await page.click("#onbBack");
+    await page.waitForFunction(step => window.__repforgeEntryState()?.step !== step, previous);
+  }
+  await page.click("#onbBuild");
   await page.waitForFunction(() => window.__repforgeEntryState()?.step === "result", undefined, { timeout: 20000 });
   await page.locator("#entryReview [data-review-slot]").first().waitFor({ state: "visible", timeout: 15000 });
 

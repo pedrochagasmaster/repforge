@@ -66,16 +66,13 @@ was inserted or removed. Flow order lives in the manifest and is reflected below
 | [One-time landing — close](screens/onboarding-start/first-run-close__phone-390-light-en.png) | 3 | Scrolled to the closing orange band with the Build pill and the Track link; the persistent Build control has stepped aside. |
 | [Entry hub](screens/onboarding-start/hub__phone-390-light-en.png) | 7 | B's hub: Recommend, Build and Import as choice cards, the setup-link note, Continue held until a choice. |
 | [Entry hub — guide](screens/onboarding-start/hub-guide__phone-390-light-en.png) | 7 | The entry guide over the hub: the guide dialog, centred over the dimmed hub. |
-| [Entry hub — Recommend chosen](screens/onboarding-start/hub-chosen__phone-390-light-en.png) | 3 | The hub with Recommend chosen and Continue enabled. |
 | [Entry hub — existing program](screens/onboarding-start/hub-existing__phone-390-light-en.png) | 3 | Opened from Settings while a program is active, so replacement consequences are in view. |
-| [Effort choice at activation](screens/onboarding-start/effort-choice__phone-390-light-en.png) | 7 | At durable activation on a fresh device, choose words or reps left. Words are selected. |
 | [One-time landing — test-set comparisons](screens/onboarding-start/first-run-check__phone-390-light-en.png) | 3 | Scrolled to the surface band: computed guess/result comparisons, safety ceilings, correction limits and excluded barbell movements. |
 
 ### Onboarding — Recommend one for me
 
 | Screen | Frames | What it shows |
 | --- | --- | --- |
-| [Recommend — section map](screens/onboarding-recommend/intro__phone-390-light-en.png) | 3 | B's section map: Basics, Gym and equipment, Program, with Start with the basics. |
 | [Recommend Basics 1 — sex](screens/onboarding-recommend/sex__phone-390-light-en.png) | 3 | Female, Male and Prefer not to say; the local-only note; Continue held until a choice; Skip. |
 | [Recommend Basics 2 — birth date](screens/onboarding-recommend/birth-date__phone-390-light-en.png) | 3 | Day, month and year wheels at their starting date; the local-only note; Skip. |
 | [Recommend Basics 2 — type a birth-date value](screens/onboarding-recommend/birth-date-typed__phone-390-light-en.png) | 3 | The year value opened for direct entry over the birth-date wheels. |
