@@ -204,6 +204,9 @@ async function useLink(page, link) {
   return shown;
 }
 
+/** The calendar week and the block's planned length, from the app's lifecycle. */
+const window7 = (page) => page.evaluate(() => { const life = window.__repforgeMesocycleWeek(); return { elapsed: life.elapsedWeek, total: life.total, complete: life.isComplete }; });
+
 /** Opens a relay link in the client's tab and answers Keep my current program; returns the sheet as it was shown. */
 async function keepLink(page, link) {
   await page.evaluate((hash) => { location.hash = hash; }, new URL(link).hash);
@@ -522,11 +525,22 @@ async function main() {
     const longer = await keepLink(weeks.page, await noteOf(withCycles(blockBefore.definition, 8, [8])));
     check(longer.note === `${STAYS} You stay in week 4. Your block is now 8 weeks. Deload is now in week 8.`,
       "a longer update says the client stays in week 4 and gives the new length and deload week", longer.note);
-    const passed = await keepLink(weeks.page, await noteOf(withCycles(blockBefore.definition, 6, [2])));
-    check(passed.note === `${STAYS} You stay in week 4 of 6. The update starts with your next session. There is no deload week left in this block.`,
-      "a deload the update puts before the current week does not happen: no deload week is left", passed.note);
+    // The deload lines compare the weeks from the current one on. A change in a week already passed says nothing;
+    // with no slot change either, the sheet has no count line.
+    const earlier = await keepLink(weeks.page, await noteOf(withCycles(blockBefore.definition, 6, [2, 6])));
+    check(earlier.note === `${STAYS} You stay in week 4 of 6. The update starts with your next session.` && earlier.title === "Program update" &&
+      earlier.lead === "" && earlier.rows.length === 0, "a deload added in a week already passed, with week 6 kept, has no deload line and no count line", earlier);
     const scheduleKept = await durable(weeks.page);
     check(scheduleKept.definition === blockBefore.definition, "Keep left the block as it was");
+    const passed = await useLink(weeks.page, await noteOf(withCycles(blockBefore.definition, 6, [2])));
+    check(passed.note === `${STAYS} You stay in week 4 of 6. The update starts with your next session. There is no deload week left in this block.`,
+      "an update whose only deload is before the current week leaves no deload week", passed.note);
+    const droppedDeload = await useLink(weeks.page, await noteOf(withCycles(blockBefore.definition, 6, [])));
+    check(droppedDeload.note === `${STAYS} You stay in week 4 of 6. The update starts with your next session.`,
+      "dropping a deload that was already passed has no deload line", droppedDeload.note);
+    const intended = await keepLink(weeks.page, await noteOf(withCycles(blockBefore.definition, 6, [2])));
+    check(intended.note === `${STAYS} You stay in week 4 of 6. The update starts with your next session. There is no deload week left in this block.`,
+      "a deload the update adds in a week already passed does not happen, and the sheet says none is left", intended.note);
     const movedSheet = await useLink(weeks.page, await noteOf(withCycles(blockBefore.definition, 6, [5])));
     check(movedSheet.note === `${STAYS} You stay in week 4 of 6. The update starts with your next session. Deload is now in week 5.`,
       "an update that moves the deload says where it is now", movedSheet.note);
@@ -536,6 +550,21 @@ async function main() {
       movedSchedule === JSON.stringify([{ week: 4, deload: false, review: false }, { week: 5, deload: true, review: false },
         { week: 6, deload: false, review: true }, { week: 6, deload: false, review: true }]),
     "the deload follows the update from the current week on: week 5 is the deload week, week 6 is not, and the review stays in week 6", movedSchedule);
+
+    // A block past its planned length: the client is in calendar week 7 of a six-week block that is not marked
+    // complete. Any update to it, shorter, equal or longer, starts a new block at week 1 and says so.
+    const NEW_BLOCK = `${STAYS} This program starts a new block at week 1.`;
+    const overrun = await window7(weeks.page);
+    const overShort = await keepLink(weeks.page, await noteOf(withCycles(movedBlock.definition, 3, [])));
+    const overEqual = await keepLink(weeks.page, await noteOf(withCycles(movedBlock.definition, 6, [6])));
+    const overLong = await useLink(weeks.page, await noteOf(withCycles(movedBlock.definition, 8, [8])));
+    check(overrun.elapsed === 7 && overrun.total === 6 && [overShort, overEqual, overLong].every((shown) => shown.note === NEW_BLOCK && shown.title === "Program update"),
+      "past the block's length, a shorter, an equal and a longer update each say they start a new block at week 1",
+      { overrun, notes: [overShort.note, overEqual.note, overLong.note] });
+    const overAfter = await durable(weeks.page), overPlace = await place(weeks.page);
+    check(overPlace.week === 1 && overPlace.total === 8 && overAfter.blockId !== movedBlock.blockId &&
+      overAfter.archive.length === movedBlock.archive.length + 1 && overAfter.log === movedBlock.log,
+    "and Use the update does: week 1 of a new eight-week block, the previous one archived, history kept", { week: overPlace.week, total: overPlace.total });
     await weeksContext.close();
 
     // ---- Days per week changed part-way through a week ----------------------------------------------------------
@@ -632,6 +661,49 @@ async function main() {
     const unchanged = await durable(failing.page);
     check(unchanged.name === "Upper/Lower block", "none of the failures changed the program");
     await failing.context.close();
+
+    // ---- An archive but no active program: the setup link's never-apply rule still holds (ADR 0026) -----------
+    // The device archived a program and is not onboarded (the state the setup-link suite uses for the same rule).
+    const archived = await fresh(browser, relay);
+    errors.push(archived.errors);
+    await activate(archived.page, { name: "First block" });
+    await activate(archived.page, { name: "Second block" });
+    await archived.page.evaluate(async () => {
+      const state = JSON.parse(localStorage.getItem("repforge_v1"));
+      state.programMeta.onboarded = false;
+      localStorage.setItem("repforge_v1", JSON.stringify(state));
+      const db = await new Promise((resolve, reject) => {
+        const open = indexedDB.open("repforge", 1);
+        open.onupgradeneeded = () => open.result.createObjectStore("kv");
+        open.onsuccess = () => resolve(open.result);
+        open.onerror = () => reject(open.error);
+      });
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction("kv", "readwrite");
+        tx.objectStore("kv").put(state, "repforge_v1");
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      db.close();
+    });
+    await archived.page.reload({ waitUntil: "domcontentloaded" });
+    await waitForAppBoot(archived.page, { base: BASE });
+    const archivedBefore = await archived.page.evaluate(() => localStorage.getItem("repforge_v1"));
+    const held = JSON.parse(archivedBefore);
+    const archivedReads = relay.requests.length;
+    const stillValid = await shareFrom(browser, relay, JSON.parse(before.definition), "Upper/Lower block");
+    errors.push(stillValid.errors);
+    const readsAfterShare = relay.requests.length;
+    await archived.page.evaluate((hash) => { location.hash = hash; }, new URL(stillValid.link).hash);
+    await archived.page.waitForFunction(() => /initial setup/i.test(document.querySelector("#toast")?.textContent || ""), undefined, { timeout: 10000 });
+    await archived.page.evaluate(() => window.__repforgeStorage.flush());
+    const archivedSheet = await sheet(archived.page);
+    check(held.programMeta.onboarded === false && held.programHistory.length > 0 && readsAfterShare > archivedReads &&
+      relay.requests.length === readsAfterShare && !archivedSheet.open && archivedSheet.hash === "" && await cookieOf(archived.context) === null &&
+      await archived.page.evaluate(() => localStorage.getItem("repforge_v1")) === archivedBefore,
+    "a device with an archive but no active program is told the link only works at initial setup: no relay read, no sheet, no cookie, nothing written",
+    { onboarded: held.programMeta.onboarded, archive: held.programHistory.length, open: archivedSheet.open, hash: archivedSheet.hash });
+    await archived.context.close();
 
     check(errors.flat().length === 0, "no page errors", errors.flat());
   } catch (error) {

@@ -62,8 +62,15 @@ Generated from `strings.mjs` by `strings-table.mjs`; edit the source, not this f
 | `relay.update.tag.added` | approved | Added | Incluído |
 | `relay.update.tag.removed` | approved | Removed | Removido |
 | `relay.update.see_all` | approved | See the whole program | Ver o treino inteiro |
-| `relay.update.history` | approved | Your history and past programs stay. The update starts with your next session. | Seu histórico e os treinos anteriores continuam. A atualização vale a partir da próxima sessão. |
-| `relay.update.history_draft` | approved | Your workout in progress stays as it is. The update starts with your next session, and your history stays. | Sua sessão em andamento continua como está. A atualização vale a partir da próxima sessão, e seu histórico continua. |
+| `relay.update.history` | approved 2026-11-28 | Your history and past programs stay. | Seu histórico e os treinos anteriores continuam. |
+| `relay.update.history_draft` | **shipped, needs approval** | Your workout in progress stays as it is, and your history stays. | Sua sessão em andamento continua como está, e seu histórico continua. |
+| `relay.update.week.same` | approved 2026-11-28 | You stay in week {n} of {total}. The update starts with your next session. | Você continua na semana {n} de {total}. A atualização vale a partir da próxima sessão. |
+| `relay.update.week.length` | approved 2026-11-28 | You stay in week {n}. Your block is now {total} weeks. | Você continua na semana {n}. Seu bloco agora tem {total} semanas. |
+| `relay.update.week.deload` | approved 2026-11-28 | Deload is now in week {weeks}. | O deload agora é na semana {weeks}. |
+| `relay.update.week.deload_many` | **shipped, needs approval** | Deload is now in weeks {weeks}. | O deload agora é nas semanas {weeks}. |
+| `relay.update.week.no_deload` | approved 2026-11-28 | There is no deload week left in this block. | Não há mais semana de deload neste bloco. |
+| `relay.update.week.restart` | approved 2026-11-28 | This update has {total} weeks and you are in week {n}, so it starts a new block at week 1. | Esta atualização tem {total} semanas e você está na semana {n}, então ela começa um bloco novo na semana 1. |
+| `relay.update.week.new` | approved 2026-11-28 | This program starts a new block at week 1. | Este treino começa um bloco novo na semana 1. |
 | `relay.update.use` | approved | Use the update | Usar a atualização |
 | `relay.update.keep` | approved | Keep my current program | Manter meu treino atual |
 

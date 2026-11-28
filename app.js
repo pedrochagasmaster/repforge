@@ -29405,19 +29405,25 @@ function relayUpdateRowHtml({day,name,tag="",was="",now=""}){
     (now?`<p class="relay-update__now">${esc(now)}</p>`:"")+`</div>`}
 /* What Use the update does to the client's block (owner rules, 2026-11-28). A related update keeps the client's
    place: week, deload and review stay unless the update itself changes them. One that ends before the client's
-   current week, or one for a finished block, starts a new block at week 1; so does a new program. */
+   current week, or one for a finished block, starts a new block at week 1; so does a new program. A block already
+   past its planned length is over in all but name, so an update to it starts a new block too: the sheet would
+   otherwise name a week the client is not in. */
 function relayUpdatePlan(update){
   const meta=state.programMeta||{},life=mesocycleLifecycle(meta);
   const week=Number.isInteger(life.current)&&life.current>0?life.current:1;
   const before=meta.programDefinition||{},after=update.proposal.successor.programDefinition;
   // The block's length changes only when the update's does: the same number of weeks keeps the client's block length.
   const lengthChanged=after.cycles!==before.cycles,total=lengthChanged?after.cycles:life.total;
-  if(!update.diff.related||life.isComplete)return{mode:"new",week,total,nextCycle:1};
+  if(!update.diff.related||life.isComplete||life.overrunWeeks>0)return{mode:"new",week,total,nextCycle:1};
   if(total<week)return{mode:"restart",week,total,nextCycle:1};
   const deloads=list=>(Array.isArray(list)?list:[]).filter(Number.isInteger).sort((a,b)=>a-b);
+  // Deload weeks follow the update from the current week on. The sheet names them when the weeks ahead differ, and
+  // says none is left when the update has none ahead and either the block had one ahead or the update adds one in a
+  // week already passed, which will not happen. A change that touches only passed weeks says nothing.
   const was=deloads(before.deloadCycles),now=deloads(after.deloadCycles);
-  const ahead=now.filter(n=>n>=week);
-  const deload=JSON.stringify(was)===JSON.stringify(now)?null:ahead.length?{kind:"moved",weeks:ahead}:{kind:"none"};
+  const wasAhead=was.filter(n=>n>=week),ahead=now.filter(n=>n>=week);
+  const deload=ahead.length?(JSON.stringify(wasAhead)===JSON.stringify(ahead)?null:{kind:"moved",weeks:ahead})
+    :wasAhead.length||now.some(n=>!was.includes(n))?{kind:"none"}:null;
   return{mode:"in-place",week,total,lengthChanged,deload,nextCycle:week}}
 function relayUpdateWeekLine(plan){
   if(plan.mode==="new")return t("relay.update.week.new");
@@ -29476,7 +29482,8 @@ function renderRelayUpdate(){
   const lead=$("#relayUpdateLead");
   if(lead){
     const n=ready?update.diff.changes.length:0;
-    lead.textContent=related?t(n===1?"relay.update.count.one":"relay.update.count.other",{n:fmt(n)}):error?t(`relay.open.${update.kind}.title`):"";
+    // An update that changes only the block (its length or deload), or the same program sent again, has no count line.
+    lead.textContent=related?(n?t(n===1?"relay.update.count.one":"relay.update.count.other",{n:fmt(n)}):""):error?t(`relay.open.${update.kind}.title`):"";
     show(lead,!!lead.textContent)}
   const errorText=$("#relayUpdateError"),hint=$("#relayUpdateHint");
   if(errorText)errorText.textContent=error?t(`relay.open.${update.kind}.sub`):"";
