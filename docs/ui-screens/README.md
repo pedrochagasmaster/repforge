@@ -64,7 +64,7 @@ was inserted or removed. Flow order lives in the manifest and is reflected below
 | [One-time landing — your data](screens/onboarding-start/first-run-data__phone-390-light-en.png) | 3 | Scrolled to the ink band: the history stays on the phone, in three rows. |
 | [One-time landing — questions](screens/onboarding-start/first-run-faq-open__phone-390-light-en.png) | 3 | Scrolled to seven questions with the original third question, RIR, open and the two test-set questions closed below it. |
 | [One-time landing — close](screens/onboarding-start/first-run-close__phone-390-light-en.png) | 3 | Scrolled to the closing orange band with the Build pill and the Track link; the persistent Build control has stepped aside. |
-| [Entry hub](screens/onboarding-start/hub__phone-390-light-en.png) | 7 | B's hub: Recommend, Build and Import as choice cards, the setup-link note, Continue held until a choice. |
+| [Entry hub](screens/onboarding-start/hub__phone-390-light-en.png) | 7 | Other ways to start: Generate, Build and Import as cards that open their route on the tap, and the setup-link note. |
 | [Entry hub — guide](screens/onboarding-start/hub-guide__phone-390-light-en.png) | 7 | The entry guide over the hub: the guide dialog, centred over the dimmed hub. |
 | [Entry hub — existing program](screens/onboarding-start/hub-existing__phone-390-light-en.png) | 3 | Opened from Settings while a program is active, so replacement consequences are in view. |
 | [One-time landing — test-set comparisons](screens/onboarding-start/first-run-check__phone-390-light-en.png) | 3 | Scrolled to the surface band: computed guess/result comparisons, safety ceilings, correction limits and excluded barbell movements. |
@@ -73,31 +73,31 @@ was inserted or removed. Flow order lives in the manifest and is reflected below
 
 | Screen | Frames | What it shows |
 | --- | --- | --- |
-| [Recommend Basics 1 — sex](screens/onboarding-recommend/sex__phone-390-light-en.png) | 3 | Female, Male and Prefer not to say; the local-only note; Continue held until a choice; Skip. |
-| [Recommend Basics 2 — birth date](screens/onboarding-recommend/birth-date__phone-390-light-en.png) | 3 | Day, month and year wheels at their starting date; the local-only note; Skip. |
-| [Recommend Basics 2 — type a birth-date value](screens/onboarding-recommend/birth-date-typed__phone-390-light-en.png) | 3 | The year value opened for direct entry over the birth-date wheels. |
-| [Recommend Basics 2 — invalid typed year](screens/onboarding-recommend/birth-date-typed-invalid__phone-390-light-en.png) | 3 | The year field remains open with its validation message after an unsupported value. |
-| [Recommend Basics 3 — height](screens/onboarding-recommend/height__phone-390-light-en.png) | 3 | The centimeters/feet-and-inches toggle over the centimeter wheel; the local-only note; Skip. |
-| [Recommend Basics 3 — height in feet and inches](screens/onboarding-recommend/height-ftin__phone-390-light-en.png) | 3 | The same screen with feet and inches chosen: two wheels. |
-| [Recommend Basics 4 — weight](screens/onboarding-recommend/weight__phone-390-light-en.png) | 3 | The kilograms/pounds toggle over the ruler and its value; the note that weight sets bodyweight loads; Skip. |
-| [Recommend Basics 4 — weight in pounds](screens/onboarding-recommend/weight-lb__phone-390-light-en.png) | 3 | The same screen with pounds chosen. |
-| [Recommend Basics 5 — lifting experience](screens/onboarding-recommend/background__phone-390-light-en.png) | 3 | None, Beginner, Intermediate and Advanced with the engine's bands; required, no Skip. |
-| [Recommend Basics 6 — cardio experience](screens/onboarding-recommend/cardio-experience__phone-390-light-en.png) | 3 | Four cardio choices; the local-only note; Skip. |
-| [Recommend Gym 1 — where you train](screens/onboarding-recommend/environment__phone-390-light-en.png) | 3 | The six gym presets with Home chosen. |
-| [Recommend Gym 2 — equipment](screens/onboarding-recommend/equipment__phone-390-light-en.png) | 8 | Home's thirteen equipment groups with the preset's ticked and the reset link disabled. |
-| [Recommend Gym 2 — equipment adjusted](screens/onboarding-recommend/equipment-adjusted__phone-390-light-en.png) | 3 | Home with the bench ticked and the bands unticked, and the reset link enabled. |
-| [Recommend Program 1 — goal](screens/onboarding-recommend/desired-result__phone-390-light-en.png) | 3 | Muscle growth, Strength and Both. |
-| [Recommend Program 2 — days per week](screens/onboarding-recommend/days-per-week__phone-390-light-en.png) | 8 | Two to six days with four chosen. |
-| [Recommend Program 2 — weekly structure](screens/onboarding-recommend/split__phone-390-light-en.png) | 8 | Three days: the three authored weekly structures, the recommended one preselected and marked. |
-| [Recommend Program 3 — session length](screens/onboarding-recommend/session-length__phone-390-light-en.png) | 8 | Up to 20 to up to 150 minutes, with 60 shown as the default. |
-| [Recommend Program 4 — muscle priorities](screens/onboarding-recommend/muscle-priorities__phone-390-light-en.png) | 8 | Twenty-two muscles, each Skip, Less, Normal or More; glutes set to More and calves to Less; Skip. |
-| [Recommend Program 4 — all twenty-two priorities](screens/onboarding-recommend/muscle-priorities-limit__phone-390-light-en.png) | 3 | All twenty-two muscles prioritized and accepted, with every More radio selected. |
-| [Recommend Program 4 — a muscle skipped](screens/onboarding-recommend/muscle-priorities-skip__phone-390-light-en.png) | 8 | Calves set to Skip, the fourth choice, which gives the muscle no direct work. |
-| [Recommend Program 2 — exercise preferences](screens/onboarding-recommend/exercise-preferences__phone-390-light-en.png) | 3 | Optional exercise preferences: the two questions with their searches, nothing chosen. |
-| [Recommend Program 2 — exercise preferences chosen](screens/onboarding-recommend/exercise-preferences-chosen__phone-390-light-en.png) | 3 | One exercise left out and one kept in, each a removable chip over its search. |
-| [Recommend Program 5 — deload](screens/onboarding-recommend/deload__phone-390-light-en.png) | 3 | The deload card switched on, marked Recommended, with When set to the preselected At the end. |
-| [Recommend Program 5 — deload at the start](screens/onboarding-recommend/deload-start__phone-390-light-en.png) | 3 | The deload on, with At the start chosen over the preselected At the end. |
-| [Recommend Program 6 — movement abilities](screens/onboarding-recommend/abilities__phone-390-light-en.png) | 3 | Seven yes, no or not sure questions in B's wording, with Skip pinned under Continue. |
+| [Generate 1 of 6 — goal](screens/onboarding-recommend/desired-result__phone-390-light-en.png) | 3 | Muscle growth, Strength and Both, each moving on when tapped, and Other ways to start below. |
+| [Generate 2 of 6 — lifting experience](screens/onboarding-recommend/background__phone-390-light-en.png) | 3 | None, Beginner, Intermediate and Advanced with the engine's bands; a tap answers and moves on. |
+| [Generate 3 of 6 — days per week](screens/onboarding-recommend/days-per-week__phone-390-light-en.png) | 8 | Two to six days with four chosen. |
+| [Generate 4 of 6 — session length](screens/onboarding-recommend/session-length__phone-390-light-en.png) | 8 | Up to 20 to up to 150 minutes, with 60 shown as the default. |
+| [Generate 5 of 6 — where you train](screens/onboarding-recommend/environment__phone-390-light-en.png) | 3 | The six gym presets with Home chosen. |
+| [Generate 6 of 6 — equipment](screens/onboarding-recommend/equipment__phone-390-light-en.png) | 8 | Home's thirteen equipment groups with the preset's ticked and the reset link disabled. |
+| [Generate 6 of 6 — equipment adjusted](screens/onboarding-recommend/equipment-adjusted__phone-390-light-en.png) | 3 | Home with the bench ticked and the bands unticked, and the reset link enabled. |
+| [Generate optional 1 — weekly structure](screens/onboarding-recommend/split__phone-390-light-en.png) | 8 | Three days: the note that everything from here is optional, the three authored weekly structures with the recommended one preselected and marked, and Build my program over Continue. |
+| [Generate optional 2 — muscle priorities](screens/onboarding-recommend/muscle-priorities__phone-390-light-en.png) | 8 | Twenty-two muscles, each Skip, Less, Normal or More; glutes set to More and calves to Less; Build my program over Continue. |
+| [Generate optional 2 — all twenty-two priorities](screens/onboarding-recommend/muscle-priorities-limit__phone-390-light-en.png) | 3 | All twenty-two muscles prioritized and accepted, with every More radio selected. |
+| [Generate optional 2 — a muscle skipped](screens/onboarding-recommend/muscle-priorities-skip__phone-390-light-en.png) | 8 | Calves set to Skip, the fourth choice, which gives the muscle no direct work. |
+| [Generate optional 3 — exercise preferences](screens/onboarding-recommend/exercise-preferences__phone-390-light-en.png) | 3 | Optional exercise preferences: the two questions with their searches, nothing chosen. |
+| [Generate optional 3 — exercise preferences chosen](screens/onboarding-recommend/exercise-preferences-chosen__phone-390-light-en.png) | 3 | One exercise left out and one kept in, each a removable chip over its search. |
+| [Generate optional 4 — deload](screens/onboarding-recommend/deload__phone-390-light-en.png) | 3 | The deload card switched on, marked Recommended, with When set to the preselected At the end. |
+| [Generate optional 4 — deload at the start](screens/onboarding-recommend/deload-start__phone-390-light-en.png) | 3 | The deload on, with At the start chosen over the preselected At the end. |
+| [Generate optional 5 — movement abilities](screens/onboarding-recommend/abilities__phone-390-light-en.png) | 3 | Seven yes, no or not sure questions in B's wording, with Build my program over Continue. |
+| [Generate optional 6 — weight](screens/onboarding-recommend/weight__phone-390-light-en.png) | 3 | The kilograms/pounds toggle over the ruler and its value; the note that weight sets bodyweight loads; Build my program over Continue. |
+| [Generate optional 6 — weight in pounds](screens/onboarding-recommend/weight-lb__phone-390-light-en.png) | 3 | The same screen with pounds chosen. |
+| [Generate optional 7 — sex](screens/onboarding-recommend/sex__phone-390-light-en.png) | 3 | Female, Male and Prefer not to say; the local-only note; a tap moves on; Build my program over Continue. |
+| [Generate optional 8 — birth date](screens/onboarding-recommend/birth-date__phone-390-light-en.png) | 3 | Day, month and year wheels at their starting date; the local-only note; Build my program over Continue. |
+| [Generate optional 8 — type a birth-date value](screens/onboarding-recommend/birth-date-typed__phone-390-light-en.png) | 3 | The year value opened for direct entry over the birth-date wheels. |
+| [Generate optional 8 — invalid typed year](screens/onboarding-recommend/birth-date-typed-invalid__phone-390-light-en.png) | 3 | The year field remains open with its validation message after an unsupported value. |
+| [Generate optional 9 — height](screens/onboarding-recommend/height__phone-390-light-en.png) | 3 | The centimeters/feet-and-inches toggle over the centimeter wheel; the local-only note; Build my program over Continue. |
+| [Generate optional 9 — height in feet and inches](screens/onboarding-recommend/height-ftin__phone-390-light-en.png) | 3 | The same screen with feet and inches chosen: two wheels. |
+| [Generate optional 10 — cardio experience](screens/onboarding-recommend/cardio-experience__phone-390-light-en.png) | 3 | Four cardio choices; the local-only note; Build my program over Continue. |
 | [Recommend — building](screens/onboarding-recommend/building__phone-390-light-en.png) | 3 | B's third checklist line is active after two lines complete, with generation still in the real worker and Show the program now available. |
 | [Recommend — waiting for generation](screens/onboarding-recommend/building-pending__phone-390-light-en.png) | 3 | With reduced motion, B's checklist is complete and the real worker request remains pending with its waiting label visible. |
 | [Recommend — recommendation and review](screens/onboarding-recommend/result__phone-390-light-en.png) | 8 | Onboarding B's review editor at rest: the source, the program name, four facts, the block row and its Change action, the day tabs with rest days and the first day's exercises with their sets, RIR and muscles; how it was built follows, with the pinned activation. |
