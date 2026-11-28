@@ -1,7 +1,7 @@
 # UI screen catalog
 
-Phone-frame captures of every user-visible Taurifer surface — 317 screens,
-1985 frames. This folder is the visual reference for UI and Brand Designers.
+Phone-frame captures of every user-visible Taurifer surface — 327 screens,
+2020 frames. This folder is the visual reference for UI and Brand Designers.
 
 The catalog is **mobile only**. Taurifer is a phone PWA and a desktop frame was
 evidence nobody reviewed, so the manifest rejects non-phone viewports.
@@ -192,6 +192,16 @@ was inserted or removed. Flow order lives in the manifest and is reflected below
 | [Today — deload week](screens/today/deload-week__phone-390-light-en.png) | 3 | The active program's deload cycle shows its recovery note. |
 | [Resume saved draft](screens/today/draft-resume__phone-390-light-en.png) | 8 | Resume saved draft through production controls: the live card under the program block, one set filled. |
 | [Workout in progress](screens/today/in-progress__phone-390-light-en.png) | 8 | Option A's live card while a session is open: one lift done, one part done, one skipped and the next one current, each with its status mark. |
+| [Today — program update from a trainer](screens/today/relay-update__phone-390-light-en.png) | 8 | A related update in week 4 of 6, same length: one swap, one change, one removal, the trainer's message, and the line that the client stays in week 4 of 6. |
+| [Today — new program from a trainer](screens/today/relay-update-new__phone-390-light-en.png) | 3 | A trainer's program that shares no exercise slot with the current one: titled New program and shown whole, then Use the update or Keep my current program. |
+| [Today — program update that changes the block length](screens/today/relay-update-length__phone-390-light-en.png) | 3 | An update in week 4 that makes the block 9 weeks: the client stays in week 4 and the sheet says the block is now 9 weeks. |
+| [Today — program update that moves the deload](screens/today/relay-update-deload__phone-390-light-en.png) | 3 | An update in week 4 that puts a deload in week 6: the client stays in week 4 and the sheet names the new deload week. |
+| [Today — program update with no deload left](screens/today/relay-update-no-deload__phone-390-light-en.png) | 3 | An update in week 4 whose only deload is in week 2, already past: the sheet says there is no deload week left in this block. |
+| [Today — program update shorter than the weeks done](screens/today/relay-update-shorter__phone-390-light-en.png) | 3 | A three-week update for a client in week 4: the sheet says it starts a new block at week 1. |
+| [Today — program update during a workout](screens/today/relay-update-draft__phone-390-light-en.png) | 3 | The same update with a workout in progress: the note says the workout and history stay, and the client stays in week 4 of 6. |
+| [Today — program update, relay unavailable](screens/today/relay-update-unavailable__phone-390-light-en.png) | 3 | The update cannot be opened: the relay is unavailable, nothing changes, and Try again stays. |
+| [Today — program update, link expired](screens/today/relay-update-expired__phone-390-light-en.png) | 3 | The update link has expired: nothing changes, and the sheet only closes. |
+| [Today — program update from a newer version](screens/today/relay-update-newer__phone-390-light-en.png) | 3 | The update needs a newer Taurifer: reload, then open the link again. |
 | [Today row actions](screens/today/context-menu__phone-390-light-en.png) | 8 | A Today exercise lifted above its context menu, opened through its visible actions button. |
 | [Today — skipped exercise](screens/today/skipped__phone-390-light-en.png) | 8 | A context-menu skip acknowledged on Today, stored only in the workout draft: the skip opens today's session, so the live card leads and the row reads Skipped today. |
 | [Today — last week](screens/today/week-card__phone-390-light-en.png) | 8 | Two sentences about last week with Review and Dismiss. |

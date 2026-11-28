@@ -2990,6 +2990,76 @@
       "variants": "demandingText"
     },
     {
+      "id": "relay-update",
+      "flow": "today",
+      "label": "Today — program update from a trainer",
+      "scenario": "A related update in week 4 of 6, same length: one swap, one change, one removal, the trainer's message, and the line that the client stays in week 4 of 6.",
+      "variants": "demandingText"
+    },
+    {
+      "id": "relay-update-new",
+      "flow": "today",
+      "label": "Today — new program from a trainer",
+      "scenario": "A trainer's program that shares no exercise slot with the current one: titled New program and shown whole, then Use the update or Keep my current program.",
+      "variants": "localized"
+    },
+    {
+      "id": "relay-update-length",
+      "flow": "today",
+      "label": "Today — program update that changes the block length",
+      "scenario": "An update in week 4 that makes the block 9 weeks: the client stays in week 4 and the sheet says the block is now 9 weeks.",
+      "variants": "localized"
+    },
+    {
+      "id": "relay-update-deload",
+      "flow": "today",
+      "label": "Today — program update that moves the deload",
+      "scenario": "An update in week 4 that puts a deload in week 6: the client stays in week 4 and the sheet names the new deload week.",
+      "variants": "localized"
+    },
+    {
+      "id": "relay-update-no-deload",
+      "flow": "today",
+      "label": "Today — program update with no deload left",
+      "scenario": "An update in week 4 whose only deload is in week 2, already past: the sheet says there is no deload week left in this block.",
+      "variants": "localized"
+    },
+    {
+      "id": "relay-update-shorter",
+      "flow": "today",
+      "label": "Today — program update shorter than the weeks done",
+      "scenario": "A three-week update for a client in week 4: the sheet says it starts a new block at week 1.",
+      "variants": "localized"
+    },
+    {
+      "id": "relay-update-draft",
+      "flow": "today",
+      "label": "Today — program update during a workout",
+      "scenario": "The same update with a workout in progress: the note says the workout and history stay, and the client stays in week 4 of 6.",
+      "variants": "localized"
+    },
+    {
+      "id": "relay-update-unavailable",
+      "flow": "today",
+      "label": "Today — program update, relay unavailable",
+      "scenario": "The update cannot be opened: the relay is unavailable, nothing changes, and Try again stays.",
+      "variants": "localized"
+    },
+    {
+      "id": "relay-update-expired",
+      "flow": "today",
+      "label": "Today — program update, link expired",
+      "scenario": "The update link has expired: nothing changes, and the sheet only closes.",
+      "variants": "localized"
+    },
+    {
+      "id": "relay-update-newer",
+      "flow": "today",
+      "label": "Today — program update from a newer version",
+      "scenario": "The update needs a newer Taurifer: reload, then open the link again.",
+      "variants": "localized"
+    },
+    {
       "id": "skipped-actions",
       "flow": "workout",
       "label": "Skipped exercise actions",
