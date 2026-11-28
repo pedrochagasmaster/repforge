@@ -3070,14 +3070,14 @@
       "id": "relay-send-card",
       "flow": "today",
       "label": "Today — sessions waiting for the trainer",
-      "scenario": "The Today card for a program that came from a trainer: ten sessions since the last send, Send to Rafael and Not now, above last week's card.",
+      "scenario": "The Today card for a program that came from a trainer: the sessions since the last send, Send to Rafael and Not now, above last week's card.",
       "variants": "demandingText"
     },
     {
       "id": "relay-send",
       "flow": "today",
       "label": "Today — send sessions, what goes and what stays",
-      "scenario": "The send sheet: the ten sessions and the current program go; earlier programs, sessions already sent, body weight, setup answers and settings stay; the 7-day and bearer disclosure, then Send.",
+      "scenario": "The send sheet: the sessions since the last send and the current program go; earlier programs, sessions already sent, body weight, setup answers and settings stay; the 7-day and bearer disclosure, then Send.",
       "variants": "demandingText"
     },
     {

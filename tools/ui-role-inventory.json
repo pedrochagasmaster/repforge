@@ -1646,12 +1646,12 @@
     "today/relay-send-card": {
       "owner": "plan-086",
       "content": "flat",
-      "scenario": "The Today card for a program that came from a trainer: ten sessions since the last send, Send to Rafael and Not now, above last week's card."
+      "scenario": "The Today card for a program that came from a trainer: the sessions since the last send, Send to Rafael and Not now, above last week's card."
     },
     "today/relay-send": {
       "owner": "plan-086",
       "content": "flat",
-      "scenario": "The send sheet: the ten sessions and the current program go; earlier programs, sessions already sent, body weight, setup answers and settings stay; the 7-day and bearer disclosure, then Send."
+      "scenario": "The send sheet: the sessions since the last send and the current program go; earlier programs, sessions already sent, body weight, setup answers and settings stay; the 7-day and bearer disclosure, then Send."
     },
     "today/relay-send-ready": {
       "owner": "plan-086",

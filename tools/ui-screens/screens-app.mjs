@@ -498,7 +498,7 @@ export function appState(key, lang) {
 }
 /**
  * Plan 086 slice 4. The catalog lifter's program came from a trainer, Rafael Lima, and this block's sessions carry
- * its block id, as every program started from a handoff does. Ten sessions are waiting since the last send. The
+ * its block id, as every program started from a handoff does. About ten sessions are waiting since the last send. The
  * "too many" state is a first send with 134 waiting (short older sessions fill the count), and "nothing" has the
  * newest session already sent, in a link created the day the catalog draws.
  */
@@ -3936,7 +3936,11 @@ export const APP_SCENARIOS = {
   "program/share-relay-who": (page) => relayShareTo(page, "who"),
   "program/share-relay-ready": (page) => relayShareTo(page, "ready"),
   "program/share-relay-fallback": (page) => relayShareTo(page, "fallback"),
-  "today/relay-send-card": async (page) => { await APP_SCENARIOS["today/ready"](page); await page.locator("#todaySendCard:not(.hidden)").waitFor({ timeout: 20000 }); await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" })); },
+  "today/relay-send-card": async (page) => { await APP_SCENARIOS["today/ready"](page); await page.locator("#todaySendCard:not(.hidden)").waitFor({ timeout: 20000 });
+    // As in the approved mock: the card just under the page bar, so large text shows it whole.
+    await page.evaluate(() => { document.getElementById("todaySendCard").scrollIntoView({ block: "start", behavior: "instant" }); window.scrollBy({ top: -72, behavior: "instant" }); });
+    await sleep(page, 300);
+  },
   "program/relay-send-row": async (page) => {
     await openProgram(page);
     await page.locator("#sendProgramSessions").evaluate((row) => row.scrollIntoView({ block: "center", behavior: "instant" }));
