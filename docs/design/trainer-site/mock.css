@@ -1,0 +1,214 @@
+/* Mock-only additions for the trainer-site candidates. Everything else on a frame is the app's own markup and
+   styles.css: the dock, page titles, list rows, fields, buttons, text links, the import dialog and, on the editor
+   frames, the whole installed program editor. New elements use tokens only, so light, dark and text size follow
+   the app. Prefix: ts-. */
+
+/* ---- Shell ------------------------------------------------------------------------------------------------- */
+/* Three destinations in the app's own dock. */
+html.ts nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+html.ts-pushed nav{display:none}
+html.ts-pushed body{padding-bottom:0}
+.nav__icon[data-i=clients]{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.2'/%3E%3Cpath d='M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.2a3.2 3.2 0 0 1 0 6M17.5 14.3c2.1.8 3.5 2.900 3.5 5.700'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='9' cy='8' r='3.2'/%3E%3Cpath d='M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.2a3.2 3.2 0 0 1 0 6M17.5 14.3c2.1.8 3.5 2.900 3.5 5.700'/%3E%3C/svg%3E")}
+.nav__icon[data-i=backup]{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11M7.500 10.500L12 15l4.500-4.500M5 19.500h14'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 4v11M7.500 10.500L12 15l4.500-4.500M5 19.500h14'/%3E%3C/svg%3E")}
+.nav__icon[data-i=clients],.nav__icon[data-i=backup]{-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat;-webkit-mask-position:center;mask-position:center;-webkit-mask-size:contain;mask-size:contain}
+
+.ts-rail{display:none}
+.ts-shell[data-show=main] .ts-list,.ts-shell[data-show=list] .ts-main{display:none}
+.ts-pane{min-width:0}
+.ts-pick{display:none}
+
+/* A pushed screen: the app's back link in a bar, then the page title. */
+.ts-bar{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);min-height:var(--control-target);margin:0 0 var(--space-4)}
+.ts-bar .back-link{white-space:normal;text-align:left;overflow-wrap:anywhere}
+.ts-head{margin-bottom:var(--space-12)}
+.ts-head .page-title{overflow-wrap:break-word}
+.ts-sub{margin-top:var(--space-4);overflow-wrap:anywhere}
+.ts-lede{margin:0 0 var(--space-12)}
+.ts-add{display:inline-flex;align-items:center;gap:var(--space-4);white-space:nowrap}
+.ts-add .icon-mask{width:18px;height:18px}
+.ts-search{margin-bottom:var(--space-8)}
+.ts-search input{width:100%}
+
+/* List rows wrap instead of truncating: a status line is the point of the row. */
+.ts-row .listrow__title{overflow-wrap:anywhere}
+.ts-row .listrow__sub{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere;line-height:var(--line-standard)}
+.ts-row .chevron{flex:none}
+.ts-new{color:var(--accent-deep);font-weight:var(--weight-semibold)}
+.ts-rows>.ts-row:last-child{border-bottom:0}
+.ts-radio{flex:none;width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1.5px var(--rule-strong)}
+.ts-radio.is-on{box-shadow:inset 0 0 0 6.5px var(--ink)}
+.ts-choice{cursor:pointer}
+.ts-chev-down{transform:rotate(90deg)}
+.ts-danger{color:var(--danger)}
+
+/* Text. */
+.ts-eyebrow{margin:var(--space-16) 0 var(--space-8);font-size:var(--font-size-caption);font-weight:var(--weight-semibold);letter-spacing:.06em;text-transform:uppercase;color:var(--color-ink-secondary)}
+.ts-hero{overflow-wrap:break-word;margin-bottom:var(--space-12)}
+.ts-body{margin:0;font-size:var(--font-size-body);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
+.ts-body+.ts-body{margin-top:var(--space-8)}
+.ts-caption{margin:var(--space-8) 0 0;font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary);overflow-wrap:anywhere}
+.ts-caption--center{text-align:center}
+.ts-strong{margin:0;font-size:var(--font-size-body);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
+.ts-warn{margin:var(--space-8) 0 0;font-size:var(--font-size-body-small);line-height:var(--line-reading);font-weight:var(--weight-semibold);color:var(--color-warning);overflow-wrap:anywhere}
+.ts-gap{margin-top:var(--space-12)}
+.ts-sec{margin-top:var(--space-26)}
+.ts-label{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:var(--space-4) var(--space-12);margin:0 0 var(--space-8)}
+.ts-label__right{font-weight:400;letter-spacing:0;text-transform:none;color:var(--color-ink-secondary)}
+.ts-field{margin:var(--space-12) 0 0}
+.ts-field input,.ts-field textarea{display:block;font-weight:400;text-transform:none;letter-spacing:normal}
+.ts-field textarea{min-height:84px}
+.ts-busy{display:flex;align-items:center;gap:var(--space-12);min-height:var(--control-target)}
+.ts-busy::before{content:"";flex:none;width:18px;height:18px;border:2px solid var(--rule-strong);border-top-color:var(--ink);border-radius:50%}
+.ts-quote{margin:var(--space-4) 0 0;padding:0 0 0 var(--space-12);border-left:2px solid var(--rule-strong);font-size:var(--font-size-body);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
+
+/* A plain notice (the backup prompt and warning) and a status line (what this device knows). */
+.ts-notice{margin:var(--space-8) 0;padding:var(--space-12);border-radius:var(--radius-surface);background:var(--surface);box-shadow:var(--boundary-card-hairline-shadow)}
+.ts-notice p{margin:0;font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
+.ts-notice .ts-notice__title{font-size:var(--font-size-body);font-weight:var(--weight-semibold);margin-bottom:var(--space-4)}
+.ts-notice .text-link{padding-bottom:0}
+.ts-notice--warn{box-shadow:inset 0 0 0 1.5px var(--color-warning)}
+.ts-status{display:grid;grid-template-columns:20px minmax(0,1fr);gap:var(--space-8);align-items:start;padding:var(--space-12) 0;border-block:1px solid var(--boundary-decorative)}
+.ts-status .icon-mask{width:20px;height:20px;margin-top:.15em}
+.ts-status p{margin:0;font-size:var(--font-size-body);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
+.ts-status .ts-caption{margin-top:var(--space-4);font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
+.ts-status .text-link{padding-bottom:0}
+
+/* Actions. On a phone the main pane's actions sit on a glass bar at the foot, as the app's sheet actions do. */
+.ts-actions{display:flex;flex-direction:column;gap:var(--space-8);margin-top:var(--space-16)}
+.ts-actions .btn{width:100%}
+.ts-foot{position:fixed;z-index:26;left:0;right:0;bottom:0;display:flex;flex-direction:column;gap:var(--space-8);
+  padding:var(--space-12) max(16px,env(safe-area-inset-right)) calc(var(--space-12) + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left));
+  background:var(--dock-glass);backdrop-filter:var(--dock-blur);-webkit-backdrop-filter:var(--dock-blur);box-shadow:0 -1px 0 var(--boundary-decorative)}
+.ts-foot .btn{width:100%;flex:none}
+.ts-foot--row{flex-direction:row}
+.ts-foot--row .btn{flex:1 1 0;width:auto;min-width:0}
+.ts-foot .text-link{margin-top:0}
+.ts-foot-space{height:var(--ts-foot-h,0px)}
+html.ts-large .ts-foot{position:static;margin:var(--space-26) calc(-1 * max(16px,env(safe-area-inset-left))) 0;flex-direction:column}
+html.ts-large .ts-foot--row .btn{flex:none;width:100%}
+html.ts-large .ts-foot-space{display:none}
+
+/* QR codes stay dark-on-white in both themes: cameras read dark modules on a light ground (as in #841). */
+.ts-qr{display:block;width:min(212px,64vw);aspect-ratio:1;margin:var(--space-8) auto 0;padding:10px;border-radius:var(--radius-control);background:#fff;box-shadow:inset 0 0 0 1px var(--boundary-decorative)}
+.ts-qr svg{display:block;width:100%;height:100%}
+
+/* Starting loads: one row per exercise with a small kilogram field. The field drops under the name at large text. */
+.ts-load{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-8) var(--space-12);padding:var(--space-8) 0;border-bottom:1px solid var(--rule)}
+.ts-load__main{flex:1 1 9rem;min-width:0}
+.ts-load__name{margin:0;font-size:var(--font-size-control);font-weight:600;overflow-wrap:anywhere}
+.ts-load__rx{margin:2px 0 0;font-family:var(--font-training-data);font-size:var(--font-size-caption);color:var(--color-ink-secondary)}
+.ts-load__field{flex:none;display:inline-flex;align-items:center;gap:var(--space-8);color:var(--color-ink-secondary);font-size:var(--font-size-body-small)}
+.ts-load__field input{width:5.5rem;text-align:right;font-family:var(--font-training-data)}
+
+/* Attendance by week: one row per week, one column per training day. */
+.ts-att{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr)) auto;gap:var(--space-8) var(--space-8);align-items:center}
+.ts-att__h{font-size:var(--font-size-caption);color:var(--color-ink-secondary);text-align:center;overflow-wrap:anywhere}
+.ts-att__w,.ts-att__n{font-family:var(--font-training-data);font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
+.ts-att__n{text-align:right;color:var(--color-ink)}
+.ts-att__cell{display:block;height:22px;border-radius:var(--radius-compact,6px);box-shadow:inset 0 0 0 1.5px var(--rule-strong);background:transparent}
+.ts-att__cell.is-done{background:var(--ink);box-shadow:none}
+.ts-legend{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-4) var(--space-8);margin:var(--space-12) 0 0;font-size:var(--font-size-caption);color:var(--color-ink-secondary)}
+.ts-legend .ts-att__cell{width:18px;height:12px;flex:none}
+.ts-legend .ts-att__cell:not(:first-child){margin-left:var(--space-8)}
+
+/* A client's note, headed by the exercise it is about. */
+.ts-note{padding:var(--space-12) 0;border-bottom:1px solid var(--boundary-decorative)}
+.ts-note:first-of-type{padding-top:0}
+.ts-note__on{margin:0;font-size:var(--font-size-control);font-weight:600;overflow-wrap:anywhere}
+.ts-note__meta{margin:2px 0 var(--space-8);font-size:var(--font-size-caption);color:var(--color-ink-secondary)}
+
+/* Loads since the first week. */
+.ts-table{width:100%;border-collapse:collapse;table-layout:auto}
+.ts-table th{padding:0 0 var(--space-8);font-size:var(--font-size-label,var(--font-size-caption));font-weight:var(--weight-semibold);letter-spacing:.06em;text-transform:uppercase;color:var(--color-ink-secondary);text-align:right;vertical-align:bottom}
+.ts-table th:first-child{text-align:left}
+.ts-table td{padding:var(--space-12) 0;border-top:1px solid var(--boundary-decorative);font-size:var(--font-size-body);line-height:var(--line-standard);vertical-align:top;overflow-wrap:anywhere}
+.ts-table td+td,.ts-table th+th{padding-left:var(--space-12);white-space:nowrap;text-align:right}
+.ts-table__note{display:block;margin-top:2px;font-size:var(--font-size-caption);color:var(--accent-deep)}
+.ts-num{font-family:var(--font-training-data);color:var(--color-ink)}
+.ts-num--was{color:var(--color-ink-secondary)}
+.ts-up{color:var(--accent-deep);margin-right:.35em}
+.ts-flat{color:var(--color-ink-secondary);margin-right:.35em}
+
+/* Effort: three plain counts with a bar each. */
+.ts-effort{display:grid;gap:var(--space-8);margin-top:var(--space-12)}
+.ts-effort__row{display:grid;grid-template-columns:minmax(0,9.5rem) minmax(24px,1fr) auto;gap:var(--space-12);align-items:center;font-size:var(--font-size-body-small)}
+.ts-effort__bar{display:block;height:8px;border-radius:4px;background:rgba(var(--ink-rgb),.08)}
+.ts-effort__bar i{display:block;height:100%;border-radius:4px;background:var(--ink)}
+html.ts-large .ts-effort__row{grid-template-columns:minmax(0,1fr) auto}
+html.ts-large .ts-effort__bar{grid-column:1/-1;grid-row:2}
+
+/* One opened session. */
+.ts-session{border-bottom:1px solid var(--rule)}
+.ts-session>.ts-row{border-bottom:0}
+.ts-set{padding:0 0 var(--space-12)}
+.ts-set__name{margin:0;font-size:var(--font-size-body);overflow-wrap:anywhere}
+.ts-set__line{margin:2px 0 0;font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
+
+/* The update's changes, one row per exercise (the same form as the app's update sheet in #841). */
+.ts-diff{display:flex;flex-direction:column;margin-top:var(--space-8);border-block:1px solid var(--boundary-decorative)}
+.ts-diff__row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-4) var(--space-12);padding:var(--space-12) 0}
+.ts-diff__day{grid-column:1/-1;margin:0;font-size:var(--font-size-caption);color:var(--color-ink-secondary)}
+.ts-diff__name{margin:0;font-size:var(--font-size-body);font-weight:var(--weight-semibold);line-height:var(--line-standard);color:var(--color-ink);overflow-wrap:anywhere}
+.ts-diff__tag{align-self:start;font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--color-ink-secondary)}
+.ts-diff__was{grid-column:1/-1;margin:0;font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary);overflow-wrap:anywhere}
+.ts-diff__was s{text-decoration-thickness:1px}
+.ts-diff__now{grid-column:1/-1;margin:0;font-family:var(--font-training-data);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink)}
+
+/* On the app's own editor: the client's note under its exercise, the tag after a swap, and whose program it is. */
+.ts-ednote{margin:0 0 var(--space-12);padding:var(--space-8) var(--space-12);border-radius:var(--radius-control);background:rgba(var(--accent-rgb),.10)}
+.ts-ednote__label{margin:0;font-size:var(--font-size-caption);font-weight:var(--weight-semibold);color:var(--accent-deep)}
+.ts-ednote__text{margin:2px 0 0;font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
+.ts-edtag{display:block;margin:0 0 var(--space-12);font-size:var(--font-size-caption);color:var(--color-ink-secondary)}
+.ts-edtag b{font-weight:var(--weight-semibold);color:var(--accent-deep);margin-right:.5em}
+.ts-edfor{margin:var(--space-4) 0 0;font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
+
+/* The import dialog is the app's own (.importchoice); its buttons stack so three fit at any width. */
+.ts-dialog .btnrow{flex-direction:column}
+.ts-dialog .btnrow .btn{width:100%;flex:none}
+
+/* ---- Laptop (1280): a rail, the list, and the selected item or the current step ---------------------------- */
+html.ts-wide body{padding-bottom:0}
+html.ts-wide main{width:auto;max-width:none;margin:0;padding:0}
+html.ts-wide nav{display:none}
+html.ts-wide .ts-shell{display:grid;grid-template-columns:224px 384px minmax(0,1fr);min-height:100vh}
+html.ts-wide .ts-shell--single{grid-template-columns:224px minmax(0,1fr)}
+html.ts-wide .ts-shell--bare{grid-template-columns:minmax(0,1fr)}
+html.ts-wide .ts-shell[data-show] .ts-list,html.ts-wide .ts-shell[data-show] .ts-main{display:block}
+html.ts-wide .ts-shell--single .ts-list,html.ts-wide .ts-shell--bare .ts-list,html.ts-wide .ts-shell--bare .ts-rail{display:none}
+html.ts-wide .ts-rail{display:flex;flex-direction:column;gap:var(--space-4);padding:var(--space-26) var(--space-16);border-right:1px solid var(--rule);background:var(--surface)}
+.ts-rail__brand{display:flex;align-items:center;gap:var(--space-12);margin:0 0 var(--space-26);padding:0 var(--space-8)}
+.ts-rail__brand img{width:32px;height:32px;border-radius:var(--radius-control)}
+.ts-rail__brand b{font-size:var(--font-size-control);font-weight:var(--weight-semibold)}
+.ts-rail__item{display:flex;align-items:center;gap:var(--space-12);min-height:var(--control-target);padding:0 var(--space-12);border:0;border-radius:var(--radius-control);background:none;color:var(--ink-soft);font:inherit;font-size:var(--font-size-control);font-weight:500;text-align:left;cursor:pointer}
+.ts-rail__item.is-on{background:rgba(var(--ink-rgb),.06);color:var(--accent-deep)}
+.ts-rail__item .nav__icon{background:currentColor}
+.ts-rail__foot{margin:auto var(--space-8) 0;font-size:var(--font-size-caption);line-height:var(--line-reading);color:var(--color-ink-secondary)}
+html.ts-wide .ts-list{padding:var(--space-26) var(--space-26) var(--space-32);border-right:1px solid var(--rule)}
+html.ts-wide .ts-main{padding:var(--space-26) 40px var(--space-32)}
+html.ts-wide .ts-main__inner{max-width:600px}
+html.ts-wide .ts-shell--single .ts-main__inner,html.ts-wide .ts-shell--bare .ts-main__inner{max-width:560px;margin:0 auto}
+html.ts-wide .ts-shell--bare .ts-main{padding-top:40px}
+html.ts-wide .ts-row.is-on{background:rgba(var(--ink-rgb),.05);box-shadow:-12px 0 0 rgba(var(--ink-rgb),.05),12px 0 0 rgba(var(--ink-rgb),.05)}
+html.ts-wide .ts-pick{display:flex;align-items:center;justify-content:center;min-height:60vh;text-align:center;color:var(--color-ink-secondary);font-size:var(--font-size-body)}
+html.ts-wide .ts-bar .back-link{display:none}
+html.ts-wide .ts-bar:not(:has(.link-accent)){display:none}
+html.ts-wide .ts-bar{justify-content:flex-end;margin-bottom:calc(-1 * var(--control-target))}
+html.ts-wide .ts-foot{position:static;margin:var(--space-26) 0 0;padding:0;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:none;flex-direction:row;flex-wrap:wrap;align-items:center}
+html.ts-wide .ts-foot .btn{width:auto;flex:none;min-width:200px}
+html.ts-wide .ts-foot .text-link{width:auto;margin:0 0 0 var(--space-8)}
+html.ts-wide .ts-foot-space{display:none}
+html.ts-wide .ts-actions{flex-direction:row;flex-wrap:wrap;align-items:center}
+html.ts-wide .ts-actions .btn{width:auto;min-width:200px}
+html.ts-wide .ts-actions .text-link{width:auto;margin:0 0 0 var(--space-8)}
+html.ts-wide .ts-qr{margin-inline:0}
+html.ts-wide .ts-caption--center{text-align:left}
+html.ts-wide .emptystate{text-align:left}
+html.ts-wide .emptystate .btn{width:auto;min-width:200px}
+html.ts-wide .emptystate .text-link--center{display:inline-block;width:auto;margin:0 0 0 var(--space-12)}
+/* The app's editor sheet becomes the main pane: same component, placed beside the rail and the list. */
+html.ts-wide .ts-shell--under{position:fixed;inset:0;z-index:41;grid-template-columns:224px 384px minmax(0,1fr);pointer-events:none;background:var(--bg)}
+html.ts-wide :is(#program).sheet{left:608px!important;right:0!important;width:auto!important;max-width:none!important;top:0!important;bottom:0!important;height:100vh!important;transform:none!important;border-radius:0!important;box-shadow:none!important;z-index:42}
+html.ts-wide #program.sheet>.sheet__grab,html.ts-wide #programEditGrab{display:none}
+html.ts-wide #program.sheet>.pagehead{padding:var(--space-16) 40px var(--space-12)}
+html.ts-wide #program.sheet>#programEditorWrap{padding-left:40px;padding-right:max(40px,calc(100% - 640px))}
+html.ts-wide #programEditScrim,html.ts-wide .is-editor-pushed-back{display:none!important}
