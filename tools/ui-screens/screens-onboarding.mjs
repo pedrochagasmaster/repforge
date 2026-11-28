@@ -427,7 +427,8 @@ async function buildingStep(page, { pending = false } = {}) {
       };
     });
   }
-  await page.click("#onbNext");
+  // Build my program, from the last screen these frames answer.
+  await page.click("#onbBuild");
   await page.waitForSelector("#entryBuilding", { timeout: 20000 });
   await page.waitForFunction(() => window.__catalogHeldGenerations?.length > 0, undefined, { timeout: 20000 });
   if (pending) {
@@ -447,7 +448,7 @@ async function buildingStep(page, { pending = false } = {}) {
 
 async function equipmentConflict(page) {
   await recommendStep(page, "abilities", { environment: "limited_home", equipment: ["pullup_bar", "bands"] });
-  await page.click("#onbNext");
+  await page.click("#onbBuild");
   await page.waitForSelector("#onbBody .entry__notice[role=alert] [data-entry-action='conflict-back']", { timeout: 20000 });
 }
 
