@@ -5,7 +5,8 @@
  * site shares with the app (field labels, Copy link, Try again, the import dialog's
  * buttons) are the app's own shipped strings, copied from i18n-en.json and i18n-pt.json
  * into SHARED_EN and SHARED_PT, because the app's i18n.js is not part of this site;
- * the same test holds them equal to the app's. Nothing here is new copy: a missing
+ * the same test holds them equal to the app's. The app's legacy split-day names (`program.split_day.full`,
+ * `full_body_a` to `_c`), which only an old program saved in the app carries, are left out: the site never shows them. Nothing here is new copy: a missing
  * string is listed for the owner, not written here.
  */
 (function trainerSiteStrings(root) {
@@ -479,9 +480,6 @@
     "dialog.close": "Close",
     "draft.recovery.copied": "Copied",
     "program.split_day.full_body": "Full Body",
-    "program.split_day.full_body_a": "Full Body A",
-    "program.split_day.full_body_b": "Full Body B",
-    "program.split_day.full_body_c": "Full Body C",
     "program.split_day.upper_a": "Upper A",
     "program.split_day.lower_a": "Lower A",
     "program.split_day.upper_b": "Upper B",
@@ -658,7 +656,6 @@
     "entry.review.block.manual_deload_card": "Lighter last week",
     "entry.review.block.manual_deload_body": "The block's last week has fewer sets, so you recover before the next one.",
     "program.split_day.accessories": "Accessories",
-    "program.split_day.full": "Full",
     "program.split_day.hinge": "Hinge",
     "program.split_day.squat": "Squat",
     "program.split_day.upper_c": "Upper C",
@@ -711,9 +708,6 @@
     "dialog.close": "Fechar",
     "draft.recovery.copied": "Copiado",
     "program.split_day.full_body": "Corpo inteiro",
-    "program.split_day.full_body_a": "Corpo todo A",
-    "program.split_day.full_body_b": "Corpo todo B",
-    "program.split_day.full_body_c": "Corpo todo C",
     "program.split_day.upper_a": "Superior A",
     "program.split_day.lower_a": "Inferior A",
     "program.split_day.upper_b": "Superior B",
@@ -890,7 +884,6 @@
     "entry.review.block.manual_deload_card": "Última semana mais leve",
     "entry.review.block.manual_deload_body": "A última semana do bloco tem menos séries, para você recuperar antes do próximo.",
     "program.split_day.accessories": "Acessórios",
-    "program.split_day.full": "Corpo inteiro",
     "program.split_day.hinge": "Dobrar o quadril",
     "program.split_day.squat": "Agachar",
     "program.split_day.upper_c": "Superior C",
