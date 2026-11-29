@@ -181,6 +181,52 @@ async function run() {
   const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => ""));
   assert(clip === text, "Copy puts the exact export on the clipboard");
 
+  // #880: when navigator.clipboard.writeText rejects and document.execCommand
+  // throws, the fallback removes its temporary readonly textarea and shows the
+  // failure toast.
+  const copyFailExpected = await page.evaluate(() => {
+    window.__origClipboardWriteText = navigator.clipboard.writeText;
+    window.__origExecCommand = document.execCommand;
+    navigator.clipboard.writeText = () => Promise.reject(new Error("clipboard denied"));
+    document.execCommand = () => { throw new Error("execCommand failed"); };
+    return window.RepForgeI18n.t("toast.program_text_copy_failed");
+  });
+  try {
+    await page.click("#programTextCopy");
+    await page.waitForFunction(
+      (expected) => {
+        const toast = document.querySelector("#toast");
+        return !!toast && !toast.classList.contains("hidden") && toast.textContent === expected;
+      },
+      copyFailExpected,
+      { timeout: 5000 }
+    );
+    const afterCopyThrow = await page.evaluate(() => ({
+      strayTextareas: [...document.body.querySelectorAll("textarea[readonly]")]
+        .filter((ta) => ta.style.position === "fixed" && ta.style.opacity === "0")
+        .length,
+      toastText: document.querySelector("#toast")?.textContent || "",
+      toastVisible: !document.querySelector("#toast")?.classList.contains("hidden"),
+    }));
+    assert(
+      afterCopyThrow.strayTextareas === 0,
+      "a throwing clipboard fallback removes its temporary readonly textarea (#880)",
+      JSON.stringify(afterCopyThrow)
+    );
+    assert(
+      afterCopyThrow.toastVisible && afterCopyThrow.toastText === copyFailExpected,
+      "a throwing clipboard fallback still shows the failure toast (#880)",
+      JSON.stringify(afterCopyThrow)
+    );
+  } finally {
+    await page.evaluate(() => {
+      if (window.__origClipboardWriteText) navigator.clipboard.writeText = window.__origClipboardWriteText;
+      if (window.__origExecCommand) document.execCommand = window.__origExecCommand;
+      delete window.__origClipboardWriteText;
+      delete window.__origExecCommand;
+    });
+  }
+
   const download = await Promise.all([
     page.waitForEvent("download", { timeout: 10000 }),
     page.click("#programTextShare"),
