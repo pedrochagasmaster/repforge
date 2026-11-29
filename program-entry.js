@@ -1,6 +1,11 @@
 (function (root) {
   "use strict";
 
+  const metrics = root?.RepForgeExerciseMetrics ||
+    (typeof require === "function" ? require("./exercise-metrics.js") : null);
+  const { MUSCLE_TOKENS, MUSCLE_ATTRIBUTION_MAX_LENGTH, normalizeMuscleAttribution,
+    isCanonicalMuscleAttribution, isMuscleToken } = metrics;
+
   const SCHEMA_VERSION = 1;
   const CONTEXT_SCHEMA_VERSION = 1;
   const MAX_CONTEXT_BYTES = 16384;
@@ -34,14 +39,6 @@
     "abs", "serratus", "tibs", "obliques"]);
   // Each source muscle can independently receive a priority or a reduction.
   const MAX_PRIORITY_MUSCLES = 22;
-  // Muscle attribution is shared by the custom editor, setup links, imports,
-  // durable state, and Progress. Keep the vocabulary here so a producer cannot
-  // accept a label that the bounded historical aggregate cannot represent.
-  const MUSCLE_TOKENS = Object.freeze(["Chest", "Lats", "Mid/upper back", "Traps", "Front delts", "Side delts", "Rear delts",
-    "Biceps", "Triceps", "Forearms", "Quads", "Hamstrings", "Glutes", "Adductors", "Abductors", "Calves",
-    "Spinal erectors", "Abs", "Obliques", "Hip flexors", "Neck", "Serratus", "Tibs"]);
-  const MUSCLE_TOKEN_SET = new Set(MUSCLE_TOKENS);
-  const MUSCLE_ATTRIBUTION_MAX_LENGTH = 500;
   const ENTRY_MOVEMENTS = Object.freeze(["squat", "hinge", "press", "shoulder_press", "row", "pulldown"]);
   const ENTRY_MUSCLES_SET = new Set(ENTRY_MUSCLES);
   const ENTRY_MOVEMENTS_SET = new Set(ENTRY_MOVEMENTS);
@@ -228,37 +225,6 @@
       } else bytes += 3;
     }
     return bytes;
-  }
-
-  function invalidMuscleAttribution(reason) {
-    return { ok: false, code: "invalid-muscle-domain", reason };
-  }
-
-  function normalizeMuscleAttribution(value) {
-    if (value === undefined || value === null) return { ok: true, value: "", tokens: [] };
-    if (typeof value !== "string") return invalidMuscleAttribution("expected-string");
-    if ([...value].length > MUSCLE_ATTRIBUTION_MAX_LENGTH) return invalidMuscleAttribution("too-long");
-    const trimmed = value.trim();
-    if (!trimmed) return { ok: true, value: "", tokens: [] };
-    const tokens = trimmed.split(",").map((token) => token.trim());
-    if (tokens.some((token) => !token)) return invalidMuscleAttribution("empty-token");
-    const seen = new Set();
-    for (const token of tokens) {
-      if (!MUSCLE_TOKEN_SET.has(token)) return invalidMuscleAttribution("unknown-token");
-      if (seen.has(token)) return invalidMuscleAttribution("duplicate-token");
-      seen.add(token);
-    }
-    return { ok: true, value: tokens.join(","), tokens };
-  }
-
-  function isCanonicalMuscleAttribution(value) {
-    if (typeof value !== "string") return false;
-    const result = normalizeMuscleAttribution(value);
-    return result.ok && result.value === value;
-  }
-
-  function isMuscleToken(value) {
-    return typeof value === "string" && MUSCLE_TOKEN_SET.has(value);
   }
 
   function inspectJson(value, maxBytes) {
