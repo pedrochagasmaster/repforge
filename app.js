@@ -25723,7 +25723,8 @@ async function finalizeProgramSetup({exercises,name,answers,destination,origin,i
     $$(".view").forEach(v=>v.classList.toggle("active",v.id==="program"));
     document.body.classList.remove("is-settings","is-workout","is-exercise","is-onboarding","is-library","is-preview","is-import");
     render();toast(t("toast.tweak_program"));focusRoute(routeHeading("program"));return result}
-  render();
+  // Today is on screen with the program, so the confirmation is said, not shown (owner, 2026-11-28).
+  render();announce(t("toast.onboarding_saved"),{quiet:true});
   focusRoute(routeHeading("log"));
   maybeShowInstallBanner();
   return result}

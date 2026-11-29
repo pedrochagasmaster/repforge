@@ -210,8 +210,10 @@ const first = await newDevice(browser);
 
   await walkRecommend(page);
   await activate(page);
-  const today = await handoff(page, "activation -> Today", { view: "log", focus: TODAY_HEADING });
-  assert(today.live.length === 0, "Today presents the activated program without an extra notice", JSON.stringify(today.live));
+  const today = await handoff(page, "activation -> Today", { view: "log", focus: TODAY_HEADING, announced: 1 });
+  assert(today.live.length === 1, "activation announces the saved program once", JSON.stringify(today.live));
+  assert(await page.evaluate(() => document.querySelector("#toast").classList.contains("toast--quiet")),
+    "Today presents the activated program without a visible toast");
   const visible = await page.evaluate(() => ({
     noProgram: !document.querySelector("#todayNoProgram").classList.contains("hidden"),
     start: !!document.querySelector("#startWorkout") && !document.querySelector("#startWorkout").classList.contains("hidden"),
@@ -354,9 +356,11 @@ phase("Journey 2: shared link -> gate -> preview -> activation -> Today");
   await handoff(page, "gate -> preview", { view: "onboarding", focus: "#entryHeading" });
 
   await activate(page);
-  // Activation lands on Today with focus on its title and no saved toast (owner, 2026-11-28).
-  const today = await handoff(page, "preview -> Today", { view: "log", focus: TODAY_HEADING, announced: 0 });
-  assert(today.live.length === 0, "activation lands on Today without a toast", JSON.stringify(today.live));
+  const today = await handoff(page, "preview -> Today", { view: "log", focus: TODAY_HEADING, announced: 1 });
+  assert(today.live.length === 1, "activation announces the saved program once", JSON.stringify(today.live));
+  // Said, not shown: Today is already on screen (owner, 2026-11-28).
+  assert(await page.evaluate(() => document.querySelector("#toast").classList.contains("toast--quiet")),
+    "the activation announcement is not drawn as a toast");
   const cleared = await page.evaluate((name) => ({ hash: location.hash, cookie: document.cookie.includes(name) }), HANDOFF_COOKIE);
   assert(cleared.hash === "" && !cleared.cookie, "the link's fragment and handoff cookie are gone", JSON.stringify(cleared));
   await reload(page);
@@ -455,9 +459,11 @@ phase("Journey 4: landing (unchanged) -> chooser resume -> activation");
 
   await walkRecommend(page);
   await activate(page);
-  // Activation lands on Today with focus on its title and no saved toast (owner, 2026-11-28).
-  const today = await handoff(page, "resumed setup -> Today", { view: "log", focus: TODAY_HEADING, announced: 0 });
-  assert(today.live.length === 0, "activation lands on Today without a toast", JSON.stringify(today.live));
+  const today = await handoff(page, "resumed setup -> Today", { view: "log", focus: TODAY_HEADING, announced: 1 });
+  assert(today.live.length === 1, "activation announces the saved program once", JSON.stringify(today.live));
+  // Said, not shown: Today is already on screen (owner, 2026-11-28).
+  assert(await page.evaluate(() => document.querySelector("#toast").classList.contains("toast--quiet")),
+    "the activation announcement is not drawn as a toast");
   const draft = await page.evaluate((key) => localStorage.getItem(key), SETUP_DRAFT);
   assert(draft === null, "the resumed setup draft is gone after activation");
   await reload(page);
