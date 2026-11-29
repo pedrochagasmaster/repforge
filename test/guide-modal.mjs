@@ -9,7 +9,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
-import { UI_KEY } from "./lib/storage-names.mjs";
+import { UI_KEY, STATE_WRITE_LOCK } from "./lib/storage-names.mjs";
+import { holdLock } from "./lib/locks.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const EN = JSON.parse(readFileSync(new URL("../i18n-en.json", import.meta.url), "utf8"));
@@ -120,19 +121,12 @@ async function openReplay(page, id) {
   await openProgress(page);
   await expectGuideDialog(page, "progress", "Immediate reload");
 
-  await holder.evaluate(() => {
-    const gate = new Promise(resolve => { window.__releaseGuideLock = resolve; });
-    window.__guideLockHeld = false;
-    window.__guideLock = navigator.locks.request("repforge:state-write", async () => {
-      window.__guideLockHeld = true; await gate;
-    });
-  });
-  await holder.waitForFunction(() => window.__guideLockHeld);
+  const guideHold = await holdLock(holder, STATE_WRITE_LOCK);
   try {
     await page.click("#guideDialogOk");
     await page.reload({ waitUntil: "domcontentloaded" });
   } finally {
-    await holder.evaluate(async () => { window.__releaseGuideLock(); await window.__guideLock; });
+    await guideHold.release();
   }
   await waitForAppBoot(page, { base: BASE });
   await openProgress(page);

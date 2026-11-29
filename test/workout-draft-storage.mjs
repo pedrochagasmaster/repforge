@@ -10,6 +10,7 @@ import { legacyRelease } from "./fixtures/legacy-release.mjs";
 import { readFileSync } from "node:fs";
 import { STATE_KEY as STATE, DRAFT_KEY as DRAFT, STATE_WRITE_LOCK } from "./lib/storage-names.mjs";
 import { seedDurableState } from "./lib/seed-state.mjs";
+import { holdLock, releaseLock } from "./lib/locks.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const CHECKPOINT = `${DRAFT}:v2-checkpoint`;
@@ -271,20 +272,8 @@ async function shelfInput(page, field, root = "#workout .exercise.is-current .fo
   return input;
 }
 
-async function holdStateWriteLock(page) {
-  await page.evaluate((name) => new Promise((resolve) => {
-    navigator.locks.request(name, () => new Promise((release) => {
-      window.__releaseTestStateWriteLock = release;
-      resolve();
-    }));
-  }), STATE_WRITE_LOCK);
-}
-
 async function releaseStateWriteLock(page) {
-  await page.evaluate(() => {
-    window.__releaseTestStateWriteLock?.();
-    delete window.__releaseTestStateWriteLock;
-  });
+  await releaseLock(page, STATE_WRITE_LOCK);
   await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
 }
 
@@ -438,7 +427,7 @@ async function main() {
         return original.apply(this, arguments);
       };
     }, CHECKPOINT);
-    await holdStateWriteLock(page);
+    await holdLock(page, STATE_WRITE_LOCK);
     await poundLoadInput.fill("100");
     await page.locator(`#workout .exercise.is-current .focus-shelf [data-shelf-field="${SHELF_FIELD.reps}"]`).click();
     const poundHeld = await poundLoadSurfaces(page, poundLoadKey);

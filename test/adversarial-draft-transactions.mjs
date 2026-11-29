@@ -5,7 +5,7 @@
  *
  * These assertions lock down the safe invariants at the transaction boundary.
  */
-import { launchChromium, openShelfField, waitForAsyncCondition } from "./browser.mjs";
+import { launchChromium, openShelfField } from "./browser.mjs";
 import {
   clearPersistenceArtifacts,
   inventoryPersistenceArtifacts,
@@ -13,6 +13,7 @@ import {
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, PENDING_KEY as PENDING, DB_NAME as DB, STORE_NAME as STORE, STATE_WRITE_LOCK as STORAGE_LOCK } from "./lib/storage-names.mjs";
 import { seedDurableState } from "./lib/seed-state.mjs";
+import { holdLock, releaseLock, waitForPendingLocks } from "./lib/locks.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://127.0.0.1:8000/";
 const DRAFT_CHECKPOINT = `${DRAFT}:v2-checkpoint`;
@@ -488,40 +489,6 @@ async function readRuntime(page) {
     persistenceArtifactEntries: artifacts.entries,
     persistenceArtifacts: artifacts.keys,
   };
-}
-
-async function holdStorageLock(page) {
-  await page.evaluate((lockName) => {
-    let release;
-    const gate = new Promise((resolve) => {
-      release = resolve;
-    });
-    window.__adversarialReleaseLock = release;
-    window.__adversarialLockHeld = false;
-    window.__adversarialLockDone = navigator.locks.request(lockName, async () => {
-      window.__adversarialLockHeld = true;
-      await gate;
-    });
-  }, STORAGE_LOCK);
-  await page.waitForFunction(() => window.__adversarialLockHeld === true, { timeout: 10000 });
-}
-
-async function releaseStorageLock(page) {
-  await page.evaluate(async () => {
-    window.__adversarialReleaseLock?.();
-    await window.__adversarialLockDone;
-  });
-}
-
-async function waitForPendingStorageLock(page) {
-  await waitForAsyncCondition(page,
-    async (lockName) => {
-      const locks = await navigator.locks.query();
-      return locks.pending.some((lock) => lock.name === lockName);
-    },
-    STORAGE_LOCK,
-    { timeout: 10000 }
-  );
 }
 
 async function queueDraftLoad(page, load) {
@@ -1430,11 +1397,13 @@ async function runDirectDraftOwnerRace(browser) {
     canonicalDraftRaw = await seedScenario(writer, { state: originalState, draftRaw: canonicalDraftRaw });
     const stale = await openApp(context);
     const locker = await openApp(context);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
+    check((await locker.evaluate(async () => (await navigator.locks.query()).held.map((lock) => lock.name))).includes(STORAGE_LOCK),
+      "holdLock returns only once the page actually holds the state-write lock");
     await writer.evaluate(() => {
       window.__adversarialOwnerResult = window.__testFinalizeCurrentProgram();
     });
-    await waitForPendingStorageLock(locker);
+    await waitForPendingLocks(locker, STORAGE_LOCK);
 
     await fillShelfLoad(stale, "157.5");
     await waitForDraftPendingValue(stale, LOAD_INPUT_KEY, "157.5");
@@ -1497,7 +1466,9 @@ async function runDirectDraftOwnerRace(browser) {
       }
     );
 
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
+    check(await locker.evaluate(() => Object.keys(window.__testHeldLocks.byName).length === 0),
+      "releaseLock gives up the hold it made");
     const transactionResult = await writer.evaluate(() => window.__adversarialOwnerResult);
     await writer.evaluate(() => window.__repforgeStorage.flush());
     const final = await readRuntime(writer);
@@ -1764,7 +1735,7 @@ async function runSettingsUnitDraftConflict(browser) {
     let originalDraftRaw = workoutDraft("settings-unit-conflict-original", "100");
     originalDraftRaw = await seedScenario(writer, { state: originalState, draftRaw: originalDraftRaw });
     const locker = await openApp(context);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
 
     await writer.evaluate(() => {
       window.__repforgeShowSettings();
@@ -1772,10 +1743,10 @@ async function runSettingsUnitDraftConflict(browser) {
       unit.value = "lb";
       window.__settingsUnitConflictResult = unit.onchange();
     });
-    await waitForPendingStorageLock(locker);
+    await waitForPendingLocks(locker, STORAGE_LOCK);
     const newerWrite = await queueDraftLoad(writer, "145");
     const newerDraftRaw = newerWrite.raw;
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const result = await writer.evaluate(() => window.__settingsUnitConflictResult);
     await writer.evaluate(() => window.__repforgeStorage.flush());
     const final = await readRuntime(writer);

@@ -29,6 +29,7 @@ import { mimeType, startStaticServer } from "./lib/static-server.mjs";
 import { loadFreshModule, loadRootScripts } from "./lib/load-root.mjs";
 import * as storageNames from "./lib/storage-names.mjs";
 import { mutateDurableState, readDurableReplicas, seedDurableState } from "./lib/seed-state.mjs";
+import { holdLock, releaseLock, waitForNoPendingLocks, waitForPendingLocks } from "./lib/locks.mjs";
 
 /** A fixture lane's progress lines stay out of this file's stdout: under node --test that stream is also the runner's
  *  message channel, and a progress line written into it could split a frame ("Unable to deserialize cloned data"). */
@@ -2112,13 +2113,16 @@ test("the shared storage names equal the production owners' and the one app-owne
       DRAFT_PENDING_PREFIX: durable.DRAFT_PENDING_PREFIX, DRAFT_CLOSE_PREFIX: durable.DRAFT_CLOSE_PREFIX,
       PENDING_KEY: durable.PENDING, PENDING_PREFIX: durable.PENDING_PREFIX,
       DB_NAME: durable.DB, STORE_NAME: durable.STORE, STATE_WRITE_LOCK: durable.STORAGE_LOCK },
-    Object.fromEntries(Object.entries(storageNames).filter(([name]) => name !== "UI_KEY")),
+    Object.fromEntries(Object.entries(storageNames).filter(([name]) => name !== "UI_KEY" && name !== "DRAFT_WRITE_LOCK")),
     "every exported name except the literal one is read from durable-state.js");
   assert.equal(storageNames.STATE_KEY, "repforge_v1", "persisted names are compatibility contracts: an installed device keeps its data under them");
   assert.equal(storageNames.DRAFT_KEY, "repforge_draft_v1");
   assert.match(readFileSync(join(process.cwd(), "app.js"), "utf8"), /INSTALL_UI_KEY\s*=\s*"repforge_ui_v1"/,
     "UI_KEY is a literal in the helper because app.js does not export it; this fails the day the owner changes it");
   assert.equal(storageNames.UI_KEY, "repforge_ui_v1");
+  assert.match(readFileSync(join(process.cwd(), "durable-state.js"), "utf8"), /DRAFT_WRITE_LOCK\s*=\s*"repforge:draft-write"/,
+    "DRAFT_WRITE_LOCK is a literal in the helper because durable-state.js does not export it; this fails the day the owner changes it");
+  assert.equal(storageNames.DRAFT_WRITE_LOCK, "repforge:draft-write");
   assert.equal(storageNames.STATE_WRITE_LOCK, "repforge:state-write");
 });
 
@@ -2223,4 +2227,79 @@ test("mutateDurableState changes the stored state inside the page and writes bot
   });
   await assert.rejects(() => mutateDurableState({ evaluate: async () => {} }, (s) => s), /string body/);
   await assert.rejects(() => readDurableReplicas({ evaluate: async () => {} }, { onError: "ignore" }), /onError must be/);
+});
+
+/** A page whose `navigator.locks` grants in request order, as the Web Locks manager does: an exclusive request waits for
+ *  every earlier holder, a shared one only for an exclusive holder or an earlier queued request. */
+function fakeLockPage() {
+  const held = [];
+  const pending = [];
+  const pump = () => {
+    while (pending.length) {
+      const next = pending[0];
+      const blocked = held.some((entry) => entry.name === next.name && (next.mode === "exclusive" || entry.mode === "exclusive"));
+      if (blocked) return;
+      pending.shift();
+      held.push(next);
+      Promise.resolve(next.callback()).finally(() => { held.splice(held.indexOf(next), 1); pump(); next.settle(); });
+    }
+  };
+  const locks = {
+    request: (name, options, callback) => new Promise((settle) => { pending.push({ name, mode: options.mode, callback, settle }); pump(); }),
+    query: async () => ({ held: held.map(({ name }) => ({ name })), pending: pending.map(({ name }) => ({ name })) }),
+  };
+  const fakeWindow = {};
+  const bind = (fn, arg) => {
+    const saved = { window: globalThis.window, navigator: globalThis.navigator };
+    Object.defineProperty(globalThis, "navigator", { value: { locks }, configurable: true, writable: true });
+    globalThis.window = fakeWindow;
+    try { return fn(arg); } finally { globalThis.window = saved.window; Object.defineProperty(globalThis, "navigator", { value: saved.navigator, configurable: true, writable: true }); }
+  };
+  return {
+    held, pending,
+    evaluate: async (fn, arg) => bind(fn, arg),
+    waitForFunction: async (fn, arg) => { for (let tries = 0; tries < 200; tries += 1) { if (bind(fn, arg)) return; await new Promise((resolve) => setImmediate(resolve)); } throw new Error("waitForFunction: condition never held"); },
+  };
+}
+
+test("holdLock returns once the lock is granted, queues later requests behind it and frees them on release", async () => {
+  const page = fakeLockPage();
+  const lock = await holdLock(page, storageNames.STATE_WRITE_LOCK);
+  assert.deepEqual(page.held.map(({ name, mode }) => [name, mode]), [[storageNames.STATE_WRITE_LOCK, "exclusive"]], "the page holds the lock when holdLock returns");
+  let writerRan = false;
+  const writer = page.evaluate(() => navigator.locks.request("repforge:state-write", { mode: "exclusive" }, async () => { writerRan = true; }));
+  await waitForPendingLocks(page, storageNames.STATE_WRITE_LOCK);
+  assert.equal(writerRan, false, "a write that needs the lock waits behind the hold");
+  await waitForPendingLocks(page, storageNames.STATE_WRITE_LOCK, { atLeast: 1 });
+  await assert.rejects(() => waitForPendingLocks(page, storageNames.STATE_WRITE_LOCK, { atLeast: 2, timeout: 120 }), /not met within 120ms/);
+  await lock.release();
+  await writer;
+  assert.equal(writerRan, true, "release lets the queued request run");
+  assert.equal(page.held.length, 0, "release returns once the page has let the lock go");
+  await waitForNoPendingLocks(page, storageNames.STATE_WRITE_LOCK);
+  await lock.release();
+  await releaseLock(page, storageNames.STATE_WRITE_LOCK);
+});
+
+test("releaseLock frees the hold made under that name, shared holds coexist, and a second lock name is independent", async () => {
+  const page = fakeLockPage();
+  await holdLock(page, "repforge:state-write");
+  await holdLock(page, "repforge:draft-write");
+  assert.deepEqual(page.held.map(({ name }) => name).sort(), ["repforge:draft-write", "repforge:state-write"]);
+  await releaseLock(page, "repforge:draft-write");
+  assert.deepEqual(page.held.map(({ name }) => name), ["repforge:state-write"], "only the named hold is released");
+  await releaseLock(page, "repforge:state-write");
+  assert.equal(page.held.length, 0);
+  const first = await holdLock(page, "shared-name", { mode: "shared" });
+  const second = await holdLock(page, "shared-name", { mode: "shared" });
+  assert.equal(page.held.length, 2, "two shared holds are granted together");
+  await first.release();
+  await second.release();
+  assert.equal(page.held.length, 0);
+});
+
+test("the lock helpers refuse a missing name or an unknown mode before touching the page", async () => {
+  const untouched = { evaluate: async () => { throw new Error("the page must not be reached"); } };
+  await assert.rejects(() => holdLock(untouched, ""), /lock name is required/);
+  await assert.rejects(() => holdLock(untouched, storageNames.STATE_WRITE_LOCK, { mode: "weak" }), /mode must be/);
 });

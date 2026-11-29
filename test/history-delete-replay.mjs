@@ -11,8 +11,9 @@
 import assert from "node:assert/strict";
 import { launchChromium, waitForAsyncCondition } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
-import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
+import { STATE_KEY as KEY, STATE_WRITE_LOCK } from "./lib/storage-names.mjs";
 import { seedDurableState } from "./lib/seed-state.mjs";
+import { holdLock } from "./lib/locks.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 
@@ -182,13 +183,7 @@ try {
 
     const holder = await cancelContext.newPage();
     await holder.goto(new URL("manifest.webmanifest", BASE).href);
-    await holder.evaluate(() => {
-      void navigator.locks.request("repforge:state-write", async () => {
-        window.__storageLockHeld = true;
-        await new Promise((resolve) => { window.__releaseStorageLock = resolve; });
-      });
-    });
-    await holder.waitForFunction(() => window.__storageLockHeld === true);
+    const holderLock = await holdLock(holder, STATE_WRITE_LOCK);
     await app.evaluate(() => {
       window.__historyToasts = [];
       new MutationObserver(() => {
@@ -206,7 +201,7 @@ try {
       await app.locator("#historyDiscardDrop").click();
     }
     await app.waitForSelector(`[data-reading="${session}"]`);
-    await holder.evaluate(() => window.__releaseStorageLock());
+    await holderLock.release();
     await waitForAsyncCondition(holder, async () => {
       const held = await navigator.locks.query();
       return ![...held.held, ...held.pending].some((lock) => lock.name === "repforge:state-write");

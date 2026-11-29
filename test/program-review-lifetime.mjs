@@ -2,6 +2,8 @@
 /** Program review candidate lifetime, queue ordering and exact Undo replay through production controls. */
 import { createRequire } from "node:module";
 import { answerRecommend, launchChromium, waitForAppBoot } from "./browser.mjs";
+import { holdLock, releaseLock } from "./lib/locks.mjs";
+import { STATE_WRITE_LOCK } from "./lib/storage-names.mjs";
 
 const require = createRequire(import.meta.url);
 const Compiler = require("../program-compiler.js");
@@ -114,17 +116,8 @@ async function closeSheet(page) {
   await page.locator("#reviewSheet [data-review-done]").click();
   await page.waitForSelector("#reviewSheet", { state: "hidden", timeout: 5000 });
 }
-/** N14: an edit, undo or discard still queued or committing when the review leaves must not publish into the
- *  candidate the lifter has left. The setup-draft write lock holds the commit for real until the test releases it. */
-async function holdSetupWrites(page) {
-  await page.evaluate(() => new Promise((granted) => {
-    navigator.locks.request("repforge:state-write", () => new Promise((release) => {
-      window.__releaseSetupWrites = release;
-      granted();
-    }));
-  }));
-}
-const releaseSetupWrites = (page) => page.evaluate(() => window.__releaseSetupWrites?.());
+/* N14: an edit, undo or discard still queued or committing when the review leaves must not publish into the
+ * candidate the lifter has left. The state-write lock, held with holdLock, holds the commit for real until the test releases it. */
 /** Queued review work enqueues its own draft write when it starts, so one flush can miss it: flush twice. */
 const settleSetupWrites = (page) => page.evaluate(async () => {
   await window.__repforgeStorage.flush();
@@ -143,7 +136,7 @@ async function undoAfterLeaving(browser) {
   await step(page, session, { kind: "sets", slotId: kept.id, count: kept.prescriptionsByCycle[0].sets.length + 1 },
     () => page.locator('#reviewSheet [data-review-sets="1"]').click(), "a set added before the held removal");
   await closeSheet(page);
-  await holdSetupWrites(page);
+  await holdLock(page, STATE_WRITE_LOCK);
   await openSlot(page, removed.id);
   await page.locator("#reviewSheet [data-review-remove]").click();
   // The sheet closes before the removal reaches its commit; only then is the commit held.
@@ -153,7 +146,7 @@ async function undoAfterLeaving(browser) {
   await page.locator("#entryReview [data-review-undo]").click();
   await page.locator("#onbBack").click();
   await page.waitForFunction(() => window.__repforgeEntryState()?.step !== "result", undefined, { timeout: 10000 });
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await settleSetupWrites(page);
   const expected = Review.replay(session.baseline, [{ kind: "sets", slotId: kept.id, count: kept.prescriptionsByCycle[0].sets.length + 1 }], REVIEW_CTX);
   check(expected.ok && JSON.stringify(await reviewed(page)) === JSON.stringify(expected.definition),
@@ -171,7 +164,7 @@ async function editAcrossRemount(browser) {
   await page.waitForSelector("#entryReview [data-review-slot]", { timeout: 15000 });
   const baseline = await reviewed(page);
   const [dayA] = trainingDays(baseline);
-  await holdSetupWrites(page);
+  await holdLock(page, STATE_WRITE_LOCK);
   await openSlot(page, dayA.slots[1].id);
   await page.locator("#reviewSheet [data-review-remove]").click();
   await page.waitForSelector("#reviewSheet", { state: "hidden", timeout: 5000 });
@@ -181,7 +174,7 @@ async function editAcrossRemount(browser) {
   await continueReviewRebuild(page);
   await page.waitForFunction(() => window.__repforgeEntryState()?.step === "result", undefined, { timeout: 15000 });
   await page.locator("#entryReview [data-review-slot]").first().waitFor({ timeout: 10000 });
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await settleSetupWrites(page);
   check(JSON.stringify(await reviewed(page)) === JSON.stringify(baseline),
     "review: the rebuilt recommendation is what the screen keeps after the held removal lands");
@@ -200,7 +193,7 @@ async function sameCandidateEditsAcrossRemount(browser) {
   const baseline = await reviewed(page);
   const [day] = trainingDays(baseline);
   const [first, second] = day.slots;
-  await holdSetupWrites(page);
+  await holdLock(page, STATE_WRITE_LOCK);
   await openSlot(page, first.id);
   await page.locator("#reviewSheet [data-review-remove]").click();
   await page.waitForSelector("#reviewSheet", { state: "hidden", timeout: 5000 });
@@ -211,7 +204,7 @@ async function sameCandidateEditsAcrossRemount(browser) {
   await page.locator(`#entryReview [data-review-slot="${second.id}"]`).waitFor({ timeout: 10000 });
   await openSlot(page, second.id);
   await page.locator("#reviewSheet [data-review-remove]").click();
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await page.waitForSelector("#reviewSheet", { state: "hidden", timeout: 5000 });
   await settleSetupWrites(page);
   const edits = (await reviewLog(page))?.edits;
@@ -237,7 +230,7 @@ async function restoreDoesNotCrossCandidate(browser) {
   await step(page, session, { kind: "sets", slotId: edited.id, count: edited.prescriptionsByCycle[0].sets.length + 1 },
     () => page.locator('#reviewSheet [data-review-sets="1"]').click(), "a set added before the held restore");
   await closeSheet(page);
-  await holdSetupWrites(page);
+  await holdLock(page, STATE_WRITE_LOCK);
   await openSlot(page, queuedRemoval.id);
   await page.locator("#reviewSheet [data-review-remove]").click();
   await page.waitForSelector("#reviewSheet", { state: "hidden", timeout: 5000 });
@@ -251,7 +244,7 @@ async function restoreDoesNotCrossCandidate(browser) {
   await openSlot(page, newRemoval.id);
   await page.locator("#reviewSheet [data-review-remove]").click();
   await page.waitForSelector("#reviewSheet", { state: "hidden", timeout: 5000 });
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await settleSetupWrites(page);
   const expected = Review.replay(baseline, [{ kind: "remove", slotId: newRemoval.id }], REVIEW_CTX);
   check(expected.ok && JSON.stringify(await reviewed(page)) === JSON.stringify(expected.definition),
@@ -308,7 +301,7 @@ async function renameDoesNotCrossCandidate(browser) {
   await page.waitForSelector("#entryReview [data-review-slot]", { timeout: 15000 });
   const baseline = await reviewed(page);
   const [day] = trainingDays(baseline);
-  await holdSetupWrites(page);
+  await holdLock(page, STATE_WRITE_LOCK);
   await openSlot(page, day.slots[1].id);
   await page.locator("#reviewSheet [data-review-remove]").click();
   await page.waitForSelector("#reviewSheet", { state: "hidden", timeout: 5000 });
@@ -322,7 +315,7 @@ async function renameDoesNotCrossCandidate(browser) {
   await page.waitForFunction(() => window.__repforgeEntryState()?.step === "result", undefined, { timeout: 15000 });
   await page.locator("#entryReview [data-review-slot]").first().waitFor({ timeout: 10000 });
   const rebuiltName = await entry(page).then((value) => value.result.name);
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await settleSetupWrites(page);
   check((await entry(page)).result.name === rebuiltName && rebuiltName !== "Old candidate name",
     "review: a queued program rename cannot publish into the replacement candidate", await entry(page).then((value) => value.result.name));
@@ -338,7 +331,7 @@ async function sameCandidateCommitRepaintsRemount(browser) {
   const baseline = await reviewed(page);
   const [day] = trainingDays(baseline);
   const removed = day.slots[1];
-  await holdSetupWrites(page);
+  await holdLock(page, STATE_WRITE_LOCK);
   await openSlot(page, removed.id);
   await page.locator("#reviewSheet [data-review-remove]").click();
   await page.waitForSelector("#reviewSheet", { state: "hidden", timeout: 5000 });
@@ -355,7 +348,7 @@ async function sameCandidateCommitRepaintsRemount(browser) {
     window.__reviewRepaintObserver = new MutationObserver((records) => { window.__reviewRepaintRecords += records.length; });
     window.__reviewRepaintObserver.observe(host, { childList: true, subtree: true });
   });
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await settleSetupWrites(page);
   const repaints = await page.evaluate(() => {
     const count = window.__reviewRepaintRecords;
@@ -386,7 +379,7 @@ async function queuedReviewSetup(browser) {
   await page.locator('#reviewSheet [data-review-sets="1"]').click();
   await page.waitForFunction(() => !document.querySelector("#entryReview[aria-busy]"));
   await closeSheet(page);
-  await holdSetupWrites(page);
+  await holdLock(page, STATE_WRITE_LOCK);
   await openSlot(page, b.id);
   await page.locator("#reviewSheet [data-review-remove]").click();
   await page.waitForSelector("#reviewSheet", { state: "hidden" });
@@ -440,7 +433,7 @@ async function revisionF7(browser) {
   const run = await queuedReviewSetup(browser), { page, baseline, b } = run;
   await page.locator("#entryReview [data-review-undo]").click();
   await remountQueuedReview(page);
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await settleQueuedReviewWrites(page);
   await checkReviewScreen(page, baseline, "F7");
   check((await reviewToasts(page)).includes("Change undone."), "F7: remounted review announces the queued Undo");
@@ -458,7 +451,7 @@ async function revisionF8(browser) {
   const run = await queuedReviewSetup(browser), { page, baseline } = run;
   await queueReviewRestore(page);
   await remountQueuedReview(page);
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await settleQueuedReviewWrites(page);
   check(JSON.stringify(await reviewed(page)) === JSON.stringify(baseline), "F8: queued Restore lands on its candidate");
   await checkReviewScreen(page, baseline, "F8");
@@ -474,7 +467,7 @@ async function revisionF9(browser) {
   await page.locator("#reviewSheet [data-review-rename-save]").click();
   await page.locator("#reviewSheet").waitFor({ state: "hidden" });
   await remountQueuedReview(page);
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await settleQueuedReviewWrites(page);
   check((await entry(page)).result.name === "Queued name", "F9: queued rename lands");
   await checkReviewScreen(page, baseline, "F9");
@@ -487,7 +480,7 @@ async function revisionF10(browser) {
   await queueReviewRestore(page);
   await page.click("#onbCancel");
   await page.click("#entryCancelKeep");
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await page.waitForFunction(() => !document.querySelector("#onboarding.active"));
   await settleQueuedReviewWrites(page);
   check(JSON.stringify(await reviewed(page)) === JSON.stringify(baseline), "F10: Restore still lands after Keep");
@@ -505,7 +498,7 @@ async function revisionF13(browser) {
   const slotId = await offer.getAttribute("data-review-confirm-offer-action");
   const base = await reviewed(page);
   const other = trainingDays(base).flatMap(day => day.slots).find(slot => slot.id !== slotId);
-  await holdSetupWrites(page);
+  await holdLock(page, STATE_WRITE_LOCK);
   await openSlot(page, other.id);
   await page.locator("#reviewSheet [data-review-remove]").click();
   await page.locator("#reviewSheet").waitFor({ state: "hidden" });
@@ -515,7 +508,7 @@ async function revisionF13(browser) {
   await page.waitForFunction(() => window.__repforgeEntryState()?.step === "result");
   await page.locator(`#entryReview [data-review-confirm-offer-action="${slotId}"]`).waitFor();
   const rebuilt = await reviewed(page);
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await settleQueuedReviewWrites(page);
   check(Object.keys((await entry(page)).answers.movementConfirmations || {}).length === 0,
     "F13: queued movement offer cannot confirm on the rebuilt candidate");
@@ -533,7 +526,7 @@ async function revisionF11(browser) {
   const n = await page.evaluate(() => window.__heldReviewWorker.requests.length);
   await continueReviewRebuild(page);
   await page.waitForFunction(n => window.__heldReviewWorker.requests.length > n, n);
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await settleQueuedReviewWrites(page);
   check(!slotsOf(await reviewed(page)).some(slot => slot.id === b.id), "F11: queued Undo is dropped once result generation starts");
   await page.evaluate(() => { window.__heldReviewWorker.hold = false; window.__heldReviewWorker.releaseAll(); });
@@ -554,7 +547,7 @@ async function revisionF12(browser) {
   await page.click("#entryChipApply");
   await page.click("#reviewConfirmGo");
   await page.waitForFunction(n => window.__heldReviewWorker.requests.length > n, n);
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await settleQueuedReviewWrites(page);
   check(!slotsOf(await reviewed(page)).some(slot => slot.id === b.id), "F12: queued Undo is dropped once answer rebuild starts");
   await page.evaluate(() => { window.__heldReviewWorker.hold = false; window.__heldReviewWorker.releaseAll(); });
@@ -567,7 +560,7 @@ async function revisionF12(browser) {
   await nextPage.click("#onbBack");
   await nextPage.locator('#onbBody [data-entry-pick]:not(.is-selected):not([aria-checked="true"]):not([aria-pressed="true"])').first().click();
   check(!(await entry(nextPage)).result, "F18: answer change clears the previous result");
-  await releaseSetupWrites(nextPage);
+  await releaseLock(nextPage, STATE_WRITE_LOCK);
   await settleQueuedReviewWrites(nextPage);
   check(changed.errors.length === 0, "F18: invalidated review work never reads a cleared result", changed.errors);
   await changed.context.close();
@@ -582,7 +575,7 @@ async function revisionF14(browser) {
   await closeSheet(page);
   await page.locator("#entryReview [data-review-undo]").click();
   await remountQueuedReview(page);
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await settleQueuedReviewWrites(page);
   const edits = (await reviewLog(page))?.edits || [];
   check(edits.length === 2 && edits[1].kind === "remove" && edits[1].slotId === b.id,
@@ -604,14 +597,14 @@ async function discardAfterQueuedUndo(browser) {
   await step(page, session, { kind: "sets", slotId: kept.id, count: kept.prescriptionsByCycle[0].sets.length + 1 },
     () => page.locator('#reviewSheet [data-review-sets="1"]').click(), "a set added before the held removal");
   await closeSheet(page);
-  await holdSetupWrites(page);
+  await holdLock(page, STATE_WRITE_LOCK);
   await openSlot(page, removed.id);
   await page.locator("#reviewSheet [data-review-remove]").click();
   await page.waitForSelector("#reviewSheet", { state: "hidden", timeout: 5000 });
   await page.locator("#entryReview [data-review-undo]").click();
   await page.locator("#onbCancel").click();
   await page.locator("#entryCancelDiscard").click({ timeout: 5000 });
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await page.waitForFunction(() => !document.querySelector("#onboarding.active"), undefined, { timeout: 10000 });
   await settleSetupWrites(page);
   check(!await reviewLog(page), "review: a discarded draft leaves no edit log behind, even when an undo was queued");
@@ -731,13 +724,13 @@ async function revisionF19(browser) {
     if (mode === "abandoned") await seedCustom(page, BASE); else await answerGenerate(page);
     await page.locator("#entryReview [data-review-slot]").first().waitFor();
     const baseline = await reviewed(page), [, b, c] = trainingDays(baseline)[0].slots;
-    await holdSetupWrites(page);
+    await holdLock(page, STATE_WRITE_LOCK);
     await removeReviewSlot(page, b.id);
     await beginAnswerRebuild(page);
     if (mode === "failure") await failAnswerRebuild(page);
     else { await returnToCustomReview(page); await releaseAnswerRebuild(page); await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve))); }
     await removeReviewSlot(page, c.id, { queued: true });
-    await releaseSetupWrites(page);
+    await releaseLock(page, STATE_WRITE_LOCK);
     await page.locator("#reviewSheet").waitFor({ state: "hidden" });
     await settleQueuedReviewWrites(page);
     check((await reviewLog(page))?.edits?.length === 2 && await replayMatchesSaved(page, baseline),
@@ -769,10 +762,10 @@ async function revisionF20(browser) {
     if (mode === "abandoned") await seedCustom(page, BASE); else await answerGenerate(page);
     await page.locator("#entryReview [data-review-slot]").first().waitFor();
     const baseline = await reviewed(page), [, b, c] = trainingDays(baseline)[0].slots;
-    await holdSetupWrites(page);
+    await holdLock(page, STATE_WRITE_LOCK);
     await removeReviewSlot(page, b.id);
     await beginAnswerRebuild(page);
-    await releaseSetupWrites(page);
+    await releaseLock(page, STATE_WRITE_LOCK);
     await settleQueuedReviewWrites(page);
     if (mode === "failure") await failAnswerRebuild(page);
     else { await returnToCustomReview(page); await releaseAnswerRebuild(page); await settleQueuedReviewWrites(page); }
@@ -894,7 +887,7 @@ async function failedReviewWriteAfterRemount(browser) {
   const run = await queuedReviewSetup(browser), { page, baseline, a } = run;
   await remountQueuedReview(page);
   await failNextReviewWrite(page);
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await page.waitForFunction(() => window.__reviewActions.some(action => action.action === "save_failed"));
   await settleQueuedReviewWrites(page);
   const expected = Review.replay(baseline, [{ kind: "sets", slotId: a.id, count: setCount(baseline, a.id) + 1 }], REVIEW_CTX);
@@ -910,7 +903,7 @@ async function activateQueuedUndo(browser) {
   const run = await queuedReviewSetup(browser), { page, baseline, a, b } = run;
   await page.locator("#entryReview [data-review-undo]").click();
   await page.click("#entryActivate");
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await page.waitForFunction(() => window.__repforgeWorkoutDraft.state().programMeta.onboarded === true);
   await settleQueuedReviewWrites(page);
   const active = (await state(page)).programMeta.programDefinition;
@@ -926,7 +919,7 @@ async function failedEditQueuedUndo(browser) {
   const run = await queuedReviewSetup(browser), { page, baseline, a } = run;
   await page.locator("#entryReview [data-review-undo]").click();
   await failNextReviewWrite(page);
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await page.waitForFunction(() => window.__reviewActions.some(action => action.action === "save_failed"));
   await settleQueuedReviewWrites(page);
   const expected = Review.replay(baseline, [{ kind: "sets", slotId: a.id, count: setCount(baseline, a.id) + 1 }], REVIEW_CTX);
@@ -947,7 +940,7 @@ async function queuedStepperTaps(browser) {
   await openSlot(page, c.id);
   await page.locator('#reviewSheet [data-review-sets="1"]').click({ clickCount: 2 });
   await closeSheet(page);
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await settleQueuedReviewWrites(page);
   const count = setCount(baseline, c.id);
   check(setCount(await reviewed(page), c.id) === count + 2,
@@ -966,7 +959,7 @@ async function remountedQueueBusy(browser) {
   await remountQueuedReview(page);
   check(await page.locator("#entryReview").getAttribute("aria-busy") === "true",
     "F17: the remounted review exposes the candidate's pending work");
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await settleQueuedReviewWrites(page);
   check(await page.locator("#entryReview").getAttribute("aria-busy") === null,
     "F17: the remounted review stops reporting busy when its queue drains");
@@ -991,7 +984,7 @@ async function undoAfterFailedRename(browser) {
       return original.call(this, key, value);
     };
   });
-  await releaseSetupWrites(page);
+  await releaseLock(page, STATE_WRITE_LOCK);
   await settleQueuedReviewWrites(page);
   const expected = Review.replay(baseline, [{ kind: "sets", slotId: a.id, count: setCount(baseline, a.id) + 1 }], REVIEW_CTX);
   check(JSON.stringify(await reviewed(page)) === JSON.stringify(expected.definition),

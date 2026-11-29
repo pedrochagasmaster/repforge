@@ -23,7 +23,8 @@
  */
 import { pathToFileURL } from "url";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
-import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, UI_KEY } from "./lib/storage-names.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, UI_KEY, STATE_WRITE_LOCK } from "./lib/storage-names.mjs";
+import { holdLock } from "./lib/locks.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const SETUP_DRAFT = "repforge_program_setup_draft_v1";
@@ -60,21 +61,14 @@ const REPLY = [
 ].join("\n");
 
 async function switchDoorWhilePrefsHeld(page, trigger, destination) {
-  await page.evaluate(() => {
-    const gate = new Promise(resolve => { window.__releaseDoorPrefLock = resolve; });
-    window.__doorPrefLockHeld = false;
-    window.__doorPrefLock = navigator.locks.request("repforge:state-write", async () => {
-      window.__doorPrefLockHeld = true; await gate;
-    });
-  });
-  await page.waitForFunction(() => window.__doorPrefLockHeld);
+  const doorPrefHold = await holdLock(page, STATE_WRITE_LOCK);
   try {
     await page.click(trigger);
     await page.waitForSelector(destination, { timeout: 20000 });
     assert(await page.locator(trigger).count() === 0,
       "switching doors removes its triggering control before the held preference write can finish");
   } finally {
-    await page.evaluate(async () => { window.__releaseDoorPrefLock(); await window.__doorPrefLock; });
+    await doorPrefHold.release();
   }
 
 }

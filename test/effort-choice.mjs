@@ -5,6 +5,8 @@ import { openCatalogState } from "./fixtures/catalog-state.mjs";
 import { collectProgramEntrySemantics } from "../tools/ui-screens/semantics.mjs";
 import { emptyEntryState } from "../tools/ui-screens/fixtures.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { holdLock } from "./lib/locks.mjs";
+import { STATE_WRITE_LOCK } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 export async function verifyEffortChoice(browser) {
@@ -158,11 +160,7 @@ export async function verifyEffortChoice(browser) {
       await page.waitForSelector("#effortChoiceSheet.is-open");
       const peer = await context.newPage();
       await boot(peer);
-      await peer.evaluate(() => {
-        window.__effortHeldWrite = navigator.locks.request("repforge:state-write", () =>
-          new Promise(resolve => { window.__effortReleaseWrite = resolve; }));
-      });
-      await waitForAsyncCondition(peer, () => !!window.__effortReleaseWrite);
+      const peerWrite = await holdLock(peer, STATE_WRITE_LOCK);
       await page.click('[data-effort-choice="numeric"]');
       await page.click("#effortChoiceContinue");
       await page.waitForSelector("#effortChoiceSheet", { state: "hidden" });
@@ -173,7 +171,7 @@ export async function verifyEffortChoice(browser) {
       const repeated = await page.evaluate(() => window.__repforgeActivateEntryPreview());
       check(repeated?.cancelled === true && !await page.locator("#effortChoiceSheet").isVisible(),
         "repeated activation during the pending write accepts no second answer");
-      await peer.evaluate(() => window.__effortReleaseWrite());
+      await peerWrite.release();
       await activationOutcome(page);
       const after = await stored(page);
       check(after.programMeta.onboarded && after.settings.rirMode === "numeric" &&
