@@ -240,7 +240,7 @@
     };
   }
 
-  const api = Object.freeze({ VERSION, WEIGHTS, TARGETS, HALF_LIFE_DAYS, REPLAY_SETS, decay, rowQuality, maxSetComponent,
+  const api = Object.freeze({ VERSION, decay, rowQuality, maxSetComponent,
     supporting, pairsFrom, weeksFrom, tapsFrom, historyComponent, hitsFrom, combine, compute });
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.RepForgeCalibrationGauge = api;
