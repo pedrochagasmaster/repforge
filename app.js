@@ -1463,7 +1463,8 @@ const uid=()=>crypto?.randomUUID?.()||`id_${Date.now()}_${Math.random().toString
    Normalisation, boot, replay, and staged proposals must preserve absence or
    the already-captured candidate instead of calling this allocator. */
 const allocateBlockId=()=>`block_${uid()}`;
-const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const {localIsoDate}=RepForgeProgressModel;
+const today=()=>localIsoDate(new Date());
 const esc=v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;");
 const fmtPlain=v=>Number.isFinite(Number(v))?(Number.isInteger(Number(v))?String(Number(v)):Number(v).toFixed(2).replace(/\.?0+$/,"")):"";
 // DraftV2 stores loads and bodyweight in kilograms. Display formatting is
@@ -1493,10 +1494,10 @@ const avg=a=>a.length?a.reduce((s,x)=>s+Number(x||0),0)/a.length:0;
 const median=a=>{if(!a.length)return 0;const s=[...a].map(Number).sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
 const sum=a=>a.reduce((s,x)=>s+Number(x||0),0);
 function shiftDate(date,n){const d=new Date(`${String(date).slice(0,10)}T12:00:00`);d.setDate(d.getDate()+n);
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
+  return localIsoDate(d)}
 const daysAgo=n=>shiftDate(today(),-n);
 function weekStart(date){const d=new Date(`${String(date).slice(0,10)}T12:00:00`),dow=d.getDay(),diff=dow===0?6:dow-1;
-  d.setDate(d.getDate()-diff);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
+  d.setDate(d.getDate()-diff);return localIsoDate(d)}
 function weekRange(date){const start=weekStart(date);return{start,end:shiftDate(start,6)}}
 function sessionsInRange(start,end){const ids=new Set();for(const x of state.log){if(String(x.date)>=start&&String(x.date)<=end)ids.add(x.session)}return[...ids]}
 window.__repforgeWeek={weekStart,weekRange,sessionsInRange};
@@ -8304,7 +8305,7 @@ function maxSetPainAllows(draft,movementId,date){
       if(typeof value!=="string"&&typeof value!=="number")return null;
       const at=new Date(value);
       if(!Number.isFinite(at.getTime())||typeof value==="string"&&at.toISOString()!==value)return null;
-      return `${at.getFullYear()}-${String(at.getMonth()+1).padStart(2,"0")}-${String(at.getDate()).padStart(2,"0")}`};
+      return localIsoDate(at)};
     const records=new Map(Object.entries(state.sessionEvents)
       .filter(([,record])=>record.pain.some(observation=>observation.exerciseId===movementId))
       .map(([session])=>[session,{workout:new Set(),completed:new Set()}]));
@@ -9421,7 +9422,7 @@ function renderToday(){renderTodayProfile();const dateEl=$("#todayDate");if(date
   const weekEl=$("#todayWeek");if(weekEl){const w=week,{start}=weekRange(today()),letters=weekdayLetters();
     const trained=new Set(state.log.filter(r=>String(r.date)>=start&&String(r.date)<=today()).map(r=>String(r.date)));
     const cells=letters.map((lab,i)=>{const d=new Date(`${start}T12:00:00`);d.setDate(d.getDate()+i);
-      const iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+      const iso=localIsoDate(d);
       const isToday=iso===today(),done=trained.has(iso);
       const mark=done?`<span class="week-letters__check">✓</span>`:`<span class="week-letters__dot${isToday?" is-today":""}"></span>`;
       return `<div><div class="week-letters__d">${esc(lab)}</div><div class="week-letters__m">${mark}</div></div>`}).join("");
@@ -21810,7 +21811,7 @@ let entryPickerDraft={};
 const ENTRY_WHEEL_ROW=44;
 const ENTRY_BIRTH_DEFAULT=Object.freeze({y:1993,m:5,d:14});
 const ENTRY_HEIGHT_DEFAULT=174,ENTRY_WEIGHT_DEFAULT=80.5;
-const KG_PER_LB=0.45359237;
+const {KG_PER_LB}=window.RepForgeStartingLoads;
 function entryDaysIn(month,year){return new Date(Date.UTC(year,month,0)).getUTCDate()}
 function entryMonthNames(){
   const locale=isPt()?"pt-BR":"en";
@@ -26281,20 +26282,19 @@ function paintLandingDemo(now){
   const shown=Math.min(1,up*2)*stay;
   set(d.tab,"opacity",f(shown));d.rises.forEach(g=>set(g,"opacity",f(shown)));
   let reveal=0,glow=0,label=t("rest.inline.label"),time="2:00",done=false;
-  const clock=s=>`${Math.floor(s/60)}:${String(Math.floor(s)%60).padStart(2,"0")}`;
   if(now>=D.restAt){
     const a=D.fast-D.restAt,el=now<D.fast?now-D.restAt:now<D.done?a+(D.rest-a)*inOut(seg(D.fast,D.done)):D.rest;
     if(now<D.done){
       const drawIn=out(seg(D.restAt+.05,D.restAt+.65)),used=el/D.rest,share=1-REST_TAB_SHARE;
       // used from the corners in: the shelf's edge carries the first 70% of the rest and the tab's outline the last 30%
       reveal=drawIn<1?d.cx*(1-drawIn):used<=share?used/share*d.x0:d.x0+(used-share)/REST_TAB_SHARE*(d.cx-d.x0);
-      glow=drawIn;time=clock(Math.ceil(D.rest-el))}
+      glow=drawIn;time=fmtClock(Math.ceil(D.rest-el))}
     else{
       // at zero, one soft flick out along the edge from the clock, settling to a faint rim
       const ms=(now-D.done)*1000;
       reveal=d.cx*(1-out(Math.min(1,ms/260)));
       glow=Math.max((ms<140?out(ms/140):Math.pow(Math.max(0,1-(ms-140)/460),2.2))*1.1,ms>300?.2*Math.min(1,(ms-300)/300):0);
-      label=t("rest.inline.done");time="+"+clock(now-D.done);done=true}}
+      label=t("rest.inline.done");time="+"+fmtClock(Math.floor(now-D.done));done=true}}
   glow*=stay;
   // The light runs along the contour the tab has: the running one, then from the bell the done one (the running light
   // has drawn back into the clock by then, so the switch is never seen).
@@ -26829,7 +26829,7 @@ function paintLandingFeature(i,u){
     tf(s.home,`scale(${r(1+.08*p)})`);op(s.home,1-seg(.9,1.3));op(s.backdrop,1-seg(.9,1.3));
     const air=seg(1.65,1.9);op(s.sig,1-air);op(s.air,air);
     // the rest counts down from the scene's own time, whole seconds
-    const left=Math.max(0,Math.ceil(LANDING_FEATURES.rest-Math.max(0,time-1.2))),clock=`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
+    const left=Math.max(0,Math.ceil(LANDING_FEATURES.rest-Math.max(0,time-1.2))),clock=fmtClock(left);
     s.clocks.forEach(node=>text(node,clock));
     // History scrolls while the camera moves to the mini bar, so the shot holds on a list at rest
     tf(s.list,`translateY(${r(-200*inOut(seg(2.65,3.25)))}px)`);

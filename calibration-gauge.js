@@ -7,6 +7,9 @@
 (function (root) {
   "use strict";
 
+  const { dayNumber, weekOf } = root.RepForgeEffortCalibration ||
+    (typeof require === "function" ? require("./effort-calibration.js") : null);
+
   const VERSION = "gauge@077.1";
   const WEIGHTS = Object.freeze({ T: 0.55, A: 0.15, H: 0.12, W: 0.08, S: 0.05, R: 0.05 });
   const HALF_LIFE_DAYS = 90;
@@ -19,13 +22,6 @@
   const WEEK_DRIFT = 0.05, WEEK_GAP = 2;
   const REPLAY_SETS = 30;
 
-  const DAY_MS = 86400000;
-  const dayNumber = (value) => {
-    const time = Date.parse(typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value);
-    return Number.isFinite(time) ? Math.floor(time / DAY_MS) : null;
-  };
-  /* ISO weeks start on Monday; day 0 (1970-01-01) was a Thursday. */
-  const weekOf = (day) => Math.floor((day + 3) / 7);
   /** An item's weight from its age: a 90-day-old item counts half. Undated or future items count in full. */
   function decay(date, now) {
     const at = dayNumber(date), today = dayNumber(now);

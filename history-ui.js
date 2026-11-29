@@ -964,6 +964,7 @@ function bindHistoryChrome(){
     // Wait for the sheet to hand the page back, or the heading cannot take focus.
     closeHistoryCalendar().then(()=>historyStartReading(sid))}}
 
+const calendarDateKey=(year,month,day)=>`${year}-${String(month+1).padStart(2,"0")}-${String(day).padStart(2,"0")}`;
 function renderHistoryCalendar(index){const el=$("#historyCalendar");if(!el)return;
   if(!histMonth){const n=new Date();histMonth={y:n.getFullYear(),m:n.getMonth()}}
   const {y,m}=histMonth,first=new Date(y,m,1),startDow=(first.getDay()+6)%7;
@@ -980,9 +981,9 @@ function renderHistoryCalendar(index){const el=$("#historyCalendar");if(!el)retu
   // Monday-start letters already match weekdayLetters
   let cells=letters.map(l=>`<div class="cal-grid__dow">${esc(l)}</div>`).join("");
   for(let i=0;i<42;i++){let dayNum,out=false,iso;
-    if(i<startDow){dayNum=prevDays-startDow+i+1;out=true;const pm=m===0?11:m-1,py=m===0?y-1:y;iso=`${py}-${String(pm+1).padStart(2,"0")}-${String(dayNum).padStart(2,"0")}`}
-    else if(i-startDow>=daysInMonth){dayNum=i-startDow-daysInMonth+1;out=true;const nm=m===11?0:m+1,ny=m===11?y+1:y;iso=`${ny}-${String(nm+1).padStart(2,"0")}-${String(dayNum).padStart(2,"0")}`}
-    else{dayNum=i-startDow+1;iso=`${y}-${String(m+1).padStart(2,"0")}-${String(dayNum).padStart(2,"0")}`}
+    if(i<startDow){dayNum=prevDays-startDow+i+1;out=true;const pm=m===0?11:m-1,py=m===0?y-1:y;iso=calendarDateKey(py,pm,dayNum)}
+    else if(i-startDow>=daysInMonth){dayNum=i-startDow-daysInMonth+1;out=true;const nm=m===11?0:m+1,ny=m===11?y+1:y;iso=calendarDateKey(ny,nm,dayNum)}
+    else{dayNum=i-startDow+1;iso=calendarDateKey(y,m,dayNum)}
     const trained=!out&&opens.get(dayNum),isToday=iso===today();
     const cls=`cal-grid__day${out?" is-out":""}${trained?" is-on":""}${isToday&&!out?" is-today":""}`;
     cells+=trained

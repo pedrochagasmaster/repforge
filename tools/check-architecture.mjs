@@ -796,10 +796,24 @@ function uiPrimitives(model) {
   return out;
 }
 
+function kgPerLbOwnership(model) {
+  const owner = "starting-loads.js", out = [];
+  for (const file of model.rootScripts) {
+    if (file === owner) continue;
+    const { code } = model.scan(file);
+    for (const { index } of code.matchAll(/(?<![\w$.])0\.45359237(?![\w$])/g)) {
+      out.push(violation("kg-per-lb-owner", file, lineOf(code, index), "KG_PER_LB",
+        `${file} repeats the kilograms-per-pound literal. Use KG_PER_LB from ${owner}`));
+    }
+  }
+  return out;
+}
+
 const inOrder = (check) => (model) => check(model).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 export const RULES = [
   { id: "release-inventory", check: inOrder(releaseInventory) },
   { id: "load-order", check: inOrder(loadOrder) },
+  { id: "kg-per-lb-owner", check: inOrder(kgPerLbOwnership) },
   { id: "runtime-doors", check: inOrder(runtimeDoors) },
   { id: "storage-key-ownership", check: inOrder(storageKeyOwnership) },
   { id: "layer-purity", check: inOrder(layerPurity) },
