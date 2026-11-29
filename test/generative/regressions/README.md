@@ -20,3 +20,7 @@ suite-seed: 987654321
 status: fixed in <commit>, deterministic regression added to test/shared-setup-unit.mjs
 notes: shrunk counterexample was ...
 ```
+
+`draft-store-known-failures.mjs` is the one exception to "fixed before it lands here". It lists production defects
+the DraftV2 store model search found and that are still open, each with its issue, minimized command list and exact
+evidence predicate. See "Known production defects" in `../README.md`.

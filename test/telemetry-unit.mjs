@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { loadAppRuntime } from "../tools/app-runtime-harness.mjs";
 import {
   BASICS_PROPERTY_PATTERN,
   DUPLICATE_POLICY_VOCABULARY,
@@ -554,6 +555,23 @@ assert.equal(Telemetry.bucketDaysSince(undefined), null);
   assert.equal(isoOutput.timestamp.getTime(), timestamp.getTime());
   assert.equal(output.privateField, undefined);
   assert.equal(config.before_send({ event: "first_set_logged", properties, timestamp: "private text" }), null);
+}
+
+{
+  const reads = [];
+  await loadAppRuntime([], { beforeApp(window, storage) {
+    delete window.RepForgeTelemetry;
+    const getItem = storage.getItem.bind(storage);
+    storage.getItem = (key) => {
+      reads.push(key);
+      return getItem(key);
+    };
+  } });
+  const initialUiRead = reads.indexOf("repforge_ui_v1");
+  assert.notEqual(initialUiRead, -1);
+  const ownerKeys = [Telemetry.PREFERENCE_KEY, Telemetry.IDENTITY_KEY];
+  assert.deepEqual(ownerKeys, ["repforge_telemetry_enabled_v1", "repforge_telemetry_identity_v1"]);
+  assert.deepEqual(reads.slice(initialUiRead + 1, initialUiRead + 3), ownerKeys);
 }
 
 console.log("telemetry unit: schema, identity, consent-aware startup queue, failure isolation, and buckets pass");

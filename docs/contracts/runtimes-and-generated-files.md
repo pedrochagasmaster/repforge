@@ -1,0 +1,100 @@
+# Vendored runtimes, generated files and exercise media
+
+Owners: `motion-layer.js`, `program-editor.js`, `app.js`, `exercise-catalog.js`, and the offline generators in `tools/`.
+
+## Vendored runtimes and motion
+
+The app loads exactly two third-party runtimes, and neither is a dependency in
+the package-manager sense: `vendor/motion/motion.js` (Motion, animation and
+gesture physics) and `vendor/dnd-kit/dnd-kit.js` (@dnd-kit/dom, exercise
+reordering in the program editor and session sheet). Both are bundled offline from `tools/vendor-runtimes/`
+by `node tools/build-vendor-runtimes.mjs`, tree-shaken to the exports named in
+that directory's entry files, committed, pinned by version and content hash
+beside each bundle, and precached by the service worker. The browser resolves no
+package and reaches no CDN, so the app behaves identically offline. `--check`
+re-hashes the committed bundles with no network and no `node_modules`; CI runs
+it, so hand-editing vendored code fails the build.
+
+Regenerating a vendored runtime needs `(cd tools/vendor-runtimes && npm ci)` first. Those are build-time dependencies for `tools/build-vendor-runtimes.mjs` only — the app ships the committed bundles and still resolves nothing at runtime. Verifying them (`--check`) needs neither network nor `node_modules`. See [`tools/README.md`](../../tools/README.md) for the build-tool commands and upgrade procedure.
+
+Application code never touches `window.Motion`. Everything animated through
+Motion goes via `motion-layer.js`, which owns the motion vocabulary, the single
+reduced-motion decision, and the fallback for a runtime that failed to load.
+
+Boot mounts one sheet/Focus gesture controller through
+`RepForgeMotion.mountGestureController()` and keeps its disposal handle in
+`window.__repforgeGestureHandle`. The layer selects Motion or delegates to
+`mountFallbackGestures()`; if the layer itself is absent, boot mounts that
+fallback directly. The controller has three gesture owners: sheets, the Focus
+deck, and edge-swipe back on pushed pages (`RepForgeMotion.registerEdgeSwipeBack`),
+which stays inert until a page registers, never runs in Focus, and runs only in
+standalone display mode. Each owner binds and removes its own listeners. Mounting is
+idempotent, and disposal cancels navigation, releases drag state, and permits a
+fresh mount. Route deck navigation through the handle rather than replacing a
+global callback. `test/focus-geometry.mjs` proves cancellation/disposal with
+Motion, without Motion, and without the layer; `test/motion-integration.mjs`
+guards the live gesture path.
+
+@dnd-kit is reached from `program-editor.js` and `app.js` (`mountSessionSorting`,
+reordering exercises in the session sheet). Both runtimes are optional by
+construction: without Motion every caller keeps its stylesheet path; without
+@dnd-kit the editor and session sheet still mount and reordering stays reachable
+through each row's Move controls (the editor's Move controls and the session
+sheet's row menu). What is animated where, and why each interaction was or was
+not migrated, is recorded in `docs/design/interaction-runtime-audit.md` — read it
+before adding, removing or re-tuning motion.
+
+Widening either entry file grows a payload every lifter downloads before their
+first set. Do it deliberately, and record why in the audit.
+
+## Generated files
+
+`i18n.js`, `exercises.js` and `assets/exercise-catalog.json` are generated and
+committed; nothing regenerates them at serve or install time. `i18n.js` comes
+from `i18n-en.json` + `i18n-pt.json` via `node tools/build-i18n.mjs` (`--check`
+fails when the three files drift). `exercises.js` (the synchronous search index)
+and `assets/exercise-catalog.json` (the full raw catalog, loaded by
+`exercise-catalog.js` and pinned by hash in `exercises.js`) come from
+`tools/build-exercises.mjs` over the Plan 067 corpus `plans/067/data/app_file.json`,
+the reviewed names in `tools/exercise-catalog-curation.json`, and the drafted
+Portuguese names in `tools/exercise-names-pt-draft.json` — edit those and re-run,
+never the generated files. See `tools/README.md` and `plans/067/README.md`.
+Catalog UUIDs are stored in programs and logs as identity (`exerciseId`,
+`libraryId`) and must never be repointed at a different movement; names are
+search inputs only.
+
+## Exercise illustrations and animations
+
+`assets/exercises/` holds the 96 licensed exercise illustrations. Twenty map to
+catalog movements whose exact name matches (`mediaId` in the curation file);
+every other movement, built-in or custom, renders a deliberately empty tile.
+Do not add exercise media without a licence covering it, do not map an
+illustration to a movement it does not show, and do not fill the empty state
+with icons, initials or silhouettes — `test/exercise-library.mjs` and
+`test/library-flow.mjs` both hold that line. Each mapped entry also carries
+`mediaBg`, the paper colour that drawing sits on, read from
+`tools/exercise-media-bg.json` and regenerated by `node tools/sample-media-bg.mjs`
+— the one tool that needs the pinned test browser, because the files are lossy
+VP8 and Node has no decoder.
+
+`assets/exercise-gifs/` holds the Gym visual animations vendored from
+hasaneyldrm/exercises-dataset under the owner's permission (`NOTICE.md`).
+`tools/exercise-gif-matches.json` is the reviewed source: one entry per catalog
+UUID naming its animation, a tier (`exact`, `variant`, `similar`) and why; the
+review rule is in `tools/README.md`. Several movements may share one animation.
+`node tools/vendor-exercise-gifs.mjs <clone>` copies the animations those
+matches use, derives each one's lossless first frame under
+`assets/exercise-stills/` (needs ffmpeg) and writes `tools/exercise-gifs.json`
+with their hashes (`--check` verifies it all offline). Keep the files at 180×180
+and unmodified, keep the "© Gym visual — https://gymvisual.com/" credit in
+Settings, and never add a match without the review the rule describes. An
+animation replaces a movement's illustration. `exercises.js` names only its
+still; a `similar` match also carries `mediaShown`, the closed difference codes
+the page prints under the animation ("Shown with both arms, seated.",
+`media.shown.*` strings). Lists show the still, and the exercise page and
+library preview play the animation over it, at no more than 270px, except under
+reduced motion. `app.js` derives the animation's path from the still's dataset
+id. Neither stills nor animations are precached; the worker keeps each the
+first time it is shown, and one that fails offline falls back to the empty tile.
+The screen catalog draws the still (`__repforgeStillFigures`), because a frame
+taken mid-loop differs between runs.

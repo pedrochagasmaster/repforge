@@ -4,50 +4,13 @@
     "storage-key-ownership": [
       {
         "file": "app.js",
-        "match": "repforge_v1",
-        "reason": "Plan 087 S11 (storage-key single source)"
-      },
-      {
-        "file": "app.js",
-        "match": "repforge_draft_v1",
-        "reason": "Plan 087 S11 (storage-key single source)"
-      },
-      {
-        "file": "app.js",
         "match": "repforge_telemetry_enabled_v1",
-        "reason": "Plan 087 S11 (storage-key single source)"
+        "reason": "telemetry.js is optional at run time; app.js must still handle these keys without it; equality with the owner is tested"
       },
       {
         "file": "app.js",
         "match": "repforge_telemetry_identity_v1",
-        "reason": "Plan 087 S11 (storage-key single source)"
-      },
-      {
-        "file": "app.js",
-        "match": "install-transfer",
-        "count": 4,
-        "reason": "Plan 087 S11 (storage-key single source)"
-      },
-      {
-        "file": "install-transfer.js",
-        "match": "repforge_pending_v1",
-        "reason": "Plan 087 S11 (storage-key single source)"
-      },
-      {
-        "file": "install-transfer.js",
-        "match": "repforge_draft_v1",
-        "count": 3,
-        "reason": "Plan 087 S11 (storage-key single source)"
-      },
-      {
-        "file": "install-transfer.js",
-        "match": "repforge_freeform_session_v1",
-        "reason": "Plan 087 S11 (storage-key single source)"
-      },
-      {
-        "file": "install-transfer.js",
-        "match": "repforge_import_source_v1",
-        "reason": "Plan 087 S11 (storage-key single source)"
+        "reason": "telemetry.js is optional at run time; app.js must still handle these keys without it; equality with the owner is tested"
       },
       {
         "file": "notify.js",
@@ -567,6 +530,30 @@
         "file": "app.js",
         "match": "is-sheet-open in openRelaySend",
         "reason": "Sets the marker only after the modal accepts the request and clears send state on refusal."
+      }
+    ],
+    "dead-css": [
+      {
+        "file": "styles.css",
+        "match": ".ovtotal__val",
+        "reason": "Inside a shared :is() list. Keep its specificity and the selector that serves live alternatives."
+      },
+      {
+        "file": "styles.css",
+        "match": ".entry-card--primary",
+        "reason": "The UI role inventory still records the featured entry action."
+      },
+      {
+        "file": "styles.css",
+        "match": ".entry__disclosure",
+        "reason": "Inside a shared :is() list. Keep its specificity and the selector that serves live alternatives."
+      }
+    ],
+    "shadowed-css": [
+      {
+        "file": "styles.css",
+        "match": ".firstrun-hero .firstrun-hero__data :: text-wrap",
+        "reason": "Safari 17.5 through 18 supports balance. Safari 26 adds pretty, so the earlier declaration still applies on those releases."
       }
     ]
   }

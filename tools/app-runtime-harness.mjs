@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
-export async function loadAppRuntime(exportNames) {
+export async function loadAppRuntime(exportNames, { beforeApp } = {}) {
   const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
   const require2 = createRequire(import.meta.url); void require2;
 
@@ -113,12 +113,12 @@ export async function loadAppRuntime(exportNames) {
   const Adapter = globalThis.window.RepForgeProgramEntryAdapter;
   await globalThis.window.RepForgeExerciseCatalog.load();
   const catalogSnapshot = globalThis.window.RepForgeExerciseCatalog.snapshot();
+  beforeApp?.(globalThis.window, localStorage);
   const appSrc = readFileSync(join(ROOT, "app.js"), "utf8");
-  // The production file invokes runBoot() as its final expression. Omit only that
-  // auto-start while loading the same runtime functions so this fixture can
+  // Omit the top-level runBoot() call while loading the same runtime functions so this fixture can
   // drive the persistence boundary without a concurrent application boot write.
   // The catalog is installed the way a successful load() would install it.
-  const appRuntimeSrc = appSrc.replace(/\n(?:runBoot|boot)\(\);\s*$/, "\n") + "\n;rawExerciseCatalog=globalThis.__appRuntimeCatalog;";
+  const appRuntimeSrc = appSrc.replace(/^(?:runBoot|boot)\(\);$/m, "") + "\n;rawExerciseCatalog=globalThis.__appRuntimeCatalog;";
   globalThis.__appRuntimeCatalog = catalogSnapshot;
   const api = new Function(appRuntimeSrc + `
 ;return {${exportNames.map((name) => `${name}: typeof ${name} !== "undefined" ? ${name} : null`).join(", ")}};`).call(globalThis);
