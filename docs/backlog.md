@@ -28,6 +28,7 @@ The only list of open, deferred and paused work. Order is top to bottom within e
 
 ## Bugs after alpha
 
+- Program editor sheet header at 320 wide, 200% text, Portuguese: "Editar treino" is drawn over "Concluir" (found in the trainer-site candidates, #858, `docs/design/trainer-site/sheets/adjust.webp`, bottom row). Fix before the trainer site reuses the editor (Plan 086 slice 5).
 - #692: after another tab commits, Review → Confirm → Try again repeats stale errors until reload; with a pending reduce-volume journal and a removed typed set, retry keeps the successor while reload rolls back; reproduce both and reconcile settlement without losing draft bytes, including read-throw/corrupt journals that claim settled then refuse retry.
 - #698: hold a rest-preset save, tap a later preset, then fail the held save; the old write still announces a storage error although the latest preset owns the clock; decide whether that error should be silent.
 - #704: reproduce Escape leaving History's delete confirmation open, Library reload adding Back entries with no visible change, text inputs dragging sheets about 8 px, a second finger taking over a held stepper, and an ended rest returning after both remove/write fail and the tab is lost; fix only cases still present.
