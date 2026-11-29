@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
+import { parseServiceWorker } from "../tools/release-inventory.mjs";
 
 const require = createRequire(import.meta.url);
 const Grammar = require("../unsupported-workout-grammar.js");
@@ -21,14 +21,12 @@ for (const malformed of [undefined, null, "tempo", {}, [null, 4, {}, ["tempo"]]]
 
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const worker = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
-const assetsSource = worker.match(/\bconst ASSETS\s*=\s*(\[[\s\S]*?\n\])/)?.[1];
-assert.ok(assetsSource, "sw.js declares the ASSETS release inventory");
-const assets = runInNewContext(assetsSource, {}, { timeout: 1000 });
-const entries = assets.map((entry) => typeof entry === "string" ? { url: entry } : entry);
+const entries = parseServiceWorker(worker).assets;
+assert.ok(entries.length > 0, "sw.js declares the ASSETS release inventory");
 const moduleEntries = entries.filter((entry) => entry.url === "./unsupported-workout-grammar.js");
 assert.equal(moduleEntries.length, 1, "the measurement module has exactly one release-inventory entry");
-assert.equal(typeof assets.find((entry) => entry === "./unsupported-workout-grammar.js"), "string",
-  "the measurement module is a plain string entry (required, network-first, no owner or cache policy)");
+assert.equal(moduleEntries[0].owner, null,
+  "the measurement module is a plain entry (required, network-first, no owner or cache policy)");
 assert.notEqual(moduleEntries[0].required, false, "the measurement module is a required release asset");
 assert.notEqual(moduleEntries[0].immutable, true, "the measurement module is not an immutable runtime");
 assert.equal(index.match(/<script src="unsupported-workout-grammar\.js"><\/script>/g)?.length, 1,

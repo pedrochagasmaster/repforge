@@ -16,13 +16,14 @@ import { readFileSync, statSync, createReadStream } from "node:fs";
 import { dirname, extname, join, normalize, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChromium } from "./browser.mjs";
+import { parseCacheDeclaration, parseIndexHtml } from "../tools/release-inventory.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const currentWorker = readFileSync(join(ROOT, "sw.js"), "utf8");
-const CACHE = currentWorker.match(/const CACHE = ["']([^"']+)["']/)?.[1];
+const CACHE = parseCacheDeclaration(currentWorker).cacheName ?? undefined;
 assert(CACHE, "sw.js declares a cache name");
 const indexHtml = readFileSync(join(ROOT, "index.html"), "utf8");
-const protectedApp = indexHtml.match(/<script src="(app\.js\?v=\d+)"/)?.[1];
+const protectedApp = parseIndexHtml(indexHtml).scripts.find(script => script.path === "/app.js" && script.revision !== null)?.src;
 assert(protectedApp, "index.html loads the protected app.js?v=N URL");
 
 // pathname -> { status, type } while a fault is armed; empty means a healthy origin.
