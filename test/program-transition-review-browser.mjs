@@ -26,6 +26,7 @@ import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { finishEarly } from "./fixtures/focus-workout.mjs";
 import { holdLock } from "./lib/locks.mjs";
 import { STATE_WRITE_LOCK } from "./lib/storage-names.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const DATA = new URL("../plans/067/data/", import.meta.url);
@@ -52,14 +53,7 @@ const REQUEST = {
 const DAY = 86400000;
 let now = Date.parse("2026-03-02T09:00:00.000Z");
 
-const failures = [];
-let passed = 0;
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 2000)}`);
-}
+const { check, failures, finish } = createChecker("P067 Review result");
 
 const state = (page) => page.evaluate(() => window.__repforgeWorkoutDraft.state());
 const flush = (page) => page.evaluate(() => window.__repforgeStorage?.flush?.());
@@ -1032,8 +1026,7 @@ async function main() {
   } finally {
     await browser.close();
   }
-  console.log(`\nP067 Review result: ${passed} passed, ${failures.length} failed`);
-  if (failures.length) process.exit(1);
+  finish();
 }
 
 await main();

@@ -14,6 +14,7 @@ import { openProgressPage } from "./browser.mjs";
  */
 import { readFileSync } from "node:fs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const DATA = new URL("../plans/067/data/", import.meta.url);
@@ -36,14 +37,7 @@ const REQUEST = {
 };
 const DAY = 86400000;
 
-const failures = [];
-let passed = 0;
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 2000)}`);
-}
+const { check, failures, finish } = createChecker("P067 recovery volume result");
 
 const training = (definition) => definition.days.filter((day) => day.kind === "training");
 /** Working sets one numbered week (cycle) of the definition prescribes. */
@@ -151,8 +145,7 @@ async function main() {
   } finally {
     await browser.close();
   }
-  console.log(`\nP067 recovery volume result: ${passed} passed, ${failures.length} failed`);
-  if (failures.length) process.exit(1);
+  finish();
 }
 
 await main();

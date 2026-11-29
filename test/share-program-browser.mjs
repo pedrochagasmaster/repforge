@@ -13,10 +13,10 @@ import { readFileSync } from "node:fs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { openCatalogState } from "./fixtures/catalog-state.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const failures = [];
-let passed = 0;
+const { check, failures, finish } = createChecker("P067 share result", { maxDetail: 1500 });
 // The codec carries canonical JSON (sorted keys); key order is not program meaning.
 const canonical = (value) => Array.isArray(value) ? value.map(canonical)
   : value && typeof value === "object" ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, canonical(value[key])])) : value;
@@ -30,12 +30,6 @@ function firstDifference(left, right, path = "$") {
     }
   }
   return { path, left: JSON.stringify(left)?.slice(0, 200), right: JSON.stringify(right)?.slice(0, 200) };
-}
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 1500)}`);
 }
 const state = (page) => page.evaluate(() => window.__repforgeWorkoutDraft.state());
 
@@ -632,8 +626,7 @@ async function main() {
   } finally {
     await browser.close();
   }
-  console.log(`\nP067 share result: ${passed} passed, ${failures.length} failed`);
-  if (failures.length) process.exit(1);
+  finish();
 }
 
 await main();

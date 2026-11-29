@@ -17,6 +17,7 @@ import { exerciseAction, finishEarly } from "./fixtures/focus-workout.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { SHEET, applyInstalledEditor, editorSettled, openExerciseSheet, openInstalledEditor } from "./fixtures/installed-editor.mjs";
 import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const SLOT = "seed-ex-1";
@@ -28,14 +29,7 @@ const FLY = { id: "1a05c6f170d880df946bdd6f42f0901c", name: "Horizontal cable fl
 const WEIGHT = "2555c6f170d8805cafa6d16d3fdddbaa";
 const REPS = "2555c6f170d88072bbf6d9ad3f16ea86";
 
-const failures = [];
-let passed = 0;
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 1500)}`);
-}
+const { check, failures, finish } = createChecker("", { maxDetail: 1500 });
 
 async function waitForApp(page) {
   await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 15000 });
@@ -258,8 +252,7 @@ async function main() {
     await context.close();
     await browser.close();
   }
-  console.log(`\n${passed} passed, ${failures.length} failed`);
-  if (failures.length) process.exit(1);
+  finish();
 }
 
 main().catch((error) => { console.error(error); process.exit(1); });
