@@ -418,7 +418,7 @@ export const PURE_LAYERS = new Map([
   ...["exercise-metrics", "engine-policy", "generation-identity", "generation-candidates", "generation-layout", "calibration-gauge",
     "effort-calibration", "starting-loads", "warmup-suggestions", "schedule", "rest-timer", "qr-code", "unsupported-workout-grammar",
     "trainer-relay-contract", "install-policy", "guide-registry"].map((name) => [`${name}.js`, 0]),
-  ...["exercise-catalog", "program-compiler", "program-entry", "program-entry-adapter", "program-transition", "program-review",
+  ...["exercise-catalog", "program-compiler", "program-entry", "program-entry-adapter", "program-import", "program-transition", "program-review",
     "workout-draft", "progression-engine", "progress-model", "shared-setup", "trainer-documents", "install-transfer-contract",
     "telemetry"].map((name) => [`${name}.js`, 1]),
 ]);
