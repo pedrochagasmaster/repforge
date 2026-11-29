@@ -47,6 +47,7 @@ export async function holdLock(page, name, { mode = "exclusive" } = {}) {
 }
 
 export function releaseLock(page, name) {
+  if (typeof name !== "string" || !name) throw new Error("releaseLock: the lock name is required");
   return releaseHeld(page, { name });
 }
 

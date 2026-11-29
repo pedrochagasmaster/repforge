@@ -2301,5 +2301,6 @@ test("releaseLock frees the hold made under that name, shared holds coexist, and
 test("the lock helpers refuse a missing name or an unknown mode before touching the page", async () => {
   const untouched = { evaluate: async () => { throw new Error("the page must not be reached"); } };
   await assert.rejects(() => holdLock(untouched, ""), /lock name is required/);
+  assert.throws(() => releaseLock(untouched), /lock name is required/, "a release that names no lock fails loudly instead of doing nothing");
   await assert.rejects(() => holdLock(untouched, storageNames.STATE_WRITE_LOCK, { mode: "weak" }), /mode must be/);
 });

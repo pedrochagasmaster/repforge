@@ -633,10 +633,10 @@ async function main() {
   doublePage.on("pageerror", (e) => errors.push(e.message));
   await openMaxSetSheet(doublePage);
   const doubleBefore = await doublePage.evaluate(() => window.__repforgeWorkoutDraft.current().revision);
-  await holdLock(doublePage);
+  await holdLock(doublePage, LOCK);
   await doublePage.locator("#maxSetStart").click();
   await doublePage.locator("#maxSetStart").dispatchEvent("click");
-  await releaseLock(doublePage);
+  await releaseWriteLock(doublePage);
   await doublePage.waitForFunction(() => !document.querySelector("#maxSetSheet.is-open"), undefined, { timeout: 5000 });
   await doublePage.evaluate(() => window.__repforgeWorkoutDraft.flush());
   const doubleResult = await doublePage.evaluate(({ revision, loadMetric }) => {
