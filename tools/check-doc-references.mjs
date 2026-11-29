@@ -13,14 +13,10 @@ export const ALL_SCAN_EXCLUSIONS = Object.freeze({
     "docs/evals/",
     ".agents/",
     ".claude/",
-    ".audit/",
     "docs/agents/handoff/",
     "docs/agents/prompts/",
   ]),
-  docFiles: Object.freeze([
-    "docs/agents/herdr-ui-overhaul-execution.md",
-    "docs/agents/ui-overhaul-execution-retrospective.md",
-  ]),
+  docFiles: Object.freeze([]),
   // Generated, runtime, archive-internal, or explicitly planned-not-built paths.
   ignoredPaths: Object.freeze([
     "posthog-config.js",
@@ -28,7 +24,6 @@ export const ALL_SCAN_EXCLUSIONS = Object.freeze({
     "evidence.json",
     "node_modules",
     "programlab/build-manifest.json",
-    "benchmark/selected_pairs_manifest.csv",
     "studio/sw.js",
     // Planned, not yet written: the trainer-loop field test (docs/field-tests/trainer-loop-2026-12/README.md) creates
     // its results.md when it runs. References are matched as written, so the bare name is listed; remove it with the file.
