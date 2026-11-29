@@ -16,6 +16,7 @@ import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
 import { STATE_KEY, DRAFT_KEY } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OLD_WORKER = readFileSync(join(ROOT, "test/fixtures/sw-v120.js"), "utf8");
@@ -155,26 +156,7 @@ function unknownState() {
 }
 
 async function putDurableState(page, state) {
-  await page.evaluate(async ({ key, draft, value }) => {
-    const raw = JSON.stringify(value);
-    localStorage.setItem(key, raw);
-    localStorage.removeItem(draft);
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("repforge", 1);
-      request.onupgradeneeded = () => {
-        if (!request.result.objectStoreNames.contains("kv")) request.result.createObjectStore("kv");
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise((resolve, reject) => {
-      const transaction = db.transaction("kv", "readwrite");
-      transaction.objectStore("kv").put(value, key);
-      transaction.oncomplete = resolve;
-      transaction.onerror = () => reject(transaction.error);
-    });
-    db.close();
-  }, { key: STATE_KEY, draft: DRAFT_KEY, value: state });
+  await seedDurableState(page, state, { removeKeys: [DRAFT_KEY] });
 }
 
 async function readDurableState(page) {

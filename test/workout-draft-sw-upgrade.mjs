@@ -22,6 +22,7 @@ import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
 import { mimeType, startStaticServer } from "./lib/static-server.mjs";
 import { loadFreshModule } from "./lib/load-root.mjs";
 import { STATE_KEY as STATE, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OLD_SHA = "3fbae92fcee58c0d72539b9f4e2c270a9d60dbd4";
@@ -45,22 +46,7 @@ async function seedState(page) {
     program: legacyFixture.seedProgram(), programMeta: legacyFixture.seedProgramMeta(), log: [], programHistory: [],
     settings: { ...current.settings, lang: "en", unit: "kg", rirMode: "numeric", restSec: 0 },
   };
-  await page.evaluate(async ({ key, value, draft, checkpoint }) => {
-    localStorage.setItem(key, JSON.stringify(value));
-    localStorage.removeItem(draft);localStorage.removeItem(checkpoint);
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("repforge", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("kv");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise((resolve, reject) => {
-      const transaction = db.transaction("kv", "readwrite");
-      transaction.objectStore("kv").put(value, key);
-      transaction.oncomplete = resolve;transaction.onerror = () => reject(transaction.error);
-    });
-    db.close();
-  }, { key: STATE, value: state, draft: DRAFT, checkpoint: CHECKPOINT });
+  await seedDurableState(page, state, { removeKeys: [DRAFT, CHECKPOINT] });
 }
 
 async function boot(page, base) {
