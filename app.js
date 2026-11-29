@@ -1011,6 +1011,7 @@ function announceEditorChange(message,opts){
   if(opts?.change&&performance.now()-customCreatedToastAt<4000)return;
   toast(message)}
 let activeModal=null,modalSettleQueue=[];
+function modalShown(el){return !!el&&(!el.hidden||activeModal?.el===el)}
 /** Run `callback` once no modal is open: now, or as the open one finishes closing and has restored focus. */
 function afterModalSettles(callback){
   if(!activeModal)callback();else modalSettleQueue.push(callback)}
@@ -7703,8 +7704,7 @@ function openRestSheet(){
   requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
 function closeRestSheet(){
   const sheet=$("#restSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   releaseRestDialDrag();
   restSheetReturn=null;
   return closeModal(sheet)}
@@ -8447,7 +8447,7 @@ function openMaxSetSheet(exId){
 function closeMaxSetSheet({force=false}={}){
   if(!force&&maxSetUi?.phase==="starting")return Promise.resolve(false);
   const sheet=$("#maxSetSheet");maxSetUi=null;
-  if(!sheet||(sheet.hidden&&!(activeModal&&activeModal.el===sheet)))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   return closeModal(sheet)}
 function stepMaxSetGuess(dir){
   if(!maxSetUi||maxSetUi.phase!=="guessing")return;
@@ -8512,8 +8512,7 @@ function openExNoteSheet(exId){
     if(ta===document.activeElement)ta.setSelectionRange(ta.value.length,ta.value.length)})}
 function closeExNoteSheet(){
   const sheet=$("#exNoteSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   exNoteFor=null;exNoteReturn=null;
   return closeModal(sheet)}
 async function saveExNoteSheet(){
@@ -8589,8 +8588,7 @@ function openDayPickSheet({resume=false}={}){
   requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
 function closeDayPickSheet(){
   const sheet=$("#dayPickSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   return closeModal(sheet)}
 /** Tapping a row commits it: the tap arms it so the check lands immediately,
  *  then runs exactly what Up next and the session banner run to change the
@@ -9797,9 +9795,8 @@ function openSessionSheet(){
 
 function closeSessionSheet({preserveEarlyConfirmation=false}={}){
   const sheet = $("#sessionSheet");
-  if (!sheet) return Promise.resolve(false);
+  if (!modalShown(sheet)) return Promise.resolve(false);
   const modal = activeModal?.el === sheet ? activeModal : null;
-  if (sheet.hidden && !modal) return Promise.resolve(false);
   if (modal && (modal.state === "closing" || modal.state === "closed")) return Promise.resolve(false);
   if(!preserveEarlyConfirmation)WorkoutSession.cancelEarlyFinish();
   teardownSessionSorting();
@@ -9956,8 +9953,7 @@ function openExActionsSheet(exId) {
 
 function closeExActionsSheet() {
   const sheet = $("#exActionsSheet");
-  if (!sheet) return Promise.resolve(false);
-  if (sheet.hidden && !(activeModal && activeModal.el === sheet)) return Promise.resolve(false);
+  if (!modalShown(sheet)) return Promise.resolve(false);
   return closeModal(sheet);
 }
 window.__repforgeExActions = { open: openExActionsSheet, close: closeExActionsSheet, render: renderExActionsSheet };
@@ -11720,8 +11716,7 @@ function openWheelSheet(key,id,kind,warm=null){
   requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
 function closeWheelSheet(){
   const sheet=$("#wheelSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   wheelDrum?.destroy();
   const ui=wheelUi;
   const commit=ui?wheelCommit(ui.index??0):Promise.resolve();
@@ -18053,8 +18048,7 @@ function openVolumeAuditSheet(){
   requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
 function closeVolumeAuditSheet(){
   const sheet=$("#volumeAuditSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   volumeAuditReturn=null;
   return closeModal(sheet)}
 function openProgramTextSheet(){
@@ -18075,8 +18069,7 @@ function openProgramTextSheet(){
   requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
 function closeProgramTextSheet(){
   const sheet=$("#programTextSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   programTextReturn=null;
   return closeModal(sheet)}
 // @ci-domain global
@@ -18351,8 +18344,7 @@ function openShareSetupSheet({repairFocus=null}={}){
       focusShareSetupRepair(repairFocus)}})}
 function closeShareSetupSheet(){
   const sheet=$("#shareSetupSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   shareSetupReturn=null;
   // A build still encoding belongs to the sheet that was closed; it must not land in the next one.
   shareSetupRequest++;shareSetupPhase="idle";
@@ -18657,8 +18649,7 @@ function openExercisePicker({title=null,subtitle="",mode="single",selected=[],ex
 
 function closeExercisePicker(){
   const sheet=$("#exPickSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   const active=pickerState,notifyCancel=!!active&&!active.choosing&&!active.completed&&typeof active.onCancel==="function";
   // Closing on the reason question by any other way than a reason is a skip.
   settleSubstitutionEvent(null);
@@ -18790,8 +18781,7 @@ function openCustomExerciseSheet({entry=null,onSave=null,onCancel=null,handoff=f
 
 function closeCustomExerciseSheet(){
   const sheet=$("#exCustomSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   customReturn=null;
   return closeModal(sheet)}
 /* Backing out of the custom form returns to the picker it came from, with the
@@ -23531,7 +23521,7 @@ function closeEntryAdjustSheet(){
   const sheet=$("#reviewSheet");
   const onClose=entryAdjustSheetClose;entryAdjustSheetClose=null;
   onClose?.();
-  if(!sheet||(sheet.hidden&&!(activeModal&&activeModal.el===sheet)))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   return closeModal(sheet)}
 function pickEntryAdjustExercise({mode,day,exercise,accept}){
   return new Promise(resolve=>{
@@ -27542,8 +27532,7 @@ function openWhySheetFor(ex,opener,{surface=opener?.closest?.("#exDetail")?"exer
   requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
 function closeWhySheet(){
   const sheet=$("#whySheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   return closeModal(sheet)}
 
 /* ---- iOS install instructions ----
@@ -27646,8 +27635,7 @@ function openIosInstallSheet(stateName,{returnFocus}={}){
   requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
 function closeIosInstallSheet(){
   const sheet=$("#iosInstallSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   return closeModal(sheet)}
 function openPrivacySheet({fromTransfer=false}={}){
   const sheet=$("#privacySheet"),scrim=$("#privacyScrim");if(!sheet)return;
@@ -28907,7 +28895,7 @@ function closeRelayUpdateSheet(){
   relayUpdateRequest++;
   relayUpdate=null;
   const sheet=$("#relayUpdateSheet");
-  if(!sheet||sheet.hidden&&activeModal?.el!==sheet)return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   return closeModal(sheet)}
 function failRelayUpdate(update,code,cause=code){
   const kind=RELAY_GATE_ERRORS[code]||"incomplete";
@@ -29180,7 +29168,7 @@ function closeRelaySendSheet(){
   relaySendRequest++;
   relaySend=null;
   const sheet=$("#relaySendSheet");
-  if(!sheet||sheet.hidden&&activeModal?.el!==sheet)return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   return closeModal(sheet)}
 /** Send, Try again, and Create the link again: build the update from what is waiting now (or from the last batch),
  *  encrypt it here, upload the ciphertext. */
