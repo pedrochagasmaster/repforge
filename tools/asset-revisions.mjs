@@ -12,21 +12,18 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { parseIndexHtml } from "./release-inventory.mjs";
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Every local script and stylesheet index.html loads, with its `?v=` revision or null. */
 export function shellAssets(index = readFileSync(join(ROOT, "index.html"), "utf8")) {
-  const out = [];
-  const tag = /<(script)\b[^>]*\bsrc="([^"]+)"[^>]*>|<(link)\b[^>]*\brel="stylesheet"[^>]*\bhref="([^"]+)"[^>]*>/g;
-  for (const match of index.matchAll(tag)) {
-    const url = match[2] || match[4];
-    if (/^(?:[a-z]+:)?\/\//i.test(url)) continue;
-    const [file, query = ""] = url.split("?");
-    const revision = /^v=(\d+)$/.exec(query)?.[1] ?? null;
-    out.push({ file, url, revision: revision == null ? null : Number(revision), kind: match[1] ? "script" : "style" });
-  }
-  return out;
+  const { scripts, stylesheets } = parseIndexHtml(index);
+  const asset = (url, revision, kind) => ({ file: url.split("?")[0], url, revision, kind });
+  return [
+    ...stylesheets.filter((sheet) => !sheet.external).map((sheet) => asset(sheet.href, sheet.revision, "style")),
+    ...scripts.filter((script) => !script.external).map((script) => asset(script.src, script.revision, "script")),
+  ];
 }
 
 /** The versioned assets whose content changed since `base` without a revision above the one they had there.

@@ -27,7 +27,7 @@ import { writeFileSync, readFileSync, mkdtempSync, rmSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import { tmpdir } from "os";
-import { runInNewContext } from "node:vm";
+import { parseServiceWorker } from "../tools/release-inventory.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
@@ -223,17 +223,9 @@ async function backdateLog(page, days) {
 }
 
 function readServiceWorkerMeta() {
-  const src = readFileSync(join(ROOT, "sw.js"), "utf8");
-  const cache = src.match(/const CACHE\s*=\s*"([^"]+)"/)?.[1];
+  const { cacheName: cache, assets } = parseServiceWorker(readFileSync(join(ROOT, "sw.js"), "utf8"));
   if (!cache) throw new Error("sw.js CACHE string not found");
-  const assetsRaw = src.match(/const ASSETS\s*=\s*(\[[\s\S]*?\n\])/)?.[1];
-  if (!assetsRaw) throw new Error("sw.js ASSETS release inventory not found");
-  const assets = runInNewContext(assetsRaw);
-  const normalized = assets.map((entry) => {
-    const asset = typeof entry === "string" ? { url: entry, required: true } : entry;
-    const path = new URL(asset.url, "http://localhost/").pathname;
-    return { path, required: asset.required !== false };
-  }).filter(({ path }) => path === "/" || /\.(?:html?|css|m?js|webmanifest)$/i.test(path));
+  const normalized = assets.map(({ path, required }) => ({ path, required })).filter(({ path }) => path === "/" || /\.(?:html?|css|m?js|webmanifest)$/i.test(path));
   const requiredByPath = new Map();
   for (const { path, required } of normalized) requiredByPath.set(path, requiredByPath.get(path) === true || required);
   const shell = [...requiredByPath.keys()];

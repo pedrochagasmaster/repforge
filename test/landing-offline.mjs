@@ -14,9 +14,10 @@ import { readFileSync, statSync, createReadStream } from "node:fs";
 import { dirname, extname, join, normalize, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChromium, waitForAppBoot, waitForWorkerTakeover } from "./browser.mjs";
+import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const currentCache = readFileSync(join(ROOT, "sw.js"), "utf8").match(/const CACHE = ["']([^"']+)["']/)?.[1];
+const currentCache = parseCacheDeclaration(readFileSync(join(ROOT, "sw.js"), "utf8")).cacheName ?? undefined;
 assert(currentCache, "the worker names its cache");
 
 const statSafe = (file) => { try { return statSync(file); } catch { return null; } };

@@ -12,6 +12,7 @@ import { readFileSync, statSync, createReadStream } from "node:fs";
 import { dirname, extname, join, normalize, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChromium, traceWorkerLifecycle, waitForAppBoot, waitForAsyncCondition, waitForWorkerTakeover } from "./browser.mjs";
+import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 // Exact bytes from released starting-main e7b6d162 (the v120 worker). Keeping
@@ -20,7 +21,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const oldWorker = readFileSync(join(ROOT, "test/fixtures/sw-v120.js"), "utf8");
 assert.equal(createHash("sha256").update(oldWorker).digest("hex"), "02639be4f2c4ae0a25cc969eb2986c5fcf85d7f64f3018404737bf502b769a81", "v120 fixture provenance hash");
 const currentWorker = readFileSync(join(ROOT, "sw.js"), "utf8");
-const cacheName = (worker) => worker.match(/const CACHE = ["']([^"']+)["']/)?.[1];
+const cacheName = (worker) => parseCacheDeclaration(worker).cacheName ?? undefined;
 const oldCache = cacheName(oldWorker);
 const currentCache = cacheName(currentWorker);
 assert(oldCache && currentCache && oldCache !== currentCache, `worker cache versions differ (${oldCache}, ${currentCache})`);

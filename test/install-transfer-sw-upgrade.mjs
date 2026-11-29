@@ -6,12 +6,13 @@ import { createReadStream, readFileSync, statSync } from "node:fs";
 import { dirname, extname, join, normalize, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChromium, waitForAppBoot, waitForWorkerTakeover } from "./browser.mjs";
+import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OLD_WORKER = readFileSync(join(ROOT, "test/fixtures/sw-v120.js"), "utf8");
 const CURRENT_WORKER = readFileSync(join(ROOT, "sw.js"), "utf8");
 const fixture = JSON.parse(readFileSync(join(ROOT, "test/fixtures/install-transfer-clone-v1.json"), "utf8"));
-const cacheName = (worker) => worker.match(/const CACHE = ["']([^"']+)["']/)?.[1];
+const cacheName = (worker) => parseCacheDeclaration(worker).cacheName ?? undefined;
 const oldCache = cacheName(OLD_WORKER);
 const currentCache = cacheName(CURRENT_WORKER);
 assert(oldCache && currentCache && oldCache !== currentCache, "upgrade generations are distinct");
