@@ -340,8 +340,8 @@
       // transaction settlement take the state lock before the draft lock.
       const stageFor=target=>{if(installTransferMutationFrozen())return{status:"transfer-frozen",code:"install-transfer-frozen"};
         const currentRaw=this.readRaw(),current=workoutDraft()?.parse(currentRaw);
-        if(expectedRaw!==undefined?currentRaw!==expectedRaw:
-          current?.kind!=="valid"||current.draft.draftId!==expectedDraftId||current.draft.revision!==expectedRevision)
+        if(this.provisionalEffect(currentRaw)||(expectedRaw!==undefined?currentRaw!==expectedRaw:
+          current?.kind!=="valid"||current.draft.draftId!==expectedDraftId||current.draft.revision!==expectedRevision))
           return{status:"stale",raw:currentRaw,draft:current?.draft};
         if(current?.kind==="valid"){
           const checkpoint=this.readV2Checkpoint();
@@ -559,6 +559,16 @@
       const transaction=local.status==="valid"?pendingDraftTransaction(local.parsed):null;
       if(transaction?.id===transactionId)return true;
       return readPendingJournal().entries.some(record=>record.journal.id===transactionId)},
+    /* A transaction applies its draft effect only while it is closing, and the effect stays provisional until
+       its journal and state marker are gone: it may still be rolled back to the draft it captured. A draft write
+       compared against that cleared or replaced value would be staged on a draft that does not exist yet (#888). */
+    provisionalEffect(raw){
+      const local=readLocalStatus(),journals=readPendingJournal().entries;
+      const transaction=local.status==="valid"?pendingDraftTransaction(local.parsed):null;
+      return this.closingIds().some(id=>{
+        const effect=transaction?.id===id?transaction.effect:
+          journals.find(record=>record.journal.id===id)?.journal.effect;
+        return!!effect&&effect.expectedRaw!==raw&&(effect.kind==="clear-draft"?null:effect.replacementRaw)===raw})},
     writeTarget(){
       const closing=this.closingIds()[0];
       if(closing)return{id:closing};

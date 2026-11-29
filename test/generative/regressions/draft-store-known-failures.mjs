@@ -26,19 +26,6 @@ export const KNOWN_FAILURES = [
     matches: evidence => evidence.compensationFailedReportedSettled,
   },
   {
-    issue: 888,
-    invariant: "DS6 compare-and-swap",
-    title: "a create staged during another tab's finish replaces the acknowledged draft, which is lost",
-    tabs: 2,
-    commands: [
-      { type: "save", tab: 0 },
-      { type: "race", a: { type: "finish", tab: 0 }, b: { type: "save", tab: 1 }, schedule: [1, 3, 0] },
-    ],
-    // A staged create from a tab that saw no draft was applied while the
-    // other tab's finish or program change of the acknowledged draft did not commit.
-    matches: evidence => evidence.createApplied && evidence.concurrentClearOfAck,
-  },
-  {
     issue: 889,
     invariant: "DS3b rejected transaction",
     title: "a rejected finish reports settled but leaves a pending-removal checkpoint when the canonical removal throws",
