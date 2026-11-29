@@ -96,9 +96,6 @@ function showExerciseCatalogUnavailable(){
   return true}
 const InstallPolicy=window.RepForgeInstallPolicy;
 const GuideRegistry=window.RepForgeGuideRegistry;
-const DRAFT_PENDING_PREFIX=`${DRAFT}:pending:`,DRAFT_CLOSE_PREFIX=`${DRAFT}:closing:`;
-const DRAFT_V2_CHECKPOINT=`${DRAFT}:v2-checkpoint`;
-const DRAFT_WRITE_TRANSACTION="draft-write";
 const INSTALL_IMPORT_KEY="repforge_install_import_v1";
 const INSTALL_INBOUND_KEY="repforge_transfer_inbound_v1";
 const INSTALL_OUTBOUND_KEY="repforge_transfer_outbound_v1";
@@ -565,10 +562,6 @@ function isValidStateShape(s){
 function readRevision(s){const n=s?.[STORAGE_REV];return Number.isInteger(n)&&n>=0?n:0}
 function stripStorageMeta(s){return DurableState.stripStorageMeta(s)}
 function exportableState(s){return DurableState.exportableState(s)}
-// Mirror arbitration must retain setup-activation receipts. They are omitted
-// from exports, but dropping one while choosing between equal-revision local
-// and IndexedDB copies can re-enable a second activation after a partial write.
-function mirrorComparisonSnapshot(s){return DurableState.mirrorComparisonSnapshot(s)}
 function canonicalize(value){
   if(Array.isArray(value))return value.map(canonicalize);
   if(value&&typeof value==="object"){
@@ -577,7 +570,6 @@ function canonicalize(value){
     return out}
   return value}
 function canonicalPayload(s){return DurableState.canonicalPayload(s)}
-function snapshotsEqual(a,b){return DurableState.snapshotsEqual(a,b)}
 function snapshotSummary(s){
   const log=Array.isArray(s?.log)?s.log:[];
   const sessions=new Set(log.map(r=>r&&r.session).filter(Boolean)).size;
@@ -589,10 +581,9 @@ async function readIdbStatus(){return DurableState.readIdbStatus()}
 function chooseSnapshot(local,idb){return DurableState.chooseSnapshot(local,idb)}
 const DurableState = (typeof window !== "undefined" && window.RepForgeDurableState) || (typeof RepForgeDurableState !== "undefined" ? RepForgeDurableState : null);
 const storageIO=DurableState.storageIO;
-const PENDING_EFFECT_MAX_RAW=1000000;
 const DRAFT_PRECONDITION_ABORT_CHANGED="abort-changed";
 const DRAFT_PRECONDITION_ABORT_SAME_DAY="abort-same-day";
-const DRAFT_EFFECT_VALID="valid",DRAFT_EFFECT_INVALID="invalid",DRAFT_EFFECT_NONE="none";
+const DRAFT_EFFECT_VALID="valid",DRAFT_EFFECT_INVALID="invalid";
 let mutationBase=null;
 let storageDegradedToast=false;
 DurableState.addStorageHealthListener((h) => { noteWriteHealth(h); });
@@ -730,16 +721,8 @@ function applyAcceptedSnapshot(base,snapshot){
   else{activeRecoveryRecord=null;activeRecoveryRecordBlockId=null}
   mutationBase=cloneSnapshot(snapshot)}
 function draftEffectOutcome(effect){return DurableState.draftEffectOutcome(effect)}
-function normalizeDraftEffectOutcome(value){return DurableState.normalizeDraftEffectOutcome(value)}
-function pendingJournalEffect(effect){return DurableState.pendingJournalEffect(effect)}
-function draftEffectRequiresCoordination(effect){return DurableState.draftEffectRequiresCoordination(effect)}
 function pendingDraftTransaction(snapshot){return DurableState.pendingDraftTransaction(snapshot)}
 function pendingJournalEffectState(effect){return DurableState.pendingJournalEffectState(effect)}
-function applyPendingJournalEffect(effect){return DurableState.applyPendingJournalEffect(effect)}
-function pendingDraftPostEffectAccepted(effect){return DurableState.pendingDraftPostEffectAccepted(effect)}
-function pendingDraftRelatedState(effect,transactionId,contextFingerprint=null){return DurableState.pendingDraftRelatedState(effect,transactionId,contextFingerprint)}
-function pendingDraftSettlementAccepted(effect,transactionId,contextFingerprint=null){return DurableState.pendingDraftSettlementAccepted(effect,transactionId,contextFingerprint)}
-function pendingDraftEffectAccepted(effect,checked,transactionId,contextFingerprint=null){return DurableState.pendingDraftEffectAccepted(effect,checked,transactionId,contextFingerprint)}
 function readDraftRaw(){
   return DraftStore.readRaw()}
 function destructiveDraftClearEffect(expectedRaw){
@@ -936,7 +919,6 @@ const monoNums=text=>String(text).split(/(\d+(?:[.,]\d+)?(?:[–-]\d+(?:[.,]\d+)
 const tOne=(key,n,vars)=>t(n===1?`${key}_one`:key,{n,...vars});
 const tp=(n,w)=>I18N?I18N.tp(n,w):(+n===1?w:w+"s");
 const captureEvent=(event,properties)=>{try{return window.RepForgeTelemetry?.capture(event,properties)===true}catch{return false}};
-const coarseCountBucket=value=>{const n=Number(value);return!Number.isSafeInteger(n)||n<0?"0":n===0?"0":n===1?"1":n<=5?"2-5":"6+"};
 function installTransferGuardTelemetry(){
   const telemetry=window.RepForgeTelemetry;
   if(!telemetry?.setEnabled||telemetry.__repforgeInstallTransferGuarded)return;
@@ -1599,10 +1581,7 @@ const tokenInStage=(e,stage)=>{
 const isWordMode=()=>effortStage()==="a";
 const stageEffortForRir=effortForRir;
 const effortLabel=e=>REPS_LEFT.includes(e)?(e==="5"?"5+":e):EFFORT_LEFT.includes(e)?(e==="r3p"?"3+":e.slice(1)):t("effort."+e);
-/** The same word inside a sentence ("… at hard effort", "… esforço difícil"). */
-const effortWord=e=>effortLabel(e).toLocaleLowerCase(locTag());
 const effortHint=e=>t("effort.hint."+e);
-const EFFORT_TERM={easy:"Easy effort",hard:"Hard effort",max:"Max effort"};
 /** The effort a working set is aimed at, read off the program's RIR ceiling. */
 const targetEffort=()=>effortForRir(state?.settings?.rirHigh);
 /** How a set reads once it is logged: the word in effort mode, else "@RIR". */
@@ -1805,7 +1784,6 @@ const parseLoadDisplay=raw=>{const p=parseLoadInput(raw);
   return{field:"load",key:p.kind==="empty"?"toast.enter_weight_before_save_set":"toast.invalid_weight"}};
 const parseRepsValue=raw=>{const n=parseDec(raw);if(!Number.isFinite(n)||n<=0||!Number.isInteger(n))return{field:"reps",key:"validation.reps"};return{value:n}};
 const parseRirValue=raw=>{const n=parseDec(raw);if(!Number.isFinite(n)||n<0)return{field:"rir",key:"validation.rir"};return{value:n}};
-const parseEffortValue=raw=>{const v=String(raw||"");if(!Object.prototype.hasOwnProperty.call(EFFORT_RIR,v))return{field:"effort",key:"validation.effort"};return{value:v}};
 const parseOptionalBodyweightDisplay=raw=>{if(raw==null||String(raw).trim()==="")return{value:0};const n=parseDec(raw);if(!Number.isFinite(n)||n<=0)return{field:"bodyweight",key:"validation.bodyweight"};return{value:n}};
 const parseCalendarDate=raw=>{const s=String(raw??"").trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return{field:"date",key:"validation.date"};const y=+s.slice(0,4),m=+s.slice(5,7),d=+s.slice(8,10);const dt=new Date(y,m-1,d);if(dt.getFullYear()!==y||dt.getMonth()!==m-1||dt.getDate()!==d)return{field:"date",key:"validation.date"};return{value:s}};
 const toDisplayUnit=(kg,unit)=>unit==="lb"?(+kg||0)*LB:(+kg||0);
@@ -1819,7 +1797,6 @@ const unitLabel=()=>isLb()?"lb":"kg";
    1000 kg is inclusive. The lb display of that bound is 1000*LB; converting
    it back can land 1 ulp over, so only that exact display value snaps to 1000. */
 const parseLoadInput=(raw,unit=state.settings.unit)=>ExerciseMetrics.parseLoadInput(raw,unit);
-const loadInputToast=p=>t(p.kind==="empty"?"toast.enter_weight_before_save_set":"toast.invalid_weight");
 const fmtLoad=kg=>fmt(toDisplay(kg));
 const fmtLoadPlain=kg=>fmtPlain(toDisplay(kg));
 const term=key=>`<button type="button" class="term" data-term="${esc(key)}">${esc(tOr(`glossary.term.${key}`,key))}</button>`;
@@ -4138,7 +4115,7 @@ function weeklySnapshot(date=today()){const{start,end}=weekRange(date),weekStart
     const current=currentExerciseForLiftKey(k),ex=current||exerciseIdentityFromRow(rows[0]),cmp=compareExerciseSession(ex,rows);
     if(cmp.status==="improved")improvedLifts++;else if(cmp.status==="flat")flatLifts++;else if(cmp.status==="regressed")regressedLifts++;
     if(current&&fatigueSignal(recommendation(current)))fatigueFlags++}
-  let readyToAdd=0;for(const ex of prog.exercises){const st=recommendation(ex).status;if(st==="add"||st==="add2")readyToAdd++}
+  let readyToAdd=0;for(const ex of prog.exercises){const st=recommendation(ex).status;if(st==="add")readyToAdd++}
   let status;if(completedSessions===0)status=t("status.needs_more_data");
   else if(adherence>=.85&&improvedLifts>=flatLifts)status=t("status.on_track");
   else if(adherence>=.65&&prs.length>0)status=t("status.productive_week");
@@ -5053,7 +5030,7 @@ function renderBlockPrompt(){const mc=mesocycleWeek();
       const dismiss=el.querySelector(".blockprompt__dismiss");if(dismiss)dismiss.onclick=async e=>{e.stopPropagation();await dismissBlockPrompt()}}}}
 function programProgressionHealth(){const withHistory=prog.exercises.filter(ex=>sessionsFor(ex).length>0);
   if(!withHistory.length)return null;
-  const hot=withHistory.filter(ex=>{const st=recommendation(ex).status;return st==="add"||st==="add2"}).length;
+  const hot=withHistory.filter(ex=>{const st=recommendation(ex).status;return st==="add"}).length;
   return{hot,total:withHistory.length,ratio:hot/withHistory.length}}
 function programVolumeCompliance(){const planned=prog.volume();let plannedTotal=0;
   for(const [,v] of planned)plannedTotal+=v.d+v.p;if(!plannedTotal)return null;
@@ -7000,7 +6977,7 @@ function engineSetSuggestion(ex,n,rec,draft){
   // The projected draft field is display text; the engine's load is canonical kg.
   const shown=Math.round(toDisplay(load)*100)/100,before=Math.round(previous*100)/100;
   const src=shown>before?"session-up":shown<before?"session-down":"session-hold";
-  return{load,reps,src,drop:false}}
+  return{load,reps,src}}
 function setSuggestion(ex,n,rec,draft,old){
   if(rec.status==="manual")return{load:null,reps:null,src:"manual"};
   return engineSetSuggestion(ex,n,rec,draft)}
@@ -7018,11 +6995,8 @@ function inSessionNote(ex,draft){
     const sg=setSuggestion(ex,n,rec,draft,null);
     if(sg.src==="session-up")return t("log.insession.up",{set:n,load:fmtLoad(sg.load),unit:u});
     if(sg.src==="session-down")return t("log.insession.down",{set:n,load:fmtLoad(sg.load),unit:u});
-    // Name the signal, never the arithmetic: an anticipated fade reads as a trend.
-    if(sg.src==="session-hold"&&sg.drop)return t("log.insession.drop",{set:n,load:fmtLoad(sg.load),unit:u,reps:sg.reps});
     if(sg.src==="session-hold")return t("log.insession.hold",{set:n,load:fmtLoad(sg.load),unit:u,reps:sg.reps});
-    if(sg.tempered)return t("log.insession.temper");
-    if((rec.status==="add"||rec.status==="add2")&&sg.load!=null&&sg.reps>ex.min)
+    if(rec.status==="add"&&sg.load!=null&&sg.reps>ex.min)
       return t("log.insession.reentry",{load:fmtLoad(sg.load),unit:u,reps:sg.reps})}
   return""}
 // On-demand arithmetic behind one recommendation (plan 043). Built at tap time only,
@@ -9114,7 +9088,7 @@ function rxVerdict(rec){
   if(rec.status==="configuration_required")return"configuration_required";
   if(rec.status==="manual")return"manual";
   if(rec.status==="new")return"new";
-  if(rec.status==="add"||rec.status==="add2")return"up";
+  if(rec.status==="add")return"up";
   if(rec.status==="reduce")return rec.reason==="stalled"?"stalled":"down";
   if(rec.reason==="recover")return"recover";
   return"hold"}
@@ -10729,7 +10703,6 @@ function focusActiveSet(ex){
   if(focusEdit&&focusEdit.exId===ex.id&&focusEdit.n>=1&&focusEdit.n<=sessionSetCount(ex))return focusEdit.n;
   for(let n=1;n<=sessionSetCount(ex);n++)if(!committed.has(`${ex.id}_${n}`))return n;
   return 0}
-const focusExDone=ex=>focusActiveSet(ex)===0;
 /* Only recorded working observations can seed a new movement. A swap first checks
    its original movement; a new slot checks other recorded movements in recency order. */
 function focusOpeningLoad(options,de,loadMetric){
@@ -10848,7 +10821,7 @@ function focusCue(ex,n,r,draft,prev,editing){
   const loadText=fmtLoad(sg.load);
   // The first target of the day is `recommendation()`'s own load; a later set's
   // is the engine's in-session answer, which the parity check does not compare.
-  const parity=sg.src==="base"&&!sg.tempered?` data-parity-target="${esc(ex.id)}"`:"";
+  const parity=sg.src==="base"?` data-parity-target="${esc(ex.id)}"`:"";
   return{kind:"now",move,loadText,reps,parity,
     headHtml:esc(sentence).replace("\u0000",`<b class="fx-cue__load"${parity}>${cueLoadHtml(loadText)}</b>`),
     sub:t("focus.cue.reps",{reps})}}
@@ -12710,14 +12683,14 @@ function bindWorkout(){
   updateFocusChrome();
 }
 
-function updateGauge(){const exs=exercises();const hot=exs.filter(e=>{const s=recommendation(e).status;return s==="add"||s==="add2"}).length;
+function updateGauge(){const exs=exercises();const hot=exs.filter(e=>{const s=recommendation(e).status;return s==="add"}).length;
   const g=$("#heatGauge"),frac=exs.length?hot/exs.length:0;
   if(g){const fill=g.querySelector(".gauge__fill"),lab=g.querySelector(".gauge__label");
     if(fill)fill.style.width=`${Math.round(frac*100)}%`;
     if(lab)lab.textContent=hot?t("top.gauge.hot",{n:hot}):t("top.gauge.forge");
     g.classList.toggle("is-hot",hot>0);
     g.style.cursor=hot?"pointer":"default";
-    g.onclick=hot?()=>{enterWorkout({});const first=$("#workout .exercise.is-add, #workout .exercise.is-add2");if(first){first.scrollIntoView({behavior:scrollBehavior(),block:"center"})}}:null}
+    g.onclick=hot?()=>{enterWorkout({});const first=$("#workout .exercise.is-add");if(first){first.scrollIntoView({behavior:scrollBehavior(),block:"center"})}}:null}
 }
 
 function renderFatigue(){const el=$("#fatigue");if(!el)return;const exs=exercises();
@@ -14035,9 +14008,6 @@ function strengthKindText(series){
 /** The quiet "per side" under a load or set figure, as the shelf groups it (owner, 2026-10-23): words in the
  *  language face on their own line, so a per-side value is as narrow as any other and its column never widens. */
 const perSideQualifier=(on,text=t("focus.per_side"))=>on?`<span class="per-side">${esc(text)}</span>`:"";
-/** A set cell's qualifier: a bare "per side" only when it can't be misread; load or reps alone names which. */
-const perSideSetQualifier=(load,reps)=>perSideQualifier(load||reps,
-  load&&reps?t("focus.per_side"):load?t("focus.metric.load_per_side_kg"):t("focus.metric.reps_per_side"));
 function strengthSessionDelta(key,series){
   const points=series?.points||[];if(points.length<2)return null;
   const convention=series.comparisonConvention||"load",rows=strengthEvidenceRows().filter(row=>row.exerciseId===key&&
@@ -14384,10 +14354,6 @@ window.__repforgeActivateEntryPreview=opts=>activateEntryPreview(opts);
 window.__repforgeStageGuidedManualRepair=(params,io)=>repforgeProgramTransitionAdapter.stageGuidedManualRepair(params,io);
 window.__repforgeOnboardingOrigin=()=>onboardingOrigin;
 window.__repforgePendingBlock=()=>pendingBlockTransition;
-// Durable program-entry routes whose compiler context can be re-derived and
-// therefore support an in-place sibling transition. Build / Import / Shared and
-// a missing route carry no reconstructable provenance and stay typed Unavailable.
-const TRANSITION_SOURCE_ROUTES = ["recommend", "custom", "browse"];
 const COMPILER_PROVENANCE_FIELDS = [
   "familyId", "blueprintId", "blueprintVersion", "compilerVersion", "catalogueVersion",
   "rulesVersion", "contextVersion", "profileId", "recentConsistencyVersion",
@@ -15012,7 +14978,7 @@ window.__repforgeAttention=attentionGroups;
  *  their variant class, which the shared mark gives a glyph. */
 function attentionVerdict(rec){
   if(!rec||rec.status==="manual"||rec.status==="new")return"hold";
-  if(rec.status==="add"||rec.status==="add2")return"up";
+  if(rec.status==="add")return"up";
   if(rec.status==="reduce")return rec.stalled?"recover":"down";
   return rec.reason==="recover"?"recover":"hold"}
 function attentionMarkHtml(move){
@@ -15020,7 +14986,7 @@ function attentionMarkHtml(move){
     ?`<span class="verdictmark verdictmark--${move}"><span class="verdictmark__glyph" aria-hidden="true"></span></span>`
     :`<span class="verdictmark verdictmark--${move}" aria-hidden="true"></span>`}
 /** Needs attention: the action-queue lifts whose recommendation changes the load
- *  (add, add2, reduce). A hold, a recover and a stalled lift stay out of this
+ *  (add, reduce). A hold, a recover and a stalled lift stay out of this
  *  section only; the queue and every model output are unchanged. The mark, label and
  *  reason are the engine's recommendation for the lift, the evidence line is the
  *  model's, and the whole row opens that lift's chart. */
@@ -15072,7 +15038,6 @@ window.__repforgeOverviewVolume={pct:overviewBarPct,sorted:overviewVolumeSorted,
 // never from presentation. flat reads as "maintained" in the evidence model.
 // @ci-domain global
 const EVIDENCE_OUTCOME_KEYS={improved:"stats.outcome.improved",maintained:"stats.outcome.maintained",declined:"stats.outcome.declined"};
-const EVIDENCE_OUTCOME_GLYPHS={improved:"▲",maintained:"■",declined:"▼"};
 function strengthSessionKey(row){return`${String(row?.session??row?.date)}\u0000${String(row?.blockId??"")}`}
 function strengthEvidenceRows(log=state.log){return readLogRows(log).filter(isWork).map(r=>({exerciseId:liftKey(r),session:r.session,
   sessionKey:strengthSessionKey(r),date:r.date,created:r.created??null,blockId:r.blockId??null,
@@ -17218,7 +17183,7 @@ function programNameList(items){
  *  `recommendation()` says comes next with the verdict mark. A manual row, or one with no history, has no
  *  load to show: the program carries no authored load yet. */
 function programRowHtml(e,common=null){
-  const rec=recommendation(e),move=rec.status==="add"||rec.status==="add2"?"up":rec.status==="reduce"?"down":"",
+  const rec=recommendation(e),move=rec.status==="add"?"up":rec.status==="reduce"?"down":"",
     showLoad=rec.status!=="manual"&&rec.load!=null&&Number.isFinite(+rec.load);
   const mark=move?`<span class="rxrow__mark" aria-hidden="true"><span class="verdictmark verdictmark--${move}"><span class="verdictmark__glyph"></span></span></span>`:"";
   const word=move==="up"?t("rec.add.label"):move==="down"?t("rec.reduce.label"):"";
@@ -17401,9 +17366,6 @@ function dayCard(d){
   `</div>`;
 }
 
-const progressionNumber=(name,label,value,{min=0,max=100,step="1"}={})=>
-  `<label class="pstrategy__field"><span>${esc(label)}</span><input type="number" inputmode="decimal" name="${name}" value="${esc(value)}" min="${min}" max="${max}" step="${step}" required></label>`;
-
 function exCard(e,i,n){
   const progressionOwnsShape=!!e.progression&&["range","rep_goal","effort_target","anchor_backoff"].includes(e.progression.strategy?.id);
   const num=(f,label)=>`<label class="pex__num">${label}<input type="number" inputmode="numeric" min="1" step="1" data-id="${e.id}" data-field="${f}" value="${esc(e[f])}"${progressionOwnsShape?" disabled":""}></label>`;
@@ -17442,8 +17404,6 @@ function commitEditorField(id,field,value,effect){
   const proposal=programEditorSnapshot(),nextProgram=makeProgram(proposal.program,null,proposal.programMeta);
   nextProgram.update(id,field,value);proposal.program=nextProgram.toJSON();
   return commitProgramEditorProposal(proposal,storageIO,{effect})}
-
-const progressionFormNumber=(data,name)=>Number(data.get(name));
 
 function bindEditor(){
   $$("#programEditor [data-field]").forEach(inp=>{
@@ -27389,7 +27349,7 @@ function whyHeadline(ex,rec,surface){
     const draft=loadDraft(),prev=last(ex),cue=focusCue(ex,n,rec,draft,prev,false);
     const sg=cue.kind==="now"?setSuggestion(ex,n,rec,draft,prev.find(x=>x.set===n)):null;
     // Until the session moves the target, the base recommendation's cue (every set of a strategy) is the headline.
-    if(sg&&(sg.src!=="base"||sg.tempered))
+    if(sg&&sg.src!=="base")
       return{target:`${t(`focus.cue.${cue.move}`,{load:cue.loadText,unit:u})}, ${t("focus.cue.reps",{reps:cue.reps})}`,
         glyph:cue.move,inSession:true,set:{n,load:sg.load,reps:cue.reps}}}
   const cueReps=rec.engineSets?.length?rec.engineSets.map(x=>x.reps).join(", ")

@@ -9,7 +9,6 @@
     "unseen", "shown", "dismissed", "completed", "deferred", "replay",
   ]);
   const PLAN_054_GUIDE_IDS = Object.freeze(["entry", "install", "privacy"]);
-  const PLAN_056_GUIDE_IDS = Object.freeze(["progress", "block-transition"]);
   const GUIDE_DEFINITIONS = Object.freeze([
     // Anchored to the chooser's primary Recommend card, not the generic
     // landing: the "how to begin" explanation belongs where there is more
@@ -83,9 +82,7 @@
   }
 
   return Object.freeze({
-    GUIDE_STATUSES,
     PLAN_054_GUIDE_IDS,
-    PLAN_056_GUIDE_IDS,
     GUIDE_DEFINITIONS,
     evaluateGuide,
     recordGuideTransition,

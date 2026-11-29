@@ -55,7 +55,7 @@
     return hours.length % 2 ? hours[mid] : Math.round((hours[mid - 1] + hours[mid]) / 2);
   }
 
-  const api = { mostOverdueDay, usualHour, hasLoggedOn, daysBetween, lastDateForDay };
+  const api = { mostOverdueDay, usualHour, hasLoggedOn };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RepForgeSchedule = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -477,7 +477,7 @@
     return { onceMore: true, kind: "step", step: { loadKg, reps } };
   }
 
-  const api = Object.freeze({ POLICY, OBSERVATION_VERSION, suggestWarmups, classifyWarmupFinish, previewWarmupEdit });
+  const api = Object.freeze({ POLICY, suggestWarmups, classifyWarmupFinish, previewWarmupEdit });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RepForgeWarmupSuggestions = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
