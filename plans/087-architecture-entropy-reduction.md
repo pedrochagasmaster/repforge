@@ -120,5 +120,11 @@ Each is filed as an issue by the packet that confirms it. "Read" means confirmed
 | 2026-11-29 | T1 architecture checker, T4 test kit slice 1 | — | Dispatched. |
 | 2026-11-29 | T4 test kit slice 1 | #868 | Merged `4e325f79e`. `test/lib/` static server (7 copies), root-module loader (12 sites), storage names read from `durable-state.js` (222 declarations in 96 suites). |
 | 2026-11-29 | T1 architecture checker | #869 | Merged `8baca3a36`. Eight rules, baseline: storage-key-ownership 15, layer-purity 2, test-seams 2, the rest 0. Syntax-gate module list and `transitionAssets` are now derived. Open questions for the owner: `exercise-catalog.js` (`fetch`) and `shared-setup.js` (`document`) are listed as pure domain modules; `notify.js` uses `"repforge"` as a notification tag. |
-| 2026-11-29 | S2+S3 (one pull request), T5, T3+T7 (one pull request) | #870, #871, — | In progress. |
+| 2026-11-29 | S2+S3 unreachable code | #870 | Merged `d99a567f3` (v814) after an independent review (ACCEPT; base and head produced byte-identical output in a real browser). 895 lines and 128 strings per language removed. |
+| 2026-11-29 | T5 test kit slice 2 | #871 | Merged `6cce647c8`. Seeding and lock helpers; 59 suites migrated. |
+| 2026-11-29 | T3+T7 | #872 | Merged `fdc31e381`. Orphan contract checkers run inside the architecture checker; tool-inventory, fixed-sleeps (538) and app-source-scraping (8) ratchets. |
+| 2026-11-29 | S4 dead exports | #875 | Merged `59229166d` (v816). Unused exports in 17 modules, dead `add2`/`drop`/`tempered` reads, 25 unreferenced names in `app.js`, the why-sheet guard tightened. |
+| 2026-11-29 | Working mode changed (owner) | — | Plan 087 packets now batch: agents push branches, the coordinator combines them into one pull request with one revision. Merge on green `ci`, except relay, install transfer and production configuration, and the CSS batch, whose pixel proof is in the full lane. |
+| 2026-11-29 | Batch 1: S7+S8 dead and shadowed CSS, S9 unused strings | #878 | Open (v817). 321 lines of CSS, 349 strings per language after S4's overlap; `dead-css`, `shadowed-css` and unused-key guards. |
+| 2026-11-29 | Batch 2: S5 UI primitives, S6 small single sources, T6 test reporter | — | Agents working. |
 
