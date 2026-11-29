@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { PRIVATE, buildStudioDist, studioFiles } from "../../scripts/build-studio-dist.mjs";
-import { ROOT } from "./fixtures.mjs";
+import { ROOT, Setup } from "./fixtures.mjs";
 
 const Assets = createRequire(import.meta.url)(join(ROOT, "studio/studio-assets.js"));
 const sha = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -33,7 +33,8 @@ describe("dist-studio", () => {
     assert.deepEqual(walk(out.outDir).sort(), files.map(([, to]) => to).sort());
     for (const [from, to] of files) assert.equal(sha(join(out.outDir, to)), sha(join(ROOT, from)), to + " is a verbatim copy");
     assert.ok(files.some(([from, to]) => from === "studio/index.html" && to === "index.html"), "the page is served at the site root");
-    assert.equal(sha(join(out.outDir, "program-editor.js")), sha(join(ROOT, "program-editor.js")), "the app's editor, not a fork");
+    assert.equal(sha(join(out.outDir, "program-review.js")), sha(join(ROOT, "program-review.js")), "the app's editor, not a fork");
+    assert.equal(sha(join(out.outDir, "sw.js")), sha(join(ROOT, "studio/sw.js")), "the site's own service worker at the root, never the app's");
   });
 
   test("the page loads only files in the inventory, unversioned and local, and every site module is loaded", () => {
@@ -45,7 +46,8 @@ describe("dist-studio", () => {
       assert.ok(published.has(url), url + " is not in studio/studio-assets.js");
     }
     for (const own of Assets.own) assert.ok(urls.includes(own), own + " is in the inventory but the page does not load it");
-    const onDisk = readdirSync(join(ROOT, "studio")).filter((name) => name.endsWith(".js")).map((name) => "studio/" + name).sort();
+    for (const lazy of Assets.lazy) assert.equal(urls.includes(lazy), false, lazy + " is loaded only when needed");
+    const onDisk = readdirSync(join(ROOT, "studio")).filter((name) => /\.(?:js|css)$/.test(name) && !Assets.root.includes(name)).map((name) => "studio/" + name).sort();
     assert.deepEqual([...Assets.own].sort(), onDisk, "every site module is in the inventory and nothing else is");
   });
 
@@ -59,7 +61,7 @@ describe("dist-studio", () => {
   });
 
   test("publishes nothing private and none of the app's own shell", () => {
-    for (const path of [...PRIVATE, "app.js", "sw.js", "i18n.js", "history-ui.js", "workout-draft.js", "progress-model.js", "studio/test", "studio/README.md"]) {
+    for (const path of [...PRIVATE.filter((name) => name !== "sw.js"), "app.js", "i18n.js", "program-editor.js", "history-ui.js", "workout-draft.js", "progress-model.js", "studio/test", "studio/README.md"]) {
       assert.equal(existsSync(join(out.outDir, path)), false, "unexpected public file: " + path);
     }
     assert.deepEqual(walk(out.outDir).filter((file) => /\.md$|\.mjs$|\.map$/i.test(file)), []);
@@ -88,17 +90,31 @@ describe("dist-studio", () => {
   });
 });
 
-describe("one inventory, no service worker yet", () => {
-  test("the site ships no service worker and no manifest in this slice, and no module registers one", () => {
-    assert.equal(existsSync(join(ROOT, "studio/sw.js")), false);
-    assert.equal(Assets.root.includes("sw.js"), false);
+describe("one inventory, one service worker", () => {
+  test("only the boot registers a worker, only sw.js acts as one, and it reads the inventory rather than a list of its own", () => {
+    const code = (file) => read(file).replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
     for (const file of ["studio/index.html", ...Assets.own]) {
-      assert.equal(/serviceWorker|importScripts|caches\.open/.test(read(file).replace(/\/\*[\s\S]*?\*\//g, "")), false, file + " must not register or act as a service worker");
+      assert.equal(/importScripts|caches\.open/.test(code(file)), false, file + " must not act as a service worker");
+      assert.equal(/serviceWorker\.register/.test(code(file)), file === "studio/studio-boot.js", file + " registers the worker only from the boot");
     }
+    const worker = code("studio/sw.js");
+    assert.match(worker, /importScripts\("studio\/studio-assets\.js"\)/);
+    assert.equal(/\.(?:js|css|json|woff2|png|svg)"/.test(worker.replace('importScripts("studio/studio-assets.js")', "").replace('"index.html"', "").replace('"sw.js"', "")), false, "no file list of its own");
+    assert.match(worker, /url\.origin !== self\.location\.origin\) return/, "other origins (the relay) are never intercepted");
+    assert.equal(/caches\.(?:open|delete)\((?!CACHE|name)/.test(worker), false, "it touches only its own caches");
   });
 
-  test("the inventory is the precache list a later service worker reads: complete, duplicate-free and loadable as a classic script", () => {
-    const all = [...Assets.root, ...Assets.own, ...Assets.shared];
+  test("the vendored QR decoder is jsQR 1.4.0, byte for byte, loaded only on demand", () => {
+    assert.deepEqual([...Assets.lazy], ["studio/vendor/jsqr-1.4.0/jsQR.js"]);
+    assert.equal(Assets.decoder, Assets.lazy[0]);
+    assert.equal(sha(join(ROOT, Assets.decoder)), "bc40c8a15196236b2314db0856f72ca0b49980cd5413b8c852a7349f5fee0859");
+    assert.equal(sha(join(out.outDir, Assets.decoder)), sha(join(ROOT, Assets.decoder)));
+    assert.match(read("studio/vendor/jsqr-1.4.0/LICENSE"), /Apache License\s+Version 2\.0/);
+    assert.match(read("NOTICE.md"), /jsQR 1\.4\.0/);
+  });
+
+  test("the inventory is the precache list the service worker reads: complete, duplicate-free and loadable as a classic script", () => {
+    const all = [...Assets.root, ...Assets.own, ...Assets.lazy, ...Assets.shared];
     assert.equal(new Set(all).size, all.length);
     assert.match(Assets.CACHE_PREFIX, /^taurifer-studio-v$/);
     assert.ok(Number.isSafeInteger(Assets.REVISION) && Assets.REVISION >= 1);
@@ -120,9 +136,71 @@ describe("the two sites stay apart", () => {
   test("the trainer site loads no app shell, storage, telemetry or logging module", () => {
     const urls = localUrls(read("studio/index.html"));
     for (const forbidden of ["app.js", "durable-state.js", "workout-draft.js", "telemetry.js", "posthog-init.js", "posthog-config.js",
-      "history-ui.js", "progress-model.js", "install-transfer.js", "sw.js"]) {
+      "history-ui.js", "progress-model.js", "install-transfer.js", "sw.js", "i18n.js"]) {
       assert.equal(urls.includes(forbidden), false, forbidden);
       assert.equal(Assets.shared.includes(forbidden), false, forbidden);
+    }
+  });
+});
+
+describe("studio-boot local host rule", () => {
+  const bootAt = async (href, { localRelay = true } = {}) => {
+    const url = new URL(href);
+    const scope = {
+      location: { hostname: url.hostname, origin: url.origin, href: url.href },
+      __studioLocalRelay: localRelay,
+      CompressionStream: function CompressionStream() {},
+      DecompressionStream: function DecompressionStream() {},
+      document: { documentElement: { dataset: {} } },
+      localStorage: {},
+      RepForgeExercises: { library: [] },
+      RepForgeGenerationIdentity: {},
+      RepForgeExerciseCatalog: { load: async () => ({}) },
+      RepForgeExerciseMetrics: {},
+      RepForgeProgramCompiler: { validateProgramDefinition: () => ({ ok: true }) },
+      mountProgramEditor: () => {},
+      RepForgeSharedSetup: Setup,
+      RepForgeTrainerRelayContract: {},
+      RepForgeTrainerRelay: {},
+      RepForgeTrainerDocuments: {},
+      RepForgeQrCode: {},
+      TauriferStudioAssets: Assets,
+      TauriferStudioModel: {},
+      TauriferStudioReview: {},
+      TauriferStudioBackup: {},
+      TauriferStudioStore: { createIndexedDbStore: () => ({}) },
+      TauriferStudioService: { open: async () => ({ ok: true, studio: {} }) },
+    };
+    new Function("window", "globalThis", read("studio/studio-boot.js"))(scope, scope);
+    return scope.TauriferStudio;
+  };
+
+  test("local relay gate follows the shared local-host rule and preserves production verdicts", async () => {
+    const cases = [
+      ["http://localhost:8000/", true, true],
+      ["http://LOCALHOST:8000/", true, true],
+      ["http://localhost.:8000/", true, true],
+      ["http://app.localhost:8000/", true, true],
+      ["http://app.localhost.:8000/", true, true],
+      ["http://127.0.0.1:8000/", true, true],
+      ["http://127.0.0.2:8000/", true, true],
+      ["http://127.255.255.255:8000/", true, true],
+      ["http://[::1]:8000/", true, true],
+      ["https://studio.taurifer.com/", false, true],
+      ["https://taurifer.com/", true, false],
+      ["https://www.taurifer.com/", true, false],
+      ["https://staging.taurifer.com/", true, false],
+      ["https://preview.taurifer.pages.dev/", true, false],
+      ["http://0.0.0.0:8000/", true, false],
+      ["http://10.0.0.1:8000/", true, false],
+      ["http://192.168.1.1:8000/", true, false],
+      ["https://localhost.example.com/", true, false],
+      ["https://127.0.0.1.example.com/", true, false],
+    ];
+    for (const [href, localRelay, expected] of cases) {
+      const booted = await bootAt(href, { localRelay });
+      assert.equal(booted.ok, true, `${href} failed boot: ${booted.code}`);
+      assert.equal(booted.relayAvailable, expected, `studio-boot relayAvailable on ${href}`);
     }
   });
 });

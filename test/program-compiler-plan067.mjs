@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import fs from "node:fs";
+import { createHash } from "node:crypto";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
@@ -47,7 +48,16 @@ function request(overrides = {}) {
   };
 }
 
-const standard = Compiler.generateProgram(request(), raw);
+// Pin the full serialized results (including conflicts) for the generation
+// fixtures below. Sorted-key hashing would miss changes to property order.
+const generatedBytes = createHash("sha256");
+function generateProgram(input, catalog) {
+  const result = Compiler.generateProgram(input, catalog);
+  generatedBytes.update(JSON.stringify(result) + "\n");
+  return result;
+}
+
+const standard = generateProgram(request(), raw);
 assert.equal(standard.ok, true, `standard four-day plan should compile: ${JSON.stringify(standard.conflicts)}`);
 assert.deepEqual(standard.conflicts, []);
 assert.equal(standard.value.schemaVersion, 2);
@@ -85,27 +95,27 @@ for (const slot of standard.value.days.flatMap((day) => day.slots)) {
   }
 }
 
-const compact = Compiler.generateProgram(request({ timeCeilingMinutes: 40 }), raw);
+const compact = generateProgram(request({ timeCeilingMinutes: 40 }), raw);
 assert.equal(compact.ok, true, `compact four-day plan should compile: ${JSON.stringify(compact.conflicts)}`);
 assert.equal(compact.value.provenance.source, "recovered_generation_rules");
 assert.equal(compact.value.provenance.generationBudgetMinutes, 30);
 assert.equal(Compiler.validateProgramDefinition(compact.value, raw).ok, true);
 
-const replay = Compiler.generateProgram(request(), raw);
+const replay = generateProgram(request(), raw);
 assert.deepEqual(replay, standard, "the canonical request replays selection, IDs and provenance");
-const impossible = Compiler.generateProgram(request({ gymProfile: { equipmentIds: [] } }), raw);
+const impossible = generateProgram(request({ gymProfile: { equipmentIds: [] } }), raw);
 assert.equal(impossible.ok, false, "missing mandatory equipment must not produce a partial program");
 assert.equal(impossible.value, null);
 assert.ok(impossible.conflicts.some((conflict) => conflict.code === "insufficient_candidates"));
 
-const incompatibleSplit = Compiler.generateProgram(request({ split: "push_pull_legs" }), raw);
+const incompatibleSplit = generateProgram(request({ split: "push_pull_legs" }), raw);
 assert.equal(incompatibleSplit.ok, false, "a three-day split cannot be silently used at four days");
 assert.ok(incompatibleSplit.conflicts.some((conflict) => conflict.code === "split_frequency_mismatch"));
 
 const soleUnilateral = raw.exercises.find((exercise) => exercise.name === "Single arm machine rear delt fly");
 assert.ok(soleUnilateral, "the source fixture includes a sole-unilateral exercise");
 assert.deepEqual(soleUnilateral.laterality.map((id) => raw.uuidIndex[id].name), ["Unilateral"]);
-const contradictoryMode = Compiler.generateProgram(request({
+const contradictoryMode = generateProgram(request({
   executionContexts: { [soleUnilateral.id]: "bilateral" },
 }), raw);
 assert.equal(contradictoryMode.ok, false, "an explicit bilateral override cannot contradict a sole-unilateral source record");
@@ -185,6 +195,30 @@ assert.deepEqual(Compiler.validateProgramDefinition(configuredCustomDefinition, 
   { id: "custom:configured-row", name: "Coach row", metricIds: [...configuredCustomSlot.metricIds],
     metricDefinitions: configuredCustomSlot.metricDefinitions.map((definition) => ({ ...definition })) },
 ]), { ok: true, issues: [] }, "a manual custom exercise with configured source metrics stays manually prescribed, not permanently configuration-required");
+
+for (const [primary, customAccepted, manualAccepted] of [
+  ["\u00a0Tibs, Neck\u2003, Serratus, Tibs", true, true],
+  ["Chest" + " ".repeat(495), true, true],
+  ["Chest" + " ".repeat(496), false, false],
+  [" ", true, false],
+  ["Chest,", false, false],
+  ["quads", false, false],
+]) {
+  const custom = { id: configuredCustomSlot.exerciseId, name: "Coach row", primary,
+    metricIds: configuredCustomSlot.metricIds, metricDefinitions: configuredCustomSlot.metricDefinitions };
+  assert.deepEqual(Compiler.validateProgramDefinition(configuredCustomDefinition, raw, [custom]), {
+    ok: customAccepted,
+    issues: customAccepted ? [] : ["customExerciseDefinitions[0].primary: invalid muscle attribution"],
+  }, `custom attribution ${JSON.stringify(primary.trim())} of length ${primary.length}`);
+
+  manualSlot.manualAttribution = { primary };
+  const slotIndex = manualRepeat.days[2].slots.indexOf(manualSlot);
+  assert.deepEqual(Compiler.validateProgramDefinition(manualRepeat, raw), {
+    ok: manualAccepted,
+    issues: manualAccepted ? [] : [`program.days[2].slots[${slotIndex}].manualAttribution.primary: invalid muscle label`],
+  }, `manual attribution ${JSON.stringify(primary.trim())} of length ${primary.length}`);
+  delete manualSlot.manualAttribution;
+}
 
 const unboundedCustomCoefficient = structuredClone(configuredCustomDefinition);
 unboundedCustomCoefficient.days[2].slots[0].loadingModel.bodyweightCoefficient = 1.25;
@@ -390,7 +424,7 @@ const pt316 = JSON.parse(fs.readFileSync(path.join(root, "i18n-pt.json"), "utf8"
 const splitCases316 = Object.entries(Compiler.SPLITS).flatMap(([split, entry]) =>
   entry.compatibleDays.map((daysPerWeek) => ({ split, daysPerWeek })));
 for (const { split, daysPerWeek } of splitCases316) {
-  const generated = Compiler.generateProgram(request({ split, daysPerWeek, ...(split === "upper_lower_full" ? { goal: "hybrid", experience: "advanced", timeCeilingMinutes: 60 } : {}) }), raw);
+  const generated = generateProgram(request({ split, daysPerWeek, ...(split === "upper_lower_full" ? { goal: "hybrid", experience: "advanced", timeCeilingMinutes: 60 } : {}) }), raw);
   assert.equal(generated.ok, true, `${split}/${daysPerWeek} generates`);
   const training = generated.value.days.filter((day) => day.kind === "training");
   for (const day of training) {
@@ -482,7 +516,7 @@ assert.equal(weightedPulls.length, 3, "three catalog movements carry the weighte
 const pullGym = { equipmentIds: Object.entries(raw.uuidIndex).filter(([, entry]) => entry.type === "equipment").map(([id]) => id) };
 const pullAnswer = (pullups10) => request({ gymProfile: pullGym, movementConfirmations: {},
   competencyAnswers: { ...Object.fromEntries(Object.keys(request().competencyAnswers).map(key => [key, null])), pullups10 } });
-const pullProgram = (pullups10) => Compiler.generateProgram(pullAnswer(pullups10), raw);
+const pullProgram = (pullups10) => generateProgram(pullAnswer(pullups10), raw);
 const pullSlot = (program) => program.value.days.flatMap((day) => day.slots).find((slot) => slot.role.endsWith("PrimaryCompound") && slot.movementPatternIds.includes("19e5c6f170d8808fbc7ffe35bc0bf0ca"));
 const verticalBase = pullProgram(null);
 assert.equal(verticalBase.ok, true, JSON.stringify(verticalBase.conflicts));
@@ -500,5 +534,8 @@ assert.equal(unsure.ok && yes.ok, true);
 assert.ok(!ids(unsure).some((id) => weightedPulls.includes(id)),
   "without the answer no weighted vertical pull is selected");
 assert.deepEqual(pullProgram(true), yes, "capability answers regenerate deterministically");
+
+assert.equal(generatedBytes.digest("hex"), "74dd0d2bd9c9e1f67444d05f40f6605f4874873c9a711ef88c2e28869f1a0cb1",
+  "compiler fixture results retain their original JSON bytes");
 
 console.log("PASS program compiler dose, eligibility and definition contracts");

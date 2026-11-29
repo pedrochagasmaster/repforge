@@ -424,8 +424,14 @@
     return document?.nodeType === 9 && typeof document.defaultView === "object";
   }
 
+  function sharedSetup() {
+    return root.RepForgeSharedSetup || (typeof require === "function" ? require("./shared-setup.js") : null);
+  }
+
   function localHost(host) {
-    return host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host === "::1";
+    const setup = sharedSetup();
+    if (typeof setup?.isLocalHost !== "function") throw new Error("shared-setup-unavailable");
+    return setup.isLocalHost(host);
   }
 
   function cookieValue(value) {

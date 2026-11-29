@@ -170,7 +170,7 @@ const EXPLICIT_INPUT_RULES = [
   },
   {
     match: /^studio\/|^scripts\/build-studio-dist\.mjs$/,
-    suiteFiles: ["test/install-transfer-service.mjs", "test/studio-shell-browser.mjs", "test/pages-deploy-boundary.mjs"],
+    suiteFiles: ["test/install-transfer-service.mjs", "test/studio-shell-browser.mjs", "test/studio-screens-browser.mjs", "test/pages-deploy-boundary.mjs"],
     why: "trainer site modules, assembly and deploy boundary",
   },
   {
@@ -388,7 +388,7 @@ const FULL_PROSE = /(?:^|\/)(?:[^/]+\.(?:md|txt)|\.gitignore|LICENSE)$/;
 const FIXTURE_PATH = /(?:^|\/)(?:fixtures?|__fixtures__)(?:\/|$)/;
 const FULL_INPUT_RULES = [
   { match: PROGRAM_IMPORT_INPUT, suiteFiles: FULL_PROGRAM_IMPORT_SUITES, why: "program import's full-lane browser consumers" },
-  { match: /^studio\/|^scripts\/build-studio-dist\.mjs$/, suiteFiles: ["test/studio-shell-browser.mjs"], why: "trainer site shell on its own origin" },
+  { match: /^studio\/|^scripts\/build-studio-dist\.mjs$/, suiteFiles: ["test/studio-shell-browser.mjs", "test/studio-screens-browser.mjs"], why: "trainer site shell and screens on its own origin" },
   { match: /^DESIGN\.md$/, suiteFiles: ["tools/check-design-md.mjs"], why: "DESIGN.md token contract" },
   { match: /^README\.md$/, suiteFiles: ["test/simulation.mjs"], why: "simulation documentation contract" },
   {

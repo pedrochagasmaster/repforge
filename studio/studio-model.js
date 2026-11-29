@@ -2,7 +2,8 @@
  *
  * A workspace is everything the trainer keeps on their device:
  *   meta      one record: when the workspace was created, the last backup, the trainer's attribution
- *   clients   the client list; each client has a current program and starting loads per training slot
+ *   clients   the client list; each client has a current program and starting loads per training slot, and
+ *             `backupPrompt: true` while the site still asks for a backup after the client was added
  *   programs  the trainer's own programs (a shared-setup program part, its settings and its language)
  *             and, for each client who has one, that client's own copy
  *
@@ -50,6 +51,8 @@
 
   const META_KEYS = ["schema", "rev", "epoch", "createdAt", "lastBackupAt", "trainer"];
   const CLIENT_KEYS = ["id", "rev", "name", "note", "createdAt", "archivedAt", "currentProgramId", "startingLoads", "adoptedSlotSets"];
+  // Optional, so records stored before it existed still load. Present only while true.
+  const CLIENT_OPTIONAL_KEYS = ["backupPrompt"];
   const PROGRAM_KEYS = ["id", "rev", "name", "definition", "customExercises", "settings", "language", "createdAt", "updatedAt",
     "clientId", "sourceProgramId", "slotMap", "slotCounter", "directEdits"];
   const HANDOFF_KEYS = ["id", "rev", "clientId", "programId", "recordId", "expiresAt", "sentAt", "slotIds", "startingLoads", "message"];
@@ -172,7 +175,8 @@
 
   function validateClient(client, key, workspace, issues) {
     const path = "clients." + key;
-    if (!exactKeys(client, CLIENT_KEYS, CLIENT_KEYS, path, issues)) return;
+    if (!exactKeys(client, [...CLIENT_KEYS, ...CLIENT_OPTIONAL_KEYS], CLIENT_KEYS, path, issues)) return;
+    if (own(client, "backupPrompt") && client.backupPrompt !== true) issues.push(path + ".backupPrompt: invalid");
     if (client.id !== key || !validId(client.id)) issues.push(path + ".id: invalid");
     if (!validRev(client)) issues.push(path + ".rev: invalid");
     if (!text(client.name, { max: LIMITS.clientNameChars })) issues.push(path + ".name: invalid");
@@ -388,17 +392,35 @@
     return done(workspace, [put("meta", { ...workspace.meta, trainer: value })]);
   }
 
-  function markBackedUp(workspace, { now }) {
-    if (!iso(now)) return fail("invalid-time");
-    return done(workspace, [put("meta", { ...workspace.meta, lastBackupAt: now })]);
+  /** A client record without the backup prompt. */
+  function withoutBackupPrompt(client) {
+    const { backupPrompt: _prompt, ...rest } = client;
+    return rest;
   }
 
-  function addClient(workspace, { id, name, note = "", now }) {
+  /** Record a backup. Every client's backup prompt is answered by it, in the same transaction. */
+  function markBackedUp(workspace, { now }) {
+    if (!iso(now)) return fail("invalid-time");
+    const answered = Object.values(workspace.clients).filter((client) => own(client, "backupPrompt"))
+      .map((client) => put("clients", withoutBackupPrompt(client)));
+    return done(workspace, [put("meta", { ...workspace.meta, lastBackupAt: now }), ...answered]);
+  }
+
+  /** The trainer answered "Not now" to the backup prompt for this client. */
+  function dismissBackupPrompt(workspace, { id }) {
+    const current = workspace.clients[id];
+    if (!current) return fail("unknown-client");
+    if (!own(current, "backupPrompt")) return done(workspace, []);
+    return done(workspace, [put("clients", withoutBackupPrompt(current))]);
+  }
+
+  /** `askBackup: true` stores the prompt to back up with the client itself, so it survives a reload. */
+  function addClient(workspace, { id, name, note = "", now, askBackup = false }) {
     if (!validId(id) || own(workspace.clients, id)) return fail("invalid-id");
     if (Object.keys(workspace.clients).length >= LIMITS.clients) return fail("too-many-clients");
     // `rev` here is a placeholder for validation; done() stamps the real revision.
     const client = { id, rev: 1, name: typeof name === "string" ? name.trim() : name, note, createdAt: now, archivedAt: null,
-      currentProgramId: null, startingLoads: [], adoptedSlotSets: [] };
+      currentProgramId: null, startingLoads: [], adoptedSlotSets: [], ...(askBackup === true ? { backupPrompt: true } : {}) };
     const issues = [];
     validateClient(client, id, workspace, issues);
     if (issues.length) return fail("invalid-client", issues);
@@ -753,7 +775,7 @@
   const api = Object.freeze({
     SCHEMA, STORES, META_KEY, LIMITS, MATCHES,
     trainingSlotIds, validateSnapshot, applyChanges, describeUpdateBody,
-    createWorkspace, withCreation, setTrainer, markBackedUp,
+    createWorkspace, withCreation, setTrainer, markBackedUp, dismissBackupPrompt, withoutBackupPrompt,
     addClient, editClient, archiveClient, removeClient,
     saveProgram, removeProgram, previewAssign, assignProgram, setStartingLoads,
     buildHandoff, recordHandoff, matchUpdate, receiveUpdate, assignUpdate, removeUpdate,

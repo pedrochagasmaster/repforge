@@ -851,6 +851,43 @@ test("draft schema rejects nested prototype pollution in result and legacyHints"
   assert.equal({}.polluted, undefined);
 });
 
+test("muscle attribution preserves the closed vocabulary and canonical spelling", () => {
+  const tokens = ["Chest", "Lats", "Mid/upper back", "Traps", "Front delts", "Side delts", "Rear delts",
+    "Biceps", "Triceps", "Forearms", "Quads", "Hamstrings", "Glutes", "Adductors", "Abductors", "Calves",
+    "Spinal erectors", "Abs", "Obliques", "Hip flexors", "Neck", "Serratus", "Tibs"];
+  assert.deepEqual(Entry.MUSCLE_TOKENS, tokens);
+  assert.equal(Entry.MUSCLE_ATTRIBUTION_MAX_LENGTH, 500);
+  for (const token of tokens) assert.equal(Entry.isMuscleToken(token), true, token);
+
+  for (const [input, value, canonical] of [
+    [undefined, "", false],
+    [null, "", false],
+    ["", "", true],
+    ["\u00a0\u2003", "", false],
+    ["\u00a0Tibs, Neck\u2003, Serratus", "Tibs,Neck,Serratus", false],
+    [tokens.join(","), tokens.join(","), true],
+    ["Chest" + " ".repeat(495), "Chest", false],
+  ]) {
+    assert.deepEqual(Entry.normalizeMuscleAttribution(input), { ok: true, value, tokens: value ? value.split(",") : [] });
+    assert.equal(Entry.isCanonicalMuscleAttribution(input), canonical);
+  }
+
+  for (const [input, reason] of [
+    [12, "expected-string"],
+    [["Chest"], "expected-string"],
+    ["Chest" + " ".repeat(496), "too-long"],
+    ["Chest, ,Lats", "empty-token"],
+    ["Chest, Chest", "duplicate-token"],
+    ["Chest,quads", "unknown-token"],
+    ["Chést", "unknown-token"],
+    ["💪".repeat(500), "unknown-token"],
+    ["💪".repeat(501), "too-long"],
+  ]) {
+    assert.deepEqual(Entry.normalizeMuscleAttribution(input), { ok: false, code: "invalid-muscle-domain", reason });
+    assert.equal(Entry.isCanonicalMuscleAttribution(input), false);
+  }
+});
+
 test("preview and custom-definition ingress share the closed muscle domain", () => {
   function importDraft(primary) {
     let state = Entry.selectRoute(fresh(), "import");

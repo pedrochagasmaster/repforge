@@ -1,13 +1,15 @@
 (function attachProgramTransition(root) {
   "use strict";
 
+  const { laxCanonicalJson } = root?.RepForgeGenerationIdentity ||
+    (typeof require === "function" ? require("./generation-identity.js") : null);
+
   const SCHEMA_VERSION = 1;
   const KIND = "program_definition_replacement";
   const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
   const OBJECT_PROTO = Object.prototype;
   const ARRAY_PROTO = Array.prototype;
   const replacementCapabilities = new WeakSet();
-  const committedCapabilities = new WeakSet();
 
   function plainRecord(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -51,12 +53,6 @@
     }
     seen.delete(value);
     return result;
-  }
-
-  function canonicalJson(value) {
-    if (value === null || typeof value !== "object") return JSON.stringify(value);
-    if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
-    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(value[key])}`).join(",")}}`;
   }
 
   function deepFreeze(value) {
@@ -161,12 +157,12 @@
   }
 
   async function hashProposal(proposal) {
-    return sha256Hex(canonicalJson(proposalPreimage(proposal)));
+    return sha256Hex(laxCanonicalJson(proposalPreimage(proposal)));
   }
 
   async function fingerprintProgramDefinition(programDefinition, customExerciseDefinitions = []) {
     const snapshot = copyJson({ programDefinition, customExerciseDefinitions }, "programSnapshot");
-    return `program-definition-sha256:${await sha256Hex(canonicalJson(snapshot))}`;
+    return `program-definition-sha256:${await sha256Hex(laxCanonicalJson(snapshot))}`;
   }
 
   function resultInvalid(code) {
@@ -290,7 +286,7 @@
       const freshSets = (baselineSlot && cycleOf(baselineSlot, cycle.cycleIndex)?.sets) || [];
       // A set beyond the generated count is authored whole and counts as "sets".
       const changed = cycle.sets.map((set, index) => index >= freshSets.length ? []
-        : CARRIED_FIELDS.filter((field) => canonicalJson(set[field] ?? null) !== canonicalJson(freshSets[index][field] ?? null)));
+        : CARRIED_FIELDS.filter((field) => laxCanonicalJson(set[field] ?? null) !== laxCanonicalJson(freshSets[index][field] ?? null)));
       const fields = new Set(changed.flat());
       if (cycle.sets.length !== freshSets.length) fields.add("sets");
       if (fields.size) edits.push({ cycleIndex: cycle.cycleIndex, fields: [...fields].sort(), changed, generated: freshSets.length });
@@ -353,7 +349,7 @@
   // Generated slots claim their movement before a copy the lifter added by
   // hand, which regeneration never reproduces.
   function matchSlots(predecessor, next) {
-    const movement = (slot) => `${slot.exerciseId}|${canonicalJson(slot.metricIds)}`;
+    const movement = (slot) => `${slot.exerciseId}|${laxCanonicalJson(slot.metricIds)}`;
     const unclaimed = new Map();
     for (const slot of trainingSlots(next)) unclaimed.set(movement(slot), [...(unclaimed.get(movement(slot)) || []), slot]);
     const sources = trainingSlots(predecessor);
@@ -642,20 +638,7 @@
       },
     };
     deepFreeze(record);
-    committedCapabilities.add(record);
     return record;
-  }
-
-  function createTransitionOut(record) {
-    if (!record || typeof record !== "object" || !committedCapabilities.has(record)) {
-      throw new TypeError("record: expected a committed replacement record");
-    }
-    return deepFreeze({
-      schemaVersion: SCHEMA_VERSION,
-      transitionId: record.transitionId,
-      proposalHash: record.proposalHash,
-      successorProgramId: record.successor.programId,
-    });
   }
 
   // ---- A received program against the current one (Plan 086 slice 3) -------
@@ -681,7 +664,7 @@
     delete content.order;
     if (Array.isArray(content.prescriptionsByCycle))
       content.prescriptionsByCycle = content.prescriptionsByCycle.filter((entry) => !(entry?.cycleIndex > cycles));
-    return canonicalJson(content);
+    return laxCanonicalJson(content);
   }
 
   function diffProgramDefinitions(before, after) {
@@ -839,15 +822,12 @@
     ADAPTATION_CAUSES,
     SCHEMA_VERSION,
     KIND,
-    canonicalProposalJson: (proposal) => canonicalJson(proposalPreimage(proposal)),
     hashProposal,
     fingerprintProgramDefinition,
-    CHANGE_KINDS,
     deriveSuccessor,
     createReplacementProposal,
     validateProposal,
     commitRecord,
-    createTransitionOut,
     diffProgramDefinitions,
   });
 

@@ -27,6 +27,9 @@
   const maxAlternates = () => root?.RepForgeProgramCompiler?.MAX_SLOT_ALTERNATES || 5;
   const METRIC_DOMAIN = root?.RepForgeExerciseMetrics ||
     (typeof require === "function" ? require("./exercise-metrics.js") : null);
+  const { laxCanonicalJson } = root?.RepForgeGenerationIdentity ||
+    (typeof require === "function" ? require("./generation-identity.js") : null);
+
   const FALLBACK = Object.freeze({
     programName: "Program name",
     namePlaceholder: "Untitled program",
@@ -151,13 +154,7 @@
     const n = Math.round(number(value));
     return n > 0 ? n : fallback;
   };
-  const stable = value => {
-    if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
-    if (value && typeof value === "object")
-      return `{${Object.keys(value).sort().map(key => `${JSON.stringify(key)}:${stable(value[key])}`).join(",")}}`;
-    return JSON.stringify(value);
-  };
-  const equal = (a, b) => stable(a) === stable(b);
+  const equal = (a, b) => laxCanonicalJson(a) === laxCanonicalJson(b);
   const cssEscape = value => {
     try { return root.CSS?.escape ? root.CSS.escape(String(value)) : String(value).replace(/[^a-zA-Z0-9_-]/g, "\\$&"); }
     catch { return String(value).replace(/[^a-zA-Z0-9_-]/g, "\\$&"); }
@@ -2184,7 +2181,7 @@
       if (!before) return "added";
       const slotId = exercise.slotId || exercise.id;
       const was = definitionSlot(baseDocument, slotId), now = definitionSlot(document, slotId);
-      const shape = (row, slot) => stable([row?.libraryId, row?.name, row?.day, row?.notes, row?.primary, row?.secondary,
+      const shape = (row, slot) => laxCanonicalJson([row?.libraryId, row?.name, row?.day, row?.notes, row?.primary, row?.secondary,
         row?.sets, row?.min, row?.max, slot?.exerciseId, slot?.prescriptionsByCycle, slot?.alternates || [], slot?.executionMode || null]);
       return shape(before, was) === shape(exercise, now) ? "" : "edited";
     }
@@ -2197,7 +2194,7 @@
 
     // ----- weeks -----
     function weekPattern(cycle) {
-      return stable((cycle?.sets || []).map(set => [set.targets || {}, set.rir ?? null, set.restSeconds ?? null]));
+      return laxCanonicalJson((cycle?.sets || []).map(set => [set.targets || {}, set.rir ?? null, set.restSeconds ?? null]));
     }
     /** The pattern most weeks share; a tie goes to the earliest week. */
     function commonWeek(slot) {

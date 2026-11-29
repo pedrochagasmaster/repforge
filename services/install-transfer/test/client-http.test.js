@@ -16,7 +16,7 @@ const ProgramEntry = require("../../../program-entry.js");
 const ProgramEntryAdapter = require("../../../program-entry-adapter.js");
 const ProgramCompiler = require("../../../program-compiler.js");
 const origin = "https://taurifer.example";
-const location = { href: "https://pedrochagasmaster.github.io/repforge/index.html" };
+const location = { href: "https://taurifer.com/index.html" };
 const now = "2026-09-08T19:00:00.000Z";
 
 const HASH_PROBE = Object.freeze({

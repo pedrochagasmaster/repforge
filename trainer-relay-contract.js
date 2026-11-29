@@ -168,15 +168,10 @@
     return new TextEncoder().encode(text);
   }
 
-  function measureUtf8Bytes(text) {
-    return utf8Bytes(text).length;
-  }
-
   const api = Object.freeze({
     PROTOCOL_VERSION,
     ENDPOINTS,
     LIMITS,
-    FRAGMENT_KEY,
     AAD_LABEL,
     base64UrlEncode,
     base64UrlDecode,
@@ -189,7 +184,6 @@
     formatLink,
     parseLocator,
     utf8Bytes,
-    measureUtf8Bytes,
   });
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;

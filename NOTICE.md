@@ -63,17 +63,6 @@ assigns to a catalog movement are vendored, pinned to dataset commit
 and `test/exercise-library.mjs` fails on any file outside it. The dataset's
 `images/` directory and every unmatched animation stay excluded.
 
-#### The style-transfer experiment pack
-
-`taurifer-style-transfer-experiment-pack-v4-codex-judge.zip` at the repository
-root is a research artifact, not part of the shipped application. It contains
-four `reference_exdb_*.jpg` frames and a contact sheet derived from that
-dataset's `videos/` directory — that is, from the Gym visual media described
-above, outside the vendored set. Their provenance is recorded in the pack's
-`benchmark/selected_pairs_manifest.csv`. They are **not** covered by the
-dataset's MIT license, no license to them is granted by this repository, and
-nothing in the app reads them.
-
 ## Exercise illustrations
 
 The 96 illustrations in `assets/exercises/` are separate artwork licensed for
@@ -162,3 +151,9 @@ Only the exports named in `tools/vendor-runtimes/dnd-kit.entry.mjs` are
 bundled. Its screen-reader announcements are replaced with Taurifer's own
 localised strings; the library's English defaults never reach a Portuguese
 install.
+
+## jsQR
+
+The trainer site (`studio/vendor/jsqr-1.4.0/jsQR.js`) includes jsQR 1.4.0 from
+[cozmo/jsQR](https://github.com/cozmo/jsQR), unmodified, used under the Apache License,
+Version 2.0. The licence text is in `studio/vendor/jsqr-1.4.0/LICENSE`.

@@ -45,6 +45,7 @@ export function scanSource(source) {
   const text = String(source ?? "");
   const out = text.split("");
   const strings = [];
+  const regexes = [];
   const blank = (from, to) => { for (let k = from; k < to; k++) if (out[k] !== "\n") out[k] = " "; };
   const templateDepth = []; // brace depth at which each open `${` returns to its template
   let depth = 0;
@@ -86,6 +87,7 @@ export function scanSource(source) {
         else if (text[j] === "/" && !inClass) break;
         j++;
       }
+      regexes.push({ value: text.slice(i + 1, j), index: i });
       blank(i + 1, j);
       i = j + 1;
       while (/[a-z]/i.test(text[i] ?? "")) i++;
@@ -108,7 +110,7 @@ export function scanSource(source) {
     if (!/\s/.test(c)) { last = c; lastWord = ""; }
     i++;
   }
-  return { code: out.join(""), strings };
+  return { code: out.join(""), strings, regexes };
 }
 
 const lineStarts = new Map();
@@ -380,7 +382,8 @@ export const STORAGE_OWNERS = new Map([
   ["repforge_transfer_v1", "install-transfer.js"], ["repforge_transfer_credentials_v1", "install-transfer.js"],
   ["install-transfer", "install-transfer.js"],
   ["repforge_freeform_session_v1", "install-transfer.js"], ["repforge_import_source_v1", "install-transfer.js"],
-  ["repforge_ui_v1", "app.js"], ["repforge_rest_v1", "app.js"], ["repforge_rest_ended_v1", "app.js"],
+  ["repforge_rest_v1", "rest-timer.js"], ["repforge_rest_ended_v1", "rest-timer.js"],
+  ["repforge_ui_v1", "app.js"],
   ["repforge_import_ranges_v1", "app.js"],
   ["repforge_entry_review_v1", "app.js"], ["repforge_program_setup_draft_v1", "app.js"], ["repforge_notify_v1", "app.js"],
   ["repforge_share_attribution_v1", "app.js"], ["repforge_install_import_v1", "app.js"],
@@ -623,6 +626,7 @@ export const MANUAL_TOOLS = new Map([
   ["tools/build-transition-fixture.mjs", { reason: "rebuilds the transition fixture from the compiler fixture so mapping and diff stay generated together", user: "a program-transition author after the compiler fixture changes (tools/README.md)" }],
   ["tools/generate-direction-d-fixture.mjs", { reason: "regenerates tools/ui-screens/direction-d-fixture.generated.mjs from the pinned prototype commit", user: "a catalog author refreshing the Direction D data (that generated file's header, tools/ui-screens/fixtures.mjs)" }],
   ["tools/sample-media-bg.mjs", { reason: "samples each illustration's paper colour into tools/exercise-media-bg.json", user: "the exercise-library owner after the artwork changes (tools/README.md, AGENTS.md)" }],
+  ["tools/studio-capture.mjs", { reason: "draws the trainer site's catalog frames in the design's matrix and lays out its contact sheets for side-by-side review", user: "a trainer-site author before a visible change merges (studio/README.md, studio/HANDOFF-slice5.md)" }],
   ["tools/draft-store-owner-rule.mjs", { reason: "the draft-store-owner rule as a command, for one-off use against another checkout (TAURIFER_DRAFT_STORE_ROOT)", user: "an author editing app.js or durable-state.js who wants only this rule (tools/README.md)" }],
 ]);
 
@@ -813,11 +817,35 @@ function kgPerLbOwnership(model) {
   return out;
 }
 
+function localHostOwnership(model) {
+  const owner = "shared-setup.js", out = [];
+  const files = [...model.rootScripts, ...model.tracked.filter((path) => /^studio\/[^/]+\.js$/.test(path))];
+  for (const file of files) {
+    if (file === owner) continue;
+    const text = model.text(file) ?? "";
+    const { strings, regexes } = model.scan(file);
+    for (const literal of strings) {
+      if (literal.value === "127.0.0.1" || literal.value === "[::1]" || literal.value === "::1") {
+        out.push(violation("local-host-owner", file, lineOf(text, literal.index), literal.value,
+          `${file} tests a loopback host literal directly (${literal.value}). Use isLocalHost from ${owner}`));
+      }
+    }
+    for (const regex of regexes) {
+      if (/(?:127\\\.|127\(\?:|\\\[::1\\\]|::1)/.test(regex.value)) {
+        out.push(violation("local-host-owner", file, lineOf(text, regex.index), "local-host-regex",
+          `${file} defines its own loopback host regex. Use isLocalHost from ${owner}`));
+      }
+    }
+  }
+  return out;
+}
+
 const inOrder = (check) => (model) => check(model).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 export const RULES = [
   { id: "release-inventory", check: inOrder(releaseInventory) },
   { id: "load-order", check: inOrder(loadOrder) },
   { id: "kg-per-lb-owner", check: inOrder(kgPerLbOwnership) },
+  { id: "local-host-owner", check: inOrder(localHostOwnership) },
   { id: "runtime-doors", check: inOrder(runtimeDoors) },
   { id: "storage-key-ownership", check: inOrder(storageKeyOwnership) },
   { id: "layer-purity", check: inOrder(layerPurity) },
