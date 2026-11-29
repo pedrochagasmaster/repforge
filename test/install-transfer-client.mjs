@@ -929,6 +929,48 @@ async function main() {
     check(Transfer.readTransferCookie({ document: silentClear })?.token === tokenD, "consume lost the bearer after silent cookie deletion failure");
   });
 
+  await test("transfer cookie Secure flag follows the shared local-host rule", () => {
+    const token = tokenFixture("L");
+    const cases = [
+      ["localhost", true],
+      ["LOCALHOST", true],
+      ["localhost.", true],
+      ["app.localhost", true],
+      ["app.localhost.", true],
+      ["127.0.0.1", true],
+      ["127.0.0.2", true],
+      ["127.255.255.255", true],
+      ["[::1]", true],
+      ["taurifer.com", false],
+      ["www.taurifer.com", false],
+      ["staging.taurifer.com", false],
+      ["studio.taurifer.com", false],
+      ["preview.taurifer.pages.dev", false],
+      ["0.0.0.0", false],
+      ["10.0.0.1", false],
+      ["192.168.1.1", false],
+      ["localhost.example.com", false],
+      ["127.0.0.1.example.com", false],
+    ];
+    for (const [host, expectedLocal] of cases) {
+      const doc = cookieDocument();
+      const loc = { href: `${expectedLocal ? "http" : "https"}://${host}/index.html` };
+      check(Transfer.writeTransferCookie({ token, expiresAt: "2026-09-08T20:00:00.000Z" }, { document: doc, location: loc, now: "2026-09-08T19:00:00.000Z" }),
+        `writeTransferCookie failed on ${host}`);
+      check(Transfer.clearTransferCookie({ document: doc, location: loc }), `clearTransferCookie failed on ${host}`);
+      for (const entry of doc.writes) {
+        check(/;\s*Secure(?:;|$)/i.test(entry) === !expectedLocal, `transfer cookie Secure flag disagreed on ${host}: ${entry}`);
+      }
+    }
+    const browser = loadRootScripts(["shared-setup.js", "install-transfer.js"]);
+    const browserDoc = cookieDocument();
+    check(browser.RepForgeInstallTransfer.writeTransferCookie(
+      { token, expiresAt: "2026-09-08T20:00:00.000Z" },
+      { document: browserDoc, location: { href: "http://app.localhost:8055/index.html" }, now: "2026-09-08T19:00:00.000Z" },
+    ), "classic-script transfer cookie write failed on app.localhost");
+    check(browserDoc.writes.every((entry) => !/;\s*Secure(?:;|$)/i.test(entry)), "classic-script transfer cookie set Secure on app.localhost");
+  });
+
   await test("terminal inbound markers block cookie fallback before claim", async () => {
     for (const phase of FAULT_EXPECTATIONS.claimStateRace.protectedPhases) {
       const token = tokenFixture(phase === "local-committed" ? "L" : phase === "cleanup-pending" ? "M" : "N");

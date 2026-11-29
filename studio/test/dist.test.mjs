@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { PRIVATE, buildStudioDist, studioFiles } from "../../scripts/build-studio-dist.mjs";
-import { ROOT } from "./fixtures.mjs";
+import { ROOT, Setup } from "./fixtures.mjs";
 
 const Assets = createRequire(import.meta.url)(join(ROOT, "studio/studio-assets.js"));
 const sha = (path) => createHash("sha256").update(readFileSync(path)).digest("hex");
@@ -123,6 +123,68 @@ describe("the two sites stay apart", () => {
       "history-ui.js", "progress-model.js", "install-transfer.js", "sw.js"]) {
       assert.equal(urls.includes(forbidden), false, forbidden);
       assert.equal(Assets.shared.includes(forbidden), false, forbidden);
+    }
+  });
+});
+
+describe("studio-boot local host rule", () => {
+  const bootAt = async (href, { localRelay = true } = {}) => {
+    const url = new URL(href);
+    const scope = {
+      location: { hostname: url.hostname, origin: url.origin, href: url.href },
+      __studioLocalRelay: localRelay,
+      CompressionStream: function CompressionStream() {},
+      DecompressionStream: function DecompressionStream() {},
+      document: { documentElement: { dataset: {} } },
+      localStorage: {},
+      RepForgeExercises: { library: [] },
+      RepForgeGenerationIdentity: {},
+      RepForgeExerciseCatalog: { load: async () => ({}) },
+      RepForgeExerciseMetrics: {},
+      RepForgeProgramCompiler: { validateProgramDefinition: () => ({ ok: true }) },
+      mountProgramEditor: () => {},
+      RepForgeSharedSetup: Setup,
+      RepForgeTrainerRelayContract: {},
+      RepForgeTrainerRelay: {},
+      RepForgeTrainerDocuments: {},
+      RepForgeQrCode: {},
+      TauriferStudioAssets: Assets,
+      TauriferStudioModel: {},
+      TauriferStudioReview: {},
+      TauriferStudioBackup: {},
+      TauriferStudioStore: { createIndexedDbStore: () => ({}) },
+      TauriferStudioService: { open: async () => ({ ok: true, studio: {} }) },
+    };
+    new Function("window", "globalThis", read("studio/studio-boot.js"))(scope, scope);
+    return scope.TauriferStudio;
+  };
+
+  test("local relay gate follows the shared local-host rule and preserves production verdicts", async () => {
+    const cases = [
+      ["http://localhost:8000/", true, true],
+      ["http://LOCALHOST:8000/", true, true],
+      ["http://localhost.:8000/", true, true],
+      ["http://app.localhost:8000/", true, true],
+      ["http://app.localhost.:8000/", true, true],
+      ["http://127.0.0.1:8000/", true, true],
+      ["http://127.0.0.2:8000/", true, true],
+      ["http://127.255.255.255:8000/", true, true],
+      ["http://[::1]:8000/", true, true],
+      ["https://studio.taurifer.com/", false, true],
+      ["https://taurifer.com/", true, false],
+      ["https://www.taurifer.com/", true, false],
+      ["https://staging.taurifer.com/", true, false],
+      ["https://preview.taurifer.pages.dev/", true, false],
+      ["http://0.0.0.0:8000/", true, false],
+      ["http://10.0.0.1:8000/", true, false],
+      ["http://192.168.1.1:8000/", true, false],
+      ["https://localhost.example.com/", true, false],
+      ["https://127.0.0.1.example.com/", true, false],
+    ];
+    for (const [href, localRelay, expected] of cases) {
+      const booted = await bootAt(href, { localRelay });
+      assert.equal(booted.ok, true, `${href} failed boot: ${booted.code}`);
+      assert.equal(booted.relayAvailable, expected, `studio-boot relayAvailable on ${href}`);
     }
   });
 });

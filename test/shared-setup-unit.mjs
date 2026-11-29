@@ -657,6 +657,100 @@ console.log("fragment and cookie handoff helpers retain source bytes");
   assert.equal(Setup.readHandoffCookie(adapters), null);
 }
 
+console.log("isLocalHost and handoff cookie Secure flag follow the one local-host rule");
+{
+  const hostCases = [
+    ["localhost", true],
+    ["LOCALHOST", true],
+    ["LocalHost", true],
+    ["localhost.", true],
+    ["LOCALHOST.", true],
+    ["app.localhost", true],
+    ["a.b.localhost", true],
+    ["APP.LOCALHOST.", true],
+    ["my-app.localhost", true],
+    ["127.0.0.1", true],
+    ["127.0.0.0", true],
+    ["127.0.0.2", true],
+    ["127.1.2.3", true],
+    ["127.255.255.255", true],
+    ["[::1]", true],
+    ["::1", true],
+    ["taurifer.com", false],
+    ["www.taurifer.com", false],
+    ["staging.taurifer.com", false],
+    ["studio.taurifer.com", false],
+    ["preview.taurifer.pages.dev", false],
+    ["taurifer.pages.dev", false],
+    ["TAURIFER.COM.", false],
+    ["0.0.0.0", false],
+    ["10.0.0.1", false],
+    ["172.16.0.1", false],
+    ["192.168.1.1", false],
+    ["::", false],
+    ["[::]", false],
+    ["[::2]", false],
+    ["localhost.example.com", false],
+    ["127.0.0.1.example.com", false],
+    ["notlocalhost", false],
+    [".localhost", false],
+    ["a..localhost", false],
+    ["localhost..", false],
+    ["127.0.0.256", false],
+    ["127.256.0.1", false],
+    ["127.0.0.01", false],
+    ["127.0.0.1.", false],
+    ["127.0.1", false],
+    ["[::1].", false],
+    ["", false],
+    [" ", false],
+    [null, false],
+    [undefined, false],
+  ];
+  assert.equal(typeof Setup.isLocalHost, "function", "shared-setup exports isLocalHost");
+  for (const [host, expected] of hostCases) {
+    assert.equal(Setup.isLocalHost(host), expected, `isLocalHost(${JSON.stringify(host)}) === ${expected}`);
+  }
+  const encoded = await Setup.encode(document(), options);
+  assert.equal(encoded.ok, true);
+  const urlHosts = [
+    ["localhost", true],
+    ["LOCALHOST", true],
+    ["localhost.", true],
+    ["app.localhost", true],
+    ["app.localhost.", true],
+    ["127.0.0.1", true],
+    ["127.0.0.2", true],
+    ["127.255.255.255", true],
+    ["[::1]", true],
+    ["taurifer.com", false],
+    ["www.taurifer.com", false],
+    ["staging.taurifer.com", false],
+    ["studio.taurifer.com", false],
+    ["preview.taurifer.pages.dev", false],
+    ["0.0.0.0", false],
+    ["10.0.0.1", false],
+    ["192.168.1.1", false],
+    ["localhost.example.com", false],
+    ["127.0.0.1.example.com", false],
+  ];
+  for (const [host, expectedLocal] of urlHosts) {
+    const writes = [];
+    const doc = { cookie: "" };
+    Object.defineProperty(doc, "cookie", {
+      get() { return ""; },
+      set(raw) { writes.push(String(raw)); },
+    });
+    const loc = { href: `${expectedLocal ? "http" : "https"}://${host}/index.html` };
+    assert.equal(Setup.writeHandoffCookie(encoded.value, { document: doc, location: loc }), true, `writeHandoffCookie on ${host}`);
+    assert.equal(Setup.clearHandoffCookie({ document: doc, location: loc }), true, `clearHandoffCookie on ${host}`);
+    assert.ok(writes.length === 4, `expected 4 cookie writes on ${host}`);
+    for (const raw of writes) {
+      assert.equal(/;\s*Secure(?:;|$)/i.test(raw), !expectedLocal, `cookie Secure flag on ${host}: ${raw}`);
+    }
+  }
+}
+
 // R13: a generated program is far larger than a link can carry. An unedited one
 // travels as its canonical generator request; the receiver regenerates it with
 // the same generator version and must arrive at the identical definition.
