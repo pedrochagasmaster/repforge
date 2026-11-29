@@ -6,13 +6,13 @@
  * served on its own origin) driven to one state against a fake relay; nothing is drawn by hand. The sheets use the
  * design's own layout (docs/design/trainer-site/contact-sheets.py), so a state's sheet sits beside its approved one.
  *
- *   node tools/studio-capture.mjs [--out dir] [--only id,id] [--quick]
+ *   node tools/studio-capture.mjs [--out dir] [--only id,id] [--text normal|text200] [--quick]
  *
  * --quick draws one frame per width (EN, light, normal text). Frames and sheets go to --out (default
  * .ci-results/studio-frames); nothing is committed.
  */
 import { execFileSync } from "node:child_process";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildStudioDist } from "../scripts/build-studio-dist.mjs";
@@ -27,6 +27,7 @@ const arg = (name) => { const index = process.argv.indexOf(name); return index >
 const out = path.resolve(arg("--out") || path.join(root, ".ci-results/studio-frames"));
 const only = arg("--only")?.split(",");
 const quick = process.argv.includes("--quick");
+const onlyText = arg("--text");
 mkdirSync(out, { recursive: true });
 
 const artifact = buildStudioDist({ outDir: path.join(out, "dist-studio") });
@@ -189,7 +190,8 @@ const variants = [];
 for (const width of [390, 320]) for (const text of ["normal", "text200"]) for (const lang of ["en", "pt"]) for (const theme of ["light", "dark"]) variants.push({ width, height: width === 390 ? 844 : 568, text, lang, theme });
 for (const lang of ["en", "pt"]) for (const theme of ["light", "dark"]) variants.push({ width: 1280, height: 800, text: "normal", lang, theme });
 variants.push({ width: 1024, height: 768, text: "normal", lang: "en", theme: "light" }, { width: 1024, height: 768, text: "normal", lang: "pt", theme: "dark" });
-const chosen = quick ? variants.filter((v) => v.lang === "en" && v.theme === "light" && v.text === "normal") : variants;
+const chosen = (quick ? variants.filter((v) => v.lang === "en" && v.theme === "light" && v.text === "normal") : variants)
+  .filter((v) => !onlyText || v.text === onlyText);
 const jobs = STATES.filter((state) => !only || only.includes(state.id)).flatMap((state) => chosen.map((variant) => ({ state, ...variant })));
 
 const browser = await launchChromium();
@@ -204,7 +206,12 @@ async function run(job) {
       window.__studioLocalRelay = true;
       window.__studioNoServiceWorker = true;
       if (platform) window.__studioPlatform = platform;
-      if (large) document.documentElement.style.fontSize = "200%";
+      // As the screen catalog does (tools/ui-screens/session.mjs): <html> may not exist yet when this runs.
+      if (large) {
+        const apply = () => { if (document.documentElement) document.documentElement.style.fontSize = "200%"; };
+        apply();
+        document.addEventListener("DOMContentLoaded", apply, { once: true });
+      }
       try { localStorage.setItem("taurifer_studio_prefs_v1", JSON.stringify({ lang, theme })); } catch { /* the default stands */ }
     }, { platform: job.state.platform || null, large: job.text === "text200", lang: job.lang, theme: job.theme });
     const page = await context.newPage();
@@ -230,7 +237,13 @@ try {
   await browser.close();
   preview.cleanup();
 }
-writeFileSync(path.join(out, "cells.json"), JSON.stringify(cells, null, 1));
+// The sheets are laid out from every frame in --out, so a partial run refreshes its frames and rebuilds whole sheets.
+const titles = new Map(STATES.map((state) => [state.id, state.title]));
+const all = readdirSync(out).filter((name) => name.endsWith(".png") && name.includes("__")).map((name) => {
+  const [state, rest] = name.slice(0, -4).split("__"), [width, theme, lang, text] = rest.split("-");
+  return titles.has(state) && (!only || only.includes(state)) ? { state, title: titles.get(state), slice: 5, width: Number(width), theme, lang, text, file: path.join(out, name) } : null;
+}).filter(Boolean);
+writeFileSync(path.join(out, "cells.json"), JSON.stringify(all, null, 1));
 if (!quick && cells.length) execFileSync("python3", [path.join(root, "docs/design/trainer-site/contact-sheets.py"), path.join(out, "cells.json"), path.join(out, "sheets")], { stdio: "inherit" });
 console.log(`${cells.length} frames in ${out}${failed.length ? `; ${failed.length} failed:\n  ${failed.join("\n  ")}` : ""}`);
 if (failed.length) process.exitCode = 1;
