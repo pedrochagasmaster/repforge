@@ -123,7 +123,7 @@
       "evidence": "Inexpensive production module/protocol/release/runner proof retained."
     },
     {
-      "baselineCommand": "node tools/move-draft-store-owner.mjs --check",
+      "baselineCommand": "node tools/draft-store-owner-rule.mjs --check",
       "baselineLane": "fast",
       "disposition": "consolidated",
       "evidence": "The draft-store ownership check is the draft-store-owner rule of the architecture checker, which runs in the same fast-lane slot (Plan 087 T1).",

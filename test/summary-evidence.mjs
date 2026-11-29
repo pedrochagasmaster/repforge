@@ -7,7 +7,8 @@
 import { launchChromium } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { metricLogRow } from "./fixtures/history-metric-rows.mjs";
-import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
+import { STATE_KEY as KEY, STATE_WRITE_LOCK } from "./lib/storage-names.mjs";
+import { holdLock } from "./lib/locks.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const PROGRAM = seedProgram();
@@ -245,13 +246,7 @@ try {
   const holder = await tabs.newPage();
   await boot(holder);
 
-  await holder.evaluate(() => {
-    const gate = new Promise(resolve => { window.__releaseFindingLock = resolve; });
-    window.__findingLock = navigator.locks.request("repforge:state-write", async () => {
-      window.__findingLockHeld = true; await gate;
-    });
-  });
-  await holder.waitForFunction(() => window.__findingLockHeld);
+  const findingHold = await holdLock(holder, STATE_WRITE_LOCK);
   const debugging = await tabs.newCDPSession(tabA);
   await debugging.send("Debugger.enable");
   await tabA.evaluate(() => {
@@ -287,7 +282,7 @@ try {
   } finally {
     await debugging.send("Debugger.resume").catch(() => {});
     await debugging.detach();
-    await holder.evaluate(async () => { window.__releaseFindingLock(); await window.__findingLock; });
+    await findingHold.release();
   }
   for (const tab of [tabA, tabB]) await tab.evaluate(() => window.__repforgeUi.flushPrefs());
   const darkPrefs = await tabB.evaluate(() => JSON.parse(localStorage.getItem("repforge_ui_v1")));

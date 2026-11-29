@@ -20,6 +20,7 @@ import { launchChromium } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { finishEarly, openLoggedSets } from "./fixtures/focus-workout.mjs";
 import { STATE_KEY, DRAFT_KEY } from "./lib/storage-names.mjs";
+import { mutateDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const WEIGHT = "2555c6f170d8805cafa6d16d3fdddbaa";
@@ -104,31 +105,6 @@ async function waitForBoot(page) {
   });
 }
 
-async function persist(page, src) {
-  await page.evaluate(
-    async ({ k, src }) => {
-      const blob = JSON.parse(localStorage.getItem(k) || "{}");
-      // eslint-disable-next-line no-new-func
-      new Function("s", "w", src)(blob, window);
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: STATE_KEY, src },
-  );
-}
-
 async function clearDraftStorage(page) {
   await page.evaluate((key) => {
     for (const k of Object.keys(localStorage)) {
@@ -144,7 +120,7 @@ async function boot(page, { lang = "en", rirMode = "numeric", restSec = 60 } = {
   await clearDraftStorage(page);
   const program = seedProgram();
   const first = program[0];
-  await persist(page, `
+  await mutateDurableState(page, `
     s.settings = { ...(s.settings || {}), voiceInputEnabled: true, lang: ${JSON.stringify(lang)}, rirMode: ${JSON.stringify(rirMode)}, restSec: ${restSec} };
     s.program = ${JSON.stringify(program)};
     s.programMeta = ${JSON.stringify(seedProgramMeta())};

@@ -544,7 +544,6 @@ async function main() {
     "delta.count.improved",
     "delta.count.flat",
     "delta.count.regressed",
-    "review.lifts_summary",
     "review.summary.lifts",
     "review.summary.lifts_flat",
     "stats.this_week.improved",

@@ -170,7 +170,7 @@
     return { version: CALIBRATION_VERSION, n, bias, spread, state, reason, delta };
   }
 
-  const api = Object.freeze({ VERSION, CALIBRATION_VERSION, LIMITS, ESTIMATOR, BIG_LIFT_PATTERNS, PRESS_PATTERNS, eligibility,
+  const api = Object.freeze({ VERSION, CALIBRATION_VERSION, LIMITS, ESTIMATOR, eligibility,
     prefillGuess, frequencyAllows, shouldOffer, RECHECK_DAYS, result, checkErrors, estimate });
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.RepForgeEffortCalibration = api;

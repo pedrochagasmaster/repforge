@@ -86,7 +86,7 @@
     } catch {}
   }
 
-  const api = { canUse, permission, request, enabledFor, fireOS, closeTag, TYPES };
+  const api = { canUse, permission, request, enabledFor, fireOS, closeTag };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RepForgeNotify = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -357,6 +357,11 @@ async function recommendationSurfaces(page, id, label, variant = null) {
   }, { id, variant });
   surfaceSnapshots[label] = surfaces;
   assert(surfaces.targetSetsIsArray, `P087-S2: recommendation() returns a targetSets array (${label})`, surfaces);
+  const variantReason = { unmatched: "canonical_program_definition_required", "no-cycle": "cycle_prescription_unavailable" }[variant];
+  if (variantReason) {
+    assert(surfaces.status === "manual" && surfaces.reason === variantReason,
+      `P087-S4: the ${variant} variant reaches the manual return it is named after (${label})`, surfaces);
+  }
   if (surfaces.status === "manual") {
     assert(surfaces.explanation.length === 0 && surfaces.suggestions.every(s => s.load == null && s.reps == null && s.src === "manual"),
       `P087-S2: a manual recommendation explains nothing and suggests no values (${label})`, surfaces);
