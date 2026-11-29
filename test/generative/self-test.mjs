@@ -4,6 +4,8 @@ import { readdirSync } from "node:fs";
 import fc from "fast-check";
 import { createHarness, runDraftStoreJourney } from "./model/workout-draft-store.mjs";
 import { fnv1a, parseArgs, parameters, PROFILES, SUITE_FILES } from "./run.mjs";
+import { runDraftStoreModel } from "./model/draft-store-model.mjs";
+import { KNOWN_FAILURES } from "./regressions/draft-store-known-failures.mjs";
 
 test("all property modules are scheduled, not silently orphaned", () => {
   const files = readdirSync(new URL("./properties/", import.meta.url)).filter((f) => f.endsWith(".mjs")).map((f) => f.slice(0, -4)).sort();
@@ -135,4 +137,78 @@ test("model rejects reboot loss and phantom drafts", async () => {
       h.dispose();
     }
   }
+});
+
+// ---- Draft store model search (model/draft-store-model.mjs) ----
+
+const modelSave = { type: "save", tab: 0 };
+
+for (const entry of KNOWN_FAILURES) {
+  test(`known draft store defect #${entry.issue} still reproduces: ${entry.title}`, async () => {
+    const world = await runDraftStoreModel(entry.commands, { tabs: entry.tabs });
+    assert.ok(world.known.some(item => item.entry === entry),
+      `the defect no longer reproduces; if production fixed it, delete its KNOWN_FAILURES entry (issue #${entry.issue})`);
+    await assert.rejects(runDraftStoreModel(entry.commands, { tabs: entry.tabs, knownFailures: [] }),
+      error => [].concat(entry.invariant).some(name => error.message.startsWith(name)));
+  });
+}
+
+test("draft store model reaches every store fault hook and storage fault kind", async () => {
+  const hooks = new Set(), storage = new Set();
+  const journeys = [
+    ["before-canonical-write", modelSave], ["after-canonical-write", modelSave],
+    ["before-canonical-remove", { type: "remove", tab: 0 }], ["after-canonical-remove", { type: "remove", tab: 0 }],
+  ].map(([point, command]) => [modelSave, { type: "hook", tab: 0, point }, command]);
+  for (const [method, target, mode, skip] of [
+    ["set", "checkpoint", "quota", 0], ["set", "draft", "throw", 0], ["set", "checkpoint", "throw", 1],
+    ["get", "draft", "corrupt", 0], ["get", "checkpoint", "throw", 0], ["remove", "draft", "throw", 0],
+  ]) journeys.push([modelSave, { type: "storageFault", method, target, mode, skip },
+    method === "remove" ? { type: "remove", tab: 0 } : modelSave]);
+  for (const commands of journeys) {
+    const world = await runDraftStoreModel(commands, { tabs: 1 });
+    world.coverage.hooks.forEach(hook => hooks.add(hook));
+    world.coverage.storage.forEach(hit => hit.startsWith("hit:") && storage.add(hit));
+  }
+  assert.deepEqual([...hooks].sort(), ["after-canonical-remove", "after-canonical-write",
+    "before-canonical-remove", "before-canonical-write"]);
+  for (const hit of ["hit:set:repforge_draft_v1:v2-checkpoint:quota", "hit:set:repforge_draft_v1:throw",
+    "hit:get:repforge_draft_v1:corrupt", "hit:get:repforge_draft_v1:v2-checkpoint:throw", "hit:remove:repforge_draft_v1:throw"])
+    assert.ok(storage.has(hit), `${hit} never fired: ${[...storage].join(", ")}`);
+});
+
+test("draft store model stages a save behind an unsettled transaction and a fault-free boot clears every marker", async () => {
+  const world = await runDraftStoreModel([modelSave,
+    { type: "storageFault", method: "remove", target: "closing", mode: "throw", skip: 0 },
+    { type: "finish", tab: 0 }, modelSave, { type: "reboot" }], { tabs: 1 });
+  assert.ok(world.coverage.statuses.has("save:applied"));
+  assert.ok(world.trace.some(item => item.op === "finish" && item.status === "deferred_pending"));
+  assert.deepEqual([...world.platform.bytes.keys()].filter(key => key.includes(":pending:") || key.includes(":closing:")), []);
+});
+
+test("draft store model lets exactly one of two same-base saves win under either lock order", async () => {
+  for (const schedule of [[0], [1]]) {
+    const world = await runDraftStoreModel([modelSave, { type: "refresh", tab: 1 },
+      { type: "race", a: modelSave, b: { type: "save", tab: 1 }, schedule }], { tabs: 2 });
+    const race = world.trace.filter(item => item.step === 3).map(item => item.status).sort();
+    assert.deepEqual(race, ["applied", "stale"]);
+    assert.ok(world.platform.locks.grants > 0);
+  }
+});
+
+test("draft store model rejects a store that acknowledges without publishing, accepts stale writers, or loses a draft at boot", async () => {
+  await assert.rejects(runDraftStoreModel([modelSave, modelSave], { tabs: 1, mutate(tab) {
+    const original = tab.api.DraftStore.compareAndSwapV2;
+    tab.api.DraftStore.compareAndSwapV2 = async options => options.expectedDraftId ? { status: "applied" } : original.call(tab.api.DraftStore, options);
+  } }), /DS2 acknowledged save/);
+  await assert.rejects(runDraftStoreModel([modelSave, { type: "stale", tab: 0, variant: "revision" }], { tabs: 1, mutate(tab) {
+    const store = tab.api.DraftStore, original = store.compareAndSwapV2;
+    store.compareAndSwapV2 = async options => {
+      if (options.expectedRevision !== -1) return original.call(store, options);
+      store.publishCanonical(options.nextRaw);
+      return { status: "applied", raw: options.nextRaw };
+    };
+  } }), /DS3a refusal|DS6 compare-and-swap/);
+  await assert.rejects(runDraftStoreModel([modelSave, { type: "reboot" }], { tabs: 1, mutate(tab) {
+    tab.api.reconcileV2Checkpoint = async () => { tab.api.DraftStore.publishCanonical(null); return { status: "ok", raw: null }; };
+  } }), /DS7 recovery retention|DS2 acknowledged save/);
 });
