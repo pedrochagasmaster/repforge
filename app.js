@@ -28758,7 +28758,7 @@ function retryRelayHandoff(){
    program goes to the archive, history stays, and a workout in progress is left as it is. Keep my current program
    writes nothing. Either choice clears the handoff cookie; expired, newer and incomplete links clear it at once,
    and an unavailable relay keeps it for Try again, as at the first-run gate. */
-let relayUpdate=null,pendingRelayUpdate=null,relayUpdateBooted=false,relayUpdateRequest=0,relayUpdateReturn=null;
+let relayUpdate=null,pendingRelayUpdate=null,relayUpdateBooted=false,relayUpdateRequest=0;
 const relayUpdateEligible=()=>!sharedSetupEligible()&&hasActiveProgram()&&!!state?.programMeta?.programDefinition;
 function relayUpdateFigures(row){
   if(!row)return"";
@@ -28897,8 +28897,7 @@ function showRelayUpdateSheet(){
   if(activeModal?.el===sheet)return true;
   // With enlarged text the band, body and actions scroll as one column, as the share sheet does (Plan 086 slice 1b).
   sheet.classList.toggle("is-text-scaled",rootTextScaled());sheet.scrollTop=0;
-  relayUpdateReturn=document.activeElement;
-  const opened=openModal(sheet,{initialFocus:$("#relayUpdateClose"),returnFocus:relayUpdateReturn,
+  const opened=openModal(sheet,{initialFocus:$("#relayUpdateClose"),
     onEscape:()=>keepRelayUpdate(),scrim,delayHide:reducedMotion()?0:280});
   if(opened===false)return false;
   document.body.classList.add("is-sheet-open");
@@ -28906,7 +28905,7 @@ function showRelayUpdateSheet(){
   return true}
 function closeRelayUpdateSheet(){
   relayUpdateRequest++;
-  relayUpdate=null;relayUpdateReturn=null;
+  relayUpdate=null;
   const sheet=$("#relayUpdateSheet");
   if(!sheet||sheet.hidden&&activeModal?.el!==sheet)return Promise.resolve(false);
   return closeModal(sheet)}
@@ -29009,7 +29008,7 @@ window.__repforgeRelayUpdate={
    No handoff cookie and no automatic sending; telemetry is one closed event when a link is ready. A relay that
    cannot be reached offers Try again only. */
 const RELAY_SEND_SNOOZE_MS=7*864e5;
-let relaySend=null,relaySendReturn=null,relaySendRequest=0,relaySendMemo=null;
+let relaySend=null,relaySendRequest=0,relaySendMemo=null;
 const programTrainer=()=>TrainerDocuments?normalizeTrainerAttribution(state?.programMeta?.trainer):null;
 const trainerFirstName=trainer=>trainer.displayName.trim().split(/\s+/)[0];
 /** The sending record counts only for the block it names: a new block starts a fresh update. */
@@ -29170,8 +29169,7 @@ function openRelaySend(){
   if(activeModal?.el===sheet)return true;
   // With enlarged text the band, body and actions scroll as one column, as the share sheet does (Plan 086 slice 1b).
   sheet.classList.toggle("is-text-scaled",rootTextScaled());sheet.scrollTop=0;
-  relaySendReturn=document.activeElement;
-  const opened=openModal(sheet,{initialFocus:$("#relaySendClose"),returnFocus:relaySendReturn,
+  const opened=openModal(sheet,{initialFocus:$("#relaySendClose"),
     onEscape:()=>closeRelaySendSheet(),scrim,delayHide:reducedMotion()?0:280});
   if(opened===false){relaySend=null;return false}
   document.body.classList.add("is-sheet-open");
@@ -29180,7 +29178,7 @@ function openRelaySend(){
 function closeRelaySendSheet(){
   // An upload still in flight belongs to the sheet that was closed: its link is dropped and nothing is marked sent.
   relaySendRequest++;
-  relaySend=null;relaySendReturn=null;
+  relaySend=null;
   const sheet=$("#relaySendSheet");
   if(!sheet||sheet.hidden&&activeModal?.el!==sheet)return Promise.resolve(false);
   return closeModal(sheet)}
