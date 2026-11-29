@@ -7,13 +7,12 @@ import { readFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath, pathToFileURL } from "url";
 import { createRequire } from "module";
-import vm from "vm";
+import { loadRootScripts } from "./lib/load-root.mjs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const require = createRequire(import.meta.url);
 
 const results = { passed: 0, failed: 0 };
@@ -115,8 +114,7 @@ function findDuplicateKeys(src, filename) {
 }
 
 function loadRuntimeDicts() {
-  const code = readFileSync(join(ROOT, "i18n.js"), "utf8");
-  const sandbox = {
+  const sandbox = loadRootScripts(["i18n.js"], { globals: {
     document: {
       documentElement: {},
       querySelectorAll() {
@@ -129,8 +127,7 @@ function loadRuntimeDicts() {
     module: { exports: {} },
     exports: {},
     console,
-  };
-  vm.runInNewContext(code, sandbox);
+  } });
   const api = sandbox.RepForgeI18n || sandbox.module.exports;
   if (!api?.STRINGS) throw new Error("could not extract runtime dictionaries from i18n.js");
   return { en: { ...api.STRINGS.en }, pt: { ...api.STRINGS.pt }, api };
@@ -223,9 +220,8 @@ const DYNAMIC_FAMILIES = [
   { test: (s) => s.includes("entry.sex.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.sex.") && !k.endsWith(".title")) },
   { test: (s) => s.includes("entry.cardio.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.cardio.")) },
   { test: (s) => s.includes("entry.hub.b.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.hub.b.")) },
-  { test: (s) => s.includes("entry.section.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.section.")) },
-  { test: (s) => s.includes("entry.intro.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.intro.") && !k.endsWith(".title") && !k.endsWith(".lede") && !k.endsWith(".start")) },
   { test: (s) => s.includes("entry.lifting.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.lifting.") && !k.endsWith(".title")) },
+  { test: (s) => s.includes("entry.gym_caption.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.gym_caption.")) },
   { test: (s) => s.includes("entry.gym.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.gym.") && !k.endsWith(".title") && !k.endsWith(".lede")) },
   { test: (s) => s.includes("entry.goal.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.goal.") && !k.endsWith(".title")) },
   { test: (s) => s.includes("entry.equipment.group.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.equipment.group.")) },
@@ -254,7 +250,6 @@ const DYNAMIC_FAMILIES = [
   { test: (s) => s.includes("stats.evidence.reason.${series.reason}"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("stats.evidence.reason.")) },
   { test: (s) => s.includes("stats.recommendation.${"), keys: () => ["stats.recommendation.progress", "stats.recommendation.repeat", "stats.recommendation.review"] },
   { test: (s) => s.includes("rec.block.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("rec.block.")) },
-  { test: (s) => s.includes('"why.rule."'), keys: () => ["why.rule.top", "why.rule.cap_top", "why.rule.cap_top2", "why.rule.below_range", "why.rule.stalled", "why.rule.recover", "why.rule.push_reps", "why.rule.hold"] },
   { test: (s) => s.includes("why.setup.mode.${"), keys: () => ["why.setup.mode.bilateral", "why.setup.mode.unilateral"] },
   { test: (s) => s.includes("focus.cue.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("focus.cue.")) },
   { test: (s) => s.includes("focus.prev_line.${family}.${ending}"), keys: () => FOCUS_PREV_LINE_FAMILIES.flatMap((family) => FOCUS_PREV_LINE_ENDINGS.map((ending) => `focus.prev_line.${family}.${ending}`)) },
@@ -549,7 +544,6 @@ async function main() {
     "delta.count.improved",
     "delta.count.flat",
     "delta.count.regressed",
-    "review.lifts_summary",
     "review.summary.lifts",
     "review.summary.lifts_flat",
     "stats.this_week.improved",

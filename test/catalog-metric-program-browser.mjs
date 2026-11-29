@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { selectEntryRoute } from "./browser.mjs";
 /**
  * Plan 067's first complete production slice: Build from the raw UUID catalog,
  * record source-ordered metric values, reload, inspect History, and round-trip
@@ -9,11 +10,9 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chooseRepsLeft, launchChromium, openShelfField, waitForAppBoot } from "./browser.mjs";
+import { STATE_KEY, DB_NAME, STORE_NAME } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const STATE_KEY = "repforge_v1";
-const DB_NAME = "repforge";
-const STORE_NAME = "kv";
 const CATALOG_TEXT = readFileSync(new URL("../assets/exercise-catalog.json", import.meta.url), "utf8");
 const CATALOG = JSON.parse(CATALOG_TEXT);
 const CATALOG_SHAPE_FAILURE = JSON.stringify({
@@ -216,8 +215,7 @@ async function releaseStorageLockGate(page) {
 async function buildProgram(page) {
   await page.click("#firstRunCreate");
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
-  await page.click('[data-entry-hub="build"]');
-  await page.click("#onbNext");
+  await selectEntryRoute(page, "build");
   await page.fill("#entryProgramName", "Catalog metrics proof");
   await page.click('[data-entry-pick="daysPerWeek"][data-entry-val="2"]');
   await page.click("#onbNext");

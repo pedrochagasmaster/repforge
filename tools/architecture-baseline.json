@@ -1,0 +1,500 @@
+{
+  "$comment": "Today's architecture violations (tools/check-architecture.mjs). An entry allows `count` (default 1) occurrences of `match` in `file` under its rule. This list may only shrink: a fixed violation is removed in the same change (node tools/check-architecture.mjs --prune), and a new violation is fixed, never added here.",
+  "rules": {
+    "storage-key-ownership": [
+      {
+        "file": "app.js",
+        "match": "repforge_v1",
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "app.js",
+        "match": "repforge_draft_v1",
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "app.js",
+        "match": "repforge_telemetry_enabled_v1",
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "app.js",
+        "match": "repforge_telemetry_identity_v1",
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "app.js",
+        "match": "install-transfer",
+        "count": 4,
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "install-transfer.js",
+        "match": "repforge_pending_v1",
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "install-transfer.js",
+        "match": "repforge_draft_v1",
+        "count": 3,
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "install-transfer.js",
+        "match": "repforge_freeform_session_v1",
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "install-transfer.js",
+        "match": "repforge_import_source_v1",
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "notify.js",
+        "match": "repforge",
+        "reason": "the notification tag shares the IndexedDB name's text; not storage access (owner: declare an exception or rename the tag)"
+      }
+    ],
+    "layer-purity": [
+      {
+        "file": "exercise-catalog.js",
+        "match": "fetch(",
+        "reason": "map is wrong or the module is mixed: the lazy detail catalog fetches its own asset (owner decides)"
+      },
+      {
+        "file": "shared-setup.js",
+        "match": "document",
+        "reason": "map is wrong or the module is mixed: the setup-link codec also reads and writes its cookie (owner decides)"
+      }
+    ],
+    "test-seams": [
+      {
+        "file": "app.js",
+        "match": "__repforgeEntryExerciseCountLabel",
+        "reason": "unread and no packet removes it yet (found by T1)"
+      },
+      {
+        "file": "app.js",
+        "match": "__repforgeEntryCodeCopy",
+        "reason": "unread and no packet removes it yet (found by T1)"
+      }
+    ],
+    "tool-inventory": [
+      {
+        "file": "tools/audit-program-generation.mjs",
+        "match": "no known caller",
+        "reason": "no known caller: nothing schedules, imports or documents it as a manual tool (Plan 087 T3)"
+      },
+      {
+        "file": "tools/measure-ci-selection.mjs",
+        "match": "no known caller",
+        "reason": "no known caller: nothing schedules, imports or documents it as a manual tool (Plan 087 T3)"
+      }
+    ],
+    "fixed-sleeps": [
+      {
+        "file": "test/accessibility.mjs",
+        "match": "fixed sleep",
+        "count": 4,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/adversarial-draft-transactions.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/appearance.mjs",
+        "match": "fixed sleep",
+        "count": 3,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/boot-first-paint.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/entry-install-policy.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/entry-landing.mjs",
+        "match": "fixed sleep",
+        "count": 2,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/exercise-display-name.mjs",
+        "match": "fixed sleep",
+        "count": 5,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/exercise-picker.mjs",
+        "match": "fixed sleep",
+        "count": 8,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/first-run-shots.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/focus-exercise-actions.mjs",
+        "match": "fixed sleep",
+        "count": 8,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/focus-geometry.mjs",
+        "match": "fixed sleep",
+        "count": 3,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/focus-mode.mjs",
+        "match": "fixed sleep",
+        "count": 27,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/focus-navigation.mjs",
+        "match": "fixed sleep",
+        "count": 12,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/focus-only-parity.mjs",
+        "match": "fixed sleep",
+        "count": 3,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/focus-pending-field.mjs",
+        "match": "fixed sleep",
+        "count": 10,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/focus-session-sheet.mjs",
+        "match": "fixed sleep",
+        "count": 3,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/focus-shots.mjs",
+        "match": "fixed sleep",
+        "count": 4,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/focus-space-summary.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/generative-entry-runtime.mjs",
+        "match": "fixed sleep",
+        "count": 2,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/generative/self-test.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/history-edit.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/history.mjs",
+        "match": "fixed sleep",
+        "count": 6,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/install-modes.mjs",
+        "match": "fixed sleep",
+        "count": 8,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/install-transfer-import.mjs",
+        "match": "fixed sleep",
+        "count": 2,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/journeys-out.mjs",
+        "match": "fixed sleep",
+        "count": 18,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/landing-features.mjs",
+        "match": "fixed sleep",
+        "count": 8,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/landing-variants.mjs",
+        "match": "fixed sleep",
+        "count": 18,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/library-flow.mjs",
+        "match": "fixed sleep",
+        "count": 2,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/library-shots.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/minibar.mjs",
+        "match": "fixed sleep",
+        "count": 9,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/motion-integration.mjs",
+        "match": "fixed sleep",
+        "count": 89,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/native-feel.mjs",
+        "match": "fixed sleep",
+        "count": 7,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/onboarding-cancel.mjs",
+        "match": "fixed sleep",
+        "count": 6,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/performed-attribution.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/persistence.mjs",
+        "match": "fixed sleep",
+        "count": 3,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/program-draft-conflicts.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/program-draft-day-rename.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/program-draft-set-reduction.mjs",
+        "match": "fixed sleep",
+        "count": 2,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/program-editor-a.mjs",
+        "match": "fixed sleep",
+        "count": 5,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/program-editor-drag-selection.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/program-editor-setup-conflict.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/program-editor-sorting.mjs",
+        "match": "fixed sleep",
+        "count": 18,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/program-editor-text-fields.mjs",
+        "match": "fixed sleep",
+        "count": 3,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/program-freeform-import.mjs",
+        "match": "fixed sleep",
+        "count": 2,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/program-import-review.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/program-text-export.mjs",
+        "match": "fixed sleep",
+        "count": 3,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/progress-evidence.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/pt-copy-shots.mjs",
+        "match": "fixed sleep",
+        "count": 9,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/rest-timer.mjs",
+        "match": "fixed sleep",
+        "count": 34,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/session-summary.mjs",
+        "match": "fixed sleep",
+        "count": 10,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/share-card.mjs",
+        "match": "fixed sleep",
+        "count": 2,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/share-program-browser.mjs",
+        "match": "fixed sleep",
+        "count": 3,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/sheet-swipe-dismiss.mjs",
+        "match": "fixed sleep",
+        "count": 30,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/simulation.mjs",
+        "match": "fixed sleep",
+        "count": 86,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/telemetry-leakage.mjs",
+        "match": "fixed sleep",
+        "count": 2,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/today-day-picker.mjs",
+        "match": "fixed sleep",
+        "count": 23,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/today-live-card.mjs",
+        "match": "fixed sleep",
+        "count": 2,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/today-sticky-start.mjs",
+        "match": "fixed sleep",
+        "count": 4,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/trainer-update-browser.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/ui-system-checker.mjs",
+        "match": "fixed sleep",
+        "count": 2,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/why-sheet.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/workout-day-context-discard.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/workout-draft-storage.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "test/workout-finish-boundary.mjs",
+        "match": "fixed sleep",
+        "count": 9,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      }
+    ],
+    "app-source-scraping": [
+      {
+        "file": "test/exercise-library.mjs",
+        "match": "app.js source",
+        "count": 2,
+        "reason": "asserts private app.js source; move the code to a tested module"
+      },
+      {
+        "file": "test/landing-demo-copy.mjs",
+        "match": "app.js source",
+        "reason": "asserts private app.js source; move the code to a tested module"
+      },
+      {
+        "file": "test/landing-features.mjs",
+        "match": "app.js source",
+        "reason": "asserts private app.js source; move the code to a tested module"
+      },
+      {
+        "file": "test/landing-variants.mjs",
+        "match": "app.js source",
+        "reason": "asserts private app.js source; move the code to a tested module"
+      },
+      {
+        "file": "test/motion-integration.mjs",
+        "match": "app.js source",
+        "reason": "asserts private app.js source; move the code to a tested module"
+      },
+      {
+        "file": "test/motion-vocabulary.mjs",
+        "match": "app.js source",
+        "reason": "asserts private app.js source; move the code to a tested module"
+      },
+      {
+        "file": "test/vendor-runtimes.mjs",
+        "match": "app.js source",
+        "reason": "asserts private app.js source; move the code to a tested module"
+      }
+    ]
+  }
+}

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
+import { loadRootScripts } from "./lib/load-root.mjs";
 import { test } from "node:test";
 
 const require = createRequire(import.meta.url);
@@ -76,8 +75,7 @@ function inContext(index, sequence = warm, source = earlierLift) {
 }
 
 test("the browser global runs the same policy without Node or a DOM", () => {
-  const browser = {};
-  runInNewContext(readFileSync(new URL("../warmup-suggestions.js", import.meta.url), "utf8"), browser);
+  const browser = loadRootScripts(["warmup-suggestions.js"]);
   const result = browser.RepForgeWarmupSuggestions.suggestWarmups(basis);
   assert.equal(JSON.stringify(result), JSON.stringify(suggest()));
 });

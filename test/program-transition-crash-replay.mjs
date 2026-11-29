@@ -54,17 +54,11 @@
 import { launchChromium, waitForAppBoot, assertServingApp, waitForAsyncCondition } from "./browser.mjs";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
+import { STATE_KEY as KEY, DRAFT_KEY, DRAFT_CHECKPOINT_KEY as CHECKPOINT_KEY, DB_NAME, STATE_WRITE_LOCK as STORAGE_LOCK, PENDING_PREFIX, DRAFT_CLOSE_PREFIX, DRAFT_PENDING_PREFIX } from "./lib/storage-names.mjs";
+import { holdLock, releaseLock, waitForPendingLocks } from "./lib/locks.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT_KEY = "repforge_draft_v1";
-const CHECKPOINT_KEY = "repforge_draft_v1:v2-checkpoint";
 const RECOVERY_KEY = "repforge_draft_v1:recovery";
-const DB_NAME = "repforge";
-const STORAGE_LOCK = "repforge:state-write";
-const PENDING_PREFIX = "repforge_pending_v1:";
-const DRAFT_CLOSE_PREFIX = "repforge_draft_v1:closing:";
-const DRAFT_PENDING_PREFIX = "repforge_draft_v1:pending:";
 
 const PLAN_DATA = new URL("../plans/067/data/", import.meta.url);
 const gym = JSON.parse(readFileSync(new URL("gym.json", PLAN_DATA), "utf8"));
@@ -333,49 +327,6 @@ async function setupPredecessorWithSentinelAndDraft(page, tag) {
   };
 }
 
-async function holdStorageLock(page) {
-  await page.evaluate((lockName) => {
-    let release;
-    const gate = new Promise((resolve) => { release = resolve; });
-    window.__p6cReleaseStorageLock = release;
-    window.__p6cStorageLockHeld = false;
-    window.__p6cStorageLockDone = navigator.locks.request(lockName, async () => {
-      window.__p6cStorageLockHeld = true;
-      await gate;
-    });
-  }, STORAGE_LOCK);
-  await page.waitForFunction(() => window.__p6cStorageLockHeld === true, { timeout: 10000 });
-}
-
-async function waitForPendingStorageLocks(page, count) {
-  await waitForAsyncCondition(page,
-    async ({ lockName, count }) => {
-      const locks = await navigator.locks.query();
-      return locks.pending.filter((lock) => lock.name === lockName).length >= count;
-    },
-    { lockName: STORAGE_LOCK, count },
-    { timeout: 10000 }
-  );
-}
-
-async function waitForNoPendingStorageLocks(page) {
-  await waitForAsyncCondition(page,
-    async (lockName) => {
-      const locks = await navigator.locks.query();
-      return locks.pending.filter((lock) => lock.name === lockName).length === 0;
-    },
-    STORAGE_LOCK,
-    { timeout: 10000 }
-  );
-}
-
-async function releaseStorageLock(page) {
-  await page.evaluate(async () => {
-    window.__p6cReleaseStorageLock();
-    await window.__p6cStorageLockDone;
-  });
-}
-
 async function newBootedContext(browser) {
   const context = await browser.newContext();
   const locker = await context.newPage();
@@ -402,11 +353,11 @@ async function bootOthers(pages) {
 // destroy the queued writer before it ever obtains the lock. Returns the
 // captured journal and the survivor page state before reload.
 async function crashWhileQueued({ locker, writer, survivor }, confirmArgs, setup) {
-  await holdStorageLock(locker);
+  await holdLock(locker, STORAGE_LOCK);
   await writer.evaluate((a) => {
     window.__p6cConfirmResult = window.__repforgeProgramTransition.confirmTransition(a);
   }, confirmArgs);
-  await waitForPendingStorageLocks(locker, 1);
+  await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
   await survivor.waitForFunction((prefix) =>
     Object.keys(localStorage).some((k) => k.startsWith(prefix)), PENDING_PREFIX, { timeout: 10000 });
   const journal = await readJournal(survivor);
@@ -414,7 +365,7 @@ async function crashWhileQueued({ locker, writer, survivor }, confirmArgs, setup
   const parsed = JSON.parse(journal.raw);
   if (parsed?.id == null) throw new Error("armed journal has no id");
   await writer.close();
-  await releaseStorageLock(locker);
+  await releaseLock(locker, STORAGE_LOCK);
   await waitForAsyncCondition(locker, async (lockName) => {
     const locks = await navigator.locks.query();
     return !locks.pending.some((l) => l.name === lockName);
@@ -433,7 +384,7 @@ async function crashGenericWhileQueued({ locker, survivor, context }, spec) {
   writer.on("dialog", (d) => d.dismiss().catch(() => {}));
   await writer.goto(BASE);
   await waitForAppBoot(writer, { base: BASE });
-  await holdStorageLock(locker);
+  await holdLock(locker, STORAGE_LOCK);
   await writer.evaluate((poisonSpec) => {
     window.__p6cGenericResult = window.__repforgeCommitProposedState((() => {
       const clone = JSON.parse(JSON.stringify(window.__repforgeWorkoutDraft.state()));
@@ -494,7 +445,7 @@ async function crashGenericWhileQueued({ locker, survivor, context }, spec) {
       return clone;
     })());
   }, spec);
-  await waitForPendingStorageLocks(locker, 1);
+  await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
   await survivor.waitForFunction((prefix) =>
     Object.keys(localStorage).some((k) => k.startsWith(prefix)), PENDING_PREFIX, { timeout: 10000 });
   const journal = await readJournal(survivor);
@@ -502,7 +453,7 @@ async function crashGenericWhileQueued({ locker, survivor, context }, spec) {
   const parsed = JSON.parse(journal.raw);
   if (parsed?.id == null) throw new Error("armed generic journal has no id");
   await writer.close();
-  await releaseStorageLock(locker);
+  await releaseLock(locker, STORAGE_LOCK);
   await waitForAsyncCondition(locker, async (lockName) => {
     const locks = await navigator.locks.query();
     return !locks.pending.some((l) => l.name === lockName);
@@ -516,7 +467,7 @@ async function crashGenericWhileQueued({ locker, survivor, context }, spec) {
 // already-accepted journal from an older app still replays safely at boot.
 async function crashLegacyReplacementWhileQueued({ locker, writer, survivor }) {
   await bootOthers([writer]);
-  await holdStorageLock(locker);
+  await holdLock(locker, STORAGE_LOCK);
   await writer.evaluate(() => {
     const proposal = JSON.parse(JSON.stringify(window.__repforgeWorkoutDraft.state()));
     const oldMeta = JSON.parse(JSON.stringify(proposal.programMeta));
@@ -541,7 +492,7 @@ async function crashLegacyReplacementWhileQueued({ locker, writer, survivor }) {
     }];
     window.__p6cLegacyResult = window.__repforgeCommitProposedState(proposal);
   });
-  await waitForPendingStorageLocks(locker, 1);
+  await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
   await survivor.waitForFunction((prefix) =>
     Object.keys(localStorage).some((k) => k.startsWith(prefix)), PENDING_PREFIX, { timeout: 10000 });
   const journal = await readJournal(survivor);
@@ -549,7 +500,7 @@ async function crashLegacyReplacementWhileQueued({ locker, writer, survivor }) {
   const parsed = JSON.parse(journal.raw);
   if (parsed?.id == null) throw new Error("armed legacy journal has no id");
   await writer.close();
-  await releaseStorageLock(locker);
+  await releaseLock(locker, STORAGE_LOCK);
   await waitForAsyncCondition(locker, async (lockName) => {
     const locks = await navigator.locks.query();
     return !locks.pending.some((l) => l.name === lockName);
@@ -1225,7 +1176,7 @@ async function main() {
       const proposal = propose.proposal;
 
       await bootOthers([locker, writer]);
-      await holdStorageLock(locker);
+      await holdLock(locker, STORAGE_LOCK);
       await writer.evaluate((a) => {
         window.__p6cConfirmResult = window.__repforgeProgramTransition.confirmTransition(a);
       }, {
@@ -1236,7 +1187,7 @@ async function main() {
         proposalHash: proposal.proposalHash,
         acknowledgedDraftRaw: setup.preDraftRaw,
       });
-      await waitForPendingStorageLocks(locker, 1);
+      await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
       await survivor.waitForFunction((prefix) =>
         Object.keys(localStorage).some((k) => k.startsWith(prefix)), PENDING_PREFIX, { timeout: 10000 });
 
@@ -1260,7 +1211,7 @@ async function main() {
         "the newer DraftV2 command landed after the journal arm", newer.status);
 
       await writer.close();
-      await releaseStorageLock(locker);
+      await releaseLock(locker, STORAGE_LOCK);
       await waitForAsyncCondition(locker, async (lockName) => {
         const locks = await navigator.locks.query();
         return !locks.pending.some((lock) => lock.name === lockName);
@@ -1318,7 +1269,7 @@ async function main() {
       const proposal = propose.proposal;
 
       await bootOthers([locker, writer]);
-      await holdStorageLock(locker);
+      await holdLock(locker, STORAGE_LOCK);
       await writer.evaluate((a) => {
         window.__p6cConfirmResult = window.__repforgeProgramTransition.confirmTransition(a);
       }, {
@@ -1329,13 +1280,13 @@ async function main() {
         proposalHash: proposal.proposalHash,
         acknowledgedDraftRaw: setup.preDraftRaw,
       });
-      await waitForPendingStorageLocks(locker, 1);
+      await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
       await survivor.waitForFunction((prefix) =>
         Object.keys(localStorage).some((k) => k.startsWith(prefix)), PENDING_PREFIX, { timeout: 10000 });
       const journal = await readJournal(survivor);
       const armedRaw = journal.raw;
       await writer.close();
-      await releaseStorageLock(locker);
+      await releaseLock(locker, STORAGE_LOCK);
 
       const committedRecord = {
         ...JSON.parse(JSON.stringify(proposal)),

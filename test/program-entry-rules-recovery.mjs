@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { selectEntryRoute } from "./browser.mjs";
 /**
  * Route-owned recovery for setup drafts saved under older rules.
  *
@@ -19,6 +20,7 @@ import { createRequire } from "node:module";
 import { launchChromium, waitForAppBoot, answerRecommend } from "./browser.mjs";
 import { installSeedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { decodeSetupLink, encodeSetupLink } from "./fixtures/setup-link-v4.mjs";
+import { STATE_KEY as STATE } from "./lib/storage-names.mjs";
 
 const require = createRequire(import.meta.url);
 const Adapter = require("../program-entry-adapter.js");
@@ -28,7 +30,6 @@ const Catalog = require("../assets/exercise-catalog.json");
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const APP_INDEX = new URL("index.html", BASE).href;
 const DRAFT = "repforge_program_setup_draft_v1";
-const STATE = "repforge_v1";
 const STALE_NAME = "Stale preview from older rules";
 
 const browser = await launchChromium();
@@ -72,8 +73,7 @@ async function walkGenerate(page) {
 }
 
 async function walkBuild(page) {
-  await page.click('[data-entry-hub="build"]');
-  await page.click("#onbNext");
+  await selectEntryRoute(page, "build");
   await page.locator("#entryProgramName").fill("Saved build");
   await page.click('[data-entry-pick="daysPerWeek"][data-entry-val="2"]');
   await page.waitForFunction(() => !document.querySelector("#onbNext")?.disabled, undefined, { timeout: 5000 });

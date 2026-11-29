@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { selectEntryRoute } from "./browser.mjs";
 /**
  * Focused regression for the program editor's free-text fields.
  *
@@ -14,12 +15,10 @@
 import { launchChromium } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { SHEET, applyInstalledEditor, closeEditorSheet, editorSettled, openExerciseSheet, openInstalledEditor, setSheetSetCount } from "./fixtures/installed-editor.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
-const DB = "repforge";
-const STORE = "kv";
 const EXERCISE_ID = "seed-ex-3";
 const failures = [];
 let passed = 0;
@@ -89,26 +88,7 @@ async function waitForApp(page) {
 
 async function writeFixture(page, state) {
   await page.evaluate(() => window.__repforgeStorage.flush());
-  await page.evaluate(
-    async ({ key, draftKey, dbName, storeName, state }) => {
-      localStorage.setItem(key, JSON.stringify(state));
-      localStorage.removeItem(draftKey);
-      const db = await new Promise((resolve, reject) => {
-        const request = indexedDB.open(dbName, 1);
-        request.onupgradeneeded = () => request.result.createObjectStore(storeName);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(storeName, "readwrite");
-        tx.objectStore(storeName).put(state, key);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-    },
-    { key: KEY, draftKey: DRAFT, dbName: DB, storeName: STORE, state }
-  );
+  await seedDurableState(page, state, { removeKeys: [DRAFT] });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 }
@@ -147,8 +127,7 @@ async function stagedExercise(page) {
 async function openBuildEditor(page) {
   await page.click("#firstRunCreate");
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
-  await page.click('[data-entry-hub="build"]');
-  await page.click("#onbNext");
+  await selectEntryRoute(page, "build");
   await page.fill("#entryProgramName", "Text fields");
   await page.click('[data-entry-pick="daysPerWeek"][data-entry-val="2"]');
   await page.click("#onbNext");

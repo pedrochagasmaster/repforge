@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /** Focused Playwright checks for notification surfaces. Requires http://localhost:8000/ */
 import { launchChromium, waitForAsyncCondition } from "./browser.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const NOTIFY_META = "repforge_notify_v1";
 
 const results = { passed: 0, failed: 0 };
@@ -54,28 +54,6 @@ async function waitForApp(page) {
   );
 }
 
-async function persistState(page, state) {
-  await page.evaluate(
-    async ({ k, blob }) => {
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, blob: state }
-  );
-}
-
 /**
  * A three-day program to hang the notification cases on. A device that has not
  * been through onboarding holds no program at all, so these surfaces — overdue
@@ -110,7 +88,7 @@ function notifyProgramMeta() {
 /** Install that program over the empty first-run state and reload onto it. */
 async function seedNotifyProgram(page) {
   const base = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "{}"), KEY);
-  await persistState(page, {
+  await seedDurableState(page, {
     ...base, program: notifyProgram(), programMeta: notifyProgramMeta(), log: [],
   });
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -262,7 +240,7 @@ console.log("\nNotification surfaces");
   const rows = setRows(ex, "Day 1", date, created);
   let state = await enableNotify(await readDefaultState(page));
   state = { ...state, log: rows };
-  await persistState(page, state);
+  await seedDurableState(page, state);
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 
@@ -321,7 +299,7 @@ console.log("\nNotification surfaces");
   // Distinct sessions via different dates already
   let state = await enableNotify(await readDefaultState(page));
   state = { ...state, log: rows };
-  await persistState(page, state);
+  await seedDurableState(page, state);
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 
@@ -352,7 +330,7 @@ console.log("\nNotification surfaces");
   const created = new Date(`${date}T12:00:00Z`).toISOString();
   let state = await enableNotify(await readDefaultState(page));
   state = { ...state, log: setRows(ex, "Day 1", date, created) };
-  await persistState(page, state);
+  await seedDurableState(page, state);
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 
@@ -401,7 +379,7 @@ console.log("\nNotification surfaces");
   const created = new Date(`${date}T12:00:00Z`).toISOString();
   let state = await enableNotify(await readDefaultState(page), { missed: false });
   state = { ...state, log: setRows(ex, "Day 1", date, created) };
-  await persistState(page, state);
+  await seedDurableState(page, state);
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
   const bannerHidden = () => page.evaluate(() => document.querySelector("#sessionBanner")?.classList.contains("hidden"));
@@ -466,7 +444,7 @@ let unfinishedPage = null;
   unfinishedPage = page;
 
   let state = await enableNotify(await readDefaultState(page), { unfinished: true });
-  await persistState(page, state);
+  await seedDurableState(page, state);
 
   const lastCommitAt = Date.now() - 16 * 60 * 1000;
   await page.evaluate(
@@ -700,7 +678,7 @@ console.log("\nNotification permission truth (UX-04)");
   let seeded = await enableNotify(await readDefaultState(page), { enabled: false, missed: false });
   seeded.settings.notify.enabled = false;
   seeded.settings.notify.missed = false;
-  await persistState(page, seeded);
+  await seedDurableState(page, seeded);
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
   await openNotifySettings(page);
@@ -732,7 +710,7 @@ console.log("\nNotification permission truth (UX-04)");
 {
   const { context, page } = await notifyContext(browser, { permission: "granted", mode: "auto", autoResult: "granted" });
   let state = await enableNotify(await readDefaultState(page), { missed: false });
-  await persistState(page, state);
+  await seedDurableState(page, state);
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
   await openNotifySettings(page);

@@ -3,11 +3,10 @@ import { pathToFileURL } from "node:url";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { EDITOR, SHEET, applyInstalledEditor, editorSettled, openExerciseSheet, openInstalledEditor, showEditorDay } from "./fixtures/installed-editor.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
+import { readDurableReplicas } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DB = "repforge";
-const STORE = "kv";
 
 const results = { passed: 0, failed: 0 };
 function check(condition, name, detail) {
@@ -43,24 +42,6 @@ async function reset(page) {
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
   await installSeedProgram(page, { key: KEY, waitFor: waitForApp });
-}
-
-async function readReplicas(page) {
-  return page.evaluate(async ({ key, dbName, storeName }) => {
-    const local = JSON.parse(localStorage.getItem(key) || "null");
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open(dbName, 1);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const idb = await new Promise((resolve, reject) => {
-      const request = db.transaction(storeName, "readonly").objectStore(storeName).get(key);
-      request.onsuccess = () => resolve(request.result ?? null);
-      request.onerror = () => reject(request.error);
-    });
-    db.close();
-    return { local, idb };
-  }, { key: KEY, dbName: DB, storeName: STORE });
 }
 
 async function openNewCustom(page, name) {
@@ -300,7 +281,7 @@ async function testCreateWaitsForReplicaRecovery(page) {
     idbWriteCalls: window.__customIdbWriteCalls || 0,
     localWriteCalls: window.__customLocalWriteCalls || 0,
   }));
-  const replicas = await readReplicas(page);
+  const replicas = await readDurableReplicas(page);
   const localEntry = replicas.local?.customExercises?.find((entry) => entry.name === name) || null;
   const idbEntry = replicas.idb?.customExercises?.find((entry) => entry.name === name) || null;
 
@@ -314,7 +295,7 @@ async function testCreateWaitsForReplicaRecovery(page) {
   if (ui.recoveryWriteGated) {
     await page.evaluate(() => window.__releaseCustomRecoveryWrite());
     await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-    const settled = await readReplicas(page);
+    const settled = await readDurableReplicas(page);
     const localRows = settled.local?.customExercises?.filter((entry) => entry.name === name) || [];
     const idbRows = settled.idb?.customExercises?.filter((entry) => entry.name === name) || [];
     check(localRows.length === 1 && idbRows.length === 1 && localRows[0].id === idbRows[0].id,
@@ -339,7 +320,7 @@ async function testCreateWaitsForIdbRecovery(page) {
     toast: document.querySelector("#toast")?.textContent?.trim() || "",
     recoveryWriteGated: typeof window.__releaseCustomRecoveryWrite === "function",
   }));
-  const replicas = await readReplicas(page);
+  const replicas = await readDurableReplicas(page);
   const localEntry = replicas.local?.customExercises?.find((entry) => entry.name === name) || null;
   const idbEntry = replicas.idb?.customExercises?.find((entry) => entry.name === name) || null;
 
@@ -353,7 +334,7 @@ async function testCreateWaitsForIdbRecovery(page) {
   if (ui.recoveryWriteGated) {
     await page.evaluate(() => window.__releaseCustomRecoveryWrite());
     await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-    const settled = await readReplicas(page);
+    const settled = await readDurableReplicas(page);
     const localRows = settled.local?.customExercises?.filter((entry) => entry.name === name) || [];
     const idbRows = settled.idb?.customExercises?.filter((entry) => entry.name === name) || [];
     check(localRows.length === 1 && idbRows.length === 1 && localRows[0].id === idbRows[0].id,
@@ -380,7 +361,7 @@ async function testCreateBothReplicasFail(page) {
     name: document.querySelector("#exCustomName")?.value,
     focus: document.activeElement?.id,
   }));
-  const failed = await readReplicas(page);
+  const failed = await readDurableReplicas(page);
   const localRows = failed.local?.customExercises?.filter((entry) => entry.name === name) || [];
   const idbRows = failed.idb?.customExercises?.filter((entry) => entry.name === name) || [];
   check(ui.phase === "editing" && ui.busy !== "true" && ui.inert === false && ui.name === name,
@@ -392,7 +373,7 @@ async function testCreateBothReplicasFail(page) {
   await page.evaluate(() => window.__restoreCustomStorageIO());
   await page.click("#exCustomSave");
   await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-  const retried = await readReplicas(page);
+  const retried = await readDurableReplicas(page);
   const localRetried = retried.local?.customExercises?.filter((entry) => entry.name === name) || [];
   const idbRetried = retried.idb?.customExercises?.filter((entry) => entry.name === name) || [];
   check(localRetried.length === 1 && idbRetried.length === 1 && localRetried[0].id === idbRetried[0].id,
@@ -412,7 +393,7 @@ async function testCreateNormalCommitAndReload(page) {
   await opening;
   await page.click("#exCustomSave");
   await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-  const saved = await readReplicas(page);
+  const saved = await readDurableReplicas(page);
   const localRows = saved.local?.customExercises?.filter((entry) => entry.name === name) || [];
   const idbRows = saved.idb?.customExercises?.filter((entry) => entry.name === name) || [];
   check(localRows.length === 1 && idbRows.length === 1 && localRows[0].id === idbRows[0].id,
@@ -421,7 +402,7 @@ async function testCreateNormalCommitAndReload(page) {
     "normal create announces success only after the sheet closes");
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
-  const reloaded = await readReplicas(page);
+  const reloaded = await readDurableReplicas(page);
   const reloadLocal = reloaded.local?.customExercises?.filter((entry) => entry.name === name) || [];
   const reloadIdb = reloaded.idb?.customExercises?.filter((entry) => entry.name === name) || [];
   check(reloadLocal.length === 1 && reloadIdb.length === 1 &&
@@ -441,7 +422,7 @@ async function testCreateReconcilesBeforeRetryWithStableIdentity(page) {
     return sheet?.dataset.phase === "recovering" &&
       document.querySelector("#exCustomRecoveryRetry")?.hidden === false;
   }, undefined, { timeout: 5000 });
-  const unresolved = await readReplicas(page);
+  const unresolved = await readDurableReplicas(page);
   const localRows = unresolved.local?.customExercises?.filter((entry) => entry.name === name) || [];
   const idbRows = unresolved.idb?.customExercises?.filter((entry) => entry.name === name) || [];
   const beforeRevision = unresolved.local?._storageRevision;
@@ -485,7 +466,7 @@ async function testCreateReconcilesBeforeRetryWithStableIdentity(page) {
     "owner recovery retry returns a normalized settled receipt", retryDebug);
   if (retryDebug.receipts?.at(-1)?.committed !== true || retryDebug.receipts?.at(-1)?.settled !== true) return;
   await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-  const settled = await readReplicas(page);
+  const settled = await readDurableReplicas(page);
   const finalLocal = settled.local?.customExercises?.filter((entry) => entry.name === name) || [];
   const finalIdb = settled.idb?.customExercises?.filter((entry) => entry.name === name) || [];
   check(finalLocal.length === 1 && finalIdb.length === 1 &&
@@ -507,7 +488,7 @@ async function testCreateRecoveryWaitsForTransferFreezeRelease(page) {
     document.querySelector("#exCustomRecoveryRetry")?.hidden === false,
   undefined, { timeout: 5000 });
 
-  const partial = await readReplicas(page);
+  const partial = await readDurableReplicas(page);
   const localRows = partial.local?.customExercises?.filter(entry => entry.name === name) || [];
   const idbRows = partial.idb?.customExercises?.filter(entry => entry.name === name) || [];
   const ui = await page.evaluate(() => ({
@@ -525,7 +506,7 @@ async function testCreateRecoveryWaitsForTransferFreezeRelease(page) {
   await page.evaluate(() => window.RepForgeDurableState.setMutationFreezeCheck(null));
   await page.click("#exCustomRecoveryRetry");
   await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-  const settled = await readReplicas(page);
+  const settled = await readDurableReplicas(page);
   const localSettled = settled.local?.customExercises?.filter(entry => entry.name === name) || [];
   const idbSettled = settled.idb?.customExercises?.filter(entry => entry.name === name) || [];
   check(localSettled.length === 1 && idbSettled.length === 1 &&
@@ -555,7 +536,7 @@ async function testCreateWaitsForDeferredJournalCleanup(page) {
     journalId: window.__customSettlementJournalId || null,
     pendingJournalCount: Object.keys(localStorage).filter(key => key.startsWith("repforge_pending_v1:")).length,
   }));
-  const replicas = await readReplicas(page);
+  const replicas = await readDurableReplicas(page);
   const localRows = replicas.local?.customExercises?.filter((entry) => entry.name === name) || [];
   const idbRows = replicas.idb?.customExercises?.filter((entry) => entry.name === name) || [];
   const committedRevision = replicas.local?._storageRevision;
@@ -575,7 +556,7 @@ async function testCreateWaitsForDeferredJournalCleanup(page) {
     undefined, { timeout: 5000 });
   await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
   await page.evaluate(() => window.__restoreStorageRemoval());
-  const settled = await readReplicas(page);
+  const settled = await readDurableReplicas(page);
   const settledLocal = settled.local?.customExercises?.filter((entry) => entry.name === name) || [];
   const settledIdb = settled.idb?.customExercises?.filter((entry) => entry.name === name) || [];
   const remainingJournalIds = await page.evaluate(() => Object.keys(localStorage)
@@ -594,7 +575,7 @@ async function testCreateWaitsForDeferredJournalCleanup(page) {
 
   await page.evaluate(() => window.__releaseUnrelatedJournalWrite());
   const unrelated = await page.evaluate(async () => window.__customUnrelatedPromise);
-  const afterUnrelated = await readReplicas(page);
+  const afterUnrelated = await readDurableReplicas(page);
   check(unrelated?.committed === true && unrelated?.settled === true &&
       afterUnrelated.local?.programMeta?.name === "Unrelated queued mutation" &&
       afterUnrelated.idb?.programMeta?.name === "Unrelated queued mutation",
@@ -631,7 +612,7 @@ async function testEditOneReplicaRecovery(page, successfulReplica) {
     inert: document.querySelector("#exCustomSheet .custom__form")?.inert,
     toast: document.querySelector("#toast")?.textContent?.trim() || "",
   }));
-  const partial = await readReplicas(page);
+  const partial = await readDurableReplicas(page);
   const localEntry = partial.local?.customExercises?.find((entry) => entry.id === id) || null;
   const idbEntry = partial.idb?.customExercises?.find((entry) => entry.id === id) || null;
   const expectedLocal = successfulReplica === "local";
@@ -643,7 +624,7 @@ async function testEditOneReplicaRecovery(page, successfulReplica) {
 
   await page.evaluate(() => window.__releaseCustomRecoveryWrite());
   await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-  const settled = await readReplicas(page);
+  const settled = await readDurableReplicas(page);
   const localRows = settled.local?.customExercises?.filter((entry) => entry.id === id) || [];
   const idbRows = settled.idb?.customExercises?.filter((entry) => entry.id === id) || [];
   check(localRows.length === 1 && idbRows.length === 1 && localRows[0].name === nextName &&
@@ -702,7 +683,7 @@ async function testDeleteRecoveryRestoresNewReference(page, otherPage) {
   await page.click("#exCustomDelete");
   await page.waitForFunction(() => window.__customDeleteRecoveryWaiting === true,
     undefined, { timeout: 5000 });
-  const partial = await readReplicas(page);
+  const partial = await readDurableReplicas(page);
   check(!partial.local?.customExercises?.some(entry => entry.id === id) &&
       partial.idb?.customExercises?.some(entry => entry.id === id) === true,
     "recovery fixture reaches a local-only Delete before the competing reference", {
@@ -740,7 +721,7 @@ async function testDeleteRecoveryRestoresNewReference(page, otherPage) {
       return { ...result, revision: result.revision };
     });
   }, { proposal: staleProposal, customId: id });
-  const raced = await readReplicas(otherPage);
+  const raced = await readDurableReplicas(otherPage);
   check(concurrent.localOk === true && concurrent.idbOk === true &&
       raced.local?.program?.some(row => row.libraryId === id) === true &&
       raced.idb?.program?.some(row => row.libraryId === id) === true &&
@@ -789,7 +770,7 @@ async function testDeleteRecoveryRestoresNewReference(page, otherPage) {
       recoveryReceipt.idbFaultInjected,
     "an interrupted semantic recovery remains owned and does not claim Delete success",
     recoveryReceipt);
-  const interrupted = await readReplicas(page);
+  const interrupted = await readDurableReplicas(page);
   const recoveryJournal = await page.evaluate(customId => {
     const journalId = window.__customDeletePendingJournalId;
     const key = `repforge_pending_v1:${journalId}`;
@@ -817,7 +798,7 @@ async function testDeleteRecoveryRestoresNewReference(page, otherPage) {
   await page.click("#exCustomRecoveryRetry");
   await page.waitForFunction(() => document.querySelector("#exCustomSheet")?.dataset.phase === "editing" &&
     document.querySelector("#exCustomDelete")?.dataset.i18n === "custom.archive", undefined, { timeout: 10000 });
-  const restored = await readReplicas(page);
+  const restored = await readDurableReplicas(page);
   const ui = await page.evaluate(() => ({
     phase: document.querySelector("#exCustomSheet")?.dataset.phase,
     action: document.querySelector("#exCustomDelete")?.dataset.i18n,
@@ -845,7 +826,7 @@ async function testDeleteRecoveryRestoresNewReference(page, otherPage) {
 
   await page.click("#exCustomDelete");
   await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-  const archived = await readReplicas(page);
+  const archived = await readDurableReplicas(page);
   check(archived.local?.customExercises?.some(entry => entry.id === id && entry.archived === true) &&
       archived.idb?.customExercises?.some(entry => entry.id === id && entry.archived === true) &&
       archived.local?.program?.some(row => row.libraryId === id) &&
@@ -856,7 +837,7 @@ async function testDeleteRecoveryRestoresNewReference(page, otherPage) {
     });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
-  const reloaded = await readReplicas(page);
+  const reloaded = await readDurableReplicas(page);
   check(reloaded.local?.customExercises?.some(entry => entry.id === id && entry.archived === true) &&
       reloaded.idb?.customExercises?.some(entry => entry.id === id && entry.archived === true) &&
       reloaded.local?.program?.some(row => row.libraryId === id) &&
@@ -905,7 +886,7 @@ async function testDeleteRecoveryPreservesPostPartialEdit(page, otherPage) {
     const result = await window.__repforgeCommitProposedState(proposal);
     return { committed: result?.committed, settled: result?.settled, revision: result?.revision };
   }, staleProposal);
-  const beforeRecovery = await readReplicas(otherPage);
+  const beforeRecovery = await readDurableReplicas(otherPage);
   check(concurrent.committed === true && concurrent.settled === true &&
       beforeRecovery.local?.customExercises?.find(entry => entry.id === id)?.name === definition.name &&
       beforeRecovery.idb?.customExercises?.find(entry => entry.id === id)?.name === definition.name,
@@ -918,7 +899,7 @@ async function testDeleteRecoveryPreservesPostPartialEdit(page, otherPage) {
   await page.evaluate(() => window.__releaseCustomDeleteEditRecovery());
   await page.waitForFunction(() => window.__customDeleteEditRecoveryReceipt !== undefined,
     undefined, { timeout: 10000 });
-  const settled = await readReplicas(page);
+  const settled = await readDurableReplicas(page);
   const ui = await page.evaluate(() => ({
     phase: document.querySelector("#exCustomSheet")?.dataset.phase,
     action: document.querySelector("#exCustomDelete")?.dataset.i18n,
@@ -950,7 +931,7 @@ async function testDeleteRecoveryPreservesPostPartialEdit(page, otherPage) {
     });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
-  const reloaded = await readReplicas(page);
+  const reloaded = await readDurableReplicas(page);
   check(reloaded.local?.customExercises?.find(entry => entry.id === id)?.name === definition.name &&
       reloaded.idb?.customExercises?.find(entry => entry.id === id)?.name === definition.name,
     "reload cannot replay the canceled Delete over the newer custom definition", {
@@ -1031,7 +1012,7 @@ async function testDestructiveOneReplicaRecovery(page, operation, successfulRepl
     recoveryHidden: document.querySelector("#exCustomRecovery")?.hidden,
     toast: document.querySelector("#toast")?.textContent?.trim() || "",
   }));
-  const partial = await readReplicas(page);
+  const partial = await readDurableReplicas(page);
   const localEntry = partial.local?.customExercises?.find((entry) => entry.id === id) || null;
   const idbEntry = partial.idb?.customExercises?.find((entry) => entry.id === id) || null;
   const successIsLocal = successfulReplica === "local";
@@ -1054,7 +1035,7 @@ async function testDestructiveOneReplicaRecovery(page, operation, successfulRepl
 
   await page.evaluate(() => window.__releaseCustomRecoveryWrite());
   await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-  const settled = await readReplicas(page);
+  const settled = await readDurableReplicas(page);
   const finalLocal = settled.local?.customExercises?.find((entry) => entry.id === id) || null;
   const finalIdb = settled.idb?.customExercises?.find((entry) => entry.id === id) || null;
   check(operation === "archive"
@@ -1077,7 +1058,7 @@ async function testDestructiveOneReplicaRecovery(page, operation, successfulRepl
     });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
-  const reloaded = await readReplicas(page);
+  const reloaded = await readDurableReplicas(page);
   const reloadedLocal = reloaded.local?.customExercises?.find((entry) => entry.id === id) || null;
   const reloadedIdb = reloaded.idb?.customExercises?.find((entry) => entry.id === id) || null;
   check(operation === "archive"
@@ -1103,7 +1084,7 @@ async function testArchiveRecoveryPreservesUnrelatedProgramEdit(page, otherPage)
   await page.waitForFunction(() => typeof window.__releaseCustomRecoveryWrite === "function",
     undefined, { timeout: 5000 });
 
-  const partial = await readReplicas(page);
+  const partial = await readDurableReplicas(page);
   check(partial.local?.customExercises?.find(entry => entry.id === id)?.archived === true &&
       partial.idb?.customExercises?.find(entry => entry.id === id)?.archived !== true,
     "Archive recovery pauses with only its owner replica updated", {
@@ -1143,7 +1124,7 @@ async function testArchiveRecoveryPreservesUnrelatedProgramEdit(page, otherPage)
   await page.evaluate(() => window.__releaseCustomRecoveryWrite());
   await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 10000 });
   const concurrent = await otherPage.evaluate(async () => window.__archiveUnrelatedEditPromise);
-  const final = await readReplicas(page);
+  const final = await readDurableReplicas(page);
   check(concurrent?.committed === true && concurrent?.settled === true &&
       final.local?.programMeta?.name === "Program edit queued during Archive recovery" &&
       final.idb?.programMeta?.name === "Program edit queued during Archive recovery" &&
@@ -1162,7 +1143,7 @@ async function testArchiveRecoveryPreservesUnrelatedProgramEdit(page, otherPage)
     "settled Archive announces its success after the unrelated write survives");
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
-  const reloaded = await readReplicas(page);
+  const reloaded = await readDurableReplicas(page);
   check(reloaded.local?.programMeta?.name === "Program edit queued during Archive recovery" &&
       reloaded.idb?.programMeta?.name === "Program edit queued during Archive recovery" &&
       reloaded.local?.customExercises?.find(entry => entry.id === id)?.archived === true &&
@@ -1187,7 +1168,7 @@ async function testArchiveNormalAndHistoryOnly(page) {
     "in-use custom exercise offers Archive semantics", action);
   await page.click("#exCustomDelete");
   await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-  const archived = await readReplicas(page);
+  const archived = await readDurableReplicas(page);
   check(archived.local?.customExercises?.find(entry => entry.id === id)?.archived === true &&
       archived.idb?.customExercises?.find(entry => entry.id === id)?.archived === true &&
       archived.local?.program?.some(row => row.libraryId === id) && archived.idb?.program?.some(row => row.libraryId === id),
@@ -1269,7 +1250,7 @@ async function testMovementIdOnlyLogReferenceArchives(page) {
     const result = await window.__repforgeCommitProposedState(proposal);
     return { result, row };
   }, id);
-  const logged = await readReplicas(page);
+  const logged = await readDurableReplicas(page);
   check(committed.result?.committed === true && committed.result?.settled === true &&
       [logged.local, logged.idb].every(snapshot => snapshot?.log?.some(row =>
         row.performedLibraryId === undefined && row.performedMovementId === `library:${id}`) === true),
@@ -1288,7 +1269,7 @@ async function testMovementIdOnlyLogReferenceArchives(page) {
     "movement-ID-only history makes the custom action Archive", action);
   await page.click("#exCustomDelete");
   await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-  const archived = await readReplicas(page);
+  const archived = await readDurableReplicas(page);
   check([archived.local, archived.idb].every(snapshot =>
       snapshot?.customExercises?.some(entry => entry.id === id && entry.archived === true) === true &&
       snapshot?.log?.some(row => row.performedLibraryId === undefined &&
@@ -1334,7 +1315,7 @@ async function testProgramHistoryOnlyArchive(page) {
       !historyCommit.snapshot.program?.some(row => row.libraryId === id) &&
       historyCommit.snapshot.programHistory?.some(history => history.program?.some(row => row.libraryId === id)),
     "programHistory is the only durable reference to this custom exercise", historyCommit);
-  const before = await readReplicas(page);
+  const before = await readDurableReplicas(page);
   check(!before.local?.program?.some(row => row.libraryId === id) &&
       !before.idb?.program?.some(row => row.libraryId === id) &&
       before.local?.programHistory?.some(history => history.program?.some(row => row.libraryId === id)) &&
@@ -1351,7 +1332,7 @@ async function testProgramHistoryOnlyArchive(page) {
     "a programHistory-only reference selects Archive", action);
   await page.click("#exCustomDelete");
   await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-  const archived = await readReplicas(page);
+  const archived = await readDurableReplicas(page);
   check(archived.local?.customExercises?.some(entry => entry.id === id && entry.archived === true) &&
       archived.idb?.customExercises?.some(entry => entry.id === id && entry.archived === true) &&
       archived.local?.programHistory?.some(history => history.program?.some(row => row.libraryId === id)) &&
@@ -1389,7 +1370,7 @@ async function testCrossTabStaleEditAndDeleteBecomesArchive(page, otherPage) {
     name: document.querySelector("#exCustomName")?.value,
     toast: document.querySelector("#toast")?.textContent?.trim() || "",
   }));
-  const staleReplicas = await readReplicas(page);
+  const staleReplicas = await readDurableReplicas(page);
   check(staleUi.visible && staleUi.phase === "editing" && staleUi.name === "Local stale draft" &&
       staleUi.toast.includes("changed elsewhere"),
     "stale edit is rejected without losing the user's unsaved fields", staleUi);
@@ -1405,14 +1386,14 @@ async function testCrossTabStaleEditAndDeleteBecomesArchive(page, otherPage) {
   const linked = await linkCustomToProgram(otherPage, deleteId);
   check(linked.committed === true && linked.settled === true,
     "other tab adds a program reference after the Delete sheet opens", linked);
-  const linkedReplicas = await readReplicas(otherPage);
+  const linkedReplicas = await readDurableReplicas(otherPage);
   check(linkedReplicas.local?.program?.some(row => row.libraryId === deleteId) === true &&
       linkedReplicas.idb?.program?.some(row => row.libraryId === deleteId) === true,
     "the concurrent program reference is present in both replicas", { local: linkedReplicas.local?.program, idb: linkedReplicas.idb?.program });
   await page.click("#exCustomDelete");
   await page.waitForFunction(() => document.querySelector("#exCustomSheet")?.dataset.phase === "editing" ||
     document.querySelector("#exCustomSheet")?.hidden === true, undefined, { timeout: 5000 });
-  const nowUsed = await readReplicas(page);
+  const nowUsed = await readDurableReplicas(page);
   const usedUi = await page.evaluate(() => ({
     phase: document.querySelector("#exCustomSheet")?.dataset.phase,
     action: document.querySelector("#exCustomDelete")?.dataset.i18n,
@@ -1432,7 +1413,7 @@ async function testCrossTabStaleEditAndDeleteBecomesArchive(page, otherPage) {
     });
   await page.click("#exCustomDelete");
   await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-  const archived = await readReplicas(page);
+  const archived = await readDurableReplicas(page);
   check(archived.local?.customExercises?.some(entry => entry.id === deleteId && entry.archived === true) &&
       archived.idb?.customExercises?.some(entry => entry.id === deleteId && entry.archived === true) &&
       archived.local?.program?.some(row => row.libraryId === deleteId) &&
@@ -1447,7 +1428,7 @@ async function testCrossTabStaleEditAndDeleteBecomesArchive(page, otherPage) {
 // Plan 074 (editor A): exercises reorder in the day menu's list, change day
 // from their sheet and are removed from their sheet; Apply commits.
 async function testEditorReorderAndRemoval(page) {
-  const before = await readReplicas(page);
+  const before = await readDurableReplicas(page);
   const day = before.local.program[0].day;
   const original = before.local.program.filter(row => row.day === day).sort((a,b) => a.order - b.order);
   if (original.length < 2) throw new Error("editor proof needs two slots on the seeded day");
@@ -1461,7 +1442,7 @@ async function testEditorReorderAndRemoval(page) {
   await page.locator(`${EDITOR} [data-role="reorder-done"]`).click();
   await applyInstalledEditor(page);
   await page.evaluate(() => window.__repforgeStorage.flush());
-  const reordered = await readReplicas(page);
+  const reordered = await readDurableReplicas(page);
   const order = state => state.program.filter(row => row.day === day).sort((a,b) => a.order-b.order).map(row => row.id);
   const expected = [id, original[0].id, ...original.slice(2).map(row => row.id)];
   check(JSON.stringify(order(reordered.local)) === JSON.stringify(expected) && JSON.stringify(order(reordered.idb)) === JSON.stringify(expected),
@@ -1477,7 +1458,7 @@ async function testEditorReorderAndRemoval(page) {
   await editorSettled(page);
   await applyInstalledEditor(page);
   await page.evaluate(() => window.__repforgeStorage.flush());
-  const movedReplicas = await readReplicas(page);
+  const movedReplicas = await readDurableReplicas(page);
   const movedCorrectly = state => {
     const days = state.programMeta.programDefinition.days;
     return state.program.find(row => row.id === movedId)?.day === otherDay
@@ -1496,7 +1477,7 @@ async function testEditorReorderAndRemoval(page) {
   await page.evaluate(() => window.__repforgeStorage.flush());
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
-  const removed = await readReplicas(page);
+  const removed = await readDurableReplicas(page);
   const canonicalIds = state => state.programMeta.programDefinition.days.flatMap(day => day.slots || []).map(slot => slot.id);
   check(!order(removed.local).includes(id) && !order(removed.idb).includes(id)
     && !canonicalIds(removed.local).includes(slotId) && !canonicalIds(removed.idb).includes(slotId),

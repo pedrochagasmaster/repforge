@@ -15,10 +15,10 @@
  * Or:  REPFORGE_URL=http://localhost:8000/ node test/entry-chooser.mjs
  */
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { STATE_KEY as STORAGE_KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const FAULT = process.env.REPFORGE_ENTRY_CHOOSER_FAULT;
-const STORAGE_KEY = "repforge_v1";
 
 const results = { passed: 0, failed: 0, failures: [] };
 
@@ -42,7 +42,7 @@ function assert(condition, name, detail) {
 
 /** Independent expected-route oracle: each hub choice's route and its real first step. */
 const INDEPENDENT_ROUTE_ORACLE = Object.freeze({
-  recommend: Object.freeze({ route: "recommend", initialStep: "intro" }),
+  recommend: Object.freeze({ route: "recommend", initialStep: "desired_result" }),
   build: Object.freeze({ route: "build", initialStep: "build_setup", stepSelector: "#entryProgramName" }),
   import: Object.freeze({ route: "import", initialStep: "import_source", stepSelector: "#entryImportPick, #entryFreeformIn" }),
 });
@@ -81,7 +81,9 @@ async function openFreshChooserHub(browser, { viaKeyboard = false } = {}) {
     await page.click("#firstRunCreate");
   }
 
-  await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
+  await page.waitForSelector("#onboarding.active #entryOtherWays", { timeout: 10000 });
+  await page.click("#entryOtherWays");
+  await page.waitForSelector("#onboarding.active .entry__hub");
 
   return { context, page };
 }
@@ -167,23 +169,8 @@ try {
       assert(!structure.hasCustom, "no Custom option anywhere on the hub (Plan 072 S2)");
       assert(!structure.hasGoalButtons, "no separate goal buttons on the hub (Plan 072 S2)");
       assert(!structure.hasOwnDisclosure, "no 'bring your own program' disclosure on the hub (Plan 072 S2)");
-      assert(structure.allRadios, "each choice is exposed as a radio", JSON.stringify(structure.routes));
-      assert(structure.tabStops === 1, "the choices are one tab stop, as a radio group", String(structure.tabStops));
-    } finally {
-      await context.close();
-    }
-  }
-
-  phase("Phase 2: a choice only selects it; Continue is what enters the route");
-  {
-    const { context, page } = await openFreshChooserHub(browser);
-    try {
-      await page.click('[data-entry-hub="recommend"]');
-      const stillOnHub = await page.locator('[data-entry-hub="recommend"]').count();
-      assert(stillOnHub > 0, "tapping a choice does not leave the hub by itself");
-      const selected = await page.locator('[data-entry-hub="recommend"]').getAttribute("aria-checked");
-      assert(selected === "true", "the tapped choice is marked selected", String(selected));
-      assert(await page.locator("#onbNext").isEnabled(), "Continue is enabled once a choice is selected");
+      assert(!structure.allRadios, "each choice is an immediate action", JSON.stringify(structure.routes));
+      assert(structure.tabStops === 3, "all three actions are keyboard reachable", String(structure.tabStops));
     } finally {
       await context.close();
     }
@@ -200,7 +187,6 @@ try {
         continue;
       }
       await page.click(`[data-entry-hub="${routeKey}"]`);
-      await page.click("#onbNext");
 
       const parity = await assertRouteStepParity(page, routeKey);
       assert(
@@ -227,12 +213,7 @@ try {
         assert(false, `Keyboard activation reaches ${routeKey} route`, "[FAULT INJECTION] Import unavailable under hide-import");
         continue;
       }
-      // The group's one tab stop, then the arrow keys, which also choose.
-      await page.locator('[data-entry-hub][tabindex="0"]').focus();
-      const steps = ["recommend", "build", "import"].indexOf(routeKey);
-      for (let i = 0; i < steps; i++) await page.keyboard.press("ArrowDown");
-      if (!steps) await page.keyboard.press("Space");
-      await page.locator("#onbNext").focus();
+      await page.locator(`[data-entry-hub="${routeKey}"]`).focus();
       await page.keyboard.press("Enter");
 
       const parity = await assertRouteStepParity(page, routeKey);

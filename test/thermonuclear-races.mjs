@@ -3,21 +3,17 @@
  * Deterministic production-path repros for twelve cross-tab persistence races.
  * Requires the repository root at REPFORGE_URL (default http://localhost:8000/).
  */
-import { chooseRepsLeft, launchChromium, openShelfField, waitForAsyncCondition } from "./browser.mjs";
+import { chooseRepsLeft, launchChromium, openShelfField } from "./browser.mjs";
 import { SHEET, closeEditorSheet, editorSettled, openExerciseSheet, openInstalledEditor, sheetTap } from "./fixtures/installed-editor.mjs";
 import {
   clearPersistenceArtifacts,
   inventoryPersistenceArtifacts,
 } from "./persistence-artifacts.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, PENDING_KEY as PENDING, DB_NAME as DB, STORE_NAME as STORE, STATE_WRITE_LOCK as STORAGE_LOCK } from "./lib/storage-names.mjs";
+import { holdLock, releaseLock, waitForPendingLocks } from "./lib/locks.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
-const PENDING = "repforge_pending_v1";
-const DB = "repforge";
-const STORE = "kv";
-const STORAGE_LOCK = "repforge:state-write";
 const failures = [];
 const AUDIT_PRESS = Object.freeze({
   id: "audit-press", name: "Audit press", day: "Day 1", order: 1, sets: 2, min: 8, max: 12,
@@ -405,40 +401,6 @@ async function openProgramEditor(page) {
   await page.waitForSelector("#programEditorWrap:not(.is-hidden)", { timeout: 5000 });
 }
 
-async function holdStorageLock(page) {
-  await page.evaluate((lockName) => {
-    let release;
-    const gate = new Promise((resolve) => {
-      release = resolve;
-    });
-    window.__auditReleaseStorageLock = release;
-    window.__auditStorageLockHeld = false;
-    window.__auditStorageLockDone = navigator.locks.request(lockName, async () => {
-      window.__auditStorageLockHeld = true;
-      await gate;
-    });
-  }, STORAGE_LOCK);
-  await page.waitForFunction(() => window.__auditStorageLockHeld === true, { timeout: 10000 });
-}
-
-async function waitForPendingStorageLocks(page, count) {
-  await waitForAsyncCondition(page,
-    async ({ lockName, count }) => {
-      const state = await navigator.locks.query();
-      return state.pending.filter((lock) => lock.name === lockName).length >= count;
-    },
-    { lockName: STORAGE_LOCK, count },
-    { timeout: 10000 }
-  );
-}
-
-async function releaseStorageLock(page) {
-  await page.evaluate(async () => {
-    window.__auditReleaseStorageLock();
-    await window.__auditStorageLockDone;
-  });
-}
-
 async function scenarioUnloadWithTwoPendingIntents(browser) {
   console.log("\n1. Unload with Finish and Settings queued behind the real lock");
   const context = await browser.newContext({ serviceWorkers: "block" });
@@ -453,12 +415,12 @@ async function scenarioUnloadWithTwoPendingIntents(browser) {
     await fillSet(page, 1, { load: 72.5, reps: 9, rir: 1 });
     await completeWorkout(page);
     await page.waitForFunction((draftKey) => localStorage.getItem(draftKey) !== null, DRAFT);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
 
     await page.evaluate(() => {
       window.__auditPendingFinish = window.__repforgeSaveWorkout();
     });
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     await page.evaluate(() => {
       window.__repforgeShowSettings();
       document.querySelector("#jumpPct").value = "3.75";
@@ -475,7 +437,7 @@ async function scenarioUnloadWithTwoPendingIntents(browser) {
     );
 
     await page.close();
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
 
     const recovered = await openApp(context);
     await recovered.evaluate(() => window.__repforgeStorage.flush());
@@ -556,13 +518,13 @@ async function scenarioIdbOnlyThenStaleSettings(browser) {
       { accepted, replicas: summary(oneSided), artifacts: oneSided.persistenceArtifacts }
     );
 
-    await holdStorageLock(writer);
+    await holdLock(writer, STORAGE_LOCK);
     await stale.evaluate(() => {
       window.__repforgeShowSettings();
       document.querySelector("#jumpPct").value = "3.75";
       document.querySelector("#saveSettings").click();
     });
-    await waitForPendingStorageLocks(writer, 1);
+    await waitForPendingLocks(writer, STORAGE_LOCK, { atLeast: 1 });
     const whileBlocked = await readBoth(stale);
     check(
       whileBlocked.local?._storageRevision === beforeRevision &&
@@ -573,7 +535,7 @@ async function scenarioIdbOnlyThenStaleSettings(browser) {
       "pre-lock unload safety journals the mutation without publishing an authoritative revision",
       { beforeRevision, accepted, replicas: summary(whileBlocked), pending: whileBlocked.pending }
     );
-    await releaseStorageLock(writer);
+    await releaseLock(writer, STORAGE_LOCK);
     await stale.evaluate(() => window.__repforgeStorage.flush());
     const afterFirst = await readBoth(stale);
 
@@ -596,14 +558,14 @@ async function scenarioIdbOnlyThenStaleSettings(browser) {
       { afterFirst: summary(afterFirst), afterSecond: summary(afterSecond), session }
     );
 
-    await holdStorageLock(writer);
+    await holdLock(writer, STORAGE_LOCK);
     await stale.evaluate(() => {
       document.querySelector("#hardRir").value = "5";
       document.querySelector("#saveSettings").click();
     });
-    await waitForPendingStorageLocks(writer, 1);
+    await waitForPendingLocks(writer, STORAGE_LOCK, { atLeast: 1 });
     await stale.close();
-    await releaseStorageLock(writer);
+    await releaseLock(writer, STORAGE_LOCK);
     const recovered = await openApp(context);
     const afterRecovery = await readBoth(recovered);
     check(
@@ -635,11 +597,11 @@ async function scenarioBootHealRollback(browser) {
       baseline.idb?._storageRevision ?? 0
     );
     await writeIdb(setup, null);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
 
     const booting = await context.newPage();
     await booting.goto(BASE, { waitUntil: "domcontentloaded" });
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
 
     const markerSession = "audit-boot-newer-session";
     const newer = JSON.parse(JSON.stringify(baseline.local));
@@ -663,7 +625,7 @@ async function scenarioBootHealRollback(browser) {
     await writeReplicas(locker, { local: newer, idb: newer });
     const beforeRelease = await readBoth(locker);
 
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     await waitForApp(booting);
     await booting.evaluate(() => window.__repforgeStorage.flush());
     const final = await readBoth(booting);
@@ -704,11 +666,11 @@ async function scenarioFinishClearsNewerSet(browser) {
     await enterWorkout(page);
     await fillSet(page, 1, { load: 70, reps: 8, rir: 1 });
     await completeWorkout(page);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await page.evaluate(() => {
       window.__auditFinishSet1 = window.__repforgeSaveWorkout();
     });
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
 
     const formState = await page.evaluate((loadKey) => {
       const form = document.querySelector("#logForm");
@@ -734,7 +696,7 @@ async function scenarioFinishClearsNewerSet(browser) {
       midDraft.reps === "7" &&
       midDraft.rir === "2";
 
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const finishResult = await page.evaluate(() => window.__auditFinishSet1);
     await page.evaluate(() => window.__repforgeStorage.flush());
     const final = await readBoth(page);
@@ -809,17 +771,17 @@ async function scenarioDoubleBlockCompletion(browser) {
       { pendingKey: PENDING, snapshot: rev30 }
     );
 
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await first.evaluate((oldId) => {
       window.__auditFirstBlock = window.__repforgeCommitNextBlock("repeat", undefined, oldId);
     }, rev30.programMeta.id);
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     await second.evaluate((oldId) => {
       window.__auditSecondBlock = window.__repforgeCommitNextBlock("repeat", undefined, oldId);
     }, rev30.programMeta.id);
-    await waitForPendingStorageLocks(locker, 2);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 2 });
 
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const [firstResult, secondResult] = await Promise.all([
       first.evaluate(() => window.__auditFirstBlock),
       second.evaluate(() => window.__auditSecondBlock),
@@ -905,20 +867,20 @@ async function scenarioAcceptedCleanupOverlappingBoot(browser) {
       };
     }, STORAGE_LOCK);
 
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await writer.evaluate(() => {
       window.__repforgeShowSettings();
       document.querySelector("#jumpPct").value = "3.75";
       document.querySelector("#saveSettings").click();
     });
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     const pending = await readBoth(writer);
 
     const booting = await context.newPage();
     await booting.goto(BASE, { waitUntil: "domcontentloaded" });
-    await waitForPendingStorageLocks(locker, 2);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 2 });
 
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     await writer.waitForFunction(() => window.__auditNativeLockReleased === true);
     await waitForApp(booting);
     const overlap = await readBoth(booting);
@@ -1093,11 +1055,11 @@ async function scenarioBootReplayFinishClearsCapturedDraft(browser) {
     await writer.waitForFunction((draftKey) => localStorage.getItem(draftKey) !== null, DRAFT);
     const capturedDraftRaw = await writer.evaluate((draftKey) => localStorage.getItem(draftKey), DRAFT);
 
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await writer.evaluate(() => {
       window.__auditInterruptedFinish = window.__repforgeSaveWorkout();
     });
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
 
     const blocked = await readBoth(writer);
     const finishRecord = blocked.pendingEntries[0];
@@ -1120,7 +1082,7 @@ async function scenarioBootReplayFinishClearsCapturedDraft(browser) {
     );
 
     await writer.close();
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
 
     const recovered = await openApp(context);
     await recovered.evaluate(() => window.__repforgeStorage.flush());
@@ -1189,11 +1151,11 @@ async function scenarioInPageFinishPreservesNewerDraft(browser) {
     await writer.waitForFunction((draftKey) => localStorage.getItem(draftKey) !== null, DRAFT);
     const capturedDraftRaw = await writer.evaluate((draftKey) => localStorage.getItem(draftKey), DRAFT);
 
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await writer.evaluate(() => {
       window.__auditInPageFinish = window.__repforgeSaveWorkout();
     });
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
 
     const newerDraftRaw = await locker.evaluate(
       ({ draftKey, captured }) => {
@@ -1214,7 +1176,7 @@ async function scenarioInPageFinishPreservesNewerDraft(browser) {
       { draftKey: DRAFT, captured: capturedDraftRaw }
     );
 
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const finishResult = await writer.evaluate(() => window.__auditInPageFinish);
     await writer.evaluate(() => window.__repforgeStorage.flush());
     const final = await readBoth(writer);
@@ -1461,12 +1423,12 @@ async function scenarioDeferredOnboardingCannotSupersedeRepeat(browser) {
       onboardingActive: document.querySelector("#onboarding")?.classList.contains("active") === true,
     }));
 
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await repeat.evaluate((oldId) => {
       window.__auditRepeatSuccessor = window.__repforgeCommitNextBlock("repeat", undefined, oldId);
     }, rev130.programMeta.id);
-    await waitForPendingStorageLocks(locker, 1);
-    await releaseStorageLock(locker);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
+    await releaseLock(locker, STORAGE_LOCK);
     const repeatResult = await repeat.evaluate(() => window.__auditRepeatSuccessor);
     await repeat.evaluate(() => window.__repforgeStorage.flush());
     const afterRepeat = await readBoth(locker);
@@ -1594,17 +1556,17 @@ async function scenarioConcurrentWholeProgramReplacements(browser) {
     const second = await openApp(context);
     const locker = await openApp(context);
 
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     const replacement = seedProgramMeta().programDefinition;
     await first.evaluate((definition) => {
       window.__auditFirstReplacement = window.__testFinalizeCurrentProgram(definition);
     }, replacement);
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     await second.evaluate((definition) => {
       window.__auditSecondReplacement = window.__testFinalizeCurrentProgram(definition);
     }, replacement);
-    await waitForPendingStorageLocks(locker, 2);
-    await releaseStorageLock(locker);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 2 });
+    await releaseLock(locker, STORAGE_LOCK);
 
     const [firstResult, secondResult] = await Promise.all([
       first.evaluate(() => window.__auditFirstReplacement),
@@ -1656,7 +1618,7 @@ async function scenarioConcurrentExerciseFieldEdits(browser) {
     const locker = await openApp(context);
     await openProgramEditor(renamer);
     await openProgramEditor(counter);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
 
     // A catalog movement keeps its name (Plan 074), so the two tabs race its notes
     // against its set count: two distinct fields of the same exercise.
@@ -1681,10 +1643,10 @@ async function scenarioConcurrentExerciseFieldEdits(browser) {
       { renamerStage, counterStage }
     );
     await renamer.locator("#programEditDone").click();
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     await counter.locator("#programEditDone").click();
-    await waitForPendingStorageLocks(locker, 2);
-    await releaseStorageLock(locker);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 2 });
+    await releaseLock(locker, STORAGE_LOCK);
     await Promise.all([
       renamer.waitForFunction(() => document.querySelector("#programEditorWrap")?.classList.contains("is-hidden")),
       counter.waitForFunction(() => document.querySelector("#programEditorWrap")?.classList.contains("is-hidden")),

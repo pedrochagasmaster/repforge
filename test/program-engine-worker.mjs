@@ -23,7 +23,7 @@
  * program in place with its explanation.
  */
 import { createRequire } from "node:module";
-import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { launchChromium, waitForAppBoot, answerRecommend } from "./browser.mjs";
 import { corpusCases } from "./fixtures/program-compiler-corpus-cases.mjs";
 
 const require = createRequire(import.meta.url);
@@ -318,53 +318,11 @@ async function heldFlow(browser) {
       generateProgram: (args) => new Promise((resolve) => window.__held.push({ args, resolve })) };
     window.__release = (index, outcome) => { const job = window.__held[index]; job.resolve(outcome ?? base.generateProgram(job.args)); };
   });
-  // Recommend's B order (Plan 072 S2/S3) ends in "abilities", "building",
-  // then "result" (intro, sex, birth_date, height, weight, background,
-  // cardio_experience, environment, equipment, desired_result, days_per_week,
-  // session_length, muscle_priorities, deload, abilities, building, result).
-  // Generation starts when building mounts, and Back returns to abilities.
   await page.click("#firstRunCreate");
-  await page.locator('[data-entry-hub="recommend"]').click();
-  await page.click("#onbNext");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "intro");
-  await page.click("#onbNext");
-  for (const step of ["sex", "birth_date", "height", "weight"]) {
-    await page.waitForFunction((s) => window.__repforgeEntryState?.()?.step === s, step);
-    await page.click("#onbSkip");
-  }
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "background");
-  await pick(page, "structuredExperience", "6_to_24m");
-  await page.click("#onbNext");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "cardio_experience");
-  await page.click("#onbSkip");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "environment");
-  await pick(page, "environment", "commercial_gym");
-  await page.click("#onbNext");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "equipment");
-  await page.click("#onbNext");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "desired_result");
-  await pick(page, "desiredResult", "muscle_growth");
-  await page.click("#onbNext");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "days_per_week");
-  await pick(page, "daysPerWeek", 4);
-  await page.click("#onbNext");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "session_length");
-  await pick(page, "sessionMinutes", 60);
-  await page.click("#onbNext");
-  // The split step: the recommended weekly structure stays.
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "split");
-  await page.click("#onbNext");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "muscle_priorities");
-  await page.click("#onbSkip");
-  // Exercise preferences: nothing left out or kept in.
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "exercise_preferences");
-  await page.click("#onbSkip");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "deload");
-  await page.click("#onbNext");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "abilities");
+  await answerRecommend(page, { skipBasics: true, days: 4, lifting: "6_to_24m", until: "cardio_experience" });
 
   // Back while the building request is pending drops it.
-  await page.click("#onbNext");
+  await page.click("#onbBuild");
   await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "building" && window.__held.length === 1);
   check((await entry(page)).step === "building" && await page.locator("#entryBuilding").isVisible(),
     "async flow: the building checklist stays visible while its program generates");
@@ -372,12 +330,12 @@ async function heldFlow(browser) {
     "async flow: a pending program cannot show a result");
   check(await page.locator("#onbNext").getAttribute("aria-busy") === "true", "async flow: Continue reports that it is busy");
   await page.click("#onbBack");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "abilities");
+  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "cardio_experience");
   await release(page, 0);
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => resolve())));
   const left = await entry(page);
-  check(left.step === "abilities" && !left.result?.preview, "async flow: a program that lands after Back is dropped", { step: left.step });
-  await page.click("#onbNext");
+  check(left.step === "cardio_experience" && !left.result?.preview, "async flow: a program that lands after Back is dropped", { step: left.step });
+  await page.click("#onbBuild");
   await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "building" && window.__held.length === 2);
 
   // Skip finishes the checklist, but it cannot commit without the program.

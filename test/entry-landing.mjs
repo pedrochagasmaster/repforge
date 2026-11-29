@@ -37,14 +37,14 @@ import {
   sharedGateSnapshot,
   waitForFirstRun,
 } from "./shared-setup-flow.mjs";
+import { STATE_KEY as KEY, UI_KEY as UIKEY } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const FAULT = process.env.REPFORGE_ENTRY_LANDING_FAULT;
 
-const KEY = "repforge_v1";
 const SETUP_DRAFT = "repforge_program_setup_draft_v1";
 const COOKIE = "repforge_setup_v1";
-const UIKEY = "repforge_ui_v1";
 
 const SENTINELS = Object.freeze({
   name: "Sentinel Shared Characterization Program",
@@ -129,7 +129,7 @@ function landingSnapshot() {
 /** Walk the real chooser far enough to leave an owned setup draft behind. */
 async function leaveRecommendDraft(page) {
   await page.click("#firstRunCreate");
-  await page.waitForSelector('[data-entry-hub="recommend"]', { timeout: 10000 });
+  await page.waitForSelector("#entryOtherWays", { timeout: 10000 });
   await answerRecommend(page, { skipBasics: true, until: "background" });
   await page.waitForFunction((key) => {
     try { return JSON.parse(localStorage.getItem(key) || "{}").state?.route === "recommend"; } catch { return false; }
@@ -156,28 +156,6 @@ async function clearSite(page) {
       });
     },
     { cookieName: COOKIE }
-  );
-}
-
-async function persistState(page, state) {
-  await page.evaluate(
-    async ({ k, blob }) => {
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, blob: state }
   );
 }
 
@@ -481,23 +459,17 @@ try {
         return hook ? hook.entry() : null;
       });
 
-    // 1. Recommend route. Plan 072 S2's hub offers three equal radio choices
-    // ([data-entry-hub="recommend"|"build"|"import"]); a choice only selects
-    // it, and Continue enters the route on its own first step, "intro" -
-    // unlike the retired hub, the goal (desiredResult) is not asked here, so
-    // it is not yet answered.
-    await page.click('[data-entry-hub="recommend"]');
-    await page.click("#onbNext");
+    // Landing enters Generate before any choice is answered.
     await page.waitForSelector("#entryHeading", { timeout: 10000 });
     let entry = await getEntryState();
     assert(entry?.route === "recommend", "Recommend route selected");
-    assert(entry?.step === "intro" && entry?.answers?.desiredResult === undefined,
-      "Recommend reaches its semantic first step intro, with the goal still unanswered");
+    assert(entry?.step === "desired_result" && entry?.answers?.desiredResult === undefined,
+      "Recommend reaches its semantic first step desired_result, with the goal still unanswered");
     let heading = await page.textContent("#entryHeading");
     assert(heading && heading.length > 0, "Recommend displays step title", heading);
 
-    // Return to entry hub
-    await page.click("#onbBack");
+    // Other ways opens the chooser from the first Generate question.
+    await page.click("#entryOtherWays");
     await page.waitForSelector('[data-entry-hub="recommend"]', { timeout: 10000 });
 
     // 2. Browse is retired (Plan 067) and Custom's hub door is gone (Plan 072
@@ -509,7 +481,6 @@ try {
 
     // 3. Build route
     await page.click('[data-entry-hub="build"]');
-    await page.click("#onbNext");
     await page.waitForSelector("#entryProgramName", { timeout: 10000 });
     entry = await getEntryState();
     assert(entry?.route === "build", "Build route selected");
@@ -521,7 +492,6 @@ try {
 
     // 4. Import route
     await page.click('[data-entry-hub="import"]');
-    await page.click("#onbNext");
     await page.waitForSelector("#entryImportPick, #entryFreeformIn", { timeout: 10000 });
     entry = await getEntryState();
     assert(entry?.route === "import", "Import route selected");
@@ -565,7 +535,7 @@ try {
     await waitForFirstRun(page);
 
     await page.click("#firstRunCreate");
-    await page.waitForSelector('[data-entry-hub="recommend"]', { timeout: 10000 });
+    await page.waitForSelector("#entryOtherWays", { timeout: 10000 });
 
     // Advance Recommend through steps, far enough that the goal is answered.
     await answerRecommend(page, { lifting: "6_to_24m", goal: "muscle_growth", skipBasics: true, until: "days_per_week" });
@@ -784,7 +754,7 @@ try {
         id: "existing-prog-id", name: "Established Personal Program", onboarded: true,
       });
 
-      await persistState(page, existingState);
+      await seedDurableState(page, existingState);
       await page.reload({ waitUntil: "domcontentloaded" });
       // The same-document #setup navigation below is handled by the app's
       // hashchange listener, which boot() registers only after its async
@@ -859,7 +829,7 @@ try {
         _storageRevision: 4,
       };
 
-      await persistState(page, historyState);
+      await seedDurableState(page, historyState);
       await page.reload({ waitUntil: "domcontentloaded" });
       // The same-document #setup navigation below is handled by the app's
       // hashchange listener, which boot() registers only after its async
@@ -1089,16 +1059,9 @@ try {
 
       await page.click("#firstRunCreate");
       await page.waitForSelector("#onboarding.active");
-      await page.waitForSelector('dialog#guideDialog[open][data-guide="entry"]');
-      const chooserGuide = await page.evaluate(() => {
-        const dialog = document.querySelector("dialog#guideDialog");
-        return {
-          cueOpen: !!dialog?.matches(":modal") && dialog.dataset.guide === "entry",
-          recommendShown: !!document.querySelector('[data-entry-hub="recommend"]')?.getClientRects().length,
-        };
-      });
-      assert(chooserGuide.cueOpen, "entry guidance opens at the chooser");
-      assert(chooserGuide.recommendShown, "entry guidance belongs to the hub's Recommend choice, not the landing");
+      assert(!await page.locator("dialog#guideDialog[open]").count(), "Generate opens without an entry guide");
+      assert((await page.evaluate(() => window.__repforgeEntryState?.()?.step)) === "desired_result",
+        "landing opens the first Generate question");
 
       const uiPrefs = await page.evaluate(() => window.__repforgeUi?.loadUiPrefs?.());
       assert(typeof uiPrefs === "object" && uiPrefs != null, "window.__repforgeUi.loadUiPrefs returns prefs object");
@@ -1302,6 +1265,18 @@ try {
       `[${lang}] Resume setup goes straight on from the saved step (${saved.route} / ${saved.step})`, JSON.stringify({ step, resumeCard: after.resumeCard }));
     const kept = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "null")?.state?.answers, SETUP_DRAFT);
     assert(JSON.stringify(kept) === JSON.stringify(saved.answers), `[${lang}] the saved answers are kept`, null);
+    // The shipped release stored the same envelope with intro as Recommend's first step.
+    await page.evaluate(key => {
+      const envelope = JSON.parse(localStorage.getItem(key));
+      envelope.state.step = "intro";
+      localStorage.setItem(key, JSON.stringify(envelope));
+    }, SETUP_DRAFT);
+    await reloadToLanding(page);
+    await page.click("#firstRunResumeSetup");
+    await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "desired_result");
+    const migrated = await page.evaluate(() => window.__repforgeEntryState());
+    assert(JSON.stringify(migrated.answers) === JSON.stringify(saved.answers),
+      `[${lang}] the current release's intro resumes at the goal without losing its answers`, null);
     await context.close();
   }
   {
@@ -1309,7 +1284,7 @@ try {
     const { context, page } = await openAppPage(browser);
     await dismissGuidesInTheWay(page);
     await clearSite(page);
-    await persistState(page, seededProgramState({ id: "resume-active", name: "Active Program", onboarded: true }));
+    await seedDurableState(page, seededProgramState({ id: "resume-active", name: "Active Program", onboarded: true }));
     await page.evaluate((d) => localStorage.setItem(d, JSON.stringify({ schemaVersion: 1, draftId: "resume-active", revision: 1, ownerId: "resume-active",
       state: { route: "recommend", step: "background", answers: {} } })), SETUP_DRAFT);
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -1361,7 +1336,7 @@ try {
         const { context, page } = await openAppPage(browser);
         await dismissGuidesInTheWay(page);
         await clearSite(page);
-        await persistState(page, device);
+        await seedDurableState(page, device);
         await page.evaluate(({ k, d, seen }) => {
           if (seen) localStorage.setItem(k, JSON.stringify({ entryLandingSeen: true }));
           localStorage.setItem(d, JSON.stringify({ schemaVersion: 1, draftId: "returning-landing", revision: 1, ownerId: "returning-landing",
@@ -1426,7 +1401,7 @@ try {
       const { context, page } = await openAppPage(browser);
       await dismissGuidesInTheWay(page);
       await clearSite(page);
-      await persistState(page, restored);
+      await seedDurableState(page, restored);
       if (seen) await page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ entryLandingSeen: true })), UIKEY);
       await page.reload({ waitUntil: "domcontentloaded" });
       await waitForAppBoot(page, { base: BASE });
@@ -1466,9 +1441,9 @@ try {
     assert(shared.open && shared.kind === "shared",
       "a valid handoff opens the shared landing, not the generic one", JSON.stringify(shared));
     // Plan 072 §7 and ADR 0020 (owner-approved, 2026-10-11) supersede the #295 adaptive-landing presentation
-    // for the received-link gate: it is headed Começar este treino, names the program on its card, and stands
+    // for the received-link gate: it is headed Ver o treino (amended 2026-11-28), names the program on its card, and stands
     // alone, with no landing tour below it. The generic landing keeps its full page (Phase 9 above).
-    assert(shared.headline === CATALOG[shared.lang]["setup.shared.title"],
+    assert(shared.headline === CATALOG[shared.lang]["setup.shared.view"],
       "the shared landing keeps its own headline and offers no resume action", JSON.stringify(shared));
     assert(gate.startVisible && gate.startCap?.includes(SENTINELS.name) && !gate.createVisible && !gate.importVisible,
       "the shared landing offers See the program for the named program and neither Build nor Track", JSON.stringify(gate));
@@ -1614,7 +1589,7 @@ try {
 
     // 11b. Build through the production allowlist, then encode and decode the
     // exact payload that the share route would send.
-    await persistState(page, seededProgramState({ id: "share-source", name: "Share source program", onboarded: true }));
+    await seedDurableState(page, seededProgramState({ id: "share-source", name: "Share source program", onboarded: true }));
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForAppBoot(page, { base: BASE });
     const builtPayload = await page.evaluate(() => window.__repforgeSharedSetup.build());

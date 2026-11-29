@@ -6,14 +6,10 @@ import {
   clearPersistenceArtifacts,
   inventoryPersistenceArtifacts,
 } from "./persistence-artifacts.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, PENDING_PREFIX, DB_NAME as DB, STORE_NAME as STORE, STATE_WRITE_LOCK as STORAGE_LOCK } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
-const PENDING_PREFIX = "repforge_pending_v1:";
-const DB = "repforge";
-const STORE = "kv";
-const STORAGE_LOCK = "repforge:state-write";
 const failures = [];
 
 function check(condition, message, detail) {
@@ -257,38 +253,7 @@ function validCommittedDraftCheckpoint(draft) {
 async function putBoth(page, snapshot) {
   await flushStorage(page);
   await clearPersistenceArtifacts(page);
-  await page.evaluate(
-    async ({
-      key,
-      draftKey,
-      dbName,
-      storeName,
-      snapshot,
-    }) => {
-      localStorage.setItem(key, JSON.stringify(snapshot));
-      localStorage.removeItem(draftKey);
-      const db = await new Promise((resolve, reject) => {
-        const req = indexedDB.open(dbName, 1);
-        req.onupgradeneeded = () => req.result.createObjectStore(storeName);
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(storeName, "readwrite");
-        tx.objectStore(storeName).put(snapshot, key);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-    },
-    {
-      key: KEY,
-      draftKey: DRAFT,
-      dbName: DB,
-      storeName: STORE,
-      snapshot,
-    }
-  );
+  await seedDurableState(page, snapshot, { removeKeys: [DRAFT] });
   const seeded = await readBoth(page);
   const artifacts = await inventoryPersistenceArtifacts(page);
   if (

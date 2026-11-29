@@ -1,6 +1,6 @@
 # Onboarding candidates referenced on MacroFactor Workouts
 
-Status: **decided. Candidate B is the canonical onboarding reference** (owner, 2026-10-10; [ADR 0020](../../adr/0020-onboarding-candidate-b.md)). A and C are kept as the superseded candidates. Working prototypes only, with no production code. Scope is onboarding: fresh install to an activated program. The main screens stay on Direction D ([ADR 0016](../../adr/0016-direction-d-design-reference.md)).
+Status: **historical reference.** The owner approved direction c for the production question order and entry behavior on 2026-11-28; see the amendment in [ADR 0020](../../adr/0020-onboarding-candidate-b.md). The prototypes below preserve the earlier decision. **Candidate B was the onboarding reference** (owner, 2026-10-10; [ADR 0020](../../adr/0020-onboarding-candidate-b.md)). A and C are kept as the superseded candidates. Working prototypes only, with no production code. Scope is onboarding: fresh install to an activated program. The main screens stay on Direction D ([ADR 0016](../../adr/0016-direction-d-design-reference.md)).
 
 | Candidate | Idea | Screens, hub to Activate |
 | --- | --- | --- |
@@ -8,7 +8,7 @@ Status: **decided. Candidate B is the canonical onboarding reference** (owner, 2
 | **[B, the reference](prototype/app.html?c=b&lang=pt&theme=light&reset=1)**: MacroFactor structure, Taurifer identity | The same flow and patterns in Taurifer's paper, ink, Plex Sans and Plex Mono, one-accent budget, sectioned progress rule and calm copy. | **17** (14 questions, intro, building, result) |
 | [C, Compressed (superseded)](prototype/app.html?c=c&lang=pt&theme=light&reset=1) | All of MacroFactor's questions in fewer screens: Basics on two, Gym and equipment on one, Program on three. Same identity as B. | **8** (6 questions, building, result) |
 
-Today's Generate route has 8 steps (`ROUTE_STEPS.recommend` in `program-entry.js`: six questions, result and preview). C matches that count while asking MacroFactor's full question set. A and B more than double it.
+At the time of these prototypes, Generate had 8 steps (`ROUTE_STEPS.recommend` in `program-entry.js`: six questions, result and preview). C matches that count while asking MacroFactor's full question set. A and B more than double it.
 
 ## How these were made
 

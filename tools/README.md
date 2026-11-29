@@ -80,18 +80,80 @@ Upload reports as CI artifacts or attach them to the PR. Keep their tested SHA
 even when a later documentation-only commit changes the branch head. Current-head
 claims require a new run. This tool never labels a phase complete or changes a PR.
 
-## move-draft-store-owner.mjs
+## check-architecture.mjs
 
-Moves the historical DraftStore checkpoint, CAS, tombstone, sidecar, and boot
-reconciliation algorithms from `app.js` into `durable-state.js`. The migration
-is idempotent; its check mode guards the forwarding-only boundary after the
-move and rejects direct primary-replica deletion or checkpoint mutation from
-`app.js`. A negative fixture proves that the ownership check fails closed.
+The one owner of the repository's structural rules (ADR 0027, Plan 087 T1). It
+reads files and never runs them, and it runs in the fast lane. Its rules:
+
+| Rule | What it enforces |
+| --- | --- |
+| `release-inventory` | Every local script and stylesheet in `index.html` is precached in `sw.js` `ASSETS` with the same URL and `?v=`; every root `*.js` is a page script or is listed in `NOT_PAGE_SCRIPTS` with a reason. `check-production-syntax.mjs` takes its module list from here. |
+| `load-order` | No script reads, while it loads, a global that a later script in `index.html`, `studio/index.html` or `programlab/index.html` defines. |
+| `runtime-doors` | Motion only in `motion-layer.js`; the analytics SDK only in `posthog-init.js`; @dnd-kit only in `program-editor.js` and `app.js`'s `mountSessionSorting`/`teardownSessionSorting`. |
+| `storage-key-ownership` | A `repforge_*` key, the IndexedDB, lock and cookie names appear in root `*.js` only in the owner `STORAGE_OWNERS` names. |
+| `layer-purity` | Layer 0 and 1 modules (`PURE_LAYERS`, from the layer map) do not touch `document`, storage, `navigator`, `fetch` or `window.`. |
+| `test-seams` | Every assigned `window.__repforge*` seam is in `tools/test-seams.json` and has a reader: a test, a tool, a sibling site, another root file, or code in its own file outside the assignment (a seam production code calls through its window name has a consumer; comments and strings do not count). |
+| `ownership-table` | Every root `*.js` is named in the `CLAUDE.md` "Application ownership" table. |
+| `draft-store-owner` | `app.js` only forwards to the DraftStore that `durable-state.js` owns. |
+| `tool-inventory` | Every `tools/*.mjs` and `scripts/*.mjs` is scheduled in `test/suites.mjs`, run by the contract-checker step, imported, spawned or invoked by another tool, test, script, `package.json` or workflow (a `.generated.` file that names its generator is provenance, not a call), or is listed in `MANUAL_TOOLS` with why it is manual and who runs it. A listed tool that gains a caller leaves the table. |
+| `fixed-sleeps` | A test file (any `test/` directory; `test/browser.mjs`, which owns the waiting helpers, is exempt) may not wait a fixed time beyond its baseline. It counts `.waitForTimeout(`, a promise whose resolver goes straight to `setTimeout` with a delay other than a literal `0`, and each call of a local helper that wraps one (`const wait = (ms) => new Promise(...)`, a name imported from `node:timers/promises`). It does not count a deadline that rejects, a bare timer, a stubbed `window.setTimeout` or a zero-delay yield. The fix is to wait on an observable state with the helpers in `test/browser.mjs` (hard rule 2). |
+| `app-source-scraping` | A test or tool may read the text of `app.js` (`readFileSync`/`read` of a path ending in `app.js`, a list of files read by the next statement, or `git show <rev>:app.js`) only if `APP_SOURCE_READERS` lists it with a reason: a checker, a syntax gate, the runtime harness, the i18n key scan, selection tooling. `test/AGENTS.md` forbids asserting private implementation text, so the suites that still do are baselined as debt: move the code to a tested module and test its interface. |
+
+A failure prints one line per violation: `file:line  rule-id  what is wrong
+and what to do instead`. Fix the code the line names. Never add a new
+violation to the baseline.
+
+After the rules it runs `CONTRACT_CHECKERS` once each (about 1.5 s together):
+the static checkers that read documents, policies and fixtures and need no
+network, browser or test dependencies. A checker that fails prints its own
+output under its path, so the fast lane that runs `check-architecture.mjs`
+reports `check-canonical-contradictions` (docs agree on the canonical
+contracts, plan numbers and links), `check-recovery-invariants` (the recovery
+policy against the 20 compiler fixtures and its mutation controls),
+`check-canonical-hash-semantics` (an independent serializer against the hash
+helpers), `check-transition-mapping-negative-controls` (the transition oracle
+rejects each isolated corruption) and `check-doc-references --all` (no living
+document names a missing path). Add a checker to the list; do not schedule it
+as a separate pull-request command (the lane is capped at 106).
+
+`tools/architecture-baseline.json` lists today's violations, one entry per
+rule, file and `match` (a global, key, token or seam name; never a line number),
+with a `count` and the reason or the Plan 087 packet that removes it. The
+baseline may only shrink: an entry that matches less than it allows fails the
+check, so the change that fixes a violation also removes or lowers its entry.
 
 ```bash
-node tools/move-draft-store-owner.mjs
-node tools/move-draft-store-owner.mjs --check
+node tools/check-architecture.mjs            # check
+node tools/check-architecture.mjs --prune    # drop stale entries and lower counts; never adds one
+node tools/check-architecture.mjs --seams    # rewrite tools/test-seams.json from the hooks the tree assigns
+node tools/check-architecture.mjs --no-contracts   # the rules alone (about 3 s), without the spawned checkers
+node tools/check-architecture.mjs --record <rule> # first baseline of a debt rule (tool-inventory, fixed-sleeps, app-source-scraping)
 ```
+
+`--record` introduces a ratchet from what the tree has today; it refuses a rule
+that already has a baseline, so it can never raise one. If a merge brings in
+code a ratchet had not seen, fix it. Re-measure only by deleting that rule's
+entries in a reviewed change and recording again, or lower the counts with
+`--prune`. The sleep and `app.js` baselines are debt: a suite leaves the list
+by converting its waits to observable states, or by moving the code it reads
+into a tested module, and `--prune` then removes its entry.
+
+To add a rule, write its negative control in `test/architecture-check.mjs`
+first: a minimal violating repository (a `{ path: text }` map) and a conforming
+one. Then add a function of the repository model to `RULES` that returns
+`{ rule, file, line, match, message }`, and baseline what it finds on `main`
+with a reason for each entry. Rules about code read `model.scan(file).code`,
+where comments and string contents are blanked; rules about literals read
+`model.scan(file).strings`.
+
+## draft-store-owner-rule.mjs
+
+The `draft-store-owner` rule of `check-architecture.mjs` as a command, for one
+checkout (`TAURIFER_DRAFT_STORE_ROOT=<dir>`). It began as the check of the spent
+migration that moved the DraftStore checkpoint, CAS, tombstone, sidecar and boot
+reconciliation algorithms from `app.js` into `durable-state.js`; the rewrite
+mode is gone and only the check remains. CI runs the same rule inside
+`check-architecture.mjs`.
 
 ## build-i18n.mjs
 
@@ -111,7 +173,8 @@ Edit the two JSON catalogs or the runtime source, then regenerate.
 Writes Taurifer's one icon set into `styles.css` between the markers
 `/* G icon set: generated by tools/build-icon-masks.mjs — do not edit by hand */`
 and `/* end G icon set */`. The drawings are onboarding direction G's
-(#279 at `1acee97`, `docs/design/onboarding-tournament/round-3/polish/icons.mjs`):
+(PR #279, closed unmerged, commit `1acee97`, where the Round 3 polish icon set
+was authored before being folded into `tools/build-icon-masks.mjs`):
 a 24 grid, stroke 1.75 (2 for check, arrow, plus, minus and close), round caps
 and joins. The tool's `GLYPHS` table is the inventory of the set. It emits the
 `.icon-mask--NAME` mask images, `icon-mask--chev-down`/`--chev-up` and the

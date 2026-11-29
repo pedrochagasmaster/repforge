@@ -27,6 +27,8 @@
 import { launchChromium, answerRecommend } from "./browser.mjs";
 import { installSeedProgram, seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { metricLogRow } from "./fixtures/history-metric-rows.mjs";
+import { DRAFT_KEY as FOCUS_DRAFT, STATE_WRITE_LOCK as STATE_LOCK, STATE_KEY as PROGRESS_KEY } from "./lib/storage-names.mjs";
+import { mutateDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 
@@ -314,30 +316,6 @@ async function vocabularyHelpers(browser, { reducedMotion = "no-preference" } = 
    These run against the real Motion runtime in the real Focus workout. Each pick
    is a travelling outline or a short beat, and none of them may delay or disable
    the shelf's action: the proofs log a set while an outline is still in flight. */
-const FOCUS_KEY = "repforge_v1";
-const FOCUS_DRAFT = "repforge_draft_v1";
-
-async function persistFocusState(page, mutate) {
-  await page.evaluate(async ({ k, src }) => {
-    const blob = JSON.parse(localStorage.getItem(k) || "{}");
-    // eslint-disable-next-line no-new-func
-    new Function("s", "w", src)(blob, window);
-    localStorage.setItem(k, JSON.stringify(blob));
-    const db = await new Promise((res, rej) => {
-      const r = indexedDB.open("repforge", 1);
-      r.onupgradeneeded = () => r.result.createObjectStore("kv");
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => rej(r.error);
-    });
-    await new Promise((res, rej) => {
-      const tx = db.transaction("kv", "readwrite");
-      tx.objectStore("kv").put(blob, k);
-      tx.oncomplete = () => res();
-      tx.onerror = () => rej(tx.error);
-    });
-    db.close();
-  }, { k: FOCUS_KEY, src: mutate });
-}
 
 const WEIGHT = "2555c6f170d8805cafa6d16d3fdddbaa";
 const REPS = "2555c6f170d88072bbf6d9ad3f16ea86";
@@ -369,7 +347,7 @@ async function focusPage(browser, { reducedMotion = "no-preference", sets = 4, p
   await page.evaluate((d) => {
     for (const key of Object.keys(localStorage)) if (key === d || key.startsWith(`${d}:`)) localStorage.removeItem(key);
   }, FOCUS_DRAFT);
-  await persistFocusState(page, `
+  await mutateDurableState(page, `
     s.settings = { ...(s.settings || {}), lang: "en", rirMode: "numeric" };
     s.program = ${JSON.stringify(seedWithFirstSlotSets(sets).program)};
     s.programMeta = ${JSON.stringify(seedWithFirstSlotSets(sets).meta)};
@@ -797,7 +775,6 @@ async function restMotion(browser, { reducedMotion = "no-preference" } = {}) {
    stopping: the hairline exists only while a retry's durable write is in flight and is gone
    the moment that write is applied, fails or is refused. The write is held in flight with
    the storage lock the app itself takes, so the in-flight window is real and not a timer. */
-const STATE_LOCK = "repforge:state-write";
 
 /** The banner's whole motion state in one read. */
 const BANNER_STATE = `
@@ -959,8 +936,7 @@ async function generatedProgramMotion(browser, { reducedMotion = "no-preference"
   await settle(page);
   const walk = async () => {
     await page.evaluate(() => window.startOnboarding("settings"));
-    // B's order (Plan 072 S2) puts "abilities" last, immediately before
-    // "result" - that is the question whose Continue generates the program.
+    // Stop on an optional question: its Build my program generates the program.
     await answerRecommend(page, {
       lifting: "6_to_24m", days: 4, minutes: 60, environment: "commercial_gym", goal: "muscle_growth",
       skipBasics: true, until: "abilities",
@@ -971,7 +947,7 @@ async function generatedProgramMotion(browser, { reducedMotion = "no-preference"
   const built = await page.evaluate(async () => {
     const out = { frames: [] };
     const t0 = performance.now();
-    document.querySelector("#onbNext").click();
+    document.querySelector("#onbBuild").click();
     let busy = true;
     // The window is timed from the first built frame, so a slow generation on
     // the runner does not eat into the build being measured.
@@ -1038,7 +1014,8 @@ async function generatedProgramMotion(browser, { reducedMotion = "no-preference"
       }
       requestAnimationFrame(sample);
     };
-    document.querySelector("#onbNext").click();
+    // Back from the result is the last optional question: Build my program goes forward again.
+    document.querySelector("#onbBuild").click();
     requestAnimationFrame(sample);
   });
   await page.waitForFunction(() => window.__motionRepeatBuildProbe?.done === true, undefined, { timeout: 5000 });
@@ -1049,8 +1026,12 @@ async function generatedProgramMotion(browser, { reducedMotion = "no-preference"
   });
   assert(again.review && again.max === 0, "going back and forward draws the program at rest", JSON.stringify(again));
   phase(`O3: a fresh result after a changed answer keeps its first reveal${tag}`);
-  await page.click("#onbBack");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "abilities", undefined, { timeout: 5000 });
+  // Back past the Basics to the abilities question.
+  while (await page.evaluate(() => window.__repforgeEntryState?.()?.step) !== "abilities") {
+    const before = await page.evaluate(() => window.__repforgeEntryState?.()?.step);
+    await page.click("#onbBack");
+    await page.waitForFunction((step) => window.__repforgeEntryState?.()?.step !== step, before, { timeout: 5000 });
+  }
   await page.locator('[data-entry-pick="competencyAnswer"][data-entry-val="pullups5|yes"]').click();
   await page.evaluate(() => {
     const probe = window.__motionFreshBuildProbe = { max: 0, review: false, done: false, quietFrames: 0, fingerprint: null };
@@ -1066,7 +1047,7 @@ async function generatedProgramMotion(browser, { reducedMotion = "no-preference"
       }
       requestAnimationFrame(sample);
     };
-    document.querySelector("#onbNext").click();
+    document.querySelector("#onbBuild").click();
     requestAnimationFrame(sample);
   });
   await page.waitForFunction(() => window.__motionFreshBuildProbe?.done === true, undefined, { timeout: 20000 });
@@ -1129,7 +1110,6 @@ async function generatedProgramMotion(browser, { reducedMotion = "no-preference"
  * Progress tab and exercise chart. The table, the readout and the figures are the accessible alternative
  * and must be written at once; the plot is what moves. Reduced motion draws every end state on the first frame.
  */
-const PROGRESS_KEY = "repforge_v1";
 /** The charted lift: the seed program's Incline chest press, with saved rows in the metric shape a finished workout commits. */
 const PROGRESS_LIFT = "seed-ex-3";
 const PROGRESS_META = seedProgramMeta({ id: "progress-motion", started: "2026-09-14" });
@@ -1155,7 +1135,7 @@ async function progressPage(browser, { reducedMotion = "no-preference" } = {}) {
   page.on("pageerror", (e) => errors.push(String(e.message)));
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
   await settle(page);
-  await persistFocusState(page, `
+  await mutateDurableState(page, `
     s.settings = { ...(s.settings || {}), lang: "en", unit: "kg" };
     s.program = ${JSON.stringify(seedProgram())};
     s.programMeta = ${JSON.stringify(PROGRESS_META)};
@@ -1622,22 +1602,19 @@ async function entrySelectionInk(browser, { reducedMotion = "no-preference", col
   await settle(page);
   const step = (name) => page.waitForFunction((n) => window.__repforgeEntryState?.()?.step === n, name, { timeout: 15000 });
   await page.evaluate(() => window.startOnboarding("settings"));
-  await page.click('[data-entry-hub="recommend"]');
-  await page.click("#onbNext");
-  await step("intro");
-  await page.click("#onbNext");
-  for (const skipStep of ["sex", "birth_date", "height", "weight"]) { await step(skipStep); await page.click("#onbSkip"); }
-  await step("background");
-  await page.click('[data-entry-pick="structuredExperience"][data-entry-val="6_to_24m"]');
-  await page.click("#onbNext");
-  await step("cardio_experience");
-  await page.click("#onbSkip");
-  await step("environment");
+  await answerRecommend(page, { skipBasics: true, until: "environment", lifting: "6_to_24m" });
+  const returnToEnvironment = async () => {
+    await step("equipment");
+    await page.click("#onbBack");
+    await step("environment");
+    await page.waitForFunction(() => !document.querySelector("#onbBody .is-push-over, #onbBody .is-push-under"));
+  };
 
   phase(`O2: a chosen row is marked by its accent mark alone and nothing about the row moves${tag}`);
   // "schedule" (days + minutes on one screen) is gone; "environment" is now
   // the nearest single-choice radiogroup step to carry this proof.
   await page.click('[data-entry-pick="environment"][data-entry-val="commercial_gym"]');
+  await returnToEnvironment();
   const list = await page.evaluate(() => window.__entrySel());
   assert(list.cards.length === 1, "the chosen row is a selected row", String(list.cards.length));
   assert(list.cards.every((c) => c.shadow === "none"), "the selected row draws no ring", JSON.stringify(list.cards.map((c) => c.shadow)));
@@ -1646,6 +1623,7 @@ async function entrySelectionInk(browser, { reducedMotion = "no-preference", col
   assert(list.cards.every((c) => c.transform === "none"), "a selected card does not lift", JSON.stringify(list.cards.map((c) => c.transform)));
   const sizes = await page.evaluate(() => window.__entryRects());
   await page.click('[data-entry-pick="environment"][data-entry-val="warehouse_gym"]');
+  await returnToEnvironment();
   const resized = await page.evaluate(() => window.__entryRects());
   assert(sizes.length > 0 && sizes.length === resized.length && sizes.every((r, i) => r[0] === resized[i][0] && r[1] === resized[i][1]),
     "choosing a different row leaves every card the same size", JSON.stringify({ sizes, resized }));
@@ -1655,7 +1633,6 @@ async function entrySelectionInk(browser, { reducedMotion = "no-preference", col
   // Home leaves most equipment groups unticked, so the checkbox run below
   // has rows to choose.
   await page.click('[data-entry-pick="environment"][data-entry-val="limited_home"]');
-  await page.click("#onbNext");
   await step("equipment");
 
   phase(`O2: a chosen checkbox is an accent disc with a check, and the row stays plain${tag}`);

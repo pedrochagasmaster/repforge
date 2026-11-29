@@ -28,9 +28,15 @@ Use the module that owns the behavior. These are the principal production owners
 | `workout-draft.js` | Pure DraftV2 aggregate, validation, commands, projection, and serialization. |
 | `program-transition.js` | Validated block-transition proposals, identity mapping, recovery eligibility, recovery projections, and the slot diff of a received program against the current one. `app.js` owns the production adapter and transition commit/recovery workflows. |
 | `progression-engine.js` | Deterministic set-level progression recommendations, calculations, and strategy evaluation. |
+| `effort-calibration.js`, `calibration-gauge.js` | Pure effort-calibration and evidence modules: test-set eligibility, request reasons, frequency ceilings and per-lift RIR calibration (`effort-calibration.js`), plus the six decayed calibration-evidence signals (`calibration-gauge.js`). |
+| `starting-loads.js` | Pure opening-load priors, ramp steps, ratio transfers, and dumbbell load ladders (never replaces history or a live anchor). |
+| `warmup-suggestions.js` | Pure suggested warm-up policy (Plan 085): warm-up plans, finish classification, and edit-learning previews. `workout-draft.js` owns warm-up observation/preference validation and resolution. |
 | `progress-model.js` | Pure Progress/history evidence and view-model projections. It consumes outcomes and recommendations from its caller. |
 | `program-entry.js`, `program-entry-adapter.js` | Entry state and shared entry vocabulary; production compiler/catalog integration and entry choices. |
+| `unsupported-workout-grammar.js` | Pure normalization and display filtering for unsupported workout-grammar categories reported by program import. |
 | `program-compiler.js` | Versioned program-family definitions, compilation, authored catalogue functions, week-aware selection, dose fitting, and structural validation. |
+| `engine-policy.js`, `generation-candidates.js`, `generation-identity.js`, `generation-layout.js` | Pure generator policy and layout modules: per-call experimental policies and periodization positions (`engine-policy.js`), movement-role candidate pools (`generation-candidates.js`), canonical JSON/catalog/generation digests and ID allocation (`generation-identity.js`), and the 13 split layouts / 17 frequency variants (`generation-layout.js`). |
+| `exercise-catalog.js`, `exercise-metrics.js` | Lazy loader and query API for the full raw catalog (`assets/exercise-catalog.json`, pinned by `exercises.js`); pure metric definitions, validation, and load/value normalization (`exercise-metrics.js`). |
 | `program-engine.js` | Generation and Review regeneration in a precached dedicated worker that loads the page's own compiler, transition and catalog scripts; when no worker can run, the same code runs on the main thread. `app.js` owns the one async generation call site (`generateEntryCandidate`). |
 | `program-editor.js` | Reusable program editor. Its host supplies data and handles returned intents. |
 | `program-review.js` | Onboarding B's review editor on Generate's result screen: pure edit rules on a `ProgramDefinition` (validated, replayable), the diff against the recommendation, and `mountProgramReview`. `app.js` supplies the document, persistence, sheet and picker. |
@@ -45,6 +51,8 @@ Use the module that owns the behavior. These are the principal production owners
 | `motion-layer.js` | Motion vocabulary, reduced-motion decision, gesture controller, and fallback. `app.js` mounts and disposes the controller through this layer. |
 | `telemetry.js`, `posthog-init.js` | Closed event/privacy boundary, consent and identity; `posthog-init.js` adapts the optional SDK using generated deployment configuration. |
 | `schedule.js`, `notify.js` | Training schedule helpers; notification adapter and delivery helpers. |
+| `rest-timer.js` | Pure rest-clock state machine (countdown, overtime up to one hour, pause, nudge, snapshot/restore); `app.js` owns `localStorage` persistence (`repforge_rest_v1`). |
+| `share-cards.js` | On-device Canvas renderer and PNG export (`TauriferShareCards`) for share-card templates; `app.js` supplies the plain card model. |
 | `sw.js` | Release asset inventory, cache lifecycle, offline shell, and code-response policy. |
 | `styles.css`, `motion-polish.css` | Presentation tokens and component styles; appearance rules and exceptions are governed by `AGENTS.md` and the design audit. |
 | `i18n-en.json`, `i18n-pt.json`, `tools/exercise-curation.json`, `tools/exercise-compiler-data.json` | Translation and exercise source data. `i18n.js` and `exercises.js` are generated runtime files; follow `AGENTS.md` and `tools/README.md`. |

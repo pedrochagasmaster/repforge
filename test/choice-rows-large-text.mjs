@@ -14,7 +14,7 @@ import { launchChromium } from "./browser.mjs";
 import { openCatalogState } from "./fixtures/catalog-state.mjs";
 
 const STATES = [
-  "progress/schedule-diagnosis", "onboarding-start/hub-chosen", "onboarding-import/source", "onboarding-recommend/background",
+  "progress/schedule-diagnosis", "onboarding-start/hub", "onboarding-import/source", "onboarding-recommend/background",
   "onboarding-recommend/environment", "onboarding-recommend/equipment", "onboarding-recommend/result-block-sheet",
   "onboarding-recommend/review-sheet-execution-mode", "program/editor-suggest-loads",
 ];

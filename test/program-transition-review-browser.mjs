@@ -24,6 +24,8 @@ import { readFileSync } from "node:fs";
 import { SHEET, applyInstalledEditor, cancelInstalledEditor, closeEditorSheet, editorSettled, openExerciseSheet, openInstalledEditor, sheetTap, showEditorDay } from "./fixtures/installed-editor.mjs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { finishEarly } from "./fixtures/focus-workout.mjs";
+import { holdLock } from "./lib/locks.mjs";
+import { STATE_WRITE_LOCK } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const DATA = new URL("../plans/067/data/", import.meta.url);
@@ -406,12 +408,7 @@ async function checkConfirmStaysDisabledInFlight(browser, errors, { journalFault
   const holder = await context.newPage();
   await holder.goto(BASE, { waitUntil: "domcontentloaded" });
   await waitForAppBoot(holder, { base: BASE });
-  await holder.evaluate(() => {
-    window.__held = false;
-    const hold = new Promise((resolve) => { window.__releaseLock = resolve; });
-    window.__lockDone = navigator.locks.request("repforge:state-write", async () => { window.__held = true; await hold; });
-  });
-  await holder.waitForFunction(() => window.__held === true);
+  const stateWriteHold = await holdLock(holder, STATE_WRITE_LOCK);
   if (journalFault) {
     await page.evaluate(() => {
       const removeItem = Storage.prototype.removeItem;
@@ -431,7 +428,7 @@ async function checkConfirmStaysDisabledInFlight(browser, errors, { journalFault
   const reenabled = await confirm.isEnabled();
   check(!reenabled, `Confirm stays disabled across a re-render while the commit is in flight ${label}`);
   if (reenabled) await confirm.click();
-  await holder.evaluate(() => { window.__releaseLock(); return window.__lockDone; });
+  await stateWriteHold.release();
   await holder.close();
   await page.locator("#reviewPanel .review__error, #reviewPanel .review__staged").first().waitFor({ state: "visible", timeout: 15000 });
   await flush(page);

@@ -6,8 +6,8 @@
  * Run: node test/effort-calibration.mjs
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { createContext, runInContext } from "node:vm";
+import { runInContext } from "node:vm";
+import { loadRootScripts } from "./lib/load-root.mjs";
 import { cases as standingCases } from "./fixtures/engine-standing.mjs";
 import { createHash } from "node:crypto";
 import { createRequire } from "node:module";
@@ -112,9 +112,7 @@ assert.equal(Calibration.frequencyAllows({history:[{exerciseKey:"other",date:"20
 
 // R716-1: the real engine fallback must preserve targets without requesting a failure set.
 {
-  const realm = createContext({});
-  for (const file of ["exercise-metrics.js", "progression-engine.js", "calibration-gauge.js"])
-    runInContext(readFileSync(new URL(`../${file}`, import.meta.url), "utf8"), realm);
+  const realm = loadRootScripts(["exercise-metrics.js", "progression-engine.js", "calibration-gauge.js"]);
   const gauge = realm.RepForgeCalibrationGauge;
   const run = input => {
     realm.inputJson = JSON.stringify(input);

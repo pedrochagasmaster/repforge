@@ -5,9 +5,10 @@ import assert from "node:assert/strict";
 import { cancelInstalledEditor, closeEditorSheet, editorSettled, openExerciseSheet, openInstalledEditor } from "./fixtures/installed-editor.mjs";
 import { chooseRepsLeft, launchChromium, openShelfField } from "./browser.mjs";
 import { installSeedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 const failures = [];
 let passed = 0;
 
@@ -33,22 +34,7 @@ async function waitForApp(page) {
 }
 
 async function persist(page, state) {
-  await page.evaluate(async ({ key, state }) => {
-    localStorage.setItem(key, JSON.stringify(state));
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("repforge", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("kv");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction("kv", "readwrite");
-      tx.objectStore("kv").put(state, key);
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  }, { key: KEY, state });
+  await seedDurableState(page, state);
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 }

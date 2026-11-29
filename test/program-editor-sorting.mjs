@@ -30,11 +30,10 @@
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { openExerciseSheet, openInstalledEditor } from "./fixtures/installed-editor.mjs";
+import { DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DB = "repforge";
-const STORE = "kv";
 
 const results = { passed: 0, failed: 0 };
 function assert(cond, name, detail) {
@@ -81,23 +80,7 @@ function fixture(lang = "en") {
 async function writeFixture(page, lang) {
   const state = fixture(lang);
   await page.evaluate(() => window.__repforgeStorage.flush());
-  await page.evaluate(async ({ key, dbName, storeName, state }) => {
-    localStorage.setItem(key, JSON.stringify(state));
-    localStorage.removeItem("repforge_draft_v1");
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open(dbName, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore(storeName);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction(storeName, "readwrite");
-      tx.objectStore(storeName).put(state, key);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  }, { key: KEY, dbName: DB, storeName: STORE, state });
+  await seedDurableState(page, state, { removeKeys: [DRAFT] });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForAppBoot(page, { base: BASE });
 }

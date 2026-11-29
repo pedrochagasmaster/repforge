@@ -9,32 +9,19 @@
  * can ask for, in both languages and both themes.
  */
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import { readFileSync, statSync, createReadStream } from "node:fs";
-import { dirname, extname, join, normalize, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChromium, waitForAppBoot, waitForWorkerTakeover } from "./browser.mjs";
+import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
+import { startStaticServer } from "./lib/static-server.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const currentCache = readFileSync(join(ROOT, "sw.js"), "utf8").match(/const CACHE = ["']([^"']+)["']/)?.[1];
+const currentCache = parseCacheDeclaration(readFileSync(join(ROOT, "sw.js"), "utf8")).cacheName ?? undefined;
 assert(currentCache, "the worker names its cache");
 
-const statSafe = (file) => { try { return statSync(file); } catch { return null; } };
-const mimeType = (extension) => ({
-  ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
-  ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp",
-}[extension] || "application/octet-stream");
-const server = createServer((request, response) => {
-  const pathname = decodeURIComponent((request.url || "/").split("?", 1)[0]);
-  const file = normalize(join(ROOT, pathname === "/" ? "index.html" : pathname.slice(1)));
-  if (relative(ROOT, file).startsWith("..") || !statSafe(file)?.isFile()) {
-    response.writeHead(404); response.end("Not found"); return;
-  }
-  response.writeHead(200, { "content-type": mimeType(extname(file)), "cache-control": "no-store" });
-  createReadStream(file).pipe(response);
-});
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const host = await startStaticServer();
+const base = host.base;
 
 const browser = await launchChromium();
 const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -84,7 +71,7 @@ try {
 } finally {
   await context.close();
   await browser.close();
-  server.close();
+  host.close();
 }
 console.log(`Landing offline images: ${failures === 0 ? "all" : `${failures} missing of the`} landing images served offline`);
 if (failures) process.exit(1);

@@ -14,10 +14,10 @@
 import { chooseRepsLeft, launchChromium, openShelfField } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { finishEarly, openActions, selectExercise } from "./fixtures/focus-workout.mjs";
+import { DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { mutateDurableState, readDurableReplicas } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 
 const results = { passed: 0, failed: 0 };
 function assert(cond, name, detail) {
@@ -31,31 +31,6 @@ function assert(cond, name, detail) {
   }
 }
 const phase = (n) => console.log(`\n${n}`);
-
-async function persist(page, src) {
-  await page.evaluate(
-    async ({ k, src }) => {
-      const blob = JSON.parse(localStorage.getItem(k) || "{}");
-      // eslint-disable-next-line no-new-func
-      new Function("s", "w", src)(blob, window);
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, src }
-  );
-}
 
 async function settle(page) {
   await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 15000 });
@@ -85,16 +60,6 @@ async function typeField(page, id, n, value) {
   for (let tap = 0; tap < 2 && await input.getAttribute("aria-hidden") === "true"; tap++) await openShelfField(page, field(id));
   await input.fill(value);
   await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
-}
-
-async function readReplicas(page) {
-  return page.evaluate(async (k) => {
-    const local = JSON.parse(localStorage.getItem(k) || "null");
-    const db = await new Promise((res, rej) => { const r = indexedDB.open("repforge", 1); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-    const idb = await new Promise((res, rej) => { const tx = db.transaction("kv"); const g = tx.objectStore("kv").get(k); g.onsuccess = () => res(g.result); g.onerror = () => rej(g.error); });
-    db.close();
-    return { local, idb };
-  }, KEY);
 }
 
 const TIP = "#workout .exercise.is-current .resttip";
@@ -129,7 +94,7 @@ try {
   await page.evaluate((d) => {
     for (const key of Object.keys(localStorage)) if (key === d || key.startsWith(`${d}:`)) localStorage.removeItem(key);
   }, DRAFT);
-  await persist(page, `
+  await mutateDurableState(page, `
     s.settings = { ...(s.settings || {}), lang: "en", rirMode: "numeric", restSec: 120 };
     s.program = ${JSON.stringify(seedProgram())};
     s.programMeta = ${JSON.stringify(seedProgramMeta())};
@@ -322,7 +287,7 @@ try {
 
   phase("History keeps the guess, in both replicas");
   await finishEarly(page);
-  const saved = await readReplicas(page);
+  const saved = await readDurableReplicas(page);
   const maxRow = (replica) => replica.log.find((row) => row.exerciseId === exId && row.set === total);
   assert(JSON.stringify(maxRow(saved.local)?.calibration) === JSON.stringify(started) && maxRow(saved.local)?.rir === 0 &&
     maxRow(saved.local)?.effortSource === "failure" && JSON.stringify(maxRow(saved.local)) === JSON.stringify(maxRow(saved.idb)),
@@ -350,7 +315,7 @@ try {
   assert(off === 0, "with the prompts switched off, nothing is offered", off);
   phase("Three checks: the lift's suggestions start allowing for them (Plan 077 PR 5)");
   // Two earlier sessions of the same lift, each with a max set guessed 12 and done 14, ten and twenty days ago.
-  await persist(page, `
+  await mutateDurableState(page, `
     const today = s.log.find((row) => row.calibration).date;
     const shift = (days) => new Date(Date.parse(today + "T00:00:00Z") - days * 864e5).toISOString().slice(0, 10);
     const first = s.log.filter((row) => row.session === s.log.find((r) => r.calibration).session);
@@ -392,7 +357,7 @@ try {
   safety.on("dialog", dialog => dialog.accept());
   await safety.clock.setFixedTime(new Date("2026-11-09T12:00:00Z"));
   await safety.goto(BASE,{waitUntil:"domcontentloaded"}); await settle(safety);
-  await persist(safety, `
+  await mutateDurableState(safety, `
     s.settings = {...s.settings,lang:"en",rirMode:"numeric",restSec:120};
     s.program = ${JSON.stringify(seedProgram())}; s.programMeta = ${JSON.stringify(seedProgramMeta())};
     s.log = []; delete s.sessionEvents;`);
@@ -420,7 +385,7 @@ try {
   },safetyId);
   assert(await safety.locator(`${TIP}[data-tip="max-set"]`).count() === 0,"restoring a pain-skipped movement keeps the live protection");
   await finishSafety();
-  const painful = await readReplicas(safety);
+  const painful = await readDurableReplicas(safety);
   const painSession = painful.local.log.find(row => row.exerciseId === safetyId).session;
   assert(painful.local.sessionEvents[painSession].pain.some(item => item.exerciseId === movementId && item.kind === "pain") &&
     JSON.stringify(painful.local.sessionEvents) === JSON.stringify(painful.idb.sessionEvents),
@@ -447,9 +412,9 @@ try {
       await safety.locator("#exActionsClose").click(); await safety.locator("#exActionsSheet").waitFor({state:"hidden"});
     }
   }
-  const sessionsBeforeClear = new Set(Object.keys((await readReplicas(safety)).local.sessionEvents));
+  const sessionsBeforeClear = new Set(Object.keys((await readDurableReplicas(safety)).local.sessionEvents));
   await finishSafety();
-  const clearSaved = (await readReplicas(safety)).local;
+  const clearSaved = (await readDurableReplicas(safety)).local;
   const clearedSession = Object.keys(clearSaved.sessionEvents).find(id => !sessionsBeforeClear.has(id));
   assert(clearSaved.sessionEvents[clearedSession].pain.length === 0,"a mark cleared before finishing saves no pain observation");
   await safety.reload({waitUntil:"domcontentloaded"}); await settle(safety);
@@ -467,9 +432,9 @@ try {
   await safety.waitForFunction(() => document.querySelector("#exActionDiscomfortBtn")?.getAttribute("aria-pressed") === "true");
   await dismissRepeatedPainPicker(safety);
   assert(await safety.locator(`${TIP}[data-tip="max-set"]`).count() === 0,"a real after-midnight mark blocks the live offer");
-  const spanningSessionIds = new Set(Object.keys((await readReplicas(safety)).local.sessionEvents));
+  const spanningSessionIds = new Set(Object.keys((await readDurableReplicas(safety)).local.sessionEvents));
   await finishSafety();
-  const spanning = (await readReplicas(safety)).local;
+  const spanning = (await readDurableReplicas(safety)).local;
   const spanningId = Object.keys(spanning.sessionEvents).find(id => !spanningSessionIds.has(id));
   const spanningRow = spanning.log.find(row => row.session === spanningId);
   assert(spanningRow.date === "2026-11-10" && spanningRow.created === "2026-11-11T03:02:00.000Z" &&
@@ -508,7 +473,7 @@ try {
   }, {session:spanningId,id:safetyId});
   for (const scenario of calendarCases) assert(scenario.passed,scenario.name);
   await safety.evaluate(() => window.__repforgeStorage.flush());
-  await persist(safety, `s.sessionEvents[${JSON.stringify(painSession)}].pain = {unreadable:true};`);
+  await mutateDurableState(safety, `s.sessionEvents[${JSON.stringify(painSession)}].pain = {unreadable:true};`);
   await safety.reload({waitUntil:"domcontentloaded"});
   await safety.locator("#storageRecovery").waitFor({state:"visible"});
   const unreadable = await safety.evaluate(() => ({active:!!activeWorkoutDraft,tips:document.querySelectorAll('[data-tip="max-set"]').length}));

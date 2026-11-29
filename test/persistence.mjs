@@ -2,12 +2,10 @@
 /** Focused Playwright checks for dual-store persistence. Requires http://localhost:8000/ */
 import { launchChromium } from "./browser.mjs";
 import { readFileSync } from "fs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, DB_NAME as DB, STORE_NAME as STORE } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
-const DB = "repforge";
-const STORE = "kv";
 // The shape validator throws a message carrying the user-facing brand name,
 // which is not a codename and does change. Match the message's stable shape.
 const INVALID_BACKUP_ERROR = /invalid .+ backup/i;
@@ -130,24 +128,7 @@ function otherState() {
 }
 
 async function idbPut(page, blob) {
-  await page.evaluate(
-    async ({ k, dbName, storeName, blob }) => {
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open(dbName, 1);
-        r.onupgradeneeded = () => r.result.createObjectStore(storeName);
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction(storeName, "readwrite");
-        tx.objectStore(storeName).put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, dbName: DB, storeName: STORE, blob }
-  );
+  await seedDurableState(page, blob, { replicas: "idb" });
 }
 
 async function idbRawPut(page, blob) {

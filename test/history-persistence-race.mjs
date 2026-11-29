@@ -8,9 +8,10 @@
 import { pathToFileURL } from "node:url";
 import { launchChromium, waitForAsyncCondition } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
+import { seedDurableState, readDurableReplicas } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 const A_SESSION = "history-race-a";
 const B_SESSION = "history-race-b";
 const results = { passed: 0, failed: 0 };
@@ -56,41 +57,8 @@ async function clearState(page) {
   }, KEY);
 }
 
-async function writeReplicas(page, value) {
-  await page.evaluate(async ({ key, state }) => {
-    localStorage.setItem(key, JSON.stringify(state));
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("repforge", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("kv");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise((resolve, reject) => {
-      const transaction = db.transaction("kv", "readwrite");
-      transaction.objectStore("kv").put(state, key);
-      transaction.oncomplete = resolve;
-      transaction.onerror = () => reject(transaction.error);
-    });
-    db.close();
-  }, { key: KEY, state: value });
-}
-
 async function readReplicas(page) {
-  return page.evaluate(async (key) => {
-    const localRaw = localStorage.getItem(key);
-    const idb = await new Promise((resolve) => {
-      const request = indexedDB.open("repforge", 1);
-      request.onsuccess = () => {
-        const db = request.result;
-        const transaction = db.transaction("kv", "readonly");
-        const get = transaction.objectStore("kv").get(key);
-        get.onsuccess = () => { db.close(); resolve(get.result ?? null); };
-        get.onerror = () => { db.close(); resolve(null); };
-      };
-      request.onerror = () => resolve(null);
-    });
-    return { local: localRaw ? JSON.parse(localRaw) : null, idb };
-  }, KEY);
+  return readDurableReplicas(page, { onError: "null" });
 }
 
 function sessionRows(session, date, day, exerciseId, load) {
@@ -127,7 +95,7 @@ async function main() {
         ...sessionRows(B_SESSION, "2026-08-19", day.day, day.id, 60),
       ],
     };
-    await writeReplicas(pageA, base);
+    await seedDurableState(pageA, base);
     await pageA.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(pageA);
     await pageA.locator('nav button[data-view="history"]').click();
@@ -157,21 +125,8 @@ async function main() {
 
     // Force the already-committed branch to observe a non-equivalent replica.
     // This is a fault injection, not the mutation under test.
-    await writeReplicas(pageA, { ...base, _storageRevision: Number(base._storageRevision || 0) });
-    await pageA.evaluate(async (state) => {
-      const db = await new Promise((resolve, reject) => {
-        const request = indexedDB.open("repforge", 1);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      await new Promise((resolve, reject) => {
-        const transaction = db.transaction("kv", "readwrite");
-        transaction.objectStore("kv").put(state, "repforge_v1");
-        transaction.oncomplete = resolve;
-        transaction.onerror = () => reject(transaction.error);
-      });
-      db.close();
-    }, base);
+    await seedDurableState(pageA, { ...base, _storageRevision: Number(base._storageRevision || 0) });
+    await seedDurableState(pageA, base, { replicas: "idb" });
     // Restore the committed A' to localStorage while retaining the stale IDB.
     await pageA.evaluate((state) => localStorage.setItem("repforge_v1", JSON.stringify(state)), afterA.local);
 

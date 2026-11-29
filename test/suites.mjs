@@ -57,8 +57,8 @@ export const SUITES = {
     s("tools/check-production-syntax.mjs", [], {"domains": ["global"], "cost": "normal", "tier": "feedback"}),
     s("tools/check-test-syntax.mjs", [], {"domains": ["global"], "cost": "normal", "tier": "feedback"}),
     s("tools/build-i18n.mjs", ["--check"], {"domains": ["shell"], "cost": "tiny", "tier": "feedback"}),
-    s("tools/move-draft-store-owner.mjs", ["--check"], {"domains": ["global"], "cost": "normal", "tier": "feedback"}),
-    s("test/draft-store-owner-check.mjs", [], {"domains": ["global"], "cost": "normal", "tier": "feedback"}),
+    s("tools/check-architecture.mjs", [], {"domains": ["global"], "cost": "normal", "tier": "feedback"}),
+    s("test/architecture-check.mjs", [], {"domains": ["global"], "cost": "normal", "tier": "feedback", "nodeArgs": ["--test"]}),
     s("test/generative/run.mjs", ["--profile", "ci"], {"domains": ["global"], "cost": "normal", "tier": "feedback"}),
     s("test/program-entry.mjs", [], {"domains": ["entry", "program"], "cost": "normal", "tier": "feedback"}),
     s("test/program-review.mjs", [], {"domains": ["entry", "program"], "cost": "normal", "tier": "feedback", "seconds": 10}),
@@ -183,6 +183,9 @@ export const FULL_SUITES = {
     s("test/programlab-archive-limits.mjs", [], { nodeArgs: ["--max-old-space-size=8192"], domains: ["program", "persistence"], cost: "long", tier: "candidate", seconds: 45 }),
   ],
   "full-browser": [
+    s("test/onboarding-approved-path.mjs", [], {domains: ["entry", "program", "today", "workout"], cost: "normal", tier: "feedback", seconds: 120}),
+    s("test/onboarding-approved-path.mjs", ["--text200"], {domains: ["entry", "program", "today", "workout"], cost: "normal", tier: "feedback", seconds: 120}),
+
     s("test/program-managed-import.mjs", [], {domains:["entry","privacy"],cost:"normal",tier:"feedback",seconds:75}),
     s("test/programlab-ui.mjs", [], { domains: ["program", "persistence", "privacy"], seconds: 95 }),
     s("test/programlab-ui.mjs", ["--shell"], { domains: ["program", "privacy"], seconds: 5 }),
@@ -350,6 +353,7 @@ export const SUPPORT = {
   "test/library-shots.mjs": "Manual library screenshot utility, not a regression suite.",
   "test/pt-copy-shots.mjs": "Manual copy-review screenshot utility, not a regression suite.",
   "test/fixtures/": "Imported synthetic data and seed helpers, including the immutable old-worker fixture.",
+  "test/lib/": "Shared test helpers imported by suites; each is proven by a test/ci.mjs case.",
   "test/generative/adapters/": "Production-module adapters imported by generative properties.",
   "test/generative/arbitraries/": "Generators imported by generative properties.",
   "test/generative/model/": "Independent models imported by generative properties.",

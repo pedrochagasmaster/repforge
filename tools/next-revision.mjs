@@ -3,16 +3,13 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-
-const CACHE_DECLARATION = /\bconst CACHE = "repforge-v([1-9]\d*)";/;
-const QUERY_REVISION = /\?v=(\d+)\b/g;
+import { parseCacheDeclaration, parseIndexHtml } from "./release-inventory.mjs";
 
 /** The highest revision a tree ships: its sw.js CACHE or any `?v=` in index.html. */
 export function revisionOf({ sw = "", index = "" } = {}) {
-  const values = [];
-  const cache = sw.match(CACHE_DECLARATION);
-  if (cache) values.push(Number(cache[1]));
-  for (const match of index.matchAll(QUERY_REVISION)) values.push(Number(match[1]));
+  const { cacheRevision } = parseCacheDeclaration(sw);
+  const { scripts, stylesheets } = parseIndexHtml(index);
+  const values = [cacheRevision, ...[...scripts, ...stylesheets].map((asset) => asset.revision)].filter((value) => value !== null);
   return values.length ? Math.max(...values) : null;
 }
 

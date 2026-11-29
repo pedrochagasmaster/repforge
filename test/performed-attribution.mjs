@@ -15,10 +15,10 @@ import { editorSettled, openExerciseSheet, openInstalledEditor } from "./fixture
 import { pathToFileURL } from "url";
 import { chooseRepsLeft, launchChromium, openShelfField } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 
 const results = { passed: 0, failed: 0 };
 // Catalog movements the swap and the permanent replacement choose by name.
@@ -43,22 +43,6 @@ async function waitForApp(page) {
 
 const getState = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "{}"), KEY);
 const settle = (page, ms = 300) => page.waitForTimeout(ms);
-async function writeState(page, snapshot) {
-  await page.evaluate(async ({ key, value }) => {
-    localStorage.setItem(key, JSON.stringify(value));
-    const db = await new Promise((res, rej) => {
-      const req = indexedDB.open("repforge", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("kv");
-      req.onsuccess = () => res(req.result);req.onerror = () => rej(req.error);
-    });
-    await new Promise((res, rej) => {
-      const tx = db.transaction("kv", "readwrite");tx.objectStore("kv").put(value, key);
-      tx.oncomplete = () => res();tx.onerror = () => rej(tx.error);
-    });
-    db.close();
-  }, { key: KEY, value: snapshot });
-}
-
 async function pickExact(page, name) {
   await page.fill("#exPickSearch", name);
   await settle(page, 200);
@@ -117,7 +101,7 @@ async function main() {
         primary: "Lats", secondary: "Mid/upper back,Biceps", performedName: LAT.name,
         performedLibraryId: LAT.id, performedPrimary: "Lats", performedSecondary: "Mid/upper back,Biceps" },
     ];
-    await writeState(page, state);
+    await seedDurableState(page, state);
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
 

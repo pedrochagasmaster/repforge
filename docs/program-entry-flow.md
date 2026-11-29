@@ -1,108 +1,66 @@
 # Program entry flow
 
-This document fixes the route and screen contract for Taurifer's shipped
-program-entry redesign. The pure contract was first specified as the Wave 1
-boundary in [Plan 048](../plans/048-program-entry-onboarding-redesign.md);
-Plans 045 through 047 are now integrated and the production route consumes
-those contracts through the entry adapter.
+The production flow follows the owner's 2026-11-28 direction c decision in
+[ADR 0020](adr/0020-onboarding-candidate-b.md). `program-entry.js` owns the
+semantic route order; `app.js` renders it and commits activation.
 
-## Authorship decides the route
+## Entry routes
 
-The person choosing a split does not make a program manual. The route depends
-on who writes the executable prescription.
+Landing's primary action opens Generate at `desired_result`. It does not open
+the chooser, an entry guide or an intro screen. Other ways to start opens the
+chooser, whose Generate, Build and Import buttons enter their routes immediately.
+Settings and the no-program surfaces can also open that chooser. A saved setup
+keeps its resume or recovery decision; choosing the primary landing action must
+not reset an existing route or its result.
 
-| Route | Who chooses the prescription? | First destination | Shipped production surface |
-|---|---|---|---|
-| Recommend | Taurifer chooses structure, exercises, sets, targets, and progression from factual context. | Desired result, asked on the hub | Four questionnaire sections, recommendation, and common editable preview |
-| Custom | The user chooses bounded preferences. Taurifer still writes the prescription. | Desired result | Up to six questionnaire sections, split choice, generated result, and common editable preview |
-| Browse | The user chooses a complete, executable Taurifer program. | Compatibility context | Reviewed catalogue and common editable preview |
-| Build | The user writes days, exercises, sets, targets, and a supported progression method. | Program name and day count | Empty-day editor and common editable preview |
-| Import | The user brings an external prescription. | Import source and review handoff | Import mapping, common editable preview, and explicit activation |
-| Shared | Another Taurifer user supplied a released setup payload. | Existing shared-program review | Consent gate, common editable preview, and explicit activation |
-
-Recommend is the default inside the primary **Create a program** group. Custom
-is its deliberate alternative. Browse is a lower-emphasis choice. Build and
-Import sit under **Bring or build my own**.
-
-### The entry hub
-
-The hub is presentation over the route graph; it adds no route and no step.
-
-- **The featured block is Recommend's first question.** Its three goal buttons
-  each carry `data-entry-route="recommend"` and a `data-entry-goal`. A tap
-  selects the route, answers `desiredResult` and advances as one transition, so
-  the draft is written once and the lifter lands on `background`. Back from
-  that screen returns to the hub the goal was asked on. The `desired_result`
-  screen stays reachable through the route help and for Custom.
-- **Route help.** "Not sure which one?" asks two short questions and ends in the
-  same `selectRoute` call (or the free-form door's source mode) a door makes. It
-  reaches all five jobs and makes no request.
-- **Resume.** A saved draft is a card on the hub that names the route, step and
-  date. The doors below it are inert until the lifter chooses Resume or Start
-  over, so a door tap can never overwrite the saved draft. Start over asks first.
-- **Dialogs.** Cancel (keep or discard the draft), replace (the active program
-  is archived) and start over (the draft is discarded) are modal dialogs that
-  return focus to the control that opened them. The hub's back control is
-  Cancel and opens the same keep or discard dialog.
-
-Research participants use these routes without a special entry path. Pro,
-payment, future-family teasers, and disabled controls do not belong here.
-
-## Screen contract
-
-The state machine uses stable semantic step IDs. UI adapters may group closely
-related questions on one screen, but they must not replace these IDs with
-display indexes.
-
-| Step ID | Routes | Required before Continue | Notes |
-|---|---|---|---|
-| `entry` | all | Route selection | Back exits only through an explicit UI cancellation decision (a dialog). |
-| `desired_result` | Recommend, Custom | `muscle_growth`, `balanced`, or `strength` | Consistency is never a desired result. Recommend answers it on the hub and moves on to `background`. |
-| `background` | Recommend, Custom | Structured-program experience and recent six-week consistency | Experience is factual time, not beginner/intermediate/advanced. |
-| `schedule` | Recommend, Custom, Browse | 2-6 days, 30/45/60/75/90+ minutes, and preferred rest for generated routes | Browse may reuse reviewed compatibility context and ask only missing facts. |
-| `environment` | Recommend, Custom, Browse | A reviewed environment shortcut | Equipment correction is compact and capability-based. |
-| `priorities` | Recommend, Custom | A valid bounded selection, including none | At most two primary muscles. Avoided exercises carry one closed reason. |
-| `custom_shape` | Custom | One of at most two compiler-approved split choices | The compiler supplies the choices and default after frequency is known. |
-| `catalogue` | Browse | One complete, executable, browseable version | Disabled and future entries never enter the service result. |
-| `build_setup` | Build | Non-empty bounded name and 2-6 days | The editor receives real empty day containers, never placeholder exercises. |
-| `import_source` | Import | A validated import handoff | This module never reads files or decodes payloads. |
-| `shared_review` | Shared | A validated released setup handoff | Preserve [ADR 0007](adr/0007-shared-setup-links.md) first-run precedence and consent. |
-| `result` | Recommend, Custom | A deterministic selected candidate and snapshot | Recommend has one primary result; a close alternative is shown only when the compiler supplies a genuinely valid one. Custom has one result and no reroll. |
-| `preview` | Recommend, Custom, Browse, Import, Shared | A complete preview snapshot | Edits affect the draft only. The active program remains untouched. |
-| `editor` | Build | Empty-day draft created | Activation stays blocked until the later production editor validates it. |
-| `activation_conflict` | Preview routes | Fresh review after a revision mismatch | A stale setup can never overwrite a newer active program. |
-
-Recommend groups `desired_result` and `background` into one section, then
-`schedule`, `environment` and `priorities`: four short sections. Custom reuses
-those facts, then adds `exercise_preferences` and `custom_shape`. It must not ask for Taurifer's set-volume logic,
-RIR, rep ranges, progression formulas, or deload timing.
-
-Browse asks only the compatibility facts that the chosen catalogue version
-needs. Build asks only for a name and day count before the editor. Import and
-Shared accept validated handoffs from their owning adapters; neither parser
-belongs in `program-entry.js`.
-
-## Route transitions
-
-`Back` follows the graph and preserves answers. Optional omissions never create
-an impossible step. UI cancellation is separate because the user must choose
-whether to keep or discard the setup draft.
-
-| Route | Forward path | Back from terminal |
+| Route | Authorship | Production destination |
 |---|---|---|
-| Recommend | `entry -> desired_result -> background -> schedule -> environment -> priorities -> result -> preview` | `preview -> result` |
-| Custom | `entry -> desired_result -> background -> schedule -> environment -> priorities -> custom_shape -> result -> preview` | `preview -> result` |
-| Browse | `entry -> schedule -> environment -> catalogue -> preview` | `preview -> catalogue` |
+| Recommend (Generate) | Taurifer chooses the prescription from the lifter's answers. | Questions, then the editable result. |
+| Build | The lifter writes days, exercises and prescriptions. | Name and day count, then the editor. |
+| Import | The lifter brings a program file or uses the free-form handoff. | Source, validated import review, then the editable preview. |
+| Shared | A setup link carries another person's program and allowlisted settings. | Consent gate, then the editable preview. |
+
+Custom and Browse remain internal contract vocabulary for retained data and
+callers. The production chooser does not offer them.
+
+## Generate questions
+
+The required six, in order, are `desired_result`, `background`, `days_per_week`,
+`session_length`, `environment`, `equipment`. Single-choice answers advance on
+the tap. Equipment is a multi-choice screen with Continue.
+
+Then come `split`, `muscle_priorities`, `exercise_preferences`, `deload`,
+`abilities`, `weight`, `sex`, `birth_date`, `height`, `cardio_experience`.
+The split screen asks only when the day count offers two or more weekly
+structures; otherwise `auto` stands and the step is passed. Build my program is
+on every optional screen, so the fast path is the six required questions, the
+first optional screen, Build my program, the result and Use this program. Build
+keeps the answers already given and applies the defaults the skipped screens
+would have shown (the recommended split, the deload on), so it generates the
+program the earlier flow produced when every optional screen was passed
+unchanged. Building leads to result, where the lifter reviews and edits before
+Use this program.
+
+Back preserves answers and follows that order. On a first open, Back from the
+first Generate question returns to landing; opened from Settings it returns to
+the chooser. A saved draft resumes on its step with its answers kept. A saved
+`intro` resumes at `desired_result`, and a draft saved after a required question
+it never answered (the earlier order asked the Basics first) resumes on the
+first unanswered required question. No activation route asks how to log
+effort. A new device keeps its words default, and a shared program keeps its
+validated shared setting.
+
+## Other route transitions
+
+| Route | Forward path | Back from the editing surface |
+|---|---|---|
 | Build | `entry -> build_setup -> editor` | `editor -> build_setup` |
 | Import | `entry -> import_source -> preview` | `preview -> import_source` |
-| Shared | `entry -> shared_review -> preview` | `preview -> shared_review` |
+| Shared | Consent gate, then `preview` | Keeps the shared proposal's consent boundary. |
 
-Switching between Recommend and Custom keeps their shared factual context.
-Switching to Browse keeps schedule, environment, and factual experience where
-compatible, then removes generator-only choices such as desired result,
-priorities, split, result, and preview. Switching to Build, Import, or Shared
-removes every generator prescription and result. No switch changes the active
-program.
+Cancel, replace and start over use the existing confirmation dialogs. Setup
+answers and edits stay in the draft until explicit activation. The generator,
+setup-link format and import eligibility do not change with this screen order.
 
 ## Context and draft ownership
 
@@ -224,11 +182,9 @@ adapter and application. Editing this section alone adds no runtime code.
 - Coverage: `test/program-entry.mjs` covers the pure graph, schemas,
   migration, resume, switching, and stale drafts; production service behavior is
   covered by `test/program-entry-production-adapter.mjs` and
-  `test/program-entry-browser.mjs`. The test-only fixture remains only as a
-  deterministic generator/model input for
-  `test/generative/properties/program-entry.mjs` with
-  `test/generative/model/program-entry.mjs` (seeded route/switch/resume/
-  restart/conflict journeys with active-program byte-equivalence invariants).
+  `test/generate-program-browser.mjs` (which replaced the earlier browser entry
+  suite in Plan 067). The Wave 1 generative property and model suites that
+  originally consumed the test-only fixture were retired in Plan 067.
 
 ### Fixture service to production service swap
 

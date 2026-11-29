@@ -3,13 +3,15 @@
  * Focused destructive-program draft conflict regressions.
  * Requires the repository root at REPFORGE_URL (default http://localhost:8000/).
  */
-import { launchChromium, waitForAsyncCondition } from "./browser.mjs";
+import { launchChromium } from "./browser.mjs";
 import { SHEET, closeEditorSheet, editorSettled, openExerciseSheet, openInstalledEditor, showEditorDay } from "./fixtures/installed-editor.mjs";
 import {
   clearPersistenceArtifacts,
   inventoryPersistenceArtifacts,
 } from "./persistence-artifacts.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, DB_NAME as DB, STORE_NAME as STORE, STATE_WRITE_LOCK as STORAGE_LOCK } from "./lib/storage-names.mjs";
+import { holdLock, releaseLock, waitForNoPendingLocks, waitForPendingLocks } from "./lib/locks.mjs";
 
 /* Clear the mapping review and persist the candidate. Activation remains a
    separate transaction, which the conflict cases start while holding the
@@ -31,14 +33,9 @@ async function reviewAndStageImport(page) {
 }
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const DRAFT_CHECKPOINT = `${DRAFT}:v2-checkpoint`;
 const DRAFT_RECOVERY = `${DRAFT}:recovery`;
 const DRAFT_PENDING_PREFIX = `${DRAFT}:pending:`;
-const DB = "repforge";
-const STORE = "kv";
-const STORAGE_LOCK = "repforge:state-write";
 const WEIGHT_METRIC = "2555c6f170d8805cafa6d16d3fdddbaa";
 const REPS_METRIC = "2555c6f170d88072bbf6d9ad3f16ea86";
 /* Replacing the whole installed program is activation of another canonical
@@ -342,51 +339,6 @@ async function readRuntime(page) {
   };
 }
 
-async function holdStorageLock(page) {
-  await page.evaluate((lockName) => {
-    let release;
-    const gate = new Promise((resolve) => {
-      release = resolve;
-    });
-    window.__draftConflictReleaseLock = release;
-    window.__draftConflictLockHeld = false;
-    window.__draftConflictLockDone = navigator.locks.request(lockName, async () => {
-      window.__draftConflictLockHeld = true;
-      await gate;
-    });
-  }, STORAGE_LOCK);
-  await page.waitForFunction(() => window.__draftConflictLockHeld === true, { timeout: 10000 });
-}
-
-async function releaseStorageLock(page) {
-  await page.evaluate(async () => {
-    window.__draftConflictReleaseLock?.();
-    await window.__draftConflictLockDone;
-  });
-}
-
-async function waitForPendingStorageLock(page) {
-  await waitForAsyncCondition(page,
-    async (lockName) => {
-      const locks = await navigator.locks.query();
-      return locks.pending.some((lock) => lock.name === lockName);
-    },
-    STORAGE_LOCK,
-    { timeout: 10000 }
-  );
-}
-
-async function waitForPendingStorageLocks(page, count) {
-  await waitForAsyncCondition(page,
-    async ({ lockName, count }) => {
-      const locks = await navigator.locks.query();
-      return locks.pending.filter((lock) => lock.name === lockName).length >= count;
-    },
-    { lockName: STORAGE_LOCK, count },
-    { timeout: 10000 }
-  );
-}
-
 async function queueNewerDraftLoad(page, load) {
   await page.evaluate(({ value, weightMetric }) => {
     const hook = window.__repforgeWorkoutDraft;
@@ -459,17 +411,6 @@ function storedDraftLoad(raw, exerciseId = "draft-conflict-press") {
   return value?.[`${exerciseId}_1_load`] ?? null;
 }
 
-async function waitForNoPendingStorageLock(page) {
-  await waitForAsyncCondition(page,
-    async (lockName) => {
-      const locks = await navigator.locks.query();
-      return !locks.pending.some((lock) => lock.name === lockName);
-    },
-    STORAGE_LOCK,
-    { timeout: 10000 }
-  );
-}
-
 async function openProgramEditor(page) {
   await page.evaluate(() => window.__repforgeLeaveWorkout?.());
   await page.click('nav button[data-view="program"]');
@@ -498,15 +439,15 @@ async function runTemplateConflict(browser) {
     const confirmedDraftRaw = await seedScenario(writer, draft("confirmed-template-draft", "82.5"));
     const locker = await openApp(context);
     const before = await readRuntime(writer);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await queueNewerDraftLoad(writer, "97.5");
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     await writer.evaluate(() => {
       window.__draftConflictResult = window.__testFinalizeCurrentProgram();
     });
-    await waitForPendingStorageLocks(locker, 2);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 2 });
     const blocked = await readRuntime(writer);
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const newerDraftRaw = await finishNewerDraftLoad(writer);
     const result = await writer.evaluate(() => window.__draftConflictResult);
     await writer.evaluate(() => window.__repforgeStorage.flush());
@@ -561,9 +502,9 @@ async function runFinalizeConflict(browser) {
     const confirmedDraftRaw = await seedScenario(writer, draft("confirmed-finalize-draft", "85"));
     const locker = await openApp(context);
     const before = await readRuntime(writer);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await queueNewerDraftLoad(writer, "100");
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     await writer.evaluate(
       ({ programDefinition, confirmedDraftRaw }) => {
         window.__draftConflictResult = window.__repforgeFinalizeProgramSetup({
@@ -578,9 +519,9 @@ async function runFinalizeConflict(browser) {
       },
       { programDefinition: REPLACEMENT_DEFINITION, confirmedDraftRaw }
     );
-    await waitForPendingStorageLocks(locker, 2);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 2 });
     const blocked = await readRuntime(writer);
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const newerDraftRaw = await finishNewerDraftLoad(writer);
     const result = await writer.evaluate(() => window.__draftConflictResult);
     await writer.evaluate(() => window.__repforgeStorage.flush());
@@ -645,15 +586,15 @@ async function runSaveProgramConflict(browser) {
     await writer.waitForSelector("#exPickSheet", { state: "hidden", timeout: 5000 });
     await editorSettled(writer);
     const before = await readRuntime(writer);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await queueNewerDraftLoad(writer, "102.5");
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     await pressApply(writer);
     await writer.waitForSelector("#programEditorLeave[open]", { timeout: 5000 });
     await writer.click("#programEditorApply");
-    await waitForPendingStorageLocks(locker, 2);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 2 });
     const blocked = await readRuntime(writer);
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const newerDraftRaw = await finishNewerDraftLoad(writer);
     await writer.evaluate(() => window.__repforgeStorage.flush());
     const final = await readRuntime(writer);
@@ -708,14 +649,14 @@ async function runNormalProgramImportConflict(browser) {
       buffer: Buffer.from(JSON.stringify({ version: 2, meta: { name: "Imported conflict" }, exercises: imported })),
     });
     await reviewAndStageImport(writer);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await queueNewerDraftLoad(writer, "105");
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     await writer.evaluate(() => document.querySelector("#entryActivate")?.click());
     await confirmEntryReplace(writer);
-    await waitForPendingStorageLocks(locker, 2);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 2 });
     const blocked = await readRuntime(writer);
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const newerDraftRaw = await finishNewerDraftLoad(writer);
     await writer.evaluate(() => window.__repforgeStorage.flush());
     const final = await readRuntime(writer);
@@ -777,14 +718,14 @@ async function runOnboardingProgramImportConflict(browser) {
       buffer: Buffer.from(JSON.stringify({ version: 2, meta: { name: "Onboarding import" }, exercises: imported })),
     });
     await reviewAndStageImport(writer);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await queueNewerDraftLoad(writer, "106.25");
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     await writer.evaluate(() => document.querySelector("#entryActivate")?.click());
     await confirmEntryReplace(writer);
-    await waitForPendingStorageLocks(locker, 2);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 2 });
     const blocked = await readRuntime(writer);
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const newerDraftRaw = await finishNewerDraftLoad(writer);
     await writer.evaluate(() => window.__repforgeStorage.flush());
     const final = await readRuntime(writer);
@@ -836,9 +777,9 @@ async function runDeleteExerciseConflict(browser) {
     await openProgramEditor(writer);
     const before = await readRuntime(writer);
     writer.on("dialog", (dialog) => dialog.accept());
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await queueNewerDraftLoad(writer, "107.5");
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     await openExerciseSheet(writer, "draft-conflict-press");
     await writer.locator(`${SHEET} [data-role="remove-exercise"]`).click();
     await writer.waitForSelector(SHEET, { state: "hidden", timeout: 5000 });
@@ -846,9 +787,9 @@ async function runDeleteExerciseConflict(browser) {
     await pressApply(writer);
     await writer.waitForSelector("#programEditorLeave[open]", { timeout: 5000 });
     await writer.click("#programEditorApply");
-    await waitForPendingStorageLocks(locker, 2);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 2 });
     const blocked = await readRuntime(writer);
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const newerDraftRaw = await finishNewerDraftLoad(writer);
     await writer.evaluate(() => window.__repforgeStorage.flush());
     const final = await readRuntime(writer);
@@ -895,9 +836,9 @@ async function runDeleteDayConflict(browser) {
     await openProgramEditor(writer);
     const before = await readRuntime(writer);
     writer.on("dialog", (dialog) => dialog.accept());
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await queueNewerDraftLoad(writer, "110");
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     await showEditorDay(writer, "Day 1");
     await writer.click('#programEditor [data-role="day-menu"][data-day="Day 1"]');
     await writer.click(`${SHEET} [data-role="day-action"][data-action="remove-day"][data-day="Day 1"]`);
@@ -906,9 +847,9 @@ async function runDeleteDayConflict(browser) {
     await pressApply(writer);
     await writer.waitForSelector("#programEditorLeave[open]", { timeout: 5000 });
     await writer.click("#programEditorApply");
-    await waitForPendingStorageLocks(locker, 2);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 2 });
     const blocked = await readRuntime(writer);
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const newerDraftRaw = await finishNewerDraftLoad(writer);
     await writer.evaluate(() => window.__repforgeStorage.flush());
     const final = await readRuntime(writer);
@@ -962,13 +903,13 @@ async function runBackupReplaceConflict(browser) {
     });
     await writer.waitForSelector("#importChoice[open]", { timeout: 5000 });
     const before = await readRuntime(writer);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await queueNewerDraftLoad(writer, "112.5");
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     await writer.click("#importReplace");
-    await waitForPendingStorageLocks(locker, 2);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 2 });
     const blocked = await readRuntime(writer);
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const newerDraftRaw = await finishNewerDraftLoad(writer);
     await writer.evaluate(() => window.__repforgeStorage.flush());
     const final = await readRuntime(writer);
@@ -1037,13 +978,13 @@ async function runDeleteLogConflict(browser) {
     await writer.evaluate(() => window.__repforgeShowSettings());
     const before = await readRuntime(writer);
     writer.on("dialog", (dialog) => dialog.accept());
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await queueNewerDraftLoad(writer, "113.75");
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     await writer.click("#reset");
-    await waitForPendingStorageLocks(locker, 2);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 2 });
     const blocked = await readRuntime(writer);
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const newerDraftRaw = await finishNewerDraftLoad(writer);
     await writer.evaluate(() => window.__repforgeStorage.flush());
     const final = await readRuntime(writer);
@@ -1088,13 +1029,13 @@ async function runIndependentlyRemovedDraft(browser) {
     const confirmedDraftRaw = await seedScenario(writer, draft("independently-removed-draft", "100"));
     const locker = await openApp(context);
     const before = await readRuntime(writer);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await writer.evaluate(() => {
       window.__draftConflictResult = window.__testFinalizeCurrentProgram();
     });
-    await waitForPendingStorageLock(locker);
+    await waitForPendingLocks(locker, STORAGE_LOCK);
     await locker.evaluate((draftKey) => localStorage.removeItem(draftKey), DRAFT);
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const result = await writer.evaluate(() => window.__draftConflictResult);
     await writer.evaluate(() => window.__repforgeStorage.flush());
     const final = await readRuntime(writer);
@@ -1137,11 +1078,11 @@ async function runBootDestructiveConflict(browser) {
     const locker = await openApp(context);
     const before = await readRuntime(page);
     const newerDraftRaw = await nextDraftRaw(page, "116.25", "boot-destructive-newer");
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await page.evaluate(() => {
       window.__bootDestructivePending = window.__testFinalizeCurrentProgram();
     });
-    await waitForPendingStorageLock(locker);
+    await waitForPendingLocks(locker, STORAGE_LOCK);
     const retained = await readRuntime(page);
     await installAcknowledgedDraft(locker, newerDraftRaw, "boot-destructive-newer");
 
@@ -1154,8 +1095,8 @@ async function runBootDestructiveConflict(browser) {
     );
 
     await page.close();
-    await waitForNoPendingStorageLock(locker);
-    await releaseStorageLock(locker);
+    await waitForNoPendingLocks(locker, STORAGE_LOCK);
+    await releaseLock(locker, STORAGE_LOCK);
     await locker.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(locker);
     const final = await readRuntime(locker);
@@ -1193,18 +1134,18 @@ async function runDraftCreatedAfterConfirmation(browser) {
     await seedScenario(writer, null);
     const locker = await openApp(context);
     const before = await readRuntime(writer);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await writer.evaluate(() => {
       window.__draftConflictCreatedDraft = window.__repforgeEnterWorkout({day: "Day 1" })
         .then(() => window.__repforgeWorkoutDraft.raw());
     });
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     await writer.evaluate(() => {
       window.__draftConflictResult = window.__testFinalizeCurrentProgram();
     });
-    await waitForPendingStorageLocks(locker, 2);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 2 });
     const blocked = await readRuntime(writer);
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const newerDraftRaw = await writer.evaluate(() => window.__draftConflictCreatedDraft);
     const result = await writer.evaluate(() => window.__draftConflictResult);
     await writer.evaluate(() => window.__repforgeStorage.flush());
@@ -1318,11 +1259,11 @@ async function runBootReplayLocalReplicaWriteRace(browser) {
     const newerCheckpointRaw = acknowledgedCheckpointRaw(newerDraftRaw, "boot-write-race");
     const locker = await openApp(context);
     const before = await readRuntime(page);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await page.evaluate(() => {
       window.__bootWriteRacePending = window.__testFinalizeCurrentProgram();
     });
-    await waitForPendingStorageLock(locker);
+    await waitForPendingLocks(locker, STORAGE_LOCK);
     const retained = await readRuntime(page);
     check(
       retained.pendingEntries.length === 1 &&
@@ -1332,7 +1273,7 @@ async function runBootReplayLocalReplicaWriteRace(browser) {
     );
 
     await page.close();
-    await waitForNoPendingStorageLock(locker);
+    await waitForNoPendingLocks(locker, STORAGE_LOCK);
     await context.addInitScript(
       ({ key, draftKey, checkpointKey, newerDraftRaw, newerCheckpointRaw }) => {
         const originalSetItem = Storage.prototype.setItem;
@@ -1349,7 +1290,7 @@ async function runBootReplayLocalReplicaWriteRace(browser) {
       },
       { key: KEY, draftKey: DRAFT, checkpointKey: DRAFT_CHECKPOINT, newerDraftRaw, newerCheckpointRaw }
     );
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const recovered = await openApp(context);
     const final = await readRuntime(recovered);
     const toastText = await recovered.locator("#toast").innerText();

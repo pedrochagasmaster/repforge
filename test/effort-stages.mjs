@@ -14,9 +14,10 @@
 import { launchChromium } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { finishEarly } from "./fixtures/focus-workout.mjs";
+import { STATE_KEY as KEY, STATE_WRITE_LOCK } from "./lib/storage-names.mjs";
+import { holdLock } from "./lib/locks.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 const SHELF = "#workout .exercise.is-current .focus-shelf";
 
 const results = { passed: 0, failed: 0 };
@@ -450,9 +451,7 @@ try {
     await boot(page);
     await logOpenSet(page);
     await page.locator(`${SHELF} [data-shelf-field="rir"]`).click();
-    await page.evaluate(() => new Promise(resolve => navigator.locks.request("repforge:state-write", () => new Promise(release => {
-      window.__releaseEffortSheetWrite = release; resolve();
-    }))));
+    const sheetWrite = await holdLock(page, STATE_WRITE_LOCK);
     await page.locator(`${SHELF} [data-effchip][data-e="2"]`).click();
     const anchor = kind === "rest" ? "#restTab" : kind === "why" ? '#workout .exercise.is-current [data-why]' : `${SHELF} [data-shelf-field^="metric_"]`;
     if (kind === "wheel") await page.locator(anchor).first().click();
@@ -461,7 +460,8 @@ try {
     await page.locator(anchor).first().click();
     const sheet = kind === "rest" ? "#restSheet" : kind === "why" ? "#whySheet" : "#wheelSheet";
     await page.waitForSelector(`${sheet}.is-open`);
-    await page.evaluate(async () => { window.__releaseEffortSheetWrite(); await window.__repforgeWorkoutDraft.flush(); });
+    await sheetWrite.release();
+    await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
     const acknowledged = await page.evaluate(sheet => {
       const d = window.__repforgeWorkoutDraft.current(), ex = d.exercises[d.exerciseOrder[0]];
       return { connected: window.__effortReturnAnchor.isConnected, inside: document.querySelector(sheet).contains(document.activeElement),

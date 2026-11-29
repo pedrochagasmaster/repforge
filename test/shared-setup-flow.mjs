@@ -34,6 +34,8 @@ import { gzipSync } from "zlib";
 import { readFileSync } from "fs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 export const APP_INDEX = new URL("index.html", BASE).href;
@@ -41,7 +43,6 @@ const ONLY = process.argv
   .filter((arg) => arg.startsWith("--only="))
   .map((arg) => arg.slice("--only=".length))
   .filter(Boolean);
-const KEY = "repforge_v1";
 const SETUP_DRAFT = "repforge_program_setup_draft_v1";
 const HANDOFF_COOKIE = "repforge_setup_v1";
 const MAX_ENCODED_CHARS = 3072;
@@ -73,9 +74,10 @@ export const SHARED_DOM = Object.freeze({
 
 export const SHARED_COPY = Object.freeze({
   en: {
-    lede: "This link carries a program and its settings. No history comes with it. Nothing changes until you tap Use this program.",
-    ledeInstalled: "This link carries a program and its settings. No history comes with it. Nothing changes until you tap Use this program.",
-    title: "Start this program",
+    // A setup link is a program to look at first (owner, 2026-11-28).
+    lede: "See the program and settings in this link. No history comes with it. Nothing changes until you tap Use this program.",
+    ledeInstalled: "See the program and settings in this link. No history comes with it. Nothing changes until you tap Use this program.",
+    title: "See the program",
     view: "See the program",
     createFromScratch: "Create a program from scratch",
     capOne: (name) => `${name} · 1 day per week`,
@@ -93,9 +95,9 @@ export const SHARED_COPY = Object.freeze({
     shareBody: "Program, settings and app language · no workout history",
   },
   pt: {
-    lede: "Este link traz um treino e seus ajustes. Nenhum histórico vem junto. Nada muda até você tocar em Usar este treino.",
-    ledeInstalled: "Este link traz um treino e seus ajustes. Nenhum histórico vem junto. Nada muda até você tocar em Usar este treino.",
-    title: "Começar este treino",
+    lede: "Veja o treino e as configurações deste link. Ele não inclui histórico. Nada muda até você tocar em Usar este treino.",
+    ledeInstalled: "Veja o treino e as configurações deste link. Ele não inclui histórico. Nada muda até você tocar em Usar este treino.",
+    title: "Ver o treino",
     view: "Ver o treino",
     createFromScratch: "Criar um treino do zero",
     capOne: (name) => `${name} · 1 dia por semana`,
@@ -508,28 +510,6 @@ async function clickSharedStart(page, { activate = true } = {}) {
   return true;
 }
 
-async function persistState(page, state) {
-  await page.evaluate(
-    async ({ k, blob }) => {
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, blob: state }
-  );
-}
-
 /** Wipe every store that affects boot, then boot again onto a fresh device. */
 async function freshDevice(page) {
   await page.evaluate(
@@ -572,7 +552,7 @@ async function activateGeneratedProgram(page, { name = "Coach program", daysPerW
 async function editDurableState(page, edit) {
   const state = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "{}"), KEY);
   edit(state);
-  await persistState(page, state);
+  await seedDurableState(page, state);
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForAppBoot(page, { timeout: 15000, base: BASE });
 }

@@ -12,9 +12,10 @@ import { EDITOR, SHEET, applyInstalledEditor, openInstalledEditor, showEditorDay
 import { readFileSync } from "node:fs";
 import { launchChromium, waitForAppBoot, waitForAsyncCondition } from "./browser.mjs";
 import { definitionSlot, installGeneratedProgram, isWeightRepsSlot, metricLogRow } from "./fixtures/history-metric-rows.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 const EN = JSON.parse(readFileSync(new URL("../i18n-en.json", import.meta.url), "utf8"));
 const PT = JSON.parse(readFileSync(new URL("../i18n-pt.json", import.meta.url), "utf8"));
 const ptName = (name) => PT[Object.keys(EN).find((key) => key.startsWith("program.split_day.") && EN[key] === name)];
@@ -31,25 +32,6 @@ const view = async (page, name) => {
   await page.click(`nav button[data-view="${name}"]`);
   await page.waitForSelector(`#${name}.view.active`);
 };
-
-async function persistState(page, state) {
-  await page.evaluate(async ({ key, blob }) => {
-    localStorage.setItem(key, JSON.stringify(blob));
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("repforge", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("kv");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction("kv", "readwrite");
-      tx.objectStore("kv").put(blob, key);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  }, { key: KEY, blob: state });
-}
 
 const browser = await launchChromium();
 try {
@@ -72,7 +54,7 @@ try {
   const firstRow = generated.program.find((row) =>
     row.day === authored[0] && isWeightRepsSlot(definitionSlot(generated.programMeta, row)));
   const log = [metricLogRow(generated.programMeta, firstRow, { session: "day-names-a", date: "2026-03-03", set: 1, load: 60, reps: 8 })];
-  await persistState(page, { ...generated, log });
+  await seedDurableState(page, { ...generated, log });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForAppBoot(page, { base: BASE });
 

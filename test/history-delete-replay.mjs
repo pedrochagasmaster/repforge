@@ -11,9 +11,11 @@
 import assert from "node:assert/strict";
 import { launchChromium, waitForAsyncCondition } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY, STATE_WRITE_LOCK } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
+import { holdLock } from "./lib/locks.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 
 async function waitForApp(page) {
   await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 15000 });
@@ -36,25 +38,6 @@ async function clearSite(page) {
       request.onsuccess = request.onerror = request.onblocked = () => resolve();
     });
   }, KEY);
-}
-
-async function writeBoth(page, value) {
-  await page.evaluate(async ({ key, value }) => {
-    localStorage.setItem(key, JSON.stringify(value));
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("repforge", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("kv");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise((resolve, reject) => {
-      const transaction = db.transaction("kv", "readwrite");
-      transaction.objectStore("kv").put(value, key);
-      transaction.oncomplete = resolve;
-      transaction.onerror = () => reject(transaction.error);
-    });
-    db.close();
-  }, { key: KEY, value });
 }
 
 async function readReplicas(page) {
@@ -114,7 +97,7 @@ try {
   const target = rows("delete-crash-target", day, seed.program[0].name, seed.program[0].id, 77);
   const survivor = rows("delete-crash-survivor", seed.program[1].day, seed.program[1].name, seed.program[1].id, 55).slice(0, 1);
   const original = { ...seed, log: [...target, ...survivor], _storageRevision: 12 };
-  await writeBoth(page, original);
+  await seedDurableState(page, original);
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
   await page.locator('nav button[data-view="history"]').click();
@@ -183,7 +166,7 @@ try {
     const seeded = await app.evaluate((key) => JSON.parse(localStorage.getItem(key) || "{}"), KEY);
     const session = `cancel-${operation}`;
     const before = { ...seeded, log: rows(session, seeded.program[0].day, seeded.program[0].name, seeded.program[0].id, 77), _storageRevision: 12 };
-    await writeBoth(app, before);
+    await seedDurableState(app, before);
     await app.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(app);
     await app.locator('nav button[data-view="history"]').click();
@@ -200,13 +183,7 @@ try {
 
     const holder = await cancelContext.newPage();
     await holder.goto(new URL("manifest.webmanifest", BASE).href);
-    await holder.evaluate(() => {
-      void navigator.locks.request("repforge:state-write", async () => {
-        window.__storageLockHeld = true;
-        await new Promise((resolve) => { window.__releaseStorageLock = resolve; });
-      });
-    });
-    await holder.waitForFunction(() => window.__storageLockHeld === true);
+    const holderLock = await holdLock(holder, STATE_WRITE_LOCK);
     await app.evaluate(() => {
       window.__historyToasts = [];
       new MutationObserver(() => {
@@ -224,7 +201,7 @@ try {
       await app.locator("#historyDiscardDrop").click();
     }
     await app.waitForSelector(`[data-reading="${session}"]`);
-    await holder.evaluate(() => window.__releaseStorageLock());
+    await holderLock.release();
     await waitForAsyncCondition(holder, async () => {
       const held = await navigator.locks.query();
       return ![...held.held, ...held.pending].some((lock) => lock.name === "repforge:state-write");

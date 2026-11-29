@@ -10,12 +10,11 @@ import { exportedSessionTonnage } from "./fixtures/history-export.mjs";
 import { loadManifest } from "../tools/ui-screens/manifest.mjs";
 import { APP_SCENARIOS, appState } from "../tools/ui-screens/screens-app.mjs";
 import { dismissChrome, openPage } from "../tools/ui-screens/session.mjs";
+import { STATE_KEY, DB_NAME, STORE_NAME as DB_STORE } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const CATALOG = JSON.parse(readFileSync(new URL("../assets/exercise-catalog.json", import.meta.url), "utf8"));
-const STATE_KEY = "repforge_v1";
-const DB_NAME = "repforge";
-const DB_STORE = "kv";
 const DB_KEY = STATE_KEY;
 const ROW_ID = "1a55c6f170d88031b658c6e278a82a88";
 const PRESS_ID = "1a05c6f170d8803ba48ec1443eab5978";
@@ -191,24 +190,6 @@ async function readSession(page, sessionId) {
       record: section.querySelector(".verdictmark--record")?.textContent.replace(/\s+/g, " ").trim() || "",
     })),
   }));
-}
-
-async function persistState(page, state) {
-  await page.evaluate(async ({ key, state }) => {
-    localStorage.setItem(key, JSON.stringify(state));
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("repforge", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("kv");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction("kv", "readwrite");
-      tx.objectStore("kv").put(state, key);
-      tx.oncomplete = () => { db.close(); resolve(); };
-      tx.onerror = () => { const error = tx.error; db.close(); reject(error); };
-    });
-  }, { key: STATE_KEY, state });
 }
 
 async function checkStrengthTableGeometry(browser) {
@@ -499,7 +480,7 @@ async function main() {
     if (currentAmbiguousSlot?.executionMode !== "bilateral") throw new Error("The B-stance proof lost its current bilateral slot mode");
     const boundaryValid = await page.evaluate(state => window.__repforgeValidateStateShape(state), boundaryState);
     if (!boundaryValid) throw new Error("The explicit, unknown, persistent, or total-load B-stance fixture is not a valid production state shape");
-    await persistState(page, boundaryState);
+    await seedDurableState(page, boundaryState);
     await page.reload({ waitUntil: "domcontentloaded" });
     try {
       await waitForAppBoot(page, { base: BASE });

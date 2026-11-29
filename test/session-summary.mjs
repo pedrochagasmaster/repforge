@@ -17,10 +17,10 @@
 import { launchChromium, openShelfField } from "./browser.mjs";
 import { selectExercise, finishEarly, openEarlyFinish } from "./fixtures/focus-workout.mjs";
 import { installGeneratedProgram, isWeightRepsSlot, definitionSlot, metricLogRow } from "./fixtures/history-metric-rows.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 
 const results = { passed: 0, failed: 0 };
 
@@ -145,25 +145,7 @@ async function seed(page, state) {
     },
     { k: KEY, d: DRAFT }
   );
-  await page.evaluate(
-    async ({ k, blob }) => {
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, blob: state }
-  );
+  await seedDurableState(page, state);
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 }

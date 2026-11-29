@@ -23,9 +23,10 @@
  */
 import { launchChromium } from "./browser.mjs";
 import { installSeedProgram, seedProgram } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY, STATE_WRITE_LOCK } from "./lib/storage-names.mjs";
+import { holdLock, releaseLock } from "./lib/locks.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 
 const results = { passed: 0, failed: 0 };
 function assert(cond, name, detail) {
@@ -155,15 +156,8 @@ const reading = (page) => page.evaluate(() => {
 });
 
 /** Hold the state-write lock, so every durable write waits the way it does on a slow device. */
-async function holdWrites(page) {
-  await page.evaluate(() => new Promise((ready) => {
-    navigator.locks.request("repforge:state-write", () => new Promise((release) => {
-      window.__unlockWrites = release;
-      ready();
-    }));
-  }));
-}
-const releaseWrites = (page) => page.evaluate(() => window.__unlockWrites());
+const holdWrites = (page) => holdLock(page, STATE_WRITE_LOCK);
+const releaseWrites = (page) => releaseLock(page, STATE_WRITE_LOCK);
 
 /** Observe the lock request itself, so the next control lands during the blocked write. */
 async function observeNextWrite(page) {

@@ -14,10 +14,10 @@ import { pathToFileURL } from "url";
 import { launchChromium } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { metricLogRow } from "./fixtures/history-metric-rows.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 /** Catalog metric ids of the seed program's Weight+Reps movements. */
 const WEIGHT = "2555c6f170d8805cafa6d16d3fdddbaa";
 const REPS = "2555c6f170d88072bbf6d9ad3f16ea86";
@@ -66,28 +66,6 @@ async function clearState(page) {
       });
     },
     { k: KEY, d: DRAFT }
-  );
-}
-
-async function persistState(page, state) {
-  await page.evaluate(
-    async ({ k, blob }) => {
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, blob: state }
   );
 }
 
@@ -571,7 +549,7 @@ phase("the picker is only offered when there is another day to start");
   page.on("pageerror", (e) => errors.push(String(e.message)));
   const state = await readState(page);
   const firstDay = [...new Set(state.program.map((e) => e.day))][0];
-  await persistState(page, { ...state, log: sessionRows(state, firstDay, ymd(0)) });
+  await seedDurableState(page, { ...state, log: sessionRows(state, firstDay, ymd(0)) });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
   const done = await view(page);
@@ -587,7 +565,7 @@ phase("the picker is only offered when there is another day to start");
   const definition = structuredClone(single.programMeta.programDefinition);
   definition.days = definition.days.map((d) => d.kind !== "training" || d.name === firstDay ? d
     : { ...d, name: `Rest ${d.order}`, kind: "rest", slots: [] });
-  await persistState(page, {
+  await seedDurableState(page, {
     ...single,
     log: [],
     programMeta: { ...single.programMeta, programDefinition: definition },
@@ -612,7 +590,7 @@ phase("named days keep their names");
   const NAME = "Back and biceps";
   const definition = structuredClone(state.programMeta.programDefinition);
   for (const d of definition.days) if (d.name === second) d.name = NAME;
-  await persistState(page, {
+  await seedDurableState(page, {
     ...state,
     programMeta: { ...state.programMeta, programDefinition: definition },
     program: state.program.map((e) => (e.day === second ? { ...e, day: NAME } : e)),

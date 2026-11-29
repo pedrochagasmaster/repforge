@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { openProgressPage } from "./browser.mjs";
+import { openProgressPage, selectEntryRoute } from "./browser.mjs";
 /**
  * What the running app actually emits.
  *
@@ -25,9 +25,9 @@ import { editorSettled, openExerciseSheet, openInstalledEditor } from "./fixture
 import { EVENT_DUPLICATE_POLICIES, FORBIDDEN_PROPERTY_NAMES } from "./fixtures/telemetry.mjs";
 import { exerciseAction, finishEarly, openLoggedSets, selectExercise } from "./fixtures/focus-workout.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 const PREFERENCE_KEY = "repforge_telemetry_enabled_v1";
 
 const results = { passed: 0, failed: 0 };
@@ -344,8 +344,7 @@ try {
       "an automatic open reports nothing",
       namesOf(events).join(","),
     );
-    await page.click('[data-entry-hub="recommend"]');
-    await page.click("#onbNext");
+    await selectEntryRoute(page, "recommend");
     events = await captured(page);
     assert(countOf(events, "program_path_selected") === 1, "choosing a route selects it once");
     assert(countOf(events, "generator_started") === 1, "recommend starts the generator once");
@@ -353,12 +352,9 @@ try {
     assert(countOf(events, "onboarding_started") === 0, "an automatic open is never reported as started");
     assert(countOf(events, "onboarding_step_completed") === 1 && countOf(events, "onboarding_step_viewed") === 1,
       "once the lifter picks a route the funnel follows them", namesOf(events).join(","));
-    // B's order lands on "intro" first; walk Basics (skipped) to "background" before answering it.
-    await page.click("#onbNext");
-    for (const step of ["sex", "birth_date", "height", "weight"]) {
-      await page.waitForFunction((s) => window.__repforgeEntryState?.()?.step === s, step);
-      await page.click("#onbSkip");
-    }
+    // Generate opens on its goal question; the tap answers it and moves on to "background".
+    await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "desired_result");
+    await page.click('[data-entry-pick="desiredResult"][data-entry-val="strength"]');
     await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "background");
     await page.click('[data-entry-pick="structuredExperience"][data-entry-val="6_to_24m"]');
     events = await captured(page);
@@ -428,14 +424,14 @@ try {
     await context.close();
   }
 
-  phase("Opening Create program shows the hub without selecting a route");
+  phase("Landing Create opens the Generate questionnaire");
   {
     const { context, page } = await openApp(browser);
     await page.click("#firstRunCreate");
     const events = await captured(page);
-    assert(countOf(events, "program_path_selected") === 0, "Create program alone selects no route");
-    assert(countOf(events, "generator_started") === 0, "Create program alone starts no generator");
-    assert(await page.locator('[data-entry-hub="recommend"]').count(), "the entry hub is visible");
+    assert(countOf(events, "program_path_selected") === 1, "Create selects Generate once");
+    assert(countOf(events, "generator_started") === 1, "entering Generate records its existing start event once");
+    assert(await page.locator("#entryOtherWays").count(), "the first Generate question is visible");
     await context.close();
   }
 
@@ -488,8 +484,7 @@ try {
     assert(reached, "the flow reaches the step that offers Start over");
     await page.click("#entryRestart");
     await page.click("#entryRestartConfirm");
-    await page.click('[data-entry-hub="recommend"]');
-    await page.click("#onbNext");
+    await selectEntryRoute(page, "recommend");
     const events = await captured(page);
     assert(
       countOf(events, "program_path_selected") === 1 && countOf(events, "generator_started") === 1,
@@ -512,9 +507,10 @@ try {
       "Create program opens one fresh first-run entry", JSON.stringify(started));
     const viewed = funnel.filter(([n]) => n === "onboarding_step_viewed").map(([, p]) => `${p.route}/${p.step}`);
     const order = await page.evaluate(() => window.RepForgeProgramEntry.ROUTE_STEPS.recommend);
-    // B's hub no longer answers desired_result itself (Plan 072 S2), so every
-    // one of B's steps - including desired_result - gets its own screen now.
-    const expected = ["none/entry", ...order.map((step) => `recommend/${step}`)];
+    // The walk taps Build my program on the weight screen: the Basics screens after it are
+    // never shown, so they never report (owner, 2026-11-28). Every shown screen reports once.
+    const skipped = ["sex", "birth_date", "height", "cardio_experience"];
+    const expected = ["none/entry", ...order.filter((step) => !skipped.includes(step)).map((step) => `recommend/${step}`)];
     assert(JSON.stringify(viewed) === JSON.stringify(expected),
       "each screen is viewed once, in the route's order, keyed by step id", JSON.stringify({ viewed, expected }));
     const completed = funnel.filter(([n]) => n === "onboarding_step_completed").map(([, p]) => p);
@@ -641,8 +637,7 @@ try {
   {
     const { context, page } = await openApp(browser);
     await page.click("#firstRunCreate");
-    await page.click('[data-entry-hub="import"]');
-    await page.click("#onbNext");
+    await selectEntryRoute(page, "import");
     await page.setInputFiles("#importProgram", {
       name: "reviewed-program.json",
       mimeType: "application/json",

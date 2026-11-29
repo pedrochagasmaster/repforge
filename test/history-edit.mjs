@@ -10,9 +10,10 @@
 import { pathToFileURL } from "node:url";
 import { launchChromium } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
+import { seedDurableState, readDurableReplicas } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 
 const results = { passed: 0, failed: 0 };
 
@@ -57,41 +58,8 @@ async function clearState(page) {
   }, KEY);
 }
 
-async function writeState(page, state) {
-  await page.evaluate(async ({ key, value }) => {
-    localStorage.setItem(key, JSON.stringify(value));
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("repforge", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("kv");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise((resolve, reject) => {
-      const transaction = db.transaction("kv", "readwrite");
-      transaction.objectStore("kv").put(value, key);
-      transaction.oncomplete = resolve;
-      transaction.onerror = () => reject(transaction.error);
-    });
-    db.close();
-  }, { key: KEY, value: state });
-}
-
 async function readReplicas(page) {
-  return page.evaluate(async (key) => {
-    const localRaw = localStorage.getItem(key);
-    const idb = await new Promise((resolve) => {
-      const request = indexedDB.open("repforge", 1);
-      request.onsuccess = () => {
-        const db = request.result;
-        const transaction = db.transaction("kv", "readonly");
-        const get = transaction.objectStore("kv").get(key);
-        get.onsuccess = () => { db.close(); resolve(get.result ?? null); };
-        get.onerror = () => { db.close(); resolve(null); };
-      };
-      request.onerror = () => resolve(null);
-    });
-    return { local: localRaw ? JSON.parse(localRaw) : null, idb };
-  }, KEY);
+  return readDurableReplicas(page, { onError: "null" });
 }
 
 function canonical(value) {
@@ -163,7 +131,7 @@ async function main() {
         ...sessionRows("history-other", "2026-08-19", day2.day, day2.name, day2.id, 60),
       ],
     };
-    await writeState(page, state);
+    await seedDurableState(page, state);
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
     await page.locator('nav button[data-view="history"]').click();
@@ -171,7 +139,7 @@ async function main() {
 
     // #708: the read column and correction controls use the working-surface term in both languages.
     for (const [lang, label] of [["en", "Reps left"], ["pt", "Reps sobrando"]]) {
-      await writeState(page, { ...state, settings: { ...state.settings, lang } });
+      await seedDurableState(page, { ...state, settings: { ...state.settings, lang } });
       await page.reload({ waitUntil: "domcontentloaded" });
       await waitForApp(page);
       await page.locator('nav button[data-view="history"]').click();
@@ -219,7 +187,7 @@ async function main() {
         `#708 ${lang}: the glossary heading remains RIR`);
       await page.locator('[data-edcancel]').click();
     }
-    await writeState(page, state);
+    await seedDurableState(page, state);
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
     await page.locator('nav button[data-view="history"]').click();
@@ -296,7 +264,7 @@ async function main() {
     const historyBaseline = structuredClone(afterSave.local);
     const poundState = structuredClone(historyBaseline);
     poundState.settings.unit = "lb";
-    await writeState(page, poundState);
+    await seedDurableState(page, poundState);
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
     await page.locator('nav button[data-view="history"]').click();
@@ -320,7 +288,7 @@ async function main() {
       "Saving a rerendered pound edit stores canonical kilograms", poundLoad);
 
     // Row removal belongs to the working copy, not only to the current DOM.
-    await writeState(page, historyBaseline);
+    await seedDurableState(page, historyBaseline);
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
     await page.locator('nav button[data-view="history"]').click();
@@ -345,7 +313,7 @@ async function main() {
 
     // Entering Delete from a dirty editor is destructive navigation. Dismissing
     // its confirmation must leave the edit and its value intact.
-    await writeState(page, historyBaseline);
+    await seedDurableState(page, historyBaseline);
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
     await page.locator('nav button[data-view="history"]').click();
@@ -366,7 +334,7 @@ async function main() {
     if (retainedDirtyEdit) await clickDiscarding('[data-edcancel]');
     else await page.locator('[data-history-delete-cancel]').click();
     await page.waitForSelector('.session--read[data-reading="history-edit-a"]', { timeout: 5000 });
-    await writeState(page, historyBaseline);
+    await seedDurableState(page, historyBaseline);
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
     await page.locator('nav button[data-view="history"]').click();
@@ -409,7 +377,7 @@ async function main() {
     }
 
     // A late completion for session A must not reset a newer dirty selection B.
-    await writeState(page, historyBaseline);
+    await seedDurableState(page, historyBaseline);
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
     await page.locator('nav button[data-view="history"]').click();
@@ -447,7 +415,7 @@ async function main() {
     // The already-committed recovery branch also awaits durable settlement.
     // Navigate to another dirty session while its lock-held test gate is open;
     // the late completion must settle storage without rewriting this view.
-    await writeState(page, historyBaseline);
+    await seedDurableState(page, historyBaseline);
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
     await page.locator('nav button[data-view="history"]').click();
@@ -457,7 +425,7 @@ async function main() {
     const alreadyCommitted = structuredClone((await readReplicas(page)).local);
     alreadyCommitted.log.find((row) => row.session === "history-edit-a" && row.set === 1).load = 183;
     alreadyCommitted._storageRevision = Number(alreadyCommitted._storageRevision || 0) + 1;
-    await writeState(page, alreadyCommitted);
+    await seedDurableState(page, alreadyCommitted);
     await page.evaluate(() => {
       window.__historySettlementGate = { release: null };
       window.__repforgeDurableStateTestHooks = {
@@ -481,7 +449,7 @@ async function main() {
     "an already-committed late completion cannot replace a newer dirty selection");
     await page.evaluate(() => { delete window.__repforgeDurableStateTestHooks; });
 
-    await writeState(page, historyBaseline);
+    await seedDurableState(page, historyBaseline);
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
     await page.locator('nav button[data-view="history"]').click();
@@ -587,7 +555,7 @@ async function main() {
     const changedElsewhere = structuredClone((await readReplicas(page)).local);
     changedElsewhere.log.find((row) => row.session === "history-edit-a" && row.set === 2).load = 81;
     changedElsewhere._storageRevision = Number(changedElsewhere._storageRevision || 0) + 1;
-    await writeState(page, changedElsewhere);
+    await seedDurableState(page, changedElsewhere);
     await page.locator('[data-edsave="history-edit-a"]').click();
     await page.waitForSelector('[data-history-operation="conflict"]', { timeout: 5000 });
     assert(await page.evaluate(() => document.activeElement?.matches?.('[data-history-operation="conflict"] h3') || false),
@@ -602,20 +570,7 @@ async function main() {
     const unresolvedLocal = structuredClone(afterConflict.local);
     const unresolvedIdb = structuredClone(afterConflict.idb);
     unresolvedIdb.log.find((row) => row.session === "history-other" && row.set === 1).load = 999;
-    await page.evaluate(async ({ key, value }) => {
-      const db = await new Promise((resolve, reject) => {
-        const request = indexedDB.open("repforge", 1);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(value, key);
-        tx.oncomplete = resolve;
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-    }, { key: KEY, value: unresolvedIdb });
+    await seedDurableState(page, unresolvedIdb, { replicas: "idb" });
     await page.evaluate(async () => window.__repforgeHistory.reloadLatest());
     const afterUnresolvedReload = await readReplicas(page);
     assert(await page.locator('[data-history-operation="conflict"]').count() === 1 &&
@@ -624,7 +579,7 @@ async function main() {
       "Unresolved replica disagreement leaves History in conflict without adopting a fallback head",
       JSON.stringify({ selection: await page.evaluate(() => window.__repforgeHistory.selection()), afterUnresolvedReload }));
 
-    await writeState(page, afterConflict.local);
+    await seedDurableState(page, afterConflict.local);
     await page.locator('[data-history-reload]').click();
     await page.waitForSelector('[data-history-edit="history-edit-a"]', { timeout: 5000 });
     await page.locator('[data-history-edit="history-edit-a"]').click();
@@ -632,7 +587,7 @@ async function main() {
     const exactRetry = structuredClone((await readReplicas(page)).local);
     exactRetry.log.find((row) => row.session === "history-edit-a" && row.set === 1).load = 140;
     exactRetry._storageRevision = Number(exactRetry._storageRevision || 0) + 1;
-    await writeState(page, exactRetry);
+    await seedDurableState(page, exactRetry);
     await page.locator('[data-edsave="history-edit-a"]').click();
     await page.waitForSelector('[data-history-edit="history-edit-a"]', { timeout: 5000 });
     const afterAlreadyCommitted = await readReplicas(page);
@@ -650,7 +605,7 @@ async function main() {
     const changedForDelete = structuredClone((await readReplicas(page)).local);
     changedForDelete.log.find((row) => row.session === "history-other" && row.set === 2).load = 61;
     changedForDelete._storageRevision = Number(changedForDelete._storageRevision || 0) + 1;
-    await writeState(page, changedForDelete);
+    await seedDurableState(page, changedForDelete);
     await page.locator('[data-history-delete-confirm="history-other"]').click();
     await page.waitForSelector('[data-history-operation="conflict"]', { timeout: 5000 });
     const afterStaleDelete = await readReplicas(page);
@@ -682,7 +637,7 @@ async function main() {
       notes: "", created: `${date}T12:00:00.000Z`, primary: "Chest", secondary: "Front delts", work: true,
     });
     const seedA02 = async (rows) => {
-      await writeState(page, { ...historyBaseline, log: rows });
+      await seedDurableState(page, { ...historyBaseline, log: rows });
       await page.reload({ waitUntil: "domcontentloaded" });
       await waitForApp(page);
       await page.locator('nav button[data-view="history"]').click();

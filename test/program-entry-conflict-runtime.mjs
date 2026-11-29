@@ -1,11 +1,12 @@
 #!/usr/bin/env node
+import { selectEntryRoute } from "./browser.mjs";
 /** Real two-page active-program replacement conflict proof. */
 import assert from "node:assert/strict";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 const DRAFT = "repforge_program_setup_draft_v1";
 const state = {
   settings: { unit: "kg", lang: "en", jumpPct: 2.5, minJump: 2.5, rirHigh: 2, hardRir: 4, restSec: 120 },
@@ -28,8 +29,7 @@ try {
   await pageA.reload({ waitUntil: "domcontentloaded" });
   await waitForAppBoot(pageA, { base: BASE });
   await pageA.evaluate(() => window.startOnboarding("settings"));
-  await pageA.click('[data-entry-hub="build"]');
-  await pageA.click("#onbNext");
+  await selectEntryRoute(pageA, "build");
   await pageA.fill("#entryProgramName", "Replacement draft");
   await pageA.click('[data-entry-pick="daysPerWeek"][data-entry-val="2"]');
   await pageA.click("#onbNext");

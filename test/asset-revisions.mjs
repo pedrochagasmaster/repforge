@@ -14,6 +14,7 @@
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
 import { ROOT, forkPoint, gitReader, shellAssets, staleRevisions } from "../tools/asset-revisions.mjs";
 
 let passed = 0, failed = 0;
@@ -46,7 +47,7 @@ assert(unversioned.every((file) => file in UNVERSIONED), "every other first-part
   unversioned.filter((file) => !(file in UNVERSIONED)));
 const missing = assets.filter((asset) => asset.revision != null && !sw.includes(`"./${asset.url}"`)).map((asset) => asset.url);
 assert(missing.length === 0, "each versioned URL is precached exactly as index.html loads it", missing);
-const cache = Number(/const CACHE = "repforge-v(\d+)"/.exec(sw)?.[1]);
+const { cacheRevision: cache } = parseCacheDeclaration(sw);
 const stale = assets.filter((asset) => asset.revision > cache).map((asset) => asset.url);
 assert(stale.length === 0, "no asset revision runs ahead of the cache revision", { cache, stale });
 
@@ -68,6 +69,7 @@ const strings = staleRevisions({ base: "main", read: files({ "index.html": page(
 assert(strings.length === 1 && /^i18n\.js/.test(strings[0]), "regenerated strings (i18n-*.json → i18n.js) that kept the revision fail", strings);
 const fresh = staleRevisions({ base: "main", read: files({ "index.html": page(10), "styles.css": "b" }, { "index.html": "<p></p>", "styles.css": "a" }) });
 assert(fresh.length === 0, "an asset that was unversioned on main needs no comparison", fresh);
+
 
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

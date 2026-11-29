@@ -96,9 +96,6 @@ function showExerciseCatalogUnavailable(){
   return true}
 const InstallPolicy=window.RepForgeInstallPolicy;
 const GuideRegistry=window.RepForgeGuideRegistry;
-const DRAFT_PENDING_PREFIX=`${DRAFT}:pending:`,DRAFT_CLOSE_PREFIX=`${DRAFT}:closing:`;
-const DRAFT_V2_CHECKPOINT=`${DRAFT}:v2-checkpoint`;
-const DRAFT_WRITE_TRANSACTION="draft-write";
 const INSTALL_IMPORT_KEY="repforge_install_import_v1";
 const INSTALL_INBOUND_KEY="repforge_transfer_inbound_v1";
 const INSTALL_OUTBOUND_KEY="repforge_transfer_outbound_v1";
@@ -565,10 +562,6 @@ function isValidStateShape(s){
 function readRevision(s){const n=s?.[STORAGE_REV];return Number.isInteger(n)&&n>=0?n:0}
 function stripStorageMeta(s){return DurableState.stripStorageMeta(s)}
 function exportableState(s){return DurableState.exportableState(s)}
-// Mirror arbitration must retain setup-activation receipts. They are omitted
-// from exports, but dropping one while choosing between equal-revision local
-// and IndexedDB copies can re-enable a second activation after a partial write.
-function mirrorComparisonSnapshot(s){return DurableState.mirrorComparisonSnapshot(s)}
 function canonicalize(value){
   if(Array.isArray(value))return value.map(canonicalize);
   if(value&&typeof value==="object"){
@@ -577,7 +570,6 @@ function canonicalize(value){
     return out}
   return value}
 function canonicalPayload(s){return DurableState.canonicalPayload(s)}
-function snapshotsEqual(a,b){return DurableState.snapshotsEqual(a,b)}
 function snapshotSummary(s){
   const log=Array.isArray(s?.log)?s.log:[];
   const sessions=new Set(log.map(r=>r&&r.session).filter(Boolean)).size;
@@ -589,11 +581,9 @@ async function readIdbStatus(){return DurableState.readIdbStatus()}
 function chooseSnapshot(local,idb){return DurableState.chooseSnapshot(local,idb)}
 const DurableState = (typeof window !== "undefined" && window.RepForgeDurableState) || (typeof RepForgeDurableState !== "undefined" ? RepForgeDurableState : null);
 const storageIO=DurableState.storageIO;
-const PENDING_EFFECT_MAX_RAW=1000000;
-const DRAFT_PRECONDITION_MATCH_ONLY="match-only";
 const DRAFT_PRECONDITION_ABORT_CHANGED="abort-changed";
 const DRAFT_PRECONDITION_ABORT_SAME_DAY="abort-same-day";
-const DRAFT_EFFECT_VALID="valid",DRAFT_EFFECT_INVALID="invalid",DRAFT_EFFECT_NONE="none";
+const DRAFT_EFFECT_VALID="valid",DRAFT_EFFECT_INVALID="invalid";
 let mutationBase=null;
 let storageDegradedToast=false;
 DurableState.addStorageHealthListener((h) => { noteWriteHealth(h); });
@@ -729,28 +719,12 @@ function applyAcceptedSnapshot(base,snapshot){
       record.proposalHash===activeRecoveryRecord.proposalHash&&record.diff?.recoveryWeek?.blockId===liveBlock);
   if(sameCarrierRecord){activeRecoveryRecordBlockId=liveBlock}
   else{activeRecoveryRecord=null;activeRecoveryRecordBlockId=null}
-  mutationBase=cloneSnapshot(snapshot);
-  dropMemo.clear();baselineMemo.clear()}
-function unversionedSnapshot(snapshot){
-  const out=cloneSnapshot(snapshot);
-  if(out&&typeof out==="object")delete out[STORAGE_REV];
-  return out}
+  mutationBase=cloneSnapshot(snapshot)}
 function draftEffectOutcome(effect){return DurableState.draftEffectOutcome(effect)}
-function normalizeDraftEffectOutcome(value){return DurableState.normalizeDraftEffectOutcome(value)}
-function pendingJournalEffect(effect){return DurableState.pendingJournalEffect(effect)}
-function draftEffectRequiresCoordination(effect){return DurableState.draftEffectRequiresCoordination(effect)}
 function pendingDraftTransaction(snapshot){return DurableState.pendingDraftTransaction(snapshot)}
 function pendingJournalEffectState(effect){return DurableState.pendingJournalEffectState(effect)}
-function applyPendingJournalEffect(effect){return DurableState.applyPendingJournalEffect(effect)}
-function pendingDraftPostEffectAccepted(effect){return DurableState.pendingDraftPostEffectAccepted(effect)}
-function pendingDraftRelatedState(effect,transactionId,contextFingerprint=null){return DurableState.pendingDraftRelatedState(effect,transactionId,contextFingerprint)}
-function pendingDraftSettlementAccepted(effect,transactionId,contextFingerprint=null){return DurableState.pendingDraftSettlementAccepted(effect,transactionId,contextFingerprint)}
-function pendingDraftEffectAccepted(effect,checked,transactionId,contextFingerprint=null){return DurableState.pendingDraftEffectAccepted(effect,checked,transactionId,contextFingerprint)}
 function readDraftRaw(){
   return DraftStore.readRaw()}
-function consumedDraftClearEffect(expectedRaw){
-  return draftEffectOutcome({required:true,kind:"clear-draft",expectedRaw,
-    precondition:DRAFT_PRECONDITION_MATCH_ONLY})}
 function destructiveDraftClearEffect(expectedRaw){
   return draftEffectOutcome({required:true,kind:"clear-draft",expectedRaw,
     precondition:DRAFT_PRECONDITION_ABORT_CHANGED})}
@@ -945,7 +919,6 @@ const monoNums=text=>String(text).split(/(\d+(?:[.,]\d+)?(?:[–-]\d+(?:[.,]\d+)
 const tOne=(key,n,vars)=>t(n===1?`${key}_one`:key,{n,...vars});
 const tp=(n,w)=>I18N?I18N.tp(n,w):(+n===1?w:w+"s");
 const captureEvent=(event,properties)=>{try{return window.RepForgeTelemetry?.capture(event,properties)===true}catch{return false}};
-const coarseCountBucket=value=>{const n=Number(value);return!Number.isSafeInteger(n)||n<0?"0":n===0?"0":n===1?"1":n<=5?"2-5":"6+"};
 function installTransferGuardTelemetry(){
   const telemetry=window.RepForgeTelemetry;
   if(!telemetry?.setEnabled||telemetry.__repforgeInstallTransferGuarded)return;
@@ -1328,11 +1301,6 @@ function watchRouteSurfaces(){
   scheduleEdgeSwipeSync()}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",watchRouteSurfaces,{once:true});
 else watchRouteSurfaces();
-/** A push around a route change given as a function. */
-function pushRoute(direction,pages,change){
-  const settle=routePushBegin(direction,pages);
-  change();
-  settle?.()}
 function routeViewEl(id){return $(`#${id}`)}
 const SHEET_FADE_MS=180;
 function modalState(){return activeModal?activeModal.state:"closed"}
@@ -1525,20 +1493,11 @@ const muscleLabel=name=>{const k="muscle."+name,s=t(k);return s===k?name:s};
 const muscleListLabel=s=>muscles(s).map(muscleLabel).join(", ");
 // Capacity: what a set demonstrated the lifter COULD have done (ADR 0003).
 // RIR credit is capped at hardRir — trustworthy near failure, fantasy far from it.
-// TUNABLE: every constant the capacity engine reads lives here. Never inline them.
-const CAPACITY={jumpMargin:1,bigJumpMargin:3,pushGap:2,dropClamp:.05,
-  baselineSessions:3,temperFloor:.3,temperDamp:.5,temperClamp:.05,temperMinSets:3};
-const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 /** Trusted reps in reserve: negatives floor at 0, blanks keep the conservative 1. */
 const capRir=rir=>{const r=rir===""||rir==null?NaN:+rir;
   return Math.min(Number.isFinite(r)?Math.max(r,0):1,+state.settings.hardRir||4)};
 const capReps=(reps,rir)=>+reps+capRir(rir);
 const capE1rm=(load,reps,rir)=>e1rm(load,capReps(reps,rir));
-/** Inverse Epley: reps this capacity-e1RM predicts as performable at a load.
- *  Snapped to 6 decimals so the e1rm round-trip lands exactly on whole reps —
- *  every trigger below compares against integer rep thresholds, and raw float
- *  noise (11 arriving as 10.999999999999995) would silently miss them. */
-const repsAtLoad=(cap,load)=>cap>0&&load>0?Math.round(30*(cap/load-1)*1e6)/1e6:0;
 const shortDate=d=>{const p=String(d||"").split("-");if(p.length!==3)return String(d||"");
   const day=+p[2],mon=t("month_short."+(+p[1]-1));
   return isPt()?`${day} ${mon}`:`${mon} ${day}`};
@@ -1622,10 +1581,7 @@ const tokenInStage=(e,stage)=>{
 const isWordMode=()=>effortStage()==="a";
 const stageEffortForRir=effortForRir;
 const effortLabel=e=>REPS_LEFT.includes(e)?(e==="5"?"5+":e):EFFORT_LEFT.includes(e)?(e==="r3p"?"3+":e.slice(1)):t("effort."+e);
-/** The same word inside a sentence ("… at hard effort", "… esforço difícil"). */
-const effortWord=e=>effortLabel(e).toLocaleLowerCase(locTag());
 const effortHint=e=>t("effort.hint."+e);
-const EFFORT_TERM={easy:"Easy effort",hard:"Hard effort",max:"Max effort"};
 /** The effort a working set is aimed at, read off the program's RIR ceiling. */
 const targetEffort=()=>effortForRir(state?.settings?.rirHigh);
 /** How a set reads once it is logged: the word in effort mode, else "@RIR". */
@@ -1828,7 +1784,6 @@ const parseLoadDisplay=raw=>{const p=parseLoadInput(raw);
   return{field:"load",key:p.kind==="empty"?"toast.enter_weight_before_save_set":"toast.invalid_weight"}};
 const parseRepsValue=raw=>{const n=parseDec(raw);if(!Number.isFinite(n)||n<=0||!Number.isInteger(n))return{field:"reps",key:"validation.reps"};return{value:n}};
 const parseRirValue=raw=>{const n=parseDec(raw);if(!Number.isFinite(n)||n<0)return{field:"rir",key:"validation.rir"};return{value:n}};
-const parseEffortValue=raw=>{const v=String(raw||"");if(!Object.prototype.hasOwnProperty.call(EFFORT_RIR,v))return{field:"effort",key:"validation.effort"};return{value:v}};
 const parseOptionalBodyweightDisplay=raw=>{if(raw==null||String(raw).trim()==="")return{value:0};const n=parseDec(raw);if(!Number.isFinite(n)||n<=0)return{field:"bodyweight",key:"validation.bodyweight"};return{value:n}};
 const parseCalendarDate=raw=>{const s=String(raw??"").trim();if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return{field:"date",key:"validation.date"};const y=+s.slice(0,4),m=+s.slice(5,7),d=+s.slice(8,10);const dt=new Date(y,m-1,d);if(dt.getFullYear()!==y||dt.getMonth()!==m-1||dt.getDate()!==d)return{field:"date",key:"validation.date"};return{value:s}};
 const toDisplayUnit=(kg,unit)=>unit==="lb"?(+kg||0)*LB:(+kg||0);
@@ -1842,7 +1797,6 @@ const unitLabel=()=>isLb()?"lb":"kg";
    1000 kg is inclusive. The lb display of that bound is 1000*LB; converting
    it back can land 1 ulp over, so only that exact display value snaps to 1000. */
 const parseLoadInput=(raw,unit=state.settings.unit)=>ExerciseMetrics.parseLoadInput(raw,unit);
-const loadInputToast=p=>t(p.kind==="empty"?"toast.enter_weight_before_save_set":"toast.invalid_weight");
 const fmtLoad=kg=>fmt(toDisplay(kg));
 const fmtLoadPlain=kg=>fmtPlain(toDisplay(kg));
 const term=key=>`<button type="button" class="term" data-term="${esc(key)}">${esc(tOr(`glossary.term.${key}`,key))}</button>`;
@@ -2461,10 +2415,6 @@ class Program{
     for(const x of muscles(e.secondary))addVol(m,x,0,e.sets*.5)}return m}
 }
 
-/* Family-slot vocabulary belonged to the retired family generator. Canonical
-   ProgramDefinitions carry their own ordered slots; keep this empty value only
-   for old display-only paths that still ask for a day type during migration. */
-const DAY_TYPES=Object.freeze({});
 /* The exercise library. exercises.js is generated (see tools/README.md) and
    loads before this file; the fallback keeps app.js parseable and the app
    usable if that script is ever missing, rather than throwing at boot. */
@@ -2559,48 +2509,6 @@ function exerciseDisplayName(item){
 function liftDisplayName(name,key){
   const k=String(key??"");
   return k.startsWith("library:")?localizedMovementName(name,k.slice(8)):String(name??"")}
-function resolveSplit(daysPerWeek,splitType){
-  const n=Math.max(1,Math.min(7,Math.round(+daysPerWeek)||3)),st=splitType||"full_body";
-  if(st==="full_body"||st==="machine_only")return Array.from({length:n},()=>"full_body");
-  if(st==="upper_lower")return Array.from({length:n},(_,i)=>i%2?"lower":"upper");
-  if(st==="ppl"){const c=["push","pull","legs"];return Array.from({length:n},(_,i)=>c[i%3]);}
-  if(st==="bro"){const c=n<=3?["push","pull","legs"]:n===4?["push","pull","legs","upper"]:["push","pull","legs","push","pull","legs"];
-    return Array.from({length:n},(_,i)=>c[i%c.length]);}
-  return Array.from({length:n},()=>"full_body")}
-function exerciseSlotsForDay(dayType,answers){return[...(DAY_TYPES[dayType]||DAY_TYPES.full_body)]}
-function catalogForSlot(slot,equipment,experience){
-  const eq=new Set((equipment||[]).map(s=>String(s).toLowerCase()));
-  let pool=EXERCISE_LIBRARY.filter(e=>e.patterns.includes(slot));
-  if(eq.size)pool=pool.filter(e=>e.equipment.some(x=>eq.has(String(x).toLowerCase())));
-  if(experience==="beginner"){const bf=pool.filter(e=>e.beginnerFriendly);if(bf.length)pool=bf}
-  // Rank first, id second: the staple for a slot leads, and the rest stay in a
-  // stable order so the same answers keep generating the same program.
-  return pool.sort((a,b)=>(a.rank??50)-(b.rank??50)||a.id.localeCompare(b.id))}
-function rotateCatalog(pool,occurrence){
-  if(!pool.length)return pool;
-  const n=pool.length,i=((occurrence%n)+n)%n;
-  return i?pool.slice(i).concat(pool.slice(0,i)):pool}
-function chooseExercise(slot,equipment,experience,usedIds,occurrence){
-  // Rotate the equipment-filtered pool across repeated day types; never reuse a within-day id.
-  const pool=rotateCatalog(catalogForSlot(slot,equipment,experience),occurrence||0).filter(e=>!usedIds.has(e.id));
-  return pool[0]||null}
-/* Whether a day type is worth generating on this equipment. One fillable slot
-   used to be enough, which was fine when the catalogue was small: a slot with
-   no candidates meant the equipment genuinely could not train that pattern. A
-   267-movement library finds a candidate for almost anything — cables alone
-   satisfy a lower day through pull-throughs and calf raises — so "any slot" now
-   waves through days nobody would want to train. Require enough of the day to
-   fill instead, and the wizard keeps steering people to equipment that can
-   actually carry the split. */
-function dayTypeHasPrimary(dayType,equipment,experience){
-  const slots=exerciseSlotsForDay(dayType);
-  if(!slots.length)return false;
-  const fillable=slots.filter(slot=>catalogForSlot(slot,equipment,experience).length>0).length;
-  return fillable*2>=slots.length}
-function equipmentSupportsSplit(daysPerWeek,splitType,equipment,experience){
-  return resolveSplit(daysPerWeek,splitType).every(dt=>dayTypeHasPrimary(dt,equipment,experience))}
-function muscleHit(ex,muscle){const m=muscle.toLowerCase();
-  return muscles(ex.primary).concat(muscles(ex.secondary)).some(x=>x.toLowerCase()===m||x.toLowerCase().includes(m))}
 let state,prog,day,installPrompt=null;
 let activeRecoveryRecord=null,activeRecoveryRecordBlockId=null;
 // The rest clock is one state value: rest-timer.js decides every transition (idle, running, paused, with overtime and the
@@ -4079,7 +3987,6 @@ async function mergeImportedLog(incoming,io=storageIO){
   const result=await commitProposedState(proposal,io);
   result.added=added;
   return result}
-function applyState(s){return replaceImportedState(s)}
 async function persistProgramMeta(partial={}){
   const proposal=cloneSnapshot(state);
   if(!proposal.programMeta)proposal.programMeta=defaultProgramMeta(proposal.log);
@@ -4208,7 +4115,7 @@ function weeklySnapshot(date=today()){const{start,end}=weekRange(date),weekStart
     const current=currentExerciseForLiftKey(k),ex=current||exerciseIdentityFromRow(rows[0]),cmp=compareExerciseSession(ex,rows);
     if(cmp.status==="improved")improvedLifts++;else if(cmp.status==="flat")flatLifts++;else if(cmp.status==="regressed")regressedLifts++;
     if(current&&fatigueSignal(recommendation(current)))fatigueFlags++}
-  let readyToAdd=0;for(const ex of prog.exercises){const st=recommendation(ex).status;if(st==="add"||st==="add2")readyToAdd++}
+  let readyToAdd=0;for(const ex of prog.exercises){const st=recommendation(ex).status;if(st==="add")readyToAdd++}
   let status;if(completedSessions===0)status=t("status.needs_more_data");
   else if(adherence>=.85&&improvedLifts>=flatLifts)status=t("status.on_track");
   else if(adherence>=.65&&prs.length>0)status=t("status.productive_week");
@@ -4220,8 +4127,7 @@ window.__repforgeWeeklySnapshot=weeklySnapshot;
 function mesocycleLifecycle(programMeta){
   const meta=programMeta||{},total=+meta.mesocycleLengthWeeks||6,s=meta.started;
   let elapsedWeek=null;
-  if(s){const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-    const days=Model?Model.calendarDayDistance(s,today()):Math.round((Date.UTC(...today().split("-").map((n,i)=>i===1?n-1:+n))-Date.UTC(...String(s).split("-").map((n,i)=>i===1?n-1:+n)))/86400000);
+  if(s){const days=RepForgeProgressModel.calendarDayDistance(s,today());
     elapsedWeek=days<0?1:Math.floor(days/7)+1}
   const current=elapsedWeek==null?null:Math.min(elapsedWeek,total);
   const overrunWeeks=elapsedWeek==null?0:Math.max(0,elapsedWeek-total);
@@ -4238,7 +4144,6 @@ function blockCompletionBucket(life){
 function captureBlockReviewViewed(){
   if(!state.programMeta?.started)return;
   captureEvent("block_review_viewed",{completion:blockCompletionBucket(mesocycleLifecycle(state.programMeta))})}
-function programWeek(){return mesocycleLifecycle(state.programMeta).elapsedWeek}
 function mesocycleWeek(){return mesocycleLifecycle(state.programMeta)}
 function isProgramDeloadWeek(mc=mesocycleWeek()){
   const deloadCycles=state.programMeta?.programDefinition?.deloadCycles;
@@ -4308,14 +4213,7 @@ function rowMusclesPure(row,program){
   if(row.primary!=null||row.secondary!=null)return{primary:row.primary||"",secondary:row.secondary||""};
   const ex=(program||[]).find(e=>e.name===row.name);
   return ex?{primary:ex.primary,secondary:ex.secondary}:{primary:"",secondary:""}}
-function compareLogChronology(a,b){
-  const model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-  if(typeof model?.compareChronology==="function")return model.compareChronology(a,b);
-  const dateOrder=String(a?.date??"").slice(0,10).localeCompare(String(b?.date??"").slice(0,10));
-  if(dateOrder)return dateOrder;
-  const aCreated=a?.created==null?"":String(a.created).trim(),bCreated=b?.created==null?"":String(b.created).trim();
-  if(aCreated&&bCreated){const createdOrder=aCreated.localeCompare(bCreated);if(createdOrder)return createdOrder}
-  return String(a?.sessionKey??a?.session??a?.id??"").localeCompare(String(b?.sessionKey??b?.session??b?.id??""))}
+function compareLogChronology(a,b){return RepForgeProgressModel.compareChronology(a,b)}
 function mergeLogChronology(target,row){
   if(!target.date&&row?.date)target.date=row.date;
   if(!target.created&&row?.created)target.created=row.created;
@@ -4660,8 +4558,7 @@ async function evaluateWeeklyAdaptations(){
 
 function renderReview(){const el=$("#reviewPanel");if(!el)return;
   if(!state.programMeta?.started){el.innerHTML=`<p class="lede">${esc(t("review.no_start"))}</p>`;return}
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-  if(!Model){legacyReviewPanel(el);return}
+  const Model=RepForgeProgressModel;
   const meta=state.programMeta||{},records=reviewObservedOutcomes();
   const checkpoint=Model.buildReviewCheckpoint(prog.toJSON(),
     {started:meta.started,mesocycleLengthWeeks:meta.mesocycleLengthWeeks||6,
@@ -4730,15 +4627,6 @@ function bindReviewActions(){
     else if(kind==="recovery-week")startRecoveryWeek?.();
     else if(kind==="guided-edit")startGuidedEdit?.()})}
 // @ci-domain progress,history,entry,program
-function legacyReviewPanel(el){
-  const snap=blockSnapshot(state.programMeta,state.log),pct=Math.round((snap.volumeCompliance||0)*100),summary=buildPlainSummary(snap);
-  const weekLine=snap.isComplete?t("meso.complete"):snap.isFinalWeek?t("meso.week_ready",{n:snap.weekCurrent,total:snap.weekTotal}):t("review.week_of",{n:snap.weekCurrent??"—",total:snap.weekTotal});
-  el.innerHTML=`<div class="blockprogress" data-progress-dimension="block" data-progress-scope="block-review-evidence"><h4 class="blockprogress__title">${esc(t("review.progress_title"))}</h4>`+
-    `<p><b>${esc(weekLine)}</b></p>`+
-    `<p><b>${esc(t("review.sessions"))}</b> ${esc(t("review.sessions_completed",{done:snap.completedSessions,planned:snap.plannedSessions}))}</p>`+
-    `<p><b>${esc(t("review.lifts"))}</b> ${esc(t("review.lifts_summary",{improved:snap.improvedLifts,flat:snap.flatLifts,stalled:snap.stalledLifts}))}</p>`+
-    `<p><b>${esc(t("review.volume"))}</b> ${esc(t("review.volume_planned",{pct}))}</p></div>`+
-    `<p class="review__summary">${esc(summary)}</p>`}
 // --- Schedule repair flow (Plan 056/P6): one diagnosed question, then either
 // the exact Plan 052 sibling proposal (rendered from its own diff and
 // confirmed by hash) or the exact-program guided fallback, which stages a
@@ -4758,10 +4646,6 @@ async function closeReviewFlow(){
     const cleared=await clearSetupDraft();
     if(!cleared?.ok){reviewFlow={stage:"error",code:cleared?.conflict?"save_conflict":"save_failed"};renderReview();return}}
   reviewFlow=null;renderReview()}
-function reviewMovementLabel(mid){
-  const raw=String(mid||"").replace(/^(library|custom):/,"");
-  const entry=raw?libraryEntry(raw):null;
-  return libraryName(entry)||raw}
 function renderReviewFlow(el){
   const flow=reviewFlow||{};
   if(flow.stage==="preview")return renderSiblingPreview(el,flow);
@@ -5146,7 +5030,7 @@ function renderBlockPrompt(){const mc=mesocycleWeek();
       const dismiss=el.querySelector(".blockprompt__dismiss");if(dismiss)dismiss.onclick=async e=>{e.stopPropagation();await dismissBlockPrompt()}}}}
 function programProgressionHealth(){const withHistory=prog.exercises.filter(ex=>sessionsFor(ex).length>0);
   if(!withHistory.length)return null;
-  const hot=withHistory.filter(ex=>{const st=recommendation(ex).status;return st==="add"||st==="add2"}).length;
+  const hot=withHistory.filter(ex=>{const st=recommendation(ex).status;return st==="add"}).length;
   return{hot,total:withHistory.length,ratio:hot/withHistory.length}}
 function programVolumeCompliance(){const planned=prog.volume();let plannedTotal=0;
   for(const [,v] of planned)plannedTotal+=v.d+v.p;if(!plannedTotal)return null;
@@ -5279,7 +5163,6 @@ function rebaseSharedSetupSnapshot(snapshot,head,seed){
   return snapshot}
 function save(){return persist()}
 function persist(opts={}){
-  dropMemo.clear();baselineMemo.clear();
   const base=cloneSnapshot(mutationBase||state);
   const structured=withExplicitProgramStructure(state.program,state.programMeta||defaultProgramMeta(state.log));
   state.program=structured.program;state.programMeta=structured.meta;
@@ -6156,10 +6039,6 @@ async function importInstallTransferUnlocked(envelope,{claimId=null,claimIdDiges
 async function importInstallTransfer(envelope,options={}){
   return withInstallTransferLock(()=>importInstallTransferUnlocked(envelope,options));
 }
-async function resumeInstallTransferImport(){
-  const marker=await installTransferReadMarker();
-  if(!marker)return{ok:true,absent:true};
-  return withInstallTransferLock(()=>installTransferResumeMarker(marker))}
 async function runInstallTransferPreBootRequest(){
   const request=window.__repforgeInstallTransferPreBootRequest;
   if(request===undefined)return{ok:true,absent:true};
@@ -6439,25 +6318,6 @@ function sessionsFor(ex){const match=matchLift(ex),m=new Map();
     avgRir:avg(o.rirs),bestE1rm:Math.max(...o.loads.map((load,index)=>e1rm(load,o.reps[index]))),
     caps:o.caps,bestCap:Math.max(...o.caps),medCap:median(o.caps),medCappedRir:median(o.cappedRirs)}))
     .sort(compareLogChronology)}
-// The lifter's own recent habitual RIR for this lift — a measurement, not a target.
-function typicalRir(ex,sess){sess=sess||sessionsFor(ex);
-  const recent=sess.slice(-CAPACITY.baselineSessions);
-  return recent.length?median(recent.map(s=>s.medCappedRir)):1}
-// Memo key for the capacity helpers that walk the whole log: identity plus a cheap
-// stamp of the log's shape. persist() clears both memos whenever the log can change.
-const capMemoKey=ex=>`${exerciseLiftKey(ex)}|${state.log.length}|${state.log.at(-1)?.created||""}`;
-// Recent typical capacity for off-day detection. null until 2 sessions exist.
-// Memoized: session freshness asks for every other lift on the day, on every
-// keystroke in a committed row — Log-tab speed comes first.
-const baselineMemo=new Map();
-function capacityBaseline(ex,sess){
-  // Only the no-argument form is memoizable; a caller-supplied sess is its own input.
-  if(sess)return sess.length<2?null:median(sess.slice(-CAPACITY.baselineSessions).map(s=>s.bestCap));
-  const memoKey=capMemoKey(ex);
-  if(baselineMemo.has(memoKey))return baselineMemo.get(memoKey);
-  const rows=sessionsFor(ex);
-  const value=rows.length<2?null:median(rows.slice(-CAPACITY.baselineSessions).map(s=>s.bestCap));
-  baselineMemo.set(memoKey,value);return value}
 const DELTA_THRESHOLDS={e1rmPct:.01,volumePct:.025,rir:.75};
 function workingRows(rows){return(rows||[]).filter(r=>isWork(r)&&+r.load>0&&+r.reps>0)}
 /** The working sets a saved session performed, read through the History and
@@ -6547,17 +6407,8 @@ function savedPartialWin(previous,current,{sameSession=false}={}){
     executionMode:loadingContext.executionMode??after.executionMode}}};
   return window.RepForgeProgression?.partialRepComparison?.(prescription,
     [{completed:true,sets:[before]}],after,after.setIndex,context)?.status==="win"}
-// Recover = grinding near failure AND performance did not improve vs prior session (same/lower load).
-function recoverSignal(ex,sess,rirCeiling=0.5){sess=sess||sessionsFor(ex);if(sess.length<2)return false;
-  const last=sess.at(-1),prior=sess.at(-2);
-  if(last.avgRir==null||!(+last.avgRir<=rirCeiling))return false;
-  if(last.maxReps==null||last.medReps==null||prior.maxReps==null||prior.medReps==null)return false;
-  if(+last.med-+prior.med>=0.01)return false;
-  return +last.maxReps<=+prior.maxReps&&+last.medReps<=+prior.medReps}
-function round(v){const raw=+state.settings.minJump;const inc=Number.isFinite(raw)&&raw>0?raw:2.5;return Math.round(v/inc)*inc}
 const LOAD_EPS=1e-6;
 const sameLoad=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)<=LOAD_EPS;
-function jump(load,mult){return Math.max(load*(+state.settings.jumpPct||0)*mult/100,+state.settings.minJump||2.5)}
 function lastBodyweight(){const rows=state.log.filter(r=>+r.bodyweight>0);
   // Until a session logs one, the weight given in setup stands in (Plan 072).
   const profileWeight=interpretedProfile(state.profile).weightKg;
@@ -6803,10 +6654,9 @@ window.__repforgeStatsNav={setStatsSeg,setEvidenceView,openStatsPage,closeStatsP
 window.__repforgeProgressEvidence={
   profile:()=>savedProfile(),
   strength:liftId=>{
-    const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;if(!Model)return null;
     return strengthProjection(strengthScope).series.get(liftId)||null},
   volume:scope=>{
-    const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;if(!Model)return null;
+    const Model=RepForgeProgressModel;
     return Model.buildVolumeEvidence(scope==="block-to-date"?"block-to-date":"this-week",prog.toJSON(),
       progressEvidenceMeta(),readLogRows(),today())},
   records:scope=>strengthEvidenceRecords(scope||strengthScope),
@@ -6830,17 +6680,6 @@ window.__repforgeProgressReview={
    Unsupported imported markers are represented as typed manual results rather
    than silently falling back, so a proposed strategy cannot become live by
    accident. */
-/** Raw rows for this lift, grouped and ordered exactly the way sessionsFor
- *  groups and orders them, so the engine's own summaries land on the same
- *  numbers the app used to compute inline. */
-function progressionHistory(ex){
-  const match=matchLift(ex),m=new Map();
-  for(const x of state.log){if(!match(x)||!(+x.load>0)||!isWork(x))continue;
-    if(!m.has(x.session))m.set(x.session,{sessionId:x.session,date:x.date,created:x.created,sets:[]});
-    mergeLogChronology(m.get(x.session),x).sets.push({load:+x.load,reps:+x.reps,rir:x.rir==null?null:+x.rir})}
-  return[...m.values()]
-    .sort(compareLogChronology)
-    .map(s=>({sessionId:s.sessionId,date:s.date,sets:s.sets}))}
 
 /* Legacy progression markers are compatibility data, not a formula switch.
  * This is the complete alias table: the old double-progression marker is the
@@ -7116,123 +6955,6 @@ function recommendation(ex,{savedHistoryOnly=false}={}){
   Object.defineProperty(rec,"performanceTrend",{get:()=>trend===undefined?(trend=engine.performanceTrend?.(first,history,loadingContext)||null):trend});
   return rec;
 }
-// Re-entry after a load change: the reps this capacity predicts at the NEW load,
-// minus the lifter's own habitual RIR, clamped into the range. Replaces the blind
-// reset to ex.min — which survives only as the clamp on big percentage jumps.
-const reentryReps=(ex,cap,load,typRir)=>clamp(Math.round(repsAtLoad(cap,load)-(+typRir||0)),ex.min,ex.max);
-// Base reps target from the previous-session recommendation (no in-session data yet).
-// rec.reenterReps is the policy: load-change and snapped-hold recs re-enter on
-// capacity; exact-load holds chase one more rep. Hold · recover keeps the prior target.
-function baseSetReps(ex,rec,old){
-  if(rec.reenterReps)
-    return rec.cap>0&&rec.load>0?reentryReps(ex,rec.cap,rec.load,rec.typRir):ex.min;
-  const prev=old&&+old.reps>0?+old.reps:null;
-  if(prev==null)return ex.min;
-  if(!rec.pushReps)return clamp(prev,ex.min,ex.max);
-  return clamp(prev+1,ex.min,ex.max)}
-// Historical median consecutive-set capacity drop for this lift. Memoized: it walks
-// the whole log and setSuggestion runs per set per render — Log-tab speed comes first.
-const dropMemo=new Map();
-function historicalSetDrop(ex){
-  const memoKey=capMemoKey(ex);
-  if(dropMemo.has(memoKey))return dropMemo.get(memoKey);
-  const match=matchLift(ex),m=new Map();
-  for(const x of state.log){if(!match(x)||!(+x.load>0)||!(+x.reps>0)||!isWork(x))continue;
-    if(!m.has(x.session))m.set(x.session,{created:x.created,date:x.date,rows:[]});
-    mergeLogChronology(m.get(x.session),x).rows.push(x)}
-  const recent=[...m.values()]
-    .sort(compareLogChronology)
-    .slice(-CAPACITY.baselineSessions);
-  const drops=[];
-  for(const s of recent){const rows=[...s.rows].sort((a,b)=>(+a.set||0)-(+b.set||0));
-    for(let i=0;i+1<rows.length;i++){
-      const a=capE1rm(+rows[i].load,+rows[i].reps,rows[i].rir),b=capE1rm(+rows[i+1].load,+rows[i+1].reps,rows[i+1].rir);
-      if(a>0)drops.push(Math.max(0,(a-b)/a))}}
-  const value=drops.length?median(drops):0;
-  dropMemo.set(memoKey,value);return value}
-// Expected capacity lost per set: observed today first (needs 2+ sets), else this
-// lift's recent history, else zero. Clamped so one blow-up set can't run away with it.
-function expectedSetDrop(ex,caps){
-  const drops=[];
-  for(let i=0;i+1<(caps||[]).length;i++)if(caps[i]>0)drops.push(Math.max(0,(caps[i]-caps[i+1])/caps[i]));
-  return clamp(drops.length?avg(drops):historicalSetDrop(ex),0,CAPACITY.dropClamp)}
-/** Exact-token muscle overlap between two exercise templates — deliberately NOT the
- *  fuzzy includes() the muscle filter uses, so "arms" never matches "forearms".
- *  Primary↔primary full, primary↔secondary half, secondary↔secondary quarter. */
-function muscleOverlap(a,b){
-  const norm=s=>muscles(s).map(x=>x.toLowerCase());
-  const ap=norm(a?.primary),as=norm(a?.secondary),bp=norm(b?.primary),bs=norm(b?.secondary);
-  const hits=(x,y)=>x.some(m=>y.includes(m));
-  if(hits(ap,bp))return 1;
-  if(hits(ap,bs)||hits(as,bp))return .5;
-  if(hits(as,bs))return .25;
-  return 0}
-/** Session freshness: how the lifts already finished today are running against their own
- *  capacity baselines, weighted by muscle overlap over a systemic floor. Temper-only —
- *  it can ease a not-yet-started lift's first set, never boost it (decision 7). */
-function sessionFreshness(ex,draft){
-  const done=new Set(draft.__done||[]),warm=new Set(draft.__warm||[]);
-  let wSum=0,wDev=0,setCount=0,contributors=0;
-  for(const o of state.program){
-    if(!o||o.id===ex.id||o.day!==ex.day)continue;
-    const caps=[];
-    for(let k=1;k<=(+o.sets||0);k++){const key=`${o.id}_${k}`;
-      if(!done.has(key)||warm.has(key))continue;
-      const ld=fromDisplay(parseDec(draft[`${key}_load`])||0),rp=parseDec(draft[`${key}_reps`])||0;
-      if(!(ld>0&&rp>0))continue;
-      const rir=flatSetRir(draft,key)??1;
-      caps.push(capE1rm(ld,rp,rir))}
-    if(!caps.length)continue;
-    setCount+=caps.length;
-    // No baseline (fewer than 2 sessions) means no way to read today as high or low.
-    const base=capacityBaseline(o);
-    if(!(base>0))continue;
-    const dev=clamp((Math.max(...caps)-base)/base,-.5,.5);
-    const w=CAPACITY.temperFloor+(1-CAPACITY.temperFloor)*muscleOverlap(ex,o);
-    wSum+=w;wDev+=w*dev;contributors++}
-  // Evidence gate: too little logged today, or nothing with a baseline, stays silent.
-  if(setCount<CAPACITY.temperMinSets||!contributors||!(wSum>0))return 1;
-  return clamp(1+CAPACITY.temperDamp*Math.min(wDev/wSum,0),1-CAPACITY.temperClamp,1)}
-/** No sets of this lift logged yet today: previous-session recommendation, eased by
- *  session freshness. Freshness moves reps; it only touches load when the tempered
- *  target would otherwise fall out of the bottom of the range. */
-function baseSuggestion(ex,rec,draft,old){
-  if(rec.status==="manual")return{load:null,reps:null,src:"manual"};
-  if(Array.isArray(rec.targetSets))return engineSetSuggestion(ex,1,rec,draft);
-  const reps=rec.load!=null?baseSetReps(ex,rec,old):(old&&+old.reps>0?+old.reps:ex.min);
-  if(rec.load==null||!(rec.cap>0))return{load:rec.load,reps,src:"base"};
-  const factor=sessionFreshness(ex,draft);
-  if(!(factor<1))return{load:rec.load,reps,src:"base"};
-  const minJ=+state.settings.minJump||2.5,cap=rec.cap*factor;
-  let load=rec.load,raw=Math.round(repsAtLoad(cap,load)-(+rec.typRir||0));
-  // A deficit deep enough to push the target under the range comes out of the load instead.
-  if(raw<ex.min){load=Math.max(round(load-jump(load,1)),minJ);raw=Math.round(repsAtLoad(cap,load)-(+rec.typRir||0))}
-  return{load,reps:Math.min(reps,clamp(raw,ex.min,ex.max)),src:"base",tempered:true}}
-// Per-set load + reps suggestion, layering three signals:
-//  1. previous session (rec.load / baseSetReps) — primary
-//  2. current-session performance (completed sets this workout) — strong autoregulation
-//  3. block trend (folded into rec) — weak
-// In-session prediction is anticipatory: it reads every completed set so far and
-// projects the NEXT one, rather than echoing the last set back at the lifter.
-/** A completed set's RIR from the field it was logged with, so a set keeps its own vocabulary across a stage switch
- *  (Plan 077, OD-5): its word or chip, else its number. "Not sure" and a set with neither give null. */
-function flatSetRir(draft,key){
-  const word=draft[`${key}_effort`],byWord=Object.prototype.hasOwnProperty.call(EFFORT_RIR,word??"");
-  const n=parseDec(draft[`${key}_rir`]),byNumber=Number.isFinite(n);
-  if(byWord&&(isEffortMode()||!byNumber))return EFFORT_RIR[word];
-  return byNumber?n:null}
-/* Working sets this lift has already completed earlier in THIS session, in
-   order. Shared by every strategy's in-session path. */
-function completedCurrentSets(ex,n,draft){
-  const done=new Set(draft.__done||[]),warm=new Set(draft.__warm||[]),sets=[];
-  const preserveMissingRir=strategyIdFor(ex)==="effort_target";
-  for(let k=1;k<n;k++){const key=`${ex.id}_${k}`;
-    if(!done.has(key)||warm.has(key))continue;
-    const ld=fromDisplay(parseDec(draft[`${key}_load`])||0),rp=parseDec(draft[`${key}_reps`])||0;
-    if(!(ld>0&&rp>0))continue;
-    const rir=flatSetRir(draft,key)??(preserveMissingRir?null:1);
-    sets.push({load:ld,reps:rp,rir,cap:capE1rm(ld,rp,rir)})}
-  return sets}
 /* A canonical program's per-set target is the adaptive engine's own result for
    that set: recommendation() already folds this session's completed sets in as
    live anchors, so nothing is re-derived here. The source names how the target
@@ -7255,30 +6977,10 @@ function engineSetSuggestion(ex,n,rec,draft){
   // The projected draft field is display text; the engine's load is canonical kg.
   const shown=Math.round(toDisplay(load)*100)/100,before=Math.round(previous*100)/100;
   const src=shown>before?"session-up":shown<before?"session-down":"session-hold";
-  return{load,reps,src,drop:false}}
+  return{load,reps,src}}
 function setSuggestion(ex,n,rec,draft,old){
   if(rec.status==="manual")return{load:null,reps:null,src:"manual"};
-  if(Array.isArray(rec.targetSets))return engineSetSuggestion(ex,n,rec,draft);
-  const minJ=+state.settings.minJump||2.5;
-  const sets=completedCurrentSets(ex,n,draft);
-  if(!sets.length)return baseSuggestion(ex,rec,draft,old);
-  const typRir=rec.typRir!=null?rec.typRir:typicalRir(ex);
-  const lastSet=sets.at(-1),L=lastSet.load;
-  const setDrop=expectedSetDrop(ex,sets.map(s=>s.cap));
-  const predCap=lastSet.cap*(1-setDrop);
-  const predPerf=repsAtLoad(predCap,L)-typRir;
-  if(predPerf>=ex.max+CAPACITY.jumpMargin){const L2=round(L+jump(L,1));
-    return{load:L2,reps:reentryReps(ex,predCap,L2,typRir),src:"session-up"}}
-  if(predPerf<ex.min){const L2=Math.max(round(L-jump(L,1)),minJ);
-    return{load:L2,reps:reentryReps(ex,predCap,L2,typRir),src:"session-down"}}
-  const reps=clamp(Math.round(predPerf),ex.min,ex.max);
-  // Only call it a downward trend when an anticipated drop actually caused it —
-  // a target lowered purely by the typical-RIR subtraction is not a fade.
-  // `pred` and `typ` are the capacity this predicted for the next set and the RIR taken off it,
-  // reported so the Why sheet can say them without recomputing. They are not enumerable, so the
-  // suggestion that serialises (and that the parity proofs compare) is exactly what it was.
-  return Object.defineProperties({load:L,reps,src:"session-hold",drop:setDrop>0&&reps<lastSet.reps},
-    {pred:{value:Math.round(repsAtLoad(predCap,L)*2)/2},typ:{value:typRir},capacity:{value:repsAtLoad(predCap,L)}})}
+  return engineSetSuggestion(ex,n,rec,draft)}
 // One-line summary of how the current session is steering the next unlogged set.
 /** A row of the explanation carries its kind (and the facts it printed) without changing what serialises:
  *  the rows stay {label?,text}, so the parity proofs that compare them see the same list. */
@@ -7293,55 +6995,20 @@ function inSessionNote(ex,draft){
     const sg=setSuggestion(ex,n,rec,draft,null);
     if(sg.src==="session-up")return t("log.insession.up",{set:n,load:fmtLoad(sg.load),unit:u});
     if(sg.src==="session-down")return t("log.insession.down",{set:n,load:fmtLoad(sg.load),unit:u});
-    // Name the signal, never the arithmetic: an anticipated fade reads as a trend.
-    if(sg.src==="session-hold"&&sg.drop)return t("log.insession.drop",{set:n,load:fmtLoad(sg.load),unit:u,reps:sg.reps});
     if(sg.src==="session-hold")return t("log.insession.hold",{set:n,load:fmtLoad(sg.load),unit:u,reps:sg.reps});
-    if(sg.tempered)return t("log.insession.temper");
-    if((rec.status==="add"||rec.status==="add2")&&sg.load!=null&&sg.reps>ex.min)
+    if(rec.status==="add"&&sg.load!=null&&sg.reps>ex.min)
       return t("log.insession.reentry",{load:fmtLoad(sg.load),unit:u,reps:sg.reps})}
   return""}
 // On-demand arithmetic behind one recommendation (plan 043). Built at tap time only,
 // never during renderWorkout: the Log tab's render path stays free of this work.
 // One brain — every number here is a field the engine attached to its own result;
 // nothing re-derives a trigger. Returns ordered {label?,text} rows.
-function explainRecommendation(ex,{marked=false}={}){
+function explainRecommendation(ex){
   const rows=[];
   if(!ex)return rows;
-  const rec=recommendation(ex),u=unitLabel();
+  const rec=recommendation(ex);
   if(rec.status==="manual")return rows;
-  if(Array.isArray(rec.targetSets))return rec.status==="new"?rows:engineWhyRows(ex,rec);
-  // A new lift can still explain an adjustment from sets logged in this session.
-  if(rec.status==="new"){const note=inSessionNote(ex,loadDraft());return note?[whyRow("session",{label:t("why.session"),text:note})]:rows}
-  const prev=last(ex).filter(x=>+x.load>0);
-  if(prev.length)rows.push(whyRow("last",{label:t("why.last"),
-    text:prev.map(x=>`${fmtLoad(x.load)}\u00d7${(marked?performedRepsMarked:performedRepsText)(x.reps,partialCount(x))} ${effortOrRirLabel(x.rir)}`).join(" \u00b7 ")}));
-  rows.push(whyRow("showed",{text:t(isWordMode()?"why.showed_effort":"why.showed",
-    {cr:Math.round(rec.cr),load:fmtLoad(rec.lastLoad),unit:u,cap:fmt(+state.settings.hardRir||4)})}));
-  // The tempered line already names both the rule and the tempering, so it stands alone.
-  rows.push(whyRow("rule",{text:rec.temperedBlock?t("rec.add.tempered.text")
-    :t("why.rule."+rec.reason,{max:ex.max,min:ex.min,cr:Math.round(rec.cr),
-      margin:CAPACITY.bigJumpMargin,gap:Math.round(rec.cr-rec.lastMedReps)})}));
-  const minJ=+state.settings.minJump||2.5,pct=(+state.settings.jumpPct||0)*(rec.jumpMult||1),
-    raw=rec.lastLoad*pct/100,
-    move={prev:fmtLoad(rec.lastLoad),pct:fmt(pct),step:fmtLoad(minJ),load:fmtLoad(rec.load),unit:u};
-  // A small percentage on a light load is dominated by the minJump step; say which one moved it.
-  // The numbers the load line printed, kept on the row for the working behind "See the working".
-  const loadFacts={prev:fmtLoad(rec.lastLoad),pct:fmt(pct),step:fmtLoad(minJ),load:fmtLoad(rec.load),raw:raw>minJ,
-    from:rec.lastLoad,to:rec.load,pctValue:pct,stepValue:minJ};
-  if(rec.reason==="top"||rec.reason==="cap_top"||rec.reason==="cap_top2")
-    rows.push(whyRow("load",{text:t(raw>minJ?"why.load_up":"why.load_up_step",move)},loadFacts));
-  else if(rec.reason==="below_range")rows.push(whyRow("load",{text:t(raw>minJ?"why.load_down":"why.load_down_step",move)},loadFacts));
-  else if(sameLoad(rec.load,rec.lastLoad))rows.push(whyRow("load",{text:t("why.load_hold",{load:fmtLoad(rec.load),unit:u})}));
-  else rows.push(whyRow("load",{text:t("why.load_snap",{step:fmtLoad(minJ),load:fmtLoad(rec.load),unit:u})}));
-  if(rec.reenterReps){const repsFacts={pred:Math.round(repsAtLoad(rec.cap,rec.load)),typrir:fmt(rec.typRir),reps:reentryReps(ex,rec.cap,rec.load,rec.typRir),
-      capacity:repsAtLoad(rec.cap,rec.load),rirValue:+rec.typRir||0,min:ex.min,max:ex.max};
-    rows.push(whyRow("reps",{text:t(isWordMode()?"why.reps_effort":"why.reps",{load:fmtLoad(rec.load),unit:u,...repsFacts})},repsFacts))}
-  else if(rec.pushReps)rows.push(whyRow("reps",{text:t("why.reps_chase",{min:ex.min,max:ex.max})}));
-  else rows.push(whyRow("reps",{text:t("why.reps_hold")}));
-  if(rec.blockNote&&!rec.temperedBlock)rows.push(whyRow("block",{text:rec.blockNote}));
-  const note=inSessionNote(ex,loadDraft());
-  if(note)rows.push(whyRow("session",{label:t("why.session"),text:note}));
-  return rows}
+  return rec.status==="new"?rows:engineWhyRows(ex,rec)}
 function applyAcknowledgedSuggestions(ex,draft){
   for(let n=1;n<=sessionSetCount(ex);n++){const key=`${ex.id}_${n}`;
     const stored=activeWorkoutDraft?.exercises?.[ex.id],setId=stored?.setOrder?.find(id=>stored.sets[id]?.ordinal===n),set=setId?stored.sets[setId]:null;
@@ -7516,7 +7183,6 @@ const restTips=[
   {id:"stage-tip",eligible:(ex,n)=>!stageTipEntering(ex,n)&&!!stageTipTarget(),html:()=>stageTipHtml(stageTipTarget()),bind:bindStageTip}];
 // No test-set prompt or carried value follows a warm-up (Plan 085): its rest is only a rest.
 const restTipFor=(ex,n)=>restState().active&&restState().restKind!=="warmup"&&ex&&n?restTips.find(tip=>tip.eligible(ex,n))||null:null;
-function focusRestTipHtml(ex,n){return restTipFor(ex,n)?.html(ex,n)||""}
 function focusDraftSet(exId,n){
   const draft=activeWorkoutDraft?.exercises?.[exId];
   return draft?.sets?.[draft.setOrder.find(id=>draft.sets[id].ordinal===n)]||null}
@@ -7637,10 +7303,6 @@ function paintRestTab(){
   fitMaxSetBar(tab.closest(".focus-shelf"))}
 /** Time left as a share of the length this rest is armed at: 1 at the start, 0 at the bell. */
 function restShare(){return restState().active?Math.max(0,Math.min(1,restLeftMs()/(1000*Math.max(1,restPlanSec())))):1}
-/** Where an arc that starts at the top and runs clockwise for `share` of a turn ends, in percent of its box. */
-function restHead(share,radiusPct){
-  const angle=share*2*Math.PI;
-  return{x:50+radiusPct*Math.sin(angle),y:50-radiusPct*Math.cos(angle)}}
 /** The edge and the dial as the clock stands, in one write each. */
 function paintRestVisuals(){
   const v=restState(),share=restShare(),done=v.active&&restLeftMs()<=0;
@@ -8121,32 +7783,6 @@ function toggleRestHold(){
   syncRest()}
 function resetRest(){if(!restState().active)return;startRest(restPlanSec(),undefined,restState().restKind)}
 function endRestFromSheet(){stopRest();closeRestSheet()}
-/** What a host shows right now, without a crossfade layer that is still leaving it (a second swap during the first
- *  fades out what the lifter sees, not the layer on top of it). */
-function liveHtml(host){
-  if(!host.querySelector(".motion-fade-out"))return host.innerHTML;
-  const copy=host.cloneNode(true);
-  copy.querySelectorAll(".motion-fade-out").forEach(el=>el.remove());
-  copy.querySelectorAll(".motion-fade-in").forEach(el=>el.classList.remove("motion-fade-in"));
-  return copy.innerHTML}
-/** L3, the crossfade: the outgoing content stays over the incoming for one 160ms beat and is gone. The layer is
- *  inert and hidden from assistive technology, and nothing under it waits on it. */
-function crossfadeIn(host,outHtml,outClass){
-  if(!outHtml||!focusMotion())return;
-  host.querySelectorAll(":scope > .motion-fade-out").forEach(el=>el.remove());
-  const out=document.createElement("div");
-  out.className=`${outClass} motion-fade-out`;out.setAttribute("aria-hidden","true");out.inert=true;out.innerHTML=outHtml;
-  // The copy is scenery: it carries none of the card's hooks, so nothing that looks for a control finds it twice.
-  out.querySelectorAll("*").forEach(el=>{for(const name of el.getAttributeNames())if(name.startsWith("data-"))el.removeAttribute(name)});
-  const kids=[...host.children];
-  kids.forEach(k=>k.classList.add("motion-fade-in"));
-  // First in the markup, last in the paint order (it is positioned): the real last child stays the last child.
-  host.prepend(out);
-  let over=false;
-  const end=()=>{if(over)return;over=true;out.remove();kids.forEach(k=>k.classList.remove("motion-fade-in"))};
-  out.addEventListener("animationend",end,{once:true});
-  out.addEventListener("animationcancel",end,{once:true});
-  setTimeout(end,320)}
 /** Once the slot has its new height, the context region is brought back to whole lines under the segment bar. */
 function settleFocusContext(moved){Promise.resolve(moved).then(()=>sizeFocusCard(focusCard()),()=>{})}
 /** Shared visibility handler — rest-timer catch-up + session banner. */
@@ -9452,7 +9088,7 @@ function rxVerdict(rec){
   if(rec.status==="configuration_required")return"configuration_required";
   if(rec.status==="manual")return"manual";
   if(rec.status==="new")return"new";
-  if(rec.status==="add"||rec.status==="add2")return"up";
+  if(rec.status==="add")return"up";
   if(rec.status==="reduce")return rec.reason==="stalled"?"stalled":"down";
   if(rec.reason==="recover")return"recover";
   return"hold"}
@@ -9473,13 +9109,7 @@ function rxTargetText(ex,rec){
   if(ex?.hasRepTarget===false)return programPrescriptionSummary(ex);
   if(rec.status==="manual")return t("today.target.manual",{sets:ex.sets,min:ex.min,max:ex.max});
   if(rec.status==="configuration_required")return t("today.target.setup",{sets:ex.sets,min:ex.min,max:ex.max});
-  if(Array.isArray(rec.targetSets)){const first=setSuggestion(ex,1,rec,{},null);return `${ex.sets} × ${first.reps??ex.min}`}
-  const strategy=strategyIdFor(ex),params=progressionForExercise(ex)?.strategy?.params||{};
-  if(strategy==="rep_goal")return t("today.target.total",{n:params.repGoal});
-  if(strategy==="anchor_backoff")return t("today.target.anchor",{n:params.backoffSets});
-  if(strategy==="effort_target")return `${params.workingSets||ex.sets} × ${params.targetReps}`;
-  const first=setSuggestion(ex,1,rec,{},last(ex).find(x=>+x.set===1));
-  return `${ex.sets} × ${first.reps??ex.min}`}
+  const first=setSuggestion(ex,1,rec,{},null);return `${ex.sets} × ${first.reps??ex.min}`}
 /** Pure view model: one row per exercise of the day, built once per render. */
 function todayRxModel(exs,live=null){
   return exs.map(ex=>{
@@ -10337,10 +9967,8 @@ function metricPendingValue(exId,n,field){
   const set=target?activeWorkoutDraft?.exercises?.[target.exerciseInstanceId]?.sets?.[target.setId]:null;
   const metric=draftSetMetrics(set).find(item=>METRIC_FIELD_SEMANTICS[field]?.includes(item.semantic));
   return metric?pendingFieldValue(`${exId}_${n}_metric_${metric.id}`):undefined}
-/** Whether the engine suggests values for set `n`: a recommended target set. A legacy recommendation without target
- *  sets suggests unless it is manual or still waiting on its setup. */
+/** Whether the engine suggests values for set `n`: a recommended target set. */
 function engineSuggestsSet(r,n){
-  if(!Array.isArray(r?.targetSets))return r?.status!=="manual"&&r?.status!=="configuration_required";
   const item=r.targetSets.find(entry=>entry.prescription?.setIndex===n)||r.targetSets[n-1];
   return item?.status==="recommended"}
 /** What a set the engine does not suggest shows before the lifter gives it values (owner, 2026-10-18 for a manual
@@ -10873,7 +10501,6 @@ async function resetWarmupLearning(exId){
   toast(t("prelude.toast.reset"),{placement:"top"});
   return true}
 /* The wheel and the typed field share the shelf's own paths: a value is written through the field's input. */
-function warmupStepFor(exId){const de=activeWorkoutDraft?.exercises?.[exId];return de?.warmupPrelude?warmupCurrentStep(de.warmupPrelude):null}
 function bindWarmupControls(){
   $w("[data-wu-skip]").forEach(button=>button.onclick=()=>skipWarmups(button.dataset.wuSkip));
   $w("[data-wu-why]").forEach(button=>button.onclick=e=>{e.stopPropagation();openWarmupWhySheet(button.dataset.wuWhy,button)});
@@ -11076,16 +10703,6 @@ function focusActiveSet(ex){
   if(focusEdit&&focusEdit.exId===ex.id&&focusEdit.n>=1&&focusEdit.n<=sessionSetCount(ex))return focusEdit.n;
   for(let n=1;n<=sessionSetCount(ex);n++)if(!committed.has(`${ex.id}_${n}`))return n;
   return 0}
-const focusExDone=ex=>focusActiveSet(ex)===0;
-/** The load the next set is judged against: this session's last logged set,
- *  falling back to the matching set of the previous session. */
-function focusRefLoad(ex,n,draft,prev){
-  for(let m=n-1;m>=1;m--){
-    if(!committed.has(`${ex.id}_${m}`))continue;
-    const v=fromDisplay(draft[`${ex.id}_${m}_load`]);
-    if(Number.isFinite(v)&&v>0)return v}
-  const old=prev.find(x=>x.set===n)||prev.at(-1);
-  return old&&old.load!=null?+old.load:null}
 /* Only recorded working observations can seed a new movement. A swap first checks
    its original movement; a new slot checks other recorded movements in recency order. */
 function focusOpeningLoad(options,de,loadMetric){
@@ -11196,18 +10813,15 @@ function focusCue(ex,n,r,draft,prev,editing){
       sub:t("focus.cue.range_reps",{reps:`${ex.min}–${ex.max}`})}}
   // A canonical target's move is the engine's: against this session's last set
   // once one is logged, else the recommendation's own verdict.
-  const ref=Array.isArray(r.targetSets)?null:focusRefLoad(ex,n,draft,prev);
-  const move=Array.isArray(r.targetSets)
-    ?(sg.src==="session-up"?"up":sg.src==="session-down"?"down":sg.src==="session-hold"?"hold":
-      r.status==="add"?"up":r.status==="reduce"?"down":"hold")
-    :ref==null||sameLoad(sg.load,ref)?"hold":sg.load>ref?"up":"down";
+  const move=sg.src==="session-up"?"up":sg.src==="session-down"?"down":sg.src==="session-hold"?"hold":
+    r.status==="add"?"up":r.status==="reduce"?"down":"hold";
   const reps=sg.reps!=null?sg.reps:ex.min;
   // The load rides in the sentence as a token so the figure can be set in Mono.
   const sentence=t(`focus.cue.${move}`,{load:"\u0000",unit});
   const loadText=fmtLoad(sg.load);
   // The first target of the day is `recommendation()`'s own load; a later set's
   // is the engine's in-session answer, which the parity check does not compare.
-  const parity=sg.src==="base"&&!sg.tempered?` data-parity-target="${esc(ex.id)}"`:"";
+  const parity=sg.src==="base"?` data-parity-target="${esc(ex.id)}"`:"";
   return{kind:"now",move,loadText,reps,parity,
     headHtml:esc(sentence).replace("\u0000",`<b class="fx-cue__load"${parity}>${cueLoadHtml(loadText)}</b>`),
     sub:t("focus.cue.reps",{reps})}}
@@ -11219,12 +10833,6 @@ function cueLoadHtml(text){return esc(text).replace(/[.,](?=\d)/,mark=>`<span cl
 /* ---- The rest clock's readings (rest timer redesign, owner-approved mock 2026-10-23) ----
    The rest reads the one clock (rest-timer.js): there is no second clock and nothing stored.
    It no longer takes the cue slot or the shelf's pad row; the rest tab over the shelf and the rest sheet carry it. */
-/** What the timer is doing, said once for every consumer: no rest, time left, or past the bell. */
-function restInlineMode(){
-  if(!restState().active)return"none";
-  return restTimeLeftSec()>0?"running":"done"}
-/** Time left on the drain bar, as the share of the length this rest is armed at. */
-function restFraction(){return Math.max(0,Math.min(1,restLeftMs()/1000/Math.max(1,restPlanSec())))}
 /** The clock's seconds past the bell, capped where the count stops meaning anything. */
 const restOverSec=()=>Math.min(REST_OVERTIME_MAX,Math.max(0,-restTimeLeftSec()));
 
@@ -11315,7 +10923,7 @@ function focusEvidenceText(ex,n,r,cue){
     const key=focusNoSuggestionKey(ex,r,n,cue.kind);
     return say(`focus.evidence.none_${key}`,{what:esc(t(effort?"focus.evidence.what_effort":"focus.evidence.what_rir")),
       min:plain(ex.min),max:plain(ex.max)})}
-  const facts=Array.isArray(r.targetSets)?engineSetFacts(r,n):null;
+  const facts=engineSetFacts(r,n);
   if(!facts||facts.item.prescription?.setIndex!==n)return"";
   const parts=[],seen=engineAnchorSet(r,facts);
   if(seen){
@@ -13075,14 +12683,14 @@ function bindWorkout(){
   updateFocusChrome();
 }
 
-function updateGauge(){const exs=exercises();const hot=exs.filter(e=>{const s=recommendation(e).status;return s==="add"||s==="add2"}).length;
+function updateGauge(){const exs=exercises();const hot=exs.filter(e=>{const s=recommendation(e).status;return s==="add"}).length;
   const g=$("#heatGauge"),frac=exs.length?hot/exs.length:0;
   if(g){const fill=g.querySelector(".gauge__fill"),lab=g.querySelector(".gauge__label");
     if(fill)fill.style.width=`${Math.round(frac*100)}%`;
     if(lab)lab.textContent=hot?t("top.gauge.hot",{n:hot}):t("top.gauge.forge");
     g.classList.toggle("is-hot",hot>0);
     g.style.cursor=hot?"pointer":"default";
-    g.onclick=hot?()=>{enterWorkout({});const first=$("#workout .exercise.is-add, #workout .exercise.is-add2");if(first){first.scrollIntoView({behavior:scrollBehavior(),block:"center"})}}:null}
+    g.onclick=hot?()=>{enterWorkout({});const first=$("#workout .exercise.is-add");if(first){first.scrollIntoView({behavior:scrollBehavior(),block:"center"})}}:null}
 }
 
 function renderFatigue(){const el=$("#fatigue");if(!el)return;const exs=exercises();
@@ -14124,9 +13732,6 @@ async function makeShareFile(){
   st.file=new File([blob],shareFileName(st,template),{type:"image/png"});
   st.fileTemplate=template;st.fileKey=key;st.bytes=blob.size;
   syncShareAvailability(st)}
-function settleShareIndex(i){
-  const st=shareSheet;if(!st||i===st.index||i<0||i>=st.templates.length)return;
-  st.index=i;syncShareControls(st);makeShareFile()}
 function openShareSheet(opener,{summary:given=null,origin="summary"}={}){
   const s=given||sessionSummaryCurrent,sheet=$("#shareCardSheet"),scrim=$("#shareCardScrim");
   if(!s||!sheet||!window.TauriferShareCards)return;
@@ -14381,24 +13986,12 @@ function summaries(){const m=new Map();
     .sort(compareLogChronology)}
 
 // @ci-domain progress
-function strengthDashboard(){
-  const byLift=new Map();for(const s of summaries()){(byLift.get(s.liftKey)||byLift.set(s.liftKey,[]).get(s.liftKey)).push(s)}
-  const prN=new Map();for(const ev of detectPRs(state.log)){const k=ev.liftKey;prN.set(k,(prN.get(k)||0)+1)}
-  const rows=[];
-  for(const [k,sess] of byLift){const latest=sess.at(-1),first=sess[0],best=Math.max(...sess.map(s=>s.e1rm));
-    const ex=currentExerciseForLiftKey(k);
-    const rec=ex?recommendation(ex):{label:"—"};
-    rows.push({key:k,exercise:latest.name,latestLoad:latest.top,latestReps:latest.topReps,...(partialCount(latest)?{latestPartialReps:latest.partialReps}:{}),best,blockDelta:latest.e1rm-first.e1rm,
-      prs:prN.get(k)||0,lastTrained:latest.date,signal:rec.label})}
-  return rows.sort((a,b)=>a.exercise.localeCompare(b.exercise))}
-window.__repforgeStrengthDashboard=strengthDashboard;
 /* Test-only view of the recommendation surface. The parity gate calls exactly
    what the Log tab and the "why this weight" sheet call, so it can prove that
    routing the arithmetic through progression-engine.js leaves every displayed
    target and every displayed explanation byte-identical. Read-only. */
 window.__repforgeProgression={
-  recommendation,explainRecommendation,setSuggestion,baseSuggestion,baseSetReps,
-  sessionsFor:ex=>sessionsFor(ex),
+  recommendation,explainRecommendation,setSuggestion,
   programSlot:id=>{const slot=prog.find(id);return slot?sessionExercise(slot):null}};
 
 /* ---- Progress: overview and Strength (Plan 064 R3i) ----
@@ -14406,35 +13999,15 @@ window.__repforgeProgression={
    points come from progress-model.js through strengthProjection(); an outcome
    word is the compareExerciseSession label the summary and History read; an
    attention target is recommendation(). Nothing is derived in this layer. */
-function sparklineSvg(values,w=60,h=22){
-  const nums=values.map(Number).filter(Number.isFinite);
-  if(!nums.length)return"";
-  const min=Math.min(...nums),span=Math.max(...nums)-min||1;
-  const pts=nums.length===1?[[w/2,h/2]]:nums.map((v,i)=>[2+i*(w-4)/(nums.length-1),h-3-(v-min)/span*(h-6)]);
-  const line=pts.length>1?`<path class="spark__line" d="${pts.map((q,i)=>`${i?"L":"M"}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(" ")}"/>`:"";
-  const last=pts.at(-1);
-  return`<svg class="spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">${line}<circle class="spark__dot" cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="${pts.length>1?2.4:3}"/></svg>`}
 const STRENGTH_KIND_KEYS={snapshot:"stats.evidence.snapshot",comparison:"stats.evidence.comparison",trend:"stats.evidence.trend"};
 /** "Tendência, 4 sessões": the evidence kind and how many sessions back it. */
 function strengthKindText(series){
   if(series.presentation==="empty"||!STRENGTH_KIND_KEYS[series.presentation])return t("stats.evidence.empty");
   const n=series.evidenceCount;
   return t(n===1?"stats.overview.evidence.one":"stats.overview.evidence.other",{kind:t(STRENGTH_KIND_KEYS[series.presentation]),n})}
-/** `a→b kg`: the scope's first and latest top load, both the model's points. A per-side load says so beneath it
- *  (perSideQualifier), never inside the figure. */
-function strengthFigure(series){
-  const pts=series.points;if(!pts.length)return"—";
-  const last=fmtLoad(pts.at(-1).value);
-  return`${pts.length>1?`${fmtLoad(pts[0].value)}→${last} `:`${last} `}${unitLabel()}`}
 /** The quiet "per side" under a load or set figure, as the shelf groups it (owner, 2026-10-23): words in the
  *  language face on their own line, so a per-side value is as narrow as any other and its column never widens. */
 const perSideQualifier=(on,text=t("focus.per_side"))=>on?`<span class="per-side">${esc(text)}</span>`:"";
-/** A set cell's qualifier: a bare "per side" only when it can't be misread; load or reps alone names which. */
-const perSideSetQualifier=(load,reps)=>perSideQualifier(load||reps,
-  load&&reps?t("focus.per_side"):load?t("focus.metric.load_per_side_kg"):t("focus.metric.reps_per_side"));
-function strengthSessionRows(key,sessionId,comparisonConvention="load"){
-  return strengthEvidenceRows().filter(row=>row.exerciseId===key&&String(row.session??row.date)===String(sessionId)&&
-    row.strengthComparable!==false&&(row.strengthConvention||"load")===comparisonConvention)}
 function strengthSessionDelta(key,series){
   const points=series?.points||[];if(points.length<2)return null;
   const convention=series.comparisonConvention||"load",rows=strengthEvidenceRows().filter(row=>row.exerciseId===key&&
@@ -14465,12 +14038,10 @@ function strengthChangeText(series){
   return t("stats.evidence.change",{absolute:`${comparison.absolute>0?"+":""}${fmt(toDisplay(comparison.absolute))} ${unitLabel()}`,
     percentage:`${comparison.percentage>0?"+":""}${fmt(comparison.percentage)}`})}
 function renderStrengthDash(){const el=$("#strengthDash");if(!el)return;
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
   const scopeSeg=$("#strengthScopeSeg");
   if(scopeSeg)$$("#strengthScopeSeg button").forEach(b=>{const on=b.dataset.scope===strengthScope;
     b.classList.toggle("active",on);b.setAttribute("aria-pressed",on?"true":"false");
     b.onclick=()=>{strengthScope=b.dataset.scope;renderStrengthDash()}});
-  if(!Model){legacyStrengthTable(el);return}
   const projection=strengthProjection(strengthScope),dash=projection.dashboard;
   // Program slots with no logged history still earn a row: zero points is
   // baseline-building, not an absence.
@@ -14510,27 +14081,6 @@ function strengthDetailTable(k,projection=strengthProjection(strengthScope)){
       [e1rmLabel]:fmt(Math.round(toDisplay(s.e1rm))),[t("focus.col.left")]:fmt(s.rir)})),(row,key,index)=>key===repsLabel
       ?performedRepsHtml(row[key],partialCount(sess[index])):esc(row[key]))
     .replace("<table>",'<table class="evtable">')}
-function legacyStrengthTable(el){
-  const rows=strengthDashboard();
-  if(!rows.length){el.innerHTML=`<div class="empty">${esc(t("stats.empty.no_lifts"))}</div>`;return}
-  const u=unitLabel(),fmtDelta=d=>{const n=toDisplay(d),a=Math.abs(n);const s=n>0?"+":n<0?"-":"";return s+(a?fmt(Math.round(a)):0)};
-  el.innerHTML=table(rows.map(r=>({[t("stats.table.exercise")]:liftDisplayName(r.exercise,r.key),[t("stats.table.latest")]:`${esc(fmtLoad(r.latestLoad))}×${performedRepsHtml(r.latestReps,r.latestPartialReps||0)}`,[t("stats.table.best_e1rm_unit",{unit:u})]:fmt(Math.round(toDisplay(r.best))),
-    [t("stats.table.delta_block")]:fmtDelta(r.blockDelta),[t("stats.table.prs")]:r.prs,[t("stats.table.signal")]:r.signal})),(row,key)=>key===t("stats.table.latest")?row[key]:esc(row[key]))}
-
-// The week reads as two totals and a line (Plan 064 R3i). Every number comes
-// from the same evidence model the lists below render, so none of them disagree.
-function renderThisWeek(){const el=$("#thisWeek");if(!el)return;
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;if(!Model)return;
-  const meta=progressEvidenceMeta(),w=Model.buildWeekStatus(prog.toJSON(),meta,readLogRows(),today());
-  const records=strengthEvidenceRecords("current-block"),baselineN=records.filter(r=>r.evidenceState==="insufficient").length;
-  const weekLine=w.status==="in-progress"&&w.week?t("stats.overview.week",{n:w.week,total:meta.mesocycleLengthWeeks}):t("stats.this_week.in_progress");
-  const cell=(metric,done,planned,caption)=>`<div class="ovtotal" data-week-metric="${metric}"><b class="ovtotal__val"><span class="ovtotal__n">${done}</span>`+
-    `${planned>0?`<i class="ovtotal__of">/${planned}</i>`:""}</b><span class="ovtotal__cap">${esc(caption)}</span></div>`;
-  el.innerHTML=`<div class="ovtotals${baselineN>0?" ovtotals--3":""}">`+
-    cell("sessions",w.completedSessions,w.plannedSessions,t("stats.this_week.sessions"))+
-    cell("sets",w.completedWorkingSets,w.plannedWorkingSets,t("stats.this_week.working_sets"))+
-    (baselineN>0?cell("baseline",baselineN,0,t("stats.this_week.baseline")):"")+`</div>`+
-    `<p class="ovweekline">${esc(weekLine)}</p>`}
 /** A lift's line across a Summary or Strength row: the polyline is drawn in a stretched box so it spans the row, and
  *  its points are placed over it in percentages so they stay round. The last point is the current value: green when
  *  the line ends above where it started, ink otherwise. */
@@ -14579,8 +14129,6 @@ const summaryHead=(title,page,linkKey)=>`<div class="sumhead"><h3 class="sumhead
 /** Strength on the Summary: the lifts trained most recently this block, each opening its chart; the Strength page
  *  holds them all. A lift with one session is a row with no line and nothing behind it. */
 function renderOverviewStrength(){const el=$("#overviewStrength");if(!el)return;
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-  if(!Model){el.innerHTML="";return}
   const projection=strengthProjection("current-block");
   const latestOf=k=>projection.sessions.filter(x=>x.liftKey===k).at(-1);
   const keys=[...projection.series.keys()].filter(k=>projection.series.get(k).evidenceCount>0)
@@ -14597,8 +14145,8 @@ function renderOverviewStrength(){const el=$("#overviewStrength");if(!el)return;
 /** The block at a glance, first on the Summary: how many lifts went up, the block's records, sessions and this week,
  *  the week track, and the way into Review. A lifter with no comparison yet reads what they have logged, never a zero. */
 function renderProgressHero(){const el=$("#progressHero");if(!el)return;
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-  if(!Model||!hasProgramContent()||!state.log.some(isWork)){el.innerHTML="";return}
+  const Model=RepForgeProgressModel;
+  if(!hasProgramContent()||!state.log.some(isWork)){el.innerHTML="";return}
   const meta=progressEvidenceMeta(),program=prog.toJSON(),rows=readLogRows(),now=today();
   const projection=strengthProjection("current-block"),all=[...projection.series.values()].filter(s=>s.points.length);
   const compared=all.filter(s=>s.points.length>1),up=compared.filter(s=>s.points.at(-1).value>s.points[0].value).length;
@@ -14657,8 +14205,7 @@ function volumeStatusKey(planned,completed){
   const ratio=completed/planned;
   return ratio<0.6?"below":ratio<=1.3?"on-target":"high"}
 function overviewVolumeProjection(){
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-  if(!Model)return volumeDashboard(7).map(row=>({...row,statusKey:volumeStatusKey(row.planned,row.completed7)}));
+  const Model=RepForgeProgressModel;
   const meta=progressEvidenceMeta(),evidence=Model.buildVolumeEvidence("this-week",prog.toJSON(),meta,readLogRows(),today());
   const planned=volumePlannedMuscleMap(evidence,meta.weekPrescriptions),completed=volumeMapFromRows(evidence.completedRows,state.program);
   const names=new Set([...planned.keys(),...completed.keys()]);
@@ -14753,18 +14300,12 @@ function parseSetCommand(text){
   const lead=exSrc.match(/^([a-z][a-z\s]*?)(?=\d)/);if(lead){const ex=lead[1].trim();if(ex)exerciseName=ex}
   return {ok:true,exerciseName,set,load,reps,rir,effort,unit,confidence,warnings}}
 window.detectPRs=detectPRs;
-window.__repforgeCatalogForSlot=catalogForSlot;
-window.__repforgeChooseExercise=chooseExercise;
-window.__repforgeResolveSplit=resolveSplit;
-window.__repforgeExerciseCatalog=EXERCISE_LIBRARY;
 window.__repforgeExerciseLibrary=EXERCISE_LIBRARY;
 window.__repforgeLibraryEntry=libraryEntry;
 window.__repforgePickableExercises=()=>pickableExercises();
-window.__repforgeLinkImported=linkImportedExercises;
 window.__repforgeOpenPicker=opts=>openExercisePicker(opts);
 window.__repforgeSaveCustomExercise=draft=>saveCustomExercise(draft);
 window.__repforgeCustomExercises=()=>customExercises();
-window.__repforgePickerSelection=()=>pickerState?[...pickerState.selected]:null;
 window.__repforgeDeleteCustomExercise=id=>deleteCustomExercise(id);
 window.__repforgeRowMuscles=row=>rowMuscles(row);
 window.__repforgeParseProgramSource=(text,name)=>parseProgramSource(text,name);
@@ -14772,7 +14313,6 @@ window.__repforgeMatchCandidates=name=>{
   const result=classifyImportRow({name},pickableExercises());
   return{status:result.status,matchId:result.match?.id||null,
     candidateIds:(result.candidates||[]).map(c=>c.entry.id)}};
-window.__repforgeFreeformClipboard=()=>importFreeformFromClipboard();
 window.__repforgeFreeform={
   parseReply:text=>parseFreeformProgramReply(text),
   readGapEnvelope:candidate=>readFreeformGapEnvelope(candidate),
@@ -14782,7 +14322,6 @@ window.__repforgeImportDraft=()=>importDraft&&{
   counts:importCounts(importDraft),
   rows:importDraft.rows.map(r=>({name:r.raw.name,status:r.status,decision:r.decision,
     reviewed:r.reviewed,match:r.match?r.match.id:null}))};
-window.__repforgeCommitImport=io=>commitImportReview(io||storageIO);
 window.__repforgeReferencedCustom=list=>referencedCustomExercises(list);
 window.__repforgeOpenLibrary=opts=>openLibrary(opts||{});
 window.__repforgeLibraryFlow=()=>libFlow&&{day:libFlow.day,tab:libFlow.tab,step:libFlow.step,
@@ -14790,7 +14329,6 @@ window.__repforgeLibraryFlow=()=>libFlow&&{day:libFlow.day,tab:libFlow.tab,step:
   selected:[...libFlow.selected.keys()],selection:[...libFlow.selected.entries()].map(cloneSnapshot)};
 window.__repforgeEditCustom=id=>editCustomExercise(id);
 window.__repforgeCompletedVolume=(windowDays=7)=>volMapToObj(completedHardSets(windowDays));
-window.__repforgeEquipmentSupportsSplit=equipmentSupportsSplit;
 window.__repforgeTestDeltas=(prevRows,currentRows)=>buildSessionDelta(prevRows,currentRows);
 window.__repforgeCompareExercise=(ex,currentRows,readerContext=null)=>compareExerciseSession(ex,currentRows,readerContext);
 window.__repforgeMesocycleWeek=mesocycleWeek;
@@ -14813,18 +14351,9 @@ window.__repforgeRecommitEntryState=()=>{entrySetState(entryState,{persist:false
 window.__repforgeOnboardingEditorDocument=()=>onboardingProgramEditor?.getDocument?.()||null;
 window.__repforgeEntryPersistenceDiagnostic=()=>cloneSnapshot(entryPersistenceDiagnostic);
 window.__repforgeActivateEntryPreview=opts=>activateEntryPreview(opts);
-window.__repforgeCreateOnboardingProgramEditorAdapter=()=>createOnboardingProgramEditorAdapter();
 window.__repforgeStageGuidedManualRepair=(params,io)=>repforgeProgramTransitionAdapter.stageGuidedManualRepair(params,io);
 window.__repforgeOnboardingOrigin=()=>onboardingOrigin;
 window.__repforgePendingBlock=()=>pendingBlockTransition;
-// Durable program-entry routes whose compiler context can be re-derived and
-// therefore support an in-place sibling transition. Build / Import / Shared and
-// a missing route carry no reconstructable provenance and stay typed Unavailable.
-const TRANSITION_SOURCE_ROUTES = ["recommend", "custom", "browse"];
-// One route spelling conversion to the transition contract (Recommend/Custom/Browse).
-function transitionContractSource(route) {
-  return route.charAt(0).toUpperCase() + route.slice(1);
-}
 const COMPILER_PROVENANCE_FIELDS = [
   "familyId", "blueprintId", "blueprintVersion", "compilerVersion", "catalogueVersion",
   "rulesVersion", "contextVersion", "profileId", "recentConsistencyVersion",
@@ -15291,8 +14820,6 @@ if (typeof window !== "undefined") {
   };
 }
 window.__repforgeParseCommand=parseSetCommand;
-window.__repforgeNormalizeCommand=normalizeCommandText;
-window.__repforgeParseDec=parseDec;
 window.__repforgeParseLoad=parseLoadInput;
 
 function resolveExerciseFromCommand(parsed,currentExercises){
@@ -15440,12 +14967,9 @@ function attentionGroups(){
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push({ex:ex||{id:item.destinationId,name:item.destinationId},why:t(`stats.recommendation.${key}`),item})}
   return[...groups].map(([key,entries])=>({key,cls:key,lead:t(`stats.recommendation.${key}`),items:entries}))}
-window.__repforgeRecoverSignal=recoverSignal;
 window.__repforgeRecommendation=recommendation;
-window.__repforgeProgressionForExercise=progressionForExercise;
 window.__repforgeValidateStateShape=isValidStateShape;
-window.__repforgeCapacity={CAPACITY,capRir,capReps,capE1rm,repsAtLoad,typicalRir,capacityBaseline,
-  sessionsFor,expectedSetDrop,sessionFreshness,baseSetReps,setSuggestion};
+window.__repforgeCapacity={sessionsFor};
 window.__repforgeAttention=attentionGroups;
 // Lifts on the Attention board — everything the board lists, so the "attention" cell in
 // the weekly stat row and the "ATTENTION · n" heading always report the same lifts.
@@ -15454,7 +14978,7 @@ window.__repforgeAttention=attentionGroups;
  *  their variant class, which the shared mark gives a glyph. */
 function attentionVerdict(rec){
   if(!rec||rec.status==="manual"||rec.status==="new")return"hold";
-  if(rec.status==="add"||rec.status==="add2")return"up";
+  if(rec.status==="add")return"up";
   if(rec.status==="reduce")return rec.stalled?"recover":"down";
   return rec.reason==="recover"?"recover":"hold"}
 function attentionMarkHtml(move){
@@ -15462,7 +14986,7 @@ function attentionMarkHtml(move){
     ?`<span class="verdictmark verdictmark--${move}"><span class="verdictmark__glyph" aria-hidden="true"></span></span>`
     :`<span class="verdictmark verdictmark--${move}" aria-hidden="true"></span>`}
 /** Needs attention: the action-queue lifts whose recommendation changes the load
- *  (add, add2, reduce). A hold, a recover and a stalled lift stay out of this
+ *  (add, reduce). A hold, a recover and a stalled lift stay out of this
  *  section only; the queue and every model output are unchanged. The mark, label and
  *  reason are the engine's recommendation for the lift, the evidence line is the
  *  model's, and the whole row opens that lift's chart. */
@@ -15514,7 +15038,6 @@ window.__repforgeOverviewVolume={pct:overviewBarPct,sorted:overviewVolumeSorted,
 // never from presentation. flat reads as "maintained" in the evidence model.
 // @ci-domain global
 const EVIDENCE_OUTCOME_KEYS={improved:"stats.outcome.improved",maintained:"stats.outcome.maintained",declined:"stats.outcome.declined"};
-const EVIDENCE_OUTCOME_GLYPHS={improved:"▲",maintained:"■",declined:"▼"};
 function strengthSessionKey(row){return`${String(row?.session??row?.date)}\u0000${String(row?.blockId??"")}`}
 function strengthEvidenceRows(log=state.log){return readLogRows(log).filter(isWork).map(r=>({exerciseId:liftKey(r),session:r.session,
   sessionKey:strengthSessionKey(r),date:r.date,created:r.created??null,blockId:r.blockId??null,
@@ -15523,10 +15046,10 @@ function strengthEvidenceRows(log=state.log){return readLogRows(log).filter(isWo
   strengthComparable:r.strengthComparable,strengthConvention:r.strengthConvention,perSideLoad:r.perSideLoad,perSideReps:r.perSideReps,
   loadPerSide:r.loadPerSide,repsPerSide:r.repsPerSide,tonnage:r.tonnage,repetitionsPerformed:r.repetitionsPerformed}))}
 function compareProgressStrengthSession(ex,currentRows,readerContext){
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
+  const Model=RepForgeProgressModel;
   const notComparable=noComparableSessionOutcome(),key=exerciseLiftKey(ex)||`slot:${ex?.id||""}`;
   const{scope,convention,session,log}=readerContext||{};
-  if(!Model||!Model.EVIDENCE_SCOPES?.includes(scope)||!convention||!session||!Array.isArray(log)||!Array.isArray(currentRows)||!currentRows.length)
+  if(!Model.EVIDENCE_SCOPES?.includes(scope)||!convention||!session||!Array.isArray(log)||!Array.isArray(currentRows)||!currentRows.length)
     return notComparable;
   if(!currentRows.some(row=>liftKey(row)===key&&String(row.session??"")===String(session)))return notComparable;
   const rows=strengthEvidenceRows(log),meta={started:state.programMeta?.started||null,
@@ -15541,7 +15064,7 @@ function compareProgressStrengthSession(ex,currentRows,readerContext){
     row.strengthComparable!==false&&(row.strengthConvention||"load")===convention);
   return compareProjectedSessionOutcome(forPoint(point),forPoint(previousPoint),convention)}
 function strengthEvidenceRecords(scope="current-block",log=state.log){
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;if(!Model)return[];
+  const Model=RepForgeProgressModel;
   const meta={started:state.programMeta?.started||null,
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
     blockId:snapshotBlockId(state)};
@@ -15580,8 +15103,6 @@ function strengthEvidenceRecords(scope="current-block",log=state.log){
     if(outcome)record.outcome=outcome;
     records.push(record)}
   return Model.normalizeEvidenceRecords(records)}
-function strengthFactsByLift(scope="current-block"){
-  return Object.fromEntries(strengthEvidenceRecords(scope).filter(r=>r.outcome).map(r=>[r.exerciseId,r.outcome]))}
 function strengthProjection(scope="current-block"){
   const Model=RepForgeProgressModel,meta={started:state.programMeta?.started||null,
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
@@ -15647,13 +15168,12 @@ function strengthProjection(scope="current-block"){
 // while the selected surface says current block.
 window.__repforgeStrengthDashboard=()=>strengthProjection(strengthScope).dashboard;
 function renderVolumeDash(){const el=$("#volumeDash");if(!el)return;
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
+  const Model=RepForgeProgressModel;
   const scopeSeg=$("#volumeScopeSeg");
   if(scopeSeg)$$("#volumeScopeSeg button").forEach(b=>{const on=b.dataset.vscope===volumeScope;
     b.classList.toggle("active",on);b.setAttribute("aria-pressed",on?"true":"false");
     b.onclick=()=>{volumeScope=b.dataset.vscope;renderVolumeDash()}});
   const periodEl=$("#volumePeriod");
-  if(!Model){legacyVolumeTable(el);if(periodEl)periodEl.textContent="";return}
   const evidenceMeta=progressEvidenceMeta();
   const ev=Model.buildVolumeEvidence(volumeScope==="this-week"?"this-week":"block-to-date",prog.toJSON(),
     evidenceMeta,readLogRows(),today());
@@ -15757,9 +15277,6 @@ function volumePlannedMuscleMap(ev,prescriptions=progressWeekPrescriptions()){
   for(const rx of selected)for(const[name,v]of Object.entries(rx?.musclesByName||{})){
     add(name,v.d,v.p)}
   return m}
-function legacyVolumeTable(el){
-  const rows=volumeDashboard(7).map(r=>({[t("stats.table.muscle")]:muscleLabel(r.muscle),[t("stats.table.planned")]:fmt(r.planned),[t("stats.table.completed_7d")]:fmt(r.completed7),[t("stats.table.completed_28d")]:fmt(r.completed28),[t("stats.table.status")]:r.status}));
-  el.innerHTML=table(rows)}
 function chartLabelDecimals(rngKg){return toDisplay(rngKg/3)<1?1:0}
 window.__repforgeChartLabelDecimals=chartLabelDecimals;
 function chartPalette(){
@@ -15840,7 +15357,7 @@ function redrawChart(){
 function adoptHistoryDurableHead(head){
   if(!head)return;
   state=cloneSnapshot(head);prog=makeProgram(state.program,null,state.programMeta);state.program=prog.toJSON();
-  resetPersistenceBase(state);dropMemo.clear();baselineMemo.clear()}
+  resetPersistenceBase(state)}
 /** The block bounds History groups and counts by: where the running block started,
  *  how long it is, how many training days a week it plans, and the archived
  *  blocks before it. Read from the program, never stored for History. */
@@ -16548,8 +16065,6 @@ function editorSetByCoordinates(definition,slotId,cycleIndex,setIndex){
     const set=cycle?.sets?.find(candidate=>candidate?.setIndex===setIndex);
     if(set)return{slot,cycle,set}}
   return{slot:null,cycle:null,set:null}}
-function editorCycleSetCount(slot,cycleIndex){
-  return slot?.prescriptionsByCycle?.find(cycle=>cycle.cycleIndex===cycleIndex)?.sets?.length||0}
 // Schema v2: a set derives its metric composition from its slot rather than
 // storing it again, so this builds no metricIds/metricDefinitions of its own.
 function editorNewPrescription(slotId,cycleIndex,setIndex,metricIds,metricDefinitions,targets={},status){
@@ -17157,10 +16672,6 @@ function mountInstalledProgramEditor(){
   installedProgramEditor=window.mountProgramEditor(host,createInstalledProgramEditorAdapter());
   return installedProgramEditor;
 }
-function disposeProgramEditors(){
-  onboardingProgramEditor?.dispose?.();onboardingProgramEditor=null;
-  installedProgramEditor?.dispose?.();installedProgramEditor=null;installedEditorSession=null;
-}
 // Reload or close with unsaved installed-editor work asks first (#659). The editor's own dirty predicate decides,
 // so the prompt is live exactly while work is unsaved and never outlives the editor.
 window.addEventListener("beforeunload",event=>{if(!installedProgramEditor?.isDirty())return;event.preventDefault();event.returnValue=""});
@@ -17578,9 +17089,6 @@ function openEntryDraftEditor(){
   if(!entryState?.result?.preview)return;
   setupEditorOpen=true;programEditMode=false;
   showOnboardingView();armEntryHistory();renderOnboarding()}
-function closeEntryDraftEditor(){
-  setupEditorOpen=false;programEditMode=false;onboardingProgramEditor?.dispose?.();onboardingProgramEditor=null;
-  onboardingOrigin=null;document.body.classList.remove("is-entry-editor");closeOnboarding()}
 function setProgramMetadataHidden(hidden,{inert=false}={}){
   const meta=$("#programMeta");if(!meta)return;
   const trulyHidden=hidden&&inert;
@@ -17675,7 +17183,7 @@ function programNameList(items){
  *  `recommendation()` says comes next with the verdict mark. A manual row, or one with no history, has no
  *  load to show: the program carries no authored load yet. */
 function programRowHtml(e,common=null){
-  const rec=recommendation(e),move=rec.status==="add"||rec.status==="add2"?"up":rec.status==="reduce"?"down":"",
+  const rec=recommendation(e),move=rec.status==="add"?"up":rec.status==="reduce"?"down":"",
     showLoad=rec.status!=="manual"&&rec.load!=null&&Number.isFinite(+rec.load);
   const mark=move?`<span class="rxrow__mark" aria-hidden="true"><span class="verdictmark verdictmark--${move}"><span class="verdictmark__glyph"></span></span></span>`:"";
   const word=move==="up"?t("rec.add.label"):move==="down"?t("rec.reduce.label"):"";
@@ -17858,9 +17366,6 @@ function dayCard(d){
   `</div>`;
 }
 
-const progressionNumber=(name,label,value,{min=0,max=100,step="1"}={})=>
-  `<label class="pstrategy__field"><span>${esc(label)}</span><input type="number" inputmode="decimal" name="${name}" value="${esc(value)}" min="${min}" max="${max}" step="${step}" required></label>`;
-
 function exCard(e,i,n){
   const progressionOwnsShape=!!e.progression&&["range","rep_goal","effort_target","anchor_backoff"].includes(e.progression.strategy?.id);
   const num=(f,label)=>`<label class="pex__num">${label}<input type="number" inputmode="numeric" min="1" step="1" data-id="${e.id}" data-field="${f}" value="${esc(e[f])}"${progressionOwnsShape?" disabled":""}></label>`;
@@ -17899,18 +17404,6 @@ function commitEditorField(id,field,value,effect){
   const proposal=programEditorSnapshot(),nextProgram=makeProgram(proposal.program,null,proposal.programMeta);
   nextProgram.update(id,field,value);proposal.program=nextProgram.toJSON();
   return commitProgramEditorProposal(proposal,storageIO,{effect})}
-
-const progressionFormNumber=(data,name)=>Number(data.get(name));
-function progressionPairCompatible(id,prescription,program){
-  const relations=programEditorSnapshot().programMeta?.progressionRelations;
-  if(!Array.isArray(relations))return true;
-  const relation=relations.find(item=>Array.isArray(item?.members)&&item.members.some(member=>member.exerciseId===id));
-  if(!relation)return true;
-  const byRole={};
-  for(const member of relation.members||[]){const slot=program.find(member.exerciseId);if(!slot)return false;
-    const selected=member.exerciseId===id?prescription:progressionForExercise(slot);
-    byRole[member.role]=`${selected?.strategy?.id}@${selected?.strategy?.version}`}
-  return RepForgeProgression.pairedExposureCompatibility({heavy:byRole.heavy,volume:byRole.volume}).compatible}
 
 function bindEditor(){
   $$("#programEditor [data-field]").forEach(inp=>{
@@ -18050,38 +17543,6 @@ async function editorAction(act,ds){
 
 // @ci-domain global
 function addVol(m,k,d,p){if(!m.has(k))m.set(k,{d:0,p:0});m.get(k).d+=d;m.get(k).p+=p}
-
-function persistProgram(nextProgram=programEditorProgram()){
-  const proposal=programEditorSnapshot();proposal.program=new Program(nextProgram.toJSON()).toJSON();
-  return commitProgramEditorProposal(proposal)}
-
-/* Hand-edited rows skip Program.update, so they also skip its rule that a
-   linked slot's label is an alias (displayName) while its muscles belong to the
-   definition. Left alone, resolveIdentity overwrites both on save and the edit
-   vanishes with a "Program saved." toast. Renames are translated into an alias
-   here, exactly as the visual editor does; muscle edits cannot be honoured
-   while the link stands, so they come back as names for the toast to report. */
-function reconcileLinkedProgramRows(rows,byId){
-  const text=v=>v==null?"":String(v).trim(),ignoredMuscles=new Set();
-  for(const row of rows){
-    if(!row||typeof row!=="object"||row.libraryId==null)continue;
-    const entry=libraryEntry(row.libraryId);
-    // An unknown id is not a link: resolveIdentity drops it and keeps the text.
-    if(!entry)continue;
-    const canonical=libraryName(entry),prev=row.id?byId.get(row.id):null;
-    const nextAlias=text(row.displayName),prevAlias=text(prev?.displayName);
-    const nextName=text(row.name),prevName=text(prev?.name);
-    // Whichever label the lifter actually touched wins; an untouched row keeps
-    // the alias it already carries.
-    const alias=nextAlias!==prevAlias?nextAlias
-      :prev?(nextName!==prevName?nextName:prevAlias)
-      :(nextAlias||nextName);
-    // Either language's catalog name is the movement itself, not an alias.
-    const isAlias=alias&&alias!==canonical&&alias!==entry.name;
-    if(isAlias)row.displayName=alias;else delete row.displayName;
-    if(text(row.primary)!==text(libraryMuscleAttribution(entry,"primary"))||text(row.secondary)!==text(libraryMuscleAttribution(entry,"secondary")))
-      ignoredMuscles.add(isAlias?alias:canonical)}
-  return{ignoredMuscles:[...ignoredMuscles]}}
 
 async function saveProgram(){try{const parsed=JSON.parse($("#programJson").value);
   const currentSnapshot=programEditorSnapshot();
@@ -19589,35 +19050,6 @@ async function copyProgramText(){
     "toast.program_text_copied","toast.program_text_copy_failed")}
 function shareProgramText(){
   return shareOrDownload($("#programTextOut")?.textContent||programText(),programTextName(),"text/plain")}
-/* An imported split arrives as names. Matching them to the library is what
-   turns it from a list of strings into something the app can reason about:
-   muscle tags for the volume audit, and a link the swap picker can work from.
-   Names that find no match keep exactly what was imported — the program is the
-   lifter's, not the library's — and their slots show an accented swap button
-   in the editor so linking them by hand is one tap. */
-function linkImportedExercises(list){
-  const byName=new Map();
-  for(const entry of pickableExercises()){
-    for(const n of [entry.name,entry.namePt]){
-      const key=foldSearch(n);
-      if(key&&!byName.has(key))byName.set(key,entry)}}
-  let linked=0;
-  for(const ex of list){
-    if(!ex||typeof ex!=="object")continue;
-    // A Taurifer export already carries links; only repoint ids the library
-    // has since merged, and never overwrite a link that still resolves.
-    if(ex.libraryId){
-      const known=libraryEntry(ex.libraryId);
-      if(known){ex.libraryId=known.id;linked++;continue}
-      delete ex.libraryId}
-    const match=byName.get(foldSearch(ex.name));
-    if(!match)continue;
-    ex.libraryId=match.id;
-    if(!String(ex.primary??"").trim())ex.primary=match.primary||"";
-    if(!String(ex.secondary??"").trim())ex.secondary=match.secondary||"";
-    if(!String(ex.notes??"").trim()&&match.notes)ex.notes=match.notes;
-    linked++}
-  return{linked,total:list.length}}
 
 /* ============================================================
    Program import — staged, reviewed, then written
@@ -21020,10 +20452,6 @@ function freeformAppUrl(app,prompt){
   if(!spec||!prompt)return null;
   const url=`${spec.base}?${spec.param}=${encodeURIComponent(prompt)}`;
   return url.length<=FREEFORM_URL_MAX?url:null}
-function freeformAppHref(app,program=freeformProgram()){
-  const spec=FREEFORM_APPS[app];
-  if(!spec)return"";
-  return(program&&freeformAppUrl(app,freeformPrompt(program)))||spec.base}
 
 /* Candidate JSON values inside a chat reply, so "Here you go:" and a fenced
    block cost nobody an import. Fenced blocks first, then every balanced
@@ -21604,6 +21032,12 @@ function writeImportedRepRanges(candidate,ranges){
   catch{clearImportedRepRanges(candidate.draftId)}}
 const ProgramEntry=typeof window!=="undefined"?window.RepForgeProgramEntry:null;
 const ProgramEntryAdapter=typeof window!=="undefined"?window.RepForgeProgramEntryAdapter:null;
+/* Generate (owner, 2026-11-28): six required questions, then ten optional ones
+   that each offer Build my program. A single-choice question moves on when tapped. */
+const ENTRY_REQUIRED_QUESTIONS=ProgramEntry?ProgramEntry.RECOMMEND_REQUIRED_STEPS:[];
+const ENTRY_OPTIONAL_QUESTIONS=ProgramEntry?ProgramEntry.ROUTE_STEPS.recommend.filter(step=>
+  !ENTRY_REQUIRED_QUESTIONS.includes(step)&&step!=="building"&&step!=="result"):[];
+const ENTRY_SINGLE_CHOICE_QUESTIONS=new Set(["desired_result","background","days_per_week","session_length","environment","split","sex","cardio_experience"]);
 const ENTRY_MUSCLES=ProgramEntry.ENTRY_MUSCLES;
 const ENTRY_MOVEMENTS=ProgramEntry.ENTRY_MOVEMENTS;
 const ENTRY_ENVIRONMENTS=ProgramEntry.ENTRY_ENVIRONMENTS;
@@ -22070,14 +21504,14 @@ async function discardEntryDraftAndCancel(){
   if(!removed.ok)return renderOnboarding();
   reportEntryExit("discard_draft");
   cancelOnboarding()}
-function entrySetState(next,{persist=true}={}){
+function entrySetState(next,{persist=true,motion=true}={}){
   // Anything that moves the flow on supersedes a program still generating for it.
   supersedeEntryGeneration();
   const offerKey=entryOfferKey(next);
   if(entryOfferJob&&(next?.step!=="result"||offerKey!==entryOfferJob.key)){
     entryOfferJob.controller.abort();entryOfferJob=null}
   if(next?.step!=="result"||entryOfferState.key!==offerKey)entryOfferState={key:offerKey,offers:[]};
-  const direction=entrySwipeCommitting?null:entryMotionDirection(entryState,next);
+  const direction=entrySwipeCommitting||!motion?null:entryMotionDirection(entryState,next);
   clearEntryMotion();
   const outgoing=direction&&entryMotionAvailable()?cloneEntryMotionPage(entryMotionLivePage()):null;
   if(next?.step!==entryState?.step||next?.route!==entryState?.route){
@@ -22105,7 +21539,7 @@ function collapseSingleCustomShape(){
   entryState=advanced.state;
   persistSetupDraft(entryState);
   return true}
-function entrySelectRoute(route,{goal=null}={}){
+function entrySelectRoute(route,{goal=null,motion=true}={}){
   if(!ProgramEntry||!entryState)return;
   reportEntryRoute(route);
   entryPinnedVersionsExecutable=false;
@@ -22124,7 +21558,7 @@ function entrySelectRoute(route,{goal=null}={}){
     const answered=ProgramEntry.setAnswers(selected,{desiredResult:goal});
     const advanced=ProgramEntry.advance(answered);
     selected=advanced.ok?advanced.state:answered}
-  entrySetState(selected);
+  entrySetState(selected,{motion});
   // Back from the first screen after a goal tap returns to the hub the goal was
   // asked on, not to a second goal screen.
   entryGoalFromHub=route==="recommend"&&!!goal&&selected.step==="background"}
@@ -22137,10 +21571,10 @@ function entryPatchAnswers(patch){
 /* The questionnaire's sections, as the lifter counts them. Goal and background
    share one section (Q627): the semantic steps stay separate, and a UI adapter
    may group closely related questions on one screen. Browse's list is the
-   result of its two questions, not a third. */
+   result of its two questions, not a third. Generate counts its questions
+   instead (renderOnboarding). */
 function entrySections(route){
   const sections={
-    recommend:ENTRY_B_SECTIONS.map(([,steps])=>steps),
     custom:[["desired_result","background"],["schedule"],["environment"],["abilities"],["priorities"],["exercise_preferences"],["custom_shape"]],
     browse:[["schedule"],["environment"]]}[route]||[];
   return route==="custom"&&!entryCustomShapeRequired()?sections.filter(group=>group[0]!=="custom_shape"):sections}
@@ -22204,17 +21638,17 @@ function renderEntryHub(){
   const active=hasActiveProgram();
   const cards=ENTRY_HUB_CHOICES.map(([route,icon])=>{
     const selected=entryHubChoice===route;
-    return `<button type="button" class="radio-card entry-hub__choice${selected?" is-selected":""}" role="radio" aria-checked="${selected?"true":"false"}" data-entry-hub="${route}">`+
+    return `<button type="button" class="radio-card entry-hub__choice${selected?" is-selected":""}" data-entry-hub="${route}">`+
       `<span class="radio-card__icon icon-mask icon-mask--${icon}" aria-hidden="true"></span>`+
       `<span class="radio-card__body"><span class="radio-card__title">${esc(t(`entry.hub.b.${route}.title`))}</span>`+
       `<span class="radio-card__cap">${esc(t(`entry.hub.b.${route}.cap`))}</span></span>`+
-      `<span class="radio-card__mark" aria-hidden="true"></span></button>`}).join("");
+      `</button>`}).join("");
   return entryHeading(t("entry.hub.title"))+
     `<p class="onb__explain entry-hub__lede">${esc(t(active?"entry.hub.lede_existing":"entry.hub.lede"))}</p>`+
     (active?`<p class="entry__active" role="status">${esc(t("entry.active_notice"))}</p>`:"")+
     entryLegacyBanner()+
     (resuming?renderEntryResumeCard():"")+
-    `<div class="onb__opts entry__hub entry__hub--routes" role="radiogroup" aria-labelledby="entryHeading"${resuming?" inert":""}>${cards}</div>`+
+    `<div class="onb__opts entry__hub entry__hub--routes" aria-labelledby="entryHeading"${resuming?" inert":""}>${cards}</div>`+
     `<p class="entry-hub__link"><span class="icon-mask icon-mask--clipboard icon-mask--sm" aria-hidden="true"></span><span>${esc(t("entry.hub.b.link_note"))}</span></p>`}
 function entryChooseHubRoute(){
   const route=entryHubChoice;
@@ -22224,15 +21658,6 @@ function entryChooseHubRoute(){
     setImportSourceMode("file",{render:false});
     captureEvent("program_import_started",{source:"file"})}
   entrySelectRoute(route)}
-/* B's three sections, as the header counts them. The section map and the
-   result sit outside them. */
-const ENTRY_B_SECTIONS=Object.freeze([
-  ["basics",["sex","birth_date","height","weight","background","cardio_experience"]],
-  ["gym",["environment","equipment"]],
-  ["program",["desired_result","days_per_week","session_length","split","muscle_priorities","exercise_preferences","deload","abilities"]]]);
-function entryBSection(stepId){
-  const index=ENTRY_B_SECTIONS.findIndex(([,steps])=>steps.includes(stepId));
-  return index<0?null:{n:index+1,total:ENTRY_B_SECTIONS.length,name:ENTRY_B_SECTIONS[index][0]}}
 const entryIsB=()=>entryState?.route==="recommend";
 function entryBasics(){return entryState?.answers?.basics||{}}
 function entryPatchBasics(patch){
@@ -22250,11 +21675,6 @@ function entryBChoice(key,value,label,sub,selected,{icon="",tag="",cap=false}={}
     `<span class="radio-card__mark" aria-hidden="true"></span></button>`}
 function entryBGroup(inner,{compact=false}={}){
   return `<div class="onb__opts${compact?" onb__num entry-b__compact":""}" role="radiogroup" aria-labelledby="entryHeading">${inner}</div>`}
-function renderIntroStep(){
-  const steps=ENTRY_B_SECTIONS.map(([name],index)=>
-    `<li class="entry-b__section${index===0?" is-current":""}"><span class="entry-b__section-n" aria-hidden="true">${index+1}</span>`+
-    `<span><strong>${esc(t(`entry.section.${name}`))}</strong><span>${esc(t(`entry.intro.${name}`))}</span></span></li>`).join("");
-  return entryHeading(t("entry.intro.title"))+`<p class="onb__explain">${esc(t("entry.intro.lede"))}</p><ol class="entry-b__sections">${steps}</ol>`}
 function renderSexStep(){
   const current=entryBasics().sex;
   return entryHeading(t("entry.sex.title"))+entryBGroup(["female","male","undisclosed"].map(value=>
@@ -22272,7 +21692,7 @@ function entryCardioSub(value){return value==="none"?"":t(`entry.cardio.${value}
 function renderGymStep(){
   const current=entryState.answers.environment?.kind;
   return entryHeading(t("entry.gym.title"))+`<p class="onb__explain">${esc(t("entry.gym.lede"))}</p>`+
-    entryBGroup(ENTRY_ENVIRONMENTS.map(value=>entryBChoice("environment",value,t(`entry.gym.${value}`),t(`entry.gym.${value}.sub`),
+    entryBGroup(ENTRY_ENVIRONMENTS.map(value=>entryBChoice("environment",value,t(`entry.gym.${value}`),t(`entry.gym_caption.${value}`),
       current===value,{icon:ENTRY_ENV_ICONS[value]||"dumbbell"})).join(""))}
 function renderGoalStep(){
   const current=entryState.answers.desiredResult;
@@ -22343,7 +21763,7 @@ function ensureEntrySplitEstimates(choices){
 function stopEntrySplitEstimates(){if(entrySplitEstimates&&!entrySplitEstimates.done)entrySplitEstimates.controller.abort()}
 function renderSplitStep(){
   const choices=entrySplitChoices(),current=entrySplitFor(entryState.answers),run=ensureEntrySplitEstimates(choices);
-  return entryHeading(t(entryStepTitleKey("split")))+`<p class="onb__explain">${esc(t("entry.custom_shape.lede"))}</p>`+
+  return entryHeading(t("entry.split.question"))+`<p class="onb__explain">${esc(t("entry.custom_shape.lede"))}</p>`+
     entryBGroup(choices.map(choice=>entryBChoice("splitPreference",choice.id,splitDisplayName(choice),
       entrySplitEstimateText(choice,run),current===choice.id,{tag:choice.default?t("aria.recommended"):"",cap:true})).join(""))}
 function renderSessionLengthStep(){
@@ -22625,7 +22045,9 @@ function mountEntryPickers(){
           const index=(value-range.min)/range.step;
           return Math.abs(index-Math.round(index))<1e-7?Math.round(index):null},
         apply:index=>type.set(index)})})}}
-/* What Continue stores from a picker step, and what Skip clears. */
+const ENTRY_PICKER_TOUCHED=Object.freeze({birth_date:"birthTouched",height:"heightTouched",weight:"weightTouched"});
+function entryPickerTouched(stepId){return !!entryPickerDraft[ENTRY_PICKER_TOUCHED[stepId]]}
+/* What Continue stores from a picker step. */
 function entryCommitPicker(stepId){
   if(stepId==="birth_date"){
     const b=entryBirthValue();
@@ -22634,27 +22056,8 @@ function entryCommitPicker(stepId){
   if(stepId==="height")entryState=ProgramEntry.setAnswers(entryState,{basics:{...entryBasics(),heightCm:entryHeightDisplayedCm(),heightUnit:entryHeightUnit()}});
   if(stepId==="weight")entryState=ProgramEntry.setAnswers(entryState,{basics:{...entryBasics(),weightKg:entryWeightDisplayedValue(),weightUnit:entryWeightUnit()}});
   entryPickerDraft={}}
-const ENTRY_SKIP_CLEARS=Object.freeze({sex:["sex"],birth_date:["birthDate"],height:["heightCm"],weight:["weightKg"],cardio_experience:["cardioExperience"]});
-function entrySkippable(stepId){
-  return entryIsB()&&(Object.prototype.hasOwnProperty.call(ENTRY_SKIP_CLEARS,stepId)||stepId==="muscle_priorities"||stepId==="abilities"||stepId==="exercise_preferences")}
-function entrySkip(){
-  const stepId=entryState?.step;
-  if(!entrySkippable(stepId))return;
-  entryPickerDraft={};entryPriorityLimitShown=false;
-  if(ENTRY_SKIP_CLEARS[stepId]){
-    const basics={...entryBasics()};
-    for(const key of ENTRY_SKIP_CLEARS[stepId])delete basics[key];
-    entryState=ProgramEntry.setAnswers(entryState,{basics})}
-  if(stepId==="muscle_priorities")entryState=ProgramEntry.setAnswers(entryState,{primaryMuscles:[],deEmphasizedMuscles:[],ignoredMuscles:[]});
-  if(stepId==="abilities")entryState=ProgramEntry.setAnswers(entryState,{competencyAnswers:{}});
-  if(stepId==="exercise_preferences")entryState=ProgramEntry.setAnswers(entryState,{exerciseConstraints:[],mustHaveExercises:[]});
-  const advanced=ProgramEntry.advance(entryState);
-  if(!advanced.ok){renderOnboarding();return}
-  if(advanced.state.step==="result"&&!advanced.state.result?.preview){startEntryResult(advanced.state);return}
-  if(advanced.state.step==="building"){entrySetState(advanced.state);return}
-  entrySetState(advanced.state)}
-/* Continue is held until a choice exists on the Basics choice screens; Skip is
-   the way past them without an answer. */
+/* Continue is held until a choice exists on the Basics choice screens; a tap
+   on a choice moves on, and Build my program is the way past without one. */
 function entryNeedsChoice(stepId){
   if(entryHubMode())return !entryHubChoice;
   if(!entryIsB())return false;
@@ -22899,7 +22302,7 @@ function entryExerciseSearchSection(id,labelKey,queryValue,matches,addAttr,headi
 function renderExercisePreferencesB(){
   const a=entryState.answers||{};
   const leftOut=(a.exerciseConstraints||[]).map(item=>item.exerciseId),kept=a.mustHaveExercises||[];
-  return entryHeading(t("entry.exercise_preferences.title"))+`<p class="onb__explain">${esc(t("entry.exercise_preferences.lede_b"))}</p>`+
+  return entryHeading(t("entry.exercise_preferences.question"))+`<p class="onb__explain">${esc(t("entry.exercise_preferences.lede_b"))}</p>`+
     entryExerciseSearchSection("entryAvoidSearch","entry.priorities.avoid_search",entryAvoidQuery,entryAvoidMatches(entryAvoidQuery),
       "data-entry-leave-out",t("entry.exercise_preferences.leave_out"),"",entryExerciseChips(leftOut,"data-entry-avoid-remove"))+
     entryExerciseSearchSection("entryMustSearch","entry.priorities.must_search",entryMustQuery,entryMustMatches(entryMustQuery),
@@ -24389,7 +23792,8 @@ function renderFreeformSourceStep(){
       `<button type="button" class="btn btn--ghost btn--destructive" id="entryFreeformStartOver">${esc(t("entry.freeform.start_over"))}</button></div>`;
   }
 
-  return entryHeading(t("entry.freeform.title"))+`<p class="onb__explain" id="entryManagedLede">${esc(t(entryFreeformStage===1&&managedImportState==="ready"?"entry.freeform.managed_lede":"entry.freeform.lede"))}</p>`+
+  return entryHeading(t("entry.freeform.title"))+`<p class="onb__explain">${esc(t("entry.freeform.paste_intro"))}</p>`+
+    `<details class="entry-disclosure"><summary>${esc(t("entry.freeform.how"))}</summary><p>${esc(t("entry.freeform.lede"))}</p></details>`+`<p class="onb__explain" id="entryManagedLede" hidden>${esc(t(entryFreeformStage===1&&managedImportState==="ready"?"entry.freeform.managed_lede":"entry.freeform.lede"))}</p>`+
     (hasActiveProgram()?`<p class="entry__active" role="status">${esc(t("entry.active_notice"))}</p>`:"")+
     summaryHtml+
     `<div class="entry__freeform ph-no-capture">${bodyHtml}</div>`+
@@ -24713,8 +24117,8 @@ function setupEntryRovingFocus(){
       const delta=event.key==="ArrowLeft"||event.key==="ArrowUp"?-1:1;
       const next=event.key==="Home"?0:event.key==="End"?options.length-1:(index+delta+options.length)%options.length;
       options.forEach(option=>option.tabIndex=-1);
+      // Focus only: a tap or Space chooses, and on a question a choice moves on.
       options[next].tabIndex=0;options[next].focus({preventScroll:true});
-      options[next].click();
     });
   }
 }
@@ -24727,7 +24131,7 @@ function entryHubMode(){
    screens only: on a review a changed answer must recompile, which is not a
    jump, so the review has no rail. Browse's two questions need none. */
 /* The about screen carries its goal as a band with Change, so it has no rail of its own. */
-const ENTRY_B_RENDERERS=Object.freeze({intro:()=>renderIntroStep(),sex:()=>renderSexStep(),birth_date:()=>renderBirthDateStep(),
+const ENTRY_B_RENDERERS=Object.freeze({sex:()=>renderSexStep(),birth_date:()=>renderBirthDateStep(),
   height:()=>renderHeightStep(),weight:()=>renderWeightStep(),background:()=>renderLiftingStep(),cardio_experience:()=>renderCardioStep(),
   environment:()=>renderGymStep(),equipment:()=>renderEquipmentStep(),desired_result:()=>renderGoalStep(),days_per_week:()=>renderDaysStep(),
   session_length:()=>renderSessionLengthStep(),muscle_priorities:()=>renderMusclePrioritiesStep(),deload:()=>renderDeloadStep(),
@@ -24912,49 +24316,50 @@ function renderOnboarding({pageTransition=null}={}){
   onboarding?.classList.toggle("entry-hub-active",hub);
   onboarding?.classList.toggle("program-editor-onboarding",isEditor);
   document.body.classList.toggle("is-entry-editor",isEditor);
-  /* On a single-step route the chrome eyebrow and the page heading are the
-     same string ("Import a program" twice, 60px apart). Show one of them. */
-  const bSection=entryIsB()?entryBSection(stepId):null;
-  const eyebrowText=bSection?t(`entry.section.${bSection.name}`):route?entryRouteLabel(route):t("entry.eyebrow");
   const titleText=isEditor?t("entry.build_editor_title"):t(route?entryStepTitleKey(stepId):"entry.hub.title")||t("entry.eyebrow");
-  const eyebrow=$("#onbEyebrow");
-  if(eyebrow){const duplicate=eyebrowText===titleText;
-    eyebrow.textContent=duplicate?"":eyebrowText;
-    eyebrow.classList.toggle("hidden",duplicate)}
   title.textContent=titleText;
   const editorTitle=$("#onbEditorTitle");
   if(editorTitle){editorTitle.textContent=isEditor?titleText:"";editorTitle.hidden=!isEditor}
+  const optionalQuestion=entryIsB()&&!hub&&ENTRY_OPTIONAL_QUESTIONS.includes(stepId);
+  const requiredQuestion=entryIsB()&&!hub&&ENTRY_REQUIRED_QUESTIONS.includes(stepId);
+  const question=optionalQuestion||requiredQuestion;
+  const questionIndex=(optionalQuestion?ENTRY_OPTIONAL_QUESTIONS:ENTRY_REQUIRED_QUESTIONS).indexOf(stepId);
   const progress=entryProgressSections(route);
-  const showProgress=Boolean(route)&&progress.show;
+  const showProgress=entryIsB()?question:Boolean(route)&&progress.show;
   /* #onbStepLabel is a live region: rewriting it with the same text re-announces it
      on every answer, so it is written only when the section changes (R7 J-12). */
-  if(step){const stepText=showProgress?t("entry.step",{n:progress.n,total:progress.total}):"";
+  if(step){const stepText=question?`${optionalQuestion?t("entry.optional")+" ":""}${questionIndex+1} / ${optionalQuestion?ENTRY_OPTIONAL_QUESTIONS.length:ENTRY_REQUIRED_QUESTIONS.length}`:
+      showProgress?t("entry.step",{n:progress.n,total:progress.total}):"";
     if(step.textContent!==stepText)step.textContent=stepText;
     step.classList.toggle("hidden",!showProgress)}
   const seg=$("#onbSegbar");
   if(seg){const total=showProgress?progress.total:0,current=progress.n-1;
-    seg.innerHTML=Array.from({length:total},(_,i)=>`<span class="segbar__seg${i<=current?" is-current":""}${i<current?" is-done":""}"></span>`).join("");
+    seg.innerHTML=question?`<span class="segbar__seg is-current" style="flex:0 0 ${(questionIndex+1)/(optionalQuestion?ENTRY_OPTIONAL_QUESTIONS.length:ENTRY_REQUIRED_QUESTIONS.length+ENTRY_OPTIONAL_QUESTIONS.length)*100}%"></span>`:
+      Array.from({length:total},(_,i)=>`<span class="segbar__seg${i<=current?" is-current":""}${i<current?" is-done":""}"></span>`).join("");
     seg.classList.toggle("hidden",!showProgress)}
   const cancel=$("#onbCancel");if(cancel)cancel.textContent=t("entry.cancel");
-  const skipButton=$("#onbSkip");
-  if(skipButton){skipButton.textContent=t("entry.skip");skipButton.hidden=!entrySkippable(stepId)||hub||isEditor||dialogOpen}
   /* The pinned region holds the one primary action. It is out of the way while
      the hub is up, an editor owns the screen, or a dialog is asking something. */
-  const hideNext=(hub&&resuming)||stepId==="building"||stepId==="preview"||stepId==="result"||stepId==="catalogue"||stepId==="import_source"||stepId==="activation_conflict";
+  const hideNext=hub||stepId==="building"||stepId==="preview"||stepId==="result"||stepId==="catalogue"||stepId==="import_source"||stepId==="activation_conflict";
   const nav=$("#onboarding .onb__nav");if(nav)nav.classList.toggle("hidden",hideNext||isEditor||dialogOpen);
   if(back){back.classList.toggle("hidden",hub||isEditor);back.textContent=t("entry.back");back.setAttribute("aria-label",t("entry.back"))}
+  const build=$("#onbBuild");
+  if(build){build.hidden=!optionalQuestion;build.textContent=t("entry.build_now")}
+  const answerKey={desired_result:"desiredResult",background:"structuredExperience",days_per_week:"daysPerWeek",session_length:"sessionMinutes",environment:"environment"}[stepId];
+  // A required single choice has no Continue until it is answered: the tap is the way on.
+  const unansweredSingle=requiredQuestion&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(stepId)&&!entryEditor&&!entryState.answers[answerKey];
   const reason=$("#onbNextReason");
   if(next){
-    next.classList.toggle("hidden",hideNext||isEditor);
+    next.classList.toggle("btn--cta",!optionalQuestion);next.classList.toggle("btn--steel",optionalQuestion);
+    next.classList.toggle("hidden",hideNext||isEditor||unansweredSingle);
     next.textContent=stepId==="build_setup"?t("entry.build_setup.open"):
-      entryIsB()&&stepId==="intro"?t("entry.intro.start"):
       stepId==="custom_shape"?t("entry.custom_shape.generate"):t("entry.next");
     const pendingReason=stepId==="exercise_preferences"&&entryPendingAvoid;
     const needsChoice=!hideNext&&!isEditor&&entryNeedsChoice(stepId);
     const blocked=!hideNext&&!isEditor&&(needsChoice||!hub&&ProgramEntry.validationIssues(entryState).length>0);
     next.disabled=!!pendingReason||blocked;
     /* A blocked primary says why, in text above it, and drops its arrow. */
-    const showReason=blocked&&!pendingReason;
+    const showReason=blocked&&!pendingReason&&!unansweredSingle;
     if(reason){reason.hidden=!showReason;reason.textContent=showReason?t(stepId==="build_setup"?"entry.pinned.reason_name":needsChoice?"entry.required":"entry.pinned.reason"):""}
     next.classList.toggle("btn--noarrow",next.disabled);
     if(pendingReason)next.setAttribute("aria-describedby","entryPendingAvoidNote");
@@ -24965,7 +24370,12 @@ function renderOnboarding({pageTransition=null}={}){
   const rail=!hub&&!isEditor?renderEntryRail():"";
   const bStep=entryIsB()&&ENTRY_B_RENDERERS[stepId];
   if(hub)html+=renderEntryHub();
-  else if(bStep)html+=bStep();
+  else if(bStep){
+    // The first optional screen says the rest is optional: the split, or the next one when the split is passed.
+    if(stepId==="split"||stepId==="muscle_priorities"&&!entrySplitStepShown())html+=`<p class="onb__explain">${esc(t("entry.optional_note"))}</p>`;
+    html+=bStep();
+    if(stepId===ENTRY_REQUIRED_QUESTIONS[0])html+=`<button type="button" class="btn btn--ghost" id="entryOtherWays">${esc(t("entry.other_ways"))}</button>`;
+  }
   else if(stepId==="desired_result")html+=entryRailAfterTitle(renderDesiredResultStep(),rail);
   else if(stepId==="background")html+=entryRailAfterTitle(renderBackgroundStep(),rail);
   else if(stepId==="schedule")html+=entryRailAfterTitle(renderScheduleStep(),rail);
@@ -25006,6 +24416,7 @@ function renderOnboarding({pageTransition=null}={}){
     if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(validation,anchor.nextSibling);
   }
   wireEntryDom();
+  const otherWays=$("#entryOtherWays");if(otherWays)otherWays.onclick=()=>entrySetState({...entryState,step:"entry"});
   if(isEditor){
     mountOnboardingProgramEditor();
     updateOnboardingEditorActions();
@@ -25023,9 +24434,6 @@ function renderOnboarding({pageTransition=null}={}){
         // The editor has no #entryHeading: on the render that opens it, focus takes its title (R7 J-05).
         else if(isEditor&&!wasEditor)focusRoute($("#onbEditorTitle"))}}
     if(entryValidationNotice){const alert=$("#entryValidation");if(alert)try{alert.focus({preventScroll:true})}catch{}}}
-  // The "entry" guide explains the five-job chooser, so it shows here rather
-  // than on the landing that opens it. Not while a saved draft is asking first.
-  if(hub&&!resuming)queueMicrotask(()=>maybeShowContextualGuides(["entry"]));
   syncEntryDialog();
   if(pageTransition)startEntryPageTransition(pageTransition);else startEntryEdgeSwipeSync()}
 /** O3: draw the generated program in reading order, one block every 55ms
@@ -25064,13 +24472,11 @@ function wireEntryDom(){
   wireEntryImportControls($("#onbBody"));
   $$("[data-entry-hub]").forEach(btn=>btn.onclick=()=>{
     if(doorsWait())return;
-    entryHubChoice=btn.dataset.entryHub;renderOnboarding()});
+    entryHubChoice=btn.dataset.entryHub;entryChooseHubRoute()});
   const equipmentReset=$("#entryEquipmentReset");
   if(equipmentReset)equipmentReset.onclick=()=>{const env=entryState.answers.environment;if(env?.kind)entryPatchAnswers({environment:{kind:env.kind}})};
   const deloadSwitch=$("#entryDeloadSwitch");
   if(deloadSwitch)deloadSwitch.onclick=()=>entryPatchAnswers({deload:deloadSwitch.getAttribute("aria-checked")!=="true"});
-  const skipButton=$("#onbSkip");
-  if(skipButton)skipButton.onclick=()=>entrySkip();
   mountEntryPickers();
   mountEntryBuilding();
   $$("[data-entry-rail]").forEach(btn=>btn.onclick=()=>entrySetState({...entryState,step:btn.dataset.entryRail}));
@@ -25167,7 +24573,7 @@ function wireEntryDom(){
       entryFreeformGapErrors.delete(input.dataset.gapKey);
     };
   });
-  $$("[data-entry-pick]").forEach(btn=>btn.onclick=()=>{
+  const pick=btn=>{
     const key=btn.dataset.entryPick,raw=btn.dataset.entryVal,multi=btn.dataset.entryMulti==="1";
     if(key==="environment"){
       entryPatchAnswers({environment:{kind:raw}});
@@ -25226,7 +24632,11 @@ function wireEntryDom(){
       else current.push(raw);
       entryPatchAnswers({[key]:current});
       return}
-    entryPatchAnswers({[key]:raw})});
+    entryPatchAnswers({[key]:raw})};
+  $$("[data-entry-pick]").forEach(btn=>btn.onclick=()=>{
+    const advance=entryIsB()&&!entryEditor&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(entryState.step);
+    pick(btn);
+    if(advance)entryAdvance()});
   const clear=$("[data-entry-action='clear-priorities']");if(clear)clear.onclick=()=>entryPatchAnswers({primaryMuscles:[]});
   const avoidSearch=$("#entryAvoidSearch");
   if(avoidSearch){
@@ -25445,12 +24855,17 @@ async function surfaceEntryDurableConflict(){
   renderOnboarding();
   return recovered;
 }
-function entryAdvance(){
+/* Continue, a tapped single choice, and Build my program (build: true), which
+   takes every later Generate question at the default its screen would show. */
+function entryAdvance({build=false}={}){
   if(!ProgramEntry||!entryState||entryGeneration.status===ENTRY_GENERATION_STATUS.GENERATING_RESULT)return;
   if(entryHubMode()){entryChooseHubRoute();return}
   entryGoalOpen=false;
   if(entryState.step==="split")stopEntrySplitEstimates();
-  if(entryIsB()){entryCommitPicker(entryState.step);entryApplyShownDefaults(entryState.step);entryPriorityLimitShown=false}
+  if(entryIsB()){
+    // Build keeps a Basics picker only when the lifter moved it: a starting value is not an answer.
+    if(!build||entryPickerTouched(entryState.step))entryCommitPicker(entryState.step);else entryPickerDraft={};
+    entryApplyShownDefaults(entryState.step);entryPriorityLimitShown=false}
   if(entryState.step==="build_setup"){
     const nameInput=$("#entryProgramName");
     if(nameInput)entryState=ProgramEntry.setAnswers(entryState,{programName:nameInput.value.trim()});
@@ -25474,13 +24889,11 @@ function entryAdvance(){
   const advanced=ProgramEntry.advance(entryState);
   if(!advanced.ok){renderOnboarding();return}
   let nextState=advanced.state;
+  if(entryIsB()&&(build||nextState.step==="building"))nextState=entryBuildDefaults(nextState);
   // The split step only asks when there is a choice to make; otherwise the default stands and the step is passed.
   if(nextState.route==="recommend"&&nextState.step==="split"){
-    if(entrySplitStepShown(nextState.answers)){
-      const split=entrySplitFor(nextState.answers);
-      if(split!==nextState.answers.splitPreference)nextState=ProgramEntry.setAnswers(nextState,{splitPreference:split});
-    }else{
-      if(nextState.answers.splitPreference!=="auto")nextState=ProgramEntry.setAnswers(nextState,{splitPreference:"auto"});
+    nextState=entrySplitDefault(nextState);
+    if(!entrySplitStepShown(nextState.answers)){
       const skipped=ProgramEntry.advance(nextState);
       if(skipped.ok)nextState=skipped.state}}
   if(nextState.step==="custom_shape"){
@@ -25496,6 +24909,19 @@ function entryAdvance(){
   if(nextState.step==="result"&&!nextState.result?.preview){startEntryResult(nextState);return}
   if(nextState.step==="building"){guardEntryRebuild(()=>entrySetState(nextState));return}
   entrySetState(nextState)}
+/* The split Generate shows, or "auto" when there is no choice to make. */
+function entrySplitDefault(state){
+  const split=entrySplitStepShown(state.answers)?entrySplitFor(state.answers):"auto";
+  return split===state.answers.splitPreference?state:ProgramEntry.setAnswers(state,{splitPreference:split})}
+/* Before the program is built, every question the lifter did not reach keeps
+   the default its screen would have shown, as if they had continued past it. */
+function entryBuildDefaults(state){
+  const steps=ProgramEntry.ROUTE_STEPS.recommend;
+  let built=state;
+  if(steps.indexOf(state.step)<=steps.indexOf("split")||built.answers.splitPreference==null)built=entrySplitDefault(built);
+  if(built.answers.sessionMinutes==null)built=ProgramEntry.setAnswers(built,{sessionMinutes:60});
+  if(built.answers.deload==null)built=ProgramEntry.setAnswers(built,{deload:true});
+  return {...built,step:"building"}}
 function entryBack(){
   if(!ProgramEntry||!entryState)return;
   if(entryDialog||entryUiNotice==="cancel"){dismissEntryDialog();return}
@@ -25503,12 +24929,15 @@ function entryBack(){
   if(entryUiNotice==="resume"||entryState.step==="entry"||!entryState.route){requestEntryCancel();return}
   // An open answer editor closes first; Back then leaves the review as before.
   if(entryEditor){closeEntryEditor();return}
+  // Landing opened Generate on its first question, so Back returns there.
+  if(entryState.route==="recommend"&&entryState.step===ENTRY_REQUIRED_QUESTIONS[0]&&onboardingOrigin==="first-run"){
+    closeOnboarding();openFirstRun();return}
   entryGoalOpen=false;
   if(entryState.step==="split")stopEntrySplitEstimates();
   if(entryState.step==="result"&&entryState.result?.preview)entryLastPreview={draftId:entryState.draftId,preview:entryState.result.preview};
   if(entryGoalFromHub&&entryState.route==="recommend"&&entryState.step==="background"){
     entryGoalFromHub=false;
-    entrySetState(ProgramEntry.back(ProgramEntry.back(entryState)));
+    entrySetState({...ProgramEntry.back(entryState),step:"entry"});
     return}
   let previous=ProgramEntry.back(entryState);
   if(entryState.route==="shared"&&entryState.step==="preview"&&previous.step==="shared_review"){
@@ -25713,16 +25142,6 @@ async function activateEntryPreview({destination="log",manualBuild=false,skipRep
     ?(entryState.result?.compilerContext||null):null;
   if(compilerContext)baseProposal.programMeta.compilerContext=cloneSnapshot(compilerContext);
   const telemetryRoute=route==="recommend"||route==="custom"||route==="browse"||route==="build"||route==="import"||route==="shared"?route:"custom";
-  const activationRevision=readRevision(state);
-  const needsEffortChoice=!state.log.length&&loadUiPrefs().effortChosen!==true;
-  let chosenEffort=null;
-  if(needsEffortChoice){
-    const candidate=entryState;
-    chosenEffort=await chooseActivationEffort(route==="shared"?baseProposal.settings.rirMode:"effort");
-    if(chosenEffort===null||entryState!==candidate||entryDraftHandle!==activationDraftHandle)return{cancelled:true};
-    if(readRevision(state)!==activationRevision){
-      await surfaceEntryDurableConflict();return{staleRevision:true}}
-    baseProposal.settings={...baseProposal.settings,rirMode:chosenEffort}}
   const result=await finalizeProgramSetup({
     exercises,
     name,
@@ -25742,7 +25161,6 @@ async function activateEntryPreview({destination="log",manualBuild=false,skipRep
     expectedFirstRunEmpty:route==="shared",
     trainer:route==="shared"?entryState.result?.preview?.sharedTrainer||null:null,
     reviewChanges:entryReviewChanges()});
-  if(result?.committed===true&&chosenEffort!==null)setUiPref("effortChosen",true);
   if(result?.setupDraftConflict){
     reportActivationFailed("setup_conflict");
     entryUiNotice="save_conflict";
@@ -25868,7 +25286,8 @@ async function finalizeProgramSetup({exercises,name,answers,destination,origin,i
     $$(".view").forEach(v=>v.classList.toggle("active",v.id==="program"));
     document.body.classList.remove("is-settings","is-workout","is-exercise","is-onboarding","is-library","is-preview","is-import");
     render();toast(t("toast.tweak_program"));focusRoute(routeHeading("program"));return result}
-  render();toast(t("toast.onboarding_saved"));
+  // Today is on screen with the program, so the confirmation is said, not shown (owner, 2026-11-28).
+  render();announce(t("toast.onboarding_saved"),{quiet:true});
   focusRoute(routeHeading("log"));
   maybeShowInstallBanner();
   return result}
@@ -26310,7 +25729,9 @@ function renderFirstRunProgramMode(){
     // none, so it keeps the setup link's sentence.
     const loads=Array.isArray(relay?.startingLoads)&&relay.startingLoads.length>0;
     body.textContent=opening?t("relay.gate.opening_note"):relay&&ready&&loads
-      ?(trainer?t("relay.gate.body",{name:trainer.displayName.trim().split(/\s+/)[0]}):t("relay.gate.body_anon")):t("landing.shared.body")}
+      ?(trainer?t("relay.gate.body",{name:trainer.displayName.trim().split(/\s+/)[0]}):t("relay.gate.body_anon"))
+      // A setup link reads as a program to look at first (owner, 2026-11-28); a relay handoff keeps its own wording.
+      :t(relay?"landing.shared.body":"entry.shared.body")}
   const title=$("#firstRunSharedTitle"),nameLine=$("#firstRunSharedName"),start=$("#firstRunSharedStart");
   if(opening){
     if(title)title.textContent=t("setup.shared.view");
@@ -26421,9 +25842,10 @@ function setFirstRunOffer(offer){
  *  a setup left half done or a dismissed install prompt does not change it. */
 function renderFirstRunHeroCopy(){
   const shared=sharedSetupReady()||sharedSetupOpening(),invalid=sharedSetupInvalid(),relayError=relayGateError();
+  const relay=!!sharedSetupDraft.relay;
   const headline=$("#firstRunHeadline"),lede=$("#firstRunLede");
-  if(headline)headline.textContent=t(shared?"setup.shared.title":relayError?`relay.open.${relayError}.title`:invalid?"landing.shared.invalid_headline":"landing.headline");
-  if(lede)lede.textContent=t(shared?"landing.shared.body":relayError?`relay.open.${relayError}.sub`:invalid?"landing.shared.invalid_body":"landing.hero.sub");
+  if(headline)headline.textContent=t(shared?(relay?"setup.shared.title":"setup.shared.view"):relayError?`relay.open.${relayError}.title`:invalid?"landing.shared.invalid_headline":"landing.headline");
+  if(lede)lede.textContent=t(shared?(relay?"landing.shared.body":"entry.shared.body"):relayError?`relay.open.${relayError}.sub`:invalid?"landing.shared.invalid_body":"landing.hero.sub");
 }
 /** Chrome accepted the install, or the app reports itself installed. Either way
  *  there is nothing left to install: the section goes, the choices stay. */
@@ -27884,13 +27306,9 @@ function openWhySheet(exId,opener){
   openWhySheetFor(ex,opener)}
 /* ---- Why this weight (Direction D, spec 4.3) ----
    Sentences first, each under a bold lead, then the working behind "See the working"
-   and the evidence footer. Every sentence is a row of explainRecommendation(), the
-   producer above, and every figure is a fact the engine attached; this model only
+   and the evidence footer. Every sentence is a row of engineWhyRows(), the rows
+   explainRecommendation() returns, and every figure is a fact the engine attached; this model only
    orders them, gives each its lead, and lays out the working. */
-const WHY_LEADS={
-  top:["top","why.lead.top"],hold:["hold","why.lead.hold"],stalled:["stalled","why.lead.stalled"],
-  recover:["recover","why.lead.recover"],rule:["rule","why.lead.rule"]};
-const WHY_RANGE_LEAD={top:"top",cap_top:"top",cap_top2:"top",hold:"hold",push_reps:"hold",below_range:"rule",stalled:"stalled",recover:"recover"};
 const whyList=items=>{const a=items.map(String);
   try{return new Intl.ListFormat(I18N?.getLang?.()==="pt"?"pt-BR":"en-GB",{style:"long",type:"conjunction"}).format(a)}
   catch{return a.join(", ")}};
@@ -27920,24 +27338,6 @@ function setsTargetLine(ex,rec){
   const groups=[];
   for(const s of sets){const g=groups.at(-1);if(g&&sameLoad(+g.load,+s.load))g.reps.push(s.reps);else groups.push({load:s.load,reps:[s.reps]})}
   return groups.map(g=>`${fmtLoad(g.load)} ${u} × ${g.reps.join(", ")}`).join(" + ")}
-/** "100 − 2.5 → 97.5": the load arithmetic in the direction the engine took. The engine's target is the nearest
- *  step, so when rounding moved the exact result that figure is shown first ("130 + 2.5% ≈ 133.25 → 132.5"). */
-function whyLoadMove(from,to,{pct=null,step=null}){
-  const sign=to<from?-1:1,size=pct!=null?from*pct/100:step,exact=from+sign*size;
-  return `${fmtLoad(from)} ${sign<0?"\u2212":"+"} ${pct!=null?`${fmt(pct)}%`:fmtLoad(step)}`+
-    `${Math.abs(exact-to)>1e-6?` \u2248 ${fmtLoad(exact)}`:""} \u2192 ${fmtLoad(to)}`}
-/** The rep target's arithmetic as the engine did it: the capacity at the load, minus the usual RIR, rounded and then
- *  held inside the range. A target the range moved says which end moved it, so "about 4 − 1 = 3" never reads "= 4". */
-function whyRepTarget({capacity,pred,rir,reps,min,max}){
-  const r=+rir||0,rounded=Math.round(capacity-r);
-  let shown=pred,raw=pred-r;
-  const vars=()=>({pred:fmt(shown),rir:fmt(r),raw:fmt(raw),reps,min,max});
-  if(rounded<reps)return t("why.calc.rep_target_floor",vars());
-  if(rounded>reps)return t("why.calc.rep_target_top",vars());
-  if(Math.abs(raw-reps)>1e-9){
-    shown=Math.round(capacity*10)/10;raw=Math.round((capacity-r)*10)/10;
-    if(Math.abs(raw-reps)>1e-9)return t("why.calc.rep_target_rounded",vars())}
-  return t("why.calc.rep_target_v",vars())}
 /** The headline of the sheet: the cue Focus shows. From the Focus card it is the cue of the set the shelf is on, from the
  *  same draft and `setSuggestion`, so a session that moved the target moves the headline with it (RT-05). The exercise
  *  page, and a card with no set left, show the base recommendation's own cue, as they always did. `inSession` says the
@@ -27949,7 +27349,7 @@ function whyHeadline(ex,rec,surface){
     const draft=loadDraft(),prev=last(ex),cue=focusCue(ex,n,rec,draft,prev,false);
     const sg=cue.kind==="now"?setSuggestion(ex,n,rec,draft,prev.find(x=>x.set===n)):null;
     // Until the session moves the target, the base recommendation's cue (every set of a strategy) is the headline.
-    if(sg&&(sg.src!=="base"||sg.tempered))
+    if(sg&&sg.src!=="base")
       return{target:`${t(`focus.cue.${cue.move}`,{load:cue.loadText,unit:u})}, ${t("focus.cue.reps",{reps:cue.reps})}`,
         glyph:cue.move,inSession:true,set:{n,load:sg.load,reps:cue.reps}}}
   const cueReps=rec.engineSets?.length?rec.engineSets.map(x=>x.reps).join(", ")
@@ -28046,7 +27446,7 @@ function engineWhyModel(ex,rec,model,head,partial){
     model.evidence=t("why.evidence",{n:1,date:shortDate(prev[0].date)})}
   return model}
 function whySheetModel(ex,surface="focus"){
-  const rec=recommendation(ex),u=unitLabel(),rows=explainRecommendation(ex,{marked:true}),pick=k=>rows.find(r=>r.kind===k);
+  const rec=recommendation(ex),u=unitLabel();
   const head=whyHeadline(ex,rec,surface),glyph=head.glyph;
   // Once the session has moved the target, the previous session's decision is said as that, never as today's verdict.
   const model={target:head.target,
@@ -28059,7 +27459,6 @@ function whySheetModel(ex,surface="focus"){
       model.blocks.push({leadKey:"partials-rule",lead:t("partials.rule_title"),text:t("partials.rule")})}
     const facts=engineSetFacts(rec,n);
     if(facts?.reps!=null&&facts.load!=null)model.target=t("partials.target",{reps:facts.reps,load:fmtLoad(facts.load),unit:u})}
-  const placed=new Set(),take=k=>{const r=pick(k);if(r)placed.add(r);return r};
   const block=(leadKey,lead,text,label)=>model.blocks.push({leadKey,lead,text,...(label?{label}:{})});
   if(rec.status==="manual"){block("manual","",t("why.manual"));addStandingBlock(model,targetStanding(rec));return model}
   if(rec.status==="configuration_required"&&rec.reasonCodes?.includes("execution_context_required")){
@@ -28072,60 +27471,7 @@ function whySheetModel(ex,surface="focus"){
     if(mode==="bilateral"||mode==="unilateral")
       block("setup","",t("why.setup.per_side",{mode:t(`why.setup.mode.${mode}`)}));
     addStandingBlock(model,targetStanding(rec));return model}
-  if(Array.isArray(rec.targetSets))return engineWhyModel(ex,rec,model,head,partial);
-  const draft=loadDraft(),prev=last(ex).filter(x=>+x.load>0),performed=whyPerformedText(prev,u);
-  const calc=model.calc,setRows=sets=>sets.forEach((x,i)=>calc.push({k:t("why.calc.set",{n:i+1}),v:`${fmtLoad(x.load)} × ${performedRepsMarked(x.reps,partialCount(x))}`,rir:effortOrRirLabel(x.rir)}));
-  const lastGroup=()=>{if(prev.length){calc.push({group:t("why.calc.last",{date:shortDate(prev[0].date)})});setRows(prev)}};
-  const todayRow=()=>{const line=setsTargetLine(ex,rec);if(line)calc.push({sum:!head.inSession,k:t("nav.log"),v:line})};
-  // Once the session has moved the target, the working ends on the set the headline speaks for; the base target above it stays labelled Today.
-  const setRow=()=>{if(head.inSession&&head.set)calc.push({sum:true,k:t("why.calc.set",{n:head.set.n}),v:`${fmtLoad(head.set.load)} ${u} × ${head.set.reps}`})};
-  if(prev.length)model.evidence=t("why.evidence",{n:1,date:shortDate(prev[0].date)});
-  const isRange=true;
-  // The first unlogged working set, as the in-session note names it.
-  const done=new Set(draft.__done||[]),warm=new Set(draft.__warm||[]);
-  let nextSet=null;
-  for(let n=1;n<=sessionSetCount(ex)&&nextSet==null;n++){const key=`${ex.id}_${n}`;if(!done.has(key)&&!warm.has(key))nextSet=n}
-  const session=completedCurrentSets(ex,sessionSetCount(ex)+1,draft);
-  if(isRange&&rec.status!=="new"&&session.length&&nextSet!=null){
-    // In-session: the capacity the set showed comes before the prediction for the next one, never the reverse.
-    const seen=session.at(-1),sg=setSuggestion(ex,nextSet,rec,draft,last(ex).find(x=>+x.set===nextSet)),note=take("session"),observed=Math.round(repsAtLoad(seen.cap,seen.load));
-    block("set1",t("why.lead.set1",{n:session.length}),isWordMode()
-      ?t(whyCount("why.set1_effort",seen.reps),{n:session.length,cap:observed,reps:seen.reps,load:fmtLoad(seen.load),unit:u,effort:effortLabel(effortForRir(seen.rir))})
-      :t(whyCount("why.set1",seen.reps),{n:session.length,cap:observed,reps:seen.reps,load:fmtLoad(seen.load),unit:u,rir:fmt(seen.rir)}),t("why.session"));
-    const predicted=sg.src==="session-hold"&&sg.pred!=null?t("why.set2",{pred:fmt(sg.pred),rir:fmt(sg.typ),reps:sg.reps}):"";
-    block("set2",t("why.lead.set2",{n:nextSet}),[note?.text,predicted].filter(Boolean).join(" "));
-    calc.push({group:t("why.session")});
-    session.forEach((x,i)=>calc.push({k:t("why.calc.set",{n:i+1}),v:`${fmtLoad(x.load)} × ${performedRepsMarked(x.reps,partialCount(x))}`,rir:effortOrRirLabel(x.rir)}));
-    calc.push({k:t("why.calc.capacity"),v:t(whyCount("why.calc.capacity_v",observed),{cap:observed,load:fmtLoad(seen.load),unit:u})});
-    if(predicted)calc.push({k:t("why.calc.rep_target"),v:whyRepTarget({capacity:sg.capacity,pred:sg.pred,rir:sg.typ,reps:sg.reps,min:ex.min,max:ex.max})});
-    calc.push({sum:true,k:t("why.calc.set",{n:nextSet}),v:`${fmtLoad(sg.load)} ${u} × ${sg.reps}`});
-    model.evidence=t("why.evidence",{n:1,date:shortDate(today())});
-  }
-  else if(isRange&&rec.status!=="new"){
-    const rule=take("rule"),load=take("load"),reps=take("reps"),showed=take("showed");
-    const lead=WHY_LEADS[WHY_RANGE_LEAD[rec.reason]||"rule"];
-    if(rule)block(lead[0],t(lead[1]),[performed,rule.text].filter(Boolean).join(" "));
-    const n=reps?.facts?.reps??setSuggestion(ex,1,rec,{},last(ex).find(x=>+x.set===1)).reps??ex.min;
-    if(rec.reenterReps&&load&&reps){
-      block(sameLoad(rec.load,rec.lastLoad)?"load_hold":"load",t(sameLoad(rec.load,rec.lastLoad)?"why.lead.load_hold":"why.lead.load"),load.text);
-      block("reps",t(n===1?"why.lead.reps.one":"why.lead.reps.other",{n}),reps.text)}
-    else block("reps",t(n===1?"why.lead.reps.one":"why.lead.reps.other",{n}),[load?.text,reps?.text].filter(Boolean).join(" "));
-    lastGroup();
-    calc.push({group:t("why.calc.working")});
-    if(rec.cr!=null)calc.push({k:t("why.calc.capacity"),v:t(whyCount("why.calc.capacity_v",Math.round(rec.cr)),{cap:Math.round(rec.cr),load:fmtLoad(rec.lastLoad),unit:u}),sub:showed?.text});
-    const params=progressionForExercise(ex)?.strategy?.params||{},max=params.repMax??ex.max,min=params.repMin??ex.min;
-    if(["top","cap_top","cap_top2"].includes(rec.reason))calc.push({k:t("why.calc.rule"),v:t("why.calc.rule_top",{max})});
-    else if(["hold","push_reps"].includes(rec.reason))calc.push({k:t("why.calc.rule"),v:t("why.calc.rule_hold",{min,max})});
-    if(!sameLoad(rec.load,rec.lastLoad)&&load?.facts)calc.push({k:t("why.calc.new_load"),v:whyLoadMove(load.facts.from,load.facts.to,load.facts.raw?{pct:load.facts.pctValue}:{step:load.facts.stepValue})});
-    if(rec.reenterReps&&reps?.facts)calc.push({k:t("why.calc.rep_target"),v:whyRepTarget({capacity:reps.facts.capacity,pred:reps.facts.pred,rir:reps.facts.rirValue,reps:reps.facts.reps,min:reps.facts.min,max:reps.facts.max})});
-    const blockRow=take("block");if(blockRow)calc.push({k:t("why.calc.block"),v:blockRow.text,text:true});
-    todayRow();setRow();
-  }
-  // Rows that are not placed as a sentence stay readable in the working, so nothing the producer says is lost.
-  const note=pick("session");
-  if(note&&!placed.has(note)&&session.length){placed.add(note);block("session","",note.text,note.label)}
-  for(const row of rows)if(!placed.has(row))calc.push({text:true,k:row.label||"",v:row.text});
-  return model}
+  return engineWhyModel(ex,rec,model,head,partial)}
 function whyCalcHtml(calc){
   return calc.map(c=>c.group?`<p class="whycalc__group">${esc(c.group)}</p>`
     :c.text?`<p class="whycalc__text">${c.k?`<span class="whycalc__k">${esc(c.k)}</span> `:""}${partialMarkup(c.v)}</p>`
@@ -28574,7 +27920,8 @@ function init(){
   $("#installBannerAction").onclick=triggerInstall;
   $("#firstRunInstallLink").onclick=event=>{reportLandingAction("install");return triggerInstall(event)};
   $("#firstRunPrivacy").onclick=()=>{reportLandingAction("privacy");openPrivacySheet()};
-  const openFirstRunCreate=()=>{reportLandingAction("create");closeFirstRun();startOnboarding("first-run")};
+  // Create opens Generate's first question in place: the chooser it passes through never slides out under it.
+  const openFirstRunCreate=()=>{reportLandingAction("create");closeFirstRun();startOnboarding("first-run");if(!entryState?.route)entrySelectRoute("recommend",{motion:false})};
   // Resume setup opens the same chooser and goes on from the saved step. Telemetry is frozen: it counts as create.
   $("#firstRunResumeSetup").onclick=()=>{
     reportLandingAction("create");closeFirstRun();startOnboarding("first-run");
@@ -29052,6 +28399,7 @@ function init(){
   $("#createProgram").onclick=()=>startOnboarding("settings");
   $("#onbBack").onclick=()=>entryBack();
   $("#onbNext").onclick=()=>entryAdvance();
+  $("#onbBuild").onclick=()=>entryAdvance({build:true});
   ["#jumpPct","#minJump","#rirHigh","#hardRir","#restSec","#unit","#lang"].forEach(sel=>$(sel).onchange=commitChangedSettings);
   // Appearance lives in UI prefs, so it never joins a state proposal.
   const themeSel=$("#theme");if(themeSel)themeSel.onchange=()=>setTheme(themeSel.value);
@@ -29217,10 +28565,6 @@ function presentStorageRecovery(decision){
       const focusEl=$("#storageExportA")||$("#storageRetry")||title;
       if(focusEl)focusEl.focus()};
     paint()})}
-function recoveryChoiceMatches(candidate,current){
-  if(candidate?.kind!=="chosen"||(candidate.source!=="local"&&candidate.source!=="idb"))return false;
-  const selected=candidate.source==="local"?current.local:current.idb;
-  return selected?.status==="valid"&&storageSnapshotsEqual(selected.parsed,candidate.snapshot)}
 async function resolveBootReplicas(candidate=null){return DurableState.resolveBootReplicas(candidate)}
 async function settlePendingJournal(){return DurableState.settlePendingJournal()}
 async function applyBootDecision(decision){

@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
+import { loadRootScripts } from "./lib/load-root.mjs";
 
 const require = createRequire(import.meta.url);
 const { SDK_VERSION, createAdapter, createConfig, start } = require("../posthog-init.js");
@@ -15,8 +14,7 @@ assert.equal(SDK_VERSION, "1.400.0");
     document: {},
     RepForgeTelemetry: { boot: () => calls.push("boot") },
   };
-  const source = readFileSync(resolve(process.cwd(), "posthog-init.js"), "utf8");
-  require("node:vm").runInNewContext(source, context);
+  loadRootScripts(["posthog-init.js"], { globals: context });
   assert.equal(typeof context.RepForgePostHog?.start, "function");
   assert.deepEqual(calls, [], "the browser adapter is passive until app boot owns start()");
 }

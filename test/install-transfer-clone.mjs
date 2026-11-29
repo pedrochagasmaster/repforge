@@ -15,16 +15,15 @@ import { fileURLToPath } from "node:url";
 
 import { clonePayloadHashOf } from "../tools/canonical-clone-hash.mjs";
 import { chooseRepsLeft, launchChromium, assertServingApp, openShelfField, waitForAppBoot } from "./browser.mjs";
+import { UI_KEY, DRAFT_KEY } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const ARTIFACT_DIR = process.env.REPFORGE_ARTIFACT_DIR || "/tmp/plan053-p1a";
 const REPORT_PATH = join(ARTIFACT_DIR, "install-transfer-clone-report.json");
-const STATE_KEY = "repforge_v1";
-const UI_KEY = "repforge_ui_v1";
 const TELEMETRY_ENABLED_KEY = "repforge_telemetry_enabled_v1";
 const TELEMETRY_IDENTITY_KEY = "repforge_telemetry_identity_v1";
-const DRAFT_KEY = "repforge_draft_v1";
 const CHECKPOINT_KEY = `${DRAFT_KEY}:v2-checkpoint`;
 const TEST_STARTED_AT = new Date().toISOString();
 const EXPECTATIONS = JSON.parse(readFileSync(join(ROOT, "test/fixtures/install-transfer-characterization/expectations.json"), "utf8"));
@@ -136,23 +135,7 @@ function characterizationState() {
 }
 
 async function idbWrite(page, value) {
-  await page.evaluate(async ({ key, value }) => {
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("repforge", 1);
-      request.onupgradeneeded = () => {
-        if (!request.result.objectStoreNames.contains("kv")) request.result.createObjectStore("kv");
-      };
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction("kv", "readwrite");
-      tx.objectStore("kv").put(value, key);
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  }, { key: STATE_KEY, value });
+  await seedDurableState(page, value, { replicas: "idb" });
 }
 
 async function clearAllStorage(page) {

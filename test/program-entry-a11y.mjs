@@ -15,6 +15,7 @@ function assert(ok, name, detail = "") {
 async function clean(page) {
   await page.evaluate(async () => {
     localStorage.clear();
+    sessionStorage.clear();
     await new Promise((resolve) => { const request = indexedDB.deleteDatabase("repforge"); request.onsuccess = resolve; request.onerror = resolve; request.onblocked = resolve; });
   });
   await page.reload({ waitUntil: "domcontentloaded" });
@@ -35,7 +36,6 @@ export async function runProgramEntryA11y(browser, check = assert) {
 
   await page.locator('[data-entry-hub="recommend"]').focus();
   await page.keyboard.press("Enter");
-  await page.click("#onbNext");
   // During navPush the outgoing screen remains mounted but is inert and
   // aria-hidden. Check focus on the one heading exposed by the live page.
   const transitionFocus = await page.locator(
@@ -58,71 +58,40 @@ export async function runProgramEntryA11y(browser, check = assert) {
   check(normalizedHeadings.length > 0 && new Set(normalizedHeadings).size === normalizedHeadings.length,
     "the entry screen exposes each heading once to assistive technology", JSON.stringify(normalizedHeadings));
 
-  // Walk Recommend's Basics screens (skipping each) to "background", the
-  // first substantive radiogroup in B's order (intro, sex, birth_date,
-  // height, weight, background, ...).
+  check(await page.getByRole("radio").count() === 3, "the goal exposes three radios");
   await answerRecommend(page, { skipBasics: true, until: "background" });
-  // The walk clicked; a key press makes the next focus a keyboard focus.
   await page.keyboard.press("Tab");
-  await page.locator('[data-entry-pick="structuredExperience"][data-entry-val="first"]').focus();
-  const controlFocus = await page.locator('[data-entry-pick="structuredExperience"][data-entry-val="first"]').evaluate((el) => {
-    const style = getComputedStyle(el);
-    return { outlineStyle: style.outlineStyle, outlineWidth: Number.parseFloat(style.outlineWidth) || 0 };
-  });
+  const firstExperience = page.locator('[data-entry-pick="structuredExperience"][data-entry-val="first"]');
+  await firstExperience.focus();
+  const controlFocus = await firstExperience.evaluate(el => ({
+    outlineStyle: getComputedStyle(el).outlineStyle, outlineWidth: parseFloat(getComputedStyle(el).outlineWidth),
+    checked: el.getAttribute("aria-checked"), pressed: el.hasAttribute("aria-pressed"),
+  }));
   check(controlFocus.outlineStyle !== "none" && controlFocus.outlineWidth > 0,
     "keyboard-focused controls retain a visible ring", JSON.stringify(controlFocus));
-  check(await page.locator("#onbNext").isDisabled(), "Continue is disabled until the experience question is answered");
-  // R7 J-12: #onbStepLabel is aria-live. Answering a question must not rewrite it with the text it already has.
-  await page.evaluate(() => {
-    const label = document.querySelector("#onbStepLabel");
-    window.__stepLabelWrites = 0;
-    window.__stepLabelObserver?.disconnect();
-    window.__stepLabelObserver = new MutationObserver((records) => { window.__stepLabelWrites += records.length; });
-    window.__stepLabelObserver.observe(label, { childList: true, characterData: true, subtree: true });
-  });
-  await page.click('[data-entry-pick="structuredExperience"][data-entry-val="first"]');
-  check(await page.evaluate(() => { window.__stepLabelObserver.takeRecords(); return window.__stepLabelWrites; }) === 0,
-    "answering a question does not rewrite the live step label");
-  check(!(await page.locator("#onbNext").isDisabled()), "answering the experience question enables Continue");
-  check(await page.locator('[data-entry-pick="structuredExperience"][data-entry-val="first"]').evaluate((el) => el.getAttribute("aria-checked") === "true" && !el.hasAttribute("aria-pressed")), "radio exposes aria-checked, not aria-pressed");
-  check(await page.getByRole("radio").count() === 4, "accessibility tree exposes the four background-experience radios");
+  check(controlFocus.checked === "false" && !controlFocus.pressed, "radios expose aria-checked, not aria-pressed");
+  check(await page.getByRole("radio").count() === 4, "the background exposes four radios");
+  check(await page.locator("#onbNext").isHidden(), "an unanswered single choice advances through its answer");
   await page.keyboard.press("ArrowDown");
-  check(await page.locator('[data-entry-pick="structuredExperience"][data-entry-val="under_6m"]').evaluate((el) => el.getAttribute("aria-checked") === "true" && el === document.activeElement), "radio arrows move selection and focus");
-  await page.click("#onbNext");
-
-  // cardio_experience: pinned Skip, no new assertions here.
-  await page.click("#onbSkip");
-
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "environment");
-  check(await page.locator("#onbNext").isDisabled(), "Continue is disabled until the environment is answered");
-  await page.click('[data-entry-pick="environment"][data-entry-val="commercial_gym"]');
-  check(!(await page.locator("#onbNext").isDisabled()), "answering the environment enables Continue");
-  await page.click("#onbNext");
-
-  // equipment: optional multi-select, just pass through.
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "equipment");
-  await page.click("#onbNext");
-
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "desired_result");
-  check(await page.locator("#onbNext").isDisabled(), "Continue is disabled until the desired result is answered");
-  await page.click('[data-entry-pick="desiredResult"][data-entry-val="muscle_growth"]');
-  check(!(await page.locator("#onbNext").isDisabled()), "answering the desired result enables Continue");
-  check(await page.getByRole("radio").count() === 3, "accessibility tree exposes the three desired-result radios");
-  await page.click("#onbNext");
-
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "days_per_week");
-  check(await page.locator("#onbNext").isDisabled(), "Continue is disabled when the days-per-week answer is missing");
-  await page.click('[data-entry-pick="daysPerWeek"][data-entry-val="3"]');
-  check(!(await page.locator("#onbNext").isDisabled()), "answering days per week enables Continue");
-  await page.click("#onbNext");
-
-  // session_length: pre-populated with a 60-minute default, so Continue is
-  // not gated here; click the option defensively and move on.
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "session_length");
-  await page.click('[data-entry-pick="sessionMinutes"][data-entry-val="60"]');
-  // session_length still has radio-card markup (.radio-card__title), so the
-  // geometry/zoom/desktop-width checks below run on this screen rather than
-  // advancing to muscle_priorities, which uses a different control shape.
+  check(await page.evaluate(() => document.activeElement?.dataset.entryVal === "under_6m" &&
+    !window.__repforgeEntryState().answers.structuredExperience), "arrows move focus without prematurely leaving the question");
+  await page.keyboard.press("Space");
+  await page.waitForFunction(() => window.__repforgeEntryState()?.step === "days_per_week");
+  check(await page.evaluate(() => window.__repforgeEntryState().answers.structuredExperience === "under_6m"),
+    "Space chooses the focused answer and advances");
+  await answerRecommend(page, { skipBasics: true, until: "equipment" });
+  await page.evaluate(() => {
+    window.__stepLabelWrites = 0;
+    window.__stepLabelObserver = new MutationObserver(records => { window.__stepLabelWrites += records.length; });
+    window.__stepLabelObserver.observe(document.querySelector("#onbStepLabel"), { childList: true, characterData: true, subtree: true });
+  });
+  await page.locator('[data-entry-pick="equipmentGroup"]').first().click();
+  check(await page.evaluate(() => window.__stepLabelWrites) === 0,
+    "editing a multi-choice answer does not rewrite the live step label");
+  for (const expected of ["environment", "session_length"]) {
+    await page.click("#onbBack");
+    await page.waitForFunction(step => window.__repforgeEntryState()?.step === step, expected);
+  }
 
   const geometry = await page.evaluate(() => {
     const root = document.querySelector("#onboarding");
@@ -173,7 +142,6 @@ export async function runProgramEntryA11y(browser, check = assert) {
   // nothing yet, so the reviewed program cannot start until it is configured.
   await clean(page);
   await page.click('[data-entry-hub="import"]');
-  await page.click("#onbNext");
   await page.setInputFiles("#importProgram", {
     name: "unconfigured-a11y.json",
     mimeType: "application/json",
@@ -211,7 +179,6 @@ export async function runProgramEntryA11y(browser, check = assert) {
 
   await clean(page);
   await page.click('[data-entry-hub="import"]');
-  await page.click("#onbNext");
   await page.setInputFiles("#importProgram", {
     name: "valid-preview-a11y.json",
     mimeType: "application/json",
@@ -276,7 +243,7 @@ async function runBControlsA11y(browser, check) {
     await page.keyboard.press("ArrowDown");
     const after = await page.locator("#entryWheelMonth").getAttribute("aria-valuetext");
     check(before !== after, "an arrow key moves a wheel and its spoken value", `${before} -> ${after}`);
-    await page.click("#onbSkip");
+    await clean(page);
     await answerRecommend(page, { skipBasics: true, until: "weight" });
     const ruler = await page.locator("#entryWeightRuler").evaluate((el) => ({ role: el.getAttribute("role"),
       label: el.getAttribute("aria-label"), text: el.getAttribute("aria-valuetext"), min: el.getAttribute("aria-valuemin"), max: el.getAttribute("aria-valuemax") }));
@@ -286,7 +253,7 @@ async function runBControlsA11y(browser, check) {
     check(await page.locator("#entryWeightRuler").getAttribute("aria-valuetext") !== ruler.text, "an arrow key moves the ruler");
     const unit = await page.$$eval("[data-entry-pick='basicsWeightUnit']", (els) => els.map((el) => el.getAttribute("role")));
     check(unit.length === 2 && unit.every((role) => role === "radio"), "the weight unit toggle is a radio pair");
-    await page.click("#onbSkip");
+    await clean(page);
     await answerRecommend(page, { skipBasics: true, until: "equipment", environment: "limited_home" });
     const equipment = await page.$$eval("[data-entry-pick='equipmentGroup']", (els) => els.map((el) => ({ role: el.getAttribute("role"), checked: el.getAttribute("aria-checked") })));
     check(equipment.length === 13 && equipment.every((item) => item.role === "checkbox" && ["true", "false"].includes(item.checked)),
@@ -302,6 +269,7 @@ async function runBControlsA11y(browser, check) {
     const first = page.locator(".entry-b__priority [role='radiogroup']").first().locator("[role='radio'][aria-checked='true']");
     await first.focus();
     await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Space");
     const moved = await page.evaluate(() => window.__repforgeEntryState?.()?.answers?.primaryMuscles || []);
     check(moved.length === 1, "an arrow key on a muscle's group changes its priority", JSON.stringify(moved));
     await answerRecommend(page, { skipBasics: true, until: "deload", environment: "limited_home" });
@@ -322,7 +290,6 @@ async function runBControlsA11y(browser, check) {
 
 async function reachImportReview(page) {
   await page.click('[data-entry-hub="import"]');
-  await page.click("#onbNext");
   await page.setInputFiles("#importProgram", {
     name: "dialog-a11y.json",
     mimeType: "application/json",

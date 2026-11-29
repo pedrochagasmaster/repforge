@@ -26,11 +26,11 @@ The Plan 054 landing used 32 renders named `{shot}-{en,pt}-{light,dark}.webp`
 (`today-ready`, `entry-hub`, `recommend-result`, `program-overview`, `focus`,
 `why-this-weight`, `session-summary`, `exercise-chart`). The final landing page
 (Plan 064 R2) shows none of them, and Plan 064 R6d deleted them (see "Removed
-renders"). The tools that made them (`tools/landing-prototype/capture.mjs`,
-`render.sh`) targeted that retired composition and were removed too. The
+renders"). The retired landing-prototype capture and render tools that made them
+targeted that retired composition and were removed too. The
 original reproduction notes live in
 [`docs/design/plan-054-landing-prototype`](../../docs/design/plan-054-landing-prototype/README.md).
-The live `exercise-chart-*` capture and its fixture (`tools/landing-prototype/fixture.mjs`)
+The live `exercise-chart-*` capture and its retired landing-prototype fixture
 retired on 2026-10-30 with the outcomes section: the feature tabs draw the Progress
 screen from the app's own markup instead of an image.
 
@@ -75,7 +75,7 @@ referenced any more. They live in git history only:
 - `landing-workout-{en,pt}-{light,dark}.webp`: four Form iPhone Studio renders of the
   Focus screen (iphone15, Soft Studio, near-frontal, 759x1566, WebP quality 88) from the
   Plan 054 landing. Their sources came from the retired `tools/capture-landing-proof.mjs --source`
-  and `render/scene.json` (historical render evidence is retained in git).
+  and `docs/design/plan-054-landing-prototype/render/scene.json` (historical render evidence is retained in git).
 - the 28 sectioned renders `{today-ready,entry-hub,recommend-result,program-overview,
   focus,why-this-weight,session-summary}-{en,pt}-{light,dark}.webp`, retired with the
   Plan 054 landing (see above).

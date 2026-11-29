@@ -26,7 +26,8 @@
  *
  * Run: REPFORGE_URL=http://localhost:8000/ node test/why-sheet.mjs
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { createRequire } from "node:module";
 import { cases as standingCases } from "./fixtures/engine-standing.mjs";
 import { chooseRepsLeft, launchChromium, openShelfField, waitForAppBoot } from "./browser.mjs";
@@ -89,8 +90,7 @@ for (const lang of ["en", "pt"]) {
 /* A count of one reads in the singular ("1 rep", not "1 reps"): each Why
  * string that puts a count before a noun has .one/.other forms and app.js
  * picks the form, as #814 did for the anchor sentence. */
-const COUNTED_WHY = ["why.performed", "why.performed_effort", "why.set1", "why.set1_effort",
-  "why.engine.target", "why.engine.target_norir", "why.calc.capacity_v"];
+const COUNTED_WHY = ["why.performed", "why.performed_effort", "why.engine.target", "why.engine.target_norir"];
 const SINGULAR_NOUN = { en: /\b1 rep\b/, pt: /\b1 (rep|repetição)\b/ };
 const PLURAL_AFTER_ONE = { en: /\b1 reps\b/, pt: /\b1 (reps|repetições)\b/ };
 for (const lang of ["en", "pt"]) {
@@ -326,6 +326,49 @@ async function engineTruth(page, slotId) {
   }, slotId);
 }
 
+/** Plan 087 S2: what every recommendation surface computes for a lift. Each surface (per-set suggestion, Today
+ *  target, explanation rows, Why sheet) reads the recommendation's engine target sets, so `recommendation()` must
+ *  return a `targetSets` array on every path: manual, no prescription for the cycle, and the engine's own result.
+ *  `variant` reaches the two manual paths: a lift that matches no program slot, and a slot with no prescription
+ *  in the current cycle (the program is restored before the call returns). */
+const surfaceSnapshots = {};
+async function recommendationSurfaces(page, id, label, variant = null) {
+  const surfaces = await page.evaluate(({ id, variant }) => {
+    const P = window.__repforgeProgression, programmed = P.programSlot(id);
+    const ex = variant === "unmatched" ? { ...programmed, id: "plan087-unmatched", slotId: "plan087-unmatched" } : programmed;
+    const meta = state.programMeta;
+    if (variant === "no-cycle") {
+      const definition = JSON.parse(JSON.stringify(meta.programDefinition));
+      for (const day of definition.days) for (const slot of day.slots || [])
+        if (slot.id === (ex.slotId || ex.id)) slot.prescriptionsByCycle = [];
+      state.programMeta = { ...meta, programDefinition: definition };
+    }
+    try {
+      const rec = P.recommendation(ex), draft = loadDraft(), prev = last(ex);
+      return {
+        status: rec.status, reason: rec.reason, load: rec.load, sets: ex.sets,
+        targetSetsIsArray: Array.isArray(rec.targetSets), targetSetCount: rec.targetSets?.length ?? null,
+        suggestions: Array.from({ length: ex.sets }, (_, i) => P.setSuggestion(ex, i + 1, rec, draft, prev.find(x => x.set === i + 1))),
+        today: rxTargetText(ex, rec),
+        explanation: P.explainRecommendation(ex).map(row => ({ ...row })),
+        why: variant ? null : whySheetModel(ex),
+      };
+    } finally { state.programMeta = meta; }
+  }, { id, variant });
+  surfaceSnapshots[label] = surfaces;
+  assert(surfaces.targetSetsIsArray, `P087-S2: recommendation() returns a targetSets array (${label})`, surfaces);
+  const variantReason = { unmatched: "canonical_program_definition_required", "no-cycle": "cycle_prescription_unavailable" }[variant];
+  if (variantReason) {
+    assert(surfaces.status === "manual" && surfaces.reason === variantReason,
+      `P087-S4: the ${variant} variant reaches the manual return it is named after (${label})`, surfaces);
+  }
+  if (surfaces.status === "manual") {
+    assert(surfaces.explanation.length === 0 && surfaces.suggestions.every(s => s.load == null && s.reps == null && s.src === "manual"),
+      `P087-S2: a manual recommendation explains nothing and suggests no values (${label})`, surfaces);
+  }
+  return surfaces;
+}
+
 /** i18n text for the block the engine's "anchor" fact produces, built the same
  *  way `engineWhyRows` builds it, from the engine's own truth values. */
 async function expectedAnchorText(page, truth) {
@@ -413,6 +456,9 @@ try {
   assert(knownPerSideCue.line1 === "Find your weight" && knownPerSideCue.line2 === `aim for ${knownPerSideTruth.min} reps`,
     "P069-S3-CUE: generated known-bilateral Focus starts the ramp without claiming setup is missing",
     JSON.stringify({ cue: knownPerSideCue, truth: knownPerSideTruth }));
+  await recommendationSurfaces(perSidePage, perSideProgram.knownPerSide.slotId, "new-known-per-side");
+  await recommendationSurfaces(perSidePage, perSideProgram.knownPerSide.slotId, "manual-unmatched-slot", "unmatched");
+  await recommendationSurfaces(perSidePage, perSideProgram.knownPerSide.slotId, "manual-no-cycle-prescription", "no-cycle");
 
   const perSideTruth = await engineTruth(perSidePage, perSideProgram.perSide.slotId);
   assert(perSideTruth.status === "configuration_required" && perSideTruth.engineStatus === "configuration_required" &&
@@ -426,6 +472,7 @@ try {
   const perSideCue = await focusCue(perSidePage);
   assert(perSideCue.line1 === "Needs setup" && perSideCue.line2 === `${perSideTruth.min}–${perSideTruth.max} reps`,
     "P069-S3-CUE: Focus labels the Review catalog-picked ambiguous range Needs setup", JSON.stringify({ cue: perSideCue, truth: perSideTruth }));
+  await recommendationSurfaces(perSidePage, perSideProgram.perSide.slotId, "setup-execution-mode");
   const perSideWhy = await openWhy(perSidePage);
   const perSideWhyText = perSideWhy.blocks.find((block) => block.lead === "setup")?.text;
   assert(perSideWhyText === "Tell Taurifer how you do this: both sides together, or one side at a time.",
@@ -468,6 +515,7 @@ try {
     !modeGuardTruth.reasonCodes?.includes("execution_context_required") && modeGuardTruth.load == null,
     "P069-S3-WHY: known catalog laterality does not turn a generic configuration-required reason into missing execution mode",
     modeGuardTruth);
+  await recommendationSurfaces(modeGuardPage, modeGuardProgram.knownPerSide.slotId, "setup-generic");
   await modeGuardPage.evaluate((id) => window.__repforgeGoToLogExercise(id), modeGuardProgram.knownPerSide.rowId);
   await modeGuardPage.locator("#workout.is-focus .exercise.is-current").waitFor({ timeout: 10000 });
   await modeGuardPage.waitForFunction((id) => document.querySelector("#workout .exercise.is-current")?.dataset.ex === id,
@@ -507,6 +555,10 @@ try {
   const truthBefore = await engineTruth(page, target.slotId);
   assert(truthBefore.status !== "manual" && truthBefore.status !== "new",
     "the generated program has a real adaptive recommendation after one session", truthBefore);
+  const adaptive = await recommendationSurfaces(page, target.slotId, "adaptive-before-session");
+  assert(adaptive.targetSetCount > 0 && adaptive.explanation.length > 0 && adaptive.suggestions[0].load === adaptive.load &&
+    adaptive.suggestions[0].src === "base",
+    "P087-S2: an adaptive lift explains its engine target, and its first set suggests the recommendation's load", adaptive);
 
   assert(truthBefore.standing?.word === "learning" &&
     JSON.stringify(truthBefore.standing) === JSON.stringify(truthBefore.resultStanding),
@@ -612,6 +664,9 @@ try {
     undefined, { timeout: 8000 });
   await settle(page, 300);
   const cueAfter = await focusCue(page);
+  const inSession = await recommendationSurfaces(page, target.slotId, "adaptive-in-session");
+  assert(/^session-/.test(inSession.suggestions[1]?.src || ""),
+    "P087-S2: after set 1, the next set's suggestion says how this session moved it", inSession.suggestions);
   const whyAfter = await openWhy(page);
   assert(cueAfter.line1.length > 0 && whyAfter.target === `${cueAfter.line1}, ${cueAfter.line2}`,
     "RT-05: after logging set 1, the Why headline is still exactly the Focus cue",
@@ -638,6 +693,7 @@ try {
   const buildTruth = await engineTruth(buildPage, buildRow.slotId);
   assert(buildTruth.status === "manual" && buildTruth.engineStatus === "manual" && buildTruth.load == null,
     "P069-S1-WHY: a Build slot remains manual and has no engine load", buildTruth);
+  await recommendationSurfaces(buildPage, buildRow.slotId, "manual-build");
   const buildToday = await buildPage.evaluate((id) => {
     const row = document.querySelector(`#todayDash .rxrow[data-exopen="${CSS.escape(id)}"]`);
     return row ? {
@@ -680,6 +736,7 @@ try {
       const truth = await engineTruth(manual.page, saved.row.slotId);
       assert(truth.reasonCodes.includes("rir_target_required") && truth.load === null,
         `P080-R1: ${lang} manual target keeps its missing-effort reason and no suggested load`, truth);
+      await recommendationSurfaces(manual.page, saved.row.slotId, `manual-missing-effort-${lang}`);
       const footing = await manual.page.locator('#whyBody [data-lead="engine-standing"]').count();
       assert(footing === 0, `P080-R1: ${lang} manual Why never invents first-time evidence over saved history`);
       const manualText = await manual.page.locator('#whyBody [data-lead="manual"] .whysheet__text').textContent();
@@ -868,6 +925,7 @@ try {
   await waitForAppBoot(swapPage, { base: BASE });
   await swapPage.evaluate(id => window.__repforgeGoToLogExercise(id), hack.id);
   const original = await openWhy(swapPage);
+  await recommendationSurfaces(swapPage, hack.id, "substitution-original");
   const originalStanding = original.blocks.find(block => block.lead === "engine-standing")?.text;
   assert(originalStanding?.includes("0.5") && originalStanding.includes("Recorded sessions on this lift: 1."), "B1: saved Hack squat has its own half-set and session", originalStanding);
   await closeWhy(swapPage);
@@ -880,6 +938,7 @@ try {
   await swapPage.locator("#exPickSheet").waitFor({ state: "hidden" });
   await swapPage.evaluate(() => window.__repforgeWorkoutDraft.flush());
   const replacement = await currentExercise();
+  await recommendationSurfaces(swapPage, hack.id, "substitution-replacement");
   const savedRows = await swapPage.evaluate(() => window.__repforgeWorkoutDraft.state().log);
   assert(!savedRows.some(row => row.performedLibraryId === replacement.substitution.replacement.libraryId) &&
     !replacement.setOrder.some(id => replacement.sets[id].completion !== "pending"),
@@ -899,6 +958,7 @@ try {
   await swapPage.locator("#exBack").click();
   await exerciseAction(swapPage, hack.id, "#exActionRestoreOrigBtn");
   const restored = await openWhy(swapPage);
+  await recommendationSurfaces(swapPage, hack.id, "substitution-restored");
   assert(restored.blocks.find(block => block.lead === "engine-standing")?.text === originalStanding,
     "B1: restoring Hack squat restores its own standing evidence");
   assert(restored.target === original.target, "B1: restoration keeps the original selected load");
@@ -910,6 +970,9 @@ try {
     "B1: restored exercise page reads Hack squat standing");
   await swapContext.close();
   assert(errors.length === 0, "no page errors during the why-sheet sessions", errors);
+  // The surfaces each state computed, kept as evidence so a change to any of them can be compared run to run.
+  if (process.env.REPFORGE_ARTIFACT_DIR)
+    writeFileSync(join(process.env.REPFORGE_ARTIFACT_DIR, "recommendation-surfaces.json"), `${JSON.stringify(surfaceSnapshots, null, 2)}\n`);
 } finally {
   await browser.close();
 }

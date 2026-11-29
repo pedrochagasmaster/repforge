@@ -17,7 +17,7 @@ import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { runInNewContext } from "node:vm";
+import { loadRootScripts } from "./lib/load-root.mjs";
 
 const require = createRequire(import.meta.url);
 const Transfer = require("../install-transfer.js");
@@ -503,7 +503,7 @@ async function main() {
 
   await test("exports the same API through a classic browser global", () => {
     const browserGlobal = {};
-    runInNewContext(readFileSync(join(ROOT, "install-transfer.js"), "utf8"), { globalThis: browserGlobal });
+    loadRootScripts(["install-transfer.js"], { globals: { globalThis: browserGlobal } });
     check(browserGlobal.RepForgeInstallTransfer?.COOKIE_NAME === EXPECTATIONS.cookieName, "classic global was not published");
     check(browserGlobal.RepForgeInstallTransfer?.ENDPOINTS?.claim === EXPECTATIONS.endpoints.claim, "classic global endpoint contract drifted");
   });

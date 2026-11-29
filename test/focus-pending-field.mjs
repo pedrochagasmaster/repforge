@@ -19,11 +19,11 @@
 import { chooseRepsLeft, launchChromium, openShelfField } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { finishEarly, openLoggedSets } from "./fixtures/focus-workout.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, STATE_WRITE_LOCK as LOCK } from "./lib/storage-names.mjs";
+import { mutateDurableState } from "./lib/seed-state.mjs";
+import { holdLock, releaseLock } from "./lib/locks.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
-const LOCK = "repforge:state-write";
 
 const results = { passed: 0, failed: 0 };
 function assert(cond, name, detail) {
@@ -37,31 +37,6 @@ function assert(cond, name, detail) {
   }
 }
 const phase = (n) => console.log(`\n${n}`);
-
-async function persist(page, src) {
-  await page.evaluate(
-    async ({ k, src }) => {
-      const blob = JSON.parse(localStorage.getItem(k) || "{}");
-      // eslint-disable-next-line no-new-func
-      new Function("s", "w", src)(blob, window);
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, src }
-  );
-}
 
 async function settle(page) {
   await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 15000 });
@@ -92,7 +67,7 @@ async function boot(page, { rirMode = "numeric", restSec = 90, fontScale = 1 } =
     if (window.stopRest) window.stopRest();
     for (const key of Object.keys(localStorage)) if (key === d || key.startsWith(`${d}:`)) localStorage.removeItem(key);
   }, DRAFT);
-  await persist(page, `
+  await mutateDurableState(page, `
     s.settings = { ...(s.settings || {}), lang: "en", rirMode: ${JSON.stringify(rirMode)}, restSec: ${restSec} };
     s.program = ${JSON.stringify(seedProgram())};
     s.programMeta = ${JSON.stringify(seedProgramMeta())};
@@ -153,14 +128,9 @@ async function failLoadEdit(page, value) {
 }
 const pad = (dir) => `${SHELF} .shelf__pad[data-dir="${dir}"]`;
 
-/** Hold the real cross-tab write lock: every DraftV2 write now waits. */
-async function holdLock(page) {
-  await page.evaluate((name) => new Promise((resolve) => {
-    navigator.locks.request(name, () => new Promise((release) => { window.__releaseStateLock = release; resolve(); }));
-  }), LOCK);
-}
-async function releaseLock(page) {
-  await page.evaluate(() => { window.__releaseStateLock(); delete window.__releaseStateLock; });
+/** Let go of the real cross-tab write lock the test holds (`holdLock(page, LOCK)`: every DraftV2 write waits), then let the writes drain. */
+async function releaseWriteLock(page) {
+  await releaseLock(page, LOCK);
   await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
   await page.waitForTimeout(80);
 }
@@ -208,13 +178,13 @@ async function main() {
   await page.locator(field("load")).click();
   const start = await readField(page, "load");
   agree("RT-03 the typed starting load", start, 50);
-  await holdLock(page);
+  await holdLock(page, LOCK);
   await page.locator(pad(1)).click();
   await page.locator(field("rir")).click(); // rebuilds the shelf while the load write is unacknowledged
   const pending = await readField(page, "load");
   assert(num(pending.input) === num(pending.label) && num(pending.label) === num(pending.ledger),
     "RT-03: while the write waits, input, label and ledger show one value", pending);
-  await releaseLock(page);
+  await releaseWriteLock(page);
   agree("RT-03 pad tap then RIR selected", await readField(page, "load"), 52.5);
   await page.locator(".focus-shelf .saveset").first().click();
   await page.waitForFunction(() => window.__repforgeWorkoutDraft.current().exercises["seed-ex-1"] && true);
@@ -231,7 +201,7 @@ async function main() {
   phase("RT-03: queued pad taps are not lost across rebuilds");
   await boot(page);
   await page.locator(field("load")).click();
-  await holdLock(page);
+  await holdLock(page, LOCK);
   await page.locator(pad(1)).click();
   await page.locator(field("rir")).click();
   await page.locator(field("load")).click();
@@ -239,7 +209,7 @@ async function main() {
   await page.locator(field("reps")).click();
   await page.locator(field("load")).click();
   await page.locator(pad(1)).click();
-  await releaseLock(page);
+  await releaseWriteLock(page);
   agree("RT-03 three queued +2.5 taps over three rebuilds", await readField(page, "load"), 57.5);
 
   // ---- c: a typed value ------------------------------------------------------
@@ -247,13 +217,13 @@ async function main() {
   await boot(page);
   // Load is the selected field, so this tap is the second one: it opens the wheel, whose keyboard button opens the input.
   await openShelfField(page, field("load"));
-  await holdLock(page);
+  await holdLock(page, LOCK);
   await page.locator(inputFor("load")).fill("57.5");
   await page.locator(field("reps")).click(); // rebuild
   const typed = await readField(page, "load");
   assert(num(typed.label) === 57.5 && num(typed.ledger) === 57.5 && num(typed.input) === 57.5,
     "RT-03: the rebuilt shelf shows the typed value before it is acknowledged", typed);
-  await releaseLock(page);
+  await releaseWriteLock(page);
   agree("RT-03 typed 57.5 then Reps selected", await readField(page, "load"), 57.5);
 
   // ---- d: reps and numeric RIR ----------------------------------------------
@@ -262,12 +232,12 @@ async function main() {
   await page.locator(field("reps")).click();
   const reps0 = num((await readField(page, "reps")).input);
   const rir0 = num((await readField(page, "rir")).input);
-  await holdLock(page);
+  await holdLock(page, LOCK);
   await page.locator(pad(1)).click();
   await page.locator(field("rir")).click();
   await page.locator(`${SHELF} [data-effchip][data-e="${rir0 - 1}"]`).click();
   await page.locator(field("load")).click();
-  await releaseLock(page);
+  await releaseWriteLock(page);
   const reps = await readField(page, "reps");
   const rir = await readField(page, "rir");
   assert(num(reps.input) === num(reps.label) && num(reps.label) === num(reps.ledger) && num(reps.ledger) === num(reps.draft) && num(reps.draft) === reps0 + 1,
@@ -280,13 +250,13 @@ async function main() {
   await boot(page, { rirMode: "effort" });
   await page.locator(field("rir")).click();
   const effort0 = await readField(page, "effort");
-  await holdLock(page);
+  await holdLock(page, LOCK);
   await page.locator(`${SHELF} [data-effchip][data-e="easy"]`).click();
   await page.locator(field("load")).click(); // rebuild
   const effortWaiting = await readField(page, "effort");
   await page.locator(field("rir")).click();
   await page.locator(`${SHELF} [data-effchip][data-e="max"]`).click(); // the second choice reads the rebuilt chips
-  await releaseLock(page);
+  await releaseWriteLock(page);
   const effort1 = await readField(page, "effort");
   assert(effort1.label && effort1.label === effort1.ledger && String(effort1.draft).toLowerCase() === effort1.effortAttr,
     "RT-03: effort label, ledger, control and acknowledged draft agree after two choices across rebuilds", { effort0, effortWaiting, effort1 });
@@ -297,12 +267,12 @@ async function main() {
   phase("RT-03: leaving the exercise while the write waits");
   await boot(page);
   await page.locator(field("load")).click();
-  await holdLock(page);
+  await holdLock(page, LOCK);
   await page.locator(pad(1)).click();
   await page.evaluate(() => window.__repforgeFocus.to(1));
   await page.waitForSelector('#workout .exercise.is-current[data-ex="seed-ex-2"]', { timeout: 5000 });
   const otherBefore = await readField(page, "load");
-  await releaseLock(page);
+  await releaseWriteLock(page);
   const otherAfter = await readField(page, "load");
   assert(otherBefore.label === otherAfter.label && otherBefore.ledger === otherAfter.ledger,
     "RT-03: the acknowledgement does not touch the exercise the lifter moved to", { otherBefore, otherAfter });
@@ -324,7 +294,7 @@ async function main() {
     await page.waitForSelector(`${SHELF}.is-editing`);
     await page.locator(field("rir")).click();
     const correctionRir0 = num((await readField(page, "rir")).input);
-    if (rebuild) await holdLock(page);
+    if (rebuild) await holdLock(page, LOCK);
     await page.locator(`${SHELF} [data-effchip][data-e="${Math.max(0, correctionRir0 - 1)}"]`).click();
     if (rebuild) await page.locator(field("load")).click(); // rebuild
     if (rebuild) await page.locator(field("rir")).click();
@@ -334,7 +304,7 @@ async function main() {
     await (nextRir === 0 ? nextChip.or(partialBack) : nextChip).click();
     if (rebuild) {
       await page.locator(field("reps")).click(); // rebuild
-      await releaseLock(page);
+      await releaseWriteLock(page);
     } else {
       await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
     }
@@ -352,7 +322,7 @@ async function main() {
   phase("RT-03: recovery takes over an in-flight edit, and Retry keeps it through another edit");
   await boot(page);
   await page.locator(field("load")).click();
-  await holdLock(page);
+  await holdLock(page, LOCK);
   const recoveryStartRevision = await page.evaluate(() => window.__repforgeWorkoutDraft.current().revision);
   await page.evaluate(() => {
     window.__repforgeQueuedPriorWrite = window.__repforgeWorkoutDraft.dispatch("setSessionNotes", { value: "queued before field edit" });
@@ -365,7 +335,7 @@ async function main() {
   await page.locator(pad(1)).click();
   await page.waitForFunction((sel) => document.querySelector(sel)?.value === "52.5", inputFor("load"));
   await page.evaluate(() => { window.__repforgeDraftFault = "persist-failure"; });
-  await releaseLock(page);
+  await releaseWriteLock(page);
   const priorWriteApplied = await page.evaluate(async (revision) => {
     const result = await window.__repforgeQueuedPriorWrite;
     return result.status === "applied" && window.__repforgeWorkoutDraft.current().revision === revision + 1;
@@ -378,7 +348,7 @@ async function main() {
     "RT-03: recovery shows the exact in-flight value while the acknowledged draft remains unchanged", failed);
   assert((await page.locator("#draftRecoveryPending").textContent()).includes("52.5"), "RT-03: the recovery banner names the pending value");
   await page.evaluate(() => { delete window.__repforgeDraftFault; });
-  await holdLock(page);
+  await holdLock(page, LOCK);
   await page.locator("#draftRecoveryRetry").click();
   await page.waitForFunction(() => document.querySelector("#draftRecovery")?.classList.contains("is-pending"));
   const repsInput = page.locator(inputFor("reps"));
@@ -387,7 +357,7 @@ async function main() {
   const inFlightReps = await readField(page, "reps");
   assert((await page.locator("#draftRecovery").isVisible()) && num(inFlightReps.input) === 7,
     "RT-03: a separate edit remains live while Retry is in flight", inFlightReps);
-  await releaseLock(page);
+  await releaseWriteLock(page);
   await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
   assert(await page.locator("#draftRecovery").isHidden(), "RT-03: successful Retry clears its recovery record");
   agree("RT-03 after Retry", await readField(page, "load"), 52.5);
@@ -464,7 +434,7 @@ async function main() {
   phase("RT-03: a stale write (another tab won the lock first) ends on the draft the other tab saved");
   await boot(page);
   await page.locator(field("load")).click();
-  await holdLock(page);
+  await holdLock(page, LOCK);
   // The other tab's write queues on the lock first, then this tab's edit.
   await page.evaluate(() => {
     const api = window.__repforgeWorkoutDraft, draft = api.current();
@@ -477,7 +447,7 @@ async function main() {
   });
   await page.locator(pad(1)).click();
   await page.locator(field("rir")).click();
-  await releaseLock(page);
+  await releaseWriteLock(page);
   const otherTab = await page.evaluate(async () => (await window.__otherTabWrite).status);
   const stale = await readField(page, "load");
   assert(otherTab === "applied" && !!(await page.evaluate(() => window.__repforgeWorkoutDraft.recovery())),
@@ -663,10 +633,10 @@ async function main() {
   doublePage.on("pageerror", (e) => errors.push(e.message));
   await openMaxSetSheet(doublePage);
   const doubleBefore = await doublePage.evaluate(() => window.__repforgeWorkoutDraft.current().revision);
-  await holdLock(doublePage);
+  await holdLock(doublePage, LOCK);
   await doublePage.locator("#maxSetStart").click();
   await doublePage.locator("#maxSetStart").dispatchEvent("click");
-  await releaseLock(doublePage);
+  await releaseWriteLock(doublePage);
   await doublePage.waitForFunction(() => !document.querySelector("#maxSetSheet.is-open"), undefined, { timeout: 5000 });
   await doublePage.evaluate(() => window.__repforgeWorkoutDraft.flush());
   const doubleResult = await doublePage.evaluate(({ revision, loadMetric }) => {

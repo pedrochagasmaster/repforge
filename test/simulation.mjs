@@ -27,13 +27,13 @@ import { writeFileSync, readFileSync, mkdtempSync, rmSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import { tmpdir } from "os";
-import { runInNewContext } from "node:vm";
+import { parseServiceWorker } from "../tools/release-inventory.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const SETUP_DRAFT = "repforge_program_setup_draft_v1";
 const OPTIONAL_DEPLOYMENT_SHELL_ASSET = "/posthog-config.js";
 const SIM_WEEKS = process.argv.includes("--smoke") ? 12 : Math.max(1, +(process.env.REPFORGE_SIM_WEEKS || 52));
@@ -182,28 +182,6 @@ async function driveRecommendOnboarding(page, {
   }
 }
 
-async function persistState(page, state) {
-  await page.evaluate(
-    async ({ k, blob }) => {
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, blob: state }
-  );
-}
-
 /** Shift every logged row back `days` days, so today reads as untrained. */
 async function backdateLog(page, days) {
   // This helper is used only to establish a clean Today fixture. Remove the
@@ -217,23 +195,15 @@ async function backdateLog(page, days) {
     d.setDate(d.getDate() - days);
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   };
-  await persistState(page, { ...state, log: (state.log || []).map((r) => ({ ...r, date: shift(String(r.date)) })) });
+  await seedDurableState(page, { ...state, log: (state.log || []).map((r) => ({ ...r, date: shift(String(r.date)) })) });
   await reloadApp(page);
   await page.waitForSelector("#todayDash:not(.hidden)", { timeout: 5000 });
 }
 
 function readServiceWorkerMeta() {
-  const src = readFileSync(join(ROOT, "sw.js"), "utf8");
-  const cache = src.match(/const CACHE\s*=\s*"([^"]+)"/)?.[1];
+  const { cacheName: cache, assets } = parseServiceWorker(readFileSync(join(ROOT, "sw.js"), "utf8"));
   if (!cache) throw new Error("sw.js CACHE string not found");
-  const assetsRaw = src.match(/const ASSETS\s*=\s*(\[[\s\S]*?\n\])/)?.[1];
-  if (!assetsRaw) throw new Error("sw.js ASSETS release inventory not found");
-  const assets = runInNewContext(assetsRaw);
-  const normalized = assets.map((entry) => {
-    const asset = typeof entry === "string" ? { url: entry, required: true } : entry;
-    const path = new URL(asset.url, "http://localhost/").pathname;
-    return { path, required: asset.required !== false };
-  }).filter(({ path }) => path === "/" || /\.(?:html?|css|m?js|webmanifest)$/i.test(path));
+  const normalized = assets.map(({ path, required }) => ({ path, required })).filter(({ path }) => path === "/" || /\.(?:html?|css|m?js|webmanifest)$/i.test(path));
   const requiredByPath = new Map();
   for (const { path, required } of normalized) requiredByPath.set(path, requiredByPath.get(path) === true || required);
   const shell = [...requiredByPath.keys()];
@@ -412,7 +382,7 @@ async function seedHistoricalLog(page, { weeks = SIM_WEEKS, days = ["Day 1", "Da
     sessions++;
   }
 
-  await persistState(page, { ...state, log });
+  await seedDurableState(page, { ...state, log });
   await reloadApp(page);
   return { sessions, rows: log.length };
 }
@@ -1081,7 +1051,7 @@ async function resetWorkoutDraft(page) {
 async function setLangUnit(page, lang, unit) {
   const state = await getState(page);
   state.settings = { ...(state.settings || {}), lang, unit };
-  await persistState(page, state);
+  await seedDurableState(page, state);
   await reloadApp(page);
 }
 
@@ -1113,7 +1083,7 @@ async function seedF7History(page, loadKg = 80) {
     secondary: ex.secondary,
   };
   state.log = (state.log || []).filter((r) => r.session !== "f7-edit-seed").concat(row);
-  await persistState(page, state);
+  await seedDurableState(page, state);
   await reloadApp(page);
 }
 
@@ -1208,7 +1178,7 @@ async function scenarioRecommendation(page, { day, exId, rows, settingsPatch } =
     settings: { ...state.settings, ...(settingsPatch || {}) },
     log: [...(state.log || []), ...rows],
   };
-  await persistState(page, merged);
+  await seedDurableState(page, merged);
   await reloadApp(page);
   await nav(page, "log");
   await selectDay(page, day);
@@ -2146,7 +2116,7 @@ async function main() {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   })();
   state = await getState(page);
-  await persistState(page, { ...state, programMeta: { ...state.programMeta, started: startedIso } });
+  await seedDurableState(page, { ...state, programMeta: { ...state.programMeta, started: startedIso } });
   await reloadApp(page);
   await nav(page, "program");
   await applyProgramEditor(page);
@@ -2482,7 +2452,7 @@ async function main() {
         `Settings → Import backup containing ${label} → Replace if offered`
       );
       if (choiceOpened || !storesUnchanged) {
-        await persistState(page, beforeInvalid.local);
+        await seedDurableState(page, beforeInvalid.local);
         await page.evaluate(
           ({ key, raw }) => {
             if (raw == null) localStorage.removeItem(key);
@@ -3662,7 +3632,7 @@ async function main() {
     '__repforgeParseCommand("80 x 8 Max.") vs ("80 x 8 maximum")'
   );
   const beforeEffortPt = await getState(page);
-  await persistState(page, { ...beforeEffortPt, settings: { ...beforeEffortPt.settings, lang: "pt" } });
+  await seedDurableState(page, { ...beforeEffortPt, settings: { ...beforeEffortPt.settings, lang: "pt" } });
   await reloadApp(page);
   const parsedPt = await page.evaluate(() => window.__repforgeParseCommand("80 x 8 difícil"));
   assert(
@@ -3672,7 +3642,7 @@ async function main() {
     'Portuguese UI → __repforgeParseCommand("80 x 8 difícil")'
   );
   const afterEffortPt = await getState(page);
-  await persistState(page, { ...afterEffortPt, settings: { ...afterEffortPt.settings, lang: "en" } });
+  await seedDurableState(page, { ...afterEffortPt, settings: { ...afterEffortPt.settings, lang: "en" } });
   await reloadApp(page);
 
   await nav(page, "settings");
@@ -4592,7 +4562,7 @@ async function main() {
         row(labels[3], "2026-08-13", "asOfDup"),
         row(labels[4], "2026-08-17", "nextMon"),
       ];
-      await persistState(f2Page, {
+      await seedDurableState(f2Page, {
         ...f2State,
         settings: { ...f2State.settings, lang: "en" },
         programMeta: {
@@ -4665,7 +4635,7 @@ async function main() {
         "Program overview → status line"
       );
       const afterEn = await getState(f2Page);
-      await persistState(f2Page, { ...afterEn, settings: { ...afterEn.settings, lang: "pt" } });
+      await seedDurableState(f2Page, { ...afterEn, settings: { ...afterEn.settings, lang: "pt" } });
       await reloadApp(f2Page);
       await f2Page.evaluate(() => {
         document.body.classList.remove("is-settings", "is-exercise", "is-onboarding", "is-workout");
@@ -4821,7 +4791,7 @@ async function main() {
     "Load app → inspect programMeta defaults"
   );
   const historyEntry = { id: "hist-sim-1", name: "Prior block", endedAt: "2026-01-01" };
-  await persistState(page, { ...state, programHistory: [historyEntry] });
+  await seedDurableState(page, { ...state, programHistory: [historyEntry] });
   await reloadApp(page);
   state = await getState(page);
   assert(
@@ -4837,7 +4807,7 @@ async function main() {
     created: state.programMeta.created,
     updated: state.programMeta.updated,
   };
-  await persistState(page, { ...state, programMeta: legacyMeta });
+  await seedDurableState(page, { ...state, programMeta: legacyMeta });
   await reloadApp(page);
   const legacyNorm = await getState(page);
   assert(
@@ -4853,7 +4823,7 @@ async function main() {
 
   beginPhase("Phase: P7 mesocycle lifecycle");
   const twoWeeksStarted = isoDateFromWeeksAgo(2);
-  await persistState(page, {
+  await seedDurableState(page, {
     ...state,
     programMeta: {
       ...state.programMeta,
@@ -4916,7 +4886,7 @@ async function main() {
 
     await resetWithSeedProgram(page);
     let f8 = await getState(page);
-    await persistState(page, {
+    await seedDurableState(page, {
       ...f8,
       settings: { ...f8.settings, lang: "en" },
       programMeta: { ...f8.programMeta, started: null, mesocycleLengthWeeks: 6, mesocycleStatus: "active" },
@@ -4940,7 +4910,7 @@ async function main() {
 
     const startedW8 = await localDaysAgo(7 * 7);
     f8 = await getState(page);
-    await persistState(page, {
+    await seedDurableState(page, {
       ...f8,
       settings: { ...f8.settings, lang: "en" },
       programMeta: { ...f8.programMeta, started: startedW8, mesocycleLengthWeeks: 6, mesocycleStatus: "active" },
@@ -5085,7 +5055,7 @@ async function main() {
     );
 
     f8 = await getState(page);
-    await persistState(page, { ...f8, settings: { ...f8.settings, lang: "pt" } });
+    await seedDurableState(page, { ...f8, settings: { ...f8.settings, lang: "pt" } });
     await reloadApp(page);
     panel = await openProgressReview();
     assert(
@@ -5100,11 +5070,11 @@ async function main() {
       `panel="${panel.replace(/\s+/g, " ").slice(0, 220)}"`,
       "lang=pt → #reviewPanel at active week 8 of 6"
     );
-    await persistState(page, { ...(await getState(page)), settings: { ...(await getState(page)).settings, lang: "en" } });
+    await seedDurableState(page, { ...(await getState(page)), settings: { ...(await getState(page)).settings, lang: "en" } });
     await reloadApp(page);
 
     f8 = await getState(page);
-    await persistState(page, {
+    await seedDurableState(page, {
       ...f8,
       programMeta: { ...f8.programMeta, started: startedW8, mesocycleLengthWeeks: 6, mesocycleStatus: "completed" },
     });
@@ -5169,7 +5139,7 @@ async function main() {
       "completed block with insufficient performance and recovery evidence"
     );
 
-    await persistState(page, { ...(await getState(page)), settings: { ...(await getState(page)).settings, lang: "pt" } });
+    await seedDurableState(page, { ...(await getState(page)), settings: { ...(await getState(page)).settings, lang: "pt" } });
     await reloadApp(page);
     panel = await openProgressReview();
     assert(
@@ -5179,13 +5149,13 @@ async function main() {
       "lang=pt → #reviewPanel when stored-completed"
     );
     await page.waitForFunction(() => !document.querySelector("#blockReview")?.open);
-    await persistState(page, f8Restore);
+    await seedDurableState(page, f8Restore);
     await reloadApp(page);
   }
 
   beginPhase("Phase: P8 block review");
   const blockStarted = isoDateFromWeeksAgo(5);
-  await persistState(page, {
+  await seedDurableState(page, {
     ...state,
     programMeta: { ...state.programMeta, started: blockStarted, mesocycleLengthWeeks: 6 },
   });
@@ -5482,7 +5452,7 @@ async function main() {
     primary: deltaEx.primary,
     secondary: deltaEx.secondary,
   }));
-  await persistState(page, { ...deltaState, log: seedRows });
+  await seedDurableState(page, { ...deltaState, log: seedRows });
   await reloadApp(page);
   await nav(page, "log");
   await selectDay(page, deltaDay);
@@ -5627,7 +5597,7 @@ async function main() {
     JSON.stringify({ voiceInputEnabled: voiceState.settings.voiceInputEnabled, commandParserHints: voiceState.settings.commandParserHints }),
     "Clear state → reload → voiceInputEnabled false, commandParserHints absent"
   );
-  await persistState(page, { ...voiceState, settings: { ...voiceState.settings, voiceInputEnabled: true } });
+  await seedDurableState(page, { ...voiceState, settings: { ...voiceState.settings, voiceInputEnabled: true } });
   await page.addInitScript(() => {
     delete window.SpeechRecognition;
     delete window.webkitSpeechRecognition;
@@ -5656,7 +5626,7 @@ async function main() {
 
   beginPhase("Phase: P16 review tab");
   const reviewStarted = isoDateFromWeeksAgo(3);
-  await persistState(page, {
+  await seedDurableState(page, {
     ...state,
     programMeta: { ...state.programMeta, started: reviewStarted, mesocycleLengthWeeks: 6 },
   });
@@ -6851,7 +6821,7 @@ async function main() {
 
   const st = await getState(page);
   st.settings.restSec = 90.5;
-  await persistState(page, st);
+  await seedDurableState(page, st);
   await reloadApp(page);
   await nav(page, "settings");
   const restShown = (await page.textContent("#restSecDisplay"))?.trim();
@@ -7554,7 +7524,7 @@ async function main() {
         customizedFrom: null,
       },
     };
-    await persistState(page, {
+    await seedDurableState(page, {
       ...prior,
       program,
       log,
@@ -7681,7 +7651,7 @@ async function main() {
     await wipePwaOrigin(pwaPage, pwaContext);
     const seedState = await getState(page);
     if (!seedState) throw new Error("PWA phase needs canonical state from the main simulation page");
-    await persistState(pwaPage, seedState);
+    await seedDurableState(pwaPage, seedState);
     await pwaPage.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(pwaPage);
     // Seed the installed origin through the same production entry path as a
@@ -8135,7 +8105,7 @@ async function main() {
       if (lang === "en" && unit === "kg") {
         const wiped = await getState(page);
         wiped.log = [];
-        await persistState(page, wiped);
+        await seedDurableState(page, wiped);
         await reloadApp(page);
         await resetWorkoutDraft(page);
         await nav(page, "log");
@@ -8381,13 +8351,16 @@ async function main() {
 
   await page.evaluate(() => window.startOnboarding("settings", { userInitiated: true, forceFresh: true }));
   await page.waitForSelector("#onboarding.active", { timeout: 5000 });
-  // B asks the goal in the Program section.
+  // A required single choice offers no Continue until it is answered: the tap answers and moves on (owner, 2026-11-28).
   await answerRecommend(page, { skipBasics: true, until: "desired_result" });
-  await page.evaluate(() => {
-    const draft = window.__repforgeOnboarding.entry();
-    delete draft.answers.desiredResult;
-    window.__repforgeOnboarding.render();
-  });
+  assert(
+    await page.locator("#onbNext").isHidden(),
+    "F6: an unanswered required choice offers no Continue",
+    "",
+    "Recommend desired-result with no choice selected"
+  );
+  // The sex screen holds Continue until it is answered.
+  await answerRecommend(page, { until: "sex" });
   await page.waitForSelector("#onbNext:not(.hidden)", { timeout: 5000 });
   const onbBeforeValidation = await page.evaluate(() => {
     const b = document.querySelector("#onbNext");
@@ -8400,7 +8373,7 @@ async function main() {
     onbBeforeValidation.disabled === true,
     "F6: incomplete onboarding disables Continue",
     JSON.stringify(onbBeforeValidation),
-    "Recommend desired-result with no choice selected"
+    "Recommend sex with no choice selected"
   );
   await page.locator("#onbNext").evaluate((button) => button.click());
   const onbValidation = await page.evaluate(() => {
@@ -8410,22 +8383,21 @@ async function main() {
       stepBefore: window.__repforgeOnboarding.entry().step,
       stepClass: document.querySelector("#onbBody")?.className || "",
       alertVisible: !!alert && getComputedStyle(alert).display !== "none",
-      alertRole: alert?.getAttribute("role"),
-      alertLive: alert?.getAttribute("aria-live"),
-      alertFocused: document.activeElement === alert,
       continueDisabled: button?.disabled,
     };
   });
   assert(
     onbValidation.stepBefore === onbBeforeValidation.step &&
-      onbValidation.stepClass.includes("entry-body--desired_result") &&
+      onbValidation.stepClass.includes("entry-body--sex") &&
       !onbValidation.alertVisible &&
       onbValidation.continueDisabled === true,
     "F6: disabled Continue cannot advance or surface a stale validation state",
     JSON.stringify(onbValidation),
-    "Recommend desired-result with no choice selected"
+    "Recommend sex with no choice selected"
   );
-  await page.click('[data-entry-pick="desiredResult"][data-entry-val="muscle_growth"]');
+  // The tap answers and moves on to a screen whose Continue is enabled.
+  await page.click('[data-entry-pick="basicsSex"][data-entry-val="female"]');
+  await page.waitForFunction(() => window.__repforgeOnboarding.entry().step === "birth_date", undefined, { timeout: 5000 });
   const onbEnabled = await page.evaluate(() => {
     const b = document.querySelector("#onbNext");
     const cs = getComputedStyle(b);
@@ -8433,7 +8405,6 @@ async function main() {
       disabled: b.disabled,
       opacity: cs.opacity,
       cursor: cs.cursor,
-      bg: cs.backgroundColor,
       validationVisible: !!document.querySelector("#entryValidation"),
     };
   });
@@ -8442,17 +8413,17 @@ async function main() {
       onbEnabled.opacity === "1" &&
       onbEnabled.cursor === "pointer" &&
       onbEnabled.validationVisible === false,
-    "F6: choosing a result enables Continue",
+    "F6: an answer moves on to an enabled Continue",
     JSON.stringify(onbEnabled),
-    "Recommend desired-result → pick a result → Continue"
+    "Recommend sex → pick an answer → birth date"
   );
   await page.click("#onbNext");
   await page.waitForFunction(
-    () => window.__repforgeOnboarding.entry().step === "days_per_week",
+    () => window.__repforgeOnboarding.entry().step === "height",
     undefined,
     { timeout: 5000 },
   );
-  pass("F6: valid desired-result selection advances");
+  pass("F6: a valid answer advances");
   await page.evaluate(() => window.closeOnboarding());
 
   const isoToday = () => {
@@ -8611,7 +8582,7 @@ async function main() {
     });
 
   const baseVol = await getState(page);
-  await persistState(page, volumeAuditState(baseVol, "en"));
+  await seedDurableState(page, volumeAuditState(baseVol, "en"));
   await reloadApp(page);
   await nav(page, "stats");
   await openProgressPage(page, "overview");
@@ -8753,7 +8724,7 @@ async function main() {
     "Stats → Volume"
   );
 
-  await persistState(page, volumeAuditState(await getState(page), "pt"));
+  await seedDurableState(page, volumeAuditState(await getState(page), "pt"));
   await reloadApp(page);
   await nav(page, "stats");
   await openProgressPage(page, "overview");
@@ -8780,7 +8751,7 @@ async function main() {
     "PT Stats → Overview hook status for Calves 12/4"
   );
 
-  await persistState(page, highStatusState(await getState(page), "en"));
+  await seedDurableState(page, highStatusState(await getState(page), "en"));
   await reloadApp(page);
   await nav(page, "stats");
   await openProgressPage(page, "overview");
@@ -8808,7 +8779,7 @@ async function main() {
     "Overview → Calves 12/4 before the current week closes"
   );
 
-  await persistState(page, highStatusState(await getState(page), "pt"));
+  await seedDurableState(page, highStatusState(await getState(page), "pt"));
   await reloadApp(page);
   await nav(page, "stats");
   await openProgressPage(page, "overview");
@@ -8827,7 +8798,7 @@ async function main() {
 
   const focusState = volumeAuditState(await getState(page), "en");
   focusState.program = focusState.program.slice(0, 2);
-  await persistState(page, focusState);
+  await seedDurableState(page, focusState);
   await reloadApp(page);
   await nav(page, "log");
   await page.evaluate(() => window.__repforgeEnterWorkout?.({}));
@@ -8921,7 +8892,7 @@ async function main() {
 
   await clearDraftFixture(page);
   await resetWithSeedProgram(page);
-  await persistState(page, { ...(await getState(page)), log: [], programHistory: [] });
+  await seedDurableState(page, { ...(await getState(page)), log: [], programHistory: [] });
   await reloadApp(page);
   await openArtDetail(page, ART_SLOT);
   const artEmpty = await readDetailArt(page);
@@ -8960,7 +8931,7 @@ async function main() {
   );
 
   const artIso = isoDateFromWeeksAgo(1);
-  await persistState(page, {
+  await seedDurableState(page, {
     ...(await getState(page)),
     log: [...artHistoryRows(artIso, "artsess1"), ...artHistoryRows(isoDateFromWeeksAgo(0), "artsess2")],
   });
@@ -8990,7 +8961,7 @@ async function main() {
   {
     const state = await getState(page);
     state.program = state.program.map((row) => row.id === PLAIN_SLOT ? { ...row, libraryId: plainEntry.id, name: plainEntry.name } : row);
-    await persistState(page, state);
+    await seedDurableState(page, state);
     await reloadApp(page);
   }
   const artFailures = [];
@@ -9015,7 +8986,7 @@ async function main() {
   {
     const state = await getState(page);
     state.program = state.program.map((row) => row.id === PLAIN_SLOT ? { ...row, libraryId: plainSeedRow.libraryId, name: plainSeedRow.name } : row);
-    await persistState(page, state);
+    await seedDurableState(page, state);
     await reloadApp(page);
   }
 

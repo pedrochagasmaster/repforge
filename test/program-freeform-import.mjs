@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { selectEntryRoute } from "./browser.mjs";
 /**
  * Free-form program import: the paste door of the import route.
  *
@@ -23,12 +24,11 @@
  */
 import { pathToFileURL } from "url";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, UI_KEY, STATE_WRITE_LOCK } from "./lib/storage-names.mjs";
+import { holdLock } from "./lib/locks.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const SETUP_DRAFT = "repforge_program_setup_draft_v1";
-const UI_KEY = "repforge_ui_v1";
 
 const results = { passed: 0, failed: 0 };
 function assert(cond, name, detail) {
@@ -62,21 +62,14 @@ const REPLY = [
 ].join("\n");
 
 async function switchDoorWhilePrefsHeld(page, trigger, destination) {
-  await page.evaluate(() => {
-    const gate = new Promise(resolve => { window.__releaseDoorPrefLock = resolve; });
-    window.__doorPrefLockHeld = false;
-    window.__doorPrefLock = navigator.locks.request("repforge:state-write", async () => {
-      window.__doorPrefLockHeld = true; await gate;
-    });
-  });
-  await page.waitForFunction(() => window.__doorPrefLockHeld);
+  const doorPrefHold = await holdLock(page, STATE_WRITE_LOCK);
   try {
     await page.click(trigger);
     await page.waitForSelector(destination, { timeout: 20000 });
     assert(await page.locator(trigger).count() === 0,
       "switching doors removes its triggering control before the held preference write can finish");
   } finally {
-    await page.evaluate(async () => { window.__releaseDoorPrefLock(); await window.__doorPrefLock; });
+    await doorPrefHold.release();
   }
 
 }
@@ -116,9 +109,7 @@ async function openFreeform(page) {
   if (await restartBtn.isVisible({ timeout: 500 }).catch(() => false)) {
     await restartBtn.click();
   }
-  await page.waitForSelector('[data-entry-hub="import"]', { timeout: 20000 });
-  await page.click('[data-entry-hub="import"]');
-  await page.click("#onbNext");
+  await selectEntryRoute(page, "import");
   await page.waitForSelector("#entryImportPick", { timeout: 20000 });
   const doors = await page.evaluate(() => ({
     freeform: document.querySelectorAll("#entryFreeformSwitch").length,
@@ -409,9 +400,7 @@ async function main() {
     if (await restartBtn.isVisible({ timeout: 500 }).catch(() => false)) {
       await restartBtn.click();
     }
-    await page.waitForSelector('[data-entry-hub="import"]', { timeout: 20000 });
-    await page.click('[data-entry-hub="import"]');
-    await page.click("#onbNext");
+    await selectEntryRoute(page, "import");
     await page.waitForSelector("#entryImportPick", { timeout: 20000 });
     assert(await page.locator("#entryImportPick").isVisible(),
       "the Import card opens the file door its caption describes");
@@ -1293,8 +1282,7 @@ async function main() {
       "the exit makes no request and reads no clipboard", JSON.stringify({ outbound, reads: (await clipReads(page)) - readsBefore }));
     await page.click("#onbBack");
     await settle(page, 200);
-    await page.click('[data-entry-hub="import"]');
-    await page.click("#onbNext");
+    await selectEntryRoute(page, "import");
     await page.waitForSelector("#entryImportPick", { timeout: 20000 });
     await page.click("#entryFreeformSwitch");
     await page.waitForSelector("#entryFreeformIn", { timeout: 20000 });

@@ -18,10 +18,10 @@ import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { exerciseAction, finishEarly, openLoggedSets } from "./fixtures/focus-workout.mjs";
 import { loadRoleInventory, requiredBoundaryExceptionRequests } from "../tools/ui-system-core.mjs";
 import { measureRenderedRoles } from "../tools/ui-system-rendered.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { mutateDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const WEIGHT = "2555c6f170d8805cafa6d16d3fdddbaa";
 const REPS = "2555c6f170d88072bbf6d9ad3f16ea86";
 /** The seed program's sets are metric-backed: weight and reps are metric fields on the shelf, RIR its own. */
@@ -45,32 +45,6 @@ function isoDaysAgo(n) {
   const d = new Date();
   d.setDate(d.getDate() - n);
   return d.toISOString().slice(0, 10);
-}
-
-/** The app restores from IndexedDB first, so both stores have to agree. */
-async function persist(page, src) {
-  await page.evaluate(
-    async ({ k, src }) => {
-      const blob = JSON.parse(localStorage.getItem(k) || "{}");
-      // eslint-disable-next-line no-new-func
-      new Function("s", "w", src)(blob, window);
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, src }
-  );
 }
 
 async function settle(page) {
@@ -98,7 +72,7 @@ async function boot(page, { lang = "en", rirMode = "numeric", size } = {}) {
   }, DRAFT);
   // Focus mode is a view of a program, and a device that has not been through
   // onboarding holds none — so this walk installs one before it starts.
-  await persist(page, `
+  await mutateDurableState(page, `
     s.settings = { ...(s.settings || {}), lang: ${JSON.stringify(lang)}, rirMode: ${JSON.stringify(rirMode)} };
     s.program = ${JSON.stringify(seedProgram())};
     s.programMeta = ${JSON.stringify(seedProgramMeta())};
@@ -127,7 +101,7 @@ async function enterFocus(page, index = 0) {
 
 /** Give one exercise `sets` sets: its canonical slot gets that many prescriptions in every cycle, and its row follows. */
 async function setSetCount(page, i, sets) {
-  await persist(page, `
+  await mutateDurableState(page, `
     const ex = w.__repforgeFocus.list()[${i}];
     s.program = s.program.map((e) => (e.id === ex.id ? { ...e, sets: ${sets} } : e));
     const definition = s.programMeta.programDefinition;
@@ -150,7 +124,7 @@ async function setSetCount(page, i, sets) {
  * writes: metric ids, definitions, values and the loading context).
  */
 async function seedPrev(page, i, sets) {
-  await persist(page, `
+  await mutateDurableState(page, `
     const ex = w.__repforgeFocus.list()[${i}];
     const slot = s.programMeta.programDefinition.days.flatMap((day) => day.slots).find((item) => item.id === ex.id);
     const date = ${JSON.stringify(isoDaysAgo(7))};
@@ -1461,7 +1435,7 @@ async function main() {
   await settle(draftPage);
   // This context is its own device, and a device with no onboarded program has
   // no session to draft against.
-  await persist(draftPage, `
+  await mutateDurableState(draftPage, `
     s.program = ${JSON.stringify(seedProgram())};
     s.programMeta = ${JSON.stringify(seedProgramMeta())};
     s.settings.rirMode = "numeric";
