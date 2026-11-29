@@ -2,7 +2,7 @@
 
 Implementation and review use the [evidence protocol](../docs/agents/implementation-evidence.md)
 and this plan's [first proof checkpoint](../docs/agents/ui-overhaul-proof-checkpoints.md).
-External Herdr workers additionally follow the [Herdr dispatch procedure](../docs/agents/herdr-ui-overhaul-execution.md)
+External Herdr workers additionally follow the Herdr dispatch procedure (removed from the tree on 2026-11-29; in git history)
 and the [Herdr worker packets](#herdr-worker-packets) section below. The coordinator completes every packet field and
 fills live SHAs, thread ID, server origin, and PID into the shared packet template before dispatch; the SHAs, branch
 names, and revision numbers written in this plan are historical anchors, not current run state.
@@ -465,7 +465,7 @@ After each row: mark 🟡; implement only that contract; run its focused proof; 
 
 The atomic commit sequence above is the delivery contract and does not change. Each row is dispatched to a less capable
 external worker as one or more **self-contained packets** built with the
-[Herdr dispatch procedure](../docs/agents/herdr-ui-overhaul-execution.md). The coordinator fills every field of that
+Herdr dispatch procedure (removed from the tree on 2026-11-29; in git history). The coordinator fills every field of that
 procedure's packet template — base/head SHA, resume facts, read/write/forbidden paths, oracle, proof-first assertion
 locations, focused commands, STOP, reviewer gate — before dispatch. No packet asks a worker to design a phase.
 

@@ -126,12 +126,10 @@ their product scope, dependencies, atomic commits, and owner gates.
 
 For Plans 055–059, execution mechanics are intentionally outside the canonical plan contract. Use each plan's
 bounded execution slices together with the evidence protocol and proof checkpoints; they define scope, ordering, proof,
-and review gates without selecting an implementation strategy. Read the
-[Plan 050/051 execution lessons](../docs/agents/ui-overhaul-execution-retrospective.md)
-when preparing the first acceptance contract. The historical
-[Herdr procedure](../docs/agents/herdr-ui-overhaul-execution.md) and
-[Plan 052 resume prompt](../docs/agents/prompts/plan-052-herdr.md) are retained only as records of earlier execution
-and do not govern Plans 055–059.
+and review gates without selecting an implementation strategy. The historical
+Plan 050/051 execution lessons, Herdr procedure, and Plan 052 resume prompt
+were removed from the tree on 2026-11-29 (retained in git history) and do not
+govern Plans 055–059.
 
 New implementation plans should name the required contracts, risky first proof,
 final completion evidence, and owner/environment gates. Reference the live
