@@ -1327,8 +1327,10 @@
       const handler = actions[act];
       if (!handler) return;
       S.busy = true;
+      // Shown on the page so a test can wait for the action to finish instead of guessing how long it takes.
+      doc.documentElement.toggleAttribute("data-studio-busy", true);
       try { await handler(node); }
-      finally { S.busy = false; }
+      finally { S.busy = false; doc.documentElement.removeAttribute("data-studio-busy"); }
     }
 
     host.addEventListener("click", onClick);

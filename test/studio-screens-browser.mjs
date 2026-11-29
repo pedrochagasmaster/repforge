@@ -22,7 +22,7 @@ import { buildStudioDist } from "../scripts/build-studio-dist.mjs";
 import { fourDaySevenWeekDocument } from "../services/trainer-relay/test/program-fixture.mjs";
 import { logRows } from "../services/trainer-relay/test/log-fixture.mjs";
 import { maybeStartLocalPreview } from "../tools/local-preview.mjs";
-import { launchChromium } from "./browser.mjs";
+import { launchChromium, waitForAsyncCondition } from "./browser.mjs";
 import { RELAY_ORIGIN, fakeRelay } from "./fixtures/relay-handoff.mjs";
 
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -94,12 +94,14 @@ const booted = (page) => page.waitForFunction(() => window.__studioBooted !== un
 const screen = (page) => page.evaluate(() => document.documentElement.dataset.studioScreen);
 const text = (page) => page.evaluate(() => document.querySelector("#studio").innerText);
 const dialogText = (page) => page.evaluate(() => (document.querySelector("#studioDialog").open ? document.querySelector("#studioDialog").innerText : ""));
-/** Click the visible control with this action (and, when given, this label). */
-async function act(page, action, label = null) {
+/** Click the visible control with this action (and, when given, this label), then wait until the site has finished
+ *  the action (`data-studio-busy` is set while it runs). `settle: false` for an action held on purpose, such as a
+ *  request the fake relay is holding. */
+async function act(page, action, label = null, { settle = true } = {}) {
   const locator = page.locator(`[data-act="${action}"]:visible`);
   const target = label ? locator.filter({ hasText: label }) : locator;
   await target.first().click();
-  await page.waitForTimeout(60);
+  if (settle) await page.waitForFunction(() => !document.documentElement.hasAttribute("data-studio-busy"), null, { timeout: 20000 });
 }
 const type = (page, draft, value) => page.locator(`[data-draft="${draft}"]:visible`).fill(value);
 const waitScreen = (page, name) => page.waitForFunction((name) => document.documentElement.dataset.studioScreen === name, name, { timeout: 20000 })
@@ -224,7 +226,7 @@ try {
     await act(page, "create-link");
     check(await page.locator('[data-load][aria-invalid="true"]').count() === 1 && await screen(page) === "loads", "a load that is not a number keeps the step open and marks its field");
     await fields.nth(1).fill("40,5");
-    await act(page, "create-link");
+    await act(page, "create-link", null, { settle: false });
     await waitScreen(page, "handoff:preparing");
     check((await text(page)).includes(EN["relay.share.preparing"]) && await page.locator(".ts-foot button[disabled]").count() === 2, "while the link is created, Copy and Share wait");
     const marina = await page.evaluate(async () => Object.values((await window.TauriferStudio).studio.workspace.clients).find((client) => client.name === "Marina Souza"));
@@ -552,22 +554,26 @@ try {
     await page.waitForSelector(".entry__adjust [data-review-add]");
     check(await screen(page) === "programs:program" && (await page.locator(".entry__adjust").innerText()).includes("Glute focus")
       && !(await page.locator(".entry__adjust").innerText()).includes(EN["entry.review.source"]), "a program opens in the reused review editor, as the trainer's own");
-    const pickOne = async (query) => {
+    /** Pick the first exercise matching `query`, then wait until the editor has saved it: `saved(arg)` in the page. */
+    const pickOne = async (query, saved, arg) => {
       await page.locator(".entry__adjust [data-review-add]:visible").first().click();
       await page.waitForSelector("#studioPicker.is-open");
       await page.fill("#studioPickerSearch", query);
       await page.locator("#studioPicker [data-pick]").first().click();
       await page.waitForSelector("#studioPicker", { state: "hidden" });
-      await page.waitForTimeout(200);
+      return waitForAsyncCondition(page, saved, arg, { timeout: 10000 }).then(() => true, () => false);
     };
-    await pickOne("squat");
-    check(await slotsOf("Glute focus") === before + 1, "adding an exercise through the picker saves the program on this device");
+    const slotsIn = async ({ name, n }) => Object.values((await window.TauriferStudio).studio.workspace.programs)
+      .filter((program) => program.name === name && program.clientId === null)
+      .some((program) => program.definition.days.reduce((count, day) => count + (day.slots || []).length, 0) === n);
+    const addedSquat = await pickOne("squat", slotsIn, { name: "Glute focus", n: before + 1 });
+    check(addedSquat && await slotsOf("Glute focus") === before + 1, "adding an exercise through the picker saves the program on this device");
     await act(page, "back");
     await act(page, "new-program");
     await page.waitForSelector(".entry__adjust [data-review-add]");
     check((await page.locator(".entry__adjust").innerText()).includes(EN["untitled_program"]), "New program opens an empty program in the editor");
-    await pickOne("bench");
-    check(await slotsOf(EN["untitled_program"]) === 1, "its first exercise stores it in the library");
+    const addedBench = await pickOne("bench", slotsIn, { name: EN["untitled_program"], n: 1 });
+    check(addedBench && await slotsOf(EN["untitled_program"]) === 1, "its first exercise stores it in the library");
     await act(page, "back");
     check((await text(page)).includes(EN["untitled_program"]), "and it is listed with the trainer's programs");
     await page.locator('nav [data-tab="clients"]').click();
@@ -575,9 +581,8 @@ try {
     await act(page, "client-program");
     await page.waitForSelector(".entry__adjust [data-review-add]");
     check((await text(page)).includes(fill(EN["studio.editor.for"], { name: "Marina Souza" })), "a client's copy opens with whose program it is");
-    await pickOne("curl");
-    check(await page.evaluate(async () => Object.values((await window.TauriferStudio).studio.workspace.programs).some((program) => program.clientId !== null && program.directEdits)),
-      "an edit to a client's copy is recorded as a change made only for that client");
+    const editedCopy = await pickOne("curl", async () => Object.values((await window.TauriferStudio).studio.workspace.programs).some((program) => program.clientId !== null && program.directEdits));
+    check(editedCopy, "an edit to a client's copy is recorded as a change made only for that client");
     await context.close();
   }
 
@@ -699,12 +704,12 @@ try {
     await act(page, "open-client", "Marina Souza");
     check(await page.evaluate(() => document.querySelector(".ts-row.is-on")?.innerText.includes("Marina")) && (await layout()).list, "a client opens in the main pane beside the list");
     await page.setViewportSize({ width: 1023, height: 800 });
-    await page.waitForTimeout(150);
+    await page.waitForFunction(() => !document.documentElement.classList.contains("ts-wide"), null, { timeout: 10000 });
     check(JSON.stringify(await layout()) === JSON.stringify({ wide: false, rail: false, list: false, main: true, nav: false }), "below 1024 the phone layout: the client is a pushed page");
     await act(page, "back");
     check(JSON.stringify(await layout()) === JSON.stringify({ wide: false, rail: false, list: true, main: false, nav: true }), "and the list has the dock");
     await page.setViewportSize({ width: 1024, height: 768 });
-    await page.waitForTimeout(150);
+    await page.waitForFunction(() => document.documentElement.classList.contains("ts-wide"), null, { timeout: 10000 });
     check((await layout()).rail, "at exactly 1024 the laptop layout");
     await context.close();
   }
