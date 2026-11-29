@@ -2,12 +2,9 @@
 /** Focused Playwright checks for dual-store persistence. Requires http://localhost:8000/ */
 import { launchChromium } from "./browser.mjs";
 import { readFileSync } from "fs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, DB_NAME as DB, STORE_NAME as STORE } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
-const DB = "repforge";
-const STORE = "kv";
 // The shape validator throws a message carrying the user-facing brand name,
 // which is not a codename and does change. Match the message's stable shape.
 const INVALID_BACKUP_ERROR = /invalid .+ backup/i;

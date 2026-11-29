@@ -2,10 +2,9 @@
 /** Plan 057-P8: Settings task groups and replayable contextual help. */
 import assert from "node:assert/strict";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { UI_KEY, STATE_KEY as DATA_KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const UI_KEY = "repforge_ui_v1";
-const DATA_KEY = "repforge_v1";
 const failures = [];
 let passed = 0;
 

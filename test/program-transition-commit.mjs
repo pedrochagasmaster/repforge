@@ -27,6 +27,7 @@ import { launchChromium, waitForAppBoot, assertServingApp, waitForAsyncCondition
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
+import { STATE_KEY as KEY, DRAFT_KEY, DRAFT_CHECKPOINT_KEY as CHECKPOINT_KEY, DB_NAME, STATE_WRITE_LOCK as STORAGE_LOCK } from "./lib/storage-names.mjs";
 
 const require = createRequire(import.meta.url);
 const Transition = require("../program-transition.js");
@@ -56,10 +57,6 @@ const SHORTER_SESSIONS = { kind: "shorter_sessions", sessionMinutes: 60 };
 const trainingDays = (definition) => (definition?.days || []).filter((day) => day.kind === "training");
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT_KEY = "repforge_draft_v1";
-const CHECKPOINT_KEY = "repforge_draft_v1:v2-checkpoint";
-const DB_NAME = "repforge";
 
 const failures = [];
 let passed = 0;
@@ -261,7 +258,6 @@ async function injectArchiveIdentity(page, patch) {
 }
 
 
-const STORAGE_LOCK = "repforge:state-write";
 
 async function holdStorageLock(page) {
   await page.evaluate((lockName) => {

@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { chooseRepsLeft, launchChromium, openShelfField, waitForAppBoot } from "./browser.mjs";
+import { STATE_KEY, UI_KEY, DB_NAME } from "./lib/storage-names.mjs";
 
 const require = createRequire(import.meta.url);
 const RAW_CATALOG = require("../assets/exercise-catalog.json");
@@ -13,12 +14,9 @@ const Transfer = require("../install-transfer.js");
 const Contract = require("../install-transfer-contract.js");
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const STATE_KEY = "repforge_v1";
-const UI_KEY = "repforge_ui_v1";
 const CONSENT_KEY = "repforge_telemetry_enabled_v1";
 const IDENTITY_KEY = "repforge_telemetry_identity_v1";
 const INBOUND_KEY = "repforge_transfer_inbound_v1";
-const DB_NAME = "repforge";
 const PRESS_ID = "1a05c6f170d8806b911acf558c5af4f6";
 const REPS_PER_SIDE_ID = "25a5c6f170d880baaa2dc8c7b67d4b65";
 const LOAD_PER_SIDE_ID = "25a5c6f170d880e2990fc88146f7de56";

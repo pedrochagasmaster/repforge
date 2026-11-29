@@ -24,12 +24,10 @@ import { selectEntryRoute } from "./browser.mjs";
  */
 import { pathToFileURL } from "url";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, UI_KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const SETUP_DRAFT = "repforge_program_setup_draft_v1";
-const UI_KEY = "repforge_ui_v1";
 
 const results = { passed: 0, failed: 0 };
 function assert(cond, name, detail) {

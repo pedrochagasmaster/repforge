@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
+import { loadFreshModule } from './lib/load-root.mjs';
 const require = createRequire(import.meta.url);
 const { create } = require('../generation-candidates.js');
 const source = JSON.parse(readFileSync(new URL('../assets/exercise-catalog.json', import.meta.url)));
@@ -219,7 +220,6 @@ for(const experience of ['beginner','intermediate']){
 {
  const Compiler=require('../program-compiler.js');
  const actualLayout=require('../generation-layout.js');
- const compilerText=readFileSync(new URL('../program-compiler.js',import.meta.url),'utf8');
  const bench=source.exercises.find(exercise=>exercise.id==='19f5c6f170d8808bb424e98de4472a7e');
  const unknownHandler=source.exercises.find(exercise=>exercise.id==='24b5c6f170d88089aa60dc0fdfa4478a');
  const base={goal:'hybrid',experience:'advanced',daysPerWeek:4,split:'auto',timeCeilingMinutes:60,periodization:'static',cycles:7,deloadCycles:[],gymProfile:{equipmentIds:allEquipment},competencyAnswers:{},emphasisMuscleIds:[],deprioritizedMuscleIds:[],movementConfirmations:{}};
@@ -230,7 +230,7 @@ for(const experience of ['beginner','intermediate']){
   globalThis.RepForgeGenerationLayout={...actualLayout,generate:(_request,candidates)=>{
    captured=candidates.eligibleExerciseIds;return {status:'insufficient',issues:[{code:'controlled_layout_stop'}]};
   }};
-  const module={exports:{}};new Function('module','exports','require',compilerText)(module,module.exports,createRequire(new URL('../program-compiler.js',import.meta.url)));capturingCompiler=module.exports;
+  capturingCompiler=loadFreshModule('program-compiler.js');
  }finally{globalThis.RepForgeGenerationLayout=previousLayout;globalThis.RepForgeProgramCompiler=previousCompiler;}
  function eligible(change){
   captured=null;capturingCompiler.generateProgram({...base,...change},source);

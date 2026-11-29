@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { EventEmitter } from "node:events";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -24,6 +25,9 @@ import { checkRemovedReferences } from "../tools/check-doc-references.mjs";
 import { summarizeBenchmark } from "../tools/benchmark-tests.mjs";
 import { parseArgs as parseRevisionArgs, planRevision, revisionOf } from "../tools/next-revision.mjs";
 import { maskCacheRevision, maskRevisionTokens, parseCacheDeclaration, parseIndexHtml, parseServiceWorker, readReleaseInventory } from "../tools/release-inventory.mjs";
+import { mimeType, startStaticServer } from "./lib/static-server.mjs";
+import { loadFreshModule, loadRootScripts } from "./lib/load-root.mjs";
+import * as storageNames from "./lib/storage-names.mjs";
 
 /** A fixture lane's progress lines stay out of this file's stdout: under node --test that stream is also the runner's
  *  message channel, and a progress line written into it could split a frame ("Unable to deserialize cloned data"). */
@@ -1989,4 +1993,129 @@ test("document removals reject live relative and code references, then accept re
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("the shared static server serves the root with the right types, honours an intercept, answers 404 and closes", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "static-server-"));
+  const host = await startStaticServer({
+    root: dir,
+    intercept: async ({ pathname, send, headers, response }) => {
+      if (pathname === "/__faulted__") return send(503, "text/plain", "fail");
+      if (pathname === "/__raw__") { response.writeHead(200, headers("text/x-raw")); response.end("raw"); return true; }
+      return false;
+    },
+  });
+  try {
+    writeFileSync(join(dir, "index.html"), "<!doctype html><title>root</title>");
+    writeFileSync(join(dir, "app.js"), "globalThis.served = true;");
+    writeFileSync(join(dir, "data.bin"), "x");
+    assert.match(host.base, /^http:\/\/127\.0\.0\.1:\d+\/$/, "an ephemeral loopback port");
+    assert.equal(host.origin + "/", host.base);
+    const root = await fetch(host.base);
+    assert.equal(root.status, 200);
+    assert.equal(root.headers.get("content-type"), "text/html");
+    assert.equal(root.headers.get("cache-control"), "no-store", "the default header set keeps the HTTP cache out of the way");
+    assert.match(await root.text(), /<title>root<\/title>/);
+    const script = await fetch(`${host.base}app.js?v=3`);
+    assert.equal(script.headers.get("content-type"), "text/javascript", "the query string never reaches the file lookup");
+    assert.equal((await fetch(`${host.base}data.bin`)).headers.get("content-type"), "application/octet-stream");
+    const faulted = await fetch(`${host.base}__faulted__`);
+    assert.equal(faulted.status, 503, "an intercept answers before the root is consulted");
+    assert.equal(faulted.headers.get("cache-control"), "no-store");
+    assert.equal(await (await fetch(`${host.base}__raw__`)).text(), "raw", "an intercept may write the response itself");
+    const missing = await fetch(`${host.base}nope.js`);
+    assert.equal(missing.status, 404);
+    assert.equal(await missing.text(), "Not found");
+    assert.equal((await fetch(`${host.base}..%2Fpackage.json`)).status, 404, "a path leaving the root is never served");
+  } finally {
+    await host.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  await assert.rejects(() => fetch(host.base), "a closed server accepts no more requests");
+  assert.equal(mimeType(".webmanifest"), "application/manifest+json");
+  assert.equal(mimeType(".woff2"), "font/woff2");
+});
+
+test("the shared static server sends only the headers it is given, and serves the repository by default", async () => {
+  const host = await startStaticServer({ headers: {} });
+  try {
+    const shell = await fetch(host.base);
+    assert.equal(shell.status, 200);
+    assert.equal(shell.headers.get("cache-control"), null, "an empty header set sends no cache policy");
+    assert.match(await shell.text(), /<title>/);
+    assert.equal((await fetch(`${host.base}sw.js`)).headers.get("content-type"), "text/javascript");
+  } finally {
+    await host.close();
+  }
+});
+
+test("a change to a shared test helper selects the suites that import it, through support files too", () => {
+  const selected = suiteFiles(selectAffected(["test/lib/static-server.mjs"]));
+  for (const file of ["test/sw-upgrade.mjs", "test/sw-error-responses.mjs", "test/workout-draft-sw-upgrade.mjs", "test/ci.mjs"]) {
+    assert.ok(selected.includes(file), `${file} imports the helper and must be selected`);
+  }
+  assert.ok(selected.includes("test/sw-launch-redirect.mjs"), "redirect-host.mjs imports the helper, so its consumers are selected");
+});
+
+test("the root-script loader evaluates scripts in order in a fresh context and isolates realms", () => {
+  const dir = mkdtempSync(join(tmpdir(), "load-root-"));
+  try {
+    writeFileSync(join(dir, "first.js"), "var order = ['first']; var seenWindow = typeof window !== 'undefined' && window === globalThis;");
+    writeFileSync(join(dir, "second.js"), "order.push('second'); var fromGlobals = injected + 1;");
+    writeFileSync(join(dir, "late.js"), "order.push('late');");
+    writeFileSync(join(dir, "spin.js"), "while (true) {}");
+    const calls = [];
+    const globals = { injected: 41, record: (name) => calls.push(name) };
+    const realm = loadRootScripts(["first.js", "second.js"], { root: dir, globals, window: true });
+    assert.equal(realm, globals, "the globals object is the context, so the caller sees what the scripts assign");
+    assert.deepEqual([...realm.order], ["first", "second"], "scripts run in the order given");
+    assert.equal(realm.fromGlobals, 42, "scripts see the globals");
+    assert.equal(realm.seenWindow, true, "window is the context's own global when asked for");
+    assert.equal(loadRootScripts(["late.js"], { root: dir, context: realm }), realm);
+    assert.deepEqual([...realm.order], ["first", "second", "late"], "a later script joins the same realm");
+    const other = loadRootScripts(["first.js"], { root: dir });
+    assert.deepEqual([...other.order], ["first"], "a second context does not see the first one's state");
+    assert.equal(other.seenWindow, false, "window is absent unless asked for");
+    assert.throws(() => loadRootScripts(["late.js"], { root: dir, context: realm, globals: {} }), /globals belong to a new context/);
+    assert.throws(() => loadRootScripts(["spin.js"], { root: dir, timeout: 50 }), /timed out/);
+    const real = loadRootScripts(["exercise-metrics.js", "progression-engine.js"]);
+    assert.equal(typeof real.RepForgeProgression.recommendSets, "function", "a real root script publishes its browser global");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a root module evaluated fresh is a new instance, from the file or from given source", () => {
+  const dir = mkdtempSync(join(tmpdir(), "load-fresh-"));
+  try {
+    writeFileSync(join(dir, "sibling.js"), "module.exports = { from: 'sibling' };");
+    writeFileSync(join(dir, "mod.js"), "module.exports = { id: {}, sibling: require('./sibling.js').from };");
+    const first = loadFreshModule("mod.js", { root: dir });
+    const second = loadFreshModule("mod.js", { root: dir });
+    assert.notEqual(first.id, second.id, "each evaluation runs the module again");
+    assert.equal(first.sibling, "sibling", "require resolves from the module's own directory");
+    assert.equal(loadFreshModule("mod.js", { root: dir, source: "module.exports = { id: 'revision' };" }).id, "revision",
+      "given source text replaces the file, keeping the module's directory for require");
+    const production = loadFreshModule("program-compiler.js");
+    assert.notEqual(production, createRequire(import.meta.url)("../program-compiler.js"), "the production module is evaluated again, not taken from the require cache");
+    assert.equal(typeof production.generateProgram, "function");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the shared storage names equal the production owners' and the one app-owned literal is still declared by app.js", () => {
+  const durable = createRequire(import.meta.url)("../durable-state.js");
+  assert.deepEqual(
+    { STATE_KEY: durable.KEY, DRAFT_KEY: durable.DRAFT, DRAFT_CHECKPOINT_KEY: durable.DRAFT_V2_CHECKPOINT,
+      DRAFT_PENDING_PREFIX: durable.DRAFT_PENDING_PREFIX, DRAFT_CLOSE_PREFIX: durable.DRAFT_CLOSE_PREFIX,
+      PENDING_KEY: durable.PENDING, PENDING_PREFIX: durable.PENDING_PREFIX,
+      DB_NAME: durable.DB, STORE_NAME: durable.STORE, STATE_WRITE_LOCK: durable.STORAGE_LOCK },
+    Object.fromEntries(Object.entries(storageNames).filter(([name]) => name !== "UI_KEY")),
+    "every exported name except the literal one is read from durable-state.js");
+  assert.equal(storageNames.STATE_KEY, "repforge_v1", "persisted names are compatibility contracts: an installed device keeps its data under them");
+  assert.equal(storageNames.DRAFT_KEY, "repforge_draft_v1");
+  assert.match(readFileSync(join(process.cwd(), "app.js"), "utf8"), /INSTALL_UI_KEY\s*=\s*"repforge_ui_v1"/,
+    "UI_KEY is a literal in the helper because app.js does not export it; this fails the day the owner changes it");
+  assert.equal(storageNames.UI_KEY, "repforge_ui_v1");
 });

@@ -9,10 +9,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
+import { UI_KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const EN = JSON.parse(readFileSync(new URL("../i18n-en.json", import.meta.url), "utf8"));
-const UI_KEY = "repforge_ui_v1";
 const browser = await launchChromium({ guides: "live" });
 const errors = [];
 let passed = 0;

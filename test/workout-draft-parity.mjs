@@ -13,10 +13,9 @@ import { selectExercise, openActions, exerciseAction, sessionField, finishEarly,
  */
 import { chooseRepsLeft, launchChromium, openShelfField } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { STATE_KEY, DRAFT_KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const STATE_KEY = "repforge_v1";
-const DRAFT_KEY = "repforge_draft_v1";
 const SESSION_DATE = "2026-08-15";
 const PREVIOUS_DATE = "2026-08-08";
 const SESSION_NOTE = "Plan 051 parity session";

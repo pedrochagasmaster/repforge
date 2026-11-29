@@ -1,10 +1,9 @@
 #!/usr/bin/env node
 /** Focused Playwright checks for notification surfaces. Requires http://localhost:8000/ */
 import { launchChromium, waitForAsyncCondition } from "./browser.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const NOTIFY_META = "repforge_notify_v1";
 
 const results = { passed: 0, failed: 0 };

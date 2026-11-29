@@ -16,9 +16,9 @@ import { launchChromium, openShelfField } from "./browser.mjs";
 import { exerciseAction, finishEarly } from "./fixtures/focus-workout.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { SHEET, applyInstalledEditor, editorSettled, openExerciseSheet, openInstalledEditor } from "./fixtures/installed-editor.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 const SLOT = "seed-ex-1";
 // Leg press is already in the program, so it would otherwise list under
 // "You've trained these"; the lat pulldown is not.

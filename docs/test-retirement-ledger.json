@@ -125,14 +125,16 @@
     {
       "baselineCommand": "node tools/move-draft-store-owner.mjs --check",
       "baselineLane": "fast",
-      "disposition": "retained",
-      "evidence": "Inexpensive production module/protocol/release/runner proof retained."
+      "disposition": "consolidated",
+      "evidence": "The draft-store ownership check is the draft-store-owner rule of the architecture checker, which runs in the same fast-lane slot (Plan 087 T1).",
+      "owners": ["tools/check-architecture.mjs"]
     },
     {
       "baselineCommand": "node test/draft-store-owner-check.mjs",
       "baselineLane": "fast",
-      "disposition": "retained",
-      "evidence": "Inexpensive production module/protocol/release/runner proof retained."
+      "disposition": "consolidated",
+      "evidence": "Its negative fixture (app.js mutating the DraftV2 checkpoint is refused) is a case of the architecture checker's negative controls, which run in the same fast-lane slot (Plan 087 T1).",
+      "owners": ["test/architecture-check.mjs"]
     },
     {
       "baselineCommand": "node test/generative/run.mjs --profile ci",

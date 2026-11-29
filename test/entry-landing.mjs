@@ -37,14 +37,13 @@ import {
   sharedGateSnapshot,
   waitForFirstRun,
 } from "./shared-setup-flow.mjs";
+import { STATE_KEY as KEY, UI_KEY as UIKEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const FAULT = process.env.REPFORGE_ENTRY_LANDING_FAULT;
 
-const KEY = "repforge_v1";
 const SETUP_DRAFT = "repforge_program_setup_draft_v1";
 const COOKIE = "repforge_setup_v1";
-const UIKEY = "repforge_ui_v1";
 
 const SENTINELS = Object.freeze({
   name: "Sentinel Shared Characterization Program",

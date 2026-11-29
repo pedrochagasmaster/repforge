@@ -29,11 +29,11 @@ import { encodeSetupLink } from "./fixtures/setup-link-v4.mjs";
 import { APP_INDEX, waitForFirstRun } from "./shared-setup-flow.mjs";
 import { finishEarly } from "./fixtures/focus-workout.mjs";
 import { readFileSync } from "node:fs";
+import { UI_KEY as UIKEY } from "./lib/storage-names.mjs";
 const CATALOG = { en: JSON.parse(readFileSync(new URL("../i18n-en.json", import.meta.url), "utf8")) };
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const FAULT = process.env.REPFORGE_JOURNEYS_FAULT || "";
-const UIKEY = "repforge_ui_v1";
 const SETUP_DRAFT = "repforge_program_setup_draft_v1";
 const HANDOFF_COOKIE = "repforge_setup_v1";
 

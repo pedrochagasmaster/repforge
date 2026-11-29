@@ -17,11 +17,10 @@ import { fileURLToPath } from "node:url";
 import { launchChromium } from "./browser.mjs";
 import { legacyRelease } from "./fixtures/legacy-release.mjs";
 import { buildSetupDocument } from "./shared-setup-flow.mjs";
+import { STATE_KEY as KEY, UI_KEY as UIKEY } from "./lib/storage-names.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const UIKEY = "repforge_ui_v1";
 const APP_JS = /\/app\.js(\?|$)/;
 
 const results = { passed: 0, failed: 0 };

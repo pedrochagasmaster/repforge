@@ -17,10 +17,9 @@
 import { launchChromium, openShelfField } from "./browser.mjs";
 import { selectExercise, finishEarly, openEarlyFinish } from "./fixtures/focus-workout.mjs";
 import { installGeneratedProgram, isWeightRepsSlot, definitionSlot, metricLogRow } from "./fixtures/history-metric-rows.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 
 const results = { passed: 0, failed: 0 };
 

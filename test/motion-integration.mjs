@@ -27,6 +27,7 @@
 import { launchChromium, answerRecommend } from "./browser.mjs";
 import { installSeedProgram, seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { metricLogRow } from "./fixtures/history-metric-rows.mjs";
+import { STATE_KEY as FOCUS_KEY, DRAFT_KEY as FOCUS_DRAFT, STATE_WRITE_LOCK as STATE_LOCK, STATE_KEY as PROGRESS_KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 
@@ -314,8 +315,6 @@ async function vocabularyHelpers(browser, { reducedMotion = "no-preference" } = 
    These run against the real Motion runtime in the real Focus workout. Each pick
    is a travelling outline or a short beat, and none of them may delay or disable
    the shelf's action: the proofs log a set while an outline is still in flight. */
-const FOCUS_KEY = "repforge_v1";
-const FOCUS_DRAFT = "repforge_draft_v1";
 
 async function persistFocusState(page, mutate) {
   await page.evaluate(async ({ k, src }) => {
@@ -797,7 +796,6 @@ async function restMotion(browser, { reducedMotion = "no-preference" } = {}) {
    stopping: the hairline exists only while a retry's durable write is in flight and is gone
    the moment that write is applied, fails or is refused. The write is held in flight with
    the storage lock the app itself takes, so the in-flight window is real and not a timer. */
-const STATE_LOCK = "repforge:state-write";
 
 /** The banner's whole motion state in one read. */
 const BANNER_STATE = `
@@ -1133,7 +1131,6 @@ async function generatedProgramMotion(browser, { reducedMotion = "no-preference"
  * Progress tab and exercise chart. The table, the readout and the figures are the accessible alternative
  * and must be written at once; the plot is what moves. Reduced motion draws every end state on the first frame.
  */
-const PROGRESS_KEY = "repforge_v1";
 /** The charted lift: the seed program's Incline chest press, with saved rows in the metric shape a finished workout commits. */
 const PROGRESS_LIFT = "seed-ex-3";
 const PROGRESS_META = seedProgramMeta({ id: "progress-motion", started: "2026-09-14" });

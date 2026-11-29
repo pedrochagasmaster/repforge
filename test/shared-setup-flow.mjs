@@ -34,6 +34,7 @@ import { gzipSync } from "zlib";
 import { readFileSync } from "fs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 export const APP_INDEX = new URL("index.html", BASE).href;
@@ -41,7 +42,6 @@ const ONLY = process.argv
   .filter((arg) => arg.startsWith("--only="))
   .map((arg) => arg.slice("--only=".length))
   .filter(Boolean);
-const KEY = "repforge_v1";
 const SETUP_DRAFT = "repforge_program_setup_draft_v1";
 const HANDOFF_COOKIE = "repforge_setup_v1";
 const MAX_ENCODED_CHARS = 3072;
