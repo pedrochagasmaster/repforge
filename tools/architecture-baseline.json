@@ -4,16 +4,6 @@
     "storage-key-ownership": [
       {
         "file": "app.js",
-        "match": "repforge_v1",
-        "reason": "Plan 087 S11 (storage-key single source)"
-      },
-      {
-        "file": "app.js",
-        "match": "repforge_draft_v1",
-        "reason": "Plan 087 S11 (storage-key single source)"
-      },
-      {
-        "file": "app.js",
         "match": "repforge_telemetry_enabled_v1",
         "reason": "Plan 087 S11 (storage-key single source)"
       },

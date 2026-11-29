@@ -49,7 +49,9 @@ function mountFallbackGestures() {
   };
   return fallbackGestureController;
 }
-const KEY="repforge_v1",DRAFT="repforge_draft_v1",NOTIFY_META="repforge_notify_v1";
+const DurableState = (typeof window !== "undefined" && window.RepForgeDurableState) || (typeof RepForgeDurableState !== "undefined" ? RepForgeDurableState : null);
+const {KEY,DRAFT}=DurableState;
+const NOTIFY_META="repforge_notify_v1";
 const WorkoutDraft=window.RepForgeWorkoutDraft;
 const ExerciseCatalog=window.RepForgeExerciseCatalog;
 const ExerciseMetrics=window.RepForgeExerciseMetrics;
@@ -579,7 +581,6 @@ function encodeRawExport(raw){if(raw==null)return"";if(typeof raw==="string")ret
 function readLocalStatus(){return DurableState.readLocalStatus()}
 async function readIdbStatus(){return DurableState.readIdbStatus()}
 function chooseSnapshot(local,idb){return DurableState.chooseSnapshot(local,idb)}
-const DurableState = (typeof window !== "undefined" && window.RepForgeDurableState) || (typeof RepForgeDurableState !== "undefined" ? RepForgeDurableState : null);
 const storageIO=DurableState.storageIO;
 const DRAFT_PRECONDITION_ABORT_CHANGED="abort-changed";
 const DRAFT_PRECONDITION_ABORT_SAME_DAY="abort-same-day";
