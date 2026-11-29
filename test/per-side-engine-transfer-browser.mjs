@@ -6,6 +6,7 @@ import { webcrypto } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { chooseRepsLeft, launchChromium, openShelfField, waitForAppBoot } from "./browser.mjs";
 import { STATE_KEY, UI_KEY, DB_NAME } from "./lib/storage-names.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 const require = createRequire(import.meta.url);
 const RAW_CATALOG = require("../assets/exercise-catalog.json");
@@ -39,14 +40,7 @@ const REQUEST = {
   preferredExerciseIds: [PRESS_ID], split: "auto", periodization: "static", cycles: 7, deloadCycles: [],
 };
 
-let passed = 0;
-const failures = [];
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 3000)}`);
-}
+const { check, failures, finish } = createChecker("P069-S3-TRANSFER", { maxDetail: 3000 });
 
 async function seedGeneratedPress(page) {
   return page.evaluate(async ({ request, exerciseId }) => {
@@ -431,8 +425,7 @@ async function main() {
     await sourceContext?.close().catch(() => {});
     await browser.close().catch(() => {});
   }
-  console.log(`\nP069-S3-TRANSFER: ${passed} passed, ${failures.length} failed`);
-  if (failures.length) process.exit(1);
+  finish();
 }
 
 await main();

@@ -29,6 +29,7 @@
  */
 import { createRequire } from "node:module";
 import { answerRecommend, launchChromium, waitForAppBoot } from "./browser.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 const require = createRequire(import.meta.url);
 const Adapter = require("../program-entry-adapter.js");
@@ -39,14 +40,7 @@ const Review = require("../program-review.js");
 const REVIEW_CTX = { compiler: Compiler, catalog: Catalog, metrics: Metrics };
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const failures = [];
-let passed = 0;
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 2000)}`);
-}
+const { check, failures, finish } = createChecker("P067 Generate result");
 const state = (page) => page.evaluate(() => window.__repforgeWorkoutDraft.state());
 const entry = (page) => page.evaluate(() => window.__repforgeEntryState?.());
 
@@ -1711,8 +1705,7 @@ async function main() {
   } finally {
     await browser.close();
   }
-  console.log(`\nP067 Generate result: ${passed} passed, ${failures.length} failed`);
-  if (failures.length) process.exit(1);
+  finish();
 }
 
 await main();

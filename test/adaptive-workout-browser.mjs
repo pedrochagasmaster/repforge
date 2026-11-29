@@ -12,6 +12,7 @@
 import { readFileSync } from "node:fs";
 import { SHEET, applyInstalledEditor, editorSettled, openExerciseSheet, openInstalledEditor } from "./fixtures/installed-editor.mjs";
 import { chooseRepsLeft, launchChromium, openShelfField, waitForAppBoot } from "./browser.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const DATA = new URL("../plans/067/data/", import.meta.url);
@@ -35,14 +36,7 @@ const REQUEST = {
   preferredExerciseIds: [], split: "auto", periodization: "static", cycles: 7, deloadCycles: [],
 };
 
-const failures = [];
-let passed = 0;
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 2000)}`);
-}
+const { check, failures, finish } = createChecker("P067 adaptive result");
 const flush = (page) => page.evaluate(() => window.__repforgeStorage?.flush?.());
 const draftSet = (page, slotId, ordinal) => page.evaluate(({ slotId, ordinal }) => {
   const exercise = window.__repforgeWorkoutDraft.current()?.exercises?.[slotId];
@@ -315,8 +309,7 @@ async function main() {
   } finally {
     await browser.close();
   }
-  console.log(`\nP067 adaptive result: ${passed} passed, ${failures.length} failed`);
-  if (failures.length) process.exit(1);
+  finish();
 }
 
 await main();

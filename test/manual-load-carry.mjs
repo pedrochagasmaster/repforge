@@ -18,15 +18,9 @@
 import { launchChromium } from "./browser.mjs";
 import { openCatalogState } from "./fixtures/catalog-state.mjs";
 import { seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { createChecker } from "./lib/check.mjs";
 
-const failures = [];
-let passed = 0;
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 2500)}`);
-}
+const { check, failures, finish } = createChecker("", { maxDetail: 2500 });
 
 /** Set up `definition` on a fresh device and open Focus on its first day. */
 async function startWorkout(browser, definition) {
@@ -227,5 +221,4 @@ try {
   await browser.close();
 }
 
-console.log(`\n${passed} passed, ${failures.length} failed`);
-if (failures.length) process.exit(1);
+finish();

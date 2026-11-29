@@ -17,6 +17,7 @@ import { chooseRepsLeft, launchChromium, openShelfField, waitForAppBoot } from "
 import { finishEarly, openEarlyFinish, selectExercise } from "./fixtures/focus-workout.mjs";
 import { seedProgram, installSeedProgram } from "./fixtures/seed-program.mjs";
 import { UI_KEY } from "./lib/storage-names.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 const require = createRequire(import.meta.url);
 const RAW_CATALOG = require("../assets/exercise-catalog.json");
@@ -35,14 +36,7 @@ const STARTED = "2026-10-05T12:00:00.000Z";
 const FINISHED = "2026-10-05T12:42:10.000Z";
 
 const canonical=value=>Array.isArray(value)?value.map(canonical):value&&typeof value==="object"?Object.fromEntries(Object.keys(value).sort().map(key=>[key,canonical(value[key])])):value;
-let passed = 0;
-const failures = [];
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 3000)}`);
-}
+const { check, failures, finish } = createChecker("#515 session duration", { maxDetail: 3000 });
 const phase = (name) => console.log(`\n${name}`);
 
 const durable = (page) => page.evaluate(async () => {
@@ -420,8 +414,7 @@ async function main() {
     for (const created of contexts) await created.close().catch(() => {});
     await browser.close().catch(() => {});
   }
-  console.log(`\n#515 session duration: ${passed} passed, ${failures.length} failed`);
-  if (failures.length) process.exit(1);
+  finish();
 }
 
 await main();
