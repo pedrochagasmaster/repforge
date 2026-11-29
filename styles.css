@@ -10113,6 +10113,8 @@ body.is-entry-editor #entryProgramName,
 #onboarding .entry-disclosure summary { cursor: pointer; font-weight: 600; }
 #onbBuild[hidden] { display: none; }
 #onboarding:has(#onbBody.entry-route--recommend) .onb__nav #onbNext.btn--steel { background: var(--control-secondary-bg); color: var(--control-secondary-ink); border: 1px solid var(--control-secondary-boundary); }
+/* Held until an answer exists (the sex and cardio screens): it reads as unavailable, not as the enabled Continue. */
+#onboarding:has(#onbBody.entry-route--recommend) .onb__nav #onbNext.btn--steel:disabled { color: var(--color-disabled-reason); border-color: var(--boundary-decorative); }
 .onb #onbBody .radio-card__body { flex: 1 1 0; width: 0; }
 .onb #onbBody .radio-card__cap { max-width: 100%; overflow-wrap: anywhere; }
 /* Focus exercise actions and session controls. */

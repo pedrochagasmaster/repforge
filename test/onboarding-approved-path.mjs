@@ -49,6 +49,21 @@ export async function verifyApprovedPath(browser, cells = MATRIX) {
             await page.screenshot({ path: join(folder, `${String(screens.length).padStart(2, "0")}-${name}.png`) });
           }
         };
+        // Continue's ink and boundary, beside what the disabled tokens resolve to on this theme.
+        let continueLook = null;
+        const look = () => page.evaluate(async () => {
+          const next = document.querySelector("#onbNext");
+          // The same button was enabled a screen ago: read it once its colour transition has ended.
+          await Promise.all(next.getAnimations().map((animation) => animation.finished.catch(() => {})));
+          const style = getComputedStyle(next);
+          const probe = document.createElement("span");
+          probe.style.cssText = "color:var(--color-disabled-reason);border:1px solid var(--boundary-decorative)";
+          next.parentElement.append(probe);
+          const token = getComputedStyle(probe), resolved = { ink: token.color, boundary: token.borderTopColor };
+          probe.remove();
+          return { disabled: next.disabled, color: style.color, border: style.borderTopColor,
+            disabledInk: resolved.ink, disabledBoundary: resolved.boundary };
+        });
         await page.goto(BASE); await waitForAppBoot(page, { base: BASE });
         if (text200) await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
         assert.equal(await page.locator("html").getAttribute("data-theme"), theme);
@@ -64,7 +79,17 @@ export async function verifyApprovedPath(browser, cells = MATRIX) {
           await record(step);
           if (step === "split") {
             assert.equal(await page.locator("#onbBuild").isVisible(), true, "Build is available after the required six");
+            continueLook = await look();
+            assert.equal(continueLook.disabled, false, `${cell}: the split screen's Continue is enabled`);
             if (!full) { await tap("#onbBuild"); break; }
+          }
+          // Sex holds Continue until it is answered: held, it must look held, not like the enabled one.
+          if (step === "sex") {
+            const held = await look();
+            assert.equal(held.disabled, true, `${cell}: Continue waits for an answer on the sex screen`);
+            assert.equal(held.color, held.disabledInk, `${cell}: a held Continue takes the disabled ink`);
+            assert.equal(held.border, held.disabledBoundary, `${cell}: a held Continue takes the decorative boundary`);
+            assert.notEqual(held.color, continueLook.color, `${cell}: a held Continue does not look like an enabled one`);
           }
           if (picks[step]) {
             const [key, value] = picks[step];
