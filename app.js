@@ -49,7 +49,9 @@ function mountFallbackGestures() {
   };
   return fallbackGestureController;
 }
-const KEY="repforge_v1",DRAFT="repforge_draft_v1",NOTIFY_META="repforge_notify_v1";
+const DurableState = (typeof window !== "undefined" && window.RepForgeDurableState) || (typeof RepForgeDurableState !== "undefined" ? RepForgeDurableState : null);
+const {KEY,DRAFT}=DurableState;
+const NOTIFY_META="repforge_notify_v1";
 const WorkoutDraft=window.RepForgeWorkoutDraft;
 const ExerciseCatalog=window.RepForgeExerciseCatalog;
 const ExerciseMetrics=window.RepForgeExerciseMetrics;
@@ -96,14 +98,17 @@ function showExerciseCatalogUnavailable(){
   return true}
 const InstallPolicy=window.RepForgeInstallPolicy;
 const GuideRegistry=window.RepForgeGuideRegistry;
+const {TRANSFER_LOCK_NAME,DRAFT_RECOVERY_SUFFIX,FREEFORM_SESSION_KEY,IMPORT_SOURCE_KEY}=window.RepForgeInstallTransfer;
 const INSTALL_IMPORT_KEY="repforge_install_import_v1";
 const INSTALL_INBOUND_KEY="repforge_transfer_inbound_v1";
 const INSTALL_OUTBOUND_KEY="repforge_transfer_outbound_v1";
 const INSTALL_FREEZE_KEY="repforge_install_transfer_freeze_v1";
 const INSTALL_FREEZE_CHANNEL="repforge_install_transfer_v1";
 const INSTALL_UI_KEY="repforge_ui_v1";
-const TELEMETRY_ENABLED_KEY="repforge_telemetry_enabled_v1";
-const TELEMETRY_IDENTITY_KEY="repforge_telemetry_identity_v1";
+const {
+  PREFERENCE_KEY:TELEMETRY_ENABLED_KEY="repforge_telemetry_enabled_v1",
+  IDENTITY_KEY:TELEMETRY_IDENTITY_KEY="repforge_telemetry_identity_v1",
+}=window.RepForgeTelemetry||{};
 let installTransferModulePromise=null;
 let installTransferTelemetryBooted=false;
 let installTransferFreezeOwner=null;
@@ -579,7 +584,6 @@ function encodeRawExport(raw){if(raw==null)return"";if(typeof raw==="string")ret
 function readLocalStatus(){return DurableState.readLocalStatus()}
 async function readIdbStatus(){return DurableState.readIdbStatus()}
 function chooseSnapshot(local,idb){return DurableState.chooseSnapshot(local,idb)}
-const DurableState = (typeof window !== "undefined" && window.RepForgeDurableState) || (typeof RepForgeDurableState !== "undefined" ? RepForgeDurableState : null);
 const storageIO=DurableState.storageIO;
 const DRAFT_PRECONDITION_ABORT_CHANGED="abort-changed";
 const DRAFT_PRECONDITION_ABORT_SAME_DAY="abort-same-day";
@@ -2599,7 +2603,7 @@ const committed=new Set();
 const touched=new Set();
 const warmups=new Set();
 let contextTouched={day:false,date:false,sessionNotes:false,bodyweight:false};
-const DRAFT_RECOVERY=`${DRAFT}:recovery`,draftTabId=uid();
+const DRAFT_RECOVERY=DRAFT+DRAFT_RECOVERY_SUFFIX,draftTabId=uid();
 let activeWorkoutDraft=null,activeWorkoutDraftRaw=null,workoutDraftRecovery=null;
 /* The one voice operation, if any: see startVoiceInput. Declared with the draft state
    because draft resets abort it. */
@@ -5427,7 +5431,7 @@ async function installTransferBrowserClient(){
   const credentials=transfer.createCredentialVault({crypto:window.crypto,indexedDB:window.indexedDB});
   const operationLock={withLock(name,work){
     if(!navigator.locks?.request)throw new Error("install-transfer-lock-unavailable");
-    if(installTransferFreezeOwned()&&name==="install-transfer")return Promise.resolve().then(work);
+    if(installTransferFreezeOwned()&&name===TRANSFER_LOCK_NAME)return Promise.resolve().then(work);
     return navigator.locks.request(name,work)}};
   const transport=transfer.createFetchTransport({fetch:window.fetch.bind(window),baseUrl:window.location.href});
   const client=transfer.createClient({contract,crypto:window.crypto,transport,context:"browser",
@@ -5450,7 +5454,7 @@ async function installTransferPersistUnknown(code){
     }catch{return false}
   };
   try{
-    return navigator.locks?.request?await navigator.locks.request("install-transfer",write):write();
+    return navigator.locks?.request?await navigator.locks.request(TRANSFER_LOCK_NAME,write):write();
   }catch{return false}
 }
 function installTransferSchedulePoll(){
@@ -5576,7 +5580,7 @@ async function withInstallTransferLock(work){
   if(installTransferFreezeOwned())return work(installTransferFreezeOwner);
   const owner=uid();
   try{
-    return await navigator.locks.request("install-transfer",async()=>{
+    return await navigator.locks.request(TRANSFER_LOCK_NAME,async()=>{
       installTransferFreezeOwner=owner;
       try{
         localStorage.setItem(INSTALL_FREEZE_KEY,JSON.stringify({version:1,owner,createdAt:new Date().toISOString()}));
@@ -5623,7 +5627,7 @@ async function installTransferStandaloneClient({preserveCleanupMarker=false}={})
   const credentials=transfer.createCredentialVault({crypto:window.crypto,indexedDB:window.indexedDB});
   const operationLock={withLock(name,work){
     if(!navigator.locks?.request)throw new Error("install-transfer-lock-unavailable");
-    if(installTransferFreezeOwned()&&name==="install-transfer")return Promise.resolve().then(work);
+    if(installTransferFreezeOwned()&&name===TRANSFER_LOCK_NAME)return Promise.resolve().then(work);
     return navigator.locks.request(name,work)}};
   const transport=transfer.createFetchTransport({fetch:window.fetch.bind(window),baseUrl:window.location.href});
   const client=transfer.createClient({contract,crypto:window.crypto,transport,context:"standalone",
@@ -5828,7 +5832,7 @@ function installTransferWriteDeviceSections(envelope){
   try{
     resetUiPrefRepairs();
     const prefs=cloneSnapshot(envelope.uiPreferences);
-    delete prefs.repforge_freeform_session_v1;delete prefs.repforge_import_source_v1;
+    delete prefs[FREEFORM_SESSION_KEY];delete prefs[IMPORT_SOURCE_KEY];
     localStorage.setItem(UIKEY,JSON.stringify(prefs));uiPrefs=loadUiPrefs();
     const consentRaw=String(envelope.analytics.enabled===true);
     if(window.RepForgeTelemetry?.setEnabled)window.RepForgeTelemetry.setEnabled(envelope.analytics.enabled===true);
@@ -19855,7 +19859,6 @@ const FREEFORM_NOT_IMPORTED_KEYS = {
   deload: "entry.freeform.not_imported.deload",
   other_notes: "entry.freeform.not_imported.other_notes",
 };
-const FREEFORM_SESSION_KEY="repforge_freeform_session_v1";
 let entryImportMode=null,entryFreeformInput="",entryFreeformReply="";
 let entryFreeformStage=1,entryFreeformLastProvider=null;
 let entryFreeformGapResult=null,entryFreeformGapAnswers={},entryFreeformGapErrors=new Set(),entryFreeformStatus=null;
@@ -20103,7 +20106,6 @@ function clearFreeformSession(){
    closeImportReview nulls during the commit, nor the entry result, whose import
    route allows only "selected". Tab-scoped like the freeform session, carries no
    program content, and survives a reload between review and activation. */
-const IMPORT_SOURCE_KEY="repforge_import_source_v1";
 function setStagedImportSource(sourceType){
   try{sessionStorage.setItem(IMPORT_SOURCE_KEY,sourceType==="freeform"?"freeform":"file")}catch{}
 }
