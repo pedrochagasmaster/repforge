@@ -96,29 +96,26 @@
   // Routes whose result screen is where the candidate is reviewed and activated.
   const RESULT_ROUTES = new Set(["recommend", "custom"]);
   const ROUTE_STEPS = Object.freeze({
-    // Onboarding B (ADR 0020, Plan 072): Basics, then gym and equipment, then
-    // the program. Each id names what the step asks.
+    // Generate (owner, 2026-11-28): six required questions, ten optional
+    // ones, then the program. Each id names what the step asks.
     recommend: Object.freeze([
-      "intro",
-      "sex",
-      "birth_date",
-      "height",
-      "weight",
-      "background",
-      "cardio_experience",
-      "environment",
-      "equipment",
       "desired_result",
+      "background",
       "days_per_week",
       "session_length",
-      // After the session length, so each choice can show what a session costs. Shown only when there are two or
-      // more authored splits; skipped either way otherwise.
+      "environment",
+      "equipment",
+      // Shown only when there are two or more authored splits; skipped either way otherwise.
       "split",
       "muscle_priorities",
-      // Optional: exercises to leave out and exercises to keep in (owner, 2026-10-23).
       "exercise_preferences",
       "deload",
       "abilities",
+      "weight",
+      "sex",
+      "birth_date",
+      "height",
+      "cardio_experience",
       "building",
       "result",
     ]),
@@ -138,9 +135,12 @@
     import: Object.freeze(["import_source", "preview"]),
     shared: Object.freeze(["shared_review", "preview"]),
   });
+  // Generate's required questions. Every later question has a default, so the
+  // lifter may build the program from any screen after these.
+  const RECOMMEND_REQUIRED_STEPS = Object.freeze(ROUTE_STEPS.recommend.slice(0, 6));
   // A Recommend draft saved on a screen B split or replaced resumes on the
-  // screen that now asks that question.
-  const RETIRED_RECOMMEND_STEPS = Object.freeze({ schedule: "days_per_week", priorities: "muscle_priorities" });
+  // screen that now asks that question. The intro screen no longer exists.
+  const RETIRED_RECOMMEND_STEPS = Object.freeze({ intro: "desired_result", schedule: "days_per_week", priorities: "muscle_priorities" });
   const SHARED_GENERATOR_KEYS = Object.freeze([
     "desiredResult",
     "structuredExperience",
@@ -1898,12 +1898,25 @@
       (saved[key] ?? legacyDefaults[key]) !== (current[key] ?? legacyDefaults[key]));
   }
 
+  /* Where a saved Recommend draft goes on. A retired screen resumes on the one
+     that now asks its question. A draft saved after a required question it
+     never answered (an earlier order asked the Basics and experience first)
+     resumes on the first required question still unanswered. */
+  function recommendResumeState(saved) {
+    if (saved.route !== "recommend") return saved;
+    const state = hasOwn(RETIRED_RECOMMEND_STEPS, saved.step)
+      ? { ...saved, step: RETIRED_RECOMMEND_STEPS[saved.step] } : saved;
+    const steps = ROUTE_STEPS.recommend;
+    if (state.result || !steps.includes(state.step)) return state;
+    const missing = RECOMMEND_REQUIRED_STEPS.find((step) => validationIssues({ ...state, step }).length > 0);
+    return missing && steps.indexOf(missing) < steps.indexOf(state.step) ? { ...state, step: missing } : state;
+  }
+
   function resumeSetupDraft(input, options) {
     const normalized = normalizeSetupDraft(input);
     if (!normalized.ok) return normalized;
     const config = isPlainObject(options) ? options : {};
-    const state = normalized.value.route === "recommend" && hasOwn(RETIRED_RECOMMEND_STEPS, normalized.value.step)
-      ? { ...normalized.value, step: RETIRED_RECOMMEND_STEPS[normalized.value.step] } : normalized.value;
+    const state = recommendResumeState(normalized.value);
     const versionChanges = changedVersions(state.versions, config.currentVersions || state.versions);
     const liveRevision = config.liveActiveProgramRevision;
     const activeRevisionChanged = Number.isInteger(liveRevision) &&
@@ -2055,6 +2068,7 @@
     ROUTES,
     reviewStep,
     ROUTE_STEPS,
+    RECOMMEND_REQUIRED_STEPS,
     ROUTE_PREFILL_KEYS,
     createState,
     selectRoute,

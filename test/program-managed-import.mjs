@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { selectEntryRoute } from "./browser.mjs";
 /** Browser proof: managed import is an optional transport into the existing review.
  *  Every scenario runs against a mocked Worker and a fake Turnstile; no network. */
 import assert from "node:assert/strict";
@@ -111,8 +112,7 @@ async function scenario(name,{config={enabled:true,sitekey:SITEKEY,maxChars:1200
 
 async function openFreeform(page){
   await page.locator("#firstRunCreate").click();
-  await page.locator('[data-entry-hub="import"]').click();
-  await page.locator("#onbNext").click();
+  await selectEntryRoute(page, "import");
   await page.locator("#entryFreeformSwitch").click();
   await page.waitForSelector("#entryFreeformIn");
 }

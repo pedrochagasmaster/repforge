@@ -312,7 +312,7 @@ test("required omissions block only their owning step", () => {
     split: ["split_preference_required", { splitPreference: "auto" }],
   };
   let state = Entry.selectRoute(fresh(), "recommend");
-  assert.equal(state.step, "intro");
+  assert.equal(state.step, "desired_result");
   const visited = [];
   while (state.step !== "result") {
     visited.push(state.step);
@@ -1005,4 +1005,41 @@ test("preview day identity uses the 96-character token boundary independently of
     const checked = Entry.normalizeSetupDraft(staged);
     assert.equal(checked.ok, length <= 96, JSON.stringify(checked.issues));
   }
+});
+
+test("Recommend uses the approved required then optional question order", () => {
+  assert.deepEqual(Entry.ROUTE_STEPS.recommend, ["desired_result", "background", "days_per_week", "session_length", "environment", "equipment", "split", "muscle_priorities", "exercise_preferences", "deload", "abilities", "weight", "sex", "birth_date", "height", "cardio_experience", "building", "result"]);
+});
+
+
+test("saved Recommend steps resume in the new order without losing answers", () => {
+  const original = Entry.setAnswers(Entry.selectRoute(fresh(), "recommend"), validAnswers("recommend"));
+  const oldSteps = ["intro", "sex", "birth_date", "height", "weight", "background", "cardio_experience", "environment", "equipment", "desired_result", "days_per_week", "session_length", "split", "muscle_priorities", "exercise_preferences", "deload", "abilities", "building", "result"];
+  for (const step of oldSteps) {
+    const resumed = Entry.resumeSetupDraft(JSON.stringify({...original, step}), {currentVersions: VERSIONS, liveActiveProgramRevision: 12});
+    assert.equal(resumed.ok, true, step);
+    assert.equal(resumed.value.state.step, step === "intro" ? "desired_result" : step);
+    assert.deepEqual(resumed.value.state.answers, original.answers, step);
+  }
+});
+
+test("a saved Recommend draft without its required answers resumes on the first one missing", () => {
+  const basics = { sex: "female", weightKg: 70, weightUnit: "kg" };
+  const resume = (answers, step) => Entry.resumeSetupDraft(JSON.stringify({
+    ...Entry.setAnswers(Entry.selectRoute(fresh(), "recommend"), answers), step,
+  }), { currentVersions: VERSIONS, liveActiveProgramRevision: 12 }).value.state;
+  // The earlier order asked the Basics first: a draft left there has no goal yet.
+  for (const step of ["intro", "sex", "birth_date", "height", "weight"]) {
+    const state = resume({ basics }, step);
+    assert.equal(state.step, "desired_result", step);
+    assert.deepEqual(state.answers.basics, basics, step);
+  }
+  // Left on the old Basics screen after background: the goal and the days are still to come.
+  const partial = { basics, desiredResult: "strength", structuredExperience: "under_6m", recentConsistency: "most" };
+  assert.equal(resume(partial, "cardio_experience").step, "days_per_week");
+  // Left on the old background screen, before any goal: the goal comes first now.
+  assert.equal(resume({ basics }, "background").step, "desired_result");
+  // A screen with every earlier required answer keeps its place.
+  assert.equal(resume({ ...partial, daysPerWeek: 3 }, "environment").step, "environment");
+  assert.equal(resume({ basics }, "desired_result").step, "desired_result");
 });

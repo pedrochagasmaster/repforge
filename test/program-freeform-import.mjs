@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { selectEntryRoute } from "./browser.mjs";
 /**
  * Free-form program import: the paste door of the import route.
  *
@@ -114,9 +115,7 @@ async function openFreeform(page) {
   if (await restartBtn.isVisible({ timeout: 500 }).catch(() => false)) {
     await restartBtn.click();
   }
-  await page.waitForSelector('[data-entry-hub="import"]', { timeout: 20000 });
-  await page.click('[data-entry-hub="import"]');
-  await page.click("#onbNext");
+  await selectEntryRoute(page, "import");
   await page.waitForSelector("#entryImportPick", { timeout: 20000 });
   const doors = await page.evaluate(() => ({
     freeform: document.querySelectorAll("#entryFreeformSwitch").length,
@@ -407,9 +406,7 @@ async function main() {
     if (await restartBtn.isVisible({ timeout: 500 }).catch(() => false)) {
       await restartBtn.click();
     }
-    await page.waitForSelector('[data-entry-hub="import"]', { timeout: 20000 });
-    await page.click('[data-entry-hub="import"]');
-    await page.click("#onbNext");
+    await selectEntryRoute(page, "import");
     await page.waitForSelector("#entryImportPick", { timeout: 20000 });
     assert(await page.locator("#entryImportPick").isVisible(),
       "the Import card opens the file door its caption describes");
@@ -1291,8 +1288,7 @@ async function main() {
       "the exit makes no request and reads no clipboard", JSON.stringify({ outbound, reads: (await clipReads(page)) - readsBefore }));
     await page.click("#onbBack");
     await settle(page, 200);
-    await page.click('[data-entry-hub="import"]');
-    await page.click("#onbNext");
+    await selectEntryRoute(page, "import");
     await page.waitForSelector("#entryImportPick", { timeout: 20000 });
     await page.click("#entryFreeformSwitch");
     await page.waitForSelector("#entryFreeformIn", { timeout: 20000 });
