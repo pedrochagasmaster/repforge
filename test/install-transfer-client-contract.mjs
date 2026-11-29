@@ -28,7 +28,7 @@ const ProgramCompiler = require(join(ROOT, "program-compiler.js"));
 const CatalogSnapshot = JSON.parse(readFileSync(join(ROOT, "assets/exercise-catalog.json"), "utf8"));
 const canonicalFixture = JSON.parse(readFileSync(join(ROOT, "test/fixtures/install-transfer-clone-v1.json"), "utf8"));
 const textEncoder = new TextEncoder();
-const LOCATION = { href: "https://pedrochagasmaster.github.io/repforge/index.html" };
+const LOCATION = { href: "https://taurifer.com/index.html" };
 const NOW = "2026-10-01T10:00:00.000Z";
 const EXPIRES = "2026-10-01T11:00:00.000Z";
 

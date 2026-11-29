@@ -1060,7 +1060,7 @@ async function run() {
     const swContext = {
       URL,
       self: {
-        registration: { scope: "https://pedrochagasmaster.github.io/repforge/" },
+        registration: { scope: "https://example.test/repforge/" },
         addEventListener() {},
       },
     };

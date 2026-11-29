@@ -2456,7 +2456,7 @@ const RELAY_APP_ORIGIN="https://taurifer.com";
 /* A training update's link opens the trainer site, never this app (ADR 0026 "Link shape"). */
 const RELAY_STUDIO_ORIGIN="https://studio.taurifer.com";
 const RELAY_ATTRIBUTION_KEY="repforge_share_attribution_v1";
-const relayLocalHost=()=>/^(localhost|127(?:\.\d{1,3}){3}|\[::1\])$/i.test(location.hostname);
+const relayLocalHost=()=>!!SharedSetup?.isLocalHost?.(location.hostname);
 /** The relay answers only taurifer.com and the trainer site; anywhere else the Share keeps the setup link. A local
  *  page uses it only when a test or a developer sets window.__repforgeLocalRelay and answers the relay's requests. */
 function relayAvailableHere(){
@@ -18134,8 +18134,9 @@ async function finishSetupLink(request,value,basis,{relayFailed=false}={}){
     if(relayFailed&&tooLarge){settleShareSetup(request,"error","",{fileFallback:true,warn:t("relay.share.unavailable_file"),retry:true});return}
     settleShareSetup(request,"error",sharedSetupErrorMessage(encoded,checked.value.program.definition),{fileFallback:tooLarge,retry:relayFailed});return}
   captureEvent("share_setup_outcome",{action:"link_ready",...shareSetupOutcome});
-  const local=/^(localhost|127(?:\.\d{1,3}){3}|\[::1\])$/i.test(location.hostname);
-  const url=new URL("index.html",local?location.href:"https://pedrochagasmaster.github.io/repforge/index.html");
+  const host=location.hostname.toLowerCase().replace(/\.$/,"");
+  const keepOrigin=relayLocalHost()||host==="taurifer.com"||host.endsWith(".taurifer.com");
+  const url=new URL("index.html",keepOrigin?location.href:`${RELAY_APP_ORIGIN}/`);
   url.search="";
   url.hash=`setup=${encoded.value}`;
   shareSetupLink=url.href;

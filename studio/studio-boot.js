@@ -17,7 +17,7 @@
     "TauriferStudioStore", "TauriferStudioService"];
 
   function localHost() {
-    return ["localhost", "127.0.0.1"].includes(root.location.hostname);
+    return root.RepForgeSharedSetup?.isLocalHost?.(root.location.hostname) === true;
   }
 
   /** The relay is called from the production site only; a local page uses it only when a test says so and answers it. */

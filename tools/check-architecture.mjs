@@ -45,6 +45,7 @@ export function scanSource(source) {
   const text = String(source ?? "");
   const out = text.split("");
   const strings = [];
+  const regexes = [];
   const blank = (from, to) => { for (let k = from; k < to; k++) if (out[k] !== "\n") out[k] = " "; };
   const templateDepth = []; // brace depth at which each open `${` returns to its template
   let depth = 0;
@@ -86,6 +87,7 @@ export function scanSource(source) {
         else if (text[j] === "/" && !inClass) break;
         j++;
       }
+      regexes.push({ value: text.slice(i + 1, j), index: i });
       blank(i + 1, j);
       i = j + 1;
       while (/[a-z]/i.test(text[i] ?? "")) i++;
@@ -108,7 +110,7 @@ export function scanSource(source) {
     if (!/\s/.test(c)) { last = c; lastWord = ""; }
     i++;
   }
-  return { code: out.join(""), strings };
+  return { code: out.join(""), strings, regexes };
 }
 
 const lineStarts = new Map();
@@ -814,11 +816,35 @@ function kgPerLbOwnership(model) {
   return out;
 }
 
+function localHostOwnership(model) {
+  const owner = "shared-setup.js", out = [];
+  const files = [...model.rootScripts, ...model.tracked.filter((path) => /^studio\/[^/]+\.js$/.test(path))];
+  for (const file of files) {
+    if (file === owner) continue;
+    const text = model.text(file) ?? "";
+    const { strings, regexes } = model.scan(file);
+    for (const literal of strings) {
+      if (literal.value === "127.0.0.1" || literal.value === "[::1]" || literal.value === "::1") {
+        out.push(violation("local-host-owner", file, lineOf(text, literal.index), literal.value,
+          `${file} tests a loopback host literal directly (${literal.value}). Use isLocalHost from ${owner}`));
+      }
+    }
+    for (const regex of regexes) {
+      if (/(?:127\\\.|127\(\?:|\\\[::1\\\]|::1)/.test(regex.value)) {
+        out.push(violation("local-host-owner", file, lineOf(text, regex.index), "local-host-regex",
+          `${file} defines its own loopback host regex. Use isLocalHost from ${owner}`));
+      }
+    }
+  }
+  return out;
+}
+
 const inOrder = (check) => (model) => check(model).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 export const RULES = [
   { id: "release-inventory", check: inOrder(releaseInventory) },
   { id: "load-order", check: inOrder(loadOrder) },
   { id: "kg-per-lb-owner", check: inOrder(kgPerLbOwnership) },
+  { id: "local-host-owner", check: inOrder(localHostOwnership) },
   { id: "runtime-doors", check: inOrder(runtimeDoors) },
   { id: "storage-key-ownership", check: inOrder(storageKeyOwnership) },
   { id: "layer-purity", check: inOrder(layerPurity) },
