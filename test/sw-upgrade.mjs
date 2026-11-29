@@ -8,11 +8,12 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { createHash } from "node:crypto";
-import { readFileSync, statSync, createReadStream } from "node:fs";
-import { dirname, extname, join, normalize, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChromium, traceWorkerLifecycle, waitForAppBoot, waitForAsyncCondition, waitForWorkerTakeover } from "./browser.mjs";
 import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
+import { startStaticServer } from "./lib/static-server.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 // Exact bytes from released starting-main e7b6d162 (the v120 worker). Keeping
@@ -32,67 +33,45 @@ let releaseOldFetch;
 const oldFetchRelease = new Promise(resolve => { releaseOldFetch = resolve; });
 let markOldFetchStarted;
 const oldFetchStarted = new Promise(resolve => { markOldFetchStarted = resolve; });
-const statSafe = (file) => { try { return statSync(file); } catch { return null; } };
-const mimeType = (extension) => ({
-  ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
-  ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp",
-  ".woff2": "font/woff2",
-}[extension] || "application/octet-stream");
-const server = createServer((request, response) => {
-  const pathname = decodeURIComponent((request.url || "/").split("?", 1)[0]);
-  if (pathname === "/__old-worker-fetch__") {
-    markOldFetchStarted();
-    oldFetchRelease.then(() => {
-      response.writeHead(200, { "content-type": "text/plain", "cache-control": "no-store" });
-      response.end("released");
-    });
-    return;
-  }
-  if (pathname === "/sw.js") {
-    response.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" });
-    response.end(mode === "old" ? oldWorker : currentWorker);
-    return;
-  }
-  if (pathname === "/__sw-test__") {
-    response.writeHead(200, { "content-type": "text/html" });
-    response.end("<!doctype html><title>Service worker contract test</title>");
-    return;
-  }
-  if (mode === "required-html" && pathname === "/app.js") {
-    requiredCodeRequested = true;
-    response.writeHead(200, { "content-type": "text/html" });
-    response.end("<!doctype html><title>Fallback document</title>");
-    return;
-  }
-  if (mode === "optional-html" && [
-    "/vendor/motion/motion.js",
-    "/vendor/dnd-kit/dnd-kit.js",
-    "/vendor/dnd-kit/dnd-kit.runtime.js",
-    "/posthog-config.js",
-  ].includes(pathname)) {
-    response.writeHead(200, { "content-type": "text/html" });
-    response.end("<!doctype html><title>Fallback document</title>");
-    return;
-  }
-  const file = normalize(join(ROOT, pathname === "/" ? "index.html" : pathname.slice(1)));
-  if (relative(ROOT, file).startsWith("..") || !statSafe(file)?.isFile()) {
-    response.writeHead(404); response.end("Not found"); return;
-  }
-  response.writeHead(200, { "content-type": mimeType(extname(file)) });
-  if (mode === "optional-html" && ["/", "/index.html"].includes(pathname)) {
-    const html = readFileSync(file, "utf8").replace(
-      '  <script src="posthog-init.js"></script>',
-      '  <script src="posthog-config.js?v=sw-contract" data-optional-runtime="RepForgeTelemetry"></script>\n  <script src="posthog-init.js"></script>',
-    );
-    response.end(html);
-    return;
-  }
-  createReadStream(file).pipe(response);
+// Static files carry no cache policy here (the helper's default no-store is switched off); the answers below that
+// matter to the worker set their own.
+const host = await startStaticServer({
+  headers: {},
+  intercept: ({ response, pathname, send }) => {
+    if (pathname === "/__old-worker-fetch__") {
+      markOldFetchStarted();
+      oldFetchRelease.then(() => {
+        response.writeHead(200, { "content-type": "text/plain", "cache-control": "no-store" });
+        response.end("released");
+      });
+      return true;
+    }
+    if (pathname === "/sw.js") {
+      response.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" });
+      response.end(mode === "old" ? oldWorker : currentWorker);
+      return true;
+    }
+    if (pathname === "/__sw-test__") return send(200, "text/html", "<!doctype html><title>Service worker contract test</title>");
+    if (mode === "required-html" && pathname === "/app.js") {
+      requiredCodeRequested = true;
+      return send(200, "text/html", "<!doctype html><title>Fallback document</title>");
+    }
+    if (mode === "optional-html" && [
+      "/vendor/motion/motion.js",
+      "/vendor/dnd-kit/dnd-kit.js",
+      "/vendor/dnd-kit/dnd-kit.runtime.js",
+      "/posthog-config.js",
+    ].includes(pathname)) return send(200, "text/html", "<!doctype html><title>Fallback document</title>");
+    if (mode === "optional-html" && ["/", "/index.html"].includes(pathname)) {
+      return send(200, "text/html", readFileSync(join(ROOT, "index.html"), "utf8").replace(
+        '  <script src="posthog-init.js"></script>',
+        '  <script src="posthog-config.js?v=sw-contract" data-optional-runtime="RepForgeTelemetry"></script>\n  <script src="posthog-init.js"></script>',
+      ));
+    }
+    return false;
+  },
 });
-
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-const address = server.address();
-const base = `http://127.0.0.1:${address.port}/`;
+const base = host.base;
 const browser = await launchChromium();
 const context = await browser.newContext();
 const page = await context.newPage();
@@ -305,5 +284,5 @@ try {
   releaseOldFetch();
   await context.close();
   await browser.close();
-  await new Promise((resolve) => server.close(resolve));
+  await host.close();
 }

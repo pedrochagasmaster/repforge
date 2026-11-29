@@ -24,6 +24,7 @@ import { checkRemovedReferences } from "../tools/check-doc-references.mjs";
 import { summarizeBenchmark } from "../tools/benchmark-tests.mjs";
 import { parseArgs as parseRevisionArgs, planRevision, revisionOf } from "../tools/next-revision.mjs";
 import { maskCacheRevision, maskRevisionTokens, parseCacheDeclaration, parseIndexHtml, parseServiceWorker, readReleaseInventory } from "../tools/release-inventory.mjs";
+import { mimeType, startStaticServer } from "./lib/static-server.mjs";
 
 /** A fixture lane's progress lines stay out of this file's stdout: under node --test that stream is also the runner's
  *  message channel, and a progress line written into it could split a frame ("Unable to deserialize cloned data"). */
@@ -1989,4 +1990,66 @@ test("document removals reject live relative and code references, then accept re
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("the shared static server serves the root with the right types, honours an intercept, answers 404 and closes", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "static-server-"));
+  const host = await startStaticServer({
+    root: dir,
+    intercept: async ({ pathname, send, headers, response }) => {
+      if (pathname === "/__faulted__") return send(503, "text/plain", "fail");
+      if (pathname === "/__raw__") { response.writeHead(200, headers("text/x-raw")); response.end("raw"); return true; }
+      return false;
+    },
+  });
+  try {
+    writeFileSync(join(dir, "index.html"), "<!doctype html><title>root</title>");
+    writeFileSync(join(dir, "app.js"), "globalThis.served = true;");
+    writeFileSync(join(dir, "data.bin"), "x");
+    assert.match(host.base, /^http:\/\/127\.0\.0\.1:\d+\/$/, "an ephemeral loopback port");
+    assert.equal(host.origin + "/", host.base);
+    const root = await fetch(host.base);
+    assert.equal(root.status, 200);
+    assert.equal(root.headers.get("content-type"), "text/html");
+    assert.equal(root.headers.get("cache-control"), "no-store", "the default header set keeps the HTTP cache out of the way");
+    assert.match(await root.text(), /<title>root<\/title>/);
+    const script = await fetch(`${host.base}app.js?v=3`);
+    assert.equal(script.headers.get("content-type"), "text/javascript", "the query string never reaches the file lookup");
+    assert.equal((await fetch(`${host.base}data.bin`)).headers.get("content-type"), "application/octet-stream");
+    const faulted = await fetch(`${host.base}__faulted__`);
+    assert.equal(faulted.status, 503, "an intercept answers before the root is consulted");
+    assert.equal(faulted.headers.get("cache-control"), "no-store");
+    assert.equal(await (await fetch(`${host.base}__raw__`)).text(), "raw", "an intercept may write the response itself");
+    const missing = await fetch(`${host.base}nope.js`);
+    assert.equal(missing.status, 404);
+    assert.equal(await missing.text(), "Not found");
+    assert.equal((await fetch(`${host.base}..%2Fpackage.json`)).status, 404, "a path leaving the root is never served");
+  } finally {
+    await host.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  await assert.rejects(() => fetch(host.base), "a closed server accepts no more requests");
+  assert.equal(mimeType(".webmanifest"), "application/manifest+json");
+  assert.equal(mimeType(".woff2"), "font/woff2");
+});
+
+test("the shared static server sends only the headers it is given, and serves the repository by default", async () => {
+  const host = await startStaticServer({ headers: {} });
+  try {
+    const shell = await fetch(host.base);
+    assert.equal(shell.status, 200);
+    assert.equal(shell.headers.get("cache-control"), null, "an empty header set sends no cache policy");
+    assert.match(await shell.text(), /<title>/);
+    assert.equal((await fetch(`${host.base}sw.js`)).headers.get("content-type"), "text/javascript");
+  } finally {
+    await host.close();
+  }
+});
+
+test("a change to a shared test helper selects the suites that import it, through support files too", () => {
+  const selected = suiteFiles(selectAffected(["test/lib/static-server.mjs"]));
+  for (const file of ["test/sw-upgrade.mjs", "test/sw-error-responses.mjs", "test/workout-draft-sw-upgrade.mjs", "test/ci.mjs"]) {
+    assert.ok(selected.includes(file), `${file} imports the helper and must be selected`);
+  }
+  assert.ok(selected.includes("test/sw-launch-redirect.mjs"), "redirect-host.mjs imports the helper, so its consumers are selected");
 });

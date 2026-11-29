@@ -12,15 +12,15 @@
  */
 import assert from "node:assert/strict";
 import { finishEarly } from "./fixtures/focus-workout.mjs";
-import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { createReadStream, readFileSync, statSync } from "node:fs";
-import { dirname, extname, join, normalize, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChromium, waitForAppBoot, waitForWorkerTakeover } from "./browser.mjs";
 import { legacyRelease } from "./fixtures/legacy-release.mjs";
 import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
+import { mimeType, startStaticServer } from "./lib/static-server.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OLD_SHA = "3fbae92fcee58c0d72539b9f4e2c270a9d60dbd4";
@@ -38,30 +38,6 @@ const STATE = "repforge_v1";
 const DRAFT = "repforge_draft_v1";
 const CHECKPOINT = `${DRAFT}:v2-checkpoint`;
 let mode = "old";
-const statSafe = (path) => { try { return statSync(path); } catch { return null; } };
-const type = (extension) => ({
-  ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
-  ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png",
-  ".webp": "image/webp", ".woff2": "font/woff2",
-}[extension] || "application/octet-stream");
-
-const server = createServer((request, response) => {
-  const pathname = decodeURIComponent((request.url || "/").split("?", 1)[0]);
-  const normalizedPath = pathname === "/" ? "/index.html" : pathname;
-  if (mode === "old") {
-    const bytes = oldFile(normalizedPath);
-    if (!bytes) { response.writeHead(404);response.end("Not found");return; }
-    response.writeHead(200, { "content-type": type(extname(normalizedPath)), "cache-control": "no-store" });
-    response.end(bytes);
-    return;
-  }
-  const file = normalize(join(ROOT, normalizedPath.slice(1)));
-  if (relative(ROOT, file).startsWith("..") || !statSafe(file)?.isFile()) {
-    response.writeHead(404);response.end("Not found");return;
-  }
-  response.writeHead(200, { "content-type": type(extname(file)), "cache-control": "no-store" });
-  createReadStream(file).pipe(response);
-});
 
 async function seedState(page) {
   const current = JSON.parse(await page.evaluate((key) => localStorage.getItem(key) || "{}", STATE));
@@ -154,8 +130,17 @@ async function stage(name, work, timeoutMs = 30000) {
   }
 }
 
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-const base = `http://127.0.0.1:${server.address().port}/`;
+// While the released app is "installed" its own commit answers every path, as its cache would; afterwards the
+// working tree does.
+const host = await startStaticServer({
+  intercept: ({ pathname, send, notFound }) => {
+    if (mode !== "old") return false;
+    const normalizedPath = pathname === "/" ? "/index.html" : pathname;
+    const bytes = oldFile(normalizedPath);
+    return bytes ? send(200, mimeType(extname(normalizedPath)), bytes) : notFound();
+  },
+});
+const base = host.base;
 const browser = await launchChromium();
 const context = await browser.newContext({ serviceWorkers: "allow", viewport: { width: 390, height: 844 } });
 page = await context.newPage();
@@ -344,8 +329,8 @@ try {
     await context.setOffline(false).catch(() => {});
     await context.close();await browser.close();
   }, 15000);
-  server.closeAllConnections();
-  await new Promise((resolve) => server.close(resolve));
+  host.server.closeAllConnections();
+  await host.close();
 } catch (error) {
   failure ||= error;
 }
