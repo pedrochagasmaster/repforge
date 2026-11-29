@@ -146,7 +146,7 @@ command and drives the journal order; ids come from a counter. A seed therefore 
 A violation throws an assertion whose message starts with the invariant name. Its details include the store's
 canonical, checkpoint, recovery and marker keys and the last twelve trace steps.
 
-| Name | Statement (derived from AGENTS.md, `docs/durable-state-reconstructed-model.md` and the code) |
+| Name | Statement (derived from `docs/contracts/storage-and-state.md`, `docs/durable-state-reconstructed-model.md` and the code) |
 | --- | --- |
 | DS0 total | No store call throws, and every outcome status is one the store documents. |
 | DS1 checkpoint state | The checkpoint bytes are absent or a record `readV2Checkpoint` accepts. After a settled boot, canonical stands in the protocol relation: `committed` ↔ its raw; `pending` ↔ base or raw; `pending-removal` ↔ raw or absent; `tombstone` ↔ absent; no checkpoint ↔ no V2 draft. |
@@ -200,7 +200,7 @@ These are recorded, not resolved. The model follows the code and says so.
 - `docs/durable-state-reconstructed-model.md` says a rejection whose cleanup fails "remains `deferred_pending`". The
   code reports `kind: "rejected_conflict"` with `settled: false`, `deferred: true` and `recoveryPending: true`. The
   model treats such an outcome as uncertain, not as a refusal.
-- AGENTS.md says that, during a destructive change, "the exact captured draft is cleared". The code treats a
+- `docs/contracts/storage-and-state.md` says that, during a destructive change, "the exact captured draft is cleared". The code treats a
   `clear-draft` whose draft is already absent as satisfied, so a stale tab's finish of a draft that another tab
   removed still commits and logs the session. The model counts that clear as a no-op.
 - The reconstructed model says a rejected conflict leaves "State … unmutated". Rejected transactions do write draft
