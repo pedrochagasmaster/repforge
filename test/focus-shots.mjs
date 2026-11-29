@@ -11,7 +11,8 @@ import { launchChromium } from "./browser.mjs";
 import { openLoggedSets } from "./fixtures/focus-workout.mjs";
 import { mkdirSync } from "fs";
 import { join } from "path";
-import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { mutateDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const OUT = process.argv[2] || "/tmp/focus-shots";
@@ -23,29 +24,6 @@ const DEVICES = {
   compact: { width: 320, height: 568, dsr: 2 },      // iPhone SE 1st gen
   large: { width: 430, height: 932, dsr: 3 },        // iPhone 15 Pro Max
 };
-
-/** The app restores from IndexedDB first; write both, like the sim harness. */
-async function persist(page, mutate) {
-  await page.evaluate(async ({ k, src }) => {
-    const blob = JSON.parse(localStorage.getItem(k) || "{}");
-    // eslint-disable-next-line no-new-func
-    new Function("s", "w", src)(blob, window);
-    localStorage.setItem(k, JSON.stringify(blob));
-    const db = await new Promise((res, rej) => {
-      const r = indexedDB.open("repforge", 1);
-      r.onupgradeneeded = () => r.result.createObjectStore("kv");
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => rej(r.error);
-    });
-    await new Promise((res, rej) => {
-      const tx = db.transaction("kv", "readwrite");
-      tx.objectStore("kv").put(blob, k);
-      tx.oncomplete = () => res();
-      tx.onerror = () => rej(tx.error);
-    });
-    db.close();
-  }, { k: KEY, src: mutate });
-}
 
 function isoDaysAgo(n) {
   const d = new Date();
@@ -69,7 +47,7 @@ async function boot(page, { lang = "pt", rirMode = "numeric", device = "ref" } =
     const tour = document.querySelector("#tour");
     if (tour && !tour.classList.contains("hidden") && window.closeTour) window.closeTour();
   }, DRAFT);
-  await persist(page, `s.settings = { ...(s.settings || {}), lang: ${JSON.stringify(lang)}, rirMode: ${JSON.stringify(rirMode)} };`);
+  await mutateDurableState(page, `s.settings = { ...(s.settings || {}), lang: ${JSON.stringify(lang)}, rirMode: ${JSON.stringify(rirMode)} };`);
   await page.reload({ waitUntil: "domcontentloaded" });
   // Day tabs, not a hoisted function name: boot assigns state asynchronously,
   // and everything below reads it.
@@ -94,7 +72,7 @@ async function enterFocus(page, index = 0) {
 
 /** Seed a previous session for the exercise at focus index `i`. */
 async function seedPrev(page, i, sets) {
-  await persist(page, `
+  await mutateDurableState(page, `
     const ex = w.__repforgeFocus.list()[${i}];
     const date = ${JSON.stringify(isoDaysAgo(7))};
     s.log = (s.log || []).concat(${JSON.stringify(sets)}.map((row, n) => ({
@@ -109,7 +87,7 @@ async function seedPrev(page, i, sets) {
 /** Give the exercise at focus index `i` a set count, so the busy states are
  *  reachable on the stock program. */
 async function setSetCount(page, i, sets) {
-  await persist(page, `
+  await mutateDurableState(page, `
     const ex = w.__repforgeFocus.list()[${i}];
     s.program = s.program.map((e) => (e.id === ex.id ? { ...e, sets: ${sets} } : e));`);
   await page.reload({ waitUntil: "domcontentloaded" });

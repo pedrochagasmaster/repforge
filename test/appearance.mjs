@@ -17,7 +17,8 @@ import { fileURLToPath } from "node:url";
 import { launchChromium } from "./browser.mjs";
 import { legacyRelease } from "./fixtures/legacy-release.mjs";
 import { buildSetupDocument } from "./shared-setup-flow.mjs";
-import { STATE_KEY as KEY, UI_KEY as UIKEY } from "./lib/storage-names.mjs";
+import { STATE_KEY as KEY, UI_KEY as UIKEY, STATE_WRITE_LOCK } from "./lib/storage-names.mjs";
+import { holdLock } from "./lib/locks.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
@@ -591,14 +592,7 @@ async function runConcurrentPreferences(browser) {
     for (const test of cases) {
       await settle();
       const before = await read();
-      await a.evaluate(() => {
-        window.__prefLockHeld = false;
-        const gate = new Promise(resolve => { window.__releasePrefLock = resolve; });
-        window.__prefLock = navigator.locks.request("repforge:state-write", async () => {
-          window.__prefLockHeld = true; await gate;
-        });
-      });
-      await a.waitForFunction(() => window.__prefLockHeld);
+      const prefHold = await holdLock(a, STATE_WRITE_LOCK);
       try {
         for (const [page, operation] of [[a, test.first], [b, test.second]]) {
           await page.evaluate(([method, ...args]) => {
@@ -614,7 +608,7 @@ async function runConcurrentPreferences(browser) {
         assert(Object.entries(test.changes).every(([key, value]) => JSON.stringify(held[key]) === JSON.stringify(value)) && settled.every(Boolean),
           `${test.label}: the canonical record acknowledges both changes before the held state lock is released`, JSON.stringify({ held, settled }));
       } finally {
-        await a.evaluate(async () => { window.__releasePrefLock(); await window.__prefLock; });
+        await prefHold.release();
       }
       const outcomes = await Promise.all([a, b].map(page => page.evaluate(() => window.__prefResult)));
       await settle();
@@ -632,21 +626,14 @@ async function runConcurrentPreferences(browser) {
     const holder = await context.newPage();
     await holder.goto(BASE, { waitUntil: "domcontentloaded" });
     await waitForApp(holder);
-    await holder.evaluate(() => {
-      const gate = new Promise(resolve => { window.__releaseReloadLock = resolve; });
-      window.__reloadLockHeld = false;
-      window.__reloadLock = navigator.locks.request("repforge:state-write", async () => {
-        window.__reloadLockHeld = true; await gate;
-      });
-    });
-    await holder.waitForFunction(() => window.__reloadLockHeld);
+    const reloadHold = await holdLock(holder, STATE_WRITE_LOCK);
     const beforeReload = await read();
     try {
       await a.evaluate(() => { void window.__repforgeUi.setPref("theme", "dark"); });
       await b.evaluate(() => { void window.__repforgeUi.setPref("weekCardSeen", "immediate-reload"); });
       for (const page of [a, b]) await page.reload({ waitUntil: "domcontentloaded" });
     } finally {
-      await holder.evaluate(async () => { window.__releaseReloadLock(); await window.__reloadLock; });
+      await reloadHold.release();
     }
     for (const page of [a, b]) await waitForApp(page);
     const reloaded = await read();
@@ -708,13 +695,7 @@ async function runSameKeyCollision(browser) {
     for (const tab of [a, b, holder]) { await tab.goto(BASE); await waitForApp(tab); await tab.evaluate(() => window.__repforgeUi.flushPrefs()); }
     await a.evaluate(() => window.__repforgeUi.setTheme("system"));
     await a.evaluate(() => window.__repforgeUi.flushPrefs());
-    await holder.evaluate(() => {
-      const gate = new Promise(resolve => { window.__releaseCollisionLock = resolve; });
-      window.__collisionLock = navigator.locks.request("repforge:state-write", async () => {
-        window.__collisionLockHeld = true; await gate;
-      });
-    });
-    await holder.waitForFunction(() => window.__collisionLockHeld);
+    const collisionHold = await holdLock(holder, STATE_WRITE_LOCK);
     await debugging.send("Debugger.enable");
     await a.evaluate(() => {
       const write = Storage.prototype.setItem;
@@ -750,7 +731,7 @@ async function runSameKeyCollision(browser) {
     const repaired = await b.evaluate(() => JSON.parse(localStorage.getItem("repforge_ui_v1")));
     assert(JSON.stringify(repaired.__repforgePrefWrites[path]) === JSON.stringify(newest.__repforgePrefWrites[path]),
       "storage-event repair preserves the newer same-key stamp while the confirmation lock is held");
-    await holder.evaluate(async () => { window.__releaseCollisionLock(); await window.__collisionLock; });
+    await collisionHold.release();
     for (const tab of [a, b]) await tab.evaluate(() => window.__repforgeUi.flushPrefs());
     for (const tab of [a, b]) { await tab.reload(); await waitForApp(tab); }
     assert(await themeOf(a) === "light" && await themeOf(b) === "light",
@@ -801,13 +782,7 @@ async function runPreferenceLifecycle(browser) {
       return calls;
     });
     assert(identityCalls === 0, "preference writes do not consume program/draft identity UUIDs", identityCalls);
-    await holder.evaluate(() => {
-      const gate = new Promise(resolve => { window.__releaseClearLock = resolve; });
-      window.__clearLock = navigator.locks.request("repforge:state-write", async () => {
-        window.__clearLockHeld = true; await gate;
-      });
-    });
-    await holder.waitForFunction(() => window.__clearLockHeld);
+    const clearHold = await holdLock(holder, STATE_WRITE_LOCK);
     try {
       await page.evaluate(() => window.__repforgeUi.setPref("theme", "dark"));
       assert(await page.evaluate(() => JSON.parse(localStorage.getItem("repforge_ui_v1")).theme === "dark"),
@@ -819,7 +794,7 @@ async function runPreferenceLifecycle(browser) {
       await storage.detach();
       await page.reload({ waitUntil: "domcontentloaded" });
     } finally {
-      await holder.evaluate(async () => { window.__releaseClearLock(); await window.__clearLock; });
+      await clearHold.release();
     }
     await waitForApp(page);
     assert(await page.evaluate(() => window.__repforgeUi.loadUiPrefs().theme === undefined),
@@ -892,13 +867,7 @@ async function runPreferenceVersionSkew(browser) {
   try {
     for (const tab of [page, holder]) { await tab.goto(BASE); await waitForApp(tab); }
     await page.evaluate(() => window.__repforgeUi.setPref("theme", "light"));
-    await holder.evaluate(() => {
-      const gate = new Promise(resolve => { window.__releaseLegacyLock = resolve; });
-      window.__legacyLock = navigator.locks.request("repforge:state-write", async () => {
-        window.__legacyLockHeld = true; await gate;
-      });
-    });
-    await holder.waitForFunction(() => window.__legacyLockHeld);
+    const legacyHold = await holdLock(holder, STATE_WRITE_LOCK);
     await page.evaluate(() => { void window.__repforgeUi.setPref("theme", "dark"); });
     const pending = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage)
       .filter(key => key.startsWith("repforge_ui_v1:pending:")).map(key => [key, localStorage.getItem(key)])));
@@ -914,7 +883,7 @@ async function runPreferenceVersionSkew(browser) {
     };
     await page.route("**/*", serveOld);
     try { await page.reload({ waitUntil: "domcontentloaded" }); }
-    finally { await holder.evaluate(async () => { window.__releaseLegacyLock(); await window.__legacyLock; }); }
+    finally { await legacyHold.release(); }
     await waitForApp(page);
     assert(await themeOf(page) === "dark", "the real older release boots against its own shell and sees the latest canonical appearance");
     assert(await page.evaluate(records => Object.keys(records).length === 0, pending),

@@ -23,11 +23,12 @@
  * The oracle is the clone-returning window.__repforgeWorkoutDraft.state(); the
  * live mutable production state is never exposed to the test.
  */
-import { launchChromium, waitForAppBoot, assertServingApp, waitForAsyncCondition } from "./browser.mjs";
+import { launchChromium, waitForAppBoot, assertServingApp } from "./browser.mjs";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { STATE_KEY as KEY, DRAFT_KEY, DRAFT_CHECKPOINT_KEY as CHECKPOINT_KEY, DB_NAME, STATE_WRITE_LOCK as STORAGE_LOCK } from "./lib/storage-names.mjs";
+import { holdLock, releaseLock, waitForPendingLocks } from "./lib/locks.mjs";
 
 const require = createRequire(import.meta.url);
 const Transition = require("../program-transition.js");
@@ -258,40 +259,6 @@ async function injectArchiveIdentity(page, patch) {
 }
 
 
-
-async function holdStorageLock(page) {
-  await page.evaluate((lockName) => {
-    let release;
-    const gate = new Promise((resolve) => {
-      release = resolve;
-    });
-    window.__auditReleaseStorageLock = release;
-    window.__auditStorageLockHeld = false;
-    window.__auditStorageLockDone = navigator.locks.request(lockName, async () => {
-      window.__auditStorageLockHeld = true;
-      await gate;
-    });
-  }, STORAGE_LOCK);
-  await page.waitForFunction(() => window.__auditStorageLockHeld === true, { timeout: 10000 });
-}
-
-async function waitForPendingStorageLocks(page, count) {
-  await waitForAsyncCondition(page,
-    async ({ lockName, count }) => {
-      const state = await navigator.locks.query();
-      return state.pending.filter((lock) => lock.name === lockName).length >= count;
-    },
-    { lockName: STORAGE_LOCK, count },
-    { timeout: 10000 }
-  );
-}
-
-async function releaseStorageLock(page) {
-  await page.evaluate(async () => {
-    window.__auditReleaseStorageLock();
-    await window.__auditStorageLockDone;
-  });
-}
 
 async function setupPredecessorWithSentinelAndDraft(page, tag = "p6b") {
   const act = await activateGeneratedPredecessor(page);
@@ -1443,18 +1410,18 @@ async function main() {
       acknowledgedDraftRaw: env1.preDraftRaw,
     };
 
-    await holdStorageLock(locker1);
+    await holdLock(locker1, STORAGE_LOCK);
     await pageA.evaluate((args) => {
       window.__raceConfirmResult = window.__repforgeProgramTransition.confirmTransition(args);
     }, confirmArgs1);
-    await waitForPendingStorageLocks(locker1, 1);
+    await waitForPendingLocks(locker1, STORAGE_LOCK, { atLeast: 1 });
 
     await pageB.evaluate((args) => {
       window.__raceConfirmResult = window.__repforgeProgramTransition.confirmTransition(args);
     }, confirmArgs1);
-    await waitForPendingStorageLocks(locker1, 2);
+    await waitForPendingLocks(locker1, STORAGE_LOCK, { atLeast: 2 });
 
-    await releaseStorageLock(locker1);
+    await releaseLock(locker1, STORAGE_LOCK);
 
     const resA = await pageA.evaluate(() => window.__raceConfirmResult);
     const resB = await pageB.evaluate(() => window.__raceConfirmResult);
@@ -1586,18 +1553,18 @@ async function main() {
       acknowledgedDraftRaw: env2.preDraftRaw,
     };
 
-    await holdStorageLock(locker2);
+    await holdLock(locker2, STORAGE_LOCK);
     await pageA2.evaluate((args) => {
       window.__raceConfirmResult = window.__repforgeProgramTransition.confirmTransition(args);
     }, confirmArgsA2);
-    await waitForPendingStorageLocks(locker2, 1);
+    await waitForPendingLocks(locker2, STORAGE_LOCK, { atLeast: 1 });
 
     await pageB2.evaluate((args) => {
       window.__raceConfirmResult = window.__repforgeProgramTransition.confirmTransition(args);
     }, confirmArgsB2);
-    await waitForPendingStorageLocks(locker2, 2);
+    await waitForPendingLocks(locker2, STORAGE_LOCK, { atLeast: 2 });
 
-    await releaseStorageLock(locker2);
+    await releaseLock(locker2, STORAGE_LOCK);
 
     const resA2 = await pageA2.evaluate(() => window.__raceConfirmResult);
     const resB2 = await pageB2.evaluate(() => window.__raceConfirmResult);

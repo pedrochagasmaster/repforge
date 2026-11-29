@@ -5,7 +5,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { RULES, applyBaseline, createModel, scanSource } from "../tools/check-architecture.mjs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { APP_SOURCE_READERS, CONTRACT_CHECKERS, MANUAL_TOOLS, RULES, applyBaseline, createModel, readRepository, recordRule, runContractCheckers, scanSource }
+  from "../tools/check-architecture.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const run = (id, files) => {
@@ -142,6 +146,117 @@ test("draft-store-owner: app.js may not mutate the DraftV2 checkpoint the durabl
   const fired = run("draft-store-owner", { "app.js": `${app}\nasync function legacyCheckpointMutation(){\n  DraftStore.writeV2Checkpoint({});\n}\n`, "durable-state.js": durable });
   assert.equal(fired.length, 1);
   assert.match(fired[0].message, /app\.js still mutates DraftV2 checkpoint state/);
+});
+
+test("fixed-sleeps: a test file may not wait a fixed time beyond its baseline; observable-state waits and zero-delay yields do not count", () => {
+  const sleeps = (body, file = "test/x.mjs") => run("fixed-sleeps", { ...SHELL, [file]: body });
+  assert.deepEqual(sleeps("await page.waitForFunction(() => window.ready);\nawait expectVisible(page, '#a');"), []);
+  const fired = sleeps("await page.waitForTimeout(300);\nawait page.waitForTimeout(50);");
+  assert.deepEqual(fired.map((v) => [v.file, v.line, v.match]), [["test/x.mjs", 1, "fixed sleep"], ["test/x.mjs", 2, "fixed sleep"]]);
+  assert.match(fired[0].message, /test\/browser\.mjs/, "the message names the helpers");
+  assert.match(fired[0].message, /hard rule 2/);
+  const promised = sleeps("await new Promise((r) => setTimeout(r, 200));\nawait new Promise(resolve=>setTimeout(resolve,400));\nawait new Promise((resolve) => { setTimeout(resolve, ms); });");
+  assert.deepEqual(promised.map((v) => v.line), [1, 2, 3], "a promise whose resolver goes straight to setTimeout is a sleep");
+  assert.deepEqual(sleeps("await new Promise((resolve) => setTimeout(resolve, 0));\nawait new Promise((r) => setTimeout(r, 0));"), [], "a zero-delay yield is not a guess about timing");
+  assert.deepEqual(sleeps("const deadline = new Promise((_, reject) => setTimeout(() => reject(new Error('x')), 5000));\nconst t = setTimeout(stop, 2000);\nwindow.setTimeout = (fn) => fn();"), [],
+    "a deadline, a timer and a stub are not sleeps");
+  assert.deepEqual(sleeps("// await page.waitForTimeout(300)\nconst s = 'new Promise((r) => setTimeout(r, 200))';"), [], "comments and strings do not count");
+  const helper = sleeps("const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));\nawait wait(100);\nawait wait(200);");
+  assert.deepEqual(helper.map((v) => v.line), [1, 2, 3], "a local sleep helper counts at its definition and at every call");
+  const declared = sleeps("function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }\nawait sleep(5);");
+  assert.deepEqual(declared.map((v) => v.line), [1, 2]);
+  const timers = sleeps("import { setTimeout as pause } from 'node:timers/promises';\nawait pause(100);");
+  assert.deepEqual(timers.map((v) => v.line), [2], "the promise form of node:timers counts at each call");
+  assert.deepEqual(sleeps("await page.waitForTimeout(10);", "test/browser.mjs"), [], "test/browser.mjs owns the sanctioned waiting helpers");
+  assert.deepEqual(sleeps("await page.waitForTimeout(10);", "tools/local-preview.mjs"), [], "only test files are in scope");
+  assert.equal(sleeps("await page.waitForTimeout(10);", "studio/test/x.test.mjs").length, 1, "every test directory is in scope");
+  // The baseline counts per file: growth fails, an equal count passes, a smaller count makes the entry stale.
+  const entry = (count) => ({ rules: { "fixed-sleeps": [{ file: "test/x.mjs", match: "fixed sleep", count, reason: "r" }] } });
+  const found = sleeps("await page.waitForTimeout(1);\nawait page.waitForTimeout(2);");
+  assert.deepEqual(applyBaseline(found, entry(2)), { failures: [], stale: [] });
+  assert.equal(applyBaseline([...found, ...sleeps("await page.waitForTimeout(3);")], entry(2)).failures.length, 3);
+  assert.equal(applyBaseline(found.slice(0, 1), entry(2)).stale.length, 1);
+});
+
+test("app-source-scraping: a test or tool may read the text of app.js only if listed", () => {
+  const reads = (body, file = "test/x.mjs") => run("app-source-scraping", { ...SHELL, [file]: body });
+  const fired = reads('const app = readFileSync(join(ROOT, "app.js"), "utf8");\nconst again = readFileSync(new URL("../app.js", import.meta.url), "utf8");');
+  assert.deepEqual(fired.map((v) => [v.file, v.line, v.match]), [["test/x.mjs", 1, "app.js source"], ["test/x.mjs", 2, "app.js source"]]);
+  assert.match(fired[0].message, /test\/AGENTS\.md/, "the message cites the rule");
+  assert.match(fired[0].message, /tested module/);
+  assert.equal(reads("const app = read('app.js');").length, 1, "a local read helper counts");
+  assert.equal(reads("const old = execFileSync('git', ['show', `${base}:app.js`]);").length, 1, "git show of a revision counts");
+  assert.equal(reads("const files = ['app.js', 'styles.css'].map((f) => readFileSync(join(ROOT, f), 'utf8'));").length, 1, "a list of files read in one statement counts");
+  assert.equal(reads("const files = ['app.js', 'index.html'];\nconst offenders = files.filter((f) => readFileSync(f, 'utf8').includes('x'));").length, 1, "a list read by the next statement counts");
+  assert.deepEqual(reads("if (pathname === '/app.js') response.end(readFileSync(old));"), [], "a URL path is not a file read");
+  assert.deepEqual(reads("const loaded = ['app.js', 'sw.js'];\nassert.ok(loaded.includes('app.js'));\nconst text = readFileSync(join(ROOT, 'index.html'));"), [],
+    "naming app.js without reading it is not a read");
+  assert.deepEqual(reads("// readFileSync('app.js')\nconst s = \"readFileSync('app.js')\";"), [], "comments and strings do not count");
+  assert.deepEqual(reads('const app = readFileSync("app.js");', "tools/app-runtime-harness.mjs"), [], "a listed reader may read");
+  assert.deepEqual(reads('const app = readFileSync("app.js");', "README.md"), [], "only test and tool code is in scope");
+  const gone = run("app-source-scraping", { ...SHELL, "tools/app-runtime-harness.mjs": "export const x = 1;" });
+  assert.deepEqual(gone.map((v) => [v.file, v.match]), [["tools/check-architecture.mjs", "tools/app-runtime-harness.mjs"]], "an allowed-table row whose file no longer reads app.js is stale");
+  assert.match(gone[0].message, /remove the entry/);
+  assert.ok([...APP_SOURCE_READERS.values()].every((reason) => reason.length > 20), "every allowed reader has a reason");
+});
+
+test("tool-inventory: a tools/ or scripts/ module is scheduled, called, or a listed manual tool", () => {
+  const inventory = (files) => run("tool-inventory", { ...SHELL, ...files });
+  assert.deepEqual(inventory({ "tools/orphan.mjs": "export const x = 1;" }).map((v) => [v.file, v.match]), [["tools/orphan.mjs", "no known caller"]]);
+  const message = inventory({ "tools/orphan.mjs": "" })[0].message;
+  assert.match(message, /suites\.mjs/);
+  assert.match(message, /MANUAL_TOOLS/);
+  assert.deepEqual(inventory({ "scripts/orphan.mjs": "" }).map((v) => v.file), ["scripts/orphan.mjs"], "scripts/ is in scope");
+  assert.deepEqual(inventory({ "tools/a.mjs": "", "test/suites.mjs": 's("tools/a.mjs", [], {});' }), [], "scheduled in test/suites.mjs");
+  assert.deepEqual(inventory({ "tools/a.mjs": "", "tools/b.mjs": 'import { x } from "./a.mjs";', "test/suites.mjs": 's("tools/b.mjs");' }), [], "imported by a scheduled tool");
+  assert.deepEqual(inventory({ "tools/a.mjs": "", "test/t.mjs": 'execFileSync(process.execPath, ["tools/a.mjs"]);' }), [], "spawned by a test");
+  assert.deepEqual(inventory({ "tools/a.mjs": "", ".github/workflows/ci.yml": "      - run: node tools/a.mjs --check" }), [], "invoked by a workflow");
+  assert.deepEqual(inventory({ "tools/a.mjs": "", ".github/workflows/ci.yml": "      # node tools/a.mjs is mentioned here" }).map((v) => v.file), ["tools/a.mjs"], "a comment in a workflow is not a call");
+  assert.deepEqual(inventory({ "tools/a.mjs": "", "tools/sibling-a.mjs": "", "tools/b.mjs": 'import "./sibling-a.mjs";', "test/suites.mjs": 's("tools/b.mjs");', "docs/x.md": "run tools/a.mjs" }).map((v) => v.file),
+    ["tools/a.mjs"],
+    "a similarly named tool and a document are not callers");
+  assert.deepEqual(inventory({ "tools/a.mjs": '// "tools/a.mjs"\nconst me = "a.mjs";' }).map((v) => v.file), ["tools/a.mjs"], "a tool does not call itself");
+  assert.deepEqual(inventory({ "tools/a.mjs": "", "tools/check-architecture.mjs": 'const t = "tools/a.mjs";', "test/architecture-check.mjs": 'const t = "tools/a.mjs";',
+    "test/suites.mjs": 's("tools/check-architecture.mjs");' }).map((v) => v.file),
+    ["tools/a.mjs"], "the checker and its test name tools in tables; that is not a call");
+  assert.deepEqual(inventory({ "tools/a.mjs": "", "tools/ui-screens/gen.generated.mjs": '// GENERATED by tools/a.mjs\nexport const generator = "tools/a.mjs";' }).map((v) => v.file),
+    ["tools/a.mjs"], "a generated file naming its generator is provenance, not a call");
+  assert.deepEqual(inventory({ [CONTRACT_CHECKERS[0].file]: "" }), [], "a contract checker the checker runs is scheduled");
+  const [manual] = [...MANUAL_TOOLS.keys()];
+  assert.deepEqual(inventory({ [manual]: "" }), [], "a listed manual tool needs no caller");
+  const stale = inventory({ [manual]: "", "tools/user.mjs": `import "./${manual.split("/").pop()}";`, "test/suites.mjs": 's("tools/user.mjs");' });
+  assert.deepEqual(stale.map((v) => [v.file, v.match]), [["tools/check-architecture.mjs", manual]], "a manual tool that now has a caller leaves the table");
+  assert.match(stale[0].message, /remove the entry/);
+  assert.ok([...MANUAL_TOOLS.values()].every((row) => row.reason.length > 10 && row.user.length > 5), "every manual tool says why it is manual and who runs it");
+  assert.equal(inventory({}).filter((v) => v.match === "no known caller").length, 0);
+});
+
+test("contract checkers: each runs once, a failure shows the checker's own output, and a pass is quiet", () => {
+  const dir = mkdtempSync(join(tmpdir(), "architecture-contracts-"));
+  try {
+    writeFileSync(join(dir, "good.mjs"), 'console.log("pass: all good");');
+    writeFileSync(join(dir, "bad.mjs"), 'console.error("FAIL: the doc says X, the code says Y"); process.exit(1);');
+    writeFileSync(join(dir, "args.mjs"), 'process.exit(process.argv.includes("--check") ? 0 : 1);');
+    const results = runContractCheckers(dir, [{ file: "good.mjs", args: [] }, { file: "bad.mjs", args: [] }, { file: "args.mjs", args: ["--check"] }, { file: "missing.mjs", args: [] }]);
+    assert.deepEqual(results.map((r) => [r.file, r.ok]), [["good.mjs", true], ["bad.mjs", false], ["args.mjs", true], ["missing.mjs", false]]);
+    assert.match(results[1].output, /FAIL: the doc says X, the code says Y/, "the checker's own output survives");
+    assert.match(results[3].output, /missing\.mjs/);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  assert.equal(new Set(CONTRACT_CHECKERS.map((c) => c.file)).size, CONTRACT_CHECKERS.length, "no checker runs twice");
+});
+
+test("the allowed and manual tables name files git tracks", () => {
+  const model = readRepository(ROOT);
+  const missing = [...APP_SOURCE_READERS.keys(), ...MANUAL_TOOLS.keys(), ...CONTRACT_CHECKERS.map((c) => c.file)].filter((file) => !model.has(file));
+  assert.deepEqual(missing, [], "a table row for a file that no longer exists is removed with it");
+});
+
+test("recordRule: introduces a rule's baseline once from today's violations; it never edits an existing one", () => {
+  const v = (file, match, line) => ({ rule: "fixed-sleeps", file, match, line, message: "m" });
+  const recorded = recordRule("fixed-sleeps", [v("test/a.mjs", "fixed sleep", 1), v("test/a.mjs", "fixed sleep", 9), v("test/b.mjs", "fixed sleep", 3)], { rules: {} }, "why");
+  assert.deepEqual(recorded.rules["fixed-sleeps"], [{ file: "test/a.mjs", match: "fixed sleep", count: 2, reason: "why" }, { file: "test/b.mjs", match: "fixed sleep", reason: "why" }]);
+  assert.throws(() => recordRule("fixed-sleeps", [v("test/a.mjs", "fixed sleep", 1)], recorded, "why"), /already has a baseline/);
+  assert.throws(() => recordRule("no-such-rule", [], { rules: {} }, "why"), /unknown rule/);
 });
 
 test("ui-primitives: clipboard, modal visibility and sheet body markers belong to their app.js helpers", () => {

@@ -16,6 +16,7 @@ import { readFileSync } from "node:fs";
 import { assertServingApp, launchChromium, waitForAppBoot } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { STATE_KEY as KEY, DB_NAME } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://127.0.0.1:8000/";
 const CUSTOM_ID = "custom:archive-muscle";
@@ -129,22 +130,7 @@ async function reboot(page) {
 }
 
 async function writeMirroredState(page, state) {
-  await page.evaluate(async ({ key, dbName, value }) => {
-    localStorage.setItem(key, JSON.stringify(value));
-    localStorage.removeItem("repforge_program_setup_draft_v1");
-    await new Promise((resolve, reject) => {
-      const request = indexedDB.open(dbName, 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("kv");
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        const db = request.result;
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(value, key);
-        tx.oncomplete = () => { db.close(); resolve(); };
-        tx.onerror = () => reject(tx.error);
-      };
-    });
-  }, { key: KEY, dbName: DB_NAME, value: state });
+  await seedDurableState(page, state, { removeKeys: ["repforge_program_setup_draft_v1"] });
 }
 
 async function readIdbState(page) {

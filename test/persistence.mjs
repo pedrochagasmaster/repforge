@@ -3,6 +3,7 @@
 import { launchChromium } from "./browser.mjs";
 import { readFileSync } from "fs";
 import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, DB_NAME as DB, STORE_NAME as STORE } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 // The shape validator throws a message carrying the user-facing brand name,
@@ -127,24 +128,7 @@ function otherState() {
 }
 
 async function idbPut(page, blob) {
-  await page.evaluate(
-    async ({ k, dbName, storeName, blob }) => {
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open(dbName, 1);
-        r.onupgradeneeded = () => r.result.createObjectStore(storeName);
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction(storeName, "readwrite");
-        tx.objectStore(storeName).put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, dbName: DB, storeName: STORE, blob }
-  );
+  await seedDurableState(page, blob, { replicas: "idb" });
 }
 
 async function idbRawPut(page, blob) {

@@ -3,7 +3,7 @@
  * Focused regression for renaming a training day while a workout draft is active.
  * Requires the repository root at REPFORGE_URL (default http://localhost:8000/).
  */
-import { chooseRepsLeft, launchChromium, openShelfField, waitForAsyncCondition } from "./browser.mjs";
+import { chooseRepsLeft, launchChromium, openShelfField } from "./browser.mjs";
 import { EDITOR, SHEET, editorSettled, openInstalledEditor, showEditorDay } from "./fixtures/installed-editor.mjs";
 import {
   clearPersistenceArtifacts,
@@ -12,6 +12,7 @@ import {
 import { openEarlyFinish } from "./fixtures/focus-workout.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, DRAFT_CHECKPOINT_KEY as CHECKPOINT, DB_NAME as DB, STORE_NAME as STORE, STATE_WRITE_LOCK as STORAGE_LOCK } from "./lib/storage-names.mjs";
+import { holdLock, releaseLock, waitForNoPendingLocks, waitForPendingLocks } from "./lib/locks.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const EXERCISE_ID = "rename-draft-press";
@@ -527,62 +528,6 @@ async function waitForPendingRenameJournal(page, oldDay, nextDay) {
   );
 }
 
-async function holdStorageLock(page) {
-  await page.evaluate((lockName) => {
-    let release;
-    const gate = new Promise((resolve) => {
-      release = resolve;
-    });
-    window.__renameDraftReleaseLock = release;
-    window.__renameDraftLockHeld = false;
-    window.__renameDraftLockDone = navigator.locks.request(lockName, async () => {
-      window.__renameDraftLockHeld = true;
-      await gate;
-    });
-  }, STORAGE_LOCK);
-  await page.waitForFunction(() => window.__renameDraftLockHeld === true, { timeout: 10000 });
-}
-
-async function releaseStorageLock(page) {
-  await page.evaluate(async () => {
-    window.__renameDraftReleaseLock?.();
-    await window.__renameDraftLockDone;
-  });
-}
-
-async function waitForPendingStorageLock(page) {
-  await waitForAsyncCondition(page,
-    async (lockName) => {
-      const lockState = await navigator.locks.query();
-      return lockState.pending.some((lock) => lock.name === lockName);
-    },
-    STORAGE_LOCK,
-    { timeout: 10000 }
-  );
-}
-
-async function waitForPendingStorageLocks(page, count) {
-  await waitForAsyncCondition(page,
-    async ({ lockName, count }) => {
-      const lockState = await navigator.locks.query();
-      return lockState.pending.filter((lock) => lock.name === lockName).length >= count;
-    },
-    { lockName: STORAGE_LOCK, count },
-    { timeout: 10000 }
-  );
-}
-
-async function waitForNoPendingStorageLock(page) {
-  await waitForAsyncCondition(page,
-    async (lockName) => {
-      const lockState = await navigator.locks.query();
-      return !lockState.pending.some((lock) => lock.name === lockName);
-    },
-    STORAGE_LOCK,
-    { timeout: 10000 }
-  );
-}
-
 async function waitForRaceDraft(page, load, timeout = 10000) {
   const expectedLoad = String(load);
   const deadline = Date.now() + timeout;
@@ -912,10 +857,10 @@ async function runNewerDraftRace(browser) {
     const draftRaw = await seedProgressScenario(writer);
     const installedDraftRaw = (await readRuntime(writer)).draftRaw;
     const locker = await openApp(context);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await openProgramEditor(writer);
     await dispatchRename(writer, "Day 1", "Push Day");
-    await waitForPendingStorageLock(locker);
+    await waitForPendingLocks(locker, STORAGE_LOCK);
     const blocked = await readRuntime(writer);
     const pending = blocked.pendingEntries[0]?.value;
     const expectedRevision = (blocked.local?._storageRevision ?? 0) + 1;
@@ -932,7 +877,7 @@ async function runNewerDraftRace(browser) {
     const newerDraftRaw = await installConcurrentV2Draft(locker,
       { dayLabel: "Day 2", load: "66.25", notes: "newer-cross-tab-marker" });
 
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     await writer.evaluate(() => window.__repforgeStorage.flush());
     const accepted = await readRuntime(writer);
 
@@ -988,17 +933,17 @@ async function runSameDayDraftConflict(browser) {
     const draftRaw = await seedProgressScenario(writer);
     const installedDraftRaw = (await readRuntime(writer)).draftRaw;
     const locker = await openApp(context);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await openProgramEditor(writer);
     const before = await readRuntime(writer);
     await dispatchRename(writer, "Day 1", "Push Day");
-    await waitForPendingStorageLock(locker);
+    await waitForPendingLocks(locker, STORAGE_LOCK);
     const blocked = await readRuntime(writer);
 
     const newerDraftRaw = await installConcurrentV2Draft(locker,
       { load: "97.5", notes: "newer-same-day-cross-tab-marker" });
 
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     await writer.evaluate(() => window.__repforgeStorage.flush());
     const final = await readRuntime(writer);
     const toastText = await writer.locator("#toast").innerText();
@@ -1041,9 +986,9 @@ async function runBootSameDayDraftConflict(browser) {
     const locker = await openApp(context);
     await openProgramEditor(page);
     const before = await readRuntime(page);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await dispatchRename(page, "Day 1", "Push Day");
-    await waitForPendingStorageLock(locker);
+    await waitForPendingLocks(locker, STORAGE_LOCK);
     const retained = await readRuntime(page);
     const newerDraftRaw = await installConcurrentV2Draft(locker,
       { load: "105", notes: "newer-boot-same-day-marker" });
@@ -1056,8 +1001,8 @@ async function runBootSameDayDraftConflict(browser) {
     );
 
     await page.close();
-    await waitForNoPendingStorageLock(locker);
-    await releaseStorageLock(locker);
+    await waitForNoPendingLocks(locker, STORAGE_LOCK);
+    await releaseLock(locker, STORAGE_LOCK);
     await reloadApp(locker);
     const replayed = await readRuntime(locker);
     const toastText = await locker.locator("#toast").innerText();
@@ -1096,9 +1041,9 @@ async function runAbsentDraftConflict(browser) {
     const locker = await openApp(context);
     const before = await readRuntime(writer);
     await openProgramEditor(writer);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await dispatchRename(writer, "Day 1", "Push Day");
-    await waitForPendingStorageLock(locker);
+    await waitForPendingLocks(locker, STORAGE_LOCK);
     const blocked = await readRuntime(writer);
     const effect = blocked.pendingEntries[0]?.value?.effect;
 
@@ -1112,7 +1057,7 @@ async function runAbsentDraftConflict(browser) {
     );
 
     await fillRaceWorkout(staleWorkout, 81.25);
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     await writer.evaluate(() => window.__repforgeStorage.flush());
     const final = await readRuntime(writer);
 
@@ -1151,9 +1096,9 @@ async function runBootAbsentDraftConflict(browser) {
     const locker = await openApp(context);
     await openProgramEditor(writer);
     const before = await readRuntime(writer);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await dispatchRename(writer, "Day 1", "Push Day");
-    await waitForPendingStorageLock(locker);
+    await waitForPendingLocks(locker, STORAGE_LOCK);
     const retained = await readRuntime(writer);
     const effect = retained.pendingEntries[0]?.value?.effect;
 
@@ -1174,8 +1119,8 @@ async function runBootAbsentDraftConflict(browser) {
 
     await fillRaceWorkout(staleWorkout, 83.75);
     await writer.close();
-    await waitForNoPendingStorageLock(locker);
-    await releaseStorageLock(locker);
+    await waitForNoPendingLocks(locker, STORAGE_LOCK);
+    await releaseLock(locker, STORAGE_LOCK);
     await reloadApp(staleWorkout);
     const replayed = await readRuntime(staleWorkout);
 
@@ -1218,7 +1163,7 @@ async function runWorkoutThenRenameRace(browser) {
     // Complete fixture input/suggestion writes before imposing the two-transaction race.
     await workout.evaluate(() => window.__repforgeWorkoutDraft.flush());
     const before = await readRuntime(workout);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     // This scenario orders two durable transactions. Hold the save's later UI
     // work so it cannot create a third, successor draft while rename is queued.
     // Successor-draft races are covered separately in workout-draft-storage.mjs.
@@ -1272,8 +1217,8 @@ async function runWorkoutThenRenameRace(browser) {
       "workout-first rename queues its exact same-day draft precondition",
       renameJournal?.value
     );
-    await waitForPendingStorageLocks(locker, 2);
-    await releaseStorageLock(locker);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 2 });
+    await releaseLock(locker, STORAGE_LOCK);
     await workout.waitForFunction(() => window.__renameRaceSaveCommitted === true, undefined, { timeout: 10000 });
     // Done dispatches an asynchronous editor commit without returning its promise.
     // flush() only snapshots the current persistence tail; the editor can enqueue
@@ -1363,15 +1308,15 @@ async function runRenameThenWorkoutRace(browser) {
     // Complete fixture input/suggestion writes before imposing the two-transaction race.
     await workout.evaluate(() => window.__repforgeWorkoutDraft.flush());
     const before = await readRuntime(workout);
-    await holdStorageLock(locker);
+    await holdLock(locker, STORAGE_LOCK);
     await dispatchRename(renamer, "Day 1", "Push Day");
-    await waitForPendingStorageLocks(locker, 1);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     await workout.evaluate(() => { window.__repforgeLastWorkoutFinish = null; });
     await openEarlyFinish(workout);
     await workout.locator("#sessionEarlyConfirm").click();
-    await waitForPendingStorageLocks(locker, 2);
+    await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 2 });
     await workout.waitForFunction(() => window.__repforgeLastWorkoutFinish != null, undefined, { timeout: 10000 });
-    await releaseStorageLock(locker);
+    await releaseLock(locker, STORAGE_LOCK);
     const workoutResult = await workout.evaluate(async () => await window.__repforgeLastWorkoutFinish);
     // Done dispatches an asynchronous editor commit without returning its promise.
     // flush() only snapshots the current persistence tail; the editor can enqueue

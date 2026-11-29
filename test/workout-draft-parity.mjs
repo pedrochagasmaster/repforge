@@ -14,6 +14,7 @@ import { selectExercise, openActions, exerciseAction, sessionField, finishEarly,
 import { chooseRepsLeft, launchChromium, openShelfField } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { STATE_KEY, DRAFT_KEY } from "./lib/storage-names.mjs";
+import { readDurableReplicas, seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const SESSION_DATE = "2026-08-15";
@@ -43,28 +44,6 @@ async function waitForBoot(page) {
     if (tour && !tour.classList.contains("hidden")) window.closeTour?.();
     window.stopRest?.();
   });
-}
-
-async function writeState(page, state) {
-  await page.evaluate(
-    async ({ key, value }) => {
-      localStorage.setItem(key, JSON.stringify(value));
-      const db = await new Promise((resolve, reject) => {
-        const request = indexedDB.open("repforge", 1);
-        request.onupgradeneeded = () => request.result.createObjectStore("kv");
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      await new Promise((resolve, reject) => {
-        const transaction = db.transaction("kv", "readwrite");
-        transaction.objectStore("kv").put(value, key);
-        transaction.oncomplete = () => resolve();
-        transaction.onerror = () => reject(transaction.error);
-      });
-      db.close();
-    },
-    { key: STATE_KEY, value: state },
-  );
 }
 
 async function reload(page) {
@@ -231,14 +210,29 @@ async function main() {
     const program = seedProgram();
     const [first, second, third, fourth, fifth, sixth] = program;
     const baseState = JSON.parse(await page.evaluate((key) => localStorage.getItem(key) || "{}", STATE_KEY));
-    await writeState(page, {
+    const seeded = {
       ...baseState,
       program,
       programMeta: seedProgramMeta(),
       customExercises,
       log: [],
       settings: { ...baseState.settings, lang: "en", unit: "kg", rirMode: "numeric", restSec: 0 },
-    });
+    };
+    await seedDurableState(page, seeded);
+    // The shared seeding helper (test/lib/seed-state.mjs): both replicas hold the seeded state with the same storage
+    // revision, and a replica-only seed moves only that replica.
+    const seededReplicas = await readDurableReplicas(page);
+    assert(JSON.stringify(seededReplicas.local) === JSON.stringify(seeded) && JSON.stringify(seededReplicas.idb) === JSON.stringify(seeded) &&
+      seededReplicas.local._storageRevision === seededReplicas.idb._storageRevision,
+      "seeding writes the same state, storage revision included, to localStorage and IndexedDB",
+      JSON.stringify({ local: seededReplicas.local?._storageRevision, idb: seededReplicas.idb?._storageRevision }));
+    const nextRevision = Number(seeded._storageRevision || 0) + 1;
+    await seedDurableState(page, { ...seeded, _storageRevision: nextRevision }, { replicas: "idb" });
+    const diverged = await readDurableReplicas(page);
+    assert(diverged.idb._storageRevision === nextRevision && diverged.local._storageRevision === seeded._storageRevision,
+      "an IndexedDB-only seed leaves the localStorage replica at its own revision",
+      JSON.stringify({ local: diverged.local?._storageRevision, idb: diverged.idb?._storageRevision }));
+    await seedDurableState(page, seeded);
     await page.evaluate((key) => localStorage.removeItem(key), DRAFT_KEY);
     await reload(page);
 

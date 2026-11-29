@@ -8,6 +8,12 @@
  *   node tools/check-architecture.mjs --prune    rewrite the baseline without stale entries and with lowered counts
  *                                                (it never adds an entry: a new violation is fixed, not baselined)
  *   node tools/check-architecture.mjs --seams    rewrite tools/test-seams.json from the seams the tree assigns
+ *   node tools/check-architecture.mjs --record <rule>   write the first baseline of a debt-ratchet rule (it refuses a
+ *                                                rule that already has one: the baseline only shrinks)
+ *   node tools/check-architecture.mjs --no-contracts    skip the spawned contract checkers (the rules alone, about 2 s)
+ *
+ * After the rules it runs the static contract checkers of CONTRACT_CHECKERS once each, so a doc, a policy or a fixture
+ * that drifts fails the fast lane with that checker's own output.
  *
  * Each rule is a function of a read-only repository model that returns violations
  * `{ rule, file, line, match, message }`. `match` is the stable key a baseline entry names (a global, a key, a token),
@@ -15,7 +21,7 @@
  * the number of occurrences it allows; the baseline may only shrink. test/architecture-check.mjs holds the negative
  * controls: each rule fires on a minimal violating input and stays quiet on a conforming one.
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -550,7 +556,7 @@ function ownershipTable(model) {
   return out;
 }
 
-/** The draft-store ownership rule moved out of tools/move-draft-store-owner.mjs --check, unchanged in what it asserts. */
+/** The draft-store ownership rule (the check of the spent draft-store migration, unchanged in what it asserts; tools/draft-store-owner-rule.mjs runs it alone). */
 export function draftStoreProblems(app, durable) {
   const problems = [];
   const fail = (message) => problems.push(message);
@@ -573,6 +579,186 @@ function draftStoreOwner(model) {
   return draftStoreProblems(model.text("app.js") ?? "", model.text("durable-state.js") ?? "").map((problem) =>
     violation("draft-store-owner", problem.startsWith("durable-state.js") || problem.startsWith("live-state") ? "durable-state.js" : "app.js", 1, problem,
       `draft-store ownership: ${problem}; durable-state.js owns DraftStore and the DraftV2 checkpoint, and app.js only forwards to it`));
+}
+
+// ------------------------------------------------------------------------------------ tools and scripts have callers
+
+/**
+ * The static contract checkers nothing ran before Plan 087 T3. Each reads documents, policies or fixtures and exits
+ * non-zero on drift; none needs the network, a browser or test/node_modules, and together they take about 2 s. The
+ * architecture checker runs them once each after its rules, so the fast lane that runs this file runs them too, with
+ * their own output on failure (check-canonical-contradictions reaches check-canonical-hash-semantics through a pipe
+ * that hides its message, so that one is listed here as well).
+ */
+export const CONTRACT_CHECKERS = [
+  { file: "tools/check-canonical-contradictions.mjs", args: ["--check"], proves: "live docs agree on the canonical contracts, plan numbers and links; the transition proposal and clone fixture hash as documented" },
+  { file: "tools/check-recovery-invariants.mjs", args: ["--check"], proves: "the approved recovery policy reproduces the 20 compiler fixtures, and every critical-rule mutation is rejected" },
+  { file: "tools/check-canonical-hash-semantics.mjs", args: [], proves: "an independent serializer agrees with the proposal and clone hash helpers, and hostile keys are refused" },
+  { file: "tools/check-transition-mapping-negative-controls.mjs", args: [], proves: "the transition mapping oracle accepts the repaired mapping and rejects each isolated corruption" },
+  { file: "tools/check-doc-references.mjs", args: ["--all"], proves: "no living markdown document names a repository path that does not exist" },
+];
+
+/** Runs each checker once from the repository root: `{ file, ok, ms, output }` with its stdout and stderr. */
+export function runContractCheckers(root = ROOT, checkers = CONTRACT_CHECKERS) {
+  return checkers.map(({ file, args = [] }) => {
+    const started = Date.now();
+    const run = spawnSync(process.execPath, [file, ...args], { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
+    const output = `${run.stdout ?? ""}${run.stderr ?? ""}${run.error ? `${run.error.message}\n` : ""}`.trim();
+    return { file, ok: run.status === 0 && !run.error, ms: Date.now() - started, output };
+  });
+}
+
+/**
+ * Tools that no test, tool, script or workflow calls and that are run by hand, each with why and who runs it. They are
+ * regeneration tools (a generated file or fixture is committed; the tool is how it is rebuilt) and operator utilities.
+ * A tool that gains a caller leaves this table. Everything else in tools/ and scripts/ is scheduled in test/suites.mjs,
+ * run by the contract-checker step, imported, spawned or invoked by a workflow, or is a violation.
+ */
+export const MANUAL_TOOLS = new Map([
+  ["tools/build-brand-mark.mjs", { reason: "renders assets/brand/mark.png from icons/icon.svg without its ground", user: "the brand owner after icons/icon.svg changes (tools/README.md, assets/brand/README.md)" }],
+  ["tools/build-clone-fixture.mjs", { reason: "regenerates test/fixtures/install-transfer-clone-v1.json through the real generator and storage writer", user: "an install-transfer author after the durable shape changes (tools/README.md, ADR 0013)" }],
+  ["tools/build-seed-program-fixture.mjs", { reason: "regenerates test/fixtures/seed-program-v067.json, the program the browser suites install", user: "a test-kit author after the Build definition changes (tools/README.md)" }],
+  ["tools/build-transition-fixture.mjs", { reason: "rebuilds the transition fixture from the compiler fixture so mapping and diff stay generated together", user: "a program-transition author after the compiler fixture changes (tools/README.md)" }],
+  ["tools/generate-direction-d-fixture.mjs", { reason: "regenerates tools/ui-screens/direction-d-fixture.generated.mjs from the pinned prototype commit", user: "a catalog author refreshing the Direction D data (that generated file's header, tools/ui-screens/fixtures.mjs)" }],
+  ["tools/sample-media-bg.mjs", { reason: "samples each illustration's paper colour into tools/exercise-media-bg.json", user: "the exercise-library owner after the artwork changes (tools/README.md, AGENTS.md)" }],
+  ["tools/draft-store-owner-rule.mjs", { reason: "the draft-store-owner rule as a command, for one-off use against another checkout (TAURIFER_DRAFT_STORE_ROOT)", user: "an author editing app.js or durable-state.js who wants only this rule (tools/README.md)" }],
+]);
+
+const TOOL_PATH = /^(?:tools|scripts)\/[^/]+\.mjs$/;
+const CALLER_SCOPE = /^(?:tools|test|scripts|studio|services|programlab)\/.+\.(?:m?js|cjs)$|^[^/]+\.js$|(?:^|\/)package\.json$/;
+const NOT_CALLERS = new Set(["tools/check-architecture.mjs", "test/architecture-check.mjs", "test/suites.mjs"]);
+
+function toolInventory(model) {
+  const id = "tool-inventory", out = [];
+  const scheduled = new Set([...(model.text("test/suites.mjs") == null ? [] : model.scan("test/suites.mjs").strings.map((s) => s.value)), ...CONTRACT_CHECKERS.map((c) => c.file)]);
+  const literals = new Map(); // caller file -> string values it holds
+  for (const file of model.tracked) {
+    if (NOT_CALLERS.has(file) || !CALLER_SCOPE.test(file) || /\.generated\./.test(file)) continue; // a generated file names its generator as provenance
+    literals.set(file, /package\.json$/.test(file) ? [model.text(file) ?? ""] : model.scan(file).strings.map((s) => s.value));
+  }
+  for (const file of model.tracked) {
+    if (/^\.github\/workflows\/[^/]+\.ya?ml$/.test(file)) literals.set(file, [(model.text(file) ?? "").split("\n").filter((line) => !/^\s*#/.test(line)).join("\n")]);
+  }
+  const named = (tool) => {
+    const word = new RegExp(`(?<![\\w-])${tool.split("/").pop().replace(/\./g, "\\.")}(?![\\w-])`);
+    return [...literals].some(([caller, values]) => caller !== tool && values.some((value) => word.test(value)));
+  };
+  for (const tool of model.tracked.filter((path) => TOOL_PATH.test(path))) {
+    const called = scheduled.has(tool) || named(tool);
+    if (MANUAL_TOOLS.has(tool)) {
+      if (called) out.push(violation(id, "tools/check-architecture.mjs", 1, tool, `MANUAL_TOOLS lists ${tool}, which now has a caller; remove the entry`));
+      continue;
+    }
+    if (!called) out.push(violation(id, tool, 1, "no known caller",
+      `${tool} is run by nothing: it is not scheduled in test/suites.mjs, imported, spawned or invoked by another tool, test, script or workflow; schedule or call it, or, if people run it by hand, add it with a reason and its user to MANUAL_TOOLS in tools/check-architecture.mjs`));
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------------ the debt ratchets
+
+const SLEEP_SCOPE = /(?:^|\/)test\/.+\.m?js$/;
+/** The file that owns the sanctioned waiting helpers: their polling interval is the one legitimate timer wait. */
+const SLEEP_EXEMPT = new Set(["test/browser.mjs"]);
+const SLEEP_PROMISE = /new\s+Promise\(\s*(?:\(\s*([\w$]+)\s*(?:,\s*[\w$]+\s*)?\)|([\w$]+))\s*=>\s*\{?\s*(?:[\w$.]+\s*=\s*)?(?:(?:window|globalThis|self)\.)?setTimeout\(\s*([\w$]+)\s*,\s*([^,)]*)/g;
+
+/**
+ * Fixed-time waits in code-only test text: `{ index, kind }`. It counts (a) `.waitForTimeout(` calls; (b) a promise whose
+ * resolver is handed straight to `setTimeout` with a delay other than a literal 0 (a zero delay yields the event loop,
+ * it does not guess at timing); (c) every call of a local helper that wraps (b), `const wait = (ms) => new Promise(...)`
+ * or `function sleep(ms) { return new Promise(...) }`, and of a name imported from node:timers/promises. A deadline
+ * (`reject` after a timeout), a bare timer and a stubbed `window.setTimeout` are not sleeps. It may miss a wait written
+ * another way; it never invents one.
+ */
+export function fixedSleeps(code, text = code) {
+  const found = [], helpers = new Set();
+  for (const match of code.matchAll(/\.waitForTimeout\s*\(/g)) found.push({ index: match.index, kind: "waitForTimeout" });
+  for (const match of code.matchAll(SLEEP_PROMISE)) {
+    if ((match[1] || match[2]) !== match[3] || /^0+$/.test(match[4].trim())) continue;
+    found.push({ index: match.index, kind: "promise sleep" });
+    const before = code.slice(Math.max(0, match.index - 160), match.index);
+    const name = /(?:const|let|var)\s+([\w$]+)\s*=\s*(?:async\s*)?(?:\([^()]*\)|[\w$]+)\s*=>\s*$/.exec(before)?.[1]
+      ?? /function\s+([\w$]+)\s*\([^()]*\)\s*\{\s*return\s+$/.exec(before)?.[1];
+    if (name) helpers.add(name);
+  }
+  for (const [, names] of text.matchAll(/import\s*\{([^}]*)\}\s*from\s*["']node:timers\/promises["']/g)) {
+    const alias = /\bsetTimeout\s+as\s+([\w$]+)/.exec(names)?.[1];
+    if (alias) helpers.add(alias);
+  }
+  for (const name of helpers) {
+    for (const call of code.matchAll(new RegExp(`(?<![\\w$.])${name.replace(/\$/g, "\\$")}\\s*\\(`, "g"))) {
+      if (/function\s+$/.test(code.slice(Math.max(0, call.index - 10), call.index))) continue; // the declaration itself
+      found.push({ index: call.index, kind: "sleep helper call" });
+    }
+  }
+  return found.sort((a, b) => a.index - b.index);
+}
+
+function fixedSleepRule(model) {
+  const id = "fixed-sleeps", out = [];
+  for (const file of model.tracked) {
+    if (!SLEEP_SCOPE.test(file) || SLEEP_EXEMPT.has(file)) continue;
+    const text = model.text(file) ?? "", { code } = model.scan(file);
+    for (const sleep of fixedSleeps(code, text)) {
+      out.push(violation(id, file, lineOf(code, sleep.index), "fixed sleep",
+        `${file} waits a fixed time (${sleep.kind}); wait on an observable state with the helpers in test/browser.mjs instead (hard rule 2 in docs/agents/hard-rules.md: no arbitrary sleeps, no longer timeouts as a fix). A test that waits a guessed duration passes or fails with machine speed`));
+    }
+  }
+  return out;
+}
+
+const SOURCE_READER_SCOPE = /^(?:test|tools|scripts|studio|services|programlab)\/.+\.m?js$/;
+const SOURCE_READ_CALL = /\b(?:readFileSync|readFile|readText|readSource|read)\s*\(/;
+
+/**
+ * Tests and tools that read the text of app.js for a reason that is not asserting its private implementation, each with
+ * the reason. test/AGENTS.md forbids the other kind; the suites that still do it are baselined as debt.
+ */
+export const APP_SOURCE_READERS = new Map([
+  ["test/architecture-check.mjs", "the negative control of the draft-store-owner rule feeds the real app.js to the rule it proves"],
+  ["tools/app-runtime-harness.mjs", "evaluates app.js in Node so fixture builders reach its normalizers; the harness is the supported door to app.js"],
+  ["tools/check-production-syntax.mjs", "the syntax gate parses every production script, app.js included"],
+  ["test/i18n.mjs", "the i18n key scan collects the translation keys the scripts name"],
+  ["test/ci.mjs", "the selector tests feed the real app.js source and diffs to tools/test-selection.mjs and tools/ci-selection.mjs"],
+  ["tools/draft-store-owner-rule.mjs", "the draft-store-owner rule as a command: it reads the two files that rule checks, app.js and durable-state.js"],
+  ["tools/measure-ci-selection.mjs", "builds the selector matrix from the real app.js and its diffs: selection tooling"],
+]);
+
+/** Reads of app.js text in code-only text: `{ index }`. A string that names app.js (a path, or `rev:app.js` for git show)
+ *  counts when its statement calls a read function, or it is in a list that the next statement reads; a bare URL path "/app.js" is not a file. */
+export function appSourceReads(code, strings) {
+  const reads = [];
+  for (const literal of strings) {
+    const value = literal.value.trim();
+    if (value === "/app.js" || !/(?:^|[\/:])app\.js$/.test(value)) continue;
+    const from = Math.max(0, code.lastIndexOf(";", literal.index), literal.index - 300);
+    const end = code.indexOf(";", literal.index), own = code.slice(from, end < 0 ? code.length : end);
+    let read = /:app\.js$/.test(value) || SOURCE_READ_CALL.test(own);
+    const list = /(?:const|let|var)\s+([\w$]+)\s*=\s*\[/.exec(own)?.[1]; // a list of files read by the next statement
+    if (!read && list && end >= 0) {
+      const next = code.slice(end, Math.min(code.indexOf(";", end + 1) < 0 ? code.length : code.indexOf(";", end + 1), end + 500));
+      read = SOURCE_READ_CALL.test(next) && new RegExp(`(?<![\\w$.])${list.replace(/\$/g, "\\$")}(?![\\w$])`).test(next);
+    }
+    if (read) reads.push({ index: literal.index });
+  }
+  return reads;
+}
+
+function appSourceScraping(model) {
+  const id = "app-source-scraping", out = [];
+  for (const file of model.tracked) {
+    if (!SOURCE_READER_SCOPE.test(file)) continue;
+    const { code, strings } = model.scan(file);
+    const reads = appSourceReads(code, strings);
+    const allowed = APP_SOURCE_READERS.has(file);
+    if (allowed && !reads.length) out.push(violation(id, "tools/check-architecture.mjs", 1, file, `APP_SOURCE_READERS lists ${file}, which no longer reads the text of app.js; remove the entry`));
+    if (allowed) continue;
+    for (const read of reads) {
+      out.push(violation(id, file, lineOf(code, read.index), "app.js source",
+        `${file} reads the text of app.js; test/AGENTS.md forbids asserting private implementation text: move the code under test to a tested module and test its interface, or, for a checker or tool with a real need, list it with a reason in APP_SOURCE_READERS in tools/check-architecture.mjs`));
+    }
+  }
+  return out;
 }
 
 function uiPrimitives(model) {
@@ -620,6 +806,9 @@ export const RULES = [
   { id: "test-seams", check: inOrder(testSeams) },
   { id: "ownership-table", check: inOrder(ownershipTable) },
   { id: "draft-store-owner", check: inOrder(draftStoreOwner) },
+  { id: "tool-inventory", check: inOrder(toolInventory), debt: "no known caller: nothing schedules, imports or documents it as a manual tool (Plan 087 T3)" },
+  { id: "fixed-sleeps", check: inOrder(fixedSleepRule), debt: "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)" },
+  { id: "app-source-scraping", check: inOrder(appSourceScraping), debt: "asserts private app.js source; move the code to a tested module" },
   { id: "ui-primitives", check: inOrder(uiPrimitives) },
 ];
 
@@ -675,6 +864,21 @@ export function pruneBaseline(violations, baseline) {
   return { ...baseline, rules };
 }
 
+/**
+ * The first baseline of a debt-ratchet rule (a rule with a `debt` reason): one entry per (file, match) with its count.
+ * It refuses a rule that already has entries, so it can introduce a ratchet but never raise one; later changes go
+ * through --prune, which only lowers.
+ */
+export function recordRule(ruleId, violations, baseline, reason) {
+  if (!RULES.some((rule) => rule.id === ruleId)) throw new Error(`unknown rule ${ruleId}`);
+  if ((baseline.rules?.[ruleId] ?? []).length) throw new Error(`${ruleId} already has a baseline; fix the new violations, or run --prune after fixing old ones. The baseline only shrinks`);
+  const counts = new Map();
+  for (const v of violations.filter((item) => item.rule === ruleId)) { const key = `${v.file}\0${v.match}`; counts.set(key, (counts.get(key) ?? 0) + 1); }
+  const entries = [...counts].map(([key, count]) => { const [file, match] = key.split("\0"); return { file, match, ...(count > 1 ? { count } : {}), reason }; })
+    .sort((a, b) => a.file.localeCompare(b.file) || a.match.localeCompare(b.match));
+  return { ...baseline, rules: { ...baseline.rules, [ruleId]: entries } };
+}
+
 export const formatViolation = (v) => `${v.file}:${v.line}  ${v.rule}  ${v.message}`;
 
 export function checkRepository(model = readRepository(), baseline = JSON.parse(model.text(BASELINE_PATH) ?? "{}")) {
@@ -694,20 +898,38 @@ function main(argv) {
     return 0;
   }
   const { violations, failures, stale } = checkRepository(model, baseline);
+  if (argv.includes("--record")) {
+    const id = argv[argv.indexOf("--record") + 1];
+    const rule = RULES.find((candidate) => candidate.id === id);
+    if (!rule?.debt) { console.error(`architecture: --record names a debt-ratchet rule (${RULES.filter((r) => r.debt).map((r) => r.id).join(", ")}), not ${id}`); return 1; }
+    try {
+      const next = recordRule(id, rule.check(model), baseline, rule.debt);
+      writeFileSync(join(ROOT, BASELINE_PATH), `${JSON.stringify(next, null, 2)}\n`);
+      console.log(`architecture: recorded ${next.rules[id].length} ${id} entr${next.rules[id].length === 1 ? "y" : "ies"} (${next.rules[id].reduce((sum, entry) => sum + (entry.count ?? 1), 0)} occurrences)`);
+      return 0;
+    } catch (error) { console.error(`architecture: ${error.message}`); return 1; }
+  }
   if (argv.includes("--prune")) {
     writeFileSync(join(ROOT, BASELINE_PATH), `${JSON.stringify(pruneBaseline(violations, baseline), null, 2)}\n`);
     console.log(`architecture: pruned ${stale.length} stale baseline entr${stale.length === 1 ? "y" : "ies"}`);
     return 0;
   }
   for (const v of [...failures, ...stale]) console.error(formatViolation(v));
+  const contracts = argv.includes("--no-contracts") ? [] : runContractCheckers();
+  for (const result of contracts.filter((item) => !item.ok)) console.error(`${result.file}  contract-checker  failed; its own output:\n${result.output.replace(/^/gm, "    ")}`);
   const perRule = RULES.map((rule) => `${rule.id} ${violations.filter((v) => v.rule === rule.id).length}`).join(", ");
+  const contractFailures = contracts.filter((item) => !item.ok).length;
+  if (contractFailures && !failures.length && !stale.length) {
+    console.error(`architecture: ${contractFailures} contract checker(s) failed; fix what each one reports (the checkers are listed in CONTRACT_CHECKERS)`);
+    return 1;
+  }
   if (failures.length || stale.length) {
     console.error(`architecture: ${failures.length} violation(s) outside the baseline, ${stale.length} stale baseline entr${stale.length === 1 ? "y" : "ies"}. ` +
       "Fix the code each line names; after adding or removing a window.__repforge* hook run node tools/check-architecture.mjs --seams, " +
       "and after fixing a baselined violation run node tools/check-architecture.mjs --prune. Never add a new violation to the baseline.");
     return 1;
   }
-  console.log(`architecture: ${RULES.length} rules pass; baselined occurrences: ${perRule} (${Date.now() - started} ms)`);
+  console.log(`architecture: ${RULES.length} rules pass; baselined occurrences: ${perRule}; ${contracts.length} contract checkers pass (${Date.now() - started} ms)`);
   return 0;
 }
 

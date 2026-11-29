@@ -10,34 +10,11 @@
 import { chromium } from "playwright";
 import { mkdirSync } from "fs";
 import { join } from "path";
-import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { mutateDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const OUT = process.argv[2] || "/tmp/pt-copy-shots";
-
-async function persist(page, mutate) {
-  await page.evaluate(
-    async ({ k, src }) => {
-      const blob = JSON.parse(localStorage.getItem(k) || "{}");
-      new Function("s", "w", src)(blob, window);
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, src: mutate }
-  );
-}
 
 function isoDaysAgo(n) {
   const d = new Date();
@@ -83,8 +60,8 @@ async function main() {
   }, DRAFT);
 
   // Portuguese, plus a week of history so every surface has numbers to show.
-  await persist(page, `s.settings = { ...(s.settings || {}), lang: "pt" };`);
-  await persist(
+  await mutateDurableState(page, `s.settings = { ...(s.settings || {}), lang: "pt" };`);
+  await mutateDurableState(
     page,
     `const days = [...new Set((s.program || []).map((e) => e.day))];
      const rows = [];

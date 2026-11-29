@@ -8,6 +8,8 @@ import { cases as engineFixtures } from "./fixtures/engine-standing.mjs";
 import { installGeneratedProgram, definitionSlot, isWeightRepsSlot, metricLogRow } from "./fixtures/history-metric-rows.mjs";
 import { openActions, exerciseAction, finishEarly } from "./fixtures/focus-workout.mjs";
 import {openInstalledEditor,openExerciseSheet,closeEditorSheet} from "./fixtures/installed-editor.mjs";
+import { holdLock } from "./lib/locks.mjs";
+import { DRAFT_WRITE_LOCK } from "./lib/storage-names.mjs";
 
 const BASE=process.env.REPFORGE_URL||"http://localhost:8000/";
 let checks=0;
@@ -111,8 +113,7 @@ async function startOpening(page){
 async function leaveAfterHeldOpening(page){
   const before=await waitForDraft(page),ex=before.exercises[before.session.selectedExerciseId];
   const identity={draftId:before.draftId,exerciseId:ex.exerciseInstanceId,openingSetId:workingSet(ex).setId};
-  await page.evaluate(()=>new Promise(ready=>navigator.locks.request("repforge:draft-write",()=>new Promise(release=>{
-    window.__releaseEditOpening=release;ready();}))));
+  const editOpening=await holdLock(page,DRAFT_WRITE_LOCK);
   try{
     await page.locator(`${card} [data-ramp-start]`).click();
     await waitForAsyncCondition(page,async()=>{const locks=await navigator.locks.query();
@@ -125,7 +126,7 @@ async function leaveAfterHeldOpening(page){
       return window.__openingLeaveStarted&&locks.pending.some(lock=>lock.name==="repforge:draft-write")
         ?{left:!!window.__openingLeaveAcknowledged,workout:document.body.classList.contains("is-workout")}:false;});
     check(!held.left&&held.workout,"leaving Focus waits for an opening held by the real draft-write lock");
-  }finally{await page.evaluate(()=>window.__releaseEditOpening());}
+  }finally{await editOpening.release();}
   await waitForOpening(page,identity);
   await waitForAsyncCondition(page,()=>window.__openingLeaveAcknowledged===true);
   return identity.draftId;
@@ -495,11 +496,11 @@ try{
   await bodyweight("");check((await start.innerText())==="Start at 2.5 kg","removing bodyweight restores the visible floor");
   for(const [value,label] of [["80","Start at 62.5 kg"],["40","Start at 30 kg"],["","Start at 2.5 kg"]]){
     const before=await start.innerText();
-    await wp.evaluate(()=>new Promise(ready=>{navigator.locks.request("repforge:draft-write",()=>new Promise(release=>{window.__releaseOpeningWrite=release;ready();}));}));
+    const openingWrite=await holdLock(wp,DRAFT_WRITE_LOCK);
     await wp.locator("#sessionSheetBtn").click();await wp.locator("#sessionBodyweight").fill(value);
     await wp.locator("#sessionSheetClose").click();await waitForAsyncCondition(wp,()=>!document.body.classList.contains("is-sheet-open"));
     check((await start.innerText())===before,`a held bodyweight write (${value||"removed"}) has not advertised its new load`);
-    await start.click();await wp.evaluate(()=>window.__releaseOpeningWrite());
+    await start.click();await openingWrite.release();
     await waitForDraft(wp);
     await waitForAsyncCondition(wp,label=>document.querySelector("#workout .exercise.is-current [data-ramp-start]")?.textContent===label,label);
     check(orderedSets(await exercise(wp)).every(set=>!set.startingLoad),`the old offer during a held write (${value||"removed"}) never silently applies the new load`);
@@ -555,12 +556,12 @@ try{
     return window.RepForgeStartingLoads.openingLoad({exercise:raw,lookup:id=>window.RepForgeExerciseCatalog.getObject(id),bodyweightKg:80,
       experience:"beginner",convention:"external",grid:Array.from({length:400},(_,i)=>(i+1)*2.5)}).loadKg;
   },target.libraryId);
-  await page.evaluate(()=>new Promise(ready=>{navigator.locks.request("repforge:draft-write",()=>new Promise(release=>{window.__releaseOpeningProof=release;ready();}));}));
+  const openingProof=await holdLock(page,DRAFT_WRITE_LOCK);
   try{
     await page.locator(`${card} [data-ramp-start]`).click();
     const blocked=await exercise(page,{}, {drain:false}),set=workingSet(blocked);
     check(!set.startingLoad,"Start click returns while its draft acknowledgement is blocked");
-  }finally{await page.evaluate(()=>window.__releaseOpeningProof());}
+  }finally{await openingProof.release();}
   let working=await waitForOpening(page),ex=await exercise(page);
   check(working.startingLoad.openingKg===expected&&working.startingLoad.version==="priors@079.1","Start uses the declared 80 kg beginner opening");
   for(let count=1;count<=3;count++){
