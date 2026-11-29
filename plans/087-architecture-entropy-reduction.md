@@ -116,5 +116,9 @@ Each is filed as an issue by the packet that confirms it. "Read" means confirmed
 | 2026-11-29 | T8 document repairs | #865 | Merged `80d97339a`. 27 dead references fixed, ownership table complete, `check-doc-references --all` added (not yet scheduled). |
 | 2026-11-29 | Main repair (not a packet) | #866 | Merged. 172 catalog frames stale since #860 refreshed from CI renders (issue #862). The selection gap that let #860 through is described in the PR and not fixed. |
 | 2026-11-29 | T2 release-inventory reader | #863 | Merged `dcc0c9f1e`. `tools/release-inventory.mjs`; 19 call sites migrated; tool outputs byte-identical. |
-| 2026-11-29 | S1 dead functions and hooks | #864 | Reviewed, accepted; waiting on CI after merging main. 57 declarations, 267 lines. Follow-ups for S4, S7, S9: about 25 more unreferenced top-level names, five unread `stats.*` strings, `.spark*`/`.ovtotal*` rules, five dead names in the #850 region. |
+| 2026-11-29 | S1 dead functions and hooks | #864 | Merged `61d0b05f9` (v812). 57 declarations, 267 lines. Follow-ups for S4, S7, S9: about 25 more unreferenced top-level names, five unread `stats.*` strings, `.spark*`/`.ovtotal*` rules, five dead names in the #850 region. |
 | 2026-11-29 | T1 architecture checker, T4 test kit slice 1 | — | Dispatched. |
+| 2026-11-29 | T4 test kit slice 1 | #868 | Merged `4e325f79e`. `test/lib/` static server (7 copies), root-module loader (12 sites), storage names read from `durable-state.js` (222 declarations in 96 suites). |
+| 2026-11-29 | T1 architecture checker | #869 | Merged `8baca3a36`. Eight rules, baseline: storage-key-ownership 15, layer-purity 2, test-seams 2, the rest 0. Syntax-gate module list and `transitionAssets` are now derived. Open questions for the owner: `exercise-catalog.js` (`fetch`) and `shared-setup.js` (`document`) are listed as pure domain modules; `notify.js` uses `"repforge"` as a notification tag. |
+| 2026-11-29 | S2+S3 (one pull request), T5, T3+T7 (one pull request) | #870, #871, — | In progress. |
+
