@@ -387,7 +387,7 @@ console.log("representative complete URL is short and lossless");
   const representativeInput = compactRepsDocument();
   const representative = await Setup.encode(representativeInput, compilerOptions);
   assert.equal(representative.ok, true, JSON.stringify(representative));
-  const completeUrl = "https://pedrochagasmaster.github.io/repforge/index.html#setup=" + representative.value;
+  const completeUrl = "https://taurifer.com/index.html#setup=" + representative.value;
   assert.ok(completeUrl.length <= 700,
     `representative one-movement URL measured ${completeUrl.length} characters`);
   const representativeDecoded = await Setup.decode(representative.value, compilerOptions);

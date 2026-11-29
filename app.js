@@ -18195,8 +18195,9 @@ async function finishSetupLink(request,value,basis,{relayFailed=false}={}){
     if(relayFailed&&tooLarge){settleShareSetup(request,"error","",{fileFallback:true,warn:t("relay.share.unavailable_file"),retry:true});return}
     settleShareSetup(request,"error",sharedSetupErrorMessage(encoded,checked.value.program.definition),{fileFallback:tooLarge,retry:relayFailed});return}
   captureEvent("share_setup_outcome",{action:"link_ready",...shareSetupOutcome});
-  const local=relayLocalHost();
-  const url=new URL("index.html",local?location.href:"https://pedrochagasmaster.github.io/repforge/index.html");
+  const host=location.hostname.toLowerCase().replace(/\.$/,"");
+  const keepOrigin=relayLocalHost()||host==="taurifer.com"||host.endsWith(".taurifer.com");
+  const url=new URL("index.html",keepOrigin?location.href:`${RELAY_APP_ORIGIN}/`);
   url.search="";
   url.hash=`setup=${encoded.value}`;
   shareSetupLink=url.href;

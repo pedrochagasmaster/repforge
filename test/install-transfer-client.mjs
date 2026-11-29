@@ -462,7 +462,7 @@ function makeClient({ transport, contract = makeContract(), crypto = webcrypto, 
     context,
     now: () => now,
     document,
-    location: { href: context === "browser" ? "https://pedrochagasmaster.github.io/repforge/index.html" : "https://pedrochagasmaster.github.io/repforge/index.html" },
+    location: { href: context === "browser" ? "https://taurifer.com/index.html" : "https://taurifer.com/index.html" },
     storage: { outbound, inbound, credentials, operationLock: lock },
   });
 }
@@ -898,7 +898,7 @@ async function main() {
 
   await test("cookie parser uses the app scope path, clears the legacy index path and preserves setup-cookie coexistence", () => {
     const document = cookieDocument("repforge_setup_v1=v1.setup-canary");
-    const location = { href: "https://pedrochagasmaster.github.io/repforge/" };
+    const location = { href: "https://example.test/repforge/" };
     const tokenD = tokenFixture("D");
     const wrote = Transfer.writeTransferCookie({ token: tokenD, expiresAt: "2026-09-08T20:00:00.000Z" }, { document, location, now: "2026-09-08T19:00:00.000Z" });
     check(wrote === true, "transfer cookie write failed");
@@ -975,7 +975,7 @@ async function main() {
     for (const phase of FAULT_EXPECTATIONS.claimStateRace.protectedPhases) {
       const token = tokenFixture(phase === "local-committed" ? "L" : phase === "cleanup-pending" ? "M" : "N");
       const document = cookieDocument();
-      check(Transfer.writeTransferCookie({ token, expiresAt: "2026-09-08T20:00:00.000Z" }, { document, location: { href: "https://pedrochagasmaster.github.io/repforge/index.html" }, now: "2026-09-08T19:00:00.000Z" }), `${phase} cookie seed failed`);
+      check(Transfer.writeTransferCookie({ token, expiresAt: "2026-09-08T20:00:00.000Z" }, { document, location: { href: "https://taurifer.com/index.html" }, now: "2026-09-08T19:00:00.000Z" }), `${phase} cookie seed failed`);
       const inbound = markerStore({ version: 1, phase });
       const transport = transportSequence([response(200, { state: "unreachable", expiresAt: "2026-09-08T20:00:00.000Z" })]);
       const client = makeClient({ context: "standalone", transport, inbound, document, vault });
@@ -1000,7 +1000,7 @@ async function main() {
     for (const [index, [label, marker]] of rows.entries()) {
       const token = tokenFixture(String.fromCharCode(65 + index));
       const document = cookieDocument();
-      check(Transfer.writeTransferCookie({ token, expiresAt: "2026-09-08T20:00:00.000Z" }, { document, location: { href: "https://pedrochagasmaster.github.io/repforge/index.html" }, now: "2026-09-08T19:00:00.000Z" }), `${label} cookie seed failed`);
+      check(Transfer.writeTransferCookie({ token, expiresAt: "2026-09-08T20:00:00.000Z" }, { document, location: { href: "https://taurifer.com/index.html" }, now: "2026-09-08T19:00:00.000Z" }), `${label} cookie seed failed`);
       const inbound = markerStore(marker);
       const before = JSON.stringify(inbound.peek());
       let sealCalled = false;
@@ -1025,7 +1025,7 @@ async function main() {
     for (const absent of [null, undefined]) {
       const token = tokenFixture(absent === null ? "Q" : "R");
       const document = cookieDocument();
-      check(Transfer.writeTransferCookie({ token, expiresAt: "2026-09-08T20:00:00.000Z" }, { document, location: { href: "https://pedrochagasmaster.github.io/repforge/index.html" }, now: "2026-09-08T19:00:00.000Z" }), "absent-marker cookie seed failed");
+      check(Transfer.writeTransferCookie({ token, expiresAt: "2026-09-08T20:00:00.000Z" }, { document, location: { href: "https://taurifer.com/index.html" }, now: "2026-09-08T19:00:00.000Z" }), "absent-marker cookie seed failed");
       const inbound = markerStore(absent);
       const transport = transportSequence([response(200, { envelope: built.value, expiresAt: "2026-09-08T20:00:00.000Z" })]);
       const client = makeClient({ context: "standalone", transport, inbound, document, vault });
@@ -1056,7 +1056,7 @@ async function main() {
   await test("requires millisecond UTC expiry on cookies and every protocol response", async () => {
     const invalidExpiry = "2026-09-08T20:00:00Z";
     const invalidCookie = cookieDocument();
-    check(Transfer.writeTransferCookie({ token: tokenFixture("V"), expiresAt: invalidExpiry }, { document: invalidCookie, location: { href: "https://pedrochagasmaster.github.io/repforge/" }, now: "2026-09-08T19:00:00.000Z" }) === false, "cookie accepted a non-millisecond expiry");
+    check(Transfer.writeTransferCookie({ token: tokenFixture("V"), expiresAt: invalidExpiry }, { document: invalidCookie, location: { href: "https://taurifer.com/" }, now: "2026-09-08T19:00:00.000Z" }) === false, "cookie accepted a non-millisecond expiry");
     check(Transfer.readTransferCookie({ document: invalidCookie }) === null, "invalid cookie expiry remained readable");
 
     const createOutbound = markerStore();
@@ -1084,7 +1084,7 @@ async function main() {
     const claimSource = makeSource();
     const claimEnvelope = await Transfer.buildEnvelope({ sections: claimSource, source: sourceDescriptor(claimSource), contract: makeContract(), crypto: webcrypto, createdAt: "2026-09-08T19:00:00.000Z" });
     const claimDocument = cookieDocument();
-    Transfer.writeTransferCookie({ token: tokenFixture("W"), expiresAt: "2026-09-08T20:00:00.000Z" }, { document: claimDocument, location: { href: "https://pedrochagasmaster.github.io/repforge/index.html" }, now: "2026-09-08T19:00:00.000Z" });
+    Transfer.writeTransferCookie({ token: tokenFixture("W"), expiresAt: "2026-09-08T20:00:00.000Z" }, { document: claimDocument, location: { href: "https://taurifer.com/index.html" }, now: "2026-09-08T19:00:00.000Z" });
     const claimInbound = markerStore();
     const claimClient = makeClient({
       transport: transportSequence([response(200, { envelope: claimEnvelope.value, expiresAt: invalidExpiry })]),
@@ -1155,7 +1155,7 @@ async function main() {
     const document = cookieDocument();
     Transfer.writeTransferCookie({ token, expiresAt: "2099-01-01T00:00:00.000Z" }, {
       document,
-      location: { href: "https://pedrochagasmaster.github.io/repforge/index.html" },
+      location: { href: "https://taurifer.com/index.html" },
       now: NOW,
     });
     const transport = Transfer.createFetchTransport({
@@ -1211,7 +1211,7 @@ async function main() {
     const document = cookieDocument();
     Transfer.writeTransferCookie({ token, expiresAt: "2099-01-01T00:00:00.000Z" }, {
       document,
-      location: { href: "https://pedrochagasmaster.github.io/repforge/index.html" },
+      location: { href: "https://taurifer.com/index.html" },
       now: NOW,
     });
     const transport = Transfer.createFetchTransport({
@@ -1400,7 +1400,7 @@ async function main() {
       const document = cookieDocument();
       Transfer.writeTransferCookie({ token, expiresAt }, {
         document,
-        location: { href: "https://pedrochagasmaster.github.io/repforge/index.html" },
+        location: { href: "https://taurifer.com/index.html" },
         now: NOW,
       });
       return document;
@@ -1572,7 +1572,7 @@ async function main() {
     const transport = transportSequence([new Error("claim response lost"), response(200, { envelope: built.value, expiresAt: "2026-09-08T20:00:00.000Z" })]);
     const inbound = markerStore();
     const document = cookieDocument();
-    Transfer.writeTransferCookie({ token, expiresAt: "2026-09-08T20:00:00.000Z" }, { document, location: { href: "https://pedrochagasmaster.github.io/repforge/index.html" }, now: "2026-09-08T19:00:00.000Z" });
+    Transfer.writeTransferCookie({ token, expiresAt: "2026-09-08T20:00:00.000Z" }, { document, location: { href: "https://taurifer.com/index.html" }, now: "2026-09-08T19:00:00.000Z" });
     const client = makeClient({ transport, inbound, document, context: "standalone", vault });
     const first = await client.claim();
     check(!first.ok && first.state === "unknown-outcome", "lost claim did not retain an indeterminate state");
@@ -1665,7 +1665,7 @@ async function main() {
     const sharedVault = Transfer.createCredentialVault({ crypto: webcrypto, keyStore: memoryKeyStore() });
     const document = cookieDocument();
     const token = tokenFixture("R");
-    Transfer.writeTransferCookie({ token, expiresAt: "2026-09-08T20:00:00.000Z" }, { document, location: { href: "https://pedrochagasmaster.github.io/repforge/index.html" }, now: "2026-09-08T19:00:00.000Z" });
+    Transfer.writeTransferCookie({ token, expiresAt: "2026-09-08T20:00:00.000Z" }, { document, location: { href: "https://taurifer.com/index.html" }, now: "2026-09-08T19:00:00.000Z" });
     let release;
     const gate = new Promise((resolve) => { release = resolve; });
     let calls = 0;

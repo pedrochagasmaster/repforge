@@ -114,7 +114,7 @@ async function setupClient({
     context: "browser",
     now: () => now,
     document,
-    location: { href: "https://pedrochagasmaster.github.io/repforge/index.html" },
+    location: { href: "https://taurifer.com/index.html" },
     storage: { outbound, credentials: vault, operationLock: lock },
   });
   return { client, outbound, vault, transport, document, keyStore };
@@ -460,7 +460,7 @@ test("Deliberate Negative 5: restart loses polling state is FALSE (restart resum
     context: "browser",
     now: () => "2026-09-08T19:00:00.000Z",
     document: cookieDocument(),
-    location: { href: "https://pedrochagasmaster.github.io/repforge/index.html" },
+    location: { href: "https://taurifer.com/index.html" },
     storage: { outbound, credentials: vault, operationLock: operationLock() },
   });
 
@@ -491,7 +491,7 @@ test("Deliberate Negative 6: a second Safari tab creates an independent recovery
     context: "browser",
     now: () => "2026-09-08T19:00:00.000Z",
     document: cookieDocument(),
-    location: { href: "https://pedrochagasmaster.github.io/repforge/index.html" },
+    location: { href: "https://taurifer.com/index.html" },
     storage: { outbound: sharedOutbound, credentials: vault, operationLock: operationLock() },
   });
 
