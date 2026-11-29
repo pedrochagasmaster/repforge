@@ -20,6 +20,7 @@ import { chooseRepsLeft, launchChromium, openShelfField } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { finishEarly, openLoggedSets } from "./fixtures/focus-workout.mjs";
 import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, STATE_WRITE_LOCK as LOCK } from "./lib/storage-names.mjs";
+import { mutateDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 
@@ -35,31 +36,6 @@ function assert(cond, name, detail) {
   }
 }
 const phase = (n) => console.log(`\n${n}`);
-
-async function persist(page, src) {
-  await page.evaluate(
-    async ({ k, src }) => {
-      const blob = JSON.parse(localStorage.getItem(k) || "{}");
-      // eslint-disable-next-line no-new-func
-      new Function("s", "w", src)(blob, window);
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, src }
-  );
-}
 
 async function settle(page) {
   await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 15000 });
@@ -90,7 +66,7 @@ async function boot(page, { rirMode = "numeric", restSec = 90, fontScale = 1 } =
     if (window.stopRest) window.stopRest();
     for (const key of Object.keys(localStorage)) if (key === d || key.startsWith(`${d}:`)) localStorage.removeItem(key);
   }, DRAFT);
-  await persist(page, `
+  await mutateDurableState(page, `
     s.settings = { ...(s.settings || {}), lang: "en", rirMode: ${JSON.stringify(rirMode)}, restSec: ${restSec} };
     s.program = ${JSON.stringify(seedProgram())};
     s.programMeta = ${JSON.stringify(seedProgramMeta())};

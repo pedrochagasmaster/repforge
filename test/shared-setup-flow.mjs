@@ -35,6 +35,7 @@ import { readFileSync } from "fs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 export const APP_INDEX = new URL("index.html", BASE).href;
@@ -508,28 +509,6 @@ async function clickSharedStart(page, { activate = true } = {}) {
   return true;
 }
 
-async function persistState(page, state) {
-  await page.evaluate(
-    async ({ k, blob }) => {
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, blob: state }
-  );
-}
-
 /** Wipe every store that affects boot, then boot again onto a fresh device. */
 async function freshDevice(page) {
   await page.evaluate(
@@ -572,7 +551,7 @@ async function activateGeneratedProgram(page, { name = "Coach program", daysPerW
 async function editDurableState(page, edit) {
   const state = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "{}"), KEY);
   edit(state);
-  await persistState(page, state);
+  await seedDurableState(page, state);
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForAppBoot(page, { timeout: 15000, base: BASE });
 }

@@ -14,7 +14,8 @@
 import { launchChromium } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { SHEET, applyInstalledEditor, closeEditorSheet, editorSettled, openExerciseSheet, openInstalledEditor, setSheetSetCount } from "./fixtures/installed-editor.mjs";
-import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, DB_NAME as DB, STORE_NAME as STORE } from "./lib/storage-names.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const EXERCISE_ID = "seed-ex-3";
@@ -86,26 +87,7 @@ async function waitForApp(page) {
 
 async function writeFixture(page, state) {
   await page.evaluate(() => window.__repforgeStorage.flush());
-  await page.evaluate(
-    async ({ key, draftKey, dbName, storeName, state }) => {
-      localStorage.setItem(key, JSON.stringify(state));
-      localStorage.removeItem(draftKey);
-      const db = await new Promise((resolve, reject) => {
-        const request = indexedDB.open(dbName, 1);
-        request.onupgradeneeded = () => request.result.createObjectStore(storeName);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(storeName, "readwrite");
-        tx.objectStore(storeName).put(state, key);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-    },
-    { key: KEY, draftKey: DRAFT, dbName: DB, storeName: STORE, state }
-  );
+  await seedDurableState(page, state, { removeKeys: [DRAFT] });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 }

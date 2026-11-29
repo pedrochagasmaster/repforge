@@ -38,6 +38,7 @@ import {
   waitForFirstRun,
 } from "./shared-setup-flow.mjs";
 import { STATE_KEY as KEY, UI_KEY as UIKEY } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const FAULT = process.env.REPFORGE_ENTRY_LANDING_FAULT;
@@ -155,28 +156,6 @@ async function clearSite(page) {
       });
     },
     { cookieName: COOKIE }
-  );
-}
-
-async function persistState(page, state) {
-  await page.evaluate(
-    async ({ k, blob }) => {
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, blob: state }
   );
 }
 
@@ -783,7 +762,7 @@ try {
         id: "existing-prog-id", name: "Established Personal Program", onboarded: true,
       });
 
-      await persistState(page, existingState);
+      await seedDurableState(page, existingState);
       await page.reload({ waitUntil: "domcontentloaded" });
       // The same-document #setup navigation below is handled by the app's
       // hashchange listener, which boot() registers only after its async
@@ -858,7 +837,7 @@ try {
         _storageRevision: 4,
       };
 
-      await persistState(page, historyState);
+      await seedDurableState(page, historyState);
       await page.reload({ waitUntil: "domcontentloaded" });
       // The same-document #setup navigation below is handled by the app's
       // hashchange listener, which boot() registers only after its async
@@ -1308,7 +1287,7 @@ try {
     const { context, page } = await openAppPage(browser);
     await dismissGuidesInTheWay(page);
     await clearSite(page);
-    await persistState(page, seededProgramState({ id: "resume-active", name: "Active Program", onboarded: true }));
+    await seedDurableState(page, seededProgramState({ id: "resume-active", name: "Active Program", onboarded: true }));
     await page.evaluate((d) => localStorage.setItem(d, JSON.stringify({ schemaVersion: 1, draftId: "resume-active", revision: 1, ownerId: "resume-active",
       state: { route: "recommend", step: "background", answers: {} } })), SETUP_DRAFT);
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -1360,7 +1339,7 @@ try {
         const { context, page } = await openAppPage(browser);
         await dismissGuidesInTheWay(page);
         await clearSite(page);
-        await persistState(page, device);
+        await seedDurableState(page, device);
         await page.evaluate(({ k, d, seen }) => {
           if (seen) localStorage.setItem(k, JSON.stringify({ entryLandingSeen: true }));
           localStorage.setItem(d, JSON.stringify({ schemaVersion: 1, draftId: "returning-landing", revision: 1, ownerId: "returning-landing",
@@ -1425,7 +1404,7 @@ try {
       const { context, page } = await openAppPage(browser);
       await dismissGuidesInTheWay(page);
       await clearSite(page);
-      await persistState(page, restored);
+      await seedDurableState(page, restored);
       if (seen) await page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ entryLandingSeen: true })), UIKEY);
       await page.reload({ waitUntil: "domcontentloaded" });
       await waitForAppBoot(page, { base: BASE });
@@ -1613,7 +1592,7 @@ try {
 
     // 11b. Build through the production allowlist, then encode and decode the
     // exact payload that the share route would send.
-    await persistState(page, seededProgramState({ id: "share-source", name: "Share source program", onboarded: true }));
+    await seedDurableState(page, seededProgramState({ id: "share-source", name: "Share source program", onboarded: true }));
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForAppBoot(page, { base: BASE });
     const builtPayload = await page.evaluate(() => window.__repforgeSharedSetup.build());

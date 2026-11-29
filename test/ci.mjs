@@ -28,6 +28,7 @@ import { maskCacheRevision, maskRevisionTokens, parseCacheDeclaration, parseInde
 import { mimeType, startStaticServer } from "./lib/static-server.mjs";
 import { loadFreshModule, loadRootScripts } from "./lib/load-root.mjs";
 import * as storageNames from "./lib/storage-names.mjs";
+import { mutateDurableState, readDurableReplicas, seedDurableState } from "./lib/seed-state.mjs";
 
 /** A fixture lane's progress lines stay out of this file's stdout: under node --test that stream is also the runner's
  *  message channel, and a progress line written into it could split a frame ("Unable to deserialize cloned data"). */
@@ -2118,4 +2119,108 @@ test("the shared storage names equal the production owners' and the one app-owne
   assert.match(readFileSync(join(process.cwd(), "app.js"), "utf8"), /INSTALL_UI_KEY\s*=\s*"repforge_ui_v1"/,
     "UI_KEY is a literal in the helper because app.js does not export it; this fails the day the owner changes it");
   assert.equal(storageNames.UI_KEY, "repforge_ui_v1");
+  assert.equal(storageNames.STATE_WRITE_LOCK, "repforge:state-write");
+});
+
+/** Runs a helper's in-page function in this process against a fake localStorage and a minimal IndexedDB, so the
+ *  order of its steps and the arguments it receives can be checked without a browser (the browser proof is in
+ *  history-edit.mjs). The fake database reports what was opened, created and put, in order. */
+async function inFakePage(run) {
+  const events = [];
+  const local = new Map();
+  const stores = new Map();
+  const fakeWindow = { marker: "window" };
+  const indexedDB = {
+    open(name, version) {
+      const request = {};
+      queueMicrotask(() => {
+        events.push(`open:${name}@${version}`);
+        const db = {
+          get objectStoreNames() { return { contains: (store) => stores.has(store) }; },
+          createObjectStore(store) { events.push(`create:${store}`); stores.set(store, new Map()); },
+          transaction(store, mode) {
+            events.push(`transaction:${store}:${mode}`);
+            const transaction = {
+              objectStore: () => ({
+                put(value, key) { events.push(`put:${key}`); stores.get(store).set(key, value); },
+                get(key) {
+                  const get = {};
+                  queueMicrotask(() => { get.result = stores.get(store).get(key); get.onsuccess?.(); });
+                  return get;
+                },
+              }),
+            };
+            queueMicrotask(() => transaction.oncomplete?.());
+            return transaction;
+          },
+          close() { events.push("close"); },
+        };
+        request.result = db;
+        if (!stores.has("kv")) request.onupgradeneeded?.();
+        request.onsuccess?.();
+      });
+      return request;
+    },
+  };
+  const localStorage = {
+    getItem: (key) => (local.has(key) ? local.get(key) : null),
+    setItem(key, value) { events.push(`set:${key}`); local.set(key, value); },
+    removeItem(key) { events.push(`remove:${key}`); local.delete(key); },
+  };
+  const page = {
+    evaluate: async (fn, arg) => {
+      const saved = { localStorage: globalThis.localStorage, indexedDB: globalThis.indexedDB, window: globalThis.window };
+      Object.assign(globalThis, { localStorage, indexedDB, window: fakeWindow });
+      try { return await fn(arg); } finally { Object.assign(globalThis, saved); }
+    },
+  };
+  await run(page, { events, local, stores });
+}
+
+test("seedDurableState writes both replicas by default, drops the named keys between them and waits for the transaction", async () => {
+  await inFakePage(async (page, { events, local, stores }) => {
+    const state = { _storageRevision: 4, log: [{ set: 1 }] };
+    await seedDurableState(page, state, { removeKeys: [storageNames.DRAFT_KEY] });
+    assert.deepEqual(events, [
+      `set:${storageNames.STATE_KEY}`, `remove:${storageNames.DRAFT_KEY}`,
+      `open:${storageNames.DB_NAME}@1`, `create:${storageNames.STORE_NAME}`,
+      `transaction:${storageNames.STORE_NAME}:readwrite`, `put:${storageNames.STATE_KEY}`, "close",
+    ], "localStorage first, then the removals, then one IndexedDB transaction that is closed after it completes");
+    assert.equal(local.get(storageNames.STATE_KEY), JSON.stringify(state), "localStorage holds the JSON text");
+    assert.deepEqual(stores.get(storageNames.STORE_NAME).get(storageNames.STATE_KEY), state, "IndexedDB holds the object itself");
+  });
+});
+
+test("seedDurableState writes only the replica asked for, under the key asked for", async () => {
+  await inFakePage(async (page, { events, local, stores }) => {
+    await seedDurableState(page, { a: 1 }, { replicas: "local", key: "custom_key" });
+    assert.deepEqual(events, ["set:custom_key"], "a local-only seed never opens IndexedDB");
+    assert.equal(local.get("custom_key"), '{"a":1}');
+    assert.equal(stores.size, 0);
+  });
+  await inFakePage(async (page, { events, local, stores }) => {
+    await seedDurableState(page, { b: 2 }, { replicas: "idb" });
+    assert.ok(!events.some((event) => event.startsWith("set:")), "an IndexedDB-only seed leaves localStorage alone");
+    assert.equal(local.size, 0);
+    assert.deepEqual(stores.get(storageNames.STORE_NAME).get(storageNames.STATE_KEY), { b: 2 });
+  });
+  await assert.rejects(() => seedDurableState({ evaluate: async () => {} }, {}, { replicas: "both-ish" }), /replicas must be/);
+  await assert.rejects(() => seedDurableState({ evaluate: async () => {} }, {}, { removeKeys: "x" }), /removeKeys must be an array/);
+});
+
+test("mutateDurableState changes the stored state inside the page and writes both replicas; readDurableReplicas reads them back", async () => {
+  await inFakePage(async (page, { local }) => {
+    local.set(storageNames.STATE_KEY, JSON.stringify({ settings: { unit: "lb" }, log: [1] }));
+    await mutateDurableState(page, "s.settings.unit = 'kg'; s.log = []; s.sawWindow = w.marker;");
+    const expected = { settings: { unit: "kg" }, log: [], sawWindow: "window" };
+    assert.deepEqual(JSON.parse(local.get(storageNames.STATE_KEY)), expected, "the body receives the parsed state and the page's window");
+    assert.deepEqual(await readDurableReplicas(page), { local: expected, idb: expected });
+    assert.deepEqual(await readDurableReplicas(page, { key: "absent" }), { local: null, idb: null });
+  });
+  await inFakePage(async (page, { local }) => {
+    await mutateDurableState(page, "s.created = true;", { replicas: "local" });
+    assert.deepEqual(JSON.parse(local.get(storageNames.STATE_KEY)), { created: true }, "no stored state starts from an empty object");
+  });
+  await assert.rejects(() => mutateDurableState({ evaluate: async () => {} }, (s) => s), /string body/);
+  await assert.rejects(() => readDurableReplicas({ evaluate: async () => {} }, { onError: "ignore" }), /onError must be/);
 });

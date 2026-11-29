@@ -11,6 +11,7 @@ import {
   inventoryPersistenceArtifacts,
 } from "./persistence-artifacts.mjs";
 import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, DB_NAME as DB, STORE_NAME as STORE, STATE_WRITE_LOCK as STORAGE_LOCK } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const EXERCISE_ID = "draft-guard-press";
@@ -107,38 +108,7 @@ async function reloadApp(page) {
 async function writeFixture(page, state) {
   await page.evaluate(() => window.__repforgeStorage.flush());
   await clearPersistenceArtifacts(page);
-  await page.evaluate(
-    async ({
-      key,
-      draftKey,
-      dbName,
-      storeName,
-      state,
-    }) => {
-      localStorage.setItem(key, JSON.stringify(state));
-      localStorage.removeItem(draftKey);
-      const db = await new Promise((resolve, reject) => {
-        const request = indexedDB.open(dbName, 1);
-        request.onupgradeneeded = () => request.result.createObjectStore(storeName);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(storeName, "readwrite");
-        tx.objectStore(storeName).put(state, key);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-    },
-    {
-      key: KEY,
-      draftKey: DRAFT,
-      dbName: DB,
-      storeName: STORE,
-      state,
-    }
-  );
+  await seedDurableState(page, state, { removeKeys: [DRAFT] });
   const seeded = await readRuntime(page);
   if (
     seeded.local?._storageRevision !== state._storageRevision ||

@@ -6,6 +6,7 @@ import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { openCatalogState } from "./fixtures/catalog-state.mjs";
 import { metricLogRow } from "./fixtures/history-metric-rows.mjs";
 import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 
@@ -50,28 +51,6 @@ async function clearState(page) {
       req.onblocked = () => res();
     });
   }, KEY);
-}
-
-async function persistState(page, state) {
-  await page.evaluate(
-    async ({ k, blob }) => {
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, blob: state }
-  );
 }
 
 const HISTORY_INDEX_SCRIPT = `(() => {
@@ -477,7 +456,7 @@ export async function runHistoryOperabilityChecks(page, check = assert) {
   const former = state.program.find((e) => e.day === "Day 3") || state.program.at(-1);
   // Saved rows in the shape a finished DraftV2 workout commits (metric composition and values).
   // Nothing saved yet: one note says where sessions come from, and the list's tools have nothing to act on.
-  await persistState(page, { ...state, log: [] });
+  await seedDurableState(page, { ...state, log: [] });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
   await page.evaluate(() => {
@@ -505,7 +484,7 @@ export async function runHistoryOperabilityChecks(page, check = assert) {
     metricLogRow(state.programMeta, former, { session: "ui-c", date: "2026-03-01", day: "Push", set: 1, load: 40, reps: 12, rir: 1,
       extra: { name: "Unique Lift Zeta", performedName: "Unique Lift Zeta", exerciseId: "ex-zeta" } }),
   ];
-  await persistState(page, { ...state, log });
+  await seedDurableState(page, { ...state, log });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
   await page.evaluate(() => {
@@ -690,7 +669,7 @@ async function runHistoryHeadAtLargeText(browser) {
     await installSeedProgram(page, { key: KEY, waitFor: waitForApp });
     // One saved session, so the bar carries its search and calendar actions.
     const seeded = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)), KEY);
-    await persistState(page, { ...seeded, settings: { ...(seeded.settings || {}), lang: "pt" },
+    await seedDurableState(page, { ...seeded, settings: { ...(seeded.settings || {}), lang: "pt" },
       log: [metricLogRow(seeded.programMeta, seeded.program[0], { session: "head-a", date: "2026-03-03", set: 1, load: 80, reps: 8, rir: 1 })] });
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
@@ -775,7 +754,7 @@ async function runSessionPageBackChecks(browser) {
     const state = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "null"), KEY);
     const day1 = state.program.find((e) => e.day === "Day 1") || state.program[0];
     // Six sets, so at 200% text the page is taller than the phone whatever the layout and Delete starts below the fold.
-    await persistState(page, { ...state, log: [1, 2, 3, 4, 5, 6].map((set) =>
+    await seedDurableState(page, { ...state, log: [1, 2, 3, 4, 5, 6].map((set) =>
       metricLogRow(state.programMeta, day1, { session: "back-a", date: "2026-03-03", set, load: 80, reps: 8, rir: 1 })) });
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
@@ -921,7 +900,7 @@ async function runMetricGridGeometryChecks(browser) {
       const log = [12.5, 125.5, 80].map((load, i) => metricLogRow(state.programMeta, exercise,
         { session: "metric-grid", date: "2026-03-03", set: i + 1, load, reps: 14, rir: 2 }));
       log.push(metricLogRow(state.programMeta, exercise, { session: "metric-overflow", date: "2026-03-02", set: 1, load: 999.5, reps: 999999999, rir: 2 }));
-      await persistState(page, { ...state, settings: { ...state.settings, lang }, log });
+      await seedDurableState(page, { ...state, settings: { ...state.settings, lang }, log });
       await page.reload({ waitUntil: "domcontentloaded" });
       await waitForApp(page);
       await page.locator('nav [data-view="history"]').click();

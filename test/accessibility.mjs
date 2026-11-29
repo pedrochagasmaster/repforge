@@ -16,7 +16,8 @@ import {
   sharedGateSnapshot,
   waitForFirstRun,
 } from "./shared-setup-flow.mjs";
-import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, DB_NAME as DB, STORE_NAME as STORE } from "./lib/storage-names.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const WEIGHT_METRIC = "2555c6f170d8805cafa6d16d3fdddbaa";
@@ -72,24 +73,7 @@ async function clearState(page) {
 }
 
 async function idbPut(page, blob) {
-  await page.evaluate(
-    async ({ k, dbName, storeName, blob }) => {
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open(dbName, 1);
-        r.onupgradeneeded = () => r.result.createObjectStore(storeName);
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction(storeName, "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, dbName: DB, storeName: STORE, blob }
-  );
+  await seedDurableState(page, blob, { replicas: "idb" });
 }
 
 /*
@@ -149,7 +133,7 @@ async function freshPage(browser, options = {}) {
   // A cleared device has not been through onboarding, so it holds no program
   // and every surface below — Start workout, the block link, the log-mode
   // controls — would have nothing to render. Hand it one.
-  await persistState(page, sampleState({ log: [] }));
+  await seedDurableState(page, sampleState({ log: [] }));
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
   return { context, page };
@@ -193,28 +177,6 @@ async function tabWrap(page, sel) {
     return { id: document.activeElement?.id, inside: !!(root && root.contains(document.activeElement)) };
   }, sel);
   return { forward, back };
-}
-
-async function persistState(page, state) {
-  await page.evaluate(
-    async ({ k, blob }) => {
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, blob: state }
-  );
 }
 
 async function readLogicalFocus(page, selector) {
@@ -355,7 +317,7 @@ export async function runWorkoutValidationFocusCheck(browser, check = assert) {
   await waitForApp(page);
   await clearState(page);
   // A cleared device has no program, so Today offers no session to start.
-  await persistState(page, sampleState({ log: [] }));
+  await seedDurableState(page, sampleState({ log: [] }));
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 
@@ -685,7 +647,7 @@ console.log("\nAccessible interactions (UX-07 / UX-16 / A11Y-02)");
 // Escape cancels, focus is trapped, the background is inert, the opener gets focus back.
 {
   const { context, page } = await freshPage(browser);
-  await persistState(page, sampleState());
+  await seedDurableState(page, sampleState());
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
   await page.click("#startWorkout");
@@ -829,7 +791,7 @@ console.log("\nAccessible interactions (UX-07 / UX-16 / A11Y-02)");
   await clearState(page);
   // The overdue banner is a statement about a program, so seed one: a cleared
   // device holds none.
-  await persistState(page, sampleState({ log: [] }));
+  await seedDurableState(page, sampleState({ log: [] }));
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
   const state = await page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "{}"), KEY);
@@ -861,25 +823,7 @@ console.log("\nAccessible interactions (UX-07 / UX-16 / A11Y-02)");
         secondary: ex.secondary,
       },
     ];
-    await page.evaluate(
-      async ({ k, blob }) => {
-        localStorage.setItem(k, JSON.stringify(blob));
-        const db = await new Promise((res, rej) => {
-          const r = indexedDB.open("repforge", 1);
-          r.onupgradeneeded = () => r.result.createObjectStore("kv");
-          r.onsuccess = () => res(r.result);
-          r.onerror = () => rej(r.error);
-        });
-        await new Promise((res, rej) => {
-          const tx = db.transaction("kv", "readwrite");
-          tx.objectStore("kv").put(blob, k);
-          tx.oncomplete = () => res();
-          tx.onerror = () => rej(tx.error);
-        });
-        db.close();
-      },
-      { k: KEY, blob: state }
-    );
+    await seedDurableState(page, state);
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
     await page.waitForSelector("#sessionBanner:not(.hidden) .sessionbanner__act", { timeout: 8000 });
@@ -1521,25 +1465,7 @@ async function seedLangUnit(page, lang, unit, populated, rirMode = "numeric") {
   blob.settings.lang = lang;
   blob.settings.unit = unit;
   blob.settings.rirMode = rirMode;
-  await page.evaluate(
-    async ({ k, blob }) => {
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, blob }
-  );
+  await seedDurableState(page, blob);
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 }
@@ -1561,25 +1487,7 @@ async function seedIllustratedProgram(page, lang) {
   // Leg extension is one of the movements with a licensed illustration.
   const blob = sampleState({ log: [] });
   blob.settings.lang = lang;
-  await page.evaluate(
-    async ({ k, blob }) => {
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, blob }
-  );
+  await seedDurableState(page, blob);
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
   await page.evaluate((id) => openExerciseView(id, "log"), ILLUSTRATED_ROW.id);
@@ -2063,7 +1971,7 @@ async function runDimmedStateAccessibility(browser) {
       localStorage.removeItem(draftKey);
       localStorage.removeItem(`${draftKey}:v2-checkpoint`);
     }, DRAFT);
-    await persistState(page, blob);
+    await seedDurableState(page, blob);
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
     await showView(page, "log");

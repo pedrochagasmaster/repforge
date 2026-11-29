@@ -6,6 +6,7 @@ import { cancelInstalledEditor, closeEditorSheet, editorSettled, openExerciseShe
 import { chooseRepsLeft, launchChromium, openShelfField } from "./browser.mjs";
 import { installSeedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const failures = [];
@@ -32,31 +33,10 @@ async function waitForApp(page) {
   await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 20000 });
 }
 
-async function persist(page, state) {
-  await page.evaluate(async ({ key, state }) => {
-    localStorage.setItem(key, JSON.stringify(state));
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("repforge", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("kv");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction("kv", "readwrite");
-      tx.objectStore("kv").put(state, key);
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  }, { key: KEY, state });
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await waitForApp(page);
-}
-
 async function install(page, log) {
   await installSeedProgram(page, { key: KEY, waitFor: waitForApp, settings: { rirMode: "numeric" } });
   const state = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "{}"), KEY);
-  await persist(page, {
+  await seedDurableState(page, {
     ...state,
     programMeta: seedProgramMeta({ started: ymd(-14), id: "program-actions" }),
     log,

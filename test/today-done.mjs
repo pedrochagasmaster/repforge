@@ -9,6 +9,7 @@ import { launchChromium } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { installGeneratedProgram, isWeightRepsSlot, definitionSlot, metricLogRow, withValues } from "./fixtures/history-metric-rows.mjs";
 import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 /** Catalog metric ids of the seed program's Weight+Reps movements. */
@@ -56,28 +57,6 @@ async function clearState(page) {
       });
     },
     { k: KEY, d: DRAFT }
-  );
-}
-
-async function persistState(page, state) {
-  await page.evaluate(
-    async ({ k, blob }) => {
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, blob: state }
   );
 }
 
@@ -270,7 +249,7 @@ console.log("\nToday — completed session state");
   // A program edit moves a completed slot; history still describes Day 1.
   const moved = structuredClone(state);
   moved.program.find(ex => ex.day === "Day 1").day = "Day 2";
-  await persistState(page, { ...moved, log: a });
+  await seedDurableState(page, { ...moved, log: a });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
   assert((await todayView(page)).session.includes("Day 2"), "Moved slot does not relabel the completed session");
@@ -284,7 +263,7 @@ console.log("\nToday — completed session state");
     ["edited calendar date preserves completion order", b, "Day 3"],
   ];
   for (const [name, extra, expected] of cases) {
-    await persistState(page, { ...state, log: [...a, ...extra] });
+    await seedDurableState(page, { ...state, log: [...a, ...extra] });
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
     const view = await todayView(page);
@@ -299,7 +278,7 @@ console.log("\nToday — completed session state");
 {
   const { context, page } = await freshPage(browser);
   const state = await readState(page);
-  await persistState(page, {
+  await seedDurableState(page, {
     ...state,
     log: [...sessionRows(state, "Day 1", ymd(-7), 50), ...sessionRows(state, "Day 1", ymd(0), 60)],
   });
@@ -328,7 +307,7 @@ console.log("\nToday — completed session state");
   const firstId = one[0].exerciseId;
   const three = one.filter((row) => row.exerciseId === firstId).map((row) => ({ ...withValues(row, { load: 70 }), session: `${ymd(0)}_${dayA}_seed3`, created: `${ymd(0)}T14:00:00.000Z` }));
   // The block began two weeks ago, so last week's session is part of it.
-  await persistState(page, { ...state, programMeta: { ...state.programMeta, started: ymd(-14) }, log: [...past, ...one, ...two, ...three] });
+  await seedDurableState(page, { ...state, programMeta: { ...state.programMeta, started: ymd(-14) }, log: [...past, ...one, ...two, ...three] });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 
@@ -414,7 +393,7 @@ console.log("\nToday — completed session state");
 {
   const { context, page } = await freshPage(browser);
   const state = await readState(page);
-  await persistState(page, { ...state, log: sessionRows(state, "Day 1", ymd(0)) });
+  await seedDurableState(page, { ...state, log: sessionRows(state, "Day 1", ymd(0)) });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 
@@ -447,7 +426,7 @@ console.log("\nToday — completed session state");
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   const state = await readState(page);
-  await persistState(page, { ...state, log: sessionRows(state, "Day 1", ymd(0)) });
+  await seedDurableState(page, { ...state, log: sessionRows(state, "Day 1", ymd(0)) });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
   await page.evaluate(() => {
@@ -493,7 +472,7 @@ console.log("\nToday — completed session state");
   const { context, page } = await freshPage(browser);
   const state = await readState(page);
   const rows = sessionRows(state, "Day 1", ymd(0));
-  await persistState(page, { ...state, log: rows });
+  await seedDurableState(page, { ...state, log: rows });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 
@@ -517,7 +496,7 @@ console.log("\nToday — completed session state");
 {
   const { context, page } = await freshPage(browser);
   const state = await readState(page);
-  await persistState(page, { ...state, log: sessionRows(state, "Day 1", ymd(-1)) });
+  await seedDurableState(page, { ...state, log: sessionRows(state, "Day 1", ymd(-1)) });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 

@@ -27,7 +27,8 @@
 import { launchChromium, answerRecommend } from "./browser.mjs";
 import { installSeedProgram, seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { metricLogRow } from "./fixtures/history-metric-rows.mjs";
-import { STATE_KEY as FOCUS_KEY, DRAFT_KEY as FOCUS_DRAFT, STATE_WRITE_LOCK as STATE_LOCK, STATE_KEY as PROGRESS_KEY } from "./lib/storage-names.mjs";
+import { DRAFT_KEY as FOCUS_DRAFT, STATE_WRITE_LOCK as STATE_LOCK, STATE_KEY as PROGRESS_KEY } from "./lib/storage-names.mjs";
+import { mutateDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 
@@ -316,28 +317,6 @@ async function vocabularyHelpers(browser, { reducedMotion = "no-preference" } = 
    is a travelling outline or a short beat, and none of them may delay or disable
    the shelf's action: the proofs log a set while an outline is still in flight. */
 
-async function persistFocusState(page, mutate) {
-  await page.evaluate(async ({ k, src }) => {
-    const blob = JSON.parse(localStorage.getItem(k) || "{}");
-    // eslint-disable-next-line no-new-func
-    new Function("s", "w", src)(blob, window);
-    localStorage.setItem(k, JSON.stringify(blob));
-    const db = await new Promise((res, rej) => {
-      const r = indexedDB.open("repforge", 1);
-      r.onupgradeneeded = () => r.result.createObjectStore("kv");
-      r.onsuccess = () => res(r.result);
-      r.onerror = () => rej(r.error);
-    });
-    await new Promise((res, rej) => {
-      const tx = db.transaction("kv", "readwrite");
-      tx.objectStore("kv").put(blob, k);
-      tx.oncomplete = () => res();
-      tx.onerror = () => rej(tx.error);
-    });
-    db.close();
-  }, { k: FOCUS_KEY, src: mutate });
-}
-
 const WEIGHT = "2555c6f170d8805cafa6d16d3fdddbaa";
 const REPS = "2555c6f170d88072bbf6d9ad3f16ea86";
 /** The shelf's field ids: the seed movements log the catalog Weight and Reps metrics, then RIR. */
@@ -368,7 +347,7 @@ async function focusPage(browser, { reducedMotion = "no-preference", sets = 4, p
   await page.evaluate((d) => {
     for (const key of Object.keys(localStorage)) if (key === d || key.startsWith(`${d}:`)) localStorage.removeItem(key);
   }, FOCUS_DRAFT);
-  await persistFocusState(page, `
+  await mutateDurableState(page, `
     s.settings = { ...(s.settings || {}), lang: "en", rirMode: "numeric" };
     s.program = ${JSON.stringify(seedWithFirstSlotSets(sets).program)};
     s.programMeta = ${JSON.stringify(seedWithFirstSlotSets(sets).meta)};
@@ -1152,7 +1131,7 @@ async function progressPage(browser, { reducedMotion = "no-preference" } = {}) {
   page.on("pageerror", (e) => errors.push(String(e.message)));
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
   await settle(page);
-  await persistFocusState(page, `
+  await mutateDurableState(page, `
     s.settings = { ...(s.settings || {}), lang: "en", unit: "kg" };
     s.program = ${JSON.stringify(seedProgram())};
     s.programMeta = ${JSON.stringify(PROGRESS_META)};

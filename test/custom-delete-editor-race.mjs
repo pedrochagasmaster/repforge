@@ -3,7 +3,8 @@ import { pathToFileURL } from "node:url";
 import { SHEET, closeEditorSheet, editorSettled, openExerciseSheet, openInstalledEditor, showEditorExercise } from "./fixtures/installed-editor.mjs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
-import { STATE_KEY as KEY, DB_NAME as DB, STORE_NAME as STORE } from "./lib/storage-names.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
+import { readDurableReplicas } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const WEIGHT = "2555c6f170d8805cafa6d16d3fdddbaa";
@@ -44,24 +45,6 @@ async function reset(page) {
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
   await installSeedProgram(page, { key: KEY, waitFor: waitForApp });
-}
-
-async function readReplicas(page) {
-  return page.evaluate(async ({ key, dbName, storeName }) => {
-    const local = JSON.parse(localStorage.getItem(key) || "null");
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open(dbName, 1);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    const idb = await new Promise((resolve, reject) => {
-      const request = db.transaction(storeName, "readonly").objectStore(storeName).get(key);
-      request.onsuccess = () => resolve(request.result ?? null);
-      request.onerror = () => reject(request.error);
-    });
-    db.close();
-    return { local, idb };
-  }, { key: KEY, dbName: DB, storeName: STORE });
 }
 
 async function seedCustom(page, name) {
@@ -223,7 +206,7 @@ async function testStaleFullLibraryAddAfterDelete(browser) {
     await openCustomManagement(tabA, id);
     await tabA.click("#exCustomDelete");
     await tabA.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 10000 });
-    const afterDelete = await readReplicas(tabA);
+    const afterDelete = await readDurableReplicas(tabA);
     check([afterDelete.local, afterDelete.idb].every(snapshot =>
       !snapshot?.customExercises?.some(entry => entry.id === id)),
     "the full-library race starts after Delete is fully settled in both replicas", {
@@ -237,7 +220,7 @@ async function testStaleFullLibraryAddAfterDelete(browser) {
       const toast = document.querySelector("#toast")?.textContent?.trim() || "";
       return !library?.classList.contains("active") || !!toast;
     }, undefined, { timeout: 10000 });
-    const afterApply = await readReplicas(tabB);
+    const afterApply = await readDurableReplicas(tabB);
     const applyUi = await tabB.evaluate(() => ({
       libraryOpen: document.querySelector("#library")?.classList.contains("active") === true,
       toast: document.querySelector("#toast")?.textContent?.trim() || "",
@@ -257,7 +240,7 @@ async function testStaleFullLibraryAddAfterDelete(browser) {
       await page.reload({ waitUntil: "domcontentloaded" });
       await waitForApp(page);
     }));
-    const [reloadA, reloadB] = await Promise.all([readReplicas(tabA), readReplicas(tabB)]);
+    const [reloadA, reloadB] = await Promise.all([readDurableReplicas(tabA), readDurableReplicas(tabB)]);
     check([reloadA.local, reloadA.idb, reloadB.local, reloadB.idb].every(snapshot =>
       customReferenceHasDefinition(snapshot, id)) &&
       [reloadA.local, reloadA.idb, reloadB.local, reloadB.idb].every(snapshot =>
@@ -333,7 +316,7 @@ async function testPendingEditorJournalReplayAfterDelete(browser) {
     await openCustomManagement(tabA, id);
     await tabA.click("#exCustomDelete");
     await tabA.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 10000 });
-    const deleted = await readReplicas(tabA);
+    const deleted = await readDurableReplicas(tabA);
     const deleteRevision = deleted.local?._storageRevision ?? null;
     check([deleted.local, deleted.idb].every(snapshot =>
       !snapshot?.customExercises?.some(entry => entry.id === id) &&
@@ -345,7 +328,7 @@ async function testPendingEditorJournalReplayAfterDelete(browser) {
 
     await tabB.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(tabB);
-    const replayed = await readReplicas(tabB);
+    const replayed = await readDurableReplicas(tabB);
     const journalCount = await tabB.evaluate(() => Object.keys(localStorage)
       .filter(key => key.startsWith("repforge_pending_v1:")).length);
     check([replayed.local, replayed.idb].every(snapshot =>
@@ -470,7 +453,7 @@ async function testPostPartialStaleWorkoutLog(browser) {
     }, { ...target, weight: WEIGHT, reps: REPS });
 
     const replaced = await replaceCustomSlotWithBuiltIn(tabA, id);
-    const beforeDelete = await readReplicas(tabA);
+    const beforeDelete = await readDurableReplicas(tabA);
     const clearedDraft = await tabA.evaluate(() => ({
       raw: localStorage.getItem("repforge_draft_v1"),
       checkpoint: JSON.parse(localStorage.getItem("repforge_draft_v1:v2-checkpoint") || "null"),
@@ -496,7 +479,7 @@ async function testPostPartialStaleWorkoutLog(browser) {
     await tabA.waitForFunction(() => window.__f05712RecoveryWaiting === true &&
       document.querySelector("#exCustomSheet")?.dataset.phase === "recovering",
     undefined, { timeout: 5000 });
-    const partial = await readReplicas(tabA);
+    const partial = await readDurableReplicas(tabA);
     check(actionBeforeDelete === "custom.delete" &&
         !partial.local?.customExercises?.some(entry => entry.id === id) &&
         partial.idb?.customExercises?.some(entry => entry.id === id) === true,
@@ -511,7 +494,7 @@ async function testPostPartialStaleWorkoutLog(browser) {
     await tabB.waitForFunction(() => window.__repforgeLastWorkoutFinish != null,
       undefined, { timeout: 10000 });
     const finishOutcome = await tabB.evaluate(async () => await window.__repforgeLastWorkoutFinish);
-    const workout = await readReplicas(tabB);
+    const workout = await readDurableReplicas(tabB);
     const attribution = workout.local?.log?.find(row => row.session ===
       workout.local?.log?.at(-1)?.session && row.performedLibraryId === id) || null;
     check(finishOutcome?.committed === true && finishOutcome?.settled === true && !!attribution &&
@@ -537,7 +520,7 @@ async function testPostPartialStaleWorkoutLog(browser) {
       const storedRow = stored.log?.find(value => value.session === row.session && value.set === row.set) || null;
       return { result, row: storedRow };
     }, id);
-    const movementOnlyReplicas = await readReplicas(tabB);
+    const movementOnlyReplicas = await readDurableReplicas(tabB);
     check(movementOnly.result?.committed === true && movementOnly.result?.settled === true &&
         movementOnly.row?.performedLibraryId === undefined &&
         movementOnly.row?.performedMovementId === `library:${id}` &&
@@ -571,7 +554,7 @@ async function testPostPartialStaleWorkoutLog(browser) {
     // in-memory custom sheet or mutation object.
     await tabA.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(tabA);
-    const recovered = await readReplicas(tabA);
+    const recovered = await readDurableReplicas(tabA);
     check([recovered.local, recovered.idb].every(snapshot =>
         snapshot?.customExercises?.some(entry => entry.id === id) === true &&
         logReferencesCustomId(snapshot, id)),
@@ -608,7 +591,7 @@ async function testPostPartialStaleWorkoutLog(browser) {
       await page.reload({ waitUntil: "domcontentloaded" });
       await waitForApp(page);
     }));
-    const [reloadA, reloadB] = await Promise.all([readReplicas(tabA), readReplicas(tabB)]);
+    const [reloadA, reloadB] = await Promise.all([readDurableReplicas(tabA), readDurableReplicas(tabB)]);
     check([reloadA.local, reloadA.idb, reloadB.local, reloadB.idb].every(snapshot =>
       snapshot?.customExercises?.some(entry => entry.id === id && entry.archived === true) === true &&
       logReferencesCustomId(snapshot, id)),
@@ -670,7 +653,7 @@ async function run() {
 
     // Tab B stages its replacement through the installed Program editor while X exists.
     const slot = await stageCustomReplacementInInstalledEditor(tabB, id, name);
-    const staged = await readReplicas(tabB);
+    const staged = await readDurableReplicas(tabB);
     check(staged.local?.customExercises?.some(entry => entry.id === id) === true &&
         staged.idb?.customExercises?.some(entry => entry.id === id) === true,
       "Tab B opens the installed editor with X durably defined", { local: staged.local, idb: staged.idb });
@@ -703,7 +686,7 @@ async function run() {
       document.querySelector("#exCustomSheet")?.dataset.phase === "recovering",
     undefined, { timeout: 5000 });
 
-    const partial = await readReplicas(tabA);
+    const partial = await readDurableReplicas(tabA);
     const recoveryUi = await tabA.evaluate(() => ({
       phase: document.querySelector("#exCustomSheet")?.dataset.phase,
       busy: document.querySelector("#exCustomSheet")?.getAttribute("aria-busy"),
@@ -739,7 +722,7 @@ async function run() {
       lockedHead: window.__f05712LockedHead,
       lockedOutcome: window.__f05712LockedOutcome,
     }));
-    const afterApply = await readReplicas(tabB);
+    const afterApply = await readDurableReplicas(tabB);
     const localSlot = afterApply.local?.program?.find(row => row.id === slot.id);
     const idbSlot = afterApply.idb?.program?.find(row => row.id === slot.id);
     const rejected = applied.editorVisible && applied.status.includes("changed in another tab") &&
@@ -754,7 +737,7 @@ async function run() {
 
     await tabA.evaluate(() => window.__releaseF05712Recovery());
     await tabA.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 10000 });
-    const final = await readReplicas(tabA);
+    const final = await readDurableReplicas(tabA);
     const deleteToast = await tabA.locator("#toast").textContent();
     const finalSafe = customReferenceHasDefinition(final.local, id) &&
       customReferenceHasDefinition(final.idb, id);
@@ -772,7 +755,7 @@ async function run() {
       await page.reload({ waitUntil: "domcontentloaded" });
       await waitForApp(page);
     }));
-    const [reloadA, reloadB] = await Promise.all([readReplicas(tabA), readReplicas(tabB)]);
+    const [reloadA, reloadB] = await Promise.all([readDurableReplicas(tabA), readDurableReplicas(tabB)]);
     const reloadSafe = [reloadA.local, reloadA.idb, reloadB.local, reloadB.idb]
       .every(snapshot => customReferenceHasDefinition(snapshot, id));
     check(reloadSafe && [reloadA.local, reloadA.idb, reloadB.local, reloadB.idb]

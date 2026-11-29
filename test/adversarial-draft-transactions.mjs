@@ -12,6 +12,7 @@ import {
 } from "./persistence-artifacts.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, PENDING_KEY as PENDING, DB_NAME as DB, STORE_NAME as STORE, STATE_WRITE_LOCK as STORAGE_LOCK } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://127.0.0.1:8000/";
 const DRAFT_CHECKPOINT = `${DRAFT}:v2-checkpoint`;
@@ -345,32 +346,6 @@ async function openStaleWriterPopup(context, owner, name) {
     window.__adversarialSaveLegacyDraft = (raw) => window.__repforgeWorkoutDraft.stageLegacy("draft-write", raw);
   });
   return page;
-}
-
-async function writeReplicas(page, state) {
-  await page.evaluate(
-    async ({ key, dbName, storeName, state }) => {
-      localStorage.setItem(key, JSON.stringify(state));
-      const db = await new Promise((resolve, reject) => {
-        const request = indexedDB.open(dbName, 1);
-        request.onupgradeneeded = () => {
-          if (!request.result.objectStoreNames.contains(storeName)) {
-            request.result.createObjectStore(storeName);
-          }
-        };
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-      });
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction(storeName, "readwrite");
-        tx.objectStore(storeName).put(state, key);
-        tx.oncomplete = () => resolve();
-        tx.onerror = () => reject(tx.error);
-      });
-      db.close();
-    },
-    { key: KEY, dbName: DB, storeName: STORE, state }
-  );
 }
 
 /**
@@ -1580,7 +1555,7 @@ async function runStoredCloseMarkerFailure(browser) {
         precondition: "abort-changed",
       },
     };
-    await writeReplicas(page, prepared);
+    await seedDurableState(page, prepared);
     const seeded = await readRuntime(page);
 
     const observed = await page.evaluate(
