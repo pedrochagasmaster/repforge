@@ -41,3 +41,21 @@ test("every key the screens ask for exists in both languages", () => {
   }
   for (const key of ["light", "dark", "system"]) assert.ok(Strings.SHARED_EN["settings.appearance." + key]);
 });
+
+test("each count that takes a singular noun finds the approved plural words in its sentence, in both languages", () => {
+  const Ui = require(join(ROOT, "studio/studio-ui.js"));
+  assert.ok(Object.keys(Ui.COUNTED_NOUNS).length >= 4);
+  for (const [key, nouns] of Object.entries(Ui.COUNTED_NOUNS)) {
+    for (const table of [Strings.EN, Strings.PT]) {
+      for (const [name, noun] of Object.entries(nouns)) {
+        const plural = table[`studio.count.${noun}.other`].replace("{count}", `{${name}}`);
+        assert.ok(table[key].includes(plural), `${key} has "${plural}"`);
+        assert.ok(table[`studio.count.${noun}.one`], `studio.count.${noun}.one`);
+      }
+    }
+  }
+  // "1 client, 3 programs": each count varies on its own.
+  const one = (table, key, name, noun) => table[key].replace(table[`studio.count.${noun}.other`].replace("{count}", `{${name}}`), table[`studio.count.${noun}.one`]);
+  assert.equal(one(Strings.EN, "studio.backup.last", "n", "client"), "Last backup {when} · 1 client, {p} programs");
+  assert.equal(one(Strings.PT, "studio.program.meta", "d", "day_per_week"), "1 dia por semana · {w} semanas");
+});

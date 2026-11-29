@@ -16,9 +16,8 @@ Slice 5 (PR #874) is complete. Its rulings, the strings approved for it, the dev
   - the empty choice: the app's shipped `setup.shared.create`, "Create a program from scratch" / "Criar um treino do zero", or a new "Start empty" / "Começar vazio";
   - the copy's name: "{program} (copy)" / "{program} (cópia)";
   - a note: "Your program doesn't change." / "O seu treino não muda."
-- **Words for two refusal pages**, which offer Reload only: IndexedDB unavailable (`storage-unavailable`) and a list whose stored records fail validation (`invalid-stored-data`) (`mountRefusal` in `studio-ui.js`; `docs/backlog.md`).
-- **Singular forms** for `studio.program.meta`, `studio.backup.last`, `studio.backup.import_body`, `studio.open.summary`, `studio.open.already.body`, `studio.remove.body` and `studio.client.loads_row`. `counted()` in `studio-ui.js` already uses a key's `.one` form when the count is 1 and that form exists, so approved text drops into `strings.mjs` and `studio-strings.js` with no code change. The count that picks the form: days for `program.meta`, clients for `backup.last` and `backup.import_body`, sessions for `open.summary`, `open.already.body` and `remove.body`, and exercises (`{m}`) for `client.loads_row`.
-- A visible "copied" confirmation after Copy link.
+
+Approved on 2026-11-29 and built in slice 5: the words for the pages that cannot open a list, the singular and zero forms (`counted()` and `COUNTED_NOUNS` in `studio-ui.js`), and "Copied" after Copy link.
 
 ## Fidelity
 

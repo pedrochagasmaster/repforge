@@ -18,6 +18,13 @@
   const PREFS_KEY = "taurifer_studio_prefs_v1";
   const CHANNEL = "taurifer-studio";
   const WIDE = "(min-width: 1024px)";
+  /** Which counts in a sentence take a singular noun when they are 1 (`studio.count.<noun>.one` in place of `.other`). */
+  const COUNTED_NOUNS = Object.freeze({
+    "studio.program.meta": { d: "day_per_week", w: "week" },
+    "studio.backup.last": { n: "client", p: "program" },
+    "studio.backup.import_body": { n: "client", p: "program", m: "client", q: "program" },
+    "studio.client.loads_row.other": { m: "exercise" },
+  });
   const PROGRAM_FILE_KIND = "taurifer-program";
   const PROGRAM_FILE_VERSION = 4;
   const OLD_BACKUP_DAYS = 7;
@@ -131,13 +138,19 @@
       if (vars) text = text.replace(/\{(\w+)\}/gu, (whole, name) => (vars[name] != null ? String(vars[name]) : whole));
       return text;
     };
-    /** A sentence about a count: its `.one` form when the count is 1 and that form is approved, otherwise `key`
-     *  (owner, 2026-11-29: singular forms are pending; approved ones drop into the strings with no code change). */
+    /** A sentence about counts (owner, 2026-11-29). With `n` of 1 or 0, the key's whole `.one` or `.none` form when
+     *  one is approved; then each count named in COUNTED_NOUNS that is 1 gets the approved singular words in place of
+     *  the plural ones, so "1 client, 3 programs" reads right with each count varying on its own. */
     const counted = (key, n, vars) => {
-      const one = key.replace(/\.other$/u, "") + ".one";
+      const base = key.replace(/\.other$/u, "");
       const pt = S.lang === "pt";
-      const known = ((pt ? Strings.PT : Strings.EN)[one] ?? (pt ? Strings.SHARED_PT : Strings.SHARED_EN)[one]) !== undefined;
-      return t(n === 1 && known ? one : key, vars);
+      const known = (name) => ((pt ? Strings.PT : Strings.EN)[name] ?? (pt ? Strings.SHARED_PT : Strings.SHARED_EN)[name]) !== undefined;
+      const form = n === 1 && known(base + ".one") ? base + ".one" : n === 0 && known(base + ".none") ? base + ".none" : key;
+      let text = t(form);
+      for (const [name, noun] of Object.entries(COUNTED_NOUNS[form] || {})) {
+        if (vars[name] === 1) text = text.replace(t(`studio.count.${noun}.other`).replace("{count}", `{${name}}`), t(`studio.count.${noun}.one`));
+      }
+      return text.replace(/\{(\w+)\}/gu, (whole, name) => (vars[name] != null ? String(vars[name]) : whole));
     };
     const locale = () => (S.lang === "pt" ? "pt-BR" : "en-US");
     const dateLong = (iso) => new Intl.DateTimeFormat(locale(), { month: "long", day: "numeric" }).format(new Date(iso));
@@ -173,7 +186,7 @@
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => node.classList.add("hidden"), 3200);
     };
-    const programMeta = (program) => counted("studio.program.meta", trainingDays(program.definition).length, { d: trainingDays(program.definition).length, w: program.definition.cycles });
+    const programMeta = (program) => counted("studio.program.meta", null, { d: trainingDays(program.definition).length, w: program.definition.cycles });
 
     /* ------------------------------------------------------------ workspace reads */
 
@@ -192,7 +205,7 @@
       .sort((a, b) => (a.receivedAt < b.receivedAt ? 1 : -1));
     const updateSummary = (update, programName = null) => counted("studio.open.summary.other", update.sessionIds.length, { n: update.sessionIds.length,
       program: programName ?? programOf(client(update.clientId))?.name ?? S.updateNames.get(update.id) ?? "",
-      from: dateLong(update.firstDate), to: dateLong(update.lastDate) });
+      from: dateLong(update.firstDate), to: dateLong(update.lastDate), date: dateLong(update.firstDate) });
     const sessionCount = (id) => new Set(updatesOf(id).flatMap((update) => update.sessionIds)).size;
     const usedBy = (programId) => clients().filter((c) => programOf(c)?.sourceProgramId === programId).length;
 
@@ -371,7 +384,7 @@
       }
       const rows = program
         ? row(t("studio.client.program_row"), program.name, "client-program")
-          + row(t("studio.loads.title"), counted("studio.client.loads_row.other", loads, { n: c.startingLoads.length, m: loads }), "loads")
+          + row(t("studio.loads.title"), counted("studio.client.loads_row.other", null, { n: c.startingLoads.length, m: loads }), "loads")
           + row(t("studio.client.new_link"), "", "loads")
           + row(t("studio.client.replace_row"), "", "choose")
         : row(t("studio.client.program_row"), t("studio.status.no_link"), "choose");
@@ -483,7 +496,7 @@
       const theme = t(`settings.appearance.${S.theme}`);
       return `<div class="pagehead ts-head"><div class="pagehead__titles"><h2 class="page-title">${esc(t("studio.nav.backup"))}</h2></div></div>
         <div class="ts-notice ts-notice--warn"><p class="ts-notice__title">${esc(t("studio.backup.warning_title"))}</p><p>${esc(t("studio.backup.warning"))}</p></div>
-        ${last ? `<div class="ts-status ts-gap" role="status">${icon("check")}<div><p>${esc(counted("studio.backup.last", clients().length, { when: when(last), n: clients().length, p: progs }))}</p></div></div>`
+        ${last ? `<div class="ts-status ts-gap" role="status">${icon("check")}<div><p>${esc(counted("studio.backup.last", null, { when: when(last), n: clients().length, p: progs }))}</p></div></div>`
     : `<p class="ts-strong ts-gap">${esc(t("settings.storage.last_backup_never"))}</p>`}
         <div class="ts-actions">${btn(last ? "steel" : "cta", t("studio.backup.export"), "export", studio.isEmpty ? "disabled" : "")}</div>${caption(t("studio.backup.export_sub"), "ts-gap")}
         <div class="ts-rows ts-sec">${row(t("studio.backup.import"), t("studio.backup.import_sub"), "import")}</div>
@@ -867,7 +880,8 @@
       const link = S.view?.link;
       if (!link) return;
       try { await win.navigator.clipboard.writeText(link); }
-      catch { selectLink(); }
+      catch { selectLink(); return; }
+      toast(t("draft.recovery.copied"));
     }
 
     function selectLink() {
@@ -910,7 +924,7 @@
       const theirs = Object.values(snapshot.clients || {}).length;
       const theirPrograms = Object.values(snapshot.programs || {}).filter((program) => program.clientId === null).length;
       S.dialog = { kind: "import", title: t("dialog.import.title"),
-        body: counted("studio.backup.import_body", theirs, { date: dateLong(checked.exportedAt), n: theirs, p: theirPrograms, m: clients().length, q: trainerPrograms().length }),
+        body: counted("studio.backup.import_body", null, { date: dateLong(checked.exportedAt), n: theirs, p: theirPrograms, m: clients().length, q: trainerPrograms().length }),
         buttons: `<button type="button" class="btn btn--danger" data-act="import-replace">${esc(t("dialog.import.replace_all"))}</button>${studio.isEmpty ? "" : btn("steel", t("studio.backup.export_first"), "export")}${btn("steel", t("dialog.import.cancel"), "dialog-cancel")}` };
       render();
     }
@@ -1451,9 +1465,17 @@
     return { render, state: S };
   }
 
-  /** A page that cannot open the workspace: written by a newer site, or records that do not validate. Nothing is
-   *  changed on the device. A newer site's list says so; stored records that fail have no approved words yet (listed
-   *  for the owner), so that page offers Reload only. */
+  /** What a page that cannot open the workspace says above Reload (owner, 2026-11-29). Nothing is changed on the
+   *  device. Importing a backup needs an open workspace, so the unreadable list's page offers Reload only. */
+  const REFUSALS = Object.freeze({
+    "newer-schema": "studio.stale.newer",
+    "invalid-stored-data": "studio.stale.invalid",
+    "storage-unavailable": "studio.stale.storage",
+    "storage-error": "studio.stale.storage",
+    "boot-failed": "studio.stale.storage",
+  });
+  /** A page that cannot open the workspace: written by a newer site, records that do not validate, or storage this
+   *  browser will not give the site. */
   function mountRefusal({ document: doc, window: win, code }) {
     const Strings = win.TauriferStudioStrings;
     const prefs = (() => { try { return readPrefs(win.localStorage); } catch { return { lang: null, theme: "system" }; } })();
@@ -1464,9 +1486,10 @@
     doc.documentElement.dataset.studioScreen = `refused:${code}`;
     if (!table) return;
     const host = doc.querySelector("#studio");
+    const sentence = REFUSALS[code] ?? null;
     host.innerHTML = `<div class="ts-shell ts-shell--single ts-shell--bare" data-show="main"><section class="ts-pane ts-main"><div class="ts-main__inner">
       <p class="ts-eyebrow">${esc(table["studio.name"])}</p>
-      ${code === "newer-schema" ? `<p class="lede ts-lede">${esc(table["studio.stale.newer"])}</p>` : ""}
+      ${sentence ? `<p class="lede ts-lede">${esc(table[sentence])}</p>` : ""}
       <div class="ts-actions"><button type="button" class="btn btn--cta btn--noarrow" data-act="reload">${esc(table["studio.stale.reload"])}</button></div></div></section></div>`;
     host.hidden = false;
     // The dock is hidden the way the first run hides it: the app's styles.css shows `nav` whatever its hidden attribute.
@@ -1475,7 +1498,7 @@
     host.querySelector('[data-act="reload"]').addEventListener("click", () => win.location.reload());
   }
 
-  const api = Object.freeze({ PREFS_KEY, mount, mountRefusal, readPrefs, applyTheme, prescription });
+  const api = Object.freeze({ PREFS_KEY, COUNTED_NOUNS, mount, mountRefusal, readPrefs, applyTheme, prescription });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TauriferStudioUi = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

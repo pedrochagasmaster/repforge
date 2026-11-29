@@ -60,7 +60,22 @@ export const NEW = {
   "studio.stale.reload": ["Reload", "Recarregar"],
   // Approved 2026-11-29 with slice 5 (the gaps it found): a newer site's list, a date inside {when}.
   "studio.stale.newer": ["This list was saved by a newer Taurifer Studio. Reload to update it.", "Esta lista foi salva por um Taurifer Studio mais novo. Recarregue para atualizar."],
+  // Approved 2026-11-29 with slice 5: the two other pages that cannot open a list.
+  "studio.stale.storage": ["Taurifer Studio can't use this browser's storage. Check that private browsing is off, then reload.", "O Taurifer Studio não consegue usar o armazenamento deste navegador. Verifique se a navegação privada está desativada e recarregue."],
+  "studio.stale.invalid": ["This list can't be read. Reload, or import a backup.", "Não foi possível ler esta lista. Recarregue ou importe um backup."],
   "studio.when.date": ["on {date}", "em {date}"],
+  // Approved 2026-11-29 with slice 5: singular nouns. Each count in a sentence varies on its own: the site puts the
+  // `.one` words in place of the `.other` words (as they appear in the approved sentence) when that count is 1.
+  "studio.count.day_per_week.one": ["1 day per week", "1 dia por semana"],
+  "studio.count.day_per_week.other": ["{count} days per week", "{count} dias por semana"],
+  "studio.count.week.one": ["1 week", "1 semana"],
+  "studio.count.week.other": ["{count} weeks", "{count} semanas"],
+  "studio.count.client.one": ["1 client", "1 aluno"],
+  "studio.count.client.other": ["{count} clients", "{count} alunos"],
+  "studio.count.program.one": ["1 program", "1 treino"],
+  "studio.count.program.other": ["{count} programs", "{count} treinos"],
+  "studio.count.exercise.one": ["1 exercise", "1 exercício"],
+  "studio.count.exercise.other": ["{count} exercises", "{count} exercícios"],
 
   "studio.safari.line": ["In Safari, this site's data can be deleted if you use Safari for seven days without opening it. Add Taurifer Studio to the Home Screen to keep it.", "No Safari, os dados deste site podem ser apagados se você usar o Safari por sete dias sem abri-lo. Adicione o Taurifer Studio à Tela de Início para manter."],
   "studio.safari.how": ["How to add it", "Como adicionar"],
@@ -86,6 +101,8 @@ export const NEW = {
   "studio.browser.hint": ["If you use Taurifer Studio from the Home Screen, copy the link, open Taurifer Studio there and choose Open a link on Clients.", "Se você usa o Taurifer Studio pela Tela de Início, copie o link, abra o Taurifer Studio por lá e escolha Abrir um link em Alunos."],
   "studio.browser.continue": ["Continue in this browser", "Continuar neste navegador"],
   "studio.open.already.body": ["These {n} sessions are already saved to {name}. Nothing was added twice.", "Estas {n} sessões já estão salvas em {name}. Nada foi adicionado em dobro."],
+  // Approved 2026-11-29 with slice 5: singular and zero forms.
+  "studio.open.already.body.one": ["This session is already saved to {name}. Nothing was added twice.", "Esta sessão já está salva em {name}. Nada foi adicionado em dobro."],
 
   // Slice 5 · add client, choose or build a program
   "studio.add.name": ["Client's name", "Nome do aluno ou da aluna"],
@@ -130,6 +147,8 @@ export const NEW = {
   "studio.client.save": ["Save", "Salvar"],
   "studio.remove.title": ["Remove {name}?", "Remover {name}?"],
   "studio.remove.body": ["This deletes from this device {name}'s copy of {program}, the record of the links you created and the {n} sessions you received.\n\nLinks you already sent keep working until they expire. You can't undo this.", "Isso apaga deste dispositivo a cópia de {program} de {name}, o registro dos links que você criou e as {n} sessões recebidas.\n\nOs links já enviados continuam funcionando até expirar. Você não pode desfazer."],
+  "studio.remove.body.one": ["This deletes from this device {name}'s copy of {program}, the record of the links you created and the 1 session you received.\n\nLinks you already sent keep working until they expire. You can't undo this.", "Isso apaga deste dispositivo a cópia de {program} de {name}, o registro dos links que você criou e a 1 sessão recebida.\n\nOs links já enviados continuam funcionando até expirar. Você não pode desfazer."],
+  "studio.remove.body.none": ["This deletes from this device {name}'s copy of {program} and the record of the links you created.\n\nLinks you already sent keep working until they expire. You can't undo this.", "Isso apaga deste dispositivo a cópia de {program} de {name} e o registro dos links que você criou.\n\nOs links já enviados continuam funcionando até expirar. Você não pode desfazer."],
   "studio.remove.confirm": ["Remove and delete the sessions", "Remover e apagar as sessões"],
   "studio.client.remove": ["Remove client", "Remover aluno"],
 
@@ -164,6 +183,8 @@ export const NEW = {
   "studio.open.opening_note": ["Downloading and decrypting on this device. This needs a connection.", "Baixando e descriptografando neste dispositivo. Isso precisa de internet."],
   "studio.open.matched.title": ["Sessions from {name}", "Sessões de {name}"],
   "studio.open.summary.other": ["{n} sessions of {program}, {from} to {to}.", "{n} sessões de {program}, de {from} a {to}."],
+  // Approved 2026-11-29 with slice 5.
+  "studio.open.summary.one": ["1 session of {program}, {date}.", "1 sessão de {program}, {date}."],
   "studio.open.matched.body": ["Saved to {name} on this device. The link carries no name; it was matched by the program you handed over.", "Salvas em {name} neste dispositivo. O link não leva nome; a ligação foi feita pelo treino que você entregou."],
   "studio.open.save_note": ["The link works until {date}, so you can also open it on another device.", "O link funciona até {date}, então você também pode abrir em outro dispositivo."],
   "studio.open.review": ["Review the sessions", "Ver as sessões"],

@@ -131,7 +131,11 @@ async function redraw(page) {
 }
 /** A training update sent by "a client's app" to the relay; returns the link as it opens on this site. The update
  *  carries the client's copy of their program, or with `programId` any stored program (one no client was given). */
-async function updateLink(page, clientId, { programId = null, weeks = 1 } = {}) {
+async function updateLink(page, clientId, { programId = null, weeks = 1, sessions = null } = {}) {
+  // `sessions`: only the first that many sessions of the log.
+  const all = logRows(setup.program.definition, { weeks, blockId: "block-current" });
+  const kept = sessions === null ? null : new Set([...new Set(all.map((row) => row.session))].slice(0, sessions));
+  const log = kept ? all.filter((row) => kept.has(row.session)) : all;
   return page.evaluate(async ({ log, clientId, programId }) => {
     const { studio, setupOptions } = await window.TauriferStudio;
     const Docs = window.RepForgeTrainerDocuments;
@@ -144,7 +148,7 @@ async function updateLink(page, clientId, { programId = null, weeks = 1 } = {}) 
       programMeta: { blockId: "block-current" }, log: rows }, setupOptions);
     const sent = await Docs.send(encoded, { serviceOrigin: "https://relay.taurifer.com", linkBase: "https://studio.taurifer.com/" });
     return sent.link.replace("https://studio.taurifer.com/", location.origin + "/");
-  }, { log: logRows(setup.program.definition, { weeks, blockId: "block-current" }), clientId, programId });
+  }, { log, clientId, programId });
 }
 /** Change a client's copy by hand, as the trainer would in the editor, and save it. `sets`: Upper A's second exercise
  *  loses a set in every week that has more than one (or, if none has, its rep range grows by one). `swap`: Upper A's
@@ -274,6 +278,8 @@ try {
     await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
     await act(page, "copy");
     check(await page.evaluate(() => navigator.clipboard.readText()) === link, "Copy link copies the link");
+    check(await page.waitForFunction((message) => document.querySelector("#toast")?.textContent === message, EN["draft.recovery.copied"], { timeout: 10000 }).then(() => true, () => false),
+      "and says Copied, as the app does");
     await act(page, "open-client-back", EN["dialog.done"]);
     await waitScreen(page, "client");
     const client = await text(page);
@@ -718,6 +724,76 @@ try {
       "a list saved by a newer site says so and offers Reload", refused);
     check(await newer() === 2, "and the page left that list exactly as it was");
     check(await page.evaluate(() => getComputedStyle(document.querySelector("body > nav")).display === "none"), "a refusal page shows no dock");
+    await context.close();
+  }
+
+  console.log("pages that cannot open a list");
+  {
+    const { context, page } = await openSite();
+    await seed(page, { clients: [{ name: "Marina Souza" }] });
+    // A stored client that no longer validates: the page cannot read the list and leaves it as it is.
+    await page.evaluate(() => new Promise((resolve, reject) => {
+      const request = indexedDB.open("taurifer-studio");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction("clients", "readwrite");
+        const store = transaction.objectStore("clients");
+        const all = store.getAll();
+        all.onsuccess = () => { const client = all.result[0]; store.put({ ...client, name: "" }, client.id); };
+        transaction.oncomplete = () => { db.close(); resolve(); };
+        transaction.onabort = () => reject(transaction.error);
+      };
+    }));
+    await redraw(page);
+    const unreadable = await text(page);
+    check(await screen(page) === "refused:invalid-stored-data" && unreadable.includes(EN["studio.stale.invalid"]) && await page.locator('[data-act="reload"]:visible').count() === 1
+      && await page.evaluate(() => getComputedStyle(document.querySelector("body > nav")).display === "none"), "a list that cannot be read says so, offers Reload, and shows no dock", unreadable);
+    // A browser that gives the site no storage.
+    await context.addInitScript(() => { Object.defineProperty(window, "indexedDB", { value: undefined, configurable: true }); });
+    await redraw(page);
+    const noStorage = await text(page);
+    check(await screen(page) === "refused:storage-unavailable" && noStorage.includes(EN["studio.stale.storage"]) && await page.locator('[data-act="reload"]:visible').count() === 1,
+      "a browser whose storage the site cannot use says how to fix it, with Reload", noStorage);
+    await context.close();
+  }
+
+  console.log("counts of one");
+  {
+    const { context, page } = await openSite();
+    const ids = await seed(page, { programs: ["Full body", "Two lifts"], clients: [
+      { name: "Marina Souza", program: "Full body", handoff: true },
+      { name: "Carlos Menezes", program: "Full body", handoff: true },
+    ] });
+    const link = await updateLink(page, ids.clients["Marina Souza"], { sessions: 1 });
+    await redraw(page);
+    await page.locator('nav [data-tab="programs"]').click();
+    const programs = await text(page);
+    check(programs.includes(fill(EN["studio.program.meta"].replace("{d} days per week", EN["studio.count.day_per_week.one"]), { w: 7 }))
+      && programs.includes(fill(EN["studio.program.meta"], { d: 4, w: 7 })), "a program with one training day reads \"1 day per week\"; four days keep the plural", programs);
+    await page.locator('nav [data-tab="clients"]').click();
+    await act(page, "link");
+    await type(page, "pasted", link);
+    await act(page, "paste-open");
+    await waitScreen(page, "open:matched");
+    const matched = await text(page);
+    const day = await page.evaluate(async (id) => (await window.TauriferStudio).studio.workspace.updates[id]?.firstDate,
+      await page.evaluate(async () => Object.keys((await window.TauriferStudio).studio.workspace.updates)[0]));
+    check(matched.includes(fill(EN["studio.open.summary.one"], { program: "Full body", date: new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(new Date(day)) })),
+      "one session reads \"1 session of Full body\" with its date", matched);
+    await act(page, "back");
+    await act(page, "open-client", "Marina Souza");
+    await act(page, "remove");
+    check((await dialogText(page)).includes(fill(EN["studio.remove.body.one"], { name: "Marina", program: "Full body" }).split("\n")[0]),
+      "removing a client with one session names it in the singular", await dialogText(page));
+    await act(page, "dialog-cancel");
+    await act(page, "back");
+    await act(page, "open-client", "Carlos Menezes");
+    await act(page, "remove");
+    const none = await dialogText(page);
+    check(none.includes(fill(EN["studio.remove.body.none"], { name: "Carlos", program: "Full body" }).split("\n")[0]) && !/session/i.test(none.split("\n").find((line) => line.startsWith("This deletes")) || "x session"),
+      "removing a client with no sessions leaves the sessions clause out", none);
+    await act(page, "dialog-cancel");
     await context.close();
   }
 
