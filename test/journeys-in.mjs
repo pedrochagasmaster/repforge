@@ -160,9 +160,6 @@ async function ui(page) {
   return page.evaluate(() => { try { return JSON.parse(localStorage.getItem("repforge_ui_v1") || "{}"); } catch { return {}; } });
 }
 
-/** The hub's Recommend radio choice (Plan 072 S2); select then Continue enters the route. */
-const recommendHubChoice = '[data-entry-hub="recommend"]';
-
 /** From wherever the Recommend route currently sits (or the open hub) to the activation button. */
 async function walkRecommend(page) {
   await answerRecommend(page, {
@@ -208,18 +205,15 @@ const first = await newDevice(browser);
   await mark(page);
   await page.click("#firstRunCreate");
   await page.waitForSelector("#onboarding.active", { timeout: 15000 });
-  const entered = await handoff(page, "landing -> entry hub", { view: "onboarding", focus: "#guideDialogTitle", guide: "entry" });
-  assert(entered.guideState.entry === "shown", "the entry guide is recorded as shown", JSON.stringify(entered.guideState));
-  // B's hub (Plan 072): the guide explains the Recommend choice.
-  await gotIt(page, "entry", recommendHubChoice);
-
-  await page.click(recommendHubChoice);
-  await page.click("#onbNext");
+  const entered = await handoff(page, "landing -> Generate", { view: "onboarding", focus: "#entryHeading" });
+  assert(entered.guideState.entry !== "shown", "Generate does not show the entry guide", JSON.stringify(entered.guideState));
 
   await walkRecommend(page);
   await activate(page);
   const today = await handoff(page, "activation -> Today", { view: "log", focus: TODAY_HEADING, announced: 1 });
-  assert(today.live.length === 1 && today.live[0].startsWith("announcementHost:"), "activation announces the saved program once", JSON.stringify(today.live));
+  assert(today.live.length === 1, "activation announces the saved program once", JSON.stringify(today.live));
+  assert(await page.evaluate(() => document.querySelector("#toast").classList.contains("toast--quiet")),
+    "Today presents the activated program without a visible toast");
   const visible = await page.evaluate(() => ({
     noProgram: !document.querySelector("#todayNoProgram").classList.contains("hidden"),
     start: !!document.querySelector("#startWorkout") && !document.querySelector("#startWorkout").classList.contains("hidden"),
@@ -282,10 +276,9 @@ phase("Journey 5: first session -> summary -> Progress");
     await input.fill(VALUES[metricId] || "1");
     await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
   }
-  const rirInput = page.locator(`${shelf} input[data-k="${exId}_1_rir"]`);
-  if (await rirInput.getAttribute("aria-hidden") === "true") await tapField(`${shelf} [data-shelf-field="rir"]`);
+  await tapField(`${shelf} [data-shelf-field="rir"]`);
   assert(firstSetShown === 1, "the first tap on the shelf opens the first-set guide, once", String(firstSetShown));
-  await chooseRepsLeft(page, "2");
+  await page.locator(`${shelf} [data-effchip][data-e="hard"]`).click();
   await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
   await page.locator(`#workout .exercise.is-current [data-save="${exId}_1"]`).click();
   await page.waitForFunction((id) => {
@@ -354,7 +347,7 @@ phase("Journey 2: shared link -> gate -> preview -> activation -> Today");
   const gate = await handoff(page, "link -> gate", { view: "log", landing: true, focus: "#firstRun", top: false });
   const kind = await page.evaluate(() => ({ kind: document.querySelector("#firstRun").dataset.entryLanding,
     start: !document.querySelector("#firstRunSharedProgram").classList.contains("hidden") }));
-  assert(kind.kind === "shared" && kind.start, "the shared gate offers Start this program", JSON.stringify(kind));
+  assert(kind.kind === "shared" && kind.start, "the shared gate offers See the program", JSON.stringify(kind));
   void gate;
 
   await mark(page);
@@ -365,6 +358,9 @@ phase("Journey 2: shared link -> gate -> preview -> activation -> Today");
   await activate(page);
   const today = await handoff(page, "preview -> Today", { view: "log", focus: TODAY_HEADING, announced: 1 });
   assert(today.live.length === 1, "activation announces the saved program once", JSON.stringify(today.live));
+  // Said, not shown: Today is already on screen (owner, 2026-11-28).
+  assert(await page.evaluate(() => document.querySelector("#toast").classList.contains("toast--quiet")),
+    "the activation announcement is not drawn as a toast");
   const cleared = await page.evaluate((name) => ({ hash: location.hash, cookie: document.cookie.includes(name) }), HANDOFF_COOKIE);
   assert(cleared.hash === "" && !cleared.cookie, "the link's fragment and handoff cookie are gone", JSON.stringify(cleared));
   await reload(page);
@@ -382,8 +378,7 @@ phase("Journey 3: no-program surfaces -> entry hub, cancel and return");
   await mark(page);
   await page.click("#firstRunCreate");
   await page.waitForSelector("#onboarding.active", { timeout: 15000 });
-  await handoff(page, "landing -> entry hub", { view: "onboarding", focus: "#guideDialogTitle", guide: "entry" });
-  await gotIt(page, "entry", recommendHubChoice);
+  await handoff(page, "landing -> Generate", { view: "onboarding", focus: "#entryHeading" });
   await cancelEntry(page);
   await handoff(page, "cancel from the landing's entry", { view: "log", focus: TODAY_HEADING });
   const empty = await page.evaluate(() => ({
@@ -434,9 +429,7 @@ phase("Journey 4: landing (unchanged) -> chooser resume -> activation");
 {
   const { page, context } = await newDevice(browser);
   await page.click("#firstRunCreate");
-  await page.waitForSelector(recommendHubChoice, { timeout: 15000 });
-  await page.waitForSelector('dialog#guideDialog[open][data-guide="entry"]', { timeout: 15000 });
-  await gotIt(page, "entry", recommendHubChoice);
+  await page.waitForSelector("#entryHeading", { timeout: 15000 });
   await answerRecommend(page, { skipBasics: true, until: "background" });
   await page.waitForFunction((key) => {
     try {
@@ -468,6 +461,9 @@ phase("Journey 4: landing (unchanged) -> chooser resume -> activation");
   await activate(page);
   const today = await handoff(page, "resumed setup -> Today", { view: "log", focus: TODAY_HEADING, announced: 1 });
   assert(today.live.length === 1, "activation announces the saved program once", JSON.stringify(today.live));
+  // Said, not shown: Today is already on screen (owner, 2026-11-28).
+  assert(await page.evaluate(() => document.querySelector("#toast").classList.contains("toast--quiet")),
+    "the activation announcement is not drawn as a toast");
   const draft = await page.evaluate((key) => localStorage.getItem(key), SETUP_DRAFT);
   assert(draft === null, "the resumed setup draft is gone after activation");
   await reload(page);
@@ -481,11 +477,9 @@ phase("Journey 6: Build route -> Open editor (R7 J-05)");
 {
   const { page, context } = await newDevice(browser);
   await page.click("#firstRunCreate");
+  await page.click("#entryOtherWays");
   await page.waitForSelector('[data-entry-hub="build"]', { timeout: 15000 });
-  await page.waitForSelector('dialog#guideDialog[open][data-guide="entry"]', { timeout: 15000 });
-  await gotIt(page, "entry", recommendHubChoice);
   await page.click('[data-entry-hub="build"]');
-  await page.click("#onbNext");
   await page.locator("#entryProgramName").fill("Meu plano");
   await page.click('[data-entry-pick="daysPerWeek"][data-entry-val="3"]');
   await page.waitForFunction(() => !document.querySelector("#onbNext")?.disabled, undefined, { timeout: 5000 });

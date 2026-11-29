@@ -215,10 +215,10 @@ export function traceWorkerLifecycle(page) {
   });
 }
 
-/** Onboarding B's Recommend route (Plan 072), from the open entry hub to the
- *  generated review. Every answer is optional except where the flow requires
- *  one; `skipBasics` skips every Basics screen that offers Skip. Callers that
- *  need a specific screen state stop with `until`. */
+/** Generate (Recommend), from its first question or the open entry hub to the
+ *  generated review. A single-choice pick moves on by itself; `skipBasics`
+ *  taps Build my program on the first Basics screen, as does an unset `sex`.
+ *  Callers that need a specific screen state stop with `until`. */
 export async function answerRecommend(page, {
   sex = "female", birth = null, heightCm = null, weightSteps = 0, lifting = "6_to_24m", cardio = null,
   environment = "commercial_gym", equipment = [], goal = "muscle_growth", days = 4, minutes = 60,
@@ -243,24 +243,19 @@ export async function answerRecommend(page, {
     await page.click("#onbNext");
     await page.waitForFunction((prev) => window.__repforgeEntryState?.()?.step !== prev, before, { timeout: 15000 });
   };
-  const skip = async () => {
-    await settle();
-    const before = await step();
-    await page.click("#onbSkip");
-    await page.waitForFunction((prev) => window.__repforgeEntryState?.()?.step !== prev, before, { timeout: 15000 });
-  };
   const recommendChoice = livePage().locator('[data-entry-hub="recommend"]');
-  if (await recommendChoice.count()) {
-    await recommendChoice.click();
-    await next();
-  }
+  if (await recommendChoice.count()) await recommendChoice.click();
   for (let guard = 0; guard < 24; guard++) {
     const current = await step();
     if (current === until || current === "result") return current;
-    if (current === "intro") await next();
-    else if (current === "sex") { if (skipBasics || !sex) await skip(); else { await pick("basicsSex", sex); await next(); } }
+    if (!until && ((current === "weight" && (skipBasics || !weightSteps)) || (current === "sex" && !sex))) {
+      await page.click("#onbBuild");
+      await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "result", null, { timeout: 30000 });
+      return "result";
+    }
+    if (current === "sex") { if (skipBasics || !sex) await pick("basicsSex", "undisclosed"); else { await pick("basicsSex", sex); } }
     else if (current === "birth_date") {
-      if (skipBasics || !birth) await skip();
+      if (skipBasics || !birth) await next();
       else {
         for (const [id, index] of [["#entryWheelYear", birth.yearIndex], ["#entryWheelMonth", birth.monthIndex], ["#entryWheelDay", birth.dayIndex]]) {
           if (index == null) continue;
@@ -271,22 +266,22 @@ export async function answerRecommend(page, {
         await next();
       }
     } else if (current === "height") {
-      if (skipBasics || heightCm == null) await skip();
+      if (skipBasics || heightCm == null) await next();
       else { await page.focus("#entryWheelCm"); await page.keyboard.press("Home"); for (let i = 120; i < heightCm; i++) await page.keyboard.press("ArrowDown"); await next(); }
     } else if (current === "weight") {
-      if (skipBasics || !weightSteps) await skip();
+      if (skipBasics || !weightSteps) await next();
       else { await page.focus("#entryWeightRuler"); for (let i = 0; i < Math.abs(weightSteps); i++) await page.keyboard.press(weightSteps > 0 ? "ArrowRight" : "ArrowLeft"); await next(); }
-    } else if (current === "background") { await pick("structuredExperience", lifting); await next(); }
-    else if (current === "cardio_experience") { if (skipBasics || !cardio) await skip(); else { await pick("basicsCardio", cardio); await next(); } }
-    else if (current === "environment") { await pick("environment", environment); await next(); }
+    } else if (current === "background") { await pick("structuredExperience", lifting); }
+    else if (current === "cardio_experience") { if (skipBasics || !cardio) await pick("basicsCardio", "none"); else { await pick("basicsCardio", cardio); } }
+    else if (current === "environment") { await pick("environment", environment); }
     else if (current === "equipment") { for (const group of equipment) await pick("equipmentGroup", group); await next(); }
-    else if (current === "desired_result") { await pick("desiredResult", goal); await next(); }
-    else if (current === "days_per_week") { await pick("daysPerWeek", days); await next(); }
+    else if (current === "desired_result") { await pick("desiredResult", goal); }
+    else if (current === "days_per_week") { await pick("daysPerWeek", days); }
     // The split step (only when the day count offers a choice): the recommended one stays unless one is named.
-    else if (current === "split") { if (split) await pick("splitPreference", split); await next(); }
+    else if (current === "split") { if (split) await pick("splitPreference", split); else await next(); }
     // Exercise preferences are optional: nothing left out or kept in unless a suite chooses some there.
     else if (current === "exercise_preferences") await next();
-    else if (current === "session_length") { if (minutes !== 60) await pick("sessionMinutes", minutes); await next(); }
+    else if (current === "session_length") { await pick("sessionMinutes", minutes); }
     else if (current === "muscle_priorities") {
       for (const [muscle, status] of Object.entries(priorities)) await pick("musclePriorityB", `${muscle}|${status}`);
       await next();
@@ -296,7 +291,7 @@ export async function answerRecommend(page, {
       else if (deloadPosition) await pick("deloadPosition", deloadPosition);
       await next();
     } else if (current === "abilities") {
-      if (abilities === "skip") await skip();
+      if (abilities === "skip") await next();
       else {
         for (const [key, choice] of Object.entries(abilities || {})) await pick("competencyAnswer", `${key}|${choice}`);
         await next();
@@ -350,6 +345,13 @@ export async function openShelfField(page, locatorOrSelector) {
   if (!(await wheelOpen())) return;
   await page.click("#wheelKeyboard");
   await page.waitForSelector("#wheelSheet", { state: "hidden" });
+}
+
+/** Enter a chooser route through the same controls as a fresh or returning lifter. */
+export async function selectEntryRoute(page, route) {
+  const otherWays = page.locator("#entryOtherWays");
+  if (await otherWays.isVisible()) await otherWays.click();
+  await page.locator(`[data-entry-hub="${route}"]`).click();
 }
 
 /** Choose the current set's numeric effort through the same chips a lifter uses. */

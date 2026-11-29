@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { selectEntryRoute } from "./browser.mjs";
 /** Real two-page active-program replacement conflict proof. */
 import assert from "node:assert/strict";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
@@ -28,8 +29,7 @@ try {
   await pageA.reload({ waitUntil: "domcontentloaded" });
   await waitForAppBoot(pageA, { base: BASE });
   await pageA.evaluate(() => window.startOnboarding("settings"));
-  await pageA.click('[data-entry-hub="build"]');
-  await pageA.click("#onbNext");
+  await selectEntryRoute(pageA, "build");
   await pageA.fill("#entryProgramName", "Replacement draft");
   await pageA.click('[data-entry-pick="daysPerWeek"][data-entry-val="2"]');
   await pageA.click("#onbNext");
