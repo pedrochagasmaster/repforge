@@ -484,7 +484,9 @@ function account(world, operation, settlement, { sequential, before, pre }) {
     if (status === "committed") {
       // A clear whose draft is already absent is satisfied by design
       // (`pendingDraftPostEffectAccepted`); it clears nothing and consumes no base.
-      const noop = world.ack === null;
+      // No draft may already be the durable value: acknowledged, or pending
+      // from an unsettled clear.
+      const noop = operation.base !== world.ack && (world.ack === null || believed.has(null));
       if (!noop && !believed.has(operation.base))
         fail(world, "DS6 compare-and-swap", `${operation.kind} cleared a draft that was not the acknowledged one`,
           { base: baseKey(operation.base), ack: baseKey(pre.ack) });
@@ -570,7 +572,8 @@ async function runDraftCommands(world, commands, schedule = []) {
     let ack = pre.ack;
     for (const { operation } of order) {
       const clear = operation.kind === "finish" || operation.kind === "programChange";
-      if (operation.base !== ack && !pre.candidates.has(operation.base) && !(clear && ack === null)) return false;
+      const absent = ack === null || pre.candidates.has(null);
+      if (operation.base !== ack && !pre.candidates.has(operation.base) && !(clear && absent)) return false;
       ack = operation.next;
     }
     return true;
