@@ -289,6 +289,16 @@ async function main() {
 
     await page.click("#exPickCustom");
     await page.waitForSelector("#exCustomSheet.is-open", { timeout: 5000 });
+    const openHandoffLock = await page.evaluate(() => ({
+      pickerHidden: document.querySelector("#exPickSheet")?.hidden === true,
+      customOpen: document.querySelector("#exCustomSheet")?.classList.contains("is-open") === true,
+      bodyLocked: document.body.classList.contains("is-sheet-open"),
+    }));
+    assert(
+      openHandoffLock.pickerHidden && openHandoffLock.customOpen && openHandoffLock.bodyLocked,
+      "picker-to-custom handoff keeps body.is-sheet-open after the picker hides (#879)",
+      JSON.stringify(openHandoffLock)
+    );
     assert(
       (await page.inputValue("#exCustomName")) === "Belt squat",
       "the typed search becomes the custom exercise's name"
@@ -302,6 +312,28 @@ async function main() {
     }));
     assert(resumedPicker.query === "Belt squat" && resumedPicker.machine,
       "cancelling a custom detour restores the picker search and filters", JSON.stringify(resumedPicker));
+
+    // Handoff while the outgoing picker is already closing (#879).
+    const wasClosing = await page.evaluate(() => {
+      document.querySelector("#exPickCancel")?.click();
+      const closing = window.__repforgeModalState?.() === "closing";
+      document.querySelector("#exPickCustom")?.click();
+      return closing;
+    });
+    await page.waitForSelector("#exCustomSheet.is-open", { timeout: 5000 });
+    const closingHandoffLock = await page.evaluate(() => ({
+      pickerHidden: document.querySelector("#exPickSheet")?.hidden === true,
+      customOpen: document.querySelector("#exCustomSheet")?.classList.contains("is-open") === true,
+      bodyLocked: document.body.classList.contains("is-sheet-open"),
+    }));
+    assert(
+      wasClosing && closingHandoffLock.pickerHidden && closingHandoffLock.customOpen && closingHandoffLock.bodyLocked,
+      "picker-to-custom handoff keeps body.is-sheet-open when the picker was already closing (#879)",
+      JSON.stringify({ wasClosing, ...closingHandoffLock })
+    );
+    await page.click("#exCustomCancel");
+    await page.waitForSelector("#exPickSheet.is-open", { timeout: 5000 });
+
     await page.click("#exPickCustom");
     await page.waitForSelector("#exCustomSheet.is-open", { timeout: 5000 });
     // R7 J-21: an empty name is reported on the field, not by a toast alone.
@@ -330,6 +362,11 @@ async function main() {
     await watchAnnouncements(page);
     await page.click("#exCustomSave");
     await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
+    await page.waitForFunction(() => window.__repforgeModalState?.() === "closed", undefined, { timeout: 5000 });
+    assert(
+      await page.evaluate(() => !document.body.classList.contains("is-sheet-open")),
+      "closing the last sheet clears body.is-sheet-open (#879)"
+    );
     await settle(page);
     const customRowId = await page.evaluate((before) =>
       [...document.querySelectorAll('#programEditor [data-role="exercise-row"]')].map((r) => r.dataset.id).find((id) => !before.includes(id)),

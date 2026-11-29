@@ -54,7 +54,7 @@ Use the module that owns the behavior. These are the principal production owners
 | `motion-layer.js` | Motion vocabulary, reduced-motion decision, gesture controller, and fallback. `app.js` mounts and disposes the controller through this layer. |
 | `telemetry.js`, `posthog-init.js` | Closed event/privacy boundary, consent and identity; `posthog-init.js` adapts the optional SDK using generated deployment configuration. |
 | `schedule.js`, `notify.js` | Training schedule helpers; notification adapter and delivery helpers. |
-| `rest-timer.js` | Pure rest-clock state machine (countdown, overtime up to one hour, pause, nudge, snapshot/restore); `app.js` owns `localStorage` persistence (`repforge_rest_v1`). |
+| `rest-timer.js` | Rest-clock state machine and record store. `app.js` supplies the storage objects and clock. |
 | `share-cards.js` | On-device Canvas renderer and PNG export (`TauriferShareCards`) for share-card templates; `app.js` supplies the plain card model. |
 | `sw.js` | Release asset inventory, cache lifecycle, offline shell, and code-response policy. |
 | `styles.css`, `motion-polish.css` | Presentation tokens and component styles; appearance rules and exceptions are governed by `docs/contracts/storage-and-state.md` and the design audit. |

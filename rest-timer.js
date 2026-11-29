@@ -200,6 +200,123 @@
     return clock ? result(clock, NO_EFFECTS) : unchanged(state);
   }
 
+  function createRestRecordStore(storage) {
+    const { key = "repforge_rest_v1", endedKey = "repforge_rest_ended_v1", now } = storage;
+    let unsaved = false;
+    let lastRaw = null;
+    let removalPending = false;
+
+    function read() {
+      try {
+        const raw = storage.local.getItem(key);
+        return { ok: true, raw, record: raw === null ? null : JSON.parse(raw) };
+      } catch {
+        return { ok: false, raw: null, record: null };
+      }
+    }
+
+    function endedNote() {
+      try { return JSON.parse(storage.session.getItem(endedKey) || "null"); } catch { return null; }
+    }
+
+    function forgetEnded() {
+      removalPending = false;
+      try { storage.session.removeItem(endedKey); } catch {}
+    }
+
+    function endedHere(stored) {
+      const note = endedNote();
+      if (!note || !stored.ok || stored.raw === null) return false;
+      return typeof note.raw === "string" && note.raw === stored.raw;
+    }
+
+    function remove(draftId) {
+      const expectedRaw = endedNote()?.raw ?? lastRaw;
+      try {
+        storage.local.removeItem(key);
+        forgetEnded();
+      } catch {
+        // On refused removal, only replace the exact record this tab ended.
+        const stored = read();
+        if (stored.ok && (stored.raw === null || stored.raw !== expectedRaw)) {
+          forgetEnded();
+          return;
+        }
+        removalPending = true;
+        let raw = expectedRaw;
+        if (stored.ok) {
+          const marker = JSON.stringify({ draftId: stored.record?.draftId ?? draftId ?? null, ended: true });
+          try { storage.local.setItem(key, marker); raw = marker; } catch {}
+        }
+        try {
+          storage.session.setItem(endedKey, JSON.stringify({ draftId: stored.record?.draftId ?? draftId ?? null, raw }));
+        } catch {}
+      }
+    }
+
+    // Report success or failure when publishing a snapshot. An idle clock clears the record.
+    function save(state, draftId) {
+      const rest = snapshot(state, now());
+      if (!rest) {
+        unsaved = false;
+        remove(draftId);
+        return;
+      }
+      if (!draftId) return;
+      const raw = JSON.stringify({ draftId, rest });
+      try {
+        storage.local.setItem(key, raw);
+        lastRaw = raw;
+        unsaved = false;
+        forgetEnded();
+        return true;
+      } catch {
+        unsaved = true;
+        return false;
+      }
+    }
+
+    function retry(state, draftId) {
+      if (removalPending || endedNote()) {
+        const stored = read();
+        if (stored.ok) {
+          if (stored.raw === null) forgetEnded();
+          else if (endedHere(stored)) remove(draftId);
+          else forgetEnded();
+        }
+      }
+      if (unsaved && state.kind !== "idle") save(state, draftId);
+    }
+
+    // Removal falls back to the current clock's draft when the stored record has no readable draft id.
+    function restoreRecord(state, draftId, currentDraftId = null) {
+      // Drop the tab-scoped copy written before the record moved to device storage.
+      try { storage.session.removeItem(key); } catch {}
+      const stored = read();
+      const record = stored.ok ? stored.record : null;
+      const time = now();
+      if (stored.ok) lastRaw = stored.raw;
+      if (record?.ended === true || endedHere(stored)
+        || !draftId || record?.draftId !== draftId || !snapshotValid(record.rest, time)) {
+        remove(currentDraftId);
+        return { kind: "ignored" };
+      }
+      if (capReached(record.rest, time)) {
+        remove(currentDraftId);
+        return { kind: "capped" };
+      }
+      const restored = restore(state, record.rest, time);
+      if (restored.state.kind === "idle") {
+        remove(currentDraftId);
+        return { kind: "ignored" };
+      }
+      const settled = settle(restored.state, time);
+      return { kind: "restored", transition: { state: settled.state, effects: [...restored.effects, ...settled.effects] } };
+    }
+
+    return { save, remove, retry, restore: restoreRecord };
+  }
+
   return Object.freeze({
     MAX_SEC,
     OVERTIME_MAX_SEC,
@@ -219,5 +336,6 @@
     capReached,
     fromSnapshot,
     restore,
+    createRestRecordStore,
   });
 });

@@ -62,6 +62,29 @@ test("kg-per-lb-owner: only starting-loads.js contains the exact conversion lite
   assert.deepEqual(duplicate.map(({ file, line }) => [file, line]), [["app.js", 2]]);
 });
 
+test("local-host-owner: only shared-setup.js defines loopback host checks in root and studio scripts", () => {
+  const files = {
+    "shared-setup.js": 'const isLocalHost = (h) => h === "127.0.0.1" || h === "[::1]" || h === "::1";',
+    "app.js": 'const relayLocalHost = () => !!SharedSetup?.isLocalHost?.(location.hostname);\n// "127.0.0.1" /[::1]/',
+    "install-transfer.js": 'const url = "http://localhost/";\nconst localHost = (h) => sharedSetup().isLocalHost(h);',
+    "studio/studio-boot.js": 'const localHost = () => root.RepForgeSharedSetup.isLocalHost(root.location.hostname);',
+    "test/shared-setup-unit.mjs": 'const h = "127.0.0.1";',
+  };
+  assert.deepEqual(run("local-host-owner", files), []);
+  const violations = run("local-host-owner", {
+    ...files,
+    "app.js": '\nconst re = /^(localhost|127(?:\\.\\d{1,3}){3}|\\[::1\\])$/i;',
+    "install-transfer.js": 'const local = host === "127.0.0.1" || host === "::1";',
+    "studio/studio-boot.js": 'const ok = ["localhost", "127.0.0.1"].includes(host);',
+  });
+  assert.deepEqual(violations.map(({ file, line }) => [file, line]), [
+    ["app.js", 2],
+    ["install-transfer.js", 1],
+    ["install-transfer.js", 1],
+    ["studio/studio-boot.js", 1],
+  ]);
+});
+
 test("load-order: a load-time read of a global defined by a later script fires; call-time reads do not", () => {
   const page = (aSource) => ({ ...SHELL, "a.js": aSource, "b.js": "(function (root) { root.RepForgeB = {}; })(this);" });
   const eager = run("load-order", page("(function (root) {\n  const B = root.RepForgeB;\n  root.RepForgeA = { B };\n})(this);"));

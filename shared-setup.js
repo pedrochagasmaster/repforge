@@ -1099,6 +1099,24 @@
     return new URL("index.html", cookieBase(locationLike)).pathname;
   }
 
+  const IPV4_OCTET_RE = /^(?:0|[1-9]\d?|1\d\d|2[0-4]\d|25[0-5])$/;
+  const DNS_LABEL_RE = /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/;
+
+  function isLocalHost(host) {
+    if (typeof host !== "string" || !host) return false;
+    const lower = host.toLowerCase();
+    if (lower === "[::1]" || lower === "::1") return true;
+    if (lower.startsWith("127.")) {
+      const octets = lower.split(".");
+      return octets.length === 4 && octets.every((octet) => IPV4_OCTET_RE.test(octet));
+    }
+    const name = lower.endsWith(".") ? lower.slice(0, -1) : lower;
+    if (name === "localhost") return true;
+    if (!name.endsWith(".localhost")) return false;
+    const prefix = name.slice(0, -".localhost".length);
+    return prefix.length > 0 && prefix.split(".").every((label) => DNS_LABEL_RE.test(label));
+  }
+
   function hostnameOf(locationLike) {
     const href = typeof locationLike === "string" ? locationLike : rawHref(locationLike);
     try { return new URL(href || "https://taurifer.invalid/").hostname.toLowerCase(); }
@@ -1106,9 +1124,7 @@
   }
 
   function cookieSecureSuffix(locationLike) {
-    const host = hostnameOf(locationLike);
-    const local = host === "localhost" || host === "127.0.0.1" || host === "[::1]" || host.endsWith(".localhost");
-    return local ? "" : "; Secure";
+    return isLocalHost(hostnameOf(locationLike)) ? "" : "; Secure";
   }
 
   function isSafeHandoffEnvelope(value) {
@@ -1169,6 +1185,7 @@
   }
 
   const api = Object.freeze({
+    isLocalHost,
     isRelayHandoffValue,
     KIND,
     VERSION,

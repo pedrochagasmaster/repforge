@@ -1,6 +1,14 @@
 (function (root) {
   "use strict";
 
+  // Legacy comparison and fingerprint format. Values such as undefined and
+  // sparse arrays can produce text that is not valid JSON.
+  function laxCanonicalJson(value) {
+    if (value === null || typeof value !== "object") return JSON.stringify(value);
+    if (Array.isArray(value)) return `[${value.map(laxCanonicalJson).join(",")}]`;
+    return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${laxCanonicalJson(value[key])}`).join(",")}}`;
+  }
+
   function canonicalJSON(value) {
     const active = new Set();
     function encode(item) {
@@ -206,7 +214,7 @@
     };
   }
 
-  const api = Object.freeze({ canonicalJSON, catalogIdentity, generationIdentity, prepareCatalog, digestCanonical, createIdAllocator });
+  const api = Object.freeze({ canonicalJSON, laxCanonicalJson, catalogIdentity, generationIdentity, prepareCatalog, digestCanonical, createIdAllocator });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RepForgeGenerationIdentity = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

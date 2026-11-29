@@ -268,6 +268,7 @@ export async function openAppPage(browser, {
   standalone = false,
   width = 390,
   height = 844,
+  origin = null,
   hash = "",
   search = "",
   noCompression = false,
@@ -285,6 +286,22 @@ export async function openAppPage(browser, {
     serviceWorkers: "block",
     ...(clipboard ? { permissions: ["clipboard-read", "clipboard-write"] } : {}),
   });
+  if (origin) {
+    await context.route(`${origin}/**`, async (route) => {
+      const reqUrl = new URL(route.request().url());
+      const rel = reqUrl.pathname.replace(/^\//, "");
+      const localUrl = new URL(rel + reqUrl.search, BASE);
+      const res = await fetch(localUrl);
+      const headers = Object.fromEntries(res.headers.entries());
+      delete headers["content-encoding"];
+      delete headers["content-length"];
+      await route.fulfill({ status: res.status, headers, body: Buffer.from(await res.arrayBuffer()) });
+    });
+    await context.route("https://relay.taurifer.com/**", (route) => route.fulfill({
+      status: 503, headers: { "access-control-allow-origin": "*" }, body: "",
+    }));
+    await context.route("https://e.taurifer.com/**", (route) => route.abort());
+  }
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e.message)));
@@ -311,7 +328,7 @@ export async function openAppPage(browser, {
     });
   }
   await page.addInitScript(INSTALL_EVENT);
-  const url = `${APP_INDEX}${search}${hash}`;
+  const url = `${origin ? `${origin}/index.html` : APP_INDEX}${search}${hash}`;
   await page.goto(url, { waitUntil: "domcontentloaded" });
   if (waitForBoot) {
     await waitForAppBoot(page, { timeout: 15000, base: BASE });
@@ -465,10 +482,13 @@ export async function encodeSharedPayload(page, payload) {
 
 async function waitForShareSetupLink(page) {
   await page.waitForFunction(() => {
+    const sheet = document.querySelector("#shareSetupSheet");
+    if (sheet?.dataset?.relay === "creating") return false;
     const copy = document.querySelector("#shareSetupCopy");
     const status = document.querySelector("#shareSetupStatus");
     return (copy && !copy.disabled) ||
-      (status && !status.classList.contains("hidden") && !/preparing|preparando/i.test(status.textContent || ""));
+      (status && !status.classList.contains("hidden") && !status.classList.contains("share-setup__status--busy") &&
+        !/preparing|preparando/i.test(status.textContent || ""));
   }, null, { timeout: 15000 });
 }
 
@@ -755,6 +775,53 @@ export async function runSharedSetupFlow(browser) {
     await page.waitForFunction(() => window.__copiedSetupLink != null, null, { timeout: 5000 });
     assert(await page.evaluate(() => window.__copiedSetupLink) === link, "Copy copies only the URL");
     await context.close();
+  });
+
+  await runCase("Setup share links keep local and taurifer.com origins and otherwise fall back to taurifer.com", async () => {
+    for (const [origin, expectedOrigin, viaRelayFallback] of [
+      ["https://preview.taurifer.pages.dev", "https://taurifer.com", false],
+      ["https://staging.taurifer.com", "https://staging.taurifer.com", false],
+      ["https://taurifer.com", "https://taurifer.com", true],
+      ["http://app.localhost:8000", "http://app.localhost:8000", false],
+    ]) {
+      const { context, page, errors } = await openAppPage(browser, { origin });
+      await activateGeneratedProgram(page, { name: "Origin check" });
+      await page.click('nav button[data-view="program"]');
+      await page.waitForSelector("#program.view.active");
+      await page.click(SHARED_DOM.shareRow);
+      await page.waitForSelector("#shareSetupSheet:not(.hidden)", { timeout: 10000 });
+      if (viaRelayFallback) {
+        await page.waitForFunction(() => {
+          const sheet = document.querySelector("#shareSetupSheet");
+          const create = document.querySelector("#shareSetupCreate");
+          return sheet?.dataset?.relay === "start" && !!create && !create.classList.contains("hidden") && !create.disabled;
+        }, null, { timeout: 10000 });
+        await page.click("#shareSetupCreate");
+        await page.waitForFunction(() => {
+          const sheet = document.querySelector("#shareSetupSheet");
+          const warn = document.querySelector("#shareSetupWarn");
+          const copy = document.querySelector("#shareSetupCopy");
+          const link = document.querySelector("#shareSetupLink");
+          const value = ((link && ("value" in link ? link.value : link.textContent)) || "").trim();
+          return sheet?.dataset?.relay === "" && !!warn && !warn.classList.contains("hidden") &&
+            !!copy && !copy.disabled && value.includes("#setup=");
+        }, null, { timeout: 15000 });
+      } else {
+        await page.waitForFunction(() => {
+          const copy = document.querySelector("#shareSetupCopy");
+          const link = document.querySelector("#shareSetupLink");
+          const value = ((link && ("value" in link ? link.value : link.textContent)) || "").trim();
+          return !!copy && !copy.disabled && value.includes("#setup=");
+        }, null, { timeout: 15000 });
+      }
+      const link = await readShareSetupLink(page);
+      const url = link ? new URL(link) : null;
+      assert(url?.origin === expectedOrigin && url.pathname === "/index.html" && url.search === "" && url.hash.startsWith("#setup=v4."),
+        `setup link on ${origin} uses ${expectedOrigin}/index.html#setup=v4.…`, { origin, link });
+      assert(!link.includes("github.io"), `setup link on ${origin} never uses github.io`, link);
+      assert(errors.length === 0, `no page errors when building setup link on ${origin}`, errors);
+      await context.close();
+    }
   });
 
   await runCase("A Portuguese sender's non-default settings and language travel in the link", async () => {

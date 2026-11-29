@@ -771,7 +771,7 @@ test("share-link visual fixtures pin random preview origins without changing the
   const hash = "#setup=v3.fixture-payload";
   assert.equal(stabilizeShareUrlForCapture(`http://127.0.0.1:43129/index.html${hash}`),
     `http://localhost:8765/index.html${hash}`);
-  const production = "https://pedrochagasmaster.github.io/repforge/index.html#setup=v3.fixture-payload";
+  const production = "https://taurifer.com/index.html#setup=v3.fixture-payload";
   assert.equal(stabilizeShareUrlForCapture(production), production);
 });
 

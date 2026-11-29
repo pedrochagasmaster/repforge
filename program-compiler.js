@@ -30,7 +30,7 @@
   })])));
   const TIME_CEILINGS = Object.freeze([20, 40, 60, 90, 120, 150]);
   const PERIODIZATIONS = Object.freeze(["static", "linear", "reverse_linear", "undulating"]);
-  const GOALS = Object.freeze(["hypertrophy", "strength", "hybrid"]);
+  const { GOALS } = POLICY;
   const EXPERIENCES = Object.freeze(["beginner", "intermediate", "advanced"]);
   const COMPETENCY_KEYS = Object.freeze([
     "pullups10", "pullups5", "pushups15", "inclineBarbell10", "overheadPress10", "bodyweightDips10", "benchPress10",
@@ -42,14 +42,12 @@
   const METRIC_DOMAIN = root?.RepForgeExerciseMetrics ||
     (typeof require === "function" ? require("./exercise-metrics.js") : null);
   if (!METRIC_DOMAIN) throw new Error("RepForgeExerciseMetrics unavailable");
+  const { MUSCLE_ATTRIBUTION_MAX_LENGTH, isMuscleToken } = METRIC_DOMAIN;
   const METRIC_SEMANTICS = Object.freeze(Object.fromEntries(
     METRIC_DOMAIN.DEFINITIONS.map(({ sourceName, semantic, unit }) => [sourceName, Object.freeze({ semantic, unit })]),
   ));
   const METRIC_NAME_BY_SEMANTIC = Object.freeze(Object.fromEntries(
     Object.entries(METRIC_SEMANTICS).map(([name, definition]) => [definition.semantic, name]),
-  ));
-  const METRIC_SOURCE_IDS = Object.freeze(Object.fromEntries(
-    METRIC_DOMAIN.DEFINITIONS.map(({ id, semantic }) => [semantic, id]),
   ));
   const PRECONDITION_COMPETENCIES = Object.freeze({
     "Barbell bench press preconditions": "benchPress10",
@@ -793,10 +791,6 @@
     "id", "name", "namePt", "equipment", "primary", "secondary", "notes", "metricIds", "metricDefinitions",
   ]);
   const FORBIDDEN_PERFORMED_KEYS = new Set(["actual", "actuals", "performed", "performedAt", "performedValues", "metricValues", "completed", "completedAt"]);
-  const LEGACY_MUSCLE_TOKENS = new Set(["Chest", "Lats", "Mid/upper back", "Traps", "Neck", "Front delts", "Side delts", "Rear delts", "Serratus",
-    "Biceps", "Triceps", "Forearms", "Quads", "Hamstrings", "Glutes", "Adductors", "Abductors", "Calves", "Tibs", "Hip flexors",
-    "Spinal erectors", "Abs", "Obliques"]);
-
   function checkKeys(value, allowed, path, issues) {
     if (!isPlainObject(value)) { issues.push(`${path}: expected an object`); return false; }
     for (const key of Object.keys(value)) if (!allowed.has(key)) issues.push(`${path}.${key}: unsupported field`);
@@ -827,8 +821,8 @@
       }
       for (const field of ["primary", "secondary"]) if (owns(custom, field)) {
         const value = custom[field];
-        if (typeof value !== "string" || value.length > 500 || (value.trim() !== ""
-          && value.split(",").some((token) => !LEGACY_MUSCLE_TOKENS.has(token.trim())))) {
+        if (typeof value !== "string" || value.length > MUSCLE_ATTRIBUTION_MAX_LENGTH || (value.trim() !== ""
+          && value.split(",").some((token) => !isMuscleToken(token.trim())))) {
           issues.push(`${path}.${field}: invalid muscle attribution`);
         }
       }
@@ -1016,7 +1010,7 @@
         if (slot.manualAttribution !== undefined) {
           if (slot.role !== "manual" || !checkKeys(slot.manualAttribution, new Set(["primary", "secondary"]), `${slotPath}.manualAttribution`, issues)) issues.push(`${slotPath}.manualAttribution: manual slots only`);
           else for (const [field, text] of Object.entries(slot.manualAttribution)) {
-            if (typeof text !== "string" || text.length > 500 || text.split(",").some((token) => !LEGACY_MUSCLE_TOKENS.has(token.trim()))) issues.push(`${slotPath}.manualAttribution.${field}: invalid muscle label`);
+            if (typeof text !== "string" || text.length > MUSCLE_ATTRIBUTION_MAX_LENGTH || text.split(",").some((token) => !isMuscleToken(token.trim()))) issues.push(`${slotPath}.manualAttribution.${field}: invalid muscle label`);
           }
         }
         if (slot.lateralityIds !== undefined && (!Array.isArray(slot.lateralityIds) || slot.lateralityIds.some((id) => catalog && catalogObject(catalog, id)?.type !== "laterality"))) issues.push(`${slotPath}.lateralityIds: invalid`);
@@ -1157,15 +1151,12 @@
     BASELINE_VERSIONS,
     PROGRAM_SCHEMA_VERSION,
     MAX_SLOT_ALTERNATES,
-    ROLES,
     SPLITS,
     GOALS,
     EXPERIENCES,
     TIME_CEILINGS,
     PERIODIZATIONS,
     PRECONDITION_COMPETENCIES,
-    METRIC_SEMANTICS,
-    METRIC_SOURCE_IDS,
     generateProgram,
     canonicalizeRequest,
     normalizeProgramRequest: canonicalizeRequest,
