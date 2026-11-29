@@ -184,9 +184,14 @@ const EXPLICIT_INPUT_RULES = [
     why: "generative property input",
   },
   {
-    match: /^tools\/(?:architecture-baseline|test-seams|css-dynamic-prefixes)\.json$|^tools\/(?:architecture-css|move-draft-store-owner)\.mjs$/,
+    match: /^tools\/(?:architecture-baseline|test-seams|css-dynamic-prefixes)\.json$|^tools\/(?:architecture-css|draft-store-owner-rule)\.mjs$/,
     suiteFiles: ["tools/check-architecture.mjs", "test/architecture-check.mjs"],
     why: "architecture rule inputs and the draft-store rewrite whose check the architecture checker owns",
+  },
+  {
+    match: /^tools\/(?:check-canonical-contradictions|check-recovery-invariants|check-canonical-hash-semantics|check-transition-mapping-negative-controls|recovery-policy-contract)\.mjs$/,
+    suiteFiles: ["tools/check-architecture.mjs"],
+    why: "the static contract checkers the architecture checker runs",
   },
   {
     match: /^\.github\/workflows\/[^/]+\.ya?ml$|^tools\/(?:ci-plan|revision-diff|release-inventory|visual-domains)\.mjs$|^test\/suites\.mjs$/,

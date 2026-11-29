@@ -9,6 +9,7 @@ import { SHEET, applyInstalledEditor, editorSettled, openExerciseSheet, openInst
 import { launchChromium } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 
@@ -72,25 +73,6 @@ async function freshPage(browser) {
 }
 
 const getState = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "{}"), KEY);
-async function writeState(page, snapshot) {
-  await page.evaluate(async ({ key, value }) => {
-    localStorage.setItem(key, JSON.stringify(value));
-    const db = await new Promise((res, rej) => {
-      const req = indexedDB.open("repforge", 1);
-      req.onupgradeneeded = () => req.result.createObjectStore("kv");
-      req.onsuccess = () => res(req.result);
-      req.onerror = () => rej(req.error);
-    });
-    await new Promise((res, rej) => {
-      const tx = db.transaction("kv", "readwrite");
-      tx.objectStore("kv").put(value, key);
-      tx.oncomplete = () => res();
-      tx.onerror = () => rej(tx.error);
-    });
-    db.close();
-  }, { key: KEY, value: snapshot });
-}
-
 async function openEditor(page) {
   // Applying the first edit may start the product tour. Dismiss it before
   // reopening the editor: endTour's first-run cleanup navigates to Log, so
@@ -444,7 +426,7 @@ async function main() {
         primary: "Lats", secondary: "Biceps", notes: "", alternates: [],
       }],
     });
-    await writeState(page, state);
+    await seedDurableState(page, state);
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
     const historyDelete = await page.evaluate(async (id) => {

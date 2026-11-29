@@ -6,6 +6,7 @@ import { installSeedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs
 
 import { appState } from "../tools/ui-screens/screens-app.mjs";
 import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 
@@ -13,25 +14,6 @@ function ymd(offsetDays = 0) {
   const date = new Date();
   date.setDate(date.getDate() + offsetDays);
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
-}
-
-async function persist(page, state) {
-  await page.evaluate(async ({ key, state }) => {
-    localStorage.setItem(key, JSON.stringify(state));
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("repforge", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("kv");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction("kv", "readwrite");
-      tx.objectStore("kv").put(state, key);
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  }, { key: KEY, state });
 }
 
 const browser = await launchChromium();
@@ -44,7 +26,7 @@ try {
   await installSeedProgram(page, { key: KEY, waitFor: async current => current.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 20000 }) });
   const state = await page.evaluate(key => JSON.parse(localStorage.getItem(key) || "{}"), KEY);
   const today = ymd();
-  await persist(page, {
+  await seedDurableState(page, {
     ...state,
     programMeta: seedProgramMeta({ id: "today-week-line", started: ymd(-10), blockId: "today-block" }),
     log: [{ session: "today-week", date: today, day: "Day 1", exerciseId: "seed-ex-1", name: "Hack squat", load: 60, reps: 8, rir: 2, set: 1, work: true, created: `${today}T12:00:00.000Z`, primary: "Quads", secondary: "Glutes" }],

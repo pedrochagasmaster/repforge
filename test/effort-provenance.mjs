@@ -14,7 +14,8 @@
 import { launchChromium, openShelfField } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { finishEarly } from "./fixtures/focus-workout.mjs";
-import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { mutateDurableState, readDurableReplicas } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 
@@ -30,31 +31,6 @@ function assert(cond, name, detail) {
   }
 }
 const phase = (n) => console.log(`\n${n}`);
-
-async function persist(page, src) {
-  await page.evaluate(
-    async ({ k, src }) => {
-      const blob = JSON.parse(localStorage.getItem(k) || "{}");
-      // eslint-disable-next-line no-new-func
-      new Function("s", "w", src)(blob, window);
-      localStorage.setItem(k, JSON.stringify(blob));
-      const db = await new Promise((res, rej) => {
-        const r = indexedDB.open("repforge", 1);
-        r.onupgradeneeded = () => r.result.createObjectStore("kv");
-        r.onsuccess = () => res(r.result);
-        r.onerror = () => rej(r.error);
-      });
-      await new Promise((res, rej) => {
-        const tx = db.transaction("kv", "readwrite");
-        tx.objectStore("kv").put(blob, k);
-        tx.oncomplete = () => res();
-        tx.onerror = () => rej(tx.error);
-      });
-      db.close();
-    },
-    { k: KEY, src }
-  );
-}
 
 async function settle(page) {
   await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 15000 });
@@ -81,16 +57,6 @@ async function typeField(page, id, n, value) {
   await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
 }
 
-async function readReplicas(page) {
-  return page.evaluate(async (k) => {
-    const local = JSON.parse(localStorage.getItem(k) || "null");
-    const db = await new Promise((res, rej) => { const r = indexedDB.open("repforge", 1); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
-    const idb = await new Promise((res, rej) => { const tx = db.transaction("kv"); const g = tx.objectStore("kv").get(k); g.onsuccess = () => res(g.result); g.onerror = () => rej(g.error); });
-    db.close();
-    return { local, idb };
-  }, KEY);
-}
-
 const browser = await launchChromium();
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US" });
 const page = await context.newPage();
@@ -103,7 +69,7 @@ try {
   await page.evaluate((d) => {
     for (const key of Object.keys(localStorage)) if (key === d || key.startsWith(`${d}:`)) localStorage.removeItem(key);
   }, DRAFT);
-  await persist(page, `
+  await mutateDurableState(page, `
     s.settings = { ...(s.settings || {}), lang: "en", rirMode: "effort" };
     s.program = ${JSON.stringify(seedProgram())};
     s.programMeta = ${JSON.stringify(seedProgramMeta())};
@@ -184,7 +150,7 @@ try {
 
   phase("History keeps the source, in both replicas");
   await finishEarly(page);
-  const saved = await readReplicas(page);
+  const saved = await readDurableReplicas(page);
   const rows = (replica) => replica.log.filter((row) => row.exerciseId === exId).sort((a, b) => a.set - b.set).map((row) => [row.set, row.rir, row.effortSource]);
   assert(JSON.stringify(rows(saved.local)) === JSON.stringify(rows(saved.idb)) &&
     rows(saved.local)[0]?.[2] === "prefilled" && rows(saved.local)[1]?.[2] === "effort" && rows(saved.local)[1]?.[1] === 0,
@@ -198,7 +164,7 @@ try {
   await page.locator('[data-ek="rir|0"]').fill("2");
   await page.locator('[data-edsave]').click();
   await page.waitForFunction(() => !document.querySelector(".session--edit"));
-  const corrected = (await readReplicas(page)).local.log.find(row => row.exerciseId === exId && row.set === 1);
+  const corrected = (await readDurableReplicas(page)).local.log.find(row => row.exerciseId === exId && row.set === 1);
   assert(corrected.rir === 2 && corrected.effortSource === "rir" && corrected.rirMeasured === true,
     "History keeps corrections distinct from a reps-left report", corrected);
 
@@ -215,10 +181,10 @@ try {
   });
   assert(validity.accepted.every(Boolean) && !validity.unknown && !validity.number && validity.absent,
     "isSafeLogRow accepts each effortSource and a row without one, and refuses an unknown value", validity);
-  await persist(page, `s.log = s.log.map((row) => { const copy = { ...row }; delete copy.effortSource; return copy; });`);
+  await mutateDurableState(page, `s.log = s.log.map((row) => { const copy = { ...row }; delete copy.effortSource; return copy; });`);
   await page.reload({ waitUntil: "domcontentloaded" });
   await settle(page);
-  const legacy = await readReplicas(page);
+  const legacy = await readDurableReplicas(page);
   assert(legacy.local.log.length > 0 && legacy.local.log.every((row) => !Object.hasOwn(row, "effortSource")),
     "a row without a source loads and stays without one: nothing is backfilled", legacy.local.log.map((row) => row.effortSource));
 

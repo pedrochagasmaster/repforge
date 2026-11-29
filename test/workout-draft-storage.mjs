@@ -9,6 +9,8 @@ import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { legacyRelease } from "./fixtures/legacy-release.mjs";
 import { readFileSync } from "node:fs";
 import { STATE_KEY as STATE, DRAFT_KEY as DRAFT, STATE_WRITE_LOCK } from "./lib/storage-names.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
+import { holdLock, releaseLock } from "./lib/locks.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const CHECKPOINT = `${DRAFT}:v2-checkpoint`;
@@ -200,25 +202,6 @@ async function oldAppWriteSet(page, exerciseId, { load, reps, rir }, day = "Day 
     `${exerciseId}_1_load`);
 }
 
-async function writeState(page, state) {
-  await page.evaluate(async ({ key, value }) => {
-    localStorage.setItem(key, JSON.stringify(value));
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open("repforge", 1);
-      request.onupgradeneeded = () => request.result.createObjectStore("kv");
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-    });
-    await new Promise((resolve, reject) => {
-      const tx = db.transaction("kv", "readwrite");
-      tx.objectStore("kv").put(value, key);
-      tx.oncomplete = resolve;
-      tx.onerror = () => reject(tx.error);
-    });
-    db.close();
-  }, { key: STATE, value: state });
-}
-
 async function reset(page, options = {}) {
   const current = JSON.parse(await page.evaluate((key) => localStorage.getItem(key) || "{}", STATE));
   const next = {
@@ -229,7 +212,7 @@ async function reset(page, options = {}) {
     programHistory: [],
     settings: { ...current.settings, lang: options.lang || "en", unit: options.unit || "kg", rirMode: "numeric", restSec: 0 },
   };
-  await writeState(page, next);
+  await seedDurableState(page, next);
   if (options.legacy) {
     // The released app normalizes and persists its program when it boots. Let it
     // do so once, as an installed copy would have, so a later legacy tab and the
@@ -289,20 +272,8 @@ async function shelfInput(page, field, root = "#workout .exercise.is-current .fo
   return input;
 }
 
-async function holdStateWriteLock(page) {
-  await page.evaluate((name) => new Promise((resolve) => {
-    navigator.locks.request(name, () => new Promise((release) => {
-      window.__releaseTestStateWriteLock = release;
-      resolve();
-    }));
-  }), STATE_WRITE_LOCK);
-}
-
 async function releaseStateWriteLock(page) {
-  await page.evaluate(() => {
-    window.__releaseTestStateWriteLock?.();
-    delete window.__releaseTestStateWriteLock;
-  });
+  await releaseLock(page, STATE_WRITE_LOCK);
   await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
 }
 
@@ -456,7 +427,7 @@ async function main() {
         return original.apply(this, arguments);
       };
     }, CHECKPOINT);
-    await holdStateWriteLock(page);
+    await holdLock(page, STATE_WRITE_LOCK);
     await poundLoadInput.fill("100");
     await page.locator(`#workout .exercise.is-current .focus-shelf [data-shelf-field="${SHELF_FIELD.reps}"]`).click();
     const poundHeld = await poundLoadSurfaces(page, poundLoadKey);
@@ -801,7 +772,7 @@ async function main() {
     if (!adaptive.ok) throw new Error(`adaptive program setup failed: ${adaptive.code || "finalize"}`);
     const quiet = JSON.parse(await page.evaluate((key) => localStorage.getItem(key), STATE));
     quiet.settings = { ...quiet.settings, restSec: 0, rirMode: "numeric", unit: "kg", lang: "en" };
-    await writeState(page, quiet);
+    await seedDurableState(page, quiet);
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForBoot(page);
     const adaptiveId = adaptive.slotId;
@@ -1658,7 +1629,7 @@ async function main() {
     changedState.programMeta = { ...changedState.programMeta, name: "Changed program" };
     changedState.program = changedState.program.map((exercise) => ({ ...exercise, notes: `${exercise.notes || ""} changed` }));
     changedState._storageRevision += 1;
-    await writeState(page, changedState);
+    await seedDurableState(page, changedState);
     await page.reload({ waitUntil: "domcontentloaded" });await waitForBoot(page);
     await page.waitForSelector("#draftRecovery:not(.hidden)");
     const staleProgramUi = await page.evaluate((draftKey) => ({
@@ -1700,7 +1671,7 @@ async function main() {
     const changedPristine = JSON.parse(await page.evaluate((key) => localStorage.getItem(key), STATE));
     changedPristine.program = changedPristine.program.map((exercise) => ({ ...exercise, notes: `${exercise.notes || ""} changed` }));
     changedPristine._storageRevision += 1;
-    await writeState(page, changedPristine);
+    await seedDurableState(page, changedPristine);
     await page.reload({ waitUntil: "domcontentloaded" });await waitForBoot(page);
     const enteredPristine = await page.evaluate(() => window.__repforgeEnterWorkout({day: "Day 1" }));
     await page.waitForSelector("#workout.is-focus .exercise.is-current", { timeout: 5000 });
