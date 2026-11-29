@@ -1012,6 +1012,10 @@ function announceEditorChange(message,opts){
   toast(message)}
 let activeModal=null,modalSettleQueue=[];
 function modalShown(el){return !!el&&(!el.hidden||activeModal?.el===el)}
+function openSheet(sheet,{scrim,...options}){
+  document.body.classList.add("is-sheet-open");
+  openModal(sheet,{...options,scrim,delayHide:reducedMotion()?0:280});
+  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
 /** Run `callback` once no modal is open: now, or as the open one finishes closing and has restored focus. */
 function afterModalSettles(callback){
   if(!activeModal)callback();else modalSettleQueue.push(callback)}
@@ -8165,9 +8169,7 @@ function openTodayEstimateInfo(){
     `<li><b>${esc(localizedMovementName(lift.name,lift.key))}</b><p>${esc(profileStandingReason(lift.standing))}</p></li>`).join("")}</ul>`;
   const dismiss=()=>closeModal(sheet);
   close.onclick=dismiss;scrim.onclick=dismiss;
-  document.body.classList.add("is-sheet-open");
-  openModal(sheet,{initialFocus:close,returnFocus:$("#todayEstimateInfo"),onEscape:dismiss,scrim,delayHide:reducedMotion()?0:280});
-  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim.classList.add("is-open")})}
+  openSheet(sheet,{initialFocus:close,returnFocus:$("#todayEstimateInfo"),onEscape:dismiss,scrim})}
 function renderTodayProfile(){
   const button=$("#todayProfile"),need=$("#todayProfileNeed"),hasProgram=hasProgramContent();
   if(!button||!need)return;
@@ -9941,14 +9943,11 @@ function openExActionsSheet(exId) {
   renderExActionsSheet(exId);
   const sheet = $("#exActionsSheet"), scrim = $("#exActionsScrim");
   if (!sheet) return;
-  document.body.classList.add("is-sheet-open");
-  openModal(sheet, {
+  openSheet(sheet, {
     initialFocus: $("#exActionsClose"),
     onEscape: closeExActionsSheet,
-    scrim,
-    delayHide: reducedMotion() ? 0 : 280
+    scrim
   });
-  requestAnimationFrame(() => { sheet.classList.add("is-open"); scrim?.classList.add("is-open"); });
 }
 
 function closeExActionsSheet() {
@@ -10603,9 +10602,7 @@ function openWarmupWhySheet(exId,opener){
       const done=await resetWarmupLearning(exId);
       if(done){await closeWhySheet();renderWorkout()}}}
   const evidence=$("#whyEvidence");if(evidence){evidence.textContent=model.footer;evidence.classList.toggle("hidden",!model.footer)}
-  document.body.classList.add("is-sheet-open");
-  openModal(sheet,{initialFocus:$("#whyClose"),returnFocus:opener,onEscape:closeWhySheet,scrim,delayHide:reducedMotion()?0:280});
-  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
+  openSheet(sheet,{initialFocus:$("#whyClose"),returnFocus:opener,onEscape:closeWhySheet,scrim})}
 /* ---- Exercise actions: review, correct, remove and add ---- */
 function renderPreludeActions(exId,sheet){
   const list=$("#exActionsPreludeList"),section=$("#exActionsPreludeSection");if(!list||!section)return;
@@ -18037,15 +18034,12 @@ function openVolumeAuditSheet(){
   body.scrollTop=0;
   const sub=$("#volumeAuditFor");if(sub)sub.textContent=state.programMeta?.name||t("untitled_program");
   volumeAuditReturn=document.activeElement;
-  document.body.classList.add("is-sheet-open");
-  openModal(sheet,{
+  openSheet(sheet,{
     initialFocus:$("#volumeAuditClose"),
     returnFocus:volumeAuditReturn,
     onEscape:closeVolumeAuditSheet,
-    scrim,
-    delayHide:reducedMotion()?0:280
-  });
-  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
+    scrim
+  })}
 function closeVolumeAuditSheet(){
   const sheet=$("#volumeAuditSheet");
   if(!modalShown(sheet))return Promise.resolve(false);
@@ -18058,15 +18052,12 @@ function openProgramTextSheet(){
   out.scrollTop=0;
   const sub=$("#programTextFor");if(sub)sub.textContent=state.programMeta?.name||t("untitled_program");
   programTextReturn=document.activeElement;
-  document.body.classList.add("is-sheet-open");
-  openModal(sheet,{
+  openSheet(sheet,{
     initialFocus:$("#programTextCopy"),
     returnFocus:programTextReturn,
     onEscape:closeProgramTextSheet,
-    scrim,
-    delayHide:reducedMotion()?0:280
-  });
-  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
+    scrim
+  })}
 function closeProgramTextSheet(){
   const sheet=$("#programTextSheet");
   if(!modalShown(sheet))return Promise.resolve(false);
@@ -23513,10 +23504,7 @@ function openEntryAdjustSheet({onClose}={}){
   if(activeModal?.el===sheet){sheet.querySelector("#reviewRenameInput")?.focus();return}
   const close=sheet.querySelector("[data-review-sheet-close]");if(close)close.onclick=()=>closeEntryAdjustSheet();
   if(scrim)scrim.onclick=()=>closeEntryAdjustSheet();
-  document.body.classList.add("is-sheet-open");
-  openModal(sheet,{initialFocus:sheet.querySelector("#reviewRenameInput")||sheet,onEscape:closeEntryAdjustSheet,scrim,
-    delayHide:reducedMotion()?0:280});
-  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
+  openSheet(sheet,{initialFocus:sheet.querySelector("#reviewRenameInput")||sheet,onEscape:closeEntryAdjustSheet,scrim})}
 function closeEntryAdjustSheet(){
   const sheet=$("#reviewSheet");
   const onClose=entryAdjustSheetClose;entryAdjustSheetClose=null;
@@ -27526,10 +27514,7 @@ function openWhySheetFor(ex,opener,{surface=opener?.closest?.("#exDetail")?"exer
   if(measure)captureEvent("recommendation_explained",{surface});
   renderWhySheet(whySheetModel(ex,surface));
   const whyTitle=$("#whyTitle");if(whyTitle)whyTitle.textContent=t("why.title");
-  document.body.classList.add("is-sheet-open");
-  openModal(sheet,{initialFocus:$("#whyClose"),returnFocus:opener,onEscape:closeWhySheet,scrim,
-    delayHide:reducedMotion()?0:280});
-  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
+  openSheet(sheet,{initialFocus:$("#whyClose"),returnFocus:opener,onEscape:closeWhySheet,scrim})}
 function closeWhySheet(){
   const sheet=$("#whySheet");
   if(!modalShown(sheet))return Promise.resolve(false);
