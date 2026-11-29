@@ -930,49 +930,12 @@ async function run() {
 
       await page.click("#firstRunCreate");
       await page.waitForSelector("#onboarding.active", { timeout: 20000 });
-      await page.waitForSelector('dialog#guideDialog[open][data-guide="entry"]', { timeout: 20000 });
-
-      const cueA11y = await page.evaluate(() => {
-        const dialog = document.querySelector("dialog#guideDialog[open]");
-        if (!dialog) return { cueFound: false, accessible: false, reason: "no guide at the chooser" };
-        const ok = dialog.querySelector("#guideDialogOk");
-        const anchor = document.querySelector('[data-entry-hub="recommend"]');
-        const result = {
-          cueFound: true,
-          modal: dialog.matches(":modal"),
-          hasAccessibleName: !!document.getElementById(dialog.getAttribute("aria-labelledby") || "")?.textContent.trim(),
-          hasDescription: !!document.getElementById(dialog.getAttribute("aria-describedby") || "")?.textContent.trim(),
-          dismissAccessible: !!ok?.textContent.trim(),
-          titleFocused: document.activeElement?.id === "guideDialogTitle",
-          anchorShown: !!anchor?.getClientRects().length,
-          choices: [...document.querySelectorAll("[data-entry-hub]")].map((el) => el.dataset.entryHub),
-          count: document.querySelectorAll("dialog#guideDialog[open]").length,
-        };
-        result.accessible = result.modal && result.hasAccessibleName && result.hasDescription && result.dismissAccessible && result.titleFocused;
-        return result;
-      });
-
-      assert(
-        cueA11y.cueFound && cueA11y.accessible,
-        "browser projection: the guide dialog is modal, named, described, focused on its title, with a labelled Got it",
-        JSON.stringify(cueA11y)
-      );
-
-      // B's hub (Plan 072): the guide is about the Recommend choice, shows once,
-      // and Got it puts it away for good.
-      assert(
-        JSON.stringify(cueA11y.choices) === JSON.stringify(["recommend", "build", "import"]) &&
-          cueA11y.anchorShown && cueA11y.count === 1,
-        "browser projection: the entry guide opens over the hub, where its Recommend choice is, and shows once",
-        JSON.stringify(cueA11y)
-      );
-      await page.click("#guideDialogOk");
-      const dismissed = await page.evaluate(() => window.__repforgeUi?.loadUiPrefs?.()?.guideState?.entry?.status);
-      assert(
-        dismissed === "dismissed",
-        "browser projection: Got it dismisses the entry guide",
-        String(dismissed)
-      );
+      const projection = await page.evaluate(() => ({
+        step: window.__repforgeEntryState?.()?.step,
+        guide: !!document.querySelector("dialog#guideDialog[open]"),
+      }));
+      assert(projection.step === "desired_result" && !projection.guide,
+        "Generate opens directly without an entry guide", JSON.stringify(projection));
 
       await context.close();
     }

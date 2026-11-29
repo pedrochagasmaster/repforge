@@ -33,7 +33,7 @@
   <link rel="apple-touch-startup-image" href="icons/splash-1640x2360.png" media="screen and (device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="apple-touch-startup-image" href="icons/splash-1668x2224.png" media="screen and (device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="apple-touch-startup-image" href="icons/splash-1536x2048.png" media="screen and (device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
-  <link rel="stylesheet" href="styles.css?v=810">
+  <link rel="stylesheet" href="styles.css?v=813">
   <link rel="stylesheet" href="motion-polish.css?v=643">
   <!-- Runs before the first paint, and only reads.
        Theme: app.js owns the Appearance setting, but it is the last script on the
@@ -661,7 +661,7 @@
           </div>
           <h1 id="onbEditorTitle" class="onb__editor-title" hidden>Build a program</h1>
           <div class="onb__where">
-            <div class="onb__title" id="onbEyebrow" data-i18n="entry.eyebrow">Create a program</div>
+            <div class="onb__title hidden" id="onbEyebrow" data-i18n="entry.eyebrow">Create a program</div>
             <p class="onb__step" id="onbStepLabel" aria-live="polite">Step 1 of 8</p>
           </div>
           <div id="onbSegbar" class="segbar" data-progress-dimension="task" data-progress-scope="entry-route-step"></div>
@@ -669,6 +669,7 @@
         <h2 id="onbTitle" class="visually-hidden" aria-hidden="true">Create a program</h2>
         <div id="onbBody" class="onb__body"></div>
         <div class="onb__nav">
+          <button type="button" id="onbBuild" class="btn btn--cta" hidden></button>
           <p class="onb__reason" id="onbNextReason" hidden></p>
           <button type="button" id="onbNext" class="btn btn--cta" data-i18n="onb.next">Continue</button>
           <button type="button" id="onbSkip" class="btn btn--ghost onb__skip" data-i18n="entry.skip" hidden>Skip</button>
@@ -1746,7 +1747,7 @@ Triceps pushdown 3x12-15</pre>
   <script src="engine-policy.js?v=560"></script>
   <script src="generation-layout.js?v=560"></script>
   <script src="program-compiler.js?v=560"></script>
-  <script src="program-entry.js?v=728"></script>
+  <script src="program-entry.js?v=813"></script>
   <script src="program-entry-adapter.js?v=816"></script>
   <script src="program-editor.js?v=816"></script>
   <script src="program-review.js?v=816"></script>

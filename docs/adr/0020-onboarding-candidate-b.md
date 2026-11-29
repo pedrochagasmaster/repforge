@@ -89,3 +89,16 @@ The source generation budget is not a post-generation time cut.
   one set fewer), shifting a rep range across cycles, RIR per set (deload +2, capped at 4),
   and copying the catalog-derived slot fields on a swap. The implementation moves them
   behind the editor's intents and proves them with the owning suites.
+
+## Amendment, 2026-11-28: approved question order
+
+The owner approved direction c on the onboarding branch. Landing opens Generate
+at `desired_result`, without a chooser, entry guide or intro screen. Required
+questions are `desired_result`, `background`, `days_per_week`, `session_length`,
+`environment`, `equipment`. Then come `split`, `muscle_priorities`,
+`exercise_preferences`, `deload`, `abilities`, `weight`, `sex`, `birth_date`,
+`height`, `cardio_experience`, followed by building and result. Single choices
+advance on the tap. Starting at split, Build my program skips the remaining
+optional questions with the existing defaults. Other ways opens the chooser.
+Activation on every entry route proceeds without an effort-choice sheet.
+The existing result editor and generation policy remain in force.

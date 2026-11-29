@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { selectEntryRoute } from "./browser.mjs";
 /**
  * Issue #331: commitProgramEditorProposal's rollback for a failed Build-editor
  * commit used to restore the whole previousEntryState snapshot on any
@@ -118,8 +119,7 @@ async function waitForApp(page) {
 async function reachEditorWithOneExercise(page) {
   await page.click("#firstRunCreate");
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
-  await page.click('[data-entry-hub="build"]');
-  await page.click("#onbNext");
+  await selectEntryRoute(page, "build");
   await page.fill("#entryProgramName", "Setup conflict proof");
   await page.click('[data-entry-pick="daysPerWeek"][data-entry-val="2"]');
   await page.click("#onbNext");
@@ -386,8 +386,7 @@ async function reachImportedCustomEditor(page) {
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
   await waitForApp(page);
   await page.click("#firstRunCreate");
-  await page.click('[data-entry-hub="import"]');
-  await page.click("#onbNext");
+  await selectEntryRoute(page, "import");
   const chooser = page.waitForEvent("filechooser");
   await page.click("#entryImportPick");
   await (await chooser).setFiles({
