@@ -10,7 +10,6 @@
   const OBJECT_PROTO = Object.prototype;
   const ARRAY_PROTO = Array.prototype;
   const replacementCapabilities = new WeakSet();
-  const committedCapabilities = new WeakSet();
 
   function plainRecord(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
@@ -639,20 +638,7 @@
       },
     };
     deepFreeze(record);
-    committedCapabilities.add(record);
     return record;
-  }
-
-  function createTransitionOut(record) {
-    if (!record || typeof record !== "object" || !committedCapabilities.has(record)) {
-      throw new TypeError("record: expected a committed replacement record");
-    }
-    return deepFreeze({
-      schemaVersion: SCHEMA_VERSION,
-      transitionId: record.transitionId,
-      proposalHash: record.proposalHash,
-      successorProgramId: record.successor.programId,
-    });
   }
 
   // ---- A received program against the current one (Plan 086 slice 3) -------
@@ -836,15 +822,12 @@
     ADAPTATION_CAUSES,
     SCHEMA_VERSION,
     KIND,
-    canonicalProposalJson: (proposal) => laxCanonicalJson(proposalPreimage(proposal)),
     hashProposal,
     fingerprintProgramDefinition,
-    CHANGE_KINDS,
     deriveSuccessor,
     createReplacementProposal,
     validateProposal,
     commitRecord,
-    createTransitionOut,
     diffProgramDefinitions,
   });
 

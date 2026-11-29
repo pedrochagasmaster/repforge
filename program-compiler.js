@@ -49,9 +49,6 @@
   const METRIC_NAME_BY_SEMANTIC = Object.freeze(Object.fromEntries(
     Object.entries(METRIC_SEMANTICS).map(([name, definition]) => [definition.semantic, name]),
   ));
-  const METRIC_SOURCE_IDS = Object.freeze(Object.fromEntries(
-    METRIC_DOMAIN.DEFINITIONS.map(({ id, semantic }) => [semantic, id]),
-  ));
   const PRECONDITION_COMPETENCIES = Object.freeze({
     "Barbell bench press preconditions": "benchPress10",
     "Barbell overhead press preconditions": "overheadPress10",
@@ -1154,15 +1151,12 @@
     BASELINE_VERSIONS,
     PROGRAM_SCHEMA_VERSION,
     MAX_SLOT_ALTERNATES,
-    ROLES,
     SPLITS,
     GOALS,
     EXPERIENCES,
     TIME_CEILINGS,
     PERIODIZATIONS,
     PRECONDITION_COMPETENCIES,
-    METRIC_SEMANTICS,
-    METRIC_SOURCE_IDS,
     generateProgram,
     canonicalizeRequest,
     normalizeProgramRequest: canonicalizeRequest,

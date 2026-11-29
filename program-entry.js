@@ -2008,8 +2008,6 @@
 
   const api = Object.freeze({
     SCHEMA_VERSION,
-    CONTEXT_SCHEMA_VERSION,
-    MAX_CONTEXT_BYTES,
     MAX_DRAFT_BYTES,
     MAX_DRAFT_ENVELOPE_BYTES,
     MAX_MUSCLE_CONTROLS,
@@ -2030,14 +2028,12 @@
     reviewStep,
     ROUTE_STEPS,
     RECOMMEND_REQUIRED_STEPS,
-    ROUTE_PREFILL_KEYS,
     createState,
     selectRoute,
     setAnswers,
     setResult,
     normalizeProgrammingContext,
     normalizeProfile,
-    reusableContextAnswers,
     normalizeSetupDraft,
     normalizeSetupDraftEnvelope,
     advanceSetupDraftEnvelope,

@@ -2910,7 +2910,6 @@
 
   const api = Object.freeze({
     SCHEMA_VERSION,
-    SKIP_REASONS,
     EFFORT_SOURCES,
     canRecordPartials,
     hasExplicitZero,
