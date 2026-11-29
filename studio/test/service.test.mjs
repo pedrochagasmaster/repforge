@@ -173,7 +173,8 @@ describe("storage", () => {
     const link = (await clientSendsUpdate({ program: clientProgram(studio.workspace, first) })).link;
     const before = JSON.stringify((await store.exportAll()).workspace);
     const refused = await studio.receiveUpdate(link);
-    assert.deepEqual(refused, { ok: false, code: "storage-full" });
+    assert.deepEqual(refused, { ok: false, code: "storage-full", expiresAt: refused.expiresAt });
+    assert.equal(typeof refused.expiresAt, "string", "the screen can say until when the link still works");
     assert.equal(JSON.stringify((await store.exportAll()).workspace), before, "no update record without its body, and no body without its record");
     assert.deepEqual(Object.keys(studio.workspace.updates), []);
     assert.equal(must(await studio.exportBackup()).text.length > 1000, true, "export only reads, so it still works when the device is full");
@@ -460,7 +461,8 @@ describe("privacy", () => {
       const source = readFileSync(join(ROOT, "studio", name), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/gu, "");
       assert.equal(/\bconsole\s*\./u.test(source), false, name + " must not log");
       assert.equal(/telemetry|posthog|captureEvent|sendBeacon|navigator\.sendBeacon/iu.test(source), false, name + " must not reach telemetry");
-      assert.equal(/\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource/u.test(source), false, name + " makes no request of its own; only the relay client does");
+      // The service worker forwards the page's own requests (studio/test/dist.test.mjs holds that it never handles another origin).
+      if (name !== "sw.js") assert.equal(/\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource/u.test(source), false, name + " makes no request of its own; only the relay client does");
     }
   });
 

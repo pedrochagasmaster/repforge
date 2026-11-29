@@ -34,9 +34,10 @@ export function studioFiles(assets = require(join(ROOT, "studio/studio-assets.js
   const files = [
     ...assets.root.map((name) => ["studio/" + safePath(name), name]),
     ...assets.own.map((name) => [safePath(name), name]),
+    ...(assets.lazy || []).map((name) => [safePath(name), name]),
     ...assets.shared.map((name) => [safePath(name), name]),
   ];
-  for (const name of assets.own) if (!name.startsWith("studio/") || name.startsWith("studio/test/")) throw new Error("A site module must live in studio/: " + name);
+  for (const name of [...assets.own, ...(assets.lazy || [])]) if (!name.startsWith("studio/") || name.startsWith("studio/test/")) throw new Error("A site module must live in studio/: " + name);
   for (const name of assets.shared) if (name.startsWith("studio/")) throw new Error("A shared file must not live in studio/: " + name);
   const published = files.map(([, target]) => target);
   const repeated = published.filter((target, index) => published.indexOf(target) !== index);

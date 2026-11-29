@@ -23,6 +23,16 @@
   const OLD_BACKUP_DAYS = 7;
   const DAY_MS = 86400000;
   const LOAD_RE = /^\d{1,4}(?:[.,]\d{1,3})?$/u;
+  // A new program's settings: the app's own defaults for the settings a program carries (app.js DEFAULTS).
+  const NEW_PROGRAM_SETTINGS = Object.freeze({ jumpPct: 2.5, minJump: 2.5, rirHigh: 2, hardRir: 4, restSec: 120, unit: "kg", rirMode: "effort" });
+  const NEW_CLIENT = "__new__";
+  const DEFAULT_DAY_NAME = /^Day\s+(\d+)$/u;
+  // Relay and document failures as the app names them (app.js, relay gate): what the trainer can do differs, not the cause.
+  const OPEN_FAILURES = Object.freeze({
+    network: "unavailable", "service-unavailable": "unavailable", "service-error": "unavailable", "rate-limited": "unavailable",
+    "invalid-response": "unavailable", exception: "unavailable", unavailable: "expired", "unsupported-version": "newer",
+    "storage-full": "full",
+  });
 
   const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const first = (name) => String(name || "").trim().split(/\s+/u)[0] || "";
@@ -107,6 +117,8 @@
       safariHow: false,
       status: null,
       busy: false,
+      updateNames: new Map(),
+      fresh: new Set(),
     };
     const drafts = {};
 
@@ -136,6 +148,23 @@
       if (!entry) return exerciseId;
       return S.lang === "pt" && entry.namePt ? entry.namePt : entry.name;
     };
+    /** A day's name as the app shows it: a generated day in the trainer's language, "Day 1" as "Dia 1". */
+    const dayName = (day, definition) => {
+      const key = win.RepForgeProgramCompiler?.generatedDayNameKey?.(definition, day?.id);
+      const table = S.lang === "pt" ? Strings.SHARED_PT : Strings.SHARED_EN;
+      if (key && table[key]) return table[key];
+      const match = DEFAULT_DAY_NAME.exec(String(day?.name || "").trim());
+      return match ? t("program.default.day", { n: Number(match[1]) }) : String(day?.name || "");
+    };
+    let toastTimer = 0;
+    const toast = (message) => {
+      const node = doc.querySelector("#toast");
+      if (!node) return;
+      node.textContent = message;
+      node.classList.remove("hidden");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => node.classList.add("hidden"), 3200);
+    };
     const programMeta = (program) => t("studio.program.meta", { d: trainingDays(program.definition).length, w: program.definition.cycles });
 
     /* ------------------------------------------------------------ workspace reads */
@@ -151,6 +180,11 @@
       .sort((a, b) => (a.sentAt < b.sentAt ? 1 : -1));
     const updatesOf = (id) => Object.values(ws()?.updates || {}).filter((update) => update.clientId === id)
       .sort((a, b) => (a.receivedAt < b.receivedAt ? 1 : -1));
+    const unassigned = () => Object.values(ws()?.updates || {}).filter((update) => update.clientId === null)
+      .sort((a, b) => (a.receivedAt < b.receivedAt ? 1 : -1));
+    const updateSummary = (update, programName = null) => t("studio.open.summary.other", { n: update.sessionIds.length,
+      program: programName ?? programOf(client(update.clientId))?.name ?? S.updateNames.get(update.id) ?? "",
+      from: dateLong(update.firstDate), to: dateLong(update.lastDate) });
     const sessionCount = (id) => new Set(updatesOf(id).flatMap((update) => update.sessionIds)).size;
     const usedBy = (programId) => clients().filter((c) => programOf(c)?.sourceProgramId === programId).length;
 
@@ -160,7 +194,7 @@
       if (updates.length) {
         const n = sessionCount(c.id);
         return { text: t(n === 1 ? "studio.status.received.one" : "studio.status.received.other", { n, when: when(updates[0].receivedAt) }),
-          fresh: S.seen.get(c.id) !== updates[0].id && Date.parse(updates[0].receivedAt) > S.openedAt };
+          fresh: S.fresh.has(updates[0].id) && S.seen.get(c.id) !== updates[0].id };
       }
       const handoff = handoffsOf(c.id)[0];
       if (handoff) {
@@ -244,7 +278,8 @@
     ? `<div class="ts-notice" role="status"><p>${esc(prompt.kind === "old" ? t("studio.backup.prompt_old", { when: prompt.when }) : t("studio.backup.prompt_never"))}</p>${textLink(t("settings.storage.backup_now"), "export")}</div>` : ""}
         ${safari && !query ? `<div class="ts-notice" role="note"><p>${esc(t("studio.safari.line"))}</p>${S.safariHow ? `<p class="ts-gap">${esc(t("studio.first.ios_how"))}</p>` : textLink(t("studio.safari.how"), "safari-how")}</div>` : ""}
         ${query && !shown.length ? `<div class="ts-none"><p>${esc(t("studio.clients.none", { q: S.query.trim() }))}</p>${textLink(t("studio.clients.clear_search"), "clear-search")}</div>` : ""}
-        <div class="ts-rows">${shown.map((c) => {
+        <div class="ts-rows">${query ? "" : unassigned().map((update) => row(t("studio.clients.unassigned"),
+    `${updateSummary(update)}`, "open-unassigned", { on: S.view?.name === "open" && S.view.updateId === update.id, attrs: `data-id="${esc(update.id)}"` })).join("")}${shown.map((c) => {
     const line = statusLine(c);
     return row(c.name, line.text, "open-client", { meta: line.fresh ? t("studio.status.new") : "", on: c.id === selected, attrs: `data-id="${esc(c.id)}"` });
   }).join("")}</div>`;
@@ -292,7 +327,7 @@
           <section class="ts-sec">${label(t("studio.add.program_label"))}<div class="ts-rows" role="radiogroup" aria-label="${esc(t("studio.add.program_label"))}">
             ${programs.map((program) => choice(program.name, programMeta(program), program.id, program.id === chosen)).join("")}
             ${row(t("studio.add.build"), "", "new-program")}</div>${caption(t("studio.add.copy_note"), "ts-gap")}</section>`,
-        foot: btn("cta", t("studio.add.next"), "add-continue", chosen ? "" : "disabled"),
+        foot: btn("cta", t("studio.add.next"), "add-continue", chosen && (drafts.clientName || "").trim() ? "" : "disabled"),
       };
     }
 
@@ -356,7 +391,7 @@
       const days = trainingDays(program.definition).map((day) => {
         const slots = slotsOf(day);
         const set = slots.filter((slot) => (loads[slot.id] || "").trim() !== "").length;
-        return `<section class="ts-sec">${label(day.name, t("studio.loads.set_count", { n: set, m: slots.length }))}${slots.map((slot) => {
+        return `<section class="ts-sec">${label(dayName(day, program.definition), t("studio.loads.set_count", { n: set, m: slots.length }))}${slots.map((slot) => {
           const exercise = exerciseName(program, slot.exerciseId);
           const raw = loads[slot.id] ?? "";
           const shown = /^\d+(\.\d+)?$/u.test(raw) ? fmt.format(Number(raw)) : raw;
@@ -460,7 +495,7 @@
       const v = S.view;
       if (!v) return null;
       const c = v.id ? client(v.id) : null;
-      if (v.id && !c && v.name !== "program") return null;
+      if (v.id && !c && !["program", "open"].includes(v.name)) return null;
       if (v.name === "add") return addClient();
       if (v.name === "client") return clientPage(c);
       if (v.name === "rename") return renamePage(c);
@@ -469,6 +504,9 @@
       if (v.name === "handoff") return handoffPage(c);
       if (v.name === "trainer") return trainerPage();
       if (v.name === "link") return linkPage();
+      if (v.name === "program") return editorPage();
+      if (v.name === "open") return openPage();
+      if (v.name === "assign-new") return assignNewPage();
       return null;
     }
 
@@ -512,6 +550,9 @@
         <section class="ts-pane ts-list">${list}</section>
         <section class="ts-pane ts-main"><div class="ts-main__inner">${main || placeholder}${footHtml}</div></section></div>`;
       host.hidden = false;
+      const slot = host.querySelector('[data-role="review-slot"]');
+      if (slot) mountEditor(slot);
+      else disposeEditor();
       const bar = host.querySelector(".ts-foot");
       host.style.setProperty("--ts-foot-h", bar ? `${bar.getBoundingClientRect().height}px` : "0px");
       if (focusKey) host.querySelector(`[data-draft="${focusKey}"],[data-load="${focusKey}"],[data-role="${focusKey}"]`)?.focus();
@@ -527,7 +568,8 @@
       if (S.tab !== "clients") return S.view && S.tab === "programs" ? `programs:${S.view.name}` : S.tab;
       if (S.lost) return "clients-lost";
       if (!S.view) return "clients";
-      return S.view.name === "handoff" ? `handoff:${S.view.phase}` : S.view.name === "link" ? `link:${S.view.mode}` : S.view.name;
+      return S.view.name === "handoff" ? `handoff:${S.view.phase}` : S.view.name === "link" ? `link:${S.view.mode}`
+        : S.view.name === "open" ? `open:${S.view.phase}` : S.view.name;
     }
 
     function renderDialog() {
@@ -568,6 +610,8 @@
         render();
       } else if (result && result.ok) {
         announce();
+      } else if (result && result.code === "storage-full") {
+        toast(t("toast.storage_full"));
       }
       return result;
     }
@@ -718,7 +762,9 @@
       try {
         const encoded = await Setup.encode({ kind: Setup.KIND, version: Setup.VERSION,
           program: { name: program.name, definition: program.definition, ...(program.customExercises.length ? { customExercises: program.customExercises } : {}) },
-          settings: program.settings, language: program.language }, setupOptions);
+          settings: program.settings, language: program.language },
+        // The generator lets a generated program travel as its recipe, as the app's own setup links do.
+        { ...setupOptions, generateProgram: win.RepForgeProgramCompiler?.generateProgram, generatorVersion: win.RepForgeProgramCompiler?.GENERATOR_VERSION });
         if (!encoded.ok) return { ok: false };
         const base = win.TauriferStudioService.APP_ORIGIN;
         return { ok: true, link: `${base}index.html#setup=${encoded.value}` };
@@ -797,7 +843,7 @@
     async function chooseImport(file) {
       const text = await file.text();
       const checked = Backup.importBackup(text, setupOptions);
-      if (!checked.ok) return;
+      if (!checked.ok) { toast(t("toast.import_invalid")); return; }
       importText = text;
       const snapshot = checked.snapshot;
       const theirs = Object.values(snapshot.clients || {}).length;
@@ -813,7 +859,7 @@
       const imported = await studio.importBackup(importText);
       importText = null;
       S.dialog = null;
-      if (!imported.ok) { settle(imported); render(); return; }
+      if (!imported.ok) { if (settle(imported).code !== "stale" && imported.code !== "storage-full") toast(t("toast.import_invalid")); render(); return; }
       announce();
       S.first = false;
       S.lost = false;
@@ -841,13 +887,261 @@
       return Contract.parseLocator(url.hash) ? trimmed : null;
     }
 
+    /** Open a sessions link: download, decrypt, validate and save it, then say what it carried and whose it is. */
     async function openLink(link) {
-      // Opening a sessions link and its outcomes are slice 6. Here a valid link is received through the service and the
-      // trainer goes back to Clients, where the client's status line shows the sessions.
-      const received = settle(await studio.receiveUpdate(link));
       reset("pasted");
-      if (received.ok) { go(null, { tab: "clients" }); return; }
-      if (received.code !== "stale") { S.view = { name: "link", mode: "invalid" }; render(); }
+      S.tab = "clients";
+      S.view = { name: "open", phase: "opening", link };
+      render();
+      const received = settle(await studio.receiveUpdate(link));
+      if (S.view?.name !== "open" || S.view.link !== link) return;
+      if (!received.ok) {
+        if (received.code === "stale") return;
+        S.view = { name: "open", phase: OPEN_FAILURES[received.code] || "incomplete", link, expiresAt: received.expiresAt };
+        render();
+        return;
+      }
+      if (received.programName) S.updateNames.set(received.id, received.programName);
+      const update = ws().updates[received.id];
+      const phase = received.duplicate ? "already" : update.clientId ? "matched" : "unknown";
+      S.view = { name: "open", phase, updateId: received.id, id: update.clientId, expiresAt: received.expiresAt };
+      if (update.clientId && !received.duplicate) S.fresh.add(received.id);
+      render();
+    }
+
+    function openPage() {
+      const v = S.view;
+      const back = head(t("studio.back.clients"), "back", v.phase === "opening" ? t("studio.open.opening") : "");
+      if (v.phase === "opening") return { main: `${head(t("studio.back.clients"), "back", t("studio.open.opening"))}<p class="ts-busy ts-caption" role="status">${esc(t("studio.open.opening_note"))}</p>` };
+      const failure = (kind, sub, hint, action = "", actionAct = "") => ({
+        main: `${head(t("studio.back.clients"), "back", t(`studio.open.${kind}.title`))}<p class="ts-strong">${esc(sub)}</p>${caption(hint)}
+          <div class="ts-actions">${action ? btn("cta", action, actionAct) : ""}${btn("steel", t("studio.open.to_clients"), "back")}</div>` });
+      if (v.phase === "expired") return failure("expired", t("studio.open.expired.sub"), t("studio.open.expired.hint"));
+      if (v.phase === "newer") return failure("newer", t("studio.open.newer.sub"), t("studio.open.newer.hint"), t("studio.open.reload"), "reload");
+      if (v.phase === "incomplete") return failure("incomplete", t("relay.open.incomplete.sub"), t("relay.open.incomplete.hint"));
+      if (v.phase === "unavailable") return failure("unavailable", t("studio.open.unavailable.sub"), t("relay.open.unavailable.hint"), t("relay.retry"), "open-retry");
+      if (v.phase === "full") return failure("full", t("studio.open.full.sub"), v.expiresAt ? t("studio.open.full.hint", { date: dateLong(v.expiresAt) }) : "", t("relay.retry"), "open-retry");
+      const update = ws().updates[v.updateId];
+      if (!update) return null;
+      const c = client(update.clientId);
+      if (v.phase === "already" && c) {
+        return { main: `${head(t("studio.back.clients"), "back", t("studio.open.matched.title", { name: c.name }))}
+          ${status(t("studio.open.already.body", { n: update.sessionIds.length, name: first(c.name) }), caption(updateSummary(update)))}` };
+      }
+      if (c) {
+        return {
+          main: `${head(t("studio.back.clients"), "back", t("studio.open.matched.title", { name: c.name }))}
+            ${status(updateSummary(update), caption(t("studio.open.matched.body", { name: first(c.name) })))}
+            ${v.expiresAt ? caption(t("studio.open.save_note", { date: dateLong(v.expiresAt) }), "ts-gap") : ""}`,
+          foot: textLink(t("studio.open.move", { name: first(c.name) }), "open-move", "text-link--center"),
+        };
+      }
+      // Whose sessions are these: held as unassigned until the trainer chooses; never a client created by itself.
+      const chosen = drafts.assignTo ?? null;
+      const choices = [[NEW_CLIENT, t("studio.open.unknown.new"), ""], ...clients().map((other) => [other.id, other.name, programOf(other)?.name || ""])];
+      const chosenName = chosen && chosen !== NEW_CLIENT ? first(client(chosen)?.name) : "";
+      void back;
+      return {
+        main: `${head(t("studio.back.clients"), "back", t("studio.open.unknown.title"))}
+          <p class="ts-strong">${esc(updateSummary(update))}</p>${caption(t("studio.open.unknown.body"))}${caption(t("studio.open.unknown.hint"))}
+          <section class="ts-sec">${label(t("studio.open.unknown.choose"))}<div class="ts-rows" role="radiogroup" aria-label="${esc(t("studio.open.unknown.choose"))}">
+            ${choices.map(([value, title, sub]) => `<button type="button" role="radio" aria-checked="${value === chosen}" class="listrow ts-row ts-choice" data-act="pick-assign" data-value="${esc(value)}"><div class="listrow__main"><div class="listrow__title">${esc(title)}</div>${sub ? `<div class="listrow__sub">${esc(sub)}</div>` : ""}</div><span class="ts-radio${value === chosen ? " is-on" : ""}" aria-hidden="true"></span></button>`).join("")}
+            </div>${caption(t("studio.open.unknown.held"), "ts-gap")}</section>`,
+        foot: (chosen === NEW_CLIENT ? btn("cta", t("studio.add.next"), "assign-save") : btn("cta", chosenName ? t("studio.open.save", { name: chosenName }) : t("studio.open.unknown.choose"), "assign-save", chosen ? "" : "disabled"))
+          + textLink(t("studio.open.later"), "back", "text-link--center"),
+      };
+    }
+
+    /** A new client for sessions no client on this device matched: the name, then the sessions are saved to them. */
+    function assignNewPage() {
+      return {
+        main: `${head(t("studio.back.client", { name: t("studio.open.unknown.title") }), "assign-back", t("studio.clients.add"))}
+          ${field(t("studio.add.name"), "clientName", drafts.clientName ?? "", { max: 80 })}${caption(t("studio.add.name_note"), "ts-gap")}`,
+        foot: btn("cta", t("studio.client.save"), "assign-new-save"),
+      };
+    }
+
+    async function assignTo(clientId) {
+      const updateId = S.view.updateId;
+      const assigned = settle(await studio.assignUpdate({ id: updateId, clientId }));
+      if (!assigned.ok) return;
+      reset("assignTo", "clientName");
+      S.fresh.add(updateId);
+      go({ name: "client", id: clientId });
+    }
+
+    /* ------------------------------------------------------------ the program editor (program-review.js) */
+
+    // Slice 5 reuses the app's review editor, which edits a ProgramDefinition directly (judge, 2026-11-29).
+    let review = null, reviewHost = null, reviewMount = null, sheetClose = null, pending = null;
+
+    function emptyDefinition() {
+      const days = Array.from({ length: 7 }, (_, index) => ({ id: `manual-day-${index + 1}`,
+        name: index === 0 ? "Day 1" : `${t("rest.inline.label")} ${index + 1}`, kind: index === 0 ? "training" : "rest", order: index + 1, slots: [] }));
+      return { schemaVersion: 2, generatorVersion: "manual@1", request: {}, days, cycles: 7, deloadCycles: [], provenance: { source: "manual", policyVersion: "manual@1" } };
+    }
+
+    function openEditor({ programId = null, from = null, fromId = null, template = null }) {
+      const program = programId ? ws().programs[programId] : template;
+      const definition = program ? structuredClone(program.definition) : emptyDefinition();
+      review = {
+        programId, clientId: program?.clientId ?? null, from, fromId, identity: {}, view: { tab: null, reorder: null },
+        baseline: structuredClone(definition), definition, edits: [],
+        name: programId ? program.name : (program ? program.name : t("untitled_program")),
+        customExercises: structuredClone(program?.customExercises || []),
+        settings: structuredClone(program?.settings || { ...NEW_PROGRAM_SETTINGS, lang: S.lang }),
+        language: program?.language || S.lang,
+      };
+      disposeEditor();
+      go({ name: "program", id: programId }, { tab: from === "programs" ? "programs" : "clients" });
+    }
+
+    function editorPage() {
+      if (!review) return null;
+      const owner = review.clientId ? client(review.clientId) : null;
+      const backAct = review.from === "client" || review.from === "add" ? "editor-back" : "back";
+      const back = review.from === "client" && owner ? t("studio.back.client", { name: first(owner.name) })
+        : review.from === "add" ? t("studio.back.client", { name: t("studio.clients.add") }) : t("studio.programs.title");
+      // The editor draws the program's name and facts itself; the site adds whose copy it is.
+      return { main: `<div class="ts-bar"><button type="button" class="back-link" data-act="${backAct}">${esc(back)}</button></div>
+        ${owner ? `<p class="ts-edfor">${esc(t("studio.editor.for", { name: owner.name }))}</p>` : ""}<div data-role="review-slot"></div>` };
+    }
+
+    const sheetParts = () => ({ el: doc.querySelector("#reviewSheet"), title: doc.querySelector("#reviewSheetTitle"), body: doc.querySelector("#reviewSheetBody"), foot: doc.querySelector("#reviewSheetFoot") });
+    function openSheetEl(el, scrim, onEscape) {
+      el.hidden = false;
+      el.classList.remove("hidden");
+      scrim.classList.remove("hidden");
+      doc.body.classList.add("is-sheet-open");
+      el.onkeydown = (event) => { if (event.key === "Escape") { event.preventDefault(); onEscape(); } };
+      scrim.onclick = onEscape;
+      el.querySelector("[data-sheet-close]").onclick = onEscape;
+      win.requestAnimationFrame(() => { el.classList.add("is-open"); scrim.classList.add("is-open"); el.focus({ preventScroll: true }); });
+    }
+    function closeSheetEl(el, scrim) {
+      if (el.hidden) return Promise.resolve(false);
+      el.classList.remove("is-open");
+      scrim.classList.remove("is-open");
+      return new Promise((resolve) => setTimeout(() => {
+        el.hidden = true;
+        el.classList.add("hidden");
+        scrim.classList.add("hidden");
+        if (doc.querySelector("#reviewSheet").hidden && doc.querySelector("#studioPicker").hidden) doc.body.classList.remove("is-sheet-open");
+        resolve(true);
+      }, 280));
+    }
+    const closeReviewSheet = () => { const onClose = sheetClose; sheetClose = null; onClose?.(); return closeSheetEl(doc.querySelector("#reviewSheet"), doc.querySelector("#reviewSheetScrim")); };
+
+    /** The app's picker is part of app.js; the site lists the catalogue the editor accepts, searchable by name. */
+    function pickExercise({ mode, day, accept }) {
+      return new Promise((resolve) => {
+        const sheet = doc.querySelector("#studioPicker"), scrim = doc.querySelector("#studioPickerScrim");
+        const search = doc.querySelector("#studioPickerSearch"), list = doc.querySelector("#studioPickerList");
+        let settled = false;
+        const finish = (id) => { if (settled) return; settled = true; closeSheetEl(sheet, scrim).then(() => resolve(id)); };
+        doc.querySelector("#studioPickerTitle").textContent = mode === "replace" ? t("picker.title_change") : t("picker.add_to", { day: dayName(day, review.definition) });
+        search.value = "";
+        search.placeholder = t("picker.search_placeholder");
+        search.setAttribute("aria-label", t("picker.search_aria"));
+        const entries = [...library.values()].filter((entry) => { try { return accept(entry.id); } catch { return false; } })
+          .map((entry) => ({ id: entry.id, name: S.lang === "pt" && entry.namePt ? entry.namePt : entry.name, other: [entry.name, entry.namePt, ...(entry.aliases || [])].join(" ") }))
+          .sort((a, b) => a.name.localeCompare(b.name, locale()));
+        const fold = (value) => String(value).toLocaleLowerCase(locale()).normalize("NFD").replace(/\p{M}/gu, "");
+        const draw = () => {
+          const query = fold(search.value.trim());
+          const shown = (query ? entries.filter((entry) => fold(`${entry.name} ${entry.other}`).includes(query)) : entries).slice(0, 80);
+          list.innerHTML = shown.map((entry) => `<button type="button" class="listrow ts-row" data-pick="${esc(entry.id)}"><div class="listrow__main"><div class="listrow__title">${esc(entry.name)}</div></div></button>`).join("");
+        };
+        search.oninput = draw;
+        list.onclick = (event) => { const node = event.target.closest("[data-pick]"); if (node) finish(node.dataset.pick); };
+        draw();
+        openSheetEl(sheet, scrim, () => finish(null));
+      });
+    }
+
+    function confirmChoice({ title, body, go: goLabel, keep }) {
+      return new Promise((resolve) => {
+        pending?.(false);
+        pending = resolve;
+        S.dialog = { kind: "editor-confirm", title, body: body || "",
+          buttons: `<button type="button" class="btn btn--danger" data-act="confirm-go">${esc(goLabel)}</button>${btn("steel", keep, "confirm-keep")}` };
+        renderDialog();
+      });
+    }
+    function settleConfirm(value) {
+      const resolve = pending;
+      pending = null;
+      S.dialog = null;
+      renderDialog();
+      resolve?.(value);
+    }
+
+    async function commitReview({ definition, edits, name }) {
+      if (!review) return { ok: false };
+      const nextName = name ?? review.name;
+      const saved = settle(await studio.saveProgram({ id: review.programId || undefined, name: nextName, definition,
+        customExercises: review.customExercises, settings: review.settings, language: review.language }));
+      if (!saved.ok) {
+        // A new program is not stored until it is a valid program (for example, before its first exercise).
+        if (!review.programId && saved.code === "invalid-program") { Object.assign(review, { definition, edits, name: nextName }); return { ok: true }; }
+        if (saved.code !== "stale" && saved.code !== "storage-full") toast(t("toast.program_save_failed"));
+        return { ok: false };
+      }
+      if (!review.programId) review.programId = saved.id;
+      Object.assign(review, { definition, edits, name: nextName });
+      S.view = { ...S.view, id: review.programId };
+      refreshAround();
+      return { ok: true };
+    }
+
+    /** The list and the head beside the editor follow its saves without redrawing the editor itself. */
+    function refreshAround() {
+      const list = host.querySelector(".ts-list");
+      if (list && S.tab === "programs") list.innerHTML = programList();
+    }
+
+    function mountEditor(slot) {
+      if (reviewHost && reviewMount) { slot.replaceWith(reviewHost); return; }
+      const Review = win.RepForgeProgramReview;
+      reviewHost = doc.createElement("div");
+      reviewHost.className = "entry__adjust";
+      slot.replaceWith(reviewHost);
+      const ctx = () => ({ compiler: win.RepForgeProgramCompiler, catalog: setupOptions.catalogSnapshot, metrics: win.RepForgeExerciseMetrics,
+        customDefinitions: review?.customExercises || [], dayName });
+      reviewMount = Review.mountProgramReview(reviewHost, {
+        view: review.view,
+        queueKey: () => review,
+        candidate: () => review?.identity ?? null,
+        read: () => ({ baseline: review.baseline, definition: review.definition, edits: review.edits, name: review.name, answers: {}, offers: [],
+          sessionMinutes: null, ctx: ctx() }),
+        commit: commitReview,
+        // "Taurifer recommendation" names the app's generated program; on the site the program is the trainer's own.
+        t: (key, vars) => (key === "entry.review.source" ? "" : t(key, vars)), esc,
+        exerciseName: (id) => exerciseName(review, id),
+        tile: () => "",
+        defaultRestSeconds: () => review?.settings?.restSec ?? NEW_PROGRAM_SETTINGS.restSec,
+        muscleName: () => "",
+        dayName,
+        nums: esc,
+        exerciseWord: (n) => t(n === 1 ? "plural.exercise.one" : "plural.exercise.other"),
+        exerciseCount: (n) => t("entry.preview.exercises", { n, exercise: t(n === 1 ? "plural.exercise.one" : "plural.exercise.other") }),
+        sheet: sheetParts,
+        openSheet: ({ onClose } = {}) => { sheetClose = onClose || null; const parts = sheetParts(); if (parts.el.hidden) openSheetEl(parts.el, doc.querySelector("#reviewSheetScrim"), () => closeReviewSheet()); },
+        closeSheet: closeReviewSheet,
+        pickExercise,
+        confirm: confirmChoice,
+        announce: (message) => toast(message),
+        swallowClick: () => {},
+        reducedMotion: () => media("(prefers-reduced-motion: reduce)").matches,
+        motion: null,
+        changed: () => {},
+      });
+    }
+
+    function disposeEditor() {
+      if (reviewMount) { try { reviewMount.dispose(); } catch { /* the host is gone */ } }
+      reviewMount = null;
+      reviewHost = null;
     }
 
     /* ------------------------------------------------------------ camera */
@@ -963,8 +1257,8 @@
         go(null);
       },
       "not-now": () => { S.askBackup.delete(S.view.id); render(); },
-      "client-program": () => {},
-      "dialog-cancel": () => { S.dialog = null; importText = null; render(); },
+      "client-program": () => openEditor({ programId: client(S.view.id).currentProgramId, from: "client", fromId: S.view.id }),
+      "dialog-cancel": () => { S.dialog = null; importText = null; pending?.(false); pending = null; render(); },
       reload: () => win.location.reload(),
       start,
       import: () => { fileInput.value = ""; fileInput.click(); },
@@ -980,8 +1274,34 @@
       "clear-search": () => { S.query = ""; render(); host.querySelector('[data-role="search"]')?.focus(); },
       trainer: () => { reset("trainerName", "trainerReg"); go({ name: "trainer" }, { tab: "programs" }); },
       "trainer-save": saveTrainer,
-      "new-program": () => {},
-      "open-program": () => {},
+      "new-program": () => {
+        const from = S.view?.name === "add" ? "add" : S.view?.name === "choose" ? "client" : "programs";
+        openEditor({ from, fromId: S.view?.id ?? null });
+      },
+      "open-program": (node) => openEditor({ programId: node.dataset.id, from: "programs" }),
+      "editor-back": () => {
+        const from = review?.from, fromId = review?.fromId, programId = review?.programId;
+        if (from === "add") { if (programId) drafts.program = programId; go({ name: "add" }); return; }
+        go({ name: review?.clientId ? "client" : "choose", id: review?.clientId || fromId });
+      },
+      "confirm-go": () => settleConfirm(true),
+      "confirm-keep": () => settleConfirm(false),
+      "open-unassigned": (node) => go({ name: "open", phase: "unknown", updateId: node.dataset.id, id: null }, { tab: "clients" }),
+      "open-retry": () => openLink(S.view.link),
+      "open-move": () => { const update = ws().updates[S.view.updateId]; reset("assignTo"); go({ name: "open", phase: "unknown", updateId: update.id, id: null, moving: update.clientId }); },
+      "pick-assign": (node) => { drafts.assignTo = node.dataset.value; render(); },
+      "assign-save": () => {
+        if (drafts.assignTo === NEW_CLIENT) { reset("clientName"); go({ ...S.view, name: "assign-new" }); return; }
+        if (drafts.assignTo) return assignTo(drafts.assignTo);
+      },
+      "assign-back": () => go({ ...S.view, name: "open", phase: "unknown" }),
+      "assign-new-save": async () => {
+        const name = (drafts.clientName || "").trim();
+        if (!name) return;
+        const added = settle(await studio.addClient({ name }));
+        if (!added.ok) return;
+        await assignTo(added.id);
+      },
       language: () => chooseDialog("language"),
       appearance: () => chooseDialog("appearance"),
       "set-language": (node) => { S.lang = node.dataset.value; S.dialog = null; if (storage) writePrefs(storage, S); render(); },
@@ -1047,7 +1367,11 @@
     doc.addEventListener("visibilitychange", () => { if (doc.hidden) stopCamera(); else if (S.view?.name === "link" && S.view.mode === "scan") startCamera(); });
 
     applyTheme(doc, S.theme, media);
+    // A sessions link opened straight into the site: take the key out of the address bar, then open it.
+    const opened = win.location.hash && Contract.parseLocator(win.location.hash) ? win.location.href : null;
+    if (opened) { try { win.history.replaceState(null, "", win.location.pathname + win.location.search); } catch { /* the address keeps the link */ } }
     render();
+    if (opened && !S.first && !S.lost) openLink(opened);
     return { render, state: S };
   }
 

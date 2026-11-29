@@ -162,3 +162,9 @@ Only the exports named in `tools/vendor-runtimes/dnd-kit.entry.mjs` are
 bundled. Its screen-reader announcements are replaced with Taurifer's own
 localised strings; the library's English defaults never reach a Portuguese
 install.
+
+## jsQR
+
+The trainer site (`studio/vendor/jsqr-1.4.0/jsQR.js`) includes jsQR 1.4.0 from
+[cozmo/jsQR](https://github.com/cozmo/jsQR), unmodified, used under the Apache License,
+Version 2.0. The licence text is in `studio/vendor/jsqr-1.4.0/LICENSE`.

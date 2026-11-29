@@ -67,7 +67,7 @@ try {
   await page.goto(SITE);
   const boot = await booted(page);
   check(boot.ok === true, "the assembled site boots with every shared and site module present", boot);
-  check(await page.evaluate(() => typeof window.mountProgramEditor === "function" && typeof window.RepForgeProgramCompiler.validateProgramDefinition === "function"
+  check(await page.evaluate(() => typeof window.RepForgeProgramReview.mountProgramReview === "function" && typeof window.RepForgeProgramCompiler.validateProgramDefinition === "function"
     && window.RepForgeExercises.library.length > 100 && typeof window.RepForgeQrCode.toSvg === "function"),
   "the reused editor, compiler, catalogue index and QR encoder are the app's modules");
   check(await page.evaluate(() => window.RepForgeExerciseCatalog.snapshot()?.exercises?.length > 100), "the catalogue the shared loader fetches resolves on this origin");

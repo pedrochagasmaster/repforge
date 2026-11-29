@@ -1,19 +1,23 @@
 # Trainer site (`studio.taurifer.com`)
 
-The trainer's separate static site (ADR 0026, Plan 086 slices 5 and 6). This directory holds the site's own files. It is a foundation: there is no screen, no copy and no service worker yet. Each user-visible part waits for an approved design and EN/PT copy.
+The trainer's separate static site (ADR 0026, Plan 086 slices 5 and 6). This directory holds the site's own files. Slice 5 adds the screens of the approved design (`docs/design/trainer-site`, owner, 2026-11-29) for the client list, program handoff, the library, backup and opening a sessions link, and the site's service worker. The client review, all sessions, adjusting and sending an update are slice 6.
 
 ## What is here
 
 | File | Responsibility |
 | --- | --- |
-| `studio-assets.js` | The one release inventory: what the site is made of. The assembly copies it, the page may load only what it names, and a later service worker precaches it. |
+| `studio-assets.js` | The one release inventory: what the site is made of. The assembly copies it, the page may load only what it names (`lazy` files only when needed), and the service worker precaches it. |
 | `studio-model.js` | Pure data model and commands: clients, the trainer's programs, each client's own copy and starting loads, handoff records, received updates and how an update finds its client. |
 | `studio-review.js` | Pure review data for one client: attendance by week, notes on their exercise, load per exercise by week since the first week, effort. |
 | `studio-backup.js` | Pure backup export and import of everything the site stores, validated whole. |
 | `studio-store.js` | Storage: IndexedDB `taurifer-studio`, one transaction per command, plus a memory store with the same contract for Node tests. |
 | `studio-service.js` | Joins model, store, payload codecs and the relay client: send a handoff, receive an update, review, backup, storage status. |
-| `studio-boot.js`, `index.html` | The empty page that boots the modules and opens the workspace. |
-| `test/` | Node tests, run from the service lane (`test/install-transfer-service.mjs`). The browser proof is `test/studio-shell-browser.mjs`. |
+| `studio-boot.js`, `index.html` | The page: boots the modules, opens the workspace, draws the screens and registers the service worker. |
+| `studio-ui.js`, `studio.css`, `studio-theme.js` | The screens, drawn from state; the site's styles on top of the app's `styles.css` (carried over from the design's `mock.css`); the theme before the first paint. |
+| `studio-strings.js` | Every word: the approved site strings, and the app's shipped strings the site reuses, copied (the app's `i18n.js` is not part of the site). `test/strings.test.mjs` holds both equal to their sources. |
+| `sw.js` | The site's service worker, published at `/sw.js` (below). |
+| `vendor/jsqr-1.4.0/` | The QR decoder for Scan a code (Apache-2.0, pinned by hash; see its README). |
+| `test/` | Node tests, run from the service lane (`test/install-transfer-service.mjs`). The browser proofs are `test/studio-shell-browser.mjs` (layout, storage, relay) and `test/studio-screens-browser.mjs` (every slice 5 screen); `tools/studio-capture.mjs` draws the catalog frames in the design's matrix. |
 
 ## Layout and deployment
 
@@ -33,9 +37,9 @@ Hosting is a second Cloudflare Pages project. Nothing has been created. The step
 
 No environment variables, bindings or secrets. The relay already allows the origin. A `*.pages.dev` preview cannot call the relay, so it proves boot and storage only.
 
-## Service worker (decided, not built)
+## Service worker
 
-No service worker is registered in this slice. The slice that ships screens adds `studio/sw.js`, published at `/sw.js`, with these rules:
+`studio/sw.js`, published at `/sw.js` and registered by the boot, follows these rules:
 
 - cache name `taurifer-studio-v<REVISION>` from `studio-assets.js` (a new surface, so no `repforge` codename);
 - precache is the inventory itself, read with `importScripts("studio/studio-assets.js")`; the worker keeps no list of its own;
@@ -44,7 +48,16 @@ No service worker is registered in this slice. The slice that ships screens adds
 - the relay (`relay.taurifer.com`) is never intercepted or cached;
 - `REVISION` moves whenever an inventory file's bytes change. The site has its own revision line; it does not share the app's.
 
-Until then the site needs a connection to load, and a release reaches the trainer on the next page load.
+A new worker installs the whole inventory or nothing, takes over at once and deletes only older `taurifer-studio-v*` caches; it never touches the app's.
+
+## Screens (slice 5)
+
+- **Layout:** the app's dock with Clients, Programs and Backup below 1024 wide, where a flow is a pushed page without the dock; from 1024 wide, a rail, the list and the main pane. The same markup serves both.
+- **Words:** only approved strings; a missing one is listed for the owner (`docs/backlog.md`), never written here. Language and appearance are kept in `localStorage` (`taurifer_studio_prefs_v1`), written only when the trainer changes them.
+- **Editor:** programs are edited with the app's review editor (`program-review.js`, Onboarding B's), which edits a `ProgramDefinition` directly; the installed editor of the approved sheets needs host code that lives in `app.js` (judge, 2026-11-29; backlog). Every edit is saved at once. A new program starts as one empty training day and is stored once it is a valid program. The exercise picker is the site's own searchable list of the catalogue the editor accepts.
+- **Links:** a relay link exists only in this tab's memory ("Show the link again" lasts until a reload). A sessions link arrives by paste, by scan (the camera's frames are decoded on the device, `BarcodeDetector` where the browser has one, else the vendored jsQR) or in the address; the address is cleared before the link is opened. Opening saves on an exact match without asking, holds an unknown program as unassigned sessions until the trainer chooses, and never creates a client by itself.
+- **Another tab:** every committed write is announced on a `BroadcastChannel` that carries no data; another open tab then says it is out of date and offers Reload, as a `stale` refusal does.
+- **Data lost:** shown only when the marker outlived the database (below); after a full Safari deletion the site shows the first run, which offers "I have a backup to import".
 
 ## Storage
 

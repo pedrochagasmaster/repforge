@@ -175,8 +175,11 @@
         }
         if (!received.ok) return fail(received.code);
         const locator = Contract.parseLocator(link);
-        return run(Model.receiveUpdate, { id: newId(), document: received.value, now: now(),
+        const stored = await run(Model.receiveUpdate, { id: newId(), document: received.value, now: now(),
           recordId: locator ? locator.id : null, expiresAt: received.expiresAt || null }, setupOptions);
+        // What a screen says about the link either way: its expiry and the program it carried (never stored here).
+        return stored.ok ? { ...stored, expiresAt: received.expiresAt || null, programName: received.value?.program?.name ?? null }
+          : { ...stored, expiresAt: received.expiresAt || null };
       },
 
       /** Review data for one client, from the update documents held for them. */

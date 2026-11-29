@@ -48,13 +48,30 @@ const ORIGIN = new URL(SITE).origin;
 const browser = await launchChromium();
 
 const { document: setup } = fourDaySevenWeekDocument();
-const programInput = (name) => ({ name, definition: setup.program.definition, customExercises: setup.program.customExercises || [], settings: setup.settings, language: setup.language });
+/** A small program (one day, two exercises) that fits a setup link even as a client's copy. */
+const smallDefinition = (() => {
+  const definition = structuredClone(setup.program.definition);
+  let first = true;
+  definition.days = definition.days.map((day) => {
+    if (day.kind !== "training") return day;
+    if (first) { first = false; return { ...day, slots: day.slots.slice(0, 2) }; }
+    return { id: day.id, kind: "rest", name: day.name, order: day.order, slots: [] };
+  });
+  return definition;
+})();
+const programInput = (name) => ({ name, definition: name === "Two lifts" ? smallDefinition : setup.program.definition, customExercises: setup.program.customExercises || [], settings: setup.settings, language: setup.language });
 
 const watched = [];
+function holdRelay(relay) {
+  let release;
+  relay.gate = { promise: new Promise((resolve) => { release = resolve; }) };
+  return () => { relay.gate = null; release(); };
+}
 /** A fresh browser context on the site: its own storage, the fake relay, and a record of console output and requests. */
 async function openSite({ width = 390, height = 844, lang = "en", platform = null, sw = false, relay = fakeRelay() } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, locale: lang === "pt" ? "pt-BR" : "en-US" });
-  await context.route(`${RELAY_ORIGIN}/**`, relay.handler);
+  // `relay.gate` holds every request until it is released, for the states shown while a request is in flight.
+  await context.route(`${RELAY_ORIGIN}/**`, async (route) => { if (relay.gate) await relay.gate.promise; return relay.handler(route); });
   await context.addInitScript(({ platform, sw }) => {
     window.__studioLocalRelay = true;
     if (!sw) window.__studioNoServiceWorker = true;
@@ -84,7 +101,8 @@ async function act(page, action, label = null) {
   await page.waitForTimeout(60);
 }
 const type = (page, draft, value) => page.locator(`[data-draft="${draft}"]:visible`).fill(value);
-const waitScreen = (page, name) => page.waitForFunction((name) => document.documentElement.dataset.studioScreen === name, name, { timeout: 20000 });
+const waitScreen = (page, name) => page.waitForFunction((name) => document.documentElement.dataset.studioScreen === name, name, { timeout: 20000 })
+  .catch(async (error) => { throw new Error(`waiting for ${name}, on ${await screen(page).catch(() => "?")}: ${error.message}`); });
 
 /** Trainer, programs and clients through the service, as the screens would leave them. Returns their ids. */
 async function seed(page, { trainer = true, programs = ["Full body", "Upper/Lower"], clients = [] } = {}) {
@@ -108,13 +126,14 @@ async function redraw(page) {
   await page.reload();
   await booted(page);
 }
-/** A training update for this client, sent by "their app" to the relay; returns the link as it opens on this site. */
-async function updateLink(page, clientId) {
-  return page.evaluate(async ({ log, clientId }) => {
+/** A training update sent by "a client's app" to the relay; returns the link as it opens on this site. The update
+ *  carries the client's copy of their program, or with `programId` any stored program (one no client was given). */
+async function updateLink(page, clientId, { programId = null, weeks = 1 } = {}) {
+  return page.evaluate(async ({ log, clientId, programId }) => {
     const { studio, setupOptions } = await window.TauriferStudio;
     const Docs = window.RepForgeTrainerDocuments;
-    const copy = studio.workspace.programs[studio.workspace.clients[clientId].currentProgramId];
-    const template = studio.workspace.programs[copy.sourceProgramId];
+    const copy = studio.workspace.programs[programId || studio.workspace.clients[clientId].currentProgramId];
+    const template = studio.workspace.programs[copy.sourceProgramId] || copy;
     const slots = copy.definition.days.filter((day) => day.kind === "training").flatMap((day) => day.slots.map((slot) => slot.id));
     const templateSlots = template.definition.days.filter((day) => day.kind === "training").flatMap((day) => day.slots.map((slot) => slot.id));
     const rows = log.map((row) => ({ ...row, exerciseId: slots[templateSlots.indexOf(row.exerciseId.split("#")[0])] }));
@@ -122,8 +141,21 @@ async function updateLink(page, clientId) {
       programMeta: { blockId: "block-current" }, log: rows }, setupOptions);
     const sent = await Docs.send(encoded, { serviceOrigin: "https://relay.taurifer.com", linkBase: "https://studio.taurifer.com/" });
     return sent.link.replace("https://studio.taurifer.com/", location.origin + "/");
-  }, { log: logRows(setup.program.definition, { weeks: 1, blockId: "block-current" }), clientId });
+  }, { log: logRows(setup.program.definition, { weeks, blockId: "block-current" }), clientId, programId });
 }
+/** A camera that shows this text as a QR code (drawn with the app's own encoder), for the site's scanner. */
+const cameraShowing = (page, value) => page.evaluate(async (value) => {
+  delete window.BarcodeDetector;
+  const image = new Image();
+  image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(window.RepForgeQrCode.toSvg(value));
+  await image.decode();
+  const canvas = Object.assign(document.createElement("canvas"), { width: 480, height: 480 });
+  const g = canvas.getContext("2d");
+  const paint = () => { g.fillStyle = "#fff"; g.fillRect(0, 0, 480, 480); g.drawImage(image, 60, 60, 360, 360); };
+  paint();
+  setInterval(paint, 100);
+  navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(10);
+}, value);
 
 try {
   assert.notEqual(ORIGIN, new URL(process.env.REPFORGE_URL || "http://localhost:8000/").origin, "the trainer site has its own origin");
@@ -152,7 +184,7 @@ try {
   {
     const { context, page } = await openSite({ platform: "ios", lang: "pt" });
     const body = await text(page);
-    check([PT["studio.first.ios_title"], PT["studio.first.ios"], PT["studio.first.ios_how"], PT["studio.first.ios_links"]].every((line) => body.includes(line))
+    check([PT["studio.first.ios_title"], PT["studio.first.ios"], PT["studio.first.ios_how"], PT["studio.first.ios_links"]].every((line) => body.toLowerCase().includes(line.toLowerCase()))
       && await page.evaluate(() => document.documentElement.lang === "pt-BR"), "on iPhone and iPad the first run adds the Home Screen section, in Portuguese for a Portuguese browser");
     await act(page, "start");
     await waitScreen(page, "clients");
@@ -164,7 +196,7 @@ try {
   {
     const relay = fakeRelay();
     const { context, page } = await openSite({ relay });
-    const ids = await seed(page);
+    const ids = await seed(page, { programs: ["Full body", "Upper/Lower", "Two lifts"] });
     await redraw(page);
     await act(page, "add");
     check(await screen(page) === "add" && await page.evaluate(() => document.documentElement.classList.contains("ts-pushed")), "Add client is a pushed page without the dock");
@@ -180,14 +212,14 @@ try {
     await waitScreen(page, "loads");
     const loadsText = await text(page);
     check(loadsText.includes(EN["studio.loads.title"]) && loadsText.includes("Marina Souza · Full body") && loadsText.includes(fill(EN["studio.loads.lede"], { name: "Marina" }))
-      && loadsText.includes("Upper A") && loadsText.includes(fill(EN["studio.loads.set_count"], { n: 0, m: 4 }).split(" set")[0]), "the starting loads step names the client and program, by day", loadsText.slice(0, 400));
+      && /upper a/i.test(loadsText) && loadsText.includes(fill(EN["studio.loads.set_count"], { n: 0, m: 4 }).split(" set")[0]), "the starting loads step names the client and program, by day", loadsText.slice(0, 400));
     const fields = page.locator("[data-load]");
     const slotCount = await fields.count();
     check(slotCount > 10 && await fields.first().getAttribute("inputmode") === "decimal" && (await fields.first().getAttribute("aria-label")).startsWith("Starting load for "), "one optional kilogram field per exercise");
     await fields.nth(0).fill("90");
     await fields.nth(1).fill("abc");
     await type(page, "message", "Start light in week 1.");
-    relay.mode = "hold";
+    const release = holdRelay(relay);
     await act(page, "create-link");
     check(await page.locator('[data-load][aria-invalid="true"]').count() === 1 && await screen(page) === "loads", "a load that is not a number keeps the step open and marks its field");
     await fields.nth(1).fill("40,5");
@@ -196,13 +228,7 @@ try {
     check((await text(page)).includes(EN["relay.share.preparing"]) && await page.locator(".ts-foot button[disabled]").count() === 2, "while the link is created, Copy and Share wait");
     const marina = await page.evaluate(async () => Object.values((await window.TauriferStudio).studio.workspace.clients).find((client) => client.name === "Marina Souza"));
     check(JSON.stringify(marina.startingLoads.map((entry) => entry.openingKg)) === "[90,40.5]", "the starting loads are saved, a comma read as a decimal point", marina.startingLoads);
-    relay.mode = "up";
-    // The held request never answers; try again now that the relay is up.
-    await page.evaluate(() => document.querySelector('[data-act="open-client-back"]')?.click());
-    await redraw(page);
-    await act(page, "open-client", "Marina Souza");
-    await act(page, "loads", EN["studio.client.new_link"]);
-    await act(page, "create-link");
+    release();
     await waitScreen(page, "handoff:ready");
     const handoff = await text(page);
     const link = await page.locator('[data-role="link"]').innerText();
@@ -236,12 +262,6 @@ try {
     relay.mode = "down";
     await act(page, "loads", EN["studio.client.new_link"]);
     await act(page, "create-link");
-    await waitScreen(page, "handoff:fits");
-    const fits = await text(page);
-    check(fits.includes(EN["studio.handoff.unavailable_fits"]) && fits.includes(fill(EN["studio.handoff.unavailable_saved"], { name: "Marina" })) && fits.includes(EN["relay.retry"])
-      && /^https:\/\/taurifer\.com\/index\.html#setup=v\d+\./.test(await page.locator('[data-role="link"]').innerText()), "a program that fits gets the setup link, with what it does not carry", fits);
-    await page.evaluate(() => { const original = window.RepForgeSharedSetup; window.RepForgeSharedSetup = { ...original, encode: async () => ({ ok: false, code: "encoded-too-large" }) }; });
-    await act(page, "retry");
     await waitScreen(page, "handoff:file");
     check((await text(page)).includes(EN["relay.share.unavailable_file"]) && (await text(page)).includes(EN["program.share_setup_file"]), "a program too large for a link gets the program file");
     const [download] = await Promise.all([page.waitForEvent("download"), act(page, "share-file")]);
@@ -252,13 +272,29 @@ try {
     await act(page, "retry");
     await waitScreen(page, "handoff:ready");
     check(true, "Try again with the relay back creates the encrypted link");
+    await page.evaluate(async () => {
+      const { studio } = await window.TauriferStudio;
+      const small = Object.values(studio.workspace.programs).find((program) => program.name === "Two lifts");
+      const ana = await studio.addClient({ name: "Ana Prado" });
+      await studio.assignProgram({ clientId: ana.id, programId: small.id });
+    });
+    await redraw(page);
+    relay.mode = "down";
+    await act(page, "open-client", "Ana Prado");
+    await act(page, "loads", EN["studio.client.new_link"]);
+    await act(page, "create-link");
+    await waitScreen(page, "handoff:fits");
+    const fits = await text(page);
+    check(fits.includes(EN["studio.handoff.unavailable_fits"]) && fits.includes(fill(EN["studio.handoff.unavailable_saved"], { name: "Ana" })) && fits.includes(EN["relay.retry"])
+      && /^https:\/\/taurifer\.com\/index\.html#setup=v\d+\./.test(await page.locator('[data-role="link"]').innerText()), "a program that fits gets the setup link, with what it does not carry", fits);
+    relay.mode = "up";
     await context.close();
     void ids;
   }
 
   console.log("Clients: status lines, search, backup reminders");
   {
-    const { context, page } = await openSite();
+    const { context, page, relay } = await openSite();
     const ids = await seed(page, { clients: [
       { name: "Marina Souza", program: "Full body", handoff: true },
       { name: "Carlos Menezes", program: "Full body", handoff: true },
@@ -282,12 +318,76 @@ try {
     await type(page, "pasted", "https://example.com/#r=" + "A".repeat(22) + "." + "A".repeat(43));
     await act(page, "paste-open");
     check(await screen(page) === "link:invalid", "a link to another site is refused the same way");
+    const opened = holdRelay(relay);
     await type(page, "pasted", link);
     await act(page, "paste-open");
-    await waitScreen(page, "clients");
+    await waitScreen(page, "open:opening");
+    check((await text(page)).includes(EN["studio.open.opening"]) && (await text(page)).includes(EN["studio.open.opening_note"]), "while the sessions download and decrypt, one status line");
+    opened();
+    await waitScreen(page, "open:matched");
+    const matched = await text(page);
+    check(matched.includes(fill(EN["studio.open.matched.title"], { name: "Marina Souza" })) && matched.includes(fill(EN["studio.open.matched.body"], { name: "Marina" }))
+      && matched.includes(EN["studio.open.summary.other"].split(" {program}")[0].replace("{n}", "4")) && matched.includes(fill(EN["studio.open.move"], { name: "Marina" })),
+    "a link that matches its client is saved at once, says what it carried and how it was matched, and offers Move", matched);
+    check(await page.evaluate(() => location.hash === ""), "the key never stays in the address bar");
+    await act(page, "back");
     list = await text(page);
     check(list.includes(fill(EN["studio.status.received.other"], { n: 4, when: "today" })) && list.includes(EN["studio.status.new"]),
-      "a pasted sessions link is saved to its client: the status line shows the sessions, marked New", list);
+      "back on Clients the status line shows the sessions, marked New", list);
+    await act(page, "link");
+    await type(page, "pasted", link);
+    await act(page, "paste-open");
+    await waitScreen(page, "open:already");
+    check((await text(page)).includes(fill(EN["studio.open.already.body"], { n: 4, name: "Marina" })), "the same sessions again add nothing");
+
+    console.log("sessions from a program this device handed to no one");
+    const loose = await updateLink(page, null, { programId: ids.programs["Upper/Lower"] });
+    // A link opened from a chat: a fresh load of the site with the link in the address.
+    await page.goto("about:blank");
+    await page.goto(loose);
+    await booted(page);
+    await waitScreen(page, "open:unknown");
+    const unknown = await text(page);
+    check(unknown.includes(EN["studio.open.unknown.title"]) && unknown.includes(EN["studio.open.unknown.body"]) && unknown.includes(EN["studio.open.unknown.hint"])
+      && unknown.includes(EN["studio.open.unknown.new"]) && unknown.includes(EN["studio.open.unknown.held"]) && unknown.includes(EN["studio.open.later"]),
+    "a link opened from the address with no matching client asks whose sessions they are, and holds them meanwhile", unknown);
+    check(await page.evaluate(() => location.hash === "") && await page.locator('[data-act="assign-save"]').isDisabled(), "the key left the address bar; nothing is saved to anyone until the trainer chooses");
+    await act(page, "back", EN["studio.open.later"]);
+    check((await text(page)).includes(EN["studio.clients.unassigned"]), "Decide later keeps them as Unassigned sessions at the top of the list");
+    await act(page, "open-unassigned");
+    await act(page, "pick-assign", "Thiago Nunes");
+    await act(page, "assign-save", fill(EN["studio.open.save"], { name: "Thiago" }));
+    await waitScreen(page, "client");
+    check((await text(page)).includes("Thiago Nunes") && await page.evaluate(async () => Object.values((await window.TauriferStudio).studio.workspace.updates).filter((u) => u.clientId === null).length === 0),
+      "Save to Thiago assigns the sessions to him");
+    await act(page, "back");
+
+    console.log("links that cannot be opened");
+    const expired = `${ORIGIN}/#r=${"A".repeat(22)}.${link.split(".").pop()}`;
+    await act(page, "link");
+    await type(page, "pasted", expired);
+    await act(page, "paste-open");
+    await waitScreen(page, "open:expired");
+    check((await text(page)).includes(EN["studio.open.expired.title"]) && (await text(page)).includes(EN["studio.open.expired.sub"]) && (await text(page)).includes(EN["studio.open.expired.hint"]), "an expired link: nothing saved, ask the client again");
+    const wrongKey = link.replace(/\.[A-Za-z0-9_-]{43}$/, "." + "A".repeat(43));
+    await act(page, "back");
+    await act(page, "link");
+    await type(page, "pasted", wrongKey);
+    await act(page, "paste-open");
+    await waitScreen(page, "open:incomplete");
+    check((await text(page)).includes(EN["studio.open.incomplete.title"]) && (await text(page)).includes(EN["relay.open.incomplete.sub"]), "a wrong key fails closed as an incomplete link");
+    relay.mode = "down";
+    await act(page, "back");
+    await act(page, "link");
+    await type(page, "pasted", link);
+    await act(page, "paste-open");
+    await waitScreen(page, "open:unavailable");
+    check((await text(page)).includes(EN["studio.open.unavailable.title"]) && (await text(page)).includes(EN["relay.retry"]), "the relay unavailable: nothing saved, Try again");
+    relay.mode = "up";
+    await act(page, "open-retry");
+    await waitScreen(page, "open:already");
+    check(true, "Try again opens the link once the relay answers");
+    await act(page, "back");
     await act(page, "open-client", "Marina Souza");
     await act(page, "back");
     check(!(await text(page)).includes(EN["studio.status.new"]), "New goes once the trainer opens the client");
@@ -300,22 +400,27 @@ try {
     await act(page, "scan");
     await waitScreen(page, "link:refused");
     check((await text(page)).includes(EN["studio.link.camera_refused"]) && (await text(page)).includes(EN["studio.link.camera_refused_hint"]), "a refused camera says how to allow it, and paste stays");
-    await page.evaluate(() => {
-      // A camera that shows a code which is not a Taurifer link.
-      const canvas = Object.assign(document.createElement("canvas"), { width: 64, height: 64 });
-      canvas.getContext("2d").fillRect(0, 0, 64, 64);
-      navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(5);
-      window.BarcodeDetector = class { async detect() { return [{ rawValue: "https://example.com/menu" }]; } };
-    });
+    await cameraShowing(page, "https://example.com/menu");
+    await act(page, "back");
+    await act(page, "link");
     await act(page, "scan");
+    await waitScreen(page, "link:scan");
+    const scanning = await text(page);
+    check(scanning.includes(EN["studio.link.scan_hint"]) && scanning.includes(EN["studio.link.scan_local"]), "scanning: where to point the camera, and that no picture is saved or sent");
     await waitScreen(page, "link:not-taurifer");
-    check((await text(page)).includes(EN["studio.link.not_taurifer"]) && (await text(page)).includes(EN["studio.link.scan_again"]), "a code that is not a Taurifer link opens nothing; scan again or paste");
+    check((await text(page)).includes(EN["studio.link.not_taurifer"]) && (await text(page)).includes(EN["studio.link.scan_again"])
+      && await page.evaluate(() => typeof window.jsQR === "function" && [...document.scripts].some((script) => script.src.endsWith("studio/vendor/jsqr-1.4.0/jsQR.js"))),
+    "the vendored decoder, loaded only now, reads a code that is not a Taurifer link: nothing opens; scan again or paste");
+    await cameraShowing(page, link);
+    await act(page, "scan");
+    await waitScreen(page, "open:already");
+    check(await page.evaluate(() => document.querySelector("video")?.srcObject == null), "a scanned Taurifer code opens its sessions, and the camera is off");
     await act(page, "back");
 
     console.log("search");
     await page.locator('[data-role="search"]').fill("an");
     list = await text(page);
-    check(list.includes(fill(EN["studio.clients.search_count.other"], { n: 2, m: 4 })) && !list.includes("Marina") && list.includes("Júlia Andrade") && list.includes("Carlos Menezes") && !list.includes(EN["studio.backup.prompt_never"]),
+    check(list.includes(fill(EN["studio.clients.search_count.other"], { n: 1, m: 4 })) && !list.includes("Marina") && list.includes("Júlia Andrade") && !list.includes("Carlos Menezes") && !list.includes(EN["studio.backup.prompt_never"]),
       "searching counts the matches of all clients and hides the prompt", list);
     await page.locator('[data-role="search"]').fill("zz");
     list = await text(page);
@@ -357,9 +462,10 @@ try {
     await act(page, "dialog-cancel");
     check(await dialogText(page) === "" && (await text(page)).includes("Marina Souza"), "Cancel keeps the client");
     await act(page, "remove");
+    const marinaId = ids.clients["Marina Souza"];
     await act(page, "remove-confirm");
     check(await screen(page) === "clients" && !(await text(page)).includes("Marina Souza")
-      && await page.evaluate(async () => { const { studio } = await window.TauriferStudio; return !Object.values(studio.workspace.clients).some((c) => c.name === "Marina Souza") && Object.keys(studio.workspace.updates).length === 0; }),
+      && await page.evaluate(async (id) => { const { studio } = await window.TauriferStudio; return !studio.workspace.clients[id] && !Object.values(studio.workspace.updates).some((u) => u.clientId === id); }, marinaId),
     "removing deletes the client and the sessions received");
 
     console.log("replace a program");
@@ -405,12 +511,48 @@ try {
     await page.locator('nav [data-tab="programs"]').click();
     const programs = await text(page);
     check(programs.includes(EN["studio.programs.lede"]) && programs.includes(`${fill(EN["studio.program.meta"], { d: 4, w: 7 })} · ${EN["studio.programs.used.one"]}`)
-      && programs.includes(EN["studio.programs.used.none"]) && programs.includes(EN["studio.first.you_title"]) && programs.includes("Rafael Lima") && programs.includes("CREF 012345-G/SP"),
+      && programs.includes(EN["studio.programs.used.none"]) && programs.toLowerCase().includes(EN["studio.first.you_title"].toLowerCase()) && programs.includes("Rafael Lima") && programs.includes("CREF 012345-G/SP"),
     "the library: name, days and weeks, how many clients it was handed to, and Your name on programs", programs);
     await act(page, "trainer");
     await type(page, "trainerName", "Rafael A. Lima");
     await act(page, "trainer-save");
     check((await text(page)).includes("Rafael A. Lima") && await page.evaluate(async () => (await window.TauriferStudio).studio.workspace.meta.trainer.displayName) === "Rafael A. Lima", "the trainer's name is changed on Programs");
+
+    console.log("the program editor");
+    const slotsOf = (name) => page.evaluate(async (name) => Object.values((await window.TauriferStudio).studio.workspace.programs)
+      .filter((program) => program.name === name && program.clientId === null)
+      .map((program) => program.definition.days.reduce((n, day) => n + (day.slots || []).length, 0))[0] ?? null, name);
+    const before = await slotsOf("Glute focus");
+    await act(page, "open-program", "Glute focus");
+    await page.waitForSelector(".entry__adjust [data-review-add]");
+    check(await screen(page) === "programs:program" && (await page.locator(".entry__adjust").innerText()).includes("Glute focus")
+      && !(await page.locator(".entry__adjust").innerText()).includes(EN["entry.review.source"]), "a program opens in the reused review editor, as the trainer's own");
+    const pickOne = async (query) => {
+      await page.locator(".entry__adjust [data-review-add]:visible").first().click();
+      await page.waitForSelector("#studioPicker.is-open");
+      await page.fill("#studioPickerSearch", query);
+      await page.locator("#studioPicker [data-pick]").first().click();
+      await page.waitForSelector("#studioPicker", { state: "hidden" });
+      await page.waitForTimeout(200);
+    };
+    await pickOne("squat");
+    check(await slotsOf("Glute focus") === before + 1, "adding an exercise through the picker saves the program on this device");
+    await act(page, "back");
+    await act(page, "new-program");
+    await page.waitForSelector(".entry__adjust [data-review-add]");
+    check((await page.locator(".entry__adjust").innerText()).includes(EN["untitled_program"]), "New program opens an empty program in the editor");
+    await pickOne("bench");
+    check(await slotsOf(EN["untitled_program"]) === 1, "its first exercise stores it in the library");
+    await act(page, "back");
+    check((await text(page)).includes(EN["untitled_program"]), "and it is listed with the trainer's programs");
+    await page.locator('nav [data-tab="clients"]').click();
+    await act(page, "open-client", "Marina Souza");
+    await act(page, "client-program");
+    await page.waitForSelector(".entry__adjust [data-review-add]");
+    check((await text(page)).includes(fill(EN["studio.editor.for"], { name: "Marina Souza" })), "a client's copy opens with whose program it is");
+    await pickOne("curl");
+    check(await page.evaluate(async () => Object.values((await window.TauriferStudio).studio.workspace.programs).some((program) => program.clientId !== null && program.directEdits)),
+      "an edit to a client's copy is recorded as a change made only for that client");
     await context.close();
   }
 
@@ -537,7 +679,7 @@ try {
   }
 
   console.log("privacy");
-  const allConsole = watched.flatMap((record) => record.console).filter((line) => !/Failed to load resource: the server responded with a status of 503/.test(line));
+  const allConsole = watched.flatMap((record) => record.console).filter((line) => !/Failed to load resource: the server responded with a status of (?:503|404)/.test(line));
   const allErrors = watched.flatMap((record) => record.errors);
   check(allConsole.length === 0 && allErrors.length === 0, "the site wrote nothing to the console and no script failed", [...allConsole, ...allErrors]);
   const origins = [...new Set(watched.flatMap((record) => record.requests).map((url) => new URL(url).origin))].filter((origin) => origin !== ORIGIN && origin !== RELAY_ORIGIN);

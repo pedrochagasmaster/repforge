@@ -37,6 +37,9 @@
       "studio/studio-ui.js",
       "studio/studio-boot.js",
     ]),
+    // Published and precached, but loaded by the page only when needed: the QR decoder, on Scan a code.
+    lazy: Object.freeze(["studio/vendor/jsqr-1.4.0/jsQR.js"]),
+    decoder: "studio/vendor/jsqr-1.4.0/jsQR.js",
     shared: Object.freeze([
       "styles.css",
       "fonts/plexsans.woff2", "fonts/plexmono-400.woff2", "fonts/plexmono-500.woff2", "fonts/plexmono-600.woff2",
@@ -50,7 +53,7 @@
       "engine-policy.js",
       "generation-layout.js",
       "program-compiler.js",
-      "program-editor.js",
+      "program-review.js",
       "shared-setup.js",
       "trainer-relay-contract.js",
       "trainer-relay.js",
