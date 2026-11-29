@@ -16,6 +16,7 @@ import { readFileSync } from "node:fs";
 import { chooseRepsLeft, launchChromium, openShelfField, waitForAppBoot } from "./browser.mjs";
 import { finishEarly, openEarlyFinish, selectExercise } from "./fixtures/focus-workout.mjs";
 import { seedProgram, installSeedProgram } from "./fixtures/seed-program.mjs";
+import { UI_KEY } from "./lib/storage-names.mjs";
 
 const require = createRequire(import.meta.url);
 const RAW_CATALOG = require("../assets/exercise-catalog.json");
@@ -24,7 +25,6 @@ const Transfer = require("../install-transfer.js");
 const Contract = require("../install-transfer-contract.js");
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const UI_KEY = "repforge_ui_v1";
 const CONSENT_KEY = "repforge_telemetry_enabled_v1";
 const IDENTITY_KEY = "repforge_telemetry_identity_v1";
 const INBOUND_KEY = "repforge_transfer_inbound_v1";

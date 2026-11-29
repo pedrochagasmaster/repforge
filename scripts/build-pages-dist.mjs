@@ -15,7 +15,7 @@
  */
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import vm from "node:vm";
+import { readReleaseInventory } from "../tools/release-inventory.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const OUT = join(ROOT, "dist");
@@ -28,21 +28,13 @@ function localPath(url) {
   return path === "" ? "index.html" : decodeURIComponent(path);
 }
 
-function releaseAssets() {
-  const source = read("sw.js");
-  const start = source.indexOf("const ASSETS = [");
-  const end = source.indexOf("];", start);
-  if (start < 0 || end < 0) throw new Error("sw.js has no ASSETS inventory");
-  return vm.runInNewContext(`(${source.slice(start + "const ASSETS = ".length, end + 1)})`)
-    .map(entry => typeof entry === "string" ? { url: entry } : entry);
-}
-
 const html = read("index.html");
 // Required files fail the build when missing; optional ones are copied when present.
 const required = new Set(["index.html", "sw.js", "manifest.webmanifest"]);
 const optional = new Set();
-for (const asset of releaseAssets()) (asset.required === false ? optional : required).add(localPath(asset.url));
-for (const [, url] of html.matchAll(/<(?:script\b[^>]*\bsrc|link\b[^>]*\brel="stylesheet"[^>]*\bhref)="([^"]+)"/g)) required.add(localPath(url));
+const inventory = readReleaseInventory(ROOT);
+for (const asset of inventory.assets) (asset.required ? required : optional).add(localPath(asset.url));
+for (const url of [...inventory.scripts.map((script) => script.src), ...inventory.stylesheets.map((sheet) => sheet.href)]) required.add(localPath(url));
 const media = [
   ...[...html.matchAll(/\b(?:src|href)="([^"]+)"/g)].map(m => m[1]),
   ...JSON.parse(read("manifest.webmanifest")).icons.map(icon => icon.src),

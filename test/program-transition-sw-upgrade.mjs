@@ -8,55 +8,24 @@
  * any other app internals) directly.
  */
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import { createReadStream, readFileSync, statSync } from "node:fs";
-import { dirname, extname, join, normalize, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChromium, waitForAppBoot, waitForWorkerTakeover } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
+import { startStaticServer } from "./lib/static-server.mjs";
+import { STATE_KEY, DRAFT_KEY } from "./lib/storage-names.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const STATE_KEY = "repforge_v1";
-const DRAFT_KEY = "repforge_draft_v1";
 const OLD_WORKER = readFileSync(join(ROOT, "test/fixtures/sw-v120.js"), "utf8");
 const CURRENT_WORKER = readFileSync(join(ROOT, "sw.js"), "utf8");
-const cacheName = (worker) => worker.match(/const CACHE = ["']([^"']+)["']/)?.[1];
+const cacheName = (worker) => parseCacheDeclaration(worker).cacheName ?? undefined;
 const oldCache = cacheName(OLD_WORKER);
 const currentCache = cacheName(CURRENT_WORKER);
 assert(oldCache && currentCache && oldCache !== currentCache, "the upgrade fixture has distinct worker generations");
 
-const mimeType = (extension) => ({
-  ".html": "text/html",
-  ".css": "text/css",
-  ".js": "text/javascript",
-  ".json": "application/json",
-  ".webmanifest": "application/manifest+json",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".webp": "image/webp",
-  ".woff2": "font/woff2",
-}[extension] || "application/octet-stream");
-const statSafe = (file) => {
-  try { return statSync(file); } catch { return null; }
-};
-
 let mode = "old";
-const server = createServer((request, response) => {
-  const pathname = decodeURIComponent((request.url || "/").split("?", 1)[0]);
-  if (pathname === "/sw.js") {
-    response.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" });
-    response.end(mode === "old" ? OLD_WORKER : CURRENT_WORKER);
-    return;
-  }
-  const file = normalize(join(ROOT, pathname === "/" ? "index.html" : pathname.slice(1)));
-  if (relative(ROOT, file).startsWith("..") || !statSafe(file)?.isFile()) {
-    response.writeHead(404);
-    response.end("Not found");
-    return;
-  }
-  response.writeHead(200, { "content-type": mimeType(extname(file)), "cache-control": "no-store" });
-  createReadStream(file).pipe(response);
-});
 
 function clone(value) {
   return JSON.parse(JSON.stringify(value));
@@ -325,8 +294,15 @@ async function runUnknownSchemaUpgrade(browser, base) {
   }
 }
 
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const host = await startStaticServer({
+  intercept: ({ response, pathname }) => {
+    if (pathname !== "/sw.js") return false;
+    response.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" });
+    response.end(mode === "old" ? OLD_WORKER : CURRENT_WORKER);
+    return true;
+  },
+});
+const base = host.base;
 const browser = await launchChromium();
 try {
   await runSupportedUpgrade(browser, base);
@@ -334,5 +310,5 @@ try {
   console.log(`program transition SW upgrade: ${oldCache} -> ${currentCache}; supported v1 + legacy records survive, unknown required schema fails closed with raw recovery evidence`);
 } finally {
   await browser.close();
-  await new Promise((resolve) => server.close(resolve));
+  await host.close();
 }

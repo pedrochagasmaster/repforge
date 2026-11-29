@@ -28,10 +28,11 @@ import { fileURLToPath } from "node:url";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { startRedirectHost } from "./redirect-host.mjs";
 import { buildSetupDocument, encodeSetupDocument, readSharedHook, sharedGateSnapshot, waitForFirstRun } from "./shared-setup-flow.mjs";
+import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const worker = readFileSync(join(ROOT, "sw.js"), "utf8");
-const CACHE = worker.match(/const CACHE = ["']([^"']+)["']/)?.[1];
+const CACHE = parseCacheDeclaration(worker).cacheName ?? undefined;
 assert(CACHE, "sw.js declares a cache name");
 const manifest = JSON.parse(readFileSync(join(ROOT, "manifest.webmanifest"), "utf8"));
 

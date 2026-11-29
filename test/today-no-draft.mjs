@@ -19,10 +19,9 @@
  */
 import { launchChromium, openShelfField } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 /** The catalog Weight metric: the load field of a Weight+Reps movement. */
 const WEIGHT = "2555c6f170d8805cafa6d16d3fdddbaa";
 

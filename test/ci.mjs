@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { EventEmitter } from "node:events";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -23,6 +24,10 @@ import { execute, maybeStartLocalPreview, runLane, shardPlan } from "../tools/ru
 import { checkRemovedReferences } from "../tools/check-doc-references.mjs";
 import { summarizeBenchmark } from "../tools/benchmark-tests.mjs";
 import { parseArgs as parseRevisionArgs, planRevision, revisionOf } from "../tools/next-revision.mjs";
+import { maskCacheRevision, maskRevisionTokens, parseCacheDeclaration, parseIndexHtml, parseServiceWorker, readReleaseInventory } from "../tools/release-inventory.mjs";
+import { mimeType, startStaticServer } from "./lib/static-server.mjs";
+import { loadFreshModule, loadRootScripts } from "./lib/load-root.mjs";
+import * as storageNames from "./lib/storage-names.mjs";
 
 /** A fixture lane's progress lines stay out of this file's stdout: under node --test that stream is also the runner's
  *  message channel, and a progress line written into it could split a frame ("Unable to deserialize cloned data"). */
@@ -1495,7 +1500,7 @@ test("existing runner evidence exits without leaking preview files or the outer 
   const temp = scratch(t), cwd = join(temp, "repo");
   mkdirSync(cwd);
   for (const file of ["tools/run-tests.mjs", "tools/local-preview.mjs", "tools/test-selection.mjs",
-    "tools/ci-captures.mjs", "tools/visual-domains.mjs", "tools/revision-diff.mjs",
+    "tools/ci-captures.mjs", "tools/visual-domains.mjs", "tools/revision-diff.mjs", "tools/release-inventory.mjs",
     "tools/ui-screens/manifest.mjs", "test/suites.mjs", "scripts/generate-posthog-config.mjs"]) {
     mkdirSync(dirname(join(cwd, file)), { recursive: true });
     cpSync(file, join(cwd, file));
@@ -1807,6 +1812,101 @@ esac
   assert.ok(!quiet.some((call) => /^issue (create|comment|close)/.test(call)), "a green main with nothing open writes nothing");
 });
 
+// ---------------------------------------------------- the release-inventory reader
+
+const check = (condition, name, detail) => assert.ok(condition, detail === undefined ? name : `${name}: ${JSON.stringify(detail)}`);
+
+test("release-inventory: ASSETS and CACHE are read from literal text, strings and owner objects alike", () => {
+  const assert = check;
+  const worker = [
+    'const CACHE = "repforge-v12";',
+    "const ASSETS = [",
+    '  "./", "./app.js", "./app.js?v=7", "./styles.css?v=3", "./odd];name.png",',
+    '  { url: "./vendor/x.js", owner: "RepForgeX", required: false, immutable: true },',
+    "  // a comment between entries",
+    "  { url: './posthog-config.js', owner: 'RepForgeTelemetry', required: false }",
+    "];",
+    "const AFTER = [];",
+  ].join("\n");
+  const parsed = parseServiceWorker(worker);
+  assert(parsed.cacheName === "repforge-v12" && parsed.cacheRevision === 12, "the cache name and its numeric revision are read", parsed);
+  assert(parsed.assets.length === 7, "every entry is read: plain strings and owner objects, comments skipped, a `];` inside a string kept", parsed.assets.map((a) => a.url));
+  const byUrl = (url) => parsed.assets.find((a) => a.url === url);
+  assert(byUrl("./app.js?v=7").revision === 7 && byUrl("./app.js?v=7").path === "/app.js" && byUrl("./app.js?v=7").search === "?v=7",
+    "an asset with ?v= carries its numeric revision, resolved path and query", byUrl("./app.js?v=7"));
+  assert(byUrl("./app.js").revision === null && byUrl("./app.js").search === "", "the same asset without ?v= has no revision", byUrl("./app.js"));
+  assert(byUrl("./").path === "/", "the root entry resolves to /", byUrl("./"));
+  assert(byUrl("./app.js").required === true && byUrl("./app.js").owner === null && byUrl("./app.js").immutable === false,
+    "a plain string entry is required, unowned and mutable", byUrl("./app.js"));
+  assert(byUrl("./vendor/x.js").required === false && byUrl("./vendor/x.js").owner === "RepForgeX" && byUrl("./vendor/x.js").immutable === true,
+    "an owner object keeps its policy fields", byUrl("./vendor/x.js"));
+  assert(byUrl("./posthog-config.js")?.owner === "RepForgeTelemetry", "single-quoted values read the same as double-quoted ones", parsed.assets);
+
+});
+
+test("release-inventory: a malformed CACHE or a non-literal ASSETS is named, never guessed", () => {
+  const assert = check;
+  const noRevision = parseCacheDeclaration('const CACHE = "repforge-vX";\n');
+  assert(noRevision.cacheName === "repforge-vX" && noRevision.cacheRevision === null, "a malformed CACHE keeps its name and yields no revision", noRevision);
+  assert(parseCacheDeclaration("const ASSETS = [];").cacheName === null, "a worker with no CACHE has no name", parseCacheDeclaration("const ASSETS = [];"));
+  assert(parseCacheDeclaration("").cacheRevision === null, "an empty file has no revision");
+  assert(parseCacheDeclaration("const CACHE = 'legacy-cache';").cacheName === "legacy-cache", "an older worker's differently quoted, differently named CACHE is read", parseCacheDeclaration("const CACHE = 'legacy-cache';"));
+  const throws = (text) => { try { parseServiceWorker(text); return null; } catch (error) { return error.message; } };
+  assert(/ASSETS/.test(throws('const CACHE = "repforge-v1";') || ""), "a worker with no ASSETS inventory is an error, not an empty list");
+  assert(/ASSETS/.test(throws('const ASSETS = [ "./a.js" + suffix ];') || ""), "an entry that is not a literal is refused rather than guessed");
+  assert(/ASSETS/.test(throws('const ASSETS = [ { url: "./a.js", required: maybe } ];') || ""), "an object field that is not a literal is refused");
+  assert(/ASSETS/.test(throws('const ASSETS = [ "./a.js"') || ""), "an unterminated inventory is refused");
+  assert(parseServiceWorker('const CACHE = "repforge-v1";\nconst ASSETS = [];\n').assets.length === 0, "an empty inventory is valid");
+
+});
+
+test("release-inventory: index.html scripts and stylesheets keep their order, revision and optional owner", () => {
+  const assert = check;
+  const page = [
+    '<link rel="stylesheet" href="styles.css?v=5"><link href="print.css" rel="stylesheet">',
+    '<link rel="icon" href="icons/icon.svg">',
+    "<script>inline()</script>",
+    '<script src="i18n.js?v=9"></script><script src="notify.js"></script>',
+    '<script src="vendor/motion/motion.js" data-optional-runtime="RepForgeMotion"></script>',
+    '<script defer data-optional-runtime="RepForgeDndRuntime" src="vendor/dnd-kit/dnd-kit.js"></script>',
+    '<script src="https://cdn.example.test/lib.js?v=3"></script>',
+  ].join("\n");
+  const doc = parseIndexHtml(page);
+  assert(doc.scripts.map((s) => s.src).join() === "i18n.js?v=9,notify.js,vendor/motion/motion.js,vendor/dnd-kit/dnd-kit.js,https://cdn.example.test/lib.js?v=3",
+    "scripts come back in document order and an inline script is not one", doc.scripts.map((s) => s.src));
+  assert(doc.scripts[0].revision === 9 && doc.scripts[0].path === "/i18n.js" && doc.scripts[0].search === "?v=9", "a script with ?v= carries its revision", doc.scripts[0]);
+  assert(doc.scripts[1].revision === null && doc.scripts[1].optionalRuntime === null, "a script without ?v= or an owner has neither", doc.scripts[1]);
+  assert(doc.scripts[2].optionalRuntime === "RepForgeMotion" && doc.scripts[3].optionalRuntime === "RepForgeDndRuntime",
+    "an optional-runtime tag names its owner whatever the attribute order", doc.scripts.slice(2, 4));
+  assert(doc.scripts[4].external === true && doc.scripts.slice(0, 4).every((s) => s.external === false), "a remote script is flagged external", doc.scripts[4]);
+  assert(doc.stylesheets.map((s) => `${s.href}|${s.revision}`).join() === "styles.css?v=5|5,print.css|null",
+    "stylesheets are read whatever the attribute order and the icon link is not one", doc.stylesheets);
+  assert(parseIndexHtml("").scripts.length === 0 && parseIndexHtml("").stylesheets.length === 0, "an empty page has no scripts or stylesheets");
+
+});
+
+test("release-inventory: revision masks compare two workers or two diff lines without a second regex", () => {
+  const assert = check;
+  const masked = maskCacheRevision('x\nconst CACHE = "repforge-v41";\ny');
+  assert(masked?.revision === "41" && masked.masked === 'x\nconst CACHE = "repforge-vREVISION";\ny', "the CACHE revision can be masked to compare two workers", masked);
+  assert(maskCacheRevision('const CACHE = "repforge-vX";') === null && maskCacheRevision("") === null, "a malformed or missing CACHE cannot be masked");
+  assert(maskCacheRevision('const CACHE = "repforge-v1";\nconst CACHE = "repforge-v2";') === null, "two CACHE declarations are ambiguous, so they cannot be masked");
+  assert(maskRevisionTokens('<script src="a.js?v=12"></script> const CACHE = "repforge-v9";') === '<script src="a.js?v=REVISION"></script> const CACHE = "repforge-vREVISION";',
+    "revision tokens in a line of a diff mask to one placeholder");
+
+});
+
+test("release-inventory: the working tree's inventory is read in full", () => {
+  const assert = check;
+  const ROOT = process.cwd();
+  const cache = parseCacheDeclaration(readFileSync("sw.js", "utf8")).cacheRevision;
+  const live = readReleaseInventory(ROOT);
+  assert(live.cacheName === `repforge-v${live.cacheRevision}` && live.cacheRevision === cache, "the live inventory's cache revision is the one sw.js declares", live.cacheRevision);
+  assert(live.assets.length > 100 && live.assets.some((a) => a.url === "./index.html"), "the live ASSETS list is read in full", live.assets.length);
+  assert(live.scripts.some((s) => s.src.startsWith("app.js?v=") && s.revision > 0) && live.stylesheets.some((s) => s.href.startsWith("styles.css?v=")),
+    "the live index.html scripts and stylesheets are read", live.scripts.length);
+});
+
 const revisionTree = (cache, ...scripts) => ({
   sw: `const CACHE = "repforge-v${cache}";\nconst ASSETS = [];\n`,
   index: scripts.map(([file, v]) => `<script src="${file}?v=${v}"></script>`).join("\n"),
@@ -1815,8 +1915,8 @@ const revisionTree = (cache, ...scripts) => ({
 test("next-revision: the shipped tree's revision is its CACHE, at or above every script query", () => {
   const sw = readFileSync("sw.js", "utf8");
   const index = readFileSync("index.html", "utf8");
-  const cache = Number(sw.match(/const CACHE = "repforge-v(\d+)";/)[1]);
-  assert.equal(revisionOf({ sw, index }), cache);
+  const { cacheRevision } = parseCacheDeclaration(sw);
+  assert.equal(revisionOf({ sw, index }), cacheRevision);
 });
 
 test("next-revision: a script query above CACHE still counts as the tree's claim", () => {
@@ -1893,4 +1993,129 @@ test("document removals reject live relative and code references, then accept re
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test("the shared static server serves the root with the right types, honours an intercept, answers 404 and closes", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "static-server-"));
+  const host = await startStaticServer({
+    root: dir,
+    intercept: async ({ pathname, send, headers, response }) => {
+      if (pathname === "/__faulted__") return send(503, "text/plain", "fail");
+      if (pathname === "/__raw__") { response.writeHead(200, headers("text/x-raw")); response.end("raw"); return true; }
+      return false;
+    },
+  });
+  try {
+    writeFileSync(join(dir, "index.html"), "<!doctype html><title>root</title>");
+    writeFileSync(join(dir, "app.js"), "globalThis.served = true;");
+    writeFileSync(join(dir, "data.bin"), "x");
+    assert.match(host.base, /^http:\/\/127\.0\.0\.1:\d+\/$/, "an ephemeral loopback port");
+    assert.equal(host.origin + "/", host.base);
+    const root = await fetch(host.base);
+    assert.equal(root.status, 200);
+    assert.equal(root.headers.get("content-type"), "text/html");
+    assert.equal(root.headers.get("cache-control"), "no-store", "the default header set keeps the HTTP cache out of the way");
+    assert.match(await root.text(), /<title>root<\/title>/);
+    const script = await fetch(`${host.base}app.js?v=3`);
+    assert.equal(script.headers.get("content-type"), "text/javascript", "the query string never reaches the file lookup");
+    assert.equal((await fetch(`${host.base}data.bin`)).headers.get("content-type"), "application/octet-stream");
+    const faulted = await fetch(`${host.base}__faulted__`);
+    assert.equal(faulted.status, 503, "an intercept answers before the root is consulted");
+    assert.equal(faulted.headers.get("cache-control"), "no-store");
+    assert.equal(await (await fetch(`${host.base}__raw__`)).text(), "raw", "an intercept may write the response itself");
+    const missing = await fetch(`${host.base}nope.js`);
+    assert.equal(missing.status, 404);
+    assert.equal(await missing.text(), "Not found");
+    assert.equal((await fetch(`${host.base}..%2Fpackage.json`)).status, 404, "a path leaving the root is never served");
+  } finally {
+    await host.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+  await assert.rejects(() => fetch(host.base), "a closed server accepts no more requests");
+  assert.equal(mimeType(".webmanifest"), "application/manifest+json");
+  assert.equal(mimeType(".woff2"), "font/woff2");
+});
+
+test("the shared static server sends only the headers it is given, and serves the repository by default", async () => {
+  const host = await startStaticServer({ headers: {} });
+  try {
+    const shell = await fetch(host.base);
+    assert.equal(shell.status, 200);
+    assert.equal(shell.headers.get("cache-control"), null, "an empty header set sends no cache policy");
+    assert.match(await shell.text(), /<title>/);
+    assert.equal((await fetch(`${host.base}sw.js`)).headers.get("content-type"), "text/javascript");
+  } finally {
+    await host.close();
+  }
+});
+
+test("a change to a shared test helper selects the suites that import it, through support files too", () => {
+  const selected = suiteFiles(selectAffected(["test/lib/static-server.mjs"]));
+  for (const file of ["test/sw-upgrade.mjs", "test/sw-error-responses.mjs", "test/workout-draft-sw-upgrade.mjs", "test/ci.mjs"]) {
+    assert.ok(selected.includes(file), `${file} imports the helper and must be selected`);
+  }
+  assert.ok(selected.includes("test/sw-launch-redirect.mjs"), "redirect-host.mjs imports the helper, so its consumers are selected");
+});
+
+test("the root-script loader evaluates scripts in order in a fresh context and isolates realms", () => {
+  const dir = mkdtempSync(join(tmpdir(), "load-root-"));
+  try {
+    writeFileSync(join(dir, "first.js"), "var order = ['first']; var seenWindow = typeof window !== 'undefined' && window === globalThis;");
+    writeFileSync(join(dir, "second.js"), "order.push('second'); var fromGlobals = injected + 1;");
+    writeFileSync(join(dir, "late.js"), "order.push('late');");
+    writeFileSync(join(dir, "spin.js"), "while (true) {}");
+    const calls = [];
+    const globals = { injected: 41, record: (name) => calls.push(name) };
+    const realm = loadRootScripts(["first.js", "second.js"], { root: dir, globals, window: true });
+    assert.equal(realm, globals, "the globals object is the context, so the caller sees what the scripts assign");
+    assert.deepEqual([...realm.order], ["first", "second"], "scripts run in the order given");
+    assert.equal(realm.fromGlobals, 42, "scripts see the globals");
+    assert.equal(realm.seenWindow, true, "window is the context's own global when asked for");
+    assert.equal(loadRootScripts(["late.js"], { root: dir, context: realm }), realm);
+    assert.deepEqual([...realm.order], ["first", "second", "late"], "a later script joins the same realm");
+    const other = loadRootScripts(["first.js"], { root: dir });
+    assert.deepEqual([...other.order], ["first"], "a second context does not see the first one's state");
+    assert.equal(other.seenWindow, false, "window is absent unless asked for");
+    assert.throws(() => loadRootScripts(["late.js"], { root: dir, context: realm, globals: {} }), /globals belong to a new context/);
+    assert.throws(() => loadRootScripts(["spin.js"], { root: dir, timeout: 50 }), /timed out/);
+    const real = loadRootScripts(["exercise-metrics.js", "progression-engine.js"]);
+    assert.equal(typeof real.RepForgeProgression.recommendSets, "function", "a real root script publishes its browser global");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a root module evaluated fresh is a new instance, from the file or from given source", () => {
+  const dir = mkdtempSync(join(tmpdir(), "load-fresh-"));
+  try {
+    writeFileSync(join(dir, "sibling.js"), "module.exports = { from: 'sibling' };");
+    writeFileSync(join(dir, "mod.js"), "module.exports = { id: {}, sibling: require('./sibling.js').from };");
+    const first = loadFreshModule("mod.js", { root: dir });
+    const second = loadFreshModule("mod.js", { root: dir });
+    assert.notEqual(first.id, second.id, "each evaluation runs the module again");
+    assert.equal(first.sibling, "sibling", "require resolves from the module's own directory");
+    assert.equal(loadFreshModule("mod.js", { root: dir, source: "module.exports = { id: 'revision' };" }).id, "revision",
+      "given source text replaces the file, keeping the module's directory for require");
+    const production = loadFreshModule("program-compiler.js");
+    assert.notEqual(production, createRequire(import.meta.url)("../program-compiler.js"), "the production module is evaluated again, not taken from the require cache");
+    assert.equal(typeof production.generateProgram, "function");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the shared storage names equal the production owners' and the one app-owned literal is still declared by app.js", () => {
+  const durable = createRequire(import.meta.url)("../durable-state.js");
+  assert.deepEqual(
+    { STATE_KEY: durable.KEY, DRAFT_KEY: durable.DRAFT, DRAFT_CHECKPOINT_KEY: durable.DRAFT_V2_CHECKPOINT,
+      DRAFT_PENDING_PREFIX: durable.DRAFT_PENDING_PREFIX, DRAFT_CLOSE_PREFIX: durable.DRAFT_CLOSE_PREFIX,
+      PENDING_KEY: durable.PENDING, PENDING_PREFIX: durable.PENDING_PREFIX,
+      DB_NAME: durable.DB, STORE_NAME: durable.STORE, STATE_WRITE_LOCK: durable.STORAGE_LOCK },
+    Object.fromEntries(Object.entries(storageNames).filter(([name]) => name !== "UI_KEY")),
+    "every exported name except the literal one is read from durable-state.js");
+  assert.equal(storageNames.STATE_KEY, "repforge_v1", "persisted names are compatibility contracts: an installed device keeps its data under them");
+  assert.equal(storageNames.DRAFT_KEY, "repforge_draft_v1");
+  assert.match(readFileSync(join(process.cwd(), "app.js"), "utf8"), /INSTALL_UI_KEY\s*=\s*"repforge_ui_v1"/,
+    "UI_KEY is a literal in the helper because app.js does not export it; this fails the day the owner changes it");
+  assert.equal(storageNames.UI_KEY, "repforge_ui_v1");
 });

@@ -828,12 +828,12 @@ Plan numbers below are advisor-plan numbers, not `plans/NNN`.
 
 ### Q622–Q637 — onboarding design tournament (reopened September 29, 2026)
 
-The onboarding design tournament (`docs/design/onboarding-tournament/`, PR
-#279) stopped after Round 2 with product decisions PD-1 to PD-5 and several
-open design items for the owner (`final-report.md` §9). The owner reopened
-this register for that one branch, answered every question with the
-recommended option except where noted, and closed it after Q637. PD-n and O-n
-refer to `docs/design/onboarding-tournament/round-1/synthesis-spec.md`.
+The onboarding design tournament (PR #279, closed unmerged; its design-tournament
+folder was not committed to `main`) stopped after Round 2 with product decisions
+PD-1 to PD-5 and several open design items for the owner (recorded in that PR's
+final report §9). The owner reopened this register for that one branch, answered
+every question with the recommended option except where noted, and closed it
+after Q637. PD-n and O-n refer to that PR's Round 1 synthesis spec.
 
 | Question | Answer | Canonical outcome |
 |---|---|---|

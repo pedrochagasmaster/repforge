@@ -27,13 +27,12 @@ import { writeFileSync, readFileSync, mkdtempSync, rmSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath } from "url";
 import { tmpdir } from "os";
-import { runInNewContext } from "node:vm";
+import { parseServiceWorker } from "../tools/release-inventory.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const SETUP_DRAFT = "repforge_program_setup_draft_v1";
 const OPTIONAL_DEPLOYMENT_SHELL_ASSET = "/posthog-config.js";
 const SIM_WEEKS = process.argv.includes("--smoke") ? 12 : Math.max(1, +(process.env.REPFORGE_SIM_WEEKS || 52));
@@ -223,17 +222,9 @@ async function backdateLog(page, days) {
 }
 
 function readServiceWorkerMeta() {
-  const src = readFileSync(join(ROOT, "sw.js"), "utf8");
-  const cache = src.match(/const CACHE\s*=\s*"([^"]+)"/)?.[1];
+  const { cacheName: cache, assets } = parseServiceWorker(readFileSync(join(ROOT, "sw.js"), "utf8"));
   if (!cache) throw new Error("sw.js CACHE string not found");
-  const assetsRaw = src.match(/const ASSETS\s*=\s*(\[[\s\S]*?\n\])/)?.[1];
-  if (!assetsRaw) throw new Error("sw.js ASSETS release inventory not found");
-  const assets = runInNewContext(assetsRaw);
-  const normalized = assets.map((entry) => {
-    const asset = typeof entry === "string" ? { url: entry, required: true } : entry;
-    const path = new URL(asset.url, "http://localhost/").pathname;
-    return { path, required: asset.required !== false };
-  }).filter(({ path }) => path === "/" || /\.(?:html?|css|m?js|webmanifest)$/i.test(path));
+  const normalized = assets.map(({ path, required }) => ({ path, required })).filter(({ path }) => path === "/" || /\.(?:html?|css|m?js|webmanifest)$/i.test(path));
   const requiredByPath = new Map();
   for (const { path, required } of normalized) requiredByPath.set(path, requiredByPath.get(path) === true || required);
   const shell = [...requiredByPath.keys()];

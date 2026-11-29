@@ -21,6 +21,7 @@ import { webcrypto } from "node:crypto";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { launchChromium, assertServingApp, openShelfField, waitForAppBoot } from "./browser.mjs";
+import { STATE_KEY, UI_KEY, DRAFT_KEY, DB_NAME, STORE_NAME } from "./lib/storage-names.mjs";
 
 const require = createRequire(import.meta.url);
 // The envelope is built here with the browser producer's modules. In the app
@@ -32,19 +33,14 @@ const Transfer = require("../install-transfer.js");
 const Contract = require("../install-transfer-contract.js");
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const STATE_KEY = "repforge_v1";
-const UI_KEY = "repforge_ui_v1";
 const CONSENT_KEY = "repforge_telemetry_enabled_v1";
 const IDENTITY_KEY = "repforge_telemetry_identity_v1";
 const ENTRY_KEY = "repforge_program_setup_draft_v1";
-const DRAFT_KEY = "repforge_draft_v1";
 const CHECKPOINT_KEY = `${DRAFT_KEY}:v2-checkpoint`;
 const INSTALL_MARKER_KEY = "repforge_install_import_v1";
 const INBOUND_MARKER_KEY = "repforge_transfer_inbound_v1";
 const FREEZE_KEY = "repforge_install_transfer_freeze_v1";
 const POSTHOG_SDK_PATH = "/static/1.400.0/array.js";
-const DB_NAME = "repforge";
-const STORE_NAME = "kv";
 const CREATED_AT = "2026-10-10T09:00:00.000Z";
 const TRANSITION_CONFIRMED_AT = "2026-10-10T09:12:00.000Z";
 const PLAN_DATA = new URL("../plans/067/data/", import.meta.url);

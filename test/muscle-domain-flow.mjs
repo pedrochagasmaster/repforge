@@ -9,9 +9,9 @@ import assert from "node:assert/strict";
 import { SHEET, applyInstalledEditor, closeEditorSheet, editorSettled, openExerciseSheet, openInstalledEditor, sheetTap, showEditorDay } from "./fixtures/installed-editor.mjs";
 import { answerEffortChoice, assertServingApp, launchChromium, waitForAppBoot } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://127.0.0.1:8000/";
-const KEY = "repforge_v1";
 const SEED_SLOT = "seed-ex-3";
 const WEIGHT = "2555c6f170d8805cafa6d16d3fdddbaa";
 const REPS = "2555c6f170d88072bbf6d9ad3f16ea86";

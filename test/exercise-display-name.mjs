@@ -43,10 +43,9 @@ import { chooseRepsLeft, launchChromium, waitForAppBoot, answerRecommend, openSh
 import { cancelInstalledEditor, editorSettled, openExerciseSheet, openInstalledEditor } from "./fixtures/installed-editor.mjs";
 import { finishEarly } from "./fixtures/focus-workout.mjs";
 import { metricLogRow } from "./fixtures/history-metric-rows.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const NOW = "2026-08-31T12:00:00.000Z";
 
 const results = { passed: 0, failed: 0 };

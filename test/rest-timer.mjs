@@ -21,9 +21,9 @@ import { openCatalogState } from "./fixtures/catalog-state.mjs";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 
 const results = { passed: 0, failed: 0 };
 function assert(cond, name, detail) {

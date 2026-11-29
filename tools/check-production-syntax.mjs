@@ -10,56 +10,15 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
+import { expectedRootModules, readRepository } from "./check-architecture.mjs";
 
 const files = execFileSync("git", ["ls-files", "-z", "--", "*.js"], { encoding: "utf8" })
   .split("\0")
   .filter(Boolean)
   .filter((file) => !file.includes("/"));
-const expected = [
-  "app.js",
-  "durable-state.js",
-  "effort-calibration.js",
-  "calibration-gauge.js",
-  "engine-policy.js",
-  "exercise-catalog.js",
-  "exercise-metrics.js",
-  "exercises.js",
-  "generation-candidates.js",
-  "generation-identity.js",
-  "generation-layout.js",
-  "guide-registry.js",
-  "history-ui.js",
-  "i18n.js",
-  "install-policy.js",
-  "install-transfer-contract.js",
-  "install-transfer.js",
-  "motion-layer.js",
-  "notify.js",
-  "posthog-init.js",
-  "program-compiler.js",
-  "program-editor.js",
-  "program-engine.js",
-  "program-entry-adapter.js",
-  "program-entry.js",
-  "program-review.js",
-  "program-transition.js",
-  "progress-model.js",
-  "progression-engine.js",
-  "qr-code.js",
-  "rest-timer.js",
-  "schedule.js",
-  "starting-loads.js",
-  "share-cards.js",
-  "shared-setup.js",
-  "sw.js",
-  "telemetry.js",
-  "trainer-documents.js",
-  "trainer-relay-contract.js",
-  "trainer-relay.js",
-  "unsupported-workout-grammar.js",
-  "warmup-suggestions.js",
-  "workout-draft.js",
-];
+// The expected modules are derived from the release inventory: every root script index.html loads, plus the declared
+// non-page scripts (tools/check-architecture.mjs, NOT_PAGE_SCRIPTS). A root script outside both fails here and there.
+const expected = expectedRootModules(readRepository());
 const missing = expected.filter((file) => !files.includes(file));
 const unexpected = files.filter((file) => !expected.includes(file));
 if (missing.length || unexpected.length) {

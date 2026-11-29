@@ -5,9 +5,9 @@ import { assertServingApp, launchChromium } from "./browser.mjs";
 import { installSeedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 
 import { appState } from "../tools/ui-screens/screens-app.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 
 function ymd(offsetDays = 0) {
   const date = new Date();

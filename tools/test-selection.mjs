@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { FULL_SHARDS, FULL_SUITES, SUITES, UI_SYSTEM_SHARDS, VISUAL_SHARDS, commandArgs, parseShard, suiteId, suiteSeconds } from "../test/suites.mjs";
 import { expandCaptures, loadManifest } from "./ui-screens/manifest.mjs";
 import { screensForDomains, visualDomains } from "./visual-domains.mjs";
+import { maskRevisionTokens } from "./release-inventory.mjs";
 import { isCacheRevisionOnlyServiceWorkerChange } from "./revision-diff.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -183,7 +184,12 @@ const EXPLICIT_INPUT_RULES = [
     why: "generative property input",
   },
   {
-    match: /^\.github\/workflows\/[^/]+\.ya?ml$|^tools\/(?:ci-plan|revision-diff|visual-domains)\.mjs$|^test\/suites\.mjs$/,
+    match: /^tools\/(?:architecture-baseline|test-seams)\.json$|^tools\/move-draft-store-owner\.mjs$/,
+    suiteFiles: ["tools/check-architecture.mjs", "test/architecture-check.mjs"],
+    why: "the architecture checker's baseline and seam manifest, and the spent draft-store rewrite whose check it holds",
+  },
+  {
+    match: /^\.github\/workflows\/[^/]+\.ya?ml$|^tools\/(?:ci-plan|revision-diff|release-inventory|visual-domains)\.mjs$|^test\/suites\.mjs$/,
     suiteFiles: ["test/ci.mjs"], why: "CI planning and selection contracts",
   },
   {
@@ -378,7 +384,6 @@ const FULL_INPUT_RULES = [
 // Shared rendering, runtime and verification foundations: no reviewed owner can bound them.
 const FULL_FOUNDATION = /^(?:motion-layer\.js|motion-polish\.css|index\.html|sw\.js|manifest\.webmanifest|vendor\/|fonts\/|icons\/|assets\/|i18n(?:-(?:en|pt)\.json|\.js)|exercises\.js|\.github\/|test\/browser\.mjs|test\/suites\.mjs|tools\/ui-screens\/|tools\/(?:test-selection|run-tests|ci-plan|ci-captures|local-preview|visual-domains|critical-ui|ui-system-core|ui-system-rendered|compare-ui-screens|check-ui-screens)\.mjs$|docs\/ui-screens\/(?:manifest|entry-semantics)\.json$|tools\/ui-role-inventory\.json$)/;
 const SUITE_DOMAIN_FOR_VISUAL = { session: "workout" };
-const REVISION_TOKENS = [[/\?v=[A-Za-z0-9._-]+/g, "?v=REVISION"], [/\bconst CACHE = "repforge-v\d+";/g, 'const CACHE = "repforge-vREVISION";']];
 export const FULL_TARGET_SHARD_SECONDS = 480;
 
 const ALL_FULL = (reason) => ({ mode: "all", ids: null, screens: null, reasons: [reason] });
@@ -386,12 +391,11 @@ const ALL_FULL = (reason) => ({ mode: "all", ids: null, screens: null, reasons: 
 /** True when a unified diff only moves `?v=` query revisions and the CACHE token. */
 export function isRevisionOnlyPatch(patch) {
   if (typeof patch !== "string" || !patch.includes("@@")) return false;
-  const normalize = (line) => REVISION_TOKENS.reduce((text, [pattern, value]) => text.replace(pattern, value), line);
   const removed = [], added = [];
   for (const line of patch.split("\n")) {
     if (/^(?:\+\+\+|---) /.test(line)) continue;
-    if (line.startsWith("-")) removed.push(normalize(line.slice(1)));
-    else if (line.startsWith("+")) added.push(normalize(line.slice(1)));
+    if (line.startsWith("-")) removed.push(maskRevisionTokens(line.slice(1)));
+    else if (line.startsWith("+")) added.push(maskRevisionTokens(line.slice(1)));
   }
   return removed.length > 0 && JSON.stringify(removed.sort()) === JSON.stringify(added.sort());
 }

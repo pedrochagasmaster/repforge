@@ -12,14 +12,16 @@
  */
 import assert from "node:assert/strict";
 import { finishEarly } from "./fixtures/focus-workout.mjs";
-import { createServer } from "node:http";
 import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
-import { createReadStream, readFileSync, statSync } from "node:fs";
-import { dirname, extname, join, normalize, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChromium, waitForAppBoot, waitForWorkerTakeover } from "./browser.mjs";
 import { legacyRelease } from "./fixtures/legacy-release.mjs";
+import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
+import { mimeType, startStaticServer } from "./lib/static-server.mjs";
+import { loadFreshModule } from "./lib/load-root.mjs";
+import { STATE_KEY as STATE, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OLD_SHA = "3fbae92fcee58c0d72539b9f4e2c270a9d60dbd4";
@@ -28,39 +30,13 @@ const oldFile = (pathname) => OLD_RELEASE.file(pathname.slice(1));
 const legacyFixture = await import(`data:text/javascript;base64,${oldFile("/test/fixtures/seed-program.mjs").toString("base64")}`);
 const oldWorker = oldFile("/sw.js").toString("utf8");
 const currentWorker = readFileSync(join(ROOT, "sw.js"), "utf8");
-const cacheName = (worker) => worker.match(/const CACHE = ["']([^"']+)["']/)?.[1];
+const cacheName = (worker) => parseCacheDeclaration(worker).cacheName ?? undefined;
 const oldCache = cacheName(oldWorker);
 const currentCache = cacheName(currentWorker);
 assert(oldCache && currentCache && oldCache !== currentCache);
 
-const STATE = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const CHECKPOINT = `${DRAFT}:v2-checkpoint`;
 let mode = "old";
-const statSafe = (path) => { try { return statSync(path); } catch { return null; } };
-const type = (extension) => ({
-  ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
-  ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png",
-  ".webp": "image/webp", ".woff2": "font/woff2",
-}[extension] || "application/octet-stream");
-
-const server = createServer((request, response) => {
-  const pathname = decodeURIComponent((request.url || "/").split("?", 1)[0]);
-  const normalizedPath = pathname === "/" ? "/index.html" : pathname;
-  if (mode === "old") {
-    const bytes = oldFile(normalizedPath);
-    if (!bytes) { response.writeHead(404);response.end("Not found");return; }
-    response.writeHead(200, { "content-type": type(extname(normalizedPath)), "cache-control": "no-store" });
-    response.end(bytes);
-    return;
-  }
-  const file = normalize(join(ROOT, normalizedPath.slice(1)));
-  if (relative(ROOT, file).startsWith("..") || !statSafe(file)?.isFile()) {
-    response.writeHead(404);response.end("Not found");return;
-  }
-  response.writeHead(200, { "content-type": type(extname(file)), "cache-control": "no-store" });
-  createReadStream(file).pipe(response);
-});
 
 async function seedState(page) {
   const current = JSON.parse(await page.evaluate((key) => localStorage.getItem(key) || "{}", STATE));
@@ -153,8 +129,17 @@ async function stage(name, work, timeoutMs = 30000) {
   }
 }
 
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-const base = `http://127.0.0.1:${server.address().port}/`;
+// While the released app is "installed" its own commit answers every path, as its cache would; afterwards the
+// working tree does.
+const host = await startStaticServer({
+  intercept: ({ pathname, send, notFound }) => {
+    if (mode !== "old") return false;
+    const normalizedPath = pathname === "/" ? "/index.html" : pathname;
+    const bytes = oldFile(normalizedPath);
+    return bytes ? send(200, mimeType(extname(normalizedPath)), bytes) : notFound();
+  },
+});
+const base = host.base;
 const browser = await launchChromium();
 const context = await browser.newContext({ serviceWorkers: "allow", viewport: { width: 390, height: 844 } });
 page = await context.newPage();
@@ -277,9 +262,7 @@ try {
   }, 60000);
   const rollbackSha = "e844a870a04c6acbd5bfbf78da30573ff4b3535e";
   const rollbackSource = execFileSync("git", ["show", `${rollbackSha}:workout-draft.js`], { cwd: ROOT, encoding: "utf8" });
-  const rollbackModule = { exports: {} };
-  new Function("module", "require", rollbackSource)(rollbackModule, createRequire(new URL("../workout-draft.js", import.meta.url)));
-  const rollback = rollbackModule.exports;
+  const rollback = loadFreshModule("workout-draft.js", { source: rollbackSource });
   const partialRaw = await stage("read the acknowledged partial draft", () => page.evaluate(key => localStorage.getItem(key), DRAFT));
   const oldRead = rollback.parse(partialRaw);
   assert.equal(oldRead.kind, "valid", "v770 accepts the optional field during rollback");
@@ -343,8 +326,8 @@ try {
     await context.setOffline(false).catch(() => {});
     await context.close();await browser.close();
   }, 15000);
-  server.closeAllConnections();
-  await new Promise((resolve) => server.close(resolve));
+  host.server.closeAllConnections();
+  await host.close();
 } catch (error) {
   failure ||= error;
 }

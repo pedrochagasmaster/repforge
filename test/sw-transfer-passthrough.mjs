@@ -6,14 +6,12 @@
  * may answer a transfer endpoint. Runs the real sw.js fetch listener in a VM.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
-import vm from "node:vm";
+import { loadRootScripts } from "./lib/load-root.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const source = readFileSync(join(ROOT, "sw.js"), "utf8");
 // The contract's ENDPOINTS also names the `/envelope` validation mode, which is not a URL.
 const ENDPOINTS = Object.values(createRequire(import.meta.url)(join(ROOT, "install-transfer-contract.js")).ENDPOINTS)
   .filter((path) => path.startsWith("/v1/"));
@@ -28,8 +26,7 @@ function loadWorker(scope) {
     clients: { claim: async () => {} },
     skipWaiting: async () => {},
   };
-  const context = vm.createContext({ self, URL, Response, Request, Headers, console, caches: {}, fetch: async () => { throw new Error("network not used in this proof"); } });
-  vm.runInContext(source, context, { filename: "sw.js" });
+  loadRootScripts(["sw.js"], { globals: { self, URL, Response, Request, Headers, console, caches: {}, fetch: async () => { throw new Error("network not used in this proof"); } } });
   const fetchListener = listeners.get("fetch");
   assert.equal(typeof fetchListener, "function", "sw.js registers a fetch listener");
   return fetchListener;
