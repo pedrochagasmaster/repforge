@@ -3209,9 +3209,6 @@ td{font-size:var(--font-size-body-small);color:var(--ink);font-variant-numeric:t
 .pex__num input{margin-top:5px;text-align:center;font-weight:500;padding:9px 4px;background:var(--surface)}
 .pex__mus{margin-top:11px}
 .pex__mus input{margin-top:5px;padding:10px 11px;font-size:var(--font-size-control);background:var(--surface)}
-.pstrategy__field{display:block;font-size:var(--font-size-label);font-weight:600;letter-spacing:.04em;color:var(--ink-soft)}
-.pstrategy__field input{margin-top:5px;background:var(--surface);font-size:var(--font-size-control)}
-.pstrategy__field input{padding:10px 8px}
 .iconbtn{flex:none;width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;
   border:1px solid var(--rule);background:var(--surface);color:var(--ink-soft);border-radius:var(--radius-control);cursor:pointer;font-size:var(--control-icon-size);line-height:1}
 @media (hover: hover) and (pointer: fine){
