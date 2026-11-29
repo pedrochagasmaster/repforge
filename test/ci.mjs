@@ -839,7 +839,7 @@ test("reviewed source spans select impacted flows while neighboring foundations 
     return "@@ -" + n + " +" + n + " @@\n-old\n+new";
   };
   for (const [file, marker, expected] of [
-    ["app.js", "function legacyReviewPanel(", ["entry", "history", "program", "progress"]],
+    ["app.js", "function startScheduleRepair(", ["entry", "history", "program", "progress"]],
     ["app.js", "function renderReviewFlow(", ["entry", "history", "program", "progress"]],
     ["styles.css", ".program-editor__day{", ["entry", "library", "program"]],
     ["styles.css", ".entry-body .onb__opts.onb__grid{", ["entry", "program"]],
