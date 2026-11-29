@@ -195,6 +195,23 @@ test("draft store model lets exactly one of two same-base saves win under either
   }
 });
 
+// #888: tab 0 finishes (or destructively changes the program of) the acknowledged draft while tab 1, which
+// sees no draft, starts one. The lock order [1, 3, 0] lets tab 1's create run after the clear landed and
+// before the transaction settled. The create must be refused; the clear then commits on its own.
+for (const clear of ["finish", "programChange"]) {
+  test(`a draft started in another tab while a ${clear} is settling is refused and the ${clear} commits (#888)`, async () => {
+    const world = await runDraftStoreModel([modelSave,
+      { type: "race", a: { type: clear, tab: 0 }, b: { type: "start", tab: 1 }, schedule: [1, 3, 0] }],
+    { tabs: 2, knownFailures: [] });
+    const race = Object.fromEntries(world.trace.filter(item => item.step === 2).map(item => [item.op, item.status]));
+    assert.deepEqual(race, { [clear]: "committed", save: "stale" });
+    const state = JSON.parse(world.platform.bytes.get("repforge_v1"));
+    assert.equal(world.platform.bytes.get("repforge_draft_v1"), undefined);
+    if (clear === "finish") assert.deepEqual(state.log.map(row => row.session), ["workout-create-1-0-0"]);
+    else assert.equal(state.programMeta.version, 1);
+  });
+}
+
 test("draft store model rejects a store that acknowledges without publishing, accepts stale writers, or loses a draft at boot", async () => {
   await assert.rejects(runDraftStoreModel([modelSave, modelSave], { tabs: 1, mutate(tab) {
     const original = tab.api.DraftStore.compareAndSwapV2;
