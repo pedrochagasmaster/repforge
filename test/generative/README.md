@@ -190,8 +190,8 @@ tabs 0 and 1.
 minimized command list and an exact `matches(evidence)` predicate. A matching violation is recorded in `world.known` and
 ends that journey's checks (later checks would only report the defect's consequences). Any other violation of the same
 invariant still fails. `self-test.mjs` replays every entry: it must still reproduce, and it must fail with the list
-emptied. When production is fixed that test goes red, and the entry is deleted. Open entries: #885, #886, #887, #888,
-#889 and #890.
+emptied. When production is fixed that test goes red, and the entry is deleted. Open entries: #885, #886, #887, #889
+and #890. #888 is fixed; `self-test.mjs` replays its race for a finish and a program change.
 
 ### Where the documents and the code disagree
 
@@ -202,7 +202,8 @@ These are recorded, not resolved. The model follows the code and says so.
   model treats such an outcome as uncertain, not as a refusal.
 - `docs/contracts/storage-and-state.md` says that, during a destructive change, "the exact captured draft is cleared". The code treats a
   `clear-draft` whose draft is already absent as satisfied, so a stale tab's finish of a draft that another tab
-  removed still commits and logs the session. The model counts that clear as a no-op.
+  removed still commits and logs the session. The model counts that clear as a no-op. The owner ruled on 2026-11-29
+  that discard wins: that finish is refused and logs nothing. The contract now says so; the code does not yet.
 - The reconstructed model says a rejected conflict leaves "State … unmutated". Rejected transactions do write draft
   bytes: they retain foreign bytes as recovery bytes, promote acknowledged staged writes and re-vouch the checkpoint.
   DS3b allows exactly those writes.
