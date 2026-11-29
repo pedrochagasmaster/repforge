@@ -674,6 +674,15 @@ console.log("fragment and cookie handoff helpers retain source bytes");
   const compact = await Setup.encode(shared, generatorOptions);
   assert.equal(compact.ok, true, `an unedited generated program encodes by canonical request: ${compact.code || ""}`);
   assert.ok(compact.value.length <= 3072, `regenerable link fits the limit (${compact.value.length})`);
+  const boxedPolicy = structuredClone(generated.value);
+  assert.equal(typeof boxedPolicy.provenance.policyVersion, "string");
+  boxedPolicy.provenance.policyVersion = Object(boxedPolicy.provenance.policyVersion);
+  const boxedRecipe = await Setup.encode(shared, {
+    ...generatorOptions,
+    generateProgram: () => ({ ok: true, value: boxedPolicy }),
+  });
+  assert.equal(boxedRecipe.form, "recipe", "regeneration compares non-plain values through JSON.stringify");
+  assert.equal(boxedRecipe.value, compact.value);
   const received = await Setup.decode(compact.value, generatorOptions);
   assert.equal(received.ok, true, `the regenerable link decodes: ${received.code || ""}`);
   assert.deepEqual(received.value.program.definition, generated.value, "the receiver regenerates the identical definition");

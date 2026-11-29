@@ -6,6 +6,9 @@
   const { MUSCLE_TOKENS, MUSCLE_ATTRIBUTION_MAX_LENGTH, normalizeMuscleAttribution,
     isCanonicalMuscleAttribution, isMuscleToken } = metrics;
 
+  const { laxCanonicalJson } = root?.RepForgeGenerationIdentity ||
+    (typeof require === "function" ? require("./generation-identity.js") : null);
+
   const SCHEMA_VERSION = 1;
   const CONTEXT_SCHEMA_VERSION = 1;
   const MAX_CONTEXT_BYTES = 16384;
@@ -1326,21 +1329,13 @@
   }
 
   function answerFingerprint(answers) {
-    const text = stableStringify(answers || {});
+    const text = laxCanonicalJson(answers || {});
     let hash = 0x811c9dc5;
     for (let index = 0; index < text.length; index++) {
       hash ^= text.charCodeAt(index);
       hash = Math.imul(hash, 0x01000193);
     }
     return `ans-${(hash >>> 0).toString(16).padStart(8, "0")}`;
-  }
-
-  function stableStringify(value) {
-    if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
-    if (value && typeof value === "object") {
-      return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
-    }
-    return JSON.stringify(value);
   }
 
   function normalizeResult(raw, route, answers, issues, persisted) {

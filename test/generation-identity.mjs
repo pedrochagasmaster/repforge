@@ -20,6 +20,37 @@ test("canonical JSON sorts keys, preserves semantic arrays and does not mutate",
   assert.equal(Identity.canonicalJSON([shared, shared]), '[{"b":1},{"b":1}]');
 });
 
+test("lax canonical JSON preserves the bytes used by entry, transition and editor", () => {
+  const inherited = Object.assign(Object.create({ inherited: true }), { z: 2, a: 1 });
+  const customJson = { z: 2, toJSON() { return "override"; }, a: 1 };
+  const inheritedJson = Object.assign(Object.create({ toJSON() { return "override"; } }), { z: 2, a: 1 });
+  const sparse = Array(3);
+  sparse[1] = undefined;
+  sparse[2] = null;
+  const leaves = [undefined, null, false, true, -0, 1e21, NaN, Infinity, -Infinity,
+    'é😀\ud800"\\\n\t', sparse, new Date("2026-11-29T00:00:00Z"), inherited, customJson, inheritedJson,
+    Object.assign(Object.create(null), { z: 2, a: 1 }), new Uint8Array(12).fill(1)];
+  let seed = 0x1037f;
+  const pick = (count) => {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return Math.floor(seed / 2 ** 32 * count);
+  };
+  const keys = ["z", "a", "é", "10", "2", "😀", "\n"];
+  function nested(depth) {
+    if (depth === 0 || pick(4) === 0) return leaves[pick(leaves.length)];
+    if (pick(2) === 0) return Array.from({ length: 1 + pick(4) }, () => nested(depth - 1));
+    const entries = Array.from({ length: 1 + pick(5) }, () => [keys[pick(keys.length)], nested(depth - 1)]);
+    return Object.fromEntries(entries);
+  }
+
+  const corpus = [...leaves, ...Array.from({ length: 2048 }, () => nested(4))];
+  const outputs = corpus.map(Identity.laxCanonicalJson);
+  assert.equal(hash(JSON.stringify(outputs)), "754025ac93c62e57330328db55485737dba7e1cce945d8ea056aeba6b5f780fd");
+  assert.equal(Identity.laxCanonicalJson({ a: undefined, z: sparse }), '{"a":undefined,"z":[,,null]}');
+  assert.equal(Identity.laxCanonicalJson(customJson), '{"a":1,"toJSON":undefined,"z":2}');
+  assert.equal(Identity.laxCanonicalJson(inheritedJson), '{"a":1,"z":2}');
+});
+
 test("non-JSON data rejects instead of silently changing the identity preimage", () => {
   const cycle = {}; cycle.self = cycle;
   const sparse = []; sparse.length = 1;
