@@ -212,6 +212,20 @@ for (const clear of ["finish", "programChange"]) {
   });
 }
 
+// Deep seed 42 (path 216:2:0:2:6:6:8:9:12:15:14:14:9:9:9:9), minimized. Tab 1's finish lands in IndexedDB but its
+// local state write throws (`degraded_committed`), and its journal and closing marker are cleared, so tab 0's
+// create in the same race is published directly. Nothing is lost: boot keeps the session and the new draft.
+test("a draft started while another tab's finish is accepted on one replica is kept beside the saved session", async () => {
+  const world = await runDraftStoreModel([{ type: "start", tab: 1 },
+    { type: "storageFault", method: "set", target: "state", mode: "throw", skip: 1 },
+    { type: "race", a: { type: "start", tab: 0 }, b: { type: "finish", tab: 1 }, schedule: [1, 0] }],
+  { tabs: 2, knownFailures: [] });
+  const race = Object.fromEntries(world.trace.filter(item => item.step === 3).map(item => [item.op, item.status]));
+  assert.deepEqual(race, { save: "applied", finish: "degraded_committed" });
+  assert.equal(JSON.parse(world.platform.bytes.get("repforge_draft_v1")).draftId, "workout-create-3-0-0");
+  assert.deepEqual(world.platform.replica.get("repforge_v1").log.map(row => row.session), ["workout-create-1-1-0"]);
+});
+
 test("draft store model rejects a store that acknowledges without publishing, accepts stale writers, or loses a draft at boot", async () => {
   await assert.rejects(runDraftStoreModel([modelSave, modelSave], { tabs: 1, mutate(tab) {
     const original = tab.api.DraftStore.compareAndSwapV2;

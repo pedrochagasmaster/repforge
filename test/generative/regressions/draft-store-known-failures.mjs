@@ -51,6 +51,22 @@ export const KNOWN_FAILURES = [
     matches: evidence => evidence.tombstoneBefore && evidence.foreignBefore && evidence.rejectedTransactionOf,
   },
   {
+    issue: 901,
+    // Replayed at boot, the same rollback exposes a draft the model saw removed.
+    invariant: ["DS4 no resurrection", "DS2 acknowledged save"],
+    title: "a rejected finish from a stale tab republishes a draft another tab already removed",
+    tabs: 2,
+    commands: [
+      { type: "start", tab: 0 }, { type: "programChange", tab: 1 },
+      { type: "storageFault", method: "get", target: "draft", mode: "throw", skip: 3 }, { type: "finish", tab: 0 },
+    ],
+    // The checkpoint was that draft's tombstone, the canonical bytes were not
+    // foreign (that is #885), a finish or program change capturing the draft
+    // was rejected, and its rollback wrote the draft back.
+    matches: evidence => evidence.tombstoneBefore && !evidence.foreignBefore && evidence.rejectedTransactionOf &&
+      evidence.republishedByRollback,
+  },
+  {
     issue: 886,
     // The refused save later becomes canonical when the sidecar is promoted.
     invariant: ["DS3a refusal", "DS3b rejected transaction", "DS2 acknowledged save"],

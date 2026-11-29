@@ -190,8 +190,8 @@ tabs 0 and 1.
 minimized command list and an exact `matches(evidence)` predicate. A matching violation is recorded in `world.known` and
 ends that journey's checks (later checks would only report the defect's consequences). Any other violation of the same
 invariant still fails. `self-test.mjs` replays every entry: it must still reproduce, and it must fail with the list
-emptied. When production is fixed that test goes red, and the entry is deleted. Open entries: #885, #886, #887, #889
-and #890. #888 is fixed; `self-test.mjs` replays its race for a finish and a program change.
+emptied. When production is fixed that test goes red, and the entry is deleted. Open entries: #885, #886, #887, #889,
+#890 and #901. #888 is fixed; `self-test.mjs` replays its race for a finish and a program change.
 
 ### Where the documents and the code disagree
 
