@@ -545,11 +545,6 @@
       },
       {
         "file": "app.js",
-        "match": "is-sheet-open in openExercisePicker",
-        "reason": "Can hand off from the review sheet while retaining the caller’s return target."
-      },
-      {
-        "file": "app.js",
         "match": "is-sheet-open in openCustomExerciseSheet",
         "reason": "Can take over from the picker using an earlier focus capture."
       },
