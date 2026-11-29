@@ -92,7 +92,7 @@ reads files and never runs them, and it runs in the fast lane. Its rules:
 | `runtime-doors` | Motion only in `motion-layer.js`; the analytics SDK only in `posthog-init.js`; @dnd-kit only in `program-editor.js` and `app.js`'s `mountSessionSorting`/`teardownSessionSorting`. |
 | `storage-key-ownership` | A `repforge_*` key, the IndexedDB, lock and cookie names appear in root `*.js` only in the owner `STORAGE_OWNERS` names. |
 | `layer-purity` | Layer 0 and 1 modules (`PURE_LAYERS`, from the layer map) do not touch `document`, storage, `navigator`, `fetch` or `window.`. |
-| `test-seams` | Every assigned `window.__repforge*` seam is in `tools/test-seams.json` and has a reader. |
+| `test-seams` | Every assigned `window.__repforge*` seam is in `tools/test-seams.json` and has a reader: a test, a tool, a sibling site, another root file, or code in its own file outside the assignment (a seam production code calls through its window name has a consumer; comments and strings do not count). |
 | `ownership-table` | Every root `*.js` is named in the `CLAUDE.md` "Application ownership" table. |
 | `draft-store-owner` | `app.js` only forwards to the DraftStore that `durable-state.js` owns. |
 

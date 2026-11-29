@@ -110,13 +110,21 @@ test("test-seams: an assigned seam must be in the manifest and read somewhere; a
   const base = { ...SHELL, "app.js": "window.__repforgeFoo = () => 1;" };
   assert.deepEqual(run("test-seams", { ...base, "tools/test-seams.json": manifest([{ name: "__repforgeFoo", file: "app.js" }]),
     "test/foo.mjs": "await page.evaluate(() => window.__repforgeFoo());" }), []);
-  assert.deepEqual(run("test-seams", { ...base, "tools/test-seams.json": manifest([]), "test/foo.mjs": "window.__repforgeFoo()" })
-    .map((v) => [v.file, v.match]), [["app.js", "__repforgeFoo"]]);
+  const unlisted = run("test-seams", { ...base, "tools/test-seams.json": manifest([]), "test/foo.mjs": "window.__repforgeFoo()" });
+  assert.deepEqual(unlisted.map((v) => [v.file, v.match]), [["app.js", "__repforgeFoo"]]);
+  assert.match(unlisted[0].message, /node tools\/check-architecture\.mjs --seams/, "the fix command is named");
   const unread = run("test-seams", { ...base, "tools/test-seams.json": manifest([{ name: "__repforgeFoo", file: "app.js" }]) });
   assert.deepEqual(unread.map((v) => [v.file, v.match]), [["app.js", "__repforgeFoo"]]);
   assert.match(unread[0].message, /no reader/);
+  assert.deepEqual(run("test-seams", { ...SHELL, "app.js": "window.__repforgeFoo = () => 1;\nasync function use() { return window.__repforgeFoo(); }",
+    "tools/test-seams.json": manifest([{ name: "__repforgeFoo", file: "app.js" }]) }), [],
+    "a production read in the defining file, apart from the assignment, is a consumer");
+  assert.deepEqual(run("test-seams", { ...SHELL, "app.js": "// window.__repforgeFoo() is for tests\nwindow.__repforgeFoo = () => 1;\nconst s = '__repforgeFoo';",
+    "tools/test-seams.json": manifest([{ name: "__repforgeFoo", file: "app.js" }]) }).map((v) => v.match), ["__repforgeFoo"],
+    "a comment or a string in the defining file is not a reader");
   const gone = run("test-seams", { ...SHELL, "app.js": "", "tools/test-seams.json": manifest([{ name: "__repforgeFoo", file: "app.js" }]) });
   assert.deepEqual(gone.map((v) => [v.file, v.match]), [["tools/test-seams.json", "__repforgeFoo"]]);
+  assert.match(gone[0].message, /node tools\/check-architecture\.mjs --seams/);
   assert.deepEqual(run("test-seams", { ...SHELL, "app.js": 'Object.defineProperty(window, "__repforgeBar", { get });',
     "tools/test-seams.json": manifest([]), "test/bar.mjs": "__repforgeBar" }).map((v) => v.match), ["__repforgeBar"]);
 });
@@ -145,10 +153,10 @@ test("baseline: known violations pass, a stale entry fails, and a grown count fa
   assert.deepEqual(grown.failures.map((v) => v.line), [1, 9]);
   const fixed = applyBaseline([violation(1)], baseline(2));
   assert.equal(fixed.stale.length, 1);
-  assert.match(fixed.stale[0].message, /lower its count to 1/);
+  assert.match(fixed.stale[0].message, /lower its count to 1.*node tools\/check-architecture\.mjs --prune/);
   const gone = applyBaseline([], baseline(1, [{ file: "z.js", match: "Q", reason: "r" }]));
   assert.equal(gone.stale.length, 2);
-  assert.ok(gone.stale.every((v) => /no longer matches/.test(v.message)));
+  assert.ok(gone.stale.every((v) => /no longer matches.*node tools\/check-architecture\.mjs --prune/.test(v.message)));
   const unknownRule = applyBaseline([], { rules: { "no-such-rule": [{ file: "a.js", match: "x", reason: "r" }] } });
   assert.equal(unknownRule.stale.length, 1);
 });

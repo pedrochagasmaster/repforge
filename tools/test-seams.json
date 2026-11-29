@@ -46,10 +46,6 @@
       "file": "app.js"
     },
     {
-      "name": "__repforgeCatalogForSlot",
-      "file": "app.js"
-    },
-    {
       "name": "__repforgeCatalogUnavailable",
       "file": "app.js"
     },
@@ -66,14 +62,6 @@
       "file": "app.js"
     },
     {
-      "name": "__repforgeChooseExercise",
-      "file": "app.js"
-    },
-    {
-      "name": "__repforgeCommitImport",
-      "file": "app.js"
-    },
-    {
       "name": "__repforgeCommitNextBlock",
       "file": "app.js"
     },
@@ -87,10 +75,6 @@
     },
     {
       "name": "__repforgeCompletedVolume",
-      "file": "app.js"
-    },
-    {
-      "name": "__repforgeCreateOnboardingProgramEditorAdapter",
       "file": "app.js"
     },
     {
@@ -130,15 +114,7 @@
       "file": "app.js"
     },
     {
-      "name": "__repforgeEquipmentSupportsSplit",
-      "file": "app.js"
-    },
-    {
       "name": "__repforgeExActions",
-      "file": "app.js"
-    },
-    {
-      "name": "__repforgeExerciseCatalog",
       "file": "app.js"
     },
     {
@@ -155,10 +131,6 @@
     },
     {
       "name": "__repforgeFreeform",
-      "file": "app.js"
-    },
-    {
-      "name": "__repforgeFreeformClipboard",
       "file": "app.js"
     },
     {
@@ -214,10 +186,6 @@
       "file": "app.js"
     },
     {
-      "name": "__repforgeLinkImported",
-      "file": "app.js"
-    },
-    {
       "name": "__repforgeMatchCandidates",
       "file": "app.js"
     },
@@ -227,10 +195,6 @@
     },
     {
       "name": "__repforgeModalState",
-      "file": "app.js"
-    },
-    {
-      "name": "__repforgeNormalizeCommand",
       "file": "app.js"
     },
     {
@@ -262,10 +226,6 @@
       "file": "app.js"
     },
     {
-      "name": "__repforgeParseDec",
-      "file": "app.js"
-    },
-    {
       "name": "__repforgeParseLoad",
       "file": "app.js"
     },
@@ -283,10 +243,6 @@
     },
     {
       "name": "__repforgePickableExercises",
-      "file": "app.js"
-    },
-    {
-      "name": "__repforgePickerSelection",
       "file": "app.js"
     },
     {
@@ -310,10 +266,6 @@
       "file": "app.js"
     },
     {
-      "name": "__repforgeProgressionForExercise",
-      "file": "app.js"
-    },
-    {
       "name": "__repforgeProgressReview",
       "file": "app.js"
     },
@@ -330,19 +282,11 @@
       "file": "app.js"
     },
     {
-      "name": "__repforgeRecoverSignal",
-      "file": "app.js"
-    },
-    {
       "name": "__repforgeReferencedCustom",
       "file": "app.js"
     },
     {
       "name": "__repforgeRelayUpdate",
-      "file": "app.js"
-    },
-    {
-      "name": "__repforgeResolveSplit",
       "file": "app.js"
     },
     {

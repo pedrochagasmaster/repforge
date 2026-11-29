@@ -480,6 +480,18 @@ export function assignedSeams(model) {
   return [...seams.values()].sort((a, b) => a.file.localeCompare(b.file) || a.name.localeCompare(b.name));
 }
 
+/**
+ * A read of a seam in the file that assigns it, other than the assignment itself, in code (not a comment or a string).
+ * Such a seam has a production consumer: it is an interface in use, not dead (app.js calls
+ * __repforgeStageGuidedManualRepair through its window name). The rule asks for a consumer, not for a test.
+ */
+function readInOwnFile(model, seam) {
+  const { code } = model.scan(seam.file);
+  const assignments = [...code.matchAll(SEAM_ASSIGNMENT)].filter((m) => (m[1] || m[2]) === seam.name).map((m) => [m.index, m.index + m[0].length]);
+  const word = new RegExp(`(?<![\\w$])${seam.name}(?![\\w$])`, "g");
+  return [...code.matchAll(word)].some((m) => !assignments.some(([from, to]) => from <= m.index && m.index < to));
+}
+
 function readSeamManifest(model) {
   const text = model.text(SEAM_MANIFEST_PATH);
   if (text == null) return { seams: [] };
@@ -506,11 +518,11 @@ function testSeams(model) {
       continue;
     }
     const word = new RegExp(`(?<![\\w$])${seam.name}(?![\\w$])`);
-    const read = readers.some((path) => path !== seam.file && word.test(model.text(path) ?? ""));
+    const read = readers.some((path) => path !== seam.file && word.test(model.text(path) ?? "")) || readInOwnFile(model, seam);
     if (read) continue;
     const at = assigned.find((s) => s.file === seam.file && s.name === seam.name);
     out.push(violation(id, seam.file, at.line, seam.name,
-      `${seam.file} exposes the test seam ${seam.name}, which has no reader in test/, tools/, programlab/, studio/ or another root file; delete the hook, or add the test that needs it`));
+      `${seam.file} exposes the test seam ${seam.name}, which has no reader in test/, tools/, programlab/, studio/, another root file or its own code outside the assignment; delete the hook, or add the test that needs it`));
   }
   return out;
 }
@@ -618,8 +630,9 @@ export function pruneBaseline(violations, baseline) {
       const found = counts.get(`${rule}\0${entry.file}\0${entry.match}`) ?? 0;
       if (!found) return [];
       const count = Math.min(entry.count ?? 1, found);
+      if (count > 1) return [{ ...entry, count }]; // the key keeps its place
       const { count: _drop, ...rest } = entry;
-      return [count > 1 ? { ...rest, count } : rest];
+      return [rest];
     });
     if (kept.length) rules[rule] = kept;
   }
@@ -653,7 +666,9 @@ function main(argv) {
   for (const v of [...failures, ...stale]) console.error(formatViolation(v));
   const perRule = RULES.map((rule) => `${rule.id} ${violations.filter((v) => v.rule === rule.id).length}`).join(", ");
   if (failures.length || stale.length) {
-    console.error(`architecture: ${failures.length} violation(s) outside the baseline, ${stale.length} stale baseline entr${stale.length === 1 ? "y" : "ies"}`);
+    console.error(`architecture: ${failures.length} violation(s) outside the baseline, ${stale.length} stale baseline entr${stale.length === 1 ? "y" : "ies"}. ` +
+      "Fix the code each line names; after adding or removing a window.__repforge* hook run node tools/check-architecture.mjs --seams, " +
+      "and after fixing a baselined violation run node tools/check-architecture.mjs --prune. Never add a new violation to the baseline.");
     return 1;
   }
   console.log(`architecture: ${RULES.length} rules pass; baselined occurrences: ${perRule} (${Date.now() - started} ms)`);
