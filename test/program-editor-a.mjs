@@ -25,9 +25,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { installSeedProgram, seedProgram } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 const SLOT = "seed-ex-1";
 const LAT = { id: "1a15c6f170d8800d8fc9d2c235673bf6", name: "Overhand grip cable lat pulldown" };
 const EDITOR = "#programEditor";

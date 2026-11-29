@@ -9,11 +9,10 @@ import { fileURLToPath, pathToFileURL } from "url";
 import { createRequire } from "module";
 import { loadRootScripts } from "./lib/load-root.mjs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const require = createRequire(import.meta.url);
 
 const results = { passed: 0, failed: 0 };

@@ -17,9 +17,9 @@
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { EDITOR, SHEET, applyInstalledEditor, closeEditorSheet, editorSettled, openInstalledEditor } from "./fixtures/installed-editor.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 
 const failures = [];
 let passed = 0;

@@ -22,9 +22,9 @@ import { loadManifest } from "../tools/ui-screens/manifest.mjs";
 import { APP_SCENARIOS, appState } from "../tools/ui-screens/screens-app.mjs";
 import { openPage, setCaptureBase } from "../tools/ui-screens/session.mjs";
 import { settle } from "../tools/ui-screens/session.mjs";
+import { STATE_KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const STATE_KEY = "repforge_v1";
 
 function assert(condition, message, detail = "") {
   if (!condition) {

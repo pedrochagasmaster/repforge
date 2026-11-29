@@ -2,10 +2,9 @@
 /** Plan 057: automatic guide eligibility stays owned by the guide registry. */
 import assert from "node:assert/strict";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { STATE_KEY as DATA_KEY, UI_KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const DATA_KEY = "repforge_v1";
-const UI_KEY = "repforge_ui_v1";
 
 const data = {
   settings: {

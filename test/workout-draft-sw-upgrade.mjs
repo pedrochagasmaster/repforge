@@ -21,6 +21,7 @@ import { legacyRelease } from "./fixtures/legacy-release.mjs";
 import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
 import { mimeType, startStaticServer } from "./lib/static-server.mjs";
 import { loadFreshModule } from "./lib/load-root.mjs";
+import { STATE_KEY as STATE, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OLD_SHA = "3fbae92fcee58c0d72539b9f4e2c270a9d60dbd4";
@@ -34,8 +35,6 @@ const oldCache = cacheName(oldWorker);
 const currentCache = cacheName(currentWorker);
 assert(oldCache && currentCache && oldCache !== currentCache);
 
-const STATE = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const CHECKPOINT = `${DRAFT}:v2-checkpoint`;
 let mode = "old";
 

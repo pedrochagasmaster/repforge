@@ -10,6 +10,7 @@ import {
   inventoryPersistenceArtifacts,
 } from "./persistence-artifacts.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, DB_NAME as DB, STORE_NAME as STORE, STATE_WRITE_LOCK as STORAGE_LOCK } from "./lib/storage-names.mjs";
 
 /* Clear the mapping review and persist the candidate. Activation remains a
    separate transaction, which the conflict cases start while holding the
@@ -31,14 +32,9 @@ async function reviewAndStageImport(page) {
 }
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const DRAFT_CHECKPOINT = `${DRAFT}:v2-checkpoint`;
 const DRAFT_RECOVERY = `${DRAFT}:recovery`;
 const DRAFT_PENDING_PREFIX = `${DRAFT}:pending:`;
-const DB = "repforge";
-const STORE = "kv";
-const STORAGE_LOCK = "repforge:state-write";
 const WEIGHT_METRIC = "2555c6f170d8805cafa6d16d3fdddbaa";
 const REPS_METRIC = "2555c6f170d88072bbf6d9ad3f16ea86";
 /* Replacing the whole installed program is activation of another canonical

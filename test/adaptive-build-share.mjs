@@ -20,9 +20,9 @@
 import { readFileSync } from "node:fs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { BENCH_ID, BENCH_NAME, buildRepresentativeProgram } from "./adaptive-build-fixture.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 const LIMIT = 3072;
 const RENEGADE_ROW = ["3065c6f170d880d2bc77cba9edbf8ce9", "Dumbbell renegade row"];
 const SMALL_DAYS = [[[BENCH_ID, BENCH_NAME]], [RENEGADE_ROW]];

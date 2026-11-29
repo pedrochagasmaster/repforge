@@ -15,10 +15,9 @@ import { launchChromium, waitForAppBoot, waitForWorkerTakeover } from "./browser
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
+import { STATE_KEY, DRAFT_KEY } from "./lib/storage-names.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const STATE_KEY = "repforge_v1";
-const DRAFT_KEY = "repforge_draft_v1";
 const OLD_WORKER = readFileSync(join(ROOT, "test/fixtures/sw-v120.js"), "utf8");
 const CURRENT_WORKER = readFileSync(join(ROOT, "sw.js"), "utf8");
 const cacheName = (worker) => parseCacheDeclaration(worker).cacheName ?? undefined;

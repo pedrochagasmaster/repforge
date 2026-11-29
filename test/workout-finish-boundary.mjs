@@ -7,9 +7,9 @@ import { savedWarmupSession } from "./fixtures/prelude-sessions.mjs";
 import { loadManifest } from "../tools/ui-screens/manifest.mjs";
 import { appState, installPerSideHistory, PER_SIDE_READING_EXERCISES } from "../tools/ui-screens/screens-app.mjs";
 import { dismissChrome, openPage } from "../tools/ui-screens/session.mjs";
+import { STATE_KEY as stateKey } from "./lib/storage-names.mjs";
 
 const base = process.env.REPFORGE_URL || "http://localhost:8000/";
-const stateKey = "repforge_v1";
 const WEIGHT = "2555c6f170d8805cafa6d16d3fdddbaa";
 const REPS = "2555c6f170d88072bbf6d9ad3f16ea86";
 

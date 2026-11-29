@@ -11,14 +11,9 @@ import {
 } from "./persistence-artifacts.mjs";
 import { openEarlyFinish } from "./fixtures/focus-workout.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, DRAFT_CHECKPOINT_KEY as CHECKPOINT, DB_NAME as DB, STORE_NAME as STORE, STATE_WRITE_LOCK as STORAGE_LOCK } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
-const CHECKPOINT = "repforge_draft_v1:v2-checkpoint";
-const DB = "repforge";
-const STORE = "kv";
-const STORAGE_LOCK = "repforge:state-write";
 const EXERCISE_ID = "rename-draft-press";
 const OTHER_EXERCISE_ID = "rename-draft-row";
 const SET_KEY = `${EXERCISE_ID}_1`;

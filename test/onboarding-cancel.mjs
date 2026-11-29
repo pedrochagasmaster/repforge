@@ -13,12 +13,10 @@
  */
 import { pathToFileURL } from "url";
 import { launchChromium, waitForAppBoot, answerRecommend } from "./browser.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, UI_KEY as UI } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const SETUP_DRAFT = "repforge_setup_draft_v1";
-const UI = "repforge_ui_v1";
 
 const results = { passed: 0, failed: 0 };
 
