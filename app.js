@@ -26318,20 +26318,19 @@ function paintLandingDemo(now){
   const shown=Math.min(1,up*2)*stay;
   set(d.tab,"opacity",f(shown));d.rises.forEach(g=>set(g,"opacity",f(shown)));
   let reveal=0,glow=0,label=t("rest.inline.label"),time="2:00",done=false;
-  const clock=s=>`${Math.floor(s/60)}:${String(Math.floor(s)%60).padStart(2,"0")}`;
   if(now>=D.restAt){
     const a=D.fast-D.restAt,el=now<D.fast?now-D.restAt:now<D.done?a+(D.rest-a)*inOut(seg(D.fast,D.done)):D.rest;
     if(now<D.done){
       const drawIn=out(seg(D.restAt+.05,D.restAt+.65)),used=el/D.rest,share=1-REST_TAB_SHARE;
       // used from the corners in: the shelf's edge carries the first 70% of the rest and the tab's outline the last 30%
       reveal=drawIn<1?d.cx*(1-drawIn):used<=share?used/share*d.x0:d.x0+(used-share)/REST_TAB_SHARE*(d.cx-d.x0);
-      glow=drawIn;time=clock(Math.ceil(D.rest-el))}
+      glow=drawIn;time=fmtClock(Math.ceil(D.rest-el))}
     else{
       // at zero, one soft flick out along the edge from the clock, settling to a faint rim
       const ms=(now-D.done)*1000;
       reveal=d.cx*(1-out(Math.min(1,ms/260)));
       glow=Math.max((ms<140?out(ms/140):Math.pow(Math.max(0,1-(ms-140)/460),2.2))*1.1,ms>300?.2*Math.min(1,(ms-300)/300):0);
-      label=t("rest.inline.done");time="+"+clock(now-D.done);done=true}}
+      label=t("rest.inline.done");time="+"+fmtClock(Math.floor(now-D.done));done=true}}
   glow*=stay;
   // The light runs along the contour the tab has: the running one, then from the bell the done one (the running light
   // has drawn back into the clock by then, so the switch is never seen).
@@ -26866,7 +26865,7 @@ function paintLandingFeature(i,u){
     tf(s.home,`scale(${r(1+.08*p)})`);op(s.home,1-seg(.9,1.3));op(s.backdrop,1-seg(.9,1.3));
     const air=seg(1.65,1.9);op(s.sig,1-air);op(s.air,air);
     // the rest counts down from the scene's own time, whole seconds
-    const left=Math.max(0,Math.ceil(LANDING_FEATURES.rest-Math.max(0,time-1.2))),clock=`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
+    const left=Math.max(0,Math.ceil(LANDING_FEATURES.rest-Math.max(0,time-1.2))),clock=fmtClock(left);
     s.clocks.forEach(node=>text(node,clock));
     // History scrolls while the camera moves to the mini bar, so the shot holds on a list at rest
     tf(s.list,`translateY(${r(-200*inOut(seg(2.65,3.25)))}px)`);
