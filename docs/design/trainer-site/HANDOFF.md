@@ -1,6 +1,6 @@
 # Trainer site candidates · handoff
 
-**Update, 2026-11-29:** the "Partly done" items below are finished. The twelve states' laptop frames and their 320-wide, 200%, Portuguese phone frames were viewed at full size; the one fault (the rail's footer pushed off long pages at 1024) is fixed in `mock.css` and every laptop frame was recaptured. The owner's shortlist is [`SHORTLIST.md`](SHORTLIST.md). "Not started" is unchanged.
+**Update, 2026-11-29:** the "Partly done" items below are finished. The twelve states' laptop frames and their 320-wide, 200%, Portuguese phone frames were viewed at full size; the one fault (the rail's footer pushed off long pages at 1024) is fixed in `mock.css` and every laptop frame was recaptured. The owner's shortlist is [`SHORTLIST.md`](SHORTLIST.md). The owner answered the shortlist the same day: everything approved as recommended, three strings reworded, and the seven-day sentence now follows WebKit's documentation, so its "Not started" item is closed. The other "Not started" items are unchanged.
 
 Written 2026-11-28 at head `0035488`, when the owner moved this work to another session. The working tree was clean: nothing half-finished is left uncommitted. Draft PR: #858.
 

@@ -26,12 +26,12 @@ const groups = [
   ["Slice 6 · all sessions", starts("studio.sessions.")],
   ["Slice 6 · adjust and send the update", starts("studio.adjust.", "studio.update.")],
 ];
-let out = "# Trainer site · proposed strings (EN and PT)\n\nGenerated from `strings.mjs` by `strings-table.mjs`; edit the source, not this file. Keys are working names: the slice that ships a string gives it its final key. **Every row in the slice tables is new and needs approval.** `{name}` is a person's name (the client's first name in titles and buttons), `{program}` a program's name, `{date}`, `{from}` and `{to}` localized dates, `{when}` a relative day (\"today\", \"yesterday\", \"on Nov 23\").\n\nPortuguese uses \"personal\" for the trainer and \"aluno/aluna\" for the client; the plural and the tab are \"Alunos\", and the singular is written \"aluno ou aluna\" where no name is known (open decision 6 in the README). No string says a link was seen, opened or delivered.\n";
+let out = "# Trainer site · strings (EN and PT)\n\nGenerated from `strings.mjs` by `strings-table.mjs`; edit the source, not this file. Keys are working names: the slice that ships a string gives it its final key. **Every row in the slice tables is new and was approved by the owner on 2026-11-29**, with three rewordings from the shortlist (`studio.safari.line`, `studio.first.ios` and `studio.lost.body` for the seven-day sentence; `studio.backup.warning`; `studio.open.unknown.hint`). `{name}` is a person's name (the client's first name in titles and buttons), `{program}` a program's name, `{date}`, `{from}` and `{to}` localized dates, `{when}` a relative day (\"today\", \"yesterday\", \"on Nov 23\").\n\nPortuguese uses \"personal\" for the trainer and \"aluno/aluna\" for the client; the plural and the tab are \"Alunos\", and the singular is written \"aluno ou aluna\" where no name is known (decision 6 of 2026-11-29 in the README). No string says a link was seen, opened or delivered.\n";
 let count = 0;
 for (const [title, test] of groups) {
   const keys = Object.keys(NEW).filter(test);
   out += `\n## ${title}\n\n| Key | Status | EN | PT |\n| --- | --- | --- | --- |\n`;
-  for (const k of keys) { out += `| \`${k}\` | **new, needs approval** | ${cell(NEW[k][0])} | ${cell(NEW[k][1])} |\n`; count++; }
+  for (const k of keys) { out += `| \`${k}\` | approved 2026-11-29 | ${cell(NEW[k][0])} | ${cell(NEW[k][1])} |\n`; count++; }
 }
 if (count !== Object.keys(NEW).length) throw new Error("a string is in no group, or in two");
 out += `\n## Approved in the app-side candidates (#841), reused word for word\n\nNot yet in the i18n files; read from \`../trainer-loop-app/strings.mjs\`.\n\n| Key | EN | PT |\n| --- | --- | --- |\n`;
