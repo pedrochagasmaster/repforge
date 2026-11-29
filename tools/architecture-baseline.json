@@ -5,12 +5,12 @@
       {
         "file": "app.js",
         "match": "repforge_telemetry_enabled_v1",
-        "reason": "Plan 087 S11 (storage-key single source)"
+        "reason": "telemetry.js is optional at run time; app.js must still handle these keys without it; equality with the owner is tested"
       },
       {
         "file": "app.js",
         "match": "repforge_telemetry_identity_v1",
-        "reason": "Plan 087 S11 (storage-key single source)"
+        "reason": "telemetry.js is optional at run time; app.js must still handle these keys without it; equality with the owner is tested"
       },
       {
         "file": "app.js",

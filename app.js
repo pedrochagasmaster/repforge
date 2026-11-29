@@ -104,8 +104,10 @@ const INSTALL_OUTBOUND_KEY="repforge_transfer_outbound_v1";
 const INSTALL_FREEZE_KEY="repforge_install_transfer_freeze_v1";
 const INSTALL_FREEZE_CHANNEL="repforge_install_transfer_v1";
 const INSTALL_UI_KEY="repforge_ui_v1";
-const TELEMETRY_ENABLED_KEY="repforge_telemetry_enabled_v1";
-const TELEMETRY_IDENTITY_KEY="repforge_telemetry_identity_v1";
+const {
+  PREFERENCE_KEY:TELEMETRY_ENABLED_KEY="repforge_telemetry_enabled_v1",
+  IDENTITY_KEY:TELEMETRY_IDENTITY_KEY="repforge_telemetry_identity_v1",
+}=window.RepForgeTelemetry||{};
 let installTransferModulePromise=null;
 let installTransferTelemetryBooted=false;
 let installTransferFreezeOwner=null;
