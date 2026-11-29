@@ -824,8 +824,9 @@ async function revisionF22(browser) {
 
 async function continueReviewRebuild(page) {
   const previous = (await entry(page)).step;
-  // Back from the result lands on the last optional question; Build my program rebuilds from there.
-  await page.click("#onbBuild");
+  // Back from a Generate result lands on the last optional question, where Build my program rebuilds;
+  // the Custom route's last question rebuilds with Continue.
+  await page.click(await page.locator("#onbBuild").isVisible() ? "#onbBuild" : "#onbNext");
   await page.waitForFunction(step => window.__repforgeEntryState().step !== step ||
     !!document.querySelector("#reviewConfirmGo")?.getClientRects().length, previous);
   if (await page.locator("#reviewConfirmGo").isVisible()) await page.click("#reviewConfirmGo");

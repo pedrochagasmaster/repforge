@@ -167,7 +167,9 @@ async function typedFallback(browser) {
   check(basics?.heightCm === 172 && basics?.heightUnit === "cm",
     "typed centimeters survive reload", basics);
 
-  // Height follows sex and birth date: answer sex (the tap moves on) and continue past the date.
+  // Height follows sex and birth date: continue to sex, answer it (the tap moves on) and continue past the date.
+  await page.click("#onbNext");
+  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "sex", undefined, { timeout: 10000 });
   await page.click('[data-entry-pick="basicsSex"][data-entry-val="undisclosed"]');
   await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "birth_date", undefined, { timeout: 10000 });
   await page.click("#onbNext");
@@ -196,9 +198,11 @@ async function typedFallback(browser) {
     await kgButton.tap();
   }, /weight in kg|peso em kg/i, "tapping the weight readout opens a labeled typed-value field");
   if (!typed) { await run.context.close(); return; }
+  // Continue already passed the weight screen once in this order, so a weight is saved; a refused value leaves it.
+  const savedKg = (await entry(page)).answers.basics?.weightKg;
   await typed.input.fill("250");
   await confirmTyped(typed.dialog);
-  check(await typed.dialog.isVisible() && !(await entry(page)).answers.basics?.weightKg,
+  check(await typed.dialog.isVisible() && (await entry(page)).answers.basics?.weightKg === savedKg,
     "an out-of-range typed weight cannot commit");
   await typed.input.fill("70,4");
   await confirmTyped(typed.dialog);
@@ -222,9 +226,10 @@ async function typedFallback(browser) {
     await lbButton.tap();
   }, /weight in lb|peso em lb/i, "the pounds ruler accepts typed values");
   if (!typed) { await pounds.context.close(); return; }
+  const savedPoundsKg = (await entry(pounds.page)).answers.basics?.weightKg;
   await typed.input.fill("65");
   await confirmTyped(typed.dialog);
-  check(await typed.dialog.isVisible() && !(await entry(pounds.page)).answers.basics?.weightKg,
+  check(await typed.dialog.isVisible() && (await entry(pounds.page)).answers.basics?.weightKg === savedPoundsKg,
     "a pounds value below the ruler range cannot commit");
   await typed.input.fill("180.2");
   await confirmTyped(typed.dialog);
