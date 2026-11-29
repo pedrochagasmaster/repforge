@@ -13,12 +13,6 @@
         "reason": "telemetry.js is optional at run time; app.js must still handle these keys without it; equality with the owner is tested"
       },
       {
-        "file": "app.js",
-        "match": "install-transfer",
-        "count": 4,
-        "reason": "Plan 087 S11 (storage-key single source)"
-      },
-      {
         "file": "install-transfer.js",
         "match": "repforge_pending_v1",
         "reason": "Plan 087 S11 (storage-key single source)"

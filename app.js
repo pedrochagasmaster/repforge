@@ -98,6 +98,7 @@ function showExerciseCatalogUnavailable(){
   return true}
 const InstallPolicy=window.RepForgeInstallPolicy;
 const GuideRegistry=window.RepForgeGuideRegistry;
+const {TRANSFER_LOCK_NAME}=window.RepForgeInstallTransfer;
 const INSTALL_IMPORT_KEY="repforge_install_import_v1";
 const INSTALL_INBOUND_KEY="repforge_transfer_inbound_v1";
 const INSTALL_OUTBOUND_KEY="repforge_transfer_outbound_v1";
@@ -5450,7 +5451,7 @@ async function installTransferBrowserClient(){
   const credentials=transfer.createCredentialVault({crypto:window.crypto,indexedDB:window.indexedDB});
   const operationLock={withLock(name,work){
     if(!navigator.locks?.request)throw new Error("install-transfer-lock-unavailable");
-    if(installTransferFreezeOwned()&&name==="install-transfer")return Promise.resolve().then(work);
+    if(installTransferFreezeOwned()&&name===TRANSFER_LOCK_NAME)return Promise.resolve().then(work);
     return navigator.locks.request(name,work)}};
   const transport=transfer.createFetchTransport({fetch:window.fetch.bind(window),baseUrl:window.location.href});
   const client=transfer.createClient({contract,crypto:window.crypto,transport,context:"browser",
@@ -5473,7 +5474,7 @@ async function installTransferPersistUnknown(code){
     }catch{return false}
   };
   try{
-    return navigator.locks?.request?await navigator.locks.request("install-transfer",write):write();
+    return navigator.locks?.request?await navigator.locks.request(TRANSFER_LOCK_NAME,write):write();
   }catch{return false}
 }
 function installTransferSchedulePoll(){
@@ -5599,7 +5600,7 @@ async function withInstallTransferLock(work){
   if(installTransferFreezeOwned())return work(installTransferFreezeOwner);
   const owner=uid();
   try{
-    return await navigator.locks.request("install-transfer",async()=>{
+    return await navigator.locks.request(TRANSFER_LOCK_NAME,async()=>{
       installTransferFreezeOwner=owner;
       try{
         localStorage.setItem(INSTALL_FREEZE_KEY,JSON.stringify({version:1,owner,createdAt:new Date().toISOString()}));
@@ -5646,7 +5647,7 @@ async function installTransferStandaloneClient({preserveCleanupMarker=false}={})
   const credentials=transfer.createCredentialVault({crypto:window.crypto,indexedDB:window.indexedDB});
   const operationLock={withLock(name,work){
     if(!navigator.locks?.request)throw new Error("install-transfer-lock-unavailable");
-    if(installTransferFreezeOwned()&&name==="install-transfer")return Promise.resolve().then(work);
+    if(installTransferFreezeOwned()&&name===TRANSFER_LOCK_NAME)return Promise.resolve().then(work);
     return navigator.locks.request(name,work)}};
   const transport=transfer.createFetchTransport({fetch:window.fetch.bind(window),baseUrl:window.location.href});
   const client=transfer.createClient({contract,crypto:window.crypto,transport,context:"standalone",

@@ -489,6 +489,7 @@ async function main() {
   await test("published state and endpoint fixtures are explicit", () => {
     check(EXPECTATIONS.kind === "taurifer-install-transfer", "unexpected envelope kind");
     check(EXPECTATIONS.schemaVersion === 1, "unexpected envelope version");
+    assert.deepEqual(Object.values(Transfer.OPERATION_NAMES), Array(5).fill("install-transfer"));
     check(Object.values(EXPECTATIONS.endpoints).every((path) => path.startsWith("/v1/transfers")), "endpoint path escaped the approved prefix");
     check(new Set(EXPECTATIONS.clientStates).size === EXPECTATIONS.clientStates.length, "client state enum repeats a value");
   });
