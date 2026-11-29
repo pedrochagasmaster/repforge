@@ -108,7 +108,6 @@
   --radius-control:8px;
   --radius-surface:12px;
   /* The curve just inside a 1px-bordered surface, for a child that has to follow its clip (#299). */
-  --radius-surface-inner:calc(var(--radius-surface) - 1px);
   --radius-prominent:16px;
   /* Exact Plan 054 device-stage composition; these are not reusable scale steps. */
   --radius-landing-stage:24px;
@@ -187,7 +186,6 @@
   --sheet-grabber:rgba(var(--ink-rgb),.22);
   --control-toggle-thumb-shadow:0 3px 8px rgba(var(--shadow-rgb),.15),0 3px 1px rgba(var(--shadow-rgb),.06),0 0 0 .5px rgba(var(--shadow-rgb),.04);
   --control-accent-keyline-shadow:inset 0 0 0 1px var(--accent);
-  --boundary-flat:var(--rule);
   --boundary-selected:var(--accent-deep);
   --boundary-floating:var(--rule-strong);
   --boundary-modal:var(--rule-strong);
@@ -395,7 +393,6 @@
   --bar-edge:rgba(var(--shadow-rgb),.08);
   --maxw:560px;
 
-  --bolt:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='black'%3E%3Cpath d='M13.6 2 4 13.4h6.1L9.4 22 20 10.2h-6.6z'/%3E%3C/svg%3E");
   /* The forward arrow is drawn, not typed. U+2192 is not in the Plex Sans
    * subset we ship, so a "→" in `content` falls through to whatever the
    * platform hands us: SF Pro on iOS draws a proper arrow, while Android
@@ -1966,13 +1963,8 @@ article.exercise--focus > .fx-cue__l1{flex:none;padding:0 var(--gut);font-size:m
 .exercise{
   position:relative;background:transparent;border:0;border-bottom:1px solid var(--rule);
   border-radius:0;padding:18px 0;margin-bottom:0;overflow:visible;box-shadow:none;
-  --heat:var(--ink-faint);
 }
 .exercise::before{display:none}
-.exercise.is-add,.exercise.is-add2{--heat:var(--accent)}
-.exercise.is-hold{--heat:var(--accent)}
-.exercise.is-reduce{--heat:var(--ink-soft)}
-.exercise.is-new{--heat:var(--ink-faint)}
 /* Which slot a swap stands in gets the whole line rather than trailing the
    picker, so a long seed name wraps as a sentence instead of a column. */
 
@@ -5650,8 +5642,6 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 #history .hist-row{display:block;min-height:0;padding:0;border:0;cursor:default}
 #history .hist-row+.hist-row{border-top:1px solid var(--boundary-decorative)}
 #history .session__open{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--space-4) var(--space-12);flex:none;width:100%;min-height:56px;margin:0;padding:var(--space-12) var(--space-16) var(--space-12) 0;background:var(--control-quiet-bg);border:0;border-radius:var(--radius-none);cursor:pointer;text-align:left;font-family:var(--font-language);font-size:var(--font-size-body);line-height:var(--line-standard);color:var(--control-quiet-ink)}
-@media (hover: hover) and (pointer: fine){
-}
 #history .hist-sess__d{flex:0 0 2.5rem;display:flex;flex-direction:column;align-items:flex-start;font-family:var(--font-training-data);font-size:var(--font-size-subtitle);font-weight:var(--weight-medium);line-height:var(--line-tight)}
 #history .hist-sess__d small{font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-regular);line-height:var(--line-standard);color:var(--color-ink-secondary)}
 #history .hist-sess__m{flex:1 1 9rem;min-width:0}
@@ -6296,7 +6286,6 @@ body.is-firstrun>nav,body.is-firstrun #installBtn,body.is-firstrun #restBar{disp
   .firstrun-step-head__nav>span{margin-top:-3px}
   .firstrun-step-head__nav{border:1.5px solid var(--firstrun-ink);background:none;color:var(--firstrun-ink)}
   .firstrun-step-head__nav[aria-disabled="true"]{opacity:.4;cursor:default}
-  .firstrun-band--night,.firstrun-proof{--firstrun-seg-rule:color-mix(in srgb,var(--band-night-ink) 26%,transparent)}
   .firstrun-step-cap__t{grid-area:1/1;visibility:hidden}
   .firstrun-step-cap__t.is-current{visibility:visible}
   .firstrun-step-cap{display:grid;margin:0;font-size:var(--font-size-body);line-height:var(--line-reading);color:var(--firstrun-ink-soft);text-wrap:pretty}
