@@ -531,7 +531,7 @@ colour really is that drawing's paper.
 
 Rewrites `docs/ui-screens/screens/` — the phone-frame catalog UI and Brand
 Designers use as the visual source of truth. Agents must re-run it whenever a
-user-visible surface changes (see `AGENTS.md` and `docs/ui-screens/README.md`).
+user-visible surface changes (see [`docs/ci.md`](../docs/ci.md) and `docs/ui-screens/README.md`).
 
 ```bash
 python3 -m http.server 8000
@@ -663,7 +663,7 @@ replaced wholesale and never hand-edited (`docs/brand-guide.md`, "The mark").
 
 Prints the next free `CACHE`/script revision for a PR. Parallel PRs share one
 revision line: `const CACHE = "repforge-vN"` in `sw.js` and the `?v=N` query
-revisions in `index.html` (AGENTS.md, "Service worker caching gotcha"). A
+revisions in `index.html` ([`docs/ci.md`](../docs/ci.md), "Service worker caching and asset revisions"). A
 tree's revision is the highest of those numbers, and an open PR claims it only
 when it is above main's.
 
