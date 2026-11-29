@@ -153,8 +153,7 @@ landed, and the Plan 048 production route now consumes those contracts:
 4. Replace the legacy DOM only after pure, browser, accessibility, privacy,
    screenshot, and physical-device gates cover the new route.
 
-The production adapter must continue to honor the local-first and shared-setup
-rules in [AGENTS.md](../AGENTS.md), the owner decisions in the
+The production adapter must continue to honor the local-first rules in [AGENTS.md](../AGENTS.md), the shared-setup contract in [docs/contracts/setup-links.md](contracts/setup-links.md), the owner decisions in the
 [decision register](product-grilling-decision-register.md), and the strategy in
 [the business and product thesis](business-product-thesis.md).
 

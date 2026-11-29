@@ -21,7 +21,7 @@ OLD=$(git rev-parse HEAD)
 node tools/next-revision.mjs --pr <your PR number>
 ```
 
-It prints main's revision, every open PR's claim, any collisions, and `next`. Use `next` for every revision line your PR bumps, unless the coordinator assigned a number or a merge order. `AGENTS.md` and `transitionAssets` in `test/exercise-library.mjs` decide which scripts need a new `?v=` and when `CACHE` moves. Each listed script's `index.html` URL, its exact `sw.js` precache URL and the test's expected revision move together.
+It prints main's revision, every open PR's claim, any collisions, and `next`. Use `next` for every revision line your PR bumps, unless the coordinator assigned a number or a merge order. `docs/ci.md` ("Service worker caching and asset revisions") and `transitionAssets` in `test/exercise-library.mjs` decide which scripts need a new `?v=` and when `CACHE` moves. Each listed script's `index.html` URL, its exact `sw.js` precache URL and the test's expected revision move together.
 
 ## 3. Rebase or merge main
 
