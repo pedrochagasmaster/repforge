@@ -182,11 +182,9 @@ adapter and application. Editing this section alone adds no runtime code.
 - Coverage: `test/program-entry.mjs` covers the pure graph, schemas,
   migration, resume, switching, and stale drafts; production service behavior is
   covered by `test/program-entry-production-adapter.mjs` and
-  `test/program-entry-browser.mjs`. The test-only fixture remains only as a
-  deterministic generator/model input for
-  `test/generative/properties/program-entry.mjs` with
-  `test/generative/model/program-entry.mjs` (seeded route/switch/resume/
-  restart/conflict journeys with active-program byte-equivalence invariants).
+  `test/generate-program-browser.mjs` (which replaced the earlier browser entry
+  suite in Plan 067). The Wave 1 generative property and model suites that
+  originally consumed the test-only fixture were retired in Plan 067.
 
 ### Fixture service to production service swap
 

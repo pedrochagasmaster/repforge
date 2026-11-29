@@ -2,9 +2,9 @@
 
 - **Status:** Accepted, 2026-10-22 (owner: "I fully approve the design, let's build it.")
 - **Decision owner:** Product owner, after reviewing the prototypes on an iPhone
-- **Reference:** [`docs/design/native-feel/`](../design/native-feel/README.md) on PR #477
-  (`design/native-feel`), and the Apple-design audit on PR #476
-  (`docs/design/apple-design-audit-2026-10.md`)
+- **Reference:** PR #477 (`design/native-feel`, closed unmerged; prototypes were not
+  committed to `main`), and the Apple-design audit on PR #476
+  (`audit/apple-design`, closed unmerged)
 - **Affects:** `motion-layer.js` (press module, gestures, springs), `styles.css` and
   `motion-polish.css` (presentation), `app.js` (routing and sheet wiring);
   [the interaction audit](../design/interaction-runtime-audit.md) and

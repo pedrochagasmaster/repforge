@@ -12,9 +12,10 @@ numbers come from released behavior in
 [ADR 0003](adr/0003-capacity-as-progression-currency.md). `rep_goal@1`,
 `anchor_backoff@1`, `paired_exposure@1`, `manual@1`, and the modifier
 infrastructure decision were approved in the Wave 2 Plan 046 numeric gate and
-are locked in `test/fixtures/progression-strategies-v1.json`.
-`effort_target@1` was approved on 2026-08-28 as the Plan 047 prerequisite and
-is locked in the same fixture.
+were originally locked in the Plan 046 strategy fixture (retired in Plan 067
+alongside the legacy engine suites; `test/progression-engine-plan067.mjs` now
+owns engine verification). `effort_target@1` was approved on 2026-08-28 as the
+Plan 047 prerequisite and was locked in that same retired fixture.
 
 Two things remain deliberately unapproved and must not be implemented: any
 **target-changing** block profile (step loading, volume emphasis, rep-range
@@ -109,10 +110,10 @@ that do not change a result may use the same strategy version with an engine
 version change. Removing or renaming a reason code requires a new strategy
 version.
 
-The machine fixture at `test/fixtures/progression-strategies-v1.json` is the
-executable review record. Each strategy and relation has an approval state.
-Tests may execute only examples whose state is `locked`. `pending` entries
-document missing decisions and must not supply an expected numeric target.
+The Plan 046 machine fixture (retired in Plan 067) served as the executable
+review record. Each strategy and relation had an approval state. Tests executed
+only examples whose state was `locked`, and `pending` entries documented missing
+decisions without supplying an expected numeric target.
 
 ## `range@1`
 
@@ -802,10 +803,11 @@ no fallback: an unsupported prescription never silently becomes `range@1`.
 
 ## Wave 2 contract
 
-- **The `app.js` adapter is landed.** It calls `evaluateProgression` with
-  normalized evidence and renders the pure result back into the existing UI
-  strings without changing any displayed value; `test/recommendation-parity.mjs`
-  is the gate.
+- **The `app.js` adapter is landed.** In Wave 2 it called `evaluateProgression`
+  with normalized evidence and rendered the pure result back into the existing UI
+  strings without changing any displayed value (originally gated by the Wave 2
+  recommendation-parity suite, retired in Plan 067 when adaptive verdicts and
+  `test/progression-engine-plan067.mjs` replaced the legacy engine).
 - **New strategies and modifiers.** None executes until its numeric contract is
   owner-approved and captured as executable fixtures. `rep_goal@1`,
   `anchor_backoff@1`, `paired_exposure@1`, `manual@1`, and `identity_block@1`

@@ -3,7 +3,7 @@
 - **Status:** Accepted, 2026-10-10 (owner)
 - **Decision owner:** Product owner, after comparing the three working prototypes
 - **Reference:** [`docs/design/onboarding-mf/`](../design/onboarding-mf/README.md), candidate B
-  (`prototype/app.html?c=b`)
+  (`docs/design/onboarding-mf/prototype/app.html?c=b`)
 - **Affects:** Plan 068 OD-1 and the placement of its
   inputs (PR #345, not yet on `main`); issue #323
 

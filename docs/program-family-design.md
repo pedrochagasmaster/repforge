@@ -206,18 +206,18 @@ supersession notice. Plan 048 owns user-facing Browse, Recommend, and Custom UI.
 
 ## Executable evidence
 
-Regenerate and verify the canonical artifact with:
+The Plan 047 fixture builder and family-compiler suites were retired in Plan 067
+when the generator replaced the twenty authored family blueprints; the committed
+`test/fixtures/program-families-v1.json` snapshot stays only for the transition
+oracle in `tools/check-canonical-contradictions.mjs`. Verify the current
+compiler with:
 
 ```bash
-node tools/build-program-family-fixtures.mjs
-node tools/build-program-family-fixtures.mjs --check
-node test/program-family-fixtures.mjs
-node test/program-compiler-persistence.mjs
+node test/program-compiler-plan067.mjs
+node test/program-compiler-search.mjs
 node test/generative/run.mjs --profile ci --filter "program compiler"
-node test/program-compiler-runtime.mjs
 ```
 
-The fixture records the twenty exact structures, resolved review compilations,
-direct/indirect exposure, conflicts and limitations, version pins, and the
-global strategy contract. It is generated from executable source, so drift is
-a failing gate rather than a documentation judgment.
+The committed snapshot records the twenty historical structures, resolved review
+compilations, direct/indirect exposure, conflicts and limitations, version pins,
+and the global strategy contract.
