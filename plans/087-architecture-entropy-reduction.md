@@ -113,3 +113,8 @@ Each is filed as an issue by the packet that confirms it. "Read" means confirmed
 | Date | Packet | Pull request | Result |
 | --- | --- | --- | --- |
 | 2026-11-29 | Plan, ADR 0027, architecture map | this one | Written |
+| 2026-11-29 | T8 document repairs | #865 | Merged `80d97339a`. 27 dead references fixed, ownership table complete, `check-doc-references --all` added (not yet scheduled). |
+| 2026-11-29 | Main repair (not a packet) | #866 | Merged. 172 catalog frames stale since #860 refreshed from CI renders (issue #862). The selection gap that let #860 through is described in the PR and not fixed. |
+| 2026-11-29 | T2 release-inventory reader | #863 | Merged `dcc0c9f1e`. `tools/release-inventory.mjs`; 19 call sites migrated; tool outputs byte-identical. |
+| 2026-11-29 | S1 dead functions and hooks | #864 | Reviewed, accepted; waiting on CI after merging main. 57 declarations, 267 lines. Follow-ups for S4, S7, S9: about 25 more unreferenced top-level names, five unread `stats.*` strings, `.spark*`/`.ovtotal*` rules, five dead names in the #850 region. |
+| 2026-11-29 | T1 architecture checker, T4 test kit slice 1 | — | Dispatched. |
