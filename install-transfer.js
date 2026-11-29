@@ -23,7 +23,6 @@
     "localCommitted", "deletingRemote", "complete", "retryable",
     "terminalUnavailable", "unknown-outcome",
   ]);
-  const RECOVERY_STATES = Object.freeze(["none", "awaitingClaimOutcome", "confirmed", "resumeWarning", "resumedDiverged"]);
   const REMOTE_STATES = new Set(["available", "claiming", "deleted", "expired", "claimed-expired"]);
   const BASE64URL = /^[A-Za-z0-9_-]+$/;
   const IDENTIFIER_MAX_CHARS = 256;
@@ -1098,8 +1097,6 @@
     REQUEST_HEADERS_TIMEOUT_MS,
     RESPONSE_BODY_IDLE_TIMEOUT_MS,
     OPERATION_NAMES,
-    CLIENT_STATES,
-    RECOVERY_STATES,
     buildEnvelope,
     captureLogicalSnapshot,
     logicalStateDigest,

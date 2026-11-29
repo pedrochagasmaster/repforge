@@ -710,12 +710,10 @@
     getEventPolicy: name => EVENTS[name]?.duplicates || null,
     getEventProperties: name => (EVENTS[name] ? Object.freeze(Object.keys(EVENTS[name].properties)) : null),
     getEntryVocabulary: () => Object.freeze({ routes: ENTRY_ROUTES, steps: ENTRY_STEPS, reviewEditKinds: REVIEW_EDIT_KINDS, stepAnswers: STEP_ANSWER_VALUES }),
-    getAutocaptureActions: () => AUTOCAPTURE_ACTIONS,
     getSchemaVersion: () => SCHEMA_VERSION,
     hasEmittedLateInstallTransfer,
     isEnabled: () => runtime.enabled,
     isValidIdentity: validIdentity,
-    markLateInstallTransferEmitted,
     recordLateInstallTransfer,
     setEnabled,
   });

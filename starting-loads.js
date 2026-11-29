@@ -115,7 +115,7 @@
     return { loadKg: roundedLoad(anchorLoadKg, next.loads.filter(load => load <= anchorLoadKg)), basis: "ratio" };
   }
   const api = Object.freeze({ PRIORS_VERSION, PRIORS, openingLoad, nextRampLoad, ratioLoad,
-    DUMBBELL_LADDER_KG, DUMBBELL_MAX_KG, dumbbellLoadsKg, isDumbbell, equipmentIndex });
+    DUMBBELL_LADDER_KG, dumbbellLoadsKg, isDumbbell, equipmentIndex });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   if (root) root.RepForgeStartingLoads = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
