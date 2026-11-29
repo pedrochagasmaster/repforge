@@ -43,7 +43,7 @@ Apart from the revision lines and anything main changed underneath you, each com
 
 ## 5. Push and report
 
-- Locally, run only the one suite that owns the conflicted area, if any (rule 11). CI does the rest.
+- Locally, run only fast static checks (hard rule 11 in `docs/agents/hard-rules.md`). CI is the proof.
 - Push your own branch with `--force-with-lease`.
 - Tell the coordinator the new head SHA, the revision you took, and "range-diff clean apart from revision lines". If catalog frames changed only because of the new main, say so, so the reviewer does not judge them again.
 - Then follow `ci-watch-and-flakes`.
