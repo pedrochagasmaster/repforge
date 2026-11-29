@@ -623,6 +623,7 @@ export const MANUAL_TOOLS = new Map([
   ["tools/build-transition-fixture.mjs", { reason: "rebuilds the transition fixture from the compiler fixture so mapping and diff stay generated together", user: "a program-transition author after the compiler fixture changes (tools/README.md)" }],
   ["tools/generate-direction-d-fixture.mjs", { reason: "regenerates tools/ui-screens/direction-d-fixture.generated.mjs from the pinned prototype commit", user: "a catalog author refreshing the Direction D data (that generated file's header, tools/ui-screens/fixtures.mjs)" }],
   ["tools/sample-media-bg.mjs", { reason: "samples each illustration's paper colour into tools/exercise-media-bg.json", user: "the exercise-library owner after the artwork changes (tools/README.md, AGENTS.md)" }],
+  ["tools/studio-capture.mjs", { reason: "draws the trainer site's catalog frames in the design's matrix and lays out its contact sheets for side-by-side review", user: "a trainer-site author before a visible change merges (studio/README.md, studio/HANDOFF-slice5.md)" }],
   ["tools/draft-store-owner-rule.mjs", { reason: "the draft-store-owner rule as a command, for one-off use against another checkout (TAURIFER_DRAFT_STORE_ROOT)", user: "an author editing app.js or durable-state.js who wants only this rule (tools/README.md)" }],
 ]);
 

@@ -6,6 +6,9 @@
  * returned: an unknown kind, a newer version, a newer schema, a record that
  * fails validation or a reference to a record that is missing refuses the
  * file whole. The caller then replaces the stored workspace in one transaction.
+ *
+ * A file carries no backup prompt: every client in it is in that backup. So
+ * export leaves the prompts out and import drops any it finds.
  */
 (function trainerSiteBackup(root) {
   "use strict";
@@ -22,6 +25,11 @@
     return { ok: false, code, issues };
   }
 
+  function withoutPrompts(snapshot) {
+    const clients = Object.fromEntries(Object.entries(snapshot.clients).map(([id, client]) => [id, Model.withoutBackupPrompt(client)]));
+    return { ...snapshot, clients };
+  }
+
   function isPlainObject(value) {
     return Boolean(value) && typeof value === "object" && !Array.isArray(value);
   }
@@ -30,7 +38,7 @@
   function exportBackup(snapshot, { now }, setupOptions = {}) {
     const checked = Model.validateSnapshot(snapshot, setupOptions);
     if (!checked.ok) return fail(checked.code, checked.issues);
-    const document = { kind: KIND, version: VERSION, exportedAt: now, workspace: snapshot };
+    const document = { kind: KIND, version: VERSION, exportedAt: now, workspace: withoutPrompts(snapshot) };
     return { ok: true, text: JSON.stringify(document), value: document };
   }
 
@@ -50,7 +58,7 @@
     if (typeof parsed.exportedAt !== "string" || !Number.isFinite(Date.parse(parsed.exportedAt))) return fail("invalid-schema", ["exportedAt: invalid"]);
     const checked = Model.validateSnapshot(parsed.workspace, setupOptions);
     if (!checked.ok) return fail(checked.code, checked.issues);
-    return { ok: true, snapshot: checked.value, exportedAt: parsed.exportedAt };
+    return { ok: true, snapshot: withoutPrompts(checked.value), exportedAt: parsed.exportedAt };
   }
 
   const api = Object.freeze({ KIND, VERSION, exportBackup, importBackup });

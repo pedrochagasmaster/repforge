@@ -1,19 +1,23 @@
 # Trainer site (`studio.taurifer.com`)
 
-The trainer's separate static site (ADR 0026, Plan 086 slices 5 and 6). This directory holds the site's own files. It is a foundation: there is no screen, no copy and no service worker yet. Each user-visible part waits for an approved design and EN/PT copy.
+The trainer's separate static site (ADR 0026, Plan 086 slices 5 and 6). This directory holds the site's own files. Slice 5 adds the screens of the approved design (`docs/design/trainer-site`, owner, 2026-11-29) for the client list, program handoff, the library, backup and opening a sessions link, and the site's service worker. The client review, all sessions, adjusting and sending an update are slice 6.
 
 ## What is here
 
 | File | Responsibility |
 | --- | --- |
-| `studio-assets.js` | The one release inventory: what the site is made of. The assembly copies it, the page may load only what it names, and a later service worker precaches it. |
+| `studio-assets.js` | The one release inventory: what the site is made of. The assembly copies it, the page may load only what it names (`lazy` files only when needed), and the service worker precaches it. |
 | `studio-model.js` | Pure data model and commands: clients, the trainer's programs, each client's own copy and starting loads, handoff records, received updates and how an update finds its client. |
 | `studio-review.js` | Pure review data for one client: attendance by week, notes on their exercise, load per exercise by week since the first week, effort. |
 | `studio-backup.js` | Pure backup export and import of everything the site stores, validated whole. |
 | `studio-store.js` | Storage: IndexedDB `taurifer-studio`, one transaction per command, plus a memory store with the same contract for Node tests. |
 | `studio-service.js` | Joins model, store, payload codecs and the relay client: send a handoff, receive an update, review, backup, storage status. |
-| `studio-boot.js`, `index.html` | The empty page that boots the modules and opens the workspace. |
-| `test/` | Node tests, run from the service lane (`test/install-transfer-service.mjs`). The browser proof is `test/studio-shell-browser.mjs`. |
+| `studio-boot.js`, `index.html` | The page: boots the modules, opens the workspace, draws the screens and registers the service worker. |
+| `studio-ui.js`, `studio.css`, `studio-theme.js` | The screens, drawn from state; the site's styles on top of the app's `styles.css` (carried over from the design's `mock.css`); the theme before the first paint. |
+| `studio-strings.js` | Every word: the approved site strings, and the app's shipped strings the site reuses, copied (the app's `i18n.js` is not part of the site). `test/strings.test.mjs` holds both equal to their sources. |
+| `sw.js` | The site's service worker, published at `/sw.js` (below). |
+| `vendor/jsqr-1.4.0/` | The QR decoder for Scan a code (Apache-2.0, pinned by hash; see its README). |
+| `test/` | Node tests, run from the service lane (`test/install-transfer-service.mjs`). The browser proofs are `test/studio-shell-browser.mjs` (layout, storage, relay) and `test/studio-screens-browser.mjs` (every slice 5 screen); `tools/studio-capture.mjs` draws the catalog frames in the design's matrix. |
 
 ## Layout and deployment
 
@@ -23,19 +27,20 @@ The page is written to be served from the root of its own origin. The app's shar
 
 The two sites are separate: the trainer site is not in the app's `sw.js`, `ASSETS` or revision line, loads no `app.js`, `durable-state.js` or telemetry, and shares no storage with the app.
 
-Hosting is a second Cloudflare Pages project. Nothing has been created. The steps, for whoever holds wrangler access, once the owner has chosen the mode:
+Hosting is a second Cloudflare Pages project, `taurifer-studio`, and the site is live at `studio.taurifer.com`:
 
-1. `node scripts/build-studio-dist.mjs`
-2. `npx wrangler pages project create taurifer-studio --production-branch main` (a project created this way is a Direct Upload project; Cloudflare's documentation says it cannot be switched to Git integration later. For a project that builds from `main`, create it in the dashboard instead: build command `node scripts/build-studio-dist.mjs`, output directory `dist-studio`, no framework preset.)
-3. `npx wrangler pages deploy dist-studio --project-name taurifer-studio --branch preview`, and check the preview boots (`document.documentElement.dataset.studio === "ready"`).
-4. `npx wrangler pages deploy dist-studio --project-name taurifer-studio --branch main`
-5. Custom domain `studio.taurifer.com`: wrangler has no command for it. Add it in the dashboard (the project's Custom domains), which creates the CNAME to `taurifer-studio.pages.dev`. **Unverified:** the API equivalent is believed to be `POST /accounts/{account_id}/pages/projects/taurifer-studio/domains` with `{"name":"studio.taurifer.com"}`; check Cloudflare's API reference before using it.
+- The project is Git-integrated (the same GitHub repository as the app). It was created through the Cloudflare API on 2026-11-29.
+- Production branch `main`. Build command `node scripts/build-studio-dist.mjs`, output directory `dist-studio`. Previews are built only for `preview/*` branches.
+- Creating the project through the API did not start a first deployment; one was started explicitly.
+- The custom domain `studio.taurifer.com` was added with one proxied CNAME to `taurifer-studio.pages.dev`.
 
 No environment variables, bindings or secrets. The relay already allows the origin. A `*.pages.dev` preview cannot call the relay, so it proves boot and storage only.
 
-## Service worker (decided, not built)
+The `taurifer.com` zone has Cloudflare Web Analytics with automatic setup, so Cloudflare's page analytics applies to `studio.taurifer.com` too. The owner decided on 2026-11-29 to keep it. That is the hosting zone's analytics, set up outside this repository; the site's own code sends no telemetry (below).
 
-No service worker is registered in this slice. The slice that ships screens adds `studio/sw.js`, published at `/sw.js`, with these rules:
+## Service worker
+
+`studio/sw.js`, published at `/sw.js` and registered by the boot, follows these rules:
 
 - cache name `taurifer-studio-v<REVISION>` from `studio-assets.js` (a new surface, so no `repforge` codename);
 - precache is the inventory itself, read with `importScripts("studio/studio-assets.js")`; the worker keeps no list of its own;
@@ -44,7 +49,16 @@ No service worker is registered in this slice. The slice that ships screens adds
 - the relay (`relay.taurifer.com`) is never intercepted or cached;
 - `REVISION` moves whenever an inventory file's bytes change. The site has its own revision line; it does not share the app's.
 
-Until then the site needs a connection to load, and a release reaches the trainer on the next page load.
+A new worker installs the whole inventory or nothing, takes over at once and deletes only older `taurifer-studio-v*` caches; it never touches the app's.
+
+## Screens (slice 5)
+
+- **Layout:** the app's dock with Clients, Programs and Backup below 1024 wide, where a flow is a pushed page without the dock; from 1024 wide, a rail, the list and the main pane. The same markup serves both.
+- **Words:** only approved strings; a missing one is listed for the owner (`docs/backlog.md`), never written here. Language and appearance are kept in `localStorage` (`taurifer_studio_prefs_v1`), written only when the trainer changes them.
+- **Editor:** programs are edited with the app's review editor (`program-review.js`, Onboarding B's), which edits a `ProgramDefinition` directly; the installed editor of the approved sheets needs host code that lives in `app.js` (judge, 2026-11-29; backlog). Every edit is saved at once. A new program starts as one empty training day and is stored once it is a valid program. The exercise picker is the site's own searchable list of the catalogue the editor accepts.
+- **Links:** a relay link exists only in this tab's memory ("Show the link again" lasts until a reload). A sessions link arrives by paste, by scan (the camera's frames are decoded on the device, `BarcodeDetector` where the browser has one, else the vendored jsQR) or in the address; the address is cleared before the link is opened. On a first run or after lost data, a link in the address waits there until the device has a list (Start, an empty list or an import), and opens then. Opening saves on an exact match without asking, holds an unknown program as unassigned sessions until the trainer chooses, and never creates a client by itself. "Move to another client" opens the same assign step without the client the sessions are with; they stay with that client until the trainer chooses.
+- **Another tab:** every committed write is announced on a `BroadcastChannel` that carries no data; another open tab then says it is out of date and offers Reload, as a `stale` refusal does.
+- **Data lost:** shown only when the marker outlived the database (below); after a full Safari deletion the site shows the first run, which offers "I have a backup to import".
 
 ## Storage
 
@@ -58,6 +72,7 @@ Until then the site needs a connection to load, and a release reaches the traine
 - A full device (`QuotaExceededError`) aborts the transaction: `storage-full`, nothing partly written. A received update is not lost, because its link stays readable for seven days. Export only reads, so it still works.
 - The same batch received again is not stored twice (compared on its sessions and program, not on the link). Overlapping updates are each stored whole and the review counts each session once, by the app's session id; when a session arrives again with different content, the most recently received copy is used. Stored duplication is not compacted (see the backlog).
 - Backup is one JSON document (`taurifer-studio-backup`, version 1). Import validates the whole file and then replaces the stored workspace in one transaction; it does not merge. A corrupt or newer file is refused whole.
+- The backup prompt after a new client (owner, 2026-11-29: stored, not held in memory) is `backupPrompt: true` on that client's record, written in the same transaction that creates the client, so it survives a reload. "Not now" removes it from that client. Exporting a backup removes every prompt in the same transaction that records the backup time, so within one tab the two cannot disagree. Across tabs they can differ: the file is made from what is on the device, and a tab that is out of date (another tab wrote since it loaded) still gets the file but records no backup time, answers no prompt and shows the out-of-date page. A client another tab adds after the export keeps its prompt, because it is in no backup. A backup file carries no prompt: every client in it is in that backup. Import drops any prompt a file holds, so a restored device has none, and the clients the import replaced are gone with their prompts. The field is optional, so records stored before it existed still load.
 
 ### Browsers delete site storage on their own
 
@@ -83,7 +98,7 @@ No wire format changed.
 
 ## Privacy rules the tests hold
 
-- No module here logs, sends telemetry or makes a request of its own; only the relay client talks to the network.
+- No module here logs, sends telemetry or makes a request of its own; only the relay client talks to the network. (The hosting zone's Cloudflare Web Analytics, above, is not part of the site's code.)
 - Failure results carry a code and field paths, never a name, note, link, key or record id.
 - A handoff is built from one client's program, starting loads, the message and the trainer's attribution. It contains nothing of another client and nothing of the client list.
 - The relay receives and stores ciphertext only.

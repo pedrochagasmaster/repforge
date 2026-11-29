@@ -173,7 +173,8 @@ describe("storage", () => {
     const link = (await clientSendsUpdate({ program: clientProgram(studio.workspace, first) })).link;
     const before = JSON.stringify((await store.exportAll()).workspace);
     const refused = await studio.receiveUpdate(link);
-    assert.deepEqual(refused, { ok: false, code: "storage-full" });
+    assert.deepEqual(refused, { ok: false, code: "storage-full", expiresAt: refused.expiresAt });
+    assert.equal(typeof refused.expiresAt, "string", "the screen can say until when the link still works");
     assert.equal(JSON.stringify((await store.exportAll()).workspace), before, "no update record without its body, and no body without its record");
     assert.deepEqual(Object.keys(studio.workspace.updates), []);
     assert.equal(must(await studio.exportBackup()).text.length > 1000, true, "export only reads, so it still works when the device is full");
@@ -410,6 +411,7 @@ describe("backup", () => {
       ["a program the validator refuses", change((file) => { Object.values(file.workspace.programs)[0].settings.theme = "dark"; }), "invalid-schema"],
       ["a starting load for a slot the program lacks", change((file) => { file.workspace.clients[clientId].startingLoads[0].slotId = "nope"; }), "invalid-schema"],
       ["a missing store", change((file) => { delete file.workspace.handoffs; }), "invalid-schema"],
+      ["a backup prompt that is not true", change((file) => { file.workspace.clients[clientId].backupPrompt = "yes"; }), "invalid-schema"],
     ];
     const target = await openStudio();
     must(await target.studio.addClient({ name: "Fica aqui" }));
@@ -438,6 +440,81 @@ describe("backup", () => {
   });
 });
 
+describe("the backup prompt after a new client", () => {
+  const prompted = (workspace) => Object.values(workspace?.clients || {}).filter((client) => client.backupPrompt === true).map((client) => client.name).sort();
+
+  test("it is stored with the client: a reopened site still has it, and Not now clears it on the device", async () => {
+    const { studio, store, marker } = await openStudio();
+    const bruno = must(await studio.addClient({ name: "Bruno Lima", askBackup: true })).id;
+    must(await studio.addClient({ name: "Carla Dias", askBackup: true }));
+    must(await studio.addClient({ name: "Davi Rocha" }));
+    let reopened = await openStudio({ store, marker });
+    assert.deepEqual(prompted(reopened.studio.workspace), ["Bruno Lima", "Carla Dias"], "a reload keeps the prompts");
+    must(await reopened.studio.dismissBackupPrompt({ id: bruno }));
+    assert.deepEqual(prompted(reopened.studio.workspace), ["Carla Dias"]);
+    reopened = await openStudio({ store, marker });
+    assert.deepEqual(prompted(reopened.studio.workspace), ["Carla Dias"], "Not now is stored too");
+    // A tab holding the workspace from before cannot bring a dismissed prompt back or dismiss one another tab changed.
+    assert.deepEqual(await studio.dismissBackupPrompt({ id: bruno }), { ok: false, code: "stale" });
+  });
+
+  test("exporting a backup clears every prompt on the device, and the file carries none", async () => {
+    const { studio, store, marker } = await openStudio();
+    must(await studio.addClient({ name: "Bruno Lima", askBackup: true }));
+    must(await studio.addClient({ name: "Carla Dias", askBackup: true }));
+    const backup = must(await studio.exportBackup());
+    assert.deepEqual(prompted(studio.workspace), []);
+    assert.deepEqual(prompted((await openStudio({ store, marker })).studio.workspace), [], "cleared on the device, not only in memory");
+    const file = JSON.parse(backup.text).workspace;
+    assert.equal(Object.keys(file.clients).length, 2);
+    assert.equal(Object.values(file.clients).some((client) => Object.hasOwn(client, "backupPrompt")), false, "a backup file holds no prompt");
+  });
+
+  test("a tab whose list is out of date still gets the file, but records no backup and is told it is stale", async () => {
+    const { studio: a, store, marker } = await openStudio();
+    const xavier = must(await a.addClient({ name: "Xavier Lima", askBackup: true })).id;
+    // Another tab answered Not now after this one loaded.
+    const b = (await openStudio({ store, marker })).studio;
+    must(await a.dismissBackupPrompt({ id: xavier }));
+    const first = await b.exportBackup();
+    assert.equal(first.ok, true);
+    assert.equal(JSON.parse(first.text).kind, Backup.KIND, "the file is still given");
+    assert.deepEqual([first.recorded, first.recordCode], [false, "stale"]);
+    assert.equal((await store.exportAll()).workspace.meta.lastBackupAt, null, "no backup time is recorded");
+    assert.equal(b.workspace.meta.lastBackupAt, null);
+    // Another tab added a client after this one loaded: the file holds that client, but this tab cannot see its prompt.
+    const c = (await openStudio({ store, marker })).studio;
+    const zeca = must(await a.addClient({ name: "Zeca Prado", askBackup: true })).id;
+    const second = await c.exportBackup();
+    assert.equal(second.text.includes("Zeca Prado"), true);
+    assert.deepEqual([second.recorded, second.recordCode], [false, "stale"]);
+    const device = (await store.exportAll()).workspace;
+    assert.deepEqual([device.meta.lastBackupAt, device.clients[zeca].backupPrompt], [null, true], "nothing is recorded and the prompt stays");
+    // The tab that holds the list on the device records the backup and answers every prompt.
+    const third = must(await a.exportBackup());
+    assert.equal(third.recorded, true);
+    const after = (await store.exportAll()).workspace;
+    assert.equal(after.meta.lastBackupAt, NOW);
+    assert.equal(Object.values(after.clients).some((client) => client.backupPrompt), false);
+  });
+
+  test("an import leaves no prompt: what it restores is in the file just imported, and what it replaces is gone", async () => {
+    const source = await openStudio();
+    must(await source.studio.addClient({ name: "Bruno Lima", askBackup: true }));
+    const text = must(await source.studio.exportBackup()).text;
+    // A file that does carry one (edited by hand) is accepted, and the prompt is dropped.
+    const edited = JSON.parse(text);
+    Object.values(edited.workspace.clients)[0].backupPrompt = true;
+    for (const file of [text, JSON.stringify(edited)]) {
+      const target = await openStudio();
+      must(await target.studio.addClient({ name: "Só neste aparelho", askBackup: true }));
+      must(await target.studio.importBackup(file));
+      assert.deepEqual(prompted(target.studio.workspace), []);
+      assert.deepEqual(prompted((await openStudio({ store: target.store, marker: target.marker })).studio.workspace), []);
+    }
+  });
+});
+
 describe("privacy", () => {
   const SITE_FILES = readdirSync(join(ROOT, "studio")).filter((name) => name.endsWith(".js"));
 
@@ -460,7 +537,8 @@ describe("privacy", () => {
       const source = readFileSync(join(ROOT, "studio", name), "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/gu, "");
       assert.equal(/\bconsole\s*\./u.test(source), false, name + " must not log");
       assert.equal(/telemetry|posthog|captureEvent|sendBeacon|navigator\.sendBeacon/iu.test(source), false, name + " must not reach telemetry");
-      assert.equal(/\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource/u.test(source), false, name + " makes no request of its own; only the relay client does");
+      // The service worker forwards the page's own requests (studio/test/dist.test.mjs holds that it never handles another origin).
+      if (name !== "sw.js") assert.equal(/\bfetch\s*\(|XMLHttpRequest|WebSocket|EventSource/u.test(source), false, name + " makes no request of its own; only the relay client does");
     }
   });
 
