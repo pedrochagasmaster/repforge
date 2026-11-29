@@ -152,6 +152,11 @@ function addEntries(target, additions) {
   for (const entry of additions) target.set(JSON.stringify(commandArgs(entry.suite)), entry);
 }
 
+const FULL_PROGRAM_IMPORT_SUITES = [
+  "test/import-matching.mjs", "test/import-matcher-pt.mjs", "test/program-text-export.mjs", "test/program-managed-import.mjs",
+];
+const PROGRAM_IMPORT_INPUT = /^(?:program-import\.js|test\/(?:program-import-characterization\.mjs|fixtures\/program-import-characterization\.json))$/;
+
 const EXPLICIT_INPUT_RULES = [
   {
     match: /^engine-policy\.js$/,
@@ -177,6 +182,11 @@ const EXPLICIT_INPUT_RULES = [
     match: /^test\/fixtures\/programlab-integration-default-results\.json$/,
     suiteFiles: ["test/programlab-default-parity.mjs"],
     why: "pre-extraction complete-result baseline",
+  },
+  {
+    match: PROGRAM_IMPORT_INPUT,
+    suiteFiles: ["test/program-entry-contracts.mjs", "test/program-import-review.mjs", "test/program-freeform-import.mjs", ...FULL_PROGRAM_IMPORT_SUITES],
+    why: "program parsing, review and exercise-matching consumers",
   },
   {
     match: /^test\/generative\/(?:adapters|arbitraries|model|properties|regressions)\//,
@@ -377,6 +387,7 @@ const CATALOG_SWEEPS = new Set(["tools/check-ui-system.mjs", "tools/capture-ui-s
 const FULL_PROSE = /(?:^|\/)(?:[^/]+\.(?:md|txt)|\.gitignore|LICENSE)$/;
 const FIXTURE_PATH = /(?:^|\/)(?:fixtures?|__fixtures__)(?:\/|$)/;
 const FULL_INPUT_RULES = [
+  { match: PROGRAM_IMPORT_INPUT, suiteFiles: FULL_PROGRAM_IMPORT_SUITES, why: "program import's full-lane browser consumers" },
   { match: /^studio\/|^scripts\/build-studio-dist\.mjs$/, suiteFiles: ["test/studio-shell-browser.mjs"], why: "trainer site shell on its own origin" },
   { match: /^DESIGN\.md$/, suiteFiles: ["tools/check-design-md.mjs"], why: "DESIGN.md token contract" },
   { match: /^README\.md$/, suiteFiles: ["test/simulation.mjs"], why: "simulation documentation contract" },
