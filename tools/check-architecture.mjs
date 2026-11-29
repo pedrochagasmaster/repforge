@@ -20,6 +20,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseIndexHtml, parseServiceWorker } from "./release-inventory.mjs";
+import { deadCss, shadowedCss } from "./architecture-css.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const BASELINE_PATH = "tools/architecture-baseline.json";
@@ -585,6 +586,8 @@ export const RULES = [
   { id: "test-seams", check: inOrder(testSeams) },
   { id: "ownership-table", check: inOrder(ownershipTable) },
   { id: "draft-store-owner", check: inOrder(draftStoreOwner) },
+  { id: "dead-css", check: inOrder(deadCss) },
+  { id: "shadowed-css", check: inOrder(shadowedCss) },
 ];
 
 // ----------------------------------------------------------------------------------------------------- the baseline
