@@ -42,18 +42,13 @@
   // accepted.
   const MAX_TARGET_RIR = 6;
   const LEGACY_TARGET_RIR_CLAMP_CEILING = 20;
-  const MuscleDomain = root?.RepForgeProgramEntry ||
-    (typeof require === "function" ? require("./program-entry.js") : null);
-  const MAX_MUSCLE_ATTRIBUTION = MuscleDomain?.MUSCLE_ATTRIBUTION_MAX_LENGTH || 500;
   const LOAD_SEMANTICS = new Set(["loadKg", "assistanceKg", "loadPerSideKg", "persistentLoadPerSideKg"]);
   const LOADING_CONVENTIONS = new Set(["external", "assistance", "per_side", "bodyweight"]);
   const MetricDomain = root?.RepForgeExerciseMetrics ||
     (typeof require === "function" ? require("./exercise-metrics.js") : null);
   if (!MetricDomain) throw new Error("RepForgeExerciseMetrics unavailable");
 
-  function isCanonicalMuscleAttribution(value) {
-    return MuscleDomain?.isCanonicalMuscleAttribution?.(value) === true;
-  }
+  const { MUSCLE_ATTRIBUTION_MAX_LENGTH, isCanonicalMuscleAttribution } = MetricDomain;
 
   function hasOwn(value, key) {
     return Object.prototype.hasOwnProperty.call(value, key);
@@ -74,7 +69,7 @@
   }
 
   function isMuscleText(value, { empty = false } = {}) {
-    return typeof value === "string" && [...value].length <= MAX_MUSCLE_ATTRIBUTION &&
+    return typeof value === "string" && [...value].length <= MUSCLE_ATTRIBUTION_MAX_LENGTH &&
       (empty || value.length > 0);
   }
 
@@ -2915,7 +2910,6 @@
 
   const api = Object.freeze({
     SCHEMA_VERSION,
-    SKIP_REASONS,
     EFFORT_SOURCES,
     canRecordPartials,
     hasExplicitZero,

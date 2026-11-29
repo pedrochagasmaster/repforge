@@ -1,6 +1,9 @@
 (function (root) {
   "use strict";
 
+  const { laxCanonicalJson } = root?.RepForgeGenerationIdentity ||
+    (typeof require === "function" ? require("./generation-identity.js") : null);
+
   function isPlainObject(value) {
     if (!value || typeof value !== "object" || Array.isArray(value)) return false;
     const prototype = Object.getPrototypeOf(value);
@@ -27,16 +30,8 @@
     return catalog;
   }
 
-  function stableStringify(value) {
-    if (Array.isArray(value)) return `[${value.map(stableStringify).join(",")}]`;
-    if (value && typeof value === "object") {
-      return `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${stableStringify(value[key])}`).join(",")}}`;
-    }
-    return JSON.stringify(value);
-  }
-
   function fingerprint(value) {
-    const text = stableStringify(value);
+    const text = laxCanonicalJson(value);
     let hash = 0x811c9dc5;
     for (let index = 0; index < text.length; index++) {
       hash ^= text.charCodeAt(index);

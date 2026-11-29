@@ -1,6 +1,14 @@
 (function (root) {
   "use strict";
 
+  // Muscle attribution is shared by the custom editor, setup links, imports,
+  // durable state, and Progress. The bounded historical aggregate uses the same labels.
+  const MUSCLE_TOKENS = Object.freeze(["Chest", "Lats", "Mid/upper back", "Traps", "Front delts", "Side delts", "Rear delts",
+    "Biceps", "Triceps", "Forearms", "Quads", "Hamstrings", "Glutes", "Adductors", "Abductors", "Calves",
+    "Spinal erectors", "Abs", "Obliques", "Hip flexors", "Neck", "Serratus", "Tibs"]);
+  const MUSCLE_TOKEN_SET = new Set(MUSCLE_TOKENS);
+  const MUSCLE_ATTRIBUTION_MAX_LENGTH = 500;
+
   const DEFINITIONS = Object.freeze([
     Object.freeze({ id: "2555c6f170d8805cafa6d16d3fdddbaa", sourceName: "Weight", semantic: "loadKg", unit: "kg" }),
     Object.freeze({ id: "2555c6f170d880e6b760f2286b2b2d76", sourceName: "Assistance weight", semantic: "assistanceKg", unit: "kg" }),
@@ -261,7 +269,43 @@ function parseLoadInput(raw,unit="kg"){
     return value ? { ...value } : null;
   }
 
+  function invalidMuscleAttribution(reason) {
+    return { ok: false, code: "invalid-muscle-domain", reason };
+  }
+
+  function normalizeMuscleAttribution(value) {
+    if (value === undefined || value === null) return { ok: true, value: "", tokens: [] };
+    if (typeof value !== "string") return invalidMuscleAttribution("expected-string");
+    if ([...value].length > MUSCLE_ATTRIBUTION_MAX_LENGTH) return invalidMuscleAttribution("too-long");
+    const trimmed = value.trim();
+    if (!trimmed) return { ok: true, value: "", tokens: [] };
+    const tokens = trimmed.split(",").map((token) => token.trim());
+    if (tokens.some((token) => !token)) return invalidMuscleAttribution("empty-token");
+    const seen = new Set();
+    for (const token of tokens) {
+      if (!MUSCLE_TOKEN_SET.has(token)) return invalidMuscleAttribution("unknown-token");
+      if (seen.has(token)) return invalidMuscleAttribution("duplicate-token");
+      seen.add(token);
+    }
+    return { ok: true, value: tokens.join(","), tokens };
+  }
+
+  function isCanonicalMuscleAttribution(value) {
+    if (typeof value !== "string") return false;
+    const result = normalizeMuscleAttribution(value);
+    return result.ok && result.value === value;
+  }
+
+  function isMuscleToken(value) {
+    return typeof value === "string" && MUSCLE_TOKEN_SET.has(value);
+  }
+
   const api = Object.freeze({
+    MUSCLE_TOKENS,
+    MUSCLE_ATTRIBUTION_MAX_LENGTH,
+    normalizeMuscleAttribution,
+    isCanonicalMuscleAttribution,
+    isMuscleToken,
     VERSION: 1,
     DEFINITIONS,
     SOURCE_COMPOSITIONS,
