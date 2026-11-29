@@ -105,7 +105,7 @@ The concept mock's "not opened yet" and "using your update since today" are drop
 
 ## What was checked
 
-Every frame was opened at full size, not only on the sheets: no clipped or overlapping text at 320 and 200%, both themes legible, the laptop pane within its column. Copy was read against `CONTEXT.md`: Taurifer is never a coach and never supervises; the trainer is "personal" and the client "aluno/aluna" in Portuguese; copy says "device"; no screen implies an account or sync, and no screen claims a link was seen or delivered. What that pass found and fixed: page titles written one letter per line beside an action at 320 and 200%; the app's dialog clipped above the screen at 200%; the loads table losing its figures to the app's 520px table minimum; and the single-column laptop pages collapsing the rail.
+Every frame was opened at full size, not only on the sheets: no clipped or overlapping text at 320 and 200%, both themes legible, the laptop pane within its column. Copy was read against `CONTEXT.md`: Taurifer is never a coach and never supervises; the trainer is "personal" and the client "aluno/aluna" in Portuguese; copy says "device"; no screen implies an account or sync, and no screen claims a link was seen or delivered. What that pass found and fixed: page titles written one letter per line beside an action at 320 and 200%; the app's dialog clipped above the screen at 200%; the loads table losing its figures to the app's 520px table minimum; and the single-column laptop pages collapsing the rail. A second pass over the laptop frames of the last twelve states found the rail's "stored on this device" line pushed below the window on long pages at 1024 wide; the rail now stays in the window, and every laptop frame was captured again.
 
 One thing it found and left, because it is the app's own editor and not this plan's content: at 320 wide, 200% text and Portuguese, the editor sheet's header draws "Editar treino" over "Concluir" ([adjust](sheets/adjust.webp), bottom row). It is visible on every editor sheet here and should be fixed in the app before the site reuses the editor; the backlog carries it under "Bugs after alpha".
 
@@ -121,6 +121,8 @@ The owner answered these in the advisor session; the judge session relayed them.
 6. **Remove client** deletes that client's handoff records and received sessions, and the dialog says so before the tap.
 
 ## Decisions still open
+
+[`SHORTLIST.md`](SHORTLIST.md) is the ten-minute version for the owner, with the wording questions and recommended rewordings. The list below is the full record.
 
 **Where there is a real choice, or where the candidate is least sure:**
 
