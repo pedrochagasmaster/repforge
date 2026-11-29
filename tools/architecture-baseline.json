@@ -13,27 +13,6 @@
         "reason": "telemetry.js is optional at run time; app.js must still handle these keys without it; equality with the owner is tested"
       },
       {
-        "file": "install-transfer.js",
-        "match": "repforge_pending_v1",
-        "reason": "Plan 087 S11 (storage-key single source)"
-      },
-      {
-        "file": "install-transfer.js",
-        "match": "repforge_draft_v1",
-        "count": 3,
-        "reason": "Plan 087 S11 (storage-key single source)"
-      },
-      {
-        "file": "install-transfer.js",
-        "match": "repforge_freeform_session_v1",
-        "reason": "Plan 087 S11 (storage-key single source)"
-      },
-      {
-        "file": "install-transfer.js",
-        "match": "repforge_import_source_v1",
-        "reason": "Plan 087 S11 (storage-key single source)"
-      },
-      {
         "file": "notify.js",
         "match": "repforge",
         "reason": "the notification tag shares the IndexedDB name's text; not storage access (owner: declare an exception or rename the tag)"

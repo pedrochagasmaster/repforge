@@ -538,12 +538,16 @@ async function main() {
       settings: { unit: "kg" },
       program: [{ id: "exercise-1" }],
       _storageRevision: 88,
+      _storageFollowUp: { secret: "must-not-cross" },
       _storageDraftTransaction: { secret: "must-not-cross" },
       _storageSetupActivation: { secret: "must-not-cross" },
       "repforge_pending_v1:legacy": { secret: "must-not-cross" },
       "repforge_draft_v1:pending:writer": { secret: "must-not-cross" },
       "repforge_draft_v1:closing:writer": { secret: "must-not-cross" },
       "repforge_draft_v1:recovery": { secret: "must-not-cross" },
+      "repforge_draft_v1:recovery-extra": { secret: "must-not-cross" },
+      repforge_pending_v1: { logical: "retain" },
+      "repforge_draft_v1:v2-checkpoint": { logical: "retain" },
       pending: { logical: "retain" },
       closing: { logical: "retain" },
       approvedFutureField: { retained: true },
@@ -557,15 +561,36 @@ async function main() {
       lastProvider: "claude",
       repforge_freeform_session_v1: { source: "sidecar" },
       repforge_import_source_v1: "freeform",
+      repforge_import_source_v1_extra: "retain",
     });
     const built = await Transfer.buildEnvelope({ sections: source, source: sourceDescriptor(source), contract: makeContract(), crypto: webcrypto, createdAt: "2026-09-08T19:00:00.000Z" });
     check(built.ok, "normalized producer envelope failed");
-    check(!Object.hasOwn(built.value.durableState, "_storageRevision") && !Object.hasOwn(built.value.durableState, "_storageDraftTransaction") && !Object.hasOwn(built.value.durableState, "_storageSetupActivation") &&
-      !Object.keys(built.value.durableState).some((key) => key.startsWith("repforge_pending_v1:") || key.startsWith("repforge_draft_v1:pending:") || key.startsWith("repforge_draft_v1:closing:") || key.startsWith("repforge_draft_v1:recovery")), "durable storage sidecars crossed the producer boundary");
-    check(built.value.durableState.pending?.logical === "retain" && built.value.durableState.closing?.logical === "retain", "logical pending/closing fields were discarded");
-    check(built.value.durableState.approvedFutureField?.retained === true, "approved additive durable field was discarded");
-    check(built.value.uiPreferences.theme === "dark" && built.value.uiPreferences.importSourceMode === "freeform" && built.value.uiPreferences.freeform?.logical === "retain" && built.value.uiPreferences.reply === "retain" && built.value.uiPreferences.stage === "review" && built.value.uiPreferences.lastProvider === "claude", "logical UI preference fields were discarded");
-    check(!Object.hasOwn(built.value.uiPreferences, "repforge_freeform_session_v1") && !Object.hasOwn(built.value.uiPreferences, "repforge_import_source_v1"), "session storage sidecars crossed the producer boundary");
+    const expectedDurableState = {
+      settings: { unit: "kg" },
+      program: [{ id: "exercise-1" }],
+      repforge_pending_v1: { logical: "retain" },
+      "repforge_draft_v1:v2-checkpoint": { logical: "retain" },
+      pending: { logical: "retain" },
+      closing: { logical: "retain" },
+      approvedFutureField: { retained: true },
+    };
+    const expectedUiPreferences = {
+      theme: "dark",
+      importSourceMode: "freeform",
+      freeform: { logical: "retain" },
+      reply: "retain",
+      stage: "review",
+      lastProvider: "claude",
+      repforge_import_source_v1_extra: "retain",
+    };
+    assert.deepEqual(built.value.durableState, expectedDurableState);
+    assert.deepEqual(built.value.uiPreferences, expectedUiPreferences);
+
+    const browser = loadRootScripts(["install-transfer.js", "durable-state.js"]);
+    const captured = await browser.RepForgeInstallTransfer.captureLogicalSnapshot(source);
+    check(captured.ok, `classic script snapshot failed: ${captured.code}`);
+    assert.deepEqual(clone(captured.value.durableState), expectedDurableState);
+    assert.deepEqual(clone(captured.value.uiPreferences), expectedUiPreferences);
     const raw = { ...source, durableState: source.durableState.logicalCloneSection() };
     const rejected = await Transfer.captureLogicalSnapshot(raw);
     check(!rejected.ok && rejected.code === "durable-state-producer-unavailable", "raw durable storage was accepted without an adapter");

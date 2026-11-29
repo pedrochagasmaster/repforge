@@ -98,7 +98,7 @@ function showExerciseCatalogUnavailable(){
   return true}
 const InstallPolicy=window.RepForgeInstallPolicy;
 const GuideRegistry=window.RepForgeGuideRegistry;
-const {TRANSFER_LOCK_NAME}=window.RepForgeInstallTransfer;
+const {TRANSFER_LOCK_NAME,DRAFT_RECOVERY_SUFFIX,FREEFORM_SESSION_KEY,IMPORT_SOURCE_KEY}=window.RepForgeInstallTransfer;
 const INSTALL_IMPORT_KEY="repforge_install_import_v1";
 const INSTALL_INBOUND_KEY="repforge_transfer_inbound_v1";
 const INSTALL_OUTBOUND_KEY="repforge_transfer_outbound_v1";
@@ -2603,7 +2603,7 @@ const committed=new Set();
 const touched=new Set();
 const warmups=new Set();
 let contextTouched={day:false,date:false,sessionNotes:false,bodyweight:false};
-const DRAFT_RECOVERY=`${DRAFT}:recovery`,draftTabId=uid();
+const DRAFT_RECOVERY=DRAFT+DRAFT_RECOVERY_SUFFIX,draftTabId=uid();
 let activeWorkoutDraft=null,activeWorkoutDraftRaw=null,workoutDraftRecovery=null;
 /* The one voice operation, if any: see startVoiceInput. Declared with the draft state
    because draft resets abort it. */
@@ -5852,7 +5852,7 @@ function installTransferWriteDeviceSections(envelope){
   try{
     resetUiPrefRepairs();
     const prefs=cloneSnapshot(envelope.uiPreferences);
-    delete prefs.repforge_freeform_session_v1;delete prefs.repforge_import_source_v1;
+    delete prefs[FREEFORM_SESSION_KEY];delete prefs[IMPORT_SOURCE_KEY];
     localStorage.setItem(UIKEY,JSON.stringify(prefs));uiPrefs=loadUiPrefs();
     const consentRaw=String(envelope.analytics.enabled===true);
     if(window.RepForgeTelemetry?.setEnabled)window.RepForgeTelemetry.setEnabled(envelope.analytics.enabled===true);
@@ -20149,7 +20149,6 @@ const FREEFORM_NOT_IMPORTED_KEYS = {
   deload: "entry.freeform.not_imported.deload",
   other_notes: "entry.freeform.not_imported.other_notes",
 };
-const FREEFORM_SESSION_KEY="repforge_freeform_session_v1";
 let entryImportMode=null,entryFreeformInput="",entryFreeformReply="";
 let entryFreeformStage=1,entryFreeformLastProvider=null;
 let entryFreeformGapResult=null,entryFreeformGapAnswers={},entryFreeformGapErrors=new Set(),entryFreeformStatus=null;
@@ -20397,7 +20396,6 @@ function clearFreeformSession(){
    closeImportReview nulls during the commit, nor the entry result, whose import
    route allows only "selected". Tab-scoped like the freeform session, carries no
    program content, and survives a reload between review and activation. */
-const IMPORT_SOURCE_KEY="repforge_import_source_v1";
 function setStagedImportSource(sourceType){
   try{sessionStorage.setItem(IMPORT_SOURCE_KEY,sourceType==="freeform"?"freeform":"file")}catch{}
 }
