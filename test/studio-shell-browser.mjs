@@ -4,7 +4,7 @@
  *
  * Builds dist-studio/ with scripts/build-studio-dist.mjs and serves that
  * artifact on its own origin, as studio.taurifer.com is its own origin. The
- * page has no screen yet; this proves the layout: the site's modules and the
+ * screens have their own suite (test/studio-screens-browser.mjs); this proves the layout: the site's modules and the
  * app's shared modules load together, the catalogue and fonts resolve, the
  * workspace lives in this origin's IndexedDB and survives a reload, a program
  * handoff and a training update travel through the relay contract, a backup
@@ -50,7 +50,8 @@ try {
   const context = await browser.newContext();
   const relay = fakeRelay();
   await context.route(`${RELAY_ORIGIN}/**`, relay.handler);
-  await context.addInitScript(() => { window.__studioLocalRelay = true; });
+  // The service worker has its own proof (test/studio-screens-browser.mjs); here every request is the page's own.
+  await context.addInitScript(() => { window.__studioLocalRelay = true; window.__studioNoServiceWorker = true; });
   const page = await context.newPage();
   const consoleMessages = [];
   const pageErrors = [];
@@ -72,8 +73,7 @@ try {
   check(await page.evaluate(() => window.RepForgeExerciseCatalog.snapshot()?.exercises?.length > 100), "the catalogue the shared loader fetches resolves on this origin");
   check(await page.evaluate(async () => { await document.fonts.load('16px "Plex Sans"'); return document.fonts.check('16px "Plex Sans"'); }), "the shared stylesheet's fonts resolve on this origin");
   check(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--bg").trim() !== "" || document.styleSheets.length === 1), "the shared stylesheet is applied");
-  check(await page.evaluate(() => document.body.innerText.trim() === "" && document.querySelector("#studio").hidden), "the page shows no screen and no copy");
-  check(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length === 0), "no service worker is registered");
+  check(await page.evaluate(() => document.documentElement.dataset.studioScreen === "first-run" && !document.querySelector("#studio").hidden), "an empty device opens on the first run");
   check(await page.evaluate(async () => (await window.TauriferStudio).studio.isEmpty && localStorage.length === 0 && (await indexedDB.databases()).every((db) => db.name === "taurifer-studio")),
     "opening the site stores nothing but its empty database");
 
@@ -218,6 +218,7 @@ try {
 
   console.log("without the relay");
   const offline = await browser.newContext();
+  await offline.addInitScript(() => { window.__studioNoServiceWorker = true; });
   const offlinePage = await offline.newPage();
   const outside = [];
   offlinePage.on("request", (request) => { if (new URL(request.url()).origin !== new URL(SITE).origin) outside.push(request.url()); });

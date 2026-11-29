@@ -4,11 +4,12 @@
  * else decides what the site contains:
  *   - scripts/build-studio-dist.mjs copies exactly these files into dist-studio/;
  *   - studio/index.html may load only files named here (studio/test/dist.test.mjs);
- *   - the site's service worker, when a later slice adds one, precaches this
- *     list with importScripts("studio/studio-assets.js"). It does not keep a
- *     list of its own.
+ *   - the site's service worker (studio/sw.js, published at /sw.js) precaches
+ *     this list with importScripts("studio/studio-assets.js"). It does not
+ *     keep a list of its own.
  *
- * `root` files are published at the site root from studio/ (the page itself).
+ * `root` files are published at the site root from studio/ (the page and the
+ * service worker, which must sit at the root to control the whole site).
  * `own` files are the site's modules, published under studio/.
  * `shared` files are the app's modules and assets, published at the same path
  * they have in the repository, byte for byte, so they resolve their own URLs
@@ -20,15 +21,20 @@
   const api = Object.freeze({
     // The cache a service worker will use. A new surface: no `repforge` codename.
     CACHE_PREFIX: "taurifer-studio-v",
-    REVISION: 1,
-    root: Object.freeze(["index.html"]),
+    // Moves whenever the bytes of any file below change (studio/test/sw.test.mjs holds it).
+    REVISION: 2,
+    root: Object.freeze(["index.html", "sw.js"]),
     own: Object.freeze([
+      "studio/studio.css",
+      "studio/studio-theme.js",
       "studio/studio-assets.js",
       "studio/studio-model.js",
       "studio/studio-review.js",
       "studio/studio-backup.js",
       "studio/studio-store.js",
       "studio/studio-service.js",
+      "studio/studio-strings.js",
+      "studio/studio-ui.js",
       "studio/studio-boot.js",
     ]),
     shared: Object.freeze([

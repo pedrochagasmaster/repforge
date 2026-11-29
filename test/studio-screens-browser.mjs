@@ -1,0 +1,552 @@
+#!/usr/bin/env node
+/**
+ * Plan 086 slice 5: the trainer site's screens in a browser, against a fake relay, on the site's own origin.
+ *
+ * Builds dist-studio/ and serves that artifact, as studio.taurifer.com is its own origin. Covers every slice 5 state
+ * of docs/design/trainer-site: first run (and on iPhone and iPad), Clients with status lines, search, no results,
+ * the backup line and reminders, the Safari standing line, data lost, a stale tab; add, rename, remove a client;
+ * choosing a program, starting loads, the handoff (creating, QR and link, relay unavailable with a setup link or a
+ * program file), the client handed over, replacing a program with the discard confirmation; Programs with the
+ * trainer's name; Backup (export, import replacing everything, export first, language, appearance); Open a link
+ * (paste, not a link, camera refused, not a Taurifer code); the laptop and phone layouts; and the service worker.
+ * Nothing reaches relay.taurifer.com, and the site logs nothing.
+ *
+ * Run: node test/studio-screens-browser.mjs
+ */
+import assert from "node:assert/strict";
+import { mkdir, mkdtemp } from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { buildStudioDist } from "../scripts/build-studio-dist.mjs";
+import { fourDaySevenWeekDocument } from "../services/trainer-relay/test/program-fixture.mjs";
+import { logRows } from "../services/trainer-relay/test/log-fixture.mjs";
+import { maybeStartLocalPreview } from "../tools/local-preview.mjs";
+import { launchChromium } from "./browser.mjs";
+import { RELAY_ORIGIN, fakeRelay } from "./fixtures/relay-handoff.mjs";
+
+const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const Strings = (await import("../studio/studio-strings.js")).default;
+const Assets = (await import("../studio/studio-assets.js")).default;
+const EN = { ...Strings.SHARED_EN, ...Strings.EN };
+const PT = { ...Strings.SHARED_PT, ...Strings.PT };
+const fill = (text, vars = {}) => text.replace(/\{(\w+)\}/g, (whole, key) => (vars[key] != null ? String(vars[key]) : whole));
+
+let passed = 0;
+const failures = [];
+function check(condition, message, detail) {
+  if (condition) { passed++; console.log(`  ✓ ${message}`); }
+  else { failures.push(message); console.log(`  ✗ ${message}`); if (detail !== undefined) console.log(`    ${JSON.stringify(detail).slice(0, 900)}`); }
+}
+
+const parent = path.join(repository, ".ci-results");
+await mkdir(parent, { recursive: true });
+const staging = await mkdtemp(path.join(parent, "studio-screens-"));
+const artifact = buildStudioDist({ outDir: path.join(staging, "dist-studio") });
+const preview = await maybeStartLocalPreview([{ lane: "entry" }], { cwd: artifact.outDir, prepareApp: false, env: { ...process.env, REPFORGE_URL: "" } });
+const SITE = preview.env.REPFORGE_URL;
+const ORIGIN = new URL(SITE).origin;
+const browser = await launchChromium();
+
+const { document: setup } = fourDaySevenWeekDocument();
+const programInput = (name) => ({ name, definition: setup.program.definition, customExercises: setup.program.customExercises || [], settings: setup.settings, language: setup.language });
+
+const watched = [];
+/** A fresh browser context on the site: its own storage, the fake relay, and a record of console output and requests. */
+async function openSite({ width = 390, height = 844, lang = "en", platform = null, sw = false, relay = fakeRelay() } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, locale: lang === "pt" ? "pt-BR" : "en-US" });
+  await context.route(`${RELAY_ORIGIN}/**`, relay.handler);
+  await context.addInitScript(({ platform, sw }) => {
+    window.__studioLocalRelay = true;
+    if (!sw) window.__studioNoServiceWorker = true;
+    if (platform) window.__studioPlatform = platform;
+  }, { platform, sw });
+  const record = { console: [], errors: [], requests: [] };
+  watched.push(record);
+  context.on("page", (page) => {
+    page.on("console", (message) => record.console.push(`${message.type()}: ${message.text()}`));
+    page.on("pageerror", (error) => record.errors.push(String(error)));
+    page.on("request", (request) => record.requests.push(request.url()));
+  });
+  const page = await context.newPage();
+  await page.goto(SITE);
+  await booted(page);
+  return { context, page, relay };
+}
+const booted = (page) => page.waitForFunction(() => window.__studioBooted !== undefined, null, { timeout: 30000 }).then(() => page.evaluate(() => window.__studioBooted));
+const screen = (page) => page.evaluate(() => document.documentElement.dataset.studioScreen);
+const text = (page) => page.evaluate(() => document.querySelector("#studio").innerText);
+const dialogText = (page) => page.evaluate(() => (document.querySelector("#studioDialog").open ? document.querySelector("#studioDialog").innerText : ""));
+/** Click the visible control with this action (and, when given, this label). */
+async function act(page, action, label = null) {
+  const locator = page.locator(`[data-act="${action}"]:visible`);
+  const target = label ? locator.filter({ hasText: label }) : locator;
+  await target.first().click();
+  await page.waitForTimeout(60);
+}
+const type = (page, draft, value) => page.locator(`[data-draft="${draft}"]:visible`).fill(value);
+const waitScreen = (page, name) => page.waitForFunction((name) => document.documentElement.dataset.studioScreen === name, name, { timeout: 20000 });
+
+/** Trainer, programs and clients through the service, as the screens would leave them. Returns their ids. */
+async function seed(page, { trainer = true, programs = ["Full body", "Upper/Lower"], clients = [] } = {}) {
+  const ids = await page.evaluate(async ({ trainer, programs, clients }) => {
+    const { studio } = await window.TauriferStudio;
+    const out = { programs: {}, clients: {} };
+    if (trainer) await studio.setTrainer({ displayName: "Rafael Lima", registration: "CREF 012345-G/SP" });
+    for (const program of programs) out.programs[program.name] = (await studio.saveProgram(program)).id;
+    for (const client of clients) {
+      const added = await studio.addClient({ name: client.name });
+      out.clients[client.name] = added.id;
+      if (client.program) await studio.assignProgram({ clientId: added.id, programId: out.programs[client.program] });
+      if (client.handoff) await studio.sendHandoff({ clientId: added.id });
+    }
+    return out;
+  }, { trainer, programs: programs.map((name) => ({ ...programInput(name) })), clients });
+  return ids;
+}
+/** Reload the page so the screens read what the service wrote. */
+async function redraw(page) {
+  await page.reload();
+  await booted(page);
+}
+/** A training update for this client, sent by "their app" to the relay; returns the link as it opens on this site. */
+async function updateLink(page, clientId) {
+  return page.evaluate(async ({ log, clientId }) => {
+    const { studio, setupOptions } = await window.TauriferStudio;
+    const Docs = window.RepForgeTrainerDocuments;
+    const copy = studio.workspace.programs[studio.workspace.clients[clientId].currentProgramId];
+    const template = studio.workspace.programs[copy.sourceProgramId];
+    const slots = copy.definition.days.filter((day) => day.kind === "training").flatMap((day) => day.slots.map((slot) => slot.id));
+    const templateSlots = template.definition.days.filter((day) => day.kind === "training").flatMap((day) => day.slots.map((slot) => slot.id));
+    const rows = log.map((row) => ({ ...row, exerciseId: slots[templateSlots.indexOf(row.exerciseId.split("#")[0])] }));
+    const encoded = Docs.encodeTrainingUpdate({ program: { name: copy.name, definition: copy.definition, customExercises: copy.customExercises },
+      programMeta: { blockId: "block-current" }, log: rows }, setupOptions);
+    const sent = await Docs.send(encoded, { serviceOrigin: "https://relay.taurifer.com", linkBase: "https://studio.taurifer.com/" });
+    return sent.link.replace("https://studio.taurifer.com/", location.origin + "/");
+  }, { log: logRows(setup.program.definition, { weeks: 1, blockId: "block-current" }), clientId });
+}
+
+try {
+  assert.notEqual(ORIGIN, new URL(process.env.REPFORGE_URL || "http://localhost:8000/").origin, "the trainer site has its own origin");
+
+  console.log("first run");
+  {
+    const { context, page } = await openSite();
+    check(await screen(page) === "first-run", "an empty device opens on the first run");
+    const body = await text(page);
+    check([EN["studio.first.title"], EN["studio.first.what"], EN["studio.first.where"], EN["studio.first.loss"], EN["studio.first.you_note"]].every((line) => body.includes(line))
+      && !body.includes(EN["studio.first.ios_title"]), "it says what the site is, where data is stored, that clearing erases it, and asks the name once");
+    check(await page.evaluate(() => document.querySelector("body > nav").hidden && document.documentElement.classList.contains("ts-pushed")), "the first run has no dock");
+    check(await page.evaluate(async () => (await window.TauriferStudio).studio.isEmpty && localStorage.length === 0), "opening it stores nothing");
+    await type(page, "trainerName", "Rafael Lima");
+    await type(page, "trainerReg", "CREF 012345-G/SP");
+    await act(page, "start");
+    await waitScreen(page, "clients");
+    check((await text(page)).includes(EN["studio.clients.empty.title"]) && await page.evaluate(() => !document.querySelector("body > nav").hidden),
+      "Start opens Clients, empty, with the dock");
+    check(await page.evaluate(async () => JSON.stringify((await window.TauriferStudio).studio.workspace.meta.trainer)) === JSON.stringify({ displayName: "Rafael Lima", registration: "CREF 012345-G/SP" }),
+      "the trainer's name and registration are stored on this device");
+    await redraw(page);
+    check(await screen(page) === "clients", "after a reload it opens on Clients, not the first run");
+    await context.close();
+  }
+  {
+    const { context, page } = await openSite({ platform: "ios", lang: "pt" });
+    const body = await text(page);
+    check([PT["studio.first.ios_title"], PT["studio.first.ios"], PT["studio.first.ios_how"], PT["studio.first.ios_links"]].every((line) => body.includes(line))
+      && await page.evaluate(() => document.documentElement.lang === "pt-BR"), "on iPhone and iPad the first run adds the Home Screen section, in Portuguese for a Portuguese browser");
+    await act(page, "start");
+    await waitScreen(page, "clients");
+    check(await page.evaluate(async () => (await window.TauriferStudio).studio.isEmpty), "Start with no name stores nothing yet");
+    await context.close();
+  }
+
+  console.log("add a client, starting loads and the handoff");
+  {
+    const relay = fakeRelay();
+    const { context, page } = await openSite({ relay });
+    const ids = await seed(page);
+    await redraw(page);
+    await act(page, "add");
+    check(await screen(page) === "add" && await page.evaluate(() => document.documentElement.classList.contains("ts-pushed")), "Add client is a pushed page without the dock");
+    const addText = await text(page);
+    check(addText.includes(EN["studio.add.name_note"]) && addText.includes("Full body") && addText.includes(fill(EN["studio.program.meta"], { d: 4, w: 7 }))
+      && addText.includes(EN["studio.add.build"]) && addText.includes(EN["studio.add.copy_note"]), "it asks the name and offers the trainer's programs or a new one", addText);
+    check(await page.locator('[data-act="add-continue"]').isDisabled(), "Continue waits for a name");
+    await type(page, "clientName", "Marina Souza");
+    await act(page, "pick-program", "Upper/Lower");
+    check(await page.locator('[data-act="pick-program"][aria-checked="true"]').innerText().then((value) => value.includes("Upper/Lower")), "one program is chosen at a time");
+    await act(page, "pick-program", "Full body");
+    await act(page, "add-continue");
+    await waitScreen(page, "loads");
+    const loadsText = await text(page);
+    check(loadsText.includes(EN["studio.loads.title"]) && loadsText.includes("Marina Souza · Full body") && loadsText.includes(fill(EN["studio.loads.lede"], { name: "Marina" }))
+      && loadsText.includes("Upper A") && loadsText.includes(fill(EN["studio.loads.set_count"], { n: 0, m: 4 }).split(" set")[0]), "the starting loads step names the client and program, by day", loadsText.slice(0, 400));
+    const fields = page.locator("[data-load]");
+    const slotCount = await fields.count();
+    check(slotCount > 10 && await fields.first().getAttribute("inputmode") === "decimal" && (await fields.first().getAttribute("aria-label")).startsWith("Starting load for "), "one optional kilogram field per exercise");
+    await fields.nth(0).fill("90");
+    await fields.nth(1).fill("abc");
+    await type(page, "message", "Start light in week 1.");
+    relay.mode = "hold";
+    await act(page, "create-link");
+    check(await page.locator('[data-load][aria-invalid="true"]').count() === 1 && await screen(page) === "loads", "a load that is not a number keeps the step open and marks its field");
+    await fields.nth(1).fill("40,5");
+    await act(page, "create-link");
+    await waitScreen(page, "handoff:preparing");
+    check((await text(page)).includes(EN["relay.share.preparing"]) && await page.locator(".ts-foot button[disabled]").count() === 2, "while the link is created, Copy and Share wait");
+    const marina = await page.evaluate(async () => Object.values((await window.TauriferStudio).studio.workspace.clients).find((client) => client.name === "Marina Souza"));
+    check(JSON.stringify(marina.startingLoads.map((entry) => entry.openingKg)) === "[90,40.5]", "the starting loads are saved, a comma read as a decimal point", marina.startingLoads);
+    relay.mode = "up";
+    // The held request never answers; try again now that the relay is up.
+    await page.evaluate(() => document.querySelector('[data-act="open-client-back"]')?.click());
+    await redraw(page);
+    await act(page, "open-client", "Marina Souza");
+    await act(page, "loads", EN["studio.client.new_link"]);
+    await act(page, "create-link");
+    await waitScreen(page, "handoff:ready");
+    const handoff = await text(page);
+    const link = await page.locator('[data-role="link"]').innerText();
+    check(/^https:\/\/taurifer\.com\/#r=[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/.test(link), "the handoff link opens in the app", link);
+    check(await page.locator(".ts-qr svg").count() === 1 && handoff.includes(fill(EN["studio.handoff.qr_hint"], { name: "Marina" })) && handoff.includes(EN["studio.handoff.scope"])
+      && handoff.includes(fill(EN["relay.share.expiry"], { date: new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(new Date(Date.now() + 7 * 864e5)) })),
+    "the QR code, who can scan it, the 7-day expiry with its date and what the link carries", handoff);
+    check(JSON.stringify([...relay.records.values()]).includes("ciphertext") && !/Marina|Start light|Rafael/.test(JSON.stringify([...relay.records.values()])), "the relay holds ciphertext only");
+    await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
+    await act(page, "copy");
+    check(await page.evaluate(() => navigator.clipboard.readText()) === link, "Copy link copies the link");
+    await act(page, "open-client-back", EN["dialog.done"]);
+    await waitScreen(page, "client");
+    const client = await text(page);
+    check(client.includes(fill(EN["studio.backup.prompt_added"], { name: "Marina" })) && client.includes(EN["studio.client.cant_tell"]) && client.includes(fill(EN["studio.client.waiting"], { name: "Marina" }))
+      && client.includes(EN["studio.client.show_link"]) && client.includes(EN["studio.client.replace_row"]) && client.includes(EN["studio.client.remove"])
+      && client.includes(fill(EN["studio.client.loads_row.other"], { n: 2, m: slotCount })), "the client after the handoff: status, can't tell, how sessions arrive, the backup prompt and every action", client);
+    check(client.includes(fill(EN["studio.status.handoff_link"], { when: "today", date: new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(new Date(Date.now() + 7 * 864e5)) })),
+      "the status line: program link created today, works until its date");
+    await act(page, "not-now");
+    check(!(await text(page)).includes(fill(EN["studio.backup.prompt_added"], { name: "Marina" })), "Not now hides the backup prompt");
+    await act(page, "show-link");
+    check(await screen(page) === "handoff:ready" && await page.locator('[data-role="link"]').innerText() === link, "Show the link again shows the same link from this tab's memory");
+    const stored = await page.evaluate(async () => JSON.stringify({ local: { ...localStorage }, backup: (await (await window.TauriferStudio).studio.exportBackup()).text }));
+    check(!stored.includes(link.split("#r=")[1].split(".")[1]) && !stored.includes("#r="), "neither the link nor its key is stored on the device or in a backup");
+    await redraw(page);
+    await act(page, "open-client", "Marina Souza");
+    check(!(await text(page)).includes(EN["studio.client.show_link"]), "after a reload the link is gone: the site never kept it");
+
+    console.log("relay unavailable");
+    relay.mode = "down";
+    await act(page, "loads", EN["studio.client.new_link"]);
+    await act(page, "create-link");
+    await waitScreen(page, "handoff:fits");
+    const fits = await text(page);
+    check(fits.includes(EN["studio.handoff.unavailable_fits"]) && fits.includes(fill(EN["studio.handoff.unavailable_saved"], { name: "Marina" })) && fits.includes(EN["relay.retry"])
+      && /^https:\/\/taurifer\.com\/index\.html#setup=v\d+\./.test(await page.locator('[data-role="link"]').innerText()), "a program that fits gets the setup link, with what it does not carry", fits);
+    await page.evaluate(() => { const original = window.RepForgeSharedSetup; window.RepForgeSharedSetup = { ...original, encode: async () => ({ ok: false, code: "encoded-too-large" }) }; });
+    await act(page, "retry");
+    await waitScreen(page, "handoff:file");
+    check((await text(page)).includes(EN["relay.share.unavailable_file"]) && (await text(page)).includes(EN["program.share_setup_file"]), "a program too large for a link gets the program file");
+    const [download] = await Promise.all([page.waitForEvent("download"), act(page, "share-file")]);
+    const file = JSON.parse(await (await import("node:fs/promises")).readFile(await download.path(), "utf8"));
+    check(/^taurifer_program_full-body_\d{4}-\d{2}-\d{2}\.json$/.test(download.suggestedFilename()) && file.kind === "taurifer-program" && file.version === 4 && file.definition.days.length > 0,
+      "Share as file gives the app's program file", download.suggestedFilename());
+    relay.mode = "up";
+    await act(page, "retry");
+    await waitScreen(page, "handoff:ready");
+    check(true, "Try again with the relay back creates the encrypted link");
+    await context.close();
+    void ids;
+  }
+
+  console.log("Clients: status lines, search, backup reminders");
+  {
+    const { context, page } = await openSite();
+    const ids = await seed(page, { clients: [
+      { name: "Marina Souza", program: "Full body", handoff: true },
+      { name: "Carlos Menezes", program: "Full body", handoff: true },
+      { name: "Thiago Nunes" },
+      { name: "Júlia Andrade", program: "Upper/Lower", handoff: true },
+    ] });
+    const link = await updateLink(page, ids.clients["Marina Souza"]);
+    await redraw(page);
+    let list = await text(page);
+    check(list.includes(fill(EN["studio.clients.count.other"], { n: 4 })) && list.includes(EN["studio.status.no_link"]) && list.includes(EN["studio.backup.prompt_never"])
+      && list.includes(EN["studio.link.title"]), "the list counts clients, says what each status is, and carries the first backup notice", list);
+    check(await page.evaluate(() => [...document.querySelectorAll(".ts-row .listrow__title")].map((node) => node.textContent).join("|")) === "Carlos Menezes|Júlia Andrade|Marina Souza|Thiago Nunes", "clients are in name order");
+
+    console.log("Open a link");
+    await act(page, "link");
+    check(await screen(page) === "link:paste" && (await text(page)).includes(EN["studio.link.lede"]), "Open a link offers scan and paste");
+    await type(page, "pasted", "hi Rafael, here is my week");
+    await act(page, "paste-open");
+    check(await screen(page) === "link:invalid" && (await text(page)).includes(EN["studio.link.paste_invalid"]) && await page.locator('[data-draft="pasted"]').inputValue() === "hi Rafael, here is my week",
+      "pasted text that is not a link stays in the field with what to copy instead");
+    await type(page, "pasted", "https://example.com/#r=" + "A".repeat(22) + "." + "A".repeat(43));
+    await act(page, "paste-open");
+    check(await screen(page) === "link:invalid", "a link to another site is refused the same way");
+    await type(page, "pasted", link);
+    await act(page, "paste-open");
+    await waitScreen(page, "clients");
+    list = await text(page);
+    check(list.includes(fill(EN["studio.status.received.other"], { n: 4, when: "today" })) && list.includes(EN["studio.status.new"]),
+      "a pasted sessions link is saved to its client: the status line shows the sessions, marked New", list);
+    await act(page, "open-client", "Marina Souza");
+    await act(page, "back");
+    check(!(await text(page)).includes(EN["studio.status.new"]), "New goes once the trainer opens the client");
+
+    await page.evaluate(() => {
+      // Refuse the camera.
+      navigator.mediaDevices.getUserMedia = () => Promise.reject(Object.assign(new Error("denied"), { name: "NotAllowedError" }));
+    });
+    await act(page, "link");
+    await act(page, "scan");
+    await waitScreen(page, "link:refused");
+    check((await text(page)).includes(EN["studio.link.camera_refused"]) && (await text(page)).includes(EN["studio.link.camera_refused_hint"]), "a refused camera says how to allow it, and paste stays");
+    await page.evaluate(() => {
+      // A camera that shows a code which is not a Taurifer link.
+      const canvas = Object.assign(document.createElement("canvas"), { width: 64, height: 64 });
+      canvas.getContext("2d").fillRect(0, 0, 64, 64);
+      navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(5);
+      window.BarcodeDetector = class { async detect() { return [{ rawValue: "https://example.com/menu" }]; } };
+    });
+    await act(page, "scan");
+    await waitScreen(page, "link:not-taurifer");
+    check((await text(page)).includes(EN["studio.link.not_taurifer"]) && (await text(page)).includes(EN["studio.link.scan_again"]), "a code that is not a Taurifer link opens nothing; scan again or paste");
+    await act(page, "back");
+
+    console.log("search");
+    await page.locator('[data-role="search"]').fill("an");
+    list = await text(page);
+    check(list.includes(fill(EN["studio.clients.search_count.other"], { n: 2, m: 4 })) && !list.includes("Marina") && list.includes("Júlia Andrade") && list.includes("Carlos Menezes") && !list.includes(EN["studio.backup.prompt_never"]),
+      "searching counts the matches of all clients and hides the prompt", list);
+    await page.locator('[data-role="search"]').fill("zz");
+    list = await text(page);
+    check(list.includes(fill(EN["studio.clients.none"], { q: "zz" })) && list.includes(EN["studio.clients.clear_search"]), "no results says so, with Clear search");
+    await act(page, "clear-search");
+    check((await text(page)).includes("Marina Souza") && await page.locator('[data-role="search"]').inputValue() === "", "Clear search shows every client again");
+
+    console.log("backup reminders");
+    const [exported] = await Promise.all([page.waitForEvent("download"), act(page, "export")]);
+    check(/^taurifer_studio_backup_\d{4}-\d{2}-\d{2}\.json$/.test(exported.suggestedFilename()), "Back up now downloads the backup file");
+    list = await text(page);
+    check(list.includes(fill(EN["studio.clients.last_backup"], { when: "today" })) && !list.includes(EN["studio.backup.prompt_never"]), "after a backup the list carries the quiet last-backup line");
+    await page.evaluate(async () => {
+      const { studio } = await window.TauriferStudio;
+      await studio.addClient({ name: "Renata Lopes" });
+      window.__studioNow = () => Date.now() + 8 * 864e5;
+    });
+    await act(page, "tab-backup");
+    await page.locator('nav [data-tab="clients"]').click();
+    list = await text(page);
+    check(list.includes(EN["studio.backup.prompt_old"].split("{when}")[0]) && list.includes(EN["studio.backup.prompt_old"].split("{when}")[1].trim()),
+      "seven days later, with a client added since, the calm reminder returns", list);
+    check(list.includes(fill(EN["studio.status.link_expired"], { date: new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(Date.now() + 7 * 864e5)) })),
+      "a link past its expiry reads as expired, with no sessions received");
+
+    console.log("rename and remove");
+    await act(page, "open-client", "Carlos Menezes");
+    await act(page, "rename");
+    check(await screen(page) === "rename" && (await text(page)).includes(EN["studio.client.rename_title"]) && await page.locator('[data-draft="renameName"]').inputValue() === "Carlos Menezes", "Rename shows the name field");
+    await type(page, "renameName", "Carlos M. Menezes");
+    await act(page, "rename-save");
+    check(await screen(page) === "client" && (await text(page)).includes("Carlos M. Menezes"), "the new name is saved");
+    await act(page, "back");
+    await act(page, "open-client", "Marina Souza");
+    await act(page, "remove");
+    const removal = await dialogText(page);
+    check(removal.includes(fill(EN["studio.remove.title"], { name: "Marina Souza" })) && removal.includes(fill(EN["studio.remove.body"], { name: "Marina", program: "Full body", n: 4 }).split("\n")[0])
+      && removal.includes(EN["studio.remove.confirm"]), "the dialog says what is deleted from this device, before the tap", removal);
+    await act(page, "dialog-cancel");
+    check(await dialogText(page) === "" && (await text(page)).includes("Marina Souza"), "Cancel keeps the client");
+    await act(page, "remove");
+    await act(page, "remove-confirm");
+    check(await screen(page) === "clients" && !(await text(page)).includes("Marina Souza")
+      && await page.evaluate(async () => { const { studio } = await window.TauriferStudio; return !Object.values(studio.workspace.clients).some((c) => c.name === "Marina Souza") && Object.keys(studio.workspace.updates).length === 0; }),
+    "removing deletes the client and the sessions received");
+
+    console.log("replace a program");
+    await page.evaluate(async () => {
+      // The trainer changed Júlia's copy by hand: one exercise swapped.
+      const { studio } = await window.TauriferStudio;
+      const julia = Object.values(studio.workspace.clients).find((client) => client.name === "Júlia Andrade");
+      const copy = structuredClone(studio.workspace.programs[julia.currentProgramId]);
+      const day = copy.definition.days.find((entry) => entry.kind === "training");
+      const library = window.RepForgeExercises.library;
+      day.slots[0].exerciseId = library.find((entry) => !copy.definition.days.some((d) => (d.slots || []).some((slot) => slot.exerciseId === entry.id))
+        && window.RepForgeExerciseCatalog.snapshot().exercises.some((exercise) => exercise.id === entry.id)).id;
+      const saved = await studio.saveProgram(copy);
+      window.__replaceSave = saved;
+    });
+    const replaceSaved = await page.evaluate(() => window.__replaceSave);
+    await act(page, "open-client", "Júlia Andrade");
+    await act(page, "choose");
+    check(await screen(page) === "choose", "Replace the program offers the trainer's programs");
+    await act(page, "pick-program", "Full body");
+    await act(page, "choose-continue");
+    const replacing = await dialogText(page);
+    if (replaceSaved?.ok) {
+      check(replacing.includes(fill(EN["studio.replace.title"], { name: "Júlia" })) && replacing.includes("Upper A · ") && replacing.includes(EN["studio.replace.confirm"]),
+        "the dialog names the change made only for this client and says the sessions stay", replacing);
+      await act(page, "replace-confirm");
+    }
+    await waitScreen(page, "loads");
+    check((await text(page)).includes("Júlia Andrade · Full body"), "after replacing, the starting loads step follows for the new program");
+    await context.close();
+  }
+
+  console.log("Programs and the trainer's name");
+  {
+    const { context, page } = await openSite();
+    await seed(page, { trainer: false, programs: [] });
+    await page.evaluate(async () => { await (await window.TauriferStudio).studio.addClient({ name: "Ana" }); });
+    await redraw(page);
+    await page.locator('nav [data-tab="programs"]').click();
+    check((await text(page)).includes(EN["studio.programs.empty.title"]) && (await text(page)).includes(EN["studio.programs.new"]), "no programs yet: New program");
+    await seed(page, { trainer: true, programs: ["Full body", "Glute focus"], clients: [{ name: "Marina Souza", program: "Full body" }] });
+    await redraw(page);
+    await page.locator('nav [data-tab="programs"]').click();
+    const programs = await text(page);
+    check(programs.includes(EN["studio.programs.lede"]) && programs.includes(`${fill(EN["studio.program.meta"], { d: 4, w: 7 })} · ${EN["studio.programs.used.one"]}`)
+      && programs.includes(EN["studio.programs.used.none"]) && programs.includes(EN["studio.first.you_title"]) && programs.includes("Rafael Lima") && programs.includes("CREF 012345-G/SP"),
+    "the library: name, days and weeks, how many clients it was handed to, and Your name on programs", programs);
+    await act(page, "trainer");
+    await type(page, "trainerName", "Rafael A. Lima");
+    await act(page, "trainer-save");
+    check((await text(page)).includes("Rafael A. Lima") && await page.evaluate(async () => (await window.TauriferStudio).studio.workspace.meta.trainer.displayName) === "Rafael A. Lima", "the trainer's name is changed on Programs");
+    await context.close();
+  }
+
+  console.log("Backup: export, import, language and appearance; a stale tab");
+  {
+    const { context, page } = await openSite();
+    await seed(page, { clients: [{ name: "Marina Souza", program: "Full body" }, { name: "Paulo Ferreira" }] });
+    const backup = await page.evaluate(async () => (await (await window.TauriferStudio).studio.exportBackup()).text);
+    await page.evaluate(async () => { const { studio } = await window.TauriferStudio; await studio.addClient({ name: "Thiago Nunes" }); });
+    await redraw(page);
+    await page.locator('nav [data-tab="backup"]').click();
+    let page1 = await text(page);
+    check(await screen(page) === "backup" && page1.includes(EN["studio.backup.warning_title"]) && page1.includes(EN["studio.backup.warning"]) && page1.includes(EN["studio.backup.export_sub"])
+      && page1.includes(EN["studio.backup.import_sub"]) && page1.includes(EN["studio.backup.device"]) && page1.includes(EN["settings.language"]) && page1.includes(EN["settings.appearance"]),
+    "Backup: the plain warning, export, import that replaces, language, appearance and the lost-device sentence", page1);
+    check(page1.includes(fill(EN["studio.backup.last"], { when: "today", n: 3, p: 2 })), "after an export: last backup today, with the counts");
+
+    const second = await context.newPage();
+    await second.goto(SITE);
+    await booted(second);
+    await page.setInputFiles("#studioImport", { name: "backup.json", mimeType: "application/json", buffer: Buffer.from(backup) });
+    await page.waitForFunction(() => document.querySelector("#studioDialog").open);
+    const importing = await dialogText(page);
+    check(importing.includes(EN["dialog.import.title"]) && importing.includes(fill(EN["studio.backup.import_body"], { date: new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(new Date()), n: 2, p: 2, m: 3, q: 2 }).split("\n")[0])
+      && importing.includes(EN["dialog.import.replace_all"]) && importing.includes(EN["studio.backup.export_first"]) && importing.includes(EN["dialog.import.cancel"]),
+    "the import dialog: what the file has, what this device has, Replace all, Export this device first, Cancel", importing);
+    const [first] = await Promise.all([page.waitForEvent("download"), act(page, "export", EN["studio.backup.export_first"])]);
+    check(first.suggestedFilename().startsWith("taurifer_studio_backup_") && await page.evaluate(() => document.querySelector("#studioDialog").open), "Export this device first downloads it and keeps the dialog");
+    await act(page, "import-replace");
+    await waitScreen(page, "clients");
+    check(!(await text(page)).includes("Thiago Nunes") && (await text(page)).includes("Paulo Ferreira"), "Replace all replaces everything with the backup");
+    await second.waitForFunction(() => document.documentElement.dataset.studioScreen === "stale", null, { timeout: 10000 });
+    check((await dialogText(second)).includes(EN["studio.stale.title"]) && (await dialogText(second)).includes(EN["studio.stale.body"]) && (await dialogText(second)).includes(EN["studio.stale.reload"]),
+      "another open tab is told it is out of date and offers Reload");
+    const refused = await second.evaluate(async () => (await (await window.TauriferStudio).studio.addClient({ name: "From the old tab" })).code);
+    check(refused === "stale", "and a write from it is refused");
+    await act(second, "reload");
+    await booted(second);
+    check(await screen(second) === "clients" && (await text(second)).includes("Paulo Ferreira"), "Reload reads what is on the device");
+
+    await page.locator('nav [data-tab="backup"]').click();
+    await act(page, "language");
+    await act(page, "set-language", "Português");
+    page1 = await text(page);
+    check(page1.includes(PT["studio.backup.warning_title"]) && await page.evaluate(() => document.querySelector("nav").innerText.includes("Alunos") && document.documentElement.lang === "pt-BR"), "the site switches to Portuguese");
+    await act(page, "appearance");
+    await act(page, "set-appearance", PT["settings.appearance.dark"]);
+    check(await page.evaluate(() => document.documentElement.dataset.theme) === "dark", "and to the dark appearance");
+    await redraw(page);
+    check(await page.evaluate(() => document.documentElement.dataset.theme === "dark" && document.documentElement.lang === "pt-BR"), "both are kept for the next visit");
+    await context.close();
+  }
+
+  console.log("data lost, and the Safari standing line");
+  {
+    const { context, page } = await openSite({ platform: "ios" });
+    await seed(page, { clients: [{ name: "Marina Souza" }] });
+    await redraw(page);
+    const list = await text(page);
+    check(list.includes(EN["studio.safari.line"]) && list.includes(EN["studio.safari.how"]), "in a Safari tab the standing line explains the risk");
+    await act(page, "safari-how");
+    check((await text(page)).includes(EN["studio.first.ios_how"]), "How to add it says how");
+    await page.evaluate(() => new Promise((resolve) => { const request = indexedDB.deleteDatabase("taurifer-studio"); request.onsuccess = resolve; request.onerror = resolve; request.onblocked = resolve; }));
+    await redraw(page);
+    const lost = await text(page);
+    check(await screen(page) === "clients-lost" && lost.includes(EN["studio.lost.title"]) && lost.includes(EN["studio.lost.body"]) && lost.includes(EN["studio.backup.import"]) && lost.includes(EN["studio.lost.empty"]),
+      "a browser that had clients and now has none says so, and offers Import backup before an empty list", lost);
+    await act(page, "lost-empty");
+    check(await screen(page) === "clients" && (await text(page)).includes(EN["studio.clients.empty.title"]), "Start with an empty list");
+    await redraw(page);
+    check(await screen(page) === "first-run", "and the explanation does not come back");
+    await context.close();
+  }
+
+  console.log("laptop and phone layouts");
+  {
+    const { context, page } = await openSite({ width: 1280, height: 800 });
+    await seed(page, { clients: [{ name: "Marina Souza", program: "Full body", handoff: true }] });
+    await redraw(page);
+    const layout = () => page.evaluate(() => ({
+      wide: document.documentElement.classList.contains("ts-wide"),
+      rail: getComputedStyle(document.querySelector(".ts-rail")).display !== "none",
+      list: getComputedStyle(document.querySelector(".ts-list")).display !== "none",
+      main: getComputedStyle(document.querySelector(".ts-main")).display !== "none",
+      nav: getComputedStyle(document.querySelector("body > nav")).display !== "none",
+    }));
+    check(JSON.stringify(await layout()) === JSON.stringify({ wide: true, rail: true, list: true, main: true, nav: false }) && (await text(page)).includes(EN["studio.clients.pick"]),
+      "from 1024 wide: the rail, the list and the main pane, with nothing selected yet");
+    await act(page, "open-client", "Marina Souza");
+    check(await page.evaluate(() => document.querySelector(".ts-row.is-on")?.innerText.includes("Marina")) && (await layout()).list, "a client opens in the main pane beside the list");
+    await page.setViewportSize({ width: 1023, height: 800 });
+    await page.waitForTimeout(150);
+    check(JSON.stringify(await layout()) === JSON.stringify({ wide: false, rail: false, list: false, main: true, nav: false }), "below 1024 the phone layout: the client is a pushed page");
+    await act(page, "back");
+    check(JSON.stringify(await layout()) === JSON.stringify({ wide: false, rail: false, list: true, main: false, nav: true }), "and the list has the dock");
+    await page.setViewportSize({ width: 1024, height: 768 });
+    await page.waitForTimeout(150);
+    check((await layout()).rail, "at exactly 1024 the laptop layout");
+    await context.close();
+  }
+
+  console.log("the service worker");
+  {
+    const { context, page } = await openSite({ sw: true });
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await page.reload();
+    await booted(page);
+    const cached = await page.evaluate(async () => {
+      const names = await caches.keys();
+      const cache = await caches.open(names[0]);
+      return { names, urls: (await cache.keys()).map((request) => new URL(request.url).pathname.slice(1)).sort(), controlled: !!navigator.serviceWorker.controller,
+        scope: (await navigator.serviceWorker.getRegistration()).scope };
+    });
+    const expected = [...Assets.root.filter((name) => name !== "sw.js"), ...Assets.own, ...Assets.shared, ...(Assets.lazy || [])].sort();
+    check(JSON.stringify(cached.names) === JSON.stringify([`taurifer-studio-v${Assets.REVISION}`]) && cached.controlled && cached.scope === SITE,
+      "the site's own worker controls the site with its own cache", cached);
+    check(JSON.stringify(cached.urls) === JSON.stringify(expected), "it precaches exactly the inventory", { extra: cached.urls.filter((url) => !expected.includes(url)), missing: expected.filter((url) => !cached.urls.includes(url)) });
+    await context.setOffline(true);
+    await page.reload();
+    const offline = await booted(page);
+    check(offline.ok && await screen(page) === "first-run", "offline, the site opens from the installed revision");
+    await context.setOffline(false);
+    await context.close();
+  }
+
+  console.log("privacy");
+  const allConsole = watched.flatMap((record) => record.console).filter((line) => !/Failed to load resource: the server responded with a status of 503/.test(line));
+  const allErrors = watched.flatMap((record) => record.errors);
+  check(allConsole.length === 0 && allErrors.length === 0, "the site wrote nothing to the console and no script failed", [...allConsole, ...allErrors]);
+  const origins = [...new Set(watched.flatMap((record) => record.requests).map((url) => new URL(url).origin))].filter((origin) => origin !== ORIGIN && origin !== RELAY_ORIGIN);
+  check(origins.length === 0, "the site talked to its own origin and the relay only", origins);
+  check(watched.flatMap((record) => record.requests).every((url) => !url.includes("#") && !/[?&](?:r|key|id)=/.test(url)), "no request URL carries a link, a key or a record id");
+} finally {
+  await browser.close();
+  preview.cleanup();
+}
+
+console.log(`\n${passed} passed, ${failures.length} failed`);
+if (failures.length) { for (const failure of failures) console.log(`  ✗ ${failure}`); process.exit(1); }

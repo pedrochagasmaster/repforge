@@ -9,10 +9,15 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="studio/studio.css">
+  <script src="studio/studio-theme.js"></script>
 </head>
 <body>
-  <!-- Foundation only (Plan 086 slices 5 and 6): no screen, no copy and no service worker ship before the approved design. -->
-  <main id="studio" hidden></main>
+  <!-- The screens are drawn by studio/studio-ui.js from the approved design (docs/design/trainer-site). -->
+  <main><section id="studio" class="view active" hidden></section></main>
+  <nav aria-label="Taurifer Studio"></nav>
+  <dialog id="studioDialog" class="importchoice"><p class="importchoice__title"></p><p class="importchoice__body"></p><div class="btnrow"></div></dialog>
+  <input type="file" id="studioImport" class="ts-file" accept="application/json,.json" tabindex="-1" aria-hidden="true">
   <script src="studio/studio-assets.js"></script>
   <script src="exercises.js"></script>
   <script src="generation-identity.js"></script>
@@ -33,6 +38,8 @@
   <script src="studio/studio-backup.js"></script>
   <script src="studio/studio-store.js"></script>
   <script src="studio/studio-service.js"></script>
+  <script src="studio/studio-strings.js"></script>
+  <script src="studio/studio-ui.js"></script>
   <script src="studio/studio-boot.js"></script>
 </body>
 </html>
