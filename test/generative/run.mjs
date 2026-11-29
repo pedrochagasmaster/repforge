@@ -14,7 +14,7 @@ export const PROFILES = {
 };
 export const SUITE_FILES = [
   "canonicalization", "setup-links", "schema-boundaries", "identity", "malformed-inputs",
-  "progression-metrics", "program-compiler", "workout-draft-store",
+  "progression-metrics", "program-compiler", "workout-draft-store", "draft-store-model",
 ];
 
 export function parseArgs(argv, env = process.env) {
@@ -47,9 +47,9 @@ export function fnv1a(text) {
   for (let i = 0; i < text.length; i++) { hash ^= text.charCodeAt(i); hash = Math.imul(hash, 0x01000193); }
   return hash >>> 0;
 }
-export function parameters(profile, seed, path) {
+export function parameters(profile, seed, path, numRuns = profile.numRuns) {
   return {
-    numRuns: profile.numRuns, seed, verbose: true,
+    numRuns, seed, verbose: true,
     // No-path runs shrink by default. An exact path replays the minimized case.
     endOnFailure: path !== undefined,
     ...(path !== undefined ? { path } : {}),
@@ -82,7 +82,8 @@ async function main() {
   for (const suite of selected) {
     const suiteSeed = (masterSeed ^ fnv1a(suite.name)) >>> 0;
     const t = performance.now();
-    const result = await fc.check(suite.property, parameters(profile, suiteSeed, args.path));
+    // A suite may size itself per profile (`runs`) when its examples are much costlier than the default.
+    const result = await fc.check(suite.property, parameters(profile, suiteSeed, args.path, suite.runs?.[args.profile]));
     const failed = result.failed || result.interrupted;
     const row = {
       file: suite.file, name: suite.name, failed, interrupted: result.interrupted,
