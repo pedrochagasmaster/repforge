@@ -761,10 +761,59 @@ function appSourceScraping(model) {
   return out;
 }
 
+function uiPrimitives(model) {
+  const id = "ui-primitives", file = "app.js", out = [];
+  const { code, strings } = model.scan(file);
+  const literals = new Map(strings.filter((literal) => literal.kind === "string").map((literal) => [literal.index, literal.value]));
+  const names = new Map([...code.matchAll(/^(?:async )?(function\s+([\w$]+)\s*\()/gm)]
+    .map((match) => [match.index + match[0].indexOf(match[1]), match[2]]));
+  const bodies = functionBodies(code).filter((body) => names.has(body.literal));
+  const ownerAt = (index) => names.get(bodies.find((body) => body.start <= index && index < body.end)?.literal);
+  const report = (index, match, message) => out.push(violation(id, file, lineOf(code, index), match, message));
+
+  for (const match of code.matchAll(/\.\s*execCommand\s*\(\s*(?=["'])/g)) {
+    if (literals.get(match.index + match[0].length) === "copy" && ownerAt(match.index) !== "copyToClipboard") {
+      report(match.index, "execCommand(copy)", "use copyToClipboard for the clipboard fallback");
+    }
+  }
+  const modalChecks = [
+    /\b([\w$]+)\s*\.\s*hidden\s*&&\s*!\(\s*activeModal\s*&&\s*activeModal\s*\.\s*el\s*===\s*\1(?![\w$.])/g,
+    /\b([\w$]+)\s*\.\s*hidden\s*&&\s*activeModal\s*\?\.\s*el\s*!==\s*\1(?![\w$.])/g,
+    /!\s*([\w$]+)\s*\.\s*hidden\s*\|\|\s*(?:activeModal\s*\?\.\s*el|\(\s*activeModal\s*&&\s*activeModal\s*\.\s*el)\s*===\s*\1(?![\w$.])/g,
+  ];
+  for (const pattern of modalChecks) {
+    for (const match of code.matchAll(pattern)) {
+      if (ownerAt(match.index) !== "modalShown") report(match.index, "modal-shown", "use modalShown for the modal visibility guard");
+    }
+  }
+  for (const match of code.matchAll(/\bclassList\s*\.\s*add\s*\(\s*(?=["'])/g)) {
+    if (literals.get(match.index + match[0].length) !== "is-sheet-open") continue;
+    const owner = ownerAt(match.index);
+    if (owner !== "openSheet") {
+      report(match.index, owner ? `is-sheet-open in ${owner}` : "is-sheet-open", "use openSheet for the standard opening sequence");
+    }
+  }
+  return out;
+}
+
+function kgPerLbOwnership(model) {
+  const owner = "starting-loads.js", out = [];
+  for (const file of model.rootScripts) {
+    if (file === owner) continue;
+    const { code } = model.scan(file);
+    for (const { index } of code.matchAll(/(?<![\w$.])0\.45359237(?![\w$])/g)) {
+      out.push(violation("kg-per-lb-owner", file, lineOf(code, index), "KG_PER_LB",
+        `${file} repeats the kilograms-per-pound literal. Use KG_PER_LB from ${owner}`));
+    }
+  }
+  return out;
+}
+
 const inOrder = (check) => (model) => check(model).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 export const RULES = [
   { id: "release-inventory", check: inOrder(releaseInventory) },
   { id: "load-order", check: inOrder(loadOrder) },
+  { id: "kg-per-lb-owner", check: inOrder(kgPerLbOwnership) },
   { id: "runtime-doors", check: inOrder(runtimeDoors) },
   { id: "storage-key-ownership", check: inOrder(storageKeyOwnership) },
   { id: "layer-purity", check: inOrder(layerPurity) },
@@ -774,6 +823,7 @@ export const RULES = [
   { id: "tool-inventory", check: inOrder(toolInventory), debt: "no known caller: nothing schedules, imports or documents it as a manual tool (Plan 087 T3)" },
   { id: "fixed-sleeps", check: inOrder(fixedSleepRule), debt: "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)" },
   { id: "app-source-scraping", check: inOrder(appSourceScraping), debt: "asserts private app.js source; move the code to a tested module" },
+  { id: "ui-primitives", check: inOrder(uiPrimitives) },
 ];
 
 // ----------------------------------------------------------------------------------------------------- the baseline

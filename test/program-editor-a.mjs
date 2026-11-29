@@ -26,6 +26,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { installSeedProgram, seedProgram } from "./fixtures/seed-program.mjs";
 import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const SLOT = "seed-ex-1";
@@ -33,14 +34,7 @@ const LAT = { id: "1a15c6f170d8800d8fc9d2c235673bf6", name: "Overhand grip cable
 const EDITOR = "#programEditor";
 const SHEET = "#reviewSheet";
 
-const failures = [];
-let passed = 0;
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 1500)}`);
-}
+const { check, failures, finish } = createChecker("", { maxDetail: 1500 });
 
 /* Owner follow-up to #810 (2026-11-23): the program editor and onboarding Review name the effort target
    in the logging shelf's words, "Reps left" / "Reps sobrando", never RIR or reps in reserve. The glossary,
@@ -954,8 +948,7 @@ async function main() {
   } finally {
     await browser.close();
   }
-  console.log(`\n${passed} passed, ${failures.length} failed`);
-  if (failures.length) process.exit(1);
+  finish();
 }
 
 main();

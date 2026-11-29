@@ -50,6 +50,18 @@ test("release-inventory: a page script must be precached with its exact URL and 
   assert.deepEqual(loadedWorker.map((v) => v.match), ["sw.js"], "a 'not a page script' entry that index.html loads is stale");
 });
 
+test("kg-per-lb-owner: only starting-loads.js contains the exact conversion literal in production code", () => {
+  const files = {
+    "starting-loads.js": "const KG_PER_LB = 0.45359237;",
+    "app.js": 'const { KG_PER_LB } = window.RepForgeStartingLoads;\n' +
+      'const other = 0.453592371, text = "0.45359237"; // 0.45359237',
+    "test/starting-loads.mjs": "const expected = 0.45359237;",
+  };
+  assert.deepEqual(run("kg-per-lb-owner", files), []);
+  const duplicate = run("kg-per-lb-owner", { ...files, "app.js": "\nconst KG_PER_LB = 0.45359237;" });
+  assert.deepEqual(duplicate.map(({ file, line }) => [file, line]), [["app.js", 2]]);
+});
+
 test("load-order: a load-time read of a global defined by a later script fires; call-time reads do not", () => {
   const page = (aSource) => ({ ...SHELL, "a.js": aSource, "b.js": "(function (root) { root.RepForgeB = {}; })(this);" });
   const eager = run("load-order", page("(function (root) {\n  const B = root.RepForgeB;\n  root.RepForgeA = { B };\n})(this);"));
@@ -257,6 +269,46 @@ test("recordRule: introduces a rule's baseline once from today's violations; it 
   assert.deepEqual(recorded.rules["fixed-sleeps"], [{ file: "test/a.mjs", match: "fixed sleep", count: 2, reason: "why" }, { file: "test/b.mjs", match: "fixed sleep", reason: "why" }]);
   assert.throws(() => recordRule("fixed-sleeps", [v("test/a.mjs", "fixed sleep", 1)], recorded, "why"), /already has a baseline/);
   assert.throws(() => recordRule("no-such-rule", [], { rules: {} }, "why"), /unknown rule/);
+});
+
+test("ui-primitives: clipboard, modal visibility and sheet body markers belong to their app.js helpers", () => {
+  const app = (source) => run("ui-primitives", { "app.js": source });
+  const helpers = [
+    'async function copyToClipboard(text) { return document.execCommand("copy"); }',
+    'function modalShown(el) { return !!el && (!el.hidden || activeModal?.el === el); }',
+    'function openSheet(el) { document.body.classList.add("is-sheet-open"); }',
+  ];
+  assert.deepEqual(app([
+    ...helpers,
+    'const fake = "document.execCommand(\'copy\')";',
+    '// if (sheet.hidden && !(activeModal && activeModal.el === sheet)) return;',
+    'if (sheet.hidden && activeModal?.el !== other) return;',
+    'document.execCommand("cut");',
+    'document.body.classList.remove("is-sheet-open");',
+    'copyToClipboard(text); if (!modalShown(sheet)) return; openSheet(sheet);',
+  ].join("\n")), []);
+  const violations = app([
+    ...helpers,
+    'function bypass() {',
+    "  document.execCommand( /* fallback */ 'copy' );",
+    '  if (sheet.hidden && !(activeModal && activeModal.el === sheet)) return;',
+    '  if (!sheet || sheet.hidden && activeModal?.el !== sheet) return;',
+    '  if (!sheet.hidden || activeModal?.el === sheet) return;',
+    "  requestAnimationFrame(() => document.body.classList . add ( 'is-sheet-open' ));",
+    '}',
+    'document.body.classList.add("is-sheet-open");',
+  ].join("\n"));
+  assert.deepEqual(violations.map((v) => [v.line, v.match]), [
+    [5, "execCommand(copy)"],
+    [6, "modal-shown"],
+    [7, "modal-shown"],
+    [8, "modal-shown"],
+    [9, "is-sheet-open in bypass"],
+    [11, "is-sheet-open"],
+  ]);
+  assert.deepEqual(run("ui-primitives", {
+    "program-editor.js": 'document.execCommand("copy"); document.body.classList.add("is-sheet-open");',
+  }), []);
 });
 
 test("baseline: known violations pass, a stale entry fails, and a grown count fails", () => {

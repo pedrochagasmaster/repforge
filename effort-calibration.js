@@ -171,7 +171,7 @@
   }
 
   const api = Object.freeze({ VERSION, CALIBRATION_VERSION, LIMITS, ESTIMATOR, eligibility,
-    prefillGuess, frequencyAllows, shouldOffer, RECHECK_DAYS, result, checkErrors, estimate });
+    prefillGuess, frequencyAllows, shouldOffer, RECHECK_DAYS, result, checkErrors, estimate, dayNumber, weekOf });
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.RepForgeEffortCalibration = api;
 })(typeof window !== "undefined" ? window : globalThis);
