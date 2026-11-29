@@ -4,7 +4,8 @@
  *
  * Builds dist-studio/ and serves that artifact, as studio.taurifer.com is its own origin. Covers every slice 5 state
  * of docs/design/trainer-site: first run (and on iPhone and iPad), Clients with status lines, search, no results,
- * the backup line and reminders, the Safari standing line, data lost, a stale tab; add, rename, remove a client;
+ * the backup line and reminders, the Safari standing line, data lost, a stale tab, a list saved by a newer site; add,
+ * rename, remove a client, and the backup prompt after a new client surviving a reload;
  * choosing a program, starting loads, the handoff (creating, QR and link, relay unavailable with a setup link or a
  * program file), the client handed over, replacing a program with the discard confirmation; Programs with the
  * trainer's name; Backup (export, import replacing everything, export first, language, appearance); Open a link
@@ -248,15 +249,22 @@ try {
       && client.includes(fill(EN["studio.client.loads_row.other"], { n: 2, m: slotCount })), "the client after the handoff: status, can't tell, how sessions arrive, the backup prompt and every action", client);
     check(client.includes(fill(EN["studio.status.handoff_link"], { when: "today", date: new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(new Date(Date.now() + 7 * 864e5)) })),
       "the status line: program link created today, works until its date");
-    await act(page, "not-now");
-    check(!(await text(page)).includes(fill(EN["studio.backup.prompt_added"], { name: "Marina" })), "Not now hides the backup prompt");
     await act(page, "show-link");
     check(await screen(page) === "handoff:ready" && await page.locator('[data-role="link"]').innerText() === link, "Show the link again shows the same link from this tab's memory");
-    const stored = await page.evaluate(async () => JSON.stringify({ local: { ...localStorage }, backup: (await (await window.TauriferStudio).studio.exportBackup()).text }));
-    check(!stored.includes(link.split("#r=")[1].split(".")[1]) && !stored.includes("#r="), "neither the link nor its key is stored on the device or in a backup");
     await redraw(page);
     await act(page, "open-client", "Marina Souza");
-    check(!(await text(page)).includes(EN["studio.client.show_link"]), "after a reload the link is gone: the site never kept it");
+    await waitScreen(page, "client");
+    const reloaded = await text(page);
+    check(!reloaded.includes(EN["studio.client.show_link"]), "after a reload the link is gone: the site never kept it");
+    check(reloaded.includes(fill(EN["studio.backup.prompt_added"], { name: "Marina" })), "the backup prompt is stored: it is still shown after a reload", reloaded);
+    await act(page, "not-now");
+    check(!(await text(page)).includes(fill(EN["studio.backup.prompt_added"], { name: "Marina" })), "Not now hides the backup prompt");
+    await redraw(page);
+    await act(page, "open-client", "Marina Souza");
+    await waitScreen(page, "client");
+    check(!(await text(page)).includes(fill(EN["studio.backup.prompt_added"], { name: "Marina" })), "Not now is stored too: the prompt stays hidden after a reload");
+    const stored = await page.evaluate(async () => JSON.stringify({ local: { ...localStorage }, backup: (await (await window.TauriferStudio).studio.exportBackup()).text }));
+    check(!stored.includes(link.split("#r=")[1].split(".")[1]) && !stored.includes("#r="), "neither the link nor its key is stored on the device or in a backup");
 
     console.log("relay unavailable");
     relay.mode = "down";
@@ -441,8 +449,9 @@ try {
     await act(page, "tab-backup");
     await page.locator('nav [data-tab="clients"]').click();
     list = await text(page);
-    check(list.includes(EN["studio.backup.prompt_old"].split("{when}")[0]) && list.includes(EN["studio.backup.prompt_old"].split("{when}")[1].trim()),
-      "seven days later, with a client added since, the calm reminder returns", list);
+    const backupDay = fill(EN["studio.when.date"], { date: new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date()) });
+    check(list.includes(fill(EN["studio.backup.prompt_old"], { when: backupDay })),
+      "seven days later, with a client added since, the calm reminder returns, its day older than a week as \"on\" and the date", list);
     check(list.includes(fill(EN["studio.status.link_expired"], { date: new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(new Date(Date.now() + 7 * 864e5)) })),
       "a link past its expiry reads as expired, with no sessions received");
 
@@ -489,8 +498,24 @@ try {
     await act(page, "choose-continue");
     const replacing = await dialogText(page);
     if (replaceSaved?.ok) {
-      check(replacing.includes(fill(EN["studio.replace.title"], { name: "Júlia" })) && replacing.includes("Upper A · ") && replacing.includes(EN["studio.replace.confirm"]),
-        "the dialog names the change made only for this client and says the sessions stay", replacing);
+      check(replacing.includes(fill(EN["studio.replace.title"], { name: "Júlia" })) && replacing.includes("Upper A · ") && replacing.includes(EN["studio.replace.confirm.one"])
+        && !replacing.includes(EN["studio.replace.confirm.other"]), "the dialog names the change made only for this client and says the sessions stay", replacing);
+      await act(page, "dialog-cancel");
+      // A second exercise swapped by hand: the dialog counts both and lists each on its own line.
+      const secondSaved = await page.evaluate(async () => {
+        const { studio } = await window.TauriferStudio;
+        const julia = Object.values(studio.workspace.clients).find((client) => client.name === "Júlia Andrade");
+        const copy = structuredClone(studio.workspace.programs[julia.currentProgramId]);
+        const day = copy.definition.days.find((entry) => entry.kind === "training");
+        const library = window.RepForgeExercises.library;
+        day.slots[1].exerciseId = library.find((entry) => !copy.definition.days.some((d) => (d.slots || []).some((slot) => slot.exerciseId === entry.id))
+          && window.RepForgeExerciseCatalog.snapshot().exercises.some((exercise) => exercise.id === entry.id)).id;
+        return studio.saveProgram(copy);
+      });
+      await act(page, "choose-continue");
+      const replacingTwo = await dialogText(page);
+      check(secondSaved.ok && replacingTwo.includes("has 2 changes you made only for Júlia") && (replacingTwo.match(/Upper A · /g) || []).length === 2
+        && replacingTwo.includes(EN["studio.replace.confirm.other"]), "with two changes the dialog says so and lists both, one per line", replacingTwo);
       await act(page, "replace-confirm");
     }
     await waitScreen(page, "loads");
@@ -573,6 +598,9 @@ try {
     const second = await context.newPage();
     await second.goto(SITE);
     await booted(second);
+    await page.setInputFiles("#studioImport", { name: "notes.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({ kind: "taurifer-backup" })) });
+    const refusedFile = await page.waitForFunction((message) => document.querySelector("#toast")?.textContent === message, EN["studio.backup.invalid"], { timeout: 10000 }).then(() => true, () => false);
+    check(refusedFile && !(await page.evaluate(() => document.querySelector("#studioDialog").open)), "a file that is not a site backup is refused in the site's own words, and nothing is asked");
     await page.setInputFiles("#studioImport", { name: "backup.json", mimeType: "application/json", buffer: Buffer.from(backup) });
     await page.waitForFunction(() => document.querySelector("#studioDialog").open);
     const importing = await dialogText(page);
@@ -624,6 +652,33 @@ try {
     check(await screen(page) === "clients" && (await text(page)).includes(EN["studio.clients.empty.title"]), "Start with an empty list");
     await redraw(page);
     check(await screen(page) === "first-run", "and the explanation does not come back");
+    await context.close();
+  }
+
+  console.log("a list saved by a newer site");
+  {
+    const { context, page } = await openSite();
+    await seed(page, { clients: [{ name: "Marina Souza" }] });
+    // What a newer site leaves behind: the same database, its workspace record at a later schema.
+    const newer = () => page.evaluate(() => new Promise((resolve, reject) => {
+      const request = indexedDB.open("taurifer-studio");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const transaction = db.transaction("meta", "readwrite");
+        const store = transaction.objectStore("meta");
+        const read = store.get("workspace");
+        read.onsuccess = () => { if (read.result.schema === 1) store.put({ ...read.result, schema: 2 }, "workspace"); };
+        transaction.oncomplete = () => { db.close(); resolve(read.result.schema); };
+        transaction.onabort = () => reject(transaction.error);
+      };
+    }));
+    await newer();
+    await redraw(page);
+    const refused = await text(page);
+    check(await screen(page) === "refused:newer-schema" && refused.includes(EN["studio.stale.newer"]) && await page.locator('[data-act="reload"]:visible').count() === 1,
+      "a list saved by a newer site says so and offers Reload", refused);
+    check(await newer() === 2, "and the page left that list exactly as it was");
     await context.close();
   }
 

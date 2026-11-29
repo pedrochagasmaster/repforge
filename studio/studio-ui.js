@@ -112,7 +112,6 @@
       stale: false,
       dialog: null,
       links: new Map(),
-      askBackup: new Set(),
       seen: new Map(),
       safariHow: false,
       status: null,
@@ -135,11 +134,11 @@
     const dateLong = (iso) => new Intl.DateTimeFormat(locale(), { month: "long", day: "numeric" }).format(new Date(iso));
     const dateShort = (iso) => new Intl.DateTimeFormat(locale(), { month: "short", day: "numeric" }).format(new Date(iso));
     const dayStart = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
-    /** "today", "yesterday", "3 days ago" from the browser's own words; an older day as its date. */
+    /** "today", "yesterday", "3 days ago" from the browser's own words; an older day as "on Nov 12". */
     const when = (iso) => {
       const days = Math.round((dayStart(now()) - dayStart(new Date(iso))) / DAY_MS);
       if (days >= 0 && days < 7) return new Intl.RelativeTimeFormat(locale(), { numeric: "auto" }).format(-days, "day");
-      return dateShort(iso);
+      return t("studio.when.date", { date: dateShort(iso) });
     };
     const exerciseName = (program, exerciseId) => {
       const custom = (program?.customExercises || []).find((entry) => entry.id === exerciseId);
@@ -349,7 +348,7 @@
       const program = programOf(c);
       const handoff = handoffsOf(c.id)[0];
       const loads = program ? trainingDays(program.definition).reduce((n, day) => n + slotsOf(day).length, 0) : 0;
-      const ask = S.askBackup.has(c.id)
+      const ask = c.backupPrompt === true
         ? `<div class="ts-notice" role="status"><p>${esc(t("studio.backup.prompt_added", { name }))}</p><div class="ts-notice__actions">${textLink(t("settings.storage.backup_now"), "export")}${textLink(t("summary.backup.dismiss"), "not-now")}</div></div>` : "";
       let state = "";
       if (handoff) {
@@ -640,11 +639,10 @@
       const name = (drafts.clientName || "").trim();
       const programId = drafts.program ?? trainerPrograms()[0]?.id ?? null;
       if (!name || !programId) return;
-      const added = settle(await studio.addClient({ name }));
+      const added = settle(await studio.addClient({ name, askBackup: true }));
       if (!added.ok) return;
       const assigned = settle(await studio.assignProgram({ clientId: added.id, programId }));
       reset("clientName", "program", "loads", "message");
-      S.askBackup.add(added.id);
       if (!assigned.ok) { if (assigned.code !== "stale") go({ name: "client", id: added.id }); return; }
       go({ name: "loads", id: added.id, from: "add" });
     }
@@ -658,9 +656,12 @@
         if (preview.ok && preview.requiresConfirm) {
           const copy = programOf(c);
           const other = ws().programs[programId];
+          const changes = directChanges(copy);
+          const one = changes.length === 1;
           S.dialog = { kind: "replace", title: t("studio.replace.title", { name: first(c.name) }),
-            body: t("studio.replace.body", { name: first(c.name), program: copy.name, other: other.name, change: directChange(copy) }),
-            buttons: `<button type="button" class="btn btn--danger" data-act="replace-confirm">${esc(t("studio.replace.confirm"))}</button>${btn("steel", t("dialog.import.cancel"), "dialog-cancel")}` };
+            body: t(one ? "studio.replace.body.one" : "studio.replace.body.other", { name: first(c.name), program: copy.name, other: other.name,
+              n: changes.length, change: changes[0], changes: changes.join("\n") }),
+            buttons: `<button type="button" class="btn btn--danger" data-act="replace-confirm">${esc(t(one ? "studio.replace.confirm.one" : "studio.replace.confirm.other"))}</button>${btn("steel", t("dialog.import.cancel"), "dialog-cancel")}` };
           render();
           return;
         }
@@ -673,17 +674,19 @@
     }
 
     /** The first change the trainer made only for this client: a slot whose exercise differs from the program it came from, or one added. */
-    function directChange(copy) {
+    /** Every exercise in the client's copy that differs from the trainer's program, one line each. */
+    function directChanges(copy) {
       const source = copy.sourceProgramId ? ws().programs[copy.sourceProgramId] : null;
       const back = Object.fromEntries(Object.entries(copy.slotMap || {}).map(([from, to]) => [to, from]));
       const sourceSlots = new Map(source ? trainingDays(source.definition).flatMap((day) => slotsOf(day)).map((slot) => [slot.id, slot]) : []);
+      const changes = [];
       for (const day of trainingDays(copy.definition)) {
         for (const slot of slotsOf(day)) {
           const was = sourceSlots.get(back[slot.id]);
-          if (!was || was.exerciseId !== slot.exerciseId) return `${day.name} · ${exerciseName(copy, slot.exerciseId)}`;
+          if (!was || was.exerciseId !== slot.exerciseId) changes.push(`${day.name} · ${exerciseName(copy, slot.exerciseId)}`);
         }
       }
-      return copy.name;
+      return changes.length ? changes : [copy.name];
     }
 
     async function saveRename() {
@@ -835,7 +838,6 @@
       if (!exported.ok) { settle(exported); return; }
       download(exported.text, `taurifer_studio_backup_${exported.exportedAt.slice(0, 10)}.json`);
       announce();
-      S.askBackup.clear();
       render();
     }
 
@@ -843,7 +845,7 @@
     async function chooseImport(file) {
       const text = await file.text();
       const checked = Backup.importBackup(text, setupOptions);
-      if (!checked.ok) { toast(t("toast.import_invalid")); return; }
+      if (!checked.ok) { toast(t("studio.backup.invalid")); return; }
       importText = text;
       const snapshot = checked.snapshot;
       const theirs = Object.values(snapshot.clients || {}).length;
@@ -859,7 +861,7 @@
       const imported = await studio.importBackup(importText);
       importText = null;
       S.dialog = null;
-      if (!imported.ok) { if (settle(imported).code !== "stale" && imported.code !== "storage-full") toast(t("toast.import_invalid")); render(); return; }
+      if (!imported.ok) { if (settle(imported).code !== "stale" && imported.code !== "storage-full") toast(t("studio.backup.invalid")); render(); return; }
       announce();
       S.first = false;
       S.lost = false;
@@ -1253,10 +1255,9 @@
         S.dialog = null;
         if (!removed.ok) { render(); return; }
         S.links.delete(id);
-        S.askBackup.delete(id);
         go(null);
       },
-      "not-now": () => { S.askBackup.delete(S.view.id); render(); },
+      "not-now": async () => { settle(await studio.dismissBackupPrompt({ id: S.view.id })); render(); },
       "client-program": () => openEditor({ programId: client(S.view.id).currentProgramId, from: "client", fromId: S.view.id }),
       "dialog-cancel": () => { S.dialog = null; importText = null; pending?.(false); pending = null; render(); },
       reload: () => win.location.reload(),
@@ -1376,7 +1377,8 @@
   }
 
   /** A page that cannot open the workspace: written by a newer site, or records that do not validate. Nothing is
-   *  changed on the device. The approved copy has no words for this yet (listed for the owner), so it offers Reload only. */
+   *  changed on the device. A newer site's list says so; stored records that fail have no approved words yet (listed
+   *  for the owner), so that page offers Reload only. */
   function mountRefusal({ document: doc, window: win, code }) {
     const Strings = win.TauriferStudioStrings;
     const prefs = (() => { try { return readPrefs(win.localStorage); } catch { return { lang: null, theme: "system" }; } })();
@@ -1389,6 +1391,7 @@
     const host = doc.querySelector("#studio");
     host.innerHTML = `<div class="ts-shell ts-shell--single ts-shell--bare" data-show="main"><section class="ts-pane ts-main"><div class="ts-main__inner">
       <p class="ts-eyebrow">${esc(table["studio.name"])}</p>
+      ${code === "newer-schema" ? `<p class="lede ts-lede">${esc(table["studio.stale.newer"])}</p>` : ""}
       <div class="ts-actions"><button type="button" class="btn btn--cta btn--noarrow" data-act="reload">${esc(table["studio.stale.reload"])}</button></div></div></section></div>`;
     host.hidden = false;
     doc.querySelector("body > nav").hidden = true;

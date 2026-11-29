@@ -58,6 +58,9 @@ export const NEW = {
   "studio.stale.title": ["This tab is out of date.", "Esta aba está desatualizada."],
   "studio.stale.body": ["Your client list changed in another tab, or a backup was imported. Nothing can be saved from this tab.", "Sua lista de alunos mudou em outra aba, ou um backup foi importado. Nada pode ser salvo a partir desta aba."],
   "studio.stale.reload": ["Reload", "Recarregar"],
+  // Approved 2026-11-29 with slice 5 (the gaps it found): a newer site's list, a date inside {when}.
+  "studio.stale.newer": ["This list was saved by a newer Taurifer Studio. Reload to update it.", "Esta lista foi salva por um Taurifer Studio mais novo. Recarregue para atualizar."],
+  "studio.when.date": ["on {date}", "em {date}"],
 
   "studio.safari.line": ["In Safari, this site's data can be deleted if you use Safari for seven days without opening it. Add Taurifer Studio to the Home Screen to keep it.", "No Safari, os dados deste site podem ser apagados se você usar o Safari por sete dias sem abri-lo. Adicione o Taurifer Studio à Tela de Início para manter."],
   "studio.safari.how": ["How to add it", "Como adicionar"],
@@ -117,8 +120,11 @@ export const NEW = {
   "studio.client.loads_row.other": ["Starting loads set for {n} of {m} exercises", "Cargas iniciais definidas em {n} de {m} exercícios"],
   "studio.client.replace_row": ["Replace the program", "Substituir o treino"],
   "studio.replace.title": ["Replace {name}'s program?", "Substituir o treino de {name}?"],
-  "studio.replace.body": ["{name}'s copy of {program} has 1 change you made only for {name}:\n{change}\n\nReplacing it with {other} discards that change. The sessions you received stay.", "A cópia de {program} de {name} tem 1 mudança que você fez só para {name}:\n{change}\n\nSubstituir por {other} descarta essa mudança. As sessões recebidas continuam."],
-  "studio.replace.confirm": ["Replace and discard the change", "Substituir e descartar a mudança"],
+  "studio.replace.body.one": ["{name}'s copy of {program} has 1 change you made only for {name}:\n{change}\n\nReplacing it with {other} discards that change. The sessions you received stay.", "A cópia de {program} de {name} tem 1 mudança que você fez só para {name}:\n{change}\n\nSubstituir por {other} descarta essa mudança. As sessões recebidas continuam."],
+  // Approved 2026-11-29 with slice 5: the plural body lists every change, one per line.
+  "studio.replace.body.other": ["{name}'s copy of {program} has {n} changes you made only for {name}:\n{changes}\n\nReplacing it with {other} discards those changes. The sessions you received stay.", "A cópia de {program} de {name} tem {n} mudanças que você fez só para {name}:\n{changes}\n\nSubstituir por {other} descarta essas mudanças. As sessões recebidas continuam."],
+  "studio.replace.confirm.one": ["Replace and discard the change", "Substituir e descartar a mudança"],
+  "studio.replace.confirm.other": ["Replace and discard the changes", "Substituir e descartar as mudanças"],
   "studio.client.rename": ["Rename", "Renomear"],
   "studio.client.rename_title": ["Rename client", "Renomear aluno"],
   "studio.client.save": ["Save", "Salvar"],
@@ -150,6 +156,8 @@ export const NEW = {
   "studio.backup.import_body": ["This backup, exported {date}, has {n} clients and {p} programs.\nThis device has {m} clients and {q} programs.\n\nImporting replaces everything on this device with the backup. You can't undo it.", "Este backup, exportado em {date}, tem {n} alunos e {p} treinos.\nEste dispositivo tem {m} alunos e {q} treinos.\n\nImportar substitui tudo neste dispositivo pelo backup. Você não pode desfazer."],
   "studio.backup.export_first": ["Export this device first", "Exportar este dispositivo antes"],
   "studio.backup.site_title": ["This site", "Este site"],
+  // Approved 2026-11-29 with slice 5, in place of the app's toast.import_invalid on this site.
+  "studio.backup.invalid": ["That file isn't a valid Taurifer Studio backup.", "Esse arquivo não é um backup válido do Taurifer Studio."],
 
   // Slice 6 · opening a client's sessions link
   "studio.open.opening": ["Opening the sessions…", "Abrindo as sessões…"],

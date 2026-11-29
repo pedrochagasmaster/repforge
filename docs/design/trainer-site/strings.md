@@ -1,6 +1,6 @@
 # Trainer site · strings (EN and PT)
 
-Generated from `strings.mjs` by `strings-table.mjs`; edit the source, not this file. Keys are working names: the slice that ships a string gives it its final key. **Every row in the slice tables is new and was approved by the owner on 2026-11-29**, with three rewordings from the shortlist (`studio.safari.line`, `studio.first.ios` and `studio.lost.body` for the seven-day sentence; `studio.backup.warning`; `studio.open.unknown.hint`). `{name}` is a person's name (the client's first name in titles and buttons), `{program}` a program's name, `{date}`, `{from}` and `{to}` localized dates, `{when}` a relative day ("today", "yesterday", "on Nov 23").
+Generated from `strings.mjs` by `strings-table.mjs`; edit the source, not this file. Keys are working names: the slice that ships a string gives it its final key. **Every row in the slice tables is new and was approved by the owner on 2026-11-29**, with three rewordings from the shortlist (`studio.safari.line`, `studio.first.ios` and `studio.lost.body` for the seven-day sentence; `studio.backup.warning`; `studio.open.unknown.hint`). Five were added and approved the same day for gaps slice 5 found: `studio.stale.newer`, `studio.when.date`, `studio.replace.body.other`, `studio.replace.confirm.other` and `studio.backup.invalid`, with `studio.replace.body` and `studio.replace.confirm` renamed to their `.one` forms. The app's shipped strings the site also reuses beyond the table at the end (`toast.storage_full`, `toast.program_save_failed`, `relay.share.attribution_note`, `settings.appearance.light` and `.dark`, `untitled_program`, `program.default.day`, `rest.inline.label`, the picker's `picker.*` strings and the review editor's own strings) were approved as they are on the same day. `{name}` is a person's name (the client's first name in titles and buttons), `{program}` a program's name, `{date}`, `{from}` and `{to}` localized dates, `{when}` a relative day ("today", "yesterday", "on Nov 23").
 
 Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the plural and the tab are "Alunos", and the singular is written "aluno ou aluna" where no name is known (decision 6 of 2026-11-29 in the README). No string says a link was seen, opened or delivered.
 
@@ -64,6 +64,8 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.stale.title` | approved 2026-11-29 | This tab is out of date. | Esta aba está desatualizada. |
 | `studio.stale.body` | approved 2026-11-29 | Your client list changed in another tab, or a backup was imported. Nothing can be saved from this tab. | Sua lista de alunos mudou em outra aba, ou um backup foi importado. Nada pode ser salvo a partir desta aba. |
 | `studio.stale.reload` | approved 2026-11-29 | Reload | Recarregar |
+| `studio.stale.newer` | approved 2026-11-29 | This list was saved by a newer Taurifer Studio. Reload to update it. | Esta lista foi salva por um Taurifer Studio mais novo. Recarregue para atualizar. |
+| `studio.when.date` | approved 2026-11-29 | on {date} | em {date} |
 | `studio.safari.line` | approved 2026-11-29 | In Safari, this site's data can be deleted if you use Safari for seven days without opening it. Add Taurifer Studio to the Home Screen to keep it. | No Safari, os dados deste site podem ser apagados se você usar o Safari por sete dias sem abri-lo. Adicione o Taurifer Studio à Tela de Início para manter. |
 | `studio.safari.how` | approved 2026-11-29 | How to add it | Como adicionar |
 | `studio.backup.prompt_added` | approved 2026-11-29 | {name} is saved on this device only. Back up now, so the list survives if this browser's data is cleared. | {name} está só neste dispositivo. Faça um backup agora, para a lista sobreviver se os dados deste navegador forem apagados. |
@@ -115,8 +117,10 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.client.loads_row.other` | approved 2026-11-29 | Starting loads set for {n} of {m} exercises | Cargas iniciais definidas em {n} de {m} exercícios |
 | `studio.client.replace_row` | approved 2026-11-29 | Replace the program | Substituir o treino |
 | `studio.replace.title` | approved 2026-11-29 | Replace {name}'s program? | Substituir o treino de {name}? |
-| `studio.replace.body` | approved 2026-11-29 | {name}'s copy of {program} has 1 change you made only for {name}:<br>{change}<br><br>Replacing it with {other} discards that change. The sessions you received stay. | A cópia de {program} de {name} tem 1 mudança que você fez só para {name}:<br>{change}<br><br>Substituir por {other} descarta essa mudança. As sessões recebidas continuam. |
-| `studio.replace.confirm` | approved 2026-11-29 | Replace and discard the change | Substituir e descartar a mudança |
+| `studio.replace.body.one` | approved 2026-11-29 | {name}'s copy of {program} has 1 change you made only for {name}:<br>{change}<br><br>Replacing it with {other} discards that change. The sessions you received stay. | A cópia de {program} de {name} tem 1 mudança que você fez só para {name}:<br>{change}<br><br>Substituir por {other} descarta essa mudança. As sessões recebidas continuam. |
+| `studio.replace.body.other` | approved 2026-11-29 | {name}'s copy of {program} has {n} changes you made only for {name}:<br>{changes}<br><br>Replacing it with {other} discards those changes. The sessions you received stay. | A cópia de {program} de {name} tem {n} mudanças que você fez só para {name}:<br>{changes}<br><br>Substituir por {other} descarta essas mudanças. As sessões recebidas continuam. |
+| `studio.replace.confirm.one` | approved 2026-11-29 | Replace and discard the change | Substituir e descartar a mudança |
+| `studio.replace.confirm.other` | approved 2026-11-29 | Replace and discard the changes | Substituir e descartar as mudanças |
 | `studio.client.rename` | approved 2026-11-29 | Rename | Renomear |
 | `studio.client.rename_title` | approved 2026-11-29 | Rename client | Renomear aluno |
 | `studio.client.save` | approved 2026-11-29 | Save | Salvar |
@@ -154,6 +158,7 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.backup.import_body` | approved 2026-11-29 | This backup, exported {date}, has {n} clients and {p} programs.<br>This device has {m} clients and {q} programs.<br><br>Importing replaces everything on this device with the backup. You can't undo it. | Este backup, exportado em {date}, tem {n} alunos e {p} treinos.<br>Este dispositivo tem {m} alunos e {q} treinos.<br><br>Importar substitui tudo neste dispositivo pelo backup. Você não pode desfazer. |
 | `studio.backup.export_first` | approved 2026-11-29 | Export this device first | Exportar este dispositivo antes |
 | `studio.backup.site_title` | approved 2026-11-29 | This site | Este site |
+| `studio.backup.invalid` | approved 2026-11-29 | That file isn't a valid Taurifer Studio backup. | Esse arquivo não é um backup válido do Taurifer Studio. |
 
 ## Slice 6 · opening a client's sessions link
 
@@ -265,7 +270,7 @@ Not yet in the i18n files; read from `../trainer-loop-app/strings.mjs`.
 | Key | EN | PT |
 | --- | --- | --- |
 | `relay.update.tag.swapped` | Swapped | Trocado |
-| `relay.send.unavailable` | Couldn't create the link. Nothing left this device. | Não foi possível criar o link. Nada saiu deste dispositivo. |
+| `relay.send.unavailable` | Couldn't create the link. Your trainer received nothing. | Não foi possível criar o link. Seu personal não recebeu nada. |
 | `relay.send.unavailable_hint` | Check your connection and try again. | Confira sua conexão e tente de novo. |
 
 ## Existing app strings reused unchanged

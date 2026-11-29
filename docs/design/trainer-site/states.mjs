@@ -241,8 +241,8 @@ export const STATES = [
     return { kind: "site", tab: "clients", list: clientList(t, d, { stage: "updated", selected: d("client") }),
       main: `${head(t("studio.back.clients"), d("client"), `${d("program")} · ${t("studio.program.meta", { d: 3, w: 7 })}`)}
         <div class="ts-rows ts-sec">${row(t("studio.client.program_row"), d("program"))}${row(t("studio.client.replace_row"), "")}</div>`,
-      dialog: { title: t("studio.replace.title", { name }), body: t("studio.replace.body", { name, program: d("program"), other: d("p2"), change: `${d("day2")} · ${x.names.newpress}` }),
-        buttons: `<button type="button" class="btn btn--danger">${esc(t("studio.replace.confirm"))}</button>${steel(t("dialog.import.cancel"))}` } };
+      dialog: { title: t("studio.replace.title", { name }), body: t("studio.replace.body.one", { name, program: d("program"), other: d("p2"), change: `${d("day2")} · ${x.names.newpress}` }),
+        buttons: `<button type="button" class="btn btn--danger">${esc(t("studio.replace.confirm.one"))}</button>${steel(t("dialog.import.cancel"))}` } };
   } },
   { id: "client-rename", slice: 5, title: "Client · renaming", build: (t, d) => ({
     kind: "site", tab: "clients", list: clientList(t, d, { stage: "handed", selected: d("client") }),

@@ -37,6 +37,8 @@ Hosting is a second Cloudflare Pages project. Nothing has been created. The step
 
 No environment variables, bindings or secrets. The relay already allows the origin. A `*.pages.dev` preview cannot call the relay, so it proves boot and storage only.
 
+The `taurifer.com` zone has Cloudflare Web Analytics with automatic setup, and it applies to `studio.taurifer.com` too. The owner decided on 2026-11-29 to keep it.
+
 ## Service worker
 
 `studio/sw.js`, published at `/sw.js` and registered by the boot, follows these rules:
@@ -71,6 +73,7 @@ A new worker installs the whole inventory or nothing, takes over at once and del
 - A full device (`QuotaExceededError`) aborts the transaction: `storage-full`, nothing partly written. A received update is not lost, because its link stays readable for seven days. Export only reads, so it still works.
 - The same batch received again is not stored twice (compared on its sessions and program, not on the link). Overlapping updates are each stored whole and the review counts each session once, by the app's session id; when a session arrives again with different content, the most recently received copy is used. Stored duplication is not compacted (see the backlog).
 - Backup is one JSON document (`taurifer-studio-backup`, version 1). Import validates the whole file and then replaces the stored workspace in one transaction; it does not merge. A corrupt or newer file is refused whole.
+- The backup prompt after a new client (owner, 2026-11-29: stored, not held in memory) is `backupPrompt: true` on that client's record, written in the same transaction that creates the client, so it survives a reload. "Not now" removes it from that client. Exporting a backup removes every prompt in the same transaction that records the backup time. A backup file carries no prompt: every client in it is in that backup. Import drops any prompt a file holds, so a restored device has none, and the clients the import replaced are gone with their prompts. The field is optional, so records stored before it existed still load.
 
 ### Browsers delete site storage on their own
 
