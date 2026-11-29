@@ -21844,7 +21844,7 @@ let entryPickerDraft={};
 const ENTRY_WHEEL_ROW=44;
 const ENTRY_BIRTH_DEFAULT=Object.freeze({y:1993,m:5,d:14});
 const ENTRY_HEIGHT_DEFAULT=174,ENTRY_WEIGHT_DEFAULT=80.5;
-const KG_PER_LB=0.45359237;
+const {KG_PER_LB}=window.RepForgeStartingLoads;
 function entryDaysIn(month,year){return new Date(Date.UTC(year,month,0)).getUTCDate()}
 function entryMonthNames(){
   const locale=isPt()?"pt-BR":"en";

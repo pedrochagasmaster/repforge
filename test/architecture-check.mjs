@@ -50,6 +50,18 @@ test("release-inventory: a page script must be precached with its exact URL and 
   assert.deepEqual(loadedWorker.map((v) => v.match), ["sw.js"], "a 'not a page script' entry that index.html loads is stale");
 });
 
+test("kg-per-lb-owner: only starting-loads.js contains the exact conversion literal in production code", () => {
+  const files = {
+    "starting-loads.js": "const KG_PER_LB = 0.45359237;",
+    "app.js": 'const { KG_PER_LB } = window.RepForgeStartingLoads;\n' +
+      'const other = 0.453592371, text = "0.45359237"; // 0.45359237',
+    "test/starting-loads.mjs": "const expected = 0.45359237;",
+  };
+  assert.deepEqual(run("kg-per-lb-owner", files), []);
+  const duplicate = run("kg-per-lb-owner", { ...files, "app.js": "\nconst KG_PER_LB = 0.45359237;" });
+  assert.deepEqual(duplicate.map(({ file, line }) => [file, line]), [["app.js", 2]]);
+});
+
 test("load-order: a load-time read of a global defined by a later script fires; call-time reads do not", () => {
   const page = (aSource) => ({ ...SHELL, "a.js": aSource, "b.js": "(function (root) { root.RepForgeB = {}; })(this);" });
   const eager = run("load-order", page("(function (root) {\n  const B = root.RepForgeB;\n  root.RepForgeA = { B };\n})(this);"));
