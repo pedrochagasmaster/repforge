@@ -66,6 +66,8 @@ numbers that briefs and history already cite.
     2-CPU devbox is an environment that cannot complete `packet` usefully in
     the sense of `AGENTS.md`. Recapture catalog frames only for the states your
     change affects, or fetch CI's frames with `tools/fetch-ci-captures.mjs`.
+    *Amendment (owner, 2026-11-29):* Agents run no test suites locally beyond
+    fast static checks; CI is the proof.
 12. **Watch your own CI** (owner, 2026-10-23). After every push, start a
     background watch on your run and react to red at once. `ci-full` runs in the
     same workflow run after `ci`; check both, and never dispatch it by hand. Never sit idle
@@ -101,6 +103,11 @@ numbers that briefs and history already cite.
     above main, and the review verdict is ACCEPT. Use
     `gh pr merge <n> --merge --match-head-commit <sha>`. Product, design and
     copy decisions still go to the owner.
+    *Amendment (owner, 2026-11-29):* A pull request merges on a green `ci`
+    check on its final head without waiting for `ci-full`, except changes to
+    the trainer relay, install transfer, or any production configuration,
+    which wait for both `ci` and `ci-full`. After merging, the coordinator
+    cancels the merged pull request's remaining `ci-full` jobs.
 18. **Install-transfer Workers ship before the merge.** They bundle the
     validators in `program-entry.js`, `program-compiler.js` and
     `workout-draft.js`. A PR that changes a validator, the draft or profile

@@ -108,7 +108,7 @@ Exercise data derives from a third-party dataset; see [NOTICE.md](NOTICE.md).
 
 ## UI screen catalog
 
-`docs/ui-screens/screens/` holds phone-frame captures of every primary surface in both Appearance themes, plus every onboarding state across all entry routes. It is mobile-only and is the visual reference for UI and Brand Designers. Regenerate it with `node tools/capture-ui-screens.mjs` whenever a user-visible surface changes — see that folder's README and `AGENTS.md`.
+`docs/ui-screens/screens/` holds phone-frame captures of every primary surface in both Appearance themes, plus every onboarding state across all entry routes. It is mobile-only and is the visual reference for UI and Brand Designers. Regenerate it with `node tools/capture-ui-screens.mjs` whenever a user-visible surface changes — see that folder's README and [`docs/ci.md`](docs/ci.md).
 
 ## Development
 

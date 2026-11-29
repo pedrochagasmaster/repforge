@@ -38,4 +38,4 @@ program name, arbitrary sidecar value, or personal information is permitted.
 
 Measurement shipped in PR #255. The [backlog](../backlog.md) owns further data
 collection and scope decisions. Changes to cached producers follow the live
-asset-revision rules in `AGENTS.md`; privacy and schema checks stay mandatory.
+asset-revision rules in [`docs/ci.md`](../ci.md); privacy and schema checks stay mandatory.
