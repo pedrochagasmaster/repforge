@@ -393,3 +393,44 @@ describe("receiving a training update", () => {
     assert.equal(Model.validateSnapshot(removed.workspace, options, { bodies: false }).ok, true);
   });
 });
+
+describe("the backup prompt after a new client", () => {
+  const LATER = "2026-11-20T09:00:00.000Z";
+  const flagged = (workspace) => Object.values(workspace.clients).filter((client) => Object.hasOwn(client, "backupPrompt")).map((client) => client.id).sort();
+
+  test("it is set in the write that creates the client, and Not now clears only that client's", () => {
+    const { workspace: seeded, options } = seededWorkspace();
+    assert.deepEqual(flagged(seeded), [], "a client added without askBackup has no prompt");
+    const added = must(Model.addClient(seeded, { id: "client-new", name: "Davi Rocha", now: NOW, askBackup: true }));
+    assert.deepEqual(added.changes.map(({ op, store, key }) => [op, store, key]), [["put", "clients", "client-new"]], "one write: the client and its prompt");
+    assert.equal(added.workspace.clients["client-new"].backupPrompt, true);
+    const other = must(Model.addClient(added.workspace, { id: "client-other", name: "Eva Nunes", now: NOW, askBackup: true }));
+    assert.equal(Model.validateSnapshot(other.workspace, options, { bodies: false }).ok, true);
+
+    const dismissed = must(Model.dismissBackupPrompt(other.workspace, { id: "client-new" }));
+    assert.deepEqual(dismissed.changes.map(({ op, store, key }) => [op, store, key]), [["put", "clients", "client-new"]]);
+    assert.deepEqual(flagged(dismissed.workspace), ["client-other"], "only that client's prompt goes");
+    assert.deepEqual(must(Model.dismissBackupPrompt(dismissed.workspace, { id: "client-new" })).changes, [], "dismissing again writes nothing");
+    assert.equal(Model.dismissBackupPrompt(dismissed.workspace, { id: "nobody" }).code, "unknown-client");
+  });
+
+  test("a backup clears every prompt in the same transaction that records it", () => {
+    const { workspace: seeded, clients } = seededWorkspace();
+    let workspace = must(Model.addClient(seeded, { id: "client-new", name: "Davi Rocha", now: NOW, askBackup: true })).workspace;
+    workspace = must(Model.addClient(workspace, { id: "client-other", name: "Eva Nunes", now: NOW, askBackup: true })).workspace;
+    const backedUp = must(Model.markBackedUp(workspace, { now: LATER }));
+    assert.deepEqual(backedUp.changes.map(({ store, key }) => store + ":" + key).sort(), ["clients:client-new", "clients:client-other", "meta:workspace"],
+      "the time and the cleared prompts are one command, so they cannot disagree");
+    assert.deepEqual(flagged(backedUp.workspace), []);
+    assert.equal(backedUp.workspace.meta.lastBackupAt, LATER);
+    assert.equal(backedUp.workspace.clients[clients[0]], workspace.clients[clients[0]], "clients without a prompt are not written");
+  });
+
+  test("a stored prompt is either absent or true", () => {
+    const { workspace: seeded, clients, options } = seededWorkspace();
+    for (const value of [false, "yes", 1, null]) {
+      const broken = { ...seeded, clients: { ...seeded.clients, [clients[0]]: { ...seeded.clients[clients[0]], backupPrompt: value } } };
+      assert.equal(Model.validateSnapshot(broken, options, { bodies: false }).ok, false, JSON.stringify(value));
+    }
+  });
+});

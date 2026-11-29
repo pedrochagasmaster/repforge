@@ -123,7 +123,10 @@
       },
 
       setTrainer: (trainer) => run(Model.setTrainer, trainer),
-      addClient: ({ name, note }) => run(Model.addClient, { id: newId(), name, note, now: now() }),
+      /** `askBackup: true` for a client the trainer just added: the prompt to back up is stored with the client. */
+      addClient: ({ name, note, askBackup = false }) => run(Model.addClient, { id: newId(), name, note, now: now(), askBackup }),
+      /** "Not now" on the backup prompt for one client. A backup export clears every prompt. */
+      dismissBackupPrompt: ({ id }) => run(Model.dismissBackupPrompt, { id }),
       editClient: (input) => run(Model.editClient, input),
       archiveClient: ({ id, archived = true }) => run(Model.archiveClient, { id, archived, now: now() }),
       removeClient: (input) => run(Model.removeClient, input),
