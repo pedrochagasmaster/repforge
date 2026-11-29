@@ -11,12 +11,12 @@
  * always see a healthy origin.
  */
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import { readFileSync, statSync, createReadStream } from "node:fs";
-import { dirname, extname, join, normalize, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChromium } from "./browser.mjs";
 import { parseCacheDeclaration, parseIndexHtml } from "../tools/release-inventory.mjs";
+import { startStaticServer } from "./lib/static-server.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const currentWorker = readFileSync(join(ROOT, "sw.js"), "utf8");
@@ -28,42 +28,17 @@ assert(protectedApp, "index.html loads the protected app.js?v=N URL");
 
 // pathname -> { status, type } while a fault is armed; empty means a healthy origin.
 const faults = new Map();
-const statSafe = (file) => { try { return statSync(file); } catch { return null; } };
-const mimeType = (extension) => ({
-  ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
-  ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png", ".webp": "image/webp",
-  ".gif": "image/gif", ".woff2": "font/woff2",
-}[extension] || "application/octet-stream");
-const server = createServer((request, response) => {
-  const pathname = decodeURIComponent((request.url || "/").split("?", 1)[0]);
-  // no-store keeps the browser HTTP cache from masking what the worker does.
-  const headers = (type) => ({ "content-type": type, "cache-control": "no-store" });
-  if (pathname === "/sw.js") {
-    response.writeHead(200, headers("text/javascript"));
-    response.end(currentWorker);
-    return;
-  }
-  const fault = faults.get(pathname);
-  if (fault) {
-    response.writeHead(fault.status, headers(fault.type || "text/plain"));
-    response.end(fault.type === "text/html" ? "<!doctype html><title>Fallback document</title>" : "fail");
-    return;
-  }
-  if (pathname === "/__synthetic__/healthy.png") {
-    response.writeHead(200, headers("image/png"));
-    response.end("png-bytes");
-    return;
-  }
-  const file = normalize(join(ROOT, pathname === "/" ? "index.html" : pathname.slice(1)));
-  if (relative(ROOT, file).startsWith("..") || !statSafe(file)?.isFile()) {
-    response.writeHead(404, headers("text/plain")); response.end("Not found"); return;
-  }
-  response.writeHead(200, headers(mimeType(extname(file))));
-  createReadStream(file).pipe(response);
+// no-store (the helper's default headers) keeps the browser HTTP cache from masking what the worker does.
+const host = await startStaticServer({
+  intercept: ({ pathname, send }) => {
+    if (pathname === "/sw.js") return send(200, "text/javascript", currentWorker);
+    const fault = faults.get(pathname);
+    if (fault) return send(fault.status, fault.type || "text/plain", fault.type === "text/html" ? "<!doctype html><title>Fallback document</title>" : "fail");
+    if (pathname === "/__synthetic__/healthy.png") return send(200, "image/png", "png-bytes");
+    return false;
+  },
 });
-
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const base = host.base;
 const browser = await launchChromium();
 const context = await browser.newContext();
 const page = await context.newPage();
@@ -197,5 +172,5 @@ try {
 } finally {
   await context.close();
   await browser.close();
-  await new Promise((resolve) => server.close(resolve));
+  await host.close();
 }

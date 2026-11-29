@@ -14,9 +14,9 @@
 
 import { launchChromium } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
+import { STATE_KEY } from "./lib/storage-names.mjs";
 
 const BASE_URL = process.env.REPFORGE_URL || "http://localhost:8000/";
-const STATE_KEY = "repforge_v1";
 const WEIGHT = "2555c6f170d8805cafa6d16d3fdddbaa";
 const REPS = "2555c6f170d88072bbf6d9ad3f16ea86";
 

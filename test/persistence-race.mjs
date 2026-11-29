@@ -6,14 +6,9 @@ import {
   clearPersistenceArtifacts,
   inventoryPersistenceArtifacts,
 } from "./persistence-artifacts.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, PENDING_PREFIX, DB_NAME as DB, STORE_NAME as STORE, STATE_WRITE_LOCK as STORAGE_LOCK } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
-const PENDING_PREFIX = "repforge_pending_v1:";
-const DB = "repforge";
-const STORE = "kv";
-const STORAGE_LOCK = "repforge:state-write";
 const failures = [];
 
 function check(condition, message, detail) {

@@ -9,12 +9,9 @@ import {
   clearPersistenceArtifacts,
   inventoryPersistenceArtifacts,
 } from "./persistence-artifacts.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, DB_NAME as DB, STORE_NAME as STORE } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
-const DB = "repforge";
-const STORE = "kv";
 const DAY_1_EXERCISE = "context-day-1";
 const DAY_2_EXERCISE = "context-day-2";
 const OLD_DATE = "2001-02-03";

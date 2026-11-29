@@ -10,12 +10,10 @@ import { exportedSessionTonnage } from "./fixtures/history-export.mjs";
 import { loadManifest } from "../tools/ui-screens/manifest.mjs";
 import { APP_SCENARIOS, appState } from "../tools/ui-screens/screens-app.mjs";
 import { dismissChrome, openPage } from "../tools/ui-screens/session.mjs";
+import { STATE_KEY, DB_NAME, STORE_NAME as DB_STORE } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const CATALOG = JSON.parse(readFileSync(new URL("../assets/exercise-catalog.json", import.meta.url), "utf8"));
-const STATE_KEY = "repforge_v1";
-const DB_NAME = "repforge";
-const DB_STORE = "kv";
 const DB_KEY = STATE_KEY;
 const ROW_ID = "1a55c6f170d88031b658c6e278a82a88";
 const PRESS_ID = "1a05c6f170d8803ba48ec1443eab5978";

@@ -38,7 +38,7 @@
  * Run: node test/install-modes.mjs   (with a static server on REPFORGE_URL)
  */
 import { readFileSync } from "node:fs";
-import { runInNewContext } from "node:vm";
+import { loadRootScripts } from "./lib/load-root.mjs";
 import { answerEffortChoice, launchChromium } from "./browser.mjs";
 import { encodeSetupLink } from "./fixtures/setup-link-v4.mjs";
 import {
@@ -50,7 +50,6 @@ import {
 } from "./shared-setup-flow.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const SW_SOURCE = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
 // Expected landing copy comes from the shipped catalogs, never from literals here.
 const CATALOG = {
   en: JSON.parse(readFileSync(new URL("../i18n-en.json", import.meta.url), "utf8")),
@@ -1062,7 +1061,7 @@ async function run() {
         addEventListener() {},
       },
     };
-    runInNewContext(SW_SOURCE, swContext);
+    loadRootScripts(["sw.js"], { globals: swContext });
     assert(
       swContext.shellPathname?.("/repforge/manifest.webmanifest") === "/manifest.webmanifest" &&
         swContext.shellPathname?.("/repforge/index.html") === "/index.html",

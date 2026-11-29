@@ -3,7 +3,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { createContext, runInContext } from "node:vm";
+import { runInContext } from "node:vm";
+import { loadRootScripts } from "./lib/load-root.mjs";
 import { cases } from "./fixtures/engine-standing.mjs";
 const require = createRequire(import.meta.url);
 const Engine = require("../progression-engine.js");
@@ -97,9 +98,7 @@ assert.equal(Engine.CALIBRATION_VERSION, "calibration@077.1");
 console.log(`PASS engine standing: ${cases.length} frozen selection/standing cases and shared pair boundaries`);
 
 // A browser realm has no CommonJS fallback. Missing or broken standing helpers cannot discard a selected batch.
-const realm = createContext({});
-for (const file of ["exercise-metrics.js", "progression-engine.js"])
-  runInContext(readFileSync(new URL(`../${file}`, import.meta.url), "utf8"), realm);
+const realm = loadRootScripts(["exercise-metrics.js", "progression-engine.js"]);
 const faultInput = structuredClone(cases.find(({ name }) => name === "four-sessions").input);
 faultInput[0].push({ ...faultInput[0][0], id: "slot-a:c1:s2", setIndex: 2 });
 const withoutStanding = (rows) => rows.map(({ standing, ...selection }) => selection);
@@ -116,7 +115,7 @@ for (const [index, fault] of faults.entries()) {
   assert.deepEqual(withoutStanding(actual), selectedBatch, `standing fault ${index} retains every selected result in the batch`);
   for (const result of actual) assert.deepEqual(result.standing, noEvidence, `standing fault ${index} makes no evidence claim`);
 }
-runInContext(readFileSync(new URL("../calibration-gauge.js", import.meta.url), "utf8"), realm);
+loadRootScripts(["calibration-gauge.js"], { context: realm });
 assert.equal(runInContext("RepForgeProgression.recommendSets(...JSON.parse(inputJson))[0].standing.word", realm), "solid",
   "helpers loaded after the engine can supply standing without reloading the engine");
 console.log("PASS standing failure boundary: 6 helper faults preserve complete two-prescription batches");

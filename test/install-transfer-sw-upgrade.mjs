@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 /** Plan 053 old-worker/new-worker oracle for the real Safari handoff marker. */
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import { createReadStream, readFileSync, statSync } from "node:fs";
-import { dirname, extname, join, normalize, relative } from "node:path";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChromium, waitForAppBoot, waitForWorkerTakeover } from "./browser.mjs";
 import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
+import { startStaticServer } from "./lib/static-server.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OLD_WORKER = readFileSync(join(ROOT, "test/fixtures/sw-v120.js"), "utf8");
@@ -20,46 +20,34 @@ assert(oldCache && currentCache && oldCache !== currentCache, "upgrade generatio
 const tokenSegment = Buffer.alloc(32, 9).toString("base64url");
 const token = `v1.k1.${tokenSegment}.${tokenSegment}.${tokenSegment}`;
 const expiresAt = "2099-01-01T01:00:00.000Z";
-const mime = (suffix) => ({
-  ".html": "text/html", ".css": "text/css", ".js": "text/javascript", ".json": "application/json",
-  ".webmanifest": "application/manifest+json", ".svg": "image/svg+xml", ".png": "image/png",
-  ".webp": "image/webp", ".woff2": "font/woff2",
-}[suffix] || "application/octet-stream");
-const statSafe = (file) => { try { return statSync(file); } catch { return null; } };
 let workerGeneration = "old";
 let remoteState = "available";
 let createCount = 0;
 let statusCount = 0;
 
-const server = createServer((request, response) => {
-  const pathname = decodeURIComponent((request.url || "/").split("?", 1)[0]);
-  if (pathname === "/sw.js") {
-    response.writeHead(200, { "content-type": "text/javascript", "cache-control": "no-store" });
-    response.end(workerGeneration === "old" ? OLD_WORKER : CURRENT_WORKER);
-    return;
-  }
-  if (request.method === "POST" && pathname === "/v1/transfers") {
-    createCount += 1;
-    response.writeHead(201, { "content-type": "application/json", "cache-control": "no-store" });
-    response.end(JSON.stringify({ token, expiresAt }));
-    return;
-  }
-  if (request.method === "POST" && pathname === "/v1/transfers/status") {
-    statusCount += 1;
-    response.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
-    response.end(JSON.stringify({ state: remoteState, expiresAt }));
-    return;
-  }
-  const file = normalize(join(ROOT, pathname === "/" ? "index.html" : pathname.slice(1)));
-  if (relative(ROOT, file).startsWith("..") || !statSafe(file)?.isFile()) {
-    response.writeHead(404); response.end("Not found"); return;
-  }
-  response.writeHead(200, { "content-type": mime(extname(file)), "cache-control": "no-store" });
-  createReadStream(file).pipe(response);
+const host = await startStaticServer({
+  intercept: ({ request, response, pathname, headers }) => {
+    if (pathname === "/sw.js") {
+      response.writeHead(200, headers("text/javascript"));
+      response.end(workerGeneration === "old" ? OLD_WORKER : CURRENT_WORKER);
+      return true;
+    }
+    if (request.method === "POST" && pathname === "/v1/transfers") {
+      createCount += 1;
+      response.writeHead(201, headers("application/json"));
+      response.end(JSON.stringify({ token, expiresAt }));
+      return true;
+    }
+    if (request.method === "POST" && pathname === "/v1/transfers/status") {
+      statusCount += 1;
+      response.writeHead(200, headers("application/json"));
+      response.end(JSON.stringify({ state: remoteState, expiresAt }));
+      return true;
+    }
+    return false;
+  },
 });
-
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-const base = `http://127.0.0.1:${server.address().port}/`;
+const base = host.base;
 const browser = await launchChromium();
 const context = await browser.newContext({
   serviceWorkers: "allow",
@@ -110,5 +98,5 @@ try {
 } finally {
   await context.close();
   await browser.close();
-  await new Promise((resolve) => server.close(resolve));
+  await host.close();
 }

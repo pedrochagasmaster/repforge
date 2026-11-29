@@ -8,9 +8,9 @@ import assert from "node:assert/strict";
 import { assertServingApp, launchChromium } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { metricLogRow } from "./fixtures/history-metric-rows.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 const program = seedProgram();
 const meta = seedProgramMeta({ id: "management-summary", started: "2026-09-14", blockId: "block-current" });
 // Saved rows in the shape a finished DraftV2 workout commits: one Weight+Reps

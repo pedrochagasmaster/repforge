@@ -18,10 +18,9 @@ import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { exerciseAction, finishEarly, openLoggedSets } from "./fixtures/focus-workout.mjs";
 import { loadRoleInventory, requiredBoundaryExceptionRequests } from "../tools/ui-system-core.mjs";
 import { measureRenderedRoles } from "../tools/ui-system-rendered.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const WEIGHT = "2555c6f170d8805cafa6d16d3fdddbaa";
 const REPS = "2555c6f170d88072bbf6d9ad3f16ea86";
 /** The seed program's sets are metric-backed: weight and reps are metric fields on the shelf, RIR its own. */

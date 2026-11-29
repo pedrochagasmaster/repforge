@@ -71,15 +71,13 @@ import { loadManifest } from "../tools/ui-screens/manifest.mjs";
 import { openPage, settle } from "../tools/ui-screens/session.mjs";
 import { ONBOARDING_SCENARIOS, onboardingState, focusOnboardingSubject } from "../tools/ui-screens/screens-onboarding.mjs";
 import { webpSize } from "../tools/capture-landing-proof.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as WORKOUT_DRAFT, UI_KEY as UIKEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const FAULT = process.env.REPFORGE_LANDING_VARIANTS_FAULT;
 const require = createRequire(import.meta.url);
 
-const KEY = "repforge_v1";
 const SETUP_DRAFT = "repforge_program_setup_draft_v1";
-const WORKOUT_DRAFT = "repforge_draft_v1";
-const UIKEY = "repforge_ui_v1";
 const COOKIE = "repforge_setup_v1";
 
 const IOS_UA =

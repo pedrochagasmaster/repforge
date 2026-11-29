@@ -15,10 +15,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { assertServingApp, launchChromium, waitForAppBoot } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY, DB_NAME } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://127.0.0.1:8000/";
-const KEY = "repforge_v1";
-const DB_NAME = "repforge";
 const CUSTOM_ID = "custom:archive-muscle";
 const CLOCK_KEY = "repforge_test_clock_v1";
 const PRE_ARCHIVE_CLOCK = "2026-09-01T12:00:00.000Z";

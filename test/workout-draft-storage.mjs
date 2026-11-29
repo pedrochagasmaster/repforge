@@ -8,13 +8,11 @@ import { chooseRepsLeft, launchChromium, openShelfField } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { legacyRelease } from "./fixtures/legacy-release.mjs";
 import { readFileSync } from "node:fs";
+import { STATE_KEY as STATE, DRAFT_KEY as DRAFT, STATE_WRITE_LOCK } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const STATE = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 const CHECKPOINT = `${DRAFT}:v2-checkpoint`;
 const RECOVERY = `${DRAFT}:recovery`;
-const STATE_WRITE_LOCK = "repforge:state-write";
 const OLD_APP_SHA = "3fbae92fcee58c0d72539b9f4e2c270a9d60dbd4";
 // An installed older version runs its own shell with every module it loads from
 // its own release (its cache holds them), so the legacy writer is served that

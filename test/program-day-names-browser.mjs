@@ -12,9 +12,9 @@ import { EDITOR, SHEET, applyInstalledEditor, openInstalledEditor, showEditorDay
 import { readFileSync } from "node:fs";
 import { launchChromium, waitForAppBoot, waitForAsyncCondition } from "./browser.mjs";
 import { definitionSlot, installGeneratedProgram, isWeightRepsSlot, metricLogRow } from "./fixtures/history-metric-rows.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 const EN = JSON.parse(readFileSync(new URL("../i18n-en.json", import.meta.url), "utf8"));
 const PT = JSON.parse(readFileSync(new URL("../i18n-pt.json", import.meta.url), "utf8"));
 const ptName = (name) => PT[Object.keys(EN).find((key) => key.startsWith("program.split_day.") && EN[key] === name)];

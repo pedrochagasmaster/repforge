@@ -15,10 +15,10 @@
  * Or:  REPFORGE_URL=http://localhost:8000/ node test/entry-chooser.mjs
  */
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { STATE_KEY as STORAGE_KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const FAULT = process.env.REPFORGE_ENTRY_CHOOSER_FAULT;
-const STORAGE_KEY = "repforge_v1";
 
 const results = { passed: 0, failed: 0, failures: [] };
 
