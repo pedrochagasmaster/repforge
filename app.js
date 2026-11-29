@@ -4150,8 +4150,7 @@ window.__repforgeWeeklySnapshot=weeklySnapshot;
 function mesocycleLifecycle(programMeta){
   const meta=programMeta||{},total=+meta.mesocycleLengthWeeks||6,s=meta.started;
   let elapsedWeek=null;
-  if(s){const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-    const days=Model?Model.calendarDayDistance(s,today()):Math.round((Date.UTC(...today().split("-").map((n,i)=>i===1?n-1:+n))-Date.UTC(...String(s).split("-").map((n,i)=>i===1?n-1:+n)))/86400000);
+  if(s){const days=RepForgeProgressModel.calendarDayDistance(s,today());
     elapsedWeek=days<0?1:Math.floor(days/7)+1}
   const current=elapsedWeek==null?null:Math.min(elapsedWeek,total);
   const overrunWeeks=elapsedWeek==null?0:Math.max(0,elapsedWeek-total);
@@ -4237,14 +4236,7 @@ function rowMusclesPure(row,program){
   if(row.primary!=null||row.secondary!=null)return{primary:row.primary||"",secondary:row.secondary||""};
   const ex=(program||[]).find(e=>e.name===row.name);
   return ex?{primary:ex.primary,secondary:ex.secondary}:{primary:"",secondary:""}}
-function compareLogChronology(a,b){
-  const model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-  if(typeof model?.compareChronology==="function")return model.compareChronology(a,b);
-  const dateOrder=String(a?.date??"").slice(0,10).localeCompare(String(b?.date??"").slice(0,10));
-  if(dateOrder)return dateOrder;
-  const aCreated=a?.created==null?"":String(a.created).trim(),bCreated=b?.created==null?"":String(b.created).trim();
-  if(aCreated&&bCreated){const createdOrder=aCreated.localeCompare(bCreated);if(createdOrder)return createdOrder}
-  return String(a?.sessionKey??a?.session??a?.id??"").localeCompare(String(b?.sessionKey??b?.session??b?.id??""))}
+function compareLogChronology(a,b){return RepForgeProgressModel.compareChronology(a,b)}
 function mergeLogChronology(target,row){
   if(!target.date&&row?.date)target.date=row.date;
   if(!target.created&&row?.created)target.created=row.created;
@@ -4589,8 +4581,7 @@ async function evaluateWeeklyAdaptations(){
 
 function renderReview(){const el=$("#reviewPanel");if(!el)return;
   if(!state.programMeta?.started){el.innerHTML=`<p class="lede">${esc(t("review.no_start"))}</p>`;return}
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-  if(!Model){legacyReviewPanel(el);return}
+  const Model=RepForgeProgressModel;
   const meta=state.programMeta||{},records=reviewObservedOutcomes();
   const checkpoint=Model.buildReviewCheckpoint(prog.toJSON(),
     {started:meta.started,mesocycleLengthWeeks:meta.mesocycleLengthWeeks||6,
@@ -4659,15 +4650,6 @@ function bindReviewActions(){
     else if(kind==="recovery-week")startRecoveryWeek?.();
     else if(kind==="guided-edit")startGuidedEdit?.()})}
 // @ci-domain progress,history,entry,program
-function legacyReviewPanel(el){
-  const snap=blockSnapshot(state.programMeta,state.log),pct=Math.round((snap.volumeCompliance||0)*100),summary=buildPlainSummary(snap);
-  const weekLine=snap.isComplete?t("meso.complete"):snap.isFinalWeek?t("meso.week_ready",{n:snap.weekCurrent,total:snap.weekTotal}):t("review.week_of",{n:snap.weekCurrent??"—",total:snap.weekTotal});
-  el.innerHTML=`<div class="blockprogress" data-progress-dimension="block" data-progress-scope="block-review-evidence"><h4 class="blockprogress__title">${esc(t("review.progress_title"))}</h4>`+
-    `<p><b>${esc(weekLine)}</b></p>`+
-    `<p><b>${esc(t("review.sessions"))}</b> ${esc(t("review.sessions_completed",{done:snap.completedSessions,planned:snap.plannedSessions}))}</p>`+
-    `<p><b>${esc(t("review.lifts"))}</b> ${esc(t("review.lifts_summary",{improved:snap.improvedLifts,flat:snap.flatLifts,stalled:snap.stalledLifts}))}</p>`+
-    `<p><b>${esc(t("review.volume"))}</b> ${esc(t("review.volume_planned",{pct}))}</p></div>`+
-    `<p class="review__summary">${esc(summary)}</p>`}
 // --- Schedule repair flow (Plan 056/P6): one diagnosed question, then either
 // the exact Plan 052 sibling proposal (rendered from its own diff and
 // confirmed by hash) or the exact-program guided fallback, which stages a
@@ -6695,10 +6677,9 @@ window.__repforgeStatsNav={setStatsSeg,setEvidenceView,openStatsPage,closeStatsP
 window.__repforgeProgressEvidence={
   profile:()=>savedProfile(),
   strength:liftId=>{
-    const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;if(!Model)return null;
     return strengthProjection(strengthScope).series.get(liftId)||null},
   volume:scope=>{
-    const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;if(!Model)return null;
+    const Model=RepForgeProgressModel;
     return Model.buildVolumeEvidence(scope==="block-to-date"?"block-to-date":"this-week",prog.toJSON(),
       progressEvidenceMeta(),readLogRows(),today())},
   records:scope=>strengthEvidenceRecords(scope||strengthScope),
@@ -14032,17 +14013,6 @@ function summaries(){const m=new Map();
     .sort(compareLogChronology)}
 
 // @ci-domain progress
-function strengthDashboard(){
-  const byLift=new Map();for(const s of summaries()){(byLift.get(s.liftKey)||byLift.set(s.liftKey,[]).get(s.liftKey)).push(s)}
-  const prN=new Map();for(const ev of detectPRs(state.log)){const k=ev.liftKey;prN.set(k,(prN.get(k)||0)+1)}
-  const rows=[];
-  for(const [k,sess] of byLift){const latest=sess.at(-1),first=sess[0],best=Math.max(...sess.map(s=>s.e1rm));
-    const ex=currentExerciseForLiftKey(k);
-    const rec=ex?recommendation(ex):{label:"—"};
-    rows.push({key:k,exercise:latest.name,latestLoad:latest.top,latestReps:latest.topReps,...(partialCount(latest)?{latestPartialReps:latest.partialReps}:{}),best,blockDelta:latest.e1rm-first.e1rm,
-      prs:prN.get(k)||0,lastTrained:latest.date,signal:rec.label})}
-  return rows.sort((a,b)=>a.exercise.localeCompare(b.exercise))}
-window.__repforgeStrengthDashboard=strengthDashboard;
 /* Test-only view of the recommendation surface. The parity gate calls exactly
    what the Log tab and the "why this weight" sheet call, so it can prove that
    routing the arithmetic through progression-engine.js leaves every displayed
@@ -14098,12 +14068,10 @@ function strengthChangeText(series){
   return t("stats.evidence.change",{absolute:`${comparison.absolute>0?"+":""}${fmt(toDisplay(comparison.absolute))} ${unitLabel()}`,
     percentage:`${comparison.percentage>0?"+":""}${fmt(comparison.percentage)}`})}
 function renderStrengthDash(){const el=$("#strengthDash");if(!el)return;
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
   const scopeSeg=$("#strengthScopeSeg");
   if(scopeSeg)$$("#strengthScopeSeg button").forEach(b=>{const on=b.dataset.scope===strengthScope;
     b.classList.toggle("active",on);b.setAttribute("aria-pressed",on?"true":"false");
     b.onclick=()=>{strengthScope=b.dataset.scope;renderStrengthDash()}});
-  if(!Model){legacyStrengthTable(el);return}
   const projection=strengthProjection(strengthScope),dash=projection.dashboard;
   // Program slots with no logged history still earn a row: zero points is
   // baseline-building, not an absence.
@@ -14143,13 +14111,6 @@ function strengthDetailTable(k,projection=strengthProjection(strengthScope)){
       [e1rmLabel]:fmt(Math.round(toDisplay(s.e1rm))),[t("focus.col.left")]:fmt(s.rir)})),(row,key,index)=>key===repsLabel
       ?performedRepsHtml(row[key],partialCount(sess[index])):esc(row[key]))
     .replace("<table>",'<table class="evtable">')}
-function legacyStrengthTable(el){
-  const rows=strengthDashboard();
-  if(!rows.length){el.innerHTML=`<div class="empty">${esc(t("stats.empty.no_lifts"))}</div>`;return}
-  const u=unitLabel(),fmtDelta=d=>{const n=toDisplay(d),a=Math.abs(n);const s=n>0?"+":n<0?"-":"";return s+(a?fmt(Math.round(a)):0)};
-  el.innerHTML=table(rows.map(r=>({[t("stats.table.exercise")]:liftDisplayName(r.exercise,r.key),[t("stats.table.latest")]:`${esc(fmtLoad(r.latestLoad))}×${performedRepsHtml(r.latestReps,r.latestPartialReps||0)}`,[t("stats.table.best_e1rm_unit",{unit:u})]:fmt(Math.round(toDisplay(r.best))),
-    [t("stats.table.delta_block")]:fmtDelta(r.blockDelta),[t("stats.table.prs")]:r.prs,[t("stats.table.signal")]:r.signal})),(row,key)=>key===t("stats.table.latest")?row[key]:esc(row[key]))}
-
 /** A lift's line across a Summary or Strength row: the polyline is drawn in a stretched box so it spans the row, and
  *  its points are placed over it in percentages so they stay round. The last point is the current value: green when
  *  the line ends above where it started, ink otherwise. */
@@ -14198,8 +14159,6 @@ const summaryHead=(title,page,linkKey)=>`<div class="sumhead"><h3 class="sumhead
 /** Strength on the Summary: the lifts trained most recently this block, each opening its chart; the Strength page
  *  holds them all. A lift with one session is a row with no line and nothing behind it. */
 function renderOverviewStrength(){const el=$("#overviewStrength");if(!el)return;
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-  if(!Model){el.innerHTML="";return}
   const projection=strengthProjection("current-block");
   const latestOf=k=>projection.sessions.filter(x=>x.liftKey===k).at(-1);
   const keys=[...projection.series.keys()].filter(k=>projection.series.get(k).evidenceCount>0)
@@ -14216,8 +14175,8 @@ function renderOverviewStrength(){const el=$("#overviewStrength");if(!el)return;
 /** The block at a glance, first on the Summary: how many lifts went up, the block's records, sessions and this week,
  *  the week track, and the way into Review. A lifter with no comparison yet reads what they have logged, never a zero. */
 function renderProgressHero(){const el=$("#progressHero");if(!el)return;
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-  if(!Model||!hasProgramContent()||!state.log.some(isWork)){el.innerHTML="";return}
+  const Model=RepForgeProgressModel;
+  if(!hasProgramContent()||!state.log.some(isWork)){el.innerHTML="";return}
   const meta=progressEvidenceMeta(),program=prog.toJSON(),rows=readLogRows(),now=today();
   const projection=strengthProjection("current-block"),all=[...projection.series.values()].filter(s=>s.points.length);
   const compared=all.filter(s=>s.points.length>1),up=compared.filter(s=>s.points.at(-1).value>s.points[0].value).length;
@@ -14276,8 +14235,7 @@ function volumeStatusKey(planned,completed){
   const ratio=completed/planned;
   return ratio<0.6?"below":ratio<=1.3?"on-target":"high"}
 function overviewVolumeProjection(){
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-  if(!Model)return volumeDashboard(7).map(row=>({...row,statusKey:volumeStatusKey(row.planned,row.completed7)}));
+  const Model=RepForgeProgressModel;
   const meta=progressEvidenceMeta(),evidence=Model.buildVolumeEvidence("this-week",prog.toJSON(),meta,readLogRows(),today());
   const planned=volumePlannedMuscleMap(evidence,meta.weekPrescriptions),completed=volumeMapFromRows(evidence.completedRows,state.program);
   const names=new Set([...planned.keys(),...completed.keys()]);
@@ -15123,10 +15081,10 @@ function strengthEvidenceRows(log=state.log){return readLogRows(log).filter(isWo
   strengthComparable:r.strengthComparable,strengthConvention:r.strengthConvention,perSideLoad:r.perSideLoad,perSideReps:r.perSideReps,
   loadPerSide:r.loadPerSide,repsPerSide:r.repsPerSide,tonnage:r.tonnage,repetitionsPerformed:r.repetitionsPerformed}))}
 function compareProgressStrengthSession(ex,currentRows,readerContext){
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
+  const Model=RepForgeProgressModel;
   const notComparable=noComparableSessionOutcome(),key=exerciseLiftKey(ex)||`slot:${ex?.id||""}`;
   const{scope,convention,session,log}=readerContext||{};
-  if(!Model||!Model.EVIDENCE_SCOPES?.includes(scope)||!convention||!session||!Array.isArray(log)||!Array.isArray(currentRows)||!currentRows.length)
+  if(!Model.EVIDENCE_SCOPES?.includes(scope)||!convention||!session||!Array.isArray(log)||!Array.isArray(currentRows)||!currentRows.length)
     return notComparable;
   if(!currentRows.some(row=>liftKey(row)===key&&String(row.session??"")===String(session)))return notComparable;
   const rows=strengthEvidenceRows(log),meta={started:state.programMeta?.started||null,
@@ -15141,7 +15099,7 @@ function compareProgressStrengthSession(ex,currentRows,readerContext){
     row.strengthComparable!==false&&(row.strengthConvention||"load")===convention);
   return compareProjectedSessionOutcome(forPoint(point),forPoint(previousPoint),convention)}
 function strengthEvidenceRecords(scope="current-block",log=state.log){
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;if(!Model)return[];
+  const Model=RepForgeProgressModel;
   const meta={started:state.programMeta?.started||null,
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
     blockId:snapshotBlockId(state)};
@@ -15245,13 +15203,12 @@ function strengthProjection(scope="current-block"){
 // while the selected surface says current block.
 window.__repforgeStrengthDashboard=()=>strengthProjection(strengthScope).dashboard;
 function renderVolumeDash(){const el=$("#volumeDash");if(!el)return;
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
+  const Model=RepForgeProgressModel;
   const scopeSeg=$("#volumeScopeSeg");
   if(scopeSeg)$$("#volumeScopeSeg button").forEach(b=>{const on=b.dataset.vscope===volumeScope;
     b.classList.toggle("active",on);b.setAttribute("aria-pressed",on?"true":"false");
     b.onclick=()=>{volumeScope=b.dataset.vscope;renderVolumeDash()}});
   const periodEl=$("#volumePeriod");
-  if(!Model){legacyVolumeTable(el);if(periodEl)periodEl.textContent="";return}
   const evidenceMeta=progressEvidenceMeta();
   const ev=Model.buildVolumeEvidence(volumeScope==="this-week"?"this-week":"block-to-date",prog.toJSON(),
     evidenceMeta,readLogRows(),today());
@@ -15355,9 +15312,6 @@ function volumePlannedMuscleMap(ev,prescriptions=progressWeekPrescriptions()){
   for(const rx of selected)for(const[name,v]of Object.entries(rx?.musclesByName||{})){
     add(name,v.d,v.p)}
   return m}
-function legacyVolumeTable(el){
-  const rows=volumeDashboard(7).map(r=>({[t("stats.table.muscle")]:muscleLabel(r.muscle),[t("stats.table.planned")]:fmt(r.planned),[t("stats.table.completed_7d")]:fmt(r.completed7),[t("stats.table.completed_28d")]:fmt(r.completed28),[t("stats.table.status")]:r.status}));
-  el.innerHTML=table(rows)}
 function chartLabelDecimals(rngKg){return toDisplay(rngKg/3)<1?1:0}
 window.__repforgeChartLabelDecimals=chartLabelDecimals;
 function chartPalette(){
