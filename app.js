@@ -3062,12 +3062,8 @@ function showDraftInitializationRecovery(result,{retryMode="initialize",label=da
     discard:kind==="program"&&(!!identity||!!discardRaw)};
   renderDraftRecovery();focusDraftRecovery()}
 function clearDraftUiRecovery(){draftUiRecovery=null;WorkoutSession.clearRecovery();renderDraftRecovery()}
-async function copyDraftRecoveryValue(){const value=draftRecoveryCopyValue(draftUiRecovery);if(value==null)return false;
-  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(String(value));toast(t("draft.recovery.copied"));return true}}catch{}
-  try{const ta=document.createElement("textarea");ta.value=String(value);ta.setAttribute("readonly","");
-    ta.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.append(ta);ta.select();
-    const copied=document.execCommand("copy");ta.remove();if(copied){toast(t("draft.recovery.copied"));return true}}catch{}
-  toast(t("draft.recovery.copy_failed"),{assertive:true});return false}
+function copyDraftRecoveryValue(){const value=draftRecoveryCopyValue(draftUiRecovery);if(value==null)return Promise.resolve(false);
+  return copyToClipboard(()=>String(value),"draft.recovery.copied","draft.recovery.copy_failed",{assertive:true})}
 async function applyDraftRetryResult(result,recovery){
   if(result.status==="applied"){activeWorkoutDraft=result.draft;activeWorkoutDraftRaw=result.raw;
     if(recovery.telemetry)captureDraftCommandTelemetry(recovery.telemetry.command,recovery.telemetry.before,result.draft,recovery.telemetry.ui);
@@ -18364,15 +18360,10 @@ function closeShareSetupSheet(){
   // A build still encoding belongs to the sheet that was closed; it must not land in the next one.
   shareSetupRequest++;shareSetupPhase="idle";
   return closeModal(sheet)}
-async function copySetupLink(){
-  if(shareSetupPhase!=="ready")return false;
-  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(shareSetupLink);
-    toast(t("toast.setup_link_copied"));if(shareSetupOutcome)captureEvent("share_setup_outcome",{action:"copied",...shareSetupOutcome});return true}}catch{}
-  try{const ta=document.createElement("textarea");ta.value=shareSetupLink;ta.setAttribute("readonly","");
-    ta.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.append(ta);ta.select();
-    const ok=document.execCommand("copy");ta.remove();
-    if(ok){toast(t("toast.setup_link_copied"));if(shareSetupOutcome)captureEvent("share_setup_outcome",{action:"copied",...shareSetupOutcome});return true}}catch{}
-  return false}
+function copySetupLink(){
+  if(shareSetupPhase!=="ready")return Promise.resolve(false);
+  return copyToClipboard(()=>shareSetupLink,"toast.setup_link_copied",null,{onCopied:()=>{
+    if(shareSetupOutcome)captureEvent("share_setup_outcome",{action:"copied",...shareSetupOutcome})}})}
 async function shareSetupLinkNow(){
   if(shareSetupPhase!=="ready"||typeof navigator.share!=="function")return false;
   try{await navigator.share({title:t("program.share_setup_title"),url:shareSetupLink});if(shareSetupOutcome)captureEvent("share_setup_outcome",{action:"shared",...shareSetupOutcome});return true}
@@ -19072,19 +19063,20 @@ async function deleteCustomExerciseSheet(){
     toast(t("toast.custom_became_used"));return}
   toast(t(result?.code==="custom-exercise-changed"?"toast.custom_changed":"toast.custom_save_failed"))}
 
-/** Clipboard first; the hidden-textarea path covers browsers that refuse the
- *  async clipboard, and only a genuine failure of both surfaces a toast. */
 // @ci-domain global
-async function copyToClipboard(text,okKey,failKey){
-  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);
-    toast(t(okKey));return true}}catch{}
+/** Clipboard first, then a hidden textarea. A text reader can supply the current value on either attempt. */
+async function copyToClipboard(text,okKey,failKey,{assertive=false,onCopied}={}){
+  const readText=()=>typeof text==="function"?text():text;
+  const copied=()=>{toast(t(okKey));onCopied?.();return true};
+  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(readText());return copied()}}catch{}
   try{const ta=document.createElement("textarea");
-    ta.value=text;ta.setAttribute("readonly","");
+    ta.value=readText();ta.setAttribute("readonly","");
     ta.style.cssText="position:fixed;top:0;left:0;opacity:0";
     document.body.append(ta);ta.select();
     const ok=document.execCommand("copy");ta.remove();
-    if(ok){toast(t(okKey));return true}}catch{}
-  toast(t(failKey));return false}
+    if(ok)return copied()}catch{}
+  if(failKey)toast(t(failKey),assertive?{assertive:true}:undefined);
+  return false}
 async function copyProgramText(){
   return copyToClipboard($("#programTextOut")?.textContent||programText(),
     "toast.program_text_copied","toast.program_text_copy_failed")}
@@ -29234,15 +29226,10 @@ async function createRelaySend(event,{again=false}={}){
   captureEvent("relay_send_outcome",{action:"link_ready"});
   renderRelaySend();refreshRelaySendEntries();
   return true}
-async function copyRelaySendLink(){
+function copyRelaySendLink(){
   const link=relaySend?.phase==="ready"?relaySend.link:"";
-  if(!link)return false;
-  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(link);toast(t("draft.recovery.copied"));return true}}catch{}
-  try{const ta=document.createElement("textarea");ta.value=link;ta.setAttribute("readonly","");
-    ta.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.append(ta);ta.select();
-    const ok=document.execCommand("copy");ta.remove();
-    if(ok){toast(t("draft.recovery.copied"));return true}}catch{}
-  return false}
+  if(!link)return Promise.resolve(false);
+  return copyToClipboard(link,"draft.recovery.copied")}
 /** The system share carries the link only. */
 async function shareRelaySendLink(){
   const link=relaySend?.phase==="ready"?relaySend.link:"";
