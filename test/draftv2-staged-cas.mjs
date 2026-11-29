@@ -2,12 +2,11 @@
 import assert from "node:assert/strict";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { launchChromium } from "./browser.mjs";
+import { DRAFT_KEY as DRAFT, PENDING_PREFIX as JOURNAL_PREFIX } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const DRAFT = "repforge_draft_v1";
 const CHECKPOINT = `${DRAFT}:v2-checkpoint`;
 const SIDECAR_PREFIX = `${DRAFT}:pending:`;
-const JOURNAL_PREFIX = "repforge_pending_v1:";
 const browser = await launchChromium();
 const contexts = [];
 

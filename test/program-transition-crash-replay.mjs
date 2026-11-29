@@ -54,17 +54,10 @@
 import { launchChromium, waitForAppBoot, assertServingApp, waitForAsyncCondition } from "./browser.mjs";
 import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
+import { STATE_KEY as KEY, DRAFT_KEY, DRAFT_CHECKPOINT_KEY as CHECKPOINT_KEY, DB_NAME, STATE_WRITE_LOCK as STORAGE_LOCK, PENDING_PREFIX, DRAFT_CLOSE_PREFIX, DRAFT_PENDING_PREFIX } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT_KEY = "repforge_draft_v1";
-const CHECKPOINT_KEY = "repforge_draft_v1:v2-checkpoint";
 const RECOVERY_KEY = "repforge_draft_v1:recovery";
-const DB_NAME = "repforge";
-const STORAGE_LOCK = "repforge:state-write";
-const PENDING_PREFIX = "repforge_pending_v1:";
-const DRAFT_CLOSE_PREFIX = "repforge_draft_v1:closing:";
-const DRAFT_PENDING_PREFIX = "repforge_draft_v1:pending:";
 
 const PLAN_DATA = new URL("../plans/067/data/", import.meta.url);
 const gym = JSON.parse(readFileSync(new URL("gym.json", PLAN_DATA), "utf8"));

@@ -39,14 +39,13 @@
 import { createRequire } from "node:module";
 import { isDeepStrictEqual } from "node:util";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { UI_KEY as UIKEY, STATE_KEY as DATA_KEY } from "./lib/storage-names.mjs";
 
 const require = createRequire(import.meta.url);
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const FAULT = process.env.REPFORGE_ENTRY_GUIDES_FAULT;
 
-const UIKEY = "repforge_ui_v1";
-const DATA_KEY = "repforge_v1";
 
 /**
  * Standard guide lifecycle states specified by Plan 054.

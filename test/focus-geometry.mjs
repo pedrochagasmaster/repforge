@@ -25,9 +25,9 @@
 import { launchChromium } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { CATALOG_PHONES, SAFE_AREA, inPool, openCatalogState } from "./fixtures/catalog-state.mjs";
+import { STATE_KEY } from "./lib/storage-names.mjs";
 
 const BASE_URL = process.env.REPFORGE_URL || "http://localhost:8000/";
-const STATE_KEY = "repforge_v1";
 
 // --only large,smallest selects sections for independent CI commands. The environment selector remains available locally; no selector runs all assertions.
 const args = process.argv.slice(2);

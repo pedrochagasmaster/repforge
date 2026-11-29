@@ -11,11 +11,10 @@ import { launchChromium } from "./browser.mjs";
 import { openLoggedSets } from "./fixtures/focus-workout.mjs";
 import { mkdirSync } from "fs";
 import { join } from "path";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const OUT = process.argv[2] || "/tmp/focus-shots";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 
 // Reference canvas from the mockups (853x1844 @3x ≈ 284x615 CSS) plus a compact
 // and a large device, so every state is checked on more than one viewport.

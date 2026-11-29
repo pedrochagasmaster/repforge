@@ -19,11 +19,9 @@
 import { chooseRepsLeft, launchChromium, openShelfField } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { finishEarly, openLoggedSets } from "./fixtures/focus-workout.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, STATE_WRITE_LOCK as LOCK } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
-const LOCK = "repforge:state-write";
 
 const results = { passed: 0, failed: 0 };
 function assert(cond, name, detail) {

@@ -16,13 +16,9 @@ import { openInstalledEditor } from "./fixtures/installed-editor.mjs";
 import { readFileSync } from "node:fs";
 import { launchChromium, waitForAppBoot, assertServingApp, openShelfField } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY, DRAFT_CHECKPOINT_KEY, DB_NAME, STORE_NAME } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT_KEY = "repforge_draft_v1";
-const DRAFT_CHECKPOINT_KEY = "repforge_draft_v1:v2-checkpoint";
-const DB_NAME = "repforge";
-const STORE_NAME = "kv";
 
 const MODERN_BLOCK_ID = "block-oracle-modern-01";
 const MERGE_SOURCE_BLOCK_ID = "block-oracle-merge-source-01";

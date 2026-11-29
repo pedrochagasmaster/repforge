@@ -19,10 +19,9 @@ import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { loadManifest } from "../tools/ui-screens/manifest.mjs";
 import { APP_SCENARIOS, appState } from "../tools/ui-screens/screens-app.mjs";
 import { dismissChrome, openPage } from "../tools/ui-screens/session.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 
 const results = { passed: 0, failed: 0 };
 /* Catalog identities the journey addresses. Chin-up and Barbell bench press

@@ -3,11 +3,9 @@ import { pathToFileURL } from "node:url";
 import { SHEET, closeEditorSheet, editorSettled, openExerciseSheet, openInstalledEditor, showEditorExercise } from "./fixtures/installed-editor.mjs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY, DB_NAME as DB, STORE_NAME as STORE } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DB = "repforge";
-const STORE = "kv";
 const WEIGHT = "2555c6f170d8805cafa6d16d3fdddbaa";
 const REPS = "2555c6f170d88072bbf6d9ad3f16ea86";
 

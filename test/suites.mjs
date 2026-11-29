@@ -350,6 +350,7 @@ export const SUPPORT = {
   "test/library-shots.mjs": "Manual library screenshot utility, not a regression suite.",
   "test/pt-copy-shots.mjs": "Manual copy-review screenshot utility, not a regression suite.",
   "test/fixtures/": "Imported synthetic data and seed helpers, including the immutable old-worker fixture.",
+  "test/lib/": "Shared test helpers imported by suites; each is proven by a test/ci.mjs case.",
   "test/generative/adapters/": "Production-module adapters imported by generative properties.",
   "test/generative/arbitraries/": "Generators imported by generative properties.",
   "test/generative/model/": "Independent models imported by generative properties.",

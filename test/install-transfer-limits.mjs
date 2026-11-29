@@ -14,6 +14,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { webcrypto } from "node:crypto";
 import vm from "node:vm";
+import { loadRootScripts } from "./lib/load-root.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const textEncoder = new TextEncoder();
@@ -28,18 +29,17 @@ const CatalogSnapshot = JSON.parse(readFileSync(join(ROOT, "assets/exercise-cata
 // The page loads the catalog, metric domain, compiler, entry and draft modules
 // before the contract, and the catalog's detail asset before boot.
 const catalogText = readFileSync(join(ROOT, "assets/exercise-catalog.json"), "utf8");
-const browserContext = vm.createContext({
-  TextEncoder,
-  TextDecoder,
-  crypto: webcrypto,
-  fetch: async () => ({ ok: true, status: 200, text: async () => catalogText }),
-});
-browserContext.window = vm.runInContext("globalThis", browserContext);
-for (const file of ["generation-identity.js", "exercises.js", "exercise-catalog.js", "exercise-metrics.js",
+const browserContext = loadRootScripts(["generation-identity.js", "exercises.js", "exercise-catalog.js", "exercise-metrics.js",
   "generation-candidates.js", "engine-policy.js", "generation-layout.js", "program-compiler.js",
-  "program-entry.js", "workout-draft.js", "install-transfer-contract.js"]) {
-  vm.runInContext(readFileSync(join(ROOT, file), "utf8"), browserContext, { filename: file });
-}
+  "program-entry.js", "workout-draft.js", "install-transfer-contract.js"], {
+  window: true,
+  globals: {
+    TextEncoder,
+    TextDecoder,
+    crypto: webcrypto,
+    fetch: async () => ({ ok: true, status: 200, text: async () => catalogText }),
+  },
+});
 await browserContext.RepForgeExerciseCatalog.load();
 const browserContract = browserContext.RepForgeInstallTransferContract;
 

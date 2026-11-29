@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 import { cancelInstalledEditor, closeEditorSheet, editorSettled, openExerciseSheet, openInstalledEditor } from "./fixtures/installed-editor.mjs";
 import { chooseRepsLeft, launchChromium, openShelfField } from "./browser.mjs";
 import { installSeedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 const failures = [];
 let passed = 0;
 

@@ -11,9 +11,9 @@
 import assert from "node:assert/strict";
 import { launchChromium, waitForAsyncCondition } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
 
 async function waitForApp(page) {
   await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 15000 });

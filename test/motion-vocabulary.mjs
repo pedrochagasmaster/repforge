@@ -14,7 +14,7 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import vm from "node:vm";
+import { loadRootScripts } from "./lib/load-root.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = file => readFileSync(join(ROOT, file), "utf8");
@@ -69,7 +69,7 @@ function load({ withRuntime = true } = {}) {
   };
   const frame = () => { const due = frames; frames = new Map(); for (const fn of due.values()) fn(); };
   if (withRuntime) sandbox.Motion = runtime;
-  vm.runInNewContext(layer, sandbox, { filename: "motion-layer.js", timeout: 1000 });
+  loadRootScripts(["motion-layer.js"], { globals: sandbox, timeout: 1000 });
   const arrive = run => { run.target.set?.(run.to); if (run.target.pending === run) run.target.pending = null; run.resolve(); };
   return { api: sandbox.RepForgeMotion, runs, query, arrive, frame };
 }
@@ -366,7 +366,7 @@ await section(async () => {
     document: { readyState: "complete", getElementById: () => null, createElement: () => ({}), head: { append: el => appended.push(el) }, addEventListener() {} },
     matchMedia: () => ({ matches: false }),
   };
-  vm.runInNewContext(layer, sandbox, { filename: "motion-layer.js", timeout: 1000 });
+  loadRootScripts(["motion-layer.js"], { globals: sandbox, timeout: 1000 });
   const css = appended.map(el => el.textContent || "").join("\n");
   const points = (/--ease-press-release:\s*linear\(([^)]*)\)/.exec(css)?.[1] || "").split(",").map(Number);
   const ms = Number(/--press-release-duration:\s*(\d+)ms/.exec(css)?.[1]);

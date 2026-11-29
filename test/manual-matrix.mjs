@@ -16,13 +16,10 @@ import { mkdirSync, writeFileSync } from "fs";
 import { dirname, join, resolve } from "path";
 import { fileURLToPath } from "url";
 import { launchChromium } from "./browser.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, DB_NAME as DB, STORE_NAME as STORE } from "./lib/storage-names.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const SEED = "repforge-launch-041";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
-const DB = "repforge";
-const STORE = "kv";
 const DEFAULT_ORIGIN = "http://127.0.0.1:8000/";
 
 const FIXTURE_NAMES = [

@@ -10,11 +10,10 @@
 import { chromium } from "playwright";
 import { mkdirSync } from "fs";
 import { join } from "path";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const OUT = process.argv[2] || "/tmp/pt-copy-shots";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
 
 async function persist(page, mutate) {
   await page.evaluate(

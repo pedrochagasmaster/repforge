@@ -16,12 +16,9 @@ import {
   sharedGateSnapshot,
   waitForFirstRun,
 } from "./shared-setup-flow.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, DB_NAME as DB, STORE_NAME as STORE } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DRAFT = "repforge_draft_v1";
-const DB = "repforge";
-const STORE = "kv";
 const WEIGHT_METRIC = "2555c6f170d8805cafa6d16d3fdddbaa";
 const REPS_METRIC = "2555c6f170d88072bbf6d9ad3f16ea86";
 

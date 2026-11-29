@@ -21,15 +21,10 @@
 import { finishEarly } from "./fixtures/focus-workout.mjs";
 import { launchChromium, waitForAppBoot, assertServingApp, openShelfField } from "./browser.mjs";
 import { readFileSync } from "node:fs";
+import { STATE_KEY as KEY, DB_NAME, STORE_NAME, DRAFT_KEY, DRAFT_CHECKPOINT_KEY as CHECKPOINT_KEY, PENDING_KEY as PENDING_PREFIX } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const KEY = "repforge_v1";
-const DB_NAME = "repforge";
-const STORE_NAME = "kv";
-const DRAFT_KEY = "repforge_draft_v1";
-const CHECKPOINT_KEY = "repforge_draft_v1:v2-checkpoint";
 const DRAFT_RECOVERY_KEY = "repforge_draft_v1:recovery";
-const PENDING_PREFIX = "repforge_pending_v1";
 const DRAFT_CLOSING_PREFIX = `${DRAFT_KEY}:closing:`;
 const VOLATILE_STATE_KEYS = [
   "_storageRevision",
