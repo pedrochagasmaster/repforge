@@ -144,6 +144,46 @@ test("draft-store-owner: app.js may not mutate the DraftV2 checkpoint the durabl
   assert.match(fired[0].message, /app\.js still mutates DraftV2 checkpoint state/);
 });
 
+test("ui-primitives: clipboard, modal visibility and sheet body markers belong to their app.js helpers", () => {
+  const app = (source) => run("ui-primitives", { "app.js": source });
+  const helpers = [
+    'async function copyToClipboard(text) { return document.execCommand("copy"); }',
+    'function modalShown(el) { return !!el && (!el.hidden || activeModal?.el === el); }',
+    'function openSheet(el) { document.body.classList.add("is-sheet-open"); }',
+  ];
+  assert.deepEqual(app([
+    ...helpers,
+    'const fake = "document.execCommand(\'copy\')";',
+    '// if (sheet.hidden && !(activeModal && activeModal.el === sheet)) return;',
+    'if (sheet.hidden && activeModal?.el !== other) return;',
+    'document.execCommand("cut");',
+    'document.body.classList.remove("is-sheet-open");',
+    'copyToClipboard(text); if (!modalShown(sheet)) return; openSheet(sheet);',
+  ].join("\n")), []);
+  const violations = app([
+    ...helpers,
+    'function bypass() {',
+    "  document.execCommand( /* fallback */ 'copy' );",
+    '  if (sheet.hidden && !(activeModal && activeModal.el === sheet)) return;',
+    '  if (!sheet || sheet.hidden && activeModal?.el !== sheet) return;',
+    '  if (!sheet.hidden || activeModal?.el === sheet) return;',
+    "  requestAnimationFrame(() => document.body.classList . add ( 'is-sheet-open' ));",
+    '}',
+    'document.body.classList.add("is-sheet-open");',
+  ].join("\n"));
+  assert.deepEqual(violations.map((v) => [v.line, v.match]), [
+    [5, "execCommand(copy)"],
+    [6, "modal-shown"],
+    [7, "modal-shown"],
+    [8, "modal-shown"],
+    [9, "is-sheet-open in bypass"],
+    [11, "is-sheet-open"],
+  ]);
+  assert.deepEqual(run("ui-primitives", {
+    "program-editor.js": 'document.execCommand("copy"); document.body.classList.add("is-sheet-open");',
+  }), []);
+});
+
 test("baseline: known violations pass, a stale entry fails, and a grown count fails", () => {
   const violation = (line) => ({ rule: "load-order", file: "a.js", line, match: "RepForgeB", message: "m" });
   const entry = (count) => ({ file: "a.js", match: "RepForgeB", count, reason: "r" });

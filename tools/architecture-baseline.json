@@ -78,6 +78,84 @@
         "match": "__repforgeEntryCodeCopy",
         "reason": "unread and no packet removes it yet (found by T1)"
       }
+    ],
+    "ui-primitives": [
+      {
+        "file": "app.js",
+        "match": "is-sheet-open in confirmDiscardDraft",
+        "reason": "Sets the marker after the modal accepts the discard question or picker handoff."
+      },
+      {
+        "file": "app.js",
+        "match": "is-sheet-open in openRestSheet",
+        "reason": "Binds the dial, renders presets, paints the sheet, and starts timer frames before scheduling the open frame."
+      },
+      {
+        "file": "app.js",
+        "match": "is-sheet-open in openMaxSetSheet",
+        "reason": "Reads the active element after setting the body marker."
+      },
+      {
+        "file": "app.js",
+        "match": "is-sheet-open in openExNoteSheet",
+        "reason": "Moves the caret to the end in the same open frame if the textarea still has focus."
+      },
+      {
+        "file": "app.js",
+        "match": "is-sheet-open in openDayPickSheet",
+        "count": 2,
+        "reason": "Sets the marker before opening and restores it after a handoff clears it."
+      },
+      {
+        "file": "app.js",
+        "match": "is-sheet-open in openSessionSheet",
+        "reason": "Fits the notes field after opening the modal and before scheduling the open frame."
+      },
+      {
+        "file": "app.js",
+        "match": "is-sheet-open in openWheelSheet",
+        "reason": "Mounts the drum and syncs its ARIA state before scheduling the open frame."
+      },
+      {
+        "file": "app.js",
+        "match": "is-sheet-open in openShareSheet",
+        "reason": "Restores the summary beneath the handoff and labels the carousel before scheduling the open frame."
+      },
+      {
+        "file": "app.js",
+        "match": "is-sheet-open in openShareSetupSheet",
+        "reason": "Starts an asynchronous link build after scheduling the open frame and can refocus the repair control."
+      },
+      {
+        "file": "app.js",
+        "match": "is-sheet-open in openExercisePicker",
+        "reason": "Can hand off from the review sheet while retaining the caller’s return target."
+      },
+      {
+        "file": "app.js",
+        "match": "is-sheet-open in openCustomExerciseSheet",
+        "reason": "Can take over from the picker using an earlier focus capture."
+      },
+      {
+        "file": "app.js",
+        "match": "is-sheet-open in chooseActivationEffort",
+        "reason": "Sets the marker only after the modal accepts the request and passes a fixed 280 ms delay."
+      },
+      {
+        "file": "app.js",
+        "match": "is-sheet-open in openIosInstallSheet",
+        "reason": "Chooses the initial control and Escape policy after setting the body marker."
+      },
+      {
+        "file": "app.js",
+        "match": "is-sheet-open in showRelayUpdateSheet",
+        "reason": "Sets the marker only after the modal accepts the request."
+      },
+      {
+        "file": "app.js",
+        "match": "is-sheet-open in openRelaySend",
+        "reason": "Sets the marker only after the modal accepts the request and clears send state on refusal."
+      }
     ]
   }
 }

@@ -575,6 +575,41 @@ function draftStoreOwner(model) {
       `draft-store ownership: ${problem}; durable-state.js owns DraftStore and the DraftV2 checkpoint, and app.js only forwards to it`));
 }
 
+function uiPrimitives(model) {
+  const id = "ui-primitives", file = "app.js", out = [];
+  const { code, strings } = model.scan(file);
+  const literals = new Map(strings.filter((literal) => literal.kind === "string").map((literal) => [literal.index, literal.value]));
+  const names = new Map([...code.matchAll(/^(?:async )?(function\s+([\w$]+)\s*\()/gm)]
+    .map((match) => [match.index + match[0].indexOf(match[1]), match[2]]));
+  const bodies = functionBodies(code).filter((body) => names.has(body.literal));
+  const ownerAt = (index) => names.get(bodies.find((body) => body.start <= index && index < body.end)?.literal);
+  const report = (index, match, message) => out.push(violation(id, file, lineOf(code, index), match, message));
+
+  for (const match of code.matchAll(/\.\s*execCommand\s*\(\s*(?=["'])/g)) {
+    if (literals.get(match.index + match[0].length) === "copy" && ownerAt(match.index) !== "copyToClipboard") {
+      report(match.index, "execCommand(copy)", "use copyToClipboard for the clipboard fallback");
+    }
+  }
+  const modalChecks = [
+    /\b([\w$]+)\s*\.\s*hidden\s*&&\s*!\(\s*activeModal\s*&&\s*activeModal\s*\.\s*el\s*===\s*\1(?![\w$.])/g,
+    /\b([\w$]+)\s*\.\s*hidden\s*&&\s*activeModal\s*\?\.\s*el\s*!==\s*\1(?![\w$.])/g,
+    /!\s*([\w$]+)\s*\.\s*hidden\s*\|\|\s*(?:activeModal\s*\?\.\s*el|\(\s*activeModal\s*&&\s*activeModal\s*\.\s*el)\s*===\s*\1(?![\w$.])/g,
+  ];
+  for (const pattern of modalChecks) {
+    for (const match of code.matchAll(pattern)) {
+      if (ownerAt(match.index) !== "modalShown") report(match.index, "modal-shown", "use modalShown for the modal visibility guard");
+    }
+  }
+  for (const match of code.matchAll(/\bclassList\s*\.\s*add\s*\(\s*(?=["'])/g)) {
+    if (literals.get(match.index + match[0].length) !== "is-sheet-open") continue;
+    const owner = ownerAt(match.index);
+    if (owner !== "openSheet") {
+      report(match.index, owner ? `is-sheet-open in ${owner}` : "is-sheet-open", "use openSheet for the standard opening sequence");
+    }
+  }
+  return out;
+}
+
 const inOrder = (check) => (model) => check(model).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 export const RULES = [
   { id: "release-inventory", check: inOrder(releaseInventory) },
@@ -585,6 +620,7 @@ export const RULES = [
   { id: "test-seams", check: inOrder(testSeams) },
   { id: "ownership-table", check: inOrder(ownershipTable) },
   { id: "draft-store-owner", check: inOrder(draftStoreOwner) },
+  { id: "ui-primitives", check: inOrder(uiPrimitives) },
 ];
 
 // ----------------------------------------------------------------------------------------------------- the baseline
