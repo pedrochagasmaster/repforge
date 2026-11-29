@@ -1,6 +1,6 @@
 # Plan 087: Architecture entropy reduction
 
-Status: **in progress** (started 2026-11-29). Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md). Target: [the architecture map](../docs/architecture/README.md). This file is the packet list, the approval register and the progress log.
+Status: **in progress** (started 2026-11-29; ADR 0027 accepted and the gated packets G1, G2, G5 and S12 approved by the owner the same day). Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md). Target: [the architecture map](../docs/architecture/README.md). This file is the packet list, the approval register and the progress log.
 
 ## 1. Outcome
 
@@ -127,4 +127,8 @@ Each is filed as an issue by the packet that confirms it. "Read" means confirmed
 | 2026-11-29 | Working mode changed (owner) | — | Plan 087 packets now batch: agents push branches, the coordinator combines them into one pull request with one revision. Merge on green `ci`, except relay, install transfer and production configuration, and the CSS batch, whose pixel proof is in the full lane. |
 | 2026-11-29 | Batch 1: S7+S8 dead and shadowed CSS, S9 unused strings | #878 | Open (v817). 321 lines of CSS, 349 strings per language after S4's overlap; `dead-css`, `shadowed-css` and unused-key guards. |
 | 2026-11-29 | Batch 2: S5 UI primitives, S6 small single sources, T6 test reporter | — | Agents working. |
+| 2026-11-29 | Batch 2: S5, S6, T6 | #882 | Open (v818). |
+| 2026-11-29 | Batch 3: S10 `program-import.js`, S11 storage keys | #883 | Open (v819); waits for both lanes because `install-transfer.js` changed. `app.js` is 518 lines shorter; repeated storage keys 15 to 3. |
+| 2026-11-29 | Owner approvals | — | ADR 0027 accepted. S12, G1 (after the draft-store model search), G2 (one redeploy), G5 approved; G3 stays after alpha. D1: hard rule 11 wins. Defaults applied to two open questions: `exercise-catalog.js` and `shared-setup.js` are recorded as mixed modules in the map; the `notify.js` notification tag is a declared exception. |
+| 2026-11-29 | S12 rest-record store, draft-store model search, G2 Worker-bundled batch, G5 `AGENTS.md` split | — | Agents working. |
 

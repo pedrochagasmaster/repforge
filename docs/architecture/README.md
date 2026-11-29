@@ -31,6 +31,8 @@ A module may read only modules in its own layer or a lower one. Lower layers nev
 | 3. UI modules | Self-contained surfaces that receive data and dependencies from their host and return intents. They do not read `app.js` globals. | `motion-layer`, `program-editor`, `program-review` (its mount), `history-ui`, `share-cards` |
 | 4. Coordinator | Boot, navigation, the modal engine, and the wiring between layers. | `app.js` |
 
+Two layer 1 modules are mixed today and are listed where their rules live: `exercise-catalog.js` also loads the catalog file (`fetch`), and `shared-setup.js` also reads and writes its handoff cookie (`document`). Their rules are pure; the platform access is a known exception in the checker's baseline, not a pattern to copy.
+
 The coordinator is allowed to know everything. The aim is that it *decides* nothing a lower layer could decide: a rule, a validator, a parser or a storage record in `app.js` is in the wrong place.
 
 ## Rules

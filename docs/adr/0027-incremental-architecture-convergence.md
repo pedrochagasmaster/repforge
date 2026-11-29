@@ -1,6 +1,6 @@
 # ADR 0027: Converge the architecture in place, in small enforced steps
 
-- **Status:** Proposed, 2026-11-29 (awaiting owner)
+- **Status:** Accepted, 2026-11-29 (owner)
 - **Decision owner:** Product owner
 - **Relates to:** the paused architecture migration (former #447, #448, #467) in [the backlog](../backlog.md); [ADR 0022](0022-fast-pr-full-main-verification.md) and [ADR 0024](0024-targeted-staged-full-lane.md) for verification
 - **Affects:** every root module, `tools/`, `test/`, [`docs/architecture/README.md`](../architecture/README.md), [Plan 087](../../plans/087-architecture-entropy-reduction.md)
@@ -30,6 +30,8 @@ A first answer was tried in October 2026: rewrite to native modules with strict 
 7. **Existing owner before new file.** Extracted code goes to the module that already owns the concept. A new root script is added only when none does.
 
 ## Gates that stay with the owner
+
+On 2026-11-29 the owner approved the first, second and fourth gates below for Plan 087 (packets G1, G2 and G5, with the draft-store model search first) and the rest-record move. The gates stay in force for later work.
 
 - Any change to how durable state or the workout draft is stored, validated or merged. The owner's rule of 2026-11-07 stands: the draft-store model search comes before a durable refactor.
 - Any change to a file bundled into the install-transfer Workers (hard rule 18). These are batched into one pull request and one redeploy.
