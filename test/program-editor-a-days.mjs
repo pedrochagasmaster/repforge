@@ -18,17 +18,11 @@ import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { EDITOR, SHEET, applyInstalledEditor, closeEditorSheet, editorSettled, openInstalledEditor } from "./fixtures/installed-editor.mjs";
 import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 
-const failures = [];
-let passed = 0;
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 1500)}`);
-}
+const { check, failures, finish } = createChecker("", { maxDetail: 1500 });
 
 async function waitForApp(page) {
   await waitForAppBoot(page);
@@ -176,8 +170,7 @@ async function main() {
   } finally {
     await browser.close();
   }
-  console.log(`\n${passed} passed, ${failures.length} failed`);
-  if (failures.length) process.exit(1);
+  finish();
 }
 
 main();
