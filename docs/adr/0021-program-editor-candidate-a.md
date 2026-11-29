@@ -2,8 +2,7 @@
 
 - **Status:** Accepted, 2026-10-18 (owner)
 - **Decision owner:** Product owner, after comparing three candidates
-- **Reference:** [`docs/design/program-editor-redesign/`](../design/program-editor-redesign/README.md)
-  on PR #428 (`design/program-editor-redesign`), candidate A
+- **Reference:** PR #428 (`design/program-editor-redesign`, closed unmerged; the prototype folder was not committed to `main`), candidate A
 - **Affects:** `program-editor.js` and its installed-program host in `app.js`;
   [ADR 0020](0020-onboarding-candidate-b.md) (whose review editor this reuses);
   [ADR 0019](0019-slot-alternates.md) (alternates stay editable)

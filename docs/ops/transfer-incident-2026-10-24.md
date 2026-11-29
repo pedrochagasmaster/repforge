@@ -15,7 +15,7 @@ the lease and keep working. Only new creates return `503 {"state":"unavailable"}
 
 ## What latches it
 
-`src/health-do.js` `recordDeletionHealth({ healthy: false })`: every failed deletion
+`services/install-transfer/src/health-do.js` `recordDeletionHealth({ healthy: false })`: every failed deletion
 heartbeat sets `deletion_healthy = 0` and increments `incident_generation`. A later
 passing check never clears it (`healthy: true` only refreshes an already acknowledged
 generation). Creates need `ack_generation === incident_generation`, which only
@@ -32,7 +32,7 @@ since: the generation is still 3, six days later.
   `health pass ok`.
 - **The scheduled watcher Worker** (`taurifer-install-transfer-watcher`, cron
   `*/2 * * * *`, unchanged since its 2026-10-15 07:35 deploy) is the only remaining
-  reporter. `src/watcher.js` posts a `deletion` `fail` heartbeat on exactly two paths:
+  reporter. `services/install-transfer/src/watcher.js` posts a `deletion` `fail` heartbeat on exactly two paths:
   1. the registry purge (`POST /_ops/purge-due`) answers with `failed > 0` or
      `remainingDue > 0` (check version `scheduled-purge-failure-v1`);
   2. anything in the provider step throws (check version
@@ -83,7 +83,7 @@ on any enumeration error.
 From `~/taurifer-transfer-production/services/install-transfer`, with
 `~/.config/taurifer/production-ops.env` sourced (never printed):
 
-1. **Optional: the kill switch first** (`RUNBOOK.md` "Turning creates off"). The
+1. **Optional: the kill switch first** (`services/install-transfer/RUNBOOK.md` "Turning creates off"). The
    runbook says to set it before investigating a deletion incident. Creates are
    already off through the latch, so this only keeps them off once the ack lands,
    until the owner removes it. Risk: none to data. It's a production deploy, and a
