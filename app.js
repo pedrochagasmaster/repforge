@@ -987,6 +987,16 @@ function announce(msg,{assertive=false,placement="",quiet=false}={}){
         write()})})}
   else write()}
 const toast=(m,opts)=>announce(m,opts||{});
+function hideUndoToast(slot){
+  clearTimeout(slot.timer);slot.timer=null;
+  slot.el?.remove();slot.el=null}
+function showUndoToast({slot,text,undoLabel,onUndo,className,undoRole,duration}){
+  const el=document.createElement("div");
+  el.className=`review-toast ${className}`;el.setAttribute("role","status");
+  el.innerHTML=`<span class="review-toast__text">${esc(text)}</span>`+
+    `<button type="button" class="review-toast__undo" data-role="${undoRole}">${esc(undoLabel)}</button>`;
+  el.querySelector(`[data-role="${undoRole}"]`).onclick=onUndo;
+  document.body.append(el);slot.el=el;slot.timer=setTimeout(()=>hideUndoToast(slot),duration)}
 /** The top of what Focus pins at the bottom, the shelf and the rest tab rising out of it, or null outside Focus. */
 function focusShelfTop(){
   if(!document.body.classList.contains("is-focus-wo"))return null;
@@ -1825,7 +1835,7 @@ const fmtLoadPlain=kg=>fmtPlain(toDisplay(kg));
 const term=key=>`<button type="button" class="term" data-term="${esc(key)}">${esc(tOr(`glossary.term.${key}`,key))}</button>`;
 /* A Trim or Day toast belongs to the session it was made in. When that session ends or is replaced, the toast
    leaves at once (owner, 2026-11-08); its Undo guards still hold for a button that was already tapped or held. */
-function retireWorkoutUndoToasts(){hideTrimToast();hideDayChangeToast()}
+function retireWorkoutUndoToasts(){hideUndoToast(trimToast);hideUndoToast(dayChangeToast)}
 function resetWorkoutSessionIdentity(){
   retireWorkoutUndoToasts();
   abandonVoiceOp();
@@ -3559,16 +3569,12 @@ function trimmedNamesText(ids){
   return t("log.trimmed_named.more",{a:names[0],b:names[1],n:names.length-2})}
 /* The Trim toast: the day-change toast's shape (an Undo beside the text, no focus moved, a second one replaces it).
    Undo restores the lifts this Trim hid and re-hides any it had brought back without recording a new reason. */
-let trimToastEl=null,trimToastTimer=null;
-function hideTrimToast(){clearTimeout(trimToastTimer);trimToastTimer=null;trimToastEl?.remove();trimToastEl=null}
+const trimToast={el:null,timer:null};
 function showTrimToast(trimmed,restored,draftId){
-  hideTrimToast();
-  const el=document.createElement("div");
-  el.className="review-toast trim-toast";el.setAttribute("role","status");
-  el.innerHTML=`<span class="review-toast__text">${esc(trimmedNamesText(trimmed))}</span>`+
-    `<button type="button" class="review-toast__undo" data-role="trim-undo">${esc(t("common.undo"))}</button>`;
-  el.querySelector('[data-role="trim-undo"]').onclick=async()=>{hideTrimToast();await undoFatigueTrim(trimmed,restored,draftId)};
-  document.body.append(el);trimToastEl=el;trimToastTimer=setTimeout(hideTrimToast,6000)}
+  hideUndoToast(trimToast);
+  showUndoToast({slot:trimToast,text:trimmedNamesText(trimmed),undoLabel:t("common.undo"),
+    className:"trim-toast",undoRole:"trim-undo",duration:6000,
+    onUndo:async()=>{hideUndoToast(trimToast);await undoFatigueTrim(trimmed,restored,draftId)}})}
 /* Undo belongs to the session the Trim was made in (N12). Once that session is replaced, nothing it names may change
    in the replacement, so each step checks the draft is still that one before it dispatches. */
 async function undoFatigueTrim(trimmed,restored,draftId){
@@ -8618,23 +8624,14 @@ async function commitPickerDay(d){
  * editor's pinned-Activate clearance (see .daychange-toast in styles.css). It
  * never moves focus — VoiceOver picks up the role=status text — and a second
  * day change replaces it outright rather than stacking. */
-let dayChangeToastEl=null,dayChangeToastTimer=null;
-function hideDayChangeToast(){
-  clearTimeout(dayChangeToastTimer);dayChangeToastTimer=null;
-  dayChangeToastEl?.remove();dayChangeToastEl=null}
+const dayChangeToast={el:null,timer:null};
 function showDayChangeToast(previousDay,newDay){
-  hideDayChangeToast();
+  hideUndoToast(dayChangeToast);
   const draftId=activeWorkoutDraft?.draftId??null;
   const n=days().indexOf(newDay)+1;
-  const el=document.createElement("div");
-  el.className="review-toast daychange-toast";
-  el.setAttribute("role","status");
-  el.innerHTML=`<span class="review-toast__text">${esc(t("today.day_changed",{n}))}</span>`+
-    `<button type="button" class="review-toast__undo" data-role="daychange-undo">${esc(t("common.undo"))}</button>`;
-  el.querySelector('[data-role="daychange-undo"]').onclick=()=>{hideDayChangeToast();undoDayChange(previousDay,draftId)};
-  document.body.append(el);
-  dayChangeToastEl=el;
-  dayChangeToastTimer=setTimeout(hideDayChangeToast,4200)}
+  showUndoToast({slot:dayChangeToast,text:t("today.day_changed",{n}),undoLabel:t("common.undo"),
+    className:"daychange-toast",undoRole:"daychange-undo",duration:4200,
+    onUndo:()=>{hideUndoToast(dayChangeToast);undoDayChange(previousDay,draftId)}})}
 /** Undo is `requestWorkoutDay` run backwards. It is silent unless a set was
  *  logged on the new day in the meantime; then the discard question appears
  *  again rather than silently discarding that work. */
