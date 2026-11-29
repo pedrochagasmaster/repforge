@@ -62,8 +62,15 @@ Generated from `strings.mjs` by `strings-table.mjs`; edit the source, not this f
 | `relay.update.tag.added` | approved | Added | Incluído |
 | `relay.update.tag.removed` | approved | Removed | Removido |
 | `relay.update.see_all` | approved | See the whole program | Ver o treino inteiro |
-| `relay.update.history` | approved | Your history and past programs stay. The update starts with your next session. | Seu histórico e os treinos anteriores continuam. A atualização vale a partir da próxima sessão. |
-| `relay.update.history_draft` | approved | Your workout in progress stays as it is. The update starts with your next session, and your history stays. | Sua sessão em andamento continua como está. A atualização vale a partir da próxima sessão, e seu histórico continua. |
+| `relay.update.history` | approved 2026-11-28 | Your history and past programs stay. | Seu histórico e os treinos anteriores continuam. |
+| `relay.update.history_draft` | **shipped, needs approval** | Your workout in progress stays as it is, and your history stays. | Sua sessão em andamento continua como está, e seu histórico continua. |
+| `relay.update.week.same` | approved 2026-11-28 | You stay in week {n} of {total}. The update starts with your next session. | Você continua na semana {n} de {total}. A atualização vale a partir da próxima sessão. |
+| `relay.update.week.length` | approved 2026-11-28 | You stay in week {n}. Your block is now {total} weeks. | Você continua na semana {n}. Seu bloco agora tem {total} semanas. |
+| `relay.update.week.deload` | approved 2026-11-28 | Deload is now in week {weeks}. | O deload agora é na semana {weeks}. |
+| `relay.update.week.deload_many` | **shipped, needs approval** | Deload is now in weeks {weeks}. | O deload agora é nas semanas {weeks}. |
+| `relay.update.week.no_deload` | approved 2026-11-28 | There is no deload week left in this block. | Não há mais semana de deload neste bloco. |
+| `relay.update.week.restart` | approved 2026-11-28 | This update has {total} weeks and you are in week {n}, so it starts a new block at week 1. | Esta atualização tem {total} semanas e você está na semana {n}, então ela começa um bloco novo na semana 1. |
+| `relay.update.week.new` | approved 2026-11-28 | This program starts a new block at week 1. | Este treino começa um bloco novo na semana 1. |
 | `relay.update.use` | approved | Use the update | Usar a atualização |
 | `relay.update.keep` | approved | Keep my current program | Manter meu treino atual |
 
@@ -97,7 +104,10 @@ Generated from `strings.mjs` by `strings-table.mjs`; edit the source, not this f
 | `relay.send.too_many` | approved | That's {n} sessions, and one send carries at most 120. | São {n} sessões, e cada envio leva no máximo 120. |
 | `relay.send.too_many_action` | approved | Send the first 120 | Enviar as primeiras 120 |
 | `relay.send.too_many_rest` | approved | The other {m} go in your next send. | As outras {m} vão no próximo envio. |
-| `relay.send.unavailable` | approved, edited to your wording | Couldn't create the link. Nothing left this device. | Não foi possível criar o link. Nada saiu deste dispositivo. |
+| `relay.send.too_many_rest.one` | approved 2026-11-28 | The other 1 goes in your next send. | A outra vai no próximo envio. |
+| `relay.send.unavailable` | approved 2026-11-28 | Couldn't create the link. Your trainer received nothing. | Não foi possível criar o link. Seu personal não recebeu nada. |
+| `relay.send.go_sessions.one` | approved 2026-11-28 | 1 session since {date}: exercises, loads, reps, effort and notes | 1 sessão desde {date}: exercícios, cargas, repetições, esforço e notas |
+| `relay.send.again` | approved 2026-11-28 | Create the link again | Criar o link de novo |
 | `relay.send.unavailable_hint` | approved | Check your connection and try again. | Confira sua conexão e tente de novo. |
 | `relay.send.nothing` | approved | No new sessions since you last sent, on {date}. | Nenhuma sessão nova desde o último envio, em {date}. |
 | `relay.send.nothing_hint` | approved | Finish a session of this program, then send again. | Termine uma sessão deste treino e envie de novo. |

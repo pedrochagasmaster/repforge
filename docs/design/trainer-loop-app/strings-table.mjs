@@ -3,14 +3,14 @@
 import { writeFileSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { NEW, EXISTING, REV2 } from "./strings.mjs";
+import { NEW, EXISTING, REV2, REV3, REV4 } from "./strings.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "../../..");
 const en = JSON.parse(readFileSync(join(root, "i18n-en.json"), "utf8")), pt = JSON.parse(readFileSync(join(root, "i18n-pt.json"), "utf8"));
 const cell = (s) => s.replaceAll("|", "\\|");
-const status = (k) => REV2.added.includes(k) ? "**new, needs approval**" : REV2.edited.includes(k) ? "approved, edited to your wording" : "approved";
-for (const k of [...REV2.added, ...REV2.edited]) if (!NEW[k]) throw new Error(`REV2 names unknown ${k}`);
+const status = (k) => REV3.approved.includes(k) || REV4.approved.includes(k) ? "approved 2026-11-28" : REV3.pending.includes(k) ? "**shipped, needs approval**" : REV2.added.includes(k) ? "**new, needs approval**" : REV2.edited.includes(k) ? "approved, edited to your wording" : "approved";
+for (const k of [...REV2.added, ...REV2.edited, ...REV3.approved, ...REV3.pending, ...REV4.approved]) if (!NEW[k]) throw new Error(`REV2 names unknown ${k}`);
 const groups = [
   ["Slice 2 · sharing a program through the relay", (k) => k.startsWith("relay.share.") || k === "relay.retry"],
   ["Slice 2 · opening a relay link (the first-run gate, and the same errors for an existing client)", (k) => k.startsWith("relay.gate.") || k.startsWith("relay.open.") || k === "relay.message_from"],

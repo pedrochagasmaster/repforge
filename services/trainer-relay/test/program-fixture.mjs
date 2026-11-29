@@ -2,9 +2,11 @@
 // as a complete shared-setup document (Plan 086 section 4, proof 1).
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { join } from "node:path";
-import { ROOT } from "./local-relay.mjs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
+// The repository root, computed here so a suite that has not installed the Worker's tooling can use this fixture.
+const ROOT = dirname(dirname(dirname(dirname(fileURLToPath(import.meta.url)))));
 const require = createRequire(import.meta.url);
 export const Setup = require(join(ROOT, "shared-setup.js"));
 const Compiler = require(join(ROOT, "program-compiler.js"));

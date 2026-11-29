@@ -273,7 +273,11 @@ const DYNAMIC_FAMILIES = [
   { test: (s) => s.includes("program.share_setup_blocked.${"), keys: (en) => Object.keys(en).filter((k) => /^program\.share_setup_blocked\.(one|other)$/.test(k)) },
   { test: (s) => s.includes("program.share_setup_reason.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("program.share_setup_reason.")) },
   // Plan 086 slice 2: the relay gate's four errors, each a title, a sub and a hint.
-  { test: (s) => s.includes("relay.open.${relayError}."), keys: (en) => Object.keys(en).filter((k) => /^relay\.open\.(unavailable|expired|newer|incomplete)\.(title|sub|hint)$/.test(k)) },
+  { test: (s) => (s.includes("relay.open.${relayError}.") || s.includes("relay.open.${update.kind}.")), keys: (en) => Object.keys(en).filter((k) => /^relay\.open\.(unavailable|expired|newer|incomplete)\.(title|sub|hint)$/.test(k)) },
+  // Plan 086 slice 4: the send card's count (since the last send, or since the program started) and the sheet's.
+  { test: (s) => s.includes('relay.send.${sent?"card_body":"card_body_first"}.'), keys: (en) => Object.keys(en).filter((k) => /^relay\.send\.card_body(_first)?\.(one|other)$/.test(k)) },
+  { test: (s) => s.includes("relay.send.too_many_rest.${"), keys: (en) => Object.keys(en).filter((k) => /^relay\.send\.too_many_rest\.(one|other)$/.test(k)) },
+  { test: (s) => s.includes("relay.send.go_sessions.${"), keys: (en) => Object.keys(en).filter((k) => /^relay\.send\.go_sessions\.(one|other)$/.test(k)) },
   { test: (s) => s.includes('"seed.ex."'), keys: (en) => Object.keys(en).filter((k) => k.startsWith("seed.ex.")) },
   { test: (s) => s.includes('"seed.note."'), keys: (en) => Object.keys(en).filter((k) => k.startsWith("seed.note.")) },
   { test: (s) => s.includes('"picker.equipment."'), keys: (en) => Object.keys(en).filter((k) => k.startsWith("picker.equipment.")) },

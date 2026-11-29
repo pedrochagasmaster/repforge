@@ -163,6 +163,11 @@ const EXPLICIT_INPUT_RULES = [
     why: "lab planning, archive protocol and isolated persistence consumers",
   },
   {
+    match: /^studio\/|^scripts\/build-studio-dist\.mjs$/,
+    suiteFiles: ["test/install-transfer-service.mjs", "test/studio-shell-browser.mjs", "test/pages-deploy-boundary.mjs"],
+    why: "trainer site modules, assembly and deploy boundary",
+  },
+  {
     match: /^programlab\/|^tools\/build-programlab\.mjs$/,
     suiteFiles: ["test/programlab-ui.mjs", "test/programlab-package.mjs", "test/pages-deploy-boundary.mjs"],
     why: "standalone workbench presentation, services, packaged URLs and production exclusion",
@@ -361,6 +366,7 @@ const CATALOG_SWEEPS = new Set(["tools/check-ui-system.mjs", "tools/capture-ui-s
 const FULL_PROSE = /(?:^|\/)(?:[^/]+\.(?:md|txt)|\.gitignore|LICENSE)$/;
 const FIXTURE_PATH = /(?:^|\/)(?:fixtures?|__fixtures__)(?:\/|$)/;
 const FULL_INPUT_RULES = [
+  { match: /^studio\/|^scripts\/build-studio-dist\.mjs$/, suiteFiles: ["test/studio-shell-browser.mjs"], why: "trainer site shell on its own origin" },
   { match: /^DESIGN\.md$/, suiteFiles: ["tools/check-design-md.mjs"], why: "DESIGN.md token contract" },
   { match: /^README\.md$/, suiteFiles: ["test/simulation.mjs"], why: "simulation documentation contract" },
   {

@@ -2481,6 +2481,8 @@ const TrainerRelay=typeof window!=="undefined"?window.RepForgeTrainerRelay:null;
 const QrCode=typeof window!=="undefined"?window.RepForgeQrCode:null;
 const RELAY_SERVICE_ORIGIN="https://relay.taurifer.com";
 const RELAY_APP_ORIGIN="https://taurifer.com";
+/* A training update's link opens the trainer site, never this app (ADR 0026 "Link shape"). */
+const RELAY_STUDIO_ORIGIN="https://studio.taurifer.com";
 const RELAY_ATTRIBUTION_KEY="repforge_share_attribution_v1";
 const relayLocalHost=()=>/^(localhost|127(?:\.\d{1,3}){3}|\[::1\])$/i.test(location.hostname);
 /** The relay answers only taurifer.com and the trainer site; anywhere else the Share keeps the setup link. A local
@@ -3808,7 +3810,31 @@ function normalizeProgramMeta(m,log=[],program=[],options={}){const now=new Date
   if(transitionIn!=null)metaObj.transitionIn=transitionIn;
   const loadSteps=normalizeLoadingConfiguration(m.loadingConfiguration);
   if(loadSteps)metaObj.loadingConfiguration=loadSteps;
+  const trainer=normalizeTrainerAttribution(m.trainer);
+  if(trainer)metaObj.trainer=trainer;
+  const trainerSend=normalizeTrainerSend(m.trainerSend);
+  if(trainerSend)metaObj.trainerSend=trainerSend;
   return metaObj;}
+/* Plan 086 slice 4. `trainer` is the attribution a relay program handoff carried (ADR 0026): text only, kept with the
+   program so the app can name who the lifter's sessions go to. `trainerSend` is the lifter's own record of sending:
+   the completion time of the newest session sent, the marker before that send, when the last link was created, and
+   when "Not now" was last tapped.
+   It counts only for the block it names. Backups and the install transfer carry both with the program; a training
+   update, a setup link, a relay share, a program file and telemetry never do. */
+// eslint-disable-next-line no-control-regex
+const TRAINER_TEXT_CONTROL_RE=/[\u0000-\u001f\u007f]/u;
+function normalizeTrainerAttribution(value){
+  if(!isPlainStateObject(value)||typeof value.displayName!=="string")return null;
+  const displayName=value.displayName.trim();
+  if(!displayName||displayName.length>80||TRAINER_TEXT_CONTROL_RE.test(displayName))return null;
+  const registration=typeof value.registration==="string"?value.registration.trim():"";
+  return{displayName,...(registration&&registration.length<=80&&!TRAINER_TEXT_CONTROL_RE.test(registration)?{registration}:{})}}
+function normalizeTrainerSend(value){
+  if(!isPlainStateObject(value)||typeof value.blockId!=="string"||!value.blockId||value.blockId.length>200)return null;
+  const time=entry=>typeof entry==="string"&&entry.length<=40&&Number.isFinite(Date.parse(entry))?entry:null;
+  // prevSentAt is the marker before the last send (null: the block's start), so the last batch can be linked again.
+  return{blockId:value.blockId,lastSentAt:time(value.lastSentAt),prevSentAt:time(value.prevSentAt),
+    linkCreatedAt:time(value.linkCreatedAt),snoozedAt:time(value.snoozedAt)}}
 /* Per-movement smallest load change in canonical kg; anything else is dropped. */
 function normalizeLoadingConfiguration(value){
   const source=isPlainStateObject(value)&&isPlainStateObject(value.byExerciseId)?value.byExerciseId:null;
@@ -5068,7 +5094,7 @@ function commitNextBlock(strategy,io=storageIO,expectedOldId=null){
       // carry compiler/progression provenance into the fresh block while the
       // activation fields above still describe the new block boundary.
       for(const key of ["progressionRelations","progressionModifiers","progressionIncompatibilities",
-        "programStructure","compilerContext","entrySource","programDefinition","loadingConfiguration","adaptations"]){
+        "programStructure","compilerContext","entrySource","programDefinition","loadingConfiguration","adaptations","trainer"]){
         if(Object.prototype.hasOwnProperty.call(cap.oldMeta||{},key))
           nextMeta[key]=cloneSnapshot(cap.oldMeta[key]);
       }
@@ -8445,7 +8471,8 @@ function observeProfileScope(profile){
     added:profile.scope.filter(key=>!record.scope.includes(key)),removed:record.scope.filter(key=>!profile.scope.includes(key))}}
 function profileRingHtml(fill,large=false){
   return `<svg class="profile-ring${large?" profile-ring--large":""}" viewBox="0 0 64 64" aria-hidden="true" data-profile-fill="${fill}">`+
-    `<circle cx="32" cy="32" r="27" pathLength="100"/><circle class="profile-ring__fill${fill?"":" is-empty"}" cx="32" cy="32" r="27" pathLength="100" style="stroke-dasharray:${fill*100} 100"/></svg>`}
+    `<circle cx="32" cy="32" r="27" pathLength="100"/><circle class="profile-ring__fill${fill?"":" is-empty"}" cx="32" cy="32" r="27" pathLength="100" style="stroke-dasharray:${fill*100} 100"/>`+
+    `<circle class="profile-ring__plate" cx="32" cy="32" r="22"/><image class="profile-ring__mark" href="assets/brand/mark.png" x="12" y="13" width="40" height="40"/></svg>`}
 function profileTotals(profile){return profile.lifts.reduce((sum,lift)=>({observations:sum.observations+lift.depthDates.length,
   stages:sum.stages+lift.transitions.length}),{observations:0,stages:0})}
 function profileReadingHtml(profile,log=state.log){
@@ -9723,10 +9750,11 @@ function renderToday(){renderTodayProfile();const dateEl=$("#todayDate");if(date
   // The dashboard describes a program: with none there is nothing to describe,
   // and the empty state stands in for the whole surface.
   const empty=$("#todayNoProgram");
-  if(!hasProgramContent()){ $("#todayWeekCard")?.classList.add("hidden");return renderTodayNoProgram()}
+  if(!hasProgramContent()){ $("#todayWeekCard")?.classList.add("hidden");$("#todaySendCard")?.classList.add("hidden");return renderTodayNoProgram()}
   if(empty)empty.classList.add("hidden");
   for(const sel of["#todaySessionLabel","#todaySession","#todayWeekLabel","#todayWeek","#todayUpNextLabel","#todayUpNext","#todayLast"]){
     const el=$(sel);if(el)el.classList.remove("hidden")}
+  renderSendCard();
   renderWeekCard();
   const week=weeklySnapshot();
   const mc=mesocycleWeek(),nm=state.programMeta?.name,progEl=$("#todayProgram");
@@ -14766,6 +14794,8 @@ window.__repforgeEquipmentSupportsSplit=equipmentSupportsSplit;
 window.__repforgeTestDeltas=(prevRows,currentRows)=>buildSessionDelta(prevRows,currentRows);
 window.__repforgeCompareExercise=(ex,currentRows,readerContext=null)=>compareExerciseSession(ex,currentRows,readerContext);
 window.__repforgeMesocycleWeek=mesocycleWeek;
+// Read-only seams for the trainer-update suite: the week's scheduled rows, whether this is a deload week, the day Today opens.
+window.__repforgeBlockPlace=()=>({day,deload:isProgramDeloadWeek(),rows:cloneSnapshot(scheduledProgramRows())});
 window.__repforgeBuildBlockReview=buildBlockReview;
 window.__repforgeCommitNextBlock=commitNextBlock;
 window.__repforgeFinalizeProgramSetup=(opts,io)=>finalizeProgramSetup(Object.assign({},opts,{io:io||opts?.io||storageIO}));
@@ -14932,6 +14962,20 @@ function reducedSetCounts(proposal,snapshot){
   const before=counts(snapshot?.programMeta?.programDefinition),after=counts(proposal?.successor?.programDefinition);
   return[...before].filter(([slotId,sets])=>(after.get(slotId)??0)<sets)
     .map(([slotId,sets])=>({slotId,beforeSets:sets,afterSets:after.get(slotId)??0}))}
+/* A received definition arrives with its object keys in the codec's order. A slot of a custom exercise the lifter
+   already holds then names the same metrics as the local definition in another key order, which the compiler's exact
+   comparison refuses. Same content, so the slot takes the local definition's own copy. */
+function alignCustomSlotMetrics(definition,customs){
+  if(!definition)return definition;
+  const sorted=value=>Array.isArray(value)?value.map(sorted):value&&typeof value==="object"
+    ?Object.fromEntries(Object.keys(value).sort().map(key=>[key,sorted(value[key])])):value;
+  const local=new Map(compilerCustomDefinitions(customs).map(entry=>[entry.id,entry]));
+  const next=cloneSnapshot(definition);
+  for(const day of next.days||[])for(const slot of day?.slots||[]){
+    const own=local.get(slot?.exerciseId);
+    if(own&&Array.isArray(own.metricDefinitions)&&JSON.stringify(sorted(slot.metricDefinitions))===JSON.stringify(sorted(own.metricDefinitions)))
+      slot.metricDefinitions=cloneSnapshot(own.metricDefinitions)}
+  return next}
 const repforgeProgramTransitionAdapter = {
   // Every Review change is a derived successor ProgramDefinition, previewed and
   // confirmed by its proposal hash. The domain refuses a Build program's
@@ -14966,12 +15010,84 @@ const repforgeProgramTransitionAdapter = {
     return created?.ok && derived.value.carry ? { ...created, carry: derived.value.carry } : created;
   },
 
+  // Plan 086 slice 3: a program received from a trainer replaces the current one through the same transition as
+  // a Review change, with no derived change. Its custom exercises merge into the lifter's own first; a clash of ids
+  // gets a fresh id and the received definition follows the remap, as a program file does.
+  async proposeHandoff(input = {}) {
+    const Transition = transitionDomain();
+    if (!Transition?.createReplacementProposal) return { ok: false, status: "unavailable", code: "transition_domain_unavailable", unavailable: true };
+    if (!rawExerciseCatalog) return { ok: false, status: "unavailable", code: "catalog_unavailable", unavailable: true };
+    const predecessor = transitionPredecessor(state);
+    if (!predecessor) return { ok: false, status: "unavailable", code: "program_definition_unavailable", unavailable: true };
+    const merged = mergeImportedCustomExercises(cloneSnapshot(input.customExercises || []), [], state);
+    const definition = canonicalProgramDefinition(alignCustomSlotMetrics(remapDefinitionMovements(input.programDefinition, merged.remap),
+      merged.customExercises), merged.customExercises);
+    if (!definition) return { ok: false, status: "invalid", code: "handoff_definition_invalid", invalid: true };
+    const diff = Transition.diffProgramDefinitions(predecessor.programDefinition, definition);
+    if (!diff.ok) return { ok: false, status: "invalid", code: diff.code, invalid: true };
+    const created = await Transition.createReplacementProposal({
+      transitionId: uid(), createdAt: new Date().toISOString(), predecessor,
+      successor: { programId: uid(), programDefinition: definition,
+        customExerciseDefinitions: compilerCustomDefinitions(merged.customExercises) },
+      catalogSnapshot: rawExerciseCatalog,
+    });
+    if (!created?.ok) return created;
+    const trainer = normalizeTrainerAttribution(input.trainer);
+    return { ...created, diff, handoff: { name: String(input.name || "").trim(), customExercises: merged.customExercises, ...(trainer ? { trainer } : {}) },
+      token: installedEditorToken(state) };
+  },
+
+  // A related update changes the current block in place, the way an edit in the program editor does (owner,
+  // 2026-11-28): the block keeps its id, start and therefore its week, deload and review; history, the archive and a
+  // workout in progress are not touched. The weeks already trained stay in the block's planned-volume record. The
+  // previous version is not archived, so the app cannot restore it; the trainer sends it again if needed.
+  async updateInPlace(params = {}) {
+    const { proposal, handoff, expectedToken } = params;
+    const definition = proposal?.successor?.programDefinition;
+    if (!definition || !isPlainStateObject(handoff) || !Array.isArray(handoff.customExercises) || !isPlainStateObject(expectedToken))
+      return { ok: false, committed: false, invalid: true, code: "update_invalid", localOk: false, idbOk: false };
+    if (!Object.prototype.hasOwnProperty.call(params, "acknowledgedDraftRaw") || params.acknowledgedDraftRaw !== readDraftRaw())
+      return { ok: false, committed: false, draftConflict: true, conflict: true, code: "draft_mismatch", localOk: false, idbOk: false };
+    if (!editorTokenEqual(expectedToken, installedEditorToken(state)))
+      return { ok: false, committed: false, stale: true, code: "stale_proposal", localOk: false, idbOk: false };
+    const updated = new Date().toISOString();
+    const build = (head) => {
+      const document = editorDocumentFromSnapshot(head);
+      const nextDefinition = cloneSnapshot(definition);
+      // The block's length changes only when the update's number of weeks does.
+      const lengthChanged = nextDefinition.cycles !== document.programMeta?.programDefinition?.cycles;
+      const meta = { ...document.programMeta, programDefinition: nextDefinition,
+        mesocycleLengthWeeks: lengthChanged ? nextDefinition.cycles : document.programMeta.mesocycleLengthWeeks,
+        daysPerWeek: nextDefinition.days.filter((day) => day.kind === "training").length, updated };
+      if (handoff.name) meta.name = handoff.name;
+      // The update names who sent it; one without a name leaves the program's trainer as it was.
+      const trainer = normalizeTrainerAttribution(handoff.trainer);
+      if (trainer) meta.trainer = trainer;
+      if (isPlainStateObject(meta.programStructure)) meta.programStructure = programStructureForDefinition(meta.programStructure, nextDefinition);
+      document.programMeta = meta;
+      document.customExercises = cloneSnapshot(handoff.customExercises);
+      document.program = durableProgramRows(nextDefinition, document.customExercises, meta);
+      return editorSnapshotFromDocument(document, head);
+    };
+    return commitProposedState(build(state), storageIO, {
+      effect: draftPreservationEffect(params.acknowledgedDraftRaw),
+      expectedProgramId: expectedToken.programId, expectedBlockId: expectedToken.blockId,
+      preflight: ({ head }) => editorTokenEqual(expectedToken, installedEditorToken(head))
+        ? { proposal: build(head) }
+        : { reject: true, result: { ok: false, stale: true, code: "stale_proposal", localOk: false, idbOk: false } },
+    });
+  },
+
   async confirmTransition(params = {}) {
     const Transition = transitionDomain();
     if (!Transition) {
       return { ok: false, status: "unavailable", code: "transition_domain_unavailable", committed: false, localOk: false, idbOk: false };
     }
     const { proposal, proposalHash, transitionId, successorProgramId, confirmedAt } = params;
+    const handoff = isPlainStateObject(params.handoff) && Array.isArray(params.handoff.customExercises) ? params.handoff : null;
+    if (Object.prototype.hasOwnProperty.call(params, "handoff") && (!handoff || Object.hasOwn(proposal || {}, "change"))) {
+      return { ok: false, committed: false, invalid: true, code: "handoff_invalid", localOk: false, idbOk: false, revision: readRevision(state) };
+    }
     const hasAck = Object.prototype.hasOwnProperty.call(params, "acknowledgedDraftRaw");
     const acknowledgedDraftRaw = params.acknowledgedDraftRaw;
     const invalid = (code) => ({
@@ -15077,6 +15193,19 @@ const repforgeProgramTransitionAdapter = {
       delete successorMeta.plannedVolumeHistory;
       if (Object.prototype.hasOwnProperty.call(successorMeta, "programStructure"))
         successorMeta.programStructure = successorProgramStructure(successorMeta.programStructure, definition);
+      if (handoff) {
+        // A received program is another program, not a revision of this one's generator request: it starts from a
+        // fresh meta with the received name. Nothing of the predecessor's request, loading or adaptations carries.
+        const fresh = buildProgramMeta({ name: handoff.name, answers: { mesocycleLengthWeeks: definition.cycles } });
+        for (const key of Object.keys(successorMeta)) if (!["id", "blockId", "started", "mesocycleStatus", "daysPerWeek",
+          "mesocycleLengthWeeks", "programDefinition", "transitionIn", "updated"].includes(key)) delete successorMeta[key];
+        for (const [key, value] of Object.entries(fresh)) if (!Object.prototype.hasOwnProperty.call(successorMeta, key)) successorMeta[key] = value;
+        successorMeta.programStructure = programStructureForDefinition({ schemaVersion: 1, days: [], provenance: { source: "shared" } }, definition);
+        draftProposal.customExercises = cloneSnapshot(handoff.customExercises);
+        // The fresh meta drops the previous program's trainer and sending record; the new program names its own.
+        const trainer = normalizeTrainerAttribution(handoff.trainer);
+        if (trainer) successorMeta.trainer = trainer;
+      }
       draftProposal.programMeta = successorMeta;
       draftProposal.program = durableProgramRows(definition, draftProposal.customExercises || [], successorMeta);
       return { proposal: draftProposal };
@@ -17597,6 +17726,7 @@ function renderProgramOverview(){const el=$("#programOverview");if(!el)return;
     // Nothing to read out when the program has no days left, so the row waits for one.
     (ds.length?`<button type="button" class="listrow" id="exportProgramText" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.export_text"))}</div>`+
       `<div class="listrow__sub">${esc(t("program.export_text.sub"))}</div></div><span class="chevron" aria-hidden="true"></span></button>`:"")+
+    (ds.length?relaySendRowHtml():"")+
     (ds.length?`<button type="button" class="listrow" id="shareProgramSetup" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.share_setup"))}</div>`+
       `<div class="listrow__sub">${esc(t("program.share_setup_sub"))}</div></div><span class="chevron" aria-hidden="true"></span></button>`:"")+
     `<button type="button" class="listrow" id="reviewBlockLink" data-action-role="navigation" style="border-bottom:0"><div class="listrow__main"><div class="listrow__title">${esc(t("program.review_block"))}</div></div><span class="chevron" aria-hidden="true"></span></button>`;
@@ -17604,6 +17734,7 @@ function renderProgramOverview(){const el=$("#programOverview");if(!el)return;
   const audit=$("#seeVolumeAudit");if(audit)audit.onclick=openVolumeAuditSheet;
   const asText=$("#exportProgramText");if(asText)asText.onclick=openProgramTextSheet;
   const shareSetup=$("#shareProgramSetup");if(shareSetup)shareSetup.onclick=openShareSetupSheet;
+  const sendSessions=$("#sendProgramSessions");if(sendSessions)sendSessions.onclick=openRelaySend;
   const rev=$("#reviewBlockLink");if(rev)rev.onclick=promptEndBlock}
 
 function renderProgramChips(){
@@ -25600,6 +25731,7 @@ async function activateEntryPreview({destination="log",manualBuild=false,skipRep
     expectedSetupDraftRaw:activationDraftHandle?.raw??null,
     replace:route==="shared",
     expectedFirstRunEmpty:route==="shared",
+    trainer:route==="shared"?entryState.result?.preview?.sharedTrainer||null:null,
     reviewChanges:entryReviewChanges()});
   if(result?.setupDraftConflict){
     reportActivationFailed("setup_conflict");
@@ -25623,7 +25755,7 @@ function telemetryGeneratedProgram(goal){
   if(goal==="strength_hypertrophy")return{goal:"balanced",family:"legacy"};
   if(goal==="hypertrophy")return{goal:"muscle_growth",family:"legacy"};
   return null}
-async function finalizeProgramSetup({exercises,name,answers,destination,origin,io,draftConfirmed=false,discardDraftRaw,baseProposal=null,telemetryRoute="custom",entryTelemetry=null,entrySource=null,programStructure=null,programDefinition=null,expectedSetupDraftRaw=undefined,replace=false,expectedFirstRunEmpty=false,compilerContext=null,reviewChanges=null}={}){
+async function finalizeProgramSetup({exercises,name,answers,destination,origin,io,draftConfirmed=false,discardDraftRaw,baseProposal=null,telemetryRoute="custom",entryTelemetry=null,entrySource=null,programStructure=null,programDefinition=null,expectedSetupDraftRaw=undefined,replace=false,expectedFirstRunEmpty=false,compilerContext=null,reviewChanges=null,trainer=null}={}){
   const adapter=requireAdapter(io||storageIO,"finalizeProgramSetup");
   const originEff=origin||onboardingOrigin||"first-run";
   const blockCap=originEff==="block"?pendingBlockTransition:null;
@@ -25680,6 +25812,9 @@ async function finalizeProgramSetup({exercises,name,answers,destination,origin,i
       }
     }
   }
+  // A program a trainer handed over keeps their attribution (Plan 086 slice 4); every other route starts without one.
+  const trainerAttribution=routeEff==="shared"?normalizeTrainerAttribution(trainer):null;
+  if(trainerAttribution)meta.trainer=trainerAttribution;
   proposal.programMeta=meta;
   // The setup draft lives outside the mirrored state stores. Keep an exact,
   // storage-only receipt in the successor so a crash after the program commit
@@ -26220,6 +26355,9 @@ async function commitSharedSetup(io=storageIO){
       days,customExercises:customs,primaryMuscles:[],
       sharedMeta:{name:shared.name,daysPerWeek:days.length,mesocycleLengthWeeks:definition.cycles},
       sharedSettings:cloneSnapshot(checked.value.settings)};
+    // A relay handoff's attribution stays with the program it starts (Plan 086 slice 4).
+    const sharedTrainer=normalizeTrainerAttribution(sharedSetupDraft.relay?.trainer);
+    if(sharedTrainer)preview.sharedTrainer=sharedTrainer;
     startOnboarding("first-run",{userInitiated:true,forceFresh:true});
     let next=ProgramEntry.selectRoute(entryState,"shared");
     next=ProgramEntry.setAnswers(next,{sharedReady:true});
@@ -29186,9 +29324,14 @@ async function prepareRelayHandoff(candidate){
     if(!keep){clearRelayHandoff(locator);removeRelayFragment()}
     sharedSetupDraft={status:"invalid",source,encoded:null,payload:null,error:code,previousLang:null,relay:{locator:keep?locator:null}};
     return true};
+  if(relayUpdateEligible()){
+    // Slice 3: a client who already has a program sees what changed and chooses (owner, 2026-11-26).
+    sharedSetupDraft={status:"none",source:null,encoded:null,payload:null,error:null,previousLang:null};
+    if(relayUpdateBooted)void openRelayUpdate(candidate);else pendingRelayUpdate=candidate;
+    return true}
   if(!locator)return fail("relay-incomplete");
   if(!sharedSetupEligible()){
-    // Slice 2: a device with a program keeps the setup link's rule; the program update is slice 3.
+    // A device that has no active program but keeps an archive keeps the setup link's never-apply rule.
     clearRelayHandoff(locator);removeRelayFragment();
     sharedSetupDraft={status:source==="fragment"?"existing":"none",source,encoded:null,payload:null,
       error:source==="fragment"?"existing":null,previousLang:null};
@@ -29232,6 +29375,500 @@ function retryRelayHandoff(){
   sharedSetupDraft={status:"opening",source:"cookie",encoded:null,payload:null,error:null,previousLang:null,relay:{locator}};
   renderFirstRun();renderFirstRunHeroCopy();
   void openRelayHandoff({source:"cookie",relay:true,locator})}
+/* Plan 086 slice 3: a relay program handoff opened by a client who already has a program. A sheet over Today shows
+   what changed against the current program (program-transition.js diffProgramDefinitions), the trainer's message
+   and the whole received program. Use the update replaces the program through the transition adapter: the current
+   program goes to the archive, history stays, and a workout in progress is left as it is. Keep my current program
+   writes nothing. Either choice clears the handoff cookie; expired, newer and incomplete links clear it at once,
+   and an unavailable relay keeps it for Try again, as at the first-run gate. */
+let relayUpdate=null,pendingRelayUpdate=null,relayUpdateBooted=false,relayUpdateRequest=0,relayUpdateReturn=null;
+const relayUpdateEligible=()=>!sharedSetupEligible()&&hasActiveProgram()&&!!state?.programMeta?.programDefinition;
+function relayUpdateFigures(row){
+  if(!row)return"";
+  if(row.min==null)return"";
+  const reps=row.min===row.max?fmt(row.min):`${fmt(row.min)}–${fmt(row.max)}`;
+  return`${fmt(row.sets)} × ${reps}`}
+/* Rows in the lifter's language: the app's display name for each movement and its localized day name. */
+function relayUpdateLocalRows(definition,customs,cycle){
+  return flatProgramFromDefinition(definition,customs,cycle).map(row=>({...row,
+    day:localizedDayName({label:row.day},row.day,definition),name:exerciseDisplayName(row)}))}
+function relayUpdateRows(definition,customs,cycle){
+  const rows=relayUpdateLocalRows(definition,customs,cycle);
+  const first=cycle===1?rows:relayUpdateLocalRows(definition,customs,1);
+  const bySlot=new Map(first.map(row=>[row.slotId,row]));
+  for(const row of rows)bySlot.set(row.slotId,row);
+  return bySlot}
+function relayUpdateRowHtml({day,name,tag="",was="",now=""}){
+  return`<div class="relay-update__row" role="listitem"><p class="relay-update__day">${esc(day)}</p><p class="relay-update__name">${esc(name)}</p>`+
+    (tag?`<span class="relay-update__tag">${esc(tag)}</span>`:"")+
+    (was?`<p class="relay-update__was"><s>${esc(was)}</s></p>`:"")+
+    (now?`<p class="relay-update__now">${esc(now)}</p>`:"")+`</div>`}
+/* What Use the update does to the client's block (owner rules, 2026-11-28). A related update keeps the client's
+   place: week, deload and review stay unless the update itself changes them. One that ends before the client's
+   current week, or one for a finished block, starts a new block at week 1; so does a new program. A block already
+   past its planned length is over in all but name, so an update to it starts a new block too: the sheet would
+   otherwise name a week the client is not in. */
+function relayUpdatePlan(update){
+  const meta=state.programMeta||{},life=mesocycleLifecycle(meta);
+  const week=Number.isInteger(life.current)&&life.current>0?life.current:1;
+  const before=meta.programDefinition||{},after=update.proposal.successor.programDefinition;
+  // The block's length changes only when the update's does: the same number of weeks keeps the client's block length.
+  const lengthChanged=after.cycles!==before.cycles,total=lengthChanged?after.cycles:life.total;
+  if(!update.diff.related||life.isComplete||life.overrunWeeks>0)return{mode:"new",week,total,nextCycle:1};
+  if(total<week)return{mode:"restart",week,total,nextCycle:1};
+  const deloads=list=>(Array.isArray(list)?list:[]).filter(Number.isInteger).sort((a,b)=>a-b);
+  // Deload weeks follow the update from the current week on. The sheet names them when the weeks ahead differ, and
+  // says none is left when the update has none ahead and either the block had one ahead or the update adds one in a
+  // week already passed, which will not happen. A change that touches only passed weeks says nothing.
+  const was=deloads(before.deloadCycles),now=deloads(after.deloadCycles);
+  const wasAhead=was.filter(n=>n>=week),ahead=now.filter(n=>n>=week);
+  const deload=ahead.length?(JSON.stringify(wasAhead)===JSON.stringify(ahead)?null:{kind:"moved",weeks:ahead})
+    :wasAhead.length||now.some(n=>!was.includes(n))?{kind:"none"}:null;
+  return{mode:"in-place",week,total,lengthChanged,deload,nextCycle:week}}
+function relayUpdateWeekLine(plan){
+  if(plan.mode==="new")return t("relay.update.week.new");
+  if(plan.mode==="restart")return t("relay.update.week.restart",{n:fmt(plan.week),total:fmt(plan.total)});
+  const lines=[plan.lengthChanged?t("relay.update.week.length",{n:fmt(plan.week),total:fmt(plan.total)})
+    :t("relay.update.week.same",{n:fmt(plan.week),total:fmt(plan.total)})];
+  if(plan.deload?.kind==="moved"){
+    const weeks=plan.deload.weeks.map(n=>fmt(n));
+    let joined=weeks.join(", ");
+    try{joined=new Intl.ListFormat(locTag(),{type:"conjunction"}).format(weeks)}catch{}
+    lines.push(t(weeks.length===1?"relay.update.week.deload":"relay.update.week.deload_many",{weeks:joined}))}
+  if(plan.deload?.kind==="none")lines.push(t("relay.update.week.no_deload"));
+  return lines.join(" ")}
+function relayUpdateDiffHtml(update,plan=relayUpdatePlan(update)){
+  const before=state.programMeta.programDefinition,after=update.proposal.successor.programDefinition;
+  // The old figures are the client's current week; the new ones are the week they train next with the update: the
+  // same week when it changes the block in place, week 1 when it starts a new block.
+  const cycle=mesocycleLifecycle(state.programMeta)?.current||1;
+  const old=relayUpdateRows(before,customExercises(),cycle);
+  const next=relayUpdateRows(after,update.handoff.customExercises,plan.nextCycle);
+  return update.diff.changes.map(change=>{
+    const was=old.get(change.slotId),now=next.get(change.slotId);
+    if(change.kind==="removed")return relayUpdateRowHtml({day:was?.day||"",name:was?.name||change.exerciseId,tag:t("relay.update.tag.removed")});
+    const nowFigures=relayUpdateFigures(now),wasFigures=relayUpdateFigures(was);
+    if(change.kind==="swapped")return relayUpdateRowHtml({day:now?.day||"",name:now?.name||change.exerciseId,tag:t("relay.update.tag.swapped"),was:was?.name||"",now:nowFigures});
+    if(change.kind==="added")return relayUpdateRowHtml({day:now?.day||"",name:now?.name||change.exerciseId,tag:t("relay.update.tag.added"),now:nowFigures});
+    return relayUpdateRowHtml({day:now?.day||"",name:now?.name||change.exerciseId,tag:t("relay.update.tag.changed"),
+      was:wasFigures&&wasFigures!==nowFigures?wasFigures:"",now:nowFigures})}).join("")}
+function relayUpdateAllHtml(update,plan=relayUpdatePlan(update)){
+  const next=relayUpdateLocalRows(update.proposal.successor.programDefinition,update.handoff.customExercises,plan.nextCycle);
+  return next.map(row=>relayUpdateRowHtml({day:row.day,name:row.name,now:relayUpdateFigures(row)})).join("")}
+function relayUpdateSentDate(expiresAt){
+  // The record says when it expires; the app's records live seven days, so it was sent seven days before.
+  const at=Date.parse(expiresAt||"");
+  if(!Number.isFinite(at))return"";
+  try{return new Date(at-7*864e5).toLocaleDateString(locTag(),{day:"numeric",month:"long"})}catch{return""}}
+function renderRelayUpdate(){
+  const sheet=$("#relayUpdateSheet");
+  const update=relayUpdate;
+  if(!sheet||!update)return;
+  const show=(el,on)=>{if(el){el.classList.toggle("hidden",!on);el.hidden=!on}};
+  const ready=update.phase==="ready",error=update.phase==="error",opening=update.phase==="opening";
+  const related=ready&&update.diff.related;
+  const plan=ready?relayUpdatePlan(update):null;
+  const title=$("#relayUpdateTitle");
+  if(title)title.textContent=t(ready&&!related?"relay.update.title_new":"relay.update.title");
+  const sub=$("#relayUpdateFor");
+  if(sub){
+    const trainer=ready?update.value.trainer?.displayName?.trim():"";
+    const program=ready?update.value.program.name:"",date=ready?relayUpdateSentDate(update.expiresAt):"";
+    sub.textContent=ready?(trainer&&date?t("relay.update.sub",{name:trainer.split(/\s+/)[0],program,date}):program):"";
+    show(sub,!!sub.textContent)}
+  const status=$("#relayUpdateStatus");
+  if(status)status.textContent=opening?t("relay.gate.opening"):"";
+  show(status,opening);
+  const lead=$("#relayUpdateLead");
+  if(lead){
+    const n=ready?update.diff.changes.length:0;
+    // An update that changes only the block (its length or deload), or the same program sent again, has no count line.
+    lead.textContent=related?(n?t(n===1?"relay.update.count.one":"relay.update.count.other",{n:fmt(n)}):""):error?t(`relay.open.${update.kind}.title`):"";
+    show(lead,!!lead.textContent)}
+  const errorText=$("#relayUpdateError"),hint=$("#relayUpdateHint");
+  if(errorText)errorText.textContent=error?t(`relay.open.${update.kind}.sub`):"";
+  if(hint)hint.textContent=error?t(`relay.open.${update.kind}.hint`):"";
+  show(errorText,error);show(hint,error);
+  const diff=$("#relayUpdateDiff");
+  if(diff){diff.innerHTML=related?relayUpdateDiffHtml(update,plan):"";diff.setAttribute("role","list");show(diff,related&&update.diff.changes.length>0)}
+  const message=ready?update.value.message||"":"",first=ready?update.value.trainer?.displayName?.trim().split(/\s+/)[0]||"":"";
+  const box=$("#relayUpdateMessageBox");
+  const label=$("#relayUpdateMessageLabel");if(label){label.textContent=message&&first?t("relay.message_from",{name:first}):"";show(label,!!label.textContent)}
+  const text=$("#relayUpdateMessage");if(text)text.textContent=message;
+  show(box,!!message);
+  // A new program shows the whole program at once; an update keeps it behind See the whole program.
+  const all=$("#relayUpdateAll"),seeAll=$("#relayUpdateSeeAll");
+  const expanded=ready&&(!related||update.expanded===true);
+  if(all){all.innerHTML=expanded?relayUpdateAllHtml(update,plan):"";all.setAttribute("role","list");show(all,expanded)}
+  if(seeAll){show(seeAll,related&&!expanded);seeAll.setAttribute("aria-expanded",String(expanded))}
+  const note=$("#relayUpdateNote");
+  if(note)note.textContent=ready?`${t(draftHasProgress()?"relay.update.history_draft":"relay.update.history")} ${relayUpdateWeekLine(plan)}`:"";
+  show(note,ready);
+  const use=$("#relayUpdateUse"),keep=$("#relayUpdateKeep");
+  show(use,ready);show(keep,ready);
+  if(use)use.disabled=!!update.committing;
+  if(keep)keep.disabled=!!update.committing;
+  const action=$("#relayUpdateAction"),dismiss=$("#relayUpdateDismiss");
+  const actionKey=error&&update.kind==="unavailable"?"relay.retry":error&&update.kind==="newer"?"relay.open.reload":"";
+  if(action){action.textContent=actionKey?t(actionKey):"";action.dataset.relayAction=actionKey?update.kind:""}
+  show(action,!!actionKey);
+  show(dismiss,error&&!actionKey);
+  sheet.dataset.relayUpdate=update.phase+(error?`-${update.kind}`:"")}
+function showRelayUpdateSheet(){
+  const sheet=$("#relayUpdateSheet"),scrim=$("#relayUpdateScrim");
+  if(!sheet)return false;
+  if(activeModal?.el===sheet)return true;
+  // With enlarged text the band, body and actions scroll as one column, as the share sheet does (Plan 086 slice 1b).
+  sheet.classList.toggle("is-text-scaled",rootTextScaled());sheet.scrollTop=0;
+  relayUpdateReturn=document.activeElement;
+  const opened=openModal(sheet,{initialFocus:$("#relayUpdateClose"),returnFocus:relayUpdateReturn,
+    onEscape:()=>keepRelayUpdate(),scrim,delayHide:reducedMotion()?0:280});
+  if(opened===false)return false;
+  document.body.classList.add("is-sheet-open");
+  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")});
+  return true}
+function closeRelayUpdateSheet(){
+  relayUpdateRequest++;
+  relayUpdate=null;relayUpdateReturn=null;
+  const sheet=$("#relayUpdateSheet");
+  if(!sheet||sheet.hidden&&activeModal?.el!==sheet)return Promise.resolve(false);
+  return closeModal(sheet)}
+function failRelayUpdate(update,code,cause=code){
+  const kind=RELAY_GATE_ERRORS[code]||"incomplete";
+  if(kind!=="unavailable"){clearRelayHandoff(update.locator);removeRelayFragment()}
+  relayUpdate={phase:"error",kind,cause:String(cause||""),source:update.source,locator:kind==="unavailable"?update.locator:null};
+  renderRelayUpdate()}
+async function openRelayUpdate(candidate){
+  const {source,locator}=candidate;
+  const request=++relayUpdateRequest;
+  const update={phase:"opening",source,locator};
+  relayUpdate=update;
+  if(!showRelayUpdateSheet()){relayUpdate=null;return}
+  renderRelayUpdate();
+  if(!locator){failRelayUpdate(update,"relay-incomplete");return}
+  if(!TrainerDocuments||!relayAvailableHere()){failRelayUpdate(update,"relay-unavailable");return}
+  // The Home Screen app starts without the fragment; the cookie carries the locator across, as for a new client.
+  if(source==="fragment"){try{SharedSetup.writeHandoffCookie(locator)}catch{}}
+  let received;
+  try{received=await TrainerDocuments.receive(locator,TrainerDocuments.HANDOFF_KIND,sharedSetupCodecOptions(),{serviceOrigin:RELAY_SERVICE_ORIGIN})}
+  catch{received={ok:false,code:"exception"}}
+  if(request!==relayUpdateRequest)return;
+  if(!received?.ok){failRelayUpdate(update,relayGateCode(received?.code),received?.code);return}
+  removeRelayFragment();
+  // The installed app has opened the program: the cookie's job is done (owner, 2026-11-26).
+  if(isStandalone())clearRelayHandoff(locator);
+  const value=received.value;
+  let proposed;
+  try{proposed=await repforgeProgramTransitionAdapter.proposeHandoff({programDefinition:value.program.definition,
+    customExercises:value.program.customExercises||[],name:value.program.name,trainer:value.trainer||null})}
+  catch{proposed=null}
+  if(request!==relayUpdateRequest)return;
+  if(!proposed?.ok){failRelayUpdate(update,"relay-incomplete",proposed?.code||"propose-failed");return}
+  relayUpdate={phase:"ready",source,locator:isStandalone()?null:locator,value,expiresAt:received.expiresAt,
+    proposal:proposed.proposal,diff:proposed.diff,handoff:proposed.handoff,token:proposed.token};
+  renderRelayUpdate()}
+async function useRelayUpdate(){
+  const update=relayUpdate;
+  if(update?.phase!=="ready"||update.committing)return;
+  update.committing=true;renderRelayUpdate();
+  const p=update.proposal,inPlace=relayUpdatePlan(update).mode==="in-place";
+  let persisted=null;
+  try{persisted=inPlace
+    ?await repforgeProgramTransitionAdapter.updateInPlace({proposal:p,handoff:update.handoff,expectedToken:update.token,
+      acknowledgedDraftRaw:readDraftRaw()})
+    :await repforgeProgramTransitionAdapter.confirmTransition({proposal:p,proposalHash:p.proposalHash,
+      transitionId:p.transitionId,successorProgramId:p.successor.programId,confirmedAt:new Date().toISOString(),
+      acknowledgedDraftRaw:readDraftRaw(),handoff:update.handoff})}
+  catch{persisted=null}
+  if(relayUpdate!==update)return;
+  update.committing=false;
+  if(persisted?.committed===true&&persisted?.settled===true){
+    clearRelayHandoff(update.locator);removeRelayFragment();
+    captureEvent("relay_update_outcome",{action:"used"});
+    await closeRelayUpdateSheet();
+    // A workout in progress keeps its day. Otherwise a new block opens on its first day, and an update in place on
+    // the day after the last one trained in this block that the update still has (as at boot).
+    if(!draftHasProgress())day=inPlace?defaultPlannedDay():days()[0]||"Day 1";
+    render();toast(t("toast.onboarding_saved"));
+    return}
+  if(persisted?.stale||persisted?.staleRevision||persisted?.draftConflict){
+    // Something changed under the sheet (another tab, a finished workout): propose again from the current program.
+    let again=null;
+    try{again=await repforgeProgramTransitionAdapter.proposeHandoff({programDefinition:update.value.program.definition,
+      customExercises:update.value.program.customExercises||[],name:update.value.program.name,trainer:update.value.trainer||null})}catch{}
+    if(relayUpdate!==update)return;
+    if(again?.ok){update.proposal=again.proposal;update.diff=again.diff;update.handoff=again.handoff;update.token=again.token}}
+  renderRelayUpdate();
+  toast(t("setup.shared.commit_failed"),{assertive:true})}
+function keepRelayUpdate(){
+  const update=relayUpdate;
+  if(update?.committing)return;
+  // Keep my current program writes nothing. The link is answered, so its cookie and fragment go.
+  if(update?.phase==="ready"){clearRelayHandoff(update.locator);removeRelayFragment();captureEvent("relay_update_outcome",{action:"kept"})}
+  void closeRelayUpdateSheet()}
+function relayUpdateAction(){
+  const update=relayUpdate;
+  if(update?.phase!=="error")return;
+  if(update.kind==="newer"){location.reload();return}
+  if(update.kind==="unavailable"&&update.locator)void openRelayUpdate({source:"cookie",relay:true,locator:update.locator})}
+function bindRelayUpdate(){
+  const on=(id,fn)=>{const el=$(id);if(el)el.onclick=fn};
+  on("#relayUpdateUse",useRelayUpdate);
+  on("#relayUpdateKeep",keepRelayUpdate);
+  on("#relayUpdateClose",keepRelayUpdate);
+  on("#relayUpdateDismiss",keepRelayUpdate);
+  on("#relayUpdateAction",relayUpdateAction);
+  on("#relayUpdateSeeAll",()=>{if(relayUpdate?.phase==="ready"){relayUpdate.expanded=true;renderRelayUpdate();$("#relayUpdateAll")?.focus?.()}})}
+window.__repforgeRelayUpdate={
+  get phase(){return relayUpdate?.phase||null},
+  get kind(){return relayUpdate?.kind||null},
+  get cause(){return relayUpdate?.cause||null},
+  get changes(){return relayUpdate?.diff?cloneSnapshot(relayUpdate.diff.changes.map(change=>change.kind)):null}};
+/* Plan 086 slice 4: the client sends their sessions to their trainer (approved mocks send-entry, send-program-row,
+   send-sheet, send-ready, send-too-many, send-unavailable, send-nothing). A program that came from a trainer shows a
+   Today card and a permanent Program row. Both open one sheet that lists what goes and what stays. Nothing leaves
+   the device before Send, every time: the training update (trainer-documents.js) is built from the current block's
+   sessions since the last send, encrypted here and uploaded as ciphertext, and the link opens the trainer site.
+   No handoff cookie and no automatic sending; telemetry is one closed event when a link is ready. A relay that
+   cannot be reached offers Try again only. */
+const RELAY_SEND_SNOOZE_MS=7*864e5;
+let relaySend=null,relaySendReturn=null,relaySendRequest=0,relaySendMemo=null;
+const programTrainer=()=>TrainerDocuments?normalizeTrainerAttribution(state?.programMeta?.trainer):null;
+const trainerFirstName=trainer=>trainer.displayName.trim().split(/\s+/)[0];
+/** The sending record counts only for the block it names: a new block starts a fresh update. */
+function trainerSendRecord(){
+  const record=normalizeTrainerSend(state?.programMeta?.trainerSend);
+  return record&&record.blockId===snapshotBlockId(state)?record:null}
+/** The sessions a send would carry now, oldest first: this block's, completed after the newest one already sent. */
+function trainerSendPending(){
+  const lastSentAt=trainerSendRecord()?.lastSentAt||null;
+  const key=`${readRevision(state)}|${snapshotBlockId(state)}|${lastSentAt}|${state.log.length}`;
+  if(relaySendMemo?.key===key&&relaySendMemo.log===state.log)return relaySendMemo.value;
+  const found=TrainerDocuments?.sessionsForUpdate?.(state,{lastSentAt});
+  const value=found?.ok?found.value:[];
+  relaySendMemo={key,log:state.log,value};
+  return value}
+/** One send carries at most 120 sessions, the oldest first. Sessions that share the cut's completion time stay
+ *  together in the next send, because the next send starts strictly after the newest time sent. */
+function relaySendBatch(pending){
+  const limit=TrainerDocuments.LIMITS.sessions;
+  if(pending.length<=limit)return pending;
+  let end=limit;
+  const next=Date.parse(pending[limit].completedAt);
+  while(end>0&&Date.parse(pending[end-1].completedAt)===next)end--;
+  return pending.slice(0,end)}
+/** The sessions of the last send: after the marker before it, up to the newest one sent. A link that was created but
+ *  never handed over can be made again from these; the marker does not move and no key or link is kept. */
+function relaySendLastBatch(record){
+  if(!record?.lastSentAt)return[];
+  const found=TrainerDocuments?.sessionsForUpdate?.(state,{lastSentAt:record.prevSentAt||null});
+  const end=Date.parse(record.lastSentAt);
+  return found?.ok?found.value.filter(session=>Date.parse(session.completedAt)<=end).slice(-TrainerDocuments.LIMITS.sessions):[]}
+function relaySendDate(value){
+  try{const date=new Date(value);return Number.isFinite(date.getTime())?date.toLocaleDateString(locTag(),{day:"numeric",month:"long"}):""}
+  catch{return""}}
+/** The count while sessions wait; "nothing new" once a send is on record; nothing before the first session. */
+function relaySendCountLine(n,sent){
+  if(n===0)return sent?t("relay.send.row_none"):"";
+  return t(`relay.send.${sent?"card_body":"card_body_first"}.${n===1?"one":"other"}`,{n:fmt(n)})}
+/** The date a send counts from: the day of the last send, or the day this block started. */
+function relaySendSince(record,pending){
+  if(record?.lastSentAt)return relaySendDate(record.linkCreatedAt||record.lastSentAt);
+  const started=state.programMeta?.started||pending[0]?.date||"";
+  return /^\d{4}-\d{2}-\d{2}$/.test(started)?relaySendDate(`${started}T12:00:00`):relaySendDate(started)}
+function relaySendContext(){
+  const trainer=programTrainer();
+  if(!trainer||!hasProgramContent()||!snapshotBlockId(state))return null;
+  const record=trainerSendRecord(),pending=trainerSendPending();
+  return{trainer,first:trainerFirstName(trainer),record,pending,sent:!!record?.lastSentAt}}
+function relaySendSnoozed(record){
+  if(!record?.snoozedAt)return false;
+  const since=Date.now()-Date.parse(record.snoozedAt);
+  return since>=0&&since<RELAY_SEND_SNOOZE_MS}
+function renderSendCard(){
+  const el=$("#todaySendCard");if(!el)return;
+  const context=relaySendContext();
+  const visible=!!context&&context.pending.length>0&&!relaySendSnoozed(context.record);
+  el.classList.toggle("hidden",!visible);el.replaceChildren();
+  if(!visible){el.removeAttribute("aria-labelledby");return}
+  el.innerHTML=`<p class="section-label" id="todaySendLabel">${esc(t("relay.send.card_label",{name:context.trainer.displayName}))}</p>`+
+    `<p>${esc(relaySendCountLine(context.pending.length,context.sent))}</p><div class="week-card__actions">`+
+    `<button type="button" class="text-link" id="sendCardSend">${esc(t("relay.send.card_action",{name:context.first}))}</button>`+
+    `<button type="button" class="text-link" id="sendCardDismiss">${esc(t("relay.send.card_dismiss"))}</button></div>`;
+  el.setAttribute("aria-labelledby","todaySendLabel");
+  $("#sendCardSend").onclick=openRelaySend;
+  $("#sendCardDismiss").onclick=()=>{void snoozeSendCard()}}
+function relaySendRowHtml(){
+  const context=relaySendContext();
+  if(!context)return"";
+  const line=relaySendCountLine(context.pending.length,context.sent);
+  return`<button type="button" class="listrow" id="sendProgramSessions" data-action-role="navigation"><div class="listrow__main">`+
+    `<div class="listrow__title">${esc(t("relay.send.row_title",{name:context.first}))}</div>`+
+    (line?`<div class="listrow__sub">${esc(line)}</div>`:"")+`</div><span class="chevron" aria-hidden="true"></span></button>`}
+/** After a send or Not now: the card and the row's count follow the record without redrawing the Program tab. */
+function refreshRelaySendEntries(){
+  renderSendCard();
+  const context=relaySendContext(),main=$("#sendProgramSessions .listrow__main");
+  if(!context||!main)return;
+  // The row itself stays in place: it may be what the open sheet returns focus to.
+  const line=relaySendCountLine(context.pending.length,context.sent);
+  let sub=main.querySelector(".listrow__sub");
+  if(!line){sub?.remove();return}
+  if(!sub){sub=document.createElement("div");sub.className="listrow__sub";main.append(sub)}
+  sub.textContent=line}
+async function commitTrainerSend(change){
+  const blockId=snapshotBlockId(state);
+  if(!blockId||!state.programMeta)return false;
+  const proposal=cloneSnapshot(state);
+  const record=trainerSendRecord()||{blockId,lastSentAt:null,prevSentAt:null,linkCreatedAt:null,snoozedAt:null};
+  proposal.programMeta.trainerSend={...record,...change,blockId};
+  let result=null;
+  try{result=await commitProposedState(proposal)}catch{result=null}
+  return !!(result?.localOk||result?.idbOk)}
+/** Not now: the card comes back at most once a week. The Program row stays. */
+async function snoozeSendCard(){
+  if(await commitTrainerSend({snoozedAt:new Date().toISOString()}))refreshRelaySendEntries()}
+function relaySendListHtml(items,icon){
+  return items.map(item=>`<li><span class="icon-mask icon-mask--${icon}" aria-hidden="true"></span><span>${esc(item)}</span></li>`).join("")}
+function renderRelaySend(){
+  const sheet=$("#relaySendSheet"),send=relaySend;
+  if(!sheet||!send)return;
+  const show=(el,on)=>{if(el)el.classList.toggle("hidden",!on)};
+  const {phase}=send,review=phase==="review",many=phase==="too-many",ready=phase==="ready",nothing=phase==="nothing",down=phase==="unavailable";
+  const title=$("#relaySendTitle");
+  if(title)title.textContent=t(ready?"relay.send.ready_title":"relay.send.card_action",{name:send.first});
+  const program=state.programMeta?.name||t("untitled_program");
+  const sub=$("#relaySendFor");
+  if(sub){sub.textContent=nothing?program:send.sent?t("relay.send.sub",{program,date:send.since}):t("relay.send.sub_first",{program});show(sub,true)}
+  const warn=$("#relaySendWarn");
+  if(warn){warn.textContent=many?t("relay.send.too_many",{n:fmt(send.count)}):down?t("relay.send.unavailable"):"";show(warn,many||down)}
+  const lead=$("#relaySendLead");
+  if(lead){lead.textContent=nothing&&send.sent?t("relay.send.nothing",{date:send.since}):"";show(lead,!!lead.textContent)}
+  const status=$("#relaySendStatus");
+  if(status){status.textContent=nothing&&send.linkCreatedAt?relaySendStatusLine(send):"";show(status,!!status.textContent)}
+  const hint=$("#relaySendHint");
+  if(hint){hint.textContent=many?t(`relay.send.too_many_rest.${send.count-send.batch===1?"one":"other"}`,{m:fmt(send.count-send.batch)}):down?t("relay.send.unavailable_hint"):nothing?t("relay.send.nothing_hint"):"";
+    show(hint,many||down||nothing)}
+  const goes=$("#relaySendGoes");
+  if(goes)goes.innerHTML=review?relaySendListHtml([t(`relay.send.go_sessions.${send.count===1?"one":"other"}`,{n:fmt(send.count),date:send.since}),t("relay.send.go_program")],"check"):"";
+  show(goes,review);show($("#relaySendGoesLabel"),review);
+  const stays=$("#relaySendStays");
+  if(stays)stays.innerHTML=review||many?relaySendListHtml([t("relay.send.stay_history"),...(send.sent?[t("relay.send.stay_sent")]:[]),t("relay.send.stay_personal")],"minus"):"";
+  show(stays,review||many);show($("#relaySendStaysLabel"),review||many);
+  const qr=$("#relaySendQr");
+  if(qr){
+    if(ready&&QrCode){try{qr.innerHTML=QrCode.toSvg(send.link)}catch{qr.innerHTML=""}}
+    else qr.innerHTML="";
+    show(qr,ready&&!!qr.innerHTML)}
+  const readyLine=$("#relaySendReady");
+  if(readyLine){readyLine.textContent=ready?t("relay.send.ready_body",{name:send.first,date:relaySendDate(send.expiresAt)}):"";show(readyLine,ready)}
+  const link=$("#relaySendLink");if(link)link.textContent=ready?send.link:"";
+  show($("#relaySendNote"),review||many);
+  const go=$("#relaySendSend");
+  if(go){go.textContent=t(many?"relay.send.too_many_action":"relay.send.send");go.disabled=!!send.creating;
+    if(send.creating)go.setAttribute("aria-busy","true");else go.removeAttribute("aria-busy");show(go,review||many)}
+  show($("#relaySendRetry"),down);
+  show($("#relaySendCopy"),ready);
+  show($("#relaySendShare"),ready&&typeof navigator.share==="function");
+  const again=$("#relaySendAgain");
+  if(again){again.disabled=!!send.creating;if(send.creating)again.setAttribute("aria-busy","true");else again.removeAttribute("aria-busy");
+    show(again,nothing&&send.sent&&send.lastBatch>0)}
+  show($("#relaySendDismiss"),nothing);
+  // Link ready puts Copy and Share side by side, as the Share sheet does; every other state stacks one action.
+  $("#relaySendFoot")?.classList.toggle("relay-update__foot",!ready);
+  sheet.dataset.relaySend=phase+(send.creating?"-creating":"")}
+/** "Link for {name} created {when}": the app never says Sent, because it only knows a link was made. */
+function relaySendStatusLine(send){
+  return t("relay.send.status",{name:send.first,when:relaySendDate(send.linkCreatedAt)})}
+function openRelaySend(){
+  const sheet=$("#relaySendSheet"),scrim=$("#relaySendScrim");
+  const context=relaySendContext();
+  if(!sheet||!context)return false;
+  const count=context.pending.length,batch=count?relaySendBatch(context.pending).length:0;
+  const phase=count===0?"nothing":count>TrainerDocuments.LIMITS.sessions?"too-many":"review";
+  relaySend={phase,origin:phase,first:context.first,sent:context.sent,count,batch,since:relaySendSince(context.record,context.pending),
+    linkCreatedAt:context.record?.linkCreatedAt||null,lastBatch:relaySendLastBatch(context.record).length,again:false,
+    creating:false,link:"",expiresAt:null};
+  renderRelaySend();
+  if(activeModal?.el===sheet)return true;
+  // With enlarged text the band, body and actions scroll as one column, as the share sheet does (Plan 086 slice 1b).
+  sheet.classList.toggle("is-text-scaled",rootTextScaled());sheet.scrollTop=0;
+  relaySendReturn=document.activeElement;
+  const opened=openModal(sheet,{initialFocus:$("#relaySendClose"),returnFocus:relaySendReturn,
+    onEscape:()=>closeRelaySendSheet(),scrim,delayHide:reducedMotion()?0:280});
+  if(opened===false){relaySend=null;return false}
+  document.body.classList.add("is-sheet-open");
+  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")});
+  return true}
+function closeRelaySendSheet(){
+  // An upload still in flight belongs to the sheet that was closed: its link is dropped and nothing is marked sent.
+  relaySendRequest++;
+  relaySend=null;relaySendReturn=null;
+  const sheet=$("#relaySendSheet");
+  if(!sheet||sheet.hidden&&activeModal?.el!==sheet)return Promise.resolve(false);
+  return closeModal(sheet)}
+/** Send, Try again, and Create the link again: build the update from what is waiting now (or from the last batch),
+ *  encrypt it here, upload the ciphertext. */
+async function createRelaySend(event,{again=false}={}){
+  const send=relaySend;
+  if(!send||send.creating)return false;
+  again=again||send.again;
+  if(!(again?["nothing","unavailable"]:["review","too-many","unavailable"]).includes(send.phase))return false;
+  const context=relaySendContext();
+  if(!context)return false;
+  if(!again&&!context.pending.length){send.phase="nothing";send.count=0;renderRelaySend();return false}
+  // Again: the same sessions as the last send, counted from the marker before it. Otherwise the oldest waiting ones.
+  const batch=again?relaySendLastBatch(context.record):relaySendBatch(context.pending);
+  const since=again?context.record?.prevSentAt||null:context.record?.lastSentAt||null;
+  const request=++relaySendRequest;
+  send.creating=true;send.again=again;send.phase=send.origin;
+  renderRelaySend();
+  let sent=null;
+  try{
+    if(batch.length&&relayAvailableHere()){
+      const ids=new Set(batch.map(session=>session.id));
+      // The encoder reads the program, the block id and these rows' allowlisted fields, and nothing else of the state.
+      const encoded=TrainerDocuments.encodeTrainingUpdate({program:buildSharedSetupPayload().program,
+        programMeta:{blockId:snapshotBlockId(state)},log:state.log.filter(row=>ids.has(row?.session))},
+        sharedSetupCodecOptions(),{lastSentAt:since});
+      sent=encoded.ok?await TrainerDocuments.send(encoded,{serviceOrigin:RELAY_SERVICE_ORIGIN,linkBase:RELAY_STUDIO_ORIGIN+"/"}):null}}
+  catch{sent=null}
+  if(relaySend!==send||request!==relaySendRequest)return false;
+  send.creating=false;
+  if(!sent?.ok){send.phase="unavailable";renderRelaySend();return false}
+  // The next send starts after the newest session in this one; a link made again moves nothing. The marker is this
+  // device's own record: if it cannot be saved, the link still works and the next send repeats these sessions.
+  const linkCreatedAt=new Date().toISOString();
+  await commitTrainerSend(again?{linkCreatedAt}:{prevSentAt:since,lastSentAt:batch.at(-1).completedAt,linkCreatedAt});
+  if(relaySend!==send)return true;
+  send.phase="ready";send.link=sent.link;send.expiresAt=sent.expiresAt;
+  // One closed event with no count, link, id or name (owner, 2026-11-28).
+  captureEvent("relay_send_outcome",{action:"link_ready"});
+  renderRelaySend();refreshRelaySendEntries();
+  return true}
+async function copyRelaySendLink(){
+  const link=relaySend?.phase==="ready"?relaySend.link:"";
+  if(!link)return false;
+  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(link);toast(t("draft.recovery.copied"));return true}}catch{}
+  try{const ta=document.createElement("textarea");ta.value=link;ta.setAttribute("readonly","");
+    ta.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.append(ta);ta.select();
+    const ok=document.execCommand("copy");ta.remove();
+    if(ok){toast(t("draft.recovery.copied"));return true}}catch{}
+  return false}
+/** The system share carries the link only. */
+async function shareRelaySendLink(){
+  const link=relaySend?.phase==="ready"?relaySend.link:"";
+  if(!link||typeof navigator.share!=="function")return false;
+  try{await navigator.share({url:link});return true}catch{return false}}
+function bindRelaySend(){
+  const on=(id,fn)=>{const el=$(id);if(el)el.onclick=fn};
+  on("#relaySendSend",createRelaySend);
+  on("#relaySendRetry",createRelaySend);
+  on("#relaySendCopy",copyRelaySendLink);
+  on("#relaySendShare",shareRelaySendLink);
+  on("#relaySendClose",closeRelaySendSheet);
+  on("#relaySendAgain",event=>createRelaySend(event,{again:true}));
+  on("#relaySendDismiss",closeRelaySendSheet)}
 let pendingRelayHandoff=null;
 async function prepareSharedSetup(candidate){
   if(!candidate||!SharedSetup)return false;
@@ -29397,6 +30034,8 @@ async function boot(){
   void resumeProgramEditFollowUp().catch(()=>{});
   init();
   if(pendingRelayHandoff){const relayCandidate=pendingRelayHandoff;pendingRelayHandoff=null;void openRelayHandoff(relayCandidate)}
+  relayUpdateBooted=true;bindRelayUpdate();bindRelaySend();
+  if(pendingRelayUpdate){const updateCandidate=pendingRelayUpdate;pendingRelayUpdate=null;void openRelayUpdate(updateCandidate)}
   restoreRest(draftBoot.status==="ready"?activeWorkoutDraft.draftId:null);
   if(transferResult.transferResult?.localOk===true){
     openIosInstallSheet(transferResult.transferResult.cleanup?.ok===true?"success":"cleanup")}

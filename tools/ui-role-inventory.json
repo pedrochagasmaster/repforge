@@ -1373,6 +1373,56 @@
       "content": "flat",
       "scenario": "Option A's live card while a session is open: one lift done, one part done, one skipped and the next one current, each with its status mark."
     },
+    "today/relay-update": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "A related update in week 4 of 6, same length: one swap, one change, one removal, the trainer's message, and the line that the client stays in week 4 of 6."
+    },
+    "today/relay-update-new": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "A trainer's program that shares no exercise slot with the current one: titled New program and shown whole, then Use the update or Keep my current program."
+    },
+    "today/relay-update-length": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "An update in week 4 that makes the block 9 weeks: the client stays in week 4 and the sheet says the block is now 9 weeks."
+    },
+    "today/relay-update-deload": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "An update in week 4 that puts a deload in week 6: the client stays in week 4 and the sheet names the new deload week."
+    },
+    "today/relay-update-no-deload": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "An update in week 4 whose only deload is in week 2, already past: the sheet says there is no deload week left in this block."
+    },
+    "today/relay-update-shorter": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "A three-week update for a client in week 4: the sheet says it starts a new block at week 1."
+    },
+    "today/relay-update-unavailable": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "The update cannot be opened: the relay is unavailable, nothing changes, and Try again stays."
+    },
+    "today/relay-update-expired": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "The update link has expired: nothing changes, and the sheet only closes."
+    },
+    "today/relay-update-newer": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "The update needs a newer Taurifer: reload, then open the link again."
+    },
+    "today/relay-update-draft": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "The same update with a workout in progress: the note says the workout and history stay, and the client stays in week 4 of 6."
+    },
     "progress/minibar": {
       "owner": "plan-057",
       "content": "flat",
@@ -1577,6 +1627,41 @@
       "owner": "exercise-menu",
       "content": "flat",
       "scenario": "Six logged warm-ups disable Add warm-up with its reason."
+    },
+    "today/relay-send-card": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "The Today card for a program that came from a trainer: the sessions since the last send, Send to Rafael and Not now, above last week's card."
+    },
+    "today/relay-send": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "The send sheet: the sessions since the last send and the current program go; earlier programs, sessions already sent, body weight, setup answers and settings stay; the 7-day and bearer disclosure, then Send."
+    },
+    "today/relay-send-ready": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "The link to the trainer site as a QR code, with its 7-day expiry, Copy link and Share link."
+    },
+    "today/relay-send-too-many": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "A first send with 134 sessions waiting: Send the first 120, and the other 14 go in the next send."
+    },
+    "today/relay-send-unavailable": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "The link could not be created: the trainer received nothing, and Try again is the only action."
+    },
+    "today/relay-send-nothing": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "Nothing new since the last send: its date, the line that a link was created, and Close."
+    },
+    "program/relay-send-row": {
+      "owner": "plan-086",
+      "content": "flat",
+      "scenario": "The permanent row above Share setup link, with the count since the last send."
     }
   },
   "components": [
@@ -1661,7 +1746,23 @@
         "today/ready-scrolled",
         "today/in-progress",
         "today/week-card",
-        "today/profile-first"
+        "today/profile-first",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -3439,7 +3540,9 @@
       "owner": "plan-058",
       "catalogStates": [
         "program/overview",
-        "program/minibar-rest-done"
+        "program/minibar-rest-done",
+        "program/relay-send-row",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -5159,7 +5262,23 @@
         "today/week-card",
         "today/profile",
         "today/profile-first",
-        "today/profile-scope"
+        "today/profile-scope",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -5342,7 +5461,9 @@
         "program/overview",
         "program/editor-day-name-refused",
         "program/progression-editor",
-        "program/minibar-rest-done"
+        "program/minibar-rest-done",
+        "program/relay-send-row",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -5397,7 +5518,9 @@
         "program/overview",
         "program/editor-day-name-refused",
         "program/progression-editor",
-        "program/minibar-rest-done"
+        "program/minibar-rest-done",
+        "program/relay-send-row",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -5483,7 +5606,9 @@
         "program/share-relay",
         "program/share-relay-who",
         "program/share-relay-ready",
-        "program/share-relay-fallback"
+        "program/share-relay-fallback",
+        "program/relay-send-row",
+        "today/relay-send-nothing"
       ],
       "progressScopes": {
         "active-program-week": "block"
@@ -5536,7 +5661,9 @@
         "program/overview",
         "program/editor-day-name-refused",
         "program/progression-editor",
-        "program/minibar-rest-done"
+        "program/minibar-rest-done",
+        "program/relay-send-row",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -6216,7 +6343,9 @@
       "owner": "plan-058",
       "catalogStates": [
         "program/overview",
-        "program/minibar-rest-done"
+        "program/minibar-rest-done",
+        "program/relay-send-row",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -6317,7 +6446,9 @@
       "owner": "plan-058",
       "catalogStates": [
         "program/overview",
-        "program/minibar-rest-done"
+        "program/minibar-rest-done",
+        "program/relay-send-row",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -6777,7 +6908,9 @@
       "owner": "plan-058",
       "catalogStates": [
         "program/overview",
-        "program/minibar-rest-done"
+        "program/minibar-rest-done",
+        "program/relay-send-row",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -6974,6 +7107,214 @@
       ]
     },
     {
+      "id": "relayupdatesheet",
+      "selector": "#relayUpdateSheet",
+      "roles": {
+        "elevation": "modal"
+      },
+      "variant": "bottom-sheet",
+      "facets": [],
+      "states": [
+        "default"
+      ],
+      "rationale": "A trainer's program update blocks Today with dialog semantics until it is used, kept or closed.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft"
+      ]
+    },
+    {
+      "id": "relayupdatescrim",
+      "selector": "#relayUpdateScrim",
+      "roles": {
+        "elevation": "modal"
+      },
+      "variant": "scrim",
+      "facets": [],
+      "states": [
+        "default"
+      ],
+      "rationale": "Scrim suppresses Today behind the update sheet.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft"
+      ]
+    },
+    {
+      "id": "relayupdateclose",
+      "selector": "#relayUpdateClose",
+      "roles": {
+        "control": "quiet-navigation"
+      },
+      "variant": null,
+      "facets": [
+        "icon-only"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Dismisses the update sheet; nothing changes.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft"
+      ]
+    },
+    {
+      "id": "relayupdateuse",
+      "selector": "#relayUpdateUse",
+      "roles": {
+        "control": "primary"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Use the update: the screen commitment, replacing the program while history, archive and a workout in progress stay.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-draft"
+      ]
+    },
+    {
+      "id": "relayupdatekeep",
+      "selector": "#relayUpdateKeep",
+      "roles": {
+        "control": "secondary"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Keep my current program: the reversible alternative, which writes nothing.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-draft"
+      ]
+    },
+    {
+      "id": "relayupdateseeall",
+      "selector": "#relayUpdateSeeAll",
+      "roles": {
+        "control": "quiet-navigation"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "See the whole program opens every exercise of the received program in place.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-draft"
+      ]
+    },
+    {
+      "id": "relayupdateaction",
+      "selector": "#relayUpdateAction",
+      "roles": {
+        "control": "primary"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Try again or Reload Taurifer: the one way forward from a relay error.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-update-unavailable",
+        "today/relay-update-newer"
+      ]
+    },
+    {
+      "id": "relayupdatedismiss",
+      "selector": "#relayUpdateDismiss",
+      "roles": {
+        "control": "secondary"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Close: an expired or incomplete update link only closes.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-update-expired"
+      ]
+    },
+    {
       "id": "startworkout",
       "selector": "#startWorkout",
       "roles": {
@@ -7003,7 +7344,22 @@
         "today/ready-scrolled",
         "today/week-card",
         "today/profile-first",
-        "today/profile"
+        "today/profile",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -7689,7 +8045,23 @@
         "today/week-card",
         "today/profile",
         "today/profile-first",
-        "today/profile-scope"
+        "today/profile-scope",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
       ],
       "progressScopes": {
         "active-program-week": "block"
@@ -7748,7 +8120,23 @@
         "today/in-progress",
         "today/week-card",
         "today/profile-first",
-        "today/profile"
+        "today/profile",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
       ],
       "progressScopes": {
         "current-week-trained-days": "week"
@@ -7817,7 +8205,23 @@
         "today/week-card",
         "today/profile",
         "today/profile-first",
-        "today/profile-scope"
+        "today/profile-scope",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -9821,7 +10225,24 @@
         "history/metric-overflow",
         "history/empty",
         "history/past-zero",
-        "progress/past-zero"
+        "progress/past-zero",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing",
+        "program/relay-send-row"
       ]
     },
     {
@@ -9913,7 +10334,24 @@
         "history/metric-overflow",
         "history/empty",
         "history/past-zero",
-        "progress/past-zero"
+        "progress/past-zero",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing",
+        "program/relay-send-row"
       ]
     },
     {
@@ -10014,7 +10452,24 @@
         "history/metric-overflow",
         "history/empty",
         "history/past-zero",
-        "progress/past-zero"
+        "progress/past-zero",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing",
+        "program/relay-send-row"
       ]
     },
     {
@@ -10216,7 +10671,24 @@
         "session/past-zero",
         "workout/prelude-summary",
         "workout/prelude-tie",
-        "workout/prelude-suppressed"
+        "workout/prelude-suppressed",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing",
+        "program/relay-send-row"
       ]
     },
     {
@@ -10308,8 +10780,23 @@
         "program/share-relay-who",
         "program/share-relay-ready",
         "program/share-relay-fallback",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
         "workout/prelude-add-disabled",
-        "workout/prelude-add-limit"
+        "workout/prelude-add-limit",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -10452,7 +10939,24 @@
         "program/minibar-rest-done",
         "today/week-card",
         "today/profile-first",
-        "today/profile"
+        "today/profile",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing",
+        "program/relay-send-row"
       ]
     },
     {
@@ -11822,7 +12326,8 @@
       "sourceOnlyReason": "pending: the day-change question opens from tapping a day in the day picker (and from Up next, a day tab or a deep link) when a draft holds logged sets, and the catalog state today/draft-resume is Today with the question closed. The today-day-picker, workout-day-context-discard, simulation and adversarial-draft-transactions suites exercise it open. A catalog state for the open sheet is an open question for the orchestrator.",
       "catalogStates": [
         "today/draft-resume",
-        "today/in-progress"
+        "today/in-progress",
+        "today/relay-update-draft"
       ]
     },
     {
@@ -11842,7 +12347,8 @@
       "sourceOnlyReason": "pending: the day-change question opens from tapping a day in the day picker (and from Up next, a day tab or a deep link) when a draft holds logged sets, and the catalog state today/draft-resume is Today with the question closed. The today-day-picker, workout-day-context-discard, simulation and adversarial-draft-transactions suites exercise it open. A catalog state for the open sheet is an open question for the orchestrator.",
       "catalogStates": [
         "today/draft-resume",
-        "today/in-progress"
+        "today/in-progress",
+        "today/relay-update-draft"
       ]
     },
     {
@@ -11867,7 +12373,8 @@
       "sourceOnlyReason": "pending: the day-change question opens from tapping a day in the day picker (and from Up next, a day tab or a deep link) when a draft holds logged sets, and the catalog state today/draft-resume is Today with the question closed. The today-day-picker, workout-day-context-discard, simulation and adversarial-draft-transactions suites exercise it open. A catalog state for the open sheet is an open question for the orchestrator.",
       "catalogStates": [
         "today/draft-resume",
-        "today/in-progress"
+        "today/in-progress",
+        "today/relay-update-draft"
       ]
     },
     {
@@ -11891,7 +12398,8 @@
       "sourceOnlyReason": "pending: the day-change question opens from tapping a day in the day picker (and from Up next, a day tab or a deep link) when a draft holds logged sets, and the catalog state today/draft-resume is Today with the question closed. The today-day-picker, workout-day-context-discard, simulation and adversarial-draft-transactions suites exercise it open. A catalog state for the open sheet is an open question for the orchestrator.",
       "catalogStates": [
         "today/draft-resume",
-        "today/in-progress"
+        "today/in-progress",
+        "today/relay-update-draft"
       ]
     },
     {
@@ -13244,7 +13752,23 @@
         "workout/session",
         "workout/session-voice",
         "workout/rest-overrun-finish",
-        "onboarding-import/editor-empty-day"
+        "onboarding-import/editor-empty-day",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
       ],
       "neverDisabledReason": "The menu or choice stays reachable whenever its owning row is present."
     },
@@ -13582,7 +14106,9 @@
         "progress/profile-scope",
         "progress/volume-reduction-preview",
         "progress/sibling-shorter-session",
-        "progress/sibling-lower-frequency"
+        "progress/sibling-lower-frequency",
+        "program/relay-send-row",
+        "today/relay-send-card"
       ]
     },
     {
@@ -13672,7 +14198,8 @@
         "today/draft-resume",
         "today/in-progress",
         "today/rest-bar",
-        "today/skipped"
+        "today/skipped",
+        "today/relay-update-draft"
       ]
     },
     {
@@ -13696,7 +14223,8 @@
         "today/draft-resume",
         "today/in-progress",
         "today/rest-bar",
-        "today/skipped"
+        "today/skipped",
+        "today/relay-update-draft"
       ]
     },
     {
@@ -13720,7 +14248,8 @@
         "today/draft-resume",
         "today/in-progress",
         "today/rest-bar",
-        "today/skipped"
+        "today/skipped",
+        "today/relay-update-draft"
       ]
     },
     {
@@ -13740,7 +14269,8 @@
         "today/in-progress",
         "today/draft-resume",
         "today/rest-bar",
-        "today/skipped"
+        "today/skipped",
+        "today/relay-update-draft"
       ]
     },
     {
@@ -13760,7 +14290,8 @@
         "today/draft-resume",
         "today/in-progress",
         "today/rest-bar",
-        "today/skipped"
+        "today/skipped",
+        "today/relay-update-draft"
       ]
     },
     {
@@ -14131,7 +14662,23 @@
         "today/in-progress",
         "today/context-menu",
         "today/skipped",
-        "today/week-card"
+        "today/week-card",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -14163,7 +14710,23 @@
         "today/in-progress",
         "today/context-menu",
         "today/skipped",
-        "today/week-card"
+        "today/week-card",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -14757,7 +15320,23 @@
         "install/transfer-terminal",
         "install/transfer-interrupted",
         "install/transfer-unknown",
-        "install/transfer-claimed-expired"
+        "install/transfer-claimed-expired",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
       ],
       "neverDisabledReason": "Saved evidence navigation stays available; no training mutation is committed."
     },
@@ -14864,7 +15443,23 @@
         "session/profile-finish-checked",
         "session/profile-finish-agreeing",
         "progress/past-zero",
-        "session/past-zero"
+        "session/past-zero",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -14916,7 +15511,23 @@
         "install/transfer-terminal",
         "install/transfer-interrupted",
         "install/transfer-unknown",
-        "install/transfer-claimed-expired"
+        "install/transfer-claimed-expired",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -15884,7 +16495,23 @@
         "today/profile-scope",
         "today/estimate-info",
         "install/banner",
-        "workout/invalid-draft"
+        "workout/invalid-draft",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -16532,6 +17159,274 @@
       ]
     },
     {
+      "id": "relaysendsheet",
+      "selector": "#relaySendSheet",
+      "roles": {
+        "elevation": "modal"
+      },
+      "variant": "bottom-sheet",
+      "facets": [],
+      "states": [
+        "default"
+      ],
+      "rationale": "Sending sessions to a trainer blocks the page with dialog semantics until the link is made or the sheet is closed.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
+      ]
+    },
+    {
+      "id": "relaysendscrim",
+      "selector": "#relaySendScrim",
+      "roles": {
+        "elevation": "modal"
+      },
+      "variant": "scrim",
+      "facets": [],
+      "states": [
+        "default"
+      ],
+      "rationale": "Scrim suppresses the page behind the send sheet.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
+      ]
+    },
+    {
+      "id": "relaysendclose",
+      "selector": "#relaySendClose",
+      "roles": {
+        "control": "quiet-navigation"
+      },
+      "variant": null,
+      "facets": [
+        "icon-only"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Dismisses the send sheet; nothing is sent.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
+      ]
+    },
+    {
+      "id": "relaysendsend",
+      "selector": "#relaySendSend",
+      "roles": {
+        "control": "primary"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled",
+        "loading"
+      ],
+      "rationale": "Send, or Send the first 120: the screen commitment. The sessions are encrypted on this device and uploaded only after this tap.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-send",
+        "today/relay-send-too-many"
+      ]
+    },
+    {
+      "id": "relaysendretry",
+      "selector": "#relaySendRetry",
+      "roles": {
+        "control": "primary"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Try again: the one way forward when the relay cannot be reached. There is no file fallback.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-send-unavailable"
+      ]
+    },
+    {
+      "id": "relaysendcopy",
+      "selector": "#relaySendCopy",
+      "roles": {
+        "control": "secondary"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Copy link: the reversible supporting action beside Share link.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-send-ready"
+      ]
+    },
+    {
+      "id": "relaysendshare",
+      "selector": "#relaySendShare",
+      "roles": {
+        "control": "primary"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Share link: hands the link to the system Share sheet, which the lifter completes.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-send-ready"
+      ]
+    },
+    {
+      "id": "relaysenddismiss",
+      "selector": "#relaySendDismiss",
+      "roles": {
+        "control": "secondary"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Close: with nothing new to send the sheet only closes.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-send-nothing"
+      ]
+    },
+    {
+      "id": "send-card-send",
+      "selector": "#sendCardSend",
+      "roles": {
+        "control": "quiet-navigation"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Opens the send sheet from the Today card; nothing is sent by this tap.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable"
+      ]
+    },
+    {
+      "id": "send-card-dismiss",
+      "selector": "#sendCardDismiss",
+      "roles": {
+        "control": "quiet-navigation"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Not now: the card returns at most once a week; the Program row stays.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable"
+      ]
+    },
+    {
+      "id": "sendprogramsessions",
+      "selector": "#sendProgramSessions",
+      "roles": {
+        "control": "quiet-navigation"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "The permanent Program row that opens the send sheet.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "program/relay-send-row",
+        "today/relay-send-nothing"
+      ]
+    },
+    {
+      "id": "relaysendagain",
+      "selector": "#relaySendAgain",
+      "roles": {
+        "control": "primary"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled",
+        "loading"
+      ],
+      "rationale": "Create the link again: makes a new link for the sessions of the last send when the first was never handed over; the marker does not move.",
+      "owner": "plan-086",
+      "catalogStates": [
+        "today/relay-send-nothing"
+      ]
+    },
+    {
       "id": "onbbuild",
       "selector": "#onbBuild",
       "roles": {
@@ -16900,7 +17795,23 @@
         "progress/overview-profile-first",
         "session/summary-profile",
         "history/past-zero",
-        "progress/past-zero"
+        "progress/past-zero",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing",
+        "program/relay-send-row"
       ]
     },
     {
@@ -17446,7 +18357,22 @@
         "program/share-relay",
         "program/share-relay-who",
         "program/share-relay-ready",
-        "program/share-relay-fallback"
+        "program/share-relay-fallback",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -17530,7 +18456,23 @@
         "progress/overview-profile-first",
         "session/summary-profile",
         "history/past-zero",
-        "progress/past-zero"
+        "progress/past-zero",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing",
+        "program/relay-send-row"
       ]
     },
     {
@@ -17595,7 +18537,23 @@
         "progress/overview-profile-first",
         "session/summary-profile",
         "history/past-zero",
-        "progress/past-zero"
+        "progress/past-zero",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing",
+        "program/relay-send-row"
       ]
     },
     {
@@ -17648,7 +18606,9 @@
         "settings/guides",
         "settings/guides-replay",
         "settings/main",
-        "settings/privacy"
+        "settings/privacy",
+        "program/relay-send-row",
+        "today/relay-send-nothing"
       ]
     },
     {
@@ -17670,7 +18630,9 @@
         "settings/guides",
         "settings/guides-replay",
         "settings/main",
-        "settings/privacy"
+        "settings/privacy",
+        "program/relay-send-row",
+        "today/relay-send-nothing"
       ]
     },
     {
