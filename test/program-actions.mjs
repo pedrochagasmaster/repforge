@@ -33,10 +33,16 @@ async function waitForApp(page) {
   await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 20000 });
 }
 
+async function persist(page, state) {
+  await seedDurableState(page, state);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForApp(page);
+}
+
 async function install(page, log) {
   await installSeedProgram(page, { key: KEY, waitFor: waitForApp, settings: { rirMode: "numeric" } });
   const state = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "{}"), KEY);
-  await seedDurableState(page, {
+  await persist(page, {
     ...state,
     programMeta: seedProgramMeta({ started: ymd(-14), id: "program-actions" }),
     log,
