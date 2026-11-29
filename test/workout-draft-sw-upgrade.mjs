@@ -13,7 +13,6 @@
 import assert from "node:assert/strict";
 import { finishEarly } from "./fixtures/focus-workout.mjs";
 import { execFileSync } from "node:child_process";
-import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -21,6 +20,7 @@ import { launchChromium, waitForAppBoot, waitForWorkerTakeover } from "./browser
 import { legacyRelease } from "./fixtures/legacy-release.mjs";
 import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
 import { mimeType, startStaticServer } from "./lib/static-server.mjs";
+import { loadFreshModule } from "./lib/load-root.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OLD_SHA = "3fbae92fcee58c0d72539b9f4e2c270a9d60dbd4";
@@ -263,9 +263,7 @@ try {
   }, 60000);
   const rollbackSha = "e844a870a04c6acbd5bfbf78da30573ff4b3535e";
   const rollbackSource = execFileSync("git", ["show", `${rollbackSha}:workout-draft.js`], { cwd: ROOT, encoding: "utf8" });
-  const rollbackModule = { exports: {} };
-  new Function("module", "require", rollbackSource)(rollbackModule, createRequire(new URL("../workout-draft.js", import.meta.url)));
-  const rollback = rollbackModule.exports;
+  const rollback = loadFreshModule("workout-draft.js", { source: rollbackSource });
   const partialRaw = await stage("read the acknowledged partial draft", () => page.evaluate(key => localStorage.getItem(key), DRAFT));
   const oldRead = rollback.parse(partialRaw);
   assert.equal(oldRead.kind, "valid", "v770 accepts the optional field during rollback");

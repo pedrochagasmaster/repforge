@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
+import { createRequire } from "node:module";
 import { EventEmitter } from "node:events";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -25,6 +26,7 @@ import { summarizeBenchmark } from "../tools/benchmark-tests.mjs";
 import { parseArgs as parseRevisionArgs, planRevision, revisionOf } from "../tools/next-revision.mjs";
 import { maskCacheRevision, maskRevisionTokens, parseCacheDeclaration, parseIndexHtml, parseServiceWorker, readReleaseInventory } from "../tools/release-inventory.mjs";
 import { mimeType, startStaticServer } from "./lib/static-server.mjs";
+import { loadFreshModule, loadRootScripts } from "./lib/load-root.mjs";
 
 /** A fixture lane's progress lines stay out of this file's stdout: under node --test that stream is also the runner's
  *  message channel, and a progress line written into it could split a frame ("Unable to deserialize cloned data"). */
@@ -2052,4 +2054,51 @@ test("a change to a shared test helper selects the suites that import it, throug
     assert.ok(selected.includes(file), `${file} imports the helper and must be selected`);
   }
   assert.ok(selected.includes("test/sw-launch-redirect.mjs"), "redirect-host.mjs imports the helper, so its consumers are selected");
+});
+
+test("the root-script loader evaluates scripts in order in a fresh context and isolates realms", () => {
+  const dir = mkdtempSync(join(tmpdir(), "load-root-"));
+  try {
+    writeFileSync(join(dir, "first.js"), "var order = ['first']; var seenWindow = typeof window !== 'undefined' && window === globalThis;");
+    writeFileSync(join(dir, "second.js"), "order.push('second'); var fromGlobals = injected + 1;");
+    writeFileSync(join(dir, "late.js"), "order.push('late');");
+    writeFileSync(join(dir, "spin.js"), "while (true) {}");
+    const calls = [];
+    const globals = { injected: 41, record: (name) => calls.push(name) };
+    const realm = loadRootScripts(["first.js", "second.js"], { root: dir, globals, window: true });
+    assert.equal(realm, globals, "the globals object is the context, so the caller sees what the scripts assign");
+    assert.deepEqual([...realm.order], ["first", "second"], "scripts run in the order given");
+    assert.equal(realm.fromGlobals, 42, "scripts see the globals");
+    assert.equal(realm.seenWindow, true, "window is the context's own global when asked for");
+    assert.equal(loadRootScripts(["late.js"], { root: dir, context: realm }), realm);
+    assert.deepEqual([...realm.order], ["first", "second", "late"], "a later script joins the same realm");
+    const other = loadRootScripts(["first.js"], { root: dir });
+    assert.deepEqual([...other.order], ["first"], "a second context does not see the first one's state");
+    assert.equal(other.seenWindow, false, "window is absent unless asked for");
+    assert.throws(() => loadRootScripts(["late.js"], { root: dir, context: realm, globals: {} }), /globals belong to a new context/);
+    assert.throws(() => loadRootScripts(["spin.js"], { root: dir, timeout: 50 }), /timed out/);
+    const real = loadRootScripts(["exercise-metrics.js", "progression-engine.js"]);
+    assert.equal(typeof real.RepForgeProgression.recommendSets, "function", "a real root script publishes its browser global");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a root module evaluated fresh is a new instance, from the file or from given source", () => {
+  const dir = mkdtempSync(join(tmpdir(), "load-fresh-"));
+  try {
+    writeFileSync(join(dir, "sibling.js"), "module.exports = { from: 'sibling' };");
+    writeFileSync(join(dir, "mod.js"), "module.exports = { id: {}, sibling: require('./sibling.js').from };");
+    const first = loadFreshModule("mod.js", { root: dir });
+    const second = loadFreshModule("mod.js", { root: dir });
+    assert.notEqual(first.id, second.id, "each evaluation runs the module again");
+    assert.equal(first.sibling, "sibling", "require resolves from the module's own directory");
+    assert.equal(loadFreshModule("mod.js", { root: dir, source: "module.exports = { id: 'revision' };" }).id, "revision",
+      "given source text replaces the file, keeping the module's directory for require");
+    const production = loadFreshModule("program-compiler.js");
+    assert.notEqual(production, createRequire(import.meta.url)("../program-compiler.js"), "the production module is evaluated again, not taken from the require cache");
+    assert.equal(typeof production.generateProgram, "function");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

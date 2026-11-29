@@ -7,7 +7,7 @@ import { readFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath, pathToFileURL } from "url";
 import { createRequire } from "module";
-import vm from "vm";
+import { loadRootScripts } from "./lib/load-root.mjs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -115,8 +115,7 @@ function findDuplicateKeys(src, filename) {
 }
 
 function loadRuntimeDicts() {
-  const code = readFileSync(join(ROOT, "i18n.js"), "utf8");
-  const sandbox = {
+  const sandbox = loadRootScripts(["i18n.js"], { globals: {
     document: {
       documentElement: {},
       querySelectorAll() {
@@ -129,8 +128,7 @@ function loadRuntimeDicts() {
     module: { exports: {} },
     exports: {},
     console,
-  };
-  vm.runInNewContext(code, sandbox);
+  } });
   const api = sandbox.RepForgeI18n || sandbox.module.exports;
   if (!api?.STRINGS) throw new Error("could not extract runtime dictionaries from i18n.js");
   return { en: { ...api.STRINGS.en }, pt: { ...api.STRINGS.pt }, api };
