@@ -146,6 +146,37 @@ async function updateLink(page, clientId, { programId = null, weeks = 1 } = {}) 
     return sent.link.replace("https://studio.taurifer.com/", location.origin + "/");
   }, { log: logRows(setup.program.definition, { weeks, blockId: "block-current" }), clientId, programId });
 }
+/** Change a client's copy by hand, as the trainer would in the editor, and save it. `sets`: Upper A's second exercise
+ *  loses a set in every week that has more than one (or, if none has, its rep range grows by one). `swap`: Upper A's
+ *  first exercise and Lower A's second trade places, each slot keeping its id and order. Returns the save result and
+ *  the exercises' names. */
+const editCopy = (page, clientName, { sets = false, swap = false } = {}) => page.evaluate(async ({ clientName, sets, swap }) => {
+  const { studio } = await window.TauriferStudio;
+  const client = Object.values(studio.workspace.clients).find((entry) => entry.name === clientName);
+  const copy = structuredClone(studio.workspace.programs[client.currentProgramId]);
+  const days = copy.definition.days.filter((day) => day.kind === "training");
+  const named = (slot) => window.RepForgeExercises.library.find((entry) => entry.id === slot.exerciseId)?.name ?? slot.exerciseId;
+  const out = {};
+  if (sets) {
+    const slot = days[0].slots[1];
+    const before = JSON.stringify(slot);
+    for (const cycle of slot.prescriptionsByCycle) if (cycle.sets.length > 1) cycle.sets = cycle.sets.slice(0, -1);
+    if (JSON.stringify(slot) === before) {
+      const set = slot.prescriptionsByCycle[0].sets[0];
+      set.targets.reps = { ...set.targets.reps, max: set.targets.reps.max + 1 };
+    }
+    out.sets = named(slot);
+  }
+  if (swap) {
+    const a = days[0].slots[0], b = days[1].slots[1];
+    out.first = named(a);
+    out.second = named(b);
+    days[0].slots[0] = { ...b, id: a.id, order: a.order };
+    days[1].slots[1] = { ...a, id: b.id, order: b.order };
+  }
+  const saved = await studio.saveProgram(copy);
+  return { ok: saved.ok, code: saved.code ?? null, ...out };
+}, { clientName, sets, swap });
 /** A camera that shows this text as a QR code (drawn with the app's own encoder), for the site's scanner. */
 const cameraShowing = (page, value) => page.evaluate(async (value) => {
   delete window.BarcodeDetector;
@@ -279,9 +310,12 @@ try {
     check(/^taurifer_program_full-body_\d{4}-\d{2}-\d{2}\.json$/.test(download.suggestedFilename()) && file.kind === "taurifer-program" && file.version === 4 && file.definition.days.length > 0,
       "Share as file gives the app's program file", download.suggestedFilename());
     relay.mode = "up";
+    const recordsBefore = relay.records.size;
     await act(page, "retry");
     await waitScreen(page, "handoff:ready");
-    check(true, "Try again with the relay back creates the encrypted link");
+    const retried = await page.locator('[data-role="link"]').innerText();
+    check(/^https:\/\/taurifer\.com\/#r=[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}$/.test(retried) && retried !== link && relay.records.size === recordsBefore + 1,
+      "Try again with the relay back creates a new encrypted link", retried);
     await page.evaluate(async () => {
       const { studio } = await window.TauriferStudio;
       const small = Object.values(studio.workspace.programs).find((program) => program.name === "Two lifts");
@@ -396,7 +430,9 @@ try {
     relay.mode = "up";
     await act(page, "open-retry");
     await waitScreen(page, "open:already");
-    check(true, "Try again opens the link once the relay answers");
+    const retriedOpen = await text(page);
+    check(retriedOpen.includes(fill(EN["studio.open.matched.title"], { name: "Marina Souza" })) && retriedOpen.includes(fill(EN["studio.open.already.body"], { n: 4, name: "Marina" })),
+      "Try again opens the link once the relay answers: these sessions are already saved for Marina", retriedOpen);
     await act(page, "back");
     await act(page, "open-client", "Marina Souza");
     await act(page, "back");
@@ -472,6 +508,12 @@ try {
       && removal.includes(EN["studio.remove.confirm"]), "the dialog says what is deleted from this device, before the tap", removal);
     await act(page, "dialog-cancel");
     check(await dialogText(page) === "" && (await text(page)).includes("Marina Souza"), "Cancel keeps the client");
+    const focusedAct = () => page.evaluate(() => document.activeElement?.dataset?.act ?? document.activeElement?.tagName);
+    check(await focusedAct() === "remove", "after Cancel, focus is back on the control that opened the dialog", await focusedAct());
+    await act(page, "remove");
+    await page.keyboard.press("Escape");
+    await page.waitForFunction(() => !document.querySelector("#studioDialog").open, null, { timeout: 10000 });
+    check(await focusedAct() === "remove", "after Escape too", await focusedAct());
     await act(page, "remove");
     const marinaId = ids.clients["Marina Souza"];
     await act(page, "remove-confirm");
@@ -480,46 +522,32 @@ try {
     "removing deletes the client and the sessions received");
 
     console.log("replace a program");
-    await page.evaluate(async () => {
-      // The trainer changed Júlia's copy by hand: one exercise swapped.
-      const { studio } = await window.TauriferStudio;
-      const julia = Object.values(studio.workspace.clients).find((client) => client.name === "Júlia Andrade");
-      const copy = structuredClone(studio.workspace.programs[julia.currentProgramId]);
-      const day = copy.definition.days.find((entry) => entry.kind === "training");
-      const library = window.RepForgeExercises.library;
-      day.slots[0].exerciseId = library.find((entry) => !copy.definition.days.some((d) => (d.slots || []).some((slot) => slot.exerciseId === entry.id))
-        && window.RepForgeExerciseCatalog.snapshot().exercises.some((exercise) => exercise.id === entry.id)).id;
-      const saved = await studio.saveProgram(copy);
-      window.__replaceSave = saved;
-    });
-    const replaceSaved = await page.evaluate(() => window.__replaceSave);
+    // The trainer changed Júlia's copy by hand: one exercise has fewer sets (no exercise swapped).
+    const setsEdit = await editCopy(page, "Júlia Andrade", { sets: true });
+    check(setsEdit.ok, "the hand edit to Júlia's copy is a valid program and is saved", setsEdit);
     await act(page, "open-client", "Júlia Andrade");
     await act(page, "choose");
     check(await screen(page) === "choose", "Replace the program offers the trainer's programs");
     await act(page, "pick-program", "Full body");
     await act(page, "choose-continue");
     const replacing = await dialogText(page);
-    if (replaceSaved?.ok) {
-      check(replacing.includes(fill(EN["studio.replace.title"], { name: "Júlia" })) && replacing.includes("Upper A · ") && replacing.includes(EN["studio.replace.confirm.one"])
-        && !replacing.includes(EN["studio.replace.confirm.other"]), "the dialog names the change made only for this client and says the sessions stay", replacing);
-      await act(page, "dialog-cancel");
-      // A second exercise swapped by hand: the dialog counts both and lists each on its own line.
-      const secondSaved = await page.evaluate(async () => {
-        const { studio } = await window.TauriferStudio;
-        const julia = Object.values(studio.workspace.clients).find((client) => client.name === "Júlia Andrade");
-        const copy = structuredClone(studio.workspace.programs[julia.currentProgramId]);
-        const day = copy.definition.days.find((entry) => entry.kind === "training");
-        const library = window.RepForgeExercises.library;
-        day.slots[1].exerciseId = library.find((entry) => !copy.definition.days.some((d) => (d.slots || []).some((slot) => slot.exerciseId === entry.id))
-          && window.RepForgeExerciseCatalog.snapshot().exercises.some((exercise) => exercise.id === entry.id)).id;
-        return studio.saveProgram(copy);
-      });
-      await act(page, "choose-continue");
-      const replacingTwo = await dialogText(page);
-      check(secondSaved.ok && replacingTwo.includes("has 2 changes you made only for Júlia") && (replacingTwo.match(/Upper A · /g) || []).length === 2
-        && replacingTwo.includes(EN["studio.replace.confirm.other"]), "with two changes the dialog says so and lists both, one per line", replacingTwo);
-      await act(page, "replace-confirm");
-    }
+    const oneLine = (text) => text.replace(/\s+/g, " ").trim();
+    check(replacing.includes(fill(EN["studio.replace.title"], { name: "Júlia" }))
+      && oneLine(replacing).includes(oneLine(fill(EN["studio.replace.body.one"], { name: "Júlia", program: "Upper/Lower", other: "Full body", change: `Upper A · ${setsEdit.sets}` })))
+      && replacing.includes(EN["studio.replace.confirm.one"]) && !replacing.includes(EN["studio.replace.confirm.other"]),
+    "a change to sets only is named by its day and exercise, not by the program, and the sessions stay", replacing);
+    await act(page, "dialog-cancel");
+    // Two whole exercises trade places as well (each slot keeps its id and order): three changes, one line each.
+    const swapEdit = await editCopy(page, "Júlia Andrade", { swap: true });
+    check(swapEdit.ok, "the swap is a valid program and is saved", swapEdit);
+    await act(page, "choose-continue");
+    const replacingMore = await dialogText(page);
+    const lines = replacingMore.split("\n").map((entry) => entry.trim());
+    const expected = [`Upper A · ${swapEdit.second}`, `Upper A · ${setsEdit.sets}`, `Lower A · ${swapEdit.first}`];
+    check(oneLine(replacingMore).includes(oneLine(fill(EN["studio.replace.body.other"], { name: "Júlia", program: "Upper/Lower", other: "Full body", n: 3, changes: expected.join(" ") })))
+      && expected.every((entry) => lines.includes(entry)) && replacingMore.includes(EN["studio.replace.confirm.other"]),
+    "with three changes the dialog counts them and lists each on its own line", replacingMore);
+    await act(page, "replace-confirm");
     await waitScreen(page, "loads");
     check((await text(page)).includes("Júlia Andrade · Full body"), "after replacing, the starting loads step follows for the new program");
     await context.close();
@@ -568,6 +596,11 @@ try {
       .some((program) => program.definition.days.reduce((count, day) => count + (day.slots || []).length, 0) === n);
     const addedSquat = await pickOne("squat", slotsIn, { name: "Glute focus", n: before + 1 });
     check(addedSquat && await slotsOf("Glute focus") === before + 1, "adding an exercise through the picker saves the program on this device");
+    check(await page.waitForFunction(() => document.activeElement?.hasAttribute("data-review-add"), null, { timeout: 10000 }).then(() => true, () => false),
+      "after the picker closes, focus is back on Add exercise", await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 120)));
+    check(await page.evaluate((label) => [...document.querySelectorAll("[data-sheet-close]")].length === 2
+      && [...document.querySelectorAll("[data-sheet-close]")].every((button) => button.getAttribute("aria-label") === label), EN["dialog.close"]),
+    "both sheets' close buttons are named Close");
     await act(page, "back");
     await act(page, "new-program");
     await page.waitForSelector(".entry__adjust [data-review-add]");
@@ -684,6 +717,70 @@ try {
     check(await screen(page) === "refused:newer-schema" && refused.includes(EN["studio.stale.newer"]) && await page.locator('[data-act="reload"]:visible').count() === 1,
       "a list saved by a newer site says so and offers Reload", refused);
     check(await newer() === 2, "and the page left that list exactly as it was");
+    check(await page.evaluate(() => getComputedStyle(document.querySelector("body > nav")).display === "none"), "a refusal page shows no dock");
+    await context.close();
+  }
+
+  console.log("Move sessions that matched a client; a link in the address of a device with no list");
+  {
+    const { context, page, relay } = await openSite();
+    const ids = await seed(page, { clients: [{ name: "Marina Souza", program: "Full body", handoff: true }, { name: "Carlos Menezes", program: "Full body", handoff: true }] });
+    const link = await updateLink(page, ids.clients["Marina Souza"]);
+    await redraw(page);
+    await act(page, "link");
+    await type(page, "pasted", link);
+    await act(page, "paste-open");
+    await waitScreen(page, "open:matched");
+    await act(page, "open-move");
+    await waitScreen(page, "open:unknown");
+    const offered = await page.evaluate(() => [...document.querySelectorAll('[data-act="pick-assign"]')].map((node) => node.dataset.value));
+    check(offered.includes(ids.clients["Carlos Menezes"]) && !offered.includes(ids.clients["Marina Souza"]),
+      "Move opens the assign step, without the client the sessions are with", offered);
+    await act(page, "pick-assign", "Carlos Menezes");
+    await act(page, "assign-save");
+    await waitScreen(page, "client");
+    const owners = () => page.evaluate(async ({ carlos, marina }) => {
+      const updates = Object.values((await window.TauriferStudio).studio.workspace.updates);
+      return { carlos: updates.filter((update) => update.clientId === carlos).length, marina: updates.filter((update) => update.clientId === marina).length };
+    }, { carlos: ids.clients["Carlos Menezes"], marina: ids.clients["Marina Souza"] });
+    check(JSON.stringify(await owners()) === JSON.stringify({ carlos: 1, marina: 0 }), "assigning moves the sessions to Carlos; Marina no longer has them", await owners());
+    await redraw(page);
+    check(JSON.stringify(await owners()) === JSON.stringify({ carlos: 1, marina: 0 }), "and the move is stored on the device", await owners());
+
+    // The same link opened on a device that has no list yet: it waits in the address until there is one.
+    const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US" });
+    await fresh.route(`${RELAY_ORIGIN}/**`, (route) => relay.handler(route));
+    await fresh.addInitScript(() => { window.__studioLocalRelay = true; window.__studioNoServiceWorker = true; });
+    const record = { console: [], errors: [], requests: [] };
+    watched.push(record);
+    const elsewhere = await fresh.newPage();
+    elsewhere.on("console", (message) => record.console.push(`${message.type()}: ${message.text()}`));
+    elsewhere.on("pageerror", (error) => record.errors.push(String(error)));
+    await elsewhere.goto(link);
+    await booted(elsewhere);
+    check(await screen(elsewhere) === "first-run" && await elsewhere.evaluate(() => location.hash.startsWith("#r=")),
+      "on a first run the link is not dropped: it stays in the address", await screen(elsewhere));
+    await act(elsewhere, "start");
+    await waitScreen(elsewhere, "open:unknown");
+    check(await elsewhere.evaluate(() => location.hash === ""), "once the device has a list the link opens, and the key leaves the address");
+    await fresh.close();
+    await context.close();
+  }
+
+  console.log("the replace dialog in Portuguese");
+  {
+    const { context, page } = await openSite({ lang: "pt" });
+    await seed(page, { clients: [{ name: "Júlia Andrade", program: "Upper/Lower" }] });
+    const swapped = await editCopy(page, "Júlia Andrade", { swap: true });
+    check(swapped.ok, "the swap is saved", swapped);
+    await redraw(page);
+    await act(page, "open-client", "Júlia Andrade");
+    await act(page, "choose");
+    await act(page, "pick-program", "Full body");
+    await act(page, "choose-continue");
+    const replacing = await dialogText(page);
+    check(replacing.includes(PT["studio.replace.confirm.other"]) && replacing.includes(`${PT["program.split_day.upper_a"]} · `) && replacing.includes(`${PT["program.split_day.lower_a"]} · `)
+      && !replacing.includes("Upper A") && !replacing.includes("Lower A"), "in Portuguese the dialog names the days as the rest of the site does", replacing);
     await context.close();
   }
 

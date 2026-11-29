@@ -31,6 +31,15 @@
     return issues ? { ok: false, code, issues } : { ok: false, code };
   }
 
+  /** Whether two workspaces hold the same records at the same revisions (update bodies are not compared). */
+  function sameRecords(a, b) {
+    if (a.meta.epoch !== b.meta.epoch || a.meta.rev !== b.meta.rev) return false;
+    return ["clients", "programs", "handoffs", "updates"].every((store) => {
+      const keys = Object.keys(a[store]);
+      return keys.length === Object.keys(b[store]).length && keys.every((key) => b[store][key]?.rev === a[store][key].rev);
+    });
+  }
+
   /**
    * options:
    *   store         a studio-store.js store
@@ -196,7 +205,12 @@
         return { ok: true, review: Review.reviewUpdates(updates.map((update) => ({ receivedAt: update.receivedAt, document: read.bodies[update.id] }))) };
       },
 
-      /** The backup file's text. Records the backup time only after the text exists. */
+      /**
+       * The backup file's text, made from what is on the device. The backup time is recorded (and every backup
+       * prompt answered) only after the text exists, and only when this tab holds that same list: a tab that is
+       * out of date still gets the file, but records nothing and returns `recorded: false` with `recordCode`
+       * (`stale` when another tab wrote since this one loaded).
+       */
       async exportBackup() {
         const all = await store.exportAll();
         if (!all.ok) return all;
@@ -204,8 +218,10 @@
         const time = now();
         const exported = Backup.exportBackup(all.workspace, { now: time }, setupOptions);
         if (!exported.ok) return exported;
-        await run(Model.markBackedUp, { now: time });
-        return { ok: true, text: exported.text, exportedAt: time };
+        const file = { ok: true, text: exported.text, exportedAt: time };
+        if (workspace === null || !sameRecords(workspace, all.workspace)) return { ...file, recorded: false, recordCode: "stale" };
+        const recorded = await run(Model.markBackedUp, { now: time });
+        return recorded.ok ? { ...file, recorded: true } : { ...file, recorded: false, recordCode: recorded.code };
       },
 
       /** Replace everything with a backup file. A file that fails validation changes nothing. */

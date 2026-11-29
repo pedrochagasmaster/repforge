@@ -112,6 +112,7 @@
       stale: false,
       dialog: null,
       links: new Map(),
+      opener: null,
       seen: new Map(),
       safariHow: false,
       status: null,
@@ -129,6 +130,14 @@
       if (text === undefined) throw new Error("no string " + key);
       if (vars) text = text.replace(/\{(\w+)\}/gu, (whole, name) => (vars[name] != null ? String(vars[name]) : whole));
       return text;
+    };
+    /** A sentence about a count: its `.one` form when the count is 1 and that form is approved, otherwise `key`
+     *  (owner, 2026-11-29: singular forms are pending; approved ones drop into the strings with no code change). */
+    const counted = (key, n, vars) => {
+      const one = key.replace(/\.other$/u, "") + ".one";
+      const pt = S.lang === "pt";
+      const known = ((pt ? Strings.PT : Strings.EN)[one] ?? (pt ? Strings.SHARED_PT : Strings.SHARED_EN)[one]) !== undefined;
+      return t(n === 1 && known ? one : key, vars);
     };
     const locale = () => (S.lang === "pt" ? "pt-BR" : "en-US");
     const dateLong = (iso) => new Intl.DateTimeFormat(locale(), { month: "long", day: "numeric" }).format(new Date(iso));
@@ -164,7 +173,7 @@
       clearTimeout(toastTimer);
       toastTimer = setTimeout(() => node.classList.add("hidden"), 3200);
     };
-    const programMeta = (program) => t("studio.program.meta", { d: trainingDays(program.definition).length, w: program.definition.cycles });
+    const programMeta = (program) => counted("studio.program.meta", trainingDays(program.definition).length, { d: trainingDays(program.definition).length, w: program.definition.cycles });
 
     /* ------------------------------------------------------------ workspace reads */
 
@@ -181,7 +190,7 @@
       .sort((a, b) => (a.receivedAt < b.receivedAt ? 1 : -1));
     const unassigned = () => Object.values(ws()?.updates || {}).filter((update) => update.clientId === null)
       .sort((a, b) => (a.receivedAt < b.receivedAt ? 1 : -1));
-    const updateSummary = (update, programName = null) => t("studio.open.summary.other", { n: update.sessionIds.length,
+    const updateSummary = (update, programName = null) => counted("studio.open.summary.other", update.sessionIds.length, { n: update.sessionIds.length,
       program: programName ?? programOf(client(update.clientId))?.name ?? S.updateNames.get(update.id) ?? "",
       from: dateLong(update.firstDate), to: dateLong(update.lastDate) });
     const sessionCount = (id) => new Set(updatesOf(id).flatMap((update) => update.sessionIds)).size;
@@ -362,7 +371,7 @@
       }
       const rows = program
         ? row(t("studio.client.program_row"), program.name, "client-program")
-          + row(t("studio.loads.title"), t("studio.client.loads_row.other", { n: c.startingLoads.length, m: loads }), "loads")
+          + row(t("studio.loads.title"), counted("studio.client.loads_row.other", loads, { n: c.startingLoads.length, m: loads }), "loads")
           + row(t("studio.client.new_link"), "", "loads")
           + row(t("studio.client.replace_row"), "", "choose")
         : row(t("studio.client.program_row"), t("studio.status.no_link"), "choose");
@@ -474,7 +483,7 @@
       const theme = t(`settings.appearance.${S.theme}`);
       return `<div class="pagehead ts-head"><div class="pagehead__titles"><h2 class="page-title">${esc(t("studio.nav.backup"))}</h2></div></div>
         <div class="ts-notice ts-notice--warn"><p class="ts-notice__title">${esc(t("studio.backup.warning_title"))}</p><p>${esc(t("studio.backup.warning"))}</p></div>
-        ${last ? `<div class="ts-status ts-gap" role="status">${icon("check")}<div><p>${esc(t("studio.backup.last", { when: when(last), n: clients().length, p: progs }))}</p></div></div>`
+        ${last ? `<div class="ts-status ts-gap" role="status">${icon("check")}<div><p>${esc(counted("studio.backup.last", clients().length, { when: when(last), n: clients().length, p: progs }))}</p></div></div>`
     : `<p class="ts-strong ts-gap">${esc(t("settings.storage.last_backup_never"))}</p>`}
         <div class="ts-actions">${btn(last ? "steel" : "cta", t("studio.backup.export"), "export", studio.isEmpty ? "disabled" : "")}</div>${caption(t("studio.backup.export_sub"), "ts-gap")}
         <div class="ts-rows ts-sec">${row(t("studio.backup.import"), t("studio.backup.import_sub"), "import")}</div>
@@ -538,6 +547,7 @@
       const icons = { clients: "clients", programs: "program", backup: "backup" };
       const names = { clients: t("studio.nav.clients"), programs: t("studio.nav.programs"), backup: t("studio.nav.backup") };
       nav.setAttribute("aria-label", t("studio.name"));
+      for (const close of doc.querySelectorAll("[data-sheet-close]")) close.setAttribute("aria-label", t("dialog.close"));
       nav.hidden = bare;
       nav.innerHTML = tabs.map((tab) => `<button type="button" data-tab="${tab}" class="${tab === S.tab ? "active" : ""}"${tab === S.tab ? ' aria-current="page"' : ""}><span class="nav__icon" data-i="${icons[tab]}"></span><span>${esc(names[tab])}</span></button>`).join("");
       const rail = `<aside class="ts-rail"><div class="ts-rail__brand"><img src="icons/icon-192.png" alt=""><b>${esc(t("studio.name"))}</b></div>
@@ -571,12 +581,35 @@
         : S.view.name === "open" ? `open:${S.view.phase}` : S.view.name;
     }
 
+    /** A selector that finds this control again after a redraw: its data attributes (the action and the record it
+     *  names). Null for a control that has none. */
+    function controlSelector(node) {
+      if (!node || node === doc.body || typeof node.getAttribute !== "function") return null;
+      const escape = (value) => (win.CSS?.escape ? win.CSS.escape(value) : String(value).replace(/["\\]/g, "\\$&"));
+      const attrs = [...node.attributes].filter((attr) => attr.name.startsWith("data-"));
+      return attrs.length ? attrs.map((attr) => (attr.value === "" ? `[${attr.name}]` : `[${attr.name}="${escape(attr.value)}"]`)).join("") : null;
+    }
+    /** Focus the control `selector` names, when the page still has it; true when it did. */
+    function focusControl(selector) {
+      const target = selector && (host.querySelector(selector) || doc.querySelector(`body > :not(dialog) ${selector}`));
+      if (!target) return false;
+      target.focus({ preventScroll: true });
+      return true;
+    }
+    // Where focus returns when a dialog or sheet closes: the control that opened it, found again after a redraw.
+    let dialogOpener = null, pendingFocus = null;
+
     function renderDialog() {
       const d = S.stale ? { title: t("studio.stale.title"), body: t("studio.stale.body"), buttons: btn("cta", t("studio.stale.reload"), "reload"), modal: true } : S.dialog;
       if (!d) {
-        if (dialog.open) dialog.close();
+        if (dialog.open) {
+          dialog.close();
+          focusControl(dialogOpener);
+        }
+        dialogOpener = null;
         return;
       }
+      if (!dialog.open) dialogOpener = (S.busy && S.opener) || controlSelector(doc.activeElement);
       dialog.classList.add("ts-dialog");
       dialog.dataset.kind = S.stale ? "stale" : d.kind;
       dialog.setAttribute("aria-label", d.title);
@@ -622,6 +655,16 @@
 
     /* ------------------------------------------------------------ actions */
 
+    /** A sessions link opened straight into the site: take the key out of the address bar, then open it. On a first
+     *  run or after lost data it waits in the address until the device has a list (Start, an empty list or an import). */
+    function openAddressLink() {
+      if (S.first || S.lost) return;
+      const link = win.location.hash && Contract.parseLocator(win.location.hash) ? win.location.href : null;
+      if (!link) return;
+      try { win.history.replaceState(null, "", win.location.pathname + win.location.search); } catch { /* the address keeps the link */ }
+      openLink(link);
+    }
+
     async function start() {
       const name = (drafts.trainerName || "").trim();
       const registration = (drafts.trainerReg || "").trim();
@@ -633,6 +676,7 @@
       S.first = false;
       studio.requestPersistence().catch(() => {});
       go(null, { tab: "clients" });
+      openAddressLink();
     }
 
     async function continueAdd() {
@@ -674,16 +718,29 @@
     }
 
     /** The first change the trainer made only for this client: a slot whose exercise differs from the program it came from, or one added. */
-    /** Every exercise in the client's copy that differs from the trainer's program, one line each. */
+    /** Every exercise in the client's copy that differs from the trainer's program (swapped, added, removed, or
+     *  changed in sets, reps or rest), one line each, named as the screens name days and exercises. Only a change
+     *  to the program as a whole, with every exercise as it was, is named by the program. */
     function directChanges(copy) {
       const source = copy.sourceProgramId ? ws().programs[copy.sourceProgramId] : null;
       const back = Object.fromEntries(Object.entries(copy.slotMap || {}).map(([from, to]) => [to, from]));
       const sourceSlots = new Map(source ? trainingDays(source.definition).flatMap((day) => slotsOf(day)).map((slot) => [slot.id, slot]) : []);
-      const changes = [];
+      const sorted = (value) => (Array.isArray(value) ? value.map(sorted) : value && typeof value === "object"
+        ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])])) : value);
+      const content = (slot) => JSON.stringify(sorted({ ...slot, id: null }));
+      const line = (program, day, slot) => `${dayName(day, program.definition)} · ${exerciseName(program, slot.exerciseId)}`;
+      const changes = [], kept = new Set();
       for (const day of trainingDays(copy.definition)) {
         for (const slot of slotsOf(day)) {
           const was = sourceSlots.get(back[slot.id]);
-          if (!was || was.exerciseId !== slot.exerciseId) changes.push(`${day.name} · ${exerciseName(copy, slot.exerciseId)}`);
+          if (was) kept.add(was.id);
+          if (!was || content(was) !== content(slot)) changes.push(line(copy, day, slot));
+        }
+      }
+      // An exercise the copy had from the trainer's program and no longer has.
+      if (source) {
+        for (const day of trainingDays(source.definition)) {
+          for (const slot of slotsOf(day)) if (copy.slotMap?.[slot.id] && !kept.has(slot.id)) changes.push(line(source, day, slot));
         }
       }
       return changes.length ? changes : [copy.name];
@@ -837,6 +894,8 @@
       const exported = await studio.exportBackup();
       if (!exported.ok) { settle(exported); return; }
       download(exported.text, `taurifer_studio_backup_${exported.exportedAt.slice(0, 10)}.json`);
+      // An out-of-date tab still gets the file, but nothing was recorded: say so the way any refused write does.
+      if (!exported.recorded) { settle({ ok: false, code: exported.recordCode }); render(); return; }
       announce();
       render();
     }
@@ -851,7 +910,7 @@
       const theirs = Object.values(snapshot.clients || {}).length;
       const theirPrograms = Object.values(snapshot.programs || {}).filter((program) => program.clientId === null).length;
       S.dialog = { kind: "import", title: t("dialog.import.title"),
-        body: t("studio.backup.import_body", { date: dateLong(checked.exportedAt), n: theirs, p: theirPrograms, m: clients().length, q: trainerPrograms().length }),
+        body: counted("studio.backup.import_body", theirs, { date: dateLong(checked.exportedAt), n: theirs, p: theirPrograms, m: clients().length, q: trainerPrograms().length }),
         buttons: `<button type="button" class="btn btn--danger" data-act="import-replace">${esc(t("dialog.import.replace_all"))}</button>${studio.isEmpty ? "" : btn("steel", t("studio.backup.export_first"), "export")}${btn("steel", t("dialog.import.cancel"), "dialog-cancel")}` };
       render();
     }
@@ -868,6 +927,7 @@
       S.view = null;
       S.tab = "clients";
       render();
+      openAddressLink();
     }
 
     function chooseDialog(kind) {
@@ -926,11 +986,11 @@
       const update = ws().updates[v.updateId];
       if (!update) return null;
       const c = client(update.clientId);
-      if (v.phase === "already" && c) {
+      if (v.phase === "already" && c && !v.moving) {
         return { main: `${head(t("studio.back.clients"), "back", t("studio.open.matched.title", { name: c.name }))}
-          ${status(t("studio.open.already.body", { n: update.sessionIds.length, name: first(c.name) }), caption(updateSummary(update)))}` };
+          ${status(counted("studio.open.already.body", update.sessionIds.length, { n: update.sessionIds.length, name: first(c.name) }), caption(updateSummary(update)))}` };
       }
-      if (c) {
+      if (c && !v.moving) {
         return {
           main: `${head(t("studio.back.clients"), "back", t("studio.open.matched.title", { name: c.name }))}
             ${status(updateSummary(update), caption(t("studio.open.matched.body", { name: first(c.name) })))}
@@ -939,18 +999,21 @@
         };
       }
       // Whose sessions are these: held as unassigned until the trainer chooses; never a client created by itself.
+      // Moving sessions that matched a client offers every other client; they stay with that client until then.
+      const moving = Boolean(v.moving);
       const chosen = drafts.assignTo ?? null;
-      const choices = [[NEW_CLIENT, t("studio.open.unknown.new"), ""], ...clients().map((other) => [other.id, other.name, programOf(other)?.name || ""])];
+      const choices = [[NEW_CLIENT, t("studio.open.unknown.new"), ""], ...clients().filter((other) => other.id !== update.clientId)
+        .map((other) => [other.id, other.name, programOf(other)?.name || ""])];
       const chosenName = chosen && chosen !== NEW_CLIENT ? first(client(chosen)?.name) : "";
       void back;
       return {
         main: `${head(t("studio.back.clients"), "back", t("studio.open.unknown.title"))}
-          <p class="ts-strong">${esc(updateSummary(update))}</p>${caption(t("studio.open.unknown.body"))}${caption(t("studio.open.unknown.hint"))}
+          <p class="ts-strong">${esc(updateSummary(update))}</p>${moving ? "" : caption(t("studio.open.unknown.body")) + caption(t("studio.open.unknown.hint"))}
           <section class="ts-sec">${label(t("studio.open.unknown.choose"))}<div class="ts-rows" role="radiogroup" aria-label="${esc(t("studio.open.unknown.choose"))}">
             ${choices.map(([value, title, sub]) => `<button type="button" role="radio" aria-checked="${value === chosen}" class="listrow ts-row ts-choice" data-act="pick-assign" data-value="${esc(value)}"><div class="listrow__main"><div class="listrow__title">${esc(title)}</div>${sub ? `<div class="listrow__sub">${esc(sub)}</div>` : ""}</div><span class="ts-radio${value === chosen ? " is-on" : ""}" aria-hidden="true"></span></button>`).join("")}
-            </div>${caption(t("studio.open.unknown.held"), "ts-gap")}</section>`,
+            </div>${moving ? "" : caption(t("studio.open.unknown.held"), "ts-gap")}</section>`,
         foot: (chosen === NEW_CLIENT ? btn("cta", t("studio.add.next"), "assign-save") : btn("cta", chosenName ? t("studio.open.save", { name: chosenName }) : t("studio.open.unknown.choose"), "assign-save", chosen ? "" : "disabled"))
-          + textLink(t("studio.open.later"), "back", "text-link--center"),
+          + (moving ? "" : textLink(t("studio.open.later"), "back", "text-link--center")),
       };
     }
 
@@ -1010,7 +1073,9 @@
     }
 
     const sheetParts = () => ({ el: doc.querySelector("#reviewSheet"), title: doc.querySelector("#reviewSheetTitle"), body: doc.querySelector("#reviewSheetBody"), foot: doc.querySelector("#reviewSheetFoot") });
+    const sheetOpeners = new Map();
     function openSheetEl(el, scrim, onEscape) {
+      if (el.hidden) sheetOpeners.set(el, controlSelector(doc.activeElement));
       el.hidden = false;
       el.classList.remove("hidden");
       scrim.classList.remove("hidden");
@@ -1029,6 +1094,10 @@
         el.classList.add("hidden");
         scrim.classList.add("hidden");
         if (doc.querySelector("#reviewSheet").hidden && doc.querySelector("#studioPicker").hidden) doc.body.classList.remove("is-sheet-open");
+        // Back to the control that opened the sheet; when the editor redraws next, it is found again there.
+        const opener = sheetOpeners.get(el);
+        sheetOpeners.delete(el);
+        if (opener && doc.querySelector("#reviewSheet").hidden && doc.querySelector("#studioPicker").hidden) { focusControl(opener); pendingFocus = opener; }
         resolve(true);
       }, 280));
     }
@@ -1136,7 +1205,11 @@
         swallowClick: () => {},
         reducedMotion: () => media("(prefers-reduced-motion: reduce)").matches,
         motion: null,
-        changed: () => {},
+        changed: () => {
+          // A redraw after a sheet closed replaced the control focus went back to: focus its new copy.
+          if (pendingFocus && (!doc.activeElement || doc.activeElement === doc.body)) focusControl(pendingFocus);
+          pendingFocus = null;
+        },
       });
     }
 
@@ -1245,7 +1318,7 @@
       remove: () => {
         const c = client(S.view.id);
         S.dialog = { kind: "remove", title: t("studio.remove.title", { name: c.name }),
-          body: t("studio.remove.body", { name: first(c.name), program: programOf(c)?.name ?? "", n: sessionCount(c.id) }),
+          body: counted("studio.remove.body", sessionCount(c.id), { name: first(c.name), program: programOf(c)?.name ?? "", n: sessionCount(c.id) }),
           buttons: `<button type="button" class="btn btn--danger" data-act="remove-confirm">${esc(t("studio.remove.confirm"))}</button>${btn("steel", t("dialog.import.cancel"), "dialog-cancel")}` };
         render();
       },
@@ -1270,6 +1343,7 @@
         try { storage?.removeItem(StoreModule.MARKER_KEY); } catch { /* the explanation shows again next time */ }
         S.lost = false;
         render();
+        openAddressLink();
       },
       "safari-how": () => { S.safariHow = true; render(); },
       "clear-search": () => { S.query = ""; render(); host.querySelector('[data-role="search"]')?.focus(); },
@@ -1326,6 +1400,8 @@
       if (S.busy) return;
       const handler = actions[act];
       if (!handler) return;
+      S.opener = controlSelector(node);
+      pendingFocus = null;
       S.busy = true;
       // Shown on the page so a test can wait for the action to finish instead of guessing how long it takes.
       doc.documentElement.toggleAttribute("data-studio-busy", true);
@@ -1370,11 +1446,8 @@
     doc.addEventListener("visibilitychange", () => { if (doc.hidden) stopCamera(); else if (S.view?.name === "link" && S.view.mode === "scan") startCamera(); });
 
     applyTheme(doc, S.theme, media);
-    // A sessions link opened straight into the site: take the key out of the address bar, then open it.
-    const opened = win.location.hash && Contract.parseLocator(win.location.hash) ? win.location.href : null;
-    if (opened) { try { win.history.replaceState(null, "", win.location.pathname + win.location.search); } catch { /* the address keeps the link */ } }
     render();
-    if (opened && !S.first && !S.lost) openLink(opened);
+    openAddressLink();
     return { render, state: S };
   }
 
@@ -1396,6 +1469,8 @@
       ${code === "newer-schema" ? `<p class="lede ts-lede">${esc(table["studio.stale.newer"])}</p>` : ""}
       <div class="ts-actions"><button type="button" class="btn btn--cta btn--noarrow" data-act="reload">${esc(table["studio.stale.reload"])}</button></div></div></section></div>`;
     host.hidden = false;
+    // The dock is hidden the way the first run hides it: the app's styles.css shows `nav` whatever its hidden attribute.
+    doc.documentElement.classList.add("ts-pushed");
     doc.querySelector("body > nav").hidden = true;
     host.querySelector('[data-act="reload"]').addEventListener("click", () => win.location.reload());
   }

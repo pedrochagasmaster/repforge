@@ -470,6 +470,34 @@ describe("the backup prompt after a new client", () => {
     assert.equal(Object.values(file.clients).some((client) => Object.hasOwn(client, "backupPrompt")), false, "a backup file holds no prompt");
   });
 
+  test("a tab whose list is out of date still gets the file, but records no backup and is told it is stale", async () => {
+    const { studio: a, store, marker } = await openStudio();
+    const xavier = must(await a.addClient({ name: "Xavier Lima", askBackup: true })).id;
+    // Another tab answered Not now after this one loaded.
+    const b = (await openStudio({ store, marker })).studio;
+    must(await a.dismissBackupPrompt({ id: xavier }));
+    const first = await b.exportBackup();
+    assert.equal(first.ok, true);
+    assert.equal(JSON.parse(first.text).kind, Backup.KIND, "the file is still given");
+    assert.deepEqual([first.recorded, first.recordCode], [false, "stale"]);
+    assert.equal((await store.exportAll()).workspace.meta.lastBackupAt, null, "no backup time is recorded");
+    assert.equal(b.workspace.meta.lastBackupAt, null);
+    // Another tab added a client after this one loaded: the file holds that client, but this tab cannot see its prompt.
+    const c = (await openStudio({ store, marker })).studio;
+    const zeca = must(await a.addClient({ name: "Zeca Prado", askBackup: true })).id;
+    const second = await c.exportBackup();
+    assert.equal(second.text.includes("Zeca Prado"), true);
+    assert.deepEqual([second.recorded, second.recordCode], [false, "stale"]);
+    const device = (await store.exportAll()).workspace;
+    assert.deepEqual([device.meta.lastBackupAt, device.clients[zeca].backupPrompt], [null, true], "nothing is recorded and the prompt stays");
+    // The tab that holds the list on the device records the backup and answers every prompt.
+    const third = must(await a.exportBackup());
+    assert.equal(third.recorded, true);
+    const after = (await store.exportAll()).workspace;
+    assert.equal(after.meta.lastBackupAt, NOW);
+    assert.equal(Object.values(after.clients).some((client) => client.backupPrompt), false);
+  });
+
   test("an import leaves no prompt: what it restores is in the file just imported, and what it replaces is gone", async () => {
     const source = await openStudio();
     must(await source.studio.addClient({ name: "Bruno Lima", askBackup: true }));
