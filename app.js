@@ -6937,7 +6937,7 @@ function recommendation(ex,{savedHistoryOnly=false}={}){
     lastLoad:Number.isFinite(anchorLoad)?anchorLoad:null,
     reps:typeof repValue==="number"?repValue:repValue?.min??(typeof repTarget==="number"?repTarget:repTarget?.min??null),
     targetSets,engineResults:results,metricDefinitions:definitions,slotId:matched.slot.id,
-    stalled:false,
+    stalled:false,block:{dir:null,sessions:0},blockNote:"",pushReps:false,
     prescription:cloneSnapshot(first),historyAnchor:result?.historyAnchor||null,fatigue:result?.fatigue||null,
     loadingAssumptions:result?.loadingAssumptions||null};
   // The observations the engine was given, so a surface can read back the set it anchored on. Not enumerable, so the
