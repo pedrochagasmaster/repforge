@@ -57,7 +57,7 @@ Each rule names the check that enforces it. "Planned" means Plan 087 adds the ch
 | Durable state (`repforge_v1`, the IndexedDB mirror, journals, revisions) | `durable-state.js` | `enqueueStateChange`, the accepted-snapshot callback |
 | Workout in progress (DraftV2 aggregate, checkpoint, recovery) | `workout-draft.js` (rules), `durable-state.js` (storage) | Draft commands and the projection |
 | Setup draft and entry answers | `program-entry.js` (rules); storage glue in `app.js` | `ProgramEntry` commands |
-| Rest clock | `rest-timer.js` (model); record storage in `app.js` | `snapshot`, `restore`, `consume` |
+| Rest clock | `rest-timer.js` (model and record store with injected storage) | `createRestRecordStore` for record persistence |
 | Device UI preferences (`repforge_ui_v1`) | `app.js` UI-prefs store | `setUiPref`, `uiPrefs` |
 | Telemetry consent and identity | `telemetry.js` | Its facade |
 | Transfer credentials, markers and freeze | `install-transfer.js` (client, credentials); markers in `app.js` | The client state machine |

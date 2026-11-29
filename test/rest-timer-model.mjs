@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Pure rest-clock model (rest-timer.js), with no timers, DOM or storage.
+ * Rest-clock model and record store (rest-timer.js), with an injected clock and storage.
  *
  * Isolation is justified here because the failure modes are transition-order bugs that the browser suite
  * (test/rest-timer.mjs) reaches only slowly and through the real timers:
@@ -456,6 +456,185 @@ check("Prelude: the kind survives snapshot and restore, and a legacy snapshot wi
   assert.equal(Object.hasOwn(legacy, "restKind"), false, "a working rest keeps the original snapshot shape");
   assert.equal(view(restore(createRestClock(0), legacy, T0 + 2 * SEC).state, T0 + 2 * SEC).restKind, "working", "a legacy snapshot restores as working");
   for (const bad of ["rest", 3, null, ""]) assert.equal(snapshotValid({ ...saved, restKind: bad }, T0 + 2 * SEC), false, `a snapshot with kind ${JSON.stringify(bad)} is refused`);
+});
+
+// Literal fixtures from the pre-extraction record. Comparing strings also pins property order and omitted fields.
+const RECORD_KEY = "repforge_rest_v1";
+const ENDED_KEY = "repforge_rest_ended_v1";
+const DRAFT_ID = "draft-1";
+const RUNNING_RAW = '{"draftId":"draft-1","rest":{"kind":"running","deadlineMs":1060000,"lengthSec":60,"exerciseId":"ex-1","rang":false,"expiresAt":4660000}}';
+const PAUSED_RAW = '{"draftId":"draft-1","rest":{"kind":"paused","remainingMs":50000,"lengthSec":60,"exerciseId":"ex-1","rang":false,"heldAt":1010000,"expiresAt":4660000}}';
+const RUNG_RAW = '{"draftId":"draft-1","rest":{"kind":"running","deadlineMs":1060000,"lengthSec":60,"exerciseId":"ex-1","rang":true,"expiresAt":4660000}}';
+const ENDED_RAW = '{"draftId":"draft-1","ended":true}';
+const ENDED_NOTE = "{\"draftId\":\"draft-1\",\"raw\":\"{\\\"draftId\\\":\\\"draft-1\\\",\\\"ended\\\":true}\"}";
+
+const readRecord = ["local", "getItem", RECORD_KEY];
+const removeRecord = ["local", "removeItem", RECORD_KEY];
+const readNote = ["session", "getItem", ENDED_KEY];
+const clearNote = ["session", "removeItem", ENDED_KEY];
+const clearLegacy = ["session", "removeItem", RECORD_KEY];
+const writeRecord = raw => ["local", "setItem", RECORD_KEY, raw];
+const writeNote = raw => ["session", "setItem", ENDED_KEY, raw];
+
+function recordFixture({ raw, note, legacy, time = T0 } = {}) {
+  const calls = [];
+  const refused = new Set();
+  function storage(area, entries) {
+    const values = new Map(entries.filter(([, value]) => value !== undefined));
+    function attempt(method, ...args) {
+      calls.push([area, method, ...args]);
+      if (refused.has(area + "." + method)) {
+        const error = method === "setItem" ? "QuotaExceededError" : "SecurityError";
+        throw new DOMException("Storage refused", error);
+      }
+    }
+    return {
+      values,
+      getItem(key) { attempt("getItem", key); return values.get(key) ?? null; },
+      setItem(key, value) { attempt("setItem", key, value); values.set(key, value); },
+      removeItem(key) { attempt("removeItem", key); values.delete(key); },
+    };
+  }
+  const local = storage("local", [[RECORD_KEY, raw]]);
+  const session = storage("session", [[ENDED_KEY, note], [RECORD_KEY, legacy]]);
+  const store = clock.createRestRecordStore({ local, session, now: () => time });
+  function expectCalls(...expected) {
+    assert.deepEqual(calls.splice(0), expected);
+  }
+  return { store, expectCalls, refused, local, session };
+}
+
+for (const [label, state, raw, time] of [
+  ["running", running(60), RUNNING_RAW, T0],
+  ["paused", toggleHold(running(60), T0 + 10 * SEC).state, PAUSED_RAW, T0 + 10 * SEC],
+  ["rung", settle(running(60), T0 + 60 * SEC).state, RUNG_RAW, T0 + 60 * SEC],
+]) {
+  check(`the store writes the original ${label} bytes and restores that clock`, () => {
+    const { store, expectCalls, local } = recordFixture({ time });
+    assert.equal(store.save(state, DRAFT_ID), true);
+    expectCalls(writeRecord(raw), clearNote);
+    assert.equal(local.values.get(RECORD_KEY), raw);
+    assert.deepEqual(store.restore(createRestClock(), DRAFT_ID), {
+      kind: "restored", transition: { state, effects: [] },
+    });
+    expectCalls(clearLegacy, readRecord, readNote);
+  });
+}
+
+check("restore drops the old tab copy and settles a bell due during reload", () => {
+  const { store, expectCalls, session } = recordFixture({ raw: RUNNING_RAW, legacy: "old tab copy", time: T0 + 61 * SEC });
+  const restored = store.restore(createRestClock(), DRAFT_ID);
+  assert.equal(restored.kind, "restored");
+  assert.equal(restored.transition.state.rang, true);
+  assert.deepEqual(restored.transition.effects, [EFFECTS.BELL]);
+  expectCalls(clearLegacy, readRecord, readNote);
+  assert.equal(session.values.has(RECORD_KEY), false);
+});
+
+for (const [label, raw, draftId, time, kind] of [
+  ["a different draft", RUNNING_RAW, "draft-2", T0, "ignored"],
+  ["an expired paused clock", PAUSED_RAW, DRAFT_ID, 4_660_000, "ignored"],
+  ["a running clock at the cap", RUNNING_RAW, DRAFT_ID, 4_660_000, "capped"],
+  ["malformed bytes", "{bad", DRAFT_ID, T0, "ignored"],
+]) {
+  check(`restore removes ${label} without bringing back the rest`, () => {
+    const { store, expectCalls, local } = recordFixture({ raw, time });
+    assert.equal(store.restore(createRestClock(), draftId).kind, kind);
+    expectCalls(clearLegacy, readRecord, readNote, readNote, removeRecord, clearNote);
+    assert.equal(local.values.has(RECORD_KEY), false);
+  });
+}
+
+check("ending a rest removes its record before clearing the tab note", () => {
+  const { store, expectCalls, local, session } = recordFixture({ raw: ENDED_RAW, note: ENDED_NOTE });
+  store.remove(DRAFT_ID);
+  expectCalls(readNote, removeRecord, clearNote);
+  assert.equal(local.values.has(RECORD_KEY), false);
+  assert.equal(session.values.has(ENDED_KEY), false);
+});
+
+check("a quota failure is reported and the next retry publishes the same bytes", () => {
+  const { store, expectCalls, refused, local } = recordFixture();
+  const state = running(60);
+  refused.add("local.setItem");
+  assert.equal(store.save(state, DRAFT_ID), false);
+  expectCalls(writeRecord(RUNNING_RAW));
+  assert.equal(local.values.has(RECORD_KEY), false);
+  refused.clear();
+  store.retry(state, DRAFT_ID);
+  expectCalls(readNote, writeRecord(RUNNING_RAW), clearNote);
+  assert.equal(local.values.get(RECORD_KEY), RUNNING_RAW);
+  store.retry(state, DRAFT_ID);
+  expectCalls(readNote);
+});
+
+check("a refused removal writes both ended markers and retries the removal", () => {
+  const { store, expectCalls, refused, local, session } = recordFixture();
+  store.save(running(60), DRAFT_ID);
+  expectCalls(writeRecord(RUNNING_RAW), clearNote);
+  refused.add("local.removeItem");
+  store.remove(DRAFT_ID);
+  expectCalls(readNote, removeRecord, readRecord, writeRecord(ENDED_RAW), writeNote(ENDED_NOTE));
+  assert.equal(local.values.get(RECORD_KEY), ENDED_RAW);
+  assert.equal(session.values.get(ENDED_KEY), ENDED_NOTE);
+  refused.clear();
+  store.retry(createRestClock(), DRAFT_ID);
+  expectCalls(readRecord, readNote, readNote, removeRecord, clearNote);
+  assert.equal(local.values.has(RECORD_KEY), false);
+  assert.equal(session.values.has(ENDED_KEY), false);
+});
+
+check("restore recognizes the device ended marker without the original tab", () => {
+  const { store, expectCalls, local } = recordFixture({ raw: ENDED_RAW });
+  assert.equal(store.restore(createRestClock(), DRAFT_ID).kind, "ignored");
+  expectCalls(clearLegacy, readRecord, readNote, removeRecord, clearNote);
+  assert.equal(local.values.has(RECORD_KEY), false);
+});
+
+check("when removal and marker writes fail, the original tab note still prevents restoration", () => {
+  const originalNote = JSON.stringify({ draftId: DRAFT_ID, raw: RUNNING_RAW });
+  const { store, expectCalls, refused, local, session } = recordFixture();
+  const state = running(60);
+  store.save(state, DRAFT_ID);
+  expectCalls(writeRecord(RUNNING_RAW), clearNote);
+  refused.add("local.removeItem");
+  refused.add("local.setItem");
+  store.save(createRestClock(), DRAFT_ID);
+  expectCalls(readNote, removeRecord, readRecord, writeRecord(ENDED_RAW), writeNote(originalNote));
+  assert.equal(local.values.get(RECORD_KEY), RUNNING_RAW);
+  assert.equal(session.values.get(ENDED_KEY), originalNote);
+  const reopened = recordFixture({ raw: RUNNING_RAW, note: originalNote });
+  assert.equal(reopened.store.restore(createRestClock(), DRAFT_ID).kind, "ignored");
+  reopened.expectCalls(clearLegacy, readRecord, readNote, readNote, removeRecord, clearNote);
+});
+
+check("a removal retry leaves another tab's newer record intact", () => {
+  const { store, expectCalls, refused, local } = recordFixture();
+  store.save(running(60), DRAFT_ID);
+  expectCalls(writeRecord(RUNNING_RAW), clearNote);
+  refused.add("local.removeItem");
+  store.remove(DRAFT_ID);
+  expectCalls(readNote, removeRecord, readRecord, writeRecord(ENDED_RAW), writeNote(ENDED_NOTE));
+  // Another tab published different bytes with the same draft id.
+  local.values.set(RECORD_KEY, PAUSED_RAW);
+  refused.clear();
+  store.retry(createRestClock(), DRAFT_ID);
+  expectCalls(readRecord, readNote, clearNote);
+  assert.equal(local.values.get(RECORD_KEY), PAUSED_RAW);
+});
+
+check("accessing a denied storage object stays within the operation's error guard", () => {
+  const calls = [];
+  const store = clock.createRestRecordStore({
+    get local() { calls.push("local"); throw new DOMException("Storage denied", "SecurityError"); },
+    get session() { calls.push("session"); throw new DOMException("Storage denied", "SecurityError"); },
+    now: () => T0,
+  });
+  assert.deepEqual(calls, []);
+  assert.equal(store.save(running(60), DRAFT_ID), false);
+  assert.deepEqual(calls.splice(0), ["local"]);
+  assert.equal(store.restore(createRestClock(), DRAFT_ID).kind, "ignored");
+  assert.deepEqual(calls, ["session", "local", "session", "session", "local", "local", "session"]);
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
