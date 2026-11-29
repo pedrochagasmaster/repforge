@@ -184,6 +184,11 @@ const EXPLICIT_INPUT_RULES = [
     why: "generative property input",
   },
   {
+    match: /^tools\/(?:architecture-baseline|test-seams)\.json$|^tools\/move-draft-store-owner\.mjs$/,
+    suiteFiles: ["tools/check-architecture.mjs", "test/architecture-check.mjs"],
+    why: "the architecture checker's baseline and seam manifest, and the spent draft-store rewrite whose check it holds",
+  },
+  {
     match: /^\.github\/workflows\/[^/]+\.ya?ml$|^tools\/(?:ci-plan|revision-diff|release-inventory|visual-domains)\.mjs$|^test\/suites\.mjs$/,
     suiteFiles: ["test/ci.mjs"], why: "CI planning and selection contracts",
   },

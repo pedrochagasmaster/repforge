@@ -80,18 +80,52 @@ Upload reports as CI artifacts or attach them to the PR. Keep their tested SHA
 even when a later documentation-only commit changes the branch head. Current-head
 claims require a new run. This tool never labels a phase complete or changes a PR.
 
-## move-draft-store-owner.mjs
+## check-architecture.mjs
 
-Moves the historical DraftStore checkpoint, CAS, tombstone, sidecar, and boot
-reconciliation algorithms from `app.js` into `durable-state.js`. The migration
-is idempotent; its check mode guards the forwarding-only boundary after the
-move and rejects direct primary-replica deletion or checkpoint mutation from
-`app.js`. A negative fixture proves that the ownership check fails closed.
+The one owner of the repository's structural rules (ADR 0027, Plan 087 T1). It
+reads files and never runs them, and it runs in the fast lane. Its rules:
+
+| Rule | What it enforces |
+| --- | --- |
+| `release-inventory` | Every local script and stylesheet in `index.html` is precached in `sw.js` `ASSETS` with the same URL and `?v=`; every root `*.js` is a page script or is listed in `NOT_PAGE_SCRIPTS` with a reason. `check-production-syntax.mjs` takes its module list from here. |
+| `load-order` | No script reads, while it loads, a global that a later script in `index.html`, `studio/index.html` or `programlab/index.html` defines. |
+| `runtime-doors` | Motion only in `motion-layer.js`; the analytics SDK only in `posthog-init.js`; @dnd-kit only in `program-editor.js` and `app.js`'s `mountSessionSorting`/`teardownSessionSorting`. |
+| `storage-key-ownership` | A `repforge_*` key, the IndexedDB, lock and cookie names appear in root `*.js` only in the owner `STORAGE_OWNERS` names. |
+| `layer-purity` | Layer 0 and 1 modules (`PURE_LAYERS`, from the layer map) do not touch `document`, storage, `navigator`, `fetch` or `window.`. |
+| `test-seams` | Every assigned `window.__repforge*` seam is in `tools/test-seams.json` and has a reader. |
+| `ownership-table` | Every root `*.js` is named in the `CLAUDE.md` "Application ownership" table. |
+| `draft-store-owner` | `app.js` only forwards to the DraftStore that `durable-state.js` owns. |
+
+A failure prints one line per violation: `file:line  rule-id  what is wrong
+and what to do instead`. Fix the code the line names. Never add a new
+violation to the baseline.
+
+`tools/architecture-baseline.json` lists today's violations, one entry per
+rule, file and `match` (a global, key, token or seam name; never a line number),
+with a `count` and the reason or the Plan 087 packet that removes it. The
+baseline may only shrink: an entry that matches less than it allows fails the
+check, so the change that fixes a violation also removes or lowers its entry.
 
 ```bash
-node tools/move-draft-store-owner.mjs
-node tools/move-draft-store-owner.mjs --check
+node tools/check-architecture.mjs            # check
+node tools/check-architecture.mjs --prune    # drop stale entries and lower counts; never adds one
+node tools/check-architecture.mjs --seams    # rewrite tools/test-seams.json from the hooks the tree assigns
 ```
+
+To add a rule, write its negative control in `test/architecture-check.mjs`
+first: a minimal violating repository (a `{ path: text }` map) and a conforming
+one. Then add a function of the repository model to `RULES` that returns
+`{ rule, file, line, match, message }`, and baseline what it finds on `main`
+with a reason for each entry. Rules about code read `model.scan(file).code`,
+where comments and string contents are blanked; rules about literals read
+`model.scan(file).strings`.
+
+## move-draft-store-owner.mjs
+
+The spent migration that moved the DraftStore checkpoint, CAS, tombstone,
+sidecar and boot reconciliation algorithms from `app.js` into
+`durable-state.js`. Its assertions are now the `draft-store-owner` rule of
+`check-architecture.mjs`, which is what CI runs; Plan 087 T3 removes this file.
 
 ## build-i18n.mjs
 

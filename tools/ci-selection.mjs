@@ -14,7 +14,7 @@ const DESIGN_REFERENCE = /^docs\/design\/native-fidelity-mocks\//;
 const VISUAL_FIXTURE = /^test\/fixtures\/shared-setup\.mjs$/;
 const NON_RENDERING_FIXTURE = /^test\/fixtures(?:\/|$)/;
 const NON_RENDERING_TEST = /^test\/(?!browser\.mjs$).+\.(?:mjs|js)$/;
-const NON_RENDERING_TOOL = /^tools\/(?:run-tests|test-selection|ci-selection|ci-plan|revision-diff|release-inventory|wait-for-ci|check-production-syntax|check-test-syntax|visual-domains)\.mjs$/;
+const NON_RENDERING_TOOL = /^tools\/(?:run-tests|test-selection|ci-selection|ci-plan|revision-diff|release-inventory|wait-for-ci|check-production-syntax|check-test-syntax|check-architecture|move-draft-store-owner|visual-domains)\.mjs$|^tools\/(?:architecture-baseline|test-seams)\.json$/;
 const NON_RENDERING_INFRA = /^\.github\/workflows\/|^test\/suites\.mjs$/;
 function revisionOnly(file, base, cwd) {
   if (!base || file !== "sw.js") return false;

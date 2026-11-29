@@ -1,0 +1,449 @@
+{
+  "$comment": "Every window.__repforge* test seam a root module assigns, with the file that assigns it (tools/check-architecture.mjs, rule test-seams). A seam is an interface: it is listed here and has a reader in test/, tools/, programlab/, studio/ or another root file. Regenerate after adding or removing a hook: node tools/check-architecture.mjs --seams.",
+  "seams": [
+    {
+      "name": "__repforgeActivateEntryPreview",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeApplyCommandText",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeAttention",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeBlockPlace",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeBlockSnapshot",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeBooted",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeBootFailure",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeBootFailureState",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeBuildBlockReview",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeBuildPlainSummary",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeCapacity",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeCatalogForSlot",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeCatalogUnavailable",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeChartLabelDecimals",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeChartLastPresentation",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeChartPalette",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeChooseExercise",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeCommitImport",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeCommitNextBlock",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeCommitProposedState",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeCompareExercise",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeCompletedVolume",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeCreateOnboardingProgramEditorAdapter",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeCustomExercises",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeDeleteCustomExercise",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeDraftFault",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeEditCustom",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeEnterWorkout",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeEntryCodeCopy",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeEntryExerciseCountLabel",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeEntryPersistenceDiagnostic",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeEntryState",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeEquipmentSupportsSplit",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeExActions",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeExerciseCatalog",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeExerciseLibrary",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeFinalizeProgramSetup",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeFocus",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeFreeform",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeFreeformClipboard",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeGestureHandle",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeGoToLogExercise",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeHistory",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeImportDraft",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeInstallTransferImport",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeLandingFeatureSeek",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeLandingProof",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeLandingSeek",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeLastAbandon",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeLastWorkoutFinish",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeLeaveWorkout",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeLibraryEntry",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeLibraryFlow",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeLinkImported",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeMatchCandidates",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeMesocycleWeek",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeModalState",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeNormalizeCommand",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeOnboarding",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeOnboardingEditorDocument",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeOnboardingOrigin",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeOpenLibrary",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeOpenPicker",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeOverviewVolume",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeParseCommand",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeParseDec",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeParseLoad",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeParseProgramSource",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgePendingBlock",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgePersistSetupDraft",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgePickableExercises",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgePickerSelection",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeProgramAdherence",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeProgramEngine",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeProgramTransition",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeProgressEvidence",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeProgression",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeProgressionForExercise",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeProgressReview",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgePrTimeline",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeRecommendation",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeRecommitEntryState",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeRecoverSignal",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeReferencedCustom",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeRelayUpdate",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeResolveSplit",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeRest",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeRowMuscles",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeSaveCustomExercise",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeSaveSessionEdit",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeSaveWorkout",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeSessionSheet",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeSessionSummary",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeSharedSetup",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeShareSheet",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeShelfValueBeat",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeShowBootFailure",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeShowSettings",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeStageGuidedManualRepair",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeStatsNav",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeStorage",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeStrengthDashboard",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeTestDeltas",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeUi",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeValidateStateShape",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeVolumeDashboard",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeWeek",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeWeeklySnapshot",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeWheel",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeWorkoutDraft",
+      "file": "app.js"
+    },
+    {
+      "name": "__repforgeI18nMissingRequests",
+      "file": "i18n.js"
+    }
+  ]
+}

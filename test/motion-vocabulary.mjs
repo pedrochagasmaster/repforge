@@ -402,7 +402,6 @@ await section(async () => {
     const body = layer.slice(start, layer.indexOf("\n  }\n", start));
     assert(start > 0 && /VOCABULARY\.\w+/.test(body), `${name} takes its timing from the named vocabulary`);
   }
-  assert(!/\bwindow\.Motion\b|\broot\.Motion\b|\bMotion\.animate\b/.test(read("app.js")), "application code still cannot reach window.Motion");
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
