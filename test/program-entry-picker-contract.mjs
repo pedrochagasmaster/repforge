@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Plan 072: production-backed Basics picker contract. */
-import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { launchChromium, waitForAppBoot, answerRecommend } from "./browser.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const failures = [];
@@ -24,24 +24,20 @@ async function fresh(browser) {
   await waitForAppBoot(page, { base: BASE });
   await page.click("#firstRunCreate");
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
-  await page.locator('[data-entry-hub="recommend"]').click();
-  await page.click("#onbNext");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "intro", undefined, { timeout: 10000 });
-  await page.click("#onbNext");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "sex", undefined, { timeout: 10000 });
-  await page.click("#onbSkip");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "birth_date", undefined, { timeout: 10000 });
+  await answerRecommend(page, { skipBasics: true, until: "birth_date" });
   return { context, page, errors };
 }
 
-async function go(page, nextStep) {
+async function go(page, target) {
+  const previous = (await entry(page)).step;
   await page.click("#onbNext");
-  await page.waitForFunction((step) => window.__repforgeEntryState?.()?.step === step, nextStep, { timeout: 10000 });
-}
-
-async function skip(page, nextStep) {
-  await page.click("#onbSkip");
-  await page.waitForFunction((step) => window.__repforgeEntryState?.()?.step === step, nextStep, { timeout: 10000 });
+  await page.waitForFunction(step => window.__repforgeEntryState?.()?.step !== step, previous);
+  // Weight now precedes sex and the date/height wheels. Revisit it through Back.
+  while ((await entry(page)).step !== target) {
+    const before = (await entry(page)).step;
+    await page.click("#onbBack");
+    await page.waitForFunction(step => window.__repforgeEntryState?.()?.step !== step, before);
+  }
 }
 
 async function reloadResume(page, step) {
@@ -76,7 +72,7 @@ async function confirmTyped(dialog) {
 }
 
 async function untouchedContinue(browser) {
-  console.log("\nPlan 072 §3.2: Continue stores displayed picker defaults; Skip leaves them unset");
+  console.log("\nPlan 072 §3.2: Continue stores displayed picker defaults through the reordered questions");
   const run = await fresh(browser);
   const { page } = run;
   const shown = await page.evaluate(() => ({
@@ -100,9 +96,9 @@ async function untouchedContinue(browser) {
     await page.locator("#entryWheelDay").getAttribute("aria-valuetext") === "14",
   "Back restores the date Continue saved");
 
-  await skip(page, "height");
-  check(!Object.hasOwn((await entry(page)).answers.basics || {}, "birthDate"),
-    "Skip leaves the birth date unset");
+  await go(page, "height");
+  check((await entry(page)).answers.basics?.birthDate === "1993-05-14",
+    "revisiting and continuing keeps the saved date");
   await go(page, "weight");
   basics = (await entry(page)).answers.basics;
   check(basics?.heightCm === 174 && basics?.heightUnit === "cm",
@@ -171,7 +167,12 @@ async function typedFallback(browser) {
   check(basics?.heightCm === 172 && basics?.heightUnit === "cm",
     "typed centimeters survive reload", basics);
 
-  await page.click("#onbBack");
+  // Height follows sex and birth date: continue to sex, answer it (the tap moves on) and continue past the date.
+  await page.click("#onbNext");
+  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "sex", undefined, { timeout: 10000 });
+  await page.click('[data-entry-pick="basicsSex"][data-entry-val="undisclosed"]');
+  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "birth_date", undefined, { timeout: 10000 });
+  await page.click("#onbNext");
   await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "height", undefined, { timeout: 10000 });
   await page.getByRole("radio", { name: /feet and inches|pés e polegadas/i }).tap();
   for (const [selector, label, value] of [["#entryWheelFt", "Feet", "5"], ["#entryWheelIn", "Inches", "8"]]) {
@@ -197,9 +198,11 @@ async function typedFallback(browser) {
     await kgButton.tap();
   }, /weight in kg|peso em kg/i, "tapping the weight readout opens a labeled typed-value field");
   if (!typed) { await run.context.close(); return; }
+  // Continue already passed the weight screen once in this order, so a weight is saved; a refused value leaves it.
+  const savedKg = (await entry(page)).answers.basics?.weightKg;
   await typed.input.fill("250");
   await confirmTyped(typed.dialog);
-  check(await typed.dialog.isVisible() && !(await entry(page)).answers.basics?.weightKg,
+  check(await typed.dialog.isVisible() && (await entry(page)).answers.basics?.weightKg === savedKg,
     "an out-of-range typed weight cannot commit");
   await typed.input.fill("70,4");
   await confirmTyped(typed.dialog);
@@ -214,8 +217,8 @@ async function typedFallback(browser) {
   await run.context.close();
 
   const pounds = await fresh(browser);
-  await skip(pounds.page, "height");
-  await skip(pounds.page, "weight");
+  await go(pounds.page, "height");
+  await go(pounds.page, "weight");
   await pounds.page.getByRole("radio", { name: /pounds|libras/i }).tap();
   const lbButton = pounds.page.getByRole("button", { name: /weight in lb|peso em lb/i });
   typed = await typeDialog(pounds.page, async () => {
@@ -223,9 +226,10 @@ async function typedFallback(browser) {
     await lbButton.tap();
   }, /weight in lb|peso em lb/i, "the pounds ruler accepts typed values");
   if (!typed) { await pounds.context.close(); return; }
+  const savedPoundsKg = (await entry(pounds.page)).answers.basics?.weightKg;
   await typed.input.fill("65");
   await confirmTyped(typed.dialog);
-  check(await typed.dialog.isVisible() && !(await entry(pounds.page)).answers.basics?.weightKg,
+  check(await typed.dialog.isVisible() && (await entry(pounds.page)).answers.basics?.weightKg === savedPoundsKg,
     "a pounds value below the ruler range cannot commit");
   await typed.input.fill("180.2");
   await confirmTyped(typed.dialog);

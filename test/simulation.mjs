@@ -8351,13 +8351,16 @@ async function main() {
 
   await page.evaluate(() => window.startOnboarding("settings", { userInitiated: true, forceFresh: true }));
   await page.waitForSelector("#onboarding.active", { timeout: 5000 });
-  // B asks the goal in the Program section.
+  // A required single choice offers no Continue until it is answered: the tap answers and moves on (owner, 2026-11-28).
   await answerRecommend(page, { skipBasics: true, until: "desired_result" });
-  await page.evaluate(() => {
-    const draft = window.__repforgeOnboarding.entry();
-    delete draft.answers.desiredResult;
-    window.__repforgeOnboarding.render();
-  });
+  assert(
+    await page.locator("#onbNext").isHidden(),
+    "F6: an unanswered required choice offers no Continue",
+    "",
+    "Recommend desired-result with no choice selected"
+  );
+  // The sex screen holds Continue until it is answered.
+  await answerRecommend(page, { until: "sex" });
   await page.waitForSelector("#onbNext:not(.hidden)", { timeout: 5000 });
   const onbBeforeValidation = await page.evaluate(() => {
     const b = document.querySelector("#onbNext");
@@ -8370,7 +8373,7 @@ async function main() {
     onbBeforeValidation.disabled === true,
     "F6: incomplete onboarding disables Continue",
     JSON.stringify(onbBeforeValidation),
-    "Recommend desired-result with no choice selected"
+    "Recommend sex with no choice selected"
   );
   await page.locator("#onbNext").evaluate((button) => button.click());
   const onbValidation = await page.evaluate(() => {
@@ -8380,22 +8383,21 @@ async function main() {
       stepBefore: window.__repforgeOnboarding.entry().step,
       stepClass: document.querySelector("#onbBody")?.className || "",
       alertVisible: !!alert && getComputedStyle(alert).display !== "none",
-      alertRole: alert?.getAttribute("role"),
-      alertLive: alert?.getAttribute("aria-live"),
-      alertFocused: document.activeElement === alert,
       continueDisabled: button?.disabled,
     };
   });
   assert(
     onbValidation.stepBefore === onbBeforeValidation.step &&
-      onbValidation.stepClass.includes("entry-body--desired_result") &&
+      onbValidation.stepClass.includes("entry-body--sex") &&
       !onbValidation.alertVisible &&
       onbValidation.continueDisabled === true,
     "F6: disabled Continue cannot advance or surface a stale validation state",
     JSON.stringify(onbValidation),
-    "Recommend desired-result with no choice selected"
+    "Recommend sex with no choice selected"
   );
-  await page.click('[data-entry-pick="desiredResult"][data-entry-val="muscle_growth"]');
+  // The tap answers and moves on to a screen whose Continue is enabled.
+  await page.click('[data-entry-pick="basicsSex"][data-entry-val="female"]');
+  await page.waitForFunction(() => window.__repforgeOnboarding.entry().step === "birth_date", undefined, { timeout: 5000 });
   const onbEnabled = await page.evaluate(() => {
     const b = document.querySelector("#onbNext");
     const cs = getComputedStyle(b);
@@ -8403,7 +8405,6 @@ async function main() {
       disabled: b.disabled,
       opacity: cs.opacity,
       cursor: cs.cursor,
-      bg: cs.backgroundColor,
       validationVisible: !!document.querySelector("#entryValidation"),
     };
   });
@@ -8412,17 +8413,17 @@ async function main() {
       onbEnabled.opacity === "1" &&
       onbEnabled.cursor === "pointer" &&
       onbEnabled.validationVisible === false,
-    "F6: choosing a result enables Continue",
+    "F6: an answer moves on to an enabled Continue",
     JSON.stringify(onbEnabled),
-    "Recommend desired-result → pick a result → Continue"
+    "Recommend sex → pick an answer → birth date"
   );
   await page.click("#onbNext");
   await page.waitForFunction(
-    () => window.__repforgeOnboarding.entry().step === "days_per_week",
+    () => window.__repforgeOnboarding.entry().step === "height",
     undefined,
     { timeout: 5000 },
   );
-  pass("F6: valid desired-result selection advances");
+  pass("F6: a valid answer advances");
   await page.evaluate(() => window.closeOnboarding());
 
   const isoToday = () => {

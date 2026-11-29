@@ -1,3 +1,4 @@
+import { selectEntryRoute } from "../browser.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { legacyRelease } from "./legacy-release.mjs";
@@ -162,8 +163,7 @@ export async function verifyImportedRepRanges(browser, base) {
     await page.goto(base);
     await boot(page);
     await page.click("#firstRunCreate");
-    await page.click('[data-entry-hub="import"]');
-    await page.click("#onbNext");
+    await selectEntryRoute(page, "import");
     await page.setInputFiles("#importProgram", {
       name: "custom-ranges.json", mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify({ version: 3, meta: { name: "Imported ranges" }, exercises: [

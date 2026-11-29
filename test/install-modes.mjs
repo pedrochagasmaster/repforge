@@ -875,12 +875,15 @@ async function run() {
       await context.close();
     }
 
-    // The relocated "entry" guide's supporting copy, now at the chooser.
+    // The "entry" guide's supporting copy over the chooser. It no longer opens by itself (owner,
+    // 2026-11-28), so it is replayed there, as Settings replays it.
     {
       const { context, page, errors } = await firstRunPage(browser, { ua: IOS_UA, width: 390 });
       await page.waitForSelector("#firstRun:not(.hidden)");
       await page.click("#firstRunCreate");
-      await page.waitForSelector("#onboarding.active");
+      await page.click("#entryOtherWays");
+      await page.waitForSelector("#onboarding.active [data-entry-hub]");
+      await page.evaluate(() => window.__repforgeUi.replayGuide("entry"));
       await page.waitForSelector("dialog#guideDialog[open][data-guide='entry'] .entry-dialog__body");
       // Sample the settled colour, not a mid-transition frame.
       await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
@@ -1084,7 +1087,7 @@ async function run() {
       assert(encoded?.ok, "shared iOS Safari: payload encodes", JSON.stringify(encoded));
       const shown = await page.evaluate(card);
       const gate = await page.evaluate(sharedGateSnapshot);
-      // Plan 072 §7 (ADR 0020): the received-link gate is headed Start this program, with the approved
+      // Plan 072 §7 (ADR 0020): the received-link gate is headed See the program (amended 2026-11-28), with the approved
       // no-history/no-change disclosure on its card and See the program as its action.
       assert(shown.heroTitle === SHARED_COPY.en.title, "shared iOS Safari: landing adapts to the received program", shown.heroTitle);
       assert(shown.section, "shared iOS Safari: install card remains", JSON.stringify(shown));

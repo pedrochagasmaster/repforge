@@ -21072,6 +21072,12 @@ function writeImportedRepRanges(candidate,ranges){
   catch{clearImportedRepRanges(candidate.draftId)}}
 const ProgramEntry=typeof window!=="undefined"?window.RepForgeProgramEntry:null;
 const ProgramEntryAdapter=typeof window!=="undefined"?window.RepForgeProgramEntryAdapter:null;
+/* Generate (owner, 2026-11-28): six required questions, then ten optional ones
+   that each offer Build my program. A single-choice question moves on when tapped. */
+const ENTRY_REQUIRED_QUESTIONS=ProgramEntry?ProgramEntry.RECOMMEND_REQUIRED_STEPS:[];
+const ENTRY_OPTIONAL_QUESTIONS=ProgramEntry?ProgramEntry.ROUTE_STEPS.recommend.filter(step=>
+  !ENTRY_REQUIRED_QUESTIONS.includes(step)&&step!=="building"&&step!=="result"):[];
+const ENTRY_SINGLE_CHOICE_QUESTIONS=new Set(["desired_result","background","days_per_week","session_length","environment","split","sex","cardio_experience"]);
 const ENTRY_MUSCLES=ProgramEntry.ENTRY_MUSCLES;
 const ENTRY_MOVEMENTS=ProgramEntry.ENTRY_MOVEMENTS;
 const ENTRY_ENVIRONMENTS=ProgramEntry.ENTRY_ENVIRONMENTS;
@@ -21538,14 +21544,14 @@ async function discardEntryDraftAndCancel(){
   if(!removed.ok)return renderOnboarding();
   reportEntryExit("discard_draft");
   cancelOnboarding()}
-function entrySetState(next,{persist=true}={}){
+function entrySetState(next,{persist=true,motion=true}={}){
   // Anything that moves the flow on supersedes a program still generating for it.
   supersedeEntryGeneration();
   const offerKey=entryOfferKey(next);
   if(entryOfferJob&&(next?.step!=="result"||offerKey!==entryOfferJob.key)){
     entryOfferJob.controller.abort();entryOfferJob=null}
   if(next?.step!=="result"||entryOfferState.key!==offerKey)entryOfferState={key:offerKey,offers:[]};
-  const direction=entrySwipeCommitting?null:entryMotionDirection(entryState,next);
+  const direction=entrySwipeCommitting||!motion?null:entryMotionDirection(entryState,next);
   clearEntryMotion();
   const outgoing=direction&&entryMotionAvailable()?cloneEntryMotionPage(entryMotionLivePage()):null;
   if(next?.step!==entryState?.step||next?.route!==entryState?.route){
@@ -21573,7 +21579,7 @@ function collapseSingleCustomShape(){
   entryState=advanced.state;
   persistSetupDraft(entryState);
   return true}
-function entrySelectRoute(route,{goal=null}={}){
+function entrySelectRoute(route,{goal=null,motion=true}={}){
   if(!ProgramEntry||!entryState)return;
   reportEntryRoute(route);
   entryPinnedVersionsExecutable=false;
@@ -21592,7 +21598,7 @@ function entrySelectRoute(route,{goal=null}={}){
     const answered=ProgramEntry.setAnswers(selected,{desiredResult:goal});
     const advanced=ProgramEntry.advance(answered);
     selected=advanced.ok?advanced.state:answered}
-  entrySetState(selected);
+  entrySetState(selected,{motion});
   // Back from the first screen after a goal tap returns to the hub the goal was
   // asked on, not to a second goal screen.
   entryGoalFromHub=route==="recommend"&&!!goal&&selected.step==="background"}
@@ -21605,10 +21611,10 @@ function entryPatchAnswers(patch){
 /* The questionnaire's sections, as the lifter counts them. Goal and background
    share one section (Q627): the semantic steps stay separate, and a UI adapter
    may group closely related questions on one screen. Browse's list is the
-   result of its two questions, not a third. */
+   result of its two questions, not a third. Generate counts its questions
+   instead (renderOnboarding). */
 function entrySections(route){
   const sections={
-    recommend:ENTRY_B_SECTIONS.map(([,steps])=>steps),
     custom:[["desired_result","background"],["schedule"],["environment"],["abilities"],["priorities"],["exercise_preferences"],["custom_shape"]],
     browse:[["schedule"],["environment"]]}[route]||[];
   return route==="custom"&&!entryCustomShapeRequired()?sections.filter(group=>group[0]!=="custom_shape"):sections}
@@ -21672,17 +21678,17 @@ function renderEntryHub(){
   const active=hasActiveProgram();
   const cards=ENTRY_HUB_CHOICES.map(([route,icon])=>{
     const selected=entryHubChoice===route;
-    return `<button type="button" class="radio-card entry-hub__choice${selected?" is-selected":""}" role="radio" aria-checked="${selected?"true":"false"}" data-entry-hub="${route}">`+
+    return `<button type="button" class="radio-card entry-hub__choice${selected?" is-selected":""}" data-entry-hub="${route}">`+
       `<span class="radio-card__icon icon-mask icon-mask--${icon}" aria-hidden="true"></span>`+
       `<span class="radio-card__body"><span class="radio-card__title">${esc(t(`entry.hub.b.${route}.title`))}</span>`+
       `<span class="radio-card__cap">${esc(t(`entry.hub.b.${route}.cap`))}</span></span>`+
-      `<span class="radio-card__mark" aria-hidden="true"></span></button>`}).join("");
+      `</button>`}).join("");
   return entryHeading(t("entry.hub.title"))+
     `<p class="onb__explain entry-hub__lede">${esc(t(active?"entry.hub.lede_existing":"entry.hub.lede"))}</p>`+
     (active?`<p class="entry__active" role="status">${esc(t("entry.active_notice"))}</p>`:"")+
     entryLegacyBanner()+
     (resuming?renderEntryResumeCard():"")+
-    `<div class="onb__opts entry__hub entry__hub--routes" role="radiogroup" aria-labelledby="entryHeading"${resuming?" inert":""}>${cards}</div>`+
+    `<div class="onb__opts entry__hub entry__hub--routes" aria-labelledby="entryHeading"${resuming?" inert":""}>${cards}</div>`+
     `<p class="entry-hub__link"><span class="icon-mask icon-mask--clipboard icon-mask--sm" aria-hidden="true"></span><span>${esc(t("entry.hub.b.link_note"))}</span></p>`}
 function entryChooseHubRoute(){
   const route=entryHubChoice;
@@ -21692,15 +21698,6 @@ function entryChooseHubRoute(){
     setImportSourceMode("file",{render:false});
     captureEvent("program_import_started",{source:"file"})}
   entrySelectRoute(route)}
-/* B's three sections, as the header counts them. The section map and the
-   result sit outside them. */
-const ENTRY_B_SECTIONS=Object.freeze([
-  ["basics",["sex","birth_date","height","weight","background","cardio_experience"]],
-  ["gym",["environment","equipment"]],
-  ["program",["desired_result","days_per_week","session_length","split","muscle_priorities","exercise_preferences","deload","abilities"]]]);
-function entryBSection(stepId){
-  const index=ENTRY_B_SECTIONS.findIndex(([,steps])=>steps.includes(stepId));
-  return index<0?null:{n:index+1,total:ENTRY_B_SECTIONS.length,name:ENTRY_B_SECTIONS[index][0]}}
 const entryIsB=()=>entryState?.route==="recommend";
 function entryBasics(){return entryState?.answers?.basics||{}}
 function entryPatchBasics(patch){
@@ -21718,11 +21715,6 @@ function entryBChoice(key,value,label,sub,selected,{icon="",tag="",cap=false}={}
     `<span class="radio-card__mark" aria-hidden="true"></span></button>`}
 function entryBGroup(inner,{compact=false}={}){
   return `<div class="onb__opts${compact?" onb__num entry-b__compact":""}" role="radiogroup" aria-labelledby="entryHeading">${inner}</div>`}
-function renderIntroStep(){
-  const steps=ENTRY_B_SECTIONS.map(([name],index)=>
-    `<li class="entry-b__section${index===0?" is-current":""}"><span class="entry-b__section-n" aria-hidden="true">${index+1}</span>`+
-    `<span><strong>${esc(t(`entry.section.${name}`))}</strong><span>${esc(t(`entry.intro.${name}`))}</span></span></li>`).join("");
-  return entryHeading(t("entry.intro.title"))+`<p class="onb__explain">${esc(t("entry.intro.lede"))}</p><ol class="entry-b__sections">${steps}</ol>`}
 function renderSexStep(){
   const current=entryBasics().sex;
   return entryHeading(t("entry.sex.title"))+entryBGroup(["female","male","undisclosed"].map(value=>
@@ -21740,7 +21732,7 @@ function entryCardioSub(value){return value==="none"?"":t(`entry.cardio.${value}
 function renderGymStep(){
   const current=entryState.answers.environment?.kind;
   return entryHeading(t("entry.gym.title"))+`<p class="onb__explain">${esc(t("entry.gym.lede"))}</p>`+
-    entryBGroup(ENTRY_ENVIRONMENTS.map(value=>entryBChoice("environment",value,t(`entry.gym.${value}`),t(`entry.gym.${value}.sub`),
+    entryBGroup(ENTRY_ENVIRONMENTS.map(value=>entryBChoice("environment",value,t(`entry.gym.${value}`),t(`entry.gym_caption.${value}`),
       current===value,{icon:ENTRY_ENV_ICONS[value]||"dumbbell"})).join(""))}
 function renderGoalStep(){
   const current=entryState.answers.desiredResult;
@@ -21811,7 +21803,7 @@ function ensureEntrySplitEstimates(choices){
 function stopEntrySplitEstimates(){if(entrySplitEstimates&&!entrySplitEstimates.done)entrySplitEstimates.controller.abort()}
 function renderSplitStep(){
   const choices=entrySplitChoices(),current=entrySplitFor(entryState.answers),run=ensureEntrySplitEstimates(choices);
-  return entryHeading(t(entryStepTitleKey("split")))+`<p class="onb__explain">${esc(t("entry.custom_shape.lede"))}</p>`+
+  return entryHeading(t("entry.split.question"))+`<p class="onb__explain">${esc(t("entry.custom_shape.lede"))}</p>`+
     entryBGroup(choices.map(choice=>entryBChoice("splitPreference",choice.id,splitDisplayName(choice),
       entrySplitEstimateText(choice,run),current===choice.id,{tag:choice.default?t("aria.recommended"):"",cap:true})).join(""))}
 function renderSessionLengthStep(){
@@ -22093,7 +22085,9 @@ function mountEntryPickers(){
           const index=(value-range.min)/range.step;
           return Math.abs(index-Math.round(index))<1e-7?Math.round(index):null},
         apply:index=>type.set(index)})})}}
-/* What Continue stores from a picker step, and what Skip clears. */
+const ENTRY_PICKER_TOUCHED=Object.freeze({birth_date:"birthTouched",height:"heightTouched",weight:"weightTouched"});
+function entryPickerTouched(stepId){return !!entryPickerDraft[ENTRY_PICKER_TOUCHED[stepId]]}
+/* What Continue stores from a picker step. */
 function entryCommitPicker(stepId){
   if(stepId==="birth_date"){
     const b=entryBirthValue();
@@ -22102,27 +22096,8 @@ function entryCommitPicker(stepId){
   if(stepId==="height")entryState=ProgramEntry.setAnswers(entryState,{basics:{...entryBasics(),heightCm:entryHeightDisplayedCm(),heightUnit:entryHeightUnit()}});
   if(stepId==="weight")entryState=ProgramEntry.setAnswers(entryState,{basics:{...entryBasics(),weightKg:entryWeightDisplayedValue(),weightUnit:entryWeightUnit()}});
   entryPickerDraft={}}
-const ENTRY_SKIP_CLEARS=Object.freeze({sex:["sex"],birth_date:["birthDate"],height:["heightCm"],weight:["weightKg"],cardio_experience:["cardioExperience"]});
-function entrySkippable(stepId){
-  return entryIsB()&&(Object.prototype.hasOwnProperty.call(ENTRY_SKIP_CLEARS,stepId)||stepId==="muscle_priorities"||stepId==="abilities"||stepId==="exercise_preferences")}
-function entrySkip(){
-  const stepId=entryState?.step;
-  if(!entrySkippable(stepId))return;
-  entryPickerDraft={};entryPriorityLimitShown=false;
-  if(ENTRY_SKIP_CLEARS[stepId]){
-    const basics={...entryBasics()};
-    for(const key of ENTRY_SKIP_CLEARS[stepId])delete basics[key];
-    entryState=ProgramEntry.setAnswers(entryState,{basics})}
-  if(stepId==="muscle_priorities")entryState=ProgramEntry.setAnswers(entryState,{primaryMuscles:[],deEmphasizedMuscles:[],ignoredMuscles:[]});
-  if(stepId==="abilities")entryState=ProgramEntry.setAnswers(entryState,{competencyAnswers:{}});
-  if(stepId==="exercise_preferences")entryState=ProgramEntry.setAnswers(entryState,{exerciseConstraints:[],mustHaveExercises:[]});
-  const advanced=ProgramEntry.advance(entryState);
-  if(!advanced.ok){renderOnboarding();return}
-  if(advanced.state.step==="result"&&!advanced.state.result?.preview){startEntryResult(advanced.state);return}
-  if(advanced.state.step==="building"){entrySetState(advanced.state);return}
-  entrySetState(advanced.state)}
-/* Continue is held until a choice exists on the Basics choice screens; Skip is
-   the way past them without an answer. */
+/* Continue is held until a choice exists on the Basics choice screens; a tap
+   on a choice moves on, and Build my program is the way past without one. */
 function entryNeedsChoice(stepId){
   if(entryHubMode())return !entryHubChoice;
   if(!entryIsB())return false;
@@ -22367,7 +22342,7 @@ function entryExerciseSearchSection(id,labelKey,queryValue,matches,addAttr,headi
 function renderExercisePreferencesB(){
   const a=entryState.answers||{};
   const leftOut=(a.exerciseConstraints||[]).map(item=>item.exerciseId),kept=a.mustHaveExercises||[];
-  return entryHeading(t("entry.exercise_preferences.title"))+`<p class="onb__explain">${esc(t("entry.exercise_preferences.lede_b"))}</p>`+
+  return entryHeading(t("entry.exercise_preferences.question"))+`<p class="onb__explain">${esc(t("entry.exercise_preferences.lede_b"))}</p>`+
     entryExerciseSearchSection("entryAvoidSearch","entry.priorities.avoid_search",entryAvoidQuery,entryAvoidMatches(entryAvoidQuery),
       "data-entry-leave-out",t("entry.exercise_preferences.leave_out"),"",entryExerciseChips(leftOut,"data-entry-avoid-remove"))+
     entryExerciseSearchSection("entryMustSearch","entry.priorities.must_search",entryMustQuery,entryMustMatches(entryMustQuery),
@@ -23857,7 +23832,8 @@ function renderFreeformSourceStep(){
       `<button type="button" class="btn btn--ghost btn--destructive" id="entryFreeformStartOver">${esc(t("entry.freeform.start_over"))}</button></div>`;
   }
 
-  return entryHeading(t("entry.freeform.title"))+`<p class="onb__explain" id="entryManagedLede">${esc(t(entryFreeformStage===1&&managedImportState==="ready"?"entry.freeform.managed_lede":"entry.freeform.lede"))}</p>`+
+  return entryHeading(t("entry.freeform.title"))+`<p class="onb__explain">${esc(t("entry.freeform.paste_intro"))}</p>`+
+    `<details class="entry-disclosure"><summary>${esc(t("entry.freeform.how"))}</summary><p>${esc(t("entry.freeform.lede"))}</p></details>`+`<p class="onb__explain" id="entryManagedLede" hidden>${esc(t(entryFreeformStage===1&&managedImportState==="ready"?"entry.freeform.managed_lede":"entry.freeform.lede"))}</p>`+
     (hasActiveProgram()?`<p class="entry__active" role="status">${esc(t("entry.active_notice"))}</p>`:"")+
     summaryHtml+
     `<div class="entry__freeform ph-no-capture">${bodyHtml}</div>`+
@@ -24181,8 +24157,8 @@ function setupEntryRovingFocus(){
       const delta=event.key==="ArrowLeft"||event.key==="ArrowUp"?-1:1;
       const next=event.key==="Home"?0:event.key==="End"?options.length-1:(index+delta+options.length)%options.length;
       options.forEach(option=>option.tabIndex=-1);
+      // Focus only: a tap or Space chooses, and on a question a choice moves on.
       options[next].tabIndex=0;options[next].focus({preventScroll:true});
-      options[next].click();
     });
   }
 }
@@ -24195,7 +24171,7 @@ function entryHubMode(){
    screens only: on a review a changed answer must recompile, which is not a
    jump, so the review has no rail. Browse's two questions need none. */
 /* The about screen carries its goal as a band with Change, so it has no rail of its own. */
-const ENTRY_B_RENDERERS=Object.freeze({intro:()=>renderIntroStep(),sex:()=>renderSexStep(),birth_date:()=>renderBirthDateStep(),
+const ENTRY_B_RENDERERS=Object.freeze({sex:()=>renderSexStep(),birth_date:()=>renderBirthDateStep(),
   height:()=>renderHeightStep(),weight:()=>renderWeightStep(),background:()=>renderLiftingStep(),cardio_experience:()=>renderCardioStep(),
   environment:()=>renderGymStep(),equipment:()=>renderEquipmentStep(),desired_result:()=>renderGoalStep(),days_per_week:()=>renderDaysStep(),
   session_length:()=>renderSessionLengthStep(),muscle_priorities:()=>renderMusclePrioritiesStep(),deload:()=>renderDeloadStep(),
@@ -24380,49 +24356,50 @@ function renderOnboarding({pageTransition=null}={}){
   onboarding?.classList.toggle("entry-hub-active",hub);
   onboarding?.classList.toggle("program-editor-onboarding",isEditor);
   document.body.classList.toggle("is-entry-editor",isEditor);
-  /* On a single-step route the chrome eyebrow and the page heading are the
-     same string ("Import a program" twice, 60px apart). Show one of them. */
-  const bSection=entryIsB()?entryBSection(stepId):null;
-  const eyebrowText=bSection?t(`entry.section.${bSection.name}`):route?entryRouteLabel(route):t("entry.eyebrow");
   const titleText=isEditor?t("entry.build_editor_title"):t(route?entryStepTitleKey(stepId):"entry.hub.title")||t("entry.eyebrow");
-  const eyebrow=$("#onbEyebrow");
-  if(eyebrow){const duplicate=eyebrowText===titleText;
-    eyebrow.textContent=duplicate?"":eyebrowText;
-    eyebrow.classList.toggle("hidden",duplicate)}
   title.textContent=titleText;
   const editorTitle=$("#onbEditorTitle");
   if(editorTitle){editorTitle.textContent=isEditor?titleText:"";editorTitle.hidden=!isEditor}
+  const optionalQuestion=entryIsB()&&!hub&&ENTRY_OPTIONAL_QUESTIONS.includes(stepId);
+  const requiredQuestion=entryIsB()&&!hub&&ENTRY_REQUIRED_QUESTIONS.includes(stepId);
+  const question=optionalQuestion||requiredQuestion;
+  const questionIndex=(optionalQuestion?ENTRY_OPTIONAL_QUESTIONS:ENTRY_REQUIRED_QUESTIONS).indexOf(stepId);
   const progress=entryProgressSections(route);
-  const showProgress=Boolean(route)&&progress.show;
+  const showProgress=entryIsB()?question:Boolean(route)&&progress.show;
   /* #onbStepLabel is a live region: rewriting it with the same text re-announces it
      on every answer, so it is written only when the section changes (R7 J-12). */
-  if(step){const stepText=showProgress?t("entry.step",{n:progress.n,total:progress.total}):"";
+  if(step){const stepText=question?`${optionalQuestion?t("entry.optional")+" ":""}${questionIndex+1} / ${optionalQuestion?ENTRY_OPTIONAL_QUESTIONS.length:ENTRY_REQUIRED_QUESTIONS.length}`:
+      showProgress?t("entry.step",{n:progress.n,total:progress.total}):"";
     if(step.textContent!==stepText)step.textContent=stepText;
     step.classList.toggle("hidden",!showProgress)}
   const seg=$("#onbSegbar");
   if(seg){const total=showProgress?progress.total:0,current=progress.n-1;
-    seg.innerHTML=Array.from({length:total},(_,i)=>`<span class="segbar__seg${i<=current?" is-current":""}${i<current?" is-done":""}"></span>`).join("");
+    seg.innerHTML=question?`<span class="segbar__seg is-current" style="flex:0 0 ${(questionIndex+1)/(optionalQuestion?ENTRY_OPTIONAL_QUESTIONS.length:ENTRY_REQUIRED_QUESTIONS.length+ENTRY_OPTIONAL_QUESTIONS.length)*100}%"></span>`:
+      Array.from({length:total},(_,i)=>`<span class="segbar__seg${i<=current?" is-current":""}${i<current?" is-done":""}"></span>`).join("");
     seg.classList.toggle("hidden",!showProgress)}
   const cancel=$("#onbCancel");if(cancel)cancel.textContent=t("entry.cancel");
-  const skipButton=$("#onbSkip");
-  if(skipButton){skipButton.textContent=t("entry.skip");skipButton.hidden=!entrySkippable(stepId)||hub||isEditor||dialogOpen}
   /* The pinned region holds the one primary action. It is out of the way while
      the hub is up, an editor owns the screen, or a dialog is asking something. */
-  const hideNext=(hub&&resuming)||stepId==="building"||stepId==="preview"||stepId==="result"||stepId==="catalogue"||stepId==="import_source"||stepId==="activation_conflict";
+  const hideNext=hub||stepId==="building"||stepId==="preview"||stepId==="result"||stepId==="catalogue"||stepId==="import_source"||stepId==="activation_conflict";
   const nav=$("#onboarding .onb__nav");if(nav)nav.classList.toggle("hidden",hideNext||isEditor||dialogOpen);
   if(back){back.classList.toggle("hidden",hub||isEditor);back.textContent=t("entry.back");back.setAttribute("aria-label",t("entry.back"))}
+  const build=$("#onbBuild");
+  if(build){build.hidden=!optionalQuestion;build.textContent=t("entry.build_now")}
+  const answerKey={desired_result:"desiredResult",background:"structuredExperience",days_per_week:"daysPerWeek",session_length:"sessionMinutes",environment:"environment"}[stepId];
+  // A required single choice has no Continue until it is answered: the tap is the way on.
+  const unansweredSingle=requiredQuestion&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(stepId)&&!entryEditor&&!entryState.answers[answerKey];
   const reason=$("#onbNextReason");
   if(next){
-    next.classList.toggle("hidden",hideNext||isEditor);
+    next.classList.toggle("btn--cta",!optionalQuestion);next.classList.toggle("btn--steel",optionalQuestion);
+    next.classList.toggle("hidden",hideNext||isEditor||unansweredSingle);
     next.textContent=stepId==="build_setup"?t("entry.build_setup.open"):
-      entryIsB()&&stepId==="intro"?t("entry.intro.start"):
       stepId==="custom_shape"?t("entry.custom_shape.generate"):t("entry.next");
     const pendingReason=stepId==="exercise_preferences"&&entryPendingAvoid;
     const needsChoice=!hideNext&&!isEditor&&entryNeedsChoice(stepId);
     const blocked=!hideNext&&!isEditor&&(needsChoice||!hub&&ProgramEntry.validationIssues(entryState).length>0);
     next.disabled=!!pendingReason||blocked;
     /* A blocked primary says why, in text above it, and drops its arrow. */
-    const showReason=blocked&&!pendingReason;
+    const showReason=blocked&&!pendingReason&&!unansweredSingle;
     if(reason){reason.hidden=!showReason;reason.textContent=showReason?t(stepId==="build_setup"?"entry.pinned.reason_name":needsChoice?"entry.required":"entry.pinned.reason"):""}
     next.classList.toggle("btn--noarrow",next.disabled);
     if(pendingReason)next.setAttribute("aria-describedby","entryPendingAvoidNote");
@@ -24433,7 +24410,12 @@ function renderOnboarding({pageTransition=null}={}){
   const rail=!hub&&!isEditor?renderEntryRail():"";
   const bStep=entryIsB()&&ENTRY_B_RENDERERS[stepId];
   if(hub)html+=renderEntryHub();
-  else if(bStep)html+=bStep();
+  else if(bStep){
+    // The first optional screen says the rest is optional: the split, or the next one when the split is passed.
+    if(stepId==="split"||stepId==="muscle_priorities"&&!entrySplitStepShown())html+=`<p class="onb__explain">${esc(t("entry.optional_note"))}</p>`;
+    html+=bStep();
+    if(stepId===ENTRY_REQUIRED_QUESTIONS[0])html+=`<button type="button" class="btn btn--ghost" id="entryOtherWays">${esc(t("entry.other_ways"))}</button>`;
+  }
   else if(stepId==="desired_result")html+=entryRailAfterTitle(renderDesiredResultStep(),rail);
   else if(stepId==="background")html+=entryRailAfterTitle(renderBackgroundStep(),rail);
   else if(stepId==="schedule")html+=entryRailAfterTitle(renderScheduleStep(),rail);
@@ -24474,6 +24456,7 @@ function renderOnboarding({pageTransition=null}={}){
     if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(validation,anchor.nextSibling);
   }
   wireEntryDom();
+  const otherWays=$("#entryOtherWays");if(otherWays)otherWays.onclick=()=>entrySetState({...entryState,step:"entry"});
   if(isEditor){
     mountOnboardingProgramEditor();
     updateOnboardingEditorActions();
@@ -24491,9 +24474,6 @@ function renderOnboarding({pageTransition=null}={}){
         // The editor has no #entryHeading: on the render that opens it, focus takes its title (R7 J-05).
         else if(isEditor&&!wasEditor)focusRoute($("#onbEditorTitle"))}}
     if(entryValidationNotice){const alert=$("#entryValidation");if(alert)try{alert.focus({preventScroll:true})}catch{}}}
-  // The "entry" guide explains the five-job chooser, so it shows here rather
-  // than on the landing that opens it. Not while a saved draft is asking first.
-  if(hub&&!resuming)queueMicrotask(()=>maybeShowContextualGuides(["entry"]));
   syncEntryDialog();
   if(pageTransition)startEntryPageTransition(pageTransition);else startEntryEdgeSwipeSync()}
 /** O3: draw the generated program in reading order, one block every 55ms
@@ -24532,13 +24512,11 @@ function wireEntryDom(){
   wireEntryImportControls($("#onbBody"));
   $$("[data-entry-hub]").forEach(btn=>btn.onclick=()=>{
     if(doorsWait())return;
-    entryHubChoice=btn.dataset.entryHub;renderOnboarding()});
+    entryHubChoice=btn.dataset.entryHub;entryChooseHubRoute()});
   const equipmentReset=$("#entryEquipmentReset");
   if(equipmentReset)equipmentReset.onclick=()=>{const env=entryState.answers.environment;if(env?.kind)entryPatchAnswers({environment:{kind:env.kind}})};
   const deloadSwitch=$("#entryDeloadSwitch");
   if(deloadSwitch)deloadSwitch.onclick=()=>entryPatchAnswers({deload:deloadSwitch.getAttribute("aria-checked")!=="true"});
-  const skipButton=$("#onbSkip");
-  if(skipButton)skipButton.onclick=()=>entrySkip();
   mountEntryPickers();
   mountEntryBuilding();
   $$("[data-entry-rail]").forEach(btn=>btn.onclick=()=>entrySetState({...entryState,step:btn.dataset.entryRail}));
@@ -24635,7 +24613,7 @@ function wireEntryDom(){
       entryFreeformGapErrors.delete(input.dataset.gapKey);
     };
   });
-  $$("[data-entry-pick]").forEach(btn=>btn.onclick=()=>{
+  const pick=btn=>{
     const key=btn.dataset.entryPick,raw=btn.dataset.entryVal,multi=btn.dataset.entryMulti==="1";
     if(key==="environment"){
       entryPatchAnswers({environment:{kind:raw}});
@@ -24694,7 +24672,11 @@ function wireEntryDom(){
       else current.push(raw);
       entryPatchAnswers({[key]:current});
       return}
-    entryPatchAnswers({[key]:raw})});
+    entryPatchAnswers({[key]:raw})};
+  $$("[data-entry-pick]").forEach(btn=>btn.onclick=()=>{
+    const advance=entryIsB()&&!entryEditor&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(entryState.step);
+    pick(btn);
+    if(advance)entryAdvance()});
   const clear=$("[data-entry-action='clear-priorities']");if(clear)clear.onclick=()=>entryPatchAnswers({primaryMuscles:[]});
   const avoidSearch=$("#entryAvoidSearch");
   if(avoidSearch){
@@ -24913,12 +24895,17 @@ async function surfaceEntryDurableConflict(){
   renderOnboarding();
   return recovered;
 }
-function entryAdvance(){
+/* Continue, a tapped single choice, and Build my program (build: true), which
+   takes every later Generate question at the default its screen would show. */
+function entryAdvance({build=false}={}){
   if(!ProgramEntry||!entryState||entryGeneration.status===ENTRY_GENERATION_STATUS.GENERATING_RESULT)return;
   if(entryHubMode()){entryChooseHubRoute();return}
   entryGoalOpen=false;
   if(entryState.step==="split")stopEntrySplitEstimates();
-  if(entryIsB()){entryCommitPicker(entryState.step);entryApplyShownDefaults(entryState.step);entryPriorityLimitShown=false}
+  if(entryIsB()){
+    // Build keeps a Basics picker only when the lifter moved it: a starting value is not an answer.
+    if(!build||entryPickerTouched(entryState.step))entryCommitPicker(entryState.step);else entryPickerDraft={};
+    entryApplyShownDefaults(entryState.step);entryPriorityLimitShown=false}
   if(entryState.step==="build_setup"){
     const nameInput=$("#entryProgramName");
     if(nameInput)entryState=ProgramEntry.setAnswers(entryState,{programName:nameInput.value.trim()});
@@ -24942,13 +24929,11 @@ function entryAdvance(){
   const advanced=ProgramEntry.advance(entryState);
   if(!advanced.ok){renderOnboarding();return}
   let nextState=advanced.state;
+  if(entryIsB()&&(build||nextState.step==="building"))nextState=entryBuildDefaults(nextState);
   // The split step only asks when there is a choice to make; otherwise the default stands and the step is passed.
   if(nextState.route==="recommend"&&nextState.step==="split"){
-    if(entrySplitStepShown(nextState.answers)){
-      const split=entrySplitFor(nextState.answers);
-      if(split!==nextState.answers.splitPreference)nextState=ProgramEntry.setAnswers(nextState,{splitPreference:split});
-    }else{
-      if(nextState.answers.splitPreference!=="auto")nextState=ProgramEntry.setAnswers(nextState,{splitPreference:"auto"});
+    nextState=entrySplitDefault(nextState);
+    if(!entrySplitStepShown(nextState.answers)){
       const skipped=ProgramEntry.advance(nextState);
       if(skipped.ok)nextState=skipped.state}}
   if(nextState.step==="custom_shape"){
@@ -24964,6 +24949,19 @@ function entryAdvance(){
   if(nextState.step==="result"&&!nextState.result?.preview){startEntryResult(nextState);return}
   if(nextState.step==="building"){guardEntryRebuild(()=>entrySetState(nextState));return}
   entrySetState(nextState)}
+/* The split Generate shows, or "auto" when there is no choice to make. */
+function entrySplitDefault(state){
+  const split=entrySplitStepShown(state.answers)?entrySplitFor(state.answers):"auto";
+  return split===state.answers.splitPreference?state:ProgramEntry.setAnswers(state,{splitPreference:split})}
+/* Before the program is built, every question the lifter did not reach keeps
+   the default its screen would have shown, as if they had continued past it. */
+function entryBuildDefaults(state){
+  const steps=ProgramEntry.ROUTE_STEPS.recommend;
+  let built=state;
+  if(steps.indexOf(state.step)<=steps.indexOf("split")||built.answers.splitPreference==null)built=entrySplitDefault(built);
+  if(built.answers.sessionMinutes==null)built=ProgramEntry.setAnswers(built,{sessionMinutes:60});
+  if(built.answers.deload==null)built=ProgramEntry.setAnswers(built,{deload:true});
+  return {...built,step:"building"}}
 function entryBack(){
   if(!ProgramEntry||!entryState)return;
   if(entryDialog||entryUiNotice==="cancel"){dismissEntryDialog();return}
@@ -24971,12 +24969,15 @@ function entryBack(){
   if(entryUiNotice==="resume"||entryState.step==="entry"||!entryState.route){requestEntryCancel();return}
   // An open answer editor closes first; Back then leaves the review as before.
   if(entryEditor){closeEntryEditor();return}
+  // Landing opened Generate on its first question, so Back returns there.
+  if(entryState.route==="recommend"&&entryState.step===ENTRY_REQUIRED_QUESTIONS[0]&&onboardingOrigin==="first-run"){
+    closeOnboarding();openFirstRun();return}
   entryGoalOpen=false;
   if(entryState.step==="split")stopEntrySplitEstimates();
   if(entryState.step==="result"&&entryState.result?.preview)entryLastPreview={draftId:entryState.draftId,preview:entryState.result.preview};
   if(entryGoalFromHub&&entryState.route==="recommend"&&entryState.step==="background"){
     entryGoalFromHub=false;
-    entrySetState(ProgramEntry.back(ProgramEntry.back(entryState)));
+    entrySetState({...ProgramEntry.back(entryState),step:"entry"});
     return}
   let previous=ProgramEntry.back(entryState);
   if(entryState.route==="shared"&&entryState.step==="preview"&&previous.step==="shared_review"){
@@ -25181,16 +25182,6 @@ async function activateEntryPreview({destination="log",manualBuild=false,skipRep
     ?(entryState.result?.compilerContext||null):null;
   if(compilerContext)baseProposal.programMeta.compilerContext=cloneSnapshot(compilerContext);
   const telemetryRoute=route==="recommend"||route==="custom"||route==="browse"||route==="build"||route==="import"||route==="shared"?route:"custom";
-  const activationRevision=readRevision(state);
-  const needsEffortChoice=!state.log.length&&loadUiPrefs().effortChosen!==true;
-  let chosenEffort=null;
-  if(needsEffortChoice){
-    const candidate=entryState;
-    chosenEffort=await chooseActivationEffort(route==="shared"?baseProposal.settings.rirMode:"effort");
-    if(chosenEffort===null||entryState!==candidate||entryDraftHandle!==activationDraftHandle)return{cancelled:true};
-    if(readRevision(state)!==activationRevision){
-      await surfaceEntryDurableConflict();return{staleRevision:true}}
-    baseProposal.settings={...baseProposal.settings,rirMode:chosenEffort}}
   const result=await finalizeProgramSetup({
     exercises,
     name,
@@ -25210,7 +25201,6 @@ async function activateEntryPreview({destination="log",manualBuild=false,skipRep
     expectedFirstRunEmpty:route==="shared",
     trainer:route==="shared"?entryState.result?.preview?.sharedTrainer||null:null,
     reviewChanges:entryReviewChanges()});
-  if(result?.committed===true&&chosenEffort!==null)setUiPref("effortChosen",true);
   if(result?.setupDraftConflict){
     reportActivationFailed("setup_conflict");
     entryUiNotice="save_conflict";
@@ -25336,7 +25326,8 @@ async function finalizeProgramSetup({exercises,name,answers,destination,origin,i
     $$(".view").forEach(v=>v.classList.toggle("active",v.id==="program"));
     document.body.classList.remove("is-settings","is-workout","is-exercise","is-onboarding","is-library","is-preview","is-import");
     render();toast(t("toast.tweak_program"));focusRoute(routeHeading("program"));return result}
-  render();toast(t("toast.onboarding_saved"));
+  // Today is on screen with the program, so the confirmation is said, not shown (owner, 2026-11-28).
+  render();announce(t("toast.onboarding_saved"),{quiet:true});
   focusRoute(routeHeading("log"));
   maybeShowInstallBanner();
   return result}
@@ -25778,7 +25769,9 @@ function renderFirstRunProgramMode(){
     // none, so it keeps the setup link's sentence.
     const loads=Array.isArray(relay?.startingLoads)&&relay.startingLoads.length>0;
     body.textContent=opening?t("relay.gate.opening_note"):relay&&ready&&loads
-      ?(trainer?t("relay.gate.body",{name:trainer.displayName.trim().split(/\s+/)[0]}):t("relay.gate.body_anon")):t("landing.shared.body")}
+      ?(trainer?t("relay.gate.body",{name:trainer.displayName.trim().split(/\s+/)[0]}):t("relay.gate.body_anon"))
+      // A setup link reads as a program to look at first (owner, 2026-11-28); a relay handoff keeps its own wording.
+      :t(relay?"landing.shared.body":"entry.shared.body")}
   const title=$("#firstRunSharedTitle"),nameLine=$("#firstRunSharedName"),start=$("#firstRunSharedStart");
   if(opening){
     if(title)title.textContent=t("setup.shared.view");
@@ -25889,9 +25882,10 @@ function setFirstRunOffer(offer){
  *  a setup left half done or a dismissed install prompt does not change it. */
 function renderFirstRunHeroCopy(){
   const shared=sharedSetupReady()||sharedSetupOpening(),invalid=sharedSetupInvalid(),relayError=relayGateError();
+  const relay=!!sharedSetupDraft.relay;
   const headline=$("#firstRunHeadline"),lede=$("#firstRunLede");
-  if(headline)headline.textContent=t(shared?"setup.shared.title":relayError?`relay.open.${relayError}.title`:invalid?"landing.shared.invalid_headline":"landing.headline");
-  if(lede)lede.textContent=t(shared?"landing.shared.body":relayError?`relay.open.${relayError}.sub`:invalid?"landing.shared.invalid_body":"landing.hero.sub");
+  if(headline)headline.textContent=t(shared?(relay?"setup.shared.title":"setup.shared.view"):relayError?`relay.open.${relayError}.title`:invalid?"landing.shared.invalid_headline":"landing.headline");
+  if(lede)lede.textContent=t(shared?(relay?"landing.shared.body":"entry.shared.body"):relayError?`relay.open.${relayError}.sub`:invalid?"landing.shared.invalid_body":"landing.hero.sub");
 }
 /** Chrome accepted the install, or the app reports itself installed. Either way
  *  there is nothing left to install: the section goes, the choices stay. */
@@ -27966,7 +27960,8 @@ function init(){
   $("#installBannerAction").onclick=triggerInstall;
   $("#firstRunInstallLink").onclick=event=>{reportLandingAction("install");return triggerInstall(event)};
   $("#firstRunPrivacy").onclick=()=>{reportLandingAction("privacy");openPrivacySheet()};
-  const openFirstRunCreate=()=>{reportLandingAction("create");closeFirstRun();startOnboarding("first-run")};
+  // Create opens Generate's first question in place: the chooser it passes through never slides out under it.
+  const openFirstRunCreate=()=>{reportLandingAction("create");closeFirstRun();startOnboarding("first-run");if(!entryState?.route)entrySelectRoute("recommend",{motion:false})};
   // Resume setup opens the same chooser and goes on from the saved step. Telemetry is frozen: it counts as create.
   $("#firstRunResumeSetup").onclick=()=>{
     reportLandingAction("create");closeFirstRun();startOnboarding("first-run");
@@ -28444,6 +28439,7 @@ function init(){
   $("#createProgram").onclick=()=>startOnboarding("settings");
   $("#onbBack").onclick=()=>entryBack();
   $("#onbNext").onclick=()=>entryAdvance();
+  $("#onbBuild").onclick=()=>entryAdvance({build:true});
   ["#jumpPct","#minJump","#rirHigh","#hardRir","#restSec","#unit","#lang"].forEach(sel=>$(sel).onchange=commitChangedSettings);
   // Appearance lives in UI prefs, so it never joins a state proposal.
   const themeSel=$("#theme");if(themeSel)themeSel.onchange=()=>setTheme(themeSel.value);
