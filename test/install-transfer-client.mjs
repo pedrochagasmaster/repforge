@@ -962,7 +962,7 @@ async function main() {
         check(/;\s*Secure(?:;|$)/i.test(entry) === !expectedLocal, `transfer cookie Secure flag disagreed on ${host}: ${entry}`);
       }
     }
-    const browser = loadRootScripts(["shared-setup.js", "install-transfer.js"]);
+    const browser = loadRootScripts(["shared-setup.js", "install-transfer.js"], { globals: { URL, TextEncoder, TextDecoder, btoa, atob } });
     const browserDoc = cookieDocument();
     check(browser.RepForgeInstallTransfer.writeTransferCookie(
       { token, expiresAt: "2026-09-08T20:00:00.000Z" },
