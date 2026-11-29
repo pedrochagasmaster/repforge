@@ -568,6 +568,30 @@
         "match": "is-sheet-open in openRelaySend",
         "reason": "Sets the marker only after the modal accepts the request and clears send state on refusal."
       }
+    ],
+    "dead-css": [
+      {
+        "file": "styles.css",
+        "match": ".ovtotal__val",
+        "reason": "Inside a shared :is() list. Keep its specificity and the selector that serves live alternatives."
+      },
+      {
+        "file": "styles.css",
+        "match": ".entry-card--primary",
+        "reason": "The UI role inventory still records the featured entry action."
+      },
+      {
+        "file": "styles.css",
+        "match": ".entry__disclosure",
+        "reason": "Inside a shared :is() list. Keep its specificity and the selector that serves live alternatives."
+      }
+    ],
+    "shadowed-css": [
+      {
+        "file": "styles.css",
+        "match": ".firstrun-hero .firstrun-hero__data :: text-wrap",
+        "reason": "Safari 17.5 through 18 supports balance. Safari 26 adds pretty, so the earlier declaration still applies on those releases."
+      }
     ]
   }
 }

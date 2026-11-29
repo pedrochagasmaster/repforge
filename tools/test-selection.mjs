@@ -184,9 +184,9 @@ const EXPLICIT_INPUT_RULES = [
     why: "generative property input",
   },
   {
-    match: /^tools\/(?:architecture-baseline|test-seams)\.json$|^tools\/draft-store-owner-rule\.mjs$/,
+    match: /^tools\/(?:architecture-baseline|test-seams|css-dynamic-prefixes)\.json$|^tools\/(?:architecture-css|draft-store-owner-rule)\.mjs$/,
     suiteFiles: ["tools/check-architecture.mjs", "test/architecture-check.mjs"],
-    why: "the architecture checker's baseline and seam manifest, and the spent draft-store rewrite whose check it holds",
+    why: "architecture rule inputs and the draft-store rewrite whose check the architecture checker owns",
   },
   {
     match: /^tools\/(?:check-canonical-contradictions|check-recovery-invariants|check-canonical-hash-semantics|check-transition-mapping-negative-controls|recovery-policy-contract)\.mjs$/,

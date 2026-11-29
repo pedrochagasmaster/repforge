@@ -1,0 +1,23 @@
+[
+  {"prefix":"deck__slot--","file":"app.js","matcher":"deck__slot--${side}","reason":"Adjacent workout card position"},
+  {"prefix":"entry__fact--","file":"app.js","matcher":"entry__fact--${fact.kind}","reason":"Program catalog fact type"},
+  {"prefix":"entry-body--","file":"app.js","matcher":"entry-body--${stepId}","reason":"Onboarding step"},
+  {"prefix":"entry-route--","file":"app.js","matcher":"entry-route--${route}","reason":"Onboarding route"},
+  {"prefix":"exthumb--","file":"app.js","matcher":"exthumb--${esc(size)}","reason":"Exercise thumbnail size"},
+  {"prefix":"firstrun-demo__light--","file":"app.js","matcher":"firstrun-demo__light--${side}","reason":"Landing demo light side"},
+  {"prefix":"firstrun-fx__glyph--","file":"app.js","matcher":"firstrun-fx__glyph--${glyph.slice(3)}","reason":"Landing illustration glyph"},
+  {"prefix":"firstrun-fx__icon--","file":"app.js","matcher":"firstrun-fx__icon--${tone}","reason":"Landing illustration icon tone"},
+  {"prefix":"firstrun-fx__waglyph--","file":"app.js","matcher":"firstrun-fx__waglyph--${icon}","reason":"Landing chat glyph"},
+  {"prefix":"firstrun-fx__waitem--","file":"app.js","matcher":"firstrun-fx__waitem--${icon}","reason":"Landing chat action"},
+  {"prefix":"icon-mask--","file":"app.js","matcher":"icon-mask--${esc(icon)}","reason":"App icons chosen by the renderer"},
+  {"prefix":"icon-mask--","file":"program-editor.js","matcher":"icon-mask--${name}","reason":"Program editor icon"},
+  {"prefix":"icon-mask--","file":"program-review.js","matcher":"icon-mask--${name}","reason":"Program review icon"},
+  {"prefix":"is-","file":"app.js","matcher":"exercise--focus is-${r.status}","reason":"Workout recommendation status","suffixes":["add","configuration_required","hold","manual","new","reduce"]},
+  {"prefix":"is-","file":"app.js","matcher":"recblock is-${rec.status}","reason":"Exercise recommendation status","suffixes":["add","configuration_required","hold","manual","new","reduce"]},
+  {"prefix":"is-","file":"app.js","matcher":"session-map__mark is-${state}","reason":"Session map status","suffixes":["complete","current","pending","skipped"]},
+  {"prefix":"is-","file":"app.js","matcher":"fx-cue is-${cue.kind}","reason":"Workout cue type","suffixes":["edit","manual","maxset","now","planned","ramp","setup","start"]},
+  {"prefix":"is-","file":"app.js","matcher":"sharesheet__swatch is-${g}","reason":"Share card background","suffixes":["clear","dark","orange"]},
+  {"prefix":"ledgerline__","suffixes":["ring"],"file":"app.js","matcher":"travelOutline(open,openRow.rect,\"ledgerline\")","reason":"Travelling ledger outline"},
+  {"prefix":"shelf__","suffixes":["ring"],"file":"app.js","matcher":"travelOutline(nowSel,fromRect,\"shelf\")","reason":"Travelling field outline"},
+  {"prefix":"verdictmark--","file":"app.js","matcher":"verdictmark--${move}","reason":"Training verdict direction"}
+]
