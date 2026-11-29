@@ -3,9 +3,8 @@
   const api = factory(root);
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.mountProgramEditor = api.mountProgramEditor;
-  if (root) root.ProgramEditorIntents = api.PROGRAM_EDITOR_INTENTS;
   if (root) root.ProgramEditorSuggestLoads = Object.freeze({
-    confirm: api.confirmSuggestLoads, issues: api.suggestLoadsIssues, set: api.setSuggestLoads, setRir: api.setSlotRir,
+    confirm: api.confirmSuggestLoads, set: api.setSuggestLoads, setRir: api.setSlotRir,
   });
   if (root) root.ProgramEditorDayOrder = Object.freeze({ reorder: api.reorderTrainingDays, conflict: api.dayOrderConflict });
 })(typeof window !== "undefined" ? window : globalThis, function (root) {
@@ -3360,5 +3359,5 @@
     };
   }
 
-  return { mountProgramEditor, PROGRAM_EDITOR_INTENTS, confirmSuggestLoads, suggestLoadsIssues, setSuggestLoads, setSlotRir, reorderTrainingDays, dayOrderConflict };
+  return { mountProgramEditor, confirmSuggestLoads, setSuggestLoads, setSlotRir, reorderTrainingDays, dayOrderConflict };
 });

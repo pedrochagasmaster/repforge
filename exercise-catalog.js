@@ -103,10 +103,6 @@
     return Object.hasOwn(data.uuidIndex, id) ? data.uuidIndex[id] : null;
   }
 
-  function listExercises() {
-    return library();
-  }
-
   function equipmentClosure(ids) {
     const data = requireSnapshot();
     const queue = typeof ids === "string" ? [ids] :
@@ -197,7 +193,6 @@
     snapshot,
     getExercise,
     getObject,
-    listExercises,
     equipmentClosure,
     isAvailable,
     metricsFor,

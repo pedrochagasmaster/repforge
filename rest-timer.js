@@ -12,7 +12,6 @@
 
   /** What a transition asks the host to do besides keeping the state. */
   const EFFECTS = Object.freeze({ BELL: "bell", REARMED: "rearmed", CLEARED: "cleared" });
-  const PHASES = Object.freeze(["idle", "running", "overtime", "capped", "paused", "paused-overtime"]);
   const NO_EFFECTS = Object.freeze([]);
 
   // Stored states. A running clock keeps its deadline and nothing else time-dependent: overtime and the cap are read from
@@ -205,7 +204,6 @@
     MAX_SEC,
     OVERTIME_MAX_SEC,
     EFFECTS,
-    PHASES,
     createRestClock,
     view,
     start,

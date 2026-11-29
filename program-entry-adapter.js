@@ -429,7 +429,6 @@
     createProductionServices,
     programRequestFromAnswers,
     EQUIPMENT_GROUPS,
-    GENERATED_BLOCK_WEEKS,
     presetEquipmentGroups,
     verifyConfirmationOffers,
     currentVersions: (Compiler) => currentVersions(compilerApi(Compiler)),

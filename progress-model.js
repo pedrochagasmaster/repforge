@@ -15,8 +15,6 @@
   // Week arithmetic mirrors the app's Monday-based weekStart/weekRange so a
   // label's denominator is always the same period the log is filtered by.
 
-  const MODEL_VERSION = 1;
-
   const OUTCOMES = Object.freeze(["improved", "maintained", "declined"]);
   const RECOMMENDATIONS = Object.freeze(["progress", "repeat", "review"]);
   const EVIDENCE_STATES = Object.freeze(["insufficient", "sufficient"]);
@@ -897,17 +895,11 @@
   }
 
   const api = {
-    PROFILE_VERSION,
     PROFILE_WEIGHTS,
     buildSavedProfile,
     FINDINGS_VERSION,
     buildFindings,
-    MODEL_VERSION,
-    OUTCOMES,
-    RECOMMENDATIONS,
-    EVIDENCE_STATES,
     EVIDENCE_SCOPES,
-    OUTCOME_TO_RECOMMENDATION,
     normalizeEvidenceRecord,
     normalizeEvidenceRecords,
     compareChronology,

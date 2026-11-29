@@ -409,9 +409,7 @@
 
   const api = Object.freeze({
     HANDOFF_KIND,
-    HANDOFF_VERSION,
     UPDATE_KIND,
-    UPDATE_VERSION,
     LIMITS,
     SET_KEYS: Object.freeze([...SET_KEYS]),
     SESSION_KEYS: Object.freeze([...SESSION_KEYS]),

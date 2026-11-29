@@ -656,8 +656,6 @@
   "log.insession.up": "The last set exceeded the target. Set {set} increases to {load} {unit}.",
   "log.insession.down": "The last set missed the target. Set {set} decreases to {load} {unit}.",
   "log.insession.hold": "Set {set} stays at {load} {unit}, with a target of {reps} reps.",
-  "log.insession.drop": "Reps have dropped in this session. Set {set} targets {reps} reps at {load} {unit}.",
-  "log.insession.temper": "Earlier lifts were below their usual level. Taurifer lowers the first-set target.",
   "log.insession.reentry": "At {load} {unit}, start with {reps} reps at your usual effort.",
   "delta.not_comparable.label": "Not comparable",
   "delta.not_comparable.text": "No working sets logged.",

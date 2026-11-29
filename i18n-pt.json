@@ -656,8 +656,6 @@
   "log.insession.up": "A última série passou da meta. A série {set} aumenta para {load} {unit}.",
   "log.insession.down": "A última série ficou abaixo da meta. A série {set} diminui para {load} {unit}.",
   "log.insession.hold": "A série {set} continua em {load} {unit}, com meta de {reps} reps.",
-  "log.insession.drop": "As reps caíram nesta sessão. A série {set} tem meta de {reps} reps com {load} {unit}.",
-  "log.insession.temper": "Os exercícios anteriores ficaram abaixo do nível habitual. O Taurifer reduz a meta da primeira série.",
   "log.insession.reentry": "Com {load} {unit}, comece com {reps} reps no seu esforço habitual.",
   "delta.not_comparable.label": "Não comparável",
   "delta.not_comparable.text": "Nenhuma série de trabalho registrada.",
