@@ -7,7 +7,7 @@ is the only runner, locally and in CI.
 
 The application has no dependencies to install and no application build/lint/test tooling. Do not look for a root `package.json`, an application test runner, or a bundler — none exist.
 
-Browser suites are separate: they use pinned test-only npm dependencies under `test/` (Playwright, fast-check). In a fresh checkout run `(cd test && npm ci && npx playwright install chromium --with-deps)` before a browser gate (or add `--only-shell` for headless CI-style runs). Do not add root or application dependencies, and do not use npm to run the app.
+Browser suites are separate: they use pinned test-only npm dependencies under `test/` (Playwright, fast-check). In a fresh checkout run `(cd test && npm ci && npx playwright install chromium --with-deps)` before a browser gate. Do not add root or application dependencies, and do not use npm to run the app.
 
 ## Which command should I run?
 
@@ -44,7 +44,7 @@ Do **not** run the exhaustive local `candidate` mode as routine handoff evidence
 
 ## Generative property suite
 
-Generative property suite (`test/generative/`, fast-check, pure Node — no browser or server): run `node test/generative/run.mjs` (profiles `smoke` default, `ci`, `deep`, `campaign`; `--seed`/`--filter` for replay). It tests `shared-setup.js`/`exercises.js` through `test/generative/adapters/domain-adapter.mjs` and must not scrape `app.js` internals; see `test/generative/README.md` for the invariant catalogue and the Phase 2+ state-machine roadmap.
+Generative property suite (`test/generative/`, fast-check, pure Node — no browser or server): run `node test/generative/run.mjs` (profiles `smoke` default, `ci`, `deep`, `campaign`; `--seed`/`--filter` for replay). It tests `shared-setup.js`/`exercises.js` through `test/generative/adapters/domain-adapter.mjs` and must not scrape app.js internals; see `test/generative/README.md` for the invariant catalogue and the Phase 2+ state-machine roadmap.
 
 ## What CI runs
 
@@ -328,7 +328,7 @@ Full lane: the two exhaustive catalog sweeps are split into shard commands.
 
 ## Browser preview and visual evidence
 
-In a fresh checkout, run `(cd test && npm ci && npx playwright install --with-deps --only-shell chromium)` once. Browser gates run through `tools/run-tests.mjs`, which owns an isolated loopback preview on a fresh port when `REPFORGE_URL` is unset (`tools/local-preview.mjs` generates an analytics-disabled isolated current-worktree server, verifies identity and cleans up) and passes that exact origin to every selected browser suite. If `REPFORGE_URL` names a local server, the runner first proves that server is rooted at the current worktree with a transient identity marker; a stale Taurifer server from another worktree is rejected even if its shell boots. Browser suites must use `REPFORGE_URL` (canonical standalone fallback `http://localhost:8000/`) and must not start private fixed-port static servers. Manual development may still use `python3 -m http.server <port> --directory <absolute-worktree>`, but set `REPFORGE_URL` when using it for test evidence.
+In a fresh checkout, run `(cd test && npm ci && npx playwright install --with-deps --only-shell chromium)` once. Browser gates run through `tools/run-tests.mjs`, which owns an isolated loopback preview on a fresh port when `REPFORGE_URL` is unset and passes that exact origin to every selected browser suite. `tools/local-preview.mjs` generates that analytics-disabled isolated current-worktree server, verifies identity and cleans up. If `REPFORGE_URL` names a local server, the runner first proves that server is rooted at the current worktree with a transient identity marker; a stale Taurifer server from another worktree is rejected even if its shell boots. Browser suites must use `REPFORGE_URL` (canonical standalone fallback `http://localhost:8000/`) and must not start private fixed-port static servers. Manual development may still use `python3 -m http.server <port> --directory <absolute-worktree>`, but set `REPFORGE_URL` when using it for test evidence.
 
 ## UI screen catalog
 
