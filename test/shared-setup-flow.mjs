@@ -482,10 +482,13 @@ export async function encodeSharedPayload(page, payload) {
 
 async function waitForShareSetupLink(page) {
   await page.waitForFunction(() => {
+    const sheet = document.querySelector("#shareSetupSheet");
+    if (sheet?.dataset?.relay === "creating") return false;
     const copy = document.querySelector("#shareSetupCopy");
     const status = document.querySelector("#shareSetupStatus");
     return (copy && !copy.disabled) ||
-      (status && !status.classList.contains("hidden") && !/preparing|preparando/i.test(status.textContent || ""));
+      (status && !status.classList.contains("hidden") && !status.classList.contains("share-setup__status--busy") &&
+        !/preparing|preparando/i.test(status.textContent || ""));
   }, null, { timeout: 15000 });
 }
 
@@ -788,10 +791,29 @@ export async function runSharedSetupFlow(browser) {
       await page.click(SHARED_DOM.shareRow);
       await page.waitForSelector("#shareSetupSheet:not(.hidden)", { timeout: 10000 });
       if (viaRelayFallback) {
-        await page.waitForSelector("#shareSetupCreate:not(.hidden)", { timeout: 10000 });
+        await page.waitForFunction(() => {
+          const sheet = document.querySelector("#shareSetupSheet");
+          const create = document.querySelector("#shareSetupCreate");
+          return sheet?.dataset?.relay === "start" && !!create && !create.classList.contains("hidden") && !create.disabled;
+        }, null, { timeout: 10000 });
         await page.click("#shareSetupCreate");
+        await page.waitForFunction(() => {
+          const sheet = document.querySelector("#shareSetupSheet");
+          const warn = document.querySelector("#shareSetupWarn");
+          const copy = document.querySelector("#shareSetupCopy");
+          const link = document.querySelector("#shareSetupLink");
+          const value = ((link && ("value" in link ? link.value : link.textContent)) || "").trim();
+          return sheet?.dataset?.relay === "" && !!warn && !warn.classList.contains("hidden") &&
+            !!copy && !copy.disabled && value.includes("#setup=");
+        }, null, { timeout: 15000 });
+      } else {
+        await page.waitForFunction(() => {
+          const copy = document.querySelector("#shareSetupCopy");
+          const link = document.querySelector("#shareSetupLink");
+          const value = ((link && ("value" in link ? link.value : link.textContent)) || "").trim();
+          return !!copy && !copy.disabled && value.includes("#setup=");
+        }, null, { timeout: 15000 });
       }
-      await waitForShareSetupLink(page);
       const link = await readShareSetupLink(page);
       const url = link ? new URL(link) : null;
       assert(url?.origin === expectedOrigin && url.pathname === "/index.html" && url.search === "" && url.hash.startsWith("#setup=v4."),
