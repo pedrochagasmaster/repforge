@@ -973,6 +973,16 @@ function announce(msg,{assertive=false,placement="",quiet=false}={}){
         write()})})}
   else write()}
 const toast=(m,opts)=>announce(m,opts||{});
+function hideUndoToast(slot){
+  clearTimeout(slot.timer);slot.timer=null;
+  slot.el?.remove();slot.el=null}
+function showUndoToast({slot,text,undoLabel,onUndo,className,undoRole,duration}){
+  const el=document.createElement("div");
+  el.className=`review-toast ${className}`;el.setAttribute("role","status");
+  el.innerHTML=`<span class="review-toast__text">${esc(text)}</span>`+
+    `<button type="button" class="review-toast__undo" data-role="${undoRole}">${esc(undoLabel)}</button>`;
+  el.querySelector(`[data-role="${undoRole}"]`).onclick=onUndo;
+  document.body.append(el);slot.el=el;slot.timer=setTimeout(()=>hideUndoToast(slot),duration)}
 /** The top of what Focus pins at the bottom, the shelf and the rest tab rising out of it, or null outside Focus. */
 function focusShelfTop(){
   if(!document.body.classList.contains("is-focus-wo"))return null;
@@ -987,6 +997,11 @@ function announceEditorChange(message,opts){
   if(opts?.change&&performance.now()-customCreatedToastAt<4000)return;
   toast(message)}
 let activeModal=null,modalSettleQueue=[];
+function modalShown(el){return !!el&&(!el.hidden||activeModal?.el===el)}
+function openSheet(sheet,{scrim,...options}){
+  document.body.classList.add("is-sheet-open");
+  openModal(sheet,{...options,scrim,delayHide:reducedMotion()?0:280});
+  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
 /** Run `callback` once no modal is open: now, or as the open one finishes closing and has restored focus. */
 function afterModalSettles(callback){
   if(!activeModal)callback();else modalSettleQueue.push(callback)}
@@ -1452,7 +1467,8 @@ const uid=()=>crypto?.randomUUID?.()||`id_${Date.now()}_${Math.random().toString
    Normalisation, boot, replay, and staged proposals must preserve absence or
    the already-captured candidate instead of calling this allocator. */
 const allocateBlockId=()=>`block_${uid()}`;
-const today=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const {localIsoDate}=RepForgeProgressModel;
+const today=()=>localIsoDate(new Date());
 const esc=v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;");
 const fmtPlain=v=>Number.isFinite(Number(v))?(Number.isInteger(Number(v))?String(Number(v)):Number(v).toFixed(2).replace(/\.?0+$/,"")):"";
 // DraftV2 stores loads and bodyweight in kilograms. Display formatting is
@@ -1482,10 +1498,10 @@ const avg=a=>a.length?a.reduce((s,x)=>s+Number(x||0),0)/a.length:0;
 const median=a=>{if(!a.length)return 0;const s=[...a].map(Number).sort((x,y)=>x-y),m=s.length>>1;return s.length%2?s[m]:(s[m-1]+s[m])/2};
 const sum=a=>a.reduce((s,x)=>s+Number(x||0),0);
 function shiftDate(date,n){const d=new Date(`${String(date).slice(0,10)}T12:00:00`);d.setDate(d.getDate()+n);
-  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
+  return localIsoDate(d)}
 const daysAgo=n=>shiftDate(today(),-n);
 function weekStart(date){const d=new Date(`${String(date).slice(0,10)}T12:00:00`),dow=d.getDay(),diff=dow===0?6:dow-1;
-  d.setDate(d.getDate()-diff);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`}
+  d.setDate(d.getDate()-diff);return localIsoDate(d)}
 function weekRange(date){const start=weekStart(date);return{start,end:shiftDate(start,6)}}
 function sessionsInRange(start,end){const ids=new Set();for(const x of state.log){if(String(x.date)>=start&&String(x.date)<=end)ids.add(x.session)}return[...ids]}
 window.__repforgeWeek={weekStart,weekRange,sessionsInRange};
@@ -1806,7 +1822,7 @@ const fmtLoadPlain=kg=>fmtPlain(toDisplay(kg));
 const term=key=>`<button type="button" class="term" data-term="${esc(key)}">${esc(tOr(`glossary.term.${key}`,key))}</button>`;
 /* A Trim or Day toast belongs to the session it was made in. When that session ends or is replaced, the toast
    leaves at once (owner, 2026-11-08); its Undo guards still hold for a button that was already tapped or held. */
-function retireWorkoutUndoToasts(){hideTrimToast();hideDayChangeToast()}
+function retireWorkoutUndoToasts(){hideUndoToast(trimToast);hideUndoToast(dayChangeToast)}
 function resetWorkoutSessionIdentity(){
   retireWorkoutUndoToasts();
   abandonVoiceOp();
@@ -3043,12 +3059,8 @@ function showDraftInitializationRecovery(result,{retryMode="initialize",label=da
     discard:kind==="program"&&(!!identity||!!discardRaw)};
   renderDraftRecovery();focusDraftRecovery()}
 function clearDraftUiRecovery(){draftUiRecovery=null;WorkoutSession.clearRecovery();renderDraftRecovery()}
-async function copyDraftRecoveryValue(){const value=draftRecoveryCopyValue(draftUiRecovery);if(value==null)return false;
-  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(String(value));toast(t("draft.recovery.copied"));return true}}catch{}
-  try{const ta=document.createElement("textarea");ta.value=String(value);ta.setAttribute("readonly","");
-    ta.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.append(ta);ta.select();
-    const copied=document.execCommand("copy");ta.remove();if(copied){toast(t("draft.recovery.copied"));return true}}catch{}
-  toast(t("draft.recovery.copy_failed"),{assertive:true});return false}
+function copyDraftRecoveryValue(){const value=draftRecoveryCopyValue(draftUiRecovery);if(value==null)return Promise.resolve(false);
+  return copyToClipboard(()=>String(value),"draft.recovery.copied","draft.recovery.copy_failed",{assertive:true})}
 async function applyDraftRetryResult(result,recovery){
   if(result.status==="applied"){activeWorkoutDraft=result.draft;activeWorkoutDraftRaw=result.raw;
     if(recovery.telemetry)captureDraftCommandTelemetry(recovery.telemetry.command,recovery.telemetry.before,result.draft,recovery.telemetry.ui);
@@ -3544,16 +3556,12 @@ function trimmedNamesText(ids){
   return t("log.trimmed_named.more",{a:names[0],b:names[1],n:names.length-2})}
 /* The Trim toast: the day-change toast's shape (an Undo beside the text, no focus moved, a second one replaces it).
    Undo restores the lifts this Trim hid and re-hides any it had brought back without recording a new reason. */
-let trimToastEl=null,trimToastTimer=null;
-function hideTrimToast(){clearTimeout(trimToastTimer);trimToastTimer=null;trimToastEl?.remove();trimToastEl=null}
+const trimToast={el:null,timer:null};
 function showTrimToast(trimmed,restored,draftId){
-  hideTrimToast();
-  const el=document.createElement("div");
-  el.className="review-toast trim-toast";el.setAttribute("role","status");
-  el.innerHTML=`<span class="review-toast__text">${esc(trimmedNamesText(trimmed))}</span>`+
-    `<button type="button" class="review-toast__undo" data-role="trim-undo">${esc(t("common.undo"))}</button>`;
-  el.querySelector('[data-role="trim-undo"]').onclick=async()=>{hideTrimToast();await undoFatigueTrim(trimmed,restored,draftId)};
-  document.body.append(el);trimToastEl=el;trimToastTimer=setTimeout(hideTrimToast,6000)}
+  hideUndoToast(trimToast);
+  showUndoToast({slot:trimToast,text:trimmedNamesText(trimmed),undoLabel:t("common.undo"),
+    className:"trim-toast",undoRole:"trim-undo",duration:6000,
+    onUndo:async()=>{hideUndoToast(trimToast);await undoFatigueTrim(trimmed,restored,draftId)}})}
 /* Undo belongs to the session the Trim was made in (N12). Once that session is replaced, nothing it names may change
    in the replacement, so each step checks the draft is still that one before it dispatches. */
 async function undoFatigueTrim(trimmed,restored,draftId){
@@ -7659,8 +7667,7 @@ function openRestSheet(){
   requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
 function closeRestSheet(){
   const sheet=$("#restSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   releaseRestDialDrag();
   restSheetReturn=null;
   return closeModal(sheet)}
@@ -8121,9 +8128,7 @@ function openTodayEstimateInfo(){
     `<li><b>${esc(localizedMovementName(lift.name,lift.key))}</b><p>${esc(profileStandingReason(lift.standing))}</p></li>`).join("")}</ul>`;
   const dismiss=()=>closeModal(sheet);
   close.onclick=dismiss;scrim.onclick=dismiss;
-  document.body.classList.add("is-sheet-open");
-  openModal(sheet,{initialFocus:close,returnFocus:$("#todayEstimateInfo"),onEscape:dismiss,scrim,delayHide:reducedMotion()?0:280});
-  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim.classList.add("is-open")})}
+  openSheet(sheet,{initialFocus:close,returnFocus:$("#todayEstimateInfo"),onEscape:dismiss,scrim})}
 function renderTodayProfile(){
   const button=$("#todayProfile"),need=$("#todayProfileNeed"),hasProgram=hasProgramContent();
   if(!button||!need)return;
@@ -8284,7 +8289,7 @@ function maxSetPainAllows(draft,movementId,date){
       if(typeof value!=="string"&&typeof value!=="number")return null;
       const at=new Date(value);
       if(!Number.isFinite(at.getTime())||typeof value==="string"&&at.toISOString()!==value)return null;
-      return `${at.getFullYear()}-${String(at.getMonth()+1).padStart(2,"0")}-${String(at.getDate()).padStart(2,"0")}`};
+      return localIsoDate(at)};
     const records=new Map(Object.entries(state.sessionEvents)
       .filter(([,record])=>record.pain.some(observation=>observation.exerciseId===movementId))
       .map(([session])=>[session,{workout:new Set(),completed:new Set()}]));
@@ -8403,7 +8408,7 @@ function openMaxSetSheet(exId){
 function closeMaxSetSheet({force=false}={}){
   if(!force&&maxSetUi?.phase==="starting")return Promise.resolve(false);
   const sheet=$("#maxSetSheet");maxSetUi=null;
-  if(!sheet||(sheet.hidden&&!(activeModal&&activeModal.el===sheet)))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   return closeModal(sheet)}
 function stepMaxSetGuess(dir){
   if(!maxSetUi||maxSetUi.phase!=="guessing")return;
@@ -8468,8 +8473,7 @@ function openExNoteSheet(exId){
     if(ta===document.activeElement)ta.setSelectionRange(ta.value.length,ta.value.length)})}
 function closeExNoteSheet(){
   const sheet=$("#exNoteSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   exNoteFor=null;exNoteReturn=null;
   return closeModal(sheet)}
 async function saveExNoteSheet(){
@@ -8545,8 +8549,7 @@ function openDayPickSheet({resume=false}={}){
   requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
 function closeDayPickSheet(){
   const sheet=$("#dayPickSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   return closeModal(sheet)}
 /** Tapping a row commits it: the tap arms it so the check lands immediately,
  *  then runs exactly what Up next and the session banner run to change the
@@ -8580,23 +8583,14 @@ async function commitPickerDay(d){
  * editor's pinned-Activate clearance (see .daychange-toast in styles.css). It
  * never moves focus — VoiceOver picks up the role=status text — and a second
  * day change replaces it outright rather than stacking. */
-let dayChangeToastEl=null,dayChangeToastTimer=null;
-function hideDayChangeToast(){
-  clearTimeout(dayChangeToastTimer);dayChangeToastTimer=null;
-  dayChangeToastEl?.remove();dayChangeToastEl=null}
+const dayChangeToast={el:null,timer:null};
 function showDayChangeToast(previousDay,newDay){
-  hideDayChangeToast();
+  hideUndoToast(dayChangeToast);
   const draftId=activeWorkoutDraft?.draftId??null;
   const n=days().indexOf(newDay)+1;
-  const el=document.createElement("div");
-  el.className="review-toast daychange-toast";
-  el.setAttribute("role","status");
-  el.innerHTML=`<span class="review-toast__text">${esc(t("today.day_changed",{n}))}</span>`+
-    `<button type="button" class="review-toast__undo" data-role="daychange-undo">${esc(t("common.undo"))}</button>`;
-  el.querySelector('[data-role="daychange-undo"]').onclick=()=>{hideDayChangeToast();undoDayChange(previousDay,draftId)};
-  document.body.append(el);
-  dayChangeToastEl=el;
-  dayChangeToastTimer=setTimeout(hideDayChangeToast,4200)}
+  showUndoToast({slot:dayChangeToast,text:t("today.day_changed",{n}),undoLabel:t("common.undo"),
+    className:"daychange-toast",undoRole:"daychange-undo",duration:4200,
+    onUndo:()=>{hideUndoToast(dayChangeToast);undoDayChange(previousDay,draftId)}})}
 /** Undo is `requestWorkoutDay` run backwards. It is silent unless a set was
  *  logged on the new day in the meantime; then the discard question appears
  *  again rather than silently discarding that work. */
@@ -9412,7 +9406,7 @@ function renderToday(){renderTodayProfile();const dateEl=$("#todayDate");if(date
   const weekEl=$("#todayWeek");if(weekEl){const w=week,{start}=weekRange(today()),letters=weekdayLetters();
     const trained=new Set(state.log.filter(r=>String(r.date)>=start&&String(r.date)<=today()).map(r=>String(r.date)));
     const cells=letters.map((lab,i)=>{const d=new Date(`${start}T12:00:00`);d.setDate(d.getDate()+i);
-      const iso=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+      const iso=localIsoDate(d);
       const isToday=iso===today(),done=trained.has(iso);
       const mark=done?`<span class="week-letters__check">✓</span>`:`<span class="week-letters__dot${isToday?" is-today":""}"></span>`;
       return `<div><div class="week-letters__d">${esc(lab)}</div><div class="week-letters__m">${mark}</div></div>`}).join("");
@@ -9762,9 +9756,8 @@ function openSessionSheet(){
 
 function closeSessionSheet({preserveEarlyConfirmation=false}={}){
   const sheet = $("#sessionSheet");
-  if (!sheet) return Promise.resolve(false);
+  if (!modalShown(sheet)) return Promise.resolve(false);
   const modal = activeModal?.el === sheet ? activeModal : null;
-  if (sheet.hidden && !modal) return Promise.resolve(false);
   if (modal && (modal.state === "closing" || modal.state === "closed")) return Promise.resolve(false);
   if(!preserveEarlyConfirmation)WorkoutSession.cancelEarlyFinish();
   teardownSessionSorting();
@@ -9909,20 +9902,16 @@ function openExActionsSheet(exId) {
   renderExActionsSheet(exId);
   const sheet = $("#exActionsSheet"), scrim = $("#exActionsScrim");
   if (!sheet) return;
-  document.body.classList.add("is-sheet-open");
-  openModal(sheet, {
+  openSheet(sheet, {
     initialFocus: $("#exActionsClose"),
     onEscape: closeExActionsSheet,
-    scrim,
-    delayHide: reducedMotion() ? 0 : 280
+    scrim
   });
-  requestAnimationFrame(() => { sheet.classList.add("is-open"); scrim?.classList.add("is-open"); });
 }
 
 function closeExActionsSheet() {
   const sheet = $("#exActionsSheet");
-  if (!sheet) return Promise.resolve(false);
-  if (sheet.hidden && !(activeModal && activeModal.el === sheet)) return Promise.resolve(false);
+  if (!modalShown(sheet)) return Promise.resolve(false);
   return closeModal(sheet);
 }
 window.__repforgeExActions = { open: openExActionsSheet, close: closeExActionsSheet, render: renderExActionsSheet };
@@ -10572,9 +10561,7 @@ function openWarmupWhySheet(exId,opener){
       const done=await resetWarmupLearning(exId);
       if(done){await closeWhySheet();renderWorkout()}}}
   const evidence=$("#whyEvidence");if(evidence){evidence.textContent=model.footer;evidence.classList.toggle("hidden",!model.footer)}
-  document.body.classList.add("is-sheet-open");
-  openModal(sheet,{initialFocus:$("#whyClose"),returnFocus:opener,onEscape:closeWhySheet,scrim,delayHide:reducedMotion()?0:280});
-  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
+  openSheet(sheet,{initialFocus:$("#whyClose"),returnFocus:opener,onEscape:closeWhySheet,scrim})}
 /* ---- Exercise actions: review, correct, remove and add ---- */
 function renderPreludeActions(exId,sheet){
   const list=$("#exActionsPreludeList"),section=$("#exActionsPreludeSection");if(!list||!section)return;
@@ -11684,8 +11671,7 @@ function openWheelSheet(key,id,kind,warm=null){
   requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
 function closeWheelSheet(){
   const sheet=$("#wheelSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   wheelDrum?.destroy();
   const ui=wheelUi;
   const commit=ui?wheelCommit(ui.index??0):Promise.resolve();
@@ -17992,19 +17978,15 @@ function openVolumeAuditSheet(){
   body.scrollTop=0;
   const sub=$("#volumeAuditFor");if(sub)sub.textContent=state.programMeta?.name||t("untitled_program");
   volumeAuditReturn=document.activeElement;
-  document.body.classList.add("is-sheet-open");
-  openModal(sheet,{
+  openSheet(sheet,{
     initialFocus:$("#volumeAuditClose"),
     returnFocus:volumeAuditReturn,
     onEscape:closeVolumeAuditSheet,
-    scrim,
-    delayHide:reducedMotion()?0:280
-  });
-  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
+    scrim
+  })}
 function closeVolumeAuditSheet(){
   const sheet=$("#volumeAuditSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   volumeAuditReturn=null;
   return closeModal(sheet)}
 function openProgramTextSheet(){
@@ -18014,19 +17996,15 @@ function openProgramTextSheet(){
   out.scrollTop=0;
   const sub=$("#programTextFor");if(sub)sub.textContent=state.programMeta?.name||t("untitled_program");
   programTextReturn=document.activeElement;
-  document.body.classList.add("is-sheet-open");
-  openModal(sheet,{
+  openSheet(sheet,{
     initialFocus:$("#programTextCopy"),
     returnFocus:programTextReturn,
     onEscape:closeProgramTextSheet,
-    scrim,
-    delayHide:reducedMotion()?0:280
-  });
-  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
+    scrim
+  })}
 function closeProgramTextSheet(){
   const sheet=$("#programTextSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   programTextReturn=null;
   return closeModal(sheet)}
 // @ci-domain global
@@ -18301,21 +18279,15 @@ function openShareSetupSheet({repairFocus=null}={}){
       focusShareSetupRepair(repairFocus)}})}
 function closeShareSetupSheet(){
   const sheet=$("#shareSetupSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   shareSetupReturn=null;
   // A build still encoding belongs to the sheet that was closed; it must not land in the next one.
   shareSetupRequest++;shareSetupPhase="idle";
   return closeModal(sheet)}
-async function copySetupLink(){
-  if(shareSetupPhase!=="ready")return false;
-  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(shareSetupLink);
-    toast(t("toast.setup_link_copied"));if(shareSetupOutcome)captureEvent("share_setup_outcome",{action:"copied",...shareSetupOutcome});return true}}catch{}
-  try{const ta=document.createElement("textarea");ta.value=shareSetupLink;ta.setAttribute("readonly","");
-    ta.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.append(ta);ta.select();
-    const ok=document.execCommand("copy");ta.remove();
-    if(ok){toast(t("toast.setup_link_copied"));if(shareSetupOutcome)captureEvent("share_setup_outcome",{action:"copied",...shareSetupOutcome});return true}}catch{}
-  return false}
+function copySetupLink(){
+  if(shareSetupPhase!=="ready")return Promise.resolve(false);
+  return copyToClipboard(()=>shareSetupLink,"toast.setup_link_copied",null,{onCopied:()=>{
+    if(shareSetupOutcome)captureEvent("share_setup_outcome",{action:"copied",...shareSetupOutcome})}})}
 async function shareSetupLinkNow(){
   if(shareSetupPhase!=="ready"||typeof navigator.share!=="function")return false;
   try{await navigator.share({title:t("program.share_setup_title"),url:shareSetupLink});if(shareSetupOutcome)captureEvent("share_setup_outcome",{action:"shared",...shareSetupOutcome});return true}
@@ -18600,20 +18572,16 @@ function openExercisePicker({title=null,subtitle="",mode="single",selected=[],ex
   const custom=$("#exPickCustom");if(custom)custom.classList.toggle("hidden",setupEditorOpen||catalogOnly);
   if(quick)renderQuickTabs();
   renderPickerFilters();renderPickerList();
-  document.body.classList.add("is-sheet-open");
   // The sheet takes focus, not the search box: focusing an input raises the
   // software keyboard, which covers half the phone before the lifter has asked
   // to type — and browsing the list is the common move, typing the rarer one.
   // The dialog element carries tabindex="-1" so it can hold focus without
   // joining the tab order, and Tab from it lands on the sheet's first control.
-  openModal(sheet,{initialFocus:sheet,returnFocus:pickerReturn,onEscape:closeExercisePicker,scrim,
-    delayHide:reducedMotion()?0:280});
-  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
+  openSheet(sheet,{initialFocus:sheet,returnFocus:pickerReturn,onEscape:closeExercisePicker,scrim})}
 
 function closeExercisePicker(){
   const sheet=$("#exPickSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   const active=pickerState,notifyCancel=!!active&&!active.choosing&&!active.completed&&typeof active.onCancel==="function";
   // Closing on the reason question by any other way than a reason is a skip.
   settleSubstitutionEvent(null);
@@ -18745,8 +18713,7 @@ function openCustomExerciseSheet({entry=null,onSave=null,onCancel=null,handoff=f
 
 function closeCustomExerciseSheet(){
   const sheet=$("#exCustomSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   customReturn=null;
   return closeModal(sheet)}
 /* Backing out of the custom form returns to the picker it came from, with the
@@ -19015,19 +18982,20 @@ async function deleteCustomExerciseSheet(){
     toast(t("toast.custom_became_used"));return}
   toast(t(result?.code==="custom-exercise-changed"?"toast.custom_changed":"toast.custom_save_failed"))}
 
-/** Clipboard first; the hidden-textarea path covers browsers that refuse the
- *  async clipboard, and only a genuine failure of both surfaces a toast. */
 // @ci-domain global
-async function copyToClipboard(text,okKey,failKey){
-  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(text);
-    toast(t(okKey));return true}}catch{}
+/** Clipboard first, then a hidden textarea. A text reader can supply the current value on either attempt. */
+async function copyToClipboard(text,okKey,failKey,{assertive=false,onCopied}={}){
+  const readText=()=>typeof text==="function"?text():text;
+  const copied=()=>{toast(t(okKey));onCopied?.();return true};
+  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(readText());return copied()}}catch{}
   try{const ta=document.createElement("textarea");
-    ta.value=text;ta.setAttribute("readonly","");
+    ta.value=readText();ta.setAttribute("readonly","");
     ta.style.cssText="position:fixed;top:0;left:0;opacity:0";
     document.body.append(ta);ta.select();
     const ok=document.execCommand("copy");ta.remove();
-    if(ok){toast(t(okKey));return true}}catch{}
-  toast(t(failKey));return false}
+    if(ok)return copied()}catch{}
+  if(failKey)toast(t(failKey),assertive?{assertive:true}:undefined);
+  return false}
 async function copyProgramText(){
   return copyToClipboard($("#programTextOut")?.textContent||programText(),
     "toast.program_text_copied","toast.program_text_copy_failed")}
@@ -21327,7 +21295,7 @@ let entryPickerDraft={};
 const ENTRY_WHEEL_ROW=44;
 const ENTRY_BIRTH_DEFAULT=Object.freeze({y:1993,m:5,d:14});
 const ENTRY_HEIGHT_DEFAULT=174,ENTRY_WEIGHT_DEFAULT=80.5;
-const KG_PER_LB=0.45359237;
+const {KG_PER_LB}=window.RepForgeStartingLoads;
 function entryDaysIn(month,year){return new Date(Date.UTC(year,month,0)).getUTCDate()}
 function entryMonthNames(){
   const locale=isPt()?"pt-BR":"en";
@@ -22978,15 +22946,12 @@ function openEntryAdjustSheet({onClose}={}){
   if(activeModal?.el===sheet){sheet.querySelector("#reviewRenameInput")?.focus();return}
   const close=sheet.querySelector("[data-review-sheet-close]");if(close)close.onclick=()=>closeEntryAdjustSheet();
   if(scrim)scrim.onclick=()=>closeEntryAdjustSheet();
-  document.body.classList.add("is-sheet-open");
-  openModal(sheet,{initialFocus:sheet.querySelector("#reviewRenameInput")||sheet,onEscape:closeEntryAdjustSheet,scrim,
-    delayHide:reducedMotion()?0:280});
-  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
+  openSheet(sheet,{initialFocus:sheet.querySelector("#reviewRenameInput")||sheet,onEscape:closeEntryAdjustSheet,scrim})}
 function closeEntryAdjustSheet(){
   const sheet=$("#reviewSheet");
   const onClose=entryAdjustSheetClose;entryAdjustSheetClose=null;
   onClose?.();
-  if(!sheet||(sheet.hidden&&!(activeModal&&activeModal.el===sheet)))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   return closeModal(sheet)}
 function pickEntryAdjustExercise({mode,day,exercise,accept}){
   return new Promise(resolve=>{
@@ -25801,20 +25766,19 @@ function paintLandingDemo(now){
   const shown=Math.min(1,up*2)*stay;
   set(d.tab,"opacity",f(shown));d.rises.forEach(g=>set(g,"opacity",f(shown)));
   let reveal=0,glow=0,label=t("rest.inline.label"),time="2:00",done=false;
-  const clock=s=>`${Math.floor(s/60)}:${String(Math.floor(s)%60).padStart(2,"0")}`;
   if(now>=D.restAt){
     const a=D.fast-D.restAt,el=now<D.fast?now-D.restAt:now<D.done?a+(D.rest-a)*inOut(seg(D.fast,D.done)):D.rest;
     if(now<D.done){
       const drawIn=out(seg(D.restAt+.05,D.restAt+.65)),used=el/D.rest,share=1-REST_TAB_SHARE;
       // used from the corners in: the shelf's edge carries the first 70% of the rest and the tab's outline the last 30%
       reveal=drawIn<1?d.cx*(1-drawIn):used<=share?used/share*d.x0:d.x0+(used-share)/REST_TAB_SHARE*(d.cx-d.x0);
-      glow=drawIn;time=clock(Math.ceil(D.rest-el))}
+      glow=drawIn;time=fmtClock(Math.ceil(D.rest-el))}
     else{
       // at zero, one soft flick out along the edge from the clock, settling to a faint rim
       const ms=(now-D.done)*1000;
       reveal=d.cx*(1-out(Math.min(1,ms/260)));
       glow=Math.max((ms<140?out(ms/140):Math.pow(Math.max(0,1-(ms-140)/460),2.2))*1.1,ms>300?.2*Math.min(1,(ms-300)/300):0);
-      label=t("rest.inline.done");time="+"+clock(now-D.done);done=true}}
+      label=t("rest.inline.done");time="+"+fmtClock(Math.floor(now-D.done));done=true}}
   glow*=stay;
   // The light runs along the contour the tab has: the running one, then from the bell the done one (the running light
   // has drawn back into the clock by then, so the switch is never seen).
@@ -26349,7 +26313,7 @@ function paintLandingFeature(i,u){
     tf(s.home,`scale(${r(1+.08*p)})`);op(s.home,1-seg(.9,1.3));op(s.backdrop,1-seg(.9,1.3));
     const air=seg(1.65,1.9);op(s.sig,1-air);op(s.air,air);
     // the rest counts down from the scene's own time, whole seconds
-    const left=Math.max(0,Math.ceil(LANDING_FEATURES.rest-Math.max(0,time-1.2))),clock=`${Math.floor(left/60)}:${String(left%60).padStart(2,"0")}`;
+    const left=Math.max(0,Math.ceil(LANDING_FEATURES.rest-Math.max(0,time-1.2))),clock=fmtClock(left);
     s.clocks.forEach(node=>text(node,clock));
     // History scrolls while the camera moves to the mini bar, so the shot holds on a list at rest
     tf(s.list,`translateY(${r(-200*inOut(seg(2.65,3.25)))}px)`);
@@ -26991,14 +26955,10 @@ function openWhySheetFor(ex,opener,{surface=opener?.closest?.("#exDetail")?"exer
   if(measure)captureEvent("recommendation_explained",{surface});
   renderWhySheet(whySheetModel(ex,surface));
   const whyTitle=$("#whyTitle");if(whyTitle)whyTitle.textContent=t("why.title");
-  document.body.classList.add("is-sheet-open");
-  openModal(sheet,{initialFocus:$("#whyClose"),returnFocus:opener,onEscape:closeWhySheet,scrim,
-    delayHide:reducedMotion()?0:280});
-  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
+  openSheet(sheet,{initialFocus:$("#whyClose"),returnFocus:opener,onEscape:closeWhySheet,scrim})}
 function closeWhySheet(){
   const sheet=$("#whySheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   return closeModal(sheet)}
 
 /* ---- iOS install instructions ----
@@ -27101,8 +27061,7 @@ function openIosInstallSheet(stateName,{returnFocus}={}){
   requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
 function closeIosInstallSheet(){
   const sheet=$("#iosInstallSheet");
-  if(!sheet)return Promise.resolve(false);
-  if(sheet.hidden&&!(activeModal&&activeModal.el===sheet))return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   return closeModal(sheet)}
 function openPrivacySheet({fromTransfer=false}={}){
   const sheet=$("#privacySheet"),scrim=$("#privacyScrim");if(!sheet)return;
@@ -28213,7 +28172,7 @@ function retryRelayHandoff(){
    program goes to the archive, history stays, and a workout in progress is left as it is. Keep my current program
    writes nothing. Either choice clears the handoff cookie; expired, newer and incomplete links clear it at once,
    and an unavailable relay keeps it for Try again, as at the first-run gate. */
-let relayUpdate=null,pendingRelayUpdate=null,relayUpdateBooted=false,relayUpdateRequest=0,relayUpdateReturn=null;
+let relayUpdate=null,pendingRelayUpdate=null,relayUpdateBooted=false,relayUpdateRequest=0;
 const relayUpdateEligible=()=>!sharedSetupEligible()&&hasActiveProgram()&&!!state?.programMeta?.programDefinition;
 function relayUpdateFigures(row){
   if(!row)return"";
@@ -28352,8 +28311,7 @@ function showRelayUpdateSheet(){
   if(activeModal?.el===sheet)return true;
   // With enlarged text the band, body and actions scroll as one column, as the share sheet does (Plan 086 slice 1b).
   sheet.classList.toggle("is-text-scaled",rootTextScaled());sheet.scrollTop=0;
-  relayUpdateReturn=document.activeElement;
-  const opened=openModal(sheet,{initialFocus:$("#relayUpdateClose"),returnFocus:relayUpdateReturn,
+  const opened=openModal(sheet,{initialFocus:$("#relayUpdateClose"),
     onEscape:()=>keepRelayUpdate(),scrim,delayHide:reducedMotion()?0:280});
   if(opened===false)return false;
   document.body.classList.add("is-sheet-open");
@@ -28361,9 +28319,9 @@ function showRelayUpdateSheet(){
   return true}
 function closeRelayUpdateSheet(){
   relayUpdateRequest++;
-  relayUpdate=null;relayUpdateReturn=null;
+  relayUpdate=null;
   const sheet=$("#relayUpdateSheet");
-  if(!sheet||sheet.hidden&&activeModal?.el!==sheet)return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   return closeModal(sheet)}
 function failRelayUpdate(update,code,cause=code){
   const kind=RELAY_GATE_ERRORS[code]||"incomplete";
@@ -28464,7 +28422,7 @@ window.__repforgeRelayUpdate={
    No handoff cookie and no automatic sending; telemetry is one closed event when a link is ready. A relay that
    cannot be reached offers Try again only. */
 const RELAY_SEND_SNOOZE_MS=7*864e5;
-let relaySend=null,relaySendReturn=null,relaySendRequest=0,relaySendMemo=null;
+let relaySend=null,relaySendRequest=0,relaySendMemo=null;
 const programTrainer=()=>TrainerDocuments?normalizeTrainerAttribution(state?.programMeta?.trainer):null;
 const trainerFirstName=trainer=>trainer.displayName.trim().split(/\s+/)[0];
 /** The sending record counts only for the block it names: a new block starts a fresh update. */
@@ -28625,8 +28583,7 @@ function openRelaySend(){
   if(activeModal?.el===sheet)return true;
   // With enlarged text the band, body and actions scroll as one column, as the share sheet does (Plan 086 slice 1b).
   sheet.classList.toggle("is-text-scaled",rootTextScaled());sheet.scrollTop=0;
-  relaySendReturn=document.activeElement;
-  const opened=openModal(sheet,{initialFocus:$("#relaySendClose"),returnFocus:relaySendReturn,
+  const opened=openModal(sheet,{initialFocus:$("#relaySendClose"),
     onEscape:()=>closeRelaySendSheet(),scrim,delayHide:reducedMotion()?0:280});
   if(opened===false){relaySend=null;return false}
   document.body.classList.add("is-sheet-open");
@@ -28635,9 +28592,9 @@ function openRelaySend(){
 function closeRelaySendSheet(){
   // An upload still in flight belongs to the sheet that was closed: its link is dropped and nothing is marked sent.
   relaySendRequest++;
-  relaySend=null;relaySendReturn=null;
+  relaySend=null;
   const sheet=$("#relaySendSheet");
-  if(!sheet||sheet.hidden&&activeModal?.el!==sheet)return Promise.resolve(false);
+  if(!modalShown(sheet))return Promise.resolve(false);
   return closeModal(sheet)}
 /** Send, Try again, and Create the link again: build the update from what is waiting now (or from the last batch),
  *  encrypt it here, upload the ciphertext. */
@@ -28678,15 +28635,10 @@ async function createRelaySend(event,{again=false}={}){
   captureEvent("relay_send_outcome",{action:"link_ready"});
   renderRelaySend();refreshRelaySendEntries();
   return true}
-async function copyRelaySendLink(){
+function copyRelaySendLink(){
   const link=relaySend?.phase==="ready"?relaySend.link:"";
-  if(!link)return false;
-  try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(link);toast(t("draft.recovery.copied"));return true}}catch{}
-  try{const ta=document.createElement("textarea");ta.value=link;ta.setAttribute("readonly","");
-    ta.style.cssText="position:fixed;top:0;left:0;opacity:0";document.body.append(ta);ta.select();
-    const ok=document.execCommand("copy");ta.remove();
-    if(ok){toast(t("draft.recovery.copied"));return true}}catch{}
-  return false}
+  if(!link)return Promise.resolve(false);
+  return copyToClipboard(link,"draft.recovery.copied")}
 /** The system share carries the link only. */
 async function shareRelaySendLink(){
   const link=relaySend?.phase==="ready"?relaySend.link:"";

@@ -2,6 +2,7 @@
 /** Plan 069 S3: Focus reads both remaining supported per-side compositions. */
 import { readFileSync } from "node:fs";
 import { chooseRepsLeft, launchChromium, openShelfField, waitForAppBoot } from "./browser.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const DATA = new URL("../plans/067/data/", import.meta.url);
@@ -45,14 +46,7 @@ const CASES = [
   },
 ];
 
-const failures = [];
-let passed = 0;
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 2500)}`);
-}
+const { check, failures, finish } = createChecker("P069 S3 per-side Focus cue compositions", { maxDetail: 2500 });
 
 async function installProgram(page, item) {
   return page.evaluate(async ({ request, item }) => {
@@ -205,8 +199,7 @@ async function main() {
   } finally {
     await browser.close();
   }
-  console.log(`\nP069 S3 per-side Focus cue compositions: ${passed} passed, ${failures.length} failed`);
-  if (failures.length) process.exit(1);
+  finish();
 }
 
 await main();

@@ -50,6 +50,18 @@ test("release-inventory: a page script must be precached with its exact URL and 
   assert.deepEqual(loadedWorker.map((v) => v.match), ["sw.js"], "a 'not a page script' entry that index.html loads is stale");
 });
 
+test("kg-per-lb-owner: only starting-loads.js contains the exact conversion literal in production code", () => {
+  const files = {
+    "starting-loads.js": "const KG_PER_LB = 0.45359237;",
+    "app.js": 'const { KG_PER_LB } = window.RepForgeStartingLoads;\n' +
+      'const other = 0.453592371, text = "0.45359237"; // 0.45359237',
+    "test/starting-loads.mjs": "const expected = 0.45359237;",
+  };
+  assert.deepEqual(run("kg-per-lb-owner", files), []);
+  const duplicate = run("kg-per-lb-owner", { ...files, "app.js": "\nconst KG_PER_LB = 0.45359237;" });
+  assert.deepEqual(duplicate.map(({ file, line }) => [file, line]), [["app.js", 2]]);
+});
+
 test("load-order: a load-time read of a global defined by a later script fires; call-time reads do not", () => {
   const page = (aSource) => ({ ...SHELL, "a.js": aSource, "b.js": "(function (root) { root.RepForgeB = {}; })(this);" });
   const eager = run("load-order", page("(function (root) {\n  const B = root.RepForgeB;\n  root.RepForgeA = { B };\n})(this);"));
@@ -259,6 +271,46 @@ test("recordRule: introduces a rule's baseline once from today's violations; it 
   assert.throws(() => recordRule("no-such-rule", [], { rules: {} }, "why"), /unknown rule/);
 });
 
+test("ui-primitives: clipboard, modal visibility and sheet body markers belong to their app.js helpers", () => {
+  const app = (source) => run("ui-primitives", { "app.js": source });
+  const helpers = [
+    'async function copyToClipboard(text) { return document.execCommand("copy"); }',
+    'function modalShown(el) { return !!el && (!el.hidden || activeModal?.el === el); }',
+    'function openSheet(el) { document.body.classList.add("is-sheet-open"); }',
+  ];
+  assert.deepEqual(app([
+    ...helpers,
+    'const fake = "document.execCommand(\'copy\')";',
+    '// if (sheet.hidden && !(activeModal && activeModal.el === sheet)) return;',
+    'if (sheet.hidden && activeModal?.el !== other) return;',
+    'document.execCommand("cut");',
+    'document.body.classList.remove("is-sheet-open");',
+    'copyToClipboard(text); if (!modalShown(sheet)) return; openSheet(sheet);',
+  ].join("\n")), []);
+  const violations = app([
+    ...helpers,
+    'function bypass() {',
+    "  document.execCommand( /* fallback */ 'copy' );",
+    '  if (sheet.hidden && !(activeModal && activeModal.el === sheet)) return;',
+    '  if (!sheet || sheet.hidden && activeModal?.el !== sheet) return;',
+    '  if (!sheet.hidden || activeModal?.el === sheet) return;',
+    "  requestAnimationFrame(() => document.body.classList . add ( 'is-sheet-open' ));",
+    '}',
+    'document.body.classList.add("is-sheet-open");',
+  ].join("\n"));
+  assert.deepEqual(violations.map((v) => [v.line, v.match]), [
+    [5, "execCommand(copy)"],
+    [6, "modal-shown"],
+    [7, "modal-shown"],
+    [8, "modal-shown"],
+    [9, "is-sheet-open in bypass"],
+    [11, "is-sheet-open"],
+  ]);
+  assert.deepEqual(run("ui-primitives", {
+    "program-editor.js": 'document.execCommand("copy"); document.body.classList.add("is-sheet-open");',
+  }), []);
+});
+
 test("baseline: known violations pass, a stale entry fails, and a grown count fails", () => {
   const violation = (line) => ({ rule: "load-order", file: "a.js", line, match: "RepForgeB", message: "m" });
   const entry = (count) => ({ file: "a.js", match: "RepForgeB", count, reason: "r" });
@@ -274,4 +326,61 @@ test("baseline: known violations pass, a stale entry fails, and a grown count fa
   assert.ok(gone.stale.every((v) => /no longer matches.*node tools\/check-architecture\.mjs --prune/.test(v.message)));
   const unknownRule = applyBaseline([], { rules: { "no-such-rule": [{ file: "a.js", match: "x", reason: "r" }] } });
   assert.equal(unknownRule.stale.length, 1);
+});
+
+test("dead-css: selector names need a bare token or a live dynamic builder", () => {
+  const files = {
+    "styles.css": `/* .css-proof-comment */ @media (hover: hover) {
+      .css-proof-used[data-label=".css-proof-quoted"], :is(.css-proof-lost, #css-proof-tool) { color: red }
+      .css-proof-dynamic-small, .css-proof-dynamic-typo, .css-proof-longer, #css-proof-field-name { color: blue }
+    }
+    @keyframes proof { from { opacity: 0 } to { opacity: 1 } }`,
+    "motion-polish.css": ".css-proof-used:not(.css-proof-excluded) { color: red }",
+    "index.html": '<div class="css-proof-used css-proof-longer-extra"></div>',
+    "tools/ui-screens/proof.mjs": 'page.locator("#css-proof-tool");',
+    "app.js": 'el.className = `css-proof-dynamic-${size}`; el.id = `css-proof-field-${field}`;',
+    "tools/css-dynamic-prefixes.json": JSON.stringify([
+      { prefix: "css-proof-dynamic-", file: "app.js", matcher: 'className = `css-proof-dynamic-${size}`', reason: "size class", suffixes: ["small"] },
+      { prefix: "css-proof-field-", kind: "id", file: "app.js", matcher: 'el.id = `css-proof-field-${field}`', reason: "field ID" },
+    ]),
+  };
+  const matches = (violations) => violations.map(({ match }) => match).sort();
+  assert.deepEqual(matches(run("dead-css", files)), [".css-proof-dynamic-typo", ".css-proof-excluded", ".css-proof-longer", ".css-proof-lost"]);
+  assert.deepEqual(matches(run("dead-css", { ...files, "app.js": "" })), [
+    "#css-proof-field-name", ".css-proof-dynamic-small", ".css-proof-dynamic-typo", ".css-proof-excluded", ".css-proof-longer", ".css-proof-lost",
+  ]);
+  const inventoryOnly = { ...files, "tools/ui-role-inventory.json": '{"selector": ".css-proof-lost"}' };
+  assert.match(run("dead-css", inventoryOnly).find(({ match }) => match === ".css-proof-lost").message, /inventory/);
+});
+
+test("shadowed-css: only identical alternatives and at-rule chains override earlier declarations", () => {
+  const results = run("shadowed-css", { "styles.css": `
+    @media (hover: hover) {
+      .css-proof-a, .css-proof-b { color: red; margin-top: 1px; background: red }
+      .css-proof-fn:is(.left, .right) { border: none }
+    }
+    @media (hover: hover) {
+      .css-proof-a { color: blue; margin: 0; background-color: blue }
+      .css-proof-fn:is(.left,.right) { border: none }
+    }
+    .css-proof-a { color: green }
+    .css-proof-b { color: orange }
+    .css-proof-a { opacity: .2 !important; outline: none !important /* retains priority */; padding: 1px; width: 1px }
+    .css-proof-a { opacity: .5; outline: auto !important; padding: 2px !important; width: 1px }
+    .css-proof-fallback { display: -webkit-box; display: flex }
+    .css-proof-fallback { display: grid }
+    .css-proof-vendor { -webkit-user-select: none }
+    .css-proof-vendor { user-select: none }
+    :root { --css-proof-token: 1 }
+    :root { --css-proof-token: 2 }
+    @supports (display: grid) { .css-proof-a { width: 2px } }
+    @layer { .css-proof-a { font-size: 1px } }
+    @layer { .css-proof-a { font-size: 2px } }
+    .css-proof-attr[data-name="a  b"] { height: 1px }
+    .css-proof-attr[data-name="a b"] { height: 2px }
+  ` });
+  assert.equal(results.length, 3);
+  for (const property of ["border", "outline !important", "width"]) {
+    assert.ok(results.some(({ match }) => match.endsWith(` :: ${property}`)), property);
+  }
 });

@@ -2,6 +2,7 @@
 /** Plan 069 S3: bodyweight + per-side reps carries captured context into history. */
 import { readFileSync } from "node:fs";
 import { chooseRepsLeft, launchChromium, openShelfField, waitForAppBoot } from "./browser.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const DATA = new URL("../plans/067/data/", import.meta.url);
@@ -27,14 +28,7 @@ const REQUEST = {
   preferredExerciseIds: [PRESS_ID], split: "auto", periodization: "static", cycles: 7, deloadCycles: [],
 };
 
-const failures = [];
-let passed = 0;
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 2500)}`);
-}
+const { check, failures, finish } = createChecker("P069 S3 bodyweight history", { maxDetail: 2500 });
 
 async function setupProgram(page, exerciseId, executionMode) {
   return page.evaluate(async ({ request, exerciseId, executionMode }) => {
@@ -256,8 +250,7 @@ async function main() {
   } finally {
     await browser.close();
   }
-  console.log(`\nP069 S3 bodyweight history: ${passed} passed, ${failures.length} failed`);
-  if (failures.length) process.exit(1);
+  finish();
 }
 
 await main();

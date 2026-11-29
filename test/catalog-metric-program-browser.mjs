@@ -11,6 +11,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { chooseRepsLeft, launchChromium, openShelfField, waitForAppBoot } from "./browser.mjs";
 import { STATE_KEY, DB_NAME, STORE_NAME } from "./lib/storage-names.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const CATALOG_TEXT = readFileSync(new URL("../assets/exercise-catalog.json", import.meta.url), "utf8");
@@ -29,19 +30,7 @@ const PICKED = [
   { id: "2ed5c6f170d88043a626e0dac247c52c", name: "Air biking", values: { Duration: 600, "Distance long": 5000 } },
 ];
 const sourceById = new Map(CATALOG.exercises.map((entry) => [entry.id, entry]));
-const failures = [];
-let passed = 0;
-
-function check(condition, message, detail) {
-  if (condition) {
-    passed++;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failures.push(message);
-    console.error(`  ✗ ${message}`);
-    if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail)}`);
-  }
-}
+const { check, failures, finish } = createChecker("P067-S1 result", { maxDetail: Infinity });
 
 function stable(value) {
   if (Array.isArray(value)) return value.map(stable);
@@ -864,8 +853,7 @@ async function main() {
     await browser.close();
   }
 
-  console.log(`\nP067-S1 result: ${passed} passed, ${failures.length} failed`);
-  if (failures.length) process.exitCode = 1;
+  finish();
 }
 
 main().catch((error) => {

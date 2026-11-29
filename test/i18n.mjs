@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
  * EN/PT dictionary, DOM, and JavaScript key parity (Plan 041 Step 9).
- * Run: node test/i18n.mjs
+ * Run: node test/i18n.mjs [--static]
  */
 import { readFileSync } from "fs";
 import { dirname, join } from "path";
 import { fileURLToPath, pathToFileURL } from "url";
 import { createRequire } from "module";
 import { loadRootScripts } from "./lib/load-root.mjs";
-import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { readRepository, scanSource } from "../tools/check-architecture.mjs";
 import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -134,160 +134,368 @@ function loadRuntimeDicts() {
 }
 
 function htmlI18nKeys(html) {
-  const keys = new Set();
-  for (const attr of ["data-i18n", "data-i18n-aria", "data-i18n-placeholder", "data-i18n-title", "data-i18n-alt"]) {
-    const re = new RegExp(`${attr}="([^"]+)"`, "g");
-    let m;
-    while ((m = re.exec(html))) keys.add(m[1]);
-  }
-  return keys;
+  // The -html and -text flags change where data-i18n writes its value.
+  const attrs = /(?:^|\s)data-i18n(?:-aria|-placeholder|-title|-alt)?\s*=\s*(["'])([^"'$`]+)\1/g;
+  return new Set([...html.matchAll(attrs)].map(match => match[2]));
 }
 
-export function extractJsKeys(src) {
+function extractJsKeys(source, scan = scanSource(source)) {
   const literals = new Set();
-  const dyn = [];
-  const litRe = /\bt\(\s*(["'])((?:\\.|(?!\1).)*)\1\s*[,)]/g;
-  let m;
-  while ((m = litRe.exec(src))) literals.add(m[2].replace(/\\"/g, '"').replace(/\\'/g, "'"));
-  const ternRe = /\bt\(\s*[^)"'`]{0,80}?(["'])([a-zA-Z][\w.]+)\1\s*:\s*(["'])([a-zA-Z][\w.]+)\3/g;
-  while ((m = ternRe.exec(src))) {
-    literals.add(m[2]);
-    literals.add(m[4]);
+  const direct = /\b(?:t|tOr|rt|evidenceSay)\(\s*(?:adapter\s*,\s*)?$/;
+  for (const { kind, index, value } of scan.strings) {
+    if (kind === "string" && direct.test(scan.code.slice(Math.max(0, index - 50), index)) &&
+        /^\s*[,)]/.test(source.slice(index + value.length + 2, index + value.length + 20))) {
+      literals.add(value);
+    }
   }
-  const tplRe = /\bt\(\s*(`[^`]+`)/g;
-  while ((m = tplRe.exec(src))) dyn.push(m[1]);
-  const concatRe = /\bt\(\s*(["'])([^"'`]+)\1\s*\+/g;
-  while ((m = concatRe.exec(src))) dyn.push(`"${m[2]}"+`);
-  const tpRe = /\btp\(\s*[^,]+,\s*(["'])([^"']+)\1/g;
+  const conditional = /\bt\(\s*[^)"'`]{0,80}?(["'])([a-zA-Z][\w.]+)\1\s*:\s*(["'])([a-zA-Z][\w.]+)\3/g;
+  for (const match of source.matchAll(conditional)) {
+    if (!scan.code.startsWith("t(", match.index)) continue;
+    literals.add(match[2]);
+    literals.add(match[4]);
+  }
   const plurals = new Set();
-  while ((m = tpRe.exec(src))) plurals.add(m[2]);
-  return { literals, dyn, plurals };
+  for (const match of source.matchAll(/\btp\(\s*[^,]+,\s*(["'])([^"']+)\1/g)) {
+    if (scan.code.startsWith("tp(", match.index)) plurals.add(match[2]);
+  }
+  return { literals, plurals };
 }
 
-const FOCUS_PREV_LINE_FAMILIES = Object.freeze([
-  "per_side_load",
-  "total_load_reps_per_side",
-  "both_per_side",
-  "bodyweight_reps_per_side",
-]);
-const FOCUS_PREV_LINE_ENDINGS = Object.freeze(["rir", "norir", "effort"]);
-
+const Entry = require("../program-entry.js");
+const Compiler = require("../program-compiler.js");
+const ProgramReview = require("../program-review.js");
+const { GUIDE_DEFINITIONS } = require("../guide-registry.js");
 const { DIFFERENCES: GIF_DIFFERENCES } = await import("../tools/vendor-exercise-gifs.mjs");
+
+const keys = (prefix, suffixes) => (typeof suffixes === "string" ? suffixes.split(" ") : suffixes)
+  .map(suffix => prefix + suffix);
+const variants = (prefix, values, endings) => values.flatMap(value => keys(prefix + value, endings));
+const GLOSSARY_TERMS = ["RIR", "rep range", "double progression", "deload", "e1RM", "hard set",
+  "Easy effort", "Hard effort", "Max effort", "Effort"];
+const SPLIT_DAY_KEYS = [...new Set(Object.values(Compiler.SPLITS)
+  .flatMap(split => Object.values(split.variants))
+  .flatMap(variant => variant.days)
+  .map(({ name }) => `program.split_day.${(name === "Full" ? "Full Body" : name).toLowerCase().replace(/\s+/g, "_")}`))];
+
+// Each row names the files, their key-building expressions and the resulting keys.
+// Keep the expressions tied to their readers so a retired builder frees its strings.
 const DYNAMIC_FAMILIES = [
-  { test: (s) => s.includes("profile.stage_name.${stage}"), keys: () => ["first", "learning", "solid", "checked", "calibrated", "bias_understood", "long_record", "established"].map((stage) => `profile.stage_name.${stage}`) },
-  { test: (s) => s.includes("finding.need.${next.id}${suffix}"), keys: () => ["finding.need.weights_found", "finding.need.weights_found_one", "finding.need.first_target", "finding.need.first_check", "finding.need.effort_read", "finding.need.effort_read_one", "finding.need.effort_read_agreement", "finding.need.first_solid", "finding.need.first_solid_one", "finding.need.first_solid_sessions", "finding.need.first_solid_agreement", "finding.need.first_trend", "finding.need.month_one", "finding.need.month_one_one"] },
-  { test: (s) => s.includes("review.proposal.applied.${record.kind}"), keys: () => ["review.proposal.applied.swap_exercise", "review.proposal.applied.drop_exercise", "review.proposal.applied.reduce_sets"] },
-  { test: (s) => s.includes("review.proposal.evaluation.${record.evaluation.outcome}"), keys: () => ["review.proposal.evaluation.pattern_stopped", "review.proposal.evaluation.pattern_continued", "review.proposal.evaluation.insufficient"] },
-  { test: (s) => s.includes("review.proposal.${proposal.kind}"), keys: () => ["review.proposal.swap_exercise", "review.proposal.drop_exercise", "review.proposal.reduce_sets"] },
-  { test: (s) => s.includes("review.why.${cause}"), keys: () => ["review.why.time", "review.why.equipment", "review.why.pain", "review.why.preference", "review.why.other", "review.why.recovery", "review.why.schedule"] },
-  { test: (s) => s.includes("review.pattern.${pattern.pattern}"), keys: () => ["review.pattern.recurring_skip", "review.pattern.recurring_pain", "review.pattern.recurring_fatigue", "review.pattern.stall_hard"] },
-  { test: (s) => s.includes("review.proposal.${action}"), keys: () => ["review.proposal.accept", "review.proposal.change", "review.proposal.later", "review.proposal.decline"] },
-  { test: (s) => s.includes("maxset.invite_reason_${offer.reason}"), keys: () => ["maxset.invite_reason_learning", "maxset.invite_reason_recheck"] },
-  { test: (s) => s.includes("focus.evidence.${cue.ramp.record.basis}"), keys: () => ["focus.evidence.prior", "focus.evidence.floor", "focus.evidence.ratio"] },
-  { test: (s) => s.includes("landing.check.${kind}"), keys: () => ["landing.check.more", "landing.check.fewer", "landing.check.equal"] },
-  { test: (s) => s.includes("why.standing.${reason}") || s.includes("why.standing.${standing.reasons[0]||\"evidence\"}"), keys: () => ["why.standing.no_history", "why.standing.live_only", "why.standing.few_sets", "why.standing.few_sessions", "why.standing.disagreement", "why.standing.inconsistent_checks", "why.standing.break", "why.standing.evidence"] },
-  { test: (s) => s.includes("review.week.sessions_only.${"), keys: () => ["one", "other"].map((form) => `review.week.sessions_only.${form}`) },
-  { test: (s) => s.includes("review.week.${event.kind}"), keys: () => ["pain", "discomfort"].flatMap((kind) => ["", "_swapped"].map((ending) => `review.week.${kind}${ending}`)) },
-  { test: (s) => s.includes("focus.skip_reason.${"), keys: () => ["time", "recovery", "pain", "equipment", "schedule", "trim", "other"].map((reason) => `focus.skip_reason.${reason}`) },
-  { test: (s) => s.includes("review.week.${outcome}"), keys: () => ["improved", "maintained", "declined"].map((outcome) => `review.week.${outcome}`) },
-  { test: (s) => s.includes("review.week.card_facts.${"), keys: () => ["improved", "stalled", "pain"].map((fact) => `review.week.card_facts.${fact}`) },
-  // The landing's feature tabs: the conversation's menu and the Home Screen's app labels (2026-10-31).
-  { test: (s) => s === '"landing.features.chat."+', keys: () => ["reply", "forward", "copy"].map((key) => `landing.features.chat.${key}`) },
-  { test: (s) => s === '"landing.features.home."+', keys: () => ["calendar", "clock", "notes", "maps", "reminders", "files", "stocks", "home", "fitness", "settings"].map((key) => `landing.features.home.${key}`) },
-  // The landing's feature tabs name History's sessions by the generated program's day keys (owner, 2026-10-30).
-  // What a similar exercise animation shows differently: the closed DIFFERENCES list in tools/vendor-exercise-gifs.mjs.
-  { test: (s) => s === '"media.shown."+', keys: () => GIF_DIFFERENCES.map((code) => `media.shown.${code}`) },
-  { test: (s) => s === '"program.day."+', keys: () => ["strength_4_d1", "strength_4_d2", "strength_4_d3", "strength_4_d4"].map((day) => `program.day.${day}`) },
-  // The Focus hero's evidence line (#518): the no-suggestion reasons, and the anchor and target sentences per source.
-  { test: (s) => s.includes("focus.evidence.none_${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("focus.evidence.none_")) },
-  { test: (s) => s.includes("exercise.chart.per_side.${"), keys: () => ["exercise.chart.per_side.both", "exercise.chart.per_side.load", "exercise.chart.per_side.reps"] },
-  { test: (s) => s.includes("focus.evidence.${source}"), keys: (en) => ["session", "session_effort", "history", "history_effort"].map((k) => `focus.evidence.${k}`) },
-  { test: (s) => s.includes("focus.evidence.target${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("focus.evidence.target")) },
-  { test: (s) => s.includes("guide.${id}.title") || s.includes("guide.${id}.body") || s.includes("guide.${guide.id}.title") || s.includes("guide.${guide.id}.body"), keys: (en) => Object.keys(en).filter((k) => /^guide\.[^.]+\.(title|body)$/.test(k)) },
-  { test: (s) => s.includes("onb.title.${onbStep}"), keys: (en) => Object.keys(en).filter((k) => /^onb\.title\.\d+$/.test(k)) },
-  { test: (s) => s.includes("entry.desired_result.${"), keys: (en) => Object.keys(en).filter((k) => /^entry\.desired_result\.[^.]+\.(label|sub)$/.test(k)) },
-  { test: (s) => s.includes("entry.background.experience.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.background.experience.") && k !== "entry.background.experience.label") },
-  { test: (s) => s.includes("entry.background.consistency.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.background.consistency.") && k !== "entry.background.consistency.label") },
-  { test: (s) => s.includes("entry.schedule.minutes.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.schedule.minutes.")) },
-  { test: (s) => s.includes("entry.schedule.rest.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.schedule.rest.")) },
-  { test: (s) => s.includes("entry.environment.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.environment.") && !k.endsWith(".title") && !k.endsWith(".lede")) },
-  { test: (s) => s.includes("entry.abilities.choice.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.abilities.choice.")) },
-  { test: (s) => s.includes("entry.abilities.question.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.abilities.question.")) },
-  { test: (s) => s.includes("entry.result.why_environment.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.result.why_environment.")) },
-  { test: (s) => s.includes("entry.review.job.${"), keys: (en) => Object.keys(en).filter((k) => /^entry\.review\.job\.[^.]+$/.test(k)) },
-  { test: (s) => s.includes("entry.equip.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.equip.")) },
-  // Onboarding B (Plan 072).
-  { test: (s) => s.includes("entry.sex.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.sex.") && !k.endsWith(".title")) },
-  { test: (s) => s.includes("entry.cardio.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.cardio.")) },
-  { test: (s) => s.includes("entry.hub.b.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.hub.b.")) },
-  { test: (s) => s.includes("entry.lifting.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.lifting.") && !k.endsWith(".title")) },
-  { test: (s) => s.includes("entry.gym_caption.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.gym_caption.")) },
-  { test: (s) => s.includes("entry.gym.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.gym.") && !k.endsWith(".title") && !k.endsWith(".lede")) },
-  { test: (s) => s.includes("entry.goal.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.goal.") && !k.endsWith(".title")) },
-  { test: (s) => s.includes("entry.equipment.group.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.equipment.group.")) },
-  { test: (s) => s.includes("entry.muscle_priorities.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.muscle_priorities.") && !k.endsWith(".title") && !k.endsWith(".lede") && !k.endsWith(".limit")) },
-  // The deload's When: one key and its caption per position.
-  { test: (s) => s.includes("entry.deload.${"), keys: () => ["entry.deload.start", "entry.deload.start.sub", "entry.deload.end", "entry.deload.end.sub"] },
-  { test: (s) => s.includes("entry.cap.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.cap.")) },
-  { test: (s) => s.includes("entry.priorities.reason.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.priorities.reason.")) },
-  { test: (s) => s.includes("entry.muscle.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.muscle.")) },
-  { test: (s) => s.includes("entry.movement.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.movement.")) },
-  { test: (s) => s.includes("entry.chip.what.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.chip.what.")) },
-  { test: (s) => s.includes("entry.chip.goal.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.chip.goal.")) },
-  { test: (s) => s.includes("entry.chip.cons.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.chip.cons.")) },
-  { test: (s) => s.includes("entry.chip.rest.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.chip.rest.")) },
-  { test: (s) => s.includes("entry.chip.fact.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("entry.chip.fact.")) },
-  { test: (s) => /entry\.\$\{stepId\}\.title|`entry\.\$\{/.test(s) || s.includes("entry.${stepId}.title"), keys: (en) => Object.keys(en).filter((k) => /^entry\.[^.]+\.title$/.test(k)) },
-  { test: (s) => s.includes("glossary.term.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("glossary.term.")) },
-  { test: (s) => s.includes("glossary.${termKey}") || s.includes("glossary.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("glossary.") && !k.startsWith("glossary.term.")) },
-  { test: (s) => s.includes("block_rec.${"), keys: (en) => Object.keys(en).filter((k) => /^block_rec\.[^.]+\.(line|why)$/.test(k)) },
-  { test: (s) => s.includes("review.summary.adherence.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("review.summary.adherence.")) },
-  { test: (s) => s.includes("review.recovery.outcome.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("review.recovery.outcome.")) },
-  { test: (s) => s.includes("review.recovery.answer.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("review.recovery.answer.")) },
-  { test: (s) => s.includes("review.recovery.reason.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("review.recovery.reason.")) },
-  { test: (s) => s.includes("review.recovery.pattern.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("review.recovery.pattern.")) },
-  { test: (s) => s.includes("stats.evidence.${series.presentation}"), keys: (en) => Object.keys(en).filter((k) => /^stats\.evidence\.[^.]+$/.test(k)) },
-  { test: (s) => s.includes("stats.evidence.reason.${series.reason}"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("stats.evidence.reason.")) },
-  { test: (s) => s.includes("stats.recommendation.${"), keys: () => ["stats.recommendation.progress", "stats.recommendation.repeat", "stats.recommendation.review"] },
-  { test: (s) => s.includes("rec.block.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("rec.block.")) },
-  { test: (s) => s.includes("why.setup.mode.${"), keys: () => ["why.setup.mode.bilateral", "why.setup.mode.unilateral"] },
-  { test: (s) => s.includes("focus.cue.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("focus.cue.")) },
-  { test: (s) => s.includes("focus.prev_line.${family}.${ending}"), keys: () => FOCUS_PREV_LINE_FAMILIES.flatMap((family) => FOCUS_PREV_LINE_ENDINGS.map((ending) => `focus.prev_line.${family}.${ending}`)) },
-  { test: (s) => s.includes("draft.recovery.${kind}.title"), keys: (en) => Object.keys(en).filter((k) => /^draft\.recovery\.[^.]+\.title$/.test(k)) },
-  { test: (s) => s.includes("draft.recovery.${kind}.body"), keys: (en) => Object.keys(en).filter((k) => /^draft\.recovery\.[^.]+\.body$/.test(k)) },
-  { test: (s) => s.includes('"settings.lang."'), keys: () => ["settings.lang.en", "settings.lang.pt"] },
-  { test: (s) => s.includes('"settings.appearance."'), keys: () => ["settings.appearance.system", "settings.appearance.light", "settings.appearance.dark"] },
-  { test: (s) => s.includes('"month_short."'), keys: () => range(0, 11).map((i) => `month_short.${i}`) },
-  { test: (s) => s.includes('"month."'), keys: () => range(0, 11).map((i) => `month.${i}`) },
-  { test: (s) => s.includes('"weekday."'), keys: () => range(0, 6).map((i) => `weekday.${i}`) },
-  { test: (s) => s.includes('"effort.hint."'), keys: () => ["effort.hint.easy", "effort.hint.hard", "effort.hint.max"] },
-  { test: (s) => s.includes('"effort."') && !s.includes("hint"), keys: () => ["effort.easy", "effort.hard", "effort.max"] },
-  { test: (s) => s.includes('"onb.goal."'), keys: (en) => Object.keys(en).filter((k) => /^onb\.goal\.[^.]+\.label$/.test(k)) },
-  { test: (s) => s.includes('"split."'), keys: (en) => Object.keys(en).filter((k) => k.startsWith("split.")) },
-  { test: (s) => s.includes('"equipment."'), keys: (en) => Object.keys(en).filter((k) => k.startsWith("equipment.")) },
-  { test: (s) => s.includes('"muscle."'), keys: (en) => Object.keys(en).filter((k) => k.startsWith("muscle.")) },
-  { test: (s) => s.includes("program.share_setup_blocked.${"), keys: (en) => Object.keys(en).filter((k) => /^program\.share_setup_blocked\.(one|other)$/.test(k)) },
-  { test: (s) => s.includes("program.share_setup_reason.${"), keys: (en) => Object.keys(en).filter((k) => k.startsWith("program.share_setup_reason.")) },
-  // Plan 086 slice 2: the relay gate's four errors, each a title, a sub and a hint.
-  { test: (s) => (s.includes("relay.open.${relayError}.") || s.includes("relay.open.${update.kind}.")), keys: (en) => Object.keys(en).filter((k) => /^relay\.open\.(unavailable|expired|newer|incomplete)\.(title|sub|hint)$/.test(k)) },
-  // Plan 086 slice 4: the send card's count (since the last send, or since the program started) and the sheet's.
-  { test: (s) => s.includes('relay.send.${sent?"card_body":"card_body_first"}.'), keys: (en) => Object.keys(en).filter((k) => /^relay\.send\.card_body(_first)?\.(one|other)$/.test(k)) },
-  { test: (s) => s.includes("relay.send.too_many_rest.${"), keys: (en) => Object.keys(en).filter((k) => /^relay\.send\.too_many_rest\.(one|other)$/.test(k)) },
-  { test: (s) => s.includes("relay.send.go_sessions.${"), keys: (en) => Object.keys(en).filter((k) => /^relay\.send\.go_sessions\.(one|other)$/.test(k)) },
-  { test: (s) => s.includes('"seed.ex."'), keys: (en) => Object.keys(en).filter((k) => k.startsWith("seed.ex.")) },
-  { test: (s) => s.includes('"seed.note."'), keys: (en) => Object.keys(en).filter((k) => k.startsWith("seed.note.")) },
-  { test: (s) => s.includes('"picker.equipment."'), keys: (en) => Object.keys(en).filter((k) => k.startsWith("picker.equipment.")) },
-  { test: (s) => s.includes('"picker.group."'), keys: (en) => Object.keys(en).filter((k) => k.startsWith("picker.group.")) },
-  { test: (s) => s.includes('"picker.tab_head."'), keys: (en) => Object.keys(en).filter((k) => k.startsWith("picker.tab_head.")) },
-  { test: (s) => s.includes('"picker.tab."'), keys: (en) => Object.keys(en).filter((k) => k.startsWith("picker.tab.")) },
-  { test: (s) => s.includes("program.progression.strategy.${"), keys: () => [
-    "program.progression.strategy.range", "program.progression.strategy.rep_goal",
-    "program.progression.strategy.anchor_backoff", "program.progression.strategy.manual",
-    "program.progression.strategy.unsupported",
-  ] },
+  ["app.js", ["profile.stage_name.${stage}"],
+    keys("profile.stage_name.", "first learning solid checked calibrated bias_understood long_record established")],
+  ["app.js", ["finding.need.${next.id}${suffix}"],
+    keys("finding.need.", "weights_found weights_found_one first_target first_check effort_read effort_read_one effort_read_agreement first_solid first_solid_one first_solid_sessions first_solid_agreement first_trend month_one month_one_one")],
+  ["app.js", ["review.proposal.applied.${record.kind}"],
+    keys("review.proposal.applied.", "swap_exercise drop_exercise reduce_sets")],
+  ["app.js", ["review.proposal.evaluation.${record.evaluation.outcome}"],
+    keys("review.proposal.evaluation.", "pattern_stopped pattern_continued insufficient")],
+  ["app.js", ["review.proposal.${proposal.kind}"],
+    keys("review.proposal.", "swap_exercise drop_exercise reduce_sets")],
+  ["app.js", ["review.why.${cause}"],
+    keys("review.why.", "time equipment pain preference other recovery schedule")],
+  ["app.js", ["review.pattern.${pattern.pattern}"],
+    keys("review.pattern.", "recurring_skip recurring_pain recurring_fatigue stall_hard")],
+  ["app.js", ["review.proposal.${action}"],
+    keys("review.proposal.", "accept change later decline")],
+  ["app.js", ["focus.evidence.${cue.ramp.record.basis}"],
+    keys("focus.evidence.", "prior floor ratio")],
+  ["app.js", ["landing.check.${kind}"],
+    keys("landing.check.", "more fewer equal")],
+  ["app.js", ["why.standing.${reason}", "why.standing.${standing.reasons[0]||\"evidence\"}"],
+    keys("why.standing.", "no_history live_only few_sets few_sessions disagreement inconsistent_checks break evidence")],
+  ["app.js", ["review.week.sessions_only.${facts.completedSessions===1?\"one\":\"other\"}"],
+    keys("review.week.sessions_only.", "one other")],
+  ["app.js", ["review.week.${event.kind}${event.swapped?\"_swapped\":\"\"}"],
+    keys("review.week.", "pain pain_swapped discomfort discomfort_swapped")],
+  ["app.js", ["focus.skip_reason.${event.reason}", "focus.skip_reason.${reason}"],
+    keys("focus.skip_reason.", "time recovery pain equipment schedule trim other")],
+  ["app.js", ["review.week.${outcome}"],
+    keys("review.week.", "improved maintained declined")],
+  ["app.js", ["review.week.card_facts.${key}"],
+    keys("review.week.card_facts.", "improved stalled pain")],
+  ["app.js", ["\"landing.features.chat.\"+"],
+    keys("landing.features.chat.", "reply forward copy")],
+  ["app.js", ["\"landing.features.home.\"+", "landing.features.home.${k}"],
+    keys("landing.features.home.", "calendar clock notes maps reminders files stocks home fitness settings")],
+  ["app.js", ["\"media.shown.\"+"],
+    GIF_DIFFERENCES.map(code => `media.shown.${code}`)],
+  ["app.js", ["\"program.day.\"+", "program.day.${d}"],
+    keys("program.day.", "strength_4_d1 strength_4_d2 strength_4_d3 strength_4_d4")],
+  ["app.js", ["exercise.chart.per_side.${key}"],
+    keys("exercise.chart.per_side.", "both load reps")],
+  ["app.js", ["focus.evidence.${source}${effort?\"_effort\":\"\"}"],
+    keys("focus.evidence.", "session session_effort history history_effort")],
+  ["app.js", ["guide.${guide.id}.body", "guide.${guide.id}.title", "guide.${id}.body", "guide.${id}.title"],
+    GUIDE_DEFINITIONS.flatMap(({ id }) => [`guide.${id}.title`, `guide.${id}.body`])],
+  ["app.js", ["entry.environment.${kind}"],
+    ["entry.environment.other"]],
+  ["app.js", ["entry.abilities.choice.${choice}"],
+    keys("entry.abilities.choice.", "yes no unsure")],
+  ["app.js", ["entry.abilities.question.${key}"],
+    keys("entry.abilities.question.", "pullups10 pullups5 pushups15 inclineBarbell10 overheadPress10 bodyweightDips10 benchPress10")],
+  ["app.js", ["entry.result.why_environment.${environmentKind}"],
+    keys("entry.result.why_environment.", "everything warehouse_gym commercial_gym basic_gym limited_home full_home other")],
+  [["app.js", "program-review.js"], ["entry.review.job.${key}"],
+    ProgramReview.JOB_KEYS.map(key => `entry.review.job.${key}`)],
+  ["app.js", ["entry.equip.${token}"],
+    keys("entry.equip.", "barbell dumbbell machine cable smith bodyweight band")],
+  ["app.js", ["entry.sex.${profile.sex}", "entry.sex.${value}"],
+    keys("entry.sex.", "female male undisclosed")],
+  ["app.js", ["entry.cardio.${profile.cardioExperience}", "entry.cardio.${value}", "entry.cardio.${value}.sub"],
+    keys("entry.cardio.", "none under_1y under_1y.sub 1_to_4y 1_to_4y.sub over_4y over_4y.sub")],
+  ["app.js", ["entry.hub.b.${route}.cap", "entry.hub.b.${route}.title"],
+    variants("entry.hub.b.", ["recommend", "build", "import"], [".title", ".cap"])],
+  ["app.js", ["entry.lifting.${a.structuredExperience}", "entry.lifting.${value}", "entry.lifting.${value}.sub", "entry.lifting.${v}", "entry.lifting.${v}.sub"],
+    keys("entry.lifting.", "first first.sub under_6m under_6m.sub 6_to_24m 6_to_24m.sub over_24m over_24m.sub")],
+  ["app.js", ["entry.gym_caption.${value}"],
+    keys("entry.gym_caption.", Entry.ENTRY_ENVIRONMENTS)],
+  ["app.js", ["entry.gym.${kind}", "entry.gym.${value}", "entry.gym.${v}", "entry.gym.${v}.sub"],
+    variants("entry.gym.", Entry.ENTRY_ENVIRONMENTS, ["", ".sub"])],
+  ["app.js", ["entry.goal.${a.desiredResult}", "entry.goal.${explanation.desiredResult}", "entry.goal.${goal}", "entry.goal.${value}", "entry.goal.${value}.sub", "entry.goal.${v}", "entry.goal.${v}.sub"],
+    variants("entry.goal.", ["muscle_growth", "strength", "balanced"], ["", ".sub"])],
+  ["app.js", ["entry.equipment.group.${group}"],
+    keys("entry.equipment.group.", Entry.EQUIPMENT_GROUPS)],
+  ["app.js", ["entry.muscle_priorities.${value}"],
+    keys("entry.muscle_priorities.", "reduce normal prioritize skip")],
+  ["app.js", ["entry.deload.${value}", "entry.deload.${value}.sub"],
+    keys("entry.deload.", "start start.sub end end.sub")],
+  ["app.js", ["entry.priorities.reason.${item.reason}", "entry.priorities.reason.${reason}"],
+    keys("entry.priorities.reason.", Entry.CONSTRAINT_REASONS)],
+  ["app.js", ["entry.muscle.${key}", "entry.muscle.${muscle}", "entry.muscle.${m}"],
+    keys("entry.muscle.", "chest back quads hamstrings glutes side_delts rear_delts front_delts biceps triceps calves lats forearms lower_back abductors adductors neck upper_traps abs serratus tibs obliques core")],
+  ["app.js", ["entry.movement.${movement}", "entry.movement.${m}"],
+    keys("entry.movement.", Entry.ENTRY_MOVEMENTS)],
+  ["app.js", ["entry.chip.what.${chip}"],
+    keys("entry.chip.what.", "goal exp days minutes env prio avoid emph prefs shape")],
+  ["app.js", ["entry.chip.goal.${a.desiredResult}"],
+    keys("entry.chip.goal.", "muscle_growth balanced strength")],
+  ["app.js", ["entry.chip.fact.${which}"],
+    keys("entry.chip.fact.", "goal background schedule environment priorities emphasis exercises shape")],
+  // Split reuses custom_shape.title. The shared gate opens onboarding directly at preview.
+  ["app.js", ["entry.${step}.title"],
+    keys("entry.", [...new Set([...Object.values(Entry.ROUTE_STEPS).flat(), "activation_conflict"])]
+      .filter(step => !["split", "shared_review"].includes(step)).map(step => `${step}.title`))],
+  ["app.js", ["glossary.term.${key}", "glossary.term.${termKey}"],
+    GLOSSARY_TERMS.map(term => `glossary.term.${term}`)],
+  ["app.js", ["glossary.${termKey}"],
+    GLOSSARY_TERMS.map(term => `glossary.${term}`)],
+  ["app.js", ["block_rec.${k}.line", "block_rec.${k}.why"],
+    variants("block_rec.", ["repeat_with_simpler_schedule", "reduce_volume_or_deload", "repeat_or_progress",
+      "keep_program_improve_completion", "repeat_with_small_swaps"], [".line", ".why"])],
+  ["app.js", ["review.summary.adherence.${adKey}"],
+    keys("review.summary.adherence.", "solid mixed low")],
+  ["app.js", ["review.recovery.answer.${answer}"],
+    ["review.recovery.answer.Yes", "review.recovery.answer.No", "review.recovery.answer.Not sure"]],
+  ["app.js", ["stats.evidence.reason.${series.reason}"],
+    keys("stats.evidence.reason.", "untested single-observation missing-effort incompatible-exposure changed-load")],
+  ["app.js", ["stats.recommendation.${key}"],
+    keys("stats.recommendation.", "progress repeat review")],
+  ["app.js", ["why.setup.mode.${mode}"],
+    keys("why.setup.mode.", "bilateral unilateral")],
+  ["app.js", ["focus.cue.${cue.move}", "focus.cue.${move}"],
+    keys("focus.cue.", "up down hold")],
+  ["app.js", ["focus.prev_line.${family}.${ending}"],
+    variants("focus.prev_line.", ["per_side_load", "total_load_reps_per_side", "both_per_side", "bodyweight_reps_per_side"], [".rir", ".norir", ".effort", ".left"])],
+  ["app.js", ["draft.recovery.${kind}.title", "draft.recovery.${kind}.body"],
+    variants("draft.recovery.", ["persist", "unavailable", "stale", "program", "invalid"], [".title", ".body"])],
+  ["app.js", ["\"settings.lang.\"+"],
+    keys("settings.lang.", "en pt")],
+  ["app.js", ["\"settings.appearance.\"+"],
+    keys("settings.appearance.", "system light dark")],
+  [["app.js", "history-ui.js"], ["\"month_short.\"+"],
+    keys("month_short.", range(0, 11))],
+  [["app.js", "history-ui.js"], ["\"month.\"+"],
+    keys("month.", range(0, 11))],
+  [["app.js", "history-ui.js"], ["\"weekday.\"+", "weekday.${d}"],
+    keys("weekday.", range(0, 6))],
+  ["app.js", ["\"effort.hint.\"+"],
+    keys("effort.hint.", "easy hard max")],
+  ["app.js", ["\"effort.\"+"],
+    keys("effort.", "easy hard max unsure")],
+  ["app.js", ["\"muscle.\"+", "muscle.${m}"],
+    ["muscle.Chest", "muscle.Back", "muscle.Quads", "muscle.Hamstrings", "muscle.Glutes", "muscle.Side delts", "muscle.Arms", "muscle.Calves", "muscle.Adductors", "muscle.Biceps", "muscle.Front delts", "muscle.Lats", "muscle.Mid/upper back", "muscle.Rear delts", "muscle.Spinal erectors", "muscle.Traps", "muscle.Forearms", "muscle.Abductors", "muscle.Abs", "muscle.Obliques", "muscle.Hip flexors", "muscle.Neck", "muscle.Serratus", "muscle.Tibs", "muscle.Triceps"]],
+  ["app.js", ["program.share_setup_blocked.${form}"],
+    keys("program.share_setup_blocked.", "one other")],
+  ["app.js", ["program.share_setup_reason.${blocker?.reasonCode}"],
+    keys("program.share_setup_reason.", "missing-library-id unknown-library-id missing-custom-definition unknown")],
+  [["app.js", "docs/design/trainer-loop-app/states.mjs"], ["relay.open.${kind}.hint", "relay.open.${kind}.sub", "relay.open.${kind}.title", "relay.open.${relayError}.hint", "relay.open.${relayError}.sub", "relay.open.${relayError}.title", "relay.open.${update.kind}.hint", "relay.open.${update.kind}.sub", "relay.open.${update.kind}.title"],
+    variants("relay.open.", ["unavailable", "expired", "newer", "incomplete"], [".title", ".sub", ".hint"])],
+  ["app.js", ["relay.send.${sent?\"card_body\":\"card_body_first\"}.${n===1?\"one\":\"other\"}"],
+    ["relay.send.card_body.one", "relay.send.card_body.other", "relay.send.card_body_first.one", "relay.send.card_body_first.other"]],
+  ["app.js", ["relay.send.too_many_rest.${send.count-send.batch===1?\"one\":\"other\"}"],
+    keys("relay.send.too_many_rest.", "one other")],
+  ["app.js", ["relay.send.go_sessions.${send.count===1?\"one\":\"other\"}"],
+    keys("relay.send.go_sessions.", "one other")],
+  ["app.js", ["\"picker.equipment.\"+"],
+    keys("picker.equipment.", "machine cable dumbbell barbell smith bodyweight band")],
+  ["app.js", ["\"picker.group.\"+"],
+    keys("picker.group.", "chest back shoulders arms legs core")],
+  ["app.js", ["\"picker.tab_head.\"+"],
+    keys("picker.tab_head.", "suggested recent yours search browse")],
+  ["app.js", ["\"picker.tab.\"+"],
+    keys("picker.tab.", "suggested recent yours search browse")],
+  [["app.js", "history-ui.js"], ["count.${kind}", "count.${kind}_one"],
+    variants("count.", ["sessions", "sets", "exercises"], ["", "_one"])],
+  ["app.js", ["finding.${finding.id}", "finding.effort_read_${finding.state}"],
+    keys("finding.", "weights_found first_target first_check effort_read_under effort_read_over effort_read_calibrated first_solid first_trend month_one")],
+  ["app.js", ["focus.evidence.none_${key}"],
+    keys("focus.evidence.none_", "history new mismatch unused range manual unsupported setup setup_execution setup_per_side setup_bodyweight")],
+  ["app.js", ["focus.evidence.target${facts.fatigued?\"_fatigue\":\"\"}${effort?\"_effort\":\"\"}"],
+    keys("focus.evidence.target", ["", "_fatigue", "_effort", "_fatigue_effort"])],
+  ["app.js", ["landing.features.${k}.text", "landing.features.${k}.title"],
+    variants("landing.features.", ["progress", "program", "library", "share", "gym"], [".title", ".text"])],
+  ["app.js", ["split.${choice?.id}"],
+    keys("split.", Object.keys(Compiler.SPLITS))],
+  ["program-compiler.js", ["program.split_day.${name.toLowerCase().replace(/\\s+/g, \"_\")}"],
+    SPLIT_DAY_KEYS],
+  [["program-editor.js", "program-review.js"], ["entry.review.sheet.${bound}_down", "entry.review.sheet.${bound}_up", "entry.review.sheet.range_${end}_n"],
+    keys("entry.review.sheet.", "min_down min_up max_down max_up range_min_n range_max_n")],
+  ["program-review.js", ["entry.review.role.${key}"],
+    keys("entry.review.role.", "PrimaryCompound SecondaryCompound Accessory")],
+  ["program-review.js", ["entry.review.block.card.${pattern}.hint", "entry.review.block.card.${pattern}.title", "entry.review.block.pattern.${pattern}"],
+    [...keys("entry.review.block.pattern.", Compiler.PERIODIZATIONS), ...variants("entry.review.block.card.", Compiler.PERIODIZATIONS, [".title", ".hint"])]],
+  ["tools/check-direction-d.mjs", ["delta.${name}.label", "stats.outcome.${name}"],
+    [...variants("delta.", ["improved", "flat", "regressed", "changed_load", "new", "not_comparable"], [".label"]), ...keys("stats.outcome.", "improved maintained declined")]],
+  ["tools/capture-landing-proof.mjs", ["import.count_${key}"],
+    keys("import.count_", "linked review custom")],
+  // Their keys come from the literal tp(), tOne() and whyCount() call sites.
+  ["tools/i18n-runtime.js", ["\"plural.\"+"], []],
+  ["app.js", ["${key}_one"], []],
+  ["app.js", ["${key}.${Number(n)===1?\"one\":\"other\"}"], []],
 ];
 
+// Keep this list shrinking. Enumerate exceptions so a new catalog entry cannot
+// become exempt by sharing an old prefix.
+const UNUSED_KEY_ALLOWLIST = [
+  {
+    keys: ["growth", "balanced", "strength", "home"].flatMap(goal =>
+      range(2, 6).flatMap(days => range(1, days).map(day => `program.day.${goal}_${days}_d${day}`)))
+      .filter(key => !/^program\.day\.strength_4_d[1-4]$/.test(key)),
+    reason: "localizedDayName reads saved displayNameKey values from older generated programs.",
+    file: "app.js",
+    reader: "t(key);if(translated!==key)",
+  },
+  {
+    keys: keys("program.split_day.", "full full_body_a full_body_b full_body_c"),
+    reason: "Saved program structure can carry a literal displayNameKey. These split names predate the current generator.",
+    file: "app.js",
+    reader: 'typeof entry?.displayNameKey==="string"?entry.displayNameKey',
+  },
+  {
+    keys: ["entry.movement.pull"],
+    reason: "Legacy setup answers can carry movement tokens outside the current question's choices.",
+    file: "app.js",
+    reader: 'tOr(`entry.movement.${movement}`,movement)',
+  },
+];
+
+function readerFiles(repo) {
+  return repo.tracked.filter(file =>
+    /\.(?:[cm]?js|html|jsonc?)$/.test(file) &&
+    // This suite validates the catalog itself. Its assertions are not readers.
+    !/^(?:vendor\/|plans\/|i18n(?:-en|-pt)?\.|exercises\.js$|telemetry\.js$|test\/i18n\.mjs$)/.test(file));
+}
+
+function keyBuilders(source, { code, strings }) {
+  const builders = new Set();
+  for (const { kind, index, value } of strings) {
+    const end = index + value.length;
+    if (kind === "string" && /^[\w.-]+\.$/.test(value) && /^["']\s*\+/.test(source.slice(end + 1, end + 16))) {
+      builders.add(JSON.stringify(value) + "+");
+    }
+  }
+  const template = /`((?:[\w.-]|\$\{[^}]*\})+)`/y;
+  for (const match of code.matchAll(/`(?=[ \t$])/g)) {
+    template.lastIndex = match.index;
+    const expression = template.exec(source)?.[1];
+    if (expression?.includes("${")) builders.add(expression);
+  }
+  return builders;
+}
+
+function checkReaderCoverage(en, pt) {
+  const repo = readRepository(ROOT);
+  const readers = new Set();
+  const required = new Set();
+  const buildersByFile = new Map();
+  const unmatched = [];
+  const namespaces = new Set(Object.keys(en).map(key => key.split(".")[0]));
+  for (const file of readerFiles(repo)) {
+    const src = repo.text(file);
+    if (src == null) continue;
+    const html = file.endsWith(".html") ? src.replace(/<!--[\s\S]*?-->/g, "") : "";
+    for (const key of htmlI18nKeys(html)) readers.add(key);
+    const source = html ? [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match => match[1]).join("\n") : src;
+    const scan = scanSource(source);
+    for (const { value } of scan.strings) {
+      if (Object.hasOwn(en, value)) readers.add(value);
+      if (value.includes("data-i18n")) {
+        for (const key of htmlI18nKeys(value)) readers.add(key);
+      }
+    }
+    if (/\.jsonc?$/.test(file)) continue;
+    const builders = keyBuilders(source, scan);
+    buildersByFile.set(file, builders);
+
+    // These modules use the app dictionary. Program Lab has its own translator.
+    if (!/^(?:app|notify|schedule|history-ui|program-review|program-editor)\.js$/.test(file)) continue;
+    const { literals, plurals } = extractJsKeys(source, scan);
+    for (const key of literals) required.add(key);
+    for (const word of plurals) {
+      required.add(`plural.${word}.one`);
+      required.add(`plural.${word}.other`);
+    }
+    for (const match of source.matchAll(/\b(tOne|whyCount)\(\s*(["'])([\w.]+)\2/g)) {
+      if (!scan.code.startsWith(match[1], match.index)) continue;
+      const key = match[3];
+      for (const form of match[1] === "tOne" ? [key, key + "_one"] : [key + ".one", key + ".other"]) {
+        required.add(form);
+      }
+    }
+    for (const builder of builders) {
+      const namespace = /^"?([\w-]+)\./.exec(builder)?.[1];
+      if (!namespaces.has(namespace)) continue;
+      const declared = DYNAMIC_FAMILIES.some(([files, expressions]) =>
+        [files].flat().includes(file) && expressions.includes(builder));
+      if (!declared) unmatched.push(`${file}: ${builder}`);
+    }
+  }
+
+  const stale = [];
+  for (const [owner, expressions, familyKeys] of DYNAMIC_FAMILIES) {
+    const files = [owner].flat();
+    const found = new Set();
+    for (const file of files) {
+      const built = expressions.filter(expr => buildersByFile.get(file)?.has(expr));
+      if (!built.length) stale.push(`${file}: ${expressions.join(", ")}`);
+      for (const expr of built) found.add(expr);
+    }
+    for (const expr of expressions) if (!found.has(expr)) stale.push(`${files.join(", ")}: ${expr}`);
+    for (const key of familyKeys) required.add(key);
+  }
+  assert(!unmatched.length, "App key builders have declared families", unmatched.join("\n    "));
+  assert(!stale.length, "Every declared family has a live builder", stale.join("\n    "));
+  const missing = [...required].filter(key => !Object.hasOwn(en, key) || !Object.hasOwn(pt, key));
+  assert(!missing.length, "App translation families exist in both languages", missing.join(", "));
+  for (const key of required) readers.add(key);
+
+  const allowed = new Set();
+  const staleExceptions = [];
+  for (const { keys: exceptions, reason, file, reader } of UNUSED_KEY_ALLOWLIST) {
+    for (const key of exceptions) {
+      if (!Object.hasOwn(en, key) || readers.has(key) || !repo.text(file)?.includes(reader)) {
+        staleExceptions.push(`${key}: ${reason}`);
+      }
+      allowed.add(key);
+    }
+  }
+  assert(!staleExceptions.length, "Unused-key exceptions still need protection", staleExceptions.join("\n    "));
+  const unused = Object.keys(en).filter(key => !readers.has(key) && !allowed.has(key));
+  assert(!unused.length, "Every catalog key has a reader or a documented exception",
+    `${unused.length} unused keys\n    ${unused.join("\n    ")}`);
+}
+
 async function runBrowserParity(en, pt) {
+  const { launchChromium, waitForAppBoot } = await import("./browser.mjs");
   const browser = await launchChromium();
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const page = await context.newPage();
@@ -347,9 +555,10 @@ async function runBrowserParity(en, pt) {
 
 async function main() {
   console.log("\ni18n parity");
-  const template=extractJsKeys('t(`review.week.sessions_only.${facts.completedSessions===1?"one":"other"}`,{done:1})');
-  assert(template.dyn.length===1&&!template.literals.has("one")&&!template.literals.has("other"),
-    "A conditional inside a template key does not invent standalone translation keys",JSON.stringify({...template,literals:[...template.literals]}));
+  const template = 't(`review.week.sessions_only.${facts.completedSessions===1?"one":"other"}`,{done:1})';
+  const templateScan = scanSource(template);
+  assert(keyBuilders(template, templateScan).size === 1 && !extractJsKeys(template, templateScan).literals.size,
+    "A conditional inside a template key is one builder and no literal key");
   const conditional=extractJsKeys('t(last?"review.week.last":"review.week.current")');
   assert(conditional.literals.has("review.week.last")&&conditional.literals.has("review.week.current"),
     "A literal conditional still enumerates both translation keys");
@@ -381,7 +590,7 @@ async function main() {
   const workingEffortKeys = enKeys.filter(key => key.startsWith("focus.prev_line") ||
     key.startsWith("focus.exmeta.") || ["focus.evidence.session", "focus.evidence.history",
       "focus.evidence.target", "focus.evidence.target_fatigue", "focus.evidence.what_rir",
-      "focus.shelf.pad_rir", "today.target", "stats.table.rir", "stats.outcome_short.missing_effort",
+      "focus.shelf.pad_rir", "stats.table.rir", "stats.outcome_short.missing_effort",
       "validation.rir", "exercise.understand", "settings.rir_logging"].includes(key));
   for (const lang of ["en", "pt"]) {
     const technicalLabels = workingEffortKeys.filter(key => /\bRIR\b/i.test(runtime[lang][key].replace(/\{\w+\}/g, "")));
@@ -452,7 +661,7 @@ async function main() {
     aiVocabularyMisses.slice(0, 8).join(", ")
   );
 
-  const todayTabKeys = ["history.empty.body", "exercise.session_history.lede"];
+  const todayTabKeys = ["history.empty.body"];
   for (const [lang, dict] of Object.entries({ en, pt })) {
     const staleTabNames = todayTabKeys.filter((key) => !dict[key].includes(dict["nav.log"]));
     assert(
@@ -463,13 +672,10 @@ async function main() {
   }
 
   const colonCrutchKeys = [
-    "log.prev",
-    "log.substitute.label",
     "session_banner.today.title",
     "settings.notifications.permission",
     "settings.storage.last_backup",
     "settings.storage.last_backup_never",
-    "toast.workout_pr",
     "toast.command_applied",
   ];
   for (const [lang, dict] of Object.entries({ en, pt })) {
@@ -490,18 +696,11 @@ async function main() {
     "confirm.remove_exercise_discard_draft",
     "confirm.delete_day",
     "confirm.delete_day_discard_draft",
-    "confirm.import_program_replace",
   ];
   const enTerminologyMisses = exerciseTemplatePromptKeys.filter((k) => !/\bexercise templates?\b/i.test(en[k]));
   const ptTerminologyMisses = exerciseTemplatePromptKeys.filter((k) => !/\bmodelos? de exercício\b/i.test(pt[k]));
   assert(!enTerminologyMisses.length, "Destructive EN program prompts use exercise-template terminology", enTerminologyMisses.join(", "));
   assert(!ptTerminologyMisses.length, "Destructive PT program prompts use exercise-template terminology", ptTerminologyMisses.join(", "));
-  assert(
-    !/\bprogram template\b/i.test(en["confirm.replace_program_template"]) &&
-      !/\bmodelo de programa\b/i.test(pt["confirm.replace_program_template"]),
-    "Whole-program replacement prompts call the object a program"
-  );
-
   const ptCopy = Object.values(pt).join("\n").toLowerCase();
   const awkwardPtPhrases = ["esforço conhecido", "data de calendário real", "depósito deste navegador"];
   const retainedPtCalques = awkwardPtPhrases.filter((phrase) => ptCopy.includes(phrase));
@@ -518,7 +717,7 @@ async function main() {
     englishPtKeys.slice(0, 8).join(", ")
   );
 
-  const ptProgressTabKeys = ["stats.aria", "stats.title", "program.planned_volume.lede"];
+  const ptProgressTabKeys = ["stats.aria", "stats.title"];
   const ptStaleProgressNames = ptProgressTabKeys.filter((key) => !pt[key].includes(pt["nav.stats"]));
   assert(
     !ptStaleProgressNames.length,
@@ -541,13 +740,8 @@ async function main() {
   }
 
   const ptPluralAgreementKeys = [
-    "delta.count.improved",
-    "delta.count.flat",
-    "delta.count.regressed",
     "review.summary.lifts",
     "review.summary.lifts_flat",
-    "stats.this_week.improved",
-    "stats.this_week.stable",
     "toast.workout_forged",
   ];
   const ptPluralVerbs = /\b\w+(?:aram|eram|iram|ãos)\b|\b(?:estáveis|travados|registradas)\b/iu;
@@ -563,33 +757,15 @@ async function main() {
   const missingDom = [...domKeys].filter((k) => !(k in en) || !(k in pt));
   assert(!missingDom.length, "Every index.html i18n attribute exists in both languages", missingDom.join(", "));
 
-  const jsFiles = ["app.js", "notify.js", "schedule.js"].map((f) => ({ f, src: readFileSync(join(ROOT, f), "utf8") }));
-  const needed = new Set();
-  const unmatched = [];
-  for (const { f, src } of jsFiles) {
-    const { literals, dyn, plurals } = extractJsKeys(src);
-    for (const k of literals) needed.add(k);
-    for (const word of plurals) {
-      needed.add(`plural.${word}.one`);
-      needed.add(`plural.${word}.other`);
-    }
-    for (const expr of dyn) {
-      const fam = DYNAMIC_FAMILIES.filter((family) => family.test(expr));
-      if (!fam.length) unmatched.push(`${f}: ${expr}`);
-      for (const family of fam) for (const k of family.keys(en)) needed.add(k);
-    }
-  }
-  assert(!unmatched.length, "Every dynamic t() expression has an enumerated family", unmatched.join(" | "));
-  const missingJs = [...needed].filter((k) => !(k in en) || !(k in pt));
-  assert(!missingJs.length, "Every JS t()/tp() family key exists in both languages", missingJs.slice(0, 12).join(", "));
+  checkReaderCoverage(en, pt);
 
   let browserMissing = [];
   try {
-    browserMissing = await runBrowserParity(en, pt);
+    if (!process.argv.includes("--static")) browserMissing = await runBrowserParity(en, pt);
   } catch (err) {
     assert(false, "Browser i18n walk completed", String(err));
   }
-  assert(
+  if (!process.argv.includes("--static")) assert(
     !browserMissing.length,
     "Populated EN/PT views never render a raw or fallback key",
     browserMissing

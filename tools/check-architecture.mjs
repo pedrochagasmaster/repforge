@@ -26,6 +26,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseIndexHtml, parseServiceWorker } from "./release-inventory.mjs";
+import { deadCss, shadowedCss } from "./architecture-css.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const BASELINE_PATH = "tools/architecture-baseline.json";
@@ -631,7 +632,10 @@ const NOT_CALLERS = new Set(["tools/check-architecture.mjs", "test/architecture-
 
 function toolInventory(model) {
   const id = "tool-inventory", out = [];
-  const scheduled = new Set([...(model.text("test/suites.mjs") == null ? [] : model.scan("test/suites.mjs").strings.map((s) => s.value)), ...CONTRACT_CHECKERS.map((c) => c.file)]);
+  // The checker's own modules run whenever the checker runs: its static imports count as calls, the strings in its
+  // tables (MANUAL_TOOLS, CONTRACT_CHECKERS) do not.
+  const checkerImports = [...(model.text("tools/check-architecture.mjs") ?? "").matchAll(/^import\b[^;]*?from\s+["']\.\/([^"']+\.mjs)["']/gm)].map((m) => `tools/${m[1]}`);
+  const scheduled = new Set([...(model.text("test/suites.mjs") == null ? [] : model.scan("test/suites.mjs").strings.map((s) => s.value)), ...CONTRACT_CHECKERS.map((c) => c.file), ...checkerImports]);
   const literals = new Map(); // caller file -> string values it holds
   for (const file of model.tracked) {
     if (NOT_CALLERS.has(file) || !CALLER_SCOPE.test(file) || /\.generated\./.test(file)) continue; // a generated file names its generator as provenance
@@ -719,7 +723,6 @@ export const APP_SOURCE_READERS = new Map([
   ["test/architecture-check.mjs", "the negative control of the draft-store-owner rule feeds the real app.js to the rule it proves"],
   ["tools/app-runtime-harness.mjs", "evaluates app.js in Node so fixture builders reach its normalizers; the harness is the supported door to app.js"],
   ["tools/check-production-syntax.mjs", "the syntax gate parses every production script, app.js included"],
-  ["test/i18n.mjs", "the i18n key scan collects the translation keys the scripts name"],
   ["test/ci.mjs", "the selector tests feed the real app.js source and diffs to tools/test-selection.mjs and tools/ci-selection.mjs"],
   ["tools/draft-store-owner-rule.mjs", "the draft-store-owner rule as a command: it reads the two files that rule checks, app.js and durable-state.js"],
   ["tools/measure-ci-selection.mjs", "builds the selector matrix from the real app.js and its diffs: selection tooling"],
@@ -762,19 +765,71 @@ function appSourceScraping(model) {
   return out;
 }
 
+function uiPrimitives(model) {
+  const id = "ui-primitives", file = "app.js", out = [];
+  const { code, strings } = model.scan(file);
+  const literals = new Map(strings.filter((literal) => literal.kind === "string").map((literal) => [literal.index, literal.value]));
+  const names = new Map([...code.matchAll(/^(?:async )?(function\s+([\w$]+)\s*\()/gm)]
+    .map((match) => [match.index + match[0].indexOf(match[1]), match[2]]));
+  const bodies = functionBodies(code).filter((body) => names.has(body.literal));
+  const ownerAt = (index) => names.get(bodies.find((body) => body.start <= index && index < body.end)?.literal);
+  const report = (index, match, message) => out.push(violation(id, file, lineOf(code, index), match, message));
+
+  for (const match of code.matchAll(/\.\s*execCommand\s*\(\s*(?=["'])/g)) {
+    if (literals.get(match.index + match[0].length) === "copy" && ownerAt(match.index) !== "copyToClipboard") {
+      report(match.index, "execCommand(copy)", "use copyToClipboard for the clipboard fallback");
+    }
+  }
+  const modalChecks = [
+    /\b([\w$]+)\s*\.\s*hidden\s*&&\s*!\(\s*activeModal\s*&&\s*activeModal\s*\.\s*el\s*===\s*\1(?![\w$.])/g,
+    /\b([\w$]+)\s*\.\s*hidden\s*&&\s*activeModal\s*\?\.\s*el\s*!==\s*\1(?![\w$.])/g,
+    /!\s*([\w$]+)\s*\.\s*hidden\s*\|\|\s*(?:activeModal\s*\?\.\s*el|\(\s*activeModal\s*&&\s*activeModal\s*\.\s*el)\s*===\s*\1(?![\w$.])/g,
+  ];
+  for (const pattern of modalChecks) {
+    for (const match of code.matchAll(pattern)) {
+      if (ownerAt(match.index) !== "modalShown") report(match.index, "modal-shown", "use modalShown for the modal visibility guard");
+    }
+  }
+  for (const match of code.matchAll(/\bclassList\s*\.\s*add\s*\(\s*(?=["'])/g)) {
+    if (literals.get(match.index + match[0].length) !== "is-sheet-open") continue;
+    const owner = ownerAt(match.index);
+    if (owner !== "openSheet") {
+      report(match.index, owner ? `is-sheet-open in ${owner}` : "is-sheet-open", "use openSheet for the standard opening sequence");
+    }
+  }
+  return out;
+}
+
+function kgPerLbOwnership(model) {
+  const owner = "starting-loads.js", out = [];
+  for (const file of model.rootScripts) {
+    if (file === owner) continue;
+    const { code } = model.scan(file);
+    for (const { index } of code.matchAll(/(?<![\w$.])0\.45359237(?![\w$])/g)) {
+      out.push(violation("kg-per-lb-owner", file, lineOf(code, index), "KG_PER_LB",
+        `${file} repeats the kilograms-per-pound literal. Use KG_PER_LB from ${owner}`));
+    }
+  }
+  return out;
+}
+
 const inOrder = (check) => (model) => check(model).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 export const RULES = [
   { id: "release-inventory", check: inOrder(releaseInventory) },
   { id: "load-order", check: inOrder(loadOrder) },
+  { id: "kg-per-lb-owner", check: inOrder(kgPerLbOwnership) },
   { id: "runtime-doors", check: inOrder(runtimeDoors) },
   { id: "storage-key-ownership", check: inOrder(storageKeyOwnership) },
   { id: "layer-purity", check: inOrder(layerPurity) },
   { id: "test-seams", check: inOrder(testSeams) },
   { id: "ownership-table", check: inOrder(ownershipTable) },
   { id: "draft-store-owner", check: inOrder(draftStoreOwner) },
+  { id: "dead-css", check: inOrder(deadCss) },
+  { id: "shadowed-css", check: inOrder(shadowedCss) },
   { id: "tool-inventory", check: inOrder(toolInventory), debt: "no known caller: nothing schedules, imports or documents it as a manual tool (Plan 087 T3)" },
   { id: "fixed-sleeps", check: inOrder(fixedSleepRule), debt: "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)" },
   { id: "app-source-scraping", check: inOrder(appSourceScraping), debt: "asserts private app.js source; move the code to a tested module" },
+  { id: "ui-primitives", check: inOrder(uiPrimitives) },
 ];
 
 // ----------------------------------------------------------------------------------------------------- the baseline

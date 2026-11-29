@@ -30,6 +30,7 @@ import { loadFreshModule, loadRootScripts } from "./lib/load-root.mjs";
 import * as storageNames from "./lib/storage-names.mjs";
 import { mutateDurableState, readDurableReplicas, seedDurableState } from "./lib/seed-state.mjs";
 import { holdLock, releaseLock, waitForNoPendingLocks, waitForPendingLocks } from "./lib/locks.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 /** A fixture lane's progress lines stay out of this file's stdout: under node --test that stream is also the runner's
  *  message channel, and a progress line written into it could split a frame ("Unable to deserialize cloned data"). */
@@ -2303,4 +2304,89 @@ test("the lock helpers refuse a missing name or an unknown mode before touching 
   await assert.rejects(() => holdLock(untouched, ""), /lock name is required/);
   assert.throws(() => releaseLock(untouched), /lock name is required/, "a release that names no lock fails loudly instead of doing nothing");
   await assert.rejects(() => holdLock(untouched, storageNames.STATE_WRITE_LOCK, { mode: "weak" }), /mode must be/);
+});
+
+test("createChecker records passes and failures with byte-exact output lines, detail formatting and live counts", () => {
+  const out = [], err = [];
+  const checker = createChecker("Suite", { out: (line) => out.push(line), err: (line) => err.push(line) });
+  const { check, failures } = checker;
+  check(true, "first passes");
+  check(false, "fails without detail");
+  check(false, "fails with string detail", "raw text");
+  check(false, "fails with object detail", { ok: false, count: 2 });
+  check(false, "fails with falsy detail", 0);
+  check(false, "fails with null detail", null);
+  check(false, "fails with empty string detail", "");
+  assert.equal(checker.passed, 1);
+  assert.deepEqual(failures, [
+    "fails without detail", "fails with string detail", "fails with object detail",
+    "fails with falsy detail", "fails with null detail", "fails with empty string detail",
+  ]);
+  assert.deepEqual(out, ["  ✓ first passes"]);
+  assert.deepEqual(err, [
+    "  ✗ fails without detail",
+    "  ✗ fails with string detail", "    raw text",
+    "  ✗ fails with object detail", '    {"ok":false,"count":2}',
+    "  ✗ fails with falsy detail", "    0",
+    "  ✗ fails with null detail", "    null",
+    "  ✗ fails with empty string detail", "    ",
+  ]);
+
+  const capped = [];
+  const longString = "s".repeat(2500);
+  const longObject = { pad: "x".repeat(2500) };
+  const cDefault = createChecker("", { out: () => {}, err: (line) => capped.push(line) });
+  cDefault.check(false, "long string", longString);
+  cDefault.check(false, "long object", longObject);
+  assert.equal(capped[1], `    ${longString}`, "string details print verbatim without slicing");
+  assert.equal(capped[3], `    ${JSON.stringify(longObject).slice(0, 2000)}`, "default maxDetail slices JSON detail to 2000 chars");
+
+  const custom = [];
+  createChecker("", { maxDetail: 10, out: () => {}, err: (line) => custom.push(line) }).check(false, "short", { value: 123456789 });
+  assert.equal(custom[1], `    ${JSON.stringify({ value: 123456789 }).slice(0, 10)}`);
+
+  const unlimited = [];
+  createChecker("", { maxDetail: Infinity, out: () => {}, err: (line) => unlimited.push(line) }).check(false, "full", longObject);
+  assert.equal(unlimited[1], `    ${JSON.stringify(longObject)}`, "maxDetail Infinity keeps the full JSON detail");
+});
+
+test("createChecker finish prints the named or unnamed summary and sets process.exitCode only on failure", () => {
+  const savedExitCode = process.exitCode;
+  try {
+    process.exitCode = undefined;
+    const passOut = [], passErr = [];
+    const passing = createChecker("P067 adaptive result", { out: (line) => passOut.push(line), err: (line) => passErr.push(line) });
+    passing.check(true, "one");
+    passing.check(true, "two");
+    assert.equal(passing.finish(), true);
+    assert.deepEqual(passOut, ["  ✓ one", "  ✓ two", "\nP067 adaptive result: 2 passed, 0 failed"]);
+    assert.deepEqual(passErr, []);
+    assert.equal(process.exitCode, undefined, "a passing finish leaves process.exitCode unset");
+
+    process.exitCode = 1;
+    assert.equal(passing.finish(), true);
+    assert.equal(process.exitCode, 1, "a passing finish never clears an earlier failure exit code");
+
+    process.exitCode = undefined;
+    const failOut = [], failErr = [];
+    const failing = createChecker(undefined, { out: (line) => failOut.push(line), err: (line) => failErr.push(line) });
+    failing.check(true, "ok");
+    failing.check(false, "broken", { a: 1 });
+    failing.failures.push("caught error");
+    assert.equal(failing.finish(), false);
+    assert.deepEqual(failOut, ["  ✓ ok", "\n1 passed, 2 failed"]);
+    assert.deepEqual(failErr, ["  ✗ broken", '    {"a":1}']);
+    assert.equal(process.exitCode, 1, "a failing finish sets process.exitCode to 1");
+  } finally {
+    process.exitCode = savedExitCode;
+  }
+});
+
+test("createChecker refuses invalid name or option values", () => {
+  assert.throws(() => createChecker(123), /name/);
+  assert.throws(() => createChecker("x", { maxDetail: -1 }), /maxDetail/);
+  assert.throws(() => createChecker("x", { maxDetail: 1.5 }), /maxDetail/);
+  assert.throws(() => createChecker("x", { maxDetail: NaN }), /maxDetail/);
+  assert.throws(() => createChecker("x", { out: null }), /out/);
+  assert.throws(() => createChecker("x", { err: null }), /err/);
 });

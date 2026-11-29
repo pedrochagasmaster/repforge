@@ -2,6 +2,7 @@
 /** Plan 069 S3: generated per-side adaptation through two real sessions. */
 import { readFileSync } from "node:fs";
 import { chooseRepsLeft, launchChromium, openShelfField, waitForAppBoot } from "./browser.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const DATA = new URL("../plans/067/data/", import.meta.url);
@@ -26,14 +27,7 @@ const REQUEST = {
   preferredExerciseIds: [PRESS_ID], split: "auto", periodization: "static", cycles: 7, deloadCycles: [],
 };
 
-const failures = [];
-let passed = 0;
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 3000)}`);
-}
+const { check, failures, finish } = createChecker("P069 S3 generated per-side journey", { maxDetail: 3000 });
 
 async function seedGeneratedPress(page) {
   return page.evaluate(async ({ request, exerciseId }) => {
@@ -273,8 +267,7 @@ async function main() {
   } finally {
     await browser.close();
   }
-  console.log(`\nP069 S3 generated per-side journey: ${passed} passed, ${failures.length} failed`);
-  if (failures.length) process.exit(1);
+  finish();
 }
 
 await main();

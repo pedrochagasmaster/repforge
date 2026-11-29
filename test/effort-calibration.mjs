@@ -112,7 +112,7 @@ assert.equal(Calibration.frequencyAllows({history:[{exerciseKey:"other",date:"20
 
 // R716-1: the real engine fallback must preserve targets without requesting a failure set.
 {
-  const realm = loadRootScripts(["exercise-metrics.js", "progression-engine.js", "calibration-gauge.js"]);
+  const realm = loadRootScripts(["exercise-metrics.js", "progression-engine.js", "effort-calibration.js", "calibration-gauge.js"]);
   const gauge = realm.RepForgeCalibrationGauge;
   const run = input => {
     realm.inputJson = JSON.stringify(input);

@@ -24,6 +24,7 @@ import { launchChromium } from "./browser.mjs";
 import { openCatalogState } from "./fixtures/catalog-state.mjs";
 import { finishEarly } from "./fixtures/focus-workout.mjs";
 import { seedProgramMeta } from "./fixtures/seed-program.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 // The seed and generated programs' movements record catalog metrics: Weight (kg) and Reps.
 const WEIGHT = "2555c6f170d8805cafa6d16d3fdddbaa";
@@ -47,14 +48,7 @@ const REQUEST = {
   preferredExerciseIds: [], split: "auto", periodization: "static", cycles: 7, deloadCycles: [],
 };
 
-const failures = [];
-let passed = 0;
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 2500)}`);
-}
+const { check, failures, finish } = createChecker("", { maxDetail: 2500 });
 
 /** Set up `definition` on a fresh device in `lang`, optionally in effort mode, and open Focus on `day` (or the first). */
 async function start(browser, definition, { lang = "en", effort = false, day } = {}) {
@@ -365,5 +359,4 @@ try {
   await browser.close();
 }
 
-console.log(`\n${passed} passed, ${failures.length} failed`);
-if (failures.length) process.exit(1);
+finish();

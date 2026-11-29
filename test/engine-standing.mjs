@@ -115,7 +115,7 @@ for (const [index, fault] of faults.entries()) {
   assert.deepEqual(withoutStanding(actual), selectedBatch, `standing fault ${index} retains every selected result in the batch`);
   for (const result of actual) assert.deepEqual(result.standing, noEvidence, `standing fault ${index} makes no evidence claim`);
 }
-loadRootScripts(["calibration-gauge.js"], { context: realm });
+loadRootScripts(["effort-calibration.js", "calibration-gauge.js"], { context: realm });
 assert.equal(runInContext("RepForgeProgression.recommendSets(...JSON.parse(inputJson))[0].standing.word", realm), "solid",
   "helpers loaded after the engine can supply standing without reloading the engine");
 console.log("PASS standing failure boundary: 6 helper faults preserve complete two-prescription batches");
