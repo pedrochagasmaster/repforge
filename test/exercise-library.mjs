@@ -215,38 +215,12 @@ assert(buildCheck.status === 0, "generated index and detail asset match their co
   const sw = readFileSync(join(ROOT, "sw.js"), "utf8");
   const expectedBaseRevision = 395;
   const cacheRevision = parseCacheDeclaration(sw).cacheRevision ?? 0;
-  const transitionAssets = [
-    "generation-identity.js",
-    "generation-candidates.js",
-    "generation-layout.js",
-    "motion-layer.js",
-    "progress-model.js",
-    "progression-engine.js",
-    "install-transfer-contract.js",
-    "warmup-suggestions.js",
-    "exercises.js",
-    "program-compiler.js",
-    "program-editor.js",
-    "program-review.js",
-    "program-entry.js",
-    "program-entry-adapter.js",
-    "shared-setup.js",
-    "starting-loads.js",
-    "workout-draft.js",
-    "effort-calibration.js",
-    "calibration-gauge.js",
-    "program-transition.js",
-    "program-engine.js",
-    "engine-policy.js",
-    "install-policy.js",
-    "guide-registry.js",
-    "rest-timer.js",
-    "durable-state.js",
-    "history-ui.js",
-    "share-cards.js",
-    "exercise-catalog.js",
-    "app.js",
-  ];
+  // Every query-versioned local script in index.html (derived, so a new versioned script is covered without an edit).
+  // A local script may load without ?v= only when it is named here, so dropping a revision cannot shrink the list.
+  const unversioned = new Set(["unsupported-workout-grammar.js", "posthog-init.js", "schedule.js", "notify.js"]);
+  const localScripts = parseIndexHtml(index).scripts.filter(script => !script.external && !script.path.slice(1).includes("/"));
+  const transitionAssets = localScripts.filter(script => script.search).map(script => script.path.slice(1));
+  const droppedRevision = localScripts.filter(script => !script.search && !unversioned.has(script.path.slice(1))).map(script => script.src);
   const scripts = parseIndexHtml(index).scripts;
   const revisionFor = file => String(scripts.find(script => script.src.split("?")[0] === file)?.revision ?? "");
   const missingRevision = transitionAssets.filter(file => !revisionFor(file));
@@ -254,6 +228,9 @@ assert(buildCheck.status === 0, "generated index and detail asset match their co
   assert(cacheRevision > expectedBaseRevision,
     `service-worker cache advances beyond repforge-v${expectedBaseRevision}`,
     `got ${cacheRevision}`);
+  assert(droppedRevision.length === 0,
+    "every local root script in index.html is query-versioned unless it is declared unversioned",
+    droppedRevision.join(", "));
   assert(missingRevision.length === 0,
     "version-coupled runtime scripts have numeric revisions in index.html",
     missingRevision.join(", "));
