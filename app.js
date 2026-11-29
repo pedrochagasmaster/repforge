@@ -2535,8 +2535,11 @@ let activeRecoveryRecord=null,activeRecoveryRecordBlockId=null;
 // cap read from the deadline). This file reads the wall clock, keeps the one interval the clock asks for, and carries out
 // the effects each transition names.
 let restClock=RepForgeRestTimer.createRestClock(0),restIntervalId=null;
-// The armed rest is kept on the device (see saveRestRecord). restDraftId is the workout it started in.
-const REST_RECORD_KEY="repforge_rest_v1";
+// Resolve the storage objects inside each guarded store operation.
+const restRecords=RepForgeRestTimer.createRestRecordStore({
+  get local(){return localStorage},
+  get session(){return sessionStorage},
+  now:()=>Date.now()});
 let restDraftId=null;
 // A tap on a shelf field brings the field pads back for the rest of this rest;
 // the next rest starts with the rest controls again. Transient, never stored.
@@ -2944,7 +2947,7 @@ async function initializeWorkoutDraft({restoreDay=false}={}){
     activeWorkoutDraft=checked.draft;activeWorkoutDraftRaw=read.raw;
     if(restoreDay&&days().includes(activeWorkoutDraft.program.dayLabel))day=activeWorkoutDraft.program.dayLabel;
     return{status:"ready",draft:activeWorkoutDraft}}
-  if(parsed.kind==="absent"){activeWorkoutDraft=null;activeWorkoutDraftRaw=null;abandonVoiceOp();removeRestRecord();if(restClock.kind!=="idle")stopRest();return{status:"absent"}}
+  if(parsed.kind==="absent"){activeWorkoutDraft=null;activeWorkoutDraftRaw=null;abandonVoiceOp();restRecords.remove(restDraftId);if(restClock.kind!=="idle")stopRest();return{status:"absent"}}
   storeDraftRecovery(read.raw,parsed.code||parsed.kind);return{status:parsed.kind,error:parsed,raw:read.raw}}
 async function createWorkoutDraft(label=day,{contextTouched:selectionContextTouched}={}){
   const existing=await initializeWorkoutDraft();if(existing.status==="ready")return existing;
@@ -7344,12 +7347,12 @@ function playRestFlick(){
   window.RepForgeMotion?.flickRestLight?.(c.lit,c.halves,c.length)}
 /* Ending the rest removes its device record. */
 function stopRest(){applyRest(RepForgeRestTimer.stop());
-  removeRestRecord();
+  restRecords.remove(restDraftId);
   paintRest();
   updateRestChrome()}
 /* The workout, its draft or the state they belong to has ended or been replaced on this device: every rest record goes,
    whichever tab wrote it, because there is one draft per device. */
-function endWorkoutRest(){stopRest();removeRestRecord()}
+function endWorkoutRest(){stopRest();restRecords.remove(restDraftId)}
 /** Past the bell the clock keeps running as a "+m:ss" count-up, so a glance
  *  says how long the set has been waiting. It stops climbing after an hour —
  *  by then the number has stopped meaning anything. */
@@ -7380,85 +7383,19 @@ function applyRest(result,{timed=false}={}){
   if(next.kind!=="idle"&&RepForgeRestTimer.view(next,Date.now()).phase==="capped"){
     next=RepForgeRestTimer.stop().state;effects=[RepForgeRestTimer.EFFECTS.CLEARED];offerCap=timed}
   restClock=next;
-  if(next!==before&&(before.kind!=="idle"||next.kind!=="idle"))saveRestRecord();
+  if(next!==before&&(before.kind!=="idle"||next.kind!=="idle"))restRecords.save(restClock,restDraftId);
   for(const effect of effects){
     if(effect===RepForgeRestTimer.EFFECTS.BELL)ringRest();
     else if(effect===RepForgeRestTimer.EFFECTS.REARMED){restFlickArmed=true;clearRestNotices()}
     else if(effect===RepForgeRestTimer.EFFECTS.CLEARED)clearRestNotices()}
   restReconcileTicker();
   if(offerCap)offerRestOverrunFinish()}
-/* The armed rest is kept on the device (localStorage), so a phone that kills the app brings it back when the app is opened
-   again. The record is {draftId, rest}: the workout the rest belongs to, and the rest-timer snapshot. There is one record per
-   device and the last writer wins. It is read only when a clock is restored: a live tab never reads another tab's record and
-   is never changed by it, so two tabs on one rest each keep their own clock. It is never in the state, a backup, the install
-   transfer, a setup link or telemetry. A record is written on each change of an armed clock and removed when the rest stops. */
-/* restUnsaved: the last write was refused. The rest keeps running, and the write is tried again on the next tick or return
-   to the page, until storage takes it. */
-let restUnsaved=false,restRecordRaw=null;
-function readRestRecord(){
-  try{const raw=localStorage.getItem(REST_RECORD_KEY);
-    return{ok:true,raw,record:raw===null?null:JSON.parse(raw)}}
-  catch{return{ok:false,raw:null,record:null}}}
-/* If removal is refused but writing works, an ended marker prevents a new app instance from restoring the rest.
-   The tab note retains the exact record text, using the last published snapshot if reads also fail. A workout id alone
-   cannot identify an ended rest: another tab may have started a newer one. Matching removals are retried on tick, on return
-   to the page and before restore. A save or a clear in this tab drops the note. */
-const REST_ENDED_KEY="repforge_rest_ended_v1";
-let restRemovalPending=false;
-function endedRestNote(){try{return JSON.parse(sessionStorage.getItem(REST_ENDED_KEY)||"null")}catch{return null}}
-function forgetEndedRest(){restRemovalPending=false;try{sessionStorage.removeItem(REST_ENDED_KEY)}catch{}}
-function endedHere(stored){
-  const note=endedRestNote();
-  if(!note||!stored.ok||stored.raw===null)return false;
-  return typeof note.raw==="string"&&note.raw===stored.raw}
-function removeRestRecord(){
-  const expectedRaw=endedRestNote()?.raw??restRecordRaw;
-  try{localStorage.removeItem(REST_RECORD_KEY);forgetEndedRest()}
-  catch{
-    // Removal can fail after another tab publishes a rest. Only replace the exact record ended here.
-    const stored=readRestRecord();
-    if(stored.ok&&(stored.raw===null||stored.raw!==expectedRaw)){forgetEndedRest();return}
-    restRemovalPending=true;
-    let raw=expectedRaw;
-    if(stored.ok){
-      const marker=JSON.stringify({draftId:stored.record?.draftId??restDraftId??null,ended:true});
-      try{localStorage.setItem(REST_RECORD_KEY,marker);raw=marker}catch{}}
-    try{sessionStorage.setItem(REST_ENDED_KEY,JSON.stringify({draftId:stored.record?.draftId??restDraftId??null,raw}))}catch{}}}
-function saveRestRecord(){
-  const rest=RepForgeRestTimer.snapshot(restClock,Date.now());
-  if(!rest){restUnsaved=false;removeRestRecord();return}
-  if(!restDraftId)return;
-  const raw=JSON.stringify({draftId:restDraftId,rest});
-  try{localStorage.setItem(REST_RECORD_KEY,raw);restRecordRaw=raw;restUnsaved=false;forgetEndedRest()}
-  catch{restUnsaved=true}}
-/* A refused write or a refused removal is tried again on the next tick or return to the page. Nothing is written or removed
-   once storage has taken it, and a record this tab did not end is never removed here. */
-function retryRestRecord(){
-  if(restRemovalPending||endedRestNote()){
-    const stored=readRestRecord();
-    if(stored.ok){
-      if(stored.raw===null)forgetEndedRest();
-      else if(endedHere(stored))removeRestRecord();
-      else forgetEndedRest()}}
-  if(restUnsaved&&restClock.kind!=="idle")saveRestRecord()}
-/* After a reload, the device's record comes back only for the draft it was written for, only while its clock is valid, and
-   only while it has not reached the cap. A running rest that reached the cap while the app was away ends here and may offer
-   the finish question. A bell that is due is settled at once: a deadline passed while the app was gone has no ticker to
-   ring it. A rung bell or a held clock is left as it is. */
 function restoreRest(draftId){
-  // The tab-scoped record of the build before this one is dropped: its one rest timer is lost on upgrade, by choice.
-  try{sessionStorage.removeItem(REST_RECORD_KEY)}catch{}
-  const stored=readRestRecord(),record=stored.ok?stored.record:null,now=Date.now();
-  if(stored.ok)restRecordRaw=stored.raw;
-  // A rest this tab ended whose removal was refused is never restored; its removal is owed, and is tried again here.
-  if(record?.ended===true||endedHere(stored)){removeRestRecord();return}
-  if(!draftId||record?.draftId!==draftId||!RepForgeRestTimer.snapshotValid(record.rest,now)){removeRestRecord();return}
-  if(RepForgeRestTimer.capReached(record.rest,now)){removeRestRecord();offerRestOverrunFinish();return}
-  const restored=RepForgeRestTimer.restore(restClock,record.rest,now);
-  if(restored.state.kind==="idle"){removeRestRecord();return}
+  const restored=restRecords.restore(restClock,draftId,restDraftId);
+  if(restored.kind==="capped"){offerRestOverrunFinish();return}
+  if(restored.kind!=="restored")return;
   restDraftId=draftId;
-  const settled=RepForgeRestTimer.settle(restored.state,now);
-  applyRest({state:settled.state,effects:[...restored.effects,...settled.effects]});
+  applyRest(restored.transition);
   syncRest()}
 /* The question a rest over the cap may open. It can apply only when the draft is open, the lifter is on the logging route,
    at least one set is logged, nothing else is open and no recovery panel is showing. It never saves: it waits for its
@@ -7486,7 +7423,7 @@ function restReconcileTicker(){
 /** An interval tick, or a catch-up on return to the page: settle the bell if its deadline has passed, then repaint. */
 function tickRest(){
   applyRest(RepForgeRestTimer.settle(restClock,Date.now()),{timed:true});
-  retryRestRecord();
+  restRecords.retry(restClock,restDraftId);
   paintRest()}
 /** Repaint every rest surface from the clock as it stands, without waiting for
  *  the next tick — a held clock has no tick, and a nudged one should read the
@@ -7783,7 +7720,7 @@ function onAppVisible(){
   // clock now. The tick (re)starts from the state the settle leaves, if the count-up still needs one.
   const v=restState();
   if(v.active&&!v.held&&v.leftMs<=0)tickRest();
-  else retryRestRecord();
+  else restRecords.retry(restClock,restDraftId);
   reconcileNotifyPermission();
   paintNotifyControls();
   updateSessionBanner();
