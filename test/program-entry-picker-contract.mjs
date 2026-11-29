@@ -1,17 +1,10 @@
 #!/usr/bin/env node
 /** Plan 072: production-backed Basics picker contract. */
 import { launchChromium, waitForAppBoot, answerRecommend } from "./browser.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const failures = [];
-let passed = 0;
-
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 2000)}`);
-}
+const { check, failures, finish } = createChecker("Plan 072 picker contract");
 
 const entry = (page) => page.evaluate(() => window.__repforgeEntryState?.());
 
@@ -256,8 +249,7 @@ async function main() {
   } finally {
     await browser.close();
   }
-  console.log(`\nPlan 072 picker contract: ${passed} passed, ${failures.length} failed`);
-  if (failures.length) process.exitCode = 1;
+  finish();
 }
 
 await main();

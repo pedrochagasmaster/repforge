@@ -126,19 +126,22 @@
     return Math.round((parse(to) - parse(from)) / DAY_MS);
   }
 
+  function localIsoDate(d) {
+    const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), day = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${day}`;
+  }
+
   function shiftIso(date, days) {
     const d = dateAtNoon(date);
     d.setDate(d.getDate() + days);
-    const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
+    return localIsoDate(d);
   }
 
   function weekStartOf(date) {
     const d = dateAtNoon(date);
     const dow = d.getDay(), diff = dow === 0 ? 6 : dow - 1;
     d.setDate(d.getDate() - diff);
-    const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, "0"), day = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${day}`;
+    return localIsoDate(d);
   }
 
   function addDays(date, n) {
@@ -904,6 +907,7 @@
     normalizeEvidenceRecords,
     compareChronology,
     calendarDayDistance,
+    localIsoDate,
     buildWeekStatus,
     buildProgramActionQueue,
     buildReviewCheckpoint,

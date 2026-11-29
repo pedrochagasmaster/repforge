@@ -36,24 +36,14 @@ import { selectEntryRoute } from "./browser.mjs";
  * Run with `node tools/run-tests.mjs entry --suite-id test-program-editor-setup-conflict-mjs`.
  */
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { createChecker } from "./lib/check.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const SETUP_DRAFT_KEY = "repforge_program_setup_draft_v1";
 const EXERCISE_ID = "2aa5c6f170d880c08fcbf27e03a0e2dc";
 const EXERCISE_NAME = "45° glute-biased leg press";
 
-const failures = [];
-let passed = 0;
-function check(condition, message, detail) {
-  if (condition) {
-    passed++;
-    console.log(`  ✓ ${message}`);
-  } else {
-    failures.push(message);
-    console.error(`  ✗ ${message}`);
-    if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail)}`);
-  }
-}
+const { check, failures, finish } = createChecker("", { maxDetail: Infinity });
 
 /** Every real durable write (including the setup draft's) serializes through
  * navigator.locks.request. Gating it lets a proof land its own continuation
@@ -477,7 +467,6 @@ async function main() {
   } finally {
     await browser.close();
   }
-  console.log(`\n${passed} passed, ${failures.length} failed`);
-  if (failures.length) process.exit(1);
+  finish();
 }
 main().catch((error) => { console.error(error); process.exit(1); });

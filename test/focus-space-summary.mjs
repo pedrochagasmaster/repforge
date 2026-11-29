@@ -43,15 +43,9 @@ const D_WINDOW = {
   "workout/focus-per-side": { "390x844": 450 - 17, "375x667": 323 - 17 },
 };
 import { exerciseAction, finishEarly, selectExercise } from "./fixtures/focus-workout.mjs";
+import { createChecker } from "./lib/check.mjs";
 
-const failures = [];
-let passed = 0;
-function check(condition, message, detail) {
-  if (condition) { passed++; console.log(`  ✓ ${message}`); return; }
-  failures.push(message);
-  console.error(`  ✗ ${message}`);
-  if (detail !== undefined) console.error(`    ${typeof detail === "string" ? detail : JSON.stringify(detail).slice(0, 2500)}`);
-}
+const { check, failures, finish } = createChecker("", { maxDetail: 2500 });
 const near = (a, b, tolerance = 1) => Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) <= tolerance;
 
 /** The live shelf's box, its action's and the spacing token it promises under the action. */
@@ -617,5 +611,4 @@ try {
   await browser.close();
 }
 
-console.log(`\n${passed} passed, ${failures.length} failed`);
-if (failures.length) process.exit(1);
+finish();

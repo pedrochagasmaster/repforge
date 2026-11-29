@@ -10,6 +10,7 @@ Fast orientation for coding agents. `AGENTS.md` owns repository operating rules.
 - [`plans/README.md`](plans/README.md) before executing an existing plan. The plans directory is history and bounded implementation guidance, not a roadmap.
 - [`docs/ci.md`](docs/ci.md) and [`test/suites.mjs`](test/suites.mjs) for current verification commands and test ownership.
 - Relevant records in [`docs/adr/`](docs/adr/) for settled decisions. Managed Taurifer AI follows ADR 0011; the superseded BYOK plan is not an implementation path.
+- [`docs/architecture/README.md`](docs/architecture/README.md) for layers, dependency direction, state ownership and module conventions, before adding a module, moving code between modules, or adding a storage key or test hook.
 - [`docs/design/interaction-runtime-audit.md`](docs/design/interaction-runtime-audit.md) before adding, removing, or retuning motion.
 
 ## What this app is
