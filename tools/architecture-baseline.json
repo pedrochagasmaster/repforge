@@ -1,0 +1,83 @@
+{
+  "$comment": "Today's architecture violations (tools/check-architecture.mjs). An entry allows `count` (default 1) occurrences of `match` in `file` under its rule. This list may only shrink: a fixed violation is removed in the same change (node tools/check-architecture.mjs --prune), and a new violation is fixed, never added here.",
+  "rules": {
+    "storage-key-ownership": [
+      {
+        "file": "app.js",
+        "match": "repforge_v1",
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "app.js",
+        "match": "repforge_draft_v1",
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "app.js",
+        "match": "repforge_telemetry_enabled_v1",
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "app.js",
+        "match": "repforge_telemetry_identity_v1",
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "app.js",
+        "match": "install-transfer",
+        "count": 4,
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "install-transfer.js",
+        "match": "repforge_pending_v1",
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "install-transfer.js",
+        "match": "repforge_draft_v1",
+        "count": 3,
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "install-transfer.js",
+        "match": "repforge_freeform_session_v1",
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "install-transfer.js",
+        "match": "repforge_import_source_v1",
+        "reason": "Plan 087 S11 (storage-key single source)"
+      },
+      {
+        "file": "notify.js",
+        "match": "repforge",
+        "reason": "the notification tag shares the IndexedDB name's text; not storage access (owner: declare an exception or rename the tag)"
+      }
+    ],
+    "layer-purity": [
+      {
+        "file": "exercise-catalog.js",
+        "match": "fetch(",
+        "reason": "map is wrong or the module is mixed: the lazy detail catalog fetches its own asset (owner decides)"
+      },
+      {
+        "file": "shared-setup.js",
+        "match": "document",
+        "reason": "map is wrong or the module is mixed: the setup-link codec also reads and writes its cookie (owner decides)"
+      }
+    ],
+    "test-seams": [
+      {
+        "file": "app.js",
+        "match": "__repforgeEntryExerciseCountLabel",
+        "reason": "unread and no packet removes it yet (found by T1)"
+      },
+      {
+        "file": "app.js",
+        "match": "__repforgeEntryCodeCopy",
+        "reason": "unread and no packet removes it yet (found by T1)"
+      }
+    ]
+  }
+}

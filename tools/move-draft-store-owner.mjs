@@ -3,6 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { draftStoreProblems } from "./check-architecture.mjs";
 
 const root = resolve(process.env.TAURIFER_DRAFT_STORE_ROOT || join(dirname(fileURLToPath(import.meta.url)), ".."));
 const appPath = join(root, "app.js");
@@ -16,22 +17,10 @@ function fail(message) {
   throw new Error(`draft-store ownership migration: ${message}`);
 }
 
+// The assertions live in the architecture checker's draft-store-owner rule; the first problem fails, as before.
 function verify() {
-  if (!app.includes("const DraftStore=DurableState.DraftStore;")) fail("app.js does not use the durable owner");
-  if (app.includes("const DraftStore={")) fail("app.js still defines DraftStore algorithms");
-  if (!durable.includes("  const DraftStore={")) fail("durable-state.js does not define DraftStore");
-  if (!durable.includes("    DraftStore,")) fail("durable-state.js does not export DraftStore");
-  if (!durable.includes("  async function reconcileV2Checkpoint(read,label){") ||
-      !durable.includes("    reconcileV2Checkpoint,"))
-    fail("durable-state.js does not own and export V2 checkpoint reconciliation");
-  if (!/async function reconcileV2Checkpoint\(read,label\)\{\s*return DurableState\.reconcileV2Checkpoint\(read,label\)\}/.test(app))
-    fail("app.js checkpoint reconciliation is not forwarding-only");
-  if (/DraftStore\.(?:writeV2Checkpoint|publishCanonical|v2Tombstone)\(/.test(app))
-    fail("app.js still mutates DraftV2 checkpoint state");
-  if (!durable.includes("function currentStateSnapshot()")) fail("live-state host boundary is missing");
-  if (/localStorage\.removeItem\(KEY\)/.test(app) || /idbDel\(KEY\)/.test(app))
-    fail("app.js directly deletes a primary durable replica");
-  if (/indexedDB\.open\(DB/.test(app)) fail("app.js still defines IndexedDB primitives");
+  const [problem] = draftStoreProblems(app, durable);
+  if (problem) fail(problem);
 }
 
 if (app.includes("const DraftStore=DurableState.DraftStore;")) {
