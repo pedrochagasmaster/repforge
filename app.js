@@ -728,8 +728,7 @@ function applyAcceptedSnapshot(base,snapshot){
       record.proposalHash===activeRecoveryRecord.proposalHash&&record.diff?.recoveryWeek?.blockId===liveBlock);
   if(sameCarrierRecord){activeRecoveryRecordBlockId=liveBlock}
   else{activeRecoveryRecord=null;activeRecoveryRecordBlockId=null}
-  mutationBase=cloneSnapshot(snapshot);
-  dropMemo.clear();baselineMemo.clear()}
+  mutationBase=cloneSnapshot(snapshot)}
 function draftEffectOutcome(effect){return DurableState.draftEffectOutcome(effect)}
 function normalizeDraftEffectOutcome(value){return DurableState.normalizeDraftEffectOutcome(value)}
 function pendingJournalEffect(effect){return DurableState.pendingJournalEffect(effect)}
@@ -1512,20 +1511,11 @@ const muscleLabel=name=>{const k="muscle."+name,s=t(k);return s===k?name:s};
 const muscleListLabel=s=>muscles(s).map(muscleLabel).join(", ");
 // Capacity: what a set demonstrated the lifter COULD have done (ADR 0003).
 // RIR credit is capped at hardRir — trustworthy near failure, fantasy far from it.
-// TUNABLE: every constant the capacity engine reads lives here. Never inline them.
-const CAPACITY={jumpMargin:1,bigJumpMargin:3,pushGap:2,dropClamp:.05,
-  baselineSessions:3,temperFloor:.3,temperDamp:.5,temperClamp:.05,temperMinSets:3};
-const clamp=(v,lo,hi)=>Math.min(hi,Math.max(lo,v));
 /** Trusted reps in reserve: negatives floor at 0, blanks keep the conservative 1. */
 const capRir=rir=>{const r=rir===""||rir==null?NaN:+rir;
   return Math.min(Number.isFinite(r)?Math.max(r,0):1,+state.settings.hardRir||4)};
 const capReps=(reps,rir)=>+reps+capRir(rir);
 const capE1rm=(load,reps,rir)=>e1rm(load,capReps(reps,rir));
-/** Inverse Epley: reps this capacity-e1RM predicts as performable at a load.
- *  Snapped to 6 decimals so the e1rm round-trip lands exactly on whole reps —
- *  every trigger below compares against integer rep thresholds, and raw float
- *  noise (11 arriving as 10.999999999999995) would silently miss them. */
-const repsAtLoad=(cap,load)=>cap>0&&load>0?Math.round(30*(cap/load-1)*1e6)/1e6:0;
 const shortDate=d=>{const p=String(d||"").split("-");if(p.length!==3)return String(d||"");
   const day=+p[2],mon=t("month_short."+(+p[1]-1));
   return isPt()?`${day} ${mon}`:`${mon} ${day}`};
@@ -4160,8 +4150,7 @@ window.__repforgeWeeklySnapshot=weeklySnapshot;
 function mesocycleLifecycle(programMeta){
   const meta=programMeta||{},total=+meta.mesocycleLengthWeeks||6,s=meta.started;
   let elapsedWeek=null;
-  if(s){const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-    const days=Model?Model.calendarDayDistance(s,today()):Math.round((Date.UTC(...today().split("-").map((n,i)=>i===1?n-1:+n))-Date.UTC(...String(s).split("-").map((n,i)=>i===1?n-1:+n)))/86400000);
+  if(s){const days=RepForgeProgressModel.calendarDayDistance(s,today());
     elapsedWeek=days<0?1:Math.floor(days/7)+1}
   const current=elapsedWeek==null?null:Math.min(elapsedWeek,total);
   const overrunWeeks=elapsedWeek==null?0:Math.max(0,elapsedWeek-total);
@@ -4247,14 +4236,7 @@ function rowMusclesPure(row,program){
   if(row.primary!=null||row.secondary!=null)return{primary:row.primary||"",secondary:row.secondary||""};
   const ex=(program||[]).find(e=>e.name===row.name);
   return ex?{primary:ex.primary,secondary:ex.secondary}:{primary:"",secondary:""}}
-function compareLogChronology(a,b){
-  const model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-  if(typeof model?.compareChronology==="function")return model.compareChronology(a,b);
-  const dateOrder=String(a?.date??"").slice(0,10).localeCompare(String(b?.date??"").slice(0,10));
-  if(dateOrder)return dateOrder;
-  const aCreated=a?.created==null?"":String(a.created).trim(),bCreated=b?.created==null?"":String(b.created).trim();
-  if(aCreated&&bCreated){const createdOrder=aCreated.localeCompare(bCreated);if(createdOrder)return createdOrder}
-  return String(a?.sessionKey??a?.session??a?.id??"").localeCompare(String(b?.sessionKey??b?.session??b?.id??""))}
+function compareLogChronology(a,b){return RepForgeProgressModel.compareChronology(a,b)}
 function mergeLogChronology(target,row){
   if(!target.date&&row?.date)target.date=row.date;
   if(!target.created&&row?.created)target.created=row.created;
@@ -4599,8 +4581,7 @@ async function evaluateWeeklyAdaptations(){
 
 function renderReview(){const el=$("#reviewPanel");if(!el)return;
   if(!state.programMeta?.started){el.innerHTML=`<p class="lede">${esc(t("review.no_start"))}</p>`;return}
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-  if(!Model){legacyReviewPanel(el);return}
+  const Model=RepForgeProgressModel;
   const meta=state.programMeta||{},records=reviewObservedOutcomes();
   const checkpoint=Model.buildReviewCheckpoint(prog.toJSON(),
     {started:meta.started,mesocycleLengthWeeks:meta.mesocycleLengthWeeks||6,
@@ -4669,15 +4650,6 @@ function bindReviewActions(){
     else if(kind==="recovery-week")startRecoveryWeek?.();
     else if(kind==="guided-edit")startGuidedEdit?.()})}
 // @ci-domain progress,history,entry,program
-function legacyReviewPanel(el){
-  const snap=blockSnapshot(state.programMeta,state.log),pct=Math.round((snap.volumeCompliance||0)*100),summary=buildPlainSummary(snap);
-  const weekLine=snap.isComplete?t("meso.complete"):snap.isFinalWeek?t("meso.week_ready",{n:snap.weekCurrent,total:snap.weekTotal}):t("review.week_of",{n:snap.weekCurrent??"—",total:snap.weekTotal});
-  el.innerHTML=`<div class="blockprogress" data-progress-dimension="block" data-progress-scope="block-review-evidence"><h4 class="blockprogress__title">${esc(t("review.progress_title"))}</h4>`+
-    `<p><b>${esc(weekLine)}</b></p>`+
-    `<p><b>${esc(t("review.sessions"))}</b> ${esc(t("review.sessions_completed",{done:snap.completedSessions,planned:snap.plannedSessions}))}</p>`+
-    `<p><b>${esc(t("review.lifts"))}</b> ${esc(t("review.lifts_summary",{improved:snap.improvedLifts,flat:snap.flatLifts,stalled:snap.stalledLifts}))}</p>`+
-    `<p><b>${esc(t("review.volume"))}</b> ${esc(t("review.volume_planned",{pct}))}</p></div>`+
-    `<p class="review__summary">${esc(summary)}</p>`}
 // --- Schedule repair flow (Plan 056/P6): one diagnosed question, then either
 // the exact Plan 052 sibling proposal (rendered from its own diff and
 // confirmed by hash) or the exact-program guided fallback, which stages a
@@ -5214,7 +5186,6 @@ function rebaseSharedSetupSnapshot(snapshot,head,seed){
   return snapshot}
 function save(){return persist()}
 function persist(opts={}){
-  dropMemo.clear();baselineMemo.clear();
   const base=cloneSnapshot(mutationBase||state);
   const structured=withExplicitProgramStructure(state.program,state.programMeta||defaultProgramMeta(state.log));
   state.program=structured.program;state.programMeta=structured.meta;
@@ -6370,25 +6341,6 @@ function sessionsFor(ex){const match=matchLift(ex),m=new Map();
     avgRir:avg(o.rirs),bestE1rm:Math.max(...o.loads.map((load,index)=>e1rm(load,o.reps[index]))),
     caps:o.caps,bestCap:Math.max(...o.caps),medCap:median(o.caps),medCappedRir:median(o.cappedRirs)}))
     .sort(compareLogChronology)}
-// The lifter's own recent habitual RIR for this lift — a measurement, not a target.
-function typicalRir(ex,sess){sess=sess||sessionsFor(ex);
-  const recent=sess.slice(-CAPACITY.baselineSessions);
-  return recent.length?median(recent.map(s=>s.medCappedRir)):1}
-// Memo key for the capacity helpers that walk the whole log: identity plus a cheap
-// stamp of the log's shape. persist() clears both memos whenever the log can change.
-const capMemoKey=ex=>`${exerciseLiftKey(ex)}|${state.log.length}|${state.log.at(-1)?.created||""}`;
-// Recent typical capacity for off-day detection. null until 2 sessions exist.
-// Memoized: session freshness asks for every other lift on the day, on every
-// keystroke in a committed row — Log-tab speed comes first.
-const baselineMemo=new Map();
-function capacityBaseline(ex,sess){
-  // Only the no-argument form is memoizable; a caller-supplied sess is its own input.
-  if(sess)return sess.length<2?null:median(sess.slice(-CAPACITY.baselineSessions).map(s=>s.bestCap));
-  const memoKey=capMemoKey(ex);
-  if(baselineMemo.has(memoKey))return baselineMemo.get(memoKey);
-  const rows=sessionsFor(ex);
-  const value=rows.length<2?null:median(rows.slice(-CAPACITY.baselineSessions).map(s=>s.bestCap));
-  baselineMemo.set(memoKey,value);return value}
 const DELTA_THRESHOLDS={e1rmPct:.01,volumePct:.025,rir:.75};
 function workingRows(rows){return(rows||[]).filter(r=>isWork(r)&&+r.load>0&&+r.reps>0)}
 /** The working sets a saved session performed, read through the History and
@@ -6478,10 +6430,8 @@ function savedPartialWin(previous,current,{sameSession=false}={}){
     executionMode:loadingContext.executionMode??after.executionMode}}};
   return window.RepForgeProgression?.partialRepComparison?.(prescription,
     [{completed:true,sets:[before]}],after,after.setIndex,context)?.status==="win"}
-function round(v){const raw=+state.settings.minJump;const inc=Number.isFinite(raw)&&raw>0?raw:2.5;return Math.round(v/inc)*inc}
 const LOAD_EPS=1e-6;
 const sameLoad=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)<=LOAD_EPS;
-function jump(load,mult){return Math.max(load*(+state.settings.jumpPct||0)*mult/100,+state.settings.minJump||2.5)}
 function lastBodyweight(){const rows=state.log.filter(r=>+r.bodyweight>0);
   // Until a session logs one, the weight given in setup stands in (Plan 072).
   const profileWeight=interpretedProfile(state.profile).weightKg;
@@ -6727,10 +6677,9 @@ window.__repforgeStatsNav={setStatsSeg,setEvidenceView,openStatsPage,closeStatsP
 window.__repforgeProgressEvidence={
   profile:()=>savedProfile(),
   strength:liftId=>{
-    const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;if(!Model)return null;
     return strengthProjection(strengthScope).series.get(liftId)||null},
   volume:scope=>{
-    const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;if(!Model)return null;
+    const Model=RepForgeProgressModel;
     return Model.buildVolumeEvidence(scope==="block-to-date"?"block-to-date":"this-week",prog.toJSON(),
       progressEvidenceMeta(),readLogRows(),today())},
   records:scope=>strengthEvidenceRecords(scope||strengthScope),
@@ -7029,123 +6978,6 @@ function recommendation(ex,{savedHistoryOnly=false}={}){
   Object.defineProperty(rec,"performanceTrend",{get:()=>trend===undefined?(trend=engine.performanceTrend?.(first,history,loadingContext)||null):trend});
   return rec;
 }
-// Re-entry after a load change: the reps this capacity predicts at the NEW load,
-// minus the lifter's own habitual RIR, clamped into the range. Replaces the blind
-// reset to ex.min — which survives only as the clamp on big percentage jumps.
-const reentryReps=(ex,cap,load,typRir)=>clamp(Math.round(repsAtLoad(cap,load)-(+typRir||0)),ex.min,ex.max);
-// Base reps target from the previous-session recommendation (no in-session data yet).
-// rec.reenterReps is the policy: load-change and snapped-hold recs re-enter on
-// capacity; exact-load holds chase one more rep. Hold · recover keeps the prior target.
-function baseSetReps(ex,rec,old){
-  if(rec.reenterReps)
-    return rec.cap>0&&rec.load>0?reentryReps(ex,rec.cap,rec.load,rec.typRir):ex.min;
-  const prev=old&&+old.reps>0?+old.reps:null;
-  if(prev==null)return ex.min;
-  if(!rec.pushReps)return clamp(prev,ex.min,ex.max);
-  return clamp(prev+1,ex.min,ex.max)}
-// Historical median consecutive-set capacity drop for this lift. Memoized: it walks
-// the whole log and setSuggestion runs per set per render — Log-tab speed comes first.
-const dropMemo=new Map();
-function historicalSetDrop(ex){
-  const memoKey=capMemoKey(ex);
-  if(dropMemo.has(memoKey))return dropMemo.get(memoKey);
-  const match=matchLift(ex),m=new Map();
-  for(const x of state.log){if(!match(x)||!(+x.load>0)||!(+x.reps>0)||!isWork(x))continue;
-    if(!m.has(x.session))m.set(x.session,{created:x.created,date:x.date,rows:[]});
-    mergeLogChronology(m.get(x.session),x).rows.push(x)}
-  const recent=[...m.values()]
-    .sort(compareLogChronology)
-    .slice(-CAPACITY.baselineSessions);
-  const drops=[];
-  for(const s of recent){const rows=[...s.rows].sort((a,b)=>(+a.set||0)-(+b.set||0));
-    for(let i=0;i+1<rows.length;i++){
-      const a=capE1rm(+rows[i].load,+rows[i].reps,rows[i].rir),b=capE1rm(+rows[i+1].load,+rows[i+1].reps,rows[i+1].rir);
-      if(a>0)drops.push(Math.max(0,(a-b)/a))}}
-  const value=drops.length?median(drops):0;
-  dropMemo.set(memoKey,value);return value}
-// Expected capacity lost per set: observed today first (needs 2+ sets), else this
-// lift's recent history, else zero. Clamped so one blow-up set can't run away with it.
-function expectedSetDrop(ex,caps){
-  const drops=[];
-  for(let i=0;i+1<(caps||[]).length;i++)if(caps[i]>0)drops.push(Math.max(0,(caps[i]-caps[i+1])/caps[i]));
-  return clamp(drops.length?avg(drops):historicalSetDrop(ex),0,CAPACITY.dropClamp)}
-/** Exact-token muscle overlap between two exercise templates — deliberately NOT the
- *  fuzzy includes() the muscle filter uses, so "arms" never matches "forearms".
- *  Primary↔primary full, primary↔secondary half, secondary↔secondary quarter. */
-function muscleOverlap(a,b){
-  const norm=s=>muscles(s).map(x=>x.toLowerCase());
-  const ap=norm(a?.primary),as=norm(a?.secondary),bp=norm(b?.primary),bs=norm(b?.secondary);
-  const hits=(x,y)=>x.some(m=>y.includes(m));
-  if(hits(ap,bp))return 1;
-  if(hits(ap,bs)||hits(as,bp))return .5;
-  if(hits(as,bs))return .25;
-  return 0}
-/** Session freshness: how the lifts already finished today are running against their own
- *  capacity baselines, weighted by muscle overlap over a systemic floor. Temper-only —
- *  it can ease a not-yet-started lift's first set, never boost it (decision 7). */
-function sessionFreshness(ex,draft){
-  const done=new Set(draft.__done||[]),warm=new Set(draft.__warm||[]);
-  let wSum=0,wDev=0,setCount=0,contributors=0;
-  for(const o of state.program){
-    if(!o||o.id===ex.id||o.day!==ex.day)continue;
-    const caps=[];
-    for(let k=1;k<=(+o.sets||0);k++){const key=`${o.id}_${k}`;
-      if(!done.has(key)||warm.has(key))continue;
-      const ld=fromDisplay(parseDec(draft[`${key}_load`])||0),rp=parseDec(draft[`${key}_reps`])||0;
-      if(!(ld>0&&rp>0))continue;
-      const rir=flatSetRir(draft,key)??1;
-      caps.push(capE1rm(ld,rp,rir))}
-    if(!caps.length)continue;
-    setCount+=caps.length;
-    // No baseline (fewer than 2 sessions) means no way to read today as high or low.
-    const base=capacityBaseline(o);
-    if(!(base>0))continue;
-    const dev=clamp((Math.max(...caps)-base)/base,-.5,.5);
-    const w=CAPACITY.temperFloor+(1-CAPACITY.temperFloor)*muscleOverlap(ex,o);
-    wSum+=w;wDev+=w*dev;contributors++}
-  // Evidence gate: too little logged today, or nothing with a baseline, stays silent.
-  if(setCount<CAPACITY.temperMinSets||!contributors||!(wSum>0))return 1;
-  return clamp(1+CAPACITY.temperDamp*Math.min(wDev/wSum,0),1-CAPACITY.temperClamp,1)}
-/** No sets of this lift logged yet today: previous-session recommendation, eased by
- *  session freshness. Freshness moves reps; it only touches load when the tempered
- *  target would otherwise fall out of the bottom of the range. */
-function baseSuggestion(ex,rec,draft,old){
-  if(rec.status==="manual")return{load:null,reps:null,src:"manual"};
-  if(Array.isArray(rec.targetSets))return engineSetSuggestion(ex,1,rec,draft);
-  const reps=rec.load!=null?baseSetReps(ex,rec,old):(old&&+old.reps>0?+old.reps:ex.min);
-  if(rec.load==null||!(rec.cap>0))return{load:rec.load,reps,src:"base"};
-  const factor=sessionFreshness(ex,draft);
-  if(!(factor<1))return{load:rec.load,reps,src:"base"};
-  const minJ=+state.settings.minJump||2.5,cap=rec.cap*factor;
-  let load=rec.load,raw=Math.round(repsAtLoad(cap,load)-(+rec.typRir||0));
-  // A deficit deep enough to push the target under the range comes out of the load instead.
-  if(raw<ex.min){load=Math.max(round(load-jump(load,1)),minJ);raw=Math.round(repsAtLoad(cap,load)-(+rec.typRir||0))}
-  return{load,reps:Math.min(reps,clamp(raw,ex.min,ex.max)),src:"base",tempered:true}}
-// Per-set load + reps suggestion, layering three signals:
-//  1. previous session (rec.load / baseSetReps) — primary
-//  2. current-session performance (completed sets this workout) — strong autoregulation
-//  3. block trend (folded into rec) — weak
-// In-session prediction is anticipatory: it reads every completed set so far and
-// projects the NEXT one, rather than echoing the last set back at the lifter.
-/** A completed set's RIR from the field it was logged with, so a set keeps its own vocabulary across a stage switch
- *  (Plan 077, OD-5): its word or chip, else its number. "Not sure" and a set with neither give null. */
-function flatSetRir(draft,key){
-  const word=draft[`${key}_effort`],byWord=Object.prototype.hasOwnProperty.call(EFFORT_RIR,word??"");
-  const n=parseDec(draft[`${key}_rir`]),byNumber=Number.isFinite(n);
-  if(byWord&&(isEffortMode()||!byNumber))return EFFORT_RIR[word];
-  return byNumber?n:null}
-/* Working sets this lift has already completed earlier in THIS session, in
-   order. Shared by every strategy's in-session path. */
-function completedCurrentSets(ex,n,draft){
-  const done=new Set(draft.__done||[]),warm=new Set(draft.__warm||[]),sets=[];
-  const preserveMissingRir=strategyIdFor(ex)==="effort_target";
-  for(let k=1;k<n;k++){const key=`${ex.id}_${k}`;
-    if(!done.has(key)||warm.has(key))continue;
-    const ld=fromDisplay(parseDec(draft[`${key}_load`])||0),rp=parseDec(draft[`${key}_reps`])||0;
-    if(!(ld>0&&rp>0))continue;
-    const rir=flatSetRir(draft,key)??(preserveMissingRir?null:1);
-    sets.push({load:ld,reps:rp,rir,cap:capE1rm(ld,rp,rir)})}
-  return sets}
 /* A canonical program's per-set target is the adaptive engine's own result for
    that set: recommendation() already folds this session's completed sets in as
    live anchors, so nothing is re-derived here. The source names how the target
@@ -7171,27 +7003,7 @@ function engineSetSuggestion(ex,n,rec,draft){
   return{load,reps,src,drop:false}}
 function setSuggestion(ex,n,rec,draft,old){
   if(rec.status==="manual")return{load:null,reps:null,src:"manual"};
-  if(Array.isArray(rec.targetSets))return engineSetSuggestion(ex,n,rec,draft);
-  const minJ=+state.settings.minJump||2.5;
-  const sets=completedCurrentSets(ex,n,draft);
-  if(!sets.length)return baseSuggestion(ex,rec,draft,old);
-  const typRir=rec.typRir!=null?rec.typRir:typicalRir(ex);
-  const lastSet=sets.at(-1),L=lastSet.load;
-  const setDrop=expectedSetDrop(ex,sets.map(s=>s.cap));
-  const predCap=lastSet.cap*(1-setDrop);
-  const predPerf=repsAtLoad(predCap,L)-typRir;
-  if(predPerf>=ex.max+CAPACITY.jumpMargin){const L2=round(L+jump(L,1));
-    return{load:L2,reps:reentryReps(ex,predCap,L2,typRir),src:"session-up"}}
-  if(predPerf<ex.min){const L2=Math.max(round(L-jump(L,1)),minJ);
-    return{load:L2,reps:reentryReps(ex,predCap,L2,typRir),src:"session-down"}}
-  const reps=clamp(Math.round(predPerf),ex.min,ex.max);
-  // Only call it a downward trend when an anticipated drop actually caused it —
-  // a target lowered purely by the typical-RIR subtraction is not a fade.
-  // `pred` and `typ` are the capacity this predicted for the next set and the RIR taken off it,
-  // reported so the Why sheet can say them without recomputing. They are not enumerable, so the
-  // suggestion that serialises (and that the parity proofs compare) is exactly what it was.
-  return Object.defineProperties({load:L,reps,src:"session-hold",drop:setDrop>0&&reps<lastSet.reps},
-    {pred:{value:Math.round(repsAtLoad(predCap,L)*2)/2},typ:{value:typRir},capacity:{value:repsAtLoad(predCap,L)}})}
+  return engineSetSuggestion(ex,n,rec,draft)}
 // One-line summary of how the current session is steering the next unlogged set.
 /** A row of the explanation carries its kind (and the facts it printed) without changing what serialises:
  *  the rows stay {label?,text}, so the parity proofs that compare them see the same list. */
@@ -7217,44 +7029,12 @@ function inSessionNote(ex,draft){
 // never during renderWorkout: the Log tab's render path stays free of this work.
 // One brain — every number here is a field the engine attached to its own result;
 // nothing re-derives a trigger. Returns ordered {label?,text} rows.
-function explainRecommendation(ex,{marked=false}={}){
+function explainRecommendation(ex){
   const rows=[];
   if(!ex)return rows;
-  const rec=recommendation(ex),u=unitLabel();
+  const rec=recommendation(ex);
   if(rec.status==="manual")return rows;
-  if(Array.isArray(rec.targetSets))return rec.status==="new"?rows:engineWhyRows(ex,rec);
-  // A new lift can still explain an adjustment from sets logged in this session.
-  if(rec.status==="new"){const note=inSessionNote(ex,loadDraft());return note?[whyRow("session",{label:t("why.session"),text:note})]:rows}
-  const prev=last(ex).filter(x=>+x.load>0);
-  if(prev.length)rows.push(whyRow("last",{label:t("why.last"),
-    text:prev.map(x=>`${fmtLoad(x.load)}\u00d7${(marked?performedRepsMarked:performedRepsText)(x.reps,partialCount(x))} ${effortOrRirLabel(x.rir)}`).join(" \u00b7 ")}));
-  rows.push(whyRow("showed",{text:t(isWordMode()?"why.showed_effort":"why.showed",
-    {cr:Math.round(rec.cr),load:fmtLoad(rec.lastLoad),unit:u,cap:fmt(+state.settings.hardRir||4)})}));
-  // The tempered line already names both the rule and the tempering, so it stands alone.
-  rows.push(whyRow("rule",{text:rec.temperedBlock?t("rec.add.tempered.text")
-    :t("why.rule."+rec.reason,{max:ex.max,min:ex.min,cr:Math.round(rec.cr),
-      margin:CAPACITY.bigJumpMargin,gap:Math.round(rec.cr-rec.lastMedReps)})}));
-  const minJ=+state.settings.minJump||2.5,pct=(+state.settings.jumpPct||0)*(rec.jumpMult||1),
-    raw=rec.lastLoad*pct/100,
-    move={prev:fmtLoad(rec.lastLoad),pct:fmt(pct),step:fmtLoad(minJ),load:fmtLoad(rec.load),unit:u};
-  // A small percentage on a light load is dominated by the minJump step; say which one moved it.
-  // The numbers the load line printed, kept on the row for the working behind "See the working".
-  const loadFacts={prev:fmtLoad(rec.lastLoad),pct:fmt(pct),step:fmtLoad(minJ),load:fmtLoad(rec.load),raw:raw>minJ,
-    from:rec.lastLoad,to:rec.load,pctValue:pct,stepValue:minJ};
-  if(rec.reason==="top"||rec.reason==="cap_top"||rec.reason==="cap_top2")
-    rows.push(whyRow("load",{text:t(raw>minJ?"why.load_up":"why.load_up_step",move)},loadFacts));
-  else if(rec.reason==="below_range")rows.push(whyRow("load",{text:t(raw>minJ?"why.load_down":"why.load_down_step",move)},loadFacts));
-  else if(sameLoad(rec.load,rec.lastLoad))rows.push(whyRow("load",{text:t("why.load_hold",{load:fmtLoad(rec.load),unit:u})}));
-  else rows.push(whyRow("load",{text:t("why.load_snap",{step:fmtLoad(minJ),load:fmtLoad(rec.load),unit:u})}));
-  if(rec.reenterReps){const repsFacts={pred:Math.round(repsAtLoad(rec.cap,rec.load)),typrir:fmt(rec.typRir),reps:reentryReps(ex,rec.cap,rec.load,rec.typRir),
-      capacity:repsAtLoad(rec.cap,rec.load),rirValue:+rec.typRir||0,min:ex.min,max:ex.max};
-    rows.push(whyRow("reps",{text:t(isWordMode()?"why.reps_effort":"why.reps",{load:fmtLoad(rec.load),unit:u,...repsFacts})},repsFacts))}
-  else if(rec.pushReps)rows.push(whyRow("reps",{text:t("why.reps_chase",{min:ex.min,max:ex.max})}));
-  else rows.push(whyRow("reps",{text:t("why.reps_hold")}));
-  if(rec.blockNote&&!rec.temperedBlock)rows.push(whyRow("block",{text:rec.blockNote}));
-  const note=inSessionNote(ex,loadDraft());
-  if(note)rows.push(whyRow("session",{label:t("why.session"),text:note}));
-  return rows}
+  return rec.status==="new"?rows:engineWhyRows(ex,rec)}
 function applyAcknowledgedSuggestions(ex,draft){
   for(let n=1;n<=sessionSetCount(ex);n++){const key=`${ex.id}_${n}`;
     const stored=activeWorkoutDraft?.exercises?.[ex.id],setId=stored?.setOrder?.find(id=>stored.sets[id]?.ordinal===n),set=setId?stored.sets[setId]:null;
@@ -9355,13 +9135,7 @@ function rxTargetText(ex,rec){
   if(ex?.hasRepTarget===false)return programPrescriptionSummary(ex);
   if(rec.status==="manual")return t("today.target.manual",{sets:ex.sets,min:ex.min,max:ex.max});
   if(rec.status==="configuration_required")return t("today.target.setup",{sets:ex.sets,min:ex.min,max:ex.max});
-  if(Array.isArray(rec.targetSets)){const first=setSuggestion(ex,1,rec,{},null);return `${ex.sets} × ${first.reps??ex.min}`}
-  const strategy=strategyIdFor(ex),params=progressionForExercise(ex)?.strategy?.params||{};
-  if(strategy==="rep_goal")return t("today.target.total",{n:params.repGoal});
-  if(strategy==="anchor_backoff")return t("today.target.anchor",{n:params.backoffSets});
-  if(strategy==="effort_target")return `${params.workingSets||ex.sets} × ${params.targetReps}`;
-  const first=setSuggestion(ex,1,rec,{},last(ex).find(x=>+x.set===1));
-  return `${ex.sets} × ${first.reps??ex.min}`}
+  const first=setSuggestion(ex,1,rec,{},null);return `${ex.sets} × ${first.reps??ex.min}`}
 /** Pure view model: one row per exercise of the day, built once per render. */
 function todayRxModel(exs,live=null){
   return exs.map(ex=>{
@@ -10219,10 +9993,8 @@ function metricPendingValue(exId,n,field){
   const set=target?activeWorkoutDraft?.exercises?.[target.exerciseInstanceId]?.sets?.[target.setId]:null;
   const metric=draftSetMetrics(set).find(item=>METRIC_FIELD_SEMANTICS[field]?.includes(item.semantic));
   return metric?pendingFieldValue(`${exId}_${n}_metric_${metric.id}`):undefined}
-/** Whether the engine suggests values for set `n`: a recommended target set. A legacy recommendation without target
- *  sets suggests unless it is manual or still waiting on its setup. */
+/** Whether the engine suggests values for set `n`: a recommended target set. */
 function engineSuggestsSet(r,n){
-  if(!Array.isArray(r?.targetSets))return r?.status!=="manual"&&r?.status!=="configuration_required";
   const item=r.targetSets.find(entry=>entry.prescription?.setIndex===n)||r.targetSets[n-1];
   return item?.status==="recommended"}
 /** What a set the engine does not suggest shows before the lifter gives it values (owner, 2026-10-18 for a manual
@@ -10958,15 +10730,6 @@ function focusActiveSet(ex){
   for(let n=1;n<=sessionSetCount(ex);n++)if(!committed.has(`${ex.id}_${n}`))return n;
   return 0}
 const focusExDone=ex=>focusActiveSet(ex)===0;
-/** The load the next set is judged against: this session's last logged set,
- *  falling back to the matching set of the previous session. */
-function focusRefLoad(ex,n,draft,prev){
-  for(let m=n-1;m>=1;m--){
-    if(!committed.has(`${ex.id}_${m}`))continue;
-    const v=fromDisplay(draft[`${ex.id}_${m}_load`]);
-    if(Number.isFinite(v)&&v>0)return v}
-  const old=prev.find(x=>x.set===n)||prev.at(-1);
-  return old&&old.load!=null?+old.load:null}
 /* Only recorded working observations can seed a new movement. A swap first checks
    its original movement; a new slot checks other recorded movements in recency order. */
 function focusOpeningLoad(options,de,loadMetric){
@@ -11077,11 +10840,8 @@ function focusCue(ex,n,r,draft,prev,editing){
       sub:t("focus.cue.range_reps",{reps:`${ex.min}–${ex.max}`})}}
   // A canonical target's move is the engine's: against this session's last set
   // once one is logged, else the recommendation's own verdict.
-  const ref=Array.isArray(r.targetSets)?null:focusRefLoad(ex,n,draft,prev);
-  const move=Array.isArray(r.targetSets)
-    ?(sg.src==="session-up"?"up":sg.src==="session-down"?"down":sg.src==="session-hold"?"hold":
-      r.status==="add"?"up":r.status==="reduce"?"down":"hold")
-    :ref==null||sameLoad(sg.load,ref)?"hold":sg.load>ref?"up":"down";
+  const move=sg.src==="session-up"?"up":sg.src==="session-down"?"down":sg.src==="session-hold"?"hold":
+    r.status==="add"?"up":r.status==="reduce"?"down":"hold";
   const reps=sg.reps!=null?sg.reps:ex.min;
   // The load rides in the sentence as a token so the figure can be set in Mono.
   const sentence=t(`focus.cue.${move}`,{load:"\u0000",unit});
@@ -11190,7 +10950,7 @@ function focusEvidenceText(ex,n,r,cue){
     const key=focusNoSuggestionKey(ex,r,n,cue.kind);
     return say(`focus.evidence.none_${key}`,{what:esc(t(effort?"focus.evidence.what_effort":"focus.evidence.what_rir")),
       min:plain(ex.min),max:plain(ex.max)})}
-  const facts=Array.isArray(r.targetSets)?engineSetFacts(r,n):null;
+  const facts=engineSetFacts(r,n);
   if(!facts||facts.item.prescription?.setIndex!==n)return"";
   const parts=[],seen=engineAnchorSet(r,facts);
   if(seen){
@@ -14253,24 +14013,12 @@ function summaries(){const m=new Map();
     .sort(compareLogChronology)}
 
 // @ci-domain progress
-function strengthDashboard(){
-  const byLift=new Map();for(const s of summaries()){(byLift.get(s.liftKey)||byLift.set(s.liftKey,[]).get(s.liftKey)).push(s)}
-  const prN=new Map();for(const ev of detectPRs(state.log)){const k=ev.liftKey;prN.set(k,(prN.get(k)||0)+1)}
-  const rows=[];
-  for(const [k,sess] of byLift){const latest=sess.at(-1),first=sess[0],best=Math.max(...sess.map(s=>s.e1rm));
-    const ex=currentExerciseForLiftKey(k);
-    const rec=ex?recommendation(ex):{label:"—"};
-    rows.push({key:k,exercise:latest.name,latestLoad:latest.top,latestReps:latest.topReps,...(partialCount(latest)?{latestPartialReps:latest.partialReps}:{}),best,blockDelta:latest.e1rm-first.e1rm,
-      prs:prN.get(k)||0,lastTrained:latest.date,signal:rec.label})}
-  return rows.sort((a,b)=>a.exercise.localeCompare(b.exercise))}
-window.__repforgeStrengthDashboard=strengthDashboard;
 /* Test-only view of the recommendation surface. The parity gate calls exactly
    what the Log tab and the "why this weight" sheet call, so it can prove that
    routing the arithmetic through progression-engine.js leaves every displayed
    target and every displayed explanation byte-identical. Read-only. */
 window.__repforgeProgression={
-  recommendation,explainRecommendation,setSuggestion,baseSuggestion,baseSetReps,
-  sessionsFor:ex=>sessionsFor(ex),
+  recommendation,explainRecommendation,setSuggestion,
   programSlot:id=>{const slot=prog.find(id);return slot?sessionExercise(slot):null}};
 
 /* ---- Progress: overview and Strength (Plan 064 R3i) ----
@@ -14320,12 +14068,10 @@ function strengthChangeText(series){
   return t("stats.evidence.change",{absolute:`${comparison.absolute>0?"+":""}${fmt(toDisplay(comparison.absolute))} ${unitLabel()}`,
     percentage:`${comparison.percentage>0?"+":""}${fmt(comparison.percentage)}`})}
 function renderStrengthDash(){const el=$("#strengthDash");if(!el)return;
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
   const scopeSeg=$("#strengthScopeSeg");
   if(scopeSeg)$$("#strengthScopeSeg button").forEach(b=>{const on=b.dataset.scope===strengthScope;
     b.classList.toggle("active",on);b.setAttribute("aria-pressed",on?"true":"false");
     b.onclick=()=>{strengthScope=b.dataset.scope;renderStrengthDash()}});
-  if(!Model){legacyStrengthTable(el);return}
   const projection=strengthProjection(strengthScope),dash=projection.dashboard;
   // Program slots with no logged history still earn a row: zero points is
   // baseline-building, not an absence.
@@ -14365,13 +14111,6 @@ function strengthDetailTable(k,projection=strengthProjection(strengthScope)){
       [e1rmLabel]:fmt(Math.round(toDisplay(s.e1rm))),[t("focus.col.left")]:fmt(s.rir)})),(row,key,index)=>key===repsLabel
       ?performedRepsHtml(row[key],partialCount(sess[index])):esc(row[key]))
     .replace("<table>",'<table class="evtable">')}
-function legacyStrengthTable(el){
-  const rows=strengthDashboard();
-  if(!rows.length){el.innerHTML=`<div class="empty">${esc(t("stats.empty.no_lifts"))}</div>`;return}
-  const u=unitLabel(),fmtDelta=d=>{const n=toDisplay(d),a=Math.abs(n);const s=n>0?"+":n<0?"-":"";return s+(a?fmt(Math.round(a)):0)};
-  el.innerHTML=table(rows.map(r=>({[t("stats.table.exercise")]:liftDisplayName(r.exercise,r.key),[t("stats.table.latest")]:`${esc(fmtLoad(r.latestLoad))}×${performedRepsHtml(r.latestReps,r.latestPartialReps||0)}`,[t("stats.table.best_e1rm_unit",{unit:u})]:fmt(Math.round(toDisplay(r.best))),
-    [t("stats.table.delta_block")]:fmtDelta(r.blockDelta),[t("stats.table.prs")]:r.prs,[t("stats.table.signal")]:r.signal})),(row,key)=>key===t("stats.table.latest")?row[key]:esc(row[key]))}
-
 /** A lift's line across a Summary or Strength row: the polyline is drawn in a stretched box so it spans the row, and
  *  its points are placed over it in percentages so they stay round. The last point is the current value: green when
  *  the line ends above where it started, ink otherwise. */
@@ -14420,8 +14159,6 @@ const summaryHead=(title,page,linkKey)=>`<div class="sumhead"><h3 class="sumhead
 /** Strength on the Summary: the lifts trained most recently this block, each opening its chart; the Strength page
  *  holds them all. A lift with one session is a row with no line and nothing behind it. */
 function renderOverviewStrength(){const el=$("#overviewStrength");if(!el)return;
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-  if(!Model){el.innerHTML="";return}
   const projection=strengthProjection("current-block");
   const latestOf=k=>projection.sessions.filter(x=>x.liftKey===k).at(-1);
   const keys=[...projection.series.keys()].filter(k=>projection.series.get(k).evidenceCount>0)
@@ -14438,8 +14175,8 @@ function renderOverviewStrength(){const el=$("#overviewStrength");if(!el)return;
 /** The block at a glance, first on the Summary: how many lifts went up, the block's records, sessions and this week,
  *  the week track, and the way into Review. A lifter with no comparison yet reads what they have logged, never a zero. */
 function renderProgressHero(){const el=$("#progressHero");if(!el)return;
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-  if(!Model||!hasProgramContent()||!state.log.some(isWork)){el.innerHTML="";return}
+  const Model=RepForgeProgressModel;
+  if(!hasProgramContent()||!state.log.some(isWork)){el.innerHTML="";return}
   const meta=progressEvidenceMeta(),program=prog.toJSON(),rows=readLogRows(),now=today();
   const projection=strengthProjection("current-block"),all=[...projection.series.values()].filter(s=>s.points.length);
   const compared=all.filter(s=>s.points.length>1),up=compared.filter(s=>s.points.at(-1).value>s.points[0].value).length;
@@ -14498,8 +14235,7 @@ function volumeStatusKey(planned,completed){
   const ratio=completed/planned;
   return ratio<0.6?"below":ratio<=1.3?"on-target":"high"}
 function overviewVolumeProjection(){
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
-  if(!Model)return volumeDashboard(7).map(row=>({...row,statusKey:volumeStatusKey(row.planned,row.completed7)}));
+  const Model=RepForgeProgressModel;
   const meta=progressEvidenceMeta(),evidence=Model.buildVolumeEvidence("this-week",prog.toJSON(),meta,readLogRows(),today());
   const planned=volumePlannedMuscleMap(evidence,meta.weekPrescriptions),completed=volumeMapFromRows(evidence.completedRows,state.program);
   const names=new Set([...planned.keys(),...completed.keys()]);
@@ -15267,8 +15003,7 @@ function attentionGroups(){
   return[...groups].map(([key,entries])=>({key,cls:key,lead:t(`stats.recommendation.${key}`),items:entries}))}
 window.__repforgeRecommendation=recommendation;
 window.__repforgeValidateStateShape=isValidStateShape;
-window.__repforgeCapacity={CAPACITY,capRir,capReps,capE1rm,repsAtLoad,typicalRir,capacityBaseline,
-  sessionsFor,expectedSetDrop,sessionFreshness,baseSetReps,setSuggestion};
+window.__repforgeCapacity={sessionsFor};
 window.__repforgeAttention=attentionGroups;
 // Lifts on the Attention board — everything the board lists, so the "attention" cell in
 // the weekly stat row and the "ATTENTION · n" heading always report the same lifts.
@@ -15346,10 +15081,10 @@ function strengthEvidenceRows(log=state.log){return readLogRows(log).filter(isWo
   strengthComparable:r.strengthComparable,strengthConvention:r.strengthConvention,perSideLoad:r.perSideLoad,perSideReps:r.perSideReps,
   loadPerSide:r.loadPerSide,repsPerSide:r.repsPerSide,tonnage:r.tonnage,repetitionsPerformed:r.repetitionsPerformed}))}
 function compareProgressStrengthSession(ex,currentRows,readerContext){
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
+  const Model=RepForgeProgressModel;
   const notComparable=noComparableSessionOutcome(),key=exerciseLiftKey(ex)||`slot:${ex?.id||""}`;
   const{scope,convention,session,log}=readerContext||{};
-  if(!Model||!Model.EVIDENCE_SCOPES?.includes(scope)||!convention||!session||!Array.isArray(log)||!Array.isArray(currentRows)||!currentRows.length)
+  if(!Model.EVIDENCE_SCOPES?.includes(scope)||!convention||!session||!Array.isArray(log)||!Array.isArray(currentRows)||!currentRows.length)
     return notComparable;
   if(!currentRows.some(row=>liftKey(row)===key&&String(row.session??"")===String(session)))return notComparable;
   const rows=strengthEvidenceRows(log),meta={started:state.programMeta?.started||null,
@@ -15364,7 +15099,7 @@ function compareProgressStrengthSession(ex,currentRows,readerContext){
     row.strengthComparable!==false&&(row.strengthConvention||"load")===convention);
   return compareProjectedSessionOutcome(forPoint(point),forPoint(previousPoint),convention)}
 function strengthEvidenceRecords(scope="current-block",log=state.log){
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;if(!Model)return[];
+  const Model=RepForgeProgressModel;
   const meta={started:state.programMeta?.started||null,
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
     blockId:snapshotBlockId(state)};
@@ -15468,13 +15203,12 @@ function strengthProjection(scope="current-block"){
 // while the selected surface says current block.
 window.__repforgeStrengthDashboard=()=>strengthProjection(strengthScope).dashboard;
 function renderVolumeDash(){const el=$("#volumeDash");if(!el)return;
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;
+  const Model=RepForgeProgressModel;
   const scopeSeg=$("#volumeScopeSeg");
   if(scopeSeg)$$("#volumeScopeSeg button").forEach(b=>{const on=b.dataset.vscope===volumeScope;
     b.classList.toggle("active",on);b.setAttribute("aria-pressed",on?"true":"false");
     b.onclick=()=>{volumeScope=b.dataset.vscope;renderVolumeDash()}});
   const periodEl=$("#volumePeriod");
-  if(!Model){legacyVolumeTable(el);if(periodEl)periodEl.textContent="";return}
   const evidenceMeta=progressEvidenceMeta();
   const ev=Model.buildVolumeEvidence(volumeScope==="this-week"?"this-week":"block-to-date",prog.toJSON(),
     evidenceMeta,readLogRows(),today());
@@ -15578,9 +15312,6 @@ function volumePlannedMuscleMap(ev,prescriptions=progressWeekPrescriptions()){
   for(const rx of selected)for(const[name,v]of Object.entries(rx?.musclesByName||{})){
     add(name,v.d,v.p)}
   return m}
-function legacyVolumeTable(el){
-  const rows=volumeDashboard(7).map(r=>({[t("stats.table.muscle")]:muscleLabel(r.muscle),[t("stats.table.planned")]:fmt(r.planned),[t("stats.table.completed_7d")]:fmt(r.completed7),[t("stats.table.completed_28d")]:fmt(r.completed28),[t("stats.table.status")]:r.status}));
-  el.innerHTML=table(rows)}
 function chartLabelDecimals(rngKg){return toDisplay(rngKg/3)<1?1:0}
 window.__repforgeChartLabelDecimals=chartLabelDecimals;
 function chartPalette(){
@@ -15661,7 +15392,7 @@ function redrawChart(){
 function adoptHistoryDurableHead(head){
   if(!head)return;
   state=cloneSnapshot(head);prog=makeProgram(state.program,null,state.programMeta);state.program=prog.toJSON();
-  resetPersistenceBase(state);dropMemo.clear();baselineMemo.clear()}
+  resetPersistenceBase(state)}
 /** The block bounds History groups and counts by: where the running block started,
  *  how long it is, how many training days a week it plans, and the archived
  *  blocks before it. Read from the program, never stored for History. */
@@ -27615,13 +27346,9 @@ function openWhySheet(exId,opener){
   openWhySheetFor(ex,opener)}
 /* ---- Why this weight (Direction D, spec 4.3) ----
    Sentences first, each under a bold lead, then the working behind "See the working"
-   and the evidence footer. Every sentence is a row of explainRecommendation(), the
-   producer above, and every figure is a fact the engine attached; this model only
+   and the evidence footer. Every sentence is a row of engineWhyRows(), the rows
+   explainRecommendation() returns, and every figure is a fact the engine attached; this model only
    orders them, gives each its lead, and lays out the working. */
-const WHY_LEADS={
-  top:["top","why.lead.top"],hold:["hold","why.lead.hold"],stalled:["stalled","why.lead.stalled"],
-  recover:["recover","why.lead.recover"],rule:["rule","why.lead.rule"]};
-const WHY_RANGE_LEAD={top:"top",cap_top:"top",cap_top2:"top",hold:"hold",push_reps:"hold",below_range:"rule",stalled:"stalled",recover:"recover"};
 const whyList=items=>{const a=items.map(String);
   try{return new Intl.ListFormat(I18N?.getLang?.()==="pt"?"pt-BR":"en-GB",{style:"long",type:"conjunction"}).format(a)}
   catch{return a.join(", ")}};
@@ -27651,24 +27378,6 @@ function setsTargetLine(ex,rec){
   const groups=[];
   for(const s of sets){const g=groups.at(-1);if(g&&sameLoad(+g.load,+s.load))g.reps.push(s.reps);else groups.push({load:s.load,reps:[s.reps]})}
   return groups.map(g=>`${fmtLoad(g.load)} ${u} × ${g.reps.join(", ")}`).join(" + ")}
-/** "100 − 2.5 → 97.5": the load arithmetic in the direction the engine took. The engine's target is the nearest
- *  step, so when rounding moved the exact result that figure is shown first ("130 + 2.5% ≈ 133.25 → 132.5"). */
-function whyLoadMove(from,to,{pct=null,step=null}){
-  const sign=to<from?-1:1,size=pct!=null?from*pct/100:step,exact=from+sign*size;
-  return `${fmtLoad(from)} ${sign<0?"\u2212":"+"} ${pct!=null?`${fmt(pct)}%`:fmtLoad(step)}`+
-    `${Math.abs(exact-to)>1e-6?` \u2248 ${fmtLoad(exact)}`:""} \u2192 ${fmtLoad(to)}`}
-/** The rep target's arithmetic as the engine did it: the capacity at the load, minus the usual RIR, rounded and then
- *  held inside the range. A target the range moved says which end moved it, so "about 4 − 1 = 3" never reads "= 4". */
-function whyRepTarget({capacity,pred,rir,reps,min,max}){
-  const r=+rir||0,rounded=Math.round(capacity-r);
-  let shown=pred,raw=pred-r;
-  const vars=()=>({pred:fmt(shown),rir:fmt(r),raw:fmt(raw),reps,min,max});
-  if(rounded<reps)return t("why.calc.rep_target_floor",vars());
-  if(rounded>reps)return t("why.calc.rep_target_top",vars());
-  if(Math.abs(raw-reps)>1e-9){
-    shown=Math.round(capacity*10)/10;raw=Math.round((capacity-r)*10)/10;
-    if(Math.abs(raw-reps)>1e-9)return t("why.calc.rep_target_rounded",vars())}
-  return t("why.calc.rep_target_v",vars())}
 /** The headline of the sheet: the cue Focus shows. From the Focus card it is the cue of the set the shelf is on, from the
  *  same draft and `setSuggestion`, so a session that moved the target moves the headline with it (RT-05). The exercise
  *  page, and a card with no set left, show the base recommendation's own cue, as they always did. `inSession` says the
@@ -27777,7 +27486,7 @@ function engineWhyModel(ex,rec,model,head,partial){
     model.evidence=t("why.evidence",{n:1,date:shortDate(prev[0].date)})}
   return model}
 function whySheetModel(ex,surface="focus"){
-  const rec=recommendation(ex),u=unitLabel(),rows=explainRecommendation(ex,{marked:true}),pick=k=>rows.find(r=>r.kind===k);
+  const rec=recommendation(ex),u=unitLabel();
   const head=whyHeadline(ex,rec,surface),glyph=head.glyph;
   // Once the session has moved the target, the previous session's decision is said as that, never as today's verdict.
   const model={target:head.target,
@@ -27790,7 +27499,6 @@ function whySheetModel(ex,surface="focus"){
       model.blocks.push({leadKey:"partials-rule",lead:t("partials.rule_title"),text:t("partials.rule")})}
     const facts=engineSetFacts(rec,n);
     if(facts?.reps!=null&&facts.load!=null)model.target=t("partials.target",{reps:facts.reps,load:fmtLoad(facts.load),unit:u})}
-  const placed=new Set(),take=k=>{const r=pick(k);if(r)placed.add(r);return r};
   const block=(leadKey,lead,text,label)=>model.blocks.push({leadKey,lead,text,...(label?{label}:{})});
   if(rec.status==="manual"){block("manual","",t("why.manual"));addStandingBlock(model,targetStanding(rec));return model}
   if(rec.status==="configuration_required"&&rec.reasonCodes?.includes("execution_context_required")){
@@ -27803,60 +27511,7 @@ function whySheetModel(ex,surface="focus"){
     if(mode==="bilateral"||mode==="unilateral")
       block("setup","",t("why.setup.per_side",{mode:t(`why.setup.mode.${mode}`)}));
     addStandingBlock(model,targetStanding(rec));return model}
-  if(Array.isArray(rec.targetSets))return engineWhyModel(ex,rec,model,head,partial);
-  const draft=loadDraft(),prev=last(ex).filter(x=>+x.load>0),performed=whyPerformedText(prev,u);
-  const calc=model.calc,setRows=sets=>sets.forEach((x,i)=>calc.push({k:t("why.calc.set",{n:i+1}),v:`${fmtLoad(x.load)} × ${performedRepsMarked(x.reps,partialCount(x))}`,rir:effortOrRirLabel(x.rir)}));
-  const lastGroup=()=>{if(prev.length){calc.push({group:t("why.calc.last",{date:shortDate(prev[0].date)})});setRows(prev)}};
-  const todayRow=()=>{const line=setsTargetLine(ex,rec);if(line)calc.push({sum:!head.inSession,k:t("nav.log"),v:line})};
-  // Once the session has moved the target, the working ends on the set the headline speaks for; the base target above it stays labelled Today.
-  const setRow=()=>{if(head.inSession&&head.set)calc.push({sum:true,k:t("why.calc.set",{n:head.set.n}),v:`${fmtLoad(head.set.load)} ${u} × ${head.set.reps}`})};
-  if(prev.length)model.evidence=t("why.evidence",{n:1,date:shortDate(prev[0].date)});
-  const isRange=true;
-  // The first unlogged working set, as the in-session note names it.
-  const done=new Set(draft.__done||[]),warm=new Set(draft.__warm||[]);
-  let nextSet=null;
-  for(let n=1;n<=sessionSetCount(ex)&&nextSet==null;n++){const key=`${ex.id}_${n}`;if(!done.has(key)&&!warm.has(key))nextSet=n}
-  const session=completedCurrentSets(ex,sessionSetCount(ex)+1,draft);
-  if(isRange&&rec.status!=="new"&&session.length&&nextSet!=null){
-    // In-session: the capacity the set showed comes before the prediction for the next one, never the reverse.
-    const seen=session.at(-1),sg=setSuggestion(ex,nextSet,rec,draft,last(ex).find(x=>+x.set===nextSet)),note=take("session"),observed=Math.round(repsAtLoad(seen.cap,seen.load));
-    block("set1",t("why.lead.set1",{n:session.length}),isWordMode()
-      ?t(whyCount("why.set1_effort",seen.reps),{n:session.length,cap:observed,reps:seen.reps,load:fmtLoad(seen.load),unit:u,effort:effortLabel(effortForRir(seen.rir))})
-      :t(whyCount("why.set1",seen.reps),{n:session.length,cap:observed,reps:seen.reps,load:fmtLoad(seen.load),unit:u,rir:fmt(seen.rir)}),t("why.session"));
-    const predicted=sg.src==="session-hold"&&sg.pred!=null?t("why.set2",{pred:fmt(sg.pred),rir:fmt(sg.typ),reps:sg.reps}):"";
-    block("set2",t("why.lead.set2",{n:nextSet}),[note?.text,predicted].filter(Boolean).join(" "));
-    calc.push({group:t("why.session")});
-    session.forEach((x,i)=>calc.push({k:t("why.calc.set",{n:i+1}),v:`${fmtLoad(x.load)} × ${performedRepsMarked(x.reps,partialCount(x))}`,rir:effortOrRirLabel(x.rir)}));
-    calc.push({k:t("why.calc.capacity"),v:t(whyCount("why.calc.capacity_v",observed),{cap:observed,load:fmtLoad(seen.load),unit:u})});
-    if(predicted)calc.push({k:t("why.calc.rep_target"),v:whyRepTarget({capacity:sg.capacity,pred:sg.pred,rir:sg.typ,reps:sg.reps,min:ex.min,max:ex.max})});
-    calc.push({sum:true,k:t("why.calc.set",{n:nextSet}),v:`${fmtLoad(sg.load)} ${u} × ${sg.reps}`});
-    model.evidence=t("why.evidence",{n:1,date:shortDate(today())});
-  }
-  else if(isRange&&rec.status!=="new"){
-    const rule=take("rule"),load=take("load"),reps=take("reps"),showed=take("showed");
-    const lead=WHY_LEADS[WHY_RANGE_LEAD[rec.reason]||"rule"];
-    if(rule)block(lead[0],t(lead[1]),[performed,rule.text].filter(Boolean).join(" "));
-    const n=reps?.facts?.reps??setSuggestion(ex,1,rec,{},last(ex).find(x=>+x.set===1)).reps??ex.min;
-    if(rec.reenterReps&&load&&reps){
-      block(sameLoad(rec.load,rec.lastLoad)?"load_hold":"load",t(sameLoad(rec.load,rec.lastLoad)?"why.lead.load_hold":"why.lead.load"),load.text);
-      block("reps",t(n===1?"why.lead.reps.one":"why.lead.reps.other",{n}),reps.text)}
-    else block("reps",t(n===1?"why.lead.reps.one":"why.lead.reps.other",{n}),[load?.text,reps?.text].filter(Boolean).join(" "));
-    lastGroup();
-    calc.push({group:t("why.calc.working")});
-    if(rec.cr!=null)calc.push({k:t("why.calc.capacity"),v:t(whyCount("why.calc.capacity_v",Math.round(rec.cr)),{cap:Math.round(rec.cr),load:fmtLoad(rec.lastLoad),unit:u}),sub:showed?.text});
-    const params=progressionForExercise(ex)?.strategy?.params||{},max=params.repMax??ex.max,min=params.repMin??ex.min;
-    if(["top","cap_top","cap_top2"].includes(rec.reason))calc.push({k:t("why.calc.rule"),v:t("why.calc.rule_top",{max})});
-    else if(["hold","push_reps"].includes(rec.reason))calc.push({k:t("why.calc.rule"),v:t("why.calc.rule_hold",{min,max})});
-    if(!sameLoad(rec.load,rec.lastLoad)&&load?.facts)calc.push({k:t("why.calc.new_load"),v:whyLoadMove(load.facts.from,load.facts.to,load.facts.raw?{pct:load.facts.pctValue}:{step:load.facts.stepValue})});
-    if(rec.reenterReps&&reps?.facts)calc.push({k:t("why.calc.rep_target"),v:whyRepTarget({capacity:reps.facts.capacity,pred:reps.facts.pred,rir:reps.facts.rirValue,reps:reps.facts.reps,min:reps.facts.min,max:reps.facts.max})});
-    const blockRow=take("block");if(blockRow)calc.push({k:t("why.calc.block"),v:blockRow.text,text:true});
-    todayRow();setRow();
-  }
-  // Rows that are not placed as a sentence stay readable in the working, so nothing the producer says is lost.
-  const note=pick("session");
-  if(note&&!placed.has(note)&&session.length){placed.add(note);block("session","",note.text,note.label)}
-  for(const row of rows)if(!placed.has(row))calc.push({text:true,k:row.label||"",v:row.text});
-  return model}
+  return engineWhyModel(ex,rec,model,head,partial)}
 function whyCalcHtml(calc){
   return calc.map(c=>c.group?`<p class="whycalc__group">${esc(c.group)}</p>`
     :c.text?`<p class="whycalc__text">${c.k?`<span class="whycalc__k">${esc(c.k)}</span> `:""}${partialMarkup(c.v)}</p>`
