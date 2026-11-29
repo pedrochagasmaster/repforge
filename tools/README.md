@@ -95,6 +95,21 @@ reads files and never runs them, and it runs in the fast lane. Its rules:
 | `test-seams` | Every assigned `window.__repforge*` seam is in `tools/test-seams.json` and has a reader: a test, a tool, a sibling site, another root file, or code in its own file outside the assignment (a seam production code calls through its window name has a consumer; comments and strings do not count). |
 | `ownership-table` | Every root `*.js` is named in the `CLAUDE.md` "Application ownership" table. |
 | `draft-store-owner` | `app.js` only forwards to the DraftStore that `durable-state.js` owns. |
+| `dead-css` | Class and ID selectors in `styles.css` and `motion-polish.css` have a bare-token consumer or a registered dynamic producer. |
+| `shadowed-css` | A rule has no declaration fully covered by later declarations of the same property and priority for the same selector alternatives and at-rule chain in that file. |
+
+`dead-css` searches the app shell and root scripts, Studio, ProgramLab,
+design pages that load either shared stylesheet, and the tests and capture
+tools. If code assembles a name, add its prefix, producer file, a stable
+source substring and a short reason to `tools/css-dynamic-prefixes.json`.
+Use `suffixes` to bound a shared prefix to the values that producer can
+emit. For generated IDs, set `kind` to `id`. Inventory-only references and
+names inside shared functional selectors can require retained CSS.
+
+`shadowed-css` compares declarations by exact property name. It skips
+repeated properties within the same rule and custom-property declarations
+on root and theme selectors. Check browser support for the later value
+before removing an earlier declaration that may act as a fallback.
 
 A failure prints one line per violation: `file:line  rule-id  what is wrong
 and what to do instead`. Fix the code the line names. Never add a new

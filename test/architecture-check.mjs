@@ -160,3 +160,60 @@ test("baseline: known violations pass, a stale entry fails, and a grown count fa
   const unknownRule = applyBaseline([], { rules: { "no-such-rule": [{ file: "a.js", match: "x", reason: "r" }] } });
   assert.equal(unknownRule.stale.length, 1);
 });
+
+test("dead-css: selector names need a bare token or a live dynamic builder", () => {
+  const files = {
+    "styles.css": `/* .css-proof-comment */ @media (hover: hover) {
+      .css-proof-used[data-label=".css-proof-quoted"], :is(.css-proof-lost, #css-proof-tool) { color: red }
+      .css-proof-dynamic-small, .css-proof-dynamic-typo, .css-proof-longer, #css-proof-field-name { color: blue }
+    }
+    @keyframes proof { from { opacity: 0 } to { opacity: 1 } }`,
+    "motion-polish.css": ".css-proof-used:not(.css-proof-excluded) { color: red }",
+    "index.html": '<div class="css-proof-used css-proof-longer-extra"></div>',
+    "tools/ui-screens/proof.mjs": 'page.locator("#css-proof-tool");',
+    "app.js": 'el.className = `css-proof-dynamic-${size}`; el.id = `css-proof-field-${field}`;',
+    "tools/css-dynamic-prefixes.json": JSON.stringify([
+      { prefix: "css-proof-dynamic-", file: "app.js", matcher: 'className = `css-proof-dynamic-${size}`', reason: "size class", suffixes: ["small"] },
+      { prefix: "css-proof-field-", kind: "id", file: "app.js", matcher: 'el.id = `css-proof-field-${field}`', reason: "field ID" },
+    ]),
+  };
+  const matches = (violations) => violations.map(({ match }) => match).sort();
+  assert.deepEqual(matches(run("dead-css", files)), [".css-proof-dynamic-typo", ".css-proof-excluded", ".css-proof-longer", ".css-proof-lost"]);
+  assert.deepEqual(matches(run("dead-css", { ...files, "app.js": "" })), [
+    "#css-proof-field-name", ".css-proof-dynamic-small", ".css-proof-dynamic-typo", ".css-proof-excluded", ".css-proof-longer", ".css-proof-lost",
+  ]);
+  const inventoryOnly = { ...files, "tools/ui-role-inventory.json": '{"selector": ".css-proof-lost"}' };
+  assert.match(run("dead-css", inventoryOnly).find(({ match }) => match === ".css-proof-lost").message, /inventory/);
+});
+
+test("shadowed-css: only identical alternatives and at-rule chains override earlier declarations", () => {
+  const results = run("shadowed-css", { "styles.css": `
+    @media (hover: hover) {
+      .css-proof-a, .css-proof-b { color: red; margin-top: 1px; background: red }
+      .css-proof-fn:is(.left, .right) { border: none }
+    }
+    @media (hover: hover) {
+      .css-proof-a { color: blue; margin: 0; background-color: blue }
+      .css-proof-fn:is(.left,.right) { border: none }
+    }
+    .css-proof-a { color: green }
+    .css-proof-b { color: orange }
+    .css-proof-a { opacity: .2 !important; outline: none !important /* retains priority */; padding: 1px; width: 1px }
+    .css-proof-a { opacity: .5; outline: auto !important; padding: 2px !important; width: 1px }
+    .css-proof-fallback { display: -webkit-box; display: flex }
+    .css-proof-fallback { display: grid }
+    .css-proof-vendor { -webkit-user-select: none }
+    .css-proof-vendor { user-select: none }
+    :root { --css-proof-token: 1 }
+    :root { --css-proof-token: 2 }
+    @supports (display: grid) { .css-proof-a { width: 2px } }
+    @layer { .css-proof-a { font-size: 1px } }
+    @layer { .css-proof-a { font-size: 2px } }
+    .css-proof-attr[data-name="a  b"] { height: 1px }
+    .css-proof-attr[data-name="a b"] { height: 2px }
+  ` });
+  assert.equal(results.length, 3);
+  for (const property of ["border", "outline !important", "width"]) {
+    assert.ok(results.some(({ match }) => match.endsWith(` :: ${property}`)), property);
+  }
+});
