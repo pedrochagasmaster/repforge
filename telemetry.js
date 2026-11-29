@@ -691,6 +691,8 @@
 
   return Object.freeze({
     DUPLICATE_POLICIES,
+    IDENTITY_KEY,
+    PREFERENCE_KEY,
     boot,
     bucketChanges,
     bucketCount,

@@ -47,6 +47,9 @@
     [ENDPOINTS.status]: SMALL_RESPONSE_MAX_BYTES,
   });
   const TRANSFER_LOCK_NAME = "install-transfer";
+  const DRAFT_RECOVERY_SUFFIX = ":recovery";
+  const FREEFORM_SESSION_KEY = "repforge_freeform_session_v1";
+  const IMPORT_SOURCE_KEY = "repforge_import_source_v1";
   const OPERATION_NAMES = Object.freeze({
     context: TRANSFER_LOCK_NAME,
     create: TRANSFER_LOCK_NAME,
@@ -297,15 +300,17 @@
     if (!sections || typeof sections !== "object") return failure("sections-unavailable");
     const workout = await acknowledgedDraftSection(sections.workoutDraft);
     if (!workout.ok) return workout;
+    const storage = root.RepForgeDurableState || (typeof require === "function" ? require("./durable-state.js") : null);
+    if (!storage) return failure("durable-state-unavailable");
     const durableState = await normalizedProducer(sections.durableState, "durable-state", {
-      stripKeys: ["_storageRevision", "_storageFollowUp", "_storageDraftTransaction", "_storageSetupActivation"],
-      stripPrefixes: ["repforge_pending_v1:", "repforge_draft_v1:pending:", "repforge_draft_v1:closing:", "repforge_draft_v1:recovery"],
+      stripKeys: [storage.STORAGE_REV, storage.STORAGE_FOLLOWUP, storage.STORAGE_DRAFT_TXN, storage.STORAGE_SETUP_TXN],
+      stripPrefixes: [storage.PENDING_PREFIX, storage.DRAFT_PENDING_PREFIX, storage.DRAFT_CLOSE_PREFIX, storage.DRAFT + DRAFT_RECOVERY_SUFFIX],
     });
     if (!durableState.ok || durableState.value === null) return durableState.ok ? failure("durable-state-invalid") : durableState;
     const candidate = await candidateSection(sections.programEntryDraft);
     if (!candidate.ok) return candidate;
     const uiPreferences = await normalizedProducer(sections.uiPreferences, "ui-preferences", {
-      stripKeys: ["repforge_freeform_session_v1", "repforge_import_source_v1"],
+      stripKeys: [FREEFORM_SESSION_KEY, IMPORT_SOURCE_KEY],
     });
     if (!uiPreferences.ok || uiPreferences.value === null) return uiPreferences.ok ? failure("ui-preferences-invalid") : uiPreferences;
     const analytics = await normalizedProducer(sections.analytics, "analytics");
@@ -1096,6 +1101,10 @@
     RESPONSE_LIMITS,
     REQUEST_HEADERS_TIMEOUT_MS,
     RESPONSE_BODY_IDLE_TIMEOUT_MS,
+    TRANSFER_LOCK_NAME,
+    DRAFT_RECOVERY_SUFFIX,
+    FREEFORM_SESSION_KEY,
+    IMPORT_SOURCE_KEY,
     OPERATION_NAMES,
     buildEnvelope,
     captureLogicalSnapshot,
