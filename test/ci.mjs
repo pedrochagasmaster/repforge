@@ -25,6 +25,7 @@ import { checkRemovedReferences } from "../tools/check-doc-references.mjs";
 import { summarizeBenchmark } from "../tools/benchmark-tests.mjs";
 import { parseArgs as parseRevisionArgs, planRevision, revisionOf } from "../tools/next-revision.mjs";
 import { maskCacheRevision, maskRevisionTokens, parseCacheDeclaration, parseIndexHtml, parseServiceWorker, readReleaseInventory } from "../tools/release-inventory.mjs";
+import { stripAppBootCall } from "../tools/app-runtime-harness.mjs";
 import { mimeType, startStaticServer } from "./lib/static-server.mjs";
 import { loadFreshModule, loadRootScripts } from "./lib/load-root.mjs";
 import * as storageNames from "./lib/storage-names.mjs";
@@ -2389,4 +2390,46 @@ test("createChecker refuses invalid name or option values", () => {
   assert.throws(() => createChecker("x", { maxDetail: NaN }), /maxDetail/);
   assert.throws(() => createChecker("x", { out: null }), /out/);
   assert.throws(() => createChecker("x", { err: null }), /err/);
+});
+
+test("app-runtime-harness strips top-level runBoot()/boot() even with trailing declarations (#881)", () => {
+  const synthetic = [
+    "let booted = false;",
+    "function runBoot() { booted = true; }",
+    "runBoot();",
+    "",
+    "function trailingHelper(x) { return x + 1; }",
+  ].join("\n");
+  const stripped = stripAppBootCall(synthetic);
+  const result = new Function(`${stripped}\nreturn { booted, value: trailingHelper(41) };`)();
+  assert.deepEqual(result, { booted: false, value: 42 });
+
+  const legacyCrlf = "let booted = false;\r\nfunction boot() { booted = true; }\r\nboot();  \r\nconst after = 7;\r\n";
+  const strippedLegacy = stripAppBootCall(legacyCrlf);
+  const legacyResult = new Function(`${strippedLegacy}\nreturn { booted, after };`)();
+  assert.deepEqual(legacyResult, { booted: false, after: 7 });
+
+  const realApp = readFileSync(join(process.cwd(), "app.js"), "utf8");
+  const strippedApp = stripAppBootCall(realApp);
+  assert.notEqual(strippedApp, realApp);
+  assert.doesNotMatch(strippedApp, /^(?:runBoot|boot)\(\);[ \t]*$/m);
+});
+
+test("app-runtime-harness fails loudly when top-level boot call is missing or duplicated (#881)", () => {
+  assert.throws(
+    () => stripAppBootCall("function runBoot() {}\nfunction trailing() { return 1; }\n"),
+    /expected exactly 1 top-level runBoot\(\)\/boot\(\) call, found 0/,
+  );
+  assert.throws(
+    () => stripAppBootCall("function wrapper() {\n  runBoot();\n}\n"),
+    /expected exactly 1 top-level runBoot\(\)\/boot\(\) call, found 0/,
+  );
+  assert.throws(
+    () => stripAppBootCall("runBoot();\nboot();\n"),
+    /expected exactly 1 top-level runBoot\(\)\/boot\(\) call, found 2/,
+  );
+  assert.throws(
+    () => stripAppBootCall(null),
+    TypeError,
+  );
 });

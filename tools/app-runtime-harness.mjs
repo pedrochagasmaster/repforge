@@ -6,6 +6,22 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 
+const TOP_LEVEL_BOOT_CALL = /^(?:runBoot|boot)\(\);[ \t]*(?=\r?$)/gm;
+
+export function stripAppBootCall(source) {
+  if (typeof source !== "string") {
+    throw new TypeError("stripAppBootCall requires an app.js source string");
+  }
+  const matches = [...source.matchAll(TOP_LEVEL_BOOT_CALL)];
+  if (matches.length !== 1) {
+    throw new Error(
+      `app-runtime-harness: expected exactly 1 top-level runBoot()/boot() call, found ${matches.length}`,
+    );
+  }
+  const [match] = matches;
+  return source.slice(0, match.index) + source.slice(match.index + match[0].length);
+}
+
 export async function loadAppRuntime(exportNames, { beforeApp } = {}) {
   const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
   const require2 = createRequire(import.meta.url); void require2;
@@ -118,7 +134,7 @@ export async function loadAppRuntime(exportNames, { beforeApp } = {}) {
   // Omit the top-level runBoot() call while loading the same runtime functions so this fixture can
   // drive the persistence boundary without a concurrent application boot write.
   // The catalog is installed the way a successful load() would install it.
-  const appRuntimeSrc = appSrc.replace(/^(?:runBoot|boot)\(\);$/m, "") + "\n;rawExerciseCatalog=globalThis.__appRuntimeCatalog;";
+  const appRuntimeSrc = stripAppBootCall(appSrc) + "\n;rawExerciseCatalog=globalThis.__appRuntimeCatalog;";
   globalThis.__appRuntimeCatalog = catalogSnapshot;
   const api = new Function(appRuntimeSrc + `
 ;return {${exportNames.map((name) => `${name}: typeof ${name} !== "undefined" ? ${name} : null`).join(", ")}};`).call(globalThis);

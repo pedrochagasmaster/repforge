@@ -18,7 +18,7 @@ The coordinator does not write the application code. It turns the owner's intent
 ## The loop
 
 1. **Intake.** The owner's message, screenshots or queue item. Split a batch into numbered items in their words. Bucket each one: already fixed (name the PR and build), new bug, design or copy call, or an accepted rule working as designed. Find the cause before any fix. One issue and one PR per item.
-2. **Brief.** Write `packet-<slug>.md` in the briefs folder. It covers the goal in the owner's terms; the owner's decisions quoted verbatim with date and OD number; scope and what is out of scope; a link to the hard rules; the proof plan (failing proof first, the one local suite); the fidelity reference and frame matrix; a copy table returned for approval; the Worker and telemetry gates; and the report format (PR, final head SHA, both lanes, revision, changes by module, frames path, questions).
+2. **Brief.** Write `packet-<slug>.md` in the briefs folder. It covers the goal in the owner's terms; the owner's decisions quoted verbatim with date and OD number; scope and what is out of scope; a link to the hard rules; the proof plan (failing proof first, fast static checks locally and CI as proof per hard rule 11); the fidelity reference and frame matrix; a copy table returned for approval; the Worker and telemetry gates; and the report format (PR, final head SHA, required CI checks per hard rule 17 and `taurifer-judge-merge`, revision, changes by module, frames path, questions).
 3. **Dispatch.** Check the budgets (below) first. Start the front with `create_session` (a fresh session, titled with its front number and packet), tell it to read the brief completely and follow it exactly, and add it to the queue.
 4. **Watch.** Wait for its messages. Do not read its transcript on a timer. Answer questions from the repo's sources of truth, or escalate. A front that goes quiet after a red run gets one nudge pointing at `ci-watch-and-flakes`.
 5. **Review and merge.** Use `taurifer-judge-merge`; it includes `taurifer-fidelity-gate` and the Worker gate. A DIRTY PR goes back for `taurifer-rebump`.
@@ -30,6 +30,7 @@ The coordinator does not write the application code. It turns the owner's intent
 - **Tools:** `create_session` to start a front; `send_message` to brief, answer or relay; `list_events` to see what a front did when it is unclear; `get_session` for status; `archive_session` when its packet is merged and it has cleaned up.
 - **Budgets:** run only the number of fronts the owner approved (rule 16). The owner has had to say "too much running in parallel again" twice. Overnight or at high weekly quota, run one at a time. The devbox has 2 CPUs: one browser at a time (rule 15). Check disk before capture-heavy packets, and prune only merged worktrees from a list you report.
 - **Revision claims:** assign each front its number from `tools/next-revision.mjs` when two fronts will touch revision lines.
+- **Batching:** for Plan-087-style batches, fronts push branches without opening a PR or bumping revisions; the coordinator reviews each diff, combines them onto one branch, assigns one release revision and opens one PR. Stack a later batch on an earlier unmerged batch so it needs no second update.
 - **Blocked fronts:** a front's permission policy may refuse a decision it only received in a cross-session message. Put the decision in its brief, or start a fresh session with it. If a front cannot commit, push or delete, it hands its worktree over: it says so, or reports that it is blocked and asks you to finish. Only then do you commit, push and report that work yourself, and the front stops editing the worktree. A front that died on quota is resumed with `takeover` or replaced by a fresh session briefed with its state, never a duplicate on the same branch.
 - **Idle:** when a front finishes, it removes its own worktrees, branches and processes. Then archive it. Never leave servers or tunnels running.
 
@@ -67,9 +68,9 @@ At a quota stop ("let's stop at a clean stop point"), bring every front to a com
 ## Never
 
 - Write application code that a front owns, or merge your own unreviewed work.
-- Merge on one green lane, on "close enough" frames, or with copy the owner has not approved.
+- Merge without the required CI checks (hard rule 17 and coordinator practice in `taurifer-judge-merge`), on "close enough" frames, or with copy the owner has not approved.
 - Make a product, design or copy decision for the owner, or act on a guess about their intent.
-- Re-run CI to get green, run broad suites locally, or `pkill` by pattern.
+- Re-run CI to get green, run test suites locally beyond fast static checks (hard rule 11), or `pkill` by pattern.
 - Touch the owner's checkout, or edit another session's worktree unless that front has handed it over (see "Blocked fronts").
 - Poll fronts on a timer, or leave fronts, servers or tunnels running after their work ends.
 - Put model names in commits, PRs or code.

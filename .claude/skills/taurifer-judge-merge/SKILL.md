@@ -1,6 +1,6 @@
 ---
 name: taurifer-judge-merge
-description: "Judge a front's packet report and land the PR: read the real diff, return ACCEPT, REVISE or ESCALATE, apply the merge gates (both CI lanes, CLEAN, scope, revisions, fidelity, copy, Worker redeploy), merge, then broadcast the new main to every in-flight front. Use when a front reports a PR green, or the owner says 'merge #N when it's green' or 'should we merge N? review it'."
+description: "Judge a front's packet report and land the PR: read the real diff, return ACCEPT, REVISE or ESCALATE, apply the merge gates (required CI checks, CLEAN, scope, revisions, fidelity, copy, Worker redeploy), merge, cancel remaining ci-full jobs, then broadcast the new main to every in-flight front. Use when a front reports a PR green, or the owner says 'merge #N when it's green' or 'should we merge N? review it'."
 disable-model-invocation: true
 ---
 
@@ -20,7 +20,7 @@ Every gate must pass:
 
 | Gate | Check |
 | --- | --- |
-| Both lanes | `ci` **and** `ci-full` green on the **final head**. A green PR lane alone has broken main before. |
+| CI gate | Follow hard rule 17 in `docs/agents/hard-rules.md` (and `docs/ci.md`): green `ci` on the **final head** without waiting for `ci-full`, except trainer relay, install transfer, or production configuration changes, which wait for both. Coordinator practice adds two further waits: a CSS-only deletion waits for `ci-full` because the full lane's catalog verify is the no-changed-frame proof; a trainer-site (`studio/`) change waits for the full-lane shard that runs `test/studio-screens-browser.mjs` and `test/studio-shell-browser.mjs`. |
 | Mergeable | `mergeStateStatus` CLEAN, and `baseRefName` is `main` or the intended stack base. A DIRTY PR goes back for `taurifer-rebump`. |
 | Revisions | `node tools/next-revision.mjs --pr <n>` reports no collision for this PR, and its claim is above main. |
 | Fidelity | For any visible change, run `taurifer-fidelity-gate` and look at the frames yourself. |
@@ -44,8 +44,9 @@ Every gate must pass:
 
 ## 5. After the merge
 
-1. Send each in-flight front one message: the new main SHA, the new `CACHE`/`?v=`, what changed in **its** area, and whether it must rebase now or at its next push.
-2. When two PRs claim overlapping revision lines, set the merge order explicitly ("hold everything else until #499 lands").
-3. Close the fixed issues and update the coordinator's queue and memory with the merge SHA and build number.
-4. Tell the owner in one plain line what changed for them and which build to check on the phone.
-5. When the front's packet is done, the front removes its own worktrees, branches and processes (rule 14), and then you archive the session.
+1. Cancel the merged PR's remaining `ci-full` jobs (hard rule 17).
+2. Send each in-flight front one message: the new main SHA, the new `CACHE`/`?v=`, what changed in **its** area, and whether it must rebase now or at its next push.
+3. When two PRs claim overlapping revision lines, set the merge order explicitly ("hold everything else until #499 lands").
+4. Close the fixed issues and update the coordinator's queue and memory with the merge SHA and build number.
+5. Tell the owner in one plain line what changed for them and which build to check on the phone.
+6. When the front's packet is done, the front removes its own worktrees, branches and processes (rule 14), and then you archive the session.
