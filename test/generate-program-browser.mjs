@@ -438,14 +438,14 @@ async function onboardingB(browser) {
   const { page } = run;
   await page.click("#firstRunCreate");
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
-  check(await page.locator("[data-entry-hub]").count() === 3 && await page.locator("#onbNext").isDisabled(),
-    "B's hub offers Recommend, Build and Import, and Continue waits for a choice");
-  await answerRecommend(page, { until: "sex" });
+  check((await entry(page)).step === "desired_result" && await page.locator("[data-entry-hub]").count() === 0,
+    "landing opens the first Generate question directly");
+  await answerRecommend(page, { ...BASICS_ANSWERS, until: "sex" });
   const header = await page.evaluate(() => ({ eyebrow: document.querySelector("#onbEyebrow")?.textContent,
     step: document.querySelector("#onbStepLabel")?.textContent, segments: document.querySelectorAll("#onbSegbar .segbar__seg").length,
     skip: !document.querySelector("#onbSkip")?.hidden, blocked: document.querySelector("#onbNext")?.disabled }));
-  check(header.eyebrow === "Basics" && header.step === "Section 1 of 3" && header.segments === 3 && header.skip && header.blocked,
-    "a Basics screen names its section, counts three sections, offers Skip and holds Continue until a choice", header);
+  check(header.step === "Optional 7 / 10" && header.segments === 1 && !header.skip && header.blocked,
+    "sex is the seventh optional question and Build remains available", header);
   await answerRecommend(page, BASICS_ANSWERS);
   await page.locator("#entryActivate").waitFor({ state: "visible", timeout: 20000 });
   const staged = await entry(page);
@@ -497,14 +497,19 @@ async function onboardingBNavigation(browser) {
   const { page } = run;
   await page.click("#firstRunCreate");
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
-  await page.click('[data-entry-hub="recommend"]');
-  const forward = await entryPageTransition(page, "#onbNext");
-  check(forward.samples.at(-1)?.step === "intro", "the Recommend choice reaches the first B screen");
+  await page.click("#entryOtherWays");
+  const forward = await entryPageTransition(page, '[data-entry-hub="recommend"]');
+  check(forward.samples.at(-1)?.step === "desired_result", "the Recommend choice reaches the first B screen");
   checkEntryPagePush(forward, "in", "the hub Continue action");
 
-  const back = await entryPageTransition(page, "#onbBack");
-  check(back.samples.at(-1)?.step === "entry", "Back from the first B screen returns to the hub");
-  checkEntryPagePush(back, "out", "the first screen's Back action");
+  await page.click("#onbBack");
+  await page.waitForSelector("#firstRun:not(.hidden)");
+  check(await page.locator("#onboarding.active").count() === 0, "Back from the first question returns to landing");
+  // The setup it started is kept: Create offers to resume it, and Resume goes back to the goal.
+  await page.click("#firstRunCreate");
+  await page.click("#entryResumeContinue");
+  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "desired_result");
+  await page.click("#entryOtherWays");
 
   await page.evaluate(() => {
     const nativeMatchMedia = window.matchMedia.bind(window);
@@ -512,12 +517,11 @@ async function onboardingBNavigation(browser) {
       ? { matches: true, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }
       : nativeMatchMedia(query);
   });
-  await page.click('[data-entry-hub="recommend"]');
-  const toIntro = await entryPageTransition(page, "#onbNext");
+  const toIntro = await entryPageTransition(page, '[data-entry-hub="recommend"]');
   checkEntryPagePush(toIntro, "in", "the hub Continue action before edge-swipe Back");
   const introText = toIntro.samples.at(-1)?.currentText || "";
-  const toSex = await entryPageTransition(page, "#onbNext");
-  check(toSex.samples.at(-1)?.step === "sex", "Continue from the B intro reaches the first Basics screen");
+  const toSex = await entryPageTransition(page, '[data-entry-pick="desiredResult"][data-entry-val="muscle_growth"]');
+  check(toSex.samples.at(-1)?.step === "background", "a goal tap advances to background");
   checkEntryPagePush(toSex, "in", "Continue from the B intro");
   const livePage = page.locator("#onbBody > .entry-motion-page:not([aria-hidden='true'])");
   const liveBox = await livePage.boundingBox();
@@ -553,7 +557,7 @@ async function onboardingBNavigation(browser) {
   }, introText);
   swipe.shellTouchAction = edgeTouchAction;
   await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  const swipedBack = await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "intro", undefined,
+  const swipedBack = await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "desired_result", undefined,
     { timeout: 5000 }).then(() => true, () => false);
   check(swipe.registeredPage && swipe.live && swipe.transform >= 120 && swipe.under &&
     swipe.exposedHeadings === 1 && swipe.idsUnique && swipe.shellTouchAction.includes("pan-y"),
@@ -566,7 +570,7 @@ async function onboardingBNavigation(browser) {
     exposedHeadings: [...document.querySelectorAll("#onbBody h1,#onbBody h2")]
       .filter((heading) => !heading.closest("[aria-hidden='true'],[inert]")).length,
   }));
-  check(settled.state === "intro" && settled.layers === 0 && !settled.transformed && settled.exposedHeadings === 1,
+  check(settled.state === "desired_result" && settled.layers === 0 && !settled.transformed && settled.exposedHeadings === 1,
     "the edge-swipe Back path settles the prior question cleanly", settled);
   await answerRecommend(page, { skipBasics: true, until: "weight" });
   await page.waitForFunction(() => !document.querySelector("#onbBody .is-push-over"), undefined, { timeout: 5000 });
@@ -590,28 +594,28 @@ async function onboardingBNavigation(browser) {
   const reduced = await fresh(browser, { reducedMotion: "reduce" });
   await reduced.page.click("#firstRunCreate");
   await reduced.page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
-  await reduced.page.click('[data-entry-hub="recommend"]');
-  const reducedPush = await entryPageTransition(reduced.page, "#onbNext");
-  check(reducedPush.samples.at(-1)?.step === "intro" && reducedPush.leftover === 0 && !reducedPush.finalTransform &&
+  await reduced.page.click("#entryOtherWays");
+  const reducedPush = await entryPageTransition(reduced.page, '[data-entry-hub="recommend"]');
+  check(reducedPush.samples.at(-1)?.step === "desired_result" && reducedPush.leftover === 0 && !reducedPush.finalTransform &&
     reducedPush.samples.every((sample) => !sample.moving),
     "reduced motion advances to B's screen at rest without a push layer", reducedPush);
   await reduced.page.click("#onbBack");
-  await reduced.page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "entry", undefined, { timeout: 5000 });
-  check(await reduced.page.locator("#entryHeading").isVisible(), "reduced-motion Back remains available at the hub");
+  await reduced.page.waitForSelector("#firstRun:not(.hidden)");
+  check(await reduced.page.locator("#firstRunCreate").isVisible(), "reduced-motion Back remains available at the hub");
   check(reduced.errors.length === 0, "no page errors in B's reduced-motion navigation", reduced.errors);
   await reduced.context.close();
 
   const fallback = await fresh(browser, { withoutMotion: true });
   await fallback.page.click("#firstRunCreate");
   await fallback.page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
-  await fallback.page.click('[data-entry-hub="recommend"]');
-  const fallbackPush = await entryPageTransition(fallback.page, "#onbNext");
-  check(fallbackPush.samples.at(-1)?.step === "intro" && fallbackPush.leftover === 0 && !fallbackPush.finalTransform &&
+  await fallback.page.click("#entryOtherWays");
+  const fallbackPush = await entryPageTransition(fallback.page, '[data-entry-hub="recommend"]');
+  check(fallbackPush.samples.at(-1)?.step === "desired_result" && fallbackPush.leftover === 0 && !fallbackPush.finalTransform &&
     fallbackPush.samples.every((sample) => !sample.moving),
     "without the optional Motion layer, B still reaches its question screen cleanly", fallbackPush);
   await fallback.page.click("#onbBack");
-  await fallback.page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "entry", undefined, { timeout: 5000 });
-  check(await fallback.page.locator("#entryHeading").isVisible(), "the no-Motion fallback keeps Back usable");
+  await fallback.page.waitForSelector("#firstRun:not(.hidden)");
+  check(await fallback.page.locator("#firstRunCreate").isVisible(), "the no-Motion fallback keeps Back usable");
   check(fallback.errors.length === 0, "no page errors in B's no-Motion navigation", fallback.errors);
   await fallback.context.close();
   return [...reduced.errors, ...fallback.errors];
@@ -644,7 +648,7 @@ async function onboardingResume(browser) {
   const { page } = run;
   await page.click("#firstRunCreate");
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
-  await answerRecommend(page, { skipBasics: true, until: "session_length" });
+  await answerRecommend(page, { skipBasics: true, until: "split" });
   // A draft saved by the release before B, on the screen that asked days and
   // minutes together.
   await page.evaluate(() => {
@@ -724,10 +728,10 @@ async function onboardingBuilding(browser) {
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
   await answerRecommend(page, { skipBasics: true, until: "abilities" });
   await holdGeneration(page);
-  await page.click("#onbNext");
+  await page.click("#onbBuild");
   await page.waitForSelector("#entryBuilding", { timeout: 10000 });
   check((await entry(page)).step === "building" && await page.locator("#entryBuilding .entry-building__steps li").count() === 4,
-    "Continue on the last question opens the building moment with its four lines");
+    "Build from an optional question opens the building moment with its four lines");
   await page.waitForSelector("#entryBuilding.is-done", { timeout: 10000 });
   const waiting = await page.evaluate(() => {
     const wait = document.querySelector("#entryBuildingWait");
@@ -752,9 +756,12 @@ async function onboardingBuilding(browser) {
   check(true, "the result opens once the held program lands");
 
   // Skip ends the checklist at once but still waits for the program.
-  await page.click("#onbBack");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "abilities");
-  await page.click("#onbNext");
+  while ((await entry(page)).step !== "abilities") {
+    const previous = (await entry(page)).step;
+    await page.click("#onbBack");
+    await page.waitForFunction(step => window.__repforgeEntryState?.()?.step !== step, previous);
+  }
+  await page.click("#onbBuild");
   await page.waitForSelector("#entryBuildingSkip", { timeout: 10000 });
   await page.click("#entryBuildingSkip");
   const skippedWait = await page.evaluate(() => {
@@ -769,16 +776,22 @@ async function onboardingBuilding(browser) {
   check(true, "after skipping, the result opens when the program lands");
 
   // Back from building supersedes the job: its program, when it lands, is dropped.
-  await page.click("#onbBack");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "abilities");
-  await page.click("#onbNext");
+  while ((await entry(page)).step !== "abilities") {
+    const previous = (await entry(page)).step;
+    await page.click("#onbBack");
+    await page.waitForFunction(step => window.__repforgeEntryState?.()?.step !== step, previous);
+  }
+  await page.click("#onbBuild");
   await page.waitForSelector("#entryBuilding", { timeout: 10000 });
   await page.waitForFunction(() => window.__heldGenerations?.length > 0);
-  await page.click("#onbBack");
-  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "abilities");
+  while ((await entry(page)).step !== "abilities") {
+    const previous = (await entry(page)).step;
+    await page.click("#onbBack");
+    await page.waitForFunction(step => window.__repforgeEntryState?.()?.step !== step, previous);
+  }
   const workerBefore = await page.evaluate(() => window.__repforgeProgramEngine?.stats().worker || 0);
   await page.locator('[data-entry-pick="competencyAnswer"][data-entry-val="benchPress10|yes"]').click();
-  await page.click("#onbNext");
+  await page.click("#onbBuild");
   await page.waitForSelector("#entryBuilding", { timeout: 10000 });
   await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "building"
     && window.__repforgeEntryState?.()?.answers?.competencyAnswers?.benchPress10 === true);
@@ -809,7 +822,7 @@ async function onboardingBuildingReduced(browser) {
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
   await answerRecommend(page, { skipBasics: true, until: "abilities" });
   await holdGeneration(page);
-  await page.click("#onbNext");
+  await page.click("#onbBuild");
   await page.waitForSelector("#entryBuilding", { timeout: 10000 });
   const drawn = await page.evaluate(() => [...document.querySelectorAll("#entryBuilding .entry-building__steps li")].every((li) => li.classList.contains("is-done")));
   await page.waitForFunction(() => window.__heldGenerations?.length > 0);
@@ -838,7 +851,7 @@ async function onboardingBuildingMainFallback(browser) {
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
   await answerRecommend(page, { skipBasics: true, until: "abilities" });
   const started = await page.evaluate(() => performance.now());
-  await page.click("#onbNext");
+  await page.click("#onbBuild");
   await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "result", undefined, { timeout: 15000 });
   const outcome = await page.evaluate((before) => ({ elapsed: performance.now() - before,
     stats: window.__repforgeProgramEngine?.stats() }), started);
@@ -855,7 +868,7 @@ async function onboardingConflict(browser) {
   await page.click("#firstRunCreate");
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
   await answerRecommend(page, { skipBasics: true, environment: "limited_home", equipment: ["pullup_bar", "bands"], until: "abilities" });
-  await page.click("#onbNext");
+  await page.click("#onbBuild");
   const notice = page.locator("#onbBody .entry__notice[role=alert]");
   await notice.waitFor({ state: "visible", timeout: 15000 });
   const text = await notice.innerText();
@@ -1333,10 +1346,11 @@ async function recommendSplitStep(browser) {
     const run = await open("split", { days: 3 });
     const { page } = run;
     await pick(page, "splitPreference", "push_pull_legs");
-    await page.click("#onbBack");
-    await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "session_length");
-    await page.click("#onbBack");
-    await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "days_per_week");
+    while ((await entry(page)).step !== "days_per_week") {
+      const previous = (await entry(page)).step;
+      await page.click("#onbBack");
+      await page.waitForFunction(step => window.__repforgeEntryState?.()?.step !== step, previous);
+    }
     await pick(page, "daysPerWeek", 4);
     const answers = (await entry(page)).answers;
     const fourDefault = Services.splitChoices(answers).choices.find((choice) => choice.default)?.id;
@@ -1363,8 +1377,8 @@ async function recommendSplitStep(browser) {
     await page.click("#onbBack");
     await page.waitForFunction(() => window.__repforgeEntryState?.()?.step !== "muscle_priorities");
     const back = await entry(page);
-    check(forward.step === "muscle_priorities" && back.step === "session_length",
-      "split step: with a single split it is passed going forward and going back", { forward: forward.step, back: back.step });
+    check(forward.step === "muscle_priorities" && forward.answers.splitPreference === "auto" && back.step === "equipment",
+      "split step: a single compatible split is passed both ways and keeps the automatic split", { forward: forward.step, back: back.step });
     errors.push(...run.errors);
     await run.context.close();
   }
@@ -1374,7 +1388,7 @@ async function recommendSplitStep(browser) {
 /**
  * Exercise preferences in Recommend (owner, 2026-10-23): an exercise left out reaches the request as an excluded
  * exercise and is absent from the program; one kept in reaches it as a preferred exercise and is present where it
- * fits; Skip clears both. Ids never leave the device (telemetry sends counts; telemetry-unit).
+ * fits; untouched, the screen changes neither. Ids never leave the device (telemetry sends counts; telemetry-unit).
  */
 async function recommendExercisePreferences(browser) {
   const LEAVE_OUT = "1a05c6f170d88058a3a0c07e098a9605"; // Smith machine bench press, in the default 4-day program
@@ -1416,13 +1430,11 @@ async function recommendExercisePreferences(browser) {
   {
     const run = await open();
     const { page } = run;
-    await search(page, "#entryAvoidSearch", "Smith machine bench", "data-entry-leave-out", LEAVE_OUT);
-    await search(page, "#entryMustSearch", "45° incline dumbbell", "data-entry-must-add", KEEP_IN);
-    await page.click("#onbSkip");
+    await page.click("#onbNext");
     await page.waitForFunction(() => window.__repforgeEntryState?.()?.step !== "exercise_preferences");
     const answers = (await entry(page)).answers;
     check(!(answers.exerciseConstraints || []).length && !(answers.mustHaveExercises || []).length,
-      "exercise preferences: Skip leaves nothing out and keeps nothing in", answers);
+      "exercise preferences: continuing untouched leaves nothing out and keeps nothing in", answers);
     errors.push(...run.errors);
     await run.context.close();
   }

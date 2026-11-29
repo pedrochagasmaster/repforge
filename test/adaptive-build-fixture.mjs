@@ -1,3 +1,4 @@
+import { selectEntryRoute } from "./browser.mjs";
 /**
  * Plan 069 S4 browser fixture: a Build program made through the real entry
  * hub and editor, with Suggest loads confirmed on its bench press slot by
@@ -26,8 +27,7 @@ async function pick(page, day, name, id) {
 export async function buildProgram(page, { name = "Suggest loads proof", optInRir = 2 } = {}) {
   await page.click("#firstRunCreate");
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
-  await page.click('[data-entry-hub="build"]');
-  await page.click("#onbNext");
+  await selectEntryRoute(page, "build");
   await page.fill("#entryProgramName", name);
   await page.click('[data-entry-pick="daysPerWeek"][data-entry-val="2"]');
   await page.click("#onbNext");
@@ -115,8 +115,7 @@ export async function openInstalledEditor(page, exerciseName = BENCH_NAME) {
 export async function buildRepresentativeProgram(page, { name, days, rir = 2, modes = {} }) {
   await page.click("#firstRunCreate");
   await page.waitForSelector("#onboarding.active #entryHeading", { timeout: 10000 });
-  await page.click('[data-entry-hub="build"]');
-  await page.click("#onbNext");
+  await selectEntryRoute(page, "build");
   await page.fill("#entryProgramName", name);
   await page.click(`[data-entry-pick="daysPerWeek"][data-entry-val="${days.length}"]`);
   await page.click("#onbNext");

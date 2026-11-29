@@ -183,6 +183,9 @@ export const FULL_SUITES = {
     s("test/programlab-archive-limits.mjs", [], { nodeArgs: ["--max-old-space-size=8192"], domains: ["program", "persistence"], cost: "long", tier: "candidate", seconds: 45 }),
   ],
   "full-browser": [
+    s("test/onboarding-approved-path.mjs", [], {domains: ["entry", "program", "today", "workout"], cost: "normal", tier: "feedback", seconds: 120}),
+    s("test/onboarding-approved-path.mjs", ["--text200"], {domains: ["entry", "program", "today", "workout"], cost: "normal", tier: "feedback", seconds: 120}),
+
     s("test/program-managed-import.mjs", [], {domains:["entry","privacy"],cost:"normal",tier:"feedback",seconds:75}),
     s("test/programlab-ui.mjs", [], { domains: ["program", "persistence", "privacy"], seconds: 95 }),
     s("test/programlab-ui.mjs", ["--shell"], { domains: ["program", "privacy"], seconds: 5 }),

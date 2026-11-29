@@ -341,7 +341,7 @@ async function characterize(browser) {
     // Build: opens the hub without writing a program.
     await page.click("#firstRunCreate");
     await page.waitForSelector("#onboarding.active", { timeout: 10000 });
-    await page.waitForSelector('[data-entry-hub="recommend"]', { timeout: 10000 });
+    await page.waitForSelector("#entryOtherWays", { timeout: 10000 });
     const afterBuild = await page.evaluate(() => ({
       gate: !document.querySelector("#firstRun")?.classList.contains("hidden"),
       route: window.__repforgeOnboarding?.entry?.()?.route ?? null,
@@ -505,10 +505,10 @@ async function characterize(browser) {
     const gate = await page.evaluate(sharedGateSnapshot);
     assert(s.route === "shared", `[${lang}] a valid link opens the shared landing`, s.route);
     assert(s.lang === (lang === "pt" ? "pt-BR" : "en") || gate.i18n === lang, `[${lang}] the language is the payload's, not the browser's`, JSON.stringify({ html: s.lang, i18n: gate.i18n }));
-    // Plan 072 §7 (ADR 0020): the received-link gate is headed Começar este treino / Start this program,
-    // and its one action is Ver o treino / See the program; the caption names the program on the card.
-    assert(s.headline === tr(lang, "setup.shared.title"), `[${lang}] headline is setup.shared.title`, s.headline);
-    assert(s.lede === tr(lang, "landing.shared.body"), `[${lang}] lede is landing.shared.body`, s.lede);
+    // The received-link gate (ADR 0020, amended 2026-11-28) is headed Ver o treino / See the program,
+    // and its one action says the same; the caption names the program on the card.
+    assert(s.headline === tr(lang, "setup.shared.view"), `[${lang}] headline is setup.shared.view`, s.headline);
+    assert(s.lede === tr(lang, "entry.shared.body"), `[${lang}] lede is entry.shared.body`, s.lede);
     assert(gate.startVisible && gate.startTitle === tr(lang, "setup.shared.view"), `[${lang}] the one action is setup.shared.view`, JSON.stringify(gate.startTitle));
     const capOk = templateRe(lang, "setup.shared.cap_one").test(squash(gate.startCap)) || templateRe(lang, "setup.shared.cap_many").test(squash(gate.startCap));
     assert(capOk && squash(gate.startCap).startsWith(setup.name), `[${lang}] the caption names the program and its days`, gate.startCap);
@@ -1318,7 +1318,7 @@ async function finalPage(browser) {
     await scrollLanding(page, '#firstRun [data-landing-section="data"]');
     await page.click("#firstRunCreateDock");
     await page.waitForSelector("#onboarding.active", { timeout: 10000 });
-    await page.waitForSelector('[data-entry-hub="recommend"]', { timeout: 10000 });
+    await page.waitForSelector("#entryOtherWays", { timeout: 10000 });
     const snap = await storageSnapshot(page);
     assert(!snap.onboarded && snap.programRows === 0 && snap.logRows === 0, "the dock opens the hub like Build, without saving a program", JSON.stringify(snap));
     await context.close();
