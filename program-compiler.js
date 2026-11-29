@@ -30,7 +30,7 @@
   })])));
   const TIME_CEILINGS = Object.freeze([20, 40, 60, 90, 120, 150]);
   const PERIODIZATIONS = Object.freeze(["static", "linear", "reverse_linear", "undulating"]);
-  const GOALS = Object.freeze(["hypertrophy", "strength", "hybrid"]);
+  const { GOALS } = POLICY;
   const EXPERIENCES = Object.freeze(["beginner", "intermediate", "advanced"]);
   const COMPETENCY_KEYS = Object.freeze([
     "pullups10", "pullups5", "pushups15", "inclineBarbell10", "overheadPress10", "bodyweightDips10", "benchPress10",

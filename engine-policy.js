@@ -3,7 +3,7 @@
 (function (root) {
   "use strict";
   const REP_CLASSES = ["first_push_lower", "first_pull", "secondary_push_lower", "secondary_pull", "assistance"];
-  const GOALS = ["hypertrophy", "strength", "hybrid"];
+  const GOALS = Object.freeze(["hypertrophy", "strength", "hybrid"]);
   const TABLES = {
     secondaryStrengthPush: [5, 6, 7, 7, 8, 9, 10],
     low: [3, 4, 5, 5, 6, 7, 8], mid: [6, 8, 8, 9, 10, 11, 12],
@@ -126,7 +126,7 @@
     return regularWeeks === 1 ? 0 : Math.round((week - 1) * 6 / (regularWeeks - 1));
   }
   const api = Object.freeze({ normalizeEnginePolicy, getDefaultEnginePolicy: cloneFrozenDefault, getEnginePolicyMetadata: () => metadata,
-    periodizationPosition });
+    periodizationPosition, GOALS });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   root.RepForgeEnginePolicy = api;
 })(typeof window !== "undefined" ? window : globalThis);
