@@ -3,6 +3,7 @@ import { pathToFileURL } from "node:url";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { EDITOR, SHEET, applyInstalledEditor, editorSettled, openExerciseSheet, openInstalledEditor, showEditorDay } from "./fixtures/installed-editor.mjs";
+import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 import { readDurableReplicas } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
