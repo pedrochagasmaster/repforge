@@ -1,8 +1,13 @@
 # Test execution and CI
 
 `test/suites.mjs` is the single executable command inventory; `tools/run-tests.mjs`
-is the only runner, locally and in CI. The static app has no root package manager.
-Browser-only dependencies live under `test/`.
+is the only runner, locally and in CI.
+
+## Environment and dependencies
+
+The application has no dependencies to install and no application build/lint/test tooling. Do not look for a root `package.json`, an application test runner, or a bundler — none exist.
+
+Browser suites are separate: they use pinned test-only npm dependencies under `test/` (Playwright, fast-check). In a fresh checkout run `(cd test && npm ci && npx playwright install chromium --with-deps)` before a browser gate (or add `--only-shell` for headless CI-style runs). Do not add root or application dependencies, and do not use npm to run the app.
 
 ## Which command should I run?
 
@@ -25,14 +30,19 @@ Pull-request lanes are `fast` (pure Node), `state`, `entry`, `workout`,
 and `full-browser`. Local `edit`/`packet` selection is a latency tool owned by
 `tools/test-selection.mjs`; unknown executable inputs widen to the whole PR
 inventory. It selects a full-lane command only when that suite changed, or when
-a changed test/tool input reaches no PR suite. CI does not use it. Once a coherent commit is focused-test green, push it promptly
-so remote CI starts while independent review and any useful local `packet` run
-in parallel. `packet` is supplemental local feedback, not required completion or
-merge evidence. If the environment cannot complete it reliably or within its
-limits, report that limitation and keep it off the critical path instead of
-duplicating the complete remote inventory locally. Focused owning proofs,
-independent review, and a green `ci` on the exact final head are the completion
-evidence. Do not push half-implemented or known-red work merely to start CI early.
+a changed test/tool input reaches no PR suite. CI does not use it.
+
+## Agent verification loop
+
+During correction, run the exact owning suite, or `node tools/run-tests.mjs edit` when ownership is unclear. Once a coherent commit is focused-test green, push it promptly so remote CI starts; do not delay a push merely to finish broader local verification that can run concurrently. Run independent review in parallel with that CI run. Run `node tools/run-tests.mjs packet --base <packet-start-sha>` in parallel when the local environment can complete it usefully; `packet` is supplemental feedback, not merge evidence. If the environment cannot complete `packet` reliably or within its limits, report that limitation and keep it off the critical path rather than duplicating the complete remote inventory locally. Do not push half-implemented or known-red work just to start CI early.
+
+For a non-prose PR, `ci` runs the pull-request inventory on its pushed head; genuinely prose-only PRs verify the plan and skip test jobs. Every run also runs the full lane behind the separate `ci-full` check, after the PR lane: the complete lane on pushes to `main`, the nightly schedule and manual runs, and on a pull request only the full-lane commands and catalog states its changed files can affect, started only once `ci` passed (ADR 0024). Never dispatch `ci-full` by hand. A red `ci-full` on `main` is a main breakage to triage per "When `ci-full` is red on main" below. Focused owning proofs, independent review, and green `ci` and `ci-full` checks on the final head are completion evidence.
+
+Do **not** run the exhaustive local `candidate` mode as routine handoff evidence; use it, or `shard k/n`, only to reproduce a CI failure or diagnose the verification tooling. `edit` and `packet` are feedback, not completion evidence; `branch` (the old `affected` semantics) is diagnostic. Focus an exact failure with `--suite-id` and use runner `--evidence /tmp/proof.json` on a clean commit when provenance is required. Do not retry a failed Actions run to seek green; diagnostic replay never changes red to green. Inspect retained logs/traces. Do not poll Actions repeatedly while useful independent work remains. See [`test/AGENTS.md`](../test/AGENTS.md).
+
+## Generative property suite
+
+Generative property suite (`test/generative/`, fast-check, pure Node — no browser or server): run `node test/generative/run.mjs` (profiles `smoke` default, `ci`, `deep`, `campaign`; `--seed`/`--filter` for replay). It tests `shared-setup.js`/`exercises.js` through `test/generative/adapters/domain-adapter.mjs` and must not scrape `app.js` internals; see `test/generative/README.md` for the invariant catalogue and the Phase 2+ state-machine roadmap.
 
 ## What CI runs
 
@@ -313,9 +323,15 @@ Full lane: the two exhaustive catalog sweeps are split into shard commands.
 
 ## Browser preview and visual evidence
 
-In a fresh checkout, run `(cd test && npm ci && npx playwright install --with-deps --only-shell chromium)` once. Normal browser and screenshot commands leave `REPFORGE_URL` unset: `tools/local-preview.mjs` generates an analytics-disabled isolated current-worktree server on a fresh loopback port, verifies identity and cleans up. Explicit local URLs must serve the same worktree.
+In a fresh checkout, run `(cd test && npm ci && npx playwright install --with-deps --only-shell chromium)` once. Browser gates run through `tools/run-tests.mjs`, which owns an isolated loopback preview on a fresh port when `REPFORGE_URL` is unset (`tools/local-preview.mjs` generates an analytics-disabled isolated current-worktree server, verifies identity and cleans up) and passes that exact origin to every selected browser suite. If `REPFORGE_URL` names a local server, the runner first proves that server is rooted at the current worktree with a transient identity marker; a stale Taurifer server from another worktree is rejected even if its shell boots. Browser suites must use `REPFORGE_URL` (canonical standalone fallback `http://localhost:8000/`) and must not start private fixed-port static servers. Manual development may still use `python3 -m http.server <port> --directory <absolute-worktree>`, but set `REPFORGE_URL` when using it for test evidence.
 
-After a user-visible change, update the catalog frames it affects. Either recapture locally (`node tools/capture-ui-screens.mjs --affected --accept-visual-change`; `--list-affected` shows the plan), or push and take the frames CI rendered:
+## UI screen catalog
+
+`docs/ui-screens/screens/` is the mobile phone-frame reference. For a user-visible change, run `node tools/capture-ui-screens.mjs --affected --accept-visual-change` and review/commit the updated PNGs; use unfiltered capture for shared/global changes or new screens (`--list-affected` shows the plan). Leave `REPFORGE_URL` unset in normal automated test and capture runs; both tools own an isolated worktree preview. Screens, variants and paths are declared in `docs/ui-screens/manifest.json`; a new screen needs a manifest entry and scenario.
+
+Pull-request CI verifies every cell in the explicit representative matrix in `tools/critical-ui.mjs`, using fresh pixels, semantics and live roles, and its targeted full lane recaptures and compares the states the change can affect; the complete full lane (every push to `main` and nightly) covers every frame and audits roles in every state. A stale frame fails the PR. CI publishes the frames it rendered differently; `node tools/fetch-ci-captures.mjs <run-id>` places them for review instead of a local recapture. The affected-screen selector decides which authoring artifacts to regenerate locally. Do not hand-edit PNGs.
+
+To push and take the frames CI rendered:
 
 1. When the critical matrix (`test/ui-system.mjs`) or a catalog verify stripe finds a frame that differs from the committed one, the run publishes the frame it rendered as a `ci-captures-<job>-<index>-<attempt>` artifact, with a `changes-<producer>.json` manifest naming each path, state and reason. The verdict stays red. When a pull request's PR lane is red **only** because critical frames differ (`ci-plan.mjs visual-only`: every failed command is a `test/ui-system.mjs` run marked deterministic, and `fast` and `service` passed), the `full-capture` job runs the targeted verify stripes anyway (`run-tests.mjs full-verify k/n`), so the same run publishes every affected frame and one fetch takes them all. `ci` and `ci-full` stay red until the frames are committed. Where both producers rendered a frame, the verify render is the one placed.
 2. `node tools/fetch-ci-captures.mjs <run-id>` downloads those artifacts, refuses frames rendered from a commit other than your `HEAD` (`--allow-source-mismatch` overrides) and any path that is not a registered catalog frame, and writes them under `docs/ui-screens/screens/`. `--dry-run` lists them.
@@ -367,6 +383,20 @@ same commit exercises the same sample on every run; an explicit `--seed` or
 value remain randomized for exploration. Output includes the master seed, suite
 seed, minimized counterexample, path and exact `--property` replay command.
 
+## Service worker caching and asset revisions
+
+`sw.js` uses a `repforge-vNN` cache name (the prefix is a codename and does not follow the brand). Read the live `CACHE` revision in `sw.js`; `ASSETS` is the canonical release/cache inventory, and shell routing plus immutable runtime policy derive from its entries. Bump `CACHE` when a cached file changes. Use the live `transitionAssets` inventory in `test/exercise-library.mjs`; keep every listed script's `index.html` URL and exact `sw.js` precache URL aligned.
+
+The strings (`i18n.js`) and the stylesheets (`styles.css`, `motion-polish.css`) are query-versioned too: a browser's HTTP cache or an older worker's cache can answer an unchanged URL with the previous release's bytes during an update, which once paired new scripts with old strings and styles (raw keys, black icons). Any first-party script or stylesheet whose content changes takes the next revision (`node tools/next-revision.mjs`) on its `index.html` URL and its exact `sw.js` precache URL; `test/asset-revisions.mjs` (via `tools/asset-revisions.mjs`) fails a branch that changed a versioned asset without moving its revision, and names the few files still unversioned with their reason. The local selector narrows only when the exact change is the canonical `CACHE` revision token increasing; inventory, protected query URL, behavior, downgrade, malformed, or unknown changes retain the full service-worker owner set. Optional runtime entries record their guarded owner and cache policy in `ASSETS`; document script tags identify optional owners, and tests require the load/precache contract to match. The two vendored runtimes under `vendor/` are precached unrevisioned; separate content hashes pin them. These revisions stop an older controlling worker from combining schema-incompatible state and interaction modules on the first updated navigation.
+
+Before removing or renaming boot-bound shell IDs or globals, inspect retained historical-app fixtures; start with `rg "OLD_APP_SHA" test`. Those fixtures may run older scripts against current HTML. Run the affected compatibility proof with the removal. A cache revision bump alone does not establish compatibility, and historical fixtures do not imply permanent support for every retired element. Keep any required compatibility element hidden, non-interactive, and absent from the accessibility tree.
+
+After editing cached files, hard-reload or clear/unregister the service worker to see changes. Every runtime `cache.put` in `sw.js` stores only a successful response (OK, and valid code for scripts and styles), and the catch-all never stores an HTML document (the host's app-shell fallback for a file it does not have), so a 404/5xx or a missing deploy file never replaces or poisons a good cached copy; `test/sw-error-responses.mjs` guards it.
+
+## Test-authoring policy
+
+Verification is risk-based (`docs/test-suite-redesign.md`). Prove algorithms, parsers, canonicalization and combinatorial boundaries through shipped production-module interfaces; reserve real browser journeys for browser state, durability, cross-tab/worker/service-worker protocols and important user flows. Write a failing focused proof before changing behavior. Never scrape private app helpers or recreate production normalization in a fake. Do not preserve redundant historical executables merely for their existence. Moving an important regression out of the pull-request lane requires an explicit retained owner there; exhaustive, permutation and presentation checks run in the full lane (`FULL_SUITES`, ADR 0022) and the ledger records where each went. Substantive browser runs retain source/command/seed/outcome evidence through `tools/run-tests.mjs` and `REPFORGE_ARTIFACT_DIR`.
+
 ## Test retention and limits
 
 Tests are retained for unique bug-detection value, not historical existence,
@@ -384,3 +414,9 @@ privacy, offline behavior and accessibility remain because they cover distinct
 failure modes. Any future deletion should name the stronger retained evidence that
 catches the same plausible production bug. This remains Chromium automation, not
 physical-device iOS or Android validation.
+
+## Manual smoke-testing and device reset
+
+To reset training state manually, use **Settings → Delete workout history**. For a fresh-device test, clear all site storage, including device UI preferences; deleting workout history is not a full device reset.
+
+Core flow to smoke-test: on the **Log** tab fill a set's kg/reps/RIR and click **Save workout**, then confirm the session summary opens over the app, and that the **Stats** and **History** tabs populate with the saved session once it is dismissed.
