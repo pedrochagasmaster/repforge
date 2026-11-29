@@ -1028,7 +1028,7 @@ function detachModalListeners(rec){
   if(!rec)return;
   if(rec.onKey)document.removeEventListener("keydown",rec.onKey,true);
   if(rec.onPointer)document.removeEventListener("pointerdown",rec.onPointer,true)}
-function hideModalElement(rec){
+function hideModalElement(rec,{keepSheetLock=false}={}){
   if(!rec?.el)return;
   // A sheet closed out from under a live drag (Escape, a save, a tour step) still
   // carries the thumb's inline transform — or a spring still settling it — and
@@ -1041,7 +1041,8 @@ function hideModalElement(rec){
   else{el.classList.add("hidden");el.hidden=true}
   rec.scrim?.classList.add("hidden");rec.scrim?.classList.remove("is-open");
   el.classList.remove("is-open");
-  document.body.classList.remove("is-sheet-open")}
+  if(!keepSheetLock&&!(activeModal&&activeModal!==rec&&activeModal.state!=="closed"&&activeModal.el?.classList.contains("sheet")))
+    document.body.classList.remove("is-sheet-open")}
 function canTakeFocus(el){
   if(!(el instanceof Element)||!el.isConnected)return false;
   if(el.hasAttribute("disabled")||el.closest("[disabled]"))return false;
@@ -1332,14 +1333,15 @@ function openModal(el,opts={}){
     const opener=opts.returnFocus||activeModal.returnFocus;
     const prevInert=activeModal.prevInert;
     const prev=activeModal;
+    const keepSheetLock=el.classList.contains("sheet");
     if(prev.state==="closing"){
-      prev.fastClose?.();
+      prev.fastClose?.({keepSheetLock});
       prev.cancelClose=null;
       prev.fastClose=null;
     }else{
       prev.state="closed";
       detachModalListeners(prev);
-      hideModalElement(prev);
+      hideModalElement(prev,{keepSheetLock});
     }
     activeModal=null;
     return openModal(el,{...opts,handoff:false,returnFocus:opener,prevInert})}
@@ -1431,13 +1433,13 @@ function closeModal(el){
       if(onEnd){rec.el.removeEventListener("transitionend",onEnd);onEnd=null;}
       resolve(false);
     };
-    rec.fastClose=()=>{
+    rec.fastClose=opts=>{
       if(rec.state==="closed")return;
       rec.state="closed";
       if(fallback){clearTimeout(fallback);fallback=null;}
       if(onEnd){rec.el.removeEventListener("transitionend",onEnd);onEnd=null;}
       detachModalListeners(rec);
-      hideModalElement(rec);
+      hideModalElement(rec,opts);
       resolve(true);
     };
     if(rec.delayHide>0&&!rec.el.hasAttribute("data-gesture-dismissed")){
@@ -18925,12 +18927,13 @@ async function copyToClipboard(text,okKey,failKey,{assertive=false,onCopied}={})
   const readText=()=>typeof text==="function"?text():text;
   const copied=()=>{toast(t(okKey));onCopied?.();return true};
   try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(readText());return copied()}}catch{}
-  try{const ta=document.createElement("textarea");
+  let ta=null;
+  try{ta=document.createElement("textarea");
     ta.value=readText();ta.setAttribute("readonly","");
     ta.style.cssText="position:fixed;top:0;left:0;opacity:0";
     document.body.append(ta);ta.select();
-    const ok=document.execCommand("copy");ta.remove();
-    if(ok)return copied()}catch{}
+    const ok=document.execCommand("copy");ta.remove();ta=null;
+    if(ok)return copied()}catch{}finally{ta?.remove()}
   if(failKey)toast(t(failKey),assertive?{assertive:true}:undefined);
   return false}
 async function copyProgramText(){

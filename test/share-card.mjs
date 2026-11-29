@@ -90,12 +90,16 @@ try {
     const { context, page, errors, foreign } = await openSummary(browser, "session/summary", { canShare: true });
     try {
       await openSheet(page);
+      await page.waitForSelector("#shareCardSheet.is-open", { timeout: 5000 });
       let s = await state(page);
       const ui = await page.evaluate(() => ({ open: !document.querySelector("#shareCardSheet").hidden, focus: document.activeElement?.id,
         share: !document.querySelector("#shareCardShare").classList.contains("hidden"), save: document.querySelector("#shareCardSave").className,
         name: document.querySelector("#shareTemplateName").textContent, edit: !document.querySelector("#shareCardEdit").hidden,
+        bodyLocked: document.body.classList.contains("is-sheet-open"),
+        summaryUnder: document.querySelector("#sessionSummary")?.classList.contains("is-under-sheet") === true,
         slides: [...document.querySelectorAll("#shareRail .sharesheet__slide")].map((slide) => slide.getAttribute("aria-label")) }));
       check(ui.open && ui.focus === "shareCardClose", "Share opens the sheet, focus on its close button", ui);
+      check(ui.open && ui.summaryUnder && ui.bodyLocked, "session-summary-to-share-sheet handoff keeps body.is-sheet-open (#879)", ui);
       check(ui.share && /btn--steel/.test(ui.save) && !/btn--cta/.test(ui.save), "with file sharing, Share leads and Save is the secondary choice", ui);
       check(JSON.stringify(s.templates) === JSON.stringify(["hero", "progress", "stats", "badge", "sticker", "summary"]) && ui.slides.length === 6,
         "the row holds every card the session can fill, the Progress line included", s.templates);
@@ -192,12 +196,16 @@ try {
       await page.keyboard.press("Escape");
       await page.waitForFunction(() => document.querySelector("#shareCardSheet").hidden && !document.querySelector("#sessionSummary").hidden, undefined, { timeout: 5000 }).catch(() => {});
       const back = await page.evaluate(() => ({ sheet: document.querySelector("#shareCardSheet").hidden, summary: !document.querySelector("#sessionSummary").hidden,
-        focus: document.activeElement?.id, state: window.__repforgeShareSheet.state() }));
+        focus: document.activeElement?.id, state: window.__repforgeShareSheet.state(), bodyLocked: document.body.classList.contains("is-sheet-open") }));
       check(back.sheet && back.summary && back.focus === "sumShare" && back.state === null, "Escape closes the sheet back to the summary, focus on Share", back);
+      check(!back.bodyLocked, "closing the share sheet clears body.is-sheet-open (#879)", back);
       await openSheet(page);
+      await page.waitForSelector("#shareCardSheet.is-open", { timeout: 5000 });
+      check(await page.evaluate(() => document.body.classList.contains("is-sheet-open")),
+        "reopening the share sheet from the summary keeps body.is-sheet-open (#879)");
       await page.click("#shareCardClose");
       await page.waitForFunction(() => document.querySelector("#shareCardSheet").hidden && !document.querySelector("#sessionSummary").hidden, undefined, { timeout: 5000 }).catch(() => {});
-      check(await page.evaluate(() => !document.querySelector("#sessionSummary").hidden && document.activeElement?.id === "sumShare"), "the close button does the same");
+      check(await page.evaluate(() => !document.querySelector("#sessionSummary").hidden && document.activeElement?.id === "sumShare" && !document.body.classList.contains("is-sheet-open")), "the close button does the same");
       check(!foreign.length, "nothing is requested outside the app's origin while sharing", foreign);
       check(!errors.length, "no page errors", errors);
     } finally { await context.close(); }
