@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { isDeepStrictEqual } from "node:util";
+import { parseCacheDeclaration, parseIndexHtml } from "../tools/release-inventory.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
@@ -213,7 +214,7 @@ assert(buildCheck.status === 0, "generated index and detail asset match their co
   const index = readFileSync(join(ROOT, "index.html"), "utf8");
   const sw = readFileSync(join(ROOT, "sw.js"), "utf8");
   const expectedBaseRevision = 395;
-  const cacheRevision = Number(sw.match(/const CACHE = "repforge-v(\d+)"/)?.[1] || 0);
+  const cacheRevision = parseCacheDeclaration(sw).cacheRevision ?? 0;
   const transitionAssets = [
     "generation-identity.js",
     "generation-candidates.js",
@@ -246,7 +247,8 @@ assert(buildCheck.status === 0, "generated index and detail asset match their co
     "exercise-catalog.js",
     "app.js",
   ];
-  const revisionFor = file => index.match(new RegExp(`src="${file.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\?v=(\\d+)"`))?.[1] || "";
+  const scripts = parseIndexHtml(index).scripts;
+  const revisionFor = file => String(scripts.find(script => script.src.split("?")[0] === file)?.revision ?? "");
   const missingRevision = transitionAssets.filter(file => !revisionFor(file));
   const missingCache = transitionAssets.filter(file => !sw.includes(`"./${file}?v=${revisionFor(file)}"`));
   assert(cacheRevision > expectedBaseRevision,

@@ -590,7 +590,6 @@ function chooseSnapshot(local,idb){return DurableState.chooseSnapshot(local,idb)
 const DurableState = (typeof window !== "undefined" && window.RepForgeDurableState) || (typeof RepForgeDurableState !== "undefined" ? RepForgeDurableState : null);
 const storageIO=DurableState.storageIO;
 const PENDING_EFFECT_MAX_RAW=1000000;
-const DRAFT_PRECONDITION_MATCH_ONLY="match-only";
 const DRAFT_PRECONDITION_ABORT_CHANGED="abort-changed";
 const DRAFT_PRECONDITION_ABORT_SAME_DAY="abort-same-day";
 const DRAFT_EFFECT_VALID="valid",DRAFT_EFFECT_INVALID="invalid",DRAFT_EFFECT_NONE="none";
@@ -731,10 +730,6 @@ function applyAcceptedSnapshot(base,snapshot){
   else{activeRecoveryRecord=null;activeRecoveryRecordBlockId=null}
   mutationBase=cloneSnapshot(snapshot);
   dropMemo.clear();baselineMemo.clear()}
-function unversionedSnapshot(snapshot){
-  const out=cloneSnapshot(snapshot);
-  if(out&&typeof out==="object")delete out[STORAGE_REV];
-  return out}
 function draftEffectOutcome(effect){return DurableState.draftEffectOutcome(effect)}
 function normalizeDraftEffectOutcome(value){return DurableState.normalizeDraftEffectOutcome(value)}
 function pendingJournalEffect(effect){return DurableState.pendingJournalEffect(effect)}
@@ -748,9 +743,6 @@ function pendingDraftSettlementAccepted(effect,transactionId,contextFingerprint=
 function pendingDraftEffectAccepted(effect,checked,transactionId,contextFingerprint=null){return DurableState.pendingDraftEffectAccepted(effect,checked,transactionId,contextFingerprint)}
 function readDraftRaw(){
   return DraftStore.readRaw()}
-function consumedDraftClearEffect(expectedRaw){
-  return draftEffectOutcome({required:true,kind:"clear-draft",expectedRaw,
-    precondition:DRAFT_PRECONDITION_MATCH_ONLY})}
 function destructiveDraftClearEffect(expectedRaw){
   return draftEffectOutcome({required:true,kind:"clear-draft",expectedRaw,
     precondition:DRAFT_PRECONDITION_ABORT_CHANGED})}
@@ -1328,11 +1320,6 @@ function watchRouteSurfaces(){
   scheduleEdgeSwipeSync()}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",watchRouteSurfaces,{once:true});
 else watchRouteSurfaces();
-/** A push around a route change given as a function. */
-function pushRoute(direction,pages,change){
-  const settle=routePushBegin(direction,pages);
-  change();
-  settle?.()}
 function routeViewEl(id){return $(`#${id}`)}
 const SHEET_FADE_MS=180;
 function modalState(){return activeModal?activeModal.state:"closed"}
@@ -2461,10 +2448,6 @@ class Program{
     for(const x of muscles(e.secondary))addVol(m,x,0,e.sets*.5)}return m}
 }
 
-/* Family-slot vocabulary belonged to the retired family generator. Canonical
-   ProgramDefinitions carry their own ordered slots; keep this empty value only
-   for old display-only paths that still ask for a day type during migration. */
-const DAY_TYPES=Object.freeze({});
 /* The exercise library. exercises.js is generated (see tools/README.md) and
    loads before this file; the fallback keeps app.js parseable and the app
    usable if that script is ever missing, rather than throwing at boot. */
@@ -2559,48 +2542,6 @@ function exerciseDisplayName(item){
 function liftDisplayName(name,key){
   const k=String(key??"");
   return k.startsWith("library:")?localizedMovementName(name,k.slice(8)):String(name??"")}
-function resolveSplit(daysPerWeek,splitType){
-  const n=Math.max(1,Math.min(7,Math.round(+daysPerWeek)||3)),st=splitType||"full_body";
-  if(st==="full_body"||st==="machine_only")return Array.from({length:n},()=>"full_body");
-  if(st==="upper_lower")return Array.from({length:n},(_,i)=>i%2?"lower":"upper");
-  if(st==="ppl"){const c=["push","pull","legs"];return Array.from({length:n},(_,i)=>c[i%3]);}
-  if(st==="bro"){const c=n<=3?["push","pull","legs"]:n===4?["push","pull","legs","upper"]:["push","pull","legs","push","pull","legs"];
-    return Array.from({length:n},(_,i)=>c[i%c.length]);}
-  return Array.from({length:n},()=>"full_body")}
-function exerciseSlotsForDay(dayType,answers){return[...(DAY_TYPES[dayType]||DAY_TYPES.full_body)]}
-function catalogForSlot(slot,equipment,experience){
-  const eq=new Set((equipment||[]).map(s=>String(s).toLowerCase()));
-  let pool=EXERCISE_LIBRARY.filter(e=>e.patterns.includes(slot));
-  if(eq.size)pool=pool.filter(e=>e.equipment.some(x=>eq.has(String(x).toLowerCase())));
-  if(experience==="beginner"){const bf=pool.filter(e=>e.beginnerFriendly);if(bf.length)pool=bf}
-  // Rank first, id second: the staple for a slot leads, and the rest stay in a
-  // stable order so the same answers keep generating the same program.
-  return pool.sort((a,b)=>(a.rank??50)-(b.rank??50)||a.id.localeCompare(b.id))}
-function rotateCatalog(pool,occurrence){
-  if(!pool.length)return pool;
-  const n=pool.length,i=((occurrence%n)+n)%n;
-  return i?pool.slice(i).concat(pool.slice(0,i)):pool}
-function chooseExercise(slot,equipment,experience,usedIds,occurrence){
-  // Rotate the equipment-filtered pool across repeated day types; never reuse a within-day id.
-  const pool=rotateCatalog(catalogForSlot(slot,equipment,experience),occurrence||0).filter(e=>!usedIds.has(e.id));
-  return pool[0]||null}
-/* Whether a day type is worth generating on this equipment. One fillable slot
-   used to be enough, which was fine when the catalogue was small: a slot with
-   no candidates meant the equipment genuinely could not train that pattern. A
-   267-movement library finds a candidate for almost anything — cables alone
-   satisfy a lower day through pull-throughs and calf raises — so "any slot" now
-   waves through days nobody would want to train. Require enough of the day to
-   fill instead, and the wizard keeps steering people to equipment that can
-   actually carry the split. */
-function dayTypeHasPrimary(dayType,equipment,experience){
-  const slots=exerciseSlotsForDay(dayType);
-  if(!slots.length)return false;
-  const fillable=slots.filter(slot=>catalogForSlot(slot,equipment,experience).length>0).length;
-  return fillable*2>=slots.length}
-function equipmentSupportsSplit(daysPerWeek,splitType,equipment,experience){
-  return resolveSplit(daysPerWeek,splitType).every(dt=>dayTypeHasPrimary(dt,equipment,experience))}
-function muscleHit(ex,muscle){const m=muscle.toLowerCase();
-  return muscles(ex.primary).concat(muscles(ex.secondary)).some(x=>x.toLowerCase()===m||x.toLowerCase().includes(m))}
 let state,prog,day,installPrompt=null;
 let activeRecoveryRecord=null,activeRecoveryRecordBlockId=null;
 // The rest clock is one state value: rest-timer.js decides every transition (idle, running, paused, with overtime and the
@@ -4079,7 +4020,6 @@ async function mergeImportedLog(incoming,io=storageIO){
   const result=await commitProposedState(proposal,io);
   result.added=added;
   return result}
-function applyState(s){return replaceImportedState(s)}
 async function persistProgramMeta(partial={}){
   const proposal=cloneSnapshot(state);
   if(!proposal.programMeta)proposal.programMeta=defaultProgramMeta(proposal.log);
@@ -4238,7 +4178,6 @@ function blockCompletionBucket(life){
 function captureBlockReviewViewed(){
   if(!state.programMeta?.started)return;
   captureEvent("block_review_viewed",{completion:blockCompletionBucket(mesocycleLifecycle(state.programMeta))})}
-function programWeek(){return mesocycleLifecycle(state.programMeta).elapsedWeek}
 function mesocycleWeek(){return mesocycleLifecycle(state.programMeta)}
 function isProgramDeloadWeek(mc=mesocycleWeek()){
   const deloadCycles=state.programMeta?.programDefinition?.deloadCycles;
@@ -4758,10 +4697,6 @@ async function closeReviewFlow(){
     const cleared=await clearSetupDraft();
     if(!cleared?.ok){reviewFlow={stage:"error",code:cleared?.conflict?"save_conflict":"save_failed"};renderReview();return}}
   reviewFlow=null;renderReview()}
-function reviewMovementLabel(mid){
-  const raw=String(mid||"").replace(/^(library|custom):/,"");
-  const entry=raw?libraryEntry(raw):null;
-  return libraryName(entry)||raw}
 function renderReviewFlow(el){
   const flow=reviewFlow||{};
   if(flow.stage==="preview")return renderSiblingPreview(el,flow);
@@ -6156,10 +6091,6 @@ async function importInstallTransferUnlocked(envelope,{claimId=null,claimIdDiges
 async function importInstallTransfer(envelope,options={}){
   return withInstallTransferLock(()=>importInstallTransferUnlocked(envelope,options));
 }
-async function resumeInstallTransferImport(){
-  const marker=await installTransferReadMarker();
-  if(!marker)return{ok:true,absent:true};
-  return withInstallTransferLock(()=>installTransferResumeMarker(marker))}
 async function runInstallTransferPreBootRequest(){
   const request=window.__repforgeInstallTransferPreBootRequest;
   if(request===undefined)return{ok:true,absent:true};
@@ -6547,13 +6478,6 @@ function savedPartialWin(previous,current,{sameSession=false}={}){
     executionMode:loadingContext.executionMode??after.executionMode}}};
   return window.RepForgeProgression?.partialRepComparison?.(prescription,
     [{completed:true,sets:[before]}],after,after.setIndex,context)?.status==="win"}
-// Recover = grinding near failure AND performance did not improve vs prior session (same/lower load).
-function recoverSignal(ex,sess,rirCeiling=0.5){sess=sess||sessionsFor(ex);if(sess.length<2)return false;
-  const last=sess.at(-1),prior=sess.at(-2);
-  if(last.avgRir==null||!(+last.avgRir<=rirCeiling))return false;
-  if(last.maxReps==null||last.medReps==null||prior.maxReps==null||prior.medReps==null)return false;
-  if(+last.med-+prior.med>=0.01)return false;
-  return +last.maxReps<=+prior.maxReps&&+last.medReps<=+prior.medReps}
 function round(v){const raw=+state.settings.minJump;const inc=Number.isFinite(raw)&&raw>0?raw:2.5;return Math.round(v/inc)*inc}
 const LOAD_EPS=1e-6;
 const sameLoad=(a,b)=>a!=null&&b!=null&&Math.abs(a-b)<=LOAD_EPS;
@@ -6830,17 +6754,6 @@ window.__repforgeProgressReview={
    Unsupported imported markers are represented as typed manual results rather
    than silently falling back, so a proposed strategy cannot become live by
    accident. */
-/** Raw rows for this lift, grouped and ordered exactly the way sessionsFor
- *  groups and orders them, so the engine's own summaries land on the same
- *  numbers the app used to compute inline. */
-function progressionHistory(ex){
-  const match=matchLift(ex),m=new Map();
-  for(const x of state.log){if(!match(x)||!(+x.load>0)||!isWork(x))continue;
-    if(!m.has(x.session))m.set(x.session,{sessionId:x.session,date:x.date,created:x.created,sets:[]});
-    mergeLogChronology(m.get(x.session),x).sets.push({load:+x.load,reps:+x.reps,rir:x.rir==null?null:+x.rir})}
-  return[...m.values()]
-    .sort(compareLogChronology)
-    .map(s=>({sessionId:s.sessionId,date:s.date,sets:s.sets}))}
 
 /* Legacy progression markers are compatibility data, not a formula switch.
  * This is the complete alias table: the old double-progression marker is the
@@ -7516,7 +7429,6 @@ const restTips=[
   {id:"stage-tip",eligible:(ex,n)=>!stageTipEntering(ex,n)&&!!stageTipTarget(),html:()=>stageTipHtml(stageTipTarget()),bind:bindStageTip}];
 // No test-set prompt or carried value follows a warm-up (Plan 085): its rest is only a rest.
 const restTipFor=(ex,n)=>restState().active&&restState().restKind!=="warmup"&&ex&&n?restTips.find(tip=>tip.eligible(ex,n))||null:null;
-function focusRestTipHtml(ex,n){return restTipFor(ex,n)?.html(ex,n)||""}
 function focusDraftSet(exId,n){
   const draft=activeWorkoutDraft?.exercises?.[exId];
   return draft?.sets?.[draft.setOrder.find(id=>draft.sets[id].ordinal===n)]||null}
@@ -7637,10 +7549,6 @@ function paintRestTab(){
   fitMaxSetBar(tab.closest(".focus-shelf"))}
 /** Time left as a share of the length this rest is armed at: 1 at the start, 0 at the bell. */
 function restShare(){return restState().active?Math.max(0,Math.min(1,restLeftMs()/(1000*Math.max(1,restPlanSec())))):1}
-/** Where an arc that starts at the top and runs clockwise for `share` of a turn ends, in percent of its box. */
-function restHead(share,radiusPct){
-  const angle=share*2*Math.PI;
-  return{x:50+radiusPct*Math.sin(angle),y:50-radiusPct*Math.cos(angle)}}
 /** The edge and the dial as the clock stands, in one write each. */
 function paintRestVisuals(){
   const v=restState(),share=restShare(),done=v.active&&restLeftMs()<=0;
@@ -8121,32 +8029,6 @@ function toggleRestHold(){
   syncRest()}
 function resetRest(){if(!restState().active)return;startRest(restPlanSec(),undefined,restState().restKind)}
 function endRestFromSheet(){stopRest();closeRestSheet()}
-/** What a host shows right now, without a crossfade layer that is still leaving it (a second swap during the first
- *  fades out what the lifter sees, not the layer on top of it). */
-function liveHtml(host){
-  if(!host.querySelector(".motion-fade-out"))return host.innerHTML;
-  const copy=host.cloneNode(true);
-  copy.querySelectorAll(".motion-fade-out").forEach(el=>el.remove());
-  copy.querySelectorAll(".motion-fade-in").forEach(el=>el.classList.remove("motion-fade-in"));
-  return copy.innerHTML}
-/** L3, the crossfade: the outgoing content stays over the incoming for one 160ms beat and is gone. The layer is
- *  inert and hidden from assistive technology, and nothing under it waits on it. */
-function crossfadeIn(host,outHtml,outClass){
-  if(!outHtml||!focusMotion())return;
-  host.querySelectorAll(":scope > .motion-fade-out").forEach(el=>el.remove());
-  const out=document.createElement("div");
-  out.className=`${outClass} motion-fade-out`;out.setAttribute("aria-hidden","true");out.inert=true;out.innerHTML=outHtml;
-  // The copy is scenery: it carries none of the card's hooks, so nothing that looks for a control finds it twice.
-  out.querySelectorAll("*").forEach(el=>{for(const name of el.getAttributeNames())if(name.startsWith("data-"))el.removeAttribute(name)});
-  const kids=[...host.children];
-  kids.forEach(k=>k.classList.add("motion-fade-in"));
-  // First in the markup, last in the paint order (it is positioned): the real last child stays the last child.
-  host.prepend(out);
-  let over=false;
-  const end=()=>{if(over)return;over=true;out.remove();kids.forEach(k=>k.classList.remove("motion-fade-in"))};
-  out.addEventListener("animationend",end,{once:true});
-  out.addEventListener("animationcancel",end,{once:true});
-  setTimeout(end,320)}
 /** Once the slot has its new height, the context region is brought back to whole lines under the segment bar. */
 function settleFocusContext(moved){Promise.resolve(moved).then(()=>sizeFocusCard(focusCard()),()=>{})}
 /** Shared visibility handler — rest-timer catch-up + session banner. */
@@ -10873,7 +10755,6 @@ async function resetWarmupLearning(exId){
   toast(t("prelude.toast.reset"),{placement:"top"});
   return true}
 /* The wheel and the typed field share the shelf's own paths: a value is written through the field's input. */
-function warmupStepFor(exId){const de=activeWorkoutDraft?.exercises?.[exId];return de?.warmupPrelude?warmupCurrentStep(de.warmupPrelude):null}
 function bindWarmupControls(){
   $w("[data-wu-skip]").forEach(button=>button.onclick=()=>skipWarmups(button.dataset.wuSkip));
   $w("[data-wu-why]").forEach(button=>button.onclick=e=>{e.stopPropagation();openWarmupWhySheet(button.dataset.wuWhy,button)});
@@ -11219,12 +11100,6 @@ function cueLoadHtml(text){return esc(text).replace(/[.,](?=\d)/,mark=>`<span cl
 /* ---- The rest clock's readings (rest timer redesign, owner-approved mock 2026-10-23) ----
    The rest reads the one clock (rest-timer.js): there is no second clock and nothing stored.
    It no longer takes the cue slot or the shelf's pad row; the rest tab over the shelf and the rest sheet carry it. */
-/** What the timer is doing, said once for every consumer: no rest, time left, or past the bell. */
-function restInlineMode(){
-  if(!restState().active)return"none";
-  return restTimeLeftSec()>0?"running":"done"}
-/** Time left on the drain bar, as the share of the length this rest is armed at. */
-function restFraction(){return Math.max(0,Math.min(1,restLeftMs()/1000/Math.max(1,restPlanSec())))}
 /** The clock's seconds past the bell, capped where the count stops meaning anything. */
 const restOverSec=()=>Math.min(REST_OVERTIME_MAX,Math.max(0,-restTimeLeftSec()));
 
@@ -14124,9 +13999,6 @@ async function makeShareFile(){
   st.file=new File([blob],shareFileName(st,template),{type:"image/png"});
   st.fileTemplate=template;st.fileKey=key;st.bytes=blob.size;
   syncShareAvailability(st)}
-function settleShareIndex(i){
-  const st=shareSheet;if(!st||i===st.index||i<0||i>=st.templates.length)return;
-  st.index=i;syncShareControls(st);makeShareFile()}
 function openShareSheet(opener,{summary:given=null,origin="summary"}={}){
   const s=given||sessionSummaryCurrent,sheet=$("#shareCardSheet"),scrim=$("#shareCardScrim");
   if(!s||!sheet||!window.TauriferShareCards)return;
@@ -14406,35 +14278,18 @@ window.__repforgeProgression={
    points come from progress-model.js through strengthProjection(); an outcome
    word is the compareExerciseSession label the summary and History read; an
    attention target is recommendation(). Nothing is derived in this layer. */
-function sparklineSvg(values,w=60,h=22){
-  const nums=values.map(Number).filter(Number.isFinite);
-  if(!nums.length)return"";
-  const min=Math.min(...nums),span=Math.max(...nums)-min||1;
-  const pts=nums.length===1?[[w/2,h/2]]:nums.map((v,i)=>[2+i*(w-4)/(nums.length-1),h-3-(v-min)/span*(h-6)]);
-  const line=pts.length>1?`<path class="spark__line" d="${pts.map((q,i)=>`${i?"L":"M"}${q[0].toFixed(1)} ${q[1].toFixed(1)}`).join(" ")}"/>`:"";
-  const last=pts.at(-1);
-  return`<svg class="spark" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">${line}<circle class="spark__dot" cx="${last[0].toFixed(1)}" cy="${last[1].toFixed(1)}" r="${pts.length>1?2.4:3}"/></svg>`}
 const STRENGTH_KIND_KEYS={snapshot:"stats.evidence.snapshot",comparison:"stats.evidence.comparison",trend:"stats.evidence.trend"};
 /** "Tendência, 4 sessões": the evidence kind and how many sessions back it. */
 function strengthKindText(series){
   if(series.presentation==="empty"||!STRENGTH_KIND_KEYS[series.presentation])return t("stats.evidence.empty");
   const n=series.evidenceCount;
   return t(n===1?"stats.overview.evidence.one":"stats.overview.evidence.other",{kind:t(STRENGTH_KIND_KEYS[series.presentation]),n})}
-/** `a→b kg`: the scope's first and latest top load, both the model's points. A per-side load says so beneath it
- *  (perSideQualifier), never inside the figure. */
-function strengthFigure(series){
-  const pts=series.points;if(!pts.length)return"—";
-  const last=fmtLoad(pts.at(-1).value);
-  return`${pts.length>1?`${fmtLoad(pts[0].value)}→${last} `:`${last} `}${unitLabel()}`}
 /** The quiet "per side" under a load or set figure, as the shelf groups it (owner, 2026-10-23): words in the
  *  language face on their own line, so a per-side value is as narrow as any other and its column never widens. */
 const perSideQualifier=(on,text=t("focus.per_side"))=>on?`<span class="per-side">${esc(text)}</span>`:"";
 /** A set cell's qualifier: a bare "per side" only when it can't be misread; load or reps alone names which. */
 const perSideSetQualifier=(load,reps)=>perSideQualifier(load||reps,
   load&&reps?t("focus.per_side"):load?t("focus.metric.load_per_side_kg"):t("focus.metric.reps_per_side"));
-function strengthSessionRows(key,sessionId,comparisonConvention="load"){
-  return strengthEvidenceRows().filter(row=>row.exerciseId===key&&String(row.session??row.date)===String(sessionId)&&
-    row.strengthComparable!==false&&(row.strengthConvention||"load")===comparisonConvention)}
 function strengthSessionDelta(key,series){
   const points=series?.points||[];if(points.length<2)return null;
   const convention=series.comparisonConvention||"load",rows=strengthEvidenceRows().filter(row=>row.exerciseId===key&&
@@ -14517,20 +14372,6 @@ function legacyStrengthTable(el){
   el.innerHTML=table(rows.map(r=>({[t("stats.table.exercise")]:liftDisplayName(r.exercise,r.key),[t("stats.table.latest")]:`${esc(fmtLoad(r.latestLoad))}×${performedRepsHtml(r.latestReps,r.latestPartialReps||0)}`,[t("stats.table.best_e1rm_unit",{unit:u})]:fmt(Math.round(toDisplay(r.best))),
     [t("stats.table.delta_block")]:fmtDelta(r.blockDelta),[t("stats.table.prs")]:r.prs,[t("stats.table.signal")]:r.signal})),(row,key)=>key===t("stats.table.latest")?row[key]:esc(row[key]))}
 
-// The week reads as two totals and a line (Plan 064 R3i). Every number comes
-// from the same evidence model the lists below render, so none of them disagree.
-function renderThisWeek(){const el=$("#thisWeek");if(!el)return;
-  const Model=typeof RepForgeProgressModel!=="undefined"?RepForgeProgressModel:null;if(!Model)return;
-  const meta=progressEvidenceMeta(),w=Model.buildWeekStatus(prog.toJSON(),meta,readLogRows(),today());
-  const records=strengthEvidenceRecords("current-block"),baselineN=records.filter(r=>r.evidenceState==="insufficient").length;
-  const weekLine=w.status==="in-progress"&&w.week?t("stats.overview.week",{n:w.week,total:meta.mesocycleLengthWeeks}):t("stats.this_week.in_progress");
-  const cell=(metric,done,planned,caption)=>`<div class="ovtotal" data-week-metric="${metric}"><b class="ovtotal__val"><span class="ovtotal__n">${done}</span>`+
-    `${planned>0?`<i class="ovtotal__of">/${planned}</i>`:""}</b><span class="ovtotal__cap">${esc(caption)}</span></div>`;
-  el.innerHTML=`<div class="ovtotals${baselineN>0?" ovtotals--3":""}">`+
-    cell("sessions",w.completedSessions,w.plannedSessions,t("stats.this_week.sessions"))+
-    cell("sets",w.completedWorkingSets,w.plannedWorkingSets,t("stats.this_week.working_sets"))+
-    (baselineN>0?cell("baseline",baselineN,0,t("stats.this_week.baseline")):"")+`</div>`+
-    `<p class="ovweekline">${esc(weekLine)}</p>`}
 /** A lift's line across a Summary or Strength row: the polyline is drawn in a stretched box so it spans the row, and
  *  its points are placed over it in percentages so they stay round. The last point is the current value: green when
  *  the line ends above where it started, ink otherwise. */
@@ -14753,18 +14594,12 @@ function parseSetCommand(text){
   const lead=exSrc.match(/^([a-z][a-z\s]*?)(?=\d)/);if(lead){const ex=lead[1].trim();if(ex)exerciseName=ex}
   return {ok:true,exerciseName,set,load,reps,rir,effort,unit,confidence,warnings}}
 window.detectPRs=detectPRs;
-window.__repforgeCatalogForSlot=catalogForSlot;
-window.__repforgeChooseExercise=chooseExercise;
-window.__repforgeResolveSplit=resolveSplit;
-window.__repforgeExerciseCatalog=EXERCISE_LIBRARY;
 window.__repforgeExerciseLibrary=EXERCISE_LIBRARY;
 window.__repforgeLibraryEntry=libraryEntry;
 window.__repforgePickableExercises=()=>pickableExercises();
-window.__repforgeLinkImported=linkImportedExercises;
 window.__repforgeOpenPicker=opts=>openExercisePicker(opts);
 window.__repforgeSaveCustomExercise=draft=>saveCustomExercise(draft);
 window.__repforgeCustomExercises=()=>customExercises();
-window.__repforgePickerSelection=()=>pickerState?[...pickerState.selected]:null;
 window.__repforgeDeleteCustomExercise=id=>deleteCustomExercise(id);
 window.__repforgeRowMuscles=row=>rowMuscles(row);
 window.__repforgeParseProgramSource=(text,name)=>parseProgramSource(text,name);
@@ -14772,7 +14607,6 @@ window.__repforgeMatchCandidates=name=>{
   const result=classifyImportRow({name},pickableExercises());
   return{status:result.status,matchId:result.match?.id||null,
     candidateIds:(result.candidates||[]).map(c=>c.entry.id)}};
-window.__repforgeFreeformClipboard=()=>importFreeformFromClipboard();
 window.__repforgeFreeform={
   parseReply:text=>parseFreeformProgramReply(text),
   readGapEnvelope:candidate=>readFreeformGapEnvelope(candidate),
@@ -14782,7 +14616,6 @@ window.__repforgeImportDraft=()=>importDraft&&{
   counts:importCounts(importDraft),
   rows:importDraft.rows.map(r=>({name:r.raw.name,status:r.status,decision:r.decision,
     reviewed:r.reviewed,match:r.match?r.match.id:null}))};
-window.__repforgeCommitImport=io=>commitImportReview(io||storageIO);
 window.__repforgeReferencedCustom=list=>referencedCustomExercises(list);
 window.__repforgeOpenLibrary=opts=>openLibrary(opts||{});
 window.__repforgeLibraryFlow=()=>libFlow&&{day:libFlow.day,tab:libFlow.tab,step:libFlow.step,
@@ -14790,7 +14623,6 @@ window.__repforgeLibraryFlow=()=>libFlow&&{day:libFlow.day,tab:libFlow.tab,step:
   selected:[...libFlow.selected.keys()],selection:[...libFlow.selected.entries()].map(cloneSnapshot)};
 window.__repforgeEditCustom=id=>editCustomExercise(id);
 window.__repforgeCompletedVolume=(windowDays=7)=>volMapToObj(completedHardSets(windowDays));
-window.__repforgeEquipmentSupportsSplit=equipmentSupportsSplit;
 window.__repforgeTestDeltas=(prevRows,currentRows)=>buildSessionDelta(prevRows,currentRows);
 window.__repforgeCompareExercise=(ex,currentRows,readerContext=null)=>compareExerciseSession(ex,currentRows,readerContext);
 window.__repforgeMesocycleWeek=mesocycleWeek;
@@ -14813,7 +14645,6 @@ window.__repforgeRecommitEntryState=()=>{entrySetState(entryState,{persist:false
 window.__repforgeOnboardingEditorDocument=()=>onboardingProgramEditor?.getDocument?.()||null;
 window.__repforgeEntryPersistenceDiagnostic=()=>cloneSnapshot(entryPersistenceDiagnostic);
 window.__repforgeActivateEntryPreview=opts=>activateEntryPreview(opts);
-window.__repforgeCreateOnboardingProgramEditorAdapter=()=>createOnboardingProgramEditorAdapter();
 window.__repforgeStageGuidedManualRepair=(params,io)=>repforgeProgramTransitionAdapter.stageGuidedManualRepair(params,io);
 window.__repforgeOnboardingOrigin=()=>onboardingOrigin;
 window.__repforgePendingBlock=()=>pendingBlockTransition;
@@ -14821,10 +14652,6 @@ window.__repforgePendingBlock=()=>pendingBlockTransition;
 // therefore support an in-place sibling transition. Build / Import / Shared and
 // a missing route carry no reconstructable provenance and stay typed Unavailable.
 const TRANSITION_SOURCE_ROUTES = ["recommend", "custom", "browse"];
-// One route spelling conversion to the transition contract (Recommend/Custom/Browse).
-function transitionContractSource(route) {
-  return route.charAt(0).toUpperCase() + route.slice(1);
-}
 const COMPILER_PROVENANCE_FIELDS = [
   "familyId", "blueprintId", "blueprintVersion", "compilerVersion", "catalogueVersion",
   "rulesVersion", "contextVersion", "profileId", "recentConsistencyVersion",
@@ -15291,8 +15118,6 @@ if (typeof window !== "undefined") {
   };
 }
 window.__repforgeParseCommand=parseSetCommand;
-window.__repforgeNormalizeCommand=normalizeCommandText;
-window.__repforgeParseDec=parseDec;
 window.__repforgeParseLoad=parseLoadInput;
 
 function resolveExerciseFromCommand(parsed,currentExercises){
@@ -15440,9 +15265,7 @@ function attentionGroups(){
     if(!groups.has(key))groups.set(key,[]);
     groups.get(key).push({ex:ex||{id:item.destinationId,name:item.destinationId},why:t(`stats.recommendation.${key}`),item})}
   return[...groups].map(([key,entries])=>({key,cls:key,lead:t(`stats.recommendation.${key}`),items:entries}))}
-window.__repforgeRecoverSignal=recoverSignal;
 window.__repforgeRecommendation=recommendation;
-window.__repforgeProgressionForExercise=progressionForExercise;
 window.__repforgeValidateStateShape=isValidStateShape;
 window.__repforgeCapacity={CAPACITY,capRir,capReps,capE1rm,repsAtLoad,typicalRir,capacityBaseline,
   sessionsFor,expectedSetDrop,sessionFreshness,baseSetReps,setSuggestion};
@@ -15580,8 +15403,6 @@ function strengthEvidenceRecords(scope="current-block",log=state.log){
     if(outcome)record.outcome=outcome;
     records.push(record)}
   return Model.normalizeEvidenceRecords(records)}
-function strengthFactsByLift(scope="current-block"){
-  return Object.fromEntries(strengthEvidenceRecords(scope).filter(r=>r.outcome).map(r=>[r.exerciseId,r.outcome]))}
 function strengthProjection(scope="current-block"){
   const Model=RepForgeProgressModel,meta={started:state.programMeta?.started||null,
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
@@ -16548,8 +16369,6 @@ function editorSetByCoordinates(definition,slotId,cycleIndex,setIndex){
     const set=cycle?.sets?.find(candidate=>candidate?.setIndex===setIndex);
     if(set)return{slot,cycle,set}}
   return{slot:null,cycle:null,set:null}}
-function editorCycleSetCount(slot,cycleIndex){
-  return slot?.prescriptionsByCycle?.find(cycle=>cycle.cycleIndex===cycleIndex)?.sets?.length||0}
 // Schema v2: a set derives its metric composition from its slot rather than
 // storing it again, so this builds no metricIds/metricDefinitions of its own.
 function editorNewPrescription(slotId,cycleIndex,setIndex,metricIds,metricDefinitions,targets={},status){
@@ -17157,10 +16976,6 @@ function mountInstalledProgramEditor(){
   installedProgramEditor=window.mountProgramEditor(host,createInstalledProgramEditorAdapter());
   return installedProgramEditor;
 }
-function disposeProgramEditors(){
-  onboardingProgramEditor?.dispose?.();onboardingProgramEditor=null;
-  installedProgramEditor?.dispose?.();installedProgramEditor=null;installedEditorSession=null;
-}
 // Reload or close with unsaved installed-editor work asks first (#659). The editor's own dirty predicate decides,
 // so the prompt is live exactly while work is unsaved and never outlives the editor.
 window.addEventListener("beforeunload",event=>{if(!installedProgramEditor?.isDirty())return;event.preventDefault();event.returnValue=""});
@@ -17578,9 +17393,6 @@ function openEntryDraftEditor(){
   if(!entryState?.result?.preview)return;
   setupEditorOpen=true;programEditMode=false;
   showOnboardingView();armEntryHistory();renderOnboarding()}
-function closeEntryDraftEditor(){
-  setupEditorOpen=false;programEditMode=false;onboardingProgramEditor?.dispose?.();onboardingProgramEditor=null;
-  onboardingOrigin=null;document.body.classList.remove("is-entry-editor");closeOnboarding()}
 function setProgramMetadataHidden(hidden,{inert=false}={}){
   const meta=$("#programMeta");if(!meta)return;
   const trulyHidden=hidden&&inert;
@@ -17901,16 +17713,6 @@ function commitEditorField(id,field,value,effect){
   return commitProgramEditorProposal(proposal,storageIO,{effect})}
 
 const progressionFormNumber=(data,name)=>Number(data.get(name));
-function progressionPairCompatible(id,prescription,program){
-  const relations=programEditorSnapshot().programMeta?.progressionRelations;
-  if(!Array.isArray(relations))return true;
-  const relation=relations.find(item=>Array.isArray(item?.members)&&item.members.some(member=>member.exerciseId===id));
-  if(!relation)return true;
-  const byRole={};
-  for(const member of relation.members||[]){const slot=program.find(member.exerciseId);if(!slot)return false;
-    const selected=member.exerciseId===id?prescription:progressionForExercise(slot);
-    byRole[member.role]=`${selected?.strategy?.id}@${selected?.strategy?.version}`}
-  return RepForgeProgression.pairedExposureCompatibility({heavy:byRole.heavy,volume:byRole.volume}).compatible}
 
 function bindEditor(){
   $$("#programEditor [data-field]").forEach(inp=>{
@@ -18050,38 +17852,6 @@ async function editorAction(act,ds){
 
 // @ci-domain global
 function addVol(m,k,d,p){if(!m.has(k))m.set(k,{d:0,p:0});m.get(k).d+=d;m.get(k).p+=p}
-
-function persistProgram(nextProgram=programEditorProgram()){
-  const proposal=programEditorSnapshot();proposal.program=new Program(nextProgram.toJSON()).toJSON();
-  return commitProgramEditorProposal(proposal)}
-
-/* Hand-edited rows skip Program.update, so they also skip its rule that a
-   linked slot's label is an alias (displayName) while its muscles belong to the
-   definition. Left alone, resolveIdentity overwrites both on save and the edit
-   vanishes with a "Program saved." toast. Renames are translated into an alias
-   here, exactly as the visual editor does; muscle edits cannot be honoured
-   while the link stands, so they come back as names for the toast to report. */
-function reconcileLinkedProgramRows(rows,byId){
-  const text=v=>v==null?"":String(v).trim(),ignoredMuscles=new Set();
-  for(const row of rows){
-    if(!row||typeof row!=="object"||row.libraryId==null)continue;
-    const entry=libraryEntry(row.libraryId);
-    // An unknown id is not a link: resolveIdentity drops it and keeps the text.
-    if(!entry)continue;
-    const canonical=libraryName(entry),prev=row.id?byId.get(row.id):null;
-    const nextAlias=text(row.displayName),prevAlias=text(prev?.displayName);
-    const nextName=text(row.name),prevName=text(prev?.name);
-    // Whichever label the lifter actually touched wins; an untouched row keeps
-    // the alias it already carries.
-    const alias=nextAlias!==prevAlias?nextAlias
-      :prev?(nextName!==prevName?nextName:prevAlias)
-      :(nextAlias||nextName);
-    // Either language's catalog name is the movement itself, not an alias.
-    const isAlias=alias&&alias!==canonical&&alias!==entry.name;
-    if(isAlias)row.displayName=alias;else delete row.displayName;
-    if(text(row.primary)!==text(libraryMuscleAttribution(entry,"primary"))||text(row.secondary)!==text(libraryMuscleAttribution(entry,"secondary")))
-      ignoredMuscles.add(isAlias?alias:canonical)}
-  return{ignoredMuscles:[...ignoredMuscles]}}
 
 async function saveProgram(){try{const parsed=JSON.parse($("#programJson").value);
   const currentSnapshot=programEditorSnapshot();
@@ -19589,35 +19359,6 @@ async function copyProgramText(){
     "toast.program_text_copied","toast.program_text_copy_failed")}
 function shareProgramText(){
   return shareOrDownload($("#programTextOut")?.textContent||programText(),programTextName(),"text/plain")}
-/* An imported split arrives as names. Matching them to the library is what
-   turns it from a list of strings into something the app can reason about:
-   muscle tags for the volume audit, and a link the swap picker can work from.
-   Names that find no match keep exactly what was imported — the program is the
-   lifter's, not the library's — and their slots show an accented swap button
-   in the editor so linking them by hand is one tap. */
-function linkImportedExercises(list){
-  const byName=new Map();
-  for(const entry of pickableExercises()){
-    for(const n of [entry.name,entry.namePt]){
-      const key=foldSearch(n);
-      if(key&&!byName.has(key))byName.set(key,entry)}}
-  let linked=0;
-  for(const ex of list){
-    if(!ex||typeof ex!=="object")continue;
-    // A Taurifer export already carries links; only repoint ids the library
-    // has since merged, and never overwrite a link that still resolves.
-    if(ex.libraryId){
-      const known=libraryEntry(ex.libraryId);
-      if(known){ex.libraryId=known.id;linked++;continue}
-      delete ex.libraryId}
-    const match=byName.get(foldSearch(ex.name));
-    if(!match)continue;
-    ex.libraryId=match.id;
-    if(!String(ex.primary??"").trim())ex.primary=match.primary||"";
-    if(!String(ex.secondary??"").trim())ex.secondary=match.secondary||"";
-    if(!String(ex.notes??"").trim()&&match.notes)ex.notes=match.notes;
-    linked++}
-  return{linked,total:list.length}}
 
 /* ============================================================
    Program import — staged, reviewed, then written
@@ -21020,10 +20761,6 @@ function freeformAppUrl(app,prompt){
   if(!spec||!prompt)return null;
   const url=`${spec.base}?${spec.param}=${encodeURIComponent(prompt)}`;
   return url.length<=FREEFORM_URL_MAX?url:null}
-function freeformAppHref(app,program=freeformProgram()){
-  const spec=FREEFORM_APPS[app];
-  if(!spec)return"";
-  return(program&&freeformAppUrl(app,freeformPrompt(program)))||spec.base}
 
 /* Candidate JSON values inside a chat reply, so "Here you go:" and a fenced
    block cost nobody an import. Fenced blocks first, then every balanced
@@ -29213,10 +28950,6 @@ function presentStorageRecovery(decision){
       const focusEl=$("#storageExportA")||$("#storageRetry")||title;
       if(focusEl)focusEl.focus()};
     paint()})}
-function recoveryChoiceMatches(candidate,current){
-  if(candidate?.kind!=="chosen"||(candidate.source!=="local"&&candidate.source!=="idb"))return false;
-  const selected=candidate.source==="local"?current.local:current.idb;
-  return selected?.status==="valid"&&storageSnapshotsEqual(selected.parsed,candidate.snapshot)}
 async function resolveBootReplicas(candidate=null){return DurableState.resolveBootReplicas(candidate)}
 async function settlePendingJournal(){return DurableState.settlePendingJournal()}
 async function applyBootDecision(decision){

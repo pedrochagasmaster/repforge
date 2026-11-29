@@ -6,7 +6,7 @@ import { cpSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } fr
 import { tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
 import test from "node:test";
-import vm from "node:vm";
+import { readReleaseInventory } from "../tools/release-inventory.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
 const DIST = join(ROOT, "dist");
@@ -21,20 +21,12 @@ function localPath(url) {
   return path === "" ? "index.html" : decodeURIComponent(path);
 }
 
-function swAssets(source) {
-  const start = source.indexOf("const ASSETS = [");
-  const end = source.indexOf("];", start);
-  assert.ok(start >= 0 && end > start, "sw.js ASSETS inventory");
-  const assets = vm.runInNewContext(`(${source.slice(start + "const ASSETS = ".length, end + 1)})`);
-  return assets.map((entry) => (typeof entry === "string" ? entry : entry.url));
-}
-
 /** Every same-origin URL the app references: the precache inventory, index.html,
  * the manifest, stylesheets, the service worker itself and catalog media. */
 function referencedPaths(root) {
   const read = (file) => readFileSync(join(root, file), "utf8");
   const urls = [
-    ...swAssets(read("sw.js")),
+    ...readReleaseInventory(root).assets.map((asset) => asset.url),
     "sw.js",
     ...[...read("index.html").matchAll(/\b(?:src|href)="([^"]+)"/g)].map((m) => m[1]),
     ...JSON.parse(read("manifest.webmanifest")).icons.map((icon) => icon.src),
@@ -104,7 +96,8 @@ test("dist/ excludes repository research, sources and documentation", () => {
 
 test("the Pages build command publishes the generated posthog-config.js", () => {
   // Run the exact Pages command in a copy, because the generator rewrites index.html.
-  const runtimeDirs = new Set(["api", "assets", "icons", "fonts", "vendor", "scripts"]);
+  // tools/ holds the release-inventory reader the build script imports; Pages builds from a full checkout.
+  const runtimeDirs = new Set(["api", "assets", "icons", "fonts", "vendor", "scripts", "tools"]);
   const tracked = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n")
     .filter((file) => file && (!file.includes("/") || runtimeDirs.has(file.split("/")[0])) && existsSync(join(ROOT, file)));
   const work = mkdtempSync(join(tmpdir(), "taurifer-pages-"));

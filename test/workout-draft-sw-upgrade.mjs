@@ -20,6 +20,7 @@ import { dirname, extname, join, normalize, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { launchChromium, waitForAppBoot, waitForWorkerTakeover } from "./browser.mjs";
 import { legacyRelease } from "./fixtures/legacy-release.mjs";
+import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const OLD_SHA = "3fbae92fcee58c0d72539b9f4e2c270a9d60dbd4";
@@ -28,7 +29,7 @@ const oldFile = (pathname) => OLD_RELEASE.file(pathname.slice(1));
 const legacyFixture = await import(`data:text/javascript;base64,${oldFile("/test/fixtures/seed-program.mjs").toString("base64")}`);
 const oldWorker = oldFile("/sw.js").toString("utf8");
 const currentWorker = readFileSync(join(ROOT, "sw.js"), "utf8");
-const cacheName = (worker) => worker.match(/const CACHE = ["']([^"']+)["']/)?.[1];
+const cacheName = (worker) => parseCacheDeclaration(worker).cacheName ?? undefined;
 const oldCache = cacheName(oldWorker);
 const currentCache = cacheName(currentWorker);
 assert(oldCache && currentCache && oldCache !== currentCache);

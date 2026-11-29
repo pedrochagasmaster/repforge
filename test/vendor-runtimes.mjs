@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { parseIndexHtml, parseServiceWorker } from "../tools/release-inventory.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = file => readFileSync(join(ROOT, file), "utf8");
@@ -73,25 +74,15 @@ assert(!/\bfetch\s*\(|\bimport\s*\(/.test(layer), "the integration layer resolve
 assert(notice.includes("Motion animation runtime") && notice.includes("Copyright (c) 2018 Framer B.V.") && notice.includes("Drag and drop") && notice.includes("@dnd-kit/dom"), "both runtimes carry MIT attribution");
 
 {
-  const layerRevision = index.match(/src="motion-layer\.js\?v=(\d+)"/)?.[1] || "";
-  const rawAssets = sw.match(/\bASSETS\s*=\s*(\[[\s\S]*?\n\])/)?.[1] || "[]";
-  const assets = vm.runInNewContext(rawAssets, {}, { timeout: 1000 });
-  const entries = assets.map(entry => typeof entry === "string" ? { url: entry, required: true } : entry);
+  const { scripts } = parseIndexHtml(index);
+  const entries = parseServiceWorker(sw).assets;
+  const layerRevision = String(scripts.find(script => script.path === "/motion-layer.js")?.revision ?? "");
   const asset = (path) => entries.find(entry => entry.url === `./${path}`);
-  const releaseKeys = entries.map(entry => {
-    const resolved = new URL(entry.url, "https://taurifer.invalid/");
-    return `${resolved.pathname}${resolved.search}`;
-  });
+  const releaseKeys = entries.map(entry => `${entry.path}${entry.search}`);
   assert(new Set(releaseKeys).size === releaseKeys.length, "each release URL has one cache-policy owner");
-  const scriptTags = [...index.matchAll(/<script\b([^>]*?)src="([^"]+)"([^>]*)>/g)];
-  const unownedScripts = scriptTags.flatMap(([, before, src, after]) => {
-    const url = new URL(src, "https://taurifer.invalid/");
-    const key = `${url.pathname}${url.search}`;
-    const contract = entries.find(entry => {
-      const assetUrl = new URL(entry.url, "https://taurifer.invalid/");
-      return `${assetUrl.pathname}${assetUrl.search}` === key;
-    });
-    const optionalOwner = `${before} ${after}`.match(/data-optional-runtime="([^"]+)"/)?.[1] || "";
+  const unownedScripts = scripts.flatMap(({ src, path, search, optionalRuntime }) => {
+    const contract = entries.find(entry => entry.path === path && entry.search === search);
+    const optionalOwner = optionalRuntime || "";
     if (!contract) return [src];
     if (optionalOwner && (contract.required !== false || contract.owner !== optionalOwner)) return [src];
     if (!optionalOwner && contract.required === false) return [src];
