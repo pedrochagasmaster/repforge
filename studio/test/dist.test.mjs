@@ -159,6 +159,7 @@ describe("studio-boot local host rule", () => {
       RepForgeExerciseMetrics: {},
       RepForgeProgramCompiler: { validateProgramDefinition: () => ({ ok: true }) },
       mountProgramEditor: () => {},
+      RepForgeProgramReview: {},
       RepForgeSharedSetup: Setup,
       RepForgeTrainerRelayContract: {},
       RepForgeTrainerRelay: {},
@@ -170,6 +171,8 @@ describe("studio-boot local host rule", () => {
       TauriferStudioBackup: {},
       TauriferStudioStore: { createIndexedDbStore: () => ({}) },
       TauriferStudioService: { open: async () => ({ ok: true, studio: {} }) },
+      TauriferStudioStrings: {},
+      TauriferStudioUi: { mount: () => {}, mountRefusal: () => {} },
     };
     new Function("window", "globalThis", read("studio/studio-boot.js"))(scope, scope);
     return scope.TauriferStudio;
