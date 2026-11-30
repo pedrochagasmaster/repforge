@@ -35,7 +35,6 @@ DurableState.configureHost({
   },
   normalizeRecoveryCarrierSnapshot(snapshot) { return { kind: "known", snapshot }; },
   workoutDraft: WorkoutDraft,
-  rebaseStateChange(_base, proposal) { return structuredClone(proposal); },
   rebaseSharedSetupSnapshot() {},
   applyAcceptedSnapshot() {},
   isValidBlockId() { return false; },
@@ -97,6 +96,96 @@ function check(condition, message, detail) {
 
 function minimalState(revision) {
   return { program: [], log: [], _storageRevision: revision };
+}
+
+console.log("\nChange rebase");
+{
+  const base = { ...minimalState(1), settings: { unit: "kg", theme: "auto", guide: true } };
+  const proposal = { ...base, settings: { unit: "lb", theme: "dark" } };
+  const target = { ...base, _storageRevision: 2, settings: { ...base.settings, theme: "light", language: "pt" } };
+  const expected = { program: [], log: [], settings: { unit: "lb", theme: "dark", language: "pt" } };
+  assert.deepEqual(DurableState.rebaseStateChange(base, proposal, target, { preferProposal: true }), expected,
+    "rebase merges independent settings, omits the revision and deleted key, and takes the proposal on conflict");
+  assert.deepEqual(DurableState.rebaseStateChange(base, proposal, target), expected,
+    "rebase prefers the proposal by default");
+  assert.deepEqual(DurableState.rebaseStateChange(base, proposal, target, { preferProposal: false }),
+    { ...expected, settings: { ...expected.settings, theme: "light" } },
+    "rebase can keep the target's conflicting edit while applying independent proposal changes");
+}
+
+{
+  const base = { program: [], log: [], settings: {} };
+  const target = { ...base, settings: { unit: "lb", optional: undefined } };
+  assert.deepEqual(DurableState.rebaseStateChange(base, base, target),
+    { ...base, settings: { unit: "lb" } }, "rebase retains JSON clone semantics for optional fields");
+}
+
+{
+  const base = { log: [{ session: "same", reps: 5 }, { session: "same", reps: 6 }] };
+  const proposal = { log: [{ session: "same", reps: 7 }, { session: "new", reps: 8 }] };
+  const target = { log: [{ session: "same", reps: 5 }, { session: "other", reps: 9 }, { session: "same", reps: 6 }] };
+  assert.deepEqual(DurableState.rebaseStateChange(base, proposal, target),
+    { log: [proposal.log[0], target.log[1], proposal.log[1]] },
+    "rebase replaces a whole session and appends a new session after the target's sessions");
+}
+
+{
+  const base = { program: [{ id: "shared", sets: 3, reps: 8 }, { id: "deleted" }] };
+  const proposal = { program: [{ id: "shared", sets: 4, reps: 8 }] };
+  const target = { program: [{ id: "shared", sets: 3, reps: 10 }, { id: "deleted" }, { id: "new" }] };
+  assert.deepEqual(DurableState.rebaseStateChange(base, proposal, target),
+    { program: [{ id: "shared", sets: 4, reps: 10 }, { id: "new" }] },
+    "rebase merges fields within a shared program row and removes an unchanged row deleted by the proposal");
+}
+
+for (const field of ["programHistory", "customExercises"]) {
+  const base = { [field]: [{ id: "shared", name: "Original", notes: "" }, { id: "deleted" }] };
+  const proposal = { [field]: [{ id: "shared", name: "Proposal", notes: "" }] };
+  const target = { [field]: [{ id: "shared", name: "Original", notes: "Target" }, { id: "deleted" }, { id: "new" }] };
+  assert.deepEqual(DurableState.rebaseStateChange(base, proposal, target),
+    { [field]: [proposal[field][0], target[field][2]] }, `rebase merges ${field} by ID and treats entries as a whole`);
+}
+
+{
+  const row = session => ({ session, exerciseId: "slot", performedLibraryId: "lift", set: 1 });
+  const observation = savedAt => ({
+    v: 1,
+    observations: [{
+      v: 1, liftKey: "lift", exerciseId: "slot", performedKey: "lift", workingOrdinal: 1,
+      warmupOrdinals: [], savedAt, resetGeneration: null, decision: "skipped",
+      workLoadKg: 100, barKg: null, earlierLift: null, stepGrid: [],
+    }],
+  });
+  const reset = resetGeneration => ({ v: 1, resetGeneration, resetAt: "2026-08-01T00:00:00.000Z" });
+  const base = { log: [row("shared"), row("deleted"), row("orphan")] };
+  const proposal = {
+    log: [...base.log, row("proposal")],
+    warmupObservations: { shared: observation(1), deleted: observation(1), orphan: observation(1), proposal: observation(1) },
+    warmupPreferences: { shared: reset("proposal"), deleted: reset("proposal"), proposal: reset("new") },
+  };
+  const target = {
+    log: [row("shared"), row("deleted"), row("target")],
+    warmupObservations: { shared: observation(2), target: observation(2) },
+    warmupPreferences: { shared: reset("target"), target: reset("new") },
+  };
+  const first = DurableState.rebaseStateChange(base, proposal, target);
+  assert.deepEqual(first.warmupObservations,
+    { shared: observation(2), deleted: observation(1), proposal: observation(1), target: observation(2) },
+    "rebase merges first observations, keeps the committed conflict winner, and prunes an observation whose row disappeared");
+  assert.deepEqual(first.warmupPreferences, { ...proposal.warmupPreferences, ...target.warmupPreferences },
+    "rebase merges first preferences and keeps the committed conflict winner");
+
+  const deletionBase = {
+    ...first,
+    warmupObservations: { deleted: observation(1) },
+    warmupPreferences: { deleted: reset("original") },
+  };
+  const changed = { ...deletionBase, warmupObservations: { deleted: observation(2) }, warmupPreferences: { deleted: reset("changed") } };
+  const deleted = { log: first.log };
+  for (const [proposal, target] of [[changed, deleted], [deleted, changed]]) {
+    assert.deepEqual(DurableState.rebaseStateChange(deletionBase, proposal, target), deleted,
+      "a concurrent deletion on either side wins and empty warm-up maps are omitted");
+  }
 }
 
 console.log("\n1. Pure outcome contract normalizer");

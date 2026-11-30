@@ -561,7 +561,7 @@ function ownershipTable(model) {
   return out;
 }
 
-/** The draft-store ownership rule (the check of the spent draft-store migration, unchanged in what it asserts; tools/draft-store-owner-rule.mjs runs it alone). */
+/** The draft-store ownership rule. tools/draft-store-owner-rule.mjs runs it alone. */
 export function draftStoreProblems(app, durable) {
   const problems = [];
   const fail = (message) => problems.push(message);
@@ -583,8 +583,12 @@ export function draftStoreProblems(app, durable) {
     [...appCode.matchAll(/\blocalStorage\s*\.\s*(?:setItem|removeItem)\s*\(\s*/g)]
       .some((m) => appRecoveryLiterals.has(m.index + m[0].length) || appRecoveryLiterals.has(m.index + m[0].length + 1));
   if (appWritesRecovery) fail("app.js directly writes DRAFT_RECOVERY to localStorage");
-  const { code: durableCode } = scanSource(durable);
+  const { code: durableCode, strings: durableStrings } = scanSource(durable);
   if (/(?<![\w$.])workoutDraftFault\s*\(/.test(durableCode)) fail("durable-state.js calls undeclared global workoutDraftFault directly");
+  const rebaseHostArguments = new Set(durableStrings.filter(s => s.kind === "string" && s.value === "rebaseStateChange").map(s => s.index));
+  if ([...durableCode.matchAll(/(?<![\w$.])hostFunction\s*\(\s*(?=["']\s*["']\s*\))/g)]
+    .some(m => rebaseHostArguments.has(m.index + m[0].length)))
+    fail("durable-state.js resolves rebaseStateChange through a host callback");
   return problems;
 }
 
