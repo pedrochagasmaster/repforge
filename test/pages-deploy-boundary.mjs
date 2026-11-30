@@ -108,7 +108,10 @@ test("dist/ ships crawl-control, 404 and Cloudflare Pages header files", () => {
 
     const headers = readFileSync(join(DIST, "_headers"), "utf8");
     assert.match(headers, /\/sw\.js[\s\S]*?Cache-Control:\s*public,\s*max-age=0,\s*must-revalidate/, "_headers prevents stale /sw.js caching");
-    assert.match(headers, /\/fonts\/\*[\s\S]*?Cache-Control:\s*public,\s*max-age=31536000,\s*immutable/, "_headers caches fonts immutably");
+    for (const path of ["/fonts/*", "/assets/brand/*", "/vendor/*"]) {
+      assert.ok(headers.includes(`${path}\n  Cache-Control: public, max-age=0, must-revalidate`),
+        `_headers revalidates the unversioned ${path} URLs`);
+    }
   } finally {
     rmSync(DIST, { recursive: true, force: true });
   }

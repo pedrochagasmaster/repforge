@@ -179,6 +179,7 @@ self.addEventListener("fetch", event => {
   const path = shellPathname(url.pathname);
   if (HOST_PASSTHROUGH_PATHS.has(path)) return;
   const codeTypes = expectedCodeType(path);
+  const isNavigation = event.request.mode === "navigate";
 
   if (codeTypes) {
     event.respondWith((async () => {
@@ -198,6 +199,7 @@ self.addEventListener("fetch", event => {
       }
       try {
         const response = await fetch(event.request);
+        if (isNavigation && response.status === 404 && !APP_SHELL_PATHS.has(path)) return response;
         if (validCodeResponse(path, response)) {
           if (asset) await cache.put(event.request, response.clone());
           return response;
@@ -208,7 +210,7 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  const isShell = event.request.mode === "navigate" || APP_SHELL_PATHS.has(path);
+  const isShell = isNavigation || APP_SHELL_PATHS.has(path);
   if (isShell) {
     event.respondWith((async () => {
       try {
@@ -216,6 +218,7 @@ self.addEventListener("fetch", event => {
         // A navigation's redirect comes back opaque; hand it to the browser, which follows it (to `/` for the
         // production host's `/index.html`) and asks the worker again for the destination.
         if (response.type === "opaqueredirect") return response;
+        if (isNavigation && response.status === 404 && !APP_SHELL_PATHS.has(path)) return response;
         if (response.ok) {
           const cache = await caches.open(CACHE);
           await cache.put(event.request, await withoutRedirect(response.clone()));

@@ -17,7 +17,7 @@ const ENDPOINTS = Object.values(createRequire(import.meta.url)(join(ROOT, "insta
   .filter((path) => path.startsWith("/v1/"));
 assert.equal(ENDPOINTS.length, 4, "the four transfer endpoints live under /v1/");
 
-function loadWorker(scope) {
+function loadWorker(scope, overrides = {}) {
   const listeners = new Map();
   const self = {
     registration: { scope },
@@ -26,7 +26,7 @@ function loadWorker(scope) {
     clients: { claim: async () => {} },
     skipWaiting: async () => {},
   };
-  loadRootScripts(["sw.js"], { globals: { self, URL, Response, Request, Headers, console, caches: {}, fetch: async () => { throw new Error("network not used in this proof"); } } });
+  loadRootScripts(["sw.js"], { globals: { self, URL, Response, Request, Headers, console, caches: {}, fetch: async () => { throw new Error("network not used in this proof"); }, ...overrides } });
   const fetchListener = listeners.get("fetch");
   assert.equal(typeof fetchListener, "function", "sw.js registers a fetch listener");
   return fetchListener;
@@ -59,6 +59,25 @@ for (const scope of ["https://taurifer.com/", "https://preview.taurifer.pages.de
   assert.equal(dispatch(listener, origin + "/", { mode: "navigate" }), true, "the app shell navigation is still handled");
   assert.equal(dispatch(listener, origin + "/v1.css"), true, "a non-/v1/ path is still handled");
   assert.equal(dispatch(listener, origin + "/icons/icon.svg"), true, "release assets are still handled");
+}
+
+// An installed browser must see the host's online 404 even when its offline shell is cached.
+{
+  const scope = "https://taurifer.com/";
+  const cache = { match: async () => new Response("cached app shell") };
+  const listener = loadWorker(scope, {
+    caches: { open: async () => cache, match: cache.match },
+    fetch: async () => new Response("host 404 page", { status: 404 }),
+  });
+  for (const path of ["missing-page", "missing-file.js"]) {
+    const request = { url: new URL(path, scope).href, method: "GET", mode: "navigate" };
+    let response;
+    listener({ request, respondWith(result) { response = result; } });
+    assert.ok(response, `${path} navigation is handled by the worker`);
+    const page = await response;
+    assert.equal(page.status, 404, `${path} retains the host's 404 status`);
+    assert.equal(await page.text(), "host 404 page", `${path} retains the host's 404 page`);
+  }
 }
 
 // Install precaching fetches each unique asset path at most once (deduplicating versioned + unversioned pairs)

@@ -72,6 +72,8 @@ describe("dist-studio", () => {
     const headers = readFileSync(join(out.outDir, "_headers"), "utf8");
     assert.match(headers, /X-Robots-Tag:\s*noindex/, "studio _headers emits X-Robots-Tag: noindex");
     assert.match(headers, /\/sw\.js[\s\S]*?Cache-Control:\s*public,\s*max-age=0,\s*must-revalidate/, "studio _headers prevents stale /sw.js");
+    assert.ok(headers.includes("/fonts/*\n  Cache-Control: public, max-age=0, must-revalidate"),
+      "studio _headers revalidates unversioned font URLs");
     // Host files must never be precached by studio/sw.js (Cloudflare Pages consumes _headers).
     const sw = read("studio/sw.js");
     assert.equal(/\bASSETS\.host\b/.test(sw), false, "studio/sw.js does not precache host control files");
