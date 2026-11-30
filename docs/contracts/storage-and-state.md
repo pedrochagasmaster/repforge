@@ -1,6 +1,6 @@
 # Storage, state and device preferences
 
-Owners: `durable-state.js`, `workout-draft.js`, `warmup-suggestions.js`, `rest-timer.js`, `app.js`, `index.html`, and `styles.css`.
+Owners: `state-schema.js`, `durable-state.js`, `workout-draft.js`, `warmup-suggestions.js`, `rest-timer.js`, `app.js`, `index.html`, and `styles.css`.
 
 ## Durable state, journals and DraftV2
 

@@ -24,22 +24,10 @@ const require = createRequire(import.meta.url);
 const WorkoutDraft = require("../workout-draft.js");
 
 DurableState.configureHost({
-  isValidStateShape(snapshot) {
-    return !!snapshot && typeof snapshot === "object" && !Array.isArray(snapshot) &&
-      Array.isArray(snapshot.program) && Array.isArray(snapshot.log) &&
-      (!Object.hasOwn(snapshot, "programHistory") || Array.isArray(snapshot.programHistory)) &&
-      (!Object.hasOwn(snapshot, "settings") || !!snapshot.settings &&
-        typeof snapshot.settings === "object" && !Array.isArray(snapshot.settings)) &&
-      (!Object.hasOwn(snapshot, "programMeta") || !!snapshot.programMeta &&
-        typeof snapshot.programMeta === "object" && !Array.isArray(snapshot.programMeta));
-  },
   normalizeRecoveryCarrierSnapshot(snapshot) { return { kind: "known", snapshot }; },
   workoutDraft: WorkoutDraft,
   rebaseSharedSetupSnapshot() {},
   applyAcceptedSnapshot() {},
-  isValidBlockId() { return false; },
-  isValidRecoveryTransitions() { return false; },
-  isBoundedTransitionValue() { return true; },
 });
 
 const failures = [];
@@ -111,6 +99,14 @@ console.log("\nChange rebase");
   assert.deepEqual(DurableState.rebaseStateChange(base, proposal, target, { preferProposal: false }),
     { ...expected, settings: { ...expected.settings, theme: "light" } },
     "rebase can keep the target's conflicting edit while applying independent proposal changes");
+}
+
+{
+  const base = { ...minimalState(1), settings: { unit: "kg", theme: "auto" } };
+  const proposal = { settings: { theme: "auto", unit: "kg" }, log: [], _storageRevision: 1, program: [] };
+  const target = { ...base, _storageRevision: 2, settings: { ...base.settings, theme: "dark" } };
+  assert.deepEqual(DurableState.rebaseStateChange(base, proposal, target), target,
+    "key order alone is a no-op and leaves the target and its revision intact");
 }
 
 {
@@ -1183,3 +1179,5 @@ if (failures.length > 0) {
 } else {
   console.log(`\nPASS: all durable outcome contract tests passed\n`);
 }
+
+await import("./state-schema.mjs");

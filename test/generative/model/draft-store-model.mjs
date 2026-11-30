@@ -15,6 +15,7 @@
  * invariants named DS1–DS8 in `test/generative/README.md`. A violation throws an
  * AssertionError whose message starts with the invariant name.
  */
+import StateSchema from "../../../state-schema.js";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { createPlatform } from "./draft-store-platform.mjs";
@@ -64,15 +65,6 @@ export const UNCERTAIN = new Set([
 
 const clone = value => value === undefined ? undefined : structuredClone(value);
 const json = value => JSON.stringify(value);
-function isValidStateShape(snapshot) {
-  return !!snapshot && typeof snapshot === "object" && !Array.isArray(snapshot) &&
-    Array.isArray(snapshot.program) && Array.isArray(snapshot.log) &&
-    (!Object.hasOwn(snapshot, "programHistory") || Array.isArray(snapshot.programHistory)) &&
-    (!Object.hasOwn(snapshot, "settings") || !!snapshot.settings &&
-      typeof snapshot.settings === "object" && !Array.isArray(snapshot.settings)) &&
-    (!Object.hasOwn(snapshot, "programMeta") || !!snapshot.programMeta &&
-      typeof snapshot.programMeta === "object" && !Array.isArray(snapshot.programMeta));
-}
 function canonicalize(value) {
   if (Array.isArray(value)) return value.map(canonicalize);
   if (!value || typeof value !== "object") return value;
@@ -125,15 +117,11 @@ function openTab(world) {
       getLiveState: () => tab.state,
       workoutParseContext: () => context,
       workoutDraftFault: tab.checkFault,
-      isValidStateShape,
       readSetupDraftRaw: () => null,
       rebaseSharedSetupSnapshot: snapshot => snapshot,
       applyAcceptedSnapshot(base, snapshot) { tab.state = clone(snapshot); },
       normalizeRecoveryCarrierSnapshot: snapshot => ({ kind: "known", snapshot }),
       blockStartDraftGuard: () => null,
-      isValidBlockId: () => false,
-      isValidRecoveryTransitions: () => false,
-      isBoundedTransitionValue: () => true,
     });
     tab.api.addDraftRecoveryListener(({ raw, reason }) => {
       world.recoveryWrites.push({ tab: tab.id, raw, reason });
@@ -771,7 +759,7 @@ export async function runDraftStoreModel(commands, { tabs = 2, knownFailures, mu
     // Between commands each tab adopts committed state, as the app does on a
     // storage event; a tab's program context is stale only inside a race.
     const stored = (() => { try { return JSON.parse(world.platform.bytes.get(KEYS.state)); } catch { return null; } })();
-    if (isValidStateShape(stored) && !stored._storageDraftTransaction)
+    if (StateSchema.isValidStateShape(stored) && !stored._storageDraftTransaction)
       for (const tab of world.tabs) if ((stored._storageRevision ?? 0) > (tab.state._storageRevision ?? 0)) tab.state = clone(stored);
     for (const tab of world.tabs) if (tab.reload) {
       // The app reloads the latest draft after a refusal or failure (`reloadLatest`).

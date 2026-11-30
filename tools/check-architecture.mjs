@@ -424,7 +424,7 @@ export const PURE_LAYERS = new Map([
     "effort-calibration", "starting-loads", "warmup-suggestions", "schedule", "rest-timer", "qr-code", "unsupported-workout-grammar",
     "trainer-relay-contract", "install-policy", "guide-registry"].map((name) => [`${name}.js`, 0]),
   ...["exercise-catalog", "program-compiler", "program-entry", "program-entry-adapter", "program-import", "program-transition", "program-review",
-    "workout-draft", "progression-engine", "progress-model", "shared-setup", "trainer-documents", "install-transfer-contract",
+    "state-schema", "workout-draft", "progression-engine", "progress-model", "shared-setup", "trainer-documents", "install-transfer-contract",
     "telemetry"].map((name) => [`${name}.js`, 1]),
 ]);
 const PLATFORM = [
@@ -585,10 +585,18 @@ export function draftStoreProblems(app, durable) {
   if (appWritesRecovery) fail("app.js directly writes DRAFT_RECOVERY to localStorage");
   const { code: durableCode, strings: durableStrings } = scanSource(durable);
   if (/(?<![\w$.])workoutDraftFault\s*\(/.test(durableCode)) fail("durable-state.js calls undeclared global workoutDraftFault directly");
-  const rebaseHostArguments = new Set(durableStrings.filter(s => s.kind === "string" && s.value === "rebaseStateChange").map(s => s.index));
-  if ([...durableCode.matchAll(/(?<![\w$.])hostFunction\s*\(\s*(?=["']\s*["']\s*\))/g)]
-    .some(m => rebaseHostArguments.has(m.index + m[0].length)))
-    fail("durable-state.js resolves rebaseStateChange through a host callback");
+  const forbiddenCallbacks = new Set(["rebaseStateChange", "isValidStateShape", "isValidBlockId",
+    "isValidRecoveryTransitions", "isBoundedTransitionValue", "classifyRecoveryCarrier", "carrierReadStatus"]);
+  const callbackArguments = new Map(durableStrings.filter(s => s.kind === "string" && forbiddenCallbacks.has(s.value))
+    .map(s => [s.index, s.value]));
+  for (const call of durableCode.matchAll(/(?<![\w$.])hostFunction\s*\(\s*(?=["']\s*["']\s*\))/g)) {
+    const name = callbackArguments.get(call.index + call[0].length);
+    if (name) fail(`durable-state.js resolves ${name} through a host callback`);
+  }
+  const forbiddenMemberPattern = new RegExp(`(?<![\\w$.])host\\s*(?:\\?\\.|\\.)\\s*(${[...forbiddenCallbacks].join("|")})\\b`, "g");
+  for (const access of durableCode.matchAll(forbiddenMemberPattern)) {
+    fail(`durable-state.js reads ${access[1]} directly from host`);
+  }
   return problems;
 }
 

@@ -135,7 +135,7 @@ describe("the two sites stay apart", () => {
 
   test("the trainer site loads no app shell, storage, telemetry or logging module", () => {
     const urls = localUrls(read("studio/index.html"));
-    for (const forbidden of ["app.js", "durable-state.js", "workout-draft.js", "telemetry.js", "posthog-init.js", "posthog-config.js",
+    for (const forbidden of ["app.js", "durable-state.js", "state-schema.js", "workout-draft.js", "telemetry.js", "posthog-init.js", "posthog-config.js",
       "history-ui.js", "progress-model.js", "install-transfer.js", "sw.js", "i18n.js"]) {
       assert.equal(urls.includes(forbidden), false, forbidden);
       assert.equal(Assets.shared.includes(forbidden), false, forbidden);

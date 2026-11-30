@@ -586,7 +586,7 @@ async function main() {
     assert.deepEqual(built.value.durableState, expectedDurableState);
     assert.deepEqual(built.value.uiPreferences, expectedUiPreferences);
 
-    const browser = loadRootScripts(["install-transfer.js", "durable-state.js"]);
+    const browser = loadRootScripts(["install-transfer.js", "state-schema.js", "durable-state.js"]);
     const captured = await browser.RepForgeInstallTransfer.captureLogicalSnapshot(source);
     check(captured.ok, `classic script snapshot failed: ${captured.code}`);
     assert.deepEqual(clone(captured.value.durableState), expectedDurableState);

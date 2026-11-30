@@ -258,7 +258,7 @@ const DOMAIN_RULES = [
   { match: /^services\/install-transfer\//, lanes: ["service"], why: "install-transfer service gate" },
   { match: /^(services\/trainer-relay\/|trainer-(?:relay|relay-contract|documents)\.js$)/, lanes: ["service"], why: "trainer relay service, contract, client and documents" },
   { match: /^(telemetry\.js|posthog-(?:adapter|init)\.js|posthog-config\.js|scripts\/generate-posthog-config\.mjs)$/, lanes: ["fast", "privacy"], why: "telemetry boundary" },
-  { match: /^durable-state\.js$/, lanes: ["fast", "state", "workout"], why: "durable state and persistence engine" },
+  { match: /^(state-schema|durable-state)\.js$/, lanes: ["fast", "state", "workout"], why: "durable state schema and persistence engine" },
   { match: /^workout-draft\.js$/, lanes: ["fast", "state", "workout"], why: "durable workout draft" },
   { match: /^(program-entry(?:-adapter)?\.js|program-compiler\.js)$/, lanes: ["fast", "state", "entry", "workout"], why: "program entry/compiler contract" },
   { match: /^program-editor\.js$/, lanes: ["entry", "workout"], why: "program editor UI" },
@@ -339,7 +339,7 @@ export function selectAffected(files, { cwd = ROOT, base } = {}) {
 }
 
 export const selectBranch = selectAffected;
-const HIGH_RISK = /^(durable-state|workout-draft|shared-setup|program-compiler|program-transition|sw|telemetry|posthog-adapter)\.js$/;
+const HIGH_RISK = /^(state-schema|durable-state|workout-draft|shared-setup|program-compiler|program-transition|sw|telemetry|posthog-adapter)\.js$/;
 function hasHighRiskOwner(files, plan) {
   return files.some((file) => HIGH_RISK.test(file) && !(file === "sw.js" && plan.cacheRevisionOnlySw));
 }
