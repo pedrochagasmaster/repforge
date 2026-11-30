@@ -133,7 +133,7 @@ const Compiler = require("../program-compiler.js");
 const Catalog = require("../assets/exercise-catalog.json");
 const { EXERCISE_LIBRARY } = require("../exercises.js");
 const LIBRARY_SIZE = EXERCISE_LIBRARY.length;
-const { DEFAULTS } = require("../state-schema.js");
+const { DEFAULTS, defaultProgramMeta } = require("../state-schema.js");
 
 /**
  * The input of the proof's case and the move chapter 5 claims: the load goes up.
@@ -600,10 +600,10 @@ const RETIRED_KEYS = [
 ];
 /** What the captured import-review screen shows for the sample message: the counts differ by language. */
 const PASTE_COUNTS = { en: { linked: 2, review: 2 }, pt: { linked: 0, review: 4 } };
-const DEFAULT_WEEKS = (() => {
-  const match = /mesocycleLengthWeeks:(\d+),mesocycleStatus:"active"/.exec(APP_SOURCE);
-  return match ? Number(match[1]) : NaN;
-})();
+const DEFAULT_WEEKS = defaultProgramMeta([], {
+  uid: () => "landing-proof",
+  now: () => "2026-01-01T00:00:00.000Z",
+}).mesocycleLengthWeeks;
 
 function copyPins() {
   phase("Copy pins: the page's claims against the code they describe");
@@ -632,6 +632,7 @@ function copyPins() {
   // The import-review counts are measured from the live app by tools/capture-landing-proof.mjs
   // into assets/brand/landing-proof-spots.json; the page's own table must be those numbers, so
   // a recapture that moves a count fails here instead of shipping an alt that miscounts.
+  const APP_SOURCE = readFileSync(new URL("../app.js", import.meta.url), "latin1");
   const literal = (name) => {
     const match = new RegExp(`const ${name}=(\\{[\\s\\S]*?\\});\\n`).exec(APP_SOURCE);
     return match ? new Function(`"use strict";return (${match[1]});`)() : null;
