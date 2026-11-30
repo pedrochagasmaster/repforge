@@ -1,11 +1,11 @@
 # Taurifer Comprehensive SEO & Organic Growth Audit
 
-**Audit Date:** 2026-11-30  
-**Product:** Taurifer (`https://taurifer.com`, trainer companion `https://studio.taurifer.com`)  
+**Audit Date:** 2026-11-30\
+**Product:** Taurifer (`https://taurifer.com`, trainer companion `https://studio.taurifer.com`)\
 **Product Stage:** Public alpha (pre-commercial, solo founder, rolling noncommercial alpha not yet started per [PRODUCT.md:38-39](https://github.com/pedrochagasmaster/repforge/blob/fab95daf8e95d97b24fe091a676f4ba9d5558086/PRODUCT.md#L38-L39))\
-**Primary Market / Language:** Brazil (`pt-BR`)  
-**Secondary Market / Language:** International English (`en`)  
-**Audited Codebase Revision:** `origin/main` commit `fab95daf8` (verified byte-equivalent to live `https://taurifer.com` serving `styles.css?v=819`, `app.js?v=829`, `CACHE = "repforge-v829"`)  
+**Primary Market / Language:** Brazil (`pt-BR`)\
+**Secondary Market / Language:** International English (`en`)\
+**Audited Codebase Revision:** `origin/main` commit `fab95daf8` (verified byte-equivalent to live `https://taurifer.com` serving `styles.css?v=819`, `app.js?v=829`, `CACHE = "repforge-v829"`)\
 **Companion Deliverable:** [Prioritized Implementation Roadmap & Architecture](taurifer-seo-roadmap-2026-11-30.md)
 
 > **Checkout Note:** The local folder `/home/ubuntu/repforge` is currently on an older September 2026 commit (`cb629036f`, PR #289) that predates the current landing page, the 1,345-exercise catalog, and `studio.taurifer.com`. All source-code citations and line numbers in this audit reference `origin/main` (`fab95daf8`), which matches the live production deployment at `https://taurifer.com` and `https://studio.taurifer.com`.

@@ -1,8 +1,8 @@
 # Taurifer SEO & Organic Growth Roadmap, Architecture & Measurement Plan
 
-**Date:** 2026-11-30  
-**Companion Audit:** [Comprehensive SEO & Organic Growth Audit](taurifer-seo-audit-2026-11-30.md)  
-**Product Stage:** Public alpha (`https://taurifer.com`, `https://studio.taurifer.com`, `origin/main` `fab95daf8`)  
+**Date:** 2026-11-30\
+**Companion Audit:** [Comprehensive SEO & Organic Growth Audit](taurifer-seo-audit-2026-11-30.md)\
+**Product Stage:** Public alpha (`https://taurifer.com`, `https://studio.taurifer.com`, `origin/main` `fab95daf8`)\
 **Guiding Principle:** Build a low-maintenance, product-led organic acquisition channel that attracts qualified lifters and personal trainers who actually create a program, log sessions, and return to train — without compromising Taurifer's local-first, zero-build, privacy-respecting PWA architecture or wasting engineering cycles on premature SEO busywork.
 
 ---
