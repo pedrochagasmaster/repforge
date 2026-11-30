@@ -456,6 +456,12 @@ test("draft-store-owner: durable-state.js reads validators from state-schema.js"
     assert.match(fired[index].message, new RegExp(name, "u"));
   });
   assert.deepEqual(run("draft-store-owner", { "app.js": app, "durable-state.js": `${durable}\n/* ${calls} */` }), []);
+  const direct = "const status = host.carrierReadStatus(raw); const carrier = host?.classifyRecoveryCarrier(raw);";
+  const directFired = run("draft-store-owner", { "app.js": app, "durable-state.js": `${durable}\n${direct}` });
+  assert.equal(directFired.length, 2);
+  assert.match(directFired[0].message, /carrierReadStatus/u);
+  assert.match(directFired[1].message, /classifyRecoveryCarrier/u);
+  assert.deepEqual(run("draft-store-owner", { "app.js": app, "durable-state.js": `${durable}\n/* ${direct} */` }), []);
 });
 
 test("layer-purity: state-schema.js cannot read storage or fetch", () => {

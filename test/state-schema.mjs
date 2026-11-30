@@ -4,6 +4,7 @@ import { test } from "node:test";
 import Catalog from "../exercise-catalog.js";
 import Metrics from "../exercise-metrics.js";
 import Entry from "../program-entry.js";
+import I18n from "../i18n.js";
 import Schema from "../state-schema.js";
 
 const state = (overrides = {}) => ({ program: [], log: [], ...overrides });
@@ -191,7 +192,10 @@ test("settings preserve unknown fields and normalize legacy numeric values", () 
     jumpPct: "3", hardRir: 12, restSec: "30.6", unit: "lb", lang: "pt",
     rirMode: "effort", effortScale: "reps", notify: { timer: false, future: [1] }, future: { value: 4 },
   };
-  const i18n = { normalizeLang: lang => lang === "pt" ? "pt" : null, detectLang: () => "en" };
+  const i18n = {
+    normalizeLang: lang => lang === "pt" || lang === "en" ? lang : null,
+    detectLang: () => { throw new Error("state-schema must not call detectLang"); },
+  };
   const normalized = Schema.normalizeSettings(input, { i18n });
   assert.deepEqual(normalized, {
     ...Schema.DEFAULTS, jumpPct: 3, restSec: 31, unit: "lb", lang: "pt", rirMode: "numeric",
@@ -200,6 +204,25 @@ test("settings preserve unknown fields and normalize legacy numeric values", () 
   assert.notEqual(normalized.future, input.future);
   assert.equal(input.effortScale, "reps");
   assert.equal(Schema.normalizeSettings({}, { i18n }).lang, "en");
+  assert.equal(Schema.normalizeSettings({}, { i18n, defaultLang: "pt" }).lang, "pt");
+  // Even with the real RepForgeI18n global loaded, schema normalization must never read navigator.
+  const prevI18n = globalThis.RepForgeI18n;
+  const prevNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  try {
+    globalThis.RepForgeI18n = I18n;
+    Object.defineProperty(globalThis, "navigator", {
+      configurable: true,
+      get() { throw new Error("state-schema must not read navigator"); },
+    });
+    assert.equal(Schema.normalizeSettings({}).lang, "en");
+    assert.equal(Schema.normalizeSettings({}, { defaultLang: "pt" }).lang, "pt");
+    assert.equal(Schema.normalizeSettings({ lang: "pt" }).lang, "pt");
+  } finally {
+    if (prevI18n === undefined) delete globalThis.RepForgeI18n;
+    else globalThis.RepForgeI18n = prevI18n;
+    if (prevNavigator) Object.defineProperty(globalThis, "navigator", prevNavigator);
+    else delete globalThis.navigator;
+  }
 });
 
 test("log migration fills captured attribution and numbers once", () => {

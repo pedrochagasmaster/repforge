@@ -1374,7 +1374,7 @@ const normHardRir=StateSchema.normHardRir;
 const normalizeRestSec=StateSchema.normalizeRestSec;
 
 function normalizeNotify(...args){return StateSchema.normalizeNotify(...args)}
-const normalizeSettings=s=>StateSchema.normalizeSettings(s,{i18n:I18N});
+const normalizeSettings=s=>StateSchema.normalizeSettings(s,{i18n:I18N,defaultLang:I18N.detectLang()});
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const LB=2.2046226218;
 const parseDec=StateSchema.parseDec;
@@ -3207,7 +3207,7 @@ function normalizeSessionEvents(...args){return StateSchema.normalizeSessionEven
 function normalizeLoaded(snapshot,options={}){
   return StateSchema.normalizeLoaded(snapshot,{
     normalizeProgramRows:(rows,lookup,programOptions)=>new Program(rows,lookup,null,false,programOptions).toJSON(),
-    withExplicitProgramStructure,now:stateNormalizationTime,uid,i18n:I18N,catalogSnapshot:rawExerciseCatalog,...options})}
+    withExplicitProgramStructure,now:stateNormalizationTime,uid,i18n:I18N,defaultLang:I18N.detectLang(),catalogSnapshot:rawExerciseCatalog,...options})}
 function proposalFromImport(incoming){
   if(!isValidStateShape(incoming))throw new TypeError("Invalid Taurifer backup");
   return normalizeLoaded(stripStorageMeta(incoming),{preserveInvalidProgression:true,source:"backup-restore"})}

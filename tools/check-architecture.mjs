@@ -593,6 +593,10 @@ export function draftStoreProblems(app, durable) {
     const name = callbackArguments.get(call.index + call[0].length);
     if (name) fail(`durable-state.js resolves ${name} through a host callback`);
   }
+  const forbiddenMemberPattern = new RegExp(`(?<![\\w$.])host\\s*(?:\\?\\.|\\.)\\s*(${[...forbiddenCallbacks].join("|")})\\b`, "g");
+  for (const access of durableCode.matchAll(forbiddenMemberPattern)) {
+    fail(`durable-state.js reads ${access[1]} directly from host`);
+  }
   return problems;
 }
 
