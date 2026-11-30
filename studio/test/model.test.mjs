@@ -565,6 +565,36 @@ describe("adjusting from what the client trains now", () => {
     assert.deepEqual(Model.updateChanges({ definition: received }, { definition }), [{ kind: "changed" }]);
   });
 
+  test("a trainer's customized extended-week target conflicts with a client edit on the same slot but rebases across different slots", () => {
+    const extend = (slotId) => {
+      const adjusted = structuredClone(base);
+      adjusted.cycles = 8;
+      for (const slot of trainingSlots(adjusted)) {
+        const sets = slot.prescriptionsByCycle[6].sets.map((set) => ({ ...set, cycleIndex: 8, id: set.id + "-8" }));
+        if (slot.id === slotId) {
+          for (const set of sets) {
+            set.targets = { ...set.targets, reps: { min: 4, max: 5 } };
+          }
+        }
+        slot.prescriptionsByCycle.push({ cycleIndex: 8, sets });
+      }
+      assert.equal(Compiler.validateProgramDefinition(adjusted, ctx.catalog, []).ok, true);
+      return adjusted;
+    };
+    const received = edit(base, { kind: "rest", slotId: b, seconds: 180 });
+    const sameSlot = Model.rebaseAdjustments({ base, adjusted: extend(b), received }, options);
+    assert.equal(sameSlot.ok, false);
+    assert.equal(sameSlot.code, "conflict");
+    assert.deepEqual(sameSlot.slots, [b]);
+
+    const otherSlot = must(Model.rebaseAdjustments({ base, adjusted: extend(a), received }, options));
+    const slotACycle8 = slotsBy(otherSlot.definition).get(a).prescriptionsByCycle[7];
+    const slotBCycle8 = slotsBy(otherSlot.definition).get(b).prescriptionsByCycle[7];
+    assert.deepEqual(slotACycle8, slotsBy(extend(a)).get(a).prescriptionsByCycle[7]);
+    assert.equal(slotBCycle8.sets[0].restSeconds, 180);
+    assert.equal(Compiler.validateProgramDefinition(otherSlot.definition, ctx.catalog, []).ok, true);
+  });
+
   function shorten(definition, cycles) {
     const next = structuredClone(definition);
     next.cycles = cycles;

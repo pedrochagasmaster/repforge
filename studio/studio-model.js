@@ -875,6 +875,29 @@
     return changes;
   }
 
+  function cycleTargets(cycle) {
+    return (cycle?.sets || []).map(({ id, cycleIndex, provenance, ...rest }) => {
+      const { deload, ...prov } = provenance || {};
+      return { ...rest, provenance: prov };
+    });
+  }
+
+  function trainerEditedExtendedSlot(baseSlot, trainerSlot, adjusted) {
+    if (!baseSlot || !trainerSlot) return true;
+    const prior = baseSlot.prescriptionsByCycle || [];
+    const extended = (trainerSlot.prescriptionsByCycle || []).slice(prior.length);
+    if (!extended.length) return false;
+    const last = prior.at(-1);
+    const deloadSet = new Set(adjusted.deloadCycles || []);
+    return extended.some((cycle) => {
+      const deload = deloadSet.has(cycle.cycleIndex);
+      const matched = prior.findLast((entry) => deloadSet.has(entry.cycleIndex) === deload) || last;
+      const targets = cycleTargets(cycle);
+      return !sameDefinitionValue(targets, cycleTargets(matched))
+        && !sameDefinitionValue(targets, cycleTargets(last));
+    });
+  }
+
   function resizePrescriptions(definition, adjusted, clientSlotChanges) {
     const slots = definition.days.flatMap((day) => day.slots || []);
     const trainerSlots = new Map(adjusted.days.flatMap((day) => day.slots || []).map((slot) => [slot.id, slot]));
@@ -998,6 +1021,13 @@
     mergeFields(base, adjusted, received, result, ["days", "provenance"]);
     // The editor updates duration estimates on every edit. They describe the merged days.
     mergeFields(base.provenance, adjusted.provenance, received.provenance, result.provenance, ["estimatedSessionSeconds"]);
+    if (adjusted.cycles > base.cycles && received.cycles === base.cycles) {
+      const baseSlots = new Map(base.days.flatMap((day) => day.slots || []).map((slot) => [slot.id, slot]));
+      const trainerSlots = new Map(adjusted.days.flatMap((day) => day.slots || []).map((slot) => [slot.id, slot]));
+      for (const slotId of theirs) {
+        if (trainerEditedExtendedSlot(baseSlots.get(slotId), trainerSlots.get(slotId), adjusted)) conflicts.push(slotId);
+      }
+    }
     if (conflicts.length) return { ok: false, code: "conflict", slots: [...new Set(conflicts)] };
     if (adjusted.cycles !== base.cycles && received.cycles === base.cycles) resizePrescriptions(result, adjusted, theirs);
     for (const day of result.days || []) (day.slots || []).forEach((slot, index) => { if (Number.isInteger(slot.order)) slot.order = index + 1; });
