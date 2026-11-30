@@ -1,0 +1,66 @@
+# Taurifer crawl policy
+# Search and live retrieval crawlers are welcome on public pages.
+# Model-training crawlers are opted out; non-public API and transfer endpoints are disallowed.
+
+User-agent: Googlebot
+Allow: /
+Disallow: /api/
+Disallow: /v1/
+
+User-agent: Bingbot
+Allow: /
+Disallow: /api/
+Disallow: /v1/
+
+User-agent: Applebot
+Allow: /
+Disallow: /api/
+Disallow: /v1/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /v1/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+Disallow: /v1/
+
+User-agent: Claude-SearchBot
+Allow: /
+Disallow: /api/
+Disallow: /v1/
+
+User-agent: Claude-User
+Allow: /
+Disallow: /api/
+Disallow: /v1/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+Disallow: /v1/
+
+# Opt out of foundation-model training crawlers
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /v1/
+
+Sitemap: https://taurifer.com/sitemap.xml

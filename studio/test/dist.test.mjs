@@ -60,6 +60,23 @@ describe("dist-studio", () => {
     assert.ok(catalog && published.has(catalog[1]), "exercise-catalog.js needs its catalogue file");
   });
 
+  test("dist-studio/ ships crawl-control, 404 and noindex _headers files at root, outside SW precache", () => {
+    for (const file of ["robots.txt", "404.html", "_headers"]) {
+      assert.ok(existsSync(join(out.outDir, file)), `${file} must be published in dist-studio/`);
+    }
+    const robots = readFileSync(join(out.outDir, "robots.txt"), "utf8");
+    assert.match(robots, /User-agent:\s*\*\s*\nAllow:\s*\//, "studio robots.txt lets crawlers read noindex");
+    assert.match(robots, /User-agent:\s*GPTBot\s*\nDisallow:\s*\//, "studio robots.txt blocks AI training bots");
+    const notFound = readFileSync(join(out.outDir, "404.html"), "utf8");
+    assert.match(notFound, /<meta\s+name="robots"\s+content="noindex"/i, "studio 404.html is noindex");
+    const headers = readFileSync(join(out.outDir, "_headers"), "utf8");
+    assert.match(headers, /X-Robots-Tag:\s*noindex/, "studio _headers emits X-Robots-Tag: noindex");
+    assert.match(headers, /\/sw\.js[\s\S]*?Cache-Control:\s*public,\s*max-age=0,\s*must-revalidate/, "studio _headers prevents stale /sw.js");
+    // Host files must never be precached by studio/sw.js (Cloudflare Pages consumes _headers).
+    const sw = read("studio/sw.js");
+    assert.equal(/\bASSETS\.host\b/.test(sw), false, "studio/sw.js does not precache host control files");
+  });
+
   test("publishes nothing private and none of the app's own shell", () => {
     for (const path of [...PRIVATE.filter((name) => name !== "sw.js"), "app.js", "i18n.js", "program-editor.js", "history-ui.js", "workout-draft.js", "progress-model.js", "studio/test", "studio/README.md"]) {
       assert.equal(existsSync(join(out.outDir, path)), false, "unexpected public file: " + path);

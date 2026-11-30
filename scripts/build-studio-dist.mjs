@@ -29,10 +29,17 @@ function safePath(name) {
   return name;
 }
 
+const allowedHostFiles = new Set(["robots.txt", "404.html", "_headers"]);
+function safeHostPath(name) {
+  if (typeof name !== "string" || !allowedHostFiles.has(name)) throw new Error("Unexpected host control file: " + name);
+  return name;
+}
+
 /** [source path in the repository, published path] for every file of the site. */
 export function studioFiles(assets = require(join(ROOT, "studio/studio-assets.js"))) {
   const files = [
     ...assets.root.map((name) => ["studio/" + safePath(name), name]),
+    ...(assets.host || []).map((name) => ["studio/" + safeHostPath(name), name]),
     ...assets.own.map((name) => [safePath(name), name]),
     ...(assets.lazy || []).map((name) => [safePath(name), name]),
     ...assets.shared.map((name) => [safePath(name), name]),
