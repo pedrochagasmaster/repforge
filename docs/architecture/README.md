@@ -76,7 +76,7 @@ Each rule names the check that enforces it. "Planned" means Plan 087 adds the ch
 
 Measured on `main` at v810 (2026-11-29). Plan 087 tracks each one.
 
-- `app.js` is 30,155 lines and holds layer 1 and 2 code: the durable-state schema validators, change rebase, migration, the import parser and matcher, free-form reply parsing, rest-record storage, the UI-prefs store and the install-transfer markers. `durable-state.js` originally reached these through 17 host callbacks and one undeclared global; the draft-recovery write now lives in `durable-state.js` (`DRAFT_RECOVERY` / `DraftStore.retainRecovery`) and the undeclared `workoutDraftFault` global is resolved via optional `host.workoutDraftFault` injection.
+- The v810 baseline put 30,155 lines in `app.js`, including layer 1 and 2 code. `app.js` still holds the durable-state schema validators, migration, the import parser and matcher, free-form reply parsing, rest-record storage, the UI-prefs store and the install-transfer markers. `durable-state.js` now owns change rebase and the draft-recovery write (`DRAFT_RECOVERY` / `DraftStore.retainRecovery`). It reads the optional `workoutDraftFault` callback from the host.
 - A second copy of the workout draft lives in `app.js` as module-level Sets rebuilt from a flat projection.
 - `workout-draft.js` depends on `program-entry.js` for the muscle vocabulary, which is a layer 0 concept.
 - Lax canonical JSON exists five times, base64url four times, `isPlainObject` thirteen times; two storage keys and the telemetry keys are defined twice.

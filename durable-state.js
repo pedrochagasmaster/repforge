@@ -759,9 +759,106 @@
     return hostFunction("readSetupDraftRaw")();
   }
 
-  function rebaseStateChange(base, proposal, target, options) {
-    return hostFunction("rebaseStateChange")(base, proposal, target, options);
-  }
+  const rebaseStateChange = (() => {
+    // Preserve the JSON clone used by rebase, including omission of undefined fields.
+    function cloneSnapshot(s){return s==null?s:JSON.parse(JSON.stringify(s))}
+
+    const CHANGE_MISSING=Symbol("change-missing");
+    function changeValueEqual(a,b){
+      if(a===CHANGE_MISSING||b===CHANGE_MISSING)return a===b;
+      return JSON.stringify(canonicalize(a))===JSON.stringify(canonicalize(b))}
+    function changeObject(v){return!!(v&&typeof v==="object"&&!Array.isArray(v))}
+    function changeEntityKey(root,value,index){
+      if(!value||typeof value!=="object")return`${root}:value:${index}:${JSON.stringify(canonicalize(value))}`;
+      if(root==="log")return value.session?`session:${value.session}`:`row:${index}:${JSON.stringify(canonicalize(value))}`;
+      if(root==="program"||root==="programHistory"||root==="customExercises")
+        return value.id?`id:${value.id}`:`row:${index}:${JSON.stringify(canonicalize(value))}`;
+      return null}
+    function changeGroups(list,root){
+      const order=[],map=new Map();
+      (Array.isArray(list)?list:[]).forEach((value,index)=>{
+        const key=changeEntityKey(root,value,index);
+        if(key==null)return;
+        if(!map.has(key)){order.push(key);map.set(key,[])}
+        map.get(key).push(value)});
+      return{order,map}}
+    function mergeChangedArray(base,proposal,target,root,preferProposal){
+      const b=changeGroups(base,root),p=changeGroups(proposal,root),tgt=changeGroups(target,root);
+      const order=[...tgt.order],out=new Map([...tgt.map].map(([key,value])=>[key,cloneSnapshot(value)]));
+      const remove=key=>{out.delete(key);const i=order.indexOf(key);if(i>=0)order.splice(i,1)};
+      for(const key of new Set([...b.order,...p.order])){
+        const bv=b.map.has(key)?b.map.get(key):CHANGE_MISSING;
+        const pv=p.map.has(key)?p.map.get(key):CHANGE_MISSING;
+        const tv=tgt.map.has(key)?tgt.map.get(key):CHANGE_MISSING;
+        if(changeValueEqual(pv,bv))continue;
+        if(pv===CHANGE_MISSING){
+          if(tv!==CHANGE_MISSING&&(changeValueEqual(tv,bv)||preferProposal))remove(key);
+          continue}
+        if(tv===CHANGE_MISSING){
+          if(bv===CHANGE_MISSING||preferProposal){out.set(key,cloneSnapshot(pv));if(!order.includes(key))order.push(key)}
+          continue}
+        if(bv===CHANGE_MISSING){
+          if(preferProposal){out.set(key,cloneSnapshot(pv));if(!order.includes(key))order.push(key)}
+          continue}
+        if(root==="program"&&bv.length===1&&pv.length===1&&tv.length===1&&
+          changeObject(bv[0])&&changeObject(pv[0])&&changeObject(tv[0])){
+          const merged=mergeStateValue(bv[0],pv[0],tv[0],[root,key],preferProposal);
+          if(merged===CHANGE_MISSING)remove(key);
+          else{out.set(key,[merged]);if(!order.includes(key))order.push(key)}
+          continue}
+        if(changeValueEqual(tv,bv)||preferProposal)out.set(key,cloneSnapshot(pv))}
+      return order.flatMap(key=>out.get(key)||[])}
+    /* Plan 085: the two warm-up maps merge per key, each entry an atomic leaf, and an absent base is an empty map, so two
+       first writes for different sessions or lifts both survive. A key both sides changed keeps the entry already committed
+       (the latest reset token, the observation the first saver wrote); a key one side deleted is deleted, so a rebased retry
+       cannot resurrect older evidence. Rows are reconciled against the merged head by reconcileWarmupObservations. */
+    function mergeWarmupMap(base,proposal,target,preferProposal){
+      const map=value=>changeObject(value)?value:{};
+      const b=map(base),p=map(proposal),t=map(target),out={};
+      for(const key of new Set([...Object.keys(b),...Object.keys(p),...Object.keys(t)])){
+        const has=(source,k)=>Object.prototype.hasOwnProperty.call(source,k)?source[k]:CHANGE_MISSING;
+        const bv=has(b,key),pv=has(p,key),tv=has(t,key);
+        let chosen;
+        if(changeValueEqual(pv,bv))chosen=tv;
+        else if(changeValueEqual(tv,bv))chosen=pv;
+        // Both changed it: a key either side deleted stays deleted (a rebased retry cannot resurrect it); otherwise the entry
+        // already committed wins.
+        else chosen=pv===CHANGE_MISSING||tv===CHANGE_MISSING?CHANGE_MISSING:tv;
+        if(chosen!==CHANGE_MISSING)out[key]=cloneSnapshot(chosen)}
+      return Object.keys(out).length?out:CHANGE_MISSING}
+    /** Observations whose rows the merged head no longer holds are dropped, so a join never outlives its rows. */
+    function reconcileWarmupObservations(snapshot){
+      if(!snapshot||!snapshot.warmupObservations)return;
+      const kept=workoutDraft()?.pruneWarmupObservations(snapshot.warmupObservations,snapshot.log||[]);
+      if(kept)snapshot.warmupObservations=kept;else delete snapshot.warmupObservations}
+    function mergeStateValue(base,proposal,target,path,preferProposal){
+      if(changeValueEqual(proposal,base))return target===CHANGE_MISSING?CHANGE_MISSING:cloneSnapshot(target);
+      if(changeValueEqual(target,base))return proposal===CHANGE_MISSING?CHANGE_MISSING:cloneSnapshot(proposal);
+      const root=path[0];
+      if(path.length===1&&(root==="warmupObservations"||root==="warmupPreferences"))
+        return mergeWarmupMap(base,proposal,target,preferProposal);
+      if(path.length===1&&Array.isArray(base)&&Array.isArray(proposal)&&Array.isArray(target)&&
+        (root==="log"||root==="program"||root==="programHistory"||root==="customExercises"))
+        return mergeChangedArray(base,proposal,target,root,preferProposal);
+      if(changeObject(base)&&changeObject(proposal)&&changeObject(target)){
+        const out={};
+        for(const key of new Set([...Object.keys(base),...Object.keys(proposal),...Object.keys(target)])){
+          if(path.length===0&&key===STORAGE_REV)continue;
+          const bv=Object.prototype.hasOwnProperty.call(base,key)?base[key]:CHANGE_MISSING;
+          const pv=Object.prototype.hasOwnProperty.call(proposal,key)?proposal[key]:CHANGE_MISSING;
+          const tv=Object.prototype.hasOwnProperty.call(target,key)?target[key]:CHANGE_MISSING;
+          const merged=mergeStateValue(bv,pv,tv,path.concat(key),preferProposal);
+          if(merged!==CHANGE_MISSING)out[key]=merged}
+        return out}
+      const chosen=preferProposal?proposal:target;
+      return chosen===CHANGE_MISSING?CHANGE_MISSING:cloneSnapshot(chosen)}
+    function rebaseStateChange(base,proposal,target,{preferProposal=true}={}){
+      const merged=mergeStateValue(base,proposal,target,[],preferProposal);
+      const out=merged===CHANGE_MISSING?{}:merged;
+      reconcileWarmupObservations(out);
+      return out}
+    return rebaseStateChange;
+  })();
 
   function rebaseSharedSetupSnapshot(snapshot, head, seed) {
     return hostFunction("rebaseSharedSetupSnapshot")(snapshot, head, seed);
@@ -3049,6 +3146,7 @@
     chooseSnapshot,
     snapshotsEqual,
     storageSnapshotsEqual,
+    rebaseStateChange,
     resolveBootReplicas,
     readDurableState,
     settleHistoryAlreadyCommitted,

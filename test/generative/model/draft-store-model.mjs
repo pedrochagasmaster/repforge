@@ -73,23 +73,6 @@ function isValidStateShape(snapshot) {
     (!Object.hasOwn(snapshot, "programMeta") || !!snapshot.programMeta &&
       typeof snapshot.programMeta === "object" && !Array.isArray(snapshot.programMeta));
 }
-/** A three-way merge of top-level state fields; new log rows are appended. */
-function rebase(base, proposal, target) {
-  const out = clone(target ?? {});
-  for (const key of new Set([...Object.keys(base ?? {}), ...Object.keys(proposal ?? {})])) {
-    if (key.startsWith("_")) continue;
-    if (key === "log") {
-      const before = new Set((base?.log ?? []).map(json)), present = new Set((out.log ?? []).map(json));
-      out.log = out.log ?? [];
-      for (const row of proposal?.log ?? []) if (!before.has(json(row)) && !present.has(json(row))) out.log.push(clone(row));
-      continue;
-    }
-    if (json(proposal?.[key]) === json(base?.[key])) continue;
-    if (Object.hasOwn(proposal ?? {}, key)) out[key] = clone(proposal[key]);
-    else delete out[key];
-  }
-  return out;
-}
 function canonicalize(value) {
   if (Array.isArray(value)) return value.map(canonicalize);
   if (!value || typeof value !== "object") return value;
@@ -144,7 +127,6 @@ function openTab(world) {
       workoutDraftFault: tab.checkFault,
       isValidStateShape,
       readSetupDraftRaw: () => null,
-      rebaseStateChange: (base, proposal, target) => rebase(base, proposal, target),
       rebaseSharedSetupSnapshot: snapshot => snapshot,
       applyAcceptedSnapshot(base, snapshot) { tab.state = clone(snapshot); },
       normalizeRecoveryCarrierSnapshot: snapshot => ({ kind: "known", snapshot }),

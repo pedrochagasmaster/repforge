@@ -205,6 +205,20 @@ test("draft-store-owner: app.js may not mutate the DraftV2 checkpoint or recover
   }), [], "host property call, comments and strings stay quiet");
 });
 
+test("draft-store-owner: durable-state.js owns change rebase without a host callback", () => {
+  const app = readFileSync(`${ROOT}app.js`, "utf8"), durable = readFileSync(`${ROOT}durable-state.js`, "utf8");
+  const fired = run("draft-store-owner", {
+    "app.js": app,
+    "durable-state.js": `${durable}\nfunction legacyRebase(base, proposal, target) {\n  return hostFunction ( 'rebaseStateChange' )(base, proposal, target);\n}\n`,
+  });
+  assert.deepEqual(fired.map(v => v.file), ["durable-state.js"]);
+  assert.match(fired[0].message, /rebaseStateChange/);
+  assert.deepEqual(run("draft-store-owner", {
+    "app.js": app,
+    "durable-state.js": `${durable}\n// hostFunction("rebaseStateChange")\n`,
+  }), []);
+});
+
 test("fixed-sleeps: a test file may not wait a fixed time beyond its baseline; observable-state waits and zero-delay yields do not count", () => {
   const sleeps = (body, file = "test/x.mjs") => run("fixed-sleeps", { ...SHELL, [file]: body });
   assert.deepEqual(sleeps("await page.waitForFunction(() => window.ready);\nawait expectVisible(page, '#a');"), []);
