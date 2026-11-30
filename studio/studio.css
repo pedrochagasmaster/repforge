@@ -103,8 +103,9 @@ html.ts-large .ts-foot-space{display:none}
 .ts-load__field input{width:5.5rem;text-align:right;font-family:var(--font-training-data)}
 
 /* Attendance by week: one row per week, one column per training day. */
-.ts-att{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr)) auto;gap:var(--space-8) var(--space-8);align-items:center}
-.ts-att__h{font-size:var(--font-size-caption);color:var(--color-ink-secondary);text-align:center;overflow-wrap:anywhere}
+/* One column per training day of the client's program (--ts-days, set by the page; the design drew three). */
+.ts-att{display:grid;grid-template-columns:auto repeat(var(--ts-days,3),minmax(0,1fr)) auto;gap:var(--space-8) var(--space-8);align-items:center}
+.ts-att__h{font-size:var(--font-size-caption);color:var(--color-ink-secondary);text-align:center;overflow-wrap:break-word}
 .ts-att__w,.ts-att__n{font-family:var(--font-training-data);font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
 .ts-att__n{text-align:right;color:var(--color-ink)}
 .ts-att__cell{display:block;height:22px;border-radius:var(--radius-compact,6px);box-shadow:inset 0 0 0 1.5px var(--rule-strong);background:transparent}
@@ -116,7 +117,7 @@ html.ts-large .ts-foot-space{display:none}
 /* A client's note, headed by the exercise it is about. */
 .ts-note{padding:var(--space-12) 0;border-bottom:1px solid var(--boundary-decorative)}
 .ts-note:first-of-type{padding-top:0}
-.ts-note__on{margin:0;font-size:var(--font-size-control);font-weight:600;overflow-wrap:anywhere}
+.ts-note__on{margin:0;font-size:var(--font-size-control);font-weight:600;overflow-wrap:break-word}
 .ts-note__meta{margin:2px 0 var(--space-8);font-size:var(--font-size-caption);color:var(--color-ink-secondary)}
 
 /* Loads since the first week. */
@@ -125,7 +126,7 @@ html.ts-large .ts-foot-space{display:none}
 .ts-table th,.ts-table td{border-bottom:0;white-space:normal}
 .ts-table th{padding:0 0 var(--space-8);font-size:var(--font-size-label,var(--font-size-caption));font-weight:var(--weight-semibold);letter-spacing:.06em;text-transform:uppercase;color:var(--color-ink-secondary);text-align:right;vertical-align:bottom}
 .ts-table th:first-child{text-align:left}
-.ts-table td{padding:var(--space-12) 0;border-top:1px solid var(--boundary-decorative);font-size:var(--font-size-body);line-height:var(--line-standard);vertical-align:top;overflow-wrap:anywhere}
+.ts-table td{padding:var(--space-12) 0;border-top:1px solid var(--boundary-decorative);font-size:var(--font-size-body);line-height:var(--line-standard);vertical-align:top;overflow-wrap:break-word}
 .ts-table td+td,.ts-table th+th{padding-left:var(--space-12);white-space:nowrap;text-align:right}
 .ts-table__note{display:block;margin-top:2px;font-size:var(--font-size-caption);color:var(--accent-deep)}
 .ts-num{font-family:var(--font-training-data);color:var(--color-ink)}
@@ -145,14 +146,14 @@ html.ts-large .ts-effort__bar{grid-column:1/-1;grid-row:2}
 .ts-session{border-bottom:1px solid var(--rule)}
 .ts-session>.ts-row{border-bottom:0}
 .ts-set{padding:0 0 var(--space-12)}
-.ts-set__name{margin:0;font-size:var(--font-size-body);overflow-wrap:anywhere}
+.ts-set__name{margin:0;font-size:var(--font-size-body);overflow-wrap:break-word}
 .ts-set__line{margin:2px 0 0;font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
 
 /* The update's changes, one row per exercise (the same form as the app's update sheet in #841). */
 .ts-diff{display:flex;flex-direction:column;margin-top:var(--space-8);border-block:1px solid var(--boundary-decorative)}
 .ts-diff__row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--space-4) var(--space-12);padding:var(--space-12) 0}
 .ts-diff__day{grid-column:1/-1;margin:0;font-size:var(--font-size-caption);color:var(--color-ink-secondary)}
-.ts-diff__name{margin:0;font-size:var(--font-size-body);font-weight:var(--weight-semibold);line-height:var(--line-standard);color:var(--color-ink);overflow-wrap:anywhere}
+.ts-diff__name{margin:0;font-size:var(--font-size-body);font-weight:var(--weight-semibold);line-height:var(--line-standard);color:var(--color-ink);overflow-wrap:break-word}
 .ts-diff__tag{align-self:start;font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--color-ink-secondary)}
 .ts-diff__was{grid-column:1/-1;margin:0;font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary);overflow-wrap:anywhere}
 .ts-diff__was s{text-decoration-thickness:1px}
@@ -263,3 +264,37 @@ html.ts-large .ts-dialog .importchoice__title{hyphens:manual;-webkit-hyphens:man
 /* On a laptop the bar's action sits beside the page title (the bar's negative margin); it must stay on top to be tappable. */
 html.ts-wide .ts-bar{position:relative;z-index:1;pointer-events:none}
 html.ts-wide .ts-bar>*{pointer-events:auto}
+
+/* ---- Slice 6: words wrap at word boundaries; large text never scrolls the page sideways --------------------- */
+.ts-att-wrap{max-width:100%}
+.ts-table__kind{display:block;margin-top:2px;font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--color-ink-secondary)}
+.ts-down{color:var(--color-ink-secondary)}
+.ts-set__line{overflow-wrap:break-word}
+/* Attendance with large text: day names keep their words and the grid scrolls inside its own block. */
+html.ts-large .ts-att-wrap{overflow-x:auto;overscroll-behavior-x:contain;padding-bottom:var(--space-4)}
+html.ts-large .ts-att{width:max-content;min-width:100%;grid-template-columns:auto repeat(var(--ts-days,3),minmax(3.5rem,max-content)) auto}
+html.ts-large .ts-att__h{white-space:nowrap}
+/* Loads with large text: one exercise per row, its name on its own line, then Week 1 → Now with the mark. */
+.ts-loads{display:flex;flex-direction:column}
+.ts-loads__row{padding:var(--space-12) 0;border-top:1px solid var(--boundary-decorative)}
+.ts-loads__name{margin:0;font-size:var(--font-size-body);line-height:var(--line-standard);color:var(--color-ink);overflow-wrap:break-word}
+.ts-loads__figs{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-4) var(--space-8);margin:var(--space-4) 0 0;font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary)}
+.ts-loads__fig{white-space:nowrap}
+.ts-loads__fig b{font-weight:inherit}
+.ts-loads__fig .ts-up,.ts-loads__fig .ts-flat,.ts-loads__fig .ts-down{margin-right:.15em}
+
+/* The toast is inserted above the editor so it can use its own space on small or large-text screens. */
+.ts .review-toast__text{overflow-wrap:break-word;word-break:normal}
+@media (max-width:360px){
+  .ts .review-toast{position:static;transform:none;width:100%;flex-wrap:wrap;justify-content:flex-end;padding:var(--space-12);margin-bottom:var(--space-12);animation:none}
+  .ts .review-toast__text{flex-basis:100%}
+}
+html.ts-large .review-toast{position:static;transform:none;width:100%;flex-wrap:wrap;justify-content:flex-end;padding:var(--space-12);margin-bottom:var(--space-12);animation:none}
+html.ts-large .review-toast__text{flex-basis:100%}
+
+/* Share the column widths between the ledger heading and the set controls. */
+html.ts-large #reviewSheet .review-sheet__lh>span{min-width:0;overflow-wrap:break-word;letter-spacing:0}
+@supports (grid-template-columns:subgrid){
+  html.ts-large #reviewSheet .review-sheet__ledger{display:grid;grid-template-columns:minmax(44px,max-content) minmax(0,1fr) max-content;column-gap:var(--space-8)}
+  html.ts-large #reviewSheet :is(.review-sheet__lh,.review-sheet__lr){grid-column:1/-1;grid-template-columns:subgrid}
+}

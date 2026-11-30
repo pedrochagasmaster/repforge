@@ -1,6 +1,6 @@
 # Trainer site · strings (EN and PT)
 
-Generated from `strings.mjs` by `strings-table.mjs`; edit the source, not this file. Keys are working names: the slice that ships a string gives it its final key. **Every row in the slice tables is new and was approved by the owner on 2026-11-29**, with three rewordings from the shortlist (`studio.safari.line`, `studio.first.ios` and `studio.lost.body` for the seven-day sentence; `studio.backup.warning`; `studio.open.unknown.hint`). Five were added and approved the same day for gaps slice 5 found: `studio.stale.newer`, `studio.when.date`, `studio.replace.body.other`, `studio.replace.confirm.other` and `studio.backup.invalid`, with `studio.replace.body` and `studio.replace.confirm` renamed to their `.one` forms. The app's shipped strings the site also reuses beyond the table at the end (`toast.storage_full`, `toast.program_save_failed`, `relay.share.attribution_note`, `settings.appearance.light` and `.dark`, `untitled_program`, `program.default.day`, `rest.inline.label`, the picker's `picker.*` strings and the review editor's own strings) were approved as they are on the same day. Later that day the owner approved the singular and zero forms (`studio.count.*`, `studio.open.summary.one`, `studio.open.already.body.one`, `studio.remove.body.one` and `.none`), the words for the two other pages that cannot open a list (`studio.stale.storage`, `studio.stale.invalid`), and the reuse of the app's shipped `draft.recovery.copied` after Copy link. `{name}` is a person's name (the client's first name in titles and buttons), `{program}` a program's name, `{date}`, `{from}` and `{to}` localized dates, `{when}` a relative day ("today", "yesterday", "on Nov 23").
+Generated from `strings.mjs` by `strings-table.mjs`; edit the source, not this file. Keys are working names: the slice that ships a string gives it its final key. **Every row in the slice tables is new and was approved by the owner on 2026-11-29**, with three rewordings from the shortlist (`studio.safari.line`, `studio.first.ios` and `studio.lost.body` for the seven-day sentence; `studio.backup.warning`; `studio.open.unknown.hint`). Five were added and approved the same day for gaps slice 5 found: `studio.stale.newer`, `studio.when.date`, `studio.replace.body.other`, `studio.replace.confirm.other` and `studio.backup.invalid`, with `studio.replace.body` and `studio.replace.confirm` renamed to their `.one` forms. The app's shipped strings the site also reuses beyond the table at the end (`toast.storage_full`, `toast.program_save_failed`, `relay.share.attribution_note`, `settings.appearance.light` and `.dark`, `untitled_program`, `program.default.day`, `rest.inline.label`, the picker's `picker.*` strings and the review editor's own strings) were approved as they are on the same day. Later that day the owner approved the singular and zero forms (`studio.count.*`, `studio.open.summary.one`, `studio.open.already.body.one`, `studio.remove.body.one` and `.none`), the words for the two other pages that cannot open a list (`studio.stale.storage`, `studio.stale.invalid`), and the reuse of the app's shipped `draft.recovery.copied` after Copy link. For slice 6 the owner approved the singular forms (`studio.review.range.one`, `studio.review.all.one`, `studio.review.sets.one`, `studio.review.effort_sub.one`, `studio.count.set.*`), the plurals `studio.review.has_note.other` and `studio.update.sent_changes.other`, and the legend `studio.review.loads_note.down` with its ↓ mark, the same day, and starting a program from one of the trainer's programs (`studio.new.*`, with the app's shipped `setup.shared.create` for the empty start), the import line that counts received sessions (`studio.backup.import_device_sessions`, `studio.count.received_session.*`) and the warning when the trainer's unsent changes cannot be carried (`studio.adjust.client_changed`). `{name}` is a person's name (the client's first name in titles and buttons), `{program}` a program's name, `{date}`, `{from}` and `{to}` localized dates, `{when}` a relative day ("today", "yesterday", "on Nov 23").
 
 Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the plural and the tab are "Alunos", and the singular is written "aluno ou aluna" where no name is known (decision 6 of 2026-11-29 in the README). No string says a link was seen, opened or delivered.
 
@@ -78,6 +78,10 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.count.program.other` | approved 2026-11-29 | {count} programs | {count} treinos |
 | `studio.count.exercise.one` | approved 2026-11-29 | 1 exercise | 1 exercício |
 | `studio.count.exercise.other` | approved 2026-11-29 | {count} exercises | {count} exercícios |
+| `studio.count.set.one` | approved 2026-11-29 | 1 set | 1 série |
+| `studio.count.set.other` | approved 2026-11-29 | {count} sets | {count} séries |
+| `studio.count.received_session.one` | approved 2026-11-29 | 1 received session | 1 sessão recebida |
+| `studio.count.received_session.other` | approved 2026-11-29 | {count} received sessions | {count} sessões recebidas |
 | `studio.safari.line` | approved 2026-11-29 | In Safari, this site's data can be deleted if you use Safari for seven days without opening it. Add Taurifer Studio to the Home Screen to keep it. | No Safari, os dados deste site podem ser apagados se você usar o Safari por sete dias sem abri-lo. Adicione o Taurifer Studio à Tela de Início para manter. |
 | `studio.safari.how` | approved 2026-11-29 | How to add it | Como adicionar |
 | `studio.backup.prompt_added` | approved 2026-11-29 | {name} is saved on this device only. Back up now, so the list survives if this browser's data is cleared. | {name} está só neste dispositivo. Faça um backup agora, para a lista sobreviver se os dados deste navegador forem apagados. |
@@ -92,6 +96,9 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.add.name_note` | approved 2026-11-29 | Stays on this device. It isn't sent with the program. | Fica neste dispositivo. Não vai junto com o treino. |
 | `studio.add.program_label` | approved 2026-11-29 | Program | Treino |
 | `studio.add.build` | approved 2026-11-29 | Build a new program | Montar um treino novo |
+| `studio.new.from_label` | approved 2026-11-29 | Start from one of your programs | Começar de um dos seus treinos |
+| `studio.new.copy_name` | approved 2026-11-29 | {program} (copy) | {program} (cópia) |
+| `studio.new.copy_note` | approved 2026-11-29 | Your program doesn't change. | O seu treino não muda. |
 | `studio.add.copy_note` | approved 2026-11-29 | The client gets their own copy. Changing it later doesn't change your program. | Cada aluno recebe uma cópia. Mudar essa cópia depois não muda o seu treino. |
 | `studio.add.next` | approved 2026-11-29 | Continue | Continuar |
 | `studio.program.meta` | approved 2026-11-29 | {d} days per week · {w} weeks | {d} dias por semana · {w} semanas |
@@ -170,6 +177,7 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.backup.import_sub` | approved 2026-11-29 | Bring a backup file to this device. It replaces what is here. | Traga um arquivo de backup para este dispositivo. Ele substitui o que está aqui. |
 | `studio.backup.device` | approved 2026-11-29 | Anyone who can unlock this device can read your clients' sessions and notes. Keep it locked. | Quem conseguir desbloquear este dispositivo consegue ler as sessões e as notas dos seus alunos. Mantenha o bloqueio ativo. |
 | `studio.backup.import_body` | approved 2026-11-29 | This backup, exported {date}, has {n} clients and {p} programs.<br>This device has {m} clients and {q} programs.<br><br>Importing replaces everything on this device with the backup. You can't undo it. | Este backup, exportado em {date}, tem {n} alunos e {p} treinos.<br>Este dispositivo tem {m} alunos e {q} treinos.<br><br>Importar substitui tudo neste dispositivo pelo backup. Você não pode desfazer. |
+| `studio.backup.import_device_sessions` | approved 2026-11-29 | This device has {m} clients, {q} programs and {s} received sessions. | Este dispositivo tem {m} alunos, {q} treinos e {s} sessões recebidas. |
 | `studio.backup.export_first` | approved 2026-11-29 | Export this device first | Exportar este dispositivo antes |
 | `studio.backup.site_title` | approved 2026-11-29 | This site | Este site |
 | `studio.backup.invalid` | approved 2026-11-29 | That file isn't a valid Taurifer Studio backup. | Esse arquivo não é um backup válido do Taurifer Studio. |
@@ -232,6 +240,7 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 
 | Key | Status | EN | PT |
 | --- | --- | --- | --- |
+| `studio.review.range.one` | approved 2026-11-29 | 1 session · {from} | 1 sessão · {from} |
 | `studio.review.range` | approved 2026-11-29 | {n} sessions · {from} to {to} | {n} sessões · de {from} a {to} |
 | `studio.review.attendance` | approved 2026-11-29 | Attendance by week | Frequência por semana |
 | `studio.review.att_total` | approved 2026-11-29 | {n} of {m} planned sessions | {n} de {m} sessões previstas |
@@ -246,13 +255,18 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.review.w1` | approved 2026-11-29 | Week 1 | Semana 1 |
 | `studio.review.now` | approved 2026-11-29 | Now | Agora |
 | `studio.review.loads_note` | approved 2026-11-29 | Heaviest working set of the week. ↑ went up, = unchanged. | Série de trabalho mais pesada da semana. ↑ subiu, = igual. |
+| `studio.review.loads_note.down` | approved 2026-11-29 | ↓ went down | ↓ desceu |
 | `studio.review.has_note` | approved 2026-11-29 | 1 note | 1 nota |
+| `studio.review.has_note.other` | approved 2026-11-29 | {n} notes | {n} notas |
 | `studio.review.effort` | approved 2026-11-29 | Effort | Esforço |
 | `studio.review.effort_sub` | approved 2026-11-29 | Reps left, as {name} logged them on {n} working sets | Repetições sobrando, como {name} registrou em {n} séries de trabalho |
+| `studio.review.effort_sub.one` | approved 2026-11-29 | Reps left, as {name} logged them on 1 working set | Repetições sobrando, como {name} registrou em 1 série de trabalho |
 | `studio.review.effort_0` | approved 2026-11-29 | 0 or 1 left | 0 ou 1 sobrando |
 | `studio.review.effort_2` | approved 2026-11-29 | 2 or 3 left | 2 ou 3 sobrando |
 | `studio.review.effort_4` | approved 2026-11-29 | 4 or more left | 4 ou mais sobrando |
+| `studio.review.sets.one` | approved 2026-11-29 | 1 set | 1 série |
 | `studio.review.sets` | approved 2026-11-29 | {n} sets | {n} séries |
+| `studio.review.all.one` | approved 2026-11-29 | 1 session | 1 sessão |
 | `studio.review.all.other` | approved 2026-11-29 | All {n} sessions | Todas as {n} sessões |
 | `studio.review.adjust` | approved 2026-11-29 | Adjust program | Ajustar treino |
 
@@ -268,6 +282,7 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 
 | Key | Status | EN | PT |
 | --- | --- | --- | --- |
+| `studio.adjust.client_changed` | approved 2026-11-29 | {name} changed the program in the app after your changes. Check what changed before you send. | {name} mudou o treino no app depois das suas mudanças. Confira o que mudou antes de enviar. |
 | `studio.adjust.note_label` | approved 2026-11-29 | {name}'s note · {date} | Nota de {name} · {date} |
 | `studio.update.title` | approved 2026-11-29 | Update for {name} | Atualização para {name} |
 | `studio.update.count.one` | approved 2026-11-29 | 1 change | 1 mudança |
@@ -278,15 +293,16 @@ Portuguese uses "personal" for the trainer and "aluno/aluna" for the client; the
 | `studio.update.next_sessions` | approved 2026-11-29 | Taurifer Studio can't tell whether a link was opened. The next sessions {name} sends show which program was used. | O Taurifer Studio não sabe se um link foi aberto. As próximas sessões que {name} enviar mostram qual treino foi usado. |
 | `studio.update.unavailable_saved` | approved 2026-11-29 | Your changes and message are saved on this device. | Suas mudanças e o recado estão salvos neste dispositivo. |
 | `studio.update.sent_changes.one` | approved 2026-11-29 | 1 change in this update | 1 mudança nesta atualização |
+| `studio.update.sent_changes.other` | approved 2026-11-29 | {n} changes in this update | {n} mudanças nesta atualização |
 
 ## Approved in the app-side candidates (#841), reused word for word
 
-Not yet in the i18n files; read from `../trainer-loop-app/strings.mjs`.
+Frozen at the values the owner approved for the site (`APPROVED` in `strings.mjs`); the app's candidates file may have moved on since.
 
 | Key | EN | PT |
 | --- | --- | --- |
 | `relay.update.tag.swapped` | Swapped | Trocado |
-| `relay.send.unavailable` | Couldn't create the link. Your trainer received nothing. | Não foi possível criar o link. Seu personal não recebeu nada. |
+| `relay.send.unavailable` | Couldn't create the link. Nothing left this device. | Não foi possível criar o link. Nada saiu deste dispositivo. |
 | `relay.send.unavailable_hint` | Check your connection and try again. | Confira sua conexão e tente de novo. |
 
 ## Existing app strings reused unchanged

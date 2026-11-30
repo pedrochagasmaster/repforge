@@ -1,8 +1,10 @@
 // Trainer site data model: clients, programs, per-client program and starting
 // loads, handoff records, received updates and how an update finds its client.
 import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { join } from "node:path";
 import { describe, test } from "node:test";
-import { Docs, Model, NOW, TRAINER, clientProgram, distinctProgram, fixture, nextId, programInput, seededWorkspace, trainingSlots, trainingUpdate } from "./fixtures.mjs";
+import { Docs, Model, NOW, ROOT, TRAINER, clientProgram, distinctProgram, fixture, nextId, programInput, seededWorkspace, trainingSlots, trainingUpdate } from "./fixtures.mjs";
 
 const RECORD_ID = "AAAAAAAAAAAAAAAAAAAAAA";
 const sent = (id = RECORD_ID) => ({ id, expiresAt: "2026-12-05T12:00:00.000Z" });
@@ -394,6 +396,43 @@ describe("receiving a training update", () => {
   });
 });
 
+describe("an update for a client who sent sessions", () => {
+  test("the update's message is kept on the client until its link is created, then the handoff record holds it", () => {
+    const { workspace: seeded, clients, program, options } = seededWorkspace();
+    let workspace = handOff(seeded, options, clients[0], program);
+    const saved = must(Model.setUpdateMessage(workspace, { clientId: clients[0], message: "  Trocamos o desenvolvimento.\nMe conta.  " }));
+    assert.equal(saved.workspace.clients[clients[0]].updateMessage, "Trocamos o desenvolvimento.\nMe conta.");
+    assert.equal(Model.validateSnapshot(saved.workspace, options, { bodies: false }).ok, true, "an additive field the snapshot accepts");
+    assert.deepEqual(saved.changes.map((change) => change.store), ["clients"]);
+    workspace = saved.workspace;
+    assert.equal(Model.setUpdateMessage(workspace, { clientId: "nobody", message: "x" }).code, "unknown-client");
+    assert.equal(Model.setUpdateMessage(workspace, { clientId: clients[0], message: "x".repeat(Docs.LIMITS.messageChars + 1) }).code, "invalid-message");
+    assert.equal(Model.setUpdateMessage(workspace, { clientId: clients[0], message: "bad\u0001" }).code, "invalid-message");
+    const cleared = must(Model.setUpdateMessage(workspace, { clientId: clients[0], message: "   " }));
+    assert.equal("updateMessage" in cleared.workspace.clients[clients[0]], false, "an empty message leaves no field");
+    const built = must(Model.buildHandoff(workspace, { clientId: clients[0], message: workspace.clients[clients[0]].updateMessage }, options));
+    const recorded = must(Model.recordHandoff(workspace, { id: nextId("handoff"), clientId: clients[0], programId: built.programId, document: built.encoded.value, sent: sent("CCCCCCCCCCCCCCCCCCCCCA"), now: NOW }));
+    assert.equal("updateMessage" in recorded.workspace.clients[clients[0]], false, "the message leaves the client once the link exists");
+    assert.equal(Object.values(recorded.workspace.handoffs).some((handoff) => handoff.message === "Trocamos o desenvolvimento.\nMe conta."), true);
+    assert.equal(Model.validateSnapshot(recorded.workspace, options, { bodies: false }).ok, true);
+    const other = { ...seeded.clients[clients[1]], updateMessage: 7 };
+    assert.equal(Model.validateSnapshot({ ...workspace, clients: { ...workspace.clients, [clients[1]]: other } }, options, { bodies: false }).ok, false, "a stored message is validated");
+  });
+
+  test("a handoff is an update link when the client had sent sessions before it was created, else a program link", () => {
+    const { workspace: seeded, clients, program, options } = seededWorkspace();
+    let workspace = handOff(seeded, options, clients[0], program);
+    const firstLink = Object.values(workspace.handoffs)[0];
+    assert.equal(Model.handoffKind(workspace, firstLink), "program");
+    const later = "2026-11-29T09:00:00.000Z";
+    workspace = must(Model.receiveUpdate(workspace, { id: "update-k", document: trainingUpdate({ program: clientProgram(workspace, clients[0]) }).value, now: NOW }, options)).workspace;
+    assert.equal(Model.handoffKind(workspace, firstLink), "program", "sessions received after it do not change what it was");
+    const built = must(Model.buildHandoff(workspace, { clientId: clients[0] }, options));
+    workspace = must(Model.recordHandoff(workspace, { id: "handoff-update", clientId: clients[0], programId: built.programId, document: built.encoded.value, sent: sent("DDDDDDDDDDDDDDDDDDDDDA"), now: later })).workspace;
+    assert.equal(Model.handoffKind(workspace, workspace.handoffs["handoff-update"]), "update");
+  });
+});
+
 describe("the backup prompt after a new client", () => {
   const LATER = "2026-11-20T09:00:00.000Z";
   const flagged = (workspace) => Object.values(workspace.clients).filter((client) => Object.hasOwn(client, "backupPrompt")).map((client) => client.id).sort();
@@ -433,4 +472,240 @@ describe("the backup prompt after a new client", () => {
       assert.equal(Model.validateSnapshot(broken, options, { bodies: false }).ok, false, JSON.stringify(value));
     }
   });
+});
+
+describe("adjusting from what the client trains now", () => {
+  const requireRoot = createRequire(import.meta.url);
+  const Compiler = requireRoot(join(ROOT, "program-compiler.js"));
+  const Metrics = requireRoot(join(ROOT, "exercise-metrics.js"));
+  const Editor = requireRoot(join(ROOT, "program-review.js"));
+  const Transition = requireRoot(join(ROOT, "program-transition.js"));
+  const { options } = fixture();
+  const ctx = { compiler: Compiler, catalog: options.catalogSnapshot, metrics: Metrics, customDefinitions: [] };
+  const edit = (definition, change, ordinal = 1) => must(Editor.applyEdit(definition, change, { ...ctx, ordinal })).definition;
+  const swapTo = (definition, slotId, skip = []) => Compiler.findSubstitutions(definition, slotId, {}, ctx.catalog).map((item) => item.exerciseId)
+    .find((id) => id !== slotsBy(definition).get(slotId).exerciseId && !skip.includes(id));
+  const slotsBy = (definition) => new Map(trainingSlots({ definition }.definition).map((slot) => [slot.id, slot]));
+  const kinds = (before, after) => Transition.diffProgramDefinitions(before, after).changes.map((change) => [change.kind, change.slotId]);
+  const base = programInput().definition;
+  const [a, b, c, d] = trainingSlots(base).map((slot) => slot.id);
+
+  test("the trainer's unsent swap is carried onto the client's own swap: the update shows only the trainer's", () => {
+    const adjusted = edit(base, { kind: "swap", slotId: a, exerciseId: swapTo(base, a) });
+    const received = edit(base, { kind: "swap", slotId: b, exerciseId: swapTo(base, b) });
+    const rebased = must(Model.rebaseAdjustments({ base, adjusted, received }));
+    assert.deepEqual(kinds(received, rebased.definition), [["swapped", a]], "what changed is the trainer's swap only");
+    assert.equal(slotsBy(rebased.definition).get(b).exerciseId, slotsBy(received).get(b).exerciseId, "the client's swap stays");
+    assert.equal(Compiler.validateProgramDefinition(rebased.definition, ctx.catalog, []).ok, true);
+  });
+
+  test("more than a swap on the client's side (sets, a removed exercise) and an added and a removed one on the trainer's", () => {
+    let received = edit(base, { kind: "sets", slotId: c, count: 2 });
+    received = edit(received, { kind: "remove", slotId: d }, 2);
+    const dayId = base.days.find((day) => day.kind === "training").id;
+    const extra = Compiler.findSubstitutions(base, a, {}, ctx.catalog).map((item) => item.exerciseId).find((id) => ![...slotsBy(base).values()].some((slot) => slot.exerciseId === id));
+    let adjusted = edit(base, { kind: "add", dayId, exerciseId: extra }, 7);
+    adjusted = edit(adjusted, { kind: "remove", slotId: b }, 8);
+    const rebased = must(Model.rebaseAdjustments({ base, adjusted, received }));
+    const after = kinds(received, rebased.definition);
+    assert.deepEqual(after.map(([kind]) => kind).sort(), ["added", "removed"], "only the trainer's add and remove");
+    assert.equal(slotsBy(rebased.definition).has(d), false, "the client's removal stays");
+    assert.deepEqual(slotsBy(rebased.definition).get(c).prescriptionsByCycle, slotsBy(received).get(c).prescriptionsByCycle, "the client's sets stay");
+    assert.equal(Compiler.validateProgramDefinition(rebased.definition, ctx.catalog, []).ok, true);
+  });
+
+  test("both changed the same exercise: nothing is carried and nothing is discarded; the caller keeps the trainer's copy", () => {
+    const adjusted = edit(base, { kind: "swap", slotId: a, exerciseId: swapTo(base, a) });
+    const received = edit(base, { kind: "swap", slotId: a, exerciseId: swapTo(base, a, [slotsBy(adjusted).get(a).exerciseId]) });
+    const refused = Model.rebaseAdjustments({ base, adjusted, received });
+    assert.deepEqual([refused.ok, refused.code, refused.slots], [false, "conflict", [a]]);
+    const removedThere = edit(base, { kind: "remove", slotId: a });
+    assert.equal(Model.rebaseAdjustments({ base, adjusted, received: removedThere }).code, "conflict", "the trainer changed an exercise the client removed");
+  });
+
+  test("no unsent changes: the result is exactly what the client trains", () => {
+    const received = edit(base, { kind: "swap", slotId: b, exerciseId: swapTo(base, b) });
+    assert.deepEqual(must(Model.rebaseAdjustments({ base, adjusted: base, received })).definition, received);
+  });
+});
+
+describe("where Adjust starts", () => {
+  const requireRoot = createRequire(import.meta.url);
+  const Compiler = requireRoot(join(ROOT, "program-compiler.js"));
+  const Metrics = requireRoot(join(ROOT, "exercise-metrics.js"));
+  const Editor = requireRoot(join(ROOT, "program-review.js"));
+  const Transition = requireRoot(join(ROOT, "program-transition.js"));
+  const { options } = fixture();
+  const ctx = { compiler: Compiler, catalog: options.catalogSnapshot, metrics: Metrics, customDefinitions: [] };
+  const swap = (definition, index, ordinal = 1, avoid = null) => {
+    const slot = trainingSlots(definition)[index];
+    const to = Compiler.findSubstitutions(definition, slot.id, {}, ctx.catalog).map((item) => item.exerciseId).find((id) => id !== slot.exerciseId && id !== avoid);
+    return must(Editor.applyEdit(definition, { kind: "swap", slotId: slot.id, exerciseId: to }, { ...ctx, ordinal })).definition;
+  };
+  const handed = programInput().definition;
+  const program = (definition) => ({ name: "Full body", definition, customExercises: [] });
+  const copy = (definition, updatedAt) => ({ definition, customExercises: [], updatedAt });
+  const T = (hour) => `2026-11-2${hour}T10:00:00.000Z`;
+  const kinds = (before, after) => Transition.diffProgramDefinitions(before, after).changes.map((change) => change.kind);
+
+  test("no sessions received yet: the trainer's copy", () => {
+    assert.deepEqual(Model.adjustStart({ copy: copy(handed, T(1)), trains: null, received: [], lastSentAt: T(2) }), { kind: "copy" });
+  });
+
+  test("the client swapped in the app and nothing here is unsent: start from what they train", () => {
+    const trains = swap(handed, 0);
+    const start = Model.adjustStart({ copy: copy(handed, T(1)), trains: program(trains), received: [{ receivedAt: T(3), program: program(trains) }], lastSentAt: T(2) });
+    assert.equal(start.kind, "received");
+    assert.deepEqual(kinds(trains, start.definition), [], "the client's swap is not a change of the trainer's");
+    assert.deepEqual(kinds(trains, swap(start.definition, 0, 2, trainingSlots(handed)[0].exerciseId)), ["swapped"], "changing it back is the trainer's change");
+  });
+
+  test("the client changed more than a swap: still exactly what they train", () => {
+    const trains = must(Editor.applyEdit(swap(handed, 0), { kind: "remove", slotId: trainingSlots(handed)[3].id }, { ...ctx, ordinal: 2 })).definition;
+    const start = Model.adjustStart({ copy: copy(handed, T(1)), trains: program(trains), received: [{ receivedAt: T(3), program: program(trains) }], lastSentAt: T(2) });
+    assert.deepEqual([start.kind, start.definition], ["received", trains]);
+  });
+
+  test("a client's renamed day is the starting point and only a trainer rename appears in the update diff", () => {
+    const renamed = structuredClone(handed);
+    renamed.days[0].name = "Client day";
+    const trains = trainingUpdate({ program: programInput({ definition: renamed }), weeks: 1 }).value.program;
+    const start = Model.adjustStart({ copy: copy(handed, T(1)), trains,
+      received: [{ receivedAt: T(3), program: trains }], lastSentAt: T(2) }, options);
+    assert.equal(start.kind, "received");
+    assert.equal(start.definition.days[0].name, "Client day");
+
+    const base = structuredClone(start.definition);
+    start.definition.days[0].name = "Trainer day";
+    const rebased = must(Model.rebaseAdjustments({ base, adjusted: start.definition, received: base }, options));
+    assert.equal(rebased.carried, 1, "the day rename counts even with no slot edits");
+    assert.deepEqual(Model.updateChanges(trains, trains), []);
+    assert.deepEqual(Model.updateChanges(trains, { ...trains, definition: start.definition }),
+      [{ kind: "changed", dayId: renamed.days[0].id }]);
+  });
+
+  test("the update diff includes rest days and block changes without marking every unchanged slot", () => {
+    const before = programInput();
+    const after = structuredClone(before);
+    const rest = after.definition.days.find((day) => day.kind === "rest");
+    const added = { ...rest, id: "new-rest-day", name: "New rest day" };
+    after.definition.days.splice(after.definition.days.indexOf(rest), 1, added);
+    after.definition.cycles -= 1;
+    for (const slot of trainingSlots(after.definition)) slot.prescriptionsByCycle.pop();
+    assert.deepEqual(Model.updateChanges(before, after), [
+      { kind: "added", dayId: added.id },
+      { kind: "removed", dayId: rest.id },
+      { kind: "changed" },
+    ]);
+  });
+
+  test("unsent changes made against an earlier program are carried onto what the client trains now", () => {
+    const earlier = swap(handed, 0);                 // the client's first sessions, with their first swap
+    const adjusted = swap(earlier, 1, 3);            // the trainer adjusted from those, and never sent it
+    const trains = swap(earlier, 2, 4);              // then the client swapped another exercise and sent again
+    const start = Model.adjustStart({ copy: copy(adjusted, T(4)), trains: program(trains),
+      received: [{ receivedAt: T(3), program: program(earlier) }, { receivedAt: T(5), program: program(trains) }], lastSentAt: T(2) });
+    assert.equal(start.kind, "rebased");
+    assert.deepEqual(Transition.diffProgramDefinitions(trains, start.definition).changes.map((change) => [change.kind, change.slotId]),
+      [["swapped", trainingSlots(handed)[1].id]], "only the trainer's change is a change");
+  });
+
+  test("unsent changes that cannot be carried, or with no earlier program to carry them from, are kept as they are", () => {
+    const earlier = swap(handed, 0);
+    const adjusted = swap(earlier, 1, 3);
+    const trains = swap(earlier, 1, 4, trainingSlots(adjusted)[1].exerciseId); // the client swapped the same exercise
+    assert.deepEqual(Model.adjustStart({ copy: copy(adjusted, T(4)), trains: program(trains),
+      received: [{ receivedAt: T(3), program: program(earlier) }, { receivedAt: T(5), program: program(trains) }], lastSentAt: T(2) }), { kind: "kept", code: "conflict" });
+    assert.deepEqual(Model.adjustStart({ copy: copy(adjusted, T(4)), trains: program(trains),
+      received: [{ receivedAt: T(5), program: program(trains) }], lastSentAt: T(2) }), { kind: "kept", code: "no-base" });
+  });
+
+  test("concurrent renames of the same day keep the trainer's copy even when no slots changed", () => {
+    const adjusted = structuredClone(handed), trains = structuredClone(handed);
+    adjusted.days[0].name = "Trainer day";
+    trains.days[0].name = "Client day";
+    assert.deepEqual(kinds(trains, adjusted), []);
+    assert.deepEqual(Model.adjustStart({ copy: copy(adjusted, T(4)), trains: program(trains),
+      received: [{ receivedAt: T(3), program: program(handed) }, { receivedAt: T(5), program: program(trains) }],
+      lastSentAt: T(2) }, options), { kind: "kept", code: "conflict" });
+  });
+
+  test("a rest edit whose prescriptions no longer fit a shorter block keeps the trainer's copy", () => {
+    const slotId = trainingSlots(handed)[0].id;
+    const adjusted = must(Editor.applyEdit(handed, { kind: "rest", slotId, seconds: 180 }, ctx)).definition;
+    const trains = structuredClone(handed);
+    trains.cycles -= 1;
+    trains.deloadCycles = trains.deloadCycles.filter((cycle) => cycle <= trains.cycles);
+    for (const slot of trainingSlots(trains)) slot.prescriptionsByCycle.pop();
+    assert.equal(Compiler.validateProgramDefinition(adjusted, ctx.catalog, []).ok, true);
+    assert.equal(Compiler.validateProgramDefinition(trains, ctx.catalog, []).ok, true);
+    assert.deepEqual(Model.adjustStart({ copy: copy(adjusted, T(4)), trains: program(trains),
+      received: [{ receivedAt: T(3), program: program(handed) }, { receivedAt: T(5), program: program(trains) }],
+      lastSentAt: T(2) }, options), { kind: "kept", code: "conflict" });
+  });
+
+  test("adjusted here after the latest sessions arrived: the copy, already started from them", () => {
+    const trains = swap(handed, 0);
+    const adjusted = swap(trains, 1, 3);
+    assert.deepEqual(Model.adjustStart({ copy: copy(adjusted, T(6)), trains: program(trains), received: [{ receivedAt: T(5), program: program(trains) }], lastSentAt: T(2) }), { kind: "copy" });
+  });
+});
+
+describe("starting a program from one of the trainer's programs", () => {
+  test("the copy is a new, valid program of the trainer's, named as given; the source and every client's copy are untouched", () => {
+    const { workspace: seeded, clients, program, options } = seededWorkspace();
+    const workspace = assign(seeded, options, clients[0], program);
+    const copied = must(Model.copyProgram(workspace, { id: "program-copy", sourceId: program, name: "Full body (copy)", now: NOW }, options));
+    const copy = copied.workspace.programs["program-copy"];
+    const source = workspace.programs[program];
+    assert.deepEqual([copy.name, copy.clientId, copy.sourceProgramId, copy.directEdits], ["Full body (copy)", null, null, false]);
+    assert.deepEqual([copy.definition, copy.settings, copy.language, copy.customExercises], [source.definition, source.settings, source.language, source.customExercises]);
+    assert.deepEqual(copied.changes.map(({ op, store, key }) => [op, store, key]), [["put", "programs", "program-copy"]], "one write: the new program");
+    assert.equal(Model.validateSnapshot(copied.workspace, options, { bodies: false }).ok, true);
+    for (const [id, record] of Object.entries(workspace.programs)) assert.deepEqual(copied.workspace.programs[id], record, "nothing else changes");
+    // Independent: editing the copy leaves the source exactly as it was.
+    const edited = structuredClone(copy.definition);
+    edited.days.find((day) => day.kind === "training").slots.pop();
+    const saved = must(Model.saveProgram(copied.workspace, { ...copy, definition: edited, now: NOW }, options));
+    assert.deepEqual(saved.workspace.programs[program], source);
+    assert.notDeepEqual(saved.workspace.programs["program-copy"].definition, source.definition);
+  });
+
+  test("only the trainer's own programs can be copied, under a new id and a usable name", () => {
+    const { workspace: seeded, clients, program, options } = seededWorkspace();
+    const workspace = assign(seeded, options, clients[0], program);
+    const clientCopy = workspace.clients[clients[0]].currentProgramId;
+    assert.equal(Model.copyProgram(workspace, { id: "x1", sourceId: "nope", name: "A", now: NOW }, options).code, "unknown-program");
+    assert.equal(Model.copyProgram(workspace, { id: "x1", sourceId: clientCopy, name: "A", now: NOW }, options).code, "unknown-program", "a client's copy is not the trainer's to start from");
+    assert.equal(Model.copyProgram(workspace, { id: program, sourceId: program, name: "A", now: NOW }, options).code, "invalid-id");
+    assert.equal(Model.copyProgram(workspace, { id: "x2", sourceId: program, name: "   ", now: NOW }, options).ok, false);
+  });
+});
+
+test("recording a handoff only clears the draft when the handoff carries it", () => {
+  const { workspace: seeded, clients: [clientId], program, options } = seededWorkspace();
+  let workspace = assign(seeded, options, clientId, program);
+  const programId = workspace.clients[clientId].currentProgramId;
+  const draft = "Saved for the update";
+  workspace = must(Model.setUpdateMessage(workspace, { clientId, message: draft })).workspace;
+  for (const message of ["", "Another message", draft]) {
+    const built = must(Model.buildHandoff(workspace, { clientId, message }, options));
+    const recorded = must(Model.recordHandoff(workspace, { id: nextId("handoff"), clientId, programId,
+      document: built.encoded.value, sent: sent(), now: NOW }));
+    assert.equal(recorded.workspace.clients[clientId].updateMessage, message === draft ? undefined : draft);
+    workspace = recorded.workspace;
+  }
+});
+
+test("a maximal program name can be copied with either approved localized suffix", () => {
+  const { workspace: seeded, program, options } = seededWorkspace();
+  const strings = createRequire(import.meta.url)("../studio-strings.js");
+  const name = "A".repeat(200);
+  const workspace = must(Model.saveProgram(seeded, { id: program, ...programInput({ name }), now: NOW }, options)).workspace;
+  for (const [lang, suffix] of [["EN", " (copy)"], ["PT", " (cópia)"]]) {
+    const id = nextId("copy");
+    const copied = must(Model.copyProgram(workspace, { id, sourceId: program, namePattern: strings[lang]["studio.new.copy_name"], now: NOW }, options));
+    assert.equal(copied.workspace.programs[id].name, name.slice(0, 200 - suffix.length) + suffix);
+    assert.equal(copied.workspace.programs[program].name, name);
+  }
 });

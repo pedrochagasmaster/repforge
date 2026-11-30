@@ -3,11 +3,18 @@
 // round trip, storage loss and a full device, and the privacy rules.
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { startRelay } from "../../services/trainer-relay/test/local-relay.mjs";
-import { Backup, Contract, Docs, Model, NOW, ROOT, Service, Store, TRAINER, clientProgram, distinctProgram, fixture, programInput, trainingSlots, trainingUpdate } from "./fixtures.mjs";
+import { mountStudio } from "./ui-fixture.mjs";
+import { Backup, Contract, Docs, Model, NOW, ROOT, Review, Service, Store, TRAINER, clientProgram, distinctProgram, fixture, programInput, trainingSlots, trainingUpdate } from "./fixtures.mjs";
 
+const requireRoot = createRequire(import.meta.url);
+const Transition = requireRoot(join(ROOT, "program-transition.js"));
+const Compiler = requireRoot(join(ROOT, "program-compiler.js"));
+const ProgramReview = requireRoot(join(ROOT, "program-review.js"));
+const Metrics = requireRoot(join(ROOT, "exercise-metrics.js"));
 const APP = "https://taurifer.com";
 const STUDIO = "https://studio.taurifer.com";
 let relay;
@@ -99,6 +106,33 @@ describe("storage", () => {
     must(await cleared.studio.importBackup(backup.text));
     assert.deepEqual(sameWorkspace((await store.exportAll()).workspace), sameWorkspace(before), "every record is back, update bodies included");
     assert.equal(must(await cleared.studio.reviewClient(first)).review.attendance.length, 3);
+  });
+
+  test("a device whose data was cleared stays marked as lost after a link is opened on it, until a backup is imported or the trainer starts empty", async () => {
+    const { studio, store, marker, first } = await studioWithHandoff();
+    const link = (await clientSendsUpdate({ program: clientProgram(studio.workspace, first) })).link;
+    const backup = must(await studio.exportBackup());
+    await store.clear();
+    const lost = await openStudio({ store, marker });
+    assert.deepEqual([lost.studio.isEmpty, lost.studio.lostBefore], [true, true]);
+    must(await lost.studio.receiveUpdate(link)); // Continue in this browser: the first write creates a new workspace
+    assert.deepEqual([lost.studio.isEmpty, lost.studio.lostBefore], [false, true], "opening sessions does not answer the loss");
+    const reopened = await openStudio({ store, marker });
+    assert.deepEqual([reopened.studio.isEmpty, reopened.studio.lostBefore], [false, true], "and it is still known after a reload");
+    assert.equal((await reopened.studio.storageStatus()).hadDataBefore, true);
+    must(await reopened.studio.setTrainer(TRAINER));
+    assert.equal((await openStudio({ store, marker })).studio.lostBefore, true, "a later write keeps it");
+    must(await reopened.studio.importBackup(backup.text));
+    assert.equal(reopened.studio.lostBefore, false, "a backup imported answers it");
+    assert.equal((await openStudio({ store, marker })).studio.lostBefore, false);
+
+    await store.clear();
+    const again = await openStudio({ store, marker });
+    must(await again.studio.receiveUpdate(link));
+    again.studio.dismissLost();
+    assert.equal(again.studio.lostBefore, false, "Start with an empty list answers it");
+    assert.equal((await openStudio({ store, marker })).studio.lostBefore, false);
+    assert.equal((await openStudio()).studio.lostBefore, false, "a first visit is not a loss");
   });
 
   test("the storage status tells a screen what it needs: last backup, persistence, installed, and data that was lost", async () => {
@@ -344,6 +378,189 @@ describe("training update through the relay", () => {
     }
     assert.equal(JSON.stringify((await store.exportAll()).workspace), before, "the device is exactly as it was");
     assert.deepEqual(studio.workspace.updates, {});
+  });
+});
+
+describe("starting a program from one of the trainer's programs", () => {
+  test("the copy is stored as a new program of the trainer's and reloads as stored; nothing else is written", async () => {
+    const { studio, store, marker, program, first } = await studioWithHandoff();
+    const before = (await store.exportAll()).workspace;
+    const copied = must(await studio.copyProgram({ sourceId: program, name: "Full body (cópia)" }));
+    const after = (await store.exportAll()).workspace;
+    assert.equal(after.programs[copied.id].name, "Full body (cópia)");
+    assert.deepEqual(after.programs[copied.id].definition, before.programs[program].definition);
+    assert.deepEqual(after.programs[program], before.programs[program], "the source is untouched");
+    assert.deepEqual(after.programs[before.clients[first].currentProgramId], before.programs[before.clients[first].currentProgramId], "the client's copy is untouched");
+    assert.deepEqual((await openStudio({ store, marker })).studio.workspace.programs[copied.id], studio.workspace.programs[copied.id]);
+  });
+});
+
+describe("reviewing a client and sending an update", () => {
+  test("Review refuses malformed stored bodies, non-calendar days and summaries that disagree", async (t) => {
+    const { studio, store, first } = await studioWithHandoff();
+    const received = must(await studio.receiveUpdate((await clientSendsUpdate({ program: clientProgram(studio.workspace, first), weeks: 1 })).link));
+    const original = must(await store.exportAll()).workspace;
+    for (const [name, corrupt] of [
+      ["missing program and sessions", (snapshot) => { snapshot.updateBodies[received.id] = {}; }],
+      ["impossible date", (snapshot) => {
+        const body = snapshot.updateBodies[received.id];
+        for (const session of body.sessions) session.date = "2026-02-30";
+        Object.assign(snapshot.updates[received.id], Model.describeUpdateBody(body));
+      }],
+      ["non-date", (snapshot) => {
+        const body = snapshot.updateBodies[received.id];
+        for (const session of body.sessions) session.date = "not-a-date";
+        Object.assign(snapshot.updates[received.id], Model.describeUpdateBody(body));
+      }],
+      ["session summary mismatch", (snapshot) => { snapshot.updates[received.id].sessionIds.pop(); }],
+    ]) {
+      await t.test(name, async () => {
+        const damaged = structuredClone(original);
+        corrupt(damaged);
+        must(await store.replaceAll(damaged));
+        const { studio: reopened } = await openStudio({ store });
+        assert.equal((await reopened.reviewClient(first)).code, "invalid-stored-data");
+        const ui = mountStudio(reopened);
+        await ui.click("open-client", { id: first });
+        await new Promise(setImmediate);
+        assert.equal(ui.screen, "refused:invalid-stored-data");
+        assert.deepEqual(must(await store.exportAll()).workspace, damaged);
+      });
+    }
+  });
+
+  test("Create a new link from Review retries only over the relay and sends the saved update message", async () => {
+    let time = NOW;
+    const { studio, store, first } = await studioWithHandoff({ now: () => time });
+    time = "2026-11-29T09:00:00.000Z";
+    must(await studio.receiveUpdate((await clientSendsUpdate({ program: clientProgram(studio.workspace, first), weeks: 1 })).link));
+    const draft = "Keep this for the update";
+    must(await studio.setUpdateMessage({ clientId: first, message: draft }));
+    time = "2026-11-29T10:00:00.000Z";
+    // An unrelated send must leave the update draft in the store.
+    must(await studio.sendHandoff({ clientId: first, message: "Another message" }));
+    let offline = true;
+    const reopened = must(await Service.open({ store, now: () => time, setupOptions: fixture().options,
+      relay: { serviceOrigin: "https://relay.test", fetch: (...args) => {
+        if (offline) throw new Error("relay offline");
+        return relay.fetchFrom("198.51.100.7", STUDIO)(...args);
+      } } })).studio;
+    const ui = mountStudio(reopened);
+    await ui.click("open-client", { id: first });
+    await new Promise(setImmediate);
+    await ui.clickLabel("Create a new link");
+    await ui.click("update-create");
+    assert.equal(ui.screen, "update:unavailable");
+    assert.doesNotMatch(ui.html, /data-act="(?:share-file|copy|share)"/u);
+    assert.equal(must(await store.load()).workspace.clients[first].updateMessage, draft);
+    offline = false;
+    await ui.click("update-retry");
+    assert.equal(ui.screen, "update:ready");
+    const record = Model.handoffsForClient(reopened.workspace, first).at(-1);
+    assert.equal(record.message, draft);
+    assert.equal(must(await store.load()).workspace.clients[first].updateMessage, undefined);
+  });
+
+  for (const trainerRenames of [false, true]) {
+    test(`Create a new link after a client day rename ${trainerRenames ? "shows and sends the trainer's rename" : "keeps the client's day name"}`, async () => {
+      let time = NOW;
+      const { studio, first } = await studioWithHandoff({ now: () => time });
+      const trained = clientProgram(studio.workspace, first);
+      trained.definition = structuredClone(trained.definition);
+      trained.definition.days[0].name = "Client day";
+      const otherDay = trained.definition.days.findIndex((day, index) => index > 0 && day.kind === "training");
+      time = "2026-11-29T09:00:00.000Z";
+      must(await studio.receiveUpdate((await clientSendsUpdate({ program: trained, weeks: 1 })).link));
+      if (trainerRenames) {
+        time = "2026-11-29T10:00:00.000Z";
+        const definition = structuredClone(trained.definition);
+        definition.days[0].name = "Trainer day";
+        must(await studio.saveProgram({ ...trained, id: studio.workspace.clients[first].currentProgramId, definition }));
+        trained.definition.days[otherDay].name = "Client's other day";
+        time = "2026-11-29T11:00:00.000Z";
+        must(await studio.receiveUpdate((await clientSendsUpdate({ program: trained, weeks: 1,
+          start: "2026-09-14T18:00:00.000Z", sessionPrefix: "later" })).link));
+      }
+      let link;
+      const ui = mountStudio({ ...studio, get workspace() { return studio.workspace; }, async sendHandoff(input) {
+        const result = await studio.sendHandoff(input);
+        link = result.link;
+        return result;
+      } });
+      await ui.click("open-client", { id: first });
+      await new Promise(setImmediate);
+      await ui.clickLabel("Create a new link");
+      const preview = ui.html;
+      await ui.click("update-create");
+      assert.equal(ui.screen, "update:ready");
+      const opened = must(await Docs.receive(link, Docs.HANDOFF_KIND, fixture().options,
+        { serviceOrigin: "https://relay.test", fetch: relay.fetchFrom("192.0.2.12", APP) }));
+      assert.equal(opened.value.program.definition.days[0].name, trainerRenames ? "Trainer day" : "Client day");
+      assert.equal(opened.value.program.definition.days[otherDay].name, trained.definition.days[otherDay].name);
+      if (trainerRenames) {
+        assert.match(preview, />1 change</u);
+        assert.match(preview, /Trainer day/u);
+        assert.match(preview, /<s>Client day<\/s>/u);
+      } else {
+        assert.match(preview, />0 changes</u);
+      }
+    });
+  }
+
+  test("the review carries every session once, newest first, with the program it was logged under, and the latest program", async () => {
+    let time = NOW;
+    const { studio, first } = await studioWithHandoff({ now: () => time });
+    const program = clientProgram(studio.workspace, first);
+    const weekOne = trainingUpdate({ program, weeks: 1 }).value.sessions.at(-1).completedAt;
+    must(await studio.receiveUpdate((await clientSendsUpdate({ program, weeks: 1 })).link));
+    time = "2026-11-29T09:00:00.000Z";
+    must(await studio.receiveUpdate((await clientSendsUpdate({ program, weeks: 3, lastSentAt: weekOne })).link));
+    const read = must(await studio.reviewClient(first));
+    const all = trainingUpdate({ program, weeks: 3 }).value.sessions;
+    assert.deepEqual(read.sessions.map((entry) => entry.session.id), all.map((session) => session.id).reverse(), "each session once, the newest first");
+    assert.deepEqual(read.sessions[0].session, all.at(-1), "as the client logged it");
+    assert.deepEqual(read.sessions[0].program.definition, program.definition);
+    assert.deepEqual(read.program.definition, program.definition, "the program the client trained with last");
+    assert.deepEqual(read.received.map((entry) => [entry.receivedAt, entry.program.definition]), [[NOW, program.definition], ["2026-11-29T09:00:00.000Z", program.definition]],
+      "each received program with when it arrived, oldest first: what the trainer adjusted from at the time");
+    assert.deepEqual(read.review, Review.reviewClient([trainingUpdate({ program, weeks: 3 }).value]));
+    const empty = must(await studio.reviewClient(studio.workspace.clients && Object.keys(studio.workspace.clients).find((id) => id !== first)));
+    assert.deepEqual([empty.sessions, empty.program, empty.received], [[], null, []], "a client with no sessions has none and no program from them");
+  });
+
+  test("adjust, keep the message, send: the client's app reads an update that keeps their slots and shows the swap", async () => {
+    let time = NOW;
+    const { studio, store, first } = await studioWithHandoff({ now: () => time });
+    const sent = await clientSendsUpdate({ program: clientProgram(studio.workspace, first) });
+    must(await studio.receiveUpdate(sent.link));
+    const { program: trained } = must(await studio.reviewClient(first));
+    // The trainer swaps one exercise in the client's own copy, through the editor's own edit rule.
+    const copy = structuredClone(studio.workspace.programs[studio.workspace.clients[first].currentProgramId]);
+    const target = trainingSlots(copy.definition)[0];
+    const was = target.exerciseId;
+    const ctx = { compiler: Compiler, catalog: fixture().options.catalogSnapshot, metrics: Metrics, customDefinitions: copy.customExercises };
+    const swap = Compiler.findSubstitutions(copy.definition, target.id, {}, ctx.catalog).map((item) => item.exerciseId).find((id) => id !== was);
+    copy.definition = must(ProgramReview.applyEdit(copy.definition, { kind: "swap", slotId: target.id, exerciseId: swap }, ctx)).definition;
+    must(await studio.saveProgram(copy));
+    const diff = Transition.diffProgramDefinitions(trained.definition, studio.workspace.programs[copy.id].definition);
+    assert.deepEqual(diff.changes.map((change) => [change.kind, change.slotId, change.previousExerciseId]), [["swapped", target.id, was]]);
+    // The relay is down at first: the message is kept on this device, and nothing is recorded.
+    must(await studio.setUpdateMessage({ clientId: first, message: "Trocamos um exercício. Me conta." }));
+    assert.equal((await store.exportAll()).workspace.clients[first].updateMessage, "Trocamos um exercício. Me conta.");
+    time = "2026-11-29T10:00:00.000Z";
+    const handoffs = Object.keys(studio.workspace.handoffs).length;
+    const link = must(await studio.sendHandoff({ clientId: first, message: studio.workspace.clients[first].updateMessage }));
+    assert.equal(Object.keys(studio.workspace.handoffs).length, handoffs + 1);
+    const record = Model.handoffsForClient(studio.workspace, first).at(-1);
+    assert.equal(Model.handoffKind(studio.workspace, record), "update");
+    assert.equal("updateMessage" in studio.workspace.clients[first], false, "the kept message goes once the link exists");
+    assert.equal("updateMessage" in (await store.exportAll()).workspace.clients[first], false);
+    const opened = must(await Docs.receive(link.link, Docs.HANDOFF_KIND, fixture().options,
+      { serviceOrigin: "https://relay.test", fetch: relay.fetchFrom("203.0.113.9", APP) }));
+    assert.equal(opened.value.message, "Trocamos um exercício. Me conta.");
+    const seen = Transition.diffProgramDefinitions(trained.definition, opened.value.program.definition);
+    assert.equal(seen.related, true, "the app reads it as an update to the program the client has");
+    assert.deepEqual(seen.changes.map((change) => change.kind), ["swapped"]);
   });
 });
 

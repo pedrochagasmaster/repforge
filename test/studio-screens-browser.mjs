@@ -10,6 +10,10 @@
  * program file), the client handed over, replacing a program with the discard confirmation; Programs with the
  * trainer's name; Backup (export, import replacing everything, export first, language, appearance); Open a link
  * (paste, not a link, camera refused, not a Taurifer code); the laptop and phone layouts; and the service worker.
+ * Slice 6: a sessions link into the client's review (attendance, notes, loads, effort), all sessions, adjusting the
+ * program with the client's note and "Swapped" in the editor, the update's message, relay unavailable with Try again,
+ * the update link (QR, Copy, Share) that the app reads as an update, the client after sending, and a sessions link
+ * opened in a browser with no client list.
  * Nothing reaches relay.taurifer.com, and the site logs nothing.
  *
  * Run: node test/studio-screens-browser.mjs
@@ -28,8 +32,9 @@ import { RELAY_ORIGIN, fakeRelay } from "./fixtures/relay-handoff.mjs";
 const repository = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const Strings = (await import("../studio/studio-strings.js")).default;
 const Assets = (await import("../studio/studio-assets.js")).default;
-const EN = { ...Strings.SHARED_EN, ...Strings.EN };
-const PT = { ...Strings.SHARED_PT, ...Strings.PT };
+const pending = (index) => Object.fromEntries(Object.entries(Strings.PENDING_OWNER_STRINGS).map(([key, value]) => [key, value[index]]));
+const EN = { ...pending(0), ...Strings.SHARED_EN, ...Strings.REUSED_EN, ...Strings.EN };
+const PT = { ...pending(1), ...Strings.SHARED_PT, ...Strings.REUSED_PT, ...Strings.PT };
 const fill = (text, vars = {}) => text.replace(/\{(\w+)\}/g, (whole, key) => (vars[key] != null ? String(vars[key]) : whole));
 
 let passed = 0;
@@ -69,15 +74,21 @@ function holdRelay(relay) {
   return () => { relay.gate = null; release(); };
 }
 /** A fresh browser context on the site: its own storage, the fake relay, and a record of console output and requests. */
-async function openSite({ width = 390, height = 844, lang = "en", platform = null, sw = false, relay = fakeRelay() } = {}) {
+async function openSite({ width = 390, height = 844, lang = "en", platform = null, sw = false, large = false, relay = fakeRelay() } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, locale: lang === "pt" ? "pt-BR" : "en-US" });
   // `relay.gate` holds every request until it is released, for the states shown while a request is in flight.
   await context.route(`${RELAY_ORIGIN}/**`, async (route) => { if (relay.gate) await relay.gate.promise; return relay.handler(route); });
-  await context.addInitScript(({ platform, sw }) => {
+  await context.addInitScript(({ platform, sw, large }) => {
     window.__studioLocalRelay = true;
     if (!sw) window.__studioNoServiceWorker = true;
     if (platform) window.__studioPlatform = platform;
-  }, { platform, sw });
+    // 200% text as the screen catalog applies it: <html> may not exist yet when this runs.
+    if (large) {
+      const apply = () => { if (document.documentElement) document.documentElement.style.fontSize = "200%"; };
+      apply();
+      document.addEventListener("DOMContentLoaded", apply, { once: true });
+    }
+  }, { platform, sw, large });
   const record = { console: [], errors: [], requests: [] };
   watched.push(record);
   context.on("page", (page) => {
@@ -103,6 +114,8 @@ async function act(page, action, label = null, { settle = true } = {}) {
   await target.first().click();
   if (settle) await page.waitForFunction(() => !document.documentElement.hasAttribute("data-studio-busy"), null, { timeout: 20000 });
 }
+/** Wait until the site has finished whatever action is running (`data-studio-busy`). */
+const settled = (page) => page.waitForFunction(() => !document.documentElement.hasAttribute("data-studio-busy"), null, { timeout: 20000 });
 const type = (page, draft, value) => page.locator(`[data-draft="${draft}"]:visible`).fill(value);
 const waitScreen = (page, name) => page.waitForFunction((name) => document.documentElement.dataset.studioScreen === name, name, { timeout: 20000 })
   .catch(async (error) => { throw new Error(`waiting for ${name}, on ${await screen(page).catch(() => "?")}: ${error.message}`); });
@@ -131,15 +144,29 @@ async function redraw(page) {
 }
 /** A training update sent by "a client's app" to the relay; returns the link as it opens on this site. The update
  *  carries the client's copy of their program, or with `programId` any stored program (one no client was given). */
-async function updateLink(page, clientId, { programId = null, weeks = 1, sessions = null } = {}) {
-  // `sessions`: only the first that many sessions of the log.
+async function updateLink(page, clientId, { programId = null, weeks = 1, sessions = null, mutateLog = null, swapFirst = false, swapAt = null, fromReceived = false } = {}) {
+  // `sessions`: only the first that many sessions of the log; `mutateLog`: the log as the client changed it;
+  // `swapFirst`: the client swapped the first exercise in their app (the editor's own rule), so the program they send differs;
+  // `swapAt`: the same for the training slot at that index; `fromReceived`: the client sends from the program they
+  // sent last (what they train), not from the trainer's copy here.
   const all = logRows(setup.program.definition, { weeks, blockId: "block-current" });
   const kept = sessions === null ? null : new Set([...new Set(all.map((row) => row.session))].slice(0, sessions));
-  const log = kept ? all.filter((row) => kept.has(row.session)) : all;
-  return page.evaluate(async ({ log, clientId, programId }) => {
+  let log = kept ? all.filter((row) => kept.has(row.session)) : all;
+  if (mutateLog) log = mutateLog(log);
+  return page.evaluate(async ({ log, clientId, programId, swapFirst, swapAt, fromReceived }) => {
     const { studio, setupOptions } = await window.TauriferStudio;
     const Docs = window.RepForgeTrainerDocuments;
-    const copy = studio.workspace.programs[programId || studio.workspace.clients[clientId].currentProgramId];
+    let copy = studio.workspace.programs[programId || studio.workspace.clients[clientId].currentProgramId];
+    // A movement the client swaps to is one neither program here uses, as a real swap would be.
+    const used = new Set(copy.definition.days.flatMap((day) => (day.slots || []).map((slot) => slot.exerciseId)));
+    if (fromReceived) copy = { ...copy, definition: (await studio.reviewClient(clientId)).program.definition };
+    if (swapFirst || swapAt !== null) {
+      const ctx = { compiler: window.RepForgeProgramCompiler, catalog: setupOptions.catalogSnapshot, metrics: window.RepForgeExerciseMetrics, customDefinitions: copy.customExercises };
+      const slot = copy.definition.days.filter((day) => day.kind === "training").flatMap((day) => day.slots)[swapAt ?? 0];
+      const swap = ctx.compiler.findSubstitutions(copy.definition, slot.id, {}, ctx.catalog).map((item) => item.exerciseId).find((id) => id !== slot.exerciseId && !used.has(id));
+      copy = { ...copy, definition: window.RepForgeProgramReview.applyEdit(copy.definition, { kind: "swap", slotId: slot.id, exerciseId: swap }, ctx).definition };
+      window.__clientSwap = { slotId: slot.id, from: slot.exerciseId, to: swap };
+    }
     const template = studio.workspace.programs[copy.sourceProgramId] || copy;
     const slots = copy.definition.days.filter((day) => day.kind === "training").flatMap((day) => day.slots.map((slot) => slot.id));
     const templateSlots = template.definition.days.filter((day) => day.kind === "training").flatMap((day) => day.slots.map((slot) => slot.id));
@@ -148,7 +175,7 @@ async function updateLink(page, clientId, { programId = null, weeks = 1, session
       programMeta: { blockId: "block-current" }, log: rows }, setupOptions);
     const sent = await Docs.send(encoded, { serviceOrigin: "https://relay.taurifer.com", linkBase: "https://studio.taurifer.com/" });
     return sent.link.replace("https://studio.taurifer.com/", location.origin + "/");
-  }, { log, clientId, programId });
+  }, { log, clientId, programId, swapFirst, swapAt, fromReceived });
 }
 /** Change a client's copy by hand, as the trainer would in the editor, and save it. `sets`: Upper A's second exercise
  *  loses a set in every week that has more than one (or, if none has, its rep range grows by one). `swap`: Upper A's
@@ -407,7 +434,7 @@ try {
     await act(page, "open-unassigned");
     await act(page, "pick-assign", "Thiago Nunes");
     await act(page, "assign-save", fill(EN["studio.open.save"], { name: "Thiago" }));
-    await waitScreen(page, "client");
+    await waitScreen(page, "review");
     check((await text(page)).includes("Thiago Nunes") && await page.evaluate(async () => Object.values((await window.TauriferStudio).studio.workspace.updates).filter((u) => u.clientId === null).length === 0),
       "Save to Thiago assigns the sessions to him");
     await act(page, "back");
@@ -559,6 +586,528 @@ try {
     await context.close();
   }
 
+  console.log("slice 6: the review, all sessions, adjusting and sending an update");
+  {
+    const relay = fakeRelay();
+    const { context, page } = await openSite({ relay });
+    const ids = await seed(page, { clients: [
+      { name: "Marina Souza", program: "Full body", handoff: true },
+      { name: "Carlos Menezes", program: "Full body", handoff: true },
+    ] });
+    const firstSlot = setup.program.definition.days.find((day) => day.kind === "training").slots[0].id;
+    const NOTE = "Shoulder pinched on the last reps.";
+    const templateSlots = setup.program.definition.days.filter((day) => day.kind === "training").flatMap((day) => day.slots);
+    const semanticsOf = (slotId) => templateSlots.find((slot) => slot.id === slotId).metricDefinitions.map((metric) => metric.semantic).join("+");
+    let lastSession = null, notedSession = null, sentLog = null;
+    const link = await updateLink(page, ids.clients["Marina Souza"], { weeks: 2, mutateLog: (log) => {
+      lastSession = log.at(-1).session;
+      // The client's note on the first exercise, in the latest session that has it.
+      notedSession = log.filter((row) => row.exerciseId.startsWith(firstSlot + "#")).at(-1).session;
+      // Two partial reps after the last full rep of a plain lift in the newest session.
+      const partialAt = log.findLastIndex((row) => row.session === lastSession && semanticsOf(row.exerciseId.split("#")[0]) === "loadKg+reps");
+      sentLog = log.map((row, index) => (row.session === notedSession && row.exerciseId.startsWith(firstSlot + "#") ? { ...row, exNote: NOTE }
+        : index === partialAt ? { ...row, partialReps: 2, effortSource: "reps_left" } : row));
+      return sentLog;
+    } });
+    const rows = logRows(setup.program.definition, { weeks: 2, blockId: "block-current" });
+    const dates = [...new Set(rows.map((row) => row.date))].sort();
+    const longDay = (ymd) => { const [y, m, d] = ymd.split("-").map(Number); return new Intl.DateTimeFormat("en-US", { month: "long", day: "numeric" }).format(new Date(y, m - 1, d)); };
+    const noteDate = rows.filter((row) => row.exerciseId.startsWith(firstSlot + "#")).at(-1).date;
+    const sessions = new Set(rows.map((row) => row.session)).size;
+    check(sessions === 8 && lastSession !== null, "two weeks of a four-day program: eight sessions");
+    await redraw(page);
+    await act(page, "link");
+    await type(page, "pasted", link);
+    await act(page, "paste-open");
+    await waitScreen(page, "open:matched");
+    check(await page.locator('[data-act="open-review"]:visible').innerText() === EN["studio.open.review"], "a matched link offers Review the sessions");
+    await act(page, "open-review");
+    await waitScreen(page, "review");
+    const reviewText = await text(page);
+    check(reviewText.includes(fill(EN["studio.review.range"], { n: 8, from: longDay(dates[0]), to: longDay(dates.at(-1)) }))
+      && reviewText.includes("Full body · " + fill(EN["studio.program.meta"], { d: 4, w: 7 })), "the review says how many sessions, from when to when, of which program", reviewText);
+    check(reviewText.toLowerCase().includes(EN["studio.review.attendance"].toLowerCase()) && reviewText.includes(fill(EN["studio.review.att_total"], { n: 8, m: 8 }))
+      && reviewText.includes(fill(EN["studio.review.week_short"], { n: 1 })) && reviewText.includes(fill(EN["studio.review.week_short"], { n: 2 }))
+      && await page.locator(".ts-att .ts-att__cell.is-done").count() === 8 && await page.locator(".ts-att__h").count() === 4,
+    "attendance: one row per week, one column per training day, every logged session marked", reviewText);
+    // The notes the log carries: each exercise note once per session, and each session's own note.
+    const expectedNotes = [...new Map(sentLog.filter((row) => row.exNote).map((row) => [`${row.session}|${row.exerciseId.split("#")[0]}|${row.exNote}`, { date: row.date, text: row.exNote }])).values(),
+      ...[...new Map(sentLog.filter((row) => row.notes).map((row) => [row.session, { date: row.date, text: row.notes }])).values()]];
+    const shownNotes = await page.locator(".ts-note").evaluateAll((nodes) => nodes.map((node) => ({ date: node.dataset.date, text: node.querySelector(".ts-quote").textContent })));
+    const sixth = [...expectedNotes].sort((a, b) => b.date.localeCompare(a.date))[Math.min(5, expectedNotes.length) - 1].date;
+    check(reviewText.toLowerCase().includes(fill(EN["studio.review.notes"], { name: "Marina" }).toLowerCase())
+      && shownNotes.length === Math.min(5, expectedNotes.length)
+      && shownNotes.every((note, index) => index === 0 || shownNotes[index - 1].date >= note.date)
+      && shownNotes.every((note) => expectedNotes.some((entry) => entry.date === note.date && entry.text === note.text))
+      && shownNotes.at(-1).date >= sixth,
+    "the client's notes: the newest first, verbatim, the latest five", { shownNotes, expected: expectedNotes.length });
+    check(expectedNotes.length <= 5 || await page.locator('[data-role="notes"] [data-act="sessions"]').count() === 1, "a longer history leads to All sessions for the rest");
+    check(reviewText.toLowerCase().includes(EN["studio.review.loads"].toLowerCase()) && reviewText.includes(EN["studio.review.loads_note"])
+      && await page.locator(".ts-table tbody tr").count() > 4 && await page.locator(".ts-table .ts-table__note").count() >= 1,
+    "loads since the first week, the exercise with a note marked", reviewText);
+    check(reviewText.includes(EN["studio.review.effort_0"]) && reviewText.includes(EN["studio.review.effort_2"]) && reviewText.includes(EN["studio.review.effort_4"])
+      && reviewText.includes(fill(EN["studio.review.all.other"], { n: 8 })), "effort as three counts of reps left, then All sessions", reviewText);
+    check(await page.locator('.ts-foot [data-act="adjust"].btn--cta').count() === 1, "Adjust program is on the action bar");
+    const footerAdjust = page.locator('.ts-foot [data-act="adjust"]');
+    await footerAdjust.focus();
+    await page.setViewportSize({ width: 1100, height: 844 });
+    await page.waitForFunction(() => document.documentElement.classList.contains("ts-wide"));
+    check(await footerAdjust.evaluate((button) => document.activeElement === button), "a redraw restores focus to the footer Adjust control");
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.waitForFunction(() => !document.documentElement.classList.contains("ts-wide"));
+    // Per-side and assisted lifts are in the loads too, named with the app's words and compared like with like.
+    const loadKinds = await page.locator('[data-role="loads"] .ts-table__kind').allInnerTexts();
+    check(loadKinds.includes(EN["focus.metric.load_per_side_kg"]) && loadKinds.includes(EN["focus.metric.assistance_kg"]), "loads include per-side and assisted lifts", loadKinds);
+
+    await act(page, "sessions");
+    await waitScreen(page, "sessions");
+    check(await page.locator(".ts-session").count() === 8 && (await text(page)).includes(EN["studio.sessions.title"]), "All sessions lists every session");
+    const newest = await page.locator('[data-act="toggle-session"]').first().getAttribute("data-id");
+    check(newest === lastSession, "newest first");
+    // From the keyboard: the session opens and focus stays on its row, not on <body>.
+    await page.locator(`[data-act="toggle-session"][data-id="${newest}"]`).focus();
+    await page.keyboard.press("Enter");
+    await settled(page);
+    const opened = await page.locator(".ts-session.is-open").innerText();
+    check(/kg × \d/.test(opened) && await page.locator(".ts-session.is-open .ts-set__name").count() >= 2, "one session opens to every working set as logged", opened);
+    check(await page.evaluate((id) => document.activeElement?.dataset.act === "toggle-session" && document.activeElement.dataset.id === id
+      && document.activeElement.getAttribute("aria-expanded") === "true", newest), "focus stays on the session's row after it opens");
+    check(await page.locator(".ts-session.is-open .partial-reps").evaluateAll((nodes) => nodes.some((node) => node.textContent === "+2"
+      && /2 partial reps/.test(node.parentElement.getAttribute("aria-label") || ""))), "partial reps show as the app shows them: +2 after the full reps, named in full");
+    await page.locator(`[data-act="toggle-session"][data-id="${notedSession}"]`).click();
+    await settled(page);
+    check((await page.locator(".ts-session.is-open").innerText()).includes(NOTE), "the note is on its exercise in the session it was written in");
+    // A per-side lift: its sets show the per-side figures the app logged, which its plain load and reps leave empty.
+    const sideSlot = templateSlots.find((slot) => semanticsOf(slot.id) === "repsPerSide+loadPerSideKg").id;
+    const sideSession = sentLog.find((row) => row.exerciseId.startsWith(sideSlot + "#")).session;
+    const sideRow = sentLog.find((row) => row.session === sideSession && row.exerciseId.startsWith(sideSlot + "#"));
+    const sideToggle = page.locator(`[data-act="toggle-session"][data-id="${sideSession}"]`);
+    if (await sideToggle.getAttribute("aria-expanded") !== "true") { await sideToggle.click(); await settled(page); }
+    const sideText = await page.locator(".ts-session.is-open").innerText();
+    check(sideText.includes(`${EN["focus.metric.load_per_side_kg"]}: ${sideRow.metricValues.find((entry) => entry.unit === "kg").value} kg`)
+      && sideText.includes(`${EN["focus.metric.reps_per_side"]}: ${sideRow.metricValues.find((entry) => entry.unit === "reps").value}`),
+    "a per-side set shows its load and reps per side, with the app's own words", sideText);
+    await act(page, "open-client-back");
+    await waitScreen(page, "review");
+
+    console.log("adjust");
+    await page.locator('.ts-foot [data-act="adjust"]').focus();
+    await page.keyboard.press("Enter");
+    await waitScreen(page, "adjust");
+    await page.waitForSelector(".entry__adjust [data-review-slot]");
+    await settled(page);
+    check(await page.evaluate(() => document.activeElement !== document.body && document.activeElement?.id === "entryHeading"), "from the keyboard, Adjust leaves focus on the editor's heading");
+    check((await text(page)).includes(fill(EN["studio.editor.for"], { name: "Marina Souza" })), "the client's program opens in the editor, for Marina");
+    const note = page.locator('.entry__adjust [data-role="client-note"]', { hasText: NOTE });
+    check(await note.count() === 1 && (await note.innerText()).includes(fill(EN["studio.adjust.note_label"], { name: "Marina", date: longDay(noteDate) })),
+      "the client's note sits under the exercise it is about", await note.count());
+    const noted = await note.evaluate((node) => node.previousElementSibling?.dataset.reviewSlot);
+    await page.locator(`.entry__adjust [data-review-slot="${noted}"]`).click();
+    await page.waitForSelector("#reviewSheet.is-open");
+    check((await page.locator("#reviewSheetBody .ts-ednote").innerText()).includes(NOTE), "the exercise sheet carries the note at its top");
+    await page.locator("#reviewSheet [data-review-swap]").first().click();
+    await page.waitForFunction(() => document.querySelector('.entry__adjust [data-role="swapped"]'));
+    await page.locator("#reviewSheet [data-sheet-close]").click();
+    await page.waitForSelector("#reviewSheet", { state: "hidden" });
+    const swapped = page.locator('.entry__adjust [data-role="swapped"]');
+    check(await swapped.count() === 1 && (await swapped.innerText()).startsWith(EN["relay.update.tag.swapped"]) && (await swapped.locator("s").innerText()).length > 2,
+      "a real swap: the site adds Swapped with the old name struck", await swapped.count());
+    await act(page, "adjust-done");
+    await waitScreen(page, "update:message");
+    const message = await text(page);
+    check(message.includes(fill(EN["studio.update.title"], { name: "Marina" })) && message.includes(EN["studio.update.count.one"])
+      && await page.locator('.ts-diff__row[data-change="swapped"]').count() === 1 && message.includes(fill(EN["studio.update.choice_note"], { name: "Marina" }))
+      && message.includes(EN["studio.update.create"]) && message.includes(EN["program.editor.keep_editing"]),
+    "the update: one change in the form of the app's update sheet, the message, and that Marina chooses", message);
+    await act(page, "adjust", EN["program.editor.keep_editing"]);
+    await waitScreen(page, "adjust");
+    check(await page.locator('.entry__adjust [data-review-undo]').count() === 1, "Keep editing returns to the same editor, its edit and Undo kept");
+    check(await page.evaluate(() => document.activeElement && document.activeElement !== document.body), "Keep editing keeps focus on the page");
+    await act(page, "adjust-done");
+    await waitScreen(page, "update:message");
+
+    console.log("sending the update");
+    const handoffs = () => page.evaluate(async () => Object.keys((await window.TauriferStudio).studio.workspace.handoffs).length);
+    const before = await handoffs();
+    await type(page, "updateMessage", "We swap one exercise until your shoulder settles.");
+    relay.mode = "down";
+    await act(page, "update-create");
+    await waitScreen(page, "update:unavailable");
+    const down = await text(page);
+    check(down.includes(EN["relay.send.unavailable"]) && down.includes(EN["relay.send.unavailable_hint"]) && down.includes(EN["studio.update.unavailable_saved"])
+      && down.includes(EN["relay.retry"]) && !down.includes(EN["program.share_setup_copy"]), "relay unavailable: nothing left this device, the changes and message are saved, Try again only", down);
+    check(await handoffs() === before && await page.evaluate(async (id) => (await window.TauriferStudio).studio.workspace.clients[id].updateMessage, ids.clients["Marina Souza"]) === "We swap one exercise until your shoulder settles.",
+      "no link was recorded, and the message is kept on this device");
+    relay.mode = "up";
+    const release = holdRelay(relay);
+    await act(page, "update-retry", null, { settle: false });
+    await waitScreen(page, "update:preparing");
+    release();
+    await waitScreen(page, "update:ready");
+    await settled(page);
+    check(await page.evaluate(() => document.activeElement && document.activeElement !== document.body), "after Try again focus is on the new page, not lost");
+    const ready = await text(page);
+    const updateLinkText = await page.locator('[data-role="link"]').innerText();
+    check(await page.locator(".ts-qr svg").count() === 1 && ready.includes(fill(EN["studio.update.qr_hint"], { name: "Marina" })) && ready.includes(EN["relay.share.expiry"].split("{date}")[0])
+      && ready.includes(fill(EN["studio.update.next_sessions"], { name: "Marina" })) && updateLinkText.startsWith("https://taurifer.com/#r="),
+    "the update link: the code, the expiry and bearer sentence, and that the site cannot tell whether it was opened", ready);
+    const read = await page.evaluate(async (target) => {
+      const { setupOptions, studio } = await window.TauriferStudio;
+      const Docs = window.RepForgeTrainerDocuments;
+      const opened = await Docs.receive(target, Docs.HANDOFF_KIND, setupOptions, { serviceOrigin: "https://relay.taurifer.com" });
+      const id = Object.values(studio.workspace.clients).find((client) => client.name === "Marina Souza").id;
+      const trained = (await studio.reviewClient(id)).program;
+      const diff = window.RepForgeProgramTransition.diffProgramDefinitions(trained.definition, opened.value.program.definition);
+      return { ok: opened.ok, message: opened.value?.message, related: diff.related, kinds: diff.changes.map((change) => change.kind), kept: "updateMessage" in studio.workspace.clients[id] };
+    }, updateLinkText);
+    check(read.ok && read.message === "We swap one exercise until your shoulder settles." && read.related && JSON.stringify(read.kinds) === '["swapped"]' && !read.kept,
+      "the client's app reads it as an update to their program: one swap, the message; the device no longer keeps the message", read);
+    await act(page, "open-client-back", EN["dialog.done"]);
+    await waitScreen(page, "review:updated");
+    const after = await text(page);
+    check(after.includes(fill(EN["studio.status.update_link"], { when: "today", date: "" }).split(" · ")[0]) && after.includes(EN["studio.update.sent_changes.one"])
+      && after.includes(fill(EN["studio.update.next_sessions"], { name: "Marina" })) && after.includes(EN["studio.client.show_link"])
+      && await page.locator('.ts-foot [data-act="adjust"].btn--steel').count() === 1, "the client after sending: what this device knows, Show the link again, Adjust quiet", after);
+    check(!/seen|opened by|delivered/i.test(after.replace(EN["studio.update.next_sessions"].split(".")[0], "")), "nothing says seen, opened or delivered");
+    await act(page, "show-link");
+    await waitScreen(page, "update:ready");
+    check(await page.locator('[data-role="link"]').innerText() === updateLinkText, "Show the link again shows the same link, from this tab's memory");
+    await act(page, "open-client-back", EN["dialog.done"]);
+    await act(page, "back");
+    check((await text(page)).includes(EN["studio.status.update_link"].split(" {when}")[0]), "the list says an update link was created");
+    check(!JSON.stringify(await page.evaluate(async () => (await (await window.TauriferStudio).studio.exportBackup()).text)).includes(updateLinkText.split(".").pop()), "the link's key is not stored");
+
+    console.log("a sessions link opened in a browser with no client list");
+    const fresh = await openSite({ relay });
+    // A link tapped in a chat loads the page anew (from the site's own address it would only change the hash).
+    await fresh.page.goto("about:blank");
+    await fresh.page.goto(link);
+    await booted(fresh.page);
+    await waitScreen(fresh.page, "browser");
+    const landing = await text(fresh.page);
+    check(landing.includes(EN["studio.browser.title"]) && landing.includes(EN["studio.browser.body"]) && landing.includes(EN["studio.browser.hint"])
+      && landing.includes(EN["program.share_setup_copy"]) && landing.includes(EN["studio.browser.continue"]) && !landing.includes(EN["studio.first.title"]),
+    "it is not a first run: it says this browser has no list, Copy link and where to paste it, or Continue", landing);
+    check(await fresh.page.evaluate(async () => (await window.TauriferStudio).studio.isEmpty && location.hash === "")
+      && await fresh.page.locator('[data-role="link"]').innerText() === link && await fresh.page.evaluate(() => document.querySelector("body > nav").hidden),
+    "nothing is saved, the key left the address bar and stays only on the screen to copy");
+    await fresh.context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: ORIGIN });
+    await act(fresh.page, "copy");
+    check(await fresh.page.evaluate(() => navigator.clipboard.readText()) === link, "Copy link copies the sessions link");
+    await act(fresh.page, "browser-continue");
+    await waitScreen(fresh.page, "open:unknown");
+    check(await fresh.page.evaluate(async () => Object.values((await window.TauriferStudio).studio.workspace.updates).every((update) => update.clientId === null)),
+      "Continue in this browser opens the sessions, held for nobody until the trainer chooses");
+    await fresh.context.close();
+    await context.close();
+  }
+
+  console.log("slice 6: the review's numbers against what the client sent (Portuguese)");
+  {
+    const relay = fakeRelay();
+    const { context, page } = await openSite({ relay, lang: "pt" });
+    const ids = await seed(page, { clients: [
+      { name: "Marina Souza", program: "Full body", handoff: true },
+      { name: "Carlos Menezes", program: "Full body", handoff: true },
+    ] });
+    // Three plain lifts whose loads go up, down and stay; one missed session; warm-ups that must not count; effort by
+    // a fixed pattern. The same rules apply to every link, so overlapping sends carry identical sessions.
+    const LOAD_ID = "2555c6f170d8805cafa6d16d3fdddbaa";
+    const plain = setup.program.definition.days.filter((day) => day.kind === "training").flatMap((day) => day.slots)
+      .filter((slot) => JSON.stringify(slot.metricDefinitions.map((metric) => metric.semantic).sort()) === '["loadKg","reps"]').map((slot) => slot.id);
+    const plan = { [plain[0]]: [100, 110, "up"], [plain[1]]: [80, 70, "down"], [plain[2]]: [60, 60, "same"] };
+    const all = logRows(setup.program.definition, { weeks: 2, blockId: "block-current" });
+    const order = [...new Set(all.map((row) => row.session))];
+    const missed = order[6]; // week 2, third training day
+    const shape = (log) => {
+      let index = 0;
+      const out = [];
+      for (const row of log) {
+        if (row.session === missed) continue;
+        const slot = row.exerciseId.split("#")[0];
+        const week = row.date >= "2026-09-14" ? 1 : 0;
+        const load = plan[slot] ? plan[slot][week] : row.load;
+        const metricValues = row.metricValues.map((entry) => (entry.metricId === LOAD_ID && plan[slot] ? { ...entry, value: load } : entry));
+        const first = !out.some((prior) => prior.session === row.session);
+        if (first) out.push({ ...row, warmup: true, load: 999, rir: 0, metricValues: row.metricValues.map((entry) => (entry.metricId === LOAD_ID ? { ...entry, value: 999 } : entry)) });
+        out.push({ ...row, load, metricValues, rir: [0, 1, 2, 3, 4, 5][index++ % 6] });
+      }
+      return out;
+    };
+    const full = shape(all);
+    const marina = ids.clients["Marina Souza"];
+    const weekOne = await updateLink(page, marina, { weeks: 2, sessions: 4, mutateLog: shape });
+    const both = await updateLink(page, marina, { weeks: 2, mutateLog: shape });
+    const copySlots = await page.evaluate(async (id) => {
+      const { studio } = await window.TauriferStudio;
+      const copy = studio.workspace.programs[studio.workspace.clients[id].currentProgramId];
+      const template = studio.workspace.programs[copy.sourceProgramId];
+      const ids = (program) => program.definition.days.filter((day) => day.kind === "training").flatMap((day) => day.slots.map((slot) => slot.id));
+      return Object.fromEntries(ids(template).map((slot, index) => [slot, ids(copy)[index]]));
+    }, marina);
+    await redraw(page);
+    for (const target of [weekOne, both]) {
+      await act(page, "link");
+      await type(page, "pasted", target);
+      await act(page, "paste-open");
+      await waitScreen(page, "open:matched");
+      await act(page, "back");
+    }
+    const updates = () => page.evaluate(async () => Object.keys((await window.TauriferStudio).studio.workspace.updates).length);
+    const stored = await updates();
+    await act(page, "link");
+    await type(page, "pasted", both);
+    await act(page, "paste-open");
+    await waitScreen(page, "open:already");
+    check(await updates() === stored && stored === 2, "an overlapping second send is kept; the same link again adds nothing", stored);
+    await act(page, "open-review");
+    await waitScreen(page, "review");
+    const body = await text(page);
+    const kept = full.filter((row) => !row.warmup);
+    const sessionsSent = new Set(kept.map((row) => row.session)).size;
+    check(sessionsSent === 7 && body.includes(fill(PT["studio.review.att_total"], { n: 7, m: 8 })) && await page.locator(".ts-att .ts-att__cell.is-done").count() === 7,
+      "attendance counts each session once across the overlapping sends: 7 of 8", body);
+    const missedDay = all.find((row) => row.session === missed).day;
+    check(await page.locator(`.ts-att .ts-att__cell[data-week="2"][data-day="${missedDay}"]`).evaluate((node) => !node.classList.contains("is-done")
+      && node.getAttribute("aria-label") === "Sem registro"), "the missed session is the empty cell of its week and day, read as Not logged");
+    for (const [slot, [was, now, trend]] of Object.entries(plan)) {
+      const row = page.locator(`[data-role="loads"] [data-slot="${copySlots[slot]}"]`);
+      const figures = [await row.locator('[data-role="load-was"]').innerText(), await row.locator('[data-role="load-now"]').innerText()];
+      check(await row.getAttribute("data-trend") === trend && figures[0].includes(String(was)) && figures[1].includes(String(now))
+        && (trend !== "up" || figures[1].includes("↑")) && (trend !== "same" || figures[1].includes("=")) && (trend !== "down" || figures[1].includes("↓")),
+      `loads: ${was} → ${now} reads ${trend}, with its mark`, figures);
+    }
+    check(!(await page.locator('[data-role="loads"]').innerText()).includes("999"), "a warm-up is never the week's load");
+    check((await page.locator('[data-role="loads"]').innerText()).includes(`${PT["studio.review.loads_note"]} ${PT["studio.review.loads_note.down"]}`), "the legend explains ↑, = and ↓");
+    const rated = kept.filter((row) => row.rir !== null);
+    const bands = { low: rated.filter((row) => row.rir < 2).length, mid: rated.filter((row) => row.rir >= 2 && row.rir < 4).length, high: rated.filter((row) => row.rir >= 4).length };
+    const shownBands = await page.locator('[data-role="effort"] .ts-effort__row').evaluateAll((nodes) => Object.fromEntries(nodes.map((node) => [node.dataset.band, Number(node.dataset.count)])));
+    check(JSON.stringify(shownBands) === JSON.stringify(bands) && body.includes(fill(PT["studio.review.effort_sub"], { name: "Marina", n: rated.length })),
+      "effort: the three counts of working sets by reps left, warm-ups out", { shownBands, bands });
+
+    console.log("one session, and the client's own swap");
+    const carlos = ids.clients["Carlos Menezes"];
+    const single = await updateLink(page, carlos, { weeks: 1, sessions: 1, swapFirst: true });
+    const clientSwap = await page.evaluate(() => window.__clientSwap);
+    await act(page, "back");
+    await act(page, "link");
+    await type(page, "pasted", single);
+    await act(page, "paste-open");
+    await waitScreen(page, "open:matched");
+    check((await text(page)).includes("1 sessão de Full body"), "one session reads in the singular (approved)", await text(page));
+    await act(page, "open-review");
+    await waitScreen(page, "review");
+    const oneDate = all.find((row) => row.session === order[0]).date;
+    const [y, m, d] = oneDate.split("-").map(Number);
+    check((await text(page)).includes(fill(PT["studio.review.range.one"], { from: new Intl.DateTimeFormat("pt-BR", { month: "long", day: "numeric" }).format(new Date(y, m - 1, d)) }))
+      && (await text(page)).includes(PT["studio.review.all.one"]), "the review of one session uses the approved singular forms", await text(page));
+    check(!(await text(page)).includes(PT["studio.update.count.one"]), "the client's own swap is not shown as a change made here");
+    await act(page, "adjust");
+    await waitScreen(page, "adjust");
+    await page.waitForSelector(".entry__adjust [data-review-slot]");
+    check(await page.locator('.entry__adjust [data-role="swapped"]').count() === 0
+      && await page.evaluate(async ({ id, swap }) => (await window.TauriferStudio).studio.workspace.programs[(await window.TauriferStudio).studio.workspace.clients[id].currentProgramId]
+        .definition.days.flatMap((day) => day.slots || []).find((slot) => slot.id === swap.slotId)?.exerciseId === swap.to, { id: carlos, swap: clientSwap }),
+    "Adjust starts from what the client trains: their swap is kept, and is not offered as the trainer's change");
+    await act(page, "adjust-done");
+    await waitScreen(page, "review");
+    check(true, "with nothing changed here, Done goes back to the review: there is no update to send");
+
+    console.log("unsent changes carried onto what the client trains now");
+    const slotIds = await page.evaluate(async (id) => {
+      const { studio } = await window.TauriferStudio;
+      const days = studio.workspace.programs[studio.workspace.clients[id].currentProgramId].definition.days.filter((day) => day.kind === "training");
+      return { all: days.flatMap((day) => day.slots.map((slot) => slot.id)), firstDay: days[0].slots.map((slot) => slot.id) };
+    }, carlos);
+    check(slotIds.firstDay.length >= 3, "the first day holds the three exercises this check swaps");
+    const exerciseAt = (index) => page.evaluate(async ({ id, slot }) => {
+      const { studio } = await window.TauriferStudio;
+      return studio.workspace.programs[studio.workspace.clients[id].currentProgramId].definition.days.flatMap((day) => day.slots || []).find((entry) => entry.id === slot).exerciseId;
+    }, { id: carlos, slot: slotIds.all[index] });
+    // The trainer swaps Carlos's second exercise and does not send it.
+    await act(page, "adjust");
+    await waitScreen(page, "adjust");
+    await page.locator(`.entry__adjust [data-review-slot="${slotIds.all[1]}"]`).click();
+    await page.waitForSelector("#reviewSheet.is-open");
+    await page.locator("#reviewSheet [data-review-swap]").first().click();
+    await page.waitForFunction(() => document.querySelector('.entry__adjust [data-role="swapped"]'));
+    await page.locator("#reviewSheet [data-sheet-close]").click();
+    await page.waitForSelector("#reviewSheet", { state: "hidden" });
+    const trainerSwap = await exerciseAt(1);
+    await act(page, "adjust-done");
+    await waitScreen(page, "update:message");
+    await act(page, "open-client-back");
+    await waitScreen(page, "review");
+    check((await text(page)).includes(`Full body · ${PT["studio.update.count.one"]}`), "the review says the program has a change not sent yet");
+    // Carlos, still on his own program, swaps a third exercise, writes a note on the second (which he still trains as it
+    // was: the trainer's swap was never sent) and sends more sessions.
+    const second = setup.program.definition.days.filter((day) => day.kind === "training").flatMap((day) => day.slots)[1].id;
+    const later = await updateLink(page, carlos, { weeks: 1, sessions: 2, fromReceived: true, swapAt: 2,
+      mutateLog: (log) => log.map((row) => (row.exerciseId.startsWith(second + "#") ? { ...row, exNote: "Pegada fechada incomodou o punho." } : row)) });
+    const clientSecond = await page.evaluate(() => window.__clientSwap.to);
+    await act(page, "back");
+    await act(page, "link");
+    await type(page, "pasted", later);
+    await act(page, "paste-open");
+    await waitScreen(page, "open:matched");
+    await act(page, "open-review");
+    await waitScreen(page, "review");
+    await act(page, "adjust");
+    await waitScreen(page, "adjust");
+    await page.waitForSelector(".entry__adjust [data-review-slot]");
+    check(await exerciseAt(0) === clientSwap.to && await exerciseAt(2) === clientSecond && await exerciseAt(1) === trainerSwap,
+      "Adjust starts from what Carlos trains now, both of his swaps in it, and the trainer's unsent swap carried onto it");
+    const marked = await page.evaluate(() => {
+      const owner = (node) => { let at = node.previousElementSibling; while (at && !at.dataset.reviewSlot) at = at.previousElementSibling; return at?.dataset.reviewSlot; };
+      return { swapped: [...document.querySelectorAll('.entry__adjust [data-role="swapped"]')].map(owner), notes: [...document.querySelectorAll('.entry__adjust [data-role="client-note"]')].map(owner) };
+    });
+    check(JSON.stringify(marked.swapped) === JSON.stringify([slotIds.all[1]]) && marked.notes.includes(slotIds.all[1]),
+      "Swapped marks only the trainer's change, and the client's note stays on its exercise's slot through the trainer's swap", marked);
+    await act(page, "adjust-done");
+    await waitScreen(page, "update:message");
+    check(await page.locator(".ts-diff__row").count() === 1 && await page.locator('.ts-diff__row[data-change="swapped"]').count() === 1,
+      "the update holds the trainer's one change; the client's own swaps are not in it");
+
+    console.log("unsent changes that cannot be carried");
+    // Not sent again; Carlos now swaps the very exercise the trainer changed, and sends more sessions.
+    check(!(await text(page)).includes(fill(PT["studio.adjust.client_changed"], { name: "Carlos" })), "no warning while the trainer's changes were carried");
+    const clash = await updateLink(page, carlos, { weeks: 1, sessions: 3, fromReceived: true, swapAt: 1 });
+    await act(page, "open-client-back");
+    await act(page, "back");
+    await act(page, "link");
+    await type(page, "pasted", clash);
+    await act(page, "paste-open");
+    await waitScreen(page, "open:matched");
+    await act(page, "open-review");
+    await waitScreen(page, "review");
+    const keptBefore = await exerciseAt(1);
+    await act(page, "adjust");
+    await waitScreen(page, "adjust");
+    await page.waitForSelector(".entry__adjust [data-review-slot]");
+    const warning = fill(PT["studio.adjust.client_changed"], { name: "Carlos" });
+    check(await exerciseAt(1) === keptBefore && (await text(page)).includes(warning),
+      "when both changed the same exercise the trainer's copy is kept as it was, and the editor says Carlos changed the program in the app", await text(page));
+    await act(page, "adjust-done");
+    await waitScreen(page, "update:message");
+    check((await text(page)).includes(warning), "and the update says it again before it is sent");
+    await context.close();
+  }
+
+  console.log("slice 6 at 320 wide with 200% text, in Portuguese");
+  {
+    const relay = fakeRelay();
+    const { context, page } = await openSite({ relay, lang: "pt", width: 320, height: 568, large: true });
+    const ids = await seed(page, { clients: [{ name: "Marina Souza", program: "Full body", handoff: true }] });
+    const link = await updateLink(page, ids.clients["Marina Souza"], { weeks: 3 });
+    await page.evaluate(async (link) => { const { studio } = await window.TauriferStudio; await studio.receiveUpdate(link); }, link);
+    await redraw(page);
+    const fits = () => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
+    await act(page, "open-client", "Marina Souza");
+    await waitScreen(page, "review");
+    check(await page.evaluate(() => document.documentElement.classList.contains("ts-large")) && await fits(), "the review never scrolls sideways");
+    const overlaps = await page.locator('[data-role="loads"] .ts-loads__row').evaluateAll((rows) => rows.filter((row) => {
+      const [was, now] = [row.querySelector('[data-role="load-was"]').getBoundingClientRect(), row.querySelector('[data-role="load-now"]').getBoundingClientRect()];
+      return !(was.right <= now.left || now.right <= was.left || was.bottom <= now.top || now.bottom <= was.top);
+    }).length);
+    check(await page.locator('[data-role="loads"] .ts-loads__row').count() > 4 && overlaps === 0, "each exercise's Week 1 and Now figures never overlap", overlaps);
+    check(await page.locator(".ts-att-wrap").evaluate((node) => node.scrollWidth >= node.clientWidth && getComputedStyle(node).overflowX === "auto"),
+      "attendance keeps the day names whole and scrolls inside its own block");
+    await act(page, "sessions");
+    await waitScreen(page, "sessions");
+    await act(page, "toggle-session");
+    check(await fits(), "all sessions, one opened, never scrolls sideways");
+    await act(page, "open-client-back");
+    await waitScreen(page, "review");
+    await act(page, "adjust");
+    await waitScreen(page, "adjust");
+    await page.waitForSelector(".entry__adjust [data-review-slot]");
+    check(await fits(), "adjust never scrolls sideways");
+    await page.locator(".entry__adjust [data-review-slot]").first().click();
+    await page.waitForSelector("#reviewSheet.is-open");
+    const ledger = page.locator("#reviewSheet .review-sheet__ledger");
+    check(await ledger.evaluate((node) => {
+      const headers = [...node.querySelectorAll('[role="columnheader"]')];
+      const textRight = (element) => {
+        const range = document.createRange();
+        range.selectNodeContents(element);
+        return range.getBoundingClientRect().right;
+      };
+      const [series, reps] = headers;
+      const row = node.querySelector(".review-sheet__lr").children;
+      return textRight(series) <= reps.getBoundingClientRect().left
+        && Math.abs(reps.getBoundingClientRect().left - row[1].getBoundingClientRect().left) < 1;
+    }), "the Portuguese ledger headers fit and stay aligned with the set controls");
+    await page.locator("#reviewSheet [data-review-swap]").first().click();
+    await page.waitForFunction(() => document.querySelector('.entry__adjust [data-role="swapped"]'));
+    await page.locator("#reviewSheet [data-sheet-close]").click();
+    await page.waitForSelector("#reviewSheet", { state: "hidden" });
+    check(await page.locator(".review-toast").evaluate((toast) => {
+      const message = toast.querySelector(".review-toast__text").getBoundingClientRect();
+      const undo = toast.querySelector(".review-toast__undo").getBoundingClientRect();
+      const editor = document.querySelector(".entry__adjust").getBoundingClientRect();
+      return message.bottom <= undo.top && toast.getBoundingClientRect().bottom <= editor.top;
+    }) && await fits(), "Undo has its own row and the toast leaves the editor figures clear");
+    await act(page, "adjust-done");
+    await waitScreen(page, "update:message");
+    check(await fits(), "the update never scrolls sideways");
+    await act(page, "update-create");
+    await waitScreen(page, "update:ready");
+    await act(page, "open-client-back");
+    await waitScreen(page, "review:updated");
+    check(await fits(), "the client after sending never scrolls sideways");
+    await context.close();
+  }
+
+  console.log("slice 6 on a device whose data was cleared, and a list that can't be read");
+  {
+    const relay = fakeRelay();
+    const { context, page } = await openSite({ relay });
+    const ids = await seed(page, { clients: [{ name: "Marina Souza", program: "Full body", handoff: true }] });
+    const link = await updateLink(page, ids.clients["Marina Souza"]);
+    const backupText = await page.evaluate(async () => (await (await window.TauriferStudio).studio.exportBackup()).text);
+    await page.evaluate(() => new Promise((resolve) => { const request = indexedDB.deleteDatabase("taurifer-studio"); request.onsuccess = resolve; request.onerror = resolve; request.onblocked = resolve; }));
+    await page.goto("about:blank");
+    await page.goto(link);
+    await booted(page);
+    await waitScreen(page, "browser");
+    await act(page, "browser-continue");
+    await waitScreen(page, "open:unknown");
+    await act(page, "back", EN["studio.open.later"]);
+    await waitScreen(page, "clients-lost");
+    let lost = await text(page);
+    check(lost.includes(EN["studio.lost.title"]) && lost.includes(EN["studio.backup.import"]) && lost.includes(EN["studio.clients.unassigned"]),
+      "Continue keeps the restore-your-backup notice, with the sessions held under it", lost);
+    await redraw(page);
+    await waitScreen(page, "clients-lost");
+    check((await text(page)).includes(EN["studio.lost.title"]), "and after a reload");
+    // Importing replaces everything: the confirmation counts the sessions received here since the loss.
+    const heldSessions = new Set(logRows(setup.program.definition, { weeks: 1, blockId: "block-current" }).map((row) => row.session)).size;
+    await page.setInputFiles("#studioImport", { name: "backup.json", mimeType: "application/json", buffer: Buffer.from(backupText) });
+    await page.waitForFunction(() => document.querySelector("#studioDialog").open);
+    const confirmText = await dialogText(page);
+    check(confirmText.includes(fill(EN["studio.backup.import_device_sessions"], { m: 0, q: 0, s: heldSessions })) && confirmText.includes(EN["dialog.import.replace_all"])
+      && confirmText.includes(EN["studio.backup.export_first"]), "the import's confirmation counts the received sessions it would replace", confirmText);
+    await act(page, "dialog-cancel");
+
+    await act(page, "lost-empty");
+    await waitScreen(page, "clients");
+    await page.evaluate(async () => {
+      // A stored update whose document is gone: the records no longer agree.
+      const { studio } = await window.TauriferStudio;
+      const id = Object.keys(studio.workspace.updates)[0];
+      const db = await new Promise((resolve, reject) => { const request = indexedDB.open("taurifer-studio"); request.onsuccess = () => resolve(request.result); request.onerror = reject; });
+      await new Promise((resolve) => { const tx = db.transaction("updateBodies", "readwrite"); tx.objectStore("updateBodies").delete(id); tx.oncomplete = resolve; tx.onerror = resolve; });
+      db.close();
+      const added = await studio.addClient({ name: "Bia Ramos" });
+      await studio.assignUpdate({ id, clientId: added.id });
+    });
+    await redraw(page);
+    await act(page, "open-client", "Bia Ramos");
+    await waitScreen(page, "refused:invalid-stored-data");
+    check((await text(page)).includes(EN["studio.stale.invalid"]), "sessions that can't be read show the unreadable list's page, never an older screen");
+    await context.close();
+  }
+
   console.log("Programs and the trainer's name");
   {
     const { context, page } = await openSite();
@@ -608,9 +1157,31 @@ try {
       && [...document.querySelectorAll("[data-sheet-close]")].every((button) => button.getAttribute("aria-label") === label), EN["dialog.close"]),
     "both sheets' close buttons are named Close");
     await act(page, "back");
+
+    console.log("starting a program from one of yours");
+    const programsNow = () => page.evaluate(async () => (await window.TauriferStudio).studio.workspace.programs);
+    const held = await programsNow();
     await act(page, "new-program");
+    await waitScreen(page, "programs:new-start");
+    const start = await text(page);
+    check(start.includes(EN["setup.shared.create"]) && start.toLowerCase().includes(EN["studio.new.from_label"].toLowerCase()) && start.includes(EN["studio.new.copy_note"])
+      && start.includes("Full body") && start.includes("Glute focus"), "New program: from scratch, or from one of your programs, which doesn't change", start);
+    await act(page, "new-from", "Full body");
     await page.waitForSelector(".entry__adjust [data-review-add]");
-    check((await page.locator(".entry__adjust").innerText()).includes(EN["untitled_program"]), "New program opens an empty program in the editor");
+    const copyName = fill(EN["studio.new.copy_name"], { program: "Full body" });
+    const afterCopy = await programsNow();
+    const added = Object.values(afterCopy).filter((program) => !held[program.id]);
+    const sourceProgram = Object.values(held).find((program) => program.name === "Full body" && program.clientId === null);
+    check((await page.locator(".entry__adjust").innerText()).includes(copyName) && added.length === 1 && added[0].name === copyName && added[0].clientId === null
+      && JSON.stringify(added[0].definition) === JSON.stringify(sourceProgram.definition)
+      && Object.entries(held).every(([id, program]) => JSON.stringify(afterCopy[id]) === JSON.stringify(program)),
+    "the copy is a new program named after its source, opened in the editor; the source and every client's copy are untouched", added.map((program) => program.name));
+    await act(page, "back");
+    check((await text(page)).includes(copyName), "and it is listed with the trainer's programs");
+    await act(page, "new-program");
+    await act(page, "new-empty");
+    await page.waitForSelector(".entry__adjust [data-review-add]");
+    check((await page.locator(".entry__adjust").innerText()).includes(EN["untitled_program"]), "From scratch opens an empty program in the editor");
     const addedBench = await pickOne("bench", slotsIn, { name: EN["untitled_program"], n: 1 });
     check(addedBench && await slotsOf(EN["untitled_program"]) === 1, "its first exercise stores it in the library");
     await act(page, "back");
@@ -814,7 +1385,7 @@ try {
       "Move opens the assign step, without the client the sessions are with", offered);
     await act(page, "pick-assign", "Carlos Menezes");
     await act(page, "assign-save");
-    await waitScreen(page, "client");
+    await waitScreen(page, "review"); // a client with sessions opens on the review (slice 6)
     const owners = () => page.evaluate(async ({ carlos, marina }) => {
       const updates = Object.values((await window.TauriferStudio).studio.workspace.updates);
       return { carlos: updates.filter((update) => update.clientId === carlos).length, marina: updates.filter((update) => update.clientId === marina).length };
@@ -823,7 +1394,8 @@ try {
     await redraw(page);
     check(JSON.stringify(await owners()) === JSON.stringify({ carlos: 1, marina: 0 }), "and the move is stored on the device", await owners());
 
-    // The same link opened on a device that has no list yet: it waits in the address until there is one.
+    // The same link opened on a device that has no list yet: slice 6's landing for a browser with no list (owner,
+    // 2026-11-29) says so and stores nothing; Continue in this browser opens it.
     const fresh = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US" });
     await fresh.route(`${RELAY_ORIGIN}/**`, (route) => relay.handler(route));
     await fresh.addInitScript(() => { window.__studioLocalRelay = true; window.__studioNoServiceWorker = true; });
@@ -834,11 +1406,11 @@ try {
     elsewhere.on("pageerror", (error) => record.errors.push(String(error)));
     await elsewhere.goto(link);
     await booted(elsewhere);
-    check(await screen(elsewhere) === "first-run" && await elsewhere.evaluate(() => location.hash.startsWith("#r=")),
-      "on a first run the link is not dropped: it stays in the address", await screen(elsewhere));
-    await act(elsewhere, "start");
+    check(await screen(elsewhere) === "browser" && await elsewhere.evaluate(() => location.hash === "")
+      && await elsewhere.locator('[data-role="link"]').innerText() === link, "on a device with no list the link is not dropped: the landing keeps it on screen, out of the address", await screen(elsewhere));
+    await act(elsewhere, "browser-continue");
     await waitScreen(elsewhere, "open:unknown");
-    check(await elsewhere.evaluate(() => location.hash === ""), "once the device has a list the link opens, and the key leaves the address");
+    check(true, "Continue in this browser opens it");
     await fresh.close();
     await context.close();
   }

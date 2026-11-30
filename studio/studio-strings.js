@@ -73,6 +73,10 @@
     "studio.count.program.other": "{count} programs",
     "studio.count.exercise.one": "1 exercise",
     "studio.count.exercise.other": "{count} exercises",
+    "studio.count.set.one": "1 set",
+    "studio.count.set.other": "{count} sets",
+    "studio.count.received_session.one": "1 received session",
+    "studio.count.received_session.other": "{count} received sessions",
     "studio.safari.line": "In Safari, this site's data can be deleted if you use Safari for seven days without opening it. Add Taurifer Studio to the Home Screen to keep it.",
     "studio.safari.how": "How to add it",
     "studio.backup.prompt_added": "{name} is saved on this device only. Back up now, so the list survives if this browser's data is cleared.",
@@ -100,6 +104,9 @@
     "studio.add.name_note": "Stays on this device. It isn't sent with the program.",
     "studio.add.program_label": "Program",
     "studio.add.build": "Build a new program",
+    "studio.new.from_label": "Start from one of your programs",
+    "studio.new.copy_name": "{program} (copy)",
+    "studio.new.copy_note": "Your program doesn't change.",
     "studio.add.copy_note": "The client gets their own copy. Changing it later doesn't change your program.",
     "studio.add.next": "Continue",
     "studio.program.meta": "{d} days per week · {w} weeks",
@@ -153,6 +160,7 @@
     "studio.backup.import_sub": "Bring a backup file to this device. It replaces what is here.",
     "studio.backup.device": "Anyone who can unlock this device can read your clients' sessions and notes. Keep it locked.",
     "studio.backup.import_body": "This backup, exported {date}, has {n} clients and {p} programs.\nThis device has {m} clients and {q} programs.\n\nImporting replaces everything on this device with the backup. You can't undo it.",
+    "studio.backup.import_device_sessions": "This device has {m} clients, {q} programs and {s} received sessions.",
     "studio.backup.export_first": "Export this device first",
     "studio.backup.site_title": "This site",
     "studio.backup.invalid": "That file isn't a valid Taurifer Studio backup.",
@@ -187,6 +195,7 @@
     "studio.open.unavailable.title": "Can't open these sessions right now.",
     "studio.open.unavailable.sub": "Taurifer Studio couldn't reach the service that holds them. Nothing was saved.",
     "studio.open.to_clients": "Go to your clients",
+    "studio.review.range.one": "1 session · {from}",
     "studio.review.range": "{n} sessions · {from} to {to}",
     "studio.review.attendance": "Attendance by week",
     "studio.review.att_total": "{n} of {m} planned sessions",
@@ -201,18 +210,24 @@
     "studio.review.w1": "Week 1",
     "studio.review.now": "Now",
     "studio.review.loads_note": "Heaviest working set of the week. ↑ went up, = unchanged.",
+    "studio.review.loads_note.down": "↓ went down",
     "studio.review.has_note": "1 note",
+    "studio.review.has_note.other": "{n} notes",
     "studio.review.effort": "Effort",
     "studio.review.effort_sub": "Reps left, as {name} logged them on {n} working sets",
+    "studio.review.effort_sub.one": "Reps left, as {name} logged them on 1 working set",
     "studio.review.effort_0": "0 or 1 left",
     "studio.review.effort_2": "2 or 3 left",
     "studio.review.effort_4": "4 or more left",
+    "studio.review.sets.one": "1 set",
     "studio.review.sets": "{n} sets",
+    "studio.review.all.one": "1 session",
     "studio.review.all.other": "All {n} sessions",
     "studio.review.adjust": "Adjust program",
     "studio.sessions.title": "Sessions",
     "studio.sessions.row_sub": "{e} exercises · {s} sets",
     "studio.sessions.left": "{n} left",
+    "studio.adjust.client_changed": "{name} changed the program in the app after your changes. Check what changed before you send.",
     "studio.adjust.note_label": "{name}'s note · {date}",
     "studio.update.title": "Update for {name}",
     "studio.update.count.one": "1 change",
@@ -223,6 +238,7 @@
     "studio.update.next_sessions": "Taurifer Studio can't tell whether a link was opened. The next sessions {name} sends show which program was used.",
     "studio.update.unavailable_saved": "Your changes and message are saved on this device.",
     "studio.update.sent_changes.one": "1 change in this update",
+    "studio.update.sent_changes.other": "{n} changes in this update",
   });
 
   const PT = Object.freeze({
@@ -286,6 +302,10 @@
     "studio.count.program.other": "{count} treinos",
     "studio.count.exercise.one": "1 exercício",
     "studio.count.exercise.other": "{count} exercícios",
+    "studio.count.set.one": "1 série",
+    "studio.count.set.other": "{count} séries",
+    "studio.count.received_session.one": "1 sessão recebida",
+    "studio.count.received_session.other": "{count} sessões recebidas",
     "studio.safari.line": "No Safari, os dados deste site podem ser apagados se você usar o Safari por sete dias sem abri-lo. Adicione o Taurifer Studio à Tela de Início para manter.",
     "studio.safari.how": "Como adicionar",
     "studio.backup.prompt_added": "{name} está só neste dispositivo. Faça um backup agora, para a lista sobreviver se os dados deste navegador forem apagados.",
@@ -313,6 +333,9 @@
     "studio.add.name_note": "Fica neste dispositivo. Não vai junto com o treino.",
     "studio.add.program_label": "Treino",
     "studio.add.build": "Montar um treino novo",
+    "studio.new.from_label": "Começar de um dos seus treinos",
+    "studio.new.copy_name": "{program} (cópia)",
+    "studio.new.copy_note": "O seu treino não muda.",
     "studio.add.copy_note": "Cada aluno recebe uma cópia. Mudar essa cópia depois não muda o seu treino.",
     "studio.add.next": "Continuar",
     "studio.program.meta": "{d} dias por semana · {w} semanas",
@@ -366,6 +389,7 @@
     "studio.backup.import_sub": "Traga um arquivo de backup para este dispositivo. Ele substitui o que está aqui.",
     "studio.backup.device": "Quem conseguir desbloquear este dispositivo consegue ler as sessões e as notas dos seus alunos. Mantenha o bloqueio ativo.",
     "studio.backup.import_body": "Este backup, exportado em {date}, tem {n} alunos e {p} treinos.\nEste dispositivo tem {m} alunos e {q} treinos.\n\nImportar substitui tudo neste dispositivo pelo backup. Você não pode desfazer.",
+    "studio.backup.import_device_sessions": "Este dispositivo tem {m} alunos, {q} treinos e {s} sessões recebidas.",
     "studio.backup.export_first": "Exportar este dispositivo antes",
     "studio.backup.site_title": "Este site",
     "studio.backup.invalid": "Esse arquivo não é um backup válido do Taurifer Studio.",
@@ -400,6 +424,7 @@
     "studio.open.unavailable.title": "Não foi possível abrir estas sessões agora.",
     "studio.open.unavailable.sub": "O Taurifer Studio não conseguiu acessar o serviço que guarda as sessões. Nada foi salvo.",
     "studio.open.to_clients": "Ir para seus alunos",
+    "studio.review.range.one": "1 sessão · {from}",
     "studio.review.range": "{n} sessões · de {from} a {to}",
     "studio.review.attendance": "Frequência por semana",
     "studio.review.att_total": "{n} de {m} sessões previstas",
@@ -414,18 +439,24 @@
     "studio.review.w1": "Semana 1",
     "studio.review.now": "Agora",
     "studio.review.loads_note": "Série de trabalho mais pesada da semana. ↑ subiu, = igual.",
+    "studio.review.loads_note.down": "↓ desceu",
     "studio.review.has_note": "1 nota",
+    "studio.review.has_note.other": "{n} notas",
     "studio.review.effort": "Esforço",
     "studio.review.effort_sub": "Repetições sobrando, como {name} registrou em {n} séries de trabalho",
+    "studio.review.effort_sub.one": "Repetições sobrando, como {name} registrou em 1 série de trabalho",
     "studio.review.effort_0": "0 ou 1 sobrando",
     "studio.review.effort_2": "2 ou 3 sobrando",
     "studio.review.effort_4": "4 ou mais sobrando",
+    "studio.review.sets.one": "1 série",
     "studio.review.sets": "{n} séries",
+    "studio.review.all.one": "1 sessão",
     "studio.review.all.other": "Todas as {n} sessões",
     "studio.review.adjust": "Ajustar treino",
     "studio.sessions.title": "Sessões",
     "studio.sessions.row_sub": "{e} exercícios · {s} séries",
     "studio.sessions.left": "{n} sobrando",
+    "studio.adjust.client_changed": "{name} mudou o treino no app depois das suas mudanças. Confira o que mudou antes de enviar.",
     "studio.adjust.note_label": "Nota de {name} · {date}",
     "studio.update.title": "Atualização para {name}",
     "studio.update.count.one": "1 mudança",
@@ -436,6 +467,7 @@
     "studio.update.next_sessions": "O Taurifer Studio não sabe se um link foi aberto. As próximas sessões que {name} enviar mostram qual treino foi usado.",
     "studio.update.unavailable_saved": "Suas mudanças e o recado estão salvos neste dispositivo.",
     "studio.update.sent_changes.one": "1 mudança nesta atualização",
+    "studio.update.sent_changes.other": "{n} mudanças nesta atualização",
   });
 
   // The app's own strings, unchanged (i18n-en.json, i18n-pt.json).
@@ -665,6 +697,29 @@
     "program.split_day.workout_d": "Workout D",
     "program.split_day.workout_e": "Workout E",
     "program.split_day.workout_f": "Workout F",
+    "relay.update.tag.swapped": "Swapped",
+    "relay.update.tag.changed": "Changed",
+    "relay.update.tag.added": "Added",
+    "relay.update.tag.removed": "Removed",
+    "relay.send.unavailable_hint": "Check your connection and try again.",
+    "program.editor.keep_editing": "Keep editing",
+    "focus.metric.load_kg": "Load",
+    "focus.metric.assistance_kg": "Assistance",
+    "focus.metric.reps": "Reps",
+    "focus.metric.duration_seconds": "Time",
+    "focus.metric.distance_short_meters": "Distance",
+    "focus.metric.distance_long_meters": "Distance",
+    "focus.metric.load_per_side_kg": "Load per side",
+    "focus.metric.reps_per_side": "Reps per side",
+    "focus.metric.duration_per_side_seconds": "Time per side",
+    "focus.metric.persistent_load_per_side_kg": "Load per side, held",
+    "focus.metric.distance_short_per_side_meters": "Distance per side",
+    "partials.spoken": "{full} and {partial}",
+    "partials.spoken_full.one": "{n} full rep",
+    "partials.spoken_full.many": "{n} full reps",
+    "partials.spoken_partial.one": "{n} partial rep",
+    "partials.spoken_partial.many": "{n} partial reps",
+    "setup.shared.create": "Create a program from scratch",
   });
 
   const SHARED_PT = Object.freeze({
@@ -893,9 +948,47 @@
     "program.split_day.workout_d": "Treino D",
     "program.split_day.workout_e": "Treino E",
     "program.split_day.workout_f": "Treino F",
+    "relay.update.tag.swapped": "Trocado",
+    "relay.update.tag.changed": "Alterado",
+    "relay.update.tag.added": "Incluído",
+    "relay.update.tag.removed": "Removido",
+    "relay.send.unavailable_hint": "Confira sua conexão e tente de novo.",
+    "program.editor.keep_editing": "Continuar editando",
+    "focus.metric.load_kg": "Carga",
+    "focus.metric.assistance_kg": "Assistência",
+    "focus.metric.reps": "Reps",
+    "focus.metric.duration_seconds": "Tempo",
+    "focus.metric.distance_short_meters": "Distância",
+    "focus.metric.distance_long_meters": "Distância",
+    "focus.metric.load_per_side_kg": "Carga por lado",
+    "focus.metric.reps_per_side": "Reps por lado",
+    "focus.metric.duration_per_side_seconds": "Tempo por lado",
+    "focus.metric.persistent_load_per_side_kg": "Carga por lado, mantida",
+    "focus.metric.distance_short_per_side_meters": "Distância por lado",
+    "partials.spoken": "{full} e {partial}",
+    "partials.spoken_full.one": "{n} repetição completa",
+    "partials.spoken_full.many": "{n} repetições completas",
+    "partials.spoken_partial.one": "{n} parcial",
+    "partials.spoken_partial.many": "{n} parciais",
+    "setup.shared.create": "Criar um treino do zero",
   });
 
-  const api = Object.freeze({ EN, PT, SHARED_EN, SHARED_PT });
+  // Approved for the site in the app-side candidates (#841) and listed word for word in
+  // docs/design/trainer-site/strings.md ("Approved in the app-side candidates"), where the app later shipped
+  // other words for the client's side (the app's "Your trainer received nothing." is not true for the trainer).
+  const REUSED_EN = Object.freeze({
+    "relay.send.unavailable": "Couldn't create the link. Nothing left this device.",
+  });
+  const REUSED_PT = Object.freeze({
+    "relay.send.unavailable": "Não foi possível criar o link. Nada saiu deste dispositivo.",
+  });
+
+  // NOT APPROVED. Proposed words, listed for the owner in the slice 6 pull request ("Strings needing approval").
+  // They are never shown: a screen asks for them only through `approved()` / `counted()`, which take the approved
+  // forms alone, so each appears once the owner approves it and it moves to strings.mjs.
+  const PENDING_OWNER_STRINGS = Object.freeze({});
+
+  const api = Object.freeze({ EN, PT, SHARED_EN, SHARED_PT, REUSED_EN, REUSED_PT, PENDING_OWNER_STRINGS });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TauriferStudioStrings = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -1,5 +1,7 @@
-/* Trainer site screens (Plan 086 slice 5): first run, Clients, a client, adding one, starting loads, the handoff,
- * Programs, Backup and Open a link, as approved in docs/design/trainer-site (owner, 2026-11-29).
+/* Trainer site screens (Plan 086 slices 5 and 6): first run, Clients, a client, adding one, starting loads, the
+ * handoff, Programs, Backup and Open a link (slice 5); a client's review, all sessions, adjusting the program and
+ * sending the update, and the landing for a sessions link opened in a browser with no client list (slice 6), as
+ * approved in docs/design/trainer-site (owner, 2026-11-29).
  *
  * One page, drawn from state. The same content is a pushed page on a phone and the main pane beside the rail and
  * the list from 1024 wide, so each screen is built once. Every word comes from studio-strings.js (approved for the
@@ -23,8 +25,20 @@
     "studio.program.meta": { d: "day_per_week", w: "week" },
     "studio.backup.last": { n: "client", p: "program" },
     "studio.backup.import_body": { n: "client", p: "program", m: "client", q: "program" },
+    "studio.backup.import_device_sessions": { m: "client", q: "program", s: "received_session" },
     "studio.client.loads_row.other": { m: "exercise" },
+    "studio.sessions.row_sub": { e: "exercise", s: "set" },
   });
+  // A page's heading, where focus goes when the control that had it is gone after a redraw.
+  const PAGE_HEADINGS = "#entryHeading, .page-title, .ts-hero";
+  // The notes a review shows before leading to All sessions.
+  const NOTES_SHOWN = 5;
+  // How the app names a load that is not a plain load (its shipped focus.metric strings).
+  const LOAD_KIND_WORDS = Object.freeze({ loadPerSideKg: "focus.metric.load_per_side_kg", persistentLoadPerSideKg: "focus.metric.persistent_load_per_side_kg", assistanceKg: "focus.metric.assistance_kg" });
+  const METRIC_WORDS = Object.freeze({ loadKg: "focus.metric.load_kg", assistanceKg: "focus.metric.assistance_kg", reps: "focus.metric.reps",
+    durationSeconds: "focus.metric.duration_seconds", distanceShortMeters: "focus.metric.distance_short_meters", distanceLongMeters: "focus.metric.distance_long_meters",
+    loadPerSideKg: "focus.metric.load_per_side_kg", repsPerSide: "focus.metric.reps_per_side", durationPerSideSeconds: "focus.metric.duration_per_side_seconds",
+    persistentLoadPerSideKg: "focus.metric.persistent_load_per_side_kg", distanceShortPerSideMeters: "focus.metric.distance_short_per_side_meters" });
   const PROGRAM_FILE_KIND = "taurifer-program";
   const PROGRAM_FILE_VERSION = 4;
   const OLD_BACKUP_DAYS = 7;
@@ -101,7 +115,9 @@
     const Qr = win.RepForgeQrCode;
     const Contract = win.RepForgeTrainerRelayContract;
     const Backup = win.TauriferStudioBackup;
-    const StoreModule = win.TauriferStudioStore;
+    const Model = win.TauriferStudioModel;
+    const Transition = win.RepForgeProgramTransition;
+    const ReviewData = win.TauriferStudioReview;
     const storage = (() => { try { return win.localStorage; } catch { return null; } })();
     const media = (query) => { try { return win.matchMedia(query); } catch { return { matches: false, addEventListener() {} }; } };
     const now = () => (typeof win.__studioNow === "function" ? new Date(win.__studioNow()) : new Date());
@@ -114,7 +130,9 @@
       tab: "clients",
       view: null,
       first: studio.isEmpty && !studio.storageWasCleared,
-      lost: studio.isEmpty && studio.storageWasCleared,
+      // The data on this device was cleared: shown until a backup is imported or the trainer starts empty, also after
+      // a sessions link was opened here meanwhile (studio.lostBefore survives a reload).
+      lost: studio.lostBefore === true || (studio.isEmpty && studio.storageWasCleared),
       query: "",
       stale: false,
       dialog: null,
@@ -126,6 +144,12 @@
       busy: false,
       updateNames: new Map(),
       fresh: new Set(),
+      // Review data per client, read from the device and kept while the client's updates are unchanged.
+      reviews: new Map(),
+      openSession: null,
+      // Clients whose adjustment kept the trainer's unsent changes as they were, because they could not be carried onto
+      // what the client trains now: the editor and the update say so until the update is sent.
+      clientChanged: new Set(),
     };
     const drafts = {};
 
@@ -133,7 +157,8 @@
 
     const t = (key, vars) => {
       const pt = S.lang === "pt";
-      let text = (pt ? Strings.PT : Strings.EN)[key] ?? (pt ? Strings.SHARED_PT : Strings.SHARED_EN)[key];
+      let text = (pt ? Strings.PT : Strings.EN)[key] ?? (pt ? Strings.REUSED_PT : Strings.REUSED_EN)?.[key]
+        ?? (pt ? Strings.SHARED_PT : Strings.SHARED_EN)[key];
       if (text === undefined) throw new Error("no string " + key);
       if (vars) text = text.replace(/\{(\w+)\}/gu, (whole, name) => (vars[name] != null ? String(vars[name]) : whole));
       return text;
@@ -148,14 +173,27 @@
       const form = n === 1 && known(base + ".one") ? base + ".one" : n === 0 && known(base + ".none") ? base + ".none" : key;
       let text = t(form);
       for (const [name, noun] of Object.entries(COUNTED_NOUNS[form] || {})) {
-        if (vars[name] === 1) text = text.replace(t(`studio.count.${noun}.other`).replace("{count}", `{${name}}`), t(`studio.count.${noun}.one`));
+        if (vars[name] === 1 && known(`studio.count.${noun}.one`)) text = text.replace(t(`studio.count.${noun}.other`).replace("{count}", `{${name}}`), t(`studio.count.${noun}.one`));
       }
       return text.replace(/\{(\w+)\}/gu, (whole, name) => (vars[name] != null ? String(vars[name]) : whole));
+    };
+    /** Whether the owner approved this string (a string still waiting is never shown). */
+    const approved = (key) => {
+      const pt = S.lang === "pt";
+      return ((pt ? Strings.PT : Strings.EN)[key] ?? (pt ? Strings.REUSED_PT : Strings.REUSED_EN)?.[key] ?? (pt ? Strings.SHARED_PT : Strings.SHARED_EN)[key]) !== undefined;
     };
     const locale = () => (S.lang === "pt" ? "pt-BR" : "en-US");
     const dateLong = (iso) => new Intl.DateTimeFormat(locale(), { month: "long", day: "numeric" }).format(new Date(iso));
     const dateShort = (iso) => new Intl.DateTimeFormat(locale(), { month: "short", day: "numeric" }).format(new Date(iso));
     const dayStart = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+    /** A logged session's date ("2026-11-24") is a calendar day on the client's device: read it as a local day. */
+    const calendarDay = (ymd) => {
+      const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(String(ymd));
+      return match ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3])) : new Date(ymd);
+    };
+    const dayLong = (ymd) => new Intl.DateTimeFormat(locale(), { month: "long", day: "numeric" }).format(calendarDay(ymd));
+    const sessionDate = (ymd) => new Intl.DateTimeFormat(locale(), { weekday: "short", month: "short", day: "numeric" }).format(calendarDay(ymd));
+    const kg = (value) => new Intl.NumberFormat(locale(), { maximumFractionDigits: 2, useGrouping: false }).format(value);
     /** "today", "yesterday", "3 days ago" from the browser's own words; an older day as "on Nov 12". */
     const when = (iso) => {
       const days = Math.round((dayStart(now()) - dayStart(new Date(iso))) / DAY_MS);
@@ -205,13 +243,15 @@
       .sort((a, b) => (a.receivedAt < b.receivedAt ? 1 : -1));
     const updateSummary = (update, programName = null) => counted("studio.open.summary.other", update.sessionIds.length, { n: update.sessionIds.length,
       program: programName ?? programOf(client(update.clientId))?.name ?? S.updateNames.get(update.id) ?? "",
-      from: dateLong(update.firstDate), to: dateLong(update.lastDate), date: dateLong(update.firstDate) });
+      from: dayLong(update.firstDate), to: dayLong(update.lastDate), date: dayLong(update.firstDate) });
     const sessionCount = (id) => new Set(updatesOf(id).flatMap((update) => update.sessionIds)).size;
     const usedBy = (programId) => clients().filter((c) => programOf(c)?.sourceProgramId === programId).length;
 
     /** What this device knows about a client, in one line (docs/design/trainer-site/README.md "What a status line may say"). */
     function statusLine(c) {
       const updates = updatesOf(c.id);
+      const sent = liveUpdateLink(c);
+      if (sent) return { text: t("studio.status.update_link", { when: when(sent.sentAt), date: dateShort(sent.expiresAt) }) };
       if (updates.length) {
         const n = sessionCount(c.id);
         return { text: t(n === 1 ? "studio.status.received.one" : "studio.status.received.other", { n, when: when(updates[0].receivedAt) }),
@@ -224,6 +264,100 @@
       }
       return { text: t("studio.status.no_link") };
     }
+
+    /** The update link created after the client's latest sessions, while it works: what this device last did for them. */
+    function liveUpdateLink(c) {
+      const handoff = handoffsOf(c.id)[0];
+      const latest = updatesOf(c.id)[0];
+      if (!handoff || !latest || handoff.sentAt <= latest.receivedAt || Model.handoffKind(ws(), handoff) !== "update") return null;
+      return Date.parse(handoff.expiresAt) > now().getTime() ? handoff : null;
+    }
+
+    /* ------------------------------------------------------------ review data (slice 6) */
+
+    const reviewKey = (id) => updatesOf(id).map((update) => `${update.id}:${update.rev}`).sort().join(",");
+    const loadingReviews = new Map();
+    /** The client's review from the device, or null while it is read (the page is drawn again when it arrives). */
+    function reviewOf(id) {
+      const key = reviewKey(id);
+      const held = S.reviews.get(id);
+      if (held?.key === key) return held;
+      const pending = loadingReviews.get(id);
+      if (!pending || pending.key !== key) {
+        loadReview(id).then(() => {
+          if (S.view?.id === id || S.view?.clientId === id || review?.clientId === id) render();
+        });
+      }
+      return null;
+    }
+    async function loadReview(id) {
+      const key = reviewKey(id);
+      const pending = loadingReviews.get(id);
+      if (pending?.key === key) return pending.promise;
+      const promise = Promise.resolve().then(() => studio.reviewClient(id)).catch(() => ({ ok: false, code: "invalid-stored-data" }))
+        .then((read) => {
+          const value = { ...read, key };
+          if (loadingReviews.get(id)?.promise === promise) {
+            loadingReviews.delete(id);
+            if (reviewKey(id) === key) S.reviews.set(id, value);
+          }
+          return value;
+        });
+      loadingReviews.set(id, { key, promise });
+      return promise;
+    }
+    /** Where Adjust starts for this client (studio-model.js adjustStart): what they train now, the trainer's unsent
+     *  changes carried onto it when they can be. */
+    function startOf(c, data) {
+      if (!data?.ok) return { kind: "copy" };
+      return Model.adjustStart({ copy: programOf(c), trains: data.program, received: data.received || [], lastSentAt: handoffsOf(c.id)[0]?.sentAt ?? null }, setupOptions);
+    }
+    async function reconcileCopy(c, data) {
+      const start = startOf(c, data);
+      if (start.kind === "kept") S.clientChanged.add(c.id);
+      if (!start.definition) return true;
+      const copy = programOf(c);
+      let saved;
+      try {
+        saved = await studio.saveProgram({ ...copy, definition: start.definition, customExercises: start.customExercises });
+      } catch {
+        saved = { ok: false, code: "storage-error" };
+      }
+      settle(saved);
+      if (saved.ok) S.clientChanged.delete(c.id);
+      else if (saved.code !== "stale" && saved.code !== "storage-full") toast(t("toast.program_save_failed"));
+      return saved.ok;
+    }
+
+    /** Changes made here and not sent yet, compared with what the client trains now. */
+    function unsentChanges(c, data) {
+      const copy = programOf(c), last = handoffsOf(c.id)[0];
+      if (!copy || !data?.ok || !data.program || liveUpdateLink(c) || (last && copy.updatedAt <= last.sentAt)) return 0;
+      const start = startOf(c, data);
+      if (start.kind === "received") return 0;
+      return Model.updateChanges(data.program, start.definition ? { ...copy, ...start } : copy).length;
+    }
+    function changesFor(c, data) {
+      return Model.updateChanges(data?.program, programOf(c));
+    }
+    function canSendUpdate(c, data) {
+      return S.view.allowUnchanged || S.clientChanged.has(c.id) || changesFor(c, data).length > 0;
+    }
+    /** A day as the client logged it ("Day 2"), named as the app names it in the trainer's language. */
+    function loggedDayName(name, definition) {
+      const day = (definition?.days || []).find((entry) => entry.name === name);
+      if (day) return dayName(day, definition);
+      const match = DEFAULT_DAY_NAME.exec(String(name || "").trim());
+      return match ? t("program.default.day", { n: Number(match[1]) }) : String(name || "");
+    }
+    /** The exercise a logged set is about, named in the trainer's language when the catalogue knows it. */
+    function loggedName(set, program) {
+      if (set.performedName && set.performedName !== set.name) return set.performedName;
+      const slot = trainingDays(program?.definition).flatMap((day) => slotsOf(day)).find((entry) => entry.id === set.exerciseId);
+      const id = slot ? slot.exerciseId : set.libraryId;
+      return id && (library.has(id) || (program?.customExercises || []).some((entry) => entry.id === id)) ? exerciseName(program, id) : set.name;
+    }
+    const isWorking = (set) => set.warmup !== true && set.ramp !== true;
 
     /** The backup reminder: none, the first one, an old one (clients or sessions added since, and seven days passed), or the quiet line. */
     function backupPrompt() {
@@ -269,11 +403,20 @@
 
     /* ------------------------------------------------------------ the list panes */
 
+    /** What a device marked as lost already holds again (sessions opened from a link): listed under the notice. */
+    function lostHeld() {
+      const rows = unassigned().map((update) => row(t("studio.clients.unassigned"), updateSummary(update), "open-unassigned",
+        { on: S.view?.name === "open" && S.view.updateId === update.id, attrs: `data-id="${esc(update.id)}"` }))
+        .concat(clients().map((c) => row(c.name, statusLine(c).text, "open-client", { on: c.id === S.view?.id, attrs: `data-id="${esc(c.id)}"` })));
+      return rows.length ? `<div class="ts-rows ts-sec">${rows.join("")}</div>` : "";
+    }
+
     function clientList() {
       if (S.lost) {
         return `<div class="pagehead ts-head"><div class="pagehead__titles"><h2 class="page-title">${esc(t("studio.nav.clients"))}</h2></div></div>
           <div class="ts-notice ts-notice--warn"><p class="ts-notice__title">${esc(t("studio.lost.title"))}</p><p>${esc(t("studio.lost.body"))}</p></div>
-          ${caption(t("studio.lost.hint"), "ts-gap")}<div class="ts-actions">${btn("cta", t("studio.backup.import"), "import")}${btn("steel", t("studio.lost.empty"), "lost-empty")}</div>`;
+          ${caption(t("studio.lost.hint"), "ts-gap")}<div class="ts-actions">${btn("cta", t("studio.backup.import"), "import")}${btn("steel", t("studio.lost.empty"), "lost-empty")}</div>
+          ${lostHeld()}`;
       }
       const all = clients();
       if (!all.length) {
@@ -394,6 +537,279 @@
           <div class="ts-rows ts-sec">${rows}${row(t("studio.client.rename"), "", "rename")}</div>
           <div class="ts-sec">${textLink(t("studio.client.remove"), "remove", "ts-danger")}</div>`,
       };
+    }
+
+    /** A client who sent sessions: what the trainer wants to know about the sessions they did not see (slice 6). */
+    function reviewPage(c) {
+      const name = first(c.name);
+      const program = programOf(c);
+      const data = reviewOf(c.id);
+      const top = head(t("studio.back.clients"), "back", c.name, program ? `${program.name} · ${programMeta(program)}` : "");
+      if (!data) return { main: top, loading: true };
+      if (!data.ok) return { refused: data.code || "invalid-stored-data" };
+      const { review: r, sessions } = data;
+      const trained = data.program;
+      const large = doc.documentElement.classList.contains("ts-large");
+      const ask = c.backupPrompt === true
+        ? `<div class="ts-notice" role="status"><p>${esc(t("studio.backup.prompt_added", { name }))}</p><div class="ts-notice__actions">${textLink(t("settings.storage.backup_now"), "export")}${textLink(t("summary.backup.dismiss"), "not-now")}</div></div>` : "";
+      const range = counted("studio.review.range", sessions.length, { n: sessions.length, from: dayLong(sessions.at(-1).session.date), to: dayLong(sessions[0].session.date) });
+      const sent = liveUpdateLink(c);
+      const pending = unsentChanges(c, data);
+      const sentCount = sent ? changesFor(c, data).length : 0;
+      let state = status(range);
+      if (sent) {
+        const changed = sentCount ? `${t(sentCount === 1 ? "studio.update.sent_changes.one" : "studio.update.sent_changes.other", { n: sentCount })} · ` : "";
+        const held = S.links.get(c.id);
+        state = status(t("studio.status.update_link", { when: when(sent.sentAt), date: dateLong(sent.expiresAt) }),
+          `${caption(changed + t("studio.update.next_sessions", { name }))}${held?.kind === "update" ? textLink(t("studio.client.show_link"), "show-link") : ""}`);
+      }
+
+      // Attendance: one row per week, one column per training day of the program the client trained with last. With
+      // large text the day names keep their words and the grid scrolls inside its own block, never the page.
+      const days = trainingDays(trained?.definition);
+      const done = r.attendance.reduce((sum, row) => sum + row.done, 0);
+      const planned = r.attendance.reduce((sum, row) => sum + row.planned, 0);
+      const cell = (on, week = null, day = null) => `<span class="ts-att__cell${on ? " is-done" : ""}" role="img" aria-label="${esc(t(on ? "studio.review.att_done" : "studio.review.att_missed"))}"${week ? ` data-week="${week}" data-day="${esc(day)}"` : ""}></span>`;
+      const grid = `<div class="ts-att" role="table" style="--ts-days:${Math.max(days.length, 1)}"><span></span>${days.map((day) => `<span class="ts-att__h">${esc(dayName(day, trained.definition))}</span>`).join("")}<span></span>
+          ${r.attendance.map((row) => `<span class="ts-att__w">${esc(t("studio.review.week_short", { n: row.week }))}</span>${days.map((day) => cell(row.sessions.some((entry) => entry.day === day.name), row.week, day.name)).join("")}<span class="ts-att__n">${row.done}/${row.planned}</span>`).join("")}</div>`;
+      const attendance = `<section class="ts-sec" data-role="attendance">${label(t("studio.review.attendance"), t("studio.review.att_total", { n: done, m: planned }))}
+        <div class="ts-att-wrap"${large ? ` tabindex="0" role="region" aria-label="${esc(t("studio.review.attendance"))}"` : ""}>${grid}</div>
+        <p class="ts-legend">${cell(true)}${esc(t("studio.review.att_done"))}${cell(false)}${esc(t("studio.review.att_missed"))}</p></section>`;
+
+      // The client's notes, newest first, each headed by the exercise it is about. A long history shows the newest
+      // and leads to All sessions, where every note sits on its session.
+      const bySession = new Map(sessions.map((entry) => [entry.session.id, entry]));
+      const notes = [
+        ...r.exercises.flatMap((exercise) => exercise.notes.map((note) => ({ ...note, on: noteTitle(exercise, bySession.get(note.sessionId)?.program) }))),
+        ...r.sessionNotes.map((note) => ({ ...note, on: t("studio.review.session_note") })),
+      ].sort((a, b) => b.date.localeCompare(a.date) || (bySession.get(b.sessionId)?.session.completedAt || "").localeCompare(bySession.get(a.sessionId)?.session.completedAt || ""));
+      const allSessions = counted("studio.review.all.other", sessions.length, { n: sessions.length });
+      const notesHtml = notes.length ? `<section class="ts-sec" data-role="notes">${label(t("studio.review.notes", { name }))}${notes.slice(0, NOTES_SHOWN).map((note) => {
+        const entry = bySession.get(note.sessionId);
+        const day = entry ? loggedDayName(entry.session.day, entry.program.definition) : "";
+        return `<div class="ts-note" data-date="${esc(note.date)}"><p class="ts-note__on">${esc(note.on)}</p><p class="ts-note__meta">${esc(t("studio.review.note_meta", { day, date: dayLong(note.date) }))}</p><p class="ts-quote">${esc(note.text)}</p></div>`;
+      }).join("")}${notes.length > NOTES_SHOWN ? textLink(allSessions, "sessions", "ts-gap") : ""}</section>` : "";
+
+      // Loads since the first week: the best working set of the exercise's first week and of its latest week, compared
+      // like with like (per side, or assistance, named under the exercise with the app's own words).
+      const order = new Map(days.flatMap((day) => slotsOf(day)).map((slot, index) => [slot.id, index]));
+      const loads = r.exercises.map((exercise) => ({ exercise, loaded: exercise.loadByWeek.filter((cellValue) => cellValue.topLoad !== null) }))
+        .filter((entry) => entry.loaded.length)
+        .sort((a, b) => (order.get(a.exercise.slotId) ?? 1e6) - (order.get(b.exercise.slotId) ?? 1e6));
+      const down = approved("studio.review.loads_note.down");
+      const loadRows = loads.map(({ exercise, loaded }) => {
+        const was = loaded[0].topLoad, nowLoad = loaded.at(-1).topLoad;
+        const trend = nowLoad > was ? "up" : nowLoad === was ? "same" : "down";
+        const mark = trend === "up" ? `<span class="ts-up" aria-hidden="true">↑</span>` : trend === "same" ? `<span class="ts-flat" aria-hidden="true">=</span>`
+          : down ? `<span class="ts-down" aria-hidden="true">↓</span>` : "";
+        const n = exercise.notes.length;
+        const kind = LOAD_KIND_WORDS[exercise.loadKind] ? `<span class="ts-table__kind">${esc(t(LOAD_KIND_WORDS[exercise.loadKind]))}</span>` : "";
+        const tag = n ? `<span class="ts-table__note">${esc(t(n === 1 ? "studio.review.has_note" : "studio.review.has_note.other", { n }))}</span>` : "";
+        return { name: noteTitle(exercise, trained), kind, tag, was, nowLoad, mark, trend, key: exercise.key, slotId: exercise.slotId };
+      });
+      const loadsBody = large
+        ? `<div class="ts-loads">${loadRows.map((entry) => `<div class="ts-loads__row" data-trend="${entry.trend}" data-key="${esc(entry.key)}" data-slot="${esc(entry.slotId)}"><p class="ts-loads__name">${esc(entry.name)}${entry.kind}${entry.tag}</p>
+            <p class="ts-loads__figs"><span class="ts-loads__fig ts-num--was" data-role="load-was">${esc(t("studio.review.w1"))} <b class="ts-num">${esc(kg(entry.was))}</b></span><span class="ts-loads__to" aria-hidden="true">→</span><span class="ts-loads__fig" data-role="load-now">${esc(t("studio.review.now"))} ${entry.mark}<b class="ts-num">${esc(kg(entry.nowLoad))}</b></span></p></div>`).join("")}</div>`
+        : `<table class="ts-table"><thead><tr><th>${esc(t("studio.review.col_exercise"))}</th><th>${esc(t("studio.review.w1"))}</th><th>${esc(t("studio.review.now"))}</th></tr></thead><tbody>
+          ${loadRows.map((entry) => `<tr data-trend="${entry.trend}" data-key="${esc(entry.key)}" data-slot="${esc(entry.slotId)}"><td>${esc(entry.name)}${entry.kind}${entry.tag}</td><td class="ts-num ts-num--was" data-role="load-was">${esc(kg(entry.was))}</td><td class="ts-num" data-role="load-now">${entry.mark}${esc(kg(entry.nowLoad))}</td></tr>`).join("")}</tbody></table>`;
+      const loadsHtml = loads.length ? `<section class="ts-sec" id="tsLoads" data-role="loads">${label(t("studio.review.loads"))}${loadsBody}
+        ${caption(down ? `${t("studio.review.loads_note")} ${t("studio.review.loads_note.down")}` : t("studio.review.loads_note"))}</section>` : "";
+
+      // Effort: three counts of reps left, as the client logged them.
+      const e = r.effortCounts;
+      const most = Math.max(e.low, e.mid, e.high, 1);
+      const effortHtml = e.rated ? `<section class="ts-sec" data-role="effort">${label(t("studio.review.effort"))}${caption(counted("studio.review.effort_sub", e.rated, { name, n: e.rated }))}
+        <div class="ts-effort">${[["studio.review.effort_0", e.low, "low"], ["studio.review.effort_2", e.mid, "mid"], ["studio.review.effort_4", e.high, "high"]].map(([key, n, band]) =>
+          `<div class="ts-effort__row" data-band="${band}" data-count="${n}"><span>${esc(t(key))}</span><span class="ts-effort__bar"><i style="width:${Math.round(n / most * 100)}%"></i></span><span class="ts-num">${esc(counted("studio.review.sets", n, { n }))}</span></div>`).join("")}</div></section>` : "";
+
+      // The client's actions. Starting loads and a new link stay reachable; a program changed here and not sent yet
+      // says how many changes the client would see.
+      const loadsCount = program ? trainingDays(program.definition).reduce((n, day) => n + slotsOf(day).length, 0) : 0;
+      const rows = row(allSessions, "", "sessions")
+        + (program ? row(t("studio.client.program_row"), !pending ? program.name : `${program.name} · ${t(pending === 1 ? "studio.update.count.one" : "studio.update.count.other", { n: pending })}`, "adjust", { attrs: 'data-focus="review-program-adjust"' })
+            + row(t("studio.loads.title"), counted("studio.client.loads_row.other", null, { n: c.startingLoads.length, m: loadsCount }), "loads")
+            + row(t("studio.client.new_link"), "", "new-update-link")
+            + row(t("studio.client.replace_row"), "", "choose")
+          : row(t("studio.client.program_row"), t("studio.status.no_link"), "choose"))
+        + row(t("studio.client.rename"), "", "rename");
+      return {
+        main: `${top}${ask}${state}${attendance}${notesHtml}${loadsHtml}${effortHtml}
+          <div class="ts-rows ts-sec">${rows}</div>
+          <div class="ts-sec">${textLink(t("studio.client.remove"), "remove", "ts-danger")}</div>`,
+        foot: program ? btn(sent ? "steel" : "cta", t("studio.review.adjust"), "adjust", 'data-focus="review-footer-adjust"') : "",
+        updated: Boolean(sent),
+      };
+    }
+
+    /** The movement performed, using its catalogue or custom name when available. */
+    function noteTitle(exercise, program) {
+      const id = exercise.libraryId;
+      return id && (library.has(id) || program?.customExercises?.some((custom) => custom.id === id))
+        ? exerciseName(program, id) : exercise.name;
+    }
+
+    /** All sessions, newest first; one opened to every working set as logged, with the note on its exercise. */
+    function sessionsPage(c) {
+      const data = reviewOf(c.id);
+      const name = first(c.name);
+      if (data && !data.ok) return { refused: data.code || "invalid-stored-data" };
+      if (!data) return { main: head(t("studio.back.client", { name }), "open-client-back", t("studio.sessions.title"), c.name), loading: true };
+      const { sessions } = data;
+      const range = counted("studio.review.range", sessions.length, { n: sessions.length, from: dayLong(sessions.at(-1).session.date), to: dayLong(sessions[0].session.date) });
+      const list = sessions.map(({ session, program }) => {
+        const working = session.sets.filter(isWorking);
+        const groups = [];
+        for (const set of working) {
+          const key = `${set.exerciseId}\u0000${set.performedName || ""}`;
+          let group = groups.find((entry) => entry.key === key);
+          if (!group) groups.push(group = { key, name: loggedName(set, program), sets: [], note: "" });
+          group.sets.push(set);
+          if (set.note && !group.note) group.note = set.note;
+        }
+        const title = `${sessionDate(session.date)} · ${loggedDayName(session.day, program.definition)}`;
+        const sub = counted("studio.sessions.row_sub", null, { e: groups.length, s: working.length });
+        const open = S.openSession === session.id;
+        const head2 = `<button type="button" class="listrow ts-row" data-act="toggle-session" data-id="${esc(session.id)}" aria-expanded="${open}"><div class="listrow__main"><div class="listrow__title">${esc(title)}</div><div class="listrow__sub">${esc(sub)}</div></div><span class="chevron${open ? " ts-chev-down" : ""}" aria-hidden="true"></span></button>`;
+        if (!open) return `<div class="ts-session">${head2}</div>`;
+        return `<div class="ts-session is-open">${head2}${session.notes?.trim() ? `<div class="ts-set"><p class="ts-quote">${esc(session.notes.trim())}</p></div>` : ""}${groups.map((group) => {
+          const last = group.sets.at(-1);
+          const line = `${setsHtml(group.sets)}${last.rir !== null ? ` · ${esc(t("studio.sessions.left", { n: last.rir }))}` : ""}`;
+          return `<div class="ts-set"><p class="ts-set__name">${esc(group.name)}</p><p class="ts-num ts-set__line" data-role="sets">${line}</p>${group.note ? `<p class="ts-quote">${esc(group.note)}</p>` : ""}</div>`;
+        }).join("")}</div>`;
+      }).join("");
+      return { main: `${head(t("studio.back.client", { name }), "open-client-back", t("studio.sessions.title"), `${c.name} · ${range}`)}<div class="ts-rows">${list}</div>` };
+    }
+
+    /** Reps as the app shows them: a partial count after the full reps, smaller, with its spoken name. */
+    function repsHtml(full, partial) {
+      const shown = full === null ? "–" : kg(full);
+      if (!partial) return esc(shown);
+      const spoken = t("partials.spoken", { full: t(full === 1 ? "partials.spoken_full.one" : "partials.spoken_full.many", { n: shown }),
+        partial: t(partial === 1 ? "partials.spoken_partial.one" : "partials.spoken_partial.many", { n: kg(partial) }) });
+      return `<span role="img" aria-label="${esc(spoken)}">${esc(shown)}<span class="partial-reps">+${esc(kg(partial))}</span></span>`;
+    }
+    const UNIT_WORDS = { kg: " kg", metres: " m", seconds: " s" };
+    /** Every working set of one exercise as the client logged it, the way the app's History writes it: "165 kg × 8, 7+2"
+     *  for loads and reps; otherwise each set with its own figures named ("1: Load per side: 20 kg · Reps per side: 8"). */
+    function setsHtml(sets) {
+      const figures = sets.map((set) => ({ set, f: win.TauriferStudioReview.setFigures(set) }));
+      const plain = figures.every(({ f }) => (f.loadKind === null || f.loadKind === "loadKg") && (f.repsKind === null || f.repsKind === "reps")
+        && f.records.every((record) => record.semantic === "loadKg" || record.semantic === "reps"));
+      if (plain) {
+        const runs = [];
+        for (const { f } of figures) {
+          const last = runs.at(-1);
+          const reps = repsHtml(f.reps, f.partialReps);
+          if (last && last.load === f.load) last.reps.push(reps);
+          else runs.push({ load: f.load, reps: [reps] });
+        }
+        return runs.map((entry) => (entry.load === null ? entry.reps.join(", ") : `${esc(kg(entry.load))} kg × ${entry.reps.join(", ")}`)).join(" · ");
+      }
+      return figures.map(({ set, f }) => `${esc(set.set)}: ${(f.records.length ? f.records : [{ semantic: "loadKg", value: f.load, unit: "kg" }, { semantic: "reps", value: f.reps, unit: "reps" }])
+        .filter((record) => record.value !== null && METRIC_WORDS[record.semantic])
+        .map((record) => `${esc(t(METRIC_WORDS[record.semantic]))}: ${record.semantic === "reps" ? repsHtml(record.value, f.partialReps) : esc(kg(record.value))}${esc(UNIT_WORDS[record.unit] || "")}`).join(" · ")}`).join("; ");
+    }
+
+    /** The update's program, day and exercise changes share the same row layout. */
+    function diffHtml(c, changes) {
+      const program = programOf(c);
+      const before = reviewOf(c.id)?.program;
+      const beforeDays = new Map(before?.definition.days.map((day) => [day.id, day]));
+      const days = new Map(program.definition.days.map((day) => [day.id, day]));
+      const slots = new Map(trainingDays(program.definition).flatMap((day) => slotsOf(day)).map((slot) => [slot.id, slot]));
+      const beforeSlots = new Map(trainingDays(before?.definition).flatMap((day) => slotsOf(day)).map((slot) => [slot.id, slot]));
+      const loads = new Map(c.startingLoads.map((entry) => [entry.slotId, entry.openingKg]));
+      const row = (kind, name, { day = "", was = "", now = "" } = {}) =>
+        `<div class="ts-diff__row" data-change="${esc(kind)}">${day ? `<p class="ts-diff__day">${esc(day)}</p>` : ""}<p class="ts-diff__name">${kind === "removed" ? `<s>${esc(name)}</s>` : esc(name)}</p><span class="ts-diff__tag">${esc(t(`relay.update.tag.${kind}`))}</span>${was ? `<p class="ts-diff__was"><s>${esc(was)}</s></p>` : ""}${now ? `<p class="ts-diff__now">${esc(now)}</p>` : ""}</div>`;
+      const block = ({ definition }) => [
+        definition.cycles === 1 ? t("entry.review.block.week_one") : t("entry.review.block.weeks", { n: definition.cycles }),
+        ...(definition.deloadCycles || []).map((n) => t("entry.review.block.deload", { n })),
+        definition.request?.periodization ? t(`entry.review.block.pattern.${definition.request.periodization}`) : "",
+      ].filter(Boolean).join(" · ");
+      const rest = (slot) => slot?.prescriptionsByCycle?.[0]?.sets?.[0]?.restSeconds;
+      const restLabel = (seconds) => seconds == null ? "" : `${t("rest.inline.label")} ${t("entry.review.sheet.seconds", { n: seconds })}`;
+      const dayKind = (day) => day.kind === "rest" ? t("entry.review.rest_title") : "";
+      return `<div class="ts-diff">${changes.map((change) => {
+        const { kind, dayId, slotId } = change;
+        if (!dayId) {
+          const oldBlock = block(before), newBlock = block(program);
+          const was = [before.name !== program.name ? before.name : "", oldBlock !== newBlock ? oldBlock : ""].filter(Boolean).join(" · ");
+          return row(kind, program.name, { was, now: oldBlock !== newBlock ? newBlock : "" });
+        }
+        const day = days.get(dayId), oldDay = beforeDays.get(dayId);
+        if (!slotId) {
+          const name = day ? dayName(day, program.definition) : dayName(oldDay, before.definition);
+          const oldName = oldDay ? dayName(oldDay, before.definition) : "";
+          const kindChanged = day && oldDay && day.kind !== oldDay.kind;
+          return row(kind, name, { was: [oldName !== name ? oldName : "", kindChanged ? dayKind(oldDay) : ""].filter(Boolean).join(" · "),
+            now: dayKind(day || oldDay) });
+        }
+        const dayLabel = day ? dayName(day, program.definition) : dayName(oldDay, before.definition);
+        const name = exerciseName(kind === "removed" ? before : program, change.exerciseId);
+        if (kind === "removed") return row(kind, name, { day: dayLabel });
+        const slot = slots.get(slotId), oldSlot = beforeSlots.get(slotId);
+        const restChanged = kind === "changed" && rest(slot) !== rest(oldSlot);
+        const figures = prescription(slot);
+        const old = oldSlot ? prescription(oldSlot) : "";
+        const now = [figures, restChanged ? restLabel(rest(slot)) : "", loads.has(slotId) ? `${kg(loads.get(slotId))} kg` : ""].filter(Boolean).join(" · ");
+        const was = kind === "swapped" ? exerciseName(before, change.previousExerciseId)
+          : [old !== figures ? old : "", restChanged ? restLabel(rest(oldSlot)) : ""].filter(Boolean).join(" · ");
+        return row(kind, name, { day: dayLabel, was, now });
+      }).join("")}</div>`;
+    }
+
+    /** The trainer's unsent changes could not be carried onto what the client trains now (owner, 2026-11-29). */
+    const clientChangedNotice = (c) => (S.clientChanged.has(c.id)
+      ? `<div class="ts-notice" role="status" data-role="client-changed"><p>${esc(t("studio.adjust.client_changed", { name: first(c.name) }))}</p></div>` : "");
+
+    /** The update for a client: what changed and a message, then the link (QR, Copy, Share), or Try again. */
+    function updatePage(c) {
+      const name = first(c.name);
+      const program = programOf(c);
+      const v = S.view;
+      const data = reviewOf(c.id);
+      if (data && !data.ok) return { refused: data.code || "invalid-stored-data" };
+      if (!program || !data) return { main: head(t("studio.back.client", { name }), "open-client-back", t("studio.update.title", { name })), loading: !data };
+      const changes = changesFor(c, data);
+      const count = `<p class="ts-strong${v.phase === "unavailable" ? " ts-gap" : ""}">${esc(t(changes.length === 1 ? "studio.update.count.one" : "studio.update.count.other", { n: changes.length }))}</p>`;
+      if (v.phase === "preparing") {
+        return { main: `${head("", "", t("studio.update.title", { name }), program.name)}<p class="ts-busy ts-caption" role="status">${esc(t("relay.share.preparing"))}</p>`,
+          foot: `<button type="button" class="btn btn--steel" disabled>${esc(t("program.share_setup_copy"))}</button><button type="button" class="btn btn--cta btn--noarrow" disabled>${esc(t("program.share_setup_share"))}</button>`, footRow: true };
+      }
+      if (v.phase === "ready") {
+        return {
+          main: `${head("", "", t("studio.update.title", { name }), program.name, t("dialog.done"), "open-client-back")}
+            <div class="ts-qr" role="img" aria-label="${esc(t("studio.update.title", { name }))}">${Qr.toSvg(v.link)}</div>
+            ${caption(t("studio.update.qr_hint", { name }), "ts-caption--center")}
+            <p class="ts-strong ts-gap">${esc(t("relay.share.expiry", { date: dateLong(v.expiresAt) }))}</p>
+            ${caption(t("studio.update.next_sessions", { name }))}${linkLine(v.link)}`,
+          foot: btn("steel", t("program.share_setup_copy"), "copy") + btn("cta", t("program.share_setup_share"), "share"), footRow: true,
+        };
+      }
+      if (v.phase === "unavailable") {
+        return {
+          main: `${head(t("studio.back.client", { name }), "open-client-back", t("studio.update.title", { name }), program.name)}
+            <p class="ts-warn" role="status">${esc(t("relay.send.unavailable"))}</p>${caption(t("relay.send.unavailable_hint"))}${caption(t("studio.update.unavailable_saved"))}
+            ${clientChangedNotice(c)}${count}${diffHtml(c, changes)}`,
+          foot: btn("cta", t("relay.retry"), "update-retry"),
+        };
+      }
+      const message = drafts.updateMessage ?? c.updateMessage ?? "";
+      return {
+        main: `${head(t("studio.back.client", { name }), "open-client-back", t("studio.update.title", { name }), program.name)}
+          ${clientChangedNotice(c)}${count}${diffHtml(c, changes)}
+          ${field(t("studio.message_to", { name }), "updateMessage", message, { area: true, max: 1000 })}
+          ${caption(t("studio.update.choice_note", { name }), "ts-gap")}`,
+        foot: btn("cta", t("studio.update.create"), "update-create", canSendUpdate(c, data) ? "" : "disabled") + btn("steel", t("program.editor.keep_editing"), "adjust"),
+      };
+    }
+
+    /** A sessions link opened in a browser that has no client list: say only what this browser knows; save nothing. */
+    function browserPage() {
+      return `<p class="ts-eyebrow">${esc(t("studio.name"))}</p><h1 class="page-title ts-hero">${esc(t("studio.browser.title"))}</h1>
+        <p class="ts-body">${esc(t("studio.browser.body"))}</p>${caption(t("studio.browser.hint"))}
+        ${linkLine(S.view.link)}
+        <div class="ts-actions">${btn("cta", t("program.share_setup_copy"), "copy")}${btn("steel", t("studio.browser.continue"), "browser-continue")}</div>`;
     }
 
     function renamePage(c) {
@@ -518,7 +934,9 @@
       const c = v.id ? client(v.id) : null;
       if (v.id && !c && !["program", "open"].includes(v.name)) return null;
       if (v.name === "add") return addClient();
-      if (v.name === "client") return clientPage(c);
+      if (v.name === "client") return updatesOf(c.id).length ? reviewPage(c) : clientPage(c);
+      if (v.name === "sessions") return sessionsPage(c);
+      if (v.name === "update") return updatePage(c);
       if (v.name === "rename") return renamePage(c);
       if (v.name === "choose") return chooseProgram(c);
       if (v.name === "loads") return programOf(c) ? loadsPage(c) : clientPage(c);
@@ -528,10 +946,12 @@
       if (v.name === "program") return editorPage();
       if (v.name === "open") return openPage();
       if (v.name === "assign-new") return assignNewPage();
+      if (v.name === "new-start") return newStartPage();
       return null;
     }
 
     function render() {
+      if (S.refused) return;
       const html = doc.documentElement;
       const wide = media(WIDE).matches;
       html.classList.add("ts");
@@ -542,14 +962,19 @@
       html.classList.toggle("ts-large", size >= 24);
 
       let list = "", main = null, foot = "", footRow = false, single = false, bare = false, placeholder = "";
-      if (S.first) {
+      S.page = null;
+      if (S.view?.name === "browser") {
+        bare = true; single = true; main = browserPage();
+      } else if (S.first) {
         bare = true; single = true; main = firstRun();
       } else if (S.tab === "backup") {
         single = true; main = backupPage();
       } else {
         list = S.tab === "programs" ? programList() : clientList();
-        const page = S.lost && S.tab === "clients" ? null : current();
-        if (page) { main = page.main; foot = page.foot || ""; footRow = !!page.footRow; }
+        const page = S.lost && S.tab === "clients" && !S.view ? null : current();
+        // Records this device cannot read: slice 5's page for an unreadable list, never an older screen in its place.
+        if (page?.refused) { S.refused = true; stopCamera(); disposeEditor(); mountRefusal({ document: doc, window: win, code: page.refused }); return; }
+        if (page) { main = page.main; foot = page.foot || ""; footRow = !!page.footRow; S.page = page; }
         else if (S.tab === "clients" && !S.lost && clients().length) placeholder = pick(t("studio.clients.pick"));
         else if (S.tab === "programs" && trainerPrograms().length) placeholder = pick(t("studio.programs.pick"));
       }
@@ -568,6 +993,10 @@
         <p class="ts-rail__foot">${esc(t("studio.rail.local"))}</p></aside>`;
       const footHtml = foot ? `<div class="ts-foot-space"></div><div class="ts-foot${footRow ? " ts-foot--row" : ""}">${foot}</div>` : "";
       const focusKey = doc.activeElement?.dataset?.draft || doc.activeElement?.dataset?.load || (doc.activeElement?.dataset?.role === "search" ? "search" : null);
+      // A redraw replaces every control: focus goes back to the same control, or to the page's heading, never to <body>.
+      const focusedHere = host.contains(doc.activeElement) ? doc.activeElement : null;
+      const focusSelector = focusedHere && !focusKey ? controlSelector(focusedHere) : null;
+      const headingFocused = Boolean(focusedHere?.matches?.(PAGE_HEADINGS));
       host.innerHTML = `<div class="ts-shell${single ? " ts-shell--single" : ""}${bare ? " ts-shell--bare" : ""}" data-show="${show}" data-screen="${esc(screenName())}">${rail}
         <section class="ts-pane ts-list">${list}</section>
         <section class="ts-pane ts-main"><div class="ts-main__inner">${main || placeholder}${footHtml}</div></section></div>`;
@@ -578,6 +1007,7 @@
       const bar = host.querySelector(".ts-foot");
       host.style.setProperty("--ts-foot-h", bar ? `${bar.getBoundingClientRect().height}px` : "0px");
       if (focusKey) host.querySelector(`[data-draft="${focusKey}"],[data-load="${focusKey}"],[data-role="${focusKey}"]`)?.focus();
+      else if (focusedHere && !(focusSelector && focusControl(focusSelector)) && (headingFocused || focusSelector)) focusPage();
       if (S.view?.name === "link" && S.view.mode === "scan") startCamera();
       else stopCamera();
       renderDialog();
@@ -586,10 +1016,15 @@
 
     function screenName() {
       if (S.stale) return "stale";
+      if (S.view?.name === "browser") return "browser";
       if (S.first) return "first-run";
       if (S.tab !== "clients") return S.view && S.tab === "programs" ? `programs:${S.view.name}` : S.tab;
-      if (S.lost) return "clients-lost";
+      if (S.lost && !S.view) return "clients-lost";
       if (!S.view) return "clients";
+      if (S.page?.loading) return "loading";
+      if (S.view.name === "client" && client(S.view.id) && updatesOf(S.view.id).length && S.reviews.get(S.view.id)?.ok) return S.page?.updated ? "review:updated" : "review";
+      if (S.view.name === "update") return `update:${S.view.phase}`;
+      if (S.view.name === "program" && review?.from === "adjust") return "adjust";
       return S.view.name === "handoff" ? `handoff:${S.view.phase}` : S.view.name === "link" ? `link:${S.view.mode}`
         : S.view.name === "open" ? `open:${S.view.phase}` : S.view.name;
     }
@@ -602,9 +1037,29 @@
       const attrs = [...node.attributes].filter((attr) => attr.name.startsWith("data-"));
       return attrs.length ? attrs.map((attr) => (attr.value === "" ? `[${attr.name}]` : `[${attr.name}="${escape(attr.value)}"]`)).join("") : null;
     }
+    /** Focus the heading of what is on screen: the editor's, else the pushed page's or the list's title. */
+    function focusPage() {
+      const pane = host.querySelector(".ts-shell")?.dataset.show === "main" ? ".ts-main" : ".ts-list";
+      const heading = host.querySelector("#entryHeading") || host.querySelector(`${pane} .page-title`) || host.querySelector(`${pane} h1, ${pane} h2`);
+      if (!heading) return false;
+      if (!heading.hasAttribute("tabindex")) heading.setAttribute("tabindex", "-1");
+      heading.focus({ preventScroll: true });
+      return true;
+    }
+    /** After an action: when the page it drew took focus away (to <body>), focus the control that was used, found again
+     *  on the new page, else the new page's heading. A dialog or sheet keeps the focus it set. */
+    function restoreFocus() {
+      if (S.refused || dialog.open || !doc.querySelector("#reviewSheet").hidden || !doc.querySelector("#studioPicker").hidden) return;
+      const active = doc.activeElement;
+      if (active && active !== doc.body && active.isConnected) return;
+      if (!focusControl(S.opener)) focusPage();
+    }
     /** Focus the control `selector` names, when the page still has it; true when it did. */
     function focusControl(selector) {
-      const target = selector && (host.querySelector(selector) || doc.querySelector(`body > :not(dialog) ${selector}`));
+      if (!selector) return false;
+      // The one on screen: a phone keeps the list in the page, hidden, behind a pushed page.
+      const target = [...host.querySelectorAll(selector), ...doc.querySelectorAll(`body > :not(dialog) ${selector}`)]
+        .find((node) => node.getClientRects().length > 0);
       if (!target) return false;
       target.focus({ preventScroll: true });
       return true;
@@ -806,7 +1261,20 @@
       await send(c.id, message);
     }
 
+    async function openUpdateLink(id, message = "") {
+      const view = S.view;
+      const c = client(id);
+      const data = reviewOf(id) ?? await loadReview(id);
+      if (S.view !== view || S.stale) return;
+      if (!data.ok) { render(); return; }
+      if (!await reconcileCopy(c, data) || S.view !== view || S.stale) return;
+      reset("updateMessage");
+      if (message) drafts.updateMessage = message;
+      go({ name: "update", id, phase: "message", allowUnchanged: true });
+    }
+
     async function send(clientId, message) {
+      if (updatesOf(clientId).length) return openUpdateLink(clientId, message);
       S.view = { name: "handoff", id: clientId, phase: "preparing", message };
       render();
       const sent = await studio.sendHandoff({ clientId, message });
@@ -814,7 +1282,7 @@
       if (sent.ok) {
         if (sent.recorded === false && sent.recordCode === "stale") settle(sent.recordCode && { ok: false, code: "stale" });
         else announce();
-        S.links.set(clientId, { link: sent.link, expiresAt: sent.expiresAt });
+        S.links.set(clientId, { link: sent.link, expiresAt: sent.expiresAt, kind: "program" });
         reset("loads", "message");
         S.view = { name: "handoff", id: clientId, phase: "ready", link: sent.link, expiresAt: sent.expiresAt };
         render();
@@ -825,6 +1293,27 @@
       const fallback = await setupLink(client(clientId));
       S.view = fallback.ok ? { name: "handoff", id: clientId, phase: "fits", link: fallback.link, message }
         : { name: "handoff", id: clientId, phase: "file", message };
+      render();
+    }
+
+    /** Send the client's adjusted copy as an update. No setup link stands in for it: ADR 0007 never applies one over
+     *  an existing program (decision 15), so the relay unavailable means Try again, with the changes and message kept. */
+    async function sendUpdate(clientId) {
+      S.view = { name: "update", id: clientId, phase: "preparing" };
+      render();
+      const sent = await studio.sendHandoff({ clientId, message: client(clientId)?.updateMessage || "" });
+      if (S.view?.name !== "update" || S.view.id !== clientId) return;
+      if (sent.ok) {
+        if (sent.recorded === false && sent.recordCode === "stale") settle({ ok: false, code: "stale" });
+        else announce();
+        S.links.set(clientId, { link: sent.link, expiresAt: sent.expiresAt, kind: "update" });
+        S.clientChanged.delete(clientId);
+        S.view = { name: "update", id: clientId, phase: "ready", link: sent.link, expiresAt: sent.expiresAt };
+        render();
+        return;
+      }
+      if (sent.code === "stale") { settle(sent); return; }
+      S.view = { name: "update", id: clientId, phase: "unavailable" };
       render();
     }
 
@@ -924,9 +1413,20 @@
       const theirs = Object.values(snapshot.clients || {}).length;
       const theirPrograms = Object.values(snapshot.programs || {}).filter((program) => program.clientId === null).length;
       S.dialog = { kind: "import", title: t("dialog.import.title"),
-        body: counted("studio.backup.import_body", null, { date: dateLong(checked.exportedAt), n: theirs, p: theirPrograms, m: clients().length, q: trainerPrograms().length }),
+        body: importBody({ date: dateLong(checked.exportedAt), n: theirs, p: theirPrograms, m: clients().length, q: trainerPrograms().length }),
         buttons: `<button type="button" class="btn btn--danger" data-act="import-replace">${esc(t("dialog.import.replace_all"))}</button>${studio.isEmpty ? "" : btn("steel", t("studio.backup.export_first"), "export")}${btn("steel", t("dialog.import.cancel"), "dialog-cancel")}` };
       render();
+    }
+
+    /** What importing replaces: the backup's and this device's counts. When this device holds received sessions, its
+     *  line counts them too (owner, 2026-11-29), so a replace never wipes them unsaid; with none, that part drops. */
+    function importBody(vars) {
+      const sessions = new Set(Object.values(ws()?.updates || {}).flatMap((update) => update.sessionIds)).size;
+      const body = counted("studio.backup.import_body", null, vars);
+      if (!sessions) return body;
+      const lines = body.split("\n");
+      lines[1] = counted("studio.backup.import_device_sessions", null, { m: vars.m, q: vars.q, s: sessions });
+      return lines.join("\n");
     }
 
     async function replaceAll() {
@@ -1002,14 +1502,15 @@
       const c = client(update.clientId);
       if (v.phase === "already" && c && !v.moving) {
         return { main: `${head(t("studio.back.clients"), "back", t("studio.open.matched.title", { name: c.name }))}
-          ${status(counted("studio.open.already.body", update.sessionIds.length, { n: update.sessionIds.length, name: first(c.name) }), caption(updateSummary(update)))}` };
+          ${status(counted("studio.open.already.body", update.sessionIds.length, { n: update.sessionIds.length, name: first(c.name) }), caption(updateSummary(update)))}`,
+        foot: btn("cta", t("studio.open.review"), "open-review") };
       }
       if (c && !v.moving) {
         return {
           main: `${head(t("studio.back.clients"), "back", t("studio.open.matched.title", { name: c.name }))}
             ${status(updateSummary(update), caption(t("studio.open.matched.body", { name: first(c.name) })))}
             ${v.expiresAt ? caption(t("studio.open.save_note", { date: dateLong(v.expiresAt) }), "ts-gap") : ""}`,
-          foot: textLink(t("studio.open.move", { name: first(c.name) }), "open-move", "text-link--center"),
+          foot: btn("cta", t("studio.open.review"), "open-review") + textLink(t("studio.open.move", { name: first(c.name) }), "open-move", "text-link--center"),
         };
       }
       // Whose sessions are these: held as unassigned until the trainer chooses; never a client created by itself.
@@ -1028,6 +1529,21 @@
             </div>${moving ? "" : caption(t("studio.open.unknown.held"), "ts-gap")}</section>`,
         foot: (chosen === NEW_CLIENT ? btn("cta", t("studio.add.next"), "assign-save") : btn("cta", chosenName ? t("studio.open.save", { name: chosenName }) : t("studio.open.unknown.choose"), "assign-save", chosen ? "" : "disabled"))
           + (moving ? "" : textLink(t("studio.open.later"), "back", "text-link--center")),
+      };
+    }
+
+    /** A new program: from scratch, or started from one of the trainer's programs, which stays as it is. */
+    function newStartPage() {
+      const v = S.view;
+      const back = v.from === "programs" ? [t("studio.programs.title"), "back"]
+        : v.from === "add" ? [t("studio.back.client", { name: t("studio.clients.add") }), "new-back"]
+          : [t("studio.back.client", { name: first(client(v.fromId)?.name) }), "new-back"];
+      return {
+        main: `${head(back[0], back[1], t(v.from === "programs" ? "studio.programs.new" : "studio.add.build"))}
+          <div class="ts-rows">${row(t("setup.shared.create"), "", "new-empty")}</div>
+          <section class="ts-sec">${label(t("studio.new.from_label"))}<div class="ts-rows">
+            ${trainerPrograms().map((program) => row(program.name, programMeta(program), "new-from", { attrs: `data-id="${esc(program.id)}"` })).join("")}</div>
+            ${caption(t("studio.new.copy_note"), "ts-gap")}</section>`,
       };
     }
 
@@ -1070,6 +1586,7 @@
         customExercises: structuredClone(program?.customExercises || []),
         settings: structuredClone(program?.settings || { ...NEW_PROGRAM_SETTINGS, lang: S.lang }),
         language: program?.language || S.lang,
+        savedAt: program?.updatedAt ?? null,
       };
       disposeEditor();
       go({ name: "program", id: programId }, { tab: from === "programs" ? "programs" : "clients" });
@@ -1078,12 +1595,15 @@
     function editorPage() {
       if (!review) return null;
       const owner = review.clientId ? client(review.clientId) : null;
-      const backAct = review.from === "client" || review.from === "add" ? "editor-back" : "back";
-      const back = review.from === "client" && owner ? t("studio.back.client", { name: first(owner.name) })
+      const backAct = review.from === "client" || review.from === "add" || review.from === "adjust" ? "editor-back" : "back";
+      const back = (review.from === "client" || review.from === "adjust") && owner ? t("studio.back.client", { name: first(owner.name) })
         : review.from === "add" ? t("studio.back.client", { name: t("studio.clients.add") }) : t("studio.programs.title");
       // The editor draws the program's name and facts itself; the site adds whose copy it is.
       return { main: `<div class="ts-bar"><button type="button" class="back-link" data-act="${backAct}">${esc(back)}</button></div>
-        ${owner ? `<p class="ts-edfor">${esc(t("studio.editor.for", { name: owner.name }))}</p>` : ""}<div data-role="review-slot"></div>` };
+        ${owner ? `<p class="ts-edfor">${esc(t("studio.editor.for", { name: owner.name }))}</p>` : ""}
+        ${review.from === "adjust" && owner ? clientChangedNotice(owner) : ""}<div data-role="review-slot"></div>`,
+      // Adjusting from a client's review: Done shows what changed and leads to the update (slice 6).
+      ...(review.from === "adjust" ? { foot: btn("cta", t("dialog.done"), "adjust-done") } : {}) };
     }
 
     const sheetParts = () => ({ el: doc.querySelector("#reviewSheet"), title: doc.querySelector("#reviewSheetTitle"), body: doc.querySelector("#reviewSheetBody"), foot: doc.querySelector("#reviewSheetFoot") });
@@ -1173,7 +1693,7 @@
         return { ok: false };
       }
       if (!review.programId) review.programId = saved.id;
-      Object.assign(review, { definition, edits, name: nextName });
+      Object.assign(review, { definition, edits, name: nextName, savedAt: ws().programs[review.programId]?.updatedAt ?? null });
       S.view = { ...S.view, id: review.programId };
       refreshAround();
       return { ok: true };
@@ -1218,14 +1738,59 @@
         announce: (message) => toast(message),
         swallowClick: () => {},
         reducedMotion: () => media("(prefers-reduced-motion: reduce)").matches,
-        motion: null,
+        motion: {
+          revealToast: (node) => reviewHost.before(node),
+        },
         changed: () => {
           // A redraw after a sheet closed replaced the control focus went back to: focus its new copy.
           if (pendingFocus && (!doc.activeElement || doc.activeElement === doc.body)) focusControl(pendingFocus);
           pendingFocus = null;
+          decorateEditor();
         },
       });
+      decorateEditor();
     }
+
+    /* The site's additions to the editor while adjusting (slice 6): the client's latest note under the exercise it is
+       about, and "Swapped" with the old name struck where this copy now differs from what the client trained with. */
+    let noteSlot = null;
+    function adjustNotes() {
+      if (review?.from !== "adjust") return null;
+      const data = S.reviews.get(review.clientId);
+      if (!data?.ok) return null;
+      const notes = ReviewData.latestNoteBySlot(data.review);
+      const owner = client(review.clientId);
+      const diff = data.program && Transition?.diffProgramDefinitions ? Transition.diffProgramDefinitions(data.program.definition, review.definition) : null;
+      const swaps = new Map((diff?.ok ? diff.changes : []).filter((change) => change.kind === "swapped").map((change) => [change.slotId, change]));
+      return { notes, swaps, name: first(owner?.name), before: data.program };
+    }
+    const noteHtml = (info, note) => `<div class="ts-ednote" data-role="client-note"><p class="ts-ednote__label">${esc(t("studio.adjust.note_label", { name: info.name, date: dayLong(note.date) }))}</p><p class="ts-ednote__text">${esc(note.text)}</p></div>`;
+    function decorateEditor() {
+      if (!reviewHost) return;
+      for (const node of reviewHost.querySelectorAll(".ts-ednote,.ts-edtag")) node.remove();
+      const info = adjustNotes();
+      if (!info) return;
+      for (const rowNode of reviewHost.querySelectorAll("[data-review-slot]")) {
+        const slotId = rowNode.dataset.reviewSlot;
+        const swap = info.swaps.get(slotId);
+        if (swap) rowNode.insertAdjacentHTML("afterend", `<p class="ts-edtag" data-role="swapped"><b>${esc(t("relay.update.tag.swapped"))}</b><s>${esc(exerciseName(info.before, swap.previousExerciseId))}</s></p>`);
+        const note = info.notes.get(slotId);
+        if (note) rowNode.insertAdjacentHTML("afterend", noteHtml(info, note));
+      }
+      decorateSheet();
+    }
+    /** The editor's own exercise sheet, with the client's note at its top. */
+    function decorateSheet() {
+      const body = doc.querySelector("#reviewSheetBody");
+      if (!body || !body.querySelector(".review-sheet__head") || body.querySelector(".ts-ednote")) return;
+      const info = adjustNotes();
+      const note = info && noteSlot ? info.notes.get(noteSlot) : null;
+      if (note) body.insertAdjacentHTML("afterbegin", noteHtml(info, note));
+    }
+    new win.MutationObserver(() => { if (review?.from === "adjust") decorateSheet(); }).observe(doc.querySelector("#reviewSheetBody"), { childList: true });
+    const rememberSlot = (event) => { const rowNode = event.target.closest?.("[data-review-slot]"); if (rowNode) noteSlot = rowNode.dataset.reviewSlot; };
+    doc.addEventListener("click", rememberSlot, true);
+    doc.addEventListener("keydown", rememberSlot, true);
 
     function disposeEditor() {
       if (reviewMount) { try { reviewMount.dispose(); } catch { /* the host is gone */ } }
@@ -1322,11 +1887,55 @@
       "replace-confirm": () => continueChoose(true),
       loads: () => { reset("loads", "message"); go({ name: "loads", id: S.view.id }); },
       "create-link": createLink,
+      "new-update-link": () => openUpdateLink(S.view.id),
       retry: () => { const v = S.view; send(v.id, v.message || ""); },
       copy: copyLink,
       share: shareLink,
       "share-file": () => shareFile(programFile(client(S.view.id))),
-      "show-link": () => { const held = S.links.get(S.view.id); go({ name: "handoff", id: S.view.id, phase: "ready", link: held.link, expiresAt: held.expiresAt }); },
+      "show-link": () => {
+        const held = S.links.get(S.view.id);
+        go({ name: held.kind === "update" ? "update" : "handoff", id: S.view.id, phase: "ready", link: held.link, expiresAt: held.expiresAt });
+      },
+      sessions: () => { S.openSession = null; go({ name: "sessions", id: S.view.id }); },
+      "toggle-session": (node) => { S.openSession = S.openSession === node.dataset.id ? null : node.dataset.id; render(); },
+      adjust: async () => {
+        const c = client(S.view.id ?? review?.clientId);
+        if (!c || !c.currentProgramId) return;
+        const data = S.reviews.get(c.id)?.ok ? S.reviews.get(c.id) : await loadReview(c.id);
+        if (data && !data.ok) { render(); return; }
+        // Keep editing returns to the same editor, with its edits and Undo, unless sessions arrived since it was saved.
+        // The store keeps the canonical program, so the copy is recognised by when it was saved, not by its bytes.
+        if (review?.from === "adjust" && review.clientId === c.id && review.programId === c.currentProgramId
+          && review.savedAt === programOf(c).updatedAt && review.savedAt > (updatesOf(c.id)[0]?.receivedAt ?? "")) {
+          go({ name: "program", id: review.programId }, { tab: "clients" });
+          return;
+        }
+        if (!await reconcileCopy(c, data) || S.stale) return;
+        openEditor({ programId: c.currentProgramId, from: "adjust", fromId: c.id });
+      },
+      "adjust-done": async () => {
+        const c = client(review?.clientId);
+        if (!c) return;
+        const data = S.reviews.get(c.id)?.ok ? S.reviews.get(c.id) : await loadReview(c.id);
+        if (!canSendUpdate(c, data)) { go({ name: "client", id: c.id }); return; }
+        go({ name: "update", id: c.id, phase: "message" });
+      },
+      "update-create": async () => {
+        const c = client(S.view.id);
+        const saved = settle(await studio.setUpdateMessage({ clientId: c.id, message: (drafts.updateMessage ?? c.updateMessage ?? "").trim() }));
+        if (!saved.ok) return;
+        reset("updateMessage");
+        await sendUpdate(c.id);
+      },
+      "update-retry": () => sendUpdate(S.view.id),
+      "open-review": async () => { const id = S.view.id; await loadReview(id); go({ name: "client", id }); },
+      "browser-continue": () => {
+        // A device whose data was cleared stays marked as lost: the restore-your-backup notice stays beside the sessions.
+        const link = S.view.link;
+        S.first = false;
+        S.view = null;
+        return openLink(link);
+      },
       rename: () => { reset("renameName"); go({ name: "rename", id: S.view.id }); },
       "rename-save": saveRename,
       remove: () => {
@@ -1354,7 +1963,7 @@
       export: exportBackup,
       "tab-backup": () => go(null, { tab: "backup" }),
       "lost-empty": () => {
-        try { storage?.removeItem(StoreModule.MARKER_KEY); } catch { /* the explanation shows again next time */ }
+        studio.dismissLost();
         S.lost = false;
         render();
         openAddressLink();
@@ -1365,8 +1974,19 @@
       "trainer-save": saveTrainer,
       "new-program": () => {
         const from = S.view?.name === "add" ? "add" : S.view?.name === "choose" ? "client" : "programs";
-        openEditor({ from, fromId: S.view?.id ?? null });
+        // With programs to start from, the trainer chooses: from scratch, or from one of theirs (owner, 2026-11-29).
+        if (!trainerPrograms().length) { openEditor({ from, fromId: S.view?.id ?? null }); return; }
+        go({ name: "new-start", from, fromId: S.view?.id ?? null }, { tab: from === "programs" ? "programs" : "clients" });
       },
+      "new-empty": () => openEditor({ from: S.view.from, fromId: S.view.fromId }),
+      "new-from": async (node) => {
+        const v = S.view, source = ws().programs[node.dataset.id];
+        if (!source) return;
+        const copied = settle(await studio.copyProgram({ sourceId: source.id, namePattern: t("studio.new.copy_name") }));
+        if (!copied.ok) { if (copied.code !== "stale" && copied.code !== "storage-full") toast(t("toast.program_save_failed")); return; }
+        openEditor({ programId: copied.id, from: v.from, fromId: v.fromId });
+      },
+      "new-back": () => (S.view.from === "add" ? go({ name: "add" }) : go({ name: "choose", id: S.view.fromId })),
       "open-program": (node) => openEditor({ programId: node.dataset.id, from: "programs" }),
       "editor-back": () => {
         const from = review?.from, fromId = review?.fromId, programId = review?.programId;
@@ -1420,7 +2040,7 @@
       // Shown on the page so a test can wait for the action to finish instead of guessing how long it takes.
       doc.documentElement.toggleAttribute("data-studio-busy", true);
       try { await handler(node); }
-      finally { S.busy = false; doc.documentElement.removeAttribute("data-studio-busy"); }
+      finally { S.busy = false; restoreFocus(); doc.documentElement.removeAttribute("data-studio-busy"); }
     }
 
     host.addEventListener("click", onClick);
@@ -1461,7 +2081,14 @@
 
     applyTheme(doc, S.theme, media);
     render();
-    openAddressLink();
+    // A sessions link in the address of a browser with no client list (none yet, or lost): the landing says so and
+    // saves nothing (slice 6). Otherwise the link opens, after the first run when there is one (slice 5).
+    const addressLink = win.location.hash && Contract.parseLocator(win.location.hash) ? win.location.href : null;
+    if (addressLink && (S.first || S.lost || (!clients().length && !unassigned().length))) {
+      try { win.history.replaceState(null, "", win.location.pathname + win.location.search); } catch { /* the address keeps the link */ }
+      S.view = { name: "browser", link: addressLink };
+      render();
+    } else openAddressLink();
     return { render, state: S };
   }
 

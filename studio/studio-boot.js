@@ -12,7 +12,7 @@
 
   const SITE_ORIGIN = "https://studio.taurifer.com";
   const SHARED = ["RepForgeExercises", "RepForgeGenerationIdentity", "RepForgeExerciseCatalog", "RepForgeExerciseMetrics",
-    "RepForgeProgramCompiler", "RepForgeProgramReview", "RepForgeSharedSetup", "RepForgeTrainerRelayContract",
+    "RepForgeProgramCompiler", "RepForgeProgramReview", "RepForgeProgramTransition", "RepForgeSharedSetup", "RepForgeTrainerRelayContract",
     "RepForgeTrainerRelay", "RepForgeTrainerDocuments", "RepForgeQrCode"];
   const OWN = ["TauriferStudioAssets", "TauriferStudioModel", "TauriferStudioReview", "TauriferStudioBackup",
     "TauriferStudioStore", "TauriferStudioService", "TauriferStudioStrings", "TauriferStudioUi"];
