@@ -175,12 +175,34 @@ test("ownership-table: every root script is named in the CLAUDE.md Application o
   assert.deepEqual(run("ownership-table", { ...SHELL, "CLAUDE.md": claude.replace("`a.js`, `sw.js`", "`a.js`, `b.js`, `sw.js`") }), []);
 });
 
-test("draft-store-owner: app.js may not mutate the DraftV2 checkpoint the durable owner holds", () => {
+test("draft-store-owner: app.js may not mutate the DraftV2 checkpoint or recovery key, and durable-state.js may not call bare workoutDraftFault", () => {
   const app = readFileSync(`${ROOT}app.js`, "utf8"), durable = readFileSync(`${ROOT}durable-state.js`, "utf8");
   assert.deepEqual(run("draft-store-owner", { "app.js": app, "durable-state.js": durable }), []);
   const fired = run("draft-store-owner", { "app.js": `${app}\nasync function legacyCheckpointMutation(){\n  DraftStore.writeV2Checkpoint({});\n}\n`, "durable-state.js": durable });
   assert.equal(fired.length, 1);
   assert.match(fired[0].message, /app\.js still mutates DraftV2 checkpoint state/);
+  const recoveryById = run("draft-store-owner", { "app.js": `${app}\nlocalStorage.setItem(DRAFT_RECOVERY, "{}");\n`, "durable-state.js": durable });
+  assert.equal(recoveryById.length, 1);
+  assert.equal(recoveryById[0].file, "app.js");
+  assert.match(recoveryById[0].message, /DRAFT_RECOVERY/);
+  const recoveryByProp = run("draft-store-owner", { "app.js": `${app}\nlocalStorage.setItem(DurableState.DRAFT_RECOVERY, "{}");\n`, "durable-state.js": durable });
+  assert.equal(recoveryByProp.length, 1);
+  assert.match(recoveryByProp[0].message, /DRAFT_RECOVERY/);
+  const recoveryByLiteral = run("draft-store-owner", { "app.js": `${app}\nlocalStorage.setItem("repforge_draft_v1:recovery", "{}");\n`, "durable-state.js": durable });
+  assert.equal(recoveryByLiteral.length, 1);
+  assert.match(recoveryByLiteral[0].message, /DRAFT_RECOVERY/);
+  assert.deepEqual(run("draft-store-owner", {
+    "app.js": `${app}\n// localStorage.setItem(DRAFT_RECOVERY, "{}");\nDraftStore.retainRecovery(raw, "reason");\n`,
+    "durable-state.js": durable,
+  }), [], "forwarding through DraftStore.retainRecovery and comments stay quiet");
+  const bareFault = run("draft-store-owner", { "app.js": app, "durable-state.js": `${durable}\nif (workoutDraftFault("before-canonical-write")) return;\n` });
+  assert.equal(bareFault.length, 1);
+  assert.equal(bareFault[0].file, "durable-state.js");
+  assert.match(bareFault[0].message, /workoutDraftFault/);
+  assert.deepEqual(run("draft-store-owner", {
+    "app.js": app,
+    "durable-state.js": `${durable}\n// workoutDraftFault("comment")\nconst s = "workoutDraftFault(string)";\nif (host?.workoutDraftFault("before-canonical-write")) return;\n`,
+  }), [], "host property call, comments and strings stay quiet");
 });
 
 test("fixed-sleeps: a test file may not wait a fixed time beyond its baseline; observable-state waits and zero-delay yields do not count", () => {

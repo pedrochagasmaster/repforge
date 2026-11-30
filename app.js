@@ -98,7 +98,7 @@ function showExerciseCatalogUnavailable(){
   return true}
 const InstallPolicy=window.RepForgeInstallPolicy;
 const GuideRegistry=window.RepForgeGuideRegistry;
-const {TRANSFER_LOCK_NAME,DRAFT_RECOVERY_SUFFIX,FREEFORM_SESSION_KEY,IMPORT_SOURCE_KEY}=window.RepForgeInstallTransfer;
+const {TRANSFER_LOCK_NAME,FREEFORM_SESSION_KEY,IMPORT_SOURCE_KEY}=window.RepForgeInstallTransfer;
 const INSTALL_IMPORT_KEY="repforge_install_import_v1";
 const INSTALL_INBOUND_KEY="repforge_transfer_inbound_v1";
 const INSTALL_OUTBOUND_KEY="repforge_transfer_outbound_v1";
@@ -126,11 +126,10 @@ function saveNotifyMeta(m){localStorage.setItem(NOTIFY_META,JSON.stringify(m))}
 async function idbGet(key){return DurableState.readAuxiliaryIdbValue(key)}
 async function idbSet(key,val){return DurableState.writeAuxiliaryIdbValue(key,val)}
 async function idbDel(key){return DurableState.deleteAuxiliaryIdbValue(key)}
-const STORAGE_REV="_storageRevision",STORAGE_FOLLOWUP="_storageFollowUp",STORAGE_DRAFT_TXN="_storageDraftTransaction",STORAGE_SETUP_TXN="_storageSetupActivation";
-/* Transient, journal-only: what a shared proposal contributed as its own custom
-   definitions, so a rebase against a refreshed head can tell payload data from
-   recipient data. Stripped before any snapshot becomes durable. */
-const SHARED_IMPORT="_sharedSetupImport";
+/* SHARED_IMPORT is transient, journal-only: what a shared proposal contributed
+   as its own custom definitions, so a rebase against a refreshed head can tell
+   payload data from recipient data. Stripped before any snapshot becomes durable. */
+const {STORAGE_REV,STORAGE_FOLLOWUP,STORAGE_DRAFT_TXN,STORAGE_SETUP_TXN,SHARED_IMPORT}=DurableState;
 function cloneSnapshot(s){return s==null?s:JSON.parse(JSON.stringify(s))}
 function isPlainStateObject(value){
   if(!value||typeof value!=="object"||Array.isArray(value))return false;
@@ -840,12 +839,6 @@ function blockStartDraftGuard(snapshot=state){
   if(live.status==="unavailable")return{draftConflict:true,code:"draft_state_unavailable"};
   return null;
 }
-function v2CheckpointRecord(draft,raw,operationId=draft.writer.operationId){
-  return DurableState.v2CheckpointRecord(draft,raw,operationId)}
-function prepareV2CheckpointEffect(currentRaw,nextRaw,operationId,options={}){
-  return DurableState.prepareV2CheckpointEffect(currentRaw,nextRaw,operationId,options)}
-function commitV2CheckpointEffect(prepared,nextRaw){
-  return DurableState.commitV2CheckpointEffect(prepared,nextRaw)}
 
 
 function readPendingJournal(){return DurableState.readPendingJournal()}
@@ -2624,8 +2617,8 @@ const committed=new Set();
 const touched=new Set();
 const warmups=new Set();
 let contextTouched={day:false,date:false,sessionNotes:false,bodyweight:false};
-const DRAFT_RECOVERY=DRAFT+DRAFT_RECOVERY_SUFFIX,draftTabId=uid();
-let activeWorkoutDraft=null,activeWorkoutDraftRaw=null,workoutDraftRecovery=null;
+const draftTabId=uid();
+let activeWorkoutDraft=null,activeWorkoutDraftRaw=null;
 /* The one voice operation, if any: see startVoiceInput. Declared with the draft state
    because draft resets abort it. */
 let voiceOp=null;
@@ -2895,8 +2888,6 @@ function workoutMigrationSnapshot(legacy,label){
     bodyweight:null,notes:""},previousSessionFacts:Object.fromEntries(context.exercises.map(source=>{const ex=exercises(label).find(item=>item.id===source.exerciseInstanceId);
       return[source.exerciseInstanceId,{exerciseInstanceId:source.exerciseInstanceId,setupNotes:ex?lastExerciseNote(ex):"",sets:ex?last(ex):[]}]})),
     valueResolutions:values,substitutionResolutions:migrationSubstitutionResolutions(legacy,context,now),migratedAt:now,completedAt:now}}
-function storeDraftRecovery(raw,reason){workoutDraftRecovery={raw,reason};
-  try{localStorage.setItem(DRAFT_RECOVERY,JSON.stringify({version:1,reason,raw}))}catch{}}
 async function reconcileV2Checkpoint(read,label){
   return DurableState.reconcileV2Checkpoint(read,label)}
 async function initializeWorkoutDraft({restoreDay=false}={}){
@@ -2921,7 +2912,7 @@ async function initializeWorkoutDraft({restoreDay=false}={}){
     const legacy=parsed.raw,label=restoreDay&&typeof legacy.__day==="string"&&days().includes(legacy.__day)?legacy.__day:day;
     if(restoreDay)day=label;
     const migrated=WorkoutDraft.migrateLegacy(legacy,workoutMigrationSnapshot(legacy,label));
-    if(migrated?.kind==="migration-error"){storeDraftRecovery(read.raw,migrated.code);return{status:"migration-error",error:migrated,raw:read.raw}}
+    if(migrated?.kind==="migration-error"){DraftStore.retainRecovery(read.raw,migrated.code);return{status:"migration-error",error:migrated,raw:read.raw}}
     const nextRaw=JSON.stringify(WorkoutDraft.serialize(migrated));
     const installed=await DraftStore.compareAndSwapV2({expectedRaw:read.raw,nextRaw,operationId:migrated.writer.operationId});
     if(installed.status!=="applied")return installed;
@@ -2945,12 +2936,12 @@ async function initializeWorkoutDraft({restoreDay=false}={}){
       const dropped=await DraftStore.removeV2({expectedDraftId:checked.draft.draftId,
         expectedRevision:checked.draft.revision,operationId:`stale-pristine-${uid()}`});
       if(dropped.status==="applied"){activeWorkoutDraft=null;activeWorkoutDraftRaw=null;abandonVoiceOp();return{status:"absent"}}}
-    if(checked.kind!=="valid"){storeDraftRecovery(read.raw,checked.kind==="stale"?`stale-${checked.reason}`:checked.code);return{status:checked.kind,error:checked,raw:read.raw}}
+    if(checked.kind!=="valid"){DraftStore.retainRecovery(read.raw,checked.kind==="stale"?`stale-${checked.reason}`:checked.code);return{status:checked.kind,error:checked,raw:read.raw}}
     activeWorkoutDraft=checked.draft;activeWorkoutDraftRaw=read.raw;
     if(restoreDay&&days().includes(activeWorkoutDraft.program.dayLabel))day=activeWorkoutDraft.program.dayLabel;
     return{status:"ready",draft:activeWorkoutDraft}}
   if(parsed.kind==="absent"){activeWorkoutDraft=null;activeWorkoutDraftRaw=null;abandonVoiceOp();restRecords.remove(restDraftId);if(restClock.kind!=="idle")stopRest();return{status:"absent"}}
-  storeDraftRecovery(read.raw,parsed.code||parsed.kind);return{status:parsed.kind,error:parsed,raw:read.raw}}
+  DraftStore.retainRecovery(read.raw,parsed.code||parsed.kind);return{status:parsed.kind,error:parsed,raw:read.raw}}
 async function createWorkoutDraft(label=day,{contextTouched:selectionContextTouched}={}){
   const existing=await initializeWorkoutDraft();if(existing.status==="ready")return existing;
   if(existing.status!=="absent")return existing;
@@ -3052,7 +3043,7 @@ function showDraftInitializationRecovery(result,{retryMode="initialize",label=da
   // signal the copy map keys off; initializeWorkoutDraft only ever widens it
   // to the generic "migration-error" status, so recover the exact code here.
   const reason=result?.status==="migration-error"?result?.error?.code:result?.status;
-  const kind=draftRecoveryMessageKind(reason,true),raw=result?.raw??workoutDraftRecovery?.raw??null,
+  const kind=draftRecoveryMessageKind(reason,true),raw=result?.raw??DraftStore.getLastRecovery()?.raw??null,
     parsed=WorkoutDraft?.parse(raw),identity=parsed?.kind==="valid"?
       {draftId:parsed.draft.draftId,revision:parsed.draft.revision}:null;
   // A legacy flat raw has no V2 identity to CAS on; it can still be cleared by
@@ -5814,7 +5805,7 @@ async function installTransferWriteDraft(logical,durableRevision){
   const nextRaw=JSON.stringify(WorkoutDraft.serialize(checked.draft));
   const written=await DraftStore.compareAndSwapV2({expectedRaw:current.raw,nextRaw,operationId});
   if(written.status==="applied"){
-    activeWorkoutDraft=written.draft;activeWorkoutDraftRaw=written.raw;workoutDraftRecovery=null;
+    activeWorkoutDraft=written.draft;activeWorkoutDraftRaw=written.raw;DraftStore.clearLastRecovery();
     // The draft is replaced, so any rest that belonged to the one before ends with it.
     endWorkoutRest();
     return{ok:true,status:written.status,raw:written.raw}}
@@ -7405,7 +7396,7 @@ function restoreRest(draftId){
 let restOverrunReasonPending=false;
 function restOverrunFinishOfferable(){
   const draft=activeWorkoutDraft;
-  if(!draft||!workoutActive||currentViewId()!=="log"||activeModal||draftUiRecovery||workoutDraftRecovery)return false;
+  if(!draft||!workoutActive||currentViewId()!=="log"||activeModal||draftUiRecovery||DraftStore.getLastRecovery())return false;
   if(WorkoutSession.earlyFinishDraft())return false;
   return Object.values(draft.exercises||{}).some(exercise=>Object.values(exercise?.sets||{})
     .some(set=>set.role!=="warmup"&&set.completion!=="pending"))}
@@ -28772,8 +28763,8 @@ if(DurableState){
   DurableState.configureHost({
     workoutDraft:WorkoutDraft,
     getLiveState:()=>state,
-    storeDraftRecovery,
     workoutParseContext,
+    workoutDraftFault,
     isValidStateShape,
     classifyRecoveryCarrier,
     carrierReadStatus,
@@ -28786,8 +28777,7 @@ if(DurableState){
     blockStartDraftGuard,
     isValidBlockId,
     isValidRecoveryTransitions,
-    isBoundedTransitionValue,
-    programTransition:typeof RepForgeProgramTransition!=="undefined"?RepForgeProgramTransition:null
+    isBoundedTransitionValue
   });
 }
 /* ---- The launch splash (index.html #bootSplash) ----

@@ -17,9 +17,10 @@ const context = {
 };
 
 export function createHarness() {
-  const descriptors = new Map(["localStorage", "navigator", "workoutDraftFault"].map(key =>
+  const descriptors = new Map(["localStorage", "navigator"].map(key =>
     [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   const storage = new Map();
+  let unsubscribeRecovery = null;
   const h = {
     DurableState, Draft, storage, faultPoint: null, failNext: null, recovery: [], outcomes: [],
     reset() {
@@ -28,8 +29,11 @@ export function createHarness() {
       h.failNext = null;
       h.recovery.length = 0;
       h.outcomes.length = 0;
+      DurableState.DraftStore.clearLastRecovery();
     },
     dispose() {
+      unsubscribeRecovery?.();
+      DurableState.DraftStore.clearLastRecovery();
       for (const [key, descriptor] of descriptors) {
         if (descriptor) Object.defineProperty(globalThis, key, descriptor);
         else delete globalThis[key];
@@ -55,16 +59,16 @@ export function createHarness() {
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: {
     locks: { request: async (_name, callback) => callback() },
   } });
-  Object.defineProperty(globalThis, "workoutDraftFault", { configurable: true, value: point => {
-    if (h.faultPoint !== point) return false;
-    h.faultPoint = null;
-    return true;
-  } });
+  unsubscribeRecovery = DurableState.addDraftRecoveryListener(({ raw, reason }) => h.recovery.push({ raw, reason }));
   DurableState.configureHost({
     workoutDraft: Draft,
     getLiveState: () => ({ program: [], log: [] }),
     workoutParseContext: () => context,
-    storeDraftRecovery: (raw, reason) => h.recovery.push({ raw, reason }),
+    workoutDraftFault: point => {
+      if (h.faultPoint !== point) return false;
+      h.faultPoint = null;
+      return true;
+    },
   });
   return h;
 }
