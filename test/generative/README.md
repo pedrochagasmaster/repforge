@@ -193,20 +193,26 @@ invariant still fails. `self-test.mjs` replays every entry: it must still reprod
 emptied. When production is fixed that test goes red, and the entry is deleted. Open entries: #885, #886, #887, #889,
 #890 and #901. #888 is fixed; `self-test.mjs` replays its race for a finish and a program change.
 
-### Where the documents and the code disagree
+### Where the documents and the code disagreed
 
-These are recorded, not resolved. The model follows the code and says so.
+The model follows the code and says so. Two of the three were resolved on 2026-11-29 by the owner in favour of the
+code, and the documents were corrected; one stays open.
 
-- `docs/durable-state-reconstructed-model.md` says a rejection whose cleanup fails "remains `deferred_pending`". The
-  code reports `kind: "rejected_conflict"` with `settled: false`, `deferred: true` and `recoveryPending: true`. The
-  model treats such an outcome as uncertain, not as a refusal.
-- `docs/contracts/storage-and-state.md` says that, during a destructive change, "the exact captured draft is cleared". The code treats a
-  `clear-draft` whose draft is already absent as satisfied, so a stale tab's finish of a draft that another tab
-  removed still commits and logs the session. The model counts that clear as a no-op. The owner ruled on 2026-11-29
-  that discard wins: that finish is refused and logs nothing. The contract now says so; the code does not yet.
-- The reconstructed model says a rejected conflict leaves "State … unmutated". Rejected transactions do write draft
-  bytes: they retain foreign bytes as recovery bytes, promote acknowledged staged writes and re-vouch the checkpoint.
-  DS3b allows exactly those writes.
+- Resolved (2026-11-29, in favour of the code): `docs/durable-state-reconstructed-model.md` said a rejection whose cleanup
+  fails "remains `deferred_pending`". The code reports `kind: "rejected_conflict"` with `settled: false`,
+  `deferred: true` and `recoveryPending: true` when the draft rollback cannot finish (`compensationPending`), and
+  `deferred_pending` only when the journal or a closing marker cannot be removed (`pendingJournalCleanup`). The document
+  now says both, citing `normalizeDurableOutcome` and `executeDraftTransaction`. The model treats a rollback that cannot
+  finish as uncertain, not as a refusal.
+- Ruled, not yet implemented: `docs/contracts/storage-and-state.md` says that, during a destructive change, "the exact
+  captured draft is cleared". The code treats a `clear-draft` whose draft is already absent as satisfied, so a stale tab's
+  finish of a draft that another tab removed still commits and logs the session. The model counts that clear as a no-op.
+  The owner ruled on 2026-11-29 that discard wins: that finish is refused and logs nothing. The contract says so; the
+  code does not yet (`docs/backlog.md`, Bugs after alpha).
+- Resolved (2026-11-29, in favour of the code): the reconstructed model said a rejected conflict leaves "State …
+  unmutated". Rejected transactions do write draft bytes: they retain foreign bytes as recovery bytes, promote
+  acknowledged staged writes and re-vouch the checkpoint, and a rollback writes the previous state at the next revision.
+  The document now says what rollback writes and why. DS3b allows exactly those writes.
 
 ### What passing establishes, and what it does not
 
