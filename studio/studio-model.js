@@ -870,30 +870,72 @@
     const diff = Transition.diffProgramDefinitions(before.definition, after.definition);
     if (!diff.ok) return [];
     const changes = definitionChanges(before.definition, after.definition, diff.changes);
-    if ((before.name !== after.name || !sameDefinitionValue(before.customExercises || [], after.customExercises || []))
+    if ((before.name?.trim() !== after.name?.trim() || !sameDefinitionValue(before.customExercises || [], after.customExercises || []))
       && !changes.some((change) => !change.dayId)) changes.push({ kind: "changed" });
     return changes;
+  }
+
+  function resizePrescriptions(definition, adjusted, clientSlotChanges) {
+    const slots = definition.days.flatMap((day) => day.slots || []);
+    const trainerSlots = new Map(adjusted.days.flatMap((day) => day.slots || []).map((slot) => [slot.id, slot]));
+    const setIds = (slot) => slot.prescriptionsByCycle.flatMap((cycle) => cycle.sets.map((set) => set.id));
+    const usedSetIds = new Set([...slots, ...trainerSlots.values()].flatMap(setIds));
+    for (const slot of slots) {
+      const cycles = slot.prescriptionsByCycle;
+      if (cycles.length === definition.cycles) continue;
+      if (cycles.length > definition.cycles) {
+        cycles.length = definition.cycles;
+        continue;
+      }
+      const trainerSlot = trainerSlots.get(slot.id);
+      if (trainerSlot && !clientSlotChanges.has(slot.id)) {
+        cycles.push(...clone(trainerSlot.prescriptionsByCycle.slice(cycles.length)));
+        continue;
+      }
+      // Extend a client-edited slot from its own prescriptions so new weeks keep its exercise and targets.
+      const previous = [...cycles];
+      while (cycles.length < definition.cycles) {
+        const cycleIndex = cycles.length + 1;
+        const deload = definition.deloadCycles.includes(cycleIndex);
+        const source = previous.findLast((cycle) => definition.deloadCycles.includes(cycle.cycleIndex) === deload) || previous.at(-1);
+        const sets = clone(source.sets);
+        for (const set of sets) {
+          let id = `${set.id}-cycle-${cycleIndex}`;
+          while (usedSetIds.has(id)) id += "-";
+          usedSetIds.add(id);
+          Object.assign(set, { id, cycleIndex });
+          set.provenance.deload = deload;
+        }
+        cycles.push({ cycleIndex, sets });
+      }
+    }
   }
 
   /**
    * Carry the trainer's changes that were never sent (`base` → `adjusted`) onto what the client trains now
    * (`received`, from their latest sessions), so an update starts from the client's program, their own changes
    * included, and still holds the trainer's. Slots pair by id, as the app pairs them.
-   *   { ok: true, definition, carried }        the client's program with the trainer's changes on it
+   *   { ok: true, definition, name, carried }  the client's program with the trainer's changes on it
    *   { ok: false, code: "conflict", slots }   both changed the same exercise, day or block: nothing is carried and
    *                                            nothing is discarded; the caller keeps the trainer's copy as it is
    * Pure; the caller saves the result only after the compiler accepts it.
    */
-  function rebaseAdjustments({ base, adjusted, received, customExercises = [] }, setupOptions = {}) {
+  function rebaseAdjustments({ base, adjusted, received, names = {}, customExercises = [] }, setupOptions = {}) {
+    const baseName = names.base?.trim(), trainerName = names.adjusted?.trim(), clientName = names.received?.trim();
+    const renamed = trainerName !== baseName;
+    if (renamed && clientName !== baseName && trainerName !== clientName) return fail("conflict");
+    const name = renamed ? trainerName : clientName;
     const validate = setupOptions.validateProgramDefinition || Compiler.validateProgramDefinition;
     const accept = (definition, carried) => validate(definition, setupOptions.catalogSnapshot, customExercises).ok
-      ? { ok: true, definition, carried } : fail("conflict");
+      ? { ok: true, definition, name, carried } : fail("conflict");
     const trainer = Transition.diffProgramDefinitions(base, adjusted);
     const client = Transition.diffProgramDefinitions(base, received);
     if (!trainer.ok || !client.ok) return fail("invalid-program");
-    const carried = definitionChanges(base, adjusted, trainer.changes).length;
+    const changes = definitionChanges(base, adjusted, trainer.changes);
+    const titleChange = renamed && clientName !== trainerName && !changes.some((change) => !change.dayId);
+    const carried = changes.length + Number(titleChange);
     if (sameDefinitionValue(base, received)) return accept(clone(adjusted), carried);
-    if (sameDefinitionValue(base, adjusted)) return accept(clone(received), 0);
+    if (sameDefinitionValue(base, adjusted)) return accept(clone(received), carried);
     const dayIds = (definition) => definition.days.map((day) => day.id);
     // Slot edits alone cannot reconstruct a trainer's added, removed or reordered days on a changed program.
     if (!sameDefinitionValue(dayIds(base), dayIds(adjusted))) return fail("conflict");
@@ -957,6 +999,7 @@
     // The editor updates duration estimates on every edit. They describe the merged days.
     mergeFields(base.provenance, adjusted.provenance, received.provenance, result.provenance, ["estimatedSessionSeconds"]);
     if (conflicts.length) return { ok: false, code: "conflict", slots: [...new Set(conflicts)] };
+    if (adjusted.cycles !== base.cycles && received.cycles === base.cycles) resizePrescriptions(result, adjusted, theirs);
     for (const day of result.days || []) (day.slots || []).forEach((slot, index) => { if (Number.isInteger(slot.order)) slot.order = index + 1; });
     if (result.provenance.estimatedSessionSeconds) {
       result.provenance.estimatedSessionSeconds = Object.fromEntries(result.days.filter((day) => day.kind === "training")
@@ -968,32 +1011,37 @@
   /**
    * Where adjusting a client's program starts (owner, 2026-11-29): from what the client trains now, the program of
    * their latest sessions with their own changes in it, so the update's changes are the trainer's alone.
-   *   copy         the client's copy here: { definition, customExercises, updatedAt }
+   *   copy         the client's copy here: { name, definition, customExercises, updatedAt }
    *   trains       the program of the client's latest sessions, or null when none arrived
    *   received     every received program with when it arrived, oldest first: [{ receivedAt, program }]
    *   lastSentAt   when the last link for this client was created, or null
    * Returns
    *   { kind: "copy" }                                   the copy: no sessions yet, nothing differs, or it was adjusted
    *                                                      here after the latest sessions (so from them)
-   *   { kind: "received", definition, customExercises }  the copy holds nothing unsent: start from what they train
-   *   { kind: "rebased", definition, customExercises }   unsent changes carried onto what they train
+   *   { kind: "received", name, definition, customExercises }  the copy holds nothing unsent: start from what they train
+   *   { kind: "rebased", name, definition, customExercises }   unsent changes carried onto what they train
    *   { kind: "kept", code }                             unsent changes that cannot be carried ("conflict") or have no
    *                                                      earlier program to carry them from ("no-base"): the copy stays
    */
   function adjustStart({ copy, trains, received = [], lastSentAt = null }, setupOptions = {}) {
     if (!copy || !trains) return { kind: "copy" };
-    if (sameDefinitionValue(trains.definition, copy.definition)
-      && sameDefinitionValue(trains.customExercises || [], copy.customExercises || [])) return { kind: "copy" };
+    const sameProgram = (left, right) => left.name?.trim() === right.name?.trim()
+      && sameDefinitionValue(left.definition, right.definition)
+      && sameDefinitionValue(left.customExercises || [], right.customExercises || []);
+    if (sameProgram(trains, copy)) return { kind: "copy" };
     const latest = received.at(-1);
     if (latest && copy.updatedAt > latest.receivedAt) return { kind: "copy" };
-    const custom = [...(trains.customExercises || []), ...(copy.customExercises || []).filter((entry) => !(trains.customExercises || []).some((other) => other.id === entry.id))];
     const unsent = lastSentAt === null || copy.updatedAt > lastSentAt;
-    if (!unsent) return { kind: "received", definition: clone(trains.definition), customExercises: clone(trains.customExercises || []) };
     const base = [...received].reverse().find((entry) => entry.receivedAt < copy.updatedAt);
+    if (!unsent || (base && sameProgram(copy, base.program))) {
+      return { kind: "received", name: trains.name?.trim(), definition: clone(trains.definition), customExercises: clone(trains.customExercises || []) };
+    }
     if (!base) return { kind: "kept", code: "no-base" };
+    const custom = [...(trains.customExercises || []), ...(copy.customExercises || []).filter((entry) => !(trains.customExercises || []).some((other) => other.id === entry.id))];
     const rebased = rebaseAdjustments({ base: base.program.definition, adjusted: copy.definition, received: trains.definition,
+      names: { base: base.program.name, adjusted: copy.name, received: trains.name },
       customExercises: custom }, setupOptions);
-    return rebased.ok ? { kind: "rebased", definition: rebased.definition, customExercises: clone(custom) } : { kind: "kept", code: rebased.code };
+    return rebased.ok ? { kind: "rebased", name: rebased.name, definition: rebased.definition, customExercises: clone(custom) } : { kind: "kept", code: rebased.code };
   }
 
   function handoffsForClient(workspace, clientId) {

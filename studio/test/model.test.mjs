@@ -527,6 +527,50 @@ describe("adjusting from what the client trains now", () => {
     const received = edit(base, { kind: "swap", slotId: b, exerciseId: swapTo(base, b) });
     assert.deepEqual(must(Model.rebaseAdjustments({ base, adjusted: base, received })).definition, received);
   });
+
+  test("a trainer's shorter block keeps the client's renamed day and counts as one change", () => {
+    const adjusted = shorten(base, 6);
+    const received = structuredClone(base);
+    received.days[0].name = "Client day";
+    const { definition } = must(Model.rebaseAdjustments({ base, adjusted, received }, options));
+    assert.deepEqual([definition.cycles, definition.days[0].name], [6, "Client day"]);
+    assert.equal(Compiler.validateProgramDefinition(definition, ctx.catalog, []).ok, true);
+    assert.deepEqual(Model.updateChanges({ definition: received }, { definition }), [{ kind: "changed" }]);
+    assert.equal(Model.rebaseAdjustments({ base, adjusted, received: shorten(received, 5) }, options).code, "conflict");
+  });
+
+  test("a trainer's shorter block preserves independent slot edits from both sides", () => {
+    const adjusted = shorten(edit(base, { kind: "rest", slotId: a, seconds: 180 }), 6);
+    const received = edit(base, { kind: "sets", slotId: b, count: 2 });
+    const { definition } = must(Model.rebaseAdjustments({ base, adjusted, received }, options));
+    assert.deepEqual(slotsBy(definition).get(a), slotsBy(adjusted).get(a));
+    assert.deepEqual(slotsBy(definition).get(b), slotsBy(shorten(received, 6)).get(b));
+    assert.equal(Compiler.validateProgramDefinition(definition, ctx.catalog, []).ok, true);
+  });
+
+  test("a trainer's longer block extends the client's edited prescriptions", () => {
+    const adjusted = structuredClone(base);
+    adjusted.cycles = 8;
+    for (const slot of trainingSlots(adjusted)) {
+      const sets = slot.prescriptionsByCycle[6].sets.map((set) => ({ ...set, cycleIndex: 8, id: set.id + "-8" }));
+      slot.prescriptionsByCycle.push({ cycleIndex: 8, sets });
+    }
+    const received = edit(base, { kind: "rest", slotId: b, seconds: 180 });
+    const { definition } = must(Model.rebaseAdjustments({ base, adjusted, received }, options));
+    assert.deepEqual(slotsBy(definition).get(a).prescriptionsByCycle, slotsBy(adjusted).get(a).prescriptionsByCycle);
+    const cycles = slotsBy(definition).get(b).prescriptionsByCycle;
+    assert.deepEqual(cycles.slice(0, 7), slotsBy(received).get(b).prescriptionsByCycle);
+    assert.equal(cycles[7].sets[0].restSeconds, 180);
+    assert.equal(Compiler.validateProgramDefinition(definition, ctx.catalog, []).ok, true);
+    assert.deepEqual(Model.updateChanges({ definition: received }, { definition }), [{ kind: "changed" }]);
+  });
+
+  function shorten(definition, cycles) {
+    const next = structuredClone(definition);
+    next.cycles = cycles;
+    for (const slot of trainingSlots(next)) slot.prescriptionsByCycle.length = cycles;
+    return next;
+  }
 });
 
 describe("where Adjust starts", () => {
@@ -544,7 +588,7 @@ describe("where Adjust starts", () => {
   };
   const handed = programInput().definition;
   const program = (definition) => ({ name: "Full body", definition, customExercises: [] });
-  const copy = (definition, updatedAt) => ({ definition, customExercises: [], updatedAt });
+  const copy = (definition, updatedAt) => ({ ...program(definition), updatedAt });
   const T = (hour) => `2026-11-2${hour}T10:00:00.000Z`;
   const kinds = (before, after) => Transition.diffProgramDefinitions(before, after).changes.map((change) => change.kind);
 
@@ -564,6 +608,34 @@ describe("where Adjust starts", () => {
     const trains = must(Editor.applyEdit(swap(handed, 0), { kind: "remove", slotId: trainingSlots(handed)[3].id }, { ...ctx, ordinal: 2 })).definition;
     const start = Model.adjustStart({ copy: copy(handed, T(1)), trains: program(trains), received: [{ receivedAt: T(3), program: program(trains) }], lastSentAt: T(2) });
     assert.deepEqual([start.kind, start.definition], ["received", trains]);
+  });
+
+  test("a client-only program title rename starts from the client's title", () => {
+    const trains = { ...program(handed), name: "Client program title" };
+    for (const updatedAt of [T(1), T(4)]) {
+      const start = Model.adjustStart({ copy: copy(handed, updatedAt), trains,
+        received: [{ receivedAt: T(3), program: program(handed) }, { receivedAt: T(5), program: trains }],
+        lastSentAt: T(2) }, options);
+      assert.equal(start.name, trains.name);
+      assert.deepEqual(Model.updateChanges(trains, start), []);
+    }
+  });
+
+  test("program title rebases alongside independent edits and conflicts on competing titles", () => {
+    const withClientTitle = { ...program(handed), name: "Client program title" };
+    const withTrainerTitle = { ...copy(handed, T(4)), name: "Trainer program title" };
+    const swapped = swap(handed, 0);
+    const start = (copy, trains) => Model.adjustStart({ copy, trains,
+      received: [{ receivedAt: T(3), program: program(handed) }, { receivedAt: T(5), program: trains }],
+      lastSentAt: T(2) }, options);
+    const trainerEdit = start(copy(swapped, T(4)), withClientTitle);
+    assert.deepEqual([trainerEdit.kind, trainerEdit.name], ["rebased", withClientTitle.name]);
+    assert.ok(Model.sameDefinitionValue(trainerEdit.definition, swapped));
+    const clientEdit = start(withTrainerTitle, program(swapped));
+    assert.deepEqual([clientEdit.kind, clientEdit.name], ["rebased", withTrainerTitle.name]);
+    assert.ok(Model.sameDefinitionValue(clientEdit.definition, swapped));
+    assert.deepEqual(start(withTrainerTitle, withClientTitle), { kind: "kept", code: "conflict" });
+    assert.deepEqual(start({ ...withClientTitle, name: " Client program title ", updatedAt: T(4) }, withClientTitle), { kind: "copy" });
   });
 
   test("a client's renamed day is the starting point and only a trainer rename appears in the update diff", () => {

@@ -507,6 +507,58 @@ describe("reviewing a client and sending an update", () => {
     });
   }
 
+  for (const [scenario, expectedTitle, expectedDay, cycles, changes, conflict] of [
+    ["client title rename", "Client program title", "Upper A", 7, "0 changes", false],
+    ["trainer block resize and client day rename", "Compact four-day", "Client day", 6, "1 change", false],
+    ["competing program titles", "Trainer program title", "Upper A", 7, "1 change", true],
+  ]) {
+    test(`Create a new link after ${scenario}`, async () => {
+      let time = NOW;
+      const { studio, first } = await studioWithHandoff({ now: () => time });
+      const base = clientProgram(studio.workspace, first);
+      const id = studio.workspace.clients[first].currentProgramId;
+      time = "2026-11-29T09:00:00.000Z";
+      must(await studio.receiveUpdate((await clientSendsUpdate({ program: base, weeks: 1 })).link));
+
+      time = "2026-11-29T10:00:00.000Z";
+      const trained = structuredClone(base);
+      if (cycles === 6) {
+        const adjusted = structuredClone(base);
+        adjusted.definition.cycles = 6;
+        for (const slot of trainingSlots(adjusted.definition)) slot.prescriptionsByCycle.length = 6;
+        must(await studio.saveProgram({ ...adjusted, id }));
+        trained.definition.days[0].name = "Client day";
+      } else {
+        trained.name = "Client program title";
+        if (conflict) must(await studio.saveProgram({ ...base, id, name: "Trainer program title" }));
+      }
+      time = "2026-11-29T11:00:00.000Z";
+      must(await studio.receiveUpdate((await clientSendsUpdate({ program: trained, weeks: 1,
+        start: "2026-09-14T18:00:00.000Z", sessionPrefix: "later" })).link));
+
+      let link;
+      const ui = mountStudio({ ...studio, get workspace() { return studio.workspace; }, async sendHandoff(input) {
+        const result = await studio.sendHandoff(input);
+        link = result.link;
+        return result;
+      } });
+      await ui.click("open-client", { id: first });
+      await new Promise(setImmediate);
+      await ui.clickLabel("Create a new link");
+      const preview = ui.html;
+      await ui.click("update-create");
+      assert.equal(ui.screen, "update:ready");
+      const { options } = fixture();
+      const opened = must(await Docs.receive(link, Docs.HANDOFF_KIND, options,
+        { serviceOrigin: "https://relay.test", fetch: relay.fetchFrom("192.0.2.12", APP) }));
+      const { name, definition, customExercises } = opened.value.program;
+      assert.deepEqual([name, definition.days[0].name, definition.cycles], [expectedTitle, expectedDay, cycles]);
+      assert.equal(Compiler.validateProgramDefinition(definition, options.catalogSnapshot, customExercises || []).ok, true);
+      assert.equal(preview.includes('data-role="client-changed"'), conflict);
+      assert.equal(preview.includes(`>${changes}<`), true, `preview shows ${changes}`);
+    });
+  }
+
   test("the review carries every session once, newest first, with the program it was logged under, and the latest program", async () => {
     let time = NOW;
     const { studio, first } = await studioWithHandoff({ now: () => time });

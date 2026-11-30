@@ -319,7 +319,7 @@
       const copy = programOf(c);
       let saved;
       try {
-        saved = await studio.saveProgram({ ...copy, definition: start.definition, customExercises: start.customExercises });
+        saved = await studio.saveProgram({ ...copy, name: start.name, definition: start.definition, customExercises: start.customExercises });
       } catch {
         saved = { ok: false, code: "storage-error" };
       }
