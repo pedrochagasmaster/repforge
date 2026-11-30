@@ -22,7 +22,7 @@
     // The cache a service worker will use. A new surface: no `repforge` codename.
     CACHE_PREFIX: "taurifer-studio-v",
     // Moves whenever the bytes of any file below change (studio/test/sw.test.mjs holds it).
-    REVISION: 8,
+    REVISION: 9,
     root: Object.freeze(["index.html", "sw.js"]),
     own: Object.freeze([
       "studio/studio.css",
@@ -54,6 +54,7 @@
       "generation-layout.js",
       "program-compiler.js",
       "program-review.js",
+      "program-transition.js",
       "shared-setup.js",
       "trainer-relay-contract.js",
       "trainer-relay.js",

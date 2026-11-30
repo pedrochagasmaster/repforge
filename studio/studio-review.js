@@ -7,6 +7,7 @@
  *               client's notes on that exercise
  *   sessionNotes  notes the client wrote on a whole session
  *   effort      reps in reserve by week
+ *   effortCounts  working sets by reps left as logged: 0 or 1, 2 or 3, 4 or more
  *
  * Weeks are Monday-based calendar weeks counted from the week of the first
  * session the trainer holds (week 1), so a missed week shows as an empty week
@@ -16,17 +17,48 @@
   "use strict";
 
   const DAY_MS = 86_400_000;
+  const Metrics = typeof module !== "undefined" && module.exports ? require("../exercise-metrics.js") : root.RepForgeExerciseMetrics;
+  // What a metric id means (exercise-metrics.js: the ids are the catalogue's, the same for every exercise).
+  const SEMANTIC = new Map((Metrics?.DEFINITIONS || []).map((definition) => [definition.id, definition.semantic]));
+  const LOAD_KINDS = ["loadKg", "loadPerSideKg", "persistentLoadPerSideKg", "assistanceKg"];
+  const REP_KINDS = ["reps", "repsPerSide"];
+
+  /**
+   * A logged set's figures as the app recorded them. A set the app logged with metrics (per-side reps and load,
+   * assistance, time) carries them in `metricValues` and leaves its plain `load` and `reps` empty; a set without
+   * metrics has only `load` and `reps`.
+   *   load, loadKind   the load figure and what it is (loadKg, loadPerSideKg, persistentLoadPerSideKg, assistanceKg)
+   *   reps, repsKind   the reps figure and what it is (reps, repsPerSide)
+   *   partialReps      partial reps after the last full rep
+   *   records          every metric in the order logged: { semantic, value, unit }
+   */
+  function setFigures(set) {
+    const records = (Array.isArray(set?.metricValues) ? set.metricValues : [])
+      .map((entry) => ({ semantic: SEMANTIC.get(entry.metricId) ?? null, value: entry.value, unit: entry.unit ?? null }))
+      .filter((entry) => entry.semantic && typeof entry.value === "number" && Number.isFinite(entry.value));
+    const pick = (kinds) => records.find((entry) => kinds.includes(entry.semantic)) || null;
+    const loadRecord = pick(LOAD_KINDS), repsRecord = pick(REP_KINDS);
+    const load = loadRecord ? loadRecord.value : (typeof set?.load === "number" ? set.load : null);
+    const reps = repsRecord ? repsRecord.value : (typeof set?.reps === "number" ? set.reps : null);
+    return {
+      load, loadKind: loadRecord ? loadRecord.semantic : load === null ? null : "loadKg",
+      reps, repsKind: repsRecord ? repsRecord.semantic : reps === null ? null : "reps",
+      partialReps: Number.isSafeInteger(set?.partialReps) && set.partialReps > 0 ? set.partialReps : 0,
+      records,
+    };
+  }
+  /** Which of two loads is the better set: the heavier, except that less assistance is the better assisted set. */
+  const better = (kind, value, than) => (kind === "assistanceKg" ? value < than : value > than);
 
   function dayNumber(date) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})/u.exec(String(date));
-    if (!match) return null;
-    const time = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
-    return Number.isFinite(time) ? Math.floor(time / DAY_MS) : null;
+    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/u.test(date)) return null;
+    const time = Date.parse(date);
+    return Number.isFinite(time) && new Date(time).toISOString().slice(0, 10) === date ? time / DAY_MS : null;
   }
 
   /** The Monday that starts the week of `day` (days since the epoch; 1970-01-01 was a Thursday). */
   function weekStart(day) {
-    return day - ((day + 3) % 7);
+    return day - (((day + 3) % 7 + 7) % 7);
   }
 
   function isoDate(day) {
@@ -54,10 +86,9 @@
   }
 
   /**
-   * Which exercise of the program a logged set is about. A programmed row
-   * carries its slot id; a replacement or an ad hoc exercise does not, so the
-   * resolver falls back to the day's slot for that movement, then to the
-   * movement, then to the name the client saw.
+   * A logged set can identify its slot directly or through a composite row id.
+   * Keep the slot and the performed movement independent so notes follow the
+   * slot and loads follow the movement performed there.
    */
   function exerciseResolver(program) {
     const slots = new Map();
@@ -72,18 +103,21 @@
     }
     return (set, session) => {
       const performed = set.performedName && set.performedName !== set.name ? set.performedName : null;
-      const programmed = slots.get(set.exerciseId);
-      // A swap logged on a programmed slot is a different movement: keep it apart from the slot's own history.
-      if (programmed && !performed && (!set.libraryId || set.libraryId === programmed.exerciseId)) {
-        return { key: "slot:" + programmed.id, slotId: programmed.id, libraryId: programmed.exerciseId, name: set.name };
-      }
-      if (!performed && set.libraryId) {
-        const slot = byDayAndMovement.get(session.day + "\u0000" + set.libraryId) || byMovement.get(set.libraryId);
-        if (slot) return { key: "slot:" + slot.id, slotId: slot.id, libraryId: slot.exerciseId, name: set.name };
+      const separator = set.exerciseId.lastIndexOf("#");
+      const compositeSlot = separator > 0 && slots.get(set.exerciseId.slice(0, separator));
+      const programmed = slots.get(set.exerciseId) || compositeSlot;
+      let slotId = programmed?.id ?? null;
+      if (!slotId && !performed && set.libraryId) {
+        slotId = (byDayAndMovement.get(session.day + "\u0000" + set.libraryId) || byMovement.get(set.libraryId))?.id ?? null;
       }
       const name = performed || set.name;
-      if (set.libraryId) return { key: "movement:" + set.libraryId, slotId: null, libraryId: set.libraryId, name };
-      return { key: "name:" + name.trim().toLowerCase(), slotId: null, libraryId: null, name };
+      const replacement = compositeSlot && programmed === compositeSlot ? set.exerciseId.slice(separator + 1) : "";
+      const movementRef = replacement !== session.id ? replacement : "";
+      const reportedLibrary = (performed || movementRef) && set.libraryId === programmed?.exerciseId ? null : set.libraryId;
+      const libraryId = reportedLibrary ?? (performed || movementRef ? null : programmed?.exerciseId ?? null);
+      const movement = libraryId ? ["library", libraryId]
+        : movementRef ? ["reference", movementRef] : ["name", name.trim().toLowerCase()];
+      return { slotId, movement, libraryId, name };
     };
   }
 
@@ -102,9 +136,13 @@
    */
   function reviewClient(documents) {
     const entries = sessionsOf(Array.isArray(documents) ? documents : []);
-    if (!entries.length) return { firstWeekStart: null, weeks: [], attendance: [], exercises: [], sessionNotes: [], effort: [] };
-    const first = weekStart(dayNumber(entries[0].session.date));
-    const last = weekStart(Math.max(...entries.map((entry) => dayNumber(entry.session.date))));
+    if (!entries.length) {
+      return { firstWeekStart: null, weeks: [], attendance: [], exercises: [], sessionNotes: [], effort: [],
+        effortCounts: { low: 0, mid: 0, high: 0, rated: 0 } };
+    }
+    const dates = entries.map((entry) => dayNumber(entry.session.date));
+    const first = weekStart(dates.reduce((earliest, day) => Math.min(earliest, day)));
+    const last = weekStart(dates.reduce((latest, day) => Math.max(latest, day)));
     const weekCount = (last - first) / 7 + 1;
     const weekOf = (session) => (weekStart(dayNumber(session.date)) - first) / 7 + 1;
 
@@ -114,6 +152,7 @@
     const effortSums = Array.from({ length: weekCount }, () => ({ total: 0, sets: 0, hardSets: 0, unrated: 0 }));
     const exercises = new Map();
     const sessionNotes = [];
+    const effortCounts = { low: 0, mid: 0, high: 0, rated: 0 };
     let planned = trainingDays(entries[0].program.definition).length;
 
     for (const { session, program } of entries) {
@@ -129,25 +168,31 @@
       const notedHere = new Set();
       for (const set of session.sets) {
         const identity = resolve(set, session);
-        if (!exercises.has(identity.key)) {
-          exercises.set(identity.key, { ...identity, firstWeek: week, weeks: new Map(), notes: [] });
+        const working = isWorkingSet(set);
+        if (!working && !set.note) continue;
+        const figures = setFigures(set);
+        const key = JSON.stringify([identity.slotId, identity.movement, figures.loadKind]);
+        if (!exercises.has(key)) {
+          exercises.set(key, { ...identity, key, firstWeek: week, weeks: new Map(), notes: [], loadKind: figures.loadKind });
         }
-        const exercise = exercises.get(identity.key);
+        const exercise = exercises.get(key);
         exercise.name = identity.name;
-        // The app stores an exercise note on every row of that exercise; keep it once per session.
-        if (set.note && !notedHere.has(identity.key + "\u0000" + set.note)) {
-          notedHere.add(identity.key + "\u0000" + set.note);
+        exercise.firstWeek = Math.min(exercise.firstWeek, week);
+        // The app stores an exercise note on every row; keep it once even if the rows use different load kinds.
+        const noteKey = JSON.stringify([identity.slotId, identity.movement, set.note]);
+        if (set.note && !notedHere.has(noteKey)) {
+          notedHere.add(noteKey);
           exercise.notes.push({ week, date: session.date, sessionId: session.id, text: set.note });
         }
-        if (!isWorkingSet(set)) continue;
+        if (!working) continue;
         if (!exercise.weeks.has(week)) exercise.weeks.set(week, { week, sets: 0, topLoad: null, repsAtTopLoad: null, bestReps: null, rirTotal: 0, rirSets: 0 });
         const cell = exercise.weeks.get(week);
         cell.sets += 1;
-        if (set.reps !== null && (cell.bestReps === null || set.reps > cell.bestReps)) cell.bestReps = set.reps;
-        if (set.load !== null && (cell.topLoad === null || set.load > cell.topLoad
-          || (set.load === cell.topLoad && set.reps !== null && (cell.repsAtTopLoad === null || set.reps > cell.repsAtTopLoad)))) {
-          cell.topLoad = set.load;
-          cell.repsAtTopLoad = set.reps;
+        if (figures.reps !== null && (cell.bestReps === null || figures.reps > cell.bestReps)) cell.bestReps = figures.reps;
+        if (figures.load !== null && (cell.topLoad === null || better(figures.loadKind, figures.load, cell.topLoad)
+          || (figures.load === cell.topLoad && figures.reps !== null && (cell.repsAtTopLoad === null || figures.reps > cell.repsAtTopLoad)))) {
+          cell.topLoad = figures.load;
+          cell.repsAtTopLoad = figures.reps;
         }
         const effort = effortSums[week - 1];
         if (set.rir === null) effort.unrated += 1;
@@ -157,6 +202,10 @@
           effort.total += set.rir;
           effort.sets += 1;
           if (set.rir <= 1) effort.hardSets += 1;
+          effortCounts.rated += 1;
+          if (set.rir < 2) effortCounts.low += 1;
+          else if (set.rir < 4) effortCounts.mid += 1;
+          else effortCounts.high += 1;
         }
       }
     }
@@ -181,6 +230,7 @@
       return {
         key: exercise.key, slotId: exercise.slotId, libraryId: exercise.libraryId, name: exercise.name,
         firstWeek: exercise.firstWeek,
+        loadKind: exercise.loadKind,
         loadByWeek,
         loadChange: loaded.length >= 2 ? round(loaded.at(-1).topLoad - loaded[0].topLoad) : null,
         notes: exercise.notes,
@@ -200,6 +250,7 @@
         hardSets: sum.hardSets,
         unratedSets: sum.unrated,
       })),
+      effortCounts,
     };
   }
 
@@ -216,7 +267,22 @@
     return reviewClient(byReceipt.map((update) => update.document));
   }
 
-  const api = Object.freeze({ reviewClient, reviewUpdates, sessionsOf, weekStart, dayNumber });
+  /** Editor notes follow the slot even when its movement or load kind changes. */
+  function latestNoteBySlot(review) {
+    const notes = new Map();
+    for (const { slotId, notes: seriesNotes } of review.exercises) {
+      if (!slotId) continue;
+      for (const note of seriesNotes) {
+        const latest = notes.get(slotId);
+        if (!latest || note.date > latest.date || (note.date === latest.date && note.sessionId > latest.sessionId)) {
+          notes.set(slotId, note);
+        }
+      }
+    }
+    return notes;
+  }
+
+  const api = Object.freeze({ reviewClient, reviewUpdates, latestNoteBySlot, sessionsOf, setFigures, weekStart, dayNumber });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.TauriferStudioReview = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

@@ -159,7 +159,9 @@ describe("studio-boot local host rule", () => {
       RepForgeExerciseMetrics: {},
       RepForgeProgramCompiler: { validateProgramDefinition: () => ({ ok: true }) },
       mountProgramEditor: () => {},
+      // Every module the boot requires (studio-boot.js SHARED and OWN), or it refuses with missing-module.
       RepForgeProgramReview: {},
+      RepForgeProgramTransition: {},
       RepForgeSharedSetup: Setup,
       RepForgeTrainerRelayContract: {},
       RepForgeTrainerRelay: {},

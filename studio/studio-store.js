@@ -327,16 +327,17 @@
     try {
       const parsed = JSON.parse(storage.getItem(MARKER_KEY) || "null");
       if (!parsed || typeof parsed !== "object" || typeof parsed.createdAt !== "string") return null;
-      return { createdAt: parsed.createdAt, lastBackupAt: typeof parsed.lastBackupAt === "string" ? parsed.lastBackupAt : null };
+      return { createdAt: parsed.createdAt, lastBackupAt: typeof parsed.lastBackupAt === "string" ? parsed.lastBackupAt : null, lost: parsed.lost === true };
     } catch {
       return null;
     }
   }
 
-  /** Best effort: a marker that cannot be written only costs the "your data was cleared" explanation. */
-  function writeMarker(meta, storage = root.localStorage) {
+  /** Best effort: a marker that cannot be written only costs the "your data was cleared" explanation. `lost` says the
+   *  workspace was started on a device whose data had been cleared and the trainer has not answered that yet. */
+  function writeMarker(meta, storage = root.localStorage, { lost = false } = {}) {
     try {
-      storage.setItem(MARKER_KEY, JSON.stringify({ createdAt: meta.createdAt, lastBackupAt: meta.lastBackupAt }));
+      storage.setItem(MARKER_KEY, JSON.stringify({ createdAt: meta.createdAt, lastBackupAt: meta.lastBackupAt, ...(lost ? { lost: true } : {}) }));
       return true;
     } catch {
       return false;

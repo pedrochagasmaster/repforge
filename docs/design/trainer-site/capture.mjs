@@ -17,7 +17,6 @@ import { fileURLToPath } from "node:url";
 import { execFileSync } from "node:child_process";
 import { STATES } from "./states.mjs";
 import { NEW, APPROVED, EXISTING, DEMO } from "./strings.mjs";
-import { NEW as APP_NEW } from "../trainer-loop-app/strings.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "../../..");
@@ -37,7 +36,7 @@ await mkdir(out, { recursive: true });
 
 const i18n = { en: JSON.parse(await readFile(join(root, "i18n-en.json"), "utf8")), pt: JSON.parse(await readFile(join(root, "i18n-pt.json"), "utf8")) };
 const translator = (lang) => (key, vars = {}) => {
-  const pair = NEW[key] || (APPROVED.includes(key) ? APP_NEW[key] : null);
+  const pair = NEW[key] || (APPROVED[key] || null);
   let text = pair ? pair[lang === "pt" ? 1 : 0] : EXISTING.includes(key) ? i18n[lang][key] : null;
   if (text == null) throw new Error(`no string ${key}`);
   for (const [k, v] of Object.entries(vars)) text = text.replaceAll(`{${k}}`, v);

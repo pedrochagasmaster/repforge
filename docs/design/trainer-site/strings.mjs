@@ -76,6 +76,10 @@ export const NEW = {
   "studio.count.program.other": ["{count} programs", "{count} treinos"],
   "studio.count.exercise.one": ["1 exercise", "1 exercício"],
   "studio.count.exercise.other": ["{count} exercises", "{count} exercícios"],
+  "studio.count.set.one": ["1 set", "1 série"],
+  "studio.count.set.other": ["{count} sets", "{count} séries"],
+  "studio.count.received_session.one": ["1 received session", "1 sessão recebida"],
+  "studio.count.received_session.other": ["{count} received sessions", "{count} sessões recebidas"],
 
   "studio.safari.line": ["In Safari, this site's data can be deleted if you use Safari for seven days without opening it. Add Taurifer Studio to the Home Screen to keep it.", "No Safari, os dados deste site podem ser apagados se você usar o Safari por sete dias sem abri-lo. Adicione o Taurifer Studio à Tela de Início para manter."],
   "studio.safari.how": ["How to add it", "Como adicionar"],
@@ -109,6 +113,9 @@ export const NEW = {
   "studio.add.name_note": ["Stays on this device. It isn't sent with the program.", "Fica neste dispositivo. Não vai junto com o treino."],
   "studio.add.program_label": ["Program", "Treino"],
   "studio.add.build": ["Build a new program", "Montar um treino novo"],
+  "studio.new.from_label": ["Start from one of your programs", "Começar de um dos seus treinos"],
+  "studio.new.copy_name": ["{program} (copy)", "{program} (cópia)"],
+  "studio.new.copy_note": ["Your program doesn't change.", "O seu treino não muda."],
   "studio.add.copy_note": ["The client gets their own copy. Changing it later doesn't change your program.", "Cada aluno recebe uma cópia. Mudar essa cópia depois não muda o seu treino."],
   "studio.add.next": ["Continue", "Continuar"],
   "studio.program.meta": ["{d} days per week · {w} weeks", "{d} dias por semana · {w} semanas"],
@@ -173,6 +180,7 @@ export const NEW = {
   "studio.backup.import_sub": ["Bring a backup file to this device. It replaces what is here.", "Traga um arquivo de backup para este dispositivo. Ele substitui o que está aqui."],
   "studio.backup.device": ["Anyone who can unlock this device can read your clients' sessions and notes. Keep it locked.", "Quem conseguir desbloquear este dispositivo consegue ler as sessões e as notas dos seus alunos. Mantenha o bloqueio ativo."],
   "studio.backup.import_body": ["This backup, exported {date}, has {n} clients and {p} programs.\nThis device has {m} clients and {q} programs.\n\nImporting replaces everything on this device with the backup. You can't undo it.", "Este backup, exportado em {date}, tem {n} alunos e {p} treinos.\nEste dispositivo tem {m} alunos e {q} treinos.\n\nImportar substitui tudo neste dispositivo pelo backup. Você não pode desfazer."],
+  "studio.backup.import_device_sessions": ["This device has {m} clients, {q} programs and {s} received sessions.", "Este dispositivo tem {m} alunos, {q} treinos e {s} sessões recebidas."],
   "studio.backup.export_first": ["Export this device first", "Exportar este dispositivo antes"],
   "studio.backup.site_title": ["This site", "Este site"],
   // Approved 2026-11-29 with slice 5, in place of the app's toast.import_invalid on this site.
@@ -213,6 +221,7 @@ export const NEW = {
   "studio.open.to_clients": ["Go to your clients", "Ir para seus alunos"],
 
   // Slice 6 · client review
+  "studio.review.range.one": ["1 session · {from}", "1 sessão · {from}"],
   "studio.review.range": ["{n} sessions · {from} to {to}", "{n} sessões · de {from} a {to}"],
   "studio.review.attendance": ["Attendance by week", "Frequência por semana"],
   "studio.review.att_total": ["{n} of {m} planned sessions", "{n} de {m} sessões previstas"],
@@ -227,13 +236,18 @@ export const NEW = {
   "studio.review.w1": ["Week 1", "Semana 1"],
   "studio.review.now": ["Now", "Agora"],
   "studio.review.loads_note": ["Heaviest working set of the week. ↑ went up, = unchanged.", "Série de trabalho mais pesada da semana. ↑ subiu, = igual."],
+  "studio.review.loads_note.down": ["↓ went down", "↓ desceu"],
   "studio.review.has_note": ["1 note", "1 nota"],
+  "studio.review.has_note.other": ["{n} notes", "{n} notas"],
   "studio.review.effort": ["Effort", "Esforço"],
   "studio.review.effort_sub": ["Reps left, as {name} logged them on {n} working sets", "Repetições sobrando, como {name} registrou em {n} séries de trabalho"],
+  "studio.review.effort_sub.one": ["Reps left, as {name} logged them on 1 working set", "Repetições sobrando, como {name} registrou em 1 série de trabalho"],
   "studio.review.effort_0": ["0 or 1 left", "0 ou 1 sobrando"],
   "studio.review.effort_2": ["2 or 3 left", "2 ou 3 sobrando"],
   "studio.review.effort_4": ["4 or more left", "4 ou mais sobrando"],
+  "studio.review.sets.one": ["1 set", "1 série"],
   "studio.review.sets": ["{n} sets", "{n} séries"],
+  "studio.review.all.one": ["1 session", "1 sessão"],
   "studio.review.all.other": ["All {n} sessions", "Todas as {n} sessões"],
   "studio.review.adjust": ["Adjust program", "Ajustar treino"],
 
@@ -243,6 +257,7 @@ export const NEW = {
   "studio.sessions.left": ["{n} left", "{n} sobrando"],
 
   // Slice 6 · adjust and send the update
+  "studio.adjust.client_changed": ["{name} changed the program in the app after your changes. Check what changed before you send.", "{name} mudou o treino no app depois das suas mudanças. Confira o que mudou antes de enviar."],
   "studio.adjust.note_label": ["{name}'s note · {date}", "Nota de {name} · {date}"],
   "studio.update.title": ["Update for {name}", "Atualização para {name}"],
   "studio.update.count.one": ["1 change", "1 mudança"],
@@ -253,13 +268,17 @@ export const NEW = {
   "studio.update.next_sessions": ["Taurifer Studio can't tell whether a link was opened. The next sessions {name} sends show which program was used.", "O Taurifer Studio não sabe se um link foi aberto. As próximas sessões que {name} enviar mostram qual treino foi usado."],
   "studio.update.unavailable_saved": ["Your changes and message are saved on this device.", "Suas mudanças e o recado estão salvos neste dispositivo."],
   "studio.update.sent_changes.one": ["1 change in this update", "1 mudança nesta atualização"],
+  "studio.update.sent_changes.other": ["{n} changes in this update", "{n} mudanças nesta atualização"],
 };
 
 /** Strings the owner approved in the app-side candidates (#841, docs/design/trainer-loop-app/strings.mjs) that the
- *  site reuses word for word. Read from that file at capture time, so the two never drift. */
-export const APPROVED = [
-  "relay.update.tag.swapped", "relay.send.unavailable", "relay.send.unavailable_hint",
-];
+ *  site reuses word for word, frozen at the values the owner approved for the site (2026-11-29). The app's candidates
+ *  file can move on (it took the client's wording for `relay.send.unavailable`); regenerating never replaces these. */
+export const APPROVED = Object.freeze({
+  "relay.update.tag.swapped": ["Swapped", "Trocado"],
+  "relay.send.unavailable": ["Couldn't create the link. Nothing left this device.", "Não foi possível criar o link. Nada saiu deste dispositivo."],
+  "relay.send.unavailable_hint": ["Check your connection and try again.", "Confira sua conexão e tente de novo."],
+});
 
 /** Current i18n keys the mocks reuse unchanged (values are read from i18n-*.json at capture time). */
 export const EXISTING = [

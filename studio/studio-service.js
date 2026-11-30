@@ -56,7 +56,11 @@
     if (!loaded.ok) return loaded;
     let workspace = loaded.workspace;
     // The marker outlived the database: the data was cleared or evicted, not never there.
-    const cleared = loaded.empty && marker ? StoreModule.readMarker(marker) !== null : false;
+    const found = marker ? StoreModule.readMarker(marker) : null;
+    const cleared = loaded.empty && found !== null;
+    // A workspace started on such a device (a sessions link opened before any import) keeps the loss in view, across
+    // reloads, until the trainer imports a backup or chooses to start empty (dismissLost).
+    let lost = cleared || (!loaded.empty && found?.lost === true && found.createdAt === workspace.meta.createdAt);
     if (!loaded.empty) {
       const checked = Model.validateSnapshot(workspace, setupOptions, { bodies: false });
       // Stored records that no longer validate are left exactly as they are; the site refuses to work on them.
@@ -74,7 +78,7 @@
         if (!written.ok) return written;
       }
       workspace = result.workspace;
-      if (marker && changes.some((change) => change.store === "meta")) StoreModule.writeMarker(workspace.meta, marker);
+      if (marker && changes.some((change) => change.store === "meta")) StoreModule.writeMarker(workspace.meta, marker, { lost });
       const { workspace: _workspace, changes: _changes, ...rest } = result;
       return rest;
     }
@@ -90,6 +94,15 @@
       get workspace() { return workspace; },
       get isEmpty() { return workspace === null; },
       get storageWasCleared() { return cleared; },
+      /** The data on this device was cleared and the trainer has neither imported a backup nor chosen to start empty. */
+      get lostBefore() { return lost; },
+      /** The trainer chose to start with an empty list: the loss is no longer shown. */
+      dismissLost() {
+        lost = false;
+        if (!marker) return;
+        if (workspace) StoreModule.writeMarker(workspace.meta, marker);
+        else { try { marker.removeItem?.(StoreModule.MARKER_KEY); } catch { /* the explanation shows again next time */ } }
+      },
 
       /**
        * What a screen needs to tell the trainer how safe their data is. A
@@ -106,7 +119,7 @@
         const estimate = store.estimate ? await store.estimate() : { usage: null, quota: null, persisted: false };
         let installed = false;
         try { installed = installedAsApp() === true; } catch { installed = false; }
-        return { ok: true, hadDataBefore: cleared, isEmpty: workspace === null,
+        return { ok: true, hadDataBefore: lost || cleared, isEmpty: workspace === null,
           lastBackupAt: workspace ? workspace.meta.lastBackupAt : (marker ? StoreModule.readMarker(marker)?.lastBackupAt ?? null : null),
           persisted: estimate.persisted === true, installedAsApp: installed,
           usage: estimate.usage ?? null, quota: estimate.quota ?? null };
@@ -141,12 +154,16 @@
       removeClient: (input) => run(Model.removeClient, input),
       saveProgram: (program) => run(Model.saveProgram, { ...program, id: program.id || newId(), now: now() }, setupOptions),
       removeProgram: (input) => run(Model.removeProgram, input),
+      /** A new program started from one of the trainer's programs: { sourceId, name } or { sourceId, namePattern }. */
+      copyProgram: (input) => run(Model.copyProgram, { ...input, id: newId(), now: now() }, setupOptions),
       /** What assigning would discard (direct edits to the client's copy, slots, starting loads), without doing it. */
       previewAssignProgram: (input) => (workspace === null ? fail("unknown-client") : Model.previewAssign(workspace, input)),
       /** Refused with `confirm-discard` and what would be lost when the client's copy has direct edits, unless `confirmDiscard: true`. */
       assignProgram: (input) => run(Model.assignProgram, { ...input, copyId: newId(), now: now() }, setupOptions),
       setStartingLoads: (input) => run(Model.setStartingLoads, input),
       assignUpdate: (input) => run(Model.assignUpdate, input),
+      /** Keep an update's message on this device until its link is created; an empty message removes it. */
+      setUpdateMessage: (input) => run(Model.setUpdateMessage, input),
       removeUpdate: (input) => run(Model.removeUpdate, input),
 
       /**
@@ -194,15 +211,31 @@
           : { ...stored, expiresAt: received.expiresAt || null };
       },
 
-      /** Review data for one client, from the update documents held for them. */
+      /**
+       * Review data for one client, from the update documents held for them:
+       *   review    attendance, notes, loads and effort (studio-review.js)
+       *   sessions  every session once, newest first, each with the program it was logged under
+       *   program   the program of the latest session: what the client trains with now, as far as this device knows
+       *   received  each update's program with when it arrived, oldest first
+       */
       async reviewClient(clientId) {
         if (workspace === null || !workspace.clients[clientId]) return fail("unknown-client");
         const updates = Model.updatesForClient(workspace, clientId);
         const read = await store.bodies(updates.map((update) => update.id));
         if (!read.ok) return read;
-        const missing = updates.filter((update) => !read.bodies[update.id]);
-        if (missing.length) return fail("invalid-stored-data");
-        return { ok: true, review: Review.reviewUpdates(updates.map((update) => ({ receivedAt: update.receivedAt, document: read.bodies[update.id] }))) };
+        const received = [];
+        for (const update of updates) {
+          const checked = Model.validateUpdateBody(update, read.bodies[update.id], setupOptions);
+          if (!checked.ok || checked.value.sessions.some((session) => Review.dayNumber(session.date) === null)) {
+            return fail("invalid-stored-data");
+          }
+          received.push({ receivedAt: update.receivedAt, document: checked.value });
+        }
+        const ordered = Review.sessionsOf([...received].sort((left, right) => String(left.receivedAt).localeCompare(String(right.receivedAt)))
+          .map((entry) => entry.document)).reverse();
+        return { ok: true, review: Review.reviewUpdates(received), sessions: ordered, program: ordered[0]?.program ?? null,
+          received: [...received].sort((left, right) => String(left.receivedAt).localeCompare(String(right.receivedAt)))
+            .map((entry) => ({ receivedAt: entry.receivedAt, program: entry.document.program })) };
       },
 
       /**
@@ -234,6 +267,7 @@
         if (!written.ok) return written;
         const { updateBodies: _bodies, ...rest } = snapshot;
         workspace = rest;
+        lost = false;
         if (marker) StoreModule.writeMarker(workspace.meta, marker);
         return { ok: true, clients: Object.keys(workspace.clients).length, exportedAt: imported.exportedAt };
       },

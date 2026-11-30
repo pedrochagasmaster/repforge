@@ -32,6 +32,8 @@
   const Setup = node ? require("../shared-setup.js") : root.RepForgeSharedSetup;
   const Docs = node ? require("../trainer-documents.js") : root.RepForgeTrainerDocuments;
   const Contract = node ? require("../trainer-relay-contract.js") : root.RepForgeTrainerRelayContract;
+  const Compiler = node ? require("../program-compiler.js") : root.RepForgeProgramCompiler;
+  const Transition = node ? require("../program-transition.js") : root.RepForgeProgramTransition;
 
   const SCHEMA = 1;
   const STORES = Object.freeze(["meta", "clients", "programs", "handoffs", "updates", "updateBodies"]);
@@ -51,8 +53,9 @@
 
   const META_KEYS = ["schema", "rev", "epoch", "createdAt", "lastBackupAt", "trainer"];
   const CLIENT_KEYS = ["id", "rev", "name", "note", "createdAt", "archivedAt", "currentProgramId", "startingLoads", "adoptedSlotSets"];
-  // Optional, so records stored before it existed still load. Present only while true.
-  const CLIENT_OPTIONAL_KEYS = ["backupPrompt"];
+  // Optional, so records stored before they existed still load: the backup prompt (present only while true) and
+  // the message of an update whose link is not created yet (slice 6, kept until it is).
+  const CLIENT_OPTIONAL_KEYS = ["backupPrompt", "updateMessage"];
   const PROGRAM_KEYS = ["id", "rev", "name", "definition", "customExercises", "settings", "language", "createdAt", "updatedAt",
     "clientId", "sourceProgramId", "slotMap", "slotCounter", "directEdits"];
   const HANDOFF_KEYS = ["id", "rev", "clientId", "programId", "recordId", "expiresAt", "sentAt", "slotIds", "startingLoads", "message"];
@@ -189,6 +192,9 @@
       || client.adoptedSlotSets.some((set) => !idList(set) || set.length === 0)) issues.push(path + ".adoptedSlotSets: invalid");
     const slots = isPlainObject(program) ? new Set(trainingSlotIds(program.definition)) : new Set();
     validStartingLoads(client.startingLoads, slots, path + ".startingLoads", issues);
+    if (own(client, "updateMessage") && (!text(client.updateMessage, { max: Docs.LIMITS.messageChars, multiline: true }) || !client.updateMessage.trim())) {
+      issues.push(path + ".updateMessage: invalid");
+    }
   }
 
   function validateProgram(program, key, workspace, setupOptions, issues) {
@@ -253,6 +259,16 @@
     };
   }
 
+  function validateUpdateBody(record, document, setupOptions) {
+    const checked = Docs.validateTrainingUpdate(document, setupOptions);
+    if (!checked.ok) return checked;
+    const described = describeUpdateBody(checked.value);
+    if (Object.keys(described).some((key) => JSON.stringify(described[key]) !== JSON.stringify(record[key]))) {
+      return fail("summary-mismatch");
+    }
+    return checked;
+  }
+
   /**
    * Validate a whole snapshot: { schema, meta, clients, programs, handoffs,
    * updates, updateBodies }. Used when the store loads, and before a backup is
@@ -284,16 +300,10 @@
         issues.push("updateBodies: must hold exactly one body per update");
       } else {
         for (const key of bodyKeys) {
-          const checked = Docs.validateTrainingUpdate(snapshot.updateBodies[key], setupOptions);
-          if (!checked.ok) {
-            issues.push("updateBodies." + key + ": " + checked.code);
-            continue;
-          }
-          const described = describeUpdateBody(checked.value);
-          const record = snapshot.updates[key];
-          if (JSON.stringify(described.sessionIds) !== JSON.stringify(record.sessionIds)
-            || described.firstDate !== record.firstDate || described.lastDate !== record.lastDate
-            || JSON.stringify(described.slotIds) !== JSON.stringify(record.slotIds)) issues.push("updates." + key + ": does not describe its body");
+          const checked = validateUpdateBody(snapshot.updates[key], snapshot.updateBodies[key], setupOptions);
+          if (!checked.ok) issues.push(checked.code === "summary-mismatch"
+            ? "updates." + key + ": does not describe its body"
+            : "updateBodies." + key + ": " + checked.code);
         }
       }
     }
@@ -499,6 +509,26 @@
     return done(workspace, changes, { id });
   }
 
+  /**
+   * A new program of the trainer's, started from one of their programs (owner, 2026-11-29): the same definition,
+   * settings and language under a new id and name. The source and every client's copy stay exactly as they are.
+   */
+  function copyProgram(workspace, { id, sourceId, name, namePattern, now }, setupOptions = {}) {
+    const source = workspace.programs[sourceId];
+    if (!source || source.clientId !== null) return fail("unknown-program");
+    if (!validId(id) || own(workspace.programs, id)) return fail("invalid-id");
+    if (namePattern !== undefined) {
+      const placeholder = "{program}";
+      if (typeof namePattern !== "string" || !namePattern.includes(placeholder)) return fail("invalid-program");
+      const room = LIMITS.programNameChars - (namePattern.length - placeholder.length);
+      if (room < 1) return fail("invalid-program");
+      const base = source.name.slice(0, room).replace(/[\uD800-\uDBFF]$/u, "").trimEnd();
+      name = namePattern.replace(placeholder, () => base);
+    }
+    return saveProgram(workspace, { id, name, definition: clone(source.definition), customExercises: clone(source.customExercises),
+      settings: clone(source.settings), language: source.language, now }, setupOptions);
+  }
+
   function removeProgram(workspace, { id }) {
     if (!workspace.programs[id]) return fail("unknown-program");
     if (workspace.programs[id].clientId !== null) return fail("program-in-use");
@@ -621,6 +651,22 @@
   }
 
   /**
+   * Keep the message of an update for this client until its link is created
+   * (the relay may be down when the trainer taps Create). An empty message
+   * removes it. recordHandoff clears it once a link carries that message.
+   */
+  function setUpdateMessage(workspace, { clientId, message }) {
+    const client = workspace.clients[clientId];
+    if (!client) return fail("unknown-client");
+    if (typeof message !== "string") return fail("invalid-message");
+    const value = message.trim();
+    const { updateMessage: _old, ...rest } = client;
+    if (!value) return own(client, "updateMessage") ? done(workspace, [put("clients", rest)]) : done(workspace, []);
+    if (!text(value, { max: Docs.LIMITS.messageChars, multiline: true })) return fail("invalid-message");
+    return done(workspace, [put("clients", { ...rest, updateMessage: value })]);
+  }
+
+  /**
    * Build the program handoff for one client. Reads that client's current
    * program and starting loads, the message for this handoff and the trainer's
    * attribution, and nothing else: no client name or note, and nothing of any
@@ -666,7 +712,14 @@
     const issues = [];
     validateHandoff(handoff, id, workspace, issues);
     if (issues.length) return fail("invalid-handoff", issues);
-    return done(workspace, [put("handoffs", handoff)], { id });
+    const changes = [put("handoffs", handoff)];
+    // Clear only the draft carried by this handoff. A different draft may have been saved while the relay was busy.
+    const client = workspace.clients[clientId];
+    if (client.updateMessage === handoff.message) {
+      const { updateMessage: _sent, ...rest } = client;
+      changes.push(put("clients", rest));
+    }
+    return done(workspace, changes, { id });
   }
 
   /**
@@ -767,6 +820,260 @@
       .sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
   }
 
+  /**
+   * "update" when the client had sent sessions to this device before the
+   * handoff was created (the trainer answered with an update), else "program".
+   * Read from the records; nothing is stored for it.
+   */
+  function handoffKind(workspace, handoff) {
+    return Object.values(workspace.updates).some((update) => update.clientId === handoff.clientId && update.receivedAt < handoff.sentAt)
+      ? "update" : "program";
+  }
+
+  function sameDefinitionValue(left, right) {
+    if (left === right) return true;
+    if (left === undefined || right === undefined) return false;
+    return JSON.stringify(Setup.canonicalize(left)) === JSON.stringify(Setup.canonicalize(right));
+  }
+
+  function definitionChanges(before, after, slotChanges) {
+    const { days: oldDays, provenance: _oldProvenance, ...oldBlock } = before;
+    const { days: newDays, provenance: _newProvenance, ...newBlock } = after;
+    const oldById = new Map(oldDays.map((day) => [day.id, day]));
+    const newById = new Map(newDays.map((day) => [day.id, day]));
+    const changes = [...slotChanges];
+    const orderedIds = (entries) => [...entries].sort((a, b) => a.order - b.order).map((slot) => slot.id);
+    for (const { slots = [], ...day } of newDays) {
+      if (!oldById.has(day.id)) {
+        changes.push({ kind: "added", dayId: day.id });
+        continue;
+      }
+      const { slots: previousSlots = [], ...previous } = oldById.get(day.id);
+      const oldIds = orderedIds(previousSlots), newIds = orderedIds(slots);
+      if (!sameDefinitionValue(previous, day)
+        || !sameDefinitionValue(oldIds.filter((id) => newIds.includes(id)), newIds.filter((id) => oldIds.includes(id)))) {
+        changes.push({ kind: "changed", dayId: day.id });
+      }
+    }
+    for (const { id } of oldDays) {
+      if (!newById.has(id)) changes.push({ kind: "removed", dayId: id });
+    }
+    // Derived provenance such as duration estimates shouldn't add a second row for a day or slot edit.
+    if (!sameDefinitionValue(oldBlock, newBlock)
+      || (!changes.length && !sameDefinitionValue(before, after))) changes.push({ kind: "changed" });
+    return changes;
+  }
+
+  /** The trainer's preview includes day and block changes alongside the app's slot diff. */
+  function updateChanges(before, after) {
+    if (!before || !after) return [];
+    const diff = Transition.diffProgramDefinitions(before.definition, after.definition);
+    if (!diff.ok) return [];
+    const changes = definitionChanges(before.definition, after.definition, diff.changes);
+    if ((before.name?.trim() !== after.name?.trim() || !sameDefinitionValue(before.customExercises || [], after.customExercises || []))
+      && !changes.some((change) => !change.dayId)) changes.push({ kind: "changed" });
+    return changes;
+  }
+
+  function cycleTargets(cycle) {
+    return (cycle?.sets || []).map(({ id, cycleIndex, provenance, ...rest }) => {
+      const { deload, ...prov } = provenance || {};
+      return { ...rest, provenance: prov };
+    });
+  }
+
+  function trainerEditedExtendedSlot(baseSlot, trainerSlot, adjusted) {
+    if (!baseSlot || !trainerSlot) return true;
+    const prior = baseSlot.prescriptionsByCycle || [];
+    const extended = (trainerSlot.prescriptionsByCycle || []).slice(prior.length);
+    if (!extended.length) return false;
+    const last = prior.at(-1);
+    const deloadSet = new Set(adjusted.deloadCycles || []);
+    return extended.some((cycle) => {
+      const deload = deloadSet.has(cycle.cycleIndex);
+      const matched = prior.findLast((entry) => deloadSet.has(entry.cycleIndex) === deload) || last;
+      const targets = cycleTargets(cycle);
+      return !sameDefinitionValue(targets, cycleTargets(matched))
+        && !sameDefinitionValue(targets, cycleTargets(last));
+    });
+  }
+
+  function resizePrescriptions(definition, adjusted, clientSlotChanges) {
+    const slots = definition.days.flatMap((day) => day.slots || []);
+    const trainerSlots = new Map(adjusted.days.flatMap((day) => day.slots || []).map((slot) => [slot.id, slot]));
+    const setIds = (slot) => slot.prescriptionsByCycle.flatMap((cycle) => cycle.sets.map((set) => set.id));
+    const usedSetIds = new Set([...slots, ...trainerSlots.values()].flatMap(setIds));
+    for (const slot of slots) {
+      const cycles = slot.prescriptionsByCycle;
+      if (cycles.length === definition.cycles) continue;
+      if (cycles.length > definition.cycles) {
+        cycles.length = definition.cycles;
+        continue;
+      }
+      const trainerSlot = trainerSlots.get(slot.id);
+      if (trainerSlot && !clientSlotChanges.has(slot.id)) {
+        cycles.push(...clone(trainerSlot.prescriptionsByCycle.slice(cycles.length)));
+        continue;
+      }
+      // Extend a client-edited slot from its own prescriptions so new weeks keep its exercise and targets.
+      const previous = [...cycles];
+      while (cycles.length < definition.cycles) {
+        const cycleIndex = cycles.length + 1;
+        const deload = definition.deloadCycles.includes(cycleIndex);
+        const source = previous.findLast((cycle) => definition.deloadCycles.includes(cycle.cycleIndex) === deload) || previous.at(-1);
+        const sets = clone(source.sets);
+        for (const set of sets) {
+          let id = `${set.id}-cycle-${cycleIndex}`;
+          while (usedSetIds.has(id)) id += "-";
+          usedSetIds.add(id);
+          Object.assign(set, { id, cycleIndex });
+          set.provenance.deload = deload;
+        }
+        cycles.push({ cycleIndex, sets });
+      }
+    }
+  }
+
+  /**
+   * Carry the trainer's changes that were never sent (`base` → `adjusted`) onto what the client trains now
+   * (`received`, from their latest sessions), so an update starts from the client's program, their own changes
+   * included, and still holds the trainer's. Slots pair by id, as the app pairs them.
+   *   { ok: true, definition, name, carried }  the client's program with the trainer's changes on it
+   *   { ok: false, code: "conflict", slots }   both changed the same exercise, day or block: nothing is carried and
+   *                                            nothing is discarded; the caller keeps the trainer's copy as it is
+   * Pure; the caller saves the result only after the compiler accepts it.
+   */
+  function rebaseAdjustments({ base, adjusted, received, names = {}, customExercises = [] }, setupOptions = {}) {
+    const baseName = names.base?.trim(), trainerName = names.adjusted?.trim(), clientName = names.received?.trim();
+    const renamed = trainerName !== baseName;
+    if (renamed && clientName !== baseName && trainerName !== clientName) return fail("conflict");
+    const name = renamed ? trainerName : clientName;
+    const validate = setupOptions.validateProgramDefinition || Compiler.validateProgramDefinition;
+    const accept = (definition, carried) => validate(definition, setupOptions.catalogSnapshot, customExercises).ok
+      ? { ok: true, definition, name, carried } : fail("conflict");
+    const trainer = Transition.diffProgramDefinitions(base, adjusted);
+    const client = Transition.diffProgramDefinitions(base, received);
+    if (!trainer.ok || !client.ok) return fail("invalid-program");
+    const changes = definitionChanges(base, adjusted, trainer.changes);
+    const titleChange = renamed && clientName !== trainerName && !changes.some((change) => !change.dayId);
+    const carried = changes.length + Number(titleChange);
+    if (sameDefinitionValue(base, received)) return accept(clone(adjusted), carried);
+    if (sameDefinitionValue(base, adjusted)) return accept(clone(received), carried);
+    const dayIds = (definition) => definition.days.map((day) => day.id);
+    // Slot edits alone cannot reconstruct a trainer's added, removed or reordered days on a changed program.
+    if (!sameDefinitionValue(dayIds(base), dayIds(adjusted))) return fail("conflict");
+    const result = clone(received);
+    const theirs = new Set(client.changes.map((change) => change.slotId));
+    const conflicts = [];
+    const locate = (definition, slotId) => {
+      for (const day of definition.days || []) {
+        if (day.kind !== "training") continue;
+        const index = (day.slots || []).findIndex((slot) => slot.id === slotId);
+        if (index >= 0) return { day, index, slot: day.slots[index] };
+      }
+      return null;
+    };
+    for (const change of trainer.changes) {
+      if (theirs.has(change.slotId)) { conflicts.push(change.slotId); continue; }
+      const now = locate(result, change.slotId);
+      if (change.kind === "removed") { if (now) now.day.slots.splice(now.index, 1); continue; }
+      const from = locate(adjusted, change.slotId);
+      const day = (result.days || []).find((entry) => entry.id === from.day.id && entry.kind === "training");
+      if (!day) { conflicts.push(change.slotId); continue; }
+      day.slots = day.slots || [];
+      if (now) now.day.slots.splice(now.index, 1);
+      day.slots.splice(now && now.day === day ? now.index : Math.min(from.index, day.slots.length), 0, clone(from.slot));
+    }
+    // An order the trainer changed within a day, when the client kept the day's order.
+    const ids = (day) => (day?.slots || []).map((slot) => slot.id);
+    for (const day of adjusted.days || []) {
+      if (day.kind !== "training") continue;
+      const before = (base.days || []).find((entry) => entry.id === day.id), target = (result.days || []).find((entry) => entry.id === day.id);
+      if (!before || !target) continue;
+      const shared = (list, other) => list.filter((id) => other.includes(id));
+      const was = shared(ids(before), ids(day)), wanted = shared(ids(day), ids(before));
+      if (JSON.stringify(was) === JSON.stringify(wanted)) continue;
+      const kept = shared(ids(before), ids((received.days || []).find((entry) => entry.id === day.id)));
+      if (JSON.stringify(kept) !== JSON.stringify(shared(ids(before), kept))) { conflicts.push(day.id); continue; }
+      const order = ids(day).filter((id) => ids(target).includes(id));
+      const placed = target.slots.filter((slot) => order.includes(slot.id)).sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id));
+      target.slots = target.slots.map((slot) => (order.includes(slot.id) ? placed.shift() : slot));
+    }
+    // Carry changes to day and program fields independently of the slot diff.
+    const mergeFields = (before, wanted, theirs, target, ignored, conflict) => {
+      for (const key of new Set([...Object.keys(before), ...Object.keys(wanted)])) {
+        if (ignored.includes(key) || sameDefinitionValue(before[key], wanted[key])) continue;
+        if (!target || (!sameDefinitionValue(theirs[key], before[key]) && !sameDefinitionValue(theirs[key], wanted[key]))) {
+          conflicts.push(conflict ?? key);
+        } else if (wanted[key] === undefined) {
+          delete target[key];
+        } else {
+          target[key] = clone(wanted[key]);
+        }
+      }
+    };
+    for (const day of adjusted.days) {
+      const before = base.days.find((entry) => entry.id === day.id);
+      const theirDay = received.days.find((entry) => entry.id === day.id);
+      const target = result.days.find((entry) => entry.id === day.id);
+      mergeFields(before, day, theirDay, target, ["slots"], day.id);
+    }
+    mergeFields(base, adjusted, received, result, ["days", "provenance"]);
+    // The editor updates duration estimates on every edit. They describe the merged days.
+    mergeFields(base.provenance, adjusted.provenance, received.provenance, result.provenance, ["estimatedSessionSeconds"]);
+    if (adjusted.cycles > base.cycles && received.cycles === base.cycles) {
+      const baseSlots = new Map(base.days.flatMap((day) => day.slots || []).map((slot) => [slot.id, slot]));
+      const trainerSlots = new Map(adjusted.days.flatMap((day) => day.slots || []).map((slot) => [slot.id, slot]));
+      for (const slotId of theirs) {
+        if (trainerEditedExtendedSlot(baseSlots.get(slotId), trainerSlots.get(slotId), adjusted)) conflicts.push(slotId);
+      }
+    }
+    if (conflicts.length) return { ok: false, code: "conflict", slots: [...new Set(conflicts)] };
+    if (adjusted.cycles !== base.cycles && received.cycles === base.cycles) resizePrescriptions(result, adjusted, theirs);
+    for (const day of result.days || []) (day.slots || []).forEach((slot, index) => { if (Number.isInteger(slot.order)) slot.order = index + 1; });
+    if (result.provenance.estimatedSessionSeconds) {
+      result.provenance.estimatedSessionSeconds = Object.fromEntries(result.days.filter((day) => day.kind === "training")
+        .map((day) => [day.name, Compiler.estimateDaySeconds(day, undefined, setupOptions.catalogSnapshot)]));
+    }
+    return accept(result, carried);
+  }
+
+  /**
+   * Where adjusting a client's program starts (owner, 2026-11-29): from what the client trains now, the program of
+   * their latest sessions with their own changes in it, so the update's changes are the trainer's alone.
+   *   copy         the client's copy here: { name, definition, customExercises, updatedAt }
+   *   trains       the program of the client's latest sessions, or null when none arrived
+   *   received     every received program with when it arrived, oldest first: [{ receivedAt, program }]
+   *   lastSentAt   when the last link for this client was created, or null
+   * Returns
+   *   { kind: "copy" }                                   the copy: no sessions yet, nothing differs, or it was adjusted
+   *                                                      here after the latest sessions (so from them)
+   *   { kind: "received", name, definition, customExercises }  the copy holds nothing unsent: start from what they train
+   *   { kind: "rebased", name, definition, customExercises }   unsent changes carried onto what they train
+   *   { kind: "kept", code }                             unsent changes that cannot be carried ("conflict") or have no
+   *                                                      earlier program to carry them from ("no-base"): the copy stays
+   */
+  function adjustStart({ copy, trains, received = [], lastSentAt = null }, setupOptions = {}) {
+    if (!copy || !trains) return { kind: "copy" };
+    const sameProgram = (left, right) => left.name?.trim() === right.name?.trim()
+      && sameDefinitionValue(left.definition, right.definition)
+      && sameDefinitionValue(left.customExercises || [], right.customExercises || []);
+    if (sameProgram(trains, copy)) return { kind: "copy" };
+    const latest = received.at(-1);
+    if (latest && copy.updatedAt > latest.receivedAt) return { kind: "copy" };
+    const unsent = lastSentAt === null || copy.updatedAt > lastSentAt;
+    const base = [...received].reverse().find((entry) => entry.receivedAt < copy.updatedAt);
+    if (!unsent || (base && sameProgram(copy, base.program))) {
+      return { kind: "received", name: trains.name?.trim(), definition: clone(trains.definition), customExercises: clone(trains.customExercises || []) };
+    }
+    if (!base) return { kind: "kept", code: "no-base" };
+    const custom = [...(trains.customExercises || []), ...(copy.customExercises || []).filter((entry) => !(trains.customExercises || []).some((other) => other.id === entry.id))];
+    const rebased = rebaseAdjustments({ base: base.program.definition, adjusted: copy.definition, received: trains.definition,
+      names: { base: base.program.name, adjusted: copy.name, received: trains.name },
+      customExercises: custom }, setupOptions);
+    return rebased.ok ? { kind: "rebased", name: rebased.name, definition: rebased.definition, customExercises: clone(custom) } : { kind: "kept", code: rebased.code };
+  }
+
   function handoffsForClient(workspace, clientId) {
     return Object.values(workspace.handoffs).filter((handoff) => handoff.clientId === clientId)
       .sort((left, right) => left.sentAt.localeCompare(right.sentAt));
@@ -774,12 +1081,12 @@
 
   const api = Object.freeze({
     SCHEMA, STORES, META_KEY, LIMITS, MATCHES,
-    trainingSlotIds, validateSnapshot, applyChanges, describeUpdateBody,
+    trainingSlotIds, validateSnapshot, validateUpdateBody, applyChanges, describeUpdateBody, sameDefinitionValue,
     createWorkspace, withCreation, setTrainer, markBackedUp, dismissBackupPrompt, withoutBackupPrompt,
     addClient, editClient, archiveClient, removeClient,
-    saveProgram, removeProgram, previewAssign, assignProgram, setStartingLoads,
+    saveProgram, copyProgram, removeProgram, previewAssign, assignProgram, setStartingLoads, setUpdateMessage, handoffKind,
     buildHandoff, recordHandoff, matchUpdate, receiveUpdate, assignUpdate, removeUpdate,
-    updatesForClient, unassignedUpdates, handoffsForClient, trainerPrograms, remapSlots,
+    updatesForClient, unassignedUpdates, handoffsForClient, trainerPrograms, remapSlots, rebaseAdjustments, adjustStart, updateChanges,
   });
   if (node) module.exports = api;
   else root.TauriferStudioModel = api;
