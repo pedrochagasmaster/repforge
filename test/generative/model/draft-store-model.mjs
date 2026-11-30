@@ -300,9 +300,13 @@ function checkCanonicalValidity(world) {
 function rollbackEvidence(world, id) {
   const before = world.beforeCommand ?? new Map();
   const checkpoint = (() => { try { return JSON.parse(before.get(KEYS.checkpoint)); } catch { return null; } })();
+  const after = checkpointValue(world).value;
   return {
     tombstoneBefore: checkpoint?.kind === "tombstone",
     foreignBefore: world.foreign.has(before.get(KEYS.draft)),
+    // `DraftStore.restoreEffect` wrote the live draft back (its operation id is `rollback-<transaction>`).
+    republishedByRollback: after?.kind === "committed" && after.draftId === id.draftId &&
+      String(after.operationId).startsWith("rollback-"),
     rejectedTransactionOf: world.unsettledClears.has(id.draftId) ||
       world.commandOutcomes.some(item => ["finish", "programChange"].includes(item.kind) &&
         item.status === "rejected" && identity(item.base)?.draftId === id.draftId),
@@ -440,8 +444,12 @@ function account(world, operation, settlement, { sequential, before, pre }) {
   }
   if (operation.kind === "save" || operation.kind === "stale") {
     if (status === "applied") {
-      // DS6: an applied save's expected identity was the acknowledged one.
-      if (!believed.has(operation.base) && !outcome.idempotent) {
+      // DS6: an applied save's expected identity was the acknowledged one. A clear of that
+      // draft which the store accepted in the same race (`degraded_committed`: one replica
+      // took it) may have landed first, so a create may start from no draft.
+      const afterAcceptedClear = operation.base === null && world.raceOutcomes.some(item =>
+        ["finish", "programChange"].includes(item.kind) && item.base === pre.ack && item.accepted);
+      if (!believed.has(operation.base) && !afterAcceptedClear && !outcome.idempotent) {
         const evidence = {
           createApplied: operation.base === null,
           concurrentClearOfAck: world.raceOutcomes.some(item => item !== operation &&
@@ -584,7 +592,8 @@ async function runDraftCommands(world, commands, schedule = []) {
   if (wins.length === 2 && !admits(wins) && admits([wins[1], wins[0]])) wins = [wins[1], wins[0]];
   entries.splice(0, entries.length, ...wins, ...entries.filter(entry => !succeeded(entry)));
   world.raceOutcomes = entries.map(({ operation, settlement }) => ({ ...operation,
-    status: settlement.status === "fulfilled" ? statusOf(operation, settlement.value) : "threw" }));
+    status: settlement.status === "fulfilled" ? statusOf(operation, settlement.value) : "threw",
+    accepted: settlement.value?.accepted === true }));
   for (const { operation, settlement } of entries) {
     if (world.tainted) break;
     const { consumed: base } = account(world, operation, settlement, { sequential, before, pre });

@@ -158,6 +158,9 @@ async function nextWorking(page,count){
 async function nonRampParity(browser){
   const context=await browser.newContext({serviceWorkers:"block"}),page=await context.newPage();
   try{
+    // Recommendations read today's date (evidence decay, gap days). Both captures, before and after the reload into
+    // the base release, must see one day: a run that crossed midnight between them reported every case as changed.
+    await page.clock.setFixedTime(new Date());
     await page.goto(BASE);await waitForAppBoot(page,{base:BASE});
     const state=await installGeneratedProgram(page),targets=state.program.filter(row=>isWeightRepsSlot(definitionSlot(state.programMeta,row)));
     const foreignEquipment=JSON.parse(readFileSync(new URL("../plans/067/data/gym.json",import.meta.url),"utf8")).equipment[0].equipmentId;

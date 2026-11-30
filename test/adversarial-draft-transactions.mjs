@@ -746,6 +746,117 @@ async function runPostGuardReleaseDraft(browser) {
   }
 }
 
+/* #888. Finish clears the workout's draft before its state transaction settles. A second tab that starts a
+   workout in that gap reads "no draft". The finishing tab pauses, on a synchronous request in its own renderer,
+   at the finalized state write that follows the clear, so the other tab's whole start runs inside the gap. */
+async function runStartDuringFinish(browser) {
+  console.log("\n1f. A workout started in another tab while Finish settles cannot replace the finished workout");
+  const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
+  try {
+    const finisher = await openApp(context);
+    const finishedRaw = await seedScenario(finisher, { draftRaw: workoutDraft("start-during-finish", "97.5") });
+    const sessionId = JSON.parse(finishedRaw).draftId;
+    await finisher.evaluate(() => window.__repforgeEnterWorkout({}));
+    await finisher.waitForSelector("#workoutShell:not(.hidden)", { timeout: 5000 });
+    await finisher.evaluate(async ({ exerciseInstanceId, weightMetric, repsMetric }) => {
+      const session = window.__repforgeWorkoutDraft;
+      for (const setId of session.current().exercises[exerciseInstanceId].setOrder) {
+        for (const [type, payload] of [
+          ["editMetricValue", { exerciseInstanceId, setId, metricId: weightMetric, value: "97.5" }],
+          ["editMetricValue", { exerciseInstanceId, setId, metricId: repsMetric, value: "8" }],
+          ["editSetField", { exerciseInstanceId, setId, field: "rir", value: "1" }],
+          ["completeSet", { exerciseInstanceId, setId, completedAt: new Date().toISOString() }],
+        ]) {
+          const result = await session.dispatch(type, payload);
+          if (result?.status !== "applied") throw new Error(`${type} was not applied: ${JSON.stringify(result)}`);
+        }
+      }
+      await session.flush();
+    }, { exerciseInstanceId: EXERCISE_ID, weightMetric: WEIGHT_METRIC, repsMetric: REPS_METRIC });
+    await finisher.evaluate(() => window.__repforgeStorage.flush());
+    const starter = await openApp(context);
+
+    let arrive;
+    const atGap = new Promise((resolve) => { arrive = resolve; });
+    let release;
+    const released = new Promise((resolve) => { release = resolve; });
+    await finisher.route("**/__adversarial_finish_gap", async (route) => {
+      arrive();
+      await released;
+      await route.fulfill({ status: 200, body: "released" });
+    });
+    await finisher.evaluate(({ key, draftKey }) => {
+      const originalSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function (candidate, value) {
+        if (!window.__adversarialPausedInGap && candidate === key && localStorage.getItem(draftKey) === null &&
+          !JSON.parse(value)?._storageDraftTransaction) {
+          window.__adversarialPausedInGap = true;
+          Storage.prototype.setItem = originalSetItem;
+          const request = new XMLHttpRequest();
+          request.open("GET", "/__adversarial_finish_gap", false);
+          request.send();
+        }
+        return originalSetItem.apply(this, arguments);
+      };
+      window.__adversarialFinish = window.__repforgeSaveWorkout();
+    }, { key: KEY, draftKey: DRAFT });
+    let gapTimer;
+    await Promise.race([atGap, new Promise((_, reject) => {
+      gapTimer = setTimeout(() => reject(new Error("Finish never reached the state write after its draft clear")), 30000);
+    })]).finally(() => clearTimeout(gapTimer));
+
+    const gap = await readRuntime(starter);
+    const entered = await starter.evaluate(() => window.__repforgeEnterWorkout({}));
+    const startOutcome = await starter.evaluate(() => ({
+      recovery: window.__repforgeWorkoutDraft.recovery()?.status ?? null,
+      draftId: window.__repforgeWorkoutDraft.current()?.draftId ?? null,
+      cardVisible: !document.querySelector("#draftRecovery")?.classList.contains("hidden"),
+    }));
+    release();
+    const finishResult = await finisher.evaluate(() => window.__adversarialFinish);
+    await finisher.evaluate(() => window.__repforgeStorage.flush());
+    const final = await readRuntime(finisher);
+    const summaryOpen = await finisher.locator("#sessionSummary:not(.hidden)").count() === 1;
+    const sessionRows = (snapshot) => (snapshot?.log || []).filter((row) => row.session === sessionId).length;
+
+    check(
+      gap.draftRaw === null && gap.checkpoint?.kind === "tombstone" && gap.checkpoint?.draftId === sessionId &&
+        gap.closingMarkerEntries.length === 1 && gap.pendingEntries.length === 1,
+      "precondition: the other tab starts while Finish has cleared the draft but has not settled",
+      { draftRaw: gap.draftRaw, checkpoint: gap.checkpoint?.kind, closing: gap.closingMarkerEntries.length,
+        journals: gap.pendingEntries.length }
+    );
+    check(
+      finishResult?.committed === true && finishResult?.settled === true && summaryOpen &&
+        sessionRows(final.local) === 2 && sessionRows(final.idb) === 2 &&
+        final.draftRaw === null && final.persistenceArtifacts.length === 0,
+      "Finish commits: the finished workout's sets are saved and no other draft took its place",
+      { finishResult, summaryOpen, localRows: sessionRows(final.local), idbRows: sessionRows(final.idb),
+        canonicalDraft: final.draft?.draftId ?? final.draftRaw, recovery: final.recovery?.reason ?? null,
+        artifacts: final.persistenceArtifacts }
+    );
+    check(
+      entered === false && startOutcome.recovery === "stale" && startOutcome.draftId === null && startOutcome.cardVisible,
+      "the start that read the unsettled clear is refused and the other tab shows the recovery card with Retry",
+      { entered, startOutcome }
+    );
+    if (!startOutcome.cardVisible) return;
+
+    await starter.locator("#draftRecoveryRetry").click();
+    await starter.waitForSelector("#workoutShell:not(.hidden)", { timeout: 5000 });
+    await starter.evaluate(() => window.__repforgeWorkoutDraft.flush());
+    const retried = await readRuntime(starter);
+    check(
+      retried.draft?.draftId && retried.draft.draftId !== sessionId && retried.checkpoint?.raw === retried.draftRaw &&
+        sessionRows(retried.local) === 2,
+      "Retry after Finish settled starts the new workout beside the saved session",
+      { draftId: retried.draft?.draftId ?? null, checkpoint: retried.checkpoint?.kind, localRows: sessionRows(retried.local) }
+    );
+  } finally {
+    await context.close();
+  }
+}
+
 async function runUnloadSafeDraftWal(browser) {
   console.log("\n1d. Interrupted DraftV2 publication rolls back to the acknowledged checkpoint");
   const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
@@ -1795,6 +1906,7 @@ async function main() {
     if (!FOCUSED_SCENARIO) {
       await runScenario("post-final-check orphan", () => runFinalCheckOrphan(browser));
       await runScenario("post-guard stale draft", () => runPostGuardReleaseDraft(browser));
+      await runScenario("start during Finish", () => runStartDuringFinish(browser));
       await runScenario("unload-safe draft WAL", () => runUnloadSafeDraftWal(browser));
       await runScenario("same-raw draft WAL acceptance", () => runSameRawDraftWalAcceptance(browser));
       await runScenario("expectedProgramId duplicate cleanup", () => runDuplicateCleanupOrphan(browser));
