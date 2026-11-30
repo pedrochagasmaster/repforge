@@ -208,15 +208,17 @@ test("settings preserve unknown fields and normalize legacy numeric values", () 
   // Even with the real RepForgeI18n global loaded, schema normalization must never read navigator.
   const prevI18n = globalThis.RepForgeI18n;
   const prevNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
+  let navigatorReads = 0;
   try {
     globalThis.RepForgeI18n = I18n;
     Object.defineProperty(globalThis, "navigator", {
       configurable: true,
-      get() { throw new Error("state-schema must not read navigator"); },
+      get() { navigatorReads += 1; throw new Error("state-schema must not read navigator"); },
     });
     assert.equal(Schema.normalizeSettings({}).lang, "en");
     assert.equal(Schema.normalizeSettings({}, { defaultLang: "pt" }).lang, "pt");
     assert.equal(Schema.normalizeSettings({ lang: "pt" }).lang, "pt");
+    assert.equal(navigatorReads, 0);
   } finally {
     if (prevI18n === undefined) delete globalThis.RepForgeI18n;
     else globalThis.RepForgeI18n = prevI18n;
