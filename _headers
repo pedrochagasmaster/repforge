@@ -1,0 +1,40 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+
+/
+  Cache-Control: public, max-age=0, must-revalidate
+
+/index.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/sw.js
+  Cache-Control: public, max-age=0, must-revalidate
+
+/404.html
+  Cache-Control: public, max-age=0, must-revalidate
+
+/robots.txt
+  Cache-Control: public, max-age=3600, must-revalidate
+
+/sitemap.xml
+  Cache-Control: public, max-age=3600, must-revalidate
+
+# These asset URLs stay the same when a release replaces their bytes.
+/fonts/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/exercises/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/exercise-stills/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/exercise-gifs/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/assets/brand/*
+  Cache-Control: public, max-age=0, must-revalidate
+
+/vendor/*
+  Cache-Control: public, max-age=0, must-revalidate

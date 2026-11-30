@@ -17,7 +17,7 @@ const ENDPOINTS = Object.values(createRequire(import.meta.url)(join(ROOT, "insta
   .filter((path) => path.startsWith("/v1/"));
 assert.equal(ENDPOINTS.length, 4, "the four transfer endpoints live under /v1/");
 
-function loadWorker(scope) {
+function loadWorker(scope, overrides = {}) {
   const listeners = new Map();
   const self = {
     registration: { scope },
@@ -26,7 +26,7 @@ function loadWorker(scope) {
     clients: { claim: async () => {} },
     skipWaiting: async () => {},
   };
-  loadRootScripts(["sw.js"], { globals: { self, URL, Response, Request, Headers, console, caches: {}, fetch: async () => { throw new Error("network not used in this proof"); } } });
+  loadRootScripts(["sw.js"], { globals: { self, URL, Response, Request, Headers, console, caches: {}, fetch: async () => { throw new Error("network not used in this proof"); }, ...overrides } });
   const fetchListener = listeners.get("fetch");
   assert.equal(typeof fetchListener, "function", "sw.js registers a fetch listener");
   return fetchListener;
@@ -50,10 +50,85 @@ for (const scope of ["https://taurifer.com/", "https://preview.taurifer.pages.de
       assert.equal(dispatch(listener, url, request), false, `${request.method} ${request.mode || "cors"} ${url} must go to the network`);
     }
   }
+  // Crawl-control and error host files always go straight to the network (never answered by app-shell fallback).
+  for (const hostPath of ["/robots.txt", "/sitemap.xml", "/404.html"]) {
+    assert.equal(dispatch(listener, origin + hostPath, { mode: "cors" }), false, `${hostPath} must go to the network`);
+    assert.equal(dispatch(listener, origin + hostPath, { mode: "navigate" }), false, `navigate ${hostPath} must go to the network`);
+  }
   // The bypass is scoped to the transfer prefix: the shell and assets are still served by the worker.
   assert.equal(dispatch(listener, origin + "/", { mode: "navigate" }), true, "the app shell navigation is still handled");
   assert.equal(dispatch(listener, origin + "/v1.css"), true, "a non-/v1/ path is still handled");
   assert.equal(dispatch(listener, origin + "/icons/icon.svg"), true, "release assets are still handled");
+}
+
+// An installed browser must see the host's online 404 even when its offline shell is cached.
+{
+  const scope = "https://taurifer.com/";
+  const cache = { match: async () => new Response("cached app shell") };
+  const listener = loadWorker(scope, {
+    caches: { open: async () => cache, match: cache.match },
+    fetch: async () => new Response("host 404 page", { status: 404 }),
+  });
+  for (const path of ["missing-page", "missing-file.js"]) {
+    const request = { url: new URL(path, scope).href, method: "GET", mode: "navigate" };
+    let response;
+    listener({ request, respondWith(result) { response = result; } });
+    assert.ok(response, `${path} navigation is handled by the worker`);
+    const page = await response;
+    assert.equal(page.status, 404, `${path} retains the host's 404 status`);
+    assert.equal(await page.text(), "host 404 page", `${path} retains the host's 404 page`);
+  }
+}
+
+// Install precaching fetches each unique asset path at most once (deduplicating versioned + unversioned pairs)
+// while storing every declared URL in the release cache for offline lookup.
+{
+  const scope = "https://taurifer.com/";
+  const listeners = new Map();
+  const fetched = [];
+  const stored = new Map();
+  const cache = {
+    async put(key, response) { stored.set(key, response); },
+    async match(key) { return stored.get(typeof key === "string" ? key : key.url); },
+  };
+  const self = {
+    registration: { scope },
+    location: new URL("sw.js", scope),
+    addEventListener(type, listener) { listeners.set(type, listener); },
+    clients: { claim: async () => {} },
+    skipWaiting: async () => {},
+  };
+  const contentTypeFor = (pathname) => {
+    if (pathname.endsWith(".css")) return "text/css";
+    if (pathname.endsWith(".js")) return "application/javascript";
+    if (pathname.endsWith(".json")) return "application/json";
+    if (pathname.endsWith(".webmanifest")) return "application/manifest+json";
+    if (pathname.endsWith(".svg")) return "image/svg+xml";
+    if (pathname.endsWith(".png")) return "image/png";
+    if (pathname.endsWith(".webp")) return "image/webp";
+    if (pathname.endsWith(".woff2")) return "font/woff2";
+    return "text/html";
+  };
+  loadRootScripts(["sw.js"], {
+    globals: {
+      self, URL, Response, Request, Headers, console,
+      caches: { open: async () => cache, delete: async () => true },
+      fetch: async (url) => {
+        fetched.push(url);
+        const parsed = new URL(url);
+        return new Response("ok", { status: 200, headers: { "content-type": contentTypeFor(parsed.pathname) } });
+      },
+    },
+  });
+  let installDone;
+  listeners.get("install")({ waitUntil(p) { installDone = p; } });
+  await installDone;
+  const fetchedPaths = fetched.map((u) => new URL(u).pathname);
+  const uniquePaths = new Set(fetchedPaths);
+  assert.equal(fetched.length, uniquePaths.size,
+    `install should fetch each unique path once, got ${fetched.length} fetches for ${uniquePaths.size} unique paths`);
+  assert.ok(stored.has("https://taurifer.com/app.js"), "unversioned app.js alias stays cached offline");
+  assert.ok([...stored.keys()].some((k) => /^https:\/\/taurifer\.com\/app\.js\?v=\d+$/.test(k)), "versioned app.js stays cached offline");
 }
 
 console.log(`sw transfer passthrough: ${cases.length} /v1/ requests left to the network`);

@@ -1,0 +1,21 @@
+# Taurifer Studio is a local-first trainer workspace and carries noindex on its pages and HTTP headers.
+# Allow standard crawlers so they can read the noindex directive and keep it out of search indexes.
+
+User-agent: *
+Allow: /
+
+# Opt out of foundation-model training crawlers
+User-agent: GPTBot
+Disallow: /
+
+User-agent: ClaudeBot
+Disallow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: Applebot-Extended
+Disallow: /
+
+User-agent: CCBot
+Disallow: /

@@ -843,6 +843,8 @@ async function runStartDuringFinish(browser) {
     if (!startOutcome.cardVisible) return;
 
     await starter.locator("#draftRecoveryRetry").click();
+    // The starter can already have Focus open from the draft it saw before Finish.
+    await starter.locator("#draftRecovery").waitFor({ state: "hidden" });
     await starter.waitForSelector("#workoutShell:not(.hidden)", { timeout: 5000 });
     await starter.evaluate(() => window.__repforgeWorkoutDraft.flush());
     const retried = await readRuntime(starter);

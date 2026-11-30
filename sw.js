@@ -1,4 +1,4 @@
-const CACHE = "repforge-v829";
+const CACHE = "repforge-v830";
 const ASSETS = [
   "./", "./index.html", "./styles.css", "./styles.css?v=819", "./motion-polish.css", "./motion-polish.css?v=643", "./manifest.webmanifest",
   { url: "./vendor/motion/motion.js", owner: "RepForgeMotion", required: false, immutable: true },
@@ -107,17 +107,30 @@ async function withoutRedirect(response) {
 
 async function installReleaseAssets() {
   const cache = await caches.open(CACHE);
-  const failures = await Promise.all(RELEASE_ASSETS.map(async asset => {
+  // Deduplicate network fetches when ASSETS declares both a versioned (?v=) and an unversioned URL for the same path.
+  const groups = new Map();
+  for (const asset of RELEASE_ASSETS) {
+    let list = groups.get(asset.path);
+    if (!list) { list = []; groups.set(asset.path, list); }
+    list.push(asset);
+  }
+  const failures = await Promise.all([...groups.values()].map(async group => {
+    const primary = group.find(asset => asset.search) || group[0];
+    const anyRequired = group.some(asset => asset.required);
     try {
-      const response = await fetch(asset.resolved.href, { cache: "reload" });
+      const response = await fetch(primary.resolved.href, { cache: "reload" });
       if (!response.ok || response.type === "opaque" ||
-          (expectedCodeType(asset.path) && !validCodeResponse(asset.path, response))) {
-        throw new Error(`Invalid release asset response: ${asset.url}`);
+          (expectedCodeType(primary.path) && !validCodeResponse(primary.path, response))) {
+        throw new Error(`Invalid release asset response: ${primary.url}`);
       }
-      await cache.put(asset.resolved.href, await withoutRedirect(response));
+      const clean = await withoutRedirect(response);
+      for (let i = 0; i < group.length; i++) {
+        const entry = i === group.length - 1 ? clean : clean.clone();
+        await cache.put(group[i].resolved.href, entry);
+      }
       return null;
     } catch (error) {
-      return asset.required ? error : null;
+      return anyRequired ? error : null;
     }
   }));
   const failure = failures.find(Boolean);
@@ -150,6 +163,9 @@ self.addEventListener("message", event => {
   event.ports?.[0]?.postMessage({ release: CACHE.replace(/^\D+/, "") });
 });
 
+// Crawl-control and error host documents always go to the network, never answered by the app-shell fallback.
+const HOST_PASSTHROUGH_PATHS = new Set(["/robots.txt", "/sitemap.xml", "/404.html"]);
+
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
@@ -161,7 +177,9 @@ self.addEventListener("fetch", event => {
   if (url.origin === self.location.origin && url.pathname.startsWith("/api/program-import")) return;
   if (url.origin === TRANSFER_ORIGIN && url.pathname.startsWith("/v1/")) return;
   const path = shellPathname(url.pathname);
+  if (HOST_PASSTHROUGH_PATHS.has(path)) return;
   const codeTypes = expectedCodeType(path);
+  const isNavigation = event.request.mode === "navigate";
 
   if (codeTypes) {
     event.respondWith((async () => {
@@ -181,6 +199,7 @@ self.addEventListener("fetch", event => {
       }
       try {
         const response = await fetch(event.request);
+        if (isNavigation && response.status === 404 && !APP_SHELL_PATHS.has(path)) return response;
         if (validCodeResponse(path, response)) {
           if (asset) await cache.put(event.request, response.clone());
           return response;
@@ -191,7 +210,7 @@ self.addEventListener("fetch", event => {
     return;
   }
 
-  const isShell = event.request.mode === "navigate" || APP_SHELL_PATHS.has(path);
+  const isShell = isNavigation || APP_SHELL_PATHS.has(path);
   if (isShell) {
     event.respondWith((async () => {
       try {
@@ -199,6 +218,7 @@ self.addEventListener("fetch", event => {
         // A navigation's redirect comes back opaque; hand it to the browser, which follows it (to `/` for the
         // production host's `/index.html`) and asks the worker again for the destination.
         if (response.type === "opaqueredirect") return response;
+        if (isNavigation && response.status === 404 && !APP_SHELL_PATHS.has(path)) return response;
         if (response.ok) {
           const cache = await caches.open(CACHE);
           await cache.put(event.request, await withoutRedirect(response.clone()));

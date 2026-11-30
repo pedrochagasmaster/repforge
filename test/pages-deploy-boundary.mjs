@@ -80,6 +80,43 @@ test("dist/ ships the managed-import service's disabled default", () => {
   }
 });
 
+test("dist/ ships crawl-control, 404 and Cloudflare Pages header files", () => {
+  try {
+    build();
+    for (const file of ["robots.txt", "sitemap.xml", "404.html", "_headers"]) {
+      assert.ok(existsSync(join(DIST, file)), `${file} must be published in dist/`);
+    }
+    const robots = readFileSync(join(DIST, "robots.txt"), "utf8");
+    for (const agent of ["Googlebot", "Bingbot", "OAI-SearchBot", "Claude-SearchBot", "PerplexityBot"]) {
+      assert.match(robots, new RegExp(`User-agent:\\s*${agent}\\b`), `robots.txt explicitly allows ${agent}`);
+    }
+    for (const bot of ["GPTBot", "ClaudeBot", "Google-Extended"]) {
+      assert.match(robots, new RegExp(`User-agent:\\s*${bot}\\b[\\s\\S]*?Disallow:\\s*/`), `robots.txt opts out of ${bot}`);
+    }
+    assert.match(robots, /Disallow:\s*\/api\//, "robots.txt disallows /api/");
+    assert.match(robots, /Disallow:\s*\/v1\//, "robots.txt disallows /v1/");
+    assert.match(robots, /Sitemap:\s*https:\/\/taurifer\.com\/sitemap\.xml/, "robots.txt declares canonical sitemap");
+
+    const sitemap = readFileSync(join(DIST, "sitemap.xml"), "utf8");
+    assert.match(sitemap, /<urlset\b/, "sitemap.xml is a valid urlset");
+    assert.match(sitemap, /<loc>https:\/\/taurifer\.com\/<\/loc>/, "sitemap.xml includes canonical root URL");
+    assert.match(sitemap, /<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/, "sitemap.xml carries ISO lastmod");
+
+    const notFound = readFileSync(join(DIST, "404.html"), "utf8");
+    assert.match(notFound, /<meta\s+name="robots"\s+content="noindex"/i, "404.html marks itself noindex");
+    assert.match(notFound, /href="\/"/, "404.html links back to /");
+
+    const headers = readFileSync(join(DIST, "_headers"), "utf8");
+    assert.match(headers, /\/sw\.js[\s\S]*?Cache-Control:\s*public,\s*max-age=0,\s*must-revalidate/, "_headers prevents stale /sw.js caching");
+    for (const path of ["/fonts/*", "/assets/brand/*", "/vendor/*"]) {
+      assert.ok(headers.includes(`${path}\n  Cache-Control: public, max-age=0, must-revalidate`),
+        `_headers revalidates the unversioned ${path} URLs`);
+    }
+  } finally {
+    rmSync(DIST, { recursive: true, force: true });
+  }
+});
+
 test("dist/ excludes repository research, sources and documentation", () => {
   try {
     build();

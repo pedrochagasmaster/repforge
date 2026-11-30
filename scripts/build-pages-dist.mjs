@@ -58,9 +58,15 @@ if (/<script src="posthog-config\.js\?/.test(html)) { optional.delete("posthog-c
 const serviceDefaults = new Set(["api/program-import/config"]);
 for (const file of serviceDefaults) required.add(file);
 
+// Host crawl-control, true-404 and Cloudflare Pages header files published at site root.
+const hostControlFiles = new Set(["robots.txt", "sitemap.xml", "404.html", "_headers"]);
+for (const file of hostControlFiles) required.add(file);
+
 const present = (relative) => existsSync(join(ROOT, relative)) && statSync(join(ROOT, relative)).isFile();
 function copyFile(relative) {
-  if (!allowedExtension.test(relative) && !serviceDefaults.has(relative)) throw new Error("Unexpected public asset: " + relative);
+  if (!allowedExtension.test(relative) && !serviceDefaults.has(relative) && !hostControlFiles.has(relative)) {
+    throw new Error("Unexpected public asset: " + relative);
+  }
   mkdirSync(dirname(join(OUT, relative)), { recursive: true });
   copyFileSync(join(ROOT, relative), join(OUT, relative));
 }
