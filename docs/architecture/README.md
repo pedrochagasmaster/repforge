@@ -26,7 +26,7 @@ A module may read only modules in its own layer or a lower one. Lower layers nev
 | Layer | What belongs here | Modules |
 | --- | --- | --- |
 | 0. Primitives | Pure values and calculations. No DOM, no storage, no network, no clock except as an argument. | `exercise-metrics`, `engine-policy`, `generation-identity`, `generation-candidates`, `generation-layout`, `calibration-gauge`, `effort-calibration`, `starting-loads`, `warmup-suggestions`, `schedule`, `rest-timer`, `qr-code`, `unsupported-workout-grammar`, `trainer-relay-contract`, `install-policy`, `guide-registry` |
-| 1. Domain | Business rules, validation, canonical forms and wire documents. Still pure: a function of its arguments and the catalog. | `exercise-catalog`, `program-compiler`, `program-entry`, `program-entry-adapter`, `program-transition`, `program-review` (its edit rules), `workout-draft`, `progression-engine`, `progress-model`, `shared-setup` (codec), `trainer-documents`, `install-transfer-contract`, `telemetry` (schema and filter) |
+| 1. Domain | Business rules, validation, canonical forms and wire documents. Still pure: a function of its arguments and the catalog. | `exercise-catalog`, `program-compiler`, `program-entry`, `program-entry-adapter`, `program-transition`, `program-review` (its edit rules), `state-schema`, `workout-draft`, `progression-engine`, `progress-model`, `shared-setup` (codec), `trainer-documents`, `install-transfer-contract`, `telemetry` (schema and filter) |
 | 2. Adapters | The only code that touches a platform service: storage, locks, network, cookies, workers, notifications, the analytics SDK. Each takes its domain rules from layer 1 and its host through injection. | `durable-state`, `install-transfer`, `trainer-relay`, `program-engine`, `notify`, `posthog-init`, `sw.js` |
 | 3. UI modules | Self-contained surfaces that receive data and dependencies from their host and return intents. They do not read `app.js` globals. | `motion-layer`, `program-editor`, `program-review` (its mount), `history-ui`, `share-cards` |
 | 4. Coordinator | Boot, navigation, the modal engine, and the wiring between layers. | `app.js` |
@@ -54,6 +54,7 @@ Each rule names the check that enforces it. "Planned" means Plan 087 adds the ch
 
 | State | Owner | Others reach it through |
 | --- | --- | --- |
+| Durable snapshot validation, normalization and migration | `state-schema.js` | `isValidStateShape`, `normalizeLoaded` |
 | Durable state (`repforge_v1`, the IndexedDB mirror, journals, revisions) | `durable-state.js` | `enqueueStateChange`, the accepted-snapshot callback |
 | Workout in progress (DraftV2 aggregate, checkpoint, recovery) | `workout-draft.js` (rules), `durable-state.js` (storage) | Draft commands and the projection |
 | Setup draft and entry answers | `program-entry.js` (rules); storage glue in `app.js` | `ProgramEntry` commands |
@@ -76,7 +77,7 @@ Each rule names the check that enforces it. "Planned" means Plan 087 adds the ch
 
 Measured on `main` at v810 (2026-11-29). Plan 087 tracks each one.
 
-- The v810 baseline put 30,155 lines in `app.js`, including layer 1 and 2 code. `app.js` still holds the durable-state schema validators, migration, the import parser and matcher, free-form reply parsing, rest-record storage, the UI-prefs store and the install-transfer markers. `durable-state.js` now owns change rebase and the draft-recovery write (`DRAFT_RECOVERY` / `DraftStore.retainRecovery`). It reads the optional `workoutDraftFault` callback from the host.
+- `app.js` still owns the UI-prefs store, install-transfer markers and recovery carrier semantic verification. It supplies row construction and prescription compaction to `state-schema.js` when normalizing a snapshot.
 - A second copy of the workout draft lives in `app.js` as module-level Sets rebuilt from a flat projection.
 - `workout-draft.js` depends on `program-entry.js` for the muscle vocabulary, which is a layer 0 concept.
 - Lax canonical JSON exists five times, base64url four times, `isPlainObject` thirteen times; two storage keys and the telemetry keys are defined twice.

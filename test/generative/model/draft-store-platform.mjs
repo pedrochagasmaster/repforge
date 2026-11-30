@@ -33,6 +33,11 @@
  */
 import { readFileSync } from "node:fs";
 import { compileFunction } from "node:vm";
+import { createRequire } from "node:module";
+
+const require = createRequire(import.meta.url);
+const StateSchema = require("../../../state-schema.js");
+const WorkoutDraft = require("../../../workout-draft.js");
 
 const source = new URL("../../../durable-state.js", import.meta.url);
 const loadDurableState = compileFunction(readFileSync(source, "utf8"), [
@@ -191,6 +196,8 @@ export function createPlatform({ epoch = Date.UTC(2026, 8, 12, 10) } = {}) {
         return true;
       };
       loadDurableState(module, local.storage, { locks: locks.forTab(tab.id) }, indexedDB, {
+        RepForgeStateSchema: StateSchema,
+        RepForgeWorkoutDraft: WorkoutDraft,
         performance: clock,
         crypto: { randomUUID: () => `id-${String(++ids).padStart(6, "0")}` },
       }, quiet);

@@ -125,10 +125,17 @@ Each is filed as an issue by the packet that confirms it. "Read" means confirmed
 | 2026-11-29 | T3+T7 | #872 | Merged `fdc31e381`. Orphan contract checkers run inside the architecture checker; tool-inventory, fixed-sleeps (538) and app-source-scraping (8) ratchets. |
 | 2026-11-29 | S4 dead exports | #875 | Merged `59229166d` (v816). Unused exports in 17 modules, dead `add2`/`drop`/`tempered` reads, 25 unreferenced names in `app.js`, the why-sheet guard tightened. |
 | 2026-11-29 | Working mode changed (owner) | — | Plan 087 packets now batch: agents push branches, the coordinator combines them into one pull request with one revision. Merge on green `ci`, except relay, install transfer and production configuration, and the CSS batch, whose pixel proof is in the full lane. |
-| 2026-11-29 | Batch 1: S7+S8 dead and shadowed CSS, S9 unused strings | #878 | Open (v817). 321 lines of CSS, 349 strings per language after S4's overlap; `dead-css`, `shadowed-css` and unused-key guards. |
-| 2026-11-29 | Batch 2: S5 UI primitives, S6 small single sources, T6 test reporter | — | Agents working. |
-| 2026-11-29 | Batch 2: S5, S6, T6 | #882 | Open (v818). |
-| 2026-11-29 | Batch 3: S10 `program-import.js`, S11 storage keys | #883 | Open (v819); waits for both lanes because `install-transfer.js` changed. `app.js` is 518 lines shorter; repeated storage keys 15 to 3. |
-| 2026-11-29 | Owner approvals | — | ADR 0027 accepted. S12, G1 (after the draft-store model search), G2 (one redeploy), G5 approved; G3 stays after alpha. D1: hard rule 11 wins. Defaults applied to two open questions: `exercise-catalog.js` and `shared-setup.js` are recorded as mixed modules in the map; the `notify.js` notification tag is a declared exception. |
-| 2026-11-29 | S12 rest-record store, draft-store model search, G2 Worker-bundled batch, G5 `AGENTS.md` split | — | Agents working. |
+| 2026-11-29 | Batch 1: S7–S9 | #878 | Merged. Removed dead and shadowed CSS and unused strings, with checks for each. |
+| 2026-11-29 | Batch 2: S5, S6, T6 | #882 | Merged. Shared UI primitives, consolidated helpers and a shared test reporter. |
+| 2026-11-29 | Batch 3: S10, S11 | #883 | Merged. Extracted program import and consolidated storage-key ownership. |
+| 2026-11-29 | Owner approvals | — | ADR 0027 accepted. S12, G1 after the draft-store model search, G2 with one redeploy, and G5 approved. Hard rule 11 governs local testing. The architecture map records the mixed catalog and setup-link modules, and the checker allows the notification tag. |
+| 2026-11-29 | G5 | #884 | Merged. Split `AGENTS.md` and moved verification procedures to `docs/ci.md`. |
+| 2026-11-29 | Draft-store model search | #891 | Merged. Exercised the production store across tabs, faults and reboots before G1. |
+| 2026-11-29 | Batch 4: S12, G2, G8 | #897 | Merged. Extracted the rest-record store, consolidated validators and canonical JSON in the Worker-bundled files, and unified the local-origin checks. |
+| 2026-11-29 | G7 | #898 | Merged. Removed unused tracked reference material. |
+| 2026-11-29 | Draft finish and create race | #899 | Merged. A new draft cannot write against a provisional clear while a finish is settling. |
+| 2026-11-29 | G1a | #905 | Merged (v827). Moved draft-recovery writes to the durable owner, injected the draft fault hook and removed dead exports. |
+| 2026-11-30 | G1b | #908 | Merged (v828). Moved change rebase into `durable-state.js`. |
+| 2026-11-30 | G1c | This PR | Implemented (v829). Extracted `state-schema.js` and removed the six schema callbacks from the durable host. |
 
+Implementation is complete for all approved Plan 087 packets. G3 stays deferred until after alpha, G4 follows the install-transfer sequencing ruling, and G6 stays deferred to the real iOS Safari pass.

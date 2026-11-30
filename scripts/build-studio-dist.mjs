@@ -20,7 +20,7 @@ const allowedExtension = /\.(?:js|json|css|html|webmanifest|svg|png|webp|woff2)$
 /** Never published by the trainer site: repository sources, and the app's own shell, entry and worker. */
 export const PRIVATE = Object.freeze(["plans", "docs", "test", "tools", "services", "scripts", "programlab", "advisor-plans",
   ".git", ".github", ".claude", ".agents", "node_modules", "studio/test", "AGENTS.md", "README.md", "CLAUDE.md",
-  "app.js", "sw.js", "manifest.webmanifest", "durable-state.js", "telemetry.js", "posthog-init.js", "posthog-config.js"]);
+  "app.js", "sw.js", "manifest.webmanifest", "durable-state.js", "state-schema.js", "telemetry.js", "posthog-init.js", "posthog-config.js"]);
 
 function safePath(name) {
   if (typeof name !== "string" || !name || name.startsWith("/") || name.includes("\\") || /[:?#]/.test(name)

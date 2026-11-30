@@ -443,3 +443,23 @@ test("shadowed-css: only identical alternatives and at-rule chains override earl
     assert.ok(results.some(({ match }) => match.endsWith(` :: ${property}`)), property);
   }
 });
+
+test("draft-store-owner: durable-state.js reads validators from state-schema.js", () => {
+  const app = readFileSync(`${ROOT}app.js`, "utf8"), durable = readFileSync(`${ROOT}durable-state.js`, "utf8");
+  const callbacks = ["isValidStateShape", "isValidBlockId", "isValidRecoveryTransitions", "isBoundedTransitionValue",
+    "classifyRecoveryCarrier", "carrierReadStatus"];
+  const calls = callbacks.map(name => `hostFunction ( '${name}' )(value);`).join("\n");
+  const fired = run("draft-store-owner", { "app.js": app, "durable-state.js": `${durable}\n${calls}` });
+  assert.equal(fired.length, callbacks.length);
+  callbacks.forEach((name, index) => {
+    assert.equal(fired[index].file, "durable-state.js");
+    assert.match(fired[index].message, new RegExp(name, "u"));
+  });
+  assert.deepEqual(run("draft-store-owner", { "app.js": app, "durable-state.js": `${durable}\n/* ${calls} */` }), []);
+});
+
+test("layer-purity: state-schema.js cannot read storage or fetch", () => {
+  const files = { ...SHELL, "state-schema.js": "function schema() { return localStorage.getItem(key) || fetch(url); }" };
+  assert.deepEqual(run("layer-purity", files).map(v => [v.file, v.match]),
+    [["state-schema.js", "localStorage"], ["state-schema.js", "fetch("]]);
+});

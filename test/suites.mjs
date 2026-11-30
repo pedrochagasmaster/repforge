@@ -328,6 +328,7 @@ export const FULL_SUITES = {
 };
 
 export const SUPPORT = {
+  "test/state-schema.mjs": "State schema contracts run by the fast durable-outcome-contract suite.",
   "test/profile-finish-browser.mjs": "Plan 084 successful-save profile delta, motion and return-path proofs executed by test/profile-browser.mjs.",
   "test/profile-ring-browser.mjs": "Plan 084 navigation, scope and transfer proofs executed by test/profile-browser.mjs.",
   "test/saved-profile.mjs": "Plan 084 saved-evidence profile proofs executed by test/progress-model.mjs in the PR lane.",

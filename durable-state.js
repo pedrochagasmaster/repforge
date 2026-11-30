@@ -21,16 +21,12 @@
   const KEY = "repforge_v1";
   const DB = "repforge";
   const STORE = "kv";
-  const STORAGE_REV = "_storageRevision";
-  const STORAGE_FOLLOWUP = "_storageFollowUp";
-  const STORAGE_DRAFT_TXN = "_storageDraftTransaction";
-  const STORAGE_SETUP_TXN = "_storageSetupActivation";
+
   const SHARED_IMPORT = "_sharedSetupImport";
   const STORAGE_LOCK = "repforge:state-write";
   const DRAFT_WRITE_LOCK = "repforge:draft-write";
   const PENDING = "repforge_pending_v1";
   const PENDING_PREFIX = "repforge_pending_v1:";
-  const PENDING_EFFECT_MAX_RAW = 1000000;
 
   const DRAFT = "repforge_draft_v1";
   const DRAFT_RECOVERY = "repforge_draft_v1:recovery";
@@ -39,19 +35,16 @@
   const DRAFT_CLOSE_PREFIX = "repforge_draft_v1:closing:";
   const DRAFT_WRITE_TRANSACTION = "draft-write";
 
-  const DRAFT_EFFECT_VALID = "valid";
-  const DRAFT_EFFECT_INVALID = "invalid";
-  const DRAFT_EFFECT_NONE = "none";
-
-  const DRAFT_PRECONDITION_MATCH_ONLY = "match-only";
-  const DRAFT_PRECONDITION_ABORT_CHANGED = "abort-changed";
-  const DRAFT_PRECONDITION_ABORT_SAME_DAY = "abort-same-day";
-
   // In-memory state tracking for durable engine
   let persistHead = null;
   let writeTail = Promise.resolve();
   let mutationFreezeCheck = null;
   let host = null;
+  const {
+    STORAGE_REV, STORAGE_FOLLOWUP, STORAGE_DRAFT_TXN, STORAGE_SETUP_TXN, PENDING_EFFECT_MAX_RAW,
+    DRAFT_EFFECT_VALID, DRAFT_EFFECT_INVALID, DRAFT_EFFECT_NONE,
+    DRAFT_PRECONDITION_MATCH_ONLY, DRAFT_PRECONDITION_ABORT_CHANGED, DRAFT_PRECONDITION_ABORT_SAME_DAY,
+  } = stateSchema();
   let pendingJournalSeq = 0, pendingJournalClock = 0;
   const pendingJournalWriterId = pendingJournalUuid();
   const storageHealth = { localOk: true, idbOk: true, degraded: false, revision: 0, lastResult: null, localFailed: false, idbFailed: false, quotaFailed: false, lastError: null };
@@ -94,23 +87,15 @@
   }
 
   function cloneSnapshot(snapshot) {
-    if (snapshot == null || typeof snapshot !== "object") return snapshot;
-    try {
-      if (typeof structuredClone === "function") return structuredClone(snapshot);
-    } catch {
-      // fallback to JSON clone
-    }
-    return JSON.parse(JSON.stringify(snapshot));
+    return stateSchema().cloneDurableSnapshot(snapshot);
   }
 
   function isPlainStateObject(value) {
-    return !!value && typeof value === "object" && !Array.isArray(value);
+    return stateSchema().isDraftRecord(value);
   }
 
   function readRevision(snapshot) {
-    return Number.isInteger(snapshot?.[STORAGE_REV]) && snapshot[STORAGE_REV] > 0
-      ? snapshot[STORAGE_REV]
-      : 0;
+    return stateSchema().readRevision(snapshot);
   }
 
   function unversionedSnapshot(snapshot) {
@@ -169,7 +154,7 @@
   }
 
   function isValidStateShape(snapshot) {
-    return hostFunction("isValidStateShape")(snapshot);
+    return stateSchema().isValidStateShape(snapshot);
   }
 
     function snapshotBlockId(snapshot){
@@ -189,6 +174,10 @@
     if(Object.prototype.hasOwnProperty.call(snapshot?.programMeta||{},"blockId"))
       value.programMetaBlockId=snapshot.programMeta.blockId;
     return JSON.stringify(canonicalize(value))}
+
+  function stateSchema() {
+    return host?.stateSchema || root?.RepForgeStateSchema || (typeof require === "function" ? require("./state-schema.js") : null);
+  }
 
   function hostFunction(name) {
     const fn = host?.[name];
@@ -877,15 +866,15 @@
   }
 
   function isValidBlockId(value, programId = null) {
-    return hostFunction("isValidBlockId")(value, programId);
+    return stateSchema().isValidBlockId(value, programId);
   }
 
   function isValidRecoveryTransitions(value) {
-    return hostFunction("isValidRecoveryTransitions")(value);
+    return stateSchema().isValidRecoveryTransitions(value);
   }
 
   function isBoundedTransitionValue(value) {
-    return hostFunction("isBoundedTransitionValue")(value);
+    return stateSchema().isBoundedTransitionValue(value);
   }
 
   // --- IndexedDB Primitives ---
@@ -954,11 +943,9 @@
         const parsed = JSON.parse(raw);
         if (isValidStateShape(parsed)) return {
           status: "valid", raw, parsed,
-          ...(typeof host?.classifyRecoveryCarrier === "function"
-            ? { recoveryCarrierClassification: host.classifyRecoveryCarrier(parsed?.recoveryTransitions) }
-            : {}),
+          recoveryCarrierClassification: stateSchema().classifyRecoveryCarrier(parsed?.recoveryTransitions),
         };
-        const carrier = typeof host?.carrierReadStatus === "function" ? host.carrierReadStatus(parsed, raw) : null;
+        const carrier = stateSchema().carrierReadStatus(parsed, raw);
         return carrier || { status: "invalid", raw, parsed };
       } catch {
         return { status: "invalid", raw, parsed: null };
@@ -974,11 +961,9 @@
       if (parsed === null || parsed === undefined) return { status: "absent", raw: null, parsed: null };
       if (isValidStateShape(parsed)) return {
         status: "valid", raw: parsed, parsed,
-        ...(typeof host?.classifyRecoveryCarrier === "function"
-          ? { recoveryCarrierClassification: host.classifyRecoveryCarrier(parsed?.recoveryTransitions) }
-          : {}),
+        recoveryCarrierClassification: stateSchema().classifyRecoveryCarrier(parsed?.recoveryTransitions),
       };
-      const carrier = typeof host?.carrierReadStatus === "function" ? host.carrierReadStatus(parsed, parsed) : null;
+      const carrier = stateSchema().carrierReadStatus(parsed, parsed);
       return carrier || { status: "invalid", raw: parsed, parsed };
     } catch (error) {
       return { status: "failed", raw: null, parsed: null, error };
@@ -1326,62 +1311,21 @@
   }
 
   // --- Draft Effects & Coordination ---
-    function draftEffectOutcome(effect){
-    if(effect==null)return{status:DRAFT_EFFECT_NONE,effect:null};
-    if(!isPlainStateObject(effect))return{status:DRAFT_EFFECT_INVALID,effect:null,reason:"shape"};
-    if(effect.required!==undefined&&typeof effect.required!=="boolean")
-      return{status:DRAFT_EFFECT_INVALID,effect:null,reason:"required"};
-    const precondition=effect.precondition??DRAFT_PRECONDITION_MATCH_ONLY;
-    if(precondition!==DRAFT_PRECONDITION_MATCH_ONLY&&precondition!==DRAFT_PRECONDITION_ABORT_CHANGED&&
-      precondition!==DRAFT_PRECONDITION_ABORT_SAME_DAY)
-      return{status:DRAFT_EFFECT_INVALID,effect:null,reason:"precondition"};
-    if(effect.kind==="clear-draft"){
-      if(precondition===DRAFT_PRECONDITION_ABORT_SAME_DAY&&effect.expectedRaw!==null)
-        return{status:DRAFT_EFFECT_INVALID,effect:null,reason:"same-day-clear"};
-      if(effect.expectedRaw!==null&&
-        (typeof effect.expectedRaw!=="string"||effect.expectedRaw.length>PENDING_EFFECT_MAX_RAW))
-        return{status:DRAFT_EFFECT_INVALID,effect:null,reason:"expected-raw"};
-      const receipt={kind:"clear-draft",expectedRaw:effect.expectedRaw,precondition};
-      if(effect.required===true)receipt.required=true;
-      if(precondition===DRAFT_PRECONDITION_ABORT_SAME_DAY){
-        if(typeof effect.conflictDay!=="string"||!effect.conflictDay||effect.conflictDay.length>200)
-          return{status:DRAFT_EFFECT_INVALID,effect:null,reason:"conflict-day"};
-        receipt.conflictDay=effect.conflictDay}
-      return{status:DRAFT_EFFECT_VALID,effect:receipt}}
-    if(effect.kind==="replace-draft"&&typeof effect.replacementRaw==="string"&&
-      effect.replacementRaw.length<=PENDING_EFFECT_MAX_RAW){
-      if(typeof effect.expectedRaw!=="string"||effect.expectedRaw.length>PENDING_EFFECT_MAX_RAW)
-        return{status:DRAFT_EFFECT_INVALID,effect:null,reason:"expected-raw"};
-      const receipt={kind:"replace-draft",expectedRaw:effect.expectedRaw,replacementRaw:effect.replacementRaw,precondition};
-      if(effect.required===true)receipt.required=true;
-      if(precondition===DRAFT_PRECONDITION_ABORT_SAME_DAY){
-        if(typeof effect.conflictDay!=="string"||!effect.conflictDay||effect.conflictDay.length>200)
-          return{status:DRAFT_EFFECT_INVALID,effect:null,reason:"conflict-day"};
-        receipt.conflictDay=effect.conflictDay}
-      return{status:DRAFT_EFFECT_VALID,effect:receipt}}
-    return{status:DRAFT_EFFECT_INVALID,effect:null,reason:"kind"}}
+    function draftEffectOutcome(effect) {
+    return stateSchema().draftEffectOutcome(effect);
+  }
 
-    function normalizeDraftEffectOutcome(value){
-    if(isPlainStateObject(value)&&
-      (value.status===DRAFT_EFFECT_VALID||value.status===DRAFT_EFFECT_INVALID||value.status===DRAFT_EFFECT_NONE)){
-      if(value.status===DRAFT_EFFECT_VALID)return draftEffectOutcome(value.effect);
-      if(value.status===DRAFT_EFFECT_NONE)return{status:DRAFT_EFFECT_NONE,effect:null};
-      return{status:DRAFT_EFFECT_INVALID,effect:null,reason:value.reason||"invalid"}}
-    return draftEffectOutcome(value)}
+    function normalizeDraftEffectOutcome(value) {
+    return stateSchema().normalizeDraftEffectOutcome(value);
+  }
 
-    function draftEffectRequiresCoordination(effect){
-    const outcome=normalizeDraftEffectOutcome(effect);
-    return outcome.status===DRAFT_EFFECT_VALID&&
-      outcome.effect.precondition!==DRAFT_PRECONDITION_MATCH_ONLY}
+    function draftEffectRequiresCoordination(effect) {
+    return stateSchema().draftEffectRequiresCoordination(effect);
+  }
 
-    function pendingDraftTransaction(snapshot){
-    const value=snapshot?.[STORAGE_DRAFT_TXN];
-    if(!isPlainStateObject(value)||value.version!==1||typeof value.id!=="string"||!value.id)return null;
-    const effectOutcome=draftEffectOutcome(value.effect),previous=value.previous;
-    if(effectOutcome.status!==DRAFT_EFFECT_VALID||!draftEffectRequiresCoordination(effectOutcome)||!isPlainStateObject(previous)||
-      Object.prototype.hasOwnProperty.call(previous,STORAGE_DRAFT_TXN)||!isValidStateShape(previous)||
-      readRevision(snapshot)<=readRevision(previous))return null;
-    return{id:value.id,effect:effectOutcome.effect,previous:cloneSnapshot(previous)}}
+    function pendingDraftTransaction(snapshot) {
+    return stateSchema().pendingDraftTransaction(snapshot);
+  }
 
     function pendingJournalEffectState(effect){
     const outcome=normalizeDraftEffectOutcome(effect),receipt=outcome.effect;
@@ -1664,7 +1608,7 @@
     return readRevision(candidate)===readRevision(head)&&storageSnapshotsEqual(candidate,head)}
 
     function setupActivationMatches(marker,raw,programId){
-    return isValidSetupActivationMarker(marker)&&marker.programId===programId&&marker.raw===raw}
+    return stateSchema().setupActivationMatches(marker,raw,programId,70000,stateSchema().isDraftRecord)}
 
     function setupActivationAlreadyCommitted(head,proposal,expectedSetupDraftRaw){
     if(typeof expectedSetupDraftRaw!=="string"||!expectedSetupDraftRaw)return false;
@@ -2691,11 +2635,7 @@
     return renames}
 
   function isValidSetupActivationMarker(marker){
-    return isPlainStateObject(marker)&&marker.version===1&&
-      typeof marker.programId==="string"&&marker.programId.length>0&&marker.programId.length<=128&&
-      typeof marker.raw==="string"&&marker.raw.length>0&&marker.raw.length<=70000&&
-      (!Object.prototype.hasOwnProperty.call(marker,"revision")||
-        (Number.isInteger(marker.revision)&&marker.revision>=1))}
+    return stateSchema().isValidSetupActivationMarker(marker,70000,stateSchema().isDraftRecord)}
 
   function retainPendingJournal(record){
     if(!record)return false;
@@ -3001,23 +2941,13 @@
     if(!transitionRecordEqual(newRow.program,Array.isArray(base.program)?base.program:[]))return false;
     return true}
 
-  function isCoherentV1TransitionIn(tin){
-    return isPlainStateObject(tin)&&isBoundedTransitionValue(tin)&&
-      tin.schemaVersion===1&&tin.status==="committed"&&
-      typeof tin.transitionId==="string"&&tin.transitionId.trim()!==""&&
-      typeof tin.proposalHash==="string"&&tin.proposalHash.trim()!==""&&
-      typeof tin.archiveId==="string"&&tin.archiveId.trim()!==""&&
-      typeof tin.confirmedAt==="string"&&tin.confirmedAt.trim()!==""&&
-      isPlainStateObject(tin.successor)&&isPlainStateObject(tin.predecessor)&&
-      typeof tin.successor.programId==="string"&&tin.successor.programId.trim()!==""&&
-      typeof tin.predecessor.programId==="string"&&tin.predecessor.programId.trim()!==""}
+  function isCoherentV1TransitionIn(tin) {
+    return stateSchema().isCoherentV1TransitionIn(tin);
+  }
 
-  function isCoherentV1TransitionOut(tout){
-    return isPlainStateObject(tout)&&isBoundedTransitionValue(tout)&&
-      tout.schemaVersion===1&&
-      typeof tout.transitionId==="string"&&tout.transitionId.trim()!==""&&
-      typeof tout.proposalHash==="string"&&tout.proposalHash.trim()!==""&&
-      typeof tout.successorProgramId==="string"&&tout.successorProgramId.trim()!==""}
+  function isCoherentV1TransitionOut(tout) {
+    return stateSchema().isCoherentV1TransitionOut(tout);
+  }
 
   function isCoherentTransitionProposal(proposal,base){
     if(!proposal||!isPlainStateObject(proposal))return false;
@@ -3177,8 +3107,6 @@
     draftEffectOutcome,
     pendingDraftTransaction,
     pendingJournalEffectState,
-    isCoherentV1TransitionIn,
-    isCoherentV1TransitionOut,
     enqueueStateChange,
     settleCommittedSetupActivation,
   };
