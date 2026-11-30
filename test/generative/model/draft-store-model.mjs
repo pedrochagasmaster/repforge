@@ -8,8 +8,8 @@
  * `resolveBootReplicas`, `DraftStore.promote` and `reconcileV2Checkpoint`,
  * the same boot order `app.js` uses. Drafts are created, edited, migrated and
  * parsed by `workout-draft.js`. The host adapter each tab receives mirrors the
- * `app.js` adapter where the store depends on it (recovery bytes go to
- * `repforge_draft_v1:recovery` exactly as `storeDraftRecovery` writes them).
+ * `app.js` adapter where the store depends on it, and `durable-state.js` writes
+ * recovery bytes to `repforge_draft_v1:recovery` directly.
  *
  * The model keeps its own record of what the store acknowledged and checks the
  * invariants named DS1–DS8 in `test/generative/README.md`. A violation throws an
@@ -140,11 +140,8 @@ function openTab(world) {
     tab.api.configureHost({
       workoutDraft: Draft,
       getLiveState: () => tab.state,
-      storeDraftRecovery(raw, reason) {
-        world.recoveryWrites.push({ tab: tab.id, raw, reason });
-        try { platform.local.storage.setItem(KEYS.recovery, JSON.stringify({ version: 1, reason, raw })); } catch {}
-      },
       workoutParseContext: () => context,
+      workoutDraftFault: tab.checkFault,
       isValidStateShape,
       readSetupDraftRaw: () => null,
       rebaseStateChange: (base, proposal, target) => rebase(base, proposal, target),
@@ -155,7 +152,9 @@ function openTab(world) {
       isValidBlockId: () => false,
       isValidRecoveryTransitions: () => false,
       isBoundedTransitionValue: () => true,
-      programTransition: null,
+    });
+    tab.api.addDraftRecoveryListener(({ raw, reason }) => {
+      world.recoveryWrites.push({ tab: tab.id, raw, reason });
     });
     // Self-tests wrap production methods here to prove the oracle catches a broken store.
     world.mutate?.(tab);
@@ -638,9 +637,8 @@ async function bootTab(world, tab) {
     const legacy = parse(raw).raw;
     const migrated = Draft.migrateLegacy(raw, migrationSnapshot(world, tab, legacy));
     if (migrated?.kind === "migration-error") {
-      // app.js retains the bytes through storeDraftRecovery.
-      world.recoveryWrites.push({ tab: tab.id, raw, reason: migrated.code });
-      try { world.platform.local.storage.setItem(KEYS.recovery, JSON.stringify({ version: 1, reason: migrated.code, raw })); } catch {}
+      // app.js retains the bytes through DraftStore.retainRecovery.
+      api.DraftStore.retainRecovery(raw, migrated.code);
       record.migration = migrated.code;
       raw = null;
     } else {

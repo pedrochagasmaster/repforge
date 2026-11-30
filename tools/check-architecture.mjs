@@ -577,6 +577,14 @@ export function draftStoreProblems(app, durable) {
   if (!durable.includes("function currentStateSnapshot()")) fail("live-state host boundary is missing");
   if (/localStorage\.removeItem\(KEY\)/.test(app) || /idbDel\(KEY\)/.test(app)) fail("app.js directly deletes a primary durable replica");
   if (/indexedDB\.open\(DB/.test(app)) fail("app.js still defines IndexedDB primitives");
+  const { code: appCode, strings: appStrings } = scanSource(app);
+  const appRecoveryLiterals = new Set(appStrings.filter((s) => s.value === "repforge_draft_v1:recovery").map((s) => s.index));
+  const appWritesRecovery = /\blocalStorage\s*\.\s*(?:setItem|removeItem)\s*\(\s*(?:[\w$.]*\bDRAFT_RECOVERY\b)/.test(appCode) ||
+    [...appCode.matchAll(/\blocalStorage\s*\.\s*(?:setItem|removeItem)\s*\(\s*/g)]
+      .some((m) => appRecoveryLiterals.has(m.index + m[0].length) || appRecoveryLiterals.has(m.index + m[0].length + 1));
+  if (appWritesRecovery) fail("app.js directly writes DRAFT_RECOVERY to localStorage");
+  const { code: durableCode } = scanSource(durable);
+  if (/(?<![\w$.])workoutDraftFault\s*\(/.test(durableCode)) fail("durable-state.js calls undeclared global workoutDraftFault directly");
   return problems;
 }
 

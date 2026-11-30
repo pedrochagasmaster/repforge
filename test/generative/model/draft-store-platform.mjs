@@ -18,9 +18,9 @@
  *   quota            the storage refuses a write that would take the total
  *                    size above `quota` code units (key plus value, as the
  *                    browser counts them).
- *   store hook       each tab binds the global `workoutDraftFault(point)` that
- *                    `durable-state.js` calls; `tab.armHook(point)` makes the
- *                    next call with that point report a fault.
+ *   store hook       each tab exposes `tab.checkFault(point)` for host injection
+ *                    as `workoutDraftFault`; `tab.armHook(point)` makes the next
+ *                    call with that point report a fault.
  *
  * Locks: requests queue per lock name. Nothing is granted on request; the
  * caller drives `settle()`, which drains all microtasks, then grants one
@@ -36,7 +36,7 @@ import { compileFunction } from "node:vm";
 
 const source = new URL("../../../durable-state.js", import.meta.url);
 const loadDurableState = compileFunction(readFileSync(source, "utf8"), [
-  "module", "localStorage", "navigator", "indexedDB", "globalThis", "workoutDraftFault", "console",
+  "module", "localStorage", "navigator", "indexedDB", "globalThis", "console",
 ], { filename: source.pathname });
 
 export const CORRUPT_READ = "{injected corrupt read";
@@ -184,14 +184,15 @@ export function createPlatform({ epoch = Date.UTC(2026, 8, 12, 10) } = {}) {
       const sink = level => (...args) => { tab.logs.push({ level, message: args.map(String).join(" ").slice(0, 300) }); };
       const quiet = { log: sink("log"), info: sink("info"), warn: sink("warn"), error: sink("error"), debug: sink("debug") };
       tab.armHook = point => { tab.hook = point; };
-      loadDurableState(module, local.storage, { locks: locks.forTab(tab.id) }, indexedDB, {
-        performance: clock,
-        crypto: { randomUUID: () => `id-${String(++ids).padStart(6, "0")}` },
-      }, point => {
+      tab.checkFault = point => {
         if (tab.hook !== point) return false;
         tab.hook = null;
         tab.hookHits.push(point);
         return true;
+      };
+      loadDurableState(module, local.storage, { locks: locks.forTab(tab.id) }, indexedDB, {
+        performance: clock,
+        crypto: { randomUUID: () => `id-${String(++ids).padStart(6, "0")}` },
       }, quiet);
       tab.api = module.exports;
       configure?.(tab);

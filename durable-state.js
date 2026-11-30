@@ -33,6 +33,7 @@
   const PENDING_EFFECT_MAX_RAW = 1000000;
 
   const DRAFT = "repforge_draft_v1";
+  const DRAFT_RECOVERY = "repforge_draft_v1:recovery";
   const DRAFT_V2_CHECKPOINT = "repforge_draft_v1:v2-checkpoint";
   const DRAFT_PENDING_PREFIX = "repforge_draft_v1:pending:";
   const DRAFT_CLOSE_PREFIX = "repforge_draft_v1:closing:";
@@ -55,6 +56,8 @@
   const pendingJournalWriterId = pendingJournalUuid();
   const storageHealth = { localOk: true, idbOk: true, degraded: false, revision: 0, lastResult: null, localFailed: false, idbFailed: false, quotaFailed: false, lastError: null };
   const healthListeners = new Set();
+  let lastDraftRecovery = null;
+  const recoveryListeners = new Set();
 
   function getStorageHealth() {
     return Object.assign({}, storageHealth);
@@ -63,6 +66,11 @@
   function addStorageHealthListener(fn) {
     if (typeof fn === "function") healthListeners.add(fn);
     return () => healthListeners.delete(fn);
+  }
+
+  function addDraftRecoveryListener(fn) {
+    if (typeof fn === "function") recoveryListeners.add(fn);
+    return () => recoveryListeners.delete(fn);
   }
 
   function notifyHealthListeners(result = null) {
@@ -188,10 +196,20 @@
     return fn;
   }
 
+  function checkDraftFault(point) {
+    return typeof host?.workoutDraftFault === "function" && !!host.workoutDraftFault(point);
+  }
+
   function currentStateSnapshot(){
     return typeof host?.getLiveState==="function"?host.getLiveState():persistHead}
   function workoutDraft(){return host?.workoutDraft||root?.RepForgeWorkoutDraft||null}
-  function retainDraftRecovery(raw,reason){return hostFunction("storeDraftRecovery")(raw,reason)}
+  function retainDraftRecovery(raw,reason){
+    lastDraftRecovery={raw,reason};
+    try{localStorage.setItem(DRAFT_RECOVERY,JSON.stringify({version:1,reason,raw}))}catch{}
+    for(const listener of recoveryListeners){
+      try{listener({raw,reason})}catch{}
+    }
+  }
   function workoutParseContext(label){return hostFunction("workoutParseContext")(label)}
 
   function v2CheckpointRecord(draft,raw,operationId=draft.writer.operationId){
@@ -426,14 +444,14 @@
         const checkpoint={version:1,kind:"pending",draftId:next.draft.draftId,revision:next.draft.revision,
           operationId,programFingerprint:next.draft.program.programFingerprint,raw:nextRaw,baseRaw:read.raw,previous};
         if(!this.writeV2Checkpoint(checkpoint))return{status:"checkpoint-failed"};
-        if(workoutDraftFault("before-canonical-write"))return{status:"fault-before-canonical"};
+        if(checkDraftFault("before-canonical-write"))return{status:"fault-before-canonical"};
         if(!this.publishCanonical(nextRaw))return{status:"write-failed"};
         const verify=this.readCanonicalStatus();
         if(verify.status!=="ok")return verify;
         if(verify.raw!==nextRaw)return{status:"readback-mismatch",raw:verify.raw};
         const parsed=workoutDraft()?.parse(verify.raw);
         if(parsed?.kind!=="valid")return{status:"invalid-readback",raw:verify.raw};
-        if(workoutDraftFault("after-canonical-write"))return{status:"fault-after-canonical",raw:verify.raw,draft:parsed.draft};
+        if(checkDraftFault("after-canonical-write"))return{status:"fault-after-canonical",raw:verify.raw,draft:parsed.draft};
         if(!this.writeV2Checkpoint(v2CheckpointRecord(parsed.draft,verify.raw,operationId)))
           return{status:"checkpoint-commit-failed",raw:verify.raw,draft:parsed.draft};
         return{status:"applied",raw:verify.raw,draft:parsed.draft}
@@ -454,11 +472,11 @@
           return{status:checkpoint.status==="absent"?"checkpoint-missing":"checkpoint-conflict",raw:read.raw};
         const prepared=prepareV2CheckpointEffect(read.raw,null,operationId);
         if(!prepared.ok)return{status:prepared.reason};
-        if(workoutDraftFault("before-canonical-remove"))return{status:"fault-before-canonical"};
+        if(checkDraftFault("before-canonical-remove"))return{status:"fault-before-canonical"};
         if(!this.publishCanonical(null))return{status:"write-failed"};
         const verify=this.readCanonicalStatus();if(verify.status!=="ok")return verify;
         if(verify.raw!==null)return{status:"readback-mismatch",raw:verify.raw};
-        if(workoutDraftFault("after-canonical-remove"))return{status:"fault-after-canonical"};
+        if(checkDraftFault("after-canonical-remove"))return{status:"fault-after-canonical"};
         if(!commitV2CheckpointEffect(prepared,null))return{status:"checkpoint-commit-failed"};
         return{status:"applied",raw:null,draft:live.draft}
       })},
@@ -480,7 +498,7 @@
         if(live?.kind==="valid")return{status:"invalid-live",raw:read.raw};
         const checkpoint=this.readV2Checkpoint();
         if(checkpoint.status!=="absent")return{status:checkpoint.status==="valid"?"checkpoint-conflict":"checkpoint-unreadable",raw:read.raw};
-        if(workoutDraftFault("before-canonical-remove"))return{status:"fault-before-canonical"};
+        if(checkDraftFault("before-canonical-remove"))return{status:"fault-before-canonical"};
         if(!this.publishCanonical(null))return{status:"write-failed"};
         const verify=this.readCanonicalStatus();if(verify.status!=="ok")return verify;
         if(verify.raw!==null)return{status:"readback-mismatch",raw:verify.raw};
@@ -712,7 +730,10 @@
       if(installTransferMutationFrozen())return{settled:false,hadWrites:false,transferFrozen:true,code:"install-transfer-frozen"};
       try{localStorage.removeItem(DRAFT_CLOSE_PREFIX+transactionId)}
       catch{return{settled:false,hadWrites:false}}
-      return this.promoteUnlocked(transactionId,contextFingerprint)}
+      return this.promoteUnlocked(transactionId,contextFingerprint)},
+    retainRecovery: retainDraftRecovery,
+    getLastRecovery(){return lastDraftRecovery},
+    clearLastRecovery(){lastDraftRecovery=null}
   };
 
   function installTransferMutationFrozen() {
@@ -1251,10 +1272,6 @@
       return{status:DRAFT_EFFECT_INVALID,effect:null,reason:value.reason||"invalid"}}
     return draftEffectOutcome(value)}
 
-    function pendingJournalEffect(effect){
-    const outcome=normalizeDraftEffectOutcome(effect);
-    return outcome.status===DRAFT_EFFECT_VALID?outcome.effect:null}
-
     function draftEffectRequiresCoordination(effect){
     const outcome=normalizeDraftEffectOutcome(effect);
     return outcome.status===DRAFT_EFFECT_VALID&&
@@ -1488,16 +1505,6 @@
       localStorage.setItem(record.key,raw);
       return decodePendingJournal(record.key,raw)}
     catch{return null}}
-
-    function clearPendingJournalById(id){
-    if(typeof id!=="string"||!id)return;
-    const key=PENDING_PREFIX+id;
-    try{
-      const raw=localStorage.getItem(key);
-      if(raw==null)return;
-      const record=decodePendingJournal(key,raw);
-      if(record?.journal.id===id)clearPendingJournal(record)}
-    catch{}}
 
     function clearAllPendingJournal(){
     const records=readPendingJournal();
@@ -3007,15 +3014,13 @@
     PENDING,
     PENDING_PREFIX,
     DRAFT,
+    DRAFT_RECOVERY,
     DRAFT_V2_CHECKPOINT,
     DRAFT_PENDING_PREFIX,
     DRAFT_CLOSE_PREFIX,
 
     // DraftV2 storage owner
     DraftStore,
-    v2CheckpointRecord,
-    prepareV2CheckpointEffect,
-    commitV2CheckpointEffect,
     reconcileV2Checkpoint,
 
     // Normalizer & Contracts
@@ -3030,10 +3035,9 @@
     flushStorage,
     getStorageHealth,
     addStorageHealthListener,
-    noteWriteHealth,
+    addDraftRecoveryListener,
     setMutationFreezeCheck,
     configureHost,
-    isMutationFrozen,
 
     // Replicas & Arbitration
     readLocalStatus,
@@ -3045,7 +3049,6 @@
     chooseSnapshot,
     snapshotsEqual,
     storageSnapshotsEqual,
-    isValidStateShape,
     resolveBootReplicas,
     readDurableState,
     settleHistoryAlreadyCommitted,
@@ -3055,54 +3058,29 @@
 
     // Snapshot Meta & Helpers
     cloneSnapshot,
-    isPlainStateObject,
     readRevision,
-    unversionedSnapshot,
     stripStorageMeta,
     exportableState,
-    canonicalize,
     canonicalPayload,
-    mirrorComparisonSnapshot,
     draftProgramFingerprint,
     setPersistHead,
     getPersistHead,
     resetPersistenceBase,
     refreshPersistenceHead,
     getJournalWriterId,
-    hasPendingJournal,
-    pendingJournalOrder,
 
     // WAL / Pending Journal
-    writePendingJournal,
     readPendingJournal,
     clearPendingJournal,
-    clearPendingJournalById,
     clearAllPendingJournal,
-    armPendingJournalRollback,
-    decodePendingJournal,
-    pendingJournalSuccessorMatches,
-    setupActivationMatches,
-    setupActivationAlreadyCommitted,
     missingCustomProgramReference,
 
     // Transaction Engine & Execution
     draftEffectOutcome,
-    normalizeDraftEffectOutcome,
-    pendingJournalEffect,
-    draftEffectRequiresCoordination,
     pendingDraftTransaction,
     pendingJournalEffectState,
-    applyPendingJournalEffect,
-    pendingDraftPostEffectAccepted,
-    pendingDraftRelatedState,
-    pendingDraftSettlementAccepted,
-    pendingDraftEffectAccepted,
     isCoherentV1TransitionIn,
     isCoherentV1TransitionOut,
-    preparePendingDraftTransaction,
-    finalizedDraftTransactionSnapshot,
-    rejectedDraftTransactionSnapshot,
-    executeDraftTransaction,
     enqueueStateChange,
     settleCommittedSetupActivation,
   };

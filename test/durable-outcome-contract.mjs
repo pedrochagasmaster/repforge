@@ -1062,6 +1062,32 @@ function installReplicaHarness(base) {
   check(snapA._storageDraftTransaction !== undefined, "snapA draft txn was not deleted");
 }
 
+// Fault Test G: Draft recovery ownership (DRAFT_RECOVERY, retainRecovery, last recovery, listeners)
+{
+  mockLocalStorage.clear();
+  DurableState.DraftStore.clearLastRecovery();
+  check(DurableState.DRAFT_RECOVERY === "repforge_draft_v1:recovery", "DRAFT_RECOVERY constant matches contract key");
+  check(DurableState.DraftStore.getLastRecovery() === null, "getLastRecovery starts null after clear");
+  const seen = [];
+  const unsub = DurableState.addDraftRecoveryListener((entry) => seen.push(entry));
+  const throwingUnsub = DurableState.addDraftRecoveryListener(() => { throw new Error("listener boom"); });
+  DurableState.DraftStore.retainRecovery("{\"raw\":1}", "test-reason");
+  check(seen.length === 1 && seen[0].raw === "{\"raw\":1}" && seen[0].reason === "test-reason",
+    "recovery listener receives retained payload");
+  check(DurableState.DraftStore.getLastRecovery()?.raw === "{\"raw\":1}" &&
+    DurableState.DraftStore.getLastRecovery()?.reason === "test-reason",
+    "getLastRecovery returns the latest retained recovery entry");
+  const persisted = JSON.parse(mockLocalStorage.getItem(DurableState.DRAFT_RECOVERY));
+  check(persisted.version === 1 && persisted.reason === "test-reason" && persisted.raw === "{\"raw\":1}",
+    "retainRecovery persists versioned payload under DRAFT_RECOVERY");
+  unsub();
+  throwingUnsub();
+  DurableState.DraftStore.retainRecovery("{\"raw\":2}", "after-unsub");
+  check(seen.length === 1, "unsubscribed recovery listener stops receiving updates");
+  DurableState.DraftStore.clearLastRecovery();
+  check(DurableState.DraftStore.getLastRecovery() === null, "clearLastRecovery resets in-memory recovery state");
+}
+
 if (failures.length > 0) {
   console.error(`\nFAILED: ${failures.length} test(s) failed`);
   process.exit(1);
