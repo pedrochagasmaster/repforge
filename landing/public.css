@@ -13,6 +13,7 @@
   background: var(--background);
   color: var(--text);
   margin: 0;
+  overflow-wrap: anywhere;
   font: 1rem/1.5 "IBM Plex Sans", system-ui, sans-serif;
 }
 
@@ -36,6 +37,7 @@
 
 .public-landing header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
