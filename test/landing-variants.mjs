@@ -73,6 +73,7 @@ import { loadManifest } from "../tools/ui-screens/manifest.mjs";
 import { openPage, settle } from "../tools/ui-screens/session.mjs";
 import { ONBOARDING_SCENARIOS, onboardingState, focusOnboardingSubject } from "../tools/ui-screens/screens-onboarding.mjs";
 import { webpSize } from "../tools/capture-landing-proof.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 import { STATE_KEY as KEY, DRAFT_KEY as WORKOUT_DRAFT, UI_KEY as UIKEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
@@ -1711,6 +1712,7 @@ async function publishedLanding(browser) {
     await crawler.close();
   }
 
+  let setupLink, savedState;
   const visitor = await browser.newContext({ serviceWorkers: "block", locale: "pt-BR", guides: "live" });
   try {
     await routeDist(visitor);
@@ -1729,8 +1731,49 @@ async function publishedLanding(browser) {
     assert(await page.evaluate((key) => JSON.parse(localStorage.getItem(key))?.settings?.lang === "en", KEY),
       "the selected locale is saved in the new device's settings");
     assert(requests.includes("/assets/exercise-catalog.json"), "entering the app fetches the catalog before boot completes");
+    setupLink = await encodeSetupLink(page, { name: "Published setup fixture", language: "pt" });
+    savedState = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);
   } finally {
     await visitor.close();
+  }
+
+  const returning = await browser.newContext({ serviceWorkers: "block", locale: "pt-BR", guides: "live" });
+  try {
+    await routeDist(returning);
+    const page = await returning.newPage();
+    await page.goto(origin + "/");
+    await seedDurableState(page, savedState, { replicas: "idb" });
+    assert(await page.evaluate(() => localStorage.length === 0), "the returning fixture has only its IndexedDB replica");
+    await page.reload();
+    await waitForAppBoot(page);
+    assert(await page.locator("html").getAttribute("lang") === "en", "an IndexedDB-only device reaches the app and restores its locale");
+  } finally {
+    await returning.close();
+  }
+
+  for (const installed of [false, true]) {
+    const context = await browser.newContext({ serviceWorkers: "block", locale: "en-US", guides: "live" });
+    try {
+      await routeDist(context);
+      if (installed) await context.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+      const page = await context.newPage();
+      if (installed) {
+        await page.goto(origin + "/index.html");
+        await waitForAppBoot(page);
+        assert(await page.locator("#bootSplash").count() <= 1 && await page.locator("body.public-landing").count() === 0,
+          "an installed shortcut mounts the app without a public CTA");
+      } else {
+        if (!setupLink?.ok) throw new Error("Could not encode the published setup fixture");
+        await page.goto(origin + "/#setup=" + setupLink.value);
+        await waitForAppBoot(page);
+        await page.waitForSelector("#firstRunSharedProgram:not(.hidden)");
+        const gate = await page.evaluate(sharedGateSnapshot);
+        assert(gate.sharedPresent && !gate.sharedHidden && !gate.createVisible && !gate.importVisible,
+          "a shared setup fragment opens the existing confirmation gate directly");
+      }
+    } finally {
+      await context.close();
+    }
   }
 }
 
