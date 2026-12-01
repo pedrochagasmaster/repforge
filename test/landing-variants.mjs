@@ -56,7 +56,9 @@
  *
  * Run: node test/landing-variants.mjs   (with a static server on REPFORGE_URL)
  */
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { isDeepStrictEqual } from "node:util";
 import { launchChromium, waitForAppBoot, waitForAsyncCondition } from "./browser.mjs";
@@ -67,10 +69,12 @@ import {
   sharedGateSnapshot,
   waitForFirstRun,
 } from "./shared-setup-flow.mjs";
+import { maybeStartLocalPreview } from "../tools/local-preview.mjs";
 import { loadManifest } from "../tools/ui-screens/manifest.mjs";
 import { openPage, settle } from "../tools/ui-screens/session.mjs";
 import { ONBOARDING_SCENARIOS, onboardingState, focusOnboardingSubject } from "../tools/ui-screens/screens-onboarding.mjs";
 import { webpSize } from "../tools/capture-landing-proof.mjs";
+import { seedDurableState } from "./lib/seed-state.mjs";
 import { STATE_KEY as KEY, DRAFT_KEY as WORKOUT_DRAFT, UI_KEY as UIKEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
@@ -1680,6 +1684,109 @@ async function peerActions(browser) {
   await context.close();
 }
 
+async function publishedLanding(browser) {
+  phase("Published bilingual pages and the app handoff");
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  execFileSync(process.execPath, ["scripts/build-pages-dist.mjs"], { cwd: root });
+  const preview = await maybeStartLocalPreview([{ lane: "full-browser" }], {
+    cwd: fileURLToPath(new URL("../dist/", import.meta.url)),
+    prepareApp: false,
+    env: { ...process.env, REPFORGE_URL: "" },
+  });
+  try {
+    await checkPublishedLanding(browser, new URL(preview.env.REPFORGE_URL).origin);
+  } finally {
+    preview.cleanup();
+  }
+}
+
+async function checkPublishedLanding(browser, origin) {
+  const crawler = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block" });
+  try {
+    const page = await crawler.newPage();
+    for (const [language, path] of [["pt", "/"], ["en", "/en/"]]) {
+      await page.goto(origin + path);
+      assert(await page.locator("main h1").isVisible() && await page.locator("main h1").textContent() === tr(language, "landing.headline"),
+        `[${language}] the published headline renders with JavaScript disabled`);
+      assert((await page.locator('link[rel="canonical"]').getAttribute("href")) === "https://taurifer.com" + path,
+        `[${language}] canonical points at its own locale`);
+    }
+    await page.goto(origin + "/");
+    assert(await page.locator('head > link[rel="manifest"]').count() === 1, "the public root exposes the app manifest before boot");
+    assert((await page.locator('head > meta[name="viewport"]').getAttribute("content")).includes("viewport-fit=cover"),
+      "the public root retains the installed app's full-bleed viewport");
+  } finally {
+    await crawler.close();
+  }
+
+  let setupLink, savedState;
+  const visitor = await browser.newContext({ serviceWorkers: "block", locale: "pt-BR", guides: "live" });
+  try {
+    const page = await visitor.newPage();
+    const requests = [];
+    page.on("request", (request) => requests.push(new URL(request.url()).pathname));
+    await page.goto(origin + "/");
+    await page.locator('nav a[hreflang="en"]').click();
+    assert(await page.locator("main h1").textContent() === tr("en", "landing.headline"), "the locale link opens the English page");
+    assert(!requests.some((path) => path === "/app.js" || path === "/assets/exercise-catalog.json"),
+      "ordinary public visits skip the app and catalog", requests.join(", "));
+    await page.getByRole("link", { name: tr("en", "landing.build") }).click();
+    await waitForAppBoot(page, { base: origin });
+    assert(await page.locator("#onboarding").evaluate((element) => element.classList.contains("active")), "Build opens onboarding");
+    assert(await page.locator("html").getAttribute("lang") === "en", "the selected locale carries into the new app");
+    assert(await page.evaluate((key) => JSON.parse(localStorage.getItem(key))?.settings?.lang === "en", KEY),
+      "the selected locale is saved in the new device's settings");
+    assert(requests.includes("/assets/exercise-catalog.json"), "entering the app fetches the catalog before boot completes");
+    setupLink = await encodeSetupLink(page, { name: "Published setup fixture", language: "pt" });
+    savedState = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);
+  } finally {
+    await visitor.close();
+  }
+
+  const returning = await browser.newContext({ serviceWorkers: "block", locale: "pt-BR", guides: "live" });
+  try {
+    const page = await returning.newPage();
+    await page.goto(origin + "/");
+    await seedDurableState(page, savedState, { replicas: "idb" });
+    assert(await page.evaluate(() => localStorage.length === 0), "the returning fixture has only its IndexedDB replica");
+    await page.reload();
+    await waitForAppBoot(page, { base: origin });
+    assert(await page.locator("html").getAttribute("lang") === "en", "an IndexedDB-only device reaches the app and restores its locale");
+  } finally {
+    await returning.close();
+  }
+
+  for (const installed of [false, true]) {
+    const context = await browser.newContext({ serviceWorkers: installed ? "allow" : "block", locale: "en-US", guides: "live" });
+    try {
+      if (installed) await context.addInitScript(() => Object.defineProperty(navigator, "standalone", { value: true }));
+      const page = await context.newPage();
+      if (installed) {
+        await page.goto(origin + "/index.html");
+        await waitForAppBoot(page, { base: origin });
+        assert(await page.locator("body.public-landing").count() === 0,
+          "an installed shortcut mounts the app without a public CTA");
+        await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
+        await context.setOffline(true);
+        await page.reload();
+        await waitForAppBoot(page, { base: origin });
+        assert(await page.locator("body.public-landing").count() === 0,
+          "an installed shortcut mounts the app and its catalog from the offline release");
+      } else {
+        if (!setupLink?.ok) throw new Error("Could not encode the published setup fixture");
+        await page.goto(origin + "/#%73etup=" + setupLink.value);
+        await waitForAppBoot(page, { base: origin });
+        await page.waitForSelector("#firstRunSharedProgram:not(.hidden)");
+        const gate = await page.evaluate(sharedGateSnapshot);
+        assert(gate.sharedPresent && !gate.sharedHidden && !gate.createVisible && !gate.importVisible,
+          "an encoded shared setup key opens the existing confirmation gate directly");
+      }
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 async function main() {
   console.log(`Landing variants\nTarget: ${BASE}${FAULT ? `\nFault: ${FAULT}` : ""}`);
   engineTruth();
@@ -1706,6 +1813,7 @@ async function main() {
       if (results.failed) throw new Error("held catalog proof failed");
       return;
     }
+    await publishedLanding(browser);
     await accessibleProofResult(browser);
     await characterize(browser);
     await finalPage(browser);

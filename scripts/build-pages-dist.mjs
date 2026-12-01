@@ -13,8 +13,9 @@
  * This is a deployment boundary, not a license/provenance remediation:
  * the runtime exercise catalog itself still needs separate legal review.
  */
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
+import { renderPublicLanding } from "./render-public-landing.mjs";
 import { readReleaseInventory } from "../tools/release-inventory.mjs";
 
 const ROOT = resolve(import.meta.dirname, "..");
@@ -30,7 +31,7 @@ function localPath(url) {
 
 const html = read("index.html");
 // Required files fail the build when missing; optional ones are copied when present.
-const required = new Set(["index.html", "sw.js", "manifest.webmanifest"]);
+const required = new Set(["index.html", "sw.js", "manifest.webmanifest", "landing/entry.js", "landing/public.css"]);
 const optional = new Set();
 const inventory = readReleaseInventory(ROOT);
 for (const asset of inventory.assets) (asset.required ? required : optional).add(localPath(asset.url));
@@ -81,6 +82,10 @@ for (const file of optional) {
   if (present(file)) copyFile(file);
   else if (file !== "posthog-config.js") console.warn("Referenced file not in the repository, not published: " + file);
 }
+writeFileSync(join(OUT, "index.html"), renderPublicLanding(ROOT, "pt", { appShell: html }));
+mkdirSync(join(OUT, "en"), { recursive: true });
+writeFileSync(join(OUT, "en", "index.html"), renderPublicLanding(ROOT, "en"));
+
 // Enforce the private evidence boundary after assembling the artifact.
 for (const sensitive of ["plans", "docs", "test", "tools", "services", ".github", "scripts", "AGENTS.md", "README.md"]) {
   if (existsSync(join(OUT, sensitive))) throw new Error("Sensitive repository path in public output: " + sensitive);

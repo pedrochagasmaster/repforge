@@ -1,0 +1,82 @@
+@font-face {
+  font-family: "IBM Plex Sans";
+  src: url("/fonts/plexsans.woff2") format("woff2");
+  font-display: swap;
+}
+
+.public-landing {
+  --background: #f4f2ef;
+  --text: #181715;
+  --muted: #59554e;
+  --line: #ddd8d0;
+  color-scheme: light dark;
+  background: var(--background);
+  color: var(--text);
+  margin: 0;
+  overflow-wrap: anywhere;
+  font: 1rem/1.5 "IBM Plex Sans", system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  .public-landing {
+    --background: #141310;
+    --text: #f4f2ef;
+    --muted: #b2aca2;
+    --line: #2c2a25;
+  }
+}
+
+.public-landing * { box-sizing: border-box; }
+.public-landing a { color: inherit; }
+
+.public-landing header,
+.public-landing main {
+  width: min(100% - 2.5rem, 54rem);
+  margin-inline: auto;
+}
+
+.public-landing header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding-block: 1.25rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.public-landing header img { vertical-align: middle; margin-inline-end: .45rem; }
+.public-landing header nav { display: flex; flex-wrap: wrap; gap: .85rem; }
+
+.public-landing main { padding-block: clamp(2.5rem, 9vw, 6.5rem); }
+.public-landing .kicker { color: var(--muted); }
+
+.public-landing h1 {
+  max-width: 16ch;
+  margin: .5rem 0 1rem;
+  font-size: clamp(2rem, 7vw, 4.75rem);
+  line-height: 1.02;
+  letter-spacing: -.045em;
+}
+
+.public-landing p { max-width: 59ch; }
+.public-landing .actions { display: flex; flex-wrap: wrap; gap: .65rem; margin-block: 1.5rem; }
+
+.public-landing .actions a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: .5rem 1rem;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.public-landing .actions a:first-child {
+  background: var(--text);
+  color: var(--background);
+}
+
+.public-landing section { border-top: 1px solid var(--line); margin-top: 2.5rem; padding-top: 1rem; }
+.public-landing section p { color: var(--muted); }

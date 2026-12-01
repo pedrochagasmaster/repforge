@@ -27176,8 +27176,11 @@ function presentStorageRecovery(decision){
 async function resolveBootReplicas(candidate=null){return DurableState.resolveBootReplicas(candidate)}
 async function settlePendingJournal(){return DurableState.settlePendingJournal()}
 async function applyBootDecision(decision){
-  if(decision.kind==="first-run")state=normalizeLoaded(null);
-  else state=normalizeLoaded(decision.snapshot);
+  if(decision.kind==="first-run"){
+    state=normalizeLoaded(null);
+    const lang=I18N.normalizeLang(document.documentElement.dataset.publicEntryLanguage);
+    if(lang)state.settings.lang=lang;
+  }else state=normalizeLoaded(decision.snapshot);
   prog=makeProgram(state.program,null,state.programMeta);state.program=prog.toJSON();
   state.programMeta=normalizeProgramMeta(state.programMeta,state.log,state.program);
   resetPersistenceBase(decision.kind==="first-run"?state:decision.snapshot);
@@ -27982,6 +27985,18 @@ async function boot(){
   if(draftBoot.status==="ready")hydrateWorkoutDraft({restoreDay:true});
   void resumeProgramEditFollowUp().catch(()=>{});
   init();
+  const publicEntry=document.documentElement.dataset.publicEntryIntent;
+  if(publicEntry){
+    delete document.documentElement.dataset.publicEntryIntent;
+    delete document.documentElement.dataset.publicEntryLanguage;
+    const url=new URL(location.href);
+    url.searchParams.delete("start");url.searchParams.delete("lang");
+    try{history.replaceState(history.state,"",url)}catch{}
+    if(!sharedCandidate&&!transferResult.transferResult?.localOk&&firstRunOpen()&&
+        currentEntryLanding()==="generic"&&!hasProgramContent()&&["ready","absent"].includes(draftBoot.status)){
+      $(publicEntry==="build"?"#firstRunCreate":"#firstRunImport")?.click();
+    }
+  }
   if(pendingRelayHandoff){const relayCandidate=pendingRelayHandoff;pendingRelayHandoff=null;void openRelayHandoff(relayCandidate)}
   relayUpdateBooted=true;bindRelayUpdate();bindRelaySend();
   if(pendingRelayUpdate){const updateCandidate=pendingRelayUpdate;pendingRelayUpdate=null;void openRelayUpdate(updateCandidate)}

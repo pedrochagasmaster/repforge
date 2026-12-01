@@ -134,7 +134,7 @@ test("dist/ excludes repository research, sources and documentation", () => {
 test("the Pages build command publishes the generated posthog-config.js", () => {
   // Run the exact Pages command in a copy, because the generator rewrites index.html.
   // tools/ holds the release-inventory reader the build script imports; Pages builds from a full checkout.
-  const runtimeDirs = new Set(["api", "assets", "icons", "fonts", "vendor", "scripts", "tools"]);
+  const runtimeDirs = new Set(["api", "assets", "icons", "fonts", "landing", "vendor", "scripts", "tools"]);
   const tracked = execFileSync("git", ["ls-files"], { cwd: ROOT, encoding: "utf8" }).split("\n")
     .filter((file) => file && (!file.includes("/") || runtimeDirs.has(file.split("/")[0])) && existsSync(join(ROOT, file)));
   const work = mkdtempSync(join(tmpdir(), "taurifer-pages-"));
@@ -147,6 +147,9 @@ test("the Pages build command publishes the generated posthog-config.js", () => 
     assert.match(readFileSync(join(out, "index.html"), "utf8"),
       /<script src="posthog-config\.js\?v=local" data-optional-runtime="RepForgeTelemetry"><\/script>/);
     assert.equal(readFileSync(join(out, "posthog-config.js"), "utf8"), readFileSync(join(work, "posthog-config.js"), "utf8"));
+    for (const file of ["landing/entry.js", "landing/public.css", "en/index.html"]) {
+      assert.ok(existsSync(join(out, file)), `${file} is published by the Pages command`);
+    }
     assert.ok(!existsSync(join(out, "plans")), "plans/ stays private");
   } finally {
     rmSync(work, { recursive: true, force: true });
