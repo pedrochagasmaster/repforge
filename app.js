@@ -27177,10 +27177,10 @@ async function resolveBootReplicas(candidate=null){return DurableState.resolveBo
 async function settlePendingJournal(){return DurableState.settlePendingJournal()}
 async function applyBootDecision(decision){
   if(decision.kind==="first-run"){
-    const lang=document.documentElement.dataset.publicEntryLanguage;
-    state=normalizeLoaded(null,{defaultLang:lang||I18N.detectLang()});
-  }
-  else state=normalizeLoaded(decision.snapshot);
+    state=normalizeLoaded(null);
+    const lang=I18N.normalizeLang(document.documentElement.dataset.publicEntryLanguage);
+    if(lang)state.settings.lang=lang;
+  }else state=normalizeLoaded(decision.snapshot);
   prog=makeProgram(state.program,null,state.programMeta);state.program=prog.toJSON();
   state.programMeta=normalizeProgramMeta(state.programMeta,state.log,state.program);
   resetPersistenceBase(decision.kind==="first-run"?state:decision.snapshot);

@@ -1726,6 +1726,8 @@ async function publishedLanding(browser) {
     await waitForAppBoot(page);
     assert(await page.locator("#onboarding").evaluate((element) => element.classList.contains("active")), "Build opens onboarding");
     assert(await page.locator("html").getAttribute("lang") === "en", "the selected locale carries into the new app");
+    assert(await page.evaluate((key) => JSON.parse(localStorage.getItem(key))?.settings?.lang === "en", KEY),
+      "the selected locale is saved in the new device's settings");
     assert(requests.includes("/assets/exercise-catalog.json"), "entering the app fetches the catalog before boot completes");
   } finally {
     await visitor.close();
