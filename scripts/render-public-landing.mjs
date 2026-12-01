@@ -31,20 +31,20 @@ export function renderPublicLanding(root, language, { appShell } = {}) {
   const alternate = Object.values(publicLandingLocales).map(({ lang, path }) =>
     `  <link rel="alternate" hreflang="${lang}" href="${origin}${path}">`).join("\n");
 
-  const shell = appShell ? renderAppTemplate(appShell) : "";
+  const app = appShell ? splitAppShell(appShell) : null;
 
   return `<!doctype html>
 <html lang="${locale.lang}">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  ${app?.viewport || '<meta name="viewport" content="width=device-width, initial-scale=1">'}
   <title>${escapeHtml(locale.title)}</title>
   <meta name="description" content="${escapeHtml(locale.description)}">
   <link rel="canonical" href="${origin}${locale.path}">
 ${alternate}
   <link rel="alternate" hreflang="x-default" href="${origin}/">
   <link rel="stylesheet" href="/landing/public.css">
-  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
+${app?.metadata || '  <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">'}
 </head>
 <body class="public-landing">
   <header>
@@ -79,19 +79,28 @@ ${alternate}
       </ul>
     </section>
   </main>
-${shell}</body>
+${app?.template || ""}</body>
 </html>
 `;
 }
 
-function renderAppTemplate(document) {
+function splitAppShell(document) {
   const [, head, body] = /<head>([\s\S]*?)<\/head>\s*<body>([\s\S]*?)<\/body>/.exec(document) || [];
-  if (!head || !body) throw new Error("The app shell must have a head and body");
-  const appHead = head.replace(/^\s*<(?:title>[^<]*<\/title|meta charset=[^>]+|meta name="(?:viewport|description)"[^>]+)>/gm, "");
-  return `  <template id="app-shell">
+  const viewport = head?.match(/<meta name="viewport"[^>]+>/)?.[0];
+  if (!viewport || !body) throw new Error("The app shell must have its original viewport and body");
+  const resources = /<link rel="stylesheet"[^>]+>|<script\b[^>]*>[\s\S]*?<\/script>/g;
+  const appHead = [...head.matchAll(resources)].map(([tag]) => tag).join("\n");
+  const metadata = head.replace(resources, "").replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/<title>[^<]*<\/title>|<meta (?:charset=[^>]+|name="(?:viewport|description)"[^>]+)>/g, "")
+    .split("\n").filter((line) => line.trim()).join("\n");
+  return {
+    viewport,
+    metadata,
+    template: `  <template id="app-shell">
     <template id="app-shell-head">${appHead}</template>
 ${body}
   </template>
   <script src="/landing/entry.js?v=831" defer></script>
-`;
+`,
+  };
 }

@@ -6,7 +6,7 @@
   let started = false;
 
   function hasIncomingLink() {
-    return /(?:^#|&)(?:setup|r)=/.test(location.hash);
+    return location.hash.startsWith("#r=") || new URLSearchParams(location.hash.slice(1)).has("setup");
   }
 
   function hasLocalState() {

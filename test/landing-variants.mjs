@@ -1711,6 +1711,10 @@ async function checkPublishedLanding(browser, origin) {
       assert((await page.locator('link[rel="canonical"]').getAttribute("href")) === "https://taurifer.com" + path,
         `[${language}] canonical points at its own locale`);
     }
+    await page.goto(origin + "/");
+    assert(await page.locator('head > link[rel="manifest"]').count() === 1, "the public root exposes the app manifest before boot");
+    assert((await page.locator('head > meta[name="viewport"]').getAttribute("content")).includes("viewport-fit=cover"),
+      "the public root retains the installed app's full-bleed viewport");
   } finally {
     await crawler.close();
   }
@@ -1770,12 +1774,12 @@ async function checkPublishedLanding(browser, origin) {
           "an installed shortcut mounts the app and its catalog from the offline release");
       } else {
         if (!setupLink?.ok) throw new Error("Could not encode the published setup fixture");
-        await page.goto(origin + "/#setup=" + setupLink.value);
+        await page.goto(origin + "/#%73etup=" + setupLink.value);
         await waitForAppBoot(page, { base: origin });
         await page.waitForSelector("#firstRunSharedProgram:not(.hidden)");
         const gate = await page.evaluate(sharedGateSnapshot);
         assert(gate.sharedPresent && !gate.sharedHidden && !gate.createVisible && !gate.importVisible,
-          "a shared setup fragment opens the existing confirmation gate directly");
+          "an encoded shared setup key opens the existing confirmation gate directly");
       }
     } finally {
       await context.close();
