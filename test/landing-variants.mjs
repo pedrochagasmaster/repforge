@@ -56,7 +56,9 @@
  *
  * Run: node test/landing-variants.mjs   (with a static server on REPFORGE_URL)
  */
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { isDeepStrictEqual } from "node:util";
 import { launchChromium, waitForAppBoot, waitForAsyncCondition } from "./browser.mjs";
@@ -1680,6 +1682,56 @@ async function peerActions(browser) {
   await context.close();
 }
 
+async function publishedLanding(browser) {
+  phase("Published bilingual pages and the app handoff");
+  const root = fileURLToPath(new URL("../", import.meta.url));
+  execFileSync(process.execPath, ["scripts/build-pages-dist.mjs"], { cwd: root });
+  const origin = "https://published-landing.test";
+  const routeDist = async (context) => {
+    await context.route(`${origin}/**`, (route) => {
+      const pathname = new URL(route.request().url()).pathname;
+      const relative = pathname.endsWith("/") ? `${pathname}index.html` : pathname;
+      const file = root + "dist" + relative;
+      return existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404 });
+    });
+  };
+
+  const crawler = await browser.newContext({ javaScriptEnabled: false, serviceWorkers: "block" });
+  try {
+    await routeDist(crawler);
+    const page = await crawler.newPage();
+    for (const [language, path] of [["pt", "/"], ["en", "/en/"]]) {
+      await page.goto(origin + path);
+      assert(await page.locator("main h1").isVisible() && await page.locator("main h1").textContent() === tr(language, "landing.headline"),
+        `[${language}] the published headline renders with JavaScript disabled`);
+      assert((await page.locator('link[rel="canonical"]').getAttribute("href")) === "https://taurifer.com" + path,
+        `[${language}] canonical points at its own locale`);
+    }
+  } finally {
+    await crawler.close();
+  }
+
+  const visitor = await browser.newContext({ serviceWorkers: "block", locale: "pt-BR", guides: "live" });
+  try {
+    await routeDist(visitor);
+    const page = await visitor.newPage();
+    const requests = [];
+    page.on("request", (request) => requests.push(new URL(request.url()).pathname));
+    await page.goto(origin + "/");
+    await page.locator('nav a[hreflang="en"]').click();
+    assert(await page.locator("main h1").textContent() === tr("en", "landing.headline"), "the locale link opens the English page");
+    assert(!requests.some((path) => path === "/app.js" || path === "/assets/exercise-catalog.json"),
+      "ordinary public visits skip the app and catalog", requests.join(", "));
+    await page.getByRole("link", { name: tr("en", "landing.build") }).click();
+    await waitForAppBoot(page);
+    assert(await page.locator("#onboarding").evaluate((element) => element.classList.contains("active")), "Build opens onboarding");
+    assert(await page.locator("html").getAttribute("lang") === "en", "the selected locale carries into the new app");
+    assert(requests.includes("/assets/exercise-catalog.json"), "entering the app fetches the catalog before boot completes");
+  } finally {
+    await visitor.close();
+  }
+}
+
 async function main() {
   console.log(`Landing variants\nTarget: ${BASE}${FAULT ? `\nFault: ${FAULT}` : ""}`);
   engineTruth();
@@ -1706,6 +1758,7 @@ async function main() {
       if (results.failed) throw new Error("held catalog proof failed");
       return;
     }
+    await publishedLanding(browser);
     await accessibleProofResult(browser);
     await characterize(browser);
     await finalPage(browser);
