@@ -1643,48 +1643,48 @@
         },
         {
           "tag": "span",
-          "text": "45° glute-biased leg press"
+          "text": "45° leg press"
         },
         {
           "tag": "button",
-          "name": "Move 45° glute-biased leg press up",
-          "label": "Move 45° glute-biased leg press up",
+          "name": "Move 45° leg press up",
+          "label": "Move 45° leg press up",
           "disabled": true,
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Move 45° glute-biased leg press down",
-          "label": "Move 45° glute-biased leg press down",
+          "name": "Move 45° leg press down",
+          "label": "Move 45° leg press down",
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Remove 45° glute-biased leg press from alternates",
-          "label": "Remove 45° glute-biased leg press from alternates",
+          "name": "Remove 45° leg press from alternates",
+          "label": "Remove 45° leg press from alternates",
           "type": "button"
         },
         {
           "tag": "span",
-          "text": "45° incline barbell press"
+          "text": "Barbell back squat"
         },
         {
           "tag": "button",
-          "name": "Move 45° incline barbell press up",
-          "label": "Move 45° incline barbell press up",
+          "name": "Move Barbell back squat up",
+          "label": "Move Barbell back squat up",
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Move 45° incline barbell press down",
-          "label": "Move 45° incline barbell press down",
+          "name": "Move Barbell back squat down",
+          "label": "Move Barbell back squat down",
           "disabled": true,
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Remove 45° incline barbell press from alternates",
-          "label": "Remove 45° incline barbell press from alternates",
+          "name": "Remove Barbell back squat from alternates",
+          "label": "Remove Barbell back squat from alternates",
           "type": "button"
         },
         {
@@ -3407,48 +3407,48 @@
         },
         {
           "tag": "span",
-          "text": "45° glute-biased leg press"
+          "text": "45° leg press"
         },
         {
           "tag": "button",
-          "name": "Move 45° glute-biased leg press up",
-          "label": "Move 45° glute-biased leg press up",
+          "name": "Move 45° leg press up",
+          "label": "Move 45° leg press up",
           "disabled": true,
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Move 45° glute-biased leg press down",
-          "label": "Move 45° glute-biased leg press down",
+          "name": "Move 45° leg press down",
+          "label": "Move 45° leg press down",
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Remove 45° glute-biased leg press from alternates",
-          "label": "Remove 45° glute-biased leg press from alternates",
+          "name": "Remove 45° leg press from alternates",
+          "label": "Remove 45° leg press from alternates",
           "type": "button"
         },
         {
           "tag": "span",
-          "text": "45° incline barbell press"
+          "text": "Barbell back squat"
         },
         {
           "tag": "button",
-          "name": "Move 45° incline barbell press up",
-          "label": "Move 45° incline barbell press up",
+          "name": "Move Barbell back squat up",
+          "label": "Move Barbell back squat up",
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Move 45° incline barbell press down",
-          "label": "Move 45° incline barbell press down",
+          "name": "Move Barbell back squat down",
+          "label": "Move Barbell back squat down",
           "disabled": true,
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Remove 45° incline barbell press from alternates",
-          "label": "Remove 45° incline barbell press from alternates",
+          "name": "Remove Barbell back squat from alternates",
+          "label": "Remove Barbell back squat from alternates",
           "type": "button"
         },
         {
@@ -5171,48 +5171,48 @@
         },
         {
           "tag": "span",
-          "text": "Abdominal bicicleta"
+          "text": "Agachamento livre com barra"
         },
         {
           "tag": "button",
-          "name": "Mover Abdominal bicicleta para cima",
-          "label": "Mover Abdominal bicicleta para cima",
+          "name": "Mover Agachamento livre com barra para cima",
+          "label": "Mover Agachamento livre com barra para cima",
           "disabled": true,
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Mover Abdominal bicicleta para baixo",
-          "label": "Mover Abdominal bicicleta para baixo",
+          "name": "Mover Agachamento livre com barra para baixo",
+          "label": "Mover Agachamento livre com barra para baixo",
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Remover Abdominal bicicleta das alternativas",
-          "label": "Remover Abdominal bicicleta das alternativas",
+          "name": "Remover Agachamento livre com barra das alternativas",
+          "label": "Remover Agachamento livre com barra das alternativas",
           "type": "button"
         },
         {
           "tag": "span",
-          "text": "Abdominal bicicleta com carga"
+          "text": "Barra fixa pegada pronada"
         },
         {
           "tag": "button",
-          "name": "Mover Abdominal bicicleta com carga para cima",
-          "label": "Mover Abdominal bicicleta com carga para cima",
+          "name": "Mover Barra fixa pegada pronada para cima",
+          "label": "Mover Barra fixa pegada pronada para cima",
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Mover Abdominal bicicleta com carga para baixo",
-          "label": "Mover Abdominal bicicleta com carga para baixo",
+          "name": "Mover Barra fixa pegada pronada para baixo",
+          "label": "Mover Barra fixa pegada pronada para baixo",
           "disabled": true,
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Remover Abdominal bicicleta com carga das alternativas",
-          "label": "Remover Abdominal bicicleta com carga das alternativas",
+          "name": "Remover Barra fixa pegada pronada das alternativas",
+          "label": "Remover Barra fixa pegada pronada das alternativas",
           "type": "button"
         },
         {
@@ -79162,7 +79162,7 @@
         },
         {
           "tag": "p",
-          "text": "From “ ”"
+          "text": "From \" \""
         },
         {
           "tag": "span",
@@ -79180,7 +79180,7 @@
         },
         {
           "tag": "p",
-          "text": "From “ ”"
+          "text": "From \" \""
         },
         {
           "tag": "span",
@@ -79314,7 +79314,7 @@
         },
         {
           "tag": "p",
-          "text": "From “ ”"
+          "text": "From \" \""
         },
         {
           "tag": "span",
@@ -79332,7 +79332,7 @@
         },
         {
           "tag": "p",
-          "text": "From “ ”"
+          "text": "From \" \""
         },
         {
           "tag": "span",
@@ -79466,7 +79466,7 @@
         },
         {
           "tag": "p",
-          "text": "From “ ”"
+          "text": "From \" \""
         },
         {
           "tag": "span",
@@ -79484,7 +79484,7 @@
         },
         {
           "tag": "p",
-          "text": "From “ ”"
+          "text": "From \" \""
         },
         {
           "tag": "span",
@@ -79618,7 +79618,7 @@
         },
         {
           "tag": "p",
-          "text": "From “ ”"
+          "text": "From \" \""
         },
         {
           "tag": "span",
@@ -79636,7 +79636,7 @@
         },
         {
           "tag": "p",
-          "text": "From “ ”"
+          "text": "From \" \""
         },
         {
           "tag": "span",
@@ -79770,7 +79770,7 @@
         },
         {
           "tag": "p",
-          "text": "From “ ”"
+          "text": "From \" \""
         },
         {
           "tag": "span",
@@ -79788,7 +79788,7 @@
         },
         {
           "tag": "p",
-          "text": "From “ ”"
+          "text": "From \" \""
         },
         {
           "tag": "span",
@@ -80066,7 +80066,7 @@
         },
         {
           "tag": "p",
-          "text": "From “ ”"
+          "text": "From \" \""
         },
         {
           "tag": "span",
@@ -80084,7 +80084,7 @@
         },
         {
           "tag": "p",
-          "text": "From “ ”"
+          "text": "From \" \""
         },
         {
           "tag": "span",
@@ -80152,7 +80152,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -80161,32 +80161,20 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "0linked4to review0custom",
+          "name": "0 of 4 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "0"
+          "tag": "p",
+          "text": "0 of 4 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "4"
-        },
-        {
-          "tag": "span",
-          "text": "custom"
-        },
-        {
-          "tag": "b",
-          "text": "0"
         },
         {
           "tag": "button",
@@ -80196,43 +80184,63 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto c/ barra"
-        },
-        {
-          "tag": "p",
-          "text": "Barbell bench press"
+          "text": "In your program"
         },
         {
           "tag": "span",
           "text": "Likely"
         },
         {
+          "tag": "p",
+          "text": "Supino reto c/ barra"
+        },
+        {
           "tag": "button",
-          "text": "Use Barbell bench press",
-          "name": "Use Barbell bench press",
+          "name": "Barbell bench pressBest guessUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Barbell bench press"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Banded barbell bench press",
-          "name": "Use Banded barbell bench press",
+          "name": "Banded barbell bench pressUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Banded barbell bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Tempo bench press",
-          "name": "Use Tempo bench press",
+          "name": "Tempo bench pressUse",
           "type": "button"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Tempo bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80240,46 +80248,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Abdominal prancha"
         },
         {
-          "tag": "p",
-          "text": "Forearm plank"
+          "tag": "button",
+          "name": "Forearm plankBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Forearm plank"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Forearm plank",
-          "name": "Use Forearm plank",
+          "name": "V sit-upUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "V sit-up"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use V sit-up",
-          "name": "Use V sit-up",
+          "name": "Ab wheel plank rolloutUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Ab wheel plank rollout",
-          "name": "Use Ab wheel plank rollout",
-          "type": "button"
+          "tag": "span",
+          "text": "Ab wheel plank rollout"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80287,46 +80315,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Farmer walk"
         },
         {
-          "tag": "p",
-          "text": "Dumbbell farmer’s carry"
+          "tag": "button",
+          "name": "Dumbbell farmer’s carryBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Dumbbell farmer’s carry"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Dumbbell farmer’s carry",
-          "name": "Use Dumbbell farmer’s carry",
+          "name": "Kettlebell farmer’s carryUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Kettlebell farmer’s carry"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Kettlebell farmer’s carry",
-          "name": "Use Kettlebell farmer’s carry",
+          "name": "Farmer’s handles farmer’s carryUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Farmer’s handles farmer’s carry",
-          "name": "Use Farmer’s handles farmer’s carry",
-          "type": "button"
+          "tag": "span",
+          "text": "Farmer’s handles farmer’s carry"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80334,6 +80382,14 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -80341,16 +80397,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80424,7 +80476,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -80433,32 +80485,20 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "0linked4to review0custom",
+          "name": "0 of 4 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "0"
+          "tag": "p",
+          "text": "0 of 4 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "4"
-        },
-        {
-          "tag": "span",
-          "text": "custom"
-        },
-        {
-          "tag": "b",
-          "text": "0"
         },
         {
           "tag": "button",
@@ -80468,43 +80508,63 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto c/ barra"
-        },
-        {
-          "tag": "p",
-          "text": "Barbell bench press"
+          "text": "In your program"
         },
         {
           "tag": "span",
           "text": "Likely"
         },
         {
+          "tag": "p",
+          "text": "Supino reto c/ barra"
+        },
+        {
           "tag": "button",
-          "text": "Use Barbell bench press",
-          "name": "Use Barbell bench press",
+          "name": "Barbell bench pressBest guessUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Barbell bench press"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Banded barbell bench press",
-          "name": "Use Banded barbell bench press",
+          "name": "Banded barbell bench pressUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Banded barbell bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Tempo bench press",
-          "name": "Use Tempo bench press",
+          "name": "Tempo bench pressUse",
           "type": "button"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Tempo bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80512,46 +80572,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Abdominal prancha"
         },
         {
-          "tag": "p",
-          "text": "Forearm plank"
+          "tag": "button",
+          "name": "Forearm plankBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Forearm plank"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Forearm plank",
-          "name": "Use Forearm plank",
+          "name": "V sit-upUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "V sit-up"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use V sit-up",
-          "name": "Use V sit-up",
+          "name": "Ab wheel plank rolloutUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Ab wheel plank rollout",
-          "name": "Use Ab wheel plank rollout",
-          "type": "button"
+          "tag": "span",
+          "text": "Ab wheel plank rollout"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80559,46 +80639,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Farmer walk"
         },
         {
-          "tag": "p",
-          "text": "Dumbbell farmer’s carry"
+          "tag": "button",
+          "name": "Dumbbell farmer’s carryBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Dumbbell farmer’s carry"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Dumbbell farmer’s carry",
-          "name": "Use Dumbbell farmer’s carry",
+          "name": "Kettlebell farmer’s carryUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Kettlebell farmer’s carry"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Kettlebell farmer’s carry",
-          "name": "Use Kettlebell farmer’s carry",
+          "name": "Farmer’s handles farmer’s carryUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Farmer’s handles farmer’s carry",
-          "name": "Use Farmer’s handles farmer’s carry",
-          "type": "button"
+          "tag": "span",
+          "text": "Farmer’s handles farmer’s carry"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80606,6 +80706,14 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -80613,16 +80721,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80696,7 +80800,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -80705,32 +80809,20 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "0linked4to review0custom",
+          "name": "0 of 4 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "0"
+          "tag": "p",
+          "text": "0 of 4 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "4"
-        },
-        {
-          "tag": "span",
-          "text": "custom"
-        },
-        {
-          "tag": "b",
-          "text": "0"
         },
         {
           "tag": "button",
@@ -80740,43 +80832,63 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto c/ barra"
-        },
-        {
-          "tag": "p",
-          "text": "Barbell bench press"
+          "text": "In your program"
         },
         {
           "tag": "span",
           "text": "Likely"
         },
         {
+          "tag": "p",
+          "text": "Supino reto c/ barra"
+        },
+        {
           "tag": "button",
-          "text": "Use Barbell bench press",
-          "name": "Use Barbell bench press",
+          "name": "Barbell bench pressBest guessUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Barbell bench press"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Banded barbell bench press",
-          "name": "Use Banded barbell bench press",
+          "name": "Banded barbell bench pressUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Banded barbell bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Tempo bench press",
-          "name": "Use Tempo bench press",
+          "name": "Tempo bench pressUse",
           "type": "button"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Tempo bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80784,46 +80896,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Abdominal prancha"
         },
         {
-          "tag": "p",
-          "text": "Forearm plank"
+          "tag": "button",
+          "name": "Forearm plankBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Forearm plank"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Forearm plank",
-          "name": "Use Forearm plank",
+          "name": "V sit-upUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "V sit-up"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use V sit-up",
-          "name": "Use V sit-up",
+          "name": "Ab wheel plank rolloutUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Ab wheel plank rollout",
-          "name": "Use Ab wheel plank rollout",
-          "type": "button"
+          "tag": "span",
+          "text": "Ab wheel plank rollout"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80831,46 +80963,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Farmer walk"
         },
         {
-          "tag": "p",
-          "text": "Dumbbell farmer’s carry"
+          "tag": "button",
+          "name": "Dumbbell farmer’s carryBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Dumbbell farmer’s carry"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Dumbbell farmer’s carry",
-          "name": "Use Dumbbell farmer’s carry",
+          "name": "Kettlebell farmer’s carryUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Kettlebell farmer’s carry"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Kettlebell farmer’s carry",
-          "name": "Use Kettlebell farmer’s carry",
+          "name": "Farmer’s handles farmer’s carryUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Farmer’s handles farmer’s carry",
-          "name": "Use Farmer’s handles farmer’s carry",
-          "type": "button"
+          "tag": "span",
+          "text": "Farmer’s handles farmer’s carry"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80878,6 +81030,14 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -80885,16 +81045,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80968,7 +81124,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -80977,32 +81133,20 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "0linked4to review0custom",
+          "name": "0 of 4 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "0"
+          "tag": "p",
+          "text": "0 of 4 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "4"
-        },
-        {
-          "tag": "span",
-          "text": "custom"
-        },
-        {
-          "tag": "b",
-          "text": "0"
         },
         {
           "tag": "button",
@@ -81012,43 +81156,63 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto c/ barra"
-        },
-        {
-          "tag": "p",
-          "text": "Barbell bench press"
+          "text": "In your program"
         },
         {
           "tag": "span",
           "text": "Likely"
         },
         {
+          "tag": "p",
+          "text": "Supino reto c/ barra"
+        },
+        {
           "tag": "button",
-          "text": "Use Barbell bench press",
-          "name": "Use Barbell bench press",
+          "name": "Barbell bench pressBest guessUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Barbell bench press"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Banded barbell bench press",
-          "name": "Use Banded barbell bench press",
+          "name": "Banded barbell bench pressUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Banded barbell bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Tempo bench press",
-          "name": "Use Tempo bench press",
+          "name": "Tempo bench pressUse",
           "type": "button"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Tempo bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -81056,46 +81220,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Abdominal prancha"
         },
         {
-          "tag": "p",
-          "text": "Forearm plank"
+          "tag": "button",
+          "name": "Forearm plankBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Forearm plank"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Forearm plank",
-          "name": "Use Forearm plank",
+          "name": "V sit-upUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "V sit-up"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use V sit-up",
-          "name": "Use V sit-up",
+          "name": "Ab wheel plank rolloutUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Ab wheel plank rollout",
-          "name": "Use Ab wheel plank rollout",
-          "type": "button"
+          "tag": "span",
+          "text": "Ab wheel plank rollout"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -81103,46 +81287,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Farmer walk"
         },
         {
-          "tag": "p",
-          "text": "Dumbbell farmer’s carry"
+          "tag": "button",
+          "name": "Dumbbell farmer’s carryBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Dumbbell farmer’s carry"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Dumbbell farmer’s carry",
-          "name": "Use Dumbbell farmer’s carry",
+          "name": "Kettlebell farmer’s carryUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Kettlebell farmer’s carry"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Kettlebell farmer’s carry",
-          "name": "Use Kettlebell farmer’s carry",
+          "name": "Farmer’s handles farmer’s carryUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Farmer’s handles farmer’s carry",
-          "name": "Use Farmer’s handles farmer’s carry",
-          "type": "button"
+          "tag": "span",
+          "text": "Farmer’s handles farmer’s carry"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -81150,6 +81354,14 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -81157,16 +81369,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -81240,7 +81448,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -81249,32 +81457,20 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "0linked4to review0custom",
+          "name": "0 of 4 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "0"
+          "tag": "p",
+          "text": "0 of 4 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "4"
-        },
-        {
-          "tag": "span",
-          "text": "custom"
-        },
-        {
-          "tag": "b",
-          "text": "0"
         },
         {
           "tag": "button",
@@ -81284,43 +81480,63 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto c/ barra"
-        },
-        {
-          "tag": "p",
-          "text": "Barbell bench press"
+          "text": "In your program"
         },
         {
           "tag": "span",
           "text": "Likely"
         },
         {
+          "tag": "p",
+          "text": "Supino reto c/ barra"
+        },
+        {
           "tag": "button",
-          "text": "Use Barbell bench press",
-          "name": "Use Barbell bench press",
+          "name": "Barbell bench pressBest guessUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Barbell bench press"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Banded barbell bench press",
-          "name": "Use Banded barbell bench press",
+          "name": "Banded barbell bench pressUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Banded barbell bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Tempo bench press",
-          "name": "Use Tempo bench press",
+          "name": "Tempo bench pressUse",
           "type": "button"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Tempo bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -81328,46 +81544,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Abdominal prancha"
         },
         {
-          "tag": "p",
-          "text": "Forearm plank"
+          "tag": "button",
+          "name": "Forearm plankBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Forearm plank"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Forearm plank",
-          "name": "Use Forearm plank",
+          "name": "V sit-upUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "V sit-up"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use V sit-up",
-          "name": "Use V sit-up",
+          "name": "Ab wheel plank rolloutUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Ab wheel plank rollout",
-          "name": "Use Ab wheel plank rollout",
-          "type": "button"
+          "tag": "span",
+          "text": "Ab wheel plank rollout"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -81375,46 +81611,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Farmer walk"
         },
         {
-          "tag": "p",
-          "text": "Dumbbell farmer’s carry"
+          "tag": "button",
+          "name": "Dumbbell farmer’s carryBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Dumbbell farmer’s carry"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Dumbbell farmer’s carry",
-          "name": "Use Dumbbell farmer’s carry",
+          "name": "Kettlebell farmer’s carryUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Kettlebell farmer’s carry"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Kettlebell farmer’s carry",
-          "name": "Use Kettlebell farmer’s carry",
+          "name": "Farmer’s handles farmer’s carryUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Farmer’s handles farmer’s carry",
-          "name": "Use Farmer’s handles farmer’s carry",
-          "type": "button"
+          "tag": "span",
+          "text": "Farmer’s handles farmer’s carry"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -81422,6 +81678,14 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -81429,16 +81693,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -81512,7 +81772,7 @@
         },
         {
           "tag": "p",
-          "text": "Vincule cada nome a um movimento da biblioteca ou crie-o como personalizado."
+          "text": "Escolha o movimento da biblioteca para cada nome."
         },
         {
           "tag": "p",
@@ -81521,32 +81781,20 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "0vinculados4para revisar0personalizados",
+          "name": "0 de 4 vinculados",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "vinculados"
-        },
-        {
-          "tag": "b",
-          "text": "0"
+          "tag": "p",
+          "text": "0 de 4 vinculados"
         },
         {
           "tag": "span",
-          "text": "para revisar"
+          "text": "Para revisar"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "4"
-        },
-        {
-          "tag": "span",
-          "text": "personalizados"
-        },
-        {
-          "tag": "b",
-          "text": "0"
         },
         {
           "tag": "button",
@@ -81556,43 +81804,63 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto c/ barra"
-        },
-        {
-          "tag": "p",
-          "text": "Supino reto com barra"
+          "text": "No seu treino"
         },
         {
           "tag": "span",
           "text": "Provável"
         },
         {
+          "tag": "p",
+          "text": "Supino reto c/ barra"
+        },
+        {
           "tag": "button",
-          "text": "Usar Supino reto com barra",
-          "name": "Usar Supino reto com barra",
+          "name": "Supino reto com barraMelhor palpiteUsar",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Supino reto com barra"
+        },
+        {
+          "tag": "small",
+          "text": "Melhor palpite"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
+        },
+        {
           "tag": "button",
-          "text": "Usar Supino com barra e elástico",
-          "name": "Usar Supino com barra e elástico",
+          "name": "Supino com barra e elásticoUsar",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Supino com barra e elástico"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
+        },
+        {
           "tag": "button",
-          "text": "Usar Supino com cadência",
-          "name": "Usar Supino com cadência",
+          "name": "Supino com cadênciaUsar",
           "type": "button"
         },
         {
-          "tag": "summary",
-          "text": "Mais opções",
-          "name": "Mais opções"
+          "tag": "span",
+          "text": "Supino com cadência"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -81600,46 +81868,66 @@
           "text": "Criar personalizado",
           "name": "Criar personalizado",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "No seu treino"
+        },
+        {
+          "tag": "span",
+          "text": "Provável"
         },
         {
           "tag": "p",
           "text": "Abdominal prancha"
         },
         {
-          "tag": "p",
-          "text": "Prancha"
+          "tag": "button",
+          "name": "PranchaMelhor palpiteUsar",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Provável"
+          "text": "Prancha"
+        },
+        {
+          "tag": "small",
+          "text": "Melhor palpite"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Usar Prancha",
-          "name": "Usar Prancha",
+          "name": "Abdominal caniveteUsar",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Abdominal canivete"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
+        },
+        {
           "tag": "button",
-          "text": "Usar Abdominal canivete",
-          "name": "Usar Abdominal canivete",
+          "name": "Roda abdominal a partir da pranchaUsar",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Usar Roda abdominal a partir da prancha",
-          "name": "Usar Roda abdominal a partir da prancha",
-          "type": "button"
+          "tag": "span",
+          "text": "Roda abdominal a partir da prancha"
         },
         {
-          "tag": "summary",
-          "text": "Mais opções",
-          "name": "Mais opções"
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -81647,46 +81935,66 @@
           "text": "Criar personalizado",
           "name": "Criar personalizado",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "No seu treino"
+        },
+        {
+          "tag": "span",
+          "text": "Provável"
         },
         {
           "tag": "p",
           "text": "Farmer walk"
         },
         {
-          "tag": "p",
-          "text": "Caminhada do fazendeiro com halteres"
+          "tag": "button",
+          "name": "Caminhada do fazendeiro com halteresMelhor palpiteUsar",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Provável"
+          "text": "Caminhada do fazendeiro com halteres"
+        },
+        {
+          "tag": "small",
+          "text": "Melhor palpite"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Usar Caminhada do fazendeiro com halteres",
-          "name": "Usar Caminhada do fazendeiro com halteres",
+          "name": "Caminhada do fazendeiro com kettlebellUsar",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Caminhada do fazendeiro com kettlebell"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
+        },
+        {
           "tag": "button",
-          "text": "Usar Caminhada do fazendeiro com kettlebell",
-          "name": "Usar Caminhada do fazendeiro com kettlebell",
+          "name": "Caminhada do fazendeiro com pegadoresUsar",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Usar Caminhada do fazendeiro com pegadores",
-          "name": "Usar Caminhada do fazendeiro com pegadores",
-          "type": "button"
+          "tag": "span",
+          "text": "Caminhada do fazendeiro com pegadores"
         },
         {
-          "tag": "summary",
-          "text": "Mais opções",
-          "name": "Mais opções"
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -81694,6 +82002,14 @@
           "text": "Criar personalizado",
           "name": "Criar personalizado",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "No seu treino"
+        },
+        {
+          "tag": "span",
+          "text": "Sem correspondência"
         },
         {
           "tag": "p",
@@ -81701,16 +82017,12 @@
         },
         {
           "tag": "p",
-          "text": "Precisa de um movimento"
-        },
-        {
-          "tag": "span",
-          "text": "Sem correspondência"
+          "text": "Nada na biblioteca se parece com este nome. Busque por ele ou mantenha como exercício seu."
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -81784,7 +82096,7 @@
         },
         {
           "tag": "p",
-          "text": "Vincule cada nome a um movimento da biblioteca ou crie-o como personalizado."
+          "text": "Escolha o movimento da biblioteca para cada nome."
         },
         {
           "tag": "p",
@@ -81793,32 +82105,20 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "0vinculados4para revisar0personalizados",
+          "name": "0 de 4 vinculados",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "vinculados"
-        },
-        {
-          "tag": "b",
-          "text": "0"
+          "tag": "p",
+          "text": "0 de 4 vinculados"
         },
         {
           "tag": "span",
-          "text": "para revisar"
+          "text": "Para revisar"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "4"
-        },
-        {
-          "tag": "span",
-          "text": "personalizados"
-        },
-        {
-          "tag": "b",
-          "text": "0"
         },
         {
           "tag": "button",
@@ -81828,43 +82128,63 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto c/ barra"
-        },
-        {
-          "tag": "p",
-          "text": "Supino reto com barra"
+          "text": "No seu treino"
         },
         {
           "tag": "span",
           "text": "Provável"
         },
         {
+          "tag": "p",
+          "text": "Supino reto c/ barra"
+        },
+        {
           "tag": "button",
-          "text": "Usar Supino reto com barra",
-          "name": "Usar Supino reto com barra",
+          "name": "Supino reto com barraMelhor palpiteUsar",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Supino reto com barra"
+        },
+        {
+          "tag": "small",
+          "text": "Melhor palpite"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
+        },
+        {
           "tag": "button",
-          "text": "Usar Supino com barra e elástico",
-          "name": "Usar Supino com barra e elástico",
+          "name": "Supino com barra e elásticoUsar",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Supino com barra e elástico"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
+        },
+        {
           "tag": "button",
-          "text": "Usar Supino com cadência",
-          "name": "Usar Supino com cadência",
+          "name": "Supino com cadênciaUsar",
           "type": "button"
         },
         {
-          "tag": "summary",
-          "text": "Mais opções",
-          "name": "Mais opções"
+          "tag": "span",
+          "text": "Supino com cadência"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -81872,46 +82192,66 @@
           "text": "Criar personalizado",
           "name": "Criar personalizado",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "No seu treino"
+        },
+        {
+          "tag": "span",
+          "text": "Provável"
         },
         {
           "tag": "p",
           "text": "Abdominal prancha"
         },
         {
-          "tag": "p",
-          "text": "Prancha"
+          "tag": "button",
+          "name": "PranchaMelhor palpiteUsar",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Provável"
+          "text": "Prancha"
+        },
+        {
+          "tag": "small",
+          "text": "Melhor palpite"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Usar Prancha",
-          "name": "Usar Prancha",
+          "name": "Abdominal caniveteUsar",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Abdominal canivete"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
+        },
+        {
           "tag": "button",
-          "text": "Usar Abdominal canivete",
-          "name": "Usar Abdominal canivete",
+          "name": "Roda abdominal a partir da pranchaUsar",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Usar Roda abdominal a partir da prancha",
-          "name": "Usar Roda abdominal a partir da prancha",
-          "type": "button"
+          "tag": "span",
+          "text": "Roda abdominal a partir da prancha"
         },
         {
-          "tag": "summary",
-          "text": "Mais opções",
-          "name": "Mais opções"
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -81919,46 +82259,66 @@
           "text": "Criar personalizado",
           "name": "Criar personalizado",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "No seu treino"
+        },
+        {
+          "tag": "span",
+          "text": "Provável"
         },
         {
           "tag": "p",
           "text": "Farmer walk"
         },
         {
-          "tag": "p",
-          "text": "Caminhada do fazendeiro com halteres"
+          "tag": "button",
+          "name": "Caminhada do fazendeiro com halteresMelhor palpiteUsar",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Provável"
+          "text": "Caminhada do fazendeiro com halteres"
+        },
+        {
+          "tag": "small",
+          "text": "Melhor palpite"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Usar Caminhada do fazendeiro com halteres",
-          "name": "Usar Caminhada do fazendeiro com halteres",
+          "name": "Caminhada do fazendeiro com kettlebellUsar",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Caminhada do fazendeiro com kettlebell"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
+        },
+        {
           "tag": "button",
-          "text": "Usar Caminhada do fazendeiro com kettlebell",
-          "name": "Usar Caminhada do fazendeiro com kettlebell",
+          "name": "Caminhada do fazendeiro com pegadoresUsar",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Usar Caminhada do fazendeiro com pegadores",
-          "name": "Usar Caminhada do fazendeiro com pegadores",
-          "type": "button"
+          "tag": "span",
+          "text": "Caminhada do fazendeiro com pegadores"
         },
         {
-          "tag": "summary",
-          "text": "Mais opções",
-          "name": "Mais opções"
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -81966,6 +82326,14 @@
           "text": "Criar personalizado",
           "name": "Criar personalizado",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "No seu treino"
+        },
+        {
+          "tag": "span",
+          "text": "Sem correspondência"
         },
         {
           "tag": "p",
@@ -81973,16 +82341,12 @@
         },
         {
           "tag": "p",
-          "text": "Precisa de um movimento"
-        },
-        {
-          "tag": "span",
-          "text": "Sem correspondência"
+          "text": "Nada na biblioteca se parece com este nome. Busque por ele ou mantenha como exercício seu."
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -82056,7 +82420,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -82065,32 +82429,20 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "0linked4to review0custom",
+          "name": "0 of 4 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "0"
+          "tag": "p",
+          "text": "0 of 4 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "4"
-        },
-        {
-          "tag": "span",
-          "text": "custom"
-        },
-        {
-          "tag": "b",
-          "text": "0"
         },
         {
           "tag": "button",
@@ -82100,43 +82452,63 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto c/ barra"
-        },
-        {
-          "tag": "p",
-          "text": "Barbell bench press"
+          "text": "In your program"
         },
         {
           "tag": "span",
           "text": "Likely"
         },
         {
+          "tag": "p",
+          "text": "Supino reto c/ barra"
+        },
+        {
           "tag": "button",
-          "text": "Use Barbell bench press",
-          "name": "Use Barbell bench press",
+          "name": "Barbell bench pressBest guessUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Barbell bench press"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Banded barbell bench press",
-          "name": "Use Banded barbell bench press",
+          "name": "Banded barbell bench pressUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Banded barbell bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Tempo bench press",
-          "name": "Use Tempo bench press",
+          "name": "Tempo bench pressUse",
           "type": "button"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Tempo bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -82144,46 +82516,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Abdominal prancha"
         },
         {
-          "tag": "p",
-          "text": "Forearm plank"
+          "tag": "button",
+          "name": "Forearm plankBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Forearm plank"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Forearm plank",
-          "name": "Use Forearm plank",
+          "name": "V sit-upUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "V sit-up"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use V sit-up",
-          "name": "Use V sit-up",
+          "name": "Ab wheel plank rolloutUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Ab wheel plank rollout",
-          "name": "Use Ab wheel plank rollout",
-          "type": "button"
+          "tag": "span",
+          "text": "Ab wheel plank rollout"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -82191,46 +82583,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Farmer walk"
         },
         {
-          "tag": "p",
-          "text": "Dumbbell farmer’s carry"
+          "tag": "button",
+          "name": "Dumbbell farmer’s carryBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Dumbbell farmer’s carry"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Dumbbell farmer’s carry",
-          "name": "Use Dumbbell farmer’s carry",
+          "name": "Kettlebell farmer’s carryUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Kettlebell farmer’s carry"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Kettlebell farmer’s carry",
-          "name": "Use Kettlebell farmer’s carry",
+          "name": "Farmer’s handles farmer’s carryUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Farmer’s handles farmer’s carry",
-          "name": "Use Farmer’s handles farmer’s carry",
-          "type": "button"
+          "tag": "span",
+          "text": "Farmer’s handles farmer’s carry"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -82238,6 +82650,14 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -82245,16 +82665,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -131488,13 +131904,13 @@
         {
           "tag": "article",
           "role": "button",
-          "name": "Alternating cross-body dumbbell hammer curl",
-          "label": "Alternating cross-body dumbbell hammer curl",
+          "name": "Lying hamstring curl",
+          "label": "Lying hamstring curl",
           "tabindex": "0"
         },
         {
           "tag": "h3",
-          "text": "Alternating cross-body dumbbell hammer curl"
+          "text": "Lying hamstring curl"
         },
         {
           "tag": "span",
@@ -131506,7 +131922,7 @@
         },
         {
           "tag": "span",
-          "text": "reps per side"
+          "text": "reps"
         },
         {
           "tag": "span",
@@ -131526,7 +131942,7 @@
         },
         {
           "tag": "span",
-          "text": "reps per side"
+          "text": "reps"
         },
         {
           "tag": "span",
@@ -131546,7 +131962,7 @@
         },
         {
           "tag": "span",
-          "text": "reps per side"
+          "text": "reps"
         },
         {
           "tag": "span",
@@ -131562,7 +131978,11 @@
         },
         {
           "tag": "span",
-          "text": "Biceps"
+          "text": "Hamstrings"
+        },
+        {
+          "tag": "span",
+          "text": "Calves"
         },
         {
           "tag": "button",
@@ -132355,13 +132775,13 @@
         {
           "tag": "article",
           "role": "button",
-          "name": "Alternating cross-body dumbbell hammer curl",
-          "label": "Alternating cross-body dumbbell hammer curl",
+          "name": "Lying hamstring curl",
+          "label": "Lying hamstring curl",
           "tabindex": "0"
         },
         {
           "tag": "h3",
-          "text": "Alternating cross-body dumbbell hammer curl"
+          "text": "Lying hamstring curl"
         },
         {
           "tag": "span",
@@ -132373,7 +132793,7 @@
         },
         {
           "tag": "span",
-          "text": "reps per side"
+          "text": "reps"
         },
         {
           "tag": "span",
@@ -132393,7 +132813,7 @@
         },
         {
           "tag": "span",
-          "text": "reps per side"
+          "text": "reps"
         },
         {
           "tag": "span",
@@ -132413,7 +132833,7 @@
         },
         {
           "tag": "span",
-          "text": "reps per side"
+          "text": "reps"
         },
         {
           "tag": "span",
@@ -132429,7 +132849,11 @@
         },
         {
           "tag": "span",
-          "text": "Biceps"
+          "text": "Hamstrings"
+        },
+        {
+          "tag": "span",
+          "text": "Calves"
         },
         {
           "tag": "button",
@@ -133222,13 +133646,13 @@
         {
           "tag": "article",
           "role": "button",
-          "name": "Cadeira flexora",
-          "label": "Cadeira flexora",
+          "name": "Mesa flexora",
+          "label": "Mesa flexora",
           "tabindex": "0"
         },
         {
           "tag": "h3",
-          "text": "Cadeira flexora"
+          "text": "Mesa flexora"
         },
         {
           "tag": "span",
