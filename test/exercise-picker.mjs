@@ -166,7 +166,7 @@ async function main() {
     await page.waitForTimeout(200);
     const searched = await page.evaluate(() =>
       [...document.querySelectorAll("#exPickList .pick__section")].map((s) => s.textContent.trim()));
-    assert(searched.includes("All exercises"), "typing searches the whole library from the quick sheet",
+    assert(searched.includes("Matches for “press”"), "typing searches the whole library from the quick sheet",
       JSON.stringify(searched));
     await page.fill("#exPickSearch", "");
     await page.waitForTimeout(150);
@@ -188,10 +188,12 @@ async function main() {
       [...document.querySelectorAll("#exPickFilters .pchip")].find((b) => b.textContent.trim() === "Barbell")?.click()
     );
     await page.waitForTimeout(200);
-    const onlyBarbell = await page.evaluate(() =>
-      [...document.querySelectorAll("#exPickList .pickrow__eq")].every((e) => e.textContent.trim() === "Barbell")
+    const barbellTags = await page.evaluate(() =>
+      [...document.querySelectorAll("#exPickList .pickrow__eq")].map((e) => e.textContent.trim())
     );
-    assert(onlyBarbell, "an equipment filter excludes everything else");
+    // An empty list once passed this check: the filter has to find barbell work, and only that.
+    assert(barbellTags.length > 0 && barbellTags.every((tag) => tag === "Barbell"),
+      "an equipment filter keeps barbell work and excludes everything else", JSON.stringify(barbellTags.slice(0, 6)));
     await page.evaluate(() =>
       [...document.querySelectorAll("#exPickFilters .pchip")].find((b) => b.textContent.trim() === "All")?.click()
     );

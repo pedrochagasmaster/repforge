@@ -18753,10 +18753,14 @@ function importRowHtml(row){
     // A settled row is one line of the list: the movement, the name it came
     // in as, and one quiet way back in.
     const art=shown?exerciseThumb(shown,{size:"sm"}):`<span class="exthumb exthumb--sm exthumb--empty" aria-hidden="true"></span>`;
-    const sub=row.decision==="custom"?t("import.target_custom")
-      :(row.raw.name&&row.raw.name!==target?t("import.from_name",{name:row.raw.name}):t("import.status.confirmed"));
+    // `.improw__from` always holds the name the row came in as, as it does on an open row.
+    const raw=row.raw.name||"";
+    const [before,after]=t("import.from_name",{name:"\u0000"}).split("\u0000");
+    const sub=row.decision==="custom"?`${esc(t("import.target_custom"))}<span class="improw__from" hidden>${esc(raw)}</span>`
+      :raw&&raw!==target?`${esc(before)}<span class="improw__from">${esc(raw)}</span>${esc(after||"")}`
+      :`${esc(t("import.status.confirmed"))}<span class="improw__from" hidden>${esc(raw)}</span>`;
     return `<div class="improw is-folded" data-imp-row="${key}">${art}`+
-      `<div class="improw__to"><p class="improw__name">${esc(target)}</p><p class="improw__from">${esc(sub)}</p></div>`+
+      `<div class="improw__to"><p class="improw__name">${esc(target)}</p><p class="improw__sub">${sub}</p></div>`+
       `<button type="button" class="improw__btn improw__btn--change" data-imp-act="expand" data-imp-key="${key}">${esc(t("import.action_change"))}</button>`+
     `</div>`}
   const status=row.reviewed?"import.status.confirmed":(importStatusKey[row.status]||"import.status.unmatched");
