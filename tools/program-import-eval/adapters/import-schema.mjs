@@ -8,12 +8,12 @@
 const row = {
   type:"object",additionalProperties:false,
   properties:{
-    day:{type:"string"},order:{type:"integer"},name:{type:"string"},
+    day:{type:"string"},order:{type:"integer"},name:{type:"string"},englishName:{type:"string"},
     sets:{type:["integer","null"]},
     min:{type:["integer","null"]},
     max:{type:["integer","null"]}
   },
-  required:["day","order","name","sets","min","max"]
+  required:["day","order","name","englishName","sets","min","max"]
 };
 const missing = {
   type:"object",additionalProperties:false,

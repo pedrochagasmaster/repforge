@@ -26,6 +26,14 @@ validated and reviewed exactly like a file before anything is written. It does
 not pull an LLM dependency into Free or core and does not front-run ADR 0011.
 See `docs/adr/0014-free-form-program-import-handoff.md`.
 
+The prompt asks for each row's usual English gym name (`englishName`) beside
+the name the source wrote. It is a matching hint only: `program-import.js`
+ranks the catalog against both names, an exact hit on the English name never
+settles a row by itself, a malformed one is dropped, and no program template
+carries it. A review row is Likely only when its best reading is close; a weaker
+reading is still offered as candidates under No match, outside Use all
+suggestions.
+
 ## Onboarding review editor
 
 Generate's result screen is onboarding B's review editor (`program-review.js`,
