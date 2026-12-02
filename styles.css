@@ -5828,7 +5828,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .prog-week__head{margin:0;font-size:var(--font-size-body-small);line-height:var(--line-standard)}
 .prog-week__label{font-weight:var(--weight-semibold);color:var(--color-ink)}
 :is(#programOverview,[data-copy-id="programOverview"]) .segbar{gap:var(--space-4);margin:var(--space-8) 0 0}
-:is(#programOverview,[data-copy-id="programOverview"]) .segbar__seg{height:4px;border-radius:var(--radius-compact);background:var(--rule-strong)}
+:is(#programOverview,[data-copy-id="programOverview"]) .segbar__seg{height:4px;border-radius:var(--radius-compact);background:var(--boundary-required)}
 :is(#programOverview,[data-copy-id="programOverview"]) .segbar__seg.is-done{background:var(--color-ink)}
 :is(#programOverview,[data-copy-id="programOverview"]) .segbar__seg.is-current{background:var(--accent)}
 .prog-overview__status>span{white-space:nowrap}
