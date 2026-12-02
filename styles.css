@@ -5850,9 +5850,11 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 :is(#programOverview,[data-copy-id="programOverview"]) .segbar__seg.is-done{background:var(--color-ink)}
 :is(#programOverview,[data-copy-id="programOverview"]) .segbar__seg.is-current{background:var(--accent)}
 .prog-overview__status>span{white-space:nowrap}
-.prog-overview__status{display:flex;flex-wrap:wrap;column-gap:var(--space-16);margin:var(--space-8) 0 0;font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary)}
+.prog-overview__status{display:flex;flex-wrap:wrap;column-gap:var(--space-4);margin:var(--space-8) 0 0;font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary)}
 .prog-key{margin:var(--space-14) 0 0;padding:var(--space-12) 0 0;border-top:1px solid var(--boundary-decorative);font-size:var(--font-size-caption);line-height:var(--line-reading);color:var(--color-ink-secondary);text-wrap:pretty}
 .prog-key>span{display:block}
+/* The two 7-day figures share a middot while they fit on one line; on a narrow column each takes its own line. */
+@container (max-width:20em){.prog-sep{display:none}.prog-overview__status{flex-direction:column}.prog-key{margin-top:var(--space-12)}}
 /* Every day shares one set of columns (subgrid): the name and its target take the width, the Next loads line up in
    one right-aligned column from Day 1 to the last day, and the chevron closes each row. One layout at every width. */
 .prog-days{display:grid;grid-template-columns:minmax(0,1fr) auto 16px;column-gap:var(--space-12)}
@@ -5862,13 +5864,13 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .prog-day__meta{margin:0;font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary);overflow-wrap:anywhere}
 .prog-cols{
   grid-column:1 / -1;display:grid;grid-template-columns:subgrid;align-items:end;padding:var(--space-14) 0 var(--space-8);
-  border-bottom:1px solid var(--boundary-required);font-family:var(--font-language);font-size:var(--font-size-label);font-weight:var(--weight-semibold);
+  border-bottom:1px solid var(--rule-strong);font-family:var(--font-language);font-size:var(--font-size-label);font-weight:var(--weight-semibold);
   line-height:var(--line-standard);letter-spacing:var(--track-label);text-transform:uppercase;color:var(--color-ink-secondary);white-space:nowrap
 }
-.prog-cols>:nth-child(2){text-align:right}
+.prog-cols>:nth-child(2){text-align:right;margin-right:calc(-1 * var(--track-label))}
 :is(#programOverview,[data-copy-id="programOverview"]) .rxrow{
   grid-column:1 / -1;grid-template-columns:subgrid;grid-template-areas:"name load go" "target load go";row-gap:var(--space-4);
-  align-items:center;min-height:56px;padding-block:var(--space-12)
+  align-items:center;min-height:52px;padding-block:var(--space-8)
 }
 :is(#programOverview,[data-copy-id="programOverview"]) .rxrow__name{grid-area:name}
 :is(#programOverview,[data-copy-id="programOverview"]) .rxrow__target{grid-area:target;text-align:left}
@@ -5883,11 +5885,10 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 :is(#programOverview,[data-copy-id="programOverview"]) .listrow__sub{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 :is(#programOverview,[data-copy-id="programOverview"]) .listrow__meta{white-space:normal;text-align:right}
 :is(#programOverview,[data-copy-id="programOverview"]) .listrow .chevron{color:var(--color-ink-secondary)}
-:is(#programOverview,[data-copy-id="programOverview"]) #reviewBlockLink{border-bottom:1px solid var(--boundary-decorative)}
+:is(#programOverview,[data-copy-id="programOverview"]) #reviewBlockLink{border-bottom:1px solid var(--boundary-decorative);margin-bottom:var(--space-26)}
 /* The volume row closes its section; the program actions start a group of their own. */
-:is(#programOverview,[data-copy-id="programOverview"]) #seeVolumeAudit{margin-bottom:var(--space-26);border-bottom:0}
-:is(#programOverview,[data-copy-id="programOverview"]) #seeVolumeAudit+.listrow{border-top:1px solid var(--boundary-decorative)}
-:is(#program,[data-copy-id="program"]).program-ledger :is(#programMeta,[data-copy-id="programMeta"]){margin:var(--space-26) 0 var(--space-32)}
+:is(#programOverview,[data-copy-id="programOverview"]) #seeVolumeAudit{margin-bottom:var(--space-18)}
+:is(#programOverview,[data-copy-id="programOverview"]):is(#program,[data-copy-id="program"]).program-ledger :is(#programMeta,[data-copy-id="programMeta"]){margin:var(--space-26) 0 var(--space-32)}
 :is(#program,[data-copy-id="program"]).program-ledger .pmeta__row{flex-wrap:wrap;gap:var(--space-12)}
 :is(#program,[data-copy-id="program"]).program-ledger :is(.pmeta__name,.pmeta__started){color:var(--color-ink-secondary)}
 :is(#program,[data-copy-id="program"]).program-ledger .pmeta__name{flex:1 1 11rem}

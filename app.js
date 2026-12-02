@@ -16360,7 +16360,7 @@ function renderProgramOverview(){const el=$("#programOverview");if(!el)return;
     `<p class="prog-overview__meta">${programNameList([goal,tOne("program.days_per_week",ds.length)].filter(Boolean))}</p>`+
     `<div class="prog-week">${weekLabel?`<p class="prog-week__head"><span class="prog-week__label">${esc(weekLabel)}</span></p>`:""}`+
       (weekLabel?`<div class="segbar" aria-hidden="true" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i+1<Math.min(cur,segs)||mc.isComplete?" is-done":i+1===cur?" is-current":""}"></span>`).join("")}</div>`:"")+
-      `<p class="prog-overview__status">${[t("program.days_last_7",{done:ad.logged,planned:ad.total}),vol?t("program.volume_chip",{pct:Math.round(vol.ratio*100)}):""].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("")}</p></div>`+
+      `<p class="prog-overview__status">${[t("program.days_last_7",{done:ad.logged,planned:ad.total}),vol?t("program.volume_chip",{pct:Math.round(vol.ratio*100)}):""].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join(`<span class="prog-sep" aria-hidden="true">·</span>`)}</p></div>`+
     `<p class="prog-key"><span>${esc(t("program.overview.legend"))}</span>${methodLine?`<span>${esc(methodLine)}</span>`:""}</p>`+
     `<div class="prog-days">${daysHtml}</div>`+
     `<p class="section-label">${esc(t("program.planned_volume_label"))}</p>`+
@@ -16372,7 +16372,7 @@ function renderProgramOverview(){const el=$("#programOverview");if(!el)return;
     (ds.length?relaySendRowHtml():"")+
     (ds.length?`<button type="button" class="listrow" id="shareProgramSetup" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.share_setup"))}</div>`+
       `<div class="listrow__sub">${esc(t("program.share_setup_sub"))}</div></div><span class="chevron" aria-hidden="true"></span></button>`:"")+
-    `<button type="button" class="listrow" id="reviewBlockLink" data-action-role="navigation" style="border-bottom:0"><div class="listrow__main"><div class="listrow__title">${esc(t("program.review_block"))}</div></div><span class="chevron" aria-hidden="true"></span></button>`;
+    `<button type="button" class="listrow" id="reviewBlockLink" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.review_block"))}</div></div><span class="chevron" aria-hidden="true"></span></button>`;
   $$("#programOverview [data-exopen]").forEach(b=>b.onclick=()=>{if(b.dataset.exopen)openExerciseView(b.dataset.exopen,"program")});
   const audit=$("#seeVolumeAudit");if(audit)audit.onclick=openVolumeAuditSheet;
   const asText=$("#exportProgramText");if(asText)asText.onclick=openProgramTextSheet;
