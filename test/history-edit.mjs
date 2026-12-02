@@ -636,8 +636,8 @@ async function main() {
       ...(measured === undefined ? {} : { rirMeasured: measured }),
       notes: "", created: `${date}T12:00:00.000Z`, primary: "Chest", secondary: "Front delts", work: true,
     });
-    const seedA02 = async (rows) => {
-      await seedDurableState(page, { ...historyBaseline, log: rows });
+    const seedA02 = async (rows, overrides = {}) => {
+      await seedDurableState(page, { ...historyBaseline, ...overrides, log: rows });
       await page.reload({ waitUntil: "domcontentloaded" });
       await waitForApp(page);
       await page.locator('nav button[data-view="history"]').click();
@@ -917,6 +917,7 @@ async function main() {
     await openEdit("a02-lb");
     const lbLoadInput = editor("a02-lb").locator('input[data-ek="load|0"]');
     const origDisplay = await lbLoadInput.inputValue();
+    assert(origDisplay.includes("."), "Pound display for 50 kg contains decimals before revert test", origDisplay);
     await lbLoadInput.fill("115");
     await lbLoadInput.fill(`${origDisplay}0`);
     const lbRevertSave = await saveEdit("a02-lb");
