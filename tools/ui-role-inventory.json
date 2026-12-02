@@ -9127,6 +9127,24 @@
       ]
     },
     {
+      "id": "import-review-original-text",
+      "selector": "#importReview details.entry__original-text",
+      "roles": {
+        "boundary": "decorative",
+        "elevation": "flat"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default"
+      ],
+      "rationale": "The pasted reply on import review, folded under one disclosure: a --surface card with an inset hairline, like the row cards above it. Flat; the summary row is the control.",
+      "owner": "import-review-hillclimb",
+      "catalogStates": [
+        "onboarding-import/review-suggestions"
+      ]
+    },
+    {
       "id": "librow-check-not-id",
       "selector": ".librow__check:not([id])",
       "roles": {
