@@ -10307,3 +10307,17 @@ body.is-entry-editor #entryProgramName,
 #library .exview-head{clip-path:inset(0 -100vmax -1px);padding-block:var(--space-8);margin-bottom:var(--space-4)}
 #library .exview-head::after{content:"";position:absolute;left:-100vmax;right:-100vmax;bottom:0;height:1px;background:var(--boundary-decorative);pointer-events:none}
 :root[data-theme="dark"] #library .exview-head::after{background:var(--rule-strong)}
+/* Round 4: at phone-small widths the tray is one row (count beside the action), so the list keeps its rows. */
+#library .libbar{background:var(--surface)}
+@media (max-width:360px){
+  #library .libbar{flex-direction:row;align-items:center;gap:var(--space-12);padding-top:var(--space-8)}
+  #library .libbar__count{flex:none}
+  #library #libBar #libPrimary{flex:1;min-width:0}
+}
+:root[data-theme="dark"] #exCustomSheet .field input{box-shadow:inset 0 0 0 1px var(--rule-strong)}
+:root[data-theme="dark"] #exCustomSheet .field input:focus{box-shadow:inset 0 0 0 2px var(--ink)}
+
+#exCustomSheet .custom__form .pchip.is-taken{--pchip-bg:transparent;--pchip-boundary:var(--rule-strong);color:var(--color-ink-secondary)}
+#exCustomSheet .custom__form .pchip.is-taken::before{border-style:dashed}
+:root[data-theme="dark"] #library #libSearch{box-shadow:inset 0 0 0 1px var(--rule-strong)}
+:root[data-theme="dark"] #library #libSearch:focus{box-shadow:inset 0 0 0 1.5px var(--ink-soft)}

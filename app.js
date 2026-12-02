@@ -17837,7 +17837,10 @@ function renderCustomChips(){
       renderCustomChips()})}
   for(const [sel,key] of [["#exCustomPrimary","primary"],["#exCustomSecondary","secondary"]]){
     const box=$(sel);if(!box)continue;
-    box.innerHTML=MUSCLE_TOKENS.map(m=>chip(m,muscleLabel(m),customState[key].has(m))).join("");
+    // A muscle already on the other side reads as taken; tapping it still moves it here.
+    const other=customState[key==="primary"?"secondary":"primary"];
+    box.innerHTML=MUSCLE_TOKENS.map(m=>chip(m,muscleLabel(m),customState[key].has(m))
+      .replace('class="pchip"',other.has(m)?'class="pchip is-taken"':'class="pchip"')).join("");
     $$(`${sel} .pchip`).forEach(b=>b.onclick=()=>{
       const v=b.dataset.val;
       if(customState[key].has(v))customState[key].delete(v);
