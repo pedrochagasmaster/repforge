@@ -16347,11 +16347,14 @@ function renderProgramOverview(){const el=$("#programOverview");if(!el)return;
   methods.forEach(name=>counts.set(name,(counts.get(name)||0)+1));
   const common=[...counts].sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
   const methodLine=common?t(counts.size===1?"program.overview.progression_all":"program.overview.progression_common",{name:common}):"";
+  // The unit goes under the word, so the Next column is only as wide as its figures.
+  const nextCol=t("ledger.col.next",{unit:unitLabel()}),unitAt=nextCol.lastIndexOf(" (");
+  const nextHead=unitAt>0?`${esc(nextCol.slice(0,unitAt))} <br>${esc(nextCol.slice(unitAt+1))}`:esc(nextCol);
   let daysHtml="";
   ds.forEach((d,i)=>{const exs=prog.forDay(d),sets=sum(exs.map(e=>e.sets)),mus=dayMuscles(d).map(muscleLabel);
     daysHtml+=`<section class="prog-day" aria-labelledby="progDay${i}"><div class="prog-day__head"><h4 class="prog-day__title" id="progDay${i}">${esc(dayLabel(d))}</h4>`+
       `<p class="prog-day__meta">${mus.length?programNameList(mus)+`<span aria-hidden="true"> · </span>`:""}<span>${esc(sets===1?t("history.sets.one",{n:sets}):t("entry.catalogue.sets_exact",{n:sets}))}</span></p></div>`+
-      `<div class="prog-cols" aria-hidden="true"><span>${esc(t("stats.exercise"))}</span><span>${esc(t("ledger.col.target"))}</span><span>${esc(t("ledger.col.next",{unit:unitLabel()}))}</span><span></span></div>`+
+      `<div class="prog-cols" aria-hidden="true"><span>${esc(t("stats.exercise"))}</span><span>${esc(t("ledger.col.target"))}</span><span>${nextHead}</span><span></span></div>`+
       exs.map(e=>programRowHtml(e,common)).join("")+`</section>`});
   const planned=prog.volume();let plannedTotal=0;for(const[,v] of planned)plannedTotal+=v.d+v.p;
   const weekLabel=mc.current!=null||mc.isComplete?(plainWeek?t("program.week_chip",{n:mc.current,total:mc.total}):mesocycleWeekCopy(mc)):"";
@@ -16362,7 +16365,7 @@ function renderProgramOverview(){const el=$("#programOverview");if(!el)return;
       (weekLabel?`<div class="segbar" aria-hidden="true" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i+1<Math.min(cur,segs)||mc.isComplete?" is-done":i+1===cur?" is-current":""}"></span>`).join("")}</div>`:"")+
       `<p class="prog-overview__status">${programNameList([t("program.days_last_7",{done:ad.logged,planned:ad.total}),vol?t("program.volume_chip",{pct:Math.round(vol.ratio*100)}):""].filter(Boolean))}</p></div>`+
     `<p class="prog-key">${esc(t("program.overview.legend"))}${methodLine?`<span aria-hidden="true"> · </span>${esc(methodLine)}`:""}</p>`+
-    daysHtml+
+    `<div class="prog-days">${daysHtml}</div>`+
     `<p class="section-label">${esc(t("program.planned_volume_label"))}</p>`+
     `<button type="button" class="listrow" id="seeVolumeAudit" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.effective_sets",{n:fmt(plannedTotal)}))}</div></div>`+
     `<span class="listrow__meta">${esc(t("program.see_audit"))}<span class="chevron" aria-hidden="true"></span></span></button>`+
