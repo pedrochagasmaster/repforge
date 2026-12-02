@@ -11,6 +11,10 @@
  *   - when a line does not say which variant, the common one (the catalog's search boost) outranks rare ones
  *     (super ROM, cheat, cable rope).
  *
+ * An alpha lifter's program (2026-12-02) adds lines whose equipment ("no Smith", "na polia"), setup ("unilateral",
+ * "polia baixa") or synonym ("acima da cabeça", "flexão de joelho") must decide the match, the English name a converted
+ * reply carries beside each line, and the rule that a weak reading is offered but never called Likely.
+ *
  * Run: node test/import-matcher-pt.mjs   (REPFORGE_URL points at a static server)
  */
 import { createRequire } from "node:module";
@@ -62,6 +66,39 @@ const VARIANTS = [
   ["Rosca direta barra reta", "Barbell biceps curl"],
   ["Tríceps testa barra W", "EZ bar skull crusher"],
 ];
+// An alpha lifter's own program (owner report, 2026-12-02): every line was offered the wrong movement as Likely, from
+// a push-up for a standing cable leg curl to the calf raise machine for a Smith calf raise. Each line names the
+// equipment, the setup or a synonym ("acima da cabeça" is the catalog's "francês"), and the ranking has to read it.
+const OWNER_REPORT = [
+  ["Tríceps acima da cabeça com corda", ["Cable rope overhead triceps extension"]],
+  ["Flexão de joelho em pé na polia baixa com tornozeleira", ["Standing cable leg curl"]],
+  ["Afundo parado com peso do corpo", ["Bodyweight split squat"]],
+  ["Rosca direta na polia baixa com barra", ["Cable straight bar biceps curl"]],
+  ["Elevação lateral unilateral na polia baixa", ["Single arm cable cuffed lateral raise",
+    "Single arm cable lateral raise (with cable between legs)", "Single arm cable lateral raise (with cable in front of body)"]],
+  ["Extensão de quadril na polia baixa com tornozeleira", ["Cable glute kickback"]],
+  ["Panturrilha em pé no Smith", ["Standing on ground Smith machine calf raise", "Standing on step Smith machine calf raise"]],
+];
+// The same lines with the usual English gym name a converted reply carries beside them.
+const WITH_ENGLISH = [
+  ["Tríceps acima da cabeça com corda", "Overhead cable rope triceps extension", ["Cable rope overhead triceps extension"]],
+  ["Flexão de joelho em pé na polia baixa com tornozeleira", "Standing low cable leg curl", ["Standing cable leg curl"]],
+  ["Afundo parado com peso do corpo", "Stationary bodyweight lunge", ["Bodyweight split squat"]],
+  ["Rosca direta na polia baixa com barra", "Low cable straight bar biceps curl", ["Cable straight bar biceps curl"]],
+  ["Extensão de quadril na polia baixa com tornozeleira", "Low cable glute kickback", ["Cable glute kickback"]],
+  ["Panturrilha em pé no Smith", "Standing Smith machine calf raise",
+    ["Standing on ground Smith machine calf raise", "Standing on step Smith machine calf raise"]],
+];
+// The movement each of those lines was wrongly offered as Likely.
+const OWNER_TRAPS = [
+  ["Tríceps acima da cabeça com corda", "Cable rope triceps pushdown"],
+  ["Flexão de joelho em pé na polia baixa com tornozeleira", "Push-up"],
+  ["Afundo parado com peso do corpo", "Bodyweight forward lunge"],
+  ["Rosca direta na polia baixa com barra", "Cable EZ bar biceps curl"],
+  ["Elevação lateral unilateral na polia baixa", "Standing dumbbell lateral raise"],
+  ["Extensão de quadril na polia baixa com tornozeleira", "Standing pin-loaded machine glute kickback"],
+  ["Panturrilha em pé no Smith", "Standing machine calf raise"],
+];
 // What the owner saw offered for these lines and must never be offered again.
 const TRAPS = [
   ["Stiff com barra", ["Toes-to-bar"]],
@@ -102,6 +139,29 @@ try {
     const offered = [result.matchId, ...result.candidateIds].filter(Boolean).map(nameOf);
     check(never.every((name) => !offered.includes(name)), `${line} never offers ${never.join(" or ")}`, offered);
   }
+  console.log("\nAn alpha lifter's program: the line's equipment, setup and synonyms decide the top match");
+  for (const [line, accepted] of OWNER_REPORT) {
+    const result = await match(line);
+    check(result.status === "probable" && accepted.includes(nameOf(result.matchId)), `${line} → ${accepted[0]}`,
+      { got: nameOf(result.matchId), status: result.status, offered: result.candidateIds.map(nameOf) });
+  }
+  for (const [line, wrong] of OWNER_TRAPS) {
+    const result = await match(line);
+    check(nameOf(result.matchId) !== wrong, `${line} is never called ${wrong}`, { got: nameOf(result.matchId) });
+  }
+  console.log("\nThe English name a converted reply carries is read beside the lifter's own");
+  for (const [line, english, accepted] of WITH_ENGLISH) {
+    const result = await page.evaluate(([n, e]) => window.__repforgeMatchCandidates(n, e), [line, english]);
+    check(result.status === "probable" && accepted.includes(nameOf(result.matchId)), `${line} + "${english}" → ${accepted[0]}`,
+      { got: nameOf(result.matchId), status: result.status });
+  }
+  const hinted = await page.evaluate(() => window.__repforgeMatchCandidates("Standing cable leg curl", "Push-up"));
+  check(hinted.status === "exact" && nameOf(hinted.matchId) === "Standing cable leg curl",
+    "the lifter's own exact name outranks a wrong English hint", { got: nameOf(hinted.matchId), status: hinted.status });
+  console.log("\nA weak reading is offered, never called Likely");
+  const weak = await match("Glute focus");
+  check(weak.status === "unmatched" && weak.matchId === null && weak.candidateIds.length > 0,
+    "a line that only shares a word with some movements offers them under No match", weak);
 } finally {
   await browser.close();
 }
