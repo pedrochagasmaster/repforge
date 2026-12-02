@@ -18389,8 +18389,8 @@ function renderLibrary({through=null}={}){
   const step=$("#libStep");
   if(step){step.classList.remove("hidden");
     step.innerHTML=`<p class="libstep__lab">${esc(t("library.step",{n:configuring?2:1,total:2}))}</p>`+
-      `<span class="libstep__bar${configuring?" is-done":""}" aria-hidden="true"></span>`+
-      `<span class="libstep__bar${configuring?" is-done":""}" aria-hidden="true"></span>`}
+      `<span class="libstep__bar ${configuring?"is-done":"is-current"}" aria-hidden="true"></span>`+
+      `<span class="libstep__bar${configuring?" is-current":""}" aria-hidden="true"></span>`}
   if(configuring)renderLibraryConfigure();else renderLibraryBrowse({through});
   $("#libCustom")?.classList.toggle("hidden",!!libFlow.editorScope);
   renderLibraryBar()}
@@ -18400,7 +18400,9 @@ function renderLibraryTabs(){
   el.innerHTML=LIB_PAGE_TABS.map(tab=>
     `<button type="button" role="tab" class="picktab${libFlow.tab===tab?" is-active":""}" `+
     `aria-selected="${libFlow.tab===tab?"true":"false"}" data-tab="${tab}">${esc(t("picker.tab."+tab))}</button>`).join("");
-  $$("#libTabs .picktab").forEach(b=>b.onclick=()=>{libFlow.tab=b.dataset.tab;renderLibrary()})}
+  $$("#libTabs .picktab").forEach(b=>b.onclick=()=>{libFlow.tab=b.dataset.tab;renderLibrary();
+    // Search is the field's own mode: the tab hands focus to it.
+    if(b.dataset.tab==="search")$("#libSearch")?.focus({preventScroll:true})})}
 
 function renderLibraryFilters(){
   const el=$("#libFilters");if(!el)return;
@@ -18473,7 +18475,8 @@ function libraryRowHtml(e){
   const muscles=pickerMuscles(e);
   const mus=muscles.filter(m=>focus.includes(m)).concat(muscles.filter(m=>!focus.includes(m))).slice(0,2).map(muscleLabel);
   const eq=pickerEquipment(e)[0]||null;
-  const meta=(eq?`<span class="librow__eq">${esc(t("picker.equipment."+eq))}</span>`:"")+esc((eq&&mus.length?" · ":"")+mus.join(" · "));
+  // The separator stays with the word before it, so a wrapped line starts on a word.
+  const meta=(eq?`<span class="librow__eq">${esc(t("picker.equipment."+eq))}</span>`:"")+esc((eq&&mus.length?"\u00a0· ":"")+mus.join("\u00a0· "));
   return `<div class="librow${on?" is-selected":""}" data-lib-row="${esc(e.id)}">`+
     `<button type="button" class="librow__preview" data-lib-preview="${esc(e.id)}" aria-label="${esc(t("library.preview_aria",{name:libraryName(e)}))}">`+
       exerciseThumb(e,{size:"md"})+
@@ -18507,7 +18510,7 @@ function renderLibraryBar(){
   if(!bar||!primary)return;
   const n=libFlow.selected.size;
   bar.classList.toggle("is-hidden",n===0);
-  if(count)count.textContent=n?t("library.selected",{n}):"";
+  if(count)count.textContent=n?tOne("library.selected",n):"";
   primary.textContent=libFlow.step==="configure"
     ?t("library.save_day",{day:dayLabel(libFlow.day)})
     :t("library.add_n",{n,day:dayLabel(libFlow.day)});
@@ -26728,10 +26731,12 @@ function init(){
   const libClose=$("#libClose");if(libClose)libClose.onclick=()=>closeLibrary();
   const libPrimary=$("#libPrimary");if(libPrimary)libPrimary.onclick=()=>commitLibrarySelection();
   const libSearch=$("#libSearch");
-  if(libSearch)libSearch.oninput=()=>{if(libFlow){libFlow.query=libSearch.value;renderLibrary()}};
+  // Typing is searching, so the tabs follow the field (Yours keeps its own list).
+  if(libSearch)libSearch.oninput=()=>{if(libFlow){libFlow.query=libSearch.value;
+    if(libFlow.tab!=="yours")libFlow.tab=libFlow.query.trim()?"search":"browse";renderLibrary()}};
   const libClear=$("#libClear");
   if(libClear)libClear.onclick=()=>{if(!libFlow||!libSearch)return;
-    libSearch.value="";libFlow.query="";renderLibrary();libSearch.focus({preventScroll:true})};
+    libSearch.value="";libFlow.query="";if(libFlow.tab==="search")libFlow.tab="browse";renderLibrary();libSearch.focus({preventScroll:true})};
   const libCustom=$("#libCustom");
   if(libCustom)libCustom.onclick=()=>{
     const reopen=libraryResumeOptions();

@@ -10248,3 +10248,36 @@ body.is-entry-editor #entryProgramName,
 }
 #library #libSearch{padding-right:var(--space-12)}
 #library .libsearch:has(#libClear:not([hidden])) #libSearch{padding-right:calc(var(--space-8) + 36px)}
+
+/* Round 2: the step in hand reads in ink; the header stays while the list scrolls. */
+#library .libstep__bar.is-current{background:var(--ink)}
+#library .exview-head{position:sticky;top:0;z-index:3;background:var(--bg);box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
+#exCustomSheet .custom__form .pick__filters{gap:0 var(--space-8)}
+#exCustomSheet .custom__form .pchip{min-height:var(--control-target)}
+#exCustomSheet .custom__form .pchip::before{inset:var(--space-4) 0}
+#exCustomSheet{height:min(88dvh,720px)}
+@media (max-width:360px){
+  #library .librow__preview,#library .librow .exthumb--md{width:48px;height:48px}
+  #library .librow::after{left:calc(48px + var(--space-12))}
+  #library .librow{gap:var(--space-8)}
+}
+
+/* Round 2b: labels lead their groups, section labels stay pinned while their
+   pills scroll, the scroll edges read as edges, and the page's tray and
+   selected rows separate from the list. */
+#exCustomSheet .field,#exCustomSheet .custom__lab{color:var(--color-ink);font-size:var(--font-size-body)}
+#exCustomSheet .custom__lab{position:sticky;top:0;z-index:2;margin:0;padding:var(--space-16) 0 var(--space-8);background:var(--surface)}
+#exCustomSheet .custom__form{-webkit-mask-image:linear-gradient(to bottom,var(--color-ink) calc(100% - 16px),transparent);mask-image:linear-gradient(to bottom,var(--color-ink) calc(100% - 16px),transparent);padding-bottom:var(--space-16)}
+#exCustomSheet .sheetband{box-shadow:0 1px 0 var(--boundary-decorative)}
+#exCustomSheet .field input{box-shadow:inset 0 0 0 1px var(--rule-strong)}
+:root[data-theme="dark"] #exCustomSheet .field input{box-shadow:inset 0 0 0 1px var(--ink-faint)}
+#exCustomSheet .field input:focus{box-shadow:inset 0 0 0 1.5px var(--ink)}
+:root[data-theme="dark"] #exCustomSheet .custom__form .pchip:not(.is-active),
+:root[data-theme="dark"] #library .pick__filters .pchip:not(.is-active){--pchip-bg:rgba(var(--ink-rgb),.14)}
+:root[data-theme="dark"] .sheetband__close,:root[data-theme="dark"] #library .pick__clear{color:var(--ink)}
+#library .libbar{box-shadow:0 -1px 0 var(--boundary-decorative)}
+#library .librow.is-selected{background:transparent}
+#library .librow.is-selected .librow__name{color:var(--color-ink)}
+#library .librow.is-selected::before{content:"";position:absolute;inset:0 calc(var(--space-8) * -1);z-index:-1;border-radius:var(--radius-control);background:rgba(var(--ink-rgb),.05)}
+#library .librow{isolation:isolate}
+#libFilters .pick__filters--row{-webkit-mask-image:linear-gradient(to right,var(--color-ink) calc(100% - 28px),transparent);mask-image:linear-gradient(to right,var(--color-ink) calc(100% - 28px),transparent)}
