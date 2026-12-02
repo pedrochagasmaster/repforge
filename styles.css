@@ -8373,6 +8373,56 @@ body.is-entry-editor #entryProgramName,
 #importReview .impreview__safe{margin:var(--space-26) 0 0;text-align:left}
 #importReview .impreview__nav{margin-top:0}
 
+/* Import review hill-climb: a progress meter, one card per open question
+   (the candidates as a pick list with their drawings, the two ways out under
+   it) and the settled rows as one inset group with a quiet Change. */
+#importReview .imp-progress{margin:var(--space-18) 0 var(--space-8)}
+#importReview .onb__where{margin-top:var(--space-8)}
+#importReview #importWhere{color:var(--color-ink-secondary);font-size:var(--font-size-body-small);font-weight:var(--weight-medium)}
+#importReview .impreview__head{margin:var(--space-4) 0 var(--space-8);font-size:var(--font-size-section-title)}
+#importReview .onb__explain{margin:0 0 var(--space-4);font-size:var(--font-size-body-small)}
+#importReview .impreview__file{font-size:var(--font-size-caption)}
+#importReview .imp-meter__line{margin:0 0 var(--space-8);color:var(--color-ink);font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-medium);line-height:var(--line-standard)}
+#importReview .imp-meter{display:flex;gap:var(--space-4);height:6px}
+#importReview .imp-meter__seg{flex:1;border-radius:var(--radius-compact);background:rgba(var(--ink-rgb),.12)}
+#importReview .imp-meter__seg.is-done{background:var(--ink)}
+#importReview .imp-sec{display:flex;align-items:baseline;gap:var(--space-8);margin:var(--space-26) 0 var(--space-8);padding:0 var(--space-4);color:var(--color-ink-secondary);font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);line-height:var(--line-standard)}
+#importReview .imp-sec__n{font-family:var(--font-training-data);font-weight:var(--weight-medium)}
+#importReview .imp-useall{display:flex;align-items:center;justify-content:center;gap:var(--space-8);width:100%;min-height:var(--control-target);margin:0 0 var(--space-12);padding:var(--space-8) var(--space-16);border:1px solid var(--control-secondary-boundary);border-radius:var(--radius-control);background:var(--control-secondary-bg);color:var(--control-secondary-ink);font-family:var(--font-language);font-size:var(--font-size-control);font-weight:var(--weight-semibold);line-height:var(--line-standard);cursor:pointer}
+#importReview .imp-useall::before{content:"";flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;
+  -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='5 12.5 10 17.5 19 7'/%3E%3C/svg%3E");
+  mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='5 12.5 10 17.5 19 7'/%3E%3C/svg%3E")}
+/* One open question: a surface group with its own head. */
+#importReview .improw.is-open{display:block;margin:0 0 var(--space-12);padding:var(--space-14) 0 0;border:0;border-radius:var(--radius-surface);background:var(--surface);box-shadow:var(--boundary-card-hairline-shadow);overflow:hidden}
+#importReview .improw__head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-8);padding:0 var(--space-16)}
+#importReview .improw__label{margin:0;color:var(--color-ink-secondary);font-family:var(--font-language);font-size:var(--font-size-caption);font-weight:var(--weight-medium);line-height:var(--line-standard)}
+#importReview .improw.is-open>.improw__from{margin:var(--space-4) 0 var(--space-12);padding:0 var(--space-16);color:var(--color-ink);font-family:var(--font-language);font-size:var(--font-size-subtitle);font-weight:var(--weight-semibold);line-height:var(--line-tight);overflow-wrap:anywhere}
+#importReview .impbadge{display:inline-flex;align-items:center;gap:var(--space-4);margin:0;padding:2px var(--space-8);border:1px solid var(--boundary-required);border-radius:var(--radius-pill);color:var(--color-ink);font-family:var(--font-language);font-size:var(--font-size-caption);font-weight:var(--weight-medium);line-height:var(--line-standard);white-space:nowrap}
+#importReview .impbadge.is-none{border-style:dashed}
+#importReview .improw__none{margin:0 0 var(--space-12);padding:0 var(--space-16);color:var(--color-ink-secondary);font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading)}
+#importReview .improw__opts{border-top:1px solid var(--boundary-decorative)}
+#importRows .improw__btn.imp-opt:not([id]){display:flex;align-items:center;gap:var(--space-12);width:100%;min-height:68px;margin:0;padding:var(--space-8) var(--space-16);border:0;border-radius:var(--radius-none);background:transparent;color:var(--color-ink);text-align:left;font-family:var(--font-language);font-size:var(--font-size-body);font-weight:var(--weight-medium);line-height:var(--line-standard)}
+#importRows .improw__btn.imp-opt:not([id])+.imp-opt{box-shadow:inset 80px 1px 0 -79px var(--surface),inset 0 1px 0 var(--boundary-decorative)}
+#importReview .imp-opt .exthumb--sm{width:48px;height:48px}
+#importReview .imp-opt__name{flex:1;min-width:0;overflow-wrap:anywhere}
+#importReview .imp-opt__name small{display:block;margin-top:2px;color:var(--color-ink-secondary);font-size:var(--font-size-caption);font-weight:var(--weight-regular)}
+#importReview .imp-opt__use{flex:none;min-width:56px;padding:6px var(--space-12);border:1px solid var(--control-selection-boundary);border-radius:var(--radius-pill);text-align:center;font-size:var(--font-size-body-small);font-weight:var(--weight-semibold)}
+#importReview .imp-opt.is-chosen .imp-opt__use{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#importReview .improw.is-open>.improw__acts{display:flex;margin:0;padding:0;gap:0;border-top:1px solid var(--boundary-decorative);background:var(--well)}
+#importRows .improw__btn.imp-esc:not([id]){flex:1;min-height:var(--control-target);margin:0;padding:var(--space-12) var(--space-8);border:0;border-radius:var(--radius-none);background:transparent;color:var(--color-ink);font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);line-height:var(--line-standard);text-align:center}
+#importRows .improw__btn.imp-esc:not([id])+.imp-esc{border-left:1px solid var(--boundary-decorative)}
+#importReview .improw.is-bare>.improw__acts{background:transparent}
+/* Settled rows: one inset group, one line each. */
+#importReview .imp-group{padding-left:var(--space-16);border-radius:var(--radius-surface);background:var(--surface);box-shadow:var(--boundary-card-hairline-shadow)}
+#importReview .improw.is-folded{display:flex;align-items:center;gap:var(--space-12);padding:var(--space-12) var(--space-8) var(--space-12) 0;border:0}
+#importReview .improw.is-folded+.improw.is-folded{border-top:1px solid var(--boundary-decorative)}
+#importReview .improw.is-folded .exthumb--sm{width:44px;height:44px}
+#importReview .improw.is-folded .improw__to{flex:1;min-width:0}
+#importReview .improw.is-folded .improw__name{font-size:var(--font-size-body);font-weight:var(--weight-medium)}
+#importReview .improw.is-folded .improw__from{margin-top:2px;color:var(--color-ink-secondary);font-size:var(--font-size-body-small);overflow-wrap:anywhere}
+#importRows .improw__btn.improw__btn--change:not([id]){flex:none;padding:var(--space-8) var(--space-12);border:0;background:transparent;color:var(--color-ink);font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--boundary-required)}
+#importReview .impreview__safe{color:var(--color-ink-secondary);font-size:var(--font-size-body-small)}
+
 /* Today and day choice use the frozen control roles. */
 #todayDash .btn--cta{
   min-height:54px;border:1px solid var(--control-primary-boundary);border-radius:var(--radius-button);

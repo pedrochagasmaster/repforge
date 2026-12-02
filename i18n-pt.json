@@ -799,7 +799,7 @@
   "toast.exercise_detached": "Exercício desvinculado da biblioteca.",
   "import.aria": "Revisar treino importado",
   "import.heading": "Revise os exercícios",
-  "import.lede": "Vincule cada nome a um movimento da biblioteca ou crie-o como personalizado.",
+  "import.lede": "Escolha o movimento da biblioteca para cada nome do seu treino.",
   "import.file": "{name} · {n} {exercise}",
   "import.file_fallback": "Arquivo importado",
   "import.count_linked": "vinculados",
@@ -3055,5 +3055,14 @@
   "entry.gym_caption.warehouse_gym": "Principalmente pesos livres e algumas máquinas",
   "entry.gym_caption.basic_gym": "Pesos livres e uma estação de cabos",
   "entry.gym_caption.full_home": "Rack, barra, banco e halteres",
-  "entry.gym_caption.limited_home": "Apenas halteres, elásticos e barra fixa"
+  "entry.gym_caption.limited_home": "Apenas halteres, elásticos e barra fixa",
+  "import.progress": "{done} de {n} vinculados",
+  "import.section_open": "Para revisar",
+  "import.section_done": "Vinculados",
+  "import.from_name": "De “{name}”",
+  "import.best_guess": "Melhor palpite",
+  "import.use": "Usar",
+  "import.action_search": "Buscar na biblioteca",
+  "import.in_program": "No seu treino",
+  "import.none_found": "Nada na biblioteca se parece com este nome. Busque por ele ou mantenha como exercício seu."
 }

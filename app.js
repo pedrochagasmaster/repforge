@@ -18636,24 +18636,32 @@ function renderImportReview(){
     }
   }
   const countsEl=$("#importCounts");
-  if(countsEl)countsEl.innerHTML=
-    `<span class="impcount"><b>${counts.linked}</b>${esc(t("import.count_linked"))}</span>`+
-    `<span class="impcount"><b>${counts.review}</b>${esc(t("import.count_review"))}</span>`+
-    `<span class="impcount"><b>${counts.custom}</b>${esc(t("import.count_custom"))}</span>`;
-  const useAll=$("#importUseAll");
-  if(useAll){
-    const n=importSuggestedRows(importDraft).length;
-    useAll.hidden=n<2;
-    useAll.textContent=n<2?"":t("import.use_all",{n});
-    useAll.onclick=acceptImportSuggestions}
+  if(countsEl){
+    // One line and one meter: how far the lifter is. Each segment is a row;
+    // settled ones are ink.
+    const settled=counts.total-counts.review;
+    const segs=importDraft.rows.map(r=>`<span class="imp-meter__seg${r.reviewed?" is-done":""}"></span>`).join("");
+    const parts=[t("import.progress",{done:settled,n:counts.total})];
+    if(counts.custom)parts.push(`${counts.custom} ${t("import.count_custom")}`);
+    countsEl.innerHTML=`<p class="imp-meter__line">${parts.map(esc).join(" · ")}</p>`+
+      `<div class="imp-meter" aria-hidden="true">${segs}</div>`}
   const rows=$("#importRows");
   if(rows){
-    // Rows still needing a decision come first: they are the only reason this
-    // screen exists, and a twelve-exercise split should not hide them.
-    const ordered=[...importDraft.rows].sort((a,b)=>(a.reviewed?1:0)-(b.reviewed?1:0));
-    rows.innerHTML=ordered.map(importRowHtml).join("");
+    // Rows still needing a decision come first, each as its own question;
+    // settled rows read as one list underneath with a quiet way back in.
+    const open=importDraft.rows.filter(r=>!r.reviewed||r.expanded);
+    const done=importDraft.rows.filter(r=>r.reviewed&&!r.expanded);
+    const n=importSuggestedRows(importDraft).length;
+    const useAll=n>=2?`<button type="button" class="imp-useall" id="importUseAll">${esc(t("import.use_all",{n}))}</button>`:"";
+    rows.innerHTML=
+      (open.length?`<h2 class="imp-sec"><span>${esc(t("import.section_open"))}</span><span class="imp-sec__n">${open.length}</span></h2>${useAll}`+
+        open.map(importRowHtml).join(""):"")+
+      (done.length?`<h2 class="imp-sec"><span>${esc(t("import.section_done"))}</span><span class="imp-sec__n">${done.length}</span></h2>`+
+        `<div class="imp-group">${done.map(importRowHtml).join("")}</div>`:"");
     $$("#importRows [data-imp-act]").forEach(b=>
       b.onclick=()=>importRowAction(b.dataset.impAct,b.dataset.impKey,b.dataset.impIdx));
+    const useAllBtn=$("#importUseAll");
+    if(useAllBtn)useAllBtn.onclick=acceptImportSuggestions;
   }
   /* The one primary lives in the pinned region. While rows still need a
      decision it is disabled, drops its arrow, and the count says why directly
@@ -18672,51 +18680,49 @@ function renderImportReview(){
 }
 
 function importRowHtml(row){
-  // An unreviewed row shows what is being proposed, not the standing default:
-  // "keep as imported" beside a Likely badge hides the very thing being asked
-  // about. Once decided, the target is the decision.
+  // An unreviewed row shows what is being proposed, not the standing default.
+  // Once decided, the target is the decision.
   const proposed=!row.reviewed&&row.match?row.match:null;
   const shown=row.decision==="link"&&row.match?row.match:proposed;
   const target=shown?libraryName(shown)
-    :row.decision==="custom"?t("import.target_custom")
+    :row.decision==="custom"?(row.raw.name||t("import.target_custom"))
     :t("import.target_raw");
-  const badge=row.reviewed
-    ?`<span class="impbadge is-done">${esc(t("import.status.confirmed"))}</span>`
-    :`<span class="impbadge is-open">${esc(t(importStatusKey[row.status]||"import.status.unmatched"))}</span>`;
-  const art=shown?exerciseThumb(shown,{size:"sm"}):emptyThumb({size:"sm"});
-  // A settled row keeps its name, its target, its art and its badge, and trades
-  // its three remaining alternatives for one quiet way back in. Most settled
-  // rows were matched by the importer rather than chosen by the lifter, so the
-  // alternatives are noise on the screen you read before replacing a program.
   const folded=row.reviewed&&!row.expanded;
+  const key=esc(row.key);
+  if(folded){
+    // A settled row is one line of the list: the movement, the name it came
+    // in as, and one quiet way back in.
+    const art=shown?exerciseThumb(shown,{size:"sm"}):`<span class="exthumb exthumb--sm exthumb--empty" aria-hidden="true"></span>`;
+    const sub=row.decision==="custom"?t("import.target_custom")
+      :(row.raw.name&&row.raw.name!==target?t("import.from_name",{name:row.raw.name}):t("import.status.confirmed"));
+    return `<div class="improw is-folded" data-imp-row="${key}">${art}`+
+      `<div class="improw__to"><p class="improw__name">${esc(target)}</p><p class="improw__from">${esc(sub)}</p></div>`+
+      `<button type="button" class="improw__btn improw__btn--change" data-imp-act="expand" data-imp-key="${key}">${esc(t("import.action_change"))}</button>`+
+    `</div>`}
+  const status=row.reviewed?"import.status.confirmed":(importStatusKey[row.status]||"import.status.unmatched");
+  const badge=`<span class="impbadge${row.status===IMPORT_UNMATCHED&&!row.reviewed?" is-none":""}">${esc(t(status))}</span>`;
   // Scoring puts the right movement in the shortlist far more reliably than it
-  // puts it first, and a line like "Hack squat" never says whether the barbell
-  // or the machine is meant. So an undecided row offers its candidates instead
-  // of a verdict, and the escape hatches move behind a disclosure rather than
-  // wrapping four buttons onto three lines of a phone.
-  const shortlist=(row.shortlist||[]).filter(Boolean);
-  const chips=!folded&&shortlist.length
-    ?shortlist.map((entry,i)=>
-      `<button type="button" class="improw__btn improw__btn--pick" data-imp-act="pick" data-imp-idx="${i}" data-imp-key="${esc(row.key)}">${esc(t("import.action_link",{name:libraryName(entry)}))}</button>`).join("")
-    :(!folded&&row.match&&row.decision!=="link"
-      ?`<button type="button" class="improw__btn" data-imp-act="link" data-imp-key="${esc(row.key)}">${esc(t("import.action_link",{name:libraryName(row.match)}))}</button>`:"");
+  // puts it first, so an undecided row offers its candidates as a list to pick
+  // from, each with its drawing, and the two ways out sit under it.
+  let shortlist=(row.shortlist||[]).filter(Boolean);
+  let act="pick";
+  if(!shortlist.length&&row.match&&row.decision!=="link"){shortlist=[row.match];act="link"}
+  const chosen=row.reviewed&&row.decision==="link"&&row.match?row.match.id:null;
+  const opts=shortlist.map((entry,i)=>
+    `<button type="button" class="improw__btn improw__btn--pick imp-opt${chosen&&entry.id===chosen?" is-chosen":""}" data-imp-act="${act}"${act==="pick"?` data-imp-idx="${i}"`:""} data-imp-key="${key}">`+
+      exerciseThumb(entry,{size:"sm"})+
+      `<span class="imp-opt__name">${esc(libraryName(entry))}${i===0&&row.status===IMPORT_PROBABLE&&!row.reviewed?`<small>${esc(t("import.best_guess"))}</small>`:""}</span>`+
+      `<span class="imp-opt__use">${esc(t(chosen&&entry.id===chosen?"import.status.confirmed":"import.use"))}</span>`+
+    `</button>`).join("");
   const escapes=
-    // Every slot of a program names a movement, so an unmatched row is settled
-    // by choosing one or creating it; there is no unlinked "keep as typed".
-    `<button type="button" class="improw__btn" data-imp-act="choose" data-imp-key="${esc(row.key)}">${esc(t("import.action_choose"))}</button>`+
+    `<button type="button" class="improw__btn imp-esc imp-esc--choose" data-imp-act="choose" data-imp-key="${key}">${esc(t("import.action_search"))}</button>`+
     (row.decision!=="custom"
-      ?`<button type="button" class="improw__btn" data-imp-act="custom" data-imp-key="${esc(row.key)}">${esc(t("import.action_custom"))}</button>`:"");
-  const acts=folded
-    ?`<button type="button" class="improw__btn improw__btn--change" data-imp-act="expand" data-imp-key="${esc(row.key)}">${esc(t("import.action_change"))}</button>`
-    :chips+(chips
-      ?`<details class="improw__more"><summary>${esc(t("import.more_options"))}</summary><div class="improw__acts">${escapes}</div></details>`
-      :escapes);
-  return `<div class="improw${row.reviewed?"":" is-open"}${folded?" is-folded":""}" data-imp-row="${esc(row.key)}">`+
+      ?`<button type="button" class="improw__btn imp-esc imp-esc--custom" data-imp-act="custom" data-imp-key="${key}">${esc(t("import.action_custom"))}</button>`:"");
+  return `<div class="improw is-open${shortlist.length?"":" is-bare"}" data-imp-row="${key}">`+
+    `<div class="improw__head"><p class="improw__label">${esc(t("import.in_program"))}</p>${badge}</div>`+
     `<p class="improw__from">${esc(row.raw.name||"")}</p>`+
-    `<span class="improw__arrow" aria-hidden="true">→</span>`+
-    art+
-    `<div class="improw__to"><p class="improw__name">${esc(target)}</p>${badge}</div>`+
-    `<div class="improw__acts">${acts}</div>`+
+    (shortlist.length?`<div class="improw__opts">${opts}</div>`:`<p class="improw__none">${esc(t("import.none_found"))}</p>`)+
+    `<div class="improw__acts">${escapes}</div>`+
   `</div>`}
 
 function importRowAction(act,key,idx){

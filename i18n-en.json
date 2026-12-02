@@ -799,7 +799,7 @@
   "toast.exercise_detached": "Exercise detached from the library.",
   "import.aria": "Review imported program",
   "import.heading": "Review the exercises",
-  "import.lede": "Link each name to a library movement or create it as a custom one.",
+  "import.lede": "Pick the library movement for each name in your program.",
   "import.file": "{name} · {n} {exercise}",
   "import.file_fallback": "Imported file",
   "import.count_linked": "linked",
@@ -3055,5 +3055,14 @@
   "entry.gym_caption.warehouse_gym": "Mostly free weights, with some machines",
   "entry.gym_caption.basic_gym": "Free weights and a cable station",
   "entry.gym_caption.full_home": "Rack, barbell, bench and dumbbells",
-  "entry.gym_caption.limited_home": "Dumbbells, bands and a pull-up bar only"
+  "entry.gym_caption.limited_home": "Dumbbells, bands and a pull-up bar only",
+  "import.progress": "{done} of {n} linked",
+  "import.section_open": "To review",
+  "import.section_done": "Linked",
+  "import.from_name": "From “{name}”",
+  "import.best_guess": "Best guess",
+  "import.use": "Use",
+  "import.action_search": "Search the library",
+  "import.in_program": "In your program",
+  "import.none_found": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
 }
