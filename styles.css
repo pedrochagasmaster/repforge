@@ -10281,3 +10281,29 @@ body.is-entry-editor #entryProgramName,
 #library .librow.is-selected::before{content:"";position:absolute;inset:0 calc(var(--space-8) * -1);z-index:-1;border-radius:var(--radius-control);background:rgba(var(--ink-rgb),.05)}
 #library .librow{isolation:isolate}
 #libFilters .pick__filters--row{-webkit-mask-image:linear-gradient(to right,var(--color-ink) calc(100% - 28px),transparent);mask-image:linear-gradient(to right,var(--color-ink) calc(100% - 28px),transparent)}
+/* Round 3: a pinned label belongs to its own group and leaves with it; placeholders read as hints. */
+#exCustomSheet .custom__lab{box-shadow:0 var(--space-4) 0 var(--surface)}
+#exCustomSheet input::placeholder{font-weight:var(--weight-regular,400)}
+#exCustomSheet .custom__form{-webkit-mask-image:linear-gradient(to bottom,var(--color-ink) calc(100% - 8px),transparent);mask-image:linear-gradient(to bottom,var(--color-ink) calc(100% - 8px),transparent)}
+#library .exview-head{box-shadow:0 0 0 100vmax var(--bg),0 1px 0 100vmax var(--boundary-decorative)}
+#library #libSearch::placeholder{font-weight:var(--weight-regular,400)}
+#libFilters .pick__filters--row{-webkit-mask-image:linear-gradient(to right,var(--color-ink) calc(100% - 14px),transparent);mask-image:linear-gradient(to right,var(--color-ink) calc(100% - 14px),transparent)}
+@media (max-width:360px){
+  #library .librow__check{margin-right:calc(var(--space-8) * -1)}
+}
+/* Labels scroll with their pills: a pinned label outlived its last row. Groups part with a hairline instead. */
+#exCustomSheet .custom__lab{position:static;box-shadow:none;padding-top:var(--space-16)}
+#exCustomSheet .custom__group{margin-top:var(--space-16);border-top:1px solid var(--boundary-decorative)}
+:root[data-theme="dark"] #exCustomSheet .custom__group{border-top-color:var(--rule-strong)}
+/* Round 3b: the tab in hand leads, the field's focus is a quiet step up from rest,
+   the tray keeps its own edge, the selection tint stays inside the gutter. */
+#library .picktab:not(.is-active){color:var(--color-ink-secondary);font-weight:var(--weight-medium,500)}
+#library .picktab.is-active{color:var(--color-ink)}
+#library #libSearch:focus{box-shadow:inset 0 0 0 1px var(--ink-soft)}
+#library .libbar{border-top:1px solid var(--rule-strong);box-shadow:var(--elevation-persistent-shadow)}
+#library .librow.is-selected::before{inset:2px calc(var(--space-4) * -1)}
+:root[data-theme="dark"] #library .librow.is-selected::before{background:rgba(var(--ink-rgb),.09)}
+#libFilters .pick__filters--row + .pick__filters--row{margin-top:var(--space-4)}
+#library .exview-head{clip-path:inset(0 -100vmax -1px);padding-block:var(--space-8);margin-bottom:var(--space-4)}
+#library .exview-head::after{content:"";position:absolute;left:-100vmax;right:-100vmax;bottom:0;height:1px;background:var(--boundary-decorative);pointer-events:none}
+:root[data-theme="dark"] #library .exview-head::after{background:var(--rule-strong)}
