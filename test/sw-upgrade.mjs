@@ -279,6 +279,47 @@ try {
   } finally {
     await optionalContext.close();
   }
+  // Activation must delete only obsolete repforge- caches and leave unrelated same-origin caches intact.
+  const siblingContext = await browser.newContext();
+  try {
+    mode = "current";
+    const siblingPage = await siblingContext.newPage();
+    await siblingPage.goto(`${base}__sw-test__`);
+    await siblingPage.evaluate(async () => {
+      await caches.open("sibling-app-offline");
+      await caches.open("repforge-v1");
+    });
+    await siblingPage.goto(base, { waitUntil: "domcontentloaded" });
+    await waitForAppBoot(siblingPage, { base });
+    await siblingPage.evaluate(() => navigator.serviceWorker.register("./sw.js"));
+    await siblingPage.waitForFunction(() => !!navigator.serviceWorker.controller, { timeout: 15000 });
+    const cacheCheck = await siblingPage.evaluate(async (cur) => ({
+      siblingSurvived: await caches.has("sibling-app-offline"),
+      obsoleteDeleted: !(await caches.has("repforge-v1")),
+      currentInstalled: await caches.has(cur),
+    }), currentCache);
+    assert.deepEqual(cacheCheck, { siblingSurvived: true, obsoleteDeleted: true, currentInstalled: true },
+      "activation deletes obsolete repforge-* caches while preserving unrelated same-origin caches");
+
+    // A failed cache.put (e.g. QuotaExceededError) must not discard a healthy HTTP 200 network response.
+    const sw = siblingContext.serviceWorkers()[0];
+    await sw.evaluate(() => {
+      Cache.prototype.put = async () => { throw new DOMException("simulated full cache", "QuotaExceededError"); };
+    });
+    const quotaResult = await siblingPage.evaluate(async () => {
+      const [asset, code, shell] = await Promise.all([
+        fetch("icons/README.md?quota-check"),
+        fetch("app.js?quota-check"),
+        fetch("./?quota-check"),
+      ]);
+      return { asset: asset.status, code: code.status, shell: shell.status };
+    });
+    assert.deepEqual(quotaResult, { asset: 200, code: 200, shell: 200 },
+      "QuotaExceededError during cache.put still returns HTTP 200 network responses across asset, code, and shell routes");
+  } finally {
+    await siblingContext.close();
+  }
+
   console.log(`service-worker upgrade: ${oldCache} controls first, ${currentCache} activates, old cache is deleted, cached offline entry shell boots`);
 } finally {
   releaseOldFetch();
