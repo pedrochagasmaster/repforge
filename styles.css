@@ -8423,6 +8423,41 @@ body.is-entry-editor #entryProgramName,
 #importRows .improw__btn.improw__btn--change:not([id]){flex:none;padding:var(--space-8) var(--space-12);border:0;background:transparent;color:var(--color-ink);font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--boundary-required)}
 #importReview .impreview__safe{color:var(--color-ink-secondary);font-size:var(--font-size-body-small)}
 
+/* Round 2: sticky head with the route name in the bar, solid footer, quiet
+   status tags, filled best-guess Use, icon footers, drawn empty tiles. */
+#importReview .onb__head{position:sticky;top:calc(-1 * (var(--space-12) + env(safe-area-inset-top)));z-index:6;margin:calc(-1 * (var(--space-12) + env(safe-area-inset-top))) calc(-1 * var(--onb-pad-r)) 0 calc(-1 * var(--onb-pad-l));padding:calc(var(--space-12) + env(safe-area-inset-top)) var(--onb-pad-r) var(--space-4) var(--onb-pad-l);background:var(--bg);box-shadow:inset 0 -1px 0 var(--boundary-decorative)}
+#importReview .onb__where{position:absolute;left:var(--space-32);right:var(--space-32);top:calc(var(--space-12) + env(safe-area-inset-top));height:var(--control-target);margin:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#importReview #importWhere{max-width:calc(100% - 152px);color:var(--color-ink);font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);text-align:center;line-height:var(--line-tight)}
+#importReview .impreview__head{margin-top:var(--space-18)}
+#importReview .impreview__nav{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:inset 0 1px 0 var(--boundary-decorative)}
+#importReview .imp-sec__n{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 var(--space-8);border-radius:var(--radius-pill);background:rgba(var(--ink-rgb),.08);color:var(--color-ink);font-size:var(--font-size-caption)}
+#importReview .imp-sec{align-items:center}
+#importReview .impbadge{gap:6px;padding:3px var(--space-8);border:0;background:rgba(var(--ink-rgb),.07);color:var(--color-ink-secondary)}
+#importReview .impbadge::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--ink-soft)}
+#importReview .impbadge.is-none{border-style:none;color:var(--color-ink)}
+#importReview .impbadge.is-none::before{background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink)}
+#importReview .imp-opt:first-child .imp-opt__use{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#importReview .improw.is-open .imp-opt:not(:first-child) .imp-opt__use{color:var(--color-ink)}
+#importRows .improw__btn.imp-esc:not([id]){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-8)}
+#importRows .improw__btn.imp-esc:not([id])::before{content:"";flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E")}
+#importRows .improw__btn.imp-esc--custom:not([id])::before{-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='12' y1='5' x2='12' y2='19'/%3E%3Cline x1='5' y1='12' x2='19' y2='12'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='12' y1='5' x2='12' y2='19'/%3E%3Cline x1='5' y1='12' x2='19' y2='12'/%3E%3C/svg%3E")}
+#importReview .improw.is-bare>.improw__acts{background:var(--well)}
+#importReview .exthumb--empty{position:relative;box-shadow:inset 0 0 0 1px var(--boundary-decorative)}
+#importReview .exthumb--empty::after{content:"";position:absolute;inset:0;margin:auto;width:24px;height:24px;background:var(--ink-faint);opacity:.55;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='7' y1='12' x2='17' y2='12'/%3E%3Crect x='3.5' y='8' width='3.5' height='8' rx='1'/%3E%3Crect x='17' y='8' width='3.5' height='8' rx='1'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='7' y1='12' x2='17' y2='12'/%3E%3Crect x='3.5' y='8' width='3.5' height='8' rx='1'/%3E%3Crect x='17' y='8' width='3.5' height='8' rx='1'/%3E%3C/svg%3E")}
+#importRows .improw__btn.improw__btn--change:not([id]){min-height:36px;padding:var(--space-4) var(--space-14);border-radius:var(--radius-pill);background:rgba(var(--ink-rgb),.07);text-decoration:none}
+#importReview .improw.is-folded{min-height:68px}
+#importReview .entry__original-text{margin:var(--space-18) 0 0;padding:0 var(--space-16);border:0;border-radius:var(--radius-surface);background:var(--surface);box-shadow:var(--boundary-card-hairline-shadow)}
+#importReview .entry__original-text>summary{display:flex;align-items:center;justify-content:space-between;list-style:none;padding:var(--space-12) 0;border:0;background:transparent}
+#importReview .entry__original-text>summary::-webkit-details-marker{display:none}
+#importReview .entry__original-text>summary::after{content:"";flex:none;width:18px;height:18px;background:var(--ink-soft);transition:transform .2s;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 6 15 12 9 18'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 6 15 12 9 18'/%3E%3C/svg%3E")}
+#importReview .entry__original-text[open]>summary::after{transform:rotate(90deg)}
+#importReview .entry__original-text[open] pre{margin:0;padding:0 0 var(--space-14)}
+@media (max-width:360px){
+  #importReview .onb__explain,#importReview .onb__where{display:none}
+  #importReview .improw.is-open>.improw__acts{flex-direction:column}
+  #importRows .improw__btn.imp-esc:not([id])+.imp-esc{border-left:0;border-top:1px solid var(--boundary-decorative)}
+}
+
 /* Today and day choice use the frozen control roles. */
 #todayDash .btn--cta{
   min-height:54px;border:1px solid var(--control-primary-boundary);border-radius:var(--radius-button);
