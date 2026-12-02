@@ -952,6 +952,7 @@ async function openExerciseCanvas(page) {
   const check = await page.evaluate(async () => {
     const snap = window.__repforgeWorkoutDraft.state();
     const ex = snap.program[0];
+    const ex2 = snap.program.find((row) => row.id !== ex.id && row.primary !== ex.primary) || snap.program[1];
     const meta = { ...snap.programMeta, started: "2026-01-01", blockId: "block-cur" };
     const mk = (session, date, blockId, load, reps, extra = {}) => ({
       id: session, session, date, blockId, day: ex.day, name: ex.name, exerciseId: ex.id,
@@ -959,10 +960,17 @@ async function openExerciseCanvas(page) {
       set: 1, work: true, created: `${date}T12:00:00.000Z`, ...extra,
     });
     const review = window.__repforgeBuildBlockReview(meta, snap.program, [
-      mk("cur-1", "2026-01-05", "block-cur", 50, 8, { rir: 3 }),
+      mk("cur-1", "2026-01-05", "block-cur", 50, 8, { rir: 1 }),
       mk("prev-interleaved", "2026-01-07", "block-prev", 100, 8, { rir: 1 }),
       mk("cur-2", "2026-01-10", "block-cur", 50, 9, { rir: 1 }),
-      mk("cur-unmeasured", "2026-01-10", "block-cur", 50, 9, { rir: null, rirMeasured: false }),
+      mk("cur-2", "2026-01-10", "block-cur", 50, 8, {
+        id: "cur-2-easy", exerciseId: ex2.id, name: ex2.name, day: ex2.day,
+        primary: ex2.primary, secondary: ex2.secondary || "", set: 1, rir: 3,
+      }),
+      mk("cur-2", "2026-01-10", "block-cur", 50, 8, {
+        id: "cur-2-unmeasured", exerciseId: ex2.id, name: ex2.name, day: ex2.day,
+        primary: ex2.primary, secondary: ex2.secondary || "", set: 2, rir: null, rirMeasured: false,
+      }),
     ], 1);
     const prevLog = state.log.slice();
     state.log = [
@@ -976,14 +984,16 @@ async function openExerciseCanvas(page) {
       improvedLifts: review.improvedLifts,
       regressedLifts: review.regressedLifts,
       hardSetsForPrimary: review.completedHardSetsByMuscle[ex.primary]?.d ?? 0,
+      hardSetsForSecondLift: review.completedHardSetsByMuscle[ex2.primary]?.d ?? 0,
       retiredOutcome: retiredRecord?.outcome ?? null,
       retiredEvidenceState: retiredRecord?.evidenceState ?? null,
     };
   });
-  assert.equal(check.completedSessions, 3, "block review counts only sessions belonging to the current block");
+  assert.equal(check.completedSessions, 2, "block review counts only sessions belonging to the current block");
   assert.equal(check.improvedLifts, 1, "interleaved prior-block session does not override current-block lift improvement");
   assert.equal(check.regressedLifts, 0, "interleaved prior-block session does not mark current-block lift regressed");
-  assert.equal(check.hardSetsForPrimary, 1, "block review applies configured hardRir=1 and excludes rir=3 and unmeasured rir");
+  assert.equal(check.hardSetsForPrimary, 2, "block review counts only current-block hard sets for the primary lift");
+  assert.equal(check.hardSetsForSecondLift, 0, "block review applies configured hardRir=1 and excludes rir=3 and unmeasured rir");
   assert.equal(check.retiredEvidenceState, "sufficient", "retired library lift keeps sufficient All History evidence");
   assert.equal(check.retiredOutcome, "improved", "retired library lift keeps its All History outcome");
   await context.close();
