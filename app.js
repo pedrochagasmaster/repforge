@@ -17726,6 +17726,7 @@ function renderPickerList(){
       section("picker.section_known",known)+
       section("picker.section_all",rest);
   el.innerHTML=html||`<p class="pick__empty">${esc(t("picker.empty",{q:query}))}</p>`;
+  const clear=$("#exPickClear");if(clear)clear.hidden=!query;
   $$("#exPickList .pickrow").forEach(b=>b.onclick=()=>choosePicked(b.dataset.pick));
   const done=$("#exPickDone");
   if(done)done.textContent=multi&&selected.size?t("picker.done_count",{n:selected.size}):t("dialog.done")}
@@ -26648,6 +26649,9 @@ function init(){
   const pkDone=$("#exPickDone");if(pkDone)pkDone.onclick=confirmPickerSelection;
   const pkSearch=$("#exPickSearch");
   if(pkSearch)pkSearch.oninput=()=>{if(pickerState){pickerState.query=pkSearch.value;renderPickerList()}};
+  const pkClear=$("#exPickClear");
+  if(pkClear)pkClear.onclick=()=>{if(!pickerState||!pkSearch)return;
+    pkSearch.value="";pickerState.query="";renderPickerList();pkSearch.focus({preventScroll:true})};
   // Creating a custom exercise is the tail of a search that found nothing, so
   // the typed text becomes the new movement's name and the picker is handed
   // over rather than stacked under a second sheet.

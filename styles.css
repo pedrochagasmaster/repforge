@@ -8467,7 +8467,6 @@ body.is-entry-editor #entryProgramName,
 #importReview .exthumb--sm{outline:1px solid var(--boundary-decorative);outline-offset:-1px;border-radius:var(--radius-control)}
 #importReview .exthumb--empty{box-shadow:none}
 :root[data-theme="dark"] #importReview .exthumb--sm{outline-color:var(--rule-strong)}
-:root[data-theme="dark"] #importReview .exthumb--empty{background:var(--ink)}
 :root[data-theme="dark"] #importReview .onb__head{box-shadow:inset 0 -1px 0 var(--rule-strong)}
 :root[data-theme="dark"] #importReview .imp-meter__seg:not(.is-done){background:rgba(var(--ink-rgb),.22)}
 #importReview .imp-useall{border-radius:var(--radius-pill);border-color:var(--control-selection-boundary)}
@@ -10135,7 +10134,6 @@ body.is-entry-editor #entryProgramName,
 :root[data-theme="dark"] #exPickSheet #exPickCustom{background:rgba(var(--ink-rgb),.1)}
 :root[data-theme="dark"] #exPickSheet .pick__filters .pchip:not(.is-active){--pchip-bg:rgba(var(--ink-rgb),.1)}
 :root[data-theme="dark"] #exPickSheet .pickrow .exthumb--sm{outline-color:var(--rule-strong)}
-:root[data-theme="dark"] #exPickSheet .exthumb--empty{background:var(--ink)}
 :root[data-theme="dark"] #exPickSheet .pickrow__name,#exPickSheet .pickrow__meta{text-wrap:pretty}
 #exPickSheet .pickrow__meta{font-size:var(--font-size-caption)}
 /* A single pick acts on tap: a quiet chevron says the row goes somewhere. */
@@ -10143,3 +10141,24 @@ body.is-entry-editor #entryProgramName,
 #exPickSheet .pickrow.is-pressed:not(:disabled){background:rgba(var(--ink-rgb),.06);transform:none}
 #exPickSheet .pick__search:focus{outline:0;box-shadow:inset 0 0 0 1.5px var(--ink)}
 :root[data-theme="dark"] #exPickSheet .pickrow::after{background:var(--rule-strong)}
+#exPickSheet .pick__clear{position:absolute;z-index:1;top:12px;right:calc(16px + var(--space-4));display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink-soft);cursor:pointer}
+#exPickSheet .pick__clear[hidden]{display:none}
+#exPickSheet .pick__clear::before{content:"";position:absolute;z-index:-1;width:22px;height:22px;border-radius:50%;background:rgba(var(--ink-rgb),.14)}
+#exPickSheet .pick__clear > [aria-hidden]{width:12px;height:12px}
+#exPickSheet .pick__clear:focus-visible{outline:var(--control-focus-outline);outline-offset:-2px}
+#exPickSheet .pick__search{padding-right:calc(var(--space-8) + 36px)}
+/* The list fades out over its last 24px rather than slicing a row against the footer. */
+#exPickSheet .pick__list{-webkit-mask-image:linear-gradient(to bottom,var(--color-ink) calc(100% - 24px),transparent);mask-image:linear-gradient(to bottom,var(--color-ink) calc(100% - 24px),transparent);padding-bottom:var(--space-16)}
+#exPickSheet .pick__section{box-shadow:0 1px 0 var(--boundary-decorative);margin-bottom:var(--space-4)}
+#exPickSheet #exPickCustom{background:var(--surface);box-shadow:inset 0 0 0 1px var(--rule-strong)}
+:root[data-theme="dark"] #exPickSheet #exPickCustom{background:transparent}
+:root[data-theme="dark"] #exPickSheet .pick__search{background:rgba(var(--ink-rgb),.13)}
+@media (max-width:360px){
+  #exPickSheet .sheetband__title{font-size:var(--font-size-metric)}
+  #exPickSheet .sheetband{padding-bottom:var(--space-4)}
+  #exPickSheet .pickrow{min-height:60px;padding:var(--space-4) 0}
+  #exPickSheet .pickrow .exthumb--sm{width:44px;height:44px}
+  #exPickSheet .pickrow::after{left:calc(44px + var(--space-12))}
+  #exPickSheet .sheet__foot--actions{padding-top:var(--space-8);padding-bottom:var(--space-8)}
+  #exPickSheet #exPickCustom{min-height:44px}
+}
