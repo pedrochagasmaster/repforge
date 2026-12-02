@@ -17626,7 +17626,8 @@ function pickerRow(e,{selected=false,checkbox=false}={}){
     (checkbox?` role="checkbox" aria-checked="${selected?"true":"false"}"`:"")+`>`+
     exerciseThumb(e,{size:"sm"})+
     `<span class="pickrow__main">`+
-      `<span class="pickrow__name">${esc(libraryName(e))}</span>`+
+      // A hyphenated word ("T-bar", "Pin-loaded") never breaks at its hyphen.
+      `<span class="pickrow__name">${esc(libraryName(e)).replace(/(\S+-\S+)/g,'<span class="pickrow__nb">$1</span>')}</span>`+
       ((shown.length||eq)?`<span class="pickrow__meta">`+
         (eq?`<span class="pickrow__eq">${esc(t("picker.equipment."+eq))}</span>`:"")+
         esc((eq&&shown.length?" · ":"")+shown.join(" · "))+`</span>`:"")+

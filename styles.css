@@ -10175,3 +10175,12 @@ body.is-entry-editor #entryProgramName,
   #exPickSheet .pick__section{padding-top:var(--space-8)}
   #exPickSheet .sheetband__sub{font-size:var(--font-size-caption)}
 }
+#exPickSheet .pickrow__nb{white-space:nowrap}
+/* Metadata wraps rather than cutting a muscle mid-word (PT runs long). */
+#exPickSheet .pickrow__meta{white-space:normal;overflow:visible;text-overflow:clip;text-wrap:pretty}
+#exPickSheet .pick__section::after{height:var(--space-8)}
+:root[data-theme="dark"] #exPickSheet #exPickCustom{box-shadow:inset 0 0 0 1px var(--ink-soft)}
+/* The drawing sits inside its frame (contain, 3px inset) instead of being cropped into the border. */
+#exPickSheet .pickrow img.exthumb--sm{object-fit:contain;padding:3px;box-sizing:border-box;background:var(--surface)}
+#exPickSheet .pick__search{box-shadow:inset 0 0 0 1px var(--boundary-decorative)}
+#exPickSheet .pick__search:focus{box-shadow:inset 0 0 0 1.5px var(--ink)}
