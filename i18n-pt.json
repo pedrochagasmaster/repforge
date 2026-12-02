@@ -3065,5 +3065,6 @@
   "import.action_search": "Buscar na biblioteca",
   "import.in_program": "No seu treino",
   "import.none_found": "Nada na biblioteca se parece com este nome. Busque por ele ou mantenha como exercício seu.",
-  "picker.for_name": "Para “{name}”"
+  "picker.for_name": "Para “{name}”",
+  "picker.section_results": "Resultados para “{q}”"
 }

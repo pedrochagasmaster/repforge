@@ -17716,7 +17716,8 @@ function renderPickerList(){
   rest.sort((a,b)=>direct(a)-direct(b)||pickerOrder(a,b));
   const filterHead=[muscle&&t("picker.group."+muscle),equipment&&t("picker.equipment."+equipment)].filter(Boolean).join(" · ");
   const section=(key,list)=>list.length
-    ?`<p class="pick__section">${esc(key==="picker.section_all"&&filterHead?filterHead:t(key))}</p>`+list.map(e=>pickerRow(e,{selected:selected.has(e.id),checkbox:multi})).join("")
+    ?`<p class="pick__section">${esc(key==="picker.section_all"&&query.trim()?t("picker.section_results",{q:query.trim()})
+      :key==="picker.section_all"&&filterHead?filterHead:t(key))}</p>`+list.map(e=>pickerRow(e,{selected:selected.has(e.id),checkbox:multi})).join("")
     :"";
   const html=pickerState.quick&&!query
     ?(all.length?`<p class="pick__section">${esc(t("picker.tab_head."+pickerState.tab))}</p>`+
