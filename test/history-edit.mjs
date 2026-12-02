@@ -636,8 +636,8 @@ async function main() {
       ...(measured === undefined ? {} : { rirMeasured: measured }),
       notes: "", created: `${date}T12:00:00.000Z`, primary: "Chest", secondary: "Front delts", work: true,
     });
-    const seedA02 = async (rows) => {
-      await seedDurableState(page, { ...historyBaseline, log: rows });
+    const seedA02 = async (rows, overrides = {}) => {
+      await seedDurableState(page, { ...historyBaseline, ...overrides, log: rows });
       await page.reload({ waitUntil: "domcontentloaded" });
       await waitForApp(page);
       await page.locator('nav button[data-view="history"]').click();
@@ -909,6 +909,22 @@ async function main() {
     await page.locator("[data-edcancel]").click();
     await page.waitForSelector('.session--read[data-reading="a02-old"]', { timeout: 5000 });
     assert(nativeDialogs.length === 0, "R3j2: no native confirm opened for an invalid edit either", JSON.stringify(nativeDialogs));
+
+    // Reverting an edited pound load to a numerically equivalent string (e.g. trailing zero) preserves exact canonical kg.
+    await seedA02([legacyRow("a02-lb", "2026-08-10", 1, 50, true, 1)], {
+      settings: { ...historyBaseline.settings, unit: "lb" },
+    });
+    await openEdit("a02-lb");
+    const lbLoadInput = editor("a02-lb").locator('input[data-ek="load|0"]');
+    const origDisplay = await lbLoadInput.inputValue();
+    assert(origDisplay.includes("."), "Pound display for 50 kg contains decimals before revert test", origDisplay);
+    await lbLoadInput.fill("115");
+    await lbLoadInput.fill(`${origDisplay}0`);
+    const lbRevertSave = await saveEdit("a02-lb");
+    const lbRow = lbRevertSave.local.log.find((row) => row.session === "a02-lb");
+    assert(lbRow?.load === 50 && canonical(lbRevertSave.local) === canonical(lbRevertSave.idb),
+      "Reverting an edited pound load to a numerically equivalent display value preserves exact canonical kg",
+      JSON.stringify({ origDisplay, savedLoad: lbRow?.load }));
 
     await context.close();
   } finally {

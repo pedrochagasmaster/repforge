@@ -945,6 +945,60 @@ async function openExerciseCanvas(page) {
   }
 }
 
+// Block review scoping (blockId + configured hardRir + interleaved prior-block comparison),
+// unmeasured effort exclusion, retired-lift All History outcomes, and future-start planned muscle map.
+{
+  const { context, page } = await freshPage();
+  const check = await page.evaluate(async () => {
+    const snap = window.__repforgeWorkoutDraft.state();
+    const ex = snap.program[0];
+    const ex2 = snap.program.find((row) => row.id !== ex.id && row.primary !== ex.primary) || snap.program[1];
+    const meta = { ...snap.programMeta, started: "2026-01-01", blockId: "block-cur" };
+    const mk = (session, date, blockId, load, reps, extra = {}) => ({
+      id: session, session, date, blockId, day: ex.day, name: ex.name, exerciseId: ex.id,
+      primary: ex.primary, secondary: ex.secondary || "", load, reps, rir: 1, rirMeasured: true,
+      set: 1, work: true, created: `${date}T12:00:00.000Z`, ...extra,
+    });
+    const review = window.__repforgeBuildBlockReview(meta, snap.program, [
+      mk("cur-1", "2026-01-05", "block-cur", 50, 8, { rir: 1 }),
+      mk("prev-interleaved", "2026-01-07", "block-prev", 100, 8, { rir: 1 }),
+      mk("cur-2", "2026-01-10", "block-cur", 50, 9, { rir: 1 }),
+      mk("cur-2", "2026-01-10", "block-cur", 50, 8, {
+        id: "cur-2-easy", exerciseId: ex2.id, name: ex2.name, day: ex2.day,
+        primary: ex2.primary, secondary: ex2.secondary || "", set: 1, rir: 3,
+      }),
+      mk("cur-2", "2026-01-10", "block-cur", 50, 8, {
+        id: "cur-2-unmeasured", exerciseId: ex2.id, name: ex2.name, day: ex2.day,
+        primary: ex2.primary, secondary: ex2.secondary || "", set: 2, rir: null, rirMeasured: false,
+      }),
+    ], 1);
+    const prevLog = state.log.slice();
+    state.log = [
+      mk("ret-1", "2026-01-05", "block-cur", 20, 8, { exerciseId: "retired-slot", name: "Retired curl", performedName: "Retired curl", performedLibraryId: "cu_db" }),
+      mk("ret-2", "2026-01-10", "block-cur", 20, 9, { exerciseId: "retired-slot", name: "Retired curl", performedName: "Retired curl", performedLibraryId: "cu_db" }),
+    ];
+    const retiredRecord = window.__repforgeProgressEvidence.records("all-history").find((r) => r.exerciseId === "library:cu_db") ?? null;
+    state.log = prevLog;
+    return {
+      completedSessions: review.completedSessions,
+      improvedLifts: review.improvedLifts,
+      regressedLifts: review.regressedLifts,
+      hardSetsForPrimary: review.completedHardSetsByMuscle[ex.primary]?.d ?? 0,
+      hardSetsForSecondLift: review.completedHardSetsByMuscle[ex2.primary]?.d ?? 0,
+      retiredOutcome: retiredRecord?.outcome ?? null,
+      retiredEvidenceState: retiredRecord?.evidenceState ?? null,
+    };
+  });
+  assert.equal(check.completedSessions, 2, "block review counts only sessions belonging to the current block");
+  assert.equal(check.improvedLifts, 1, "interleaved prior-block session does not override current-block lift improvement");
+  assert.equal(check.regressedLifts, 0, "interleaved prior-block session does not mark current-block lift regressed");
+  assert.equal(check.hardSetsForPrimary, 2, "block review counts only current-block hard sets for the primary lift");
+  assert.equal(check.hardSetsForSecondLift, 0, "block review applies configured hardRir=1 and excludes rir=3 and unmeasured rir");
+  assert.equal(check.retiredEvidenceState, "sufficient", "retired library lift keeps sufficient All History evidence");
+  assert.equal(check.retiredOutcome, "improved", "retired library lift keeps its All History outcome");
+  await context.close();
+}
+
 assert.deepEqual(errors, [], "no page errors during evidence journeys");
 await browser.close();
 console.log("PASS: progress evidence (sparse policy, scopes, periods, drill-ins)");

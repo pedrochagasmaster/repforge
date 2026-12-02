@@ -1138,7 +1138,7 @@
   "toast.command_applied": "Set updated to {load}×{reps}{rir}.",
   "toast.voice_failed": "Voice input failed. Type the set instead.",
   "toast.day_ready": "{day} ready.",
-  "toast.new_block_volume_reduced": "New block started with less volume.",
+  "toast.new_block_same": "New block started with the same program.",
   "confirm.delete_session": "Delete this session? This cannot be undone.",
   "confirm.remove_exercise": "Remove this exercise template from your program? Its logged history will stay on this device.",
   "confirm.remove_exercise_discard_draft": "Remove this exercise template and discard your unfinished workout? Its logged history will stay on this device.",

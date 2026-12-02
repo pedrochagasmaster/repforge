@@ -311,9 +311,9 @@ if (fs.existsSync(modelPath)) {
   ];
   const chronology = model.buildStrengthEvidence("all-history", "bench", chronologyRows, {});
   assert.deepEqual(chronology.points.map((point) => point.session), [
-    "a-created", "z-no-created", "a-no-created", "z-created", "a-tied", "b-tied",
+    "z-no-created", "a-created", "a-no-created", "z-created", "a-tied", "b-tied",
     "a-no-created-later", "b-no-created",
-  ], "same-day chronology uses both timestamps when present and stable identities otherwise");
+  ], "same-day chronology orders missing timestamps before present timestamps for a strict total order");
   const legacyOnly = [{ exerciseId: "rdl", session: "legacy", date: "2026-09-10", load: 80, reps: 8, rir: 2, work: true }];
   assert.equal(model.buildStrengthEvidence("current-block", "rdl", legacyOnly, provenanceMeta).evidenceCount, 0,
     "legacy rows without block provenance do not silently enter a modern current block");
@@ -424,6 +424,49 @@ if (fs.existsSync(modelPath)) {
     90,
     "all-history scope retains post-block rows explicitly"
   );
+
+  // Permutation-invariant chronology across same-day rows mixing present and missing created timestamps.
+  const sameDay = [
+    { session: "a", date: "2026-09-14", created: "2026-09-14T18:00:00Z", exercise: "bench", load: 80, reps: 8, rir: 1, work: true },
+    { session: "b", date: "2026-09-14", created: null, exercise: "bench", load: 80, reps: 8, rir: 1, work: true },
+    { session: "c", date: "2026-09-14", created: "2026-09-14T08:00:00Z", exercise: "bench", load: 80, reps: 8, rir: 1, work: true },
+  ];
+  for (const order of [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]) {
+    const ordered = order.map((idx) => sameDay[idx]);
+    const series = model.buildStrengthEvidence("all-history", "bench", ordered, {});
+    assert.deepEqual(series.points.map((p) => p.session), ["b", "c", "a"],
+      `chronology is permutation-invariant for order ${order.join(",")}`);
+    assert.equal(series.latest.session, "a", `latest session stays deterministic for order ${order.join(",")}`);
+  }
+
+  // Unmeasured effort (null, empty, whitespace, or rirMeasured: false) is never counted as a hard working set.
+  const unmeasuredRows = [
+    { session: "u1", date: "2026-09-01", exercise: "bench", load: 80, reps: 8, rir: null, work: true },
+    { session: "u1", date: "2026-09-01", exercise: "bench", load: 80, reps: 8, rir: "", work: true },
+    { session: "u1", date: "2026-09-01", exercise: "bench", load: 80, reps: 8, rir: " ", work: true },
+    { session: "u1", date: "2026-09-01", exercise: "bench", load: 80, reps: 8, rir: 0, rirMeasured: false, work: true },
+    { session: "u1", date: "2026-09-01", exercise: "bench", load: 80, reps: 8, rir: 1, rirMeasured: true, work: true },
+  ];
+  assert.equal(
+    model.buildVolumeEvidence("block-to-date", program, { ...metaWith, hardRir: 0 }, unmeasuredRows, "2026-09-02").completedWorkingSets,
+    0,
+    "hardRir: 0 counts neither unmeasured RIR nor RIR 1 sets"
+  );
+  assert.equal(
+    model.buildVolumeEvidence("block-to-date", program, { ...metaWith, hardRir: 2 }, unmeasuredRows, "2026-09-02").completedWorkingSets,
+    1,
+    "only measured RIR within hardRir counts toward completed working sets"
+  );
+
+  // Future program start returns not-started consistently across Week Status and both Volume scopes.
+  const futureMeta = { started: "2026-05-11", mesocycleLengthWeeks: 6 };
+  const futureWeek = model.buildWeekStatus(program, futureMeta, [], "2026-05-03");
+  const futureThisWeek = model.buildVolumeEvidence("this-week", program, futureMeta, [], "2026-05-03");
+  const futureBlock = model.buildVolumeEvidence("block-to-date", program, futureMeta, [], "2026-05-03");
+  assert.equal(futureWeek.week, null, "future program start has no active week number");
+  assert.equal(futureWeek.status, "not-started", "future program start reports week status not-started");
+  assert.equal(futureThisWeek.periodStatus, "not-started", "future program start reports this-week volume not-started");
+  assert.equal(futureBlock.periodStatus, "not-started", "future program start reports block-to-date volume not-started");
 
   console.log("model matrix: exercised against progress-model.js");
 } else {

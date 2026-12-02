@@ -1138,7 +1138,7 @@
   "toast.command_applied": "Série atualizada para {load}×{reps}{rir}.",
   "toast.voice_failed": "A entrada por voz falhou. Digite a série.",
   "toast.day_ready": "{day} pronto.",
-  "toast.new_block_volume_reduced": "Novo bloco iniciado com menos volume.",
+  "toast.new_block_same": "Novo bloco iniciado com o mesmo programa.",
   "confirm.delete_session": "Excluir esta sessão? Isso não pode ser desfeito.",
   "confirm.remove_exercise": "Remover este modelo de exercício do treino? O histórico já registrado permanecerá neste dispositivo.",
   "confirm.remove_exercise_discard_draft": "Remover este modelo de exercício e descartar sua sessão inacabada? O histórico já registrado permanecerá neste dispositivo.",
