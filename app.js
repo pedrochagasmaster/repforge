@@ -16323,8 +16323,8 @@ function programRowHtml(e,common=null){
   return `<button type="button" class="rxrow" data-exopen="${esc(e.id)}" data-action-role="navigation">`+
     // The method is named under a lift only where it differs from the program's usual one (refinement audit A8).
     `<span class="rxrow__name">${esc(exerciseDisplayName(e))}${programStrategyName(e)===common?"":`<span class="rxrow__sub">${esc(programStrategyName(e))}</span>`}</span>`+
-    `<span class="rxrow__target">${esc(e.hasRepTarget===false?programPrescriptionSummary(e):`${e.sets} × ${e.min}–${e.max}`)}</span>`+
-    `<span class="rxrow__load"${showLoad?` data-parity-target="${esc(e.id)}"`:""}>${showLoad?mark+(word?`<span class="visually-hidden">${esc(word)} </span>`:"")+esc(fmtLoad(rec.load)):`<span class="rxrow__none" aria-hidden="true">–</span>`}</span><span class="chevron rxrow__go" aria-hidden="true"></span></button>`}
+    `<span class="rxrow__target">${esc(e.hasRepTarget===false?programPrescriptionSummary(e):e.min===e.max?`${e.sets} × ${e.min}`:`${e.sets} × ${e.min}–${e.max}`)}</span>`+
+    `<span class="rxrow__load"${showLoad?` data-parity-target="${esc(e.id)}"`:""}>${showLoad?mark+(word?`<span class="visually-hidden">${esc(word)} </span>`:"")+esc(fmtLoad(rec.load)):`<span class="rxrow__none" aria-hidden="true">—</span>`}</span><span class="chevron rxrow__go" aria-hidden="true"></span></button>`}
 /** A program's goal as the lifter chose it: the engine's goals (hypertrophy, strength, hybrid) read with the entry's
  *  approved labels, and the retired onboarding's goals stored on older programs with theirs. Any other value has no
  *  label, so it is left out: t() answers a missing key with the key itself, and that once reached the Program tab
@@ -16360,8 +16360,8 @@ function renderProgramOverview(){const el=$("#programOverview");if(!el)return;
     `<p class="prog-overview__meta">${programNameList([goal,tOne("program.days_per_week",ds.length)].filter(Boolean))}</p>`+
     `<div class="prog-week">${weekLabel?`<p class="prog-week__head"><span class="prog-week__label">${esc(weekLabel)}</span></p>`:""}`+
       (weekLabel?`<div class="segbar" aria-hidden="true" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i+1<Math.min(cur,segs)||mc.isComplete?" is-done":i+1===cur?" is-current":""}"></span>`).join("")}</div>`:"")+
-      `<p class="prog-overview__status">${programNameList([t("program.days_last_7",{done:ad.logged,planned:ad.total}),vol?t("program.volume_chip",{pct:Math.round(vol.ratio*100)}):""].filter(Boolean))}</p></div>`+
-    `<p class="prog-key">${esc(t("program.overview.legend"))}${methodLine?`<span aria-hidden="true"> · </span>${esc(methodLine)}`:""}</p>`+
+      `<p class="prog-overview__status">${[t("program.days_last_7",{done:ad.logged,planned:ad.total}),vol?t("program.volume_chip",{pct:Math.round(vol.ratio*100)}):""].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join("")}</p></div>`+
+    `<p class="prog-key"><span>${esc(t("program.overview.legend"))}</span>${methodLine?`<span>${esc(methodLine)}</span>`:""}</p>`+
     `<div class="prog-days">${daysHtml}</div>`+
     `<p class="section-label">${esc(t("program.planned_volume_label"))}</p>`+
     `<button type="button" class="listrow" id="seeVolumeAudit" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.effective_sets",{n:fmt(plannedTotal)}))}</div></div>`+
