@@ -145,7 +145,16 @@
       for(const key of ["primary","secondary"]){
         if(!Object.prototype.hasOwnProperty.call(out,key))continue;
         out[key]=MuscleDomain.normalizeMuscleAttribution(out[key]).value}
+      const english=importEnglishName(out.englishName);
+      if(english)out.englishName=english;else delete out.englishName;
       return out})}
+  /* The usual English gym name the import prompt asks for beside the lifter's
+     own. Only matching reads it; a malformed or oversized one is dropped rather
+     than refusing a program over a hint. */
+  const IMPORT_ENGLISH_NAME_MAX=120;
+  function importEnglishName(value){
+    const text=typeof value==="string"?value.trim():"";
+    return text&&text.length<=IMPORT_ENGLISH_NAME_MAX?text:undefined}
   const PROGRAM_FILE_KIND="taurifer-program",PROGRAM_FILE_VERSION=4;
   /* A Taurifer program file is imported as its exact definition: every row is
      already a catalog or carried custom identity, so nothing is matched by name. */
@@ -174,69 +183,146 @@
     const text2=parseProgramTextExport(trimmed,locale);
     return text2?Object.assign({format:"text"},text2):null}
 
-  /* Words that survive the length filter but carry no movement signal. The
-     Portuguese "com" is the expensive one: it made every barbell movement share a
-     token with "Hip thrust com barra", so thirty-six entries tied at 0.50 and
-     array order picked the winner. */
+  /* Phrases a gym writes several ways for one thing, folded to a single token on
+     both sides before anything is compared. Without them "Flexão de joelho" (a
+     leg curl) shares only "flexão" with "Flexão de braço" (a push-up), and
+     "acima da cabeça" never meets the catalog's "francês" (owner report,
+     2026-12-02). Order matters: the longer phrase is read first. */
+  const MATCH_CONCEPTS=[
+    [/\bsmith machine\b|\bmaquina smith\b|\bsmith\b/g," smith "],
+    [/\bacima da cabeca\b|\bsobre a cabeca\b|\bfrances\b|\boverhead\b/g," overhead "],
+    [/\bflexao (de|dos) joelhos?\b|\bflexora\b|\bleg curl\b|\bhamstring curl\b/g," legcurl "],
+    [/\bextensao de quadril\b|\bcoice de gluteos?\b|\bgluteo coice\b|\bglute kickback\b|\bhip extension\b/g," hipext "],
+    [/\bpeso (do )?corpo(ral)?\b|\bbodyweight\b/g," bodyweight "],
+    [/\bparado\b|\bestatico\b|\bstatic\b|\bstationary\b/g," static "],
+    [/\bem pe\b|\bstanding\b/g," standing "],
+    [/\bsentado\b|\bseated\b/g," seated "],
+    [/\bunilateral\b|\bsingle (arm|leg)\b|\bone (arm|leg)\b/g," unilateral "],
+    [/\bbilateral\b|\bdual\b|\bdupla\b/g," bilateral "],
+    [/\bpolia baixa\b|\blow pulley\b|\blow cable\b/g," cable lowpulley "],
+    [/\bpolia alta\b|\bhigh pulley\b|\bhigh cable\b/g," cable highpulley "],
+    [/\bpolia\b|\bcabo\b|\bpulley\b|\bcrossover\b/g," cable "],
+    [/\bhalter(es)?\b|\bdumbbells?\b/g," dumbbell "],
+    [/\bmaquina\b|\baparelho\b/g," machine "],
+    [/\bbarra w\b|\bez[ -]?bar\b/g," ezbar "],
+    [/\bbarra v\b|\bv[ -]bar\b/g," vbar "],
+    [/\bbarra fixa\b/g," pullupbar "],
+    [/\bbarra reta\b|\bstraight[ -]bar\b|\bbarra\b/g," straightbar "],
+    [/\bcorda\b/g," rope "],
+  ];
+  /* Words that carry no movement signal. The Portuguese "com" is the expensive
+     one: it made every barbell movement share a token with "Hip thrust com
+     barra", so thirty-six entries tied and array order picked the winner. Single
+     letters go; two are kept, since "Lu" is a movement, so the short connectives
+     are listed here instead. An ankle strap says how a cable is attached, not
+     what moves. */
   const MATCH_STOPWORDS=new Set([
     "com","sem","para","por","dos","das","nos","nas","que","seu","sua","pes",
-    "the","and","for","with","your","from","into"]);
-  /* Equipment still informs a match; it must never decide one alone. Scored at a
-     fraction of a movement token, then used to break ties, where it is the
-     difference between "Hip thrust na maquina" reaching the machine or the bar. */
+    "de","da","do","na","no","em","um","uma","ao","as","os",
+    "the","and","for","with","your","from","into","on","of","in","to","at","an",
+    "pela","pelo","tornozeleira","bracadeira","ankle","strap","cuff","cuffed"]);
+  /* Equipment informs a match; it must never decide one alone, so its words
+     weigh less than a movement word. */
   const MATCH_EQUIPMENT=new Set([
-    "barra","halteres","haltere","maquina","polia","cabo","smith","banco",
-    "cadeira","mesa","corda","anilha","barbell","dumbbell","machine","cable",
-    "bar","bench","rope","plate"]);
-  const MATCH_EQUIPMENT_TOKENS={
-    barbell:["barra","barbell"],dumbbell:["halteres","haltere","dumbbell"],
-    machine:["maquina","machine"],cable:["cabo","polia","cable"],
-    smith:["smith"],bodyweight:["corpo","bodyweight"]};
-  const MATCH_EQUIPMENT_WEIGHT=0.25;
-  const matchTokens=(s,foldSearch)=>foldSearch(s).split(/[^a-z0-9]+/)
-    .filter(w=>w.length>2&&!MATCH_STOPWORDS.has(w));
-  const matchWeight=w=>MATCH_EQUIPMENT.has(w)?MATCH_EQUIPMENT_WEIGHT:1;
-  const matchWeightSum=list=>list.reduce((sum,w)=>sum+matchWeight(w),0);
+    "cable","lowpulley","highpulley","smith","dumbbell","machine","barbell","bodyweight",
+    "kettlebell","band","plate","anilha","banco","bench","cadeira","mesa","rope","ezbar","vbar","straightbar"]);
+  const MATCH_EQUIPMENT_WEIGHT=0.6;
+  /* What loads the movement. A line that names one of these and an entry that
+     names a different one describe two exercises, however many words they share:
+     "Panturrilha em pé no Smith" is not the calf raise machine. A cable or Smith
+     line keeps its bar words as attachments, not as a barbell. */
+  const MATCH_LOAD_TOKENS={cable:"cable",smith:"smith",dumbbell:"dumbbell",machine:"machine",
+    barbell:"barbell",straightbar:"barbell",ezbar:"barbell",bodyweight:"bodyweight",kettlebell:"kettlebell",band:"band"};
+  const MATCH_LOAD_CONFLICT=0.7,MATCH_LOAD_UNKNOWN=0.9;
+  /* A lat pulldown or a cable row is run on a "machine" in any gym's words, and
+     the catalog's own Portuguese says "na máquina" for cable stations, so a
+     machine line and a cable entry do not contradict each other. */
+  const MATCH_LOAD_COMPATIBLE={machine:["cable"],cable:["machine"]};
+  const loadAgrees=(query,entry)=>[...query].some(k=>entry.has(k)||(MATCH_LOAD_COMPATIBLE[k]||[]).some(c=>entry.has(c)));
+  /* Words that pick one side of a setup: an entry that says the other side is a
+     different exercise, however much else it shares with the line. */
+  const MATCH_OPPOSITES=[["lowpulley","highpulley"],["seated","standing"],["unilateral","bilateral"]];
+  /* A line that does not say one arm or one leg means both, so an entry that
+     says it is a slightly worse reading of it: "Lat pulldown" is not the
+     single-arm one. */
+  const MATCH_UNSTATED_UNILATERAL=0.9;
+  /* Words that say how the sets are run rather than which movement: alternating
+     arms is still the hammer curl, and "grip" says nothing until "overhand" or
+     "neutral" does. They still count, at a fraction. */
+  const MATCH_MODIFIERS=new Set(["alternada","alternado","alternating","alternate","grip","pegada"]);
+  const MATCH_MODIFIER_WEIGHT=0.4;
 
-  /* How close two movement names are, 0..1, on shared words. Deliberately dumb:
-     it only has to be good enough to say "look at this one", never to decide.
-     Movement words carry the weight; stopwords carry none and equipment a
-     quarter, so "com barra" can no longer outvote "hip thrust". */
-  function nameAffinity(a,b,foldSearch){
-    const wa=matchTokens(a,foldSearch);
-    const wb=new Set(matchTokens(b,foldSearch));
-    if(!wa.length||!wb.size)return 0;
-    const hits=matchWeightSum(wa.filter(w=>wb.has(w)));
-    const denom=Math.max(matchWeightSum(wa),matchWeightSum([...wb]));
-    return denom?hits/denom:0}
+  const matchTokens=(s,foldSearch)=>{
+    // "V-squat", "T-bar" and "L-sit" keep their letter: a lone "v" would go.
+    let text=" "+foldSearch(s).replace(/\b([a-z])-(?=[a-z])/g,"$1").replace(/[^a-z0-9]+/g," ")+" ";
+    for(const [pattern,to] of MATCH_CONCEPTS)text=text.replace(pattern,to);
+    return [...new Set(text.split(" ").filter(w=>(w.length>1||/\d/.test(w))&&!MATCH_STOPWORDS.has(w)))]};
+  function loadKinds(tokens){
+    const kinds=new Set(tokens.map(w=>MATCH_LOAD_TOKENS[w]).filter(Boolean));
+    if(kinds.has("cable"))return new Set(["cable"]);
+    if(kinds.has("smith"))return new Set(["smith"]);
+    return kinds}
 
-  /* A library name wholly present inside the lifter's line. "Leg press 45°, pés
-     altos e afastados" is the library's "Leg press" plus the lifter's own setup
-     notes, and diluting the score by those notes discarded an exact reading. */
-  function nameContainment(input,libraryName,foldSearch){
-    const wb=matchTokens(libraryName,foldSearch);
-    // A name that is only equipment once its stopwords go ("Pés na barra" is "barra") names no movement, so finding it
-    // in "Stiff com barra" or "Rosca direta barra W" says nothing (owner sample, 2026-11-10).
-    if(!wb.some(w=>!MATCH_EQUIPMENT.has(w)))return false;
-    const wa=new Set(matchTokens(input,foldSearch));
-    return wb.every(w=>wa.has(w))}
+  /* Per-entry token work is done once per entry, not once per row. */
+  const entryCache=new WeakMap();
+  function entryMatchData(entry,foldSearch){
+    let byFold=entryCache.get(entry);
+    if(byFold?.fold===foldSearch)return byFold;
+    const names=[...new Set([entry.name,entry.namePt||"",...(entry.aliases||[])].filter(Boolean))];
+    // A custom definition lists its equipment; a catalog entry's English name is
+    // the catalog's own description, so it says what loads the movement.
+    const listed=Array.isArray(entry.equipment)?loadKinds(entry.equipment):new Set();
+    byFold={fold:foldSearch,names:names.map(n=>({tokens:matchTokens(n,foldSearch)})),
+      load:listed.size?listed:loadKinds(matchTokens(entry.name||"",foldSearch))};
+    entryCache.set(entry,byFold);
+    return byFold}
+  const wordWeight=w=>MATCH_EQUIPMENT.has(w)?MATCH_EQUIPMENT_WEIGHT:MATCH_MODIFIERS.has(w)?MATCH_MODIFIER_WEIGHT:1;
 
-  /* Whether the lifter's line names the equipment this entry uses. */
-  function matchEquipmentAgrees(input,entry,foldSearch){
-    const list=Array.isArray(entry?.equipment)?entry.equipment:[];
-    if(!list.length)return false;
-    const wa=new Set(matchTokens(input,foldSearch));
-    return list.some(kind=>(MATCH_EQUIPMENT_TOKENS[kind]||[kind]).some(tok=>wa.has(tok)))}
+  /* How close a lifter's line is to one entry, 0..1. Shared words against
+     everything either side says (an F-measure), with movement words counting
+     fully, equipment at a fraction and set-running words less, so a
+     two-word alias wholly inside a long line no longer wins it outright: that is
+     how "Flexão de joelho em pé na polia" became a push-up. Then the load: a line
+     that names a cable, a Smith or dumbbells and an entry that names another
+     load are different exercises. */
+  function entryAffinity(queries,entry,foldSearch){
+    const data=entryMatchData(entry,foldSearch);
+    let best=0;
+    for(const q of queries){
+      let nameBest=0;
+      for(const n of data.names){
+        let hit=0,size=0;
+        for(const w of n.tokens){const weight=wordWeight(w);size+=weight;if(q.set.has(w))hit+=weight}
+        if(!hit)continue;
+        // A name made only of equipment ("Pés na barra" is "barra") names no movement.
+        if(!n.tokens.some(w=>q.set.has(w)&&!MATCH_EQUIPMENT.has(w)))continue;
+        let f=2*hit/(q.size+size);
+        if(MATCH_OPPOSITES.some(([a,b])=>q.set.has(a)&&n.tokens.includes(b)||q.set.has(b)&&n.tokens.includes(a)))
+          f*=MATCH_LOAD_CONFLICT;
+        else if(n.tokens.includes("unilateral")&&!q.set.has("unilateral"))f*=MATCH_UNSTATED_UNILATERAL;
+        if(f>nameBest)nameBest=f}
+      if(!nameBest)continue;
+      let factor=1;
+      if(q.load.size){
+        if(!data.load.size)factor=MATCH_LOAD_UNKNOWN;
+        else if(!loadAgrees(q.load,data.load))factor=MATCH_LOAD_CONFLICT}
+      best=Math.max(best,nameBest*factor)}
+    return best}
 
-  /* The floor is a display filter and never a trust gate: buildImportDraft gives
-     probable and unmatched rows the same decision and the same unreviewed state,
-     so lowering it cannot let anything through unseen. Below it a row proposes
-     nothing rather than a guess it cannot stand behind. */
-  const IMPORT_PROBABLE_MIN=0.35;
+  /* Scores below the shortlist floor propose nothing. Between the floor and the
+     likely floor a row offers its candidates under "No match": it is a list to
+     choose from, never a suggestion "Use all" may accept. Only a close reading
+     is called Likely. Neither floor is a trust gate on its own, since every
+     probable row still waits for the lifter. */
+  const IMPORT_SHORTLIST_MIN=0.35;
+  const IMPORT_LIKELY_MIN=0.6;
   const IMPORT_CANDIDATE_LIMIT=3;
 
   /* Classifies one imported row against the library plus the definitions that
-     travelled with the file. */
+     travelled with the file. A row may carry an English gym name beside the
+     lifter's own (the import prompt asks for one); it is evidence for the
+     ranking and never settles a row by itself, since the lifter wrote the
+     original and nobody checked the translation. */
   function classifyImportRow(row,candidates,{foldSearch,libraryEntry}){
     const name=String(row.name??"").trim();
     if(row.libraryId){
@@ -256,8 +342,10 @@
     // movement; they never change which movement an id means.
     const curated=candidates.find(e=>(e.aliases||[]).some(a=>foldSearch(a)===folded));
     if(curated)return{status:IMPORT_ALIAS,match:curated};
-    const ranked=rankImportCandidates(name,candidates,foldSearch);
+    const english=typeof row.englishName==="string"?row.englishName.trim():"";
+    const ranked=rankImportCandidates(english?[name,english]:[name],candidates,foldSearch);
     if(!ranked.length)return{status:IMPORT_UNMATCHED,match:null,candidates:[]};
+    if(ranked[0].score<IMPORT_LIKELY_MIN)return{status:IMPORT_UNMATCHED,match:null,candidates:ranked};
     return{status:IMPORT_PROBABLE,match:ranked[0].entry,score:ranked[0].score,candidates:ranked}}
 
   /* The ranked shortlist behind a review row. Scoring moves the right entry into
@@ -265,27 +353,26 @@
      "Hack squat" never says whether the barbell or the machine is meant. So the
      row offers the list rather than a verdict.
 
-     Order: a contained library name first, then weighted overlap, then the entry
-     whose equipment the lifter actually named, then the more common variant (the
+     Order: affinity plus a small prior for the more common variant (the
      catalog's search boost: a plain "Rosca martelo" is the dumbbell one, not the
-     cable rope one), and last the array position, so a tie never rests on
-     position alone. */
-  function rankImportCandidates(name,candidates,foldSearch,limit=IMPORT_CANDIDATE_LIMIT){
+     cable rope one, and a lat pulldown is the cable one), then the array
+     position, so a tie never rests on position alone. The prior orders the list
+     and never makes a row Likely: confidence reads the affinity alone. */
+  const MATCH_BOOST_PRIOR=0.08,MATCH_BOOST_MAX=10;
+  function rankImportCandidates(names,candidates,foldSearch,limit=IMPORT_CANDIDATE_LIMIT){
+    const queries=names.map(n=>{
+      const tokens=matchTokens(n,foldSearch);
+      return{set:new Set(tokens),size:tokens.reduce((sum,w)=>sum+wordWeight(w),0),load:loadKinds(tokens)}})
+      .filter(q=>q.set.size);
+    if(!queries.length)return[];
     const scored=[];
     for(let i=0;i<candidates.length;i++){
       const e=candidates[i];
-      const names=[e.name,e.namePt||"",...(e.aliases||[])];
-      const score=names.reduce((best,n)=>Math.max(best,nameAffinity(name,n,foldSearch)),0);
-      const contained=names.some(n=>nameContainment(name,n,foldSearch));
-      if(!contained&&score<IMPORT_PROBABLE_MIN)continue;
-      scored.push({entry:e,score,contained,equipment:matchEquipmentAgrees(name,e,foldSearch),
-        boost:Number.isFinite(e.searchBoostValue)?e.searchBoostValue:0,order:i})}
-    scored.sort((a,b)=>
-      (b.contained?1:0)-(a.contained?1:0)||
-      b.score-a.score||
-      (b.equipment?1:0)-(a.equipment?1:0)||
-      b.boost-a.boost||
-      a.order-b.order);
+      const score=entryAffinity(queries,e,foldSearch);
+      if(score<IMPORT_SHORTLIST_MIN)continue;
+      const boost=Number.isFinite(e.searchBoostValue)?Math.min(e.searchBoostValue,MATCH_BOOST_MAX):0;
+      scored.push({entry:e,score,rank:score+MATCH_BOOST_PRIOR*boost/MATCH_BOOST_MAX,order:i})}
+    scored.sort((a,b)=>b.rank-a.rank||a.order-b.order);
     return scored.slice(0,limit)}
 
   /* Builds the review model. Exact and alias hits arrive decided; a probable one
@@ -422,6 +509,7 @@
         min:repsValid?min:undefined,
         max:repsValid?max:undefined,
         libraryId:typeof row.libraryId==="string"?row.libraryId:undefined,
+        englishName:importEnglishName(row.englishName),
       });
     }
 

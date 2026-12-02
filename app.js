@@ -13442,8 +13442,8 @@ window.__repforgeCustomExercises=()=>customExercises();
 window.__repforgeDeleteCustomExercise=id=>deleteCustomExercise(id);
 window.__repforgeRowMuscles=row=>rowMuscles(row);
 window.__repforgeParseProgramSource=(text,name)=>parseProgramSource(text,name);
-window.__repforgeMatchCandidates=name=>{
-  const result=classifyImportRow({name},pickableExercises());
+window.__repforgeMatchCandidates=(name,englishName)=>{
+  const result=classifyImportRow(englishName?{name,englishName}:{name},pickableExercises());
   return{status:result.status,matchId:result.match?.id||null,
     candidateIds:(result.candidates||[]).map(c=>c.entry.id)}};
 window.__repforgeFreeform={
@@ -18255,7 +18255,8 @@ const importCounts=draft=>{
 function importDraftExercises(draft){
   return draft.rows.map(r=>{
     const base=cloneSnapshot(r.raw);
-    delete base.libraryId;delete base.displayName;
+    // The English name only ever helped matching; a template never carries it.
+    delete base.libraryId;delete base.displayName;delete base.englishName;
     if(r.decision==="link"&&r.match)
       return Object.assign(base,exerciseFieldsFromLibrary(r.match));
     if(r.decision==="custom"&&r.createdCustomId)

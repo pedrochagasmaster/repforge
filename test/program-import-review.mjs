@@ -232,7 +232,8 @@ const v3 = JSON.stringify({
   exercises: [
     { id: "slot-heavy", day: "Day 1", order: 1, name: "Barbell back squat", sets: 3, min: 5, max: 8 },
     { id: "slot-volume", day: "Day 1", order: 2, name: "Puxada frontal na máquina pegada neutra", sets: 3, min: 8, max: 12 },
-    { day: "Day 1", order: 3, name: "Lat pulldown machine thing", sets: 3, min: 8, max: 12 },
+    // The English name a converted reply carries beside the lifter's own: a matching hint only.
+    { day: "Day 1", order: 3, name: "Lat pulldown machine thing", englishName: "Overhand grip cable lat pulldown", sets: 3, min: 8, max: 12 },
     { day: "Day 2", order: 1, name: "Zerbulator 9000", sets: 3, min: 8, max: 12 },
     { day: "Day 2", order: 2, name: "My gym row", sets: 3, min: 8, max: 12, libraryId: "custom:shared" },
   ],
@@ -510,6 +511,8 @@ async function main() {
       "an exact row lands linked with its sets and rep range", rowsSeen);
     assert(!!alias, "a row named in the other language lands linked to that movement", rowsSeen);
     assert(!!probable, "an accepted likely match lands linked", rowsSeen);
+    assert(after.program.every((e) => !("englishName" in e)),
+      "the English matching hint never reaches a program template", rowsSeen);
     assert(!!picked, "a row resolved from the library lands linked to the movement picked", rowsSeen);
 
     // ---- v3 portability ----
