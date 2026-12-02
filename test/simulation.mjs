@@ -4624,7 +4624,7 @@ async function main() {
       await f2Page.waitForSelector("#programOverview", { timeout: 5000 });
       const overviewStatus = (await f2Page.locator("#programOverview .prog-overview__status").textContent()).trim();
       assert(
-        /4 of 5 in the last 7 days/.test(overviewStatus),
+        /4 \/ 5 days in the last 7 days/.test(overviewStatus),
         "F2: Program days status shows rolling 4 of 5",
         `status="${overviewStatus}"`,
         "Program overview → status line"
@@ -4645,7 +4645,7 @@ async function main() {
       await f2Page.waitForSelector("#programOverview", { timeout: 5000 });
       const ptStatus = (await f2Page.locator("#programOverview .prog-overview__status").textContent()).trim();
       assert(
-        /4 de 5 nos últimos 7 dias/.test(ptStatus),
+        /4 \/ 5 dias nos últimos 7 dias/.test(ptStatus),
         "F2: Program overview rolling status is Portuguese",
         `status="${ptStatus}"`,
         "lang=pt → Program overview → status line"
@@ -4968,7 +4968,7 @@ async function main() {
       document.querySelector('nav button[data-view="program"]')?.click();
     });
     await page.waitForSelector("#programOverview", { timeout: 5000 });
-    const progWeek = await page.locator("#programOverview .prog-overview__week").textContent();
+    const progWeek = await page.locator("#programOverview .prog-week__label").textContent();
     const progBanner = await page.locator("#programBlockBanner").textContent();
     assert(
       /Week 6 of 6/.test(progWeek) && /ready for review/i.test(progWeek) && !overrunText(progWeek),

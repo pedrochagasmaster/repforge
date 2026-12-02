@@ -1335,8 +1335,6 @@
   "program.overview.legend": "Next: the load that Taurifer suggests for your next session",
   "program.overview.progression_all": "Progression for every lift: {name}.",
   "program.overview.progression_common": "Progression: {name}, unless a lift says otherwise.",
-  "program.overview.status": "{status}: {n} of {m} in the last 7 days",
-  "ledger.col.sets_range": "Sets × range",
   "ledger.col.next": "Next ({unit})",
   "program.export_text": "Export as text",
   "program.export_text.sub": "Days, exercises, sets and reps in plain text",
