@@ -17484,11 +17484,45 @@ const PICKER_MUSCLE_GROUPS=Object.freeze([
 let pickerState=null,pickerReturn=null,customState=null,customReturn=null;
 
 const exerciseSearchText=e=>foldSearch(`${e.name} ${e.namePt||""} ${e.primary||""} ${e.secondary||""}`);
+/* The bundled library carries names and art only; muscles and equipment live in
+   the raw catalog. A built-in movement's equipment is read from its resistance
+   groups (each one a way to load it) and folded into the picker's seven
+   words: the first group is the one shown, any group counts for a filter. A
+   custom entry keeps the equipment its owner gave it. */
+const PICKER_EQUIPMENT_RULES=Object.freeze([
+  ["smith",/smith machine(?! functional)/i],
+  ["cable",/cable|pulley|functional trainer|pulldown|crossover/i],
+  ["barbell",/barbell|ez bar|trap bar|axle|safety squat|straight bar/i],
+  ["dumbbell",/dumbbell/i],
+  ["band",/band\b|bands\b/i],
+  ["bodyweight",/bodyweight/i],
+  ["machine",/machine|press|leg |extension|curl|row|assisted|multi|hack/i]]);
+const pickerEquipmentCache=new Map();
+function pickerEquipment(e){
+  if(!e)return[];
+  if(Array.isArray(e.equipment)&&e.equipment.length)return e.equipment;
+  const id=String(e.id||"");
+  if(pickerEquipmentCache.has(id))return pickerEquipmentCache.get(id);
+  const out=[];
+  for(const groupId of rawExercise(id)?.resistanceEquipmentGroupIds||[]){
+    const group=rawCatalogObject(groupId);
+    const names=(group?.type==="equipment"?[group]:(group?.equipment||[]).map(rawCatalogObject))
+      .filter(Boolean).map(item=>item.name).concat(group?.name||"").join(" | ");
+    const hit=PICKER_EQUIPMENT_RULES.find(([,re])=>re.test(names));
+    if(hit&&!out.includes(hit[0]))out.push(hit[0])}
+  if(rawExerciseCatalog)pickerEquipmentCache.set(id,out);
+  return out}
+const pickerMuscles=e=>[libraryMuscleAttribution(e,"primary"),libraryMuscleAttribution(e,"secondary")]
+  .filter(Boolean).join(",").split(",").filter(Boolean);
+/* Staples first: the catalog's search boost says how common a movement is, so
+   "row" answers with Barbell row before its four barbell variants. */
+const pickerOrder=(a,b)=>(b.searchBoostValue??0)-(a.searchBoostValue??0)||libraryName(a).localeCompare(libraryName(b));
+
 function exerciseMatches(e,query,muscleGroup,equipment){
-  if(equipment&&!(e.equipment||[]).includes(equipment))return false;
+  if(equipment&&!pickerEquipment(e).includes(equipment))return false;
   if(muscleGroup){
     const group=PICKER_MUSCLE_GROUPS.find(g=>g[0]===muscleGroup);
-    const tokens=`${e.primary||""},${e.secondary||""}`.split(",");
+    const tokens=pickerMuscles(e);
     if(group&&!tokens.some(x=>group[1].includes(x)))return false}
   if(!query)return true;
   const hay=exerciseSearchText(e);
@@ -17583,17 +17617,17 @@ function exerciseThumb(e,{size="md"}={}){
     `loading="lazy" decoding="async" width="${px}" height="${px}">`}
 
 function pickerRow(e,{selected=false,checkbox=false}={}){
-  const muscles=[e.primary,e.secondary].filter(Boolean).join(",").split(",").filter(Boolean);
-  const shown=muscles.slice(0,3).map(muscleLabel);
-  const eq=(e.equipment||[])[0]||null;
+  const shown=pickerMuscles(e).slice(0,2).map(muscleLabel);
+  const eq=pickerEquipment(e)[0]||null;
   return `<button type="button" class="pickrow${selected?" is-selected":""}" data-pick="${esc(e.id)}"`+
     (checkbox?` role="checkbox" aria-checked="${selected?"true":"false"}"`:"")+`>`+
     exerciseThumb(e,{size:"sm"})+
     `<span class="pickrow__main">`+
       `<span class="pickrow__name">${esc(libraryName(e))}</span>`+
-      `<span class="pickrow__meta">${esc(shown.join(" · "))}</span>`+
+      ((shown.length||eq)?`<span class="pickrow__meta">`+
+        (eq?`<span class="pickrow__eq">${esc(t("picker.equipment."+eq))}</span>`:"")+
+        esc((eq&&shown.length?" · ":"")+shown.join(" · "))+`</span>`:"")+
     `</span>`+
-    (eq?`<span class="pickrow__eq">${esc(t("picker.equipment."+eq))}</span>`:"")+
     `<span class="pickrow__tick" aria-hidden="true"></span>`+
   `</button>`}
 
@@ -17672,7 +17706,7 @@ function renderPickerList(){
   // Rank before name. Alphabetical alone answers "row" with four barbell
   // variants before plain Barbell row, and opens the library on an assisted
   // kneeling dip — the staple for a movement should lead its own results.
-  rest.sort((a,b)=>(a.rank??50)-(b.rank??50)||libraryName(a).localeCompare(libraryName(b)));
+  rest.sort(pickerOrder);
   const section=(key,list)=>list.length
     ?`<p class="pick__section">${esc(t(key))}</p>`+list.map(e=>pickerRow(e,{selected:selected.has(e.id),checkbox:multi})).join("")
     :"";
@@ -18386,7 +18420,7 @@ function renderLibraryBrowse({through=null}={}){
   const list=$("#libList");if(!list)return;
   const source=libFlow.tab==="yours"?yourExercises():pickableExercises();
   const rows=source.filter(e=>exerciseMatches(e,libFlow.query,libFlow.muscle,libFlow.equipment))
-    .sort((a,b)=>(a.rank??50)-(b.rank??50)||libraryName(a).localeCompare(libraryName(b)));
+    .sort(pickerOrder);
   // The full catalog is over a thousand rows. The first screenfuls render now
   // and the rest follow a chunk per frame; a newer render abandons the old one.
   const render=++libraryRenderToken;
@@ -18742,7 +18776,7 @@ function importRowAction(act,key,idx){
     return}
   if(act==="link"&&row.match){row.decision="link";settleImportRow(row,"top_candidate");return}
   if(act==="choose"){
-    openExercisePicker({title:t("import.pick_title"),subtitle:row.raw.name||"",
+    openExercisePicker({title:t("import.pick_title"),subtitle:row.raw.name?t("picker.for_name",{name:row.raw.name}):"",
       onPick:entry=>{row.match=entry;row.decision="link";settleImportRow(row,"picker")}});
     return}
   if(act==="custom"){

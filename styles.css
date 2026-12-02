@@ -2547,6 +2547,11 @@ body.is-sheet-open{overflow:hidden}
    already clears 50 (52) for the same reason; match that here. */
 #reviewSheetScrim{z-index:53}
 #reviewSheet{z-index:54}
+/* The exercise picker and the custom-exercise form open from import review,
+   which lives inside that same z-index:50 layer; at 41 they opened invisibly
+   underneath it while still taking the taps. */
+#exPickScrim,#exCustomScrim{z-index:53}
+#exPickSheet,#exCustomSheet{z-index:54}
 .review-sheet__body{flex-direction:column;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 16px 16px}
 .review-sheet__foot{border-top:1px solid var(--rule)}
 .review-sheet__foot:empty{display:none}
@@ -10097,3 +10102,41 @@ body.is-entry-editor #entryProgramName,
 .exactions__warm-chip { position:relative; display:flex; align-items:center; justify-content:center; gap:4px; flex:0 0 auto; min-width:var(--control-target); min-height:var(--control-target); padding:var(--space-4) var(--space-12); border:1px solid var(--boundary-required); border-radius:var(--radius-pill); background:transparent; color:var(--color-ink); font-size:var(--font-size-body); font-weight:var(--weight-medium); font-variant-numeric:tabular-nums; }
 .exactions__warm-chip .icon-mask { width:14px; height:14px; }
 .exactions__warm-chip[aria-pressed="true"] { background:var(--ink); color:var(--bg); border-color:var(--boundary-selected-quiet); font-weight:var(--weight-semibold); }
+
+/* ---- Exercise picker (library search), hill-climb 2026-12 ----
+   One quiet tool row (a filled search field with its glyph, tonal filter
+   pills, the chosen one in ink), a sentence-case section head, and rows that
+   read as one list: framed art, name, then equipment and muscles, with the
+   divider starting at the text. Create custom spans the footer. */
+#exPickSheet .sheetband{padding-bottom:var(--space-8)}
+#exPickSheet .pick__tools{position:relative;padding-top:var(--space-4);gap:var(--space-4)}
+#exPickSheet .pick__tools::before{content:"";position:absolute;z-index:1;top:24px;left:calc(16px + var(--space-12));width:20px;height:20px;background:var(--ink-soft);pointer-events:none;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E")}
+#exPickSheet .pick__search{padding:var(--space-12) var(--space-12) var(--space-12) calc(var(--space-12) + 20px + var(--space-8));border:0;border-radius:var(--radius-control);background:rgba(var(--ink-rgb),.07)}
+#exPickSheet .pick__search::placeholder{color:var(--ink-soft);opacity:1}
+#exPickSheet .pick__filters .pchip{--pchip-bg:rgba(var(--ink-rgb),.07);--pchip-boundary:transparent;padding-inline:calc(var(--space-4) + var(--space-12));font-size:var(--font-size-body-small)}
+#exPickSheet .pick__filters .pchip.is-active,
+#exPickSheet .pick__filters .pchip.is-active.is-pressed:not(:disabled){--pchip-bg:var(--ink);--pchip-boundary:var(--ink);--pchip-shadow:none;color:var(--bg)}
+@media (hover: hover) and (pointer: fine){
+#exPickSheet .pick__filters .pchip:not(.is-active):hover:not(:disabled){--pchip-bg:rgba(var(--ink-rgb),.12);--pchip-boundary:transparent}
+#exPickSheet .pick__filters .pchip.is-active:hover:not(:disabled){--pchip-bg:var(--ink);--pchip-boundary:var(--ink);--pchip-shadow:none}
+}
+#exPickSheet .pick__body{padding-top:var(--space-4)}
+#exPickSheet .pick__section{padding:var(--space-12) 0 var(--space-4);font-size:var(--font-size-body-small);letter-spacing:0;text-transform:none;color:var(--color-ink-secondary)}
+#exPickSheet .pickrow{position:relative;gap:var(--space-12);min-height:68px;padding:var(--space-8) 0;border-bottom:0;background:transparent;border-radius:var(--radius-none)}
+#exPickSheet .pickrow::after{content:"";position:absolute;left:calc(48px + var(--space-12));right:0;bottom:0;height:1px;background:var(--boundary-decorative)}
+#exPickSheet .pickrow:last-child::after,#exPickSheet .pickrow:has(+ .pick__section)::after{display:none}
+#exPickSheet .pickrow.is-selected{background:transparent}
+#exPickSheet .pickrow .exthumb--sm{flex:none;width:48px;height:48px;outline:1px solid var(--boundary-decorative);outline-offset:-1px;border-radius:var(--radius-control)}
+#exPickSheet .exthumb--empty{position:relative;box-shadow:none}
+#exPickSheet .exthumb--empty::after{content:"";position:absolute;inset:0;margin:auto;width:24px;height:24px;background:var(--ink-faint);opacity:.55;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='7' y1='12' x2='17' y2='12'/%3E%3Crect x='3.5' y='8' width='3.5' height='8' rx='1'/%3E%3Crect x='17' y='8' width='3.5' height='8' rx='1'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='7' y1='12' x2='17' y2='12'/%3E%3Crect x='3.5' y='8' width='3.5' height='8' rx='1'/%3E%3Crect x='17' y='8' width='3.5' height='8' rx='1'/%3E%3C/svg%3E")}
+#exPickSheet .pickrow__main{gap:var(--space-2,2px)}
+#exPickSheet .pickrow__meta{font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
+#exPickSheet .pickrow__eq{display:inline;padding:0;border:0;border-radius:0;background:none;font-size:inherit;font-weight:var(--weight-semibold);color:var(--color-ink)}
+#exPickSheet .sheet__foot--actions{justify-content:stretch}
+#exPickSheet #exPickCustom{flex:1 1 100%;min-height:48px;border:0;border-radius:var(--radius-pill);background:rgba(var(--ink-rgb),.07);color:var(--color-ink)}
+:root[data-theme="dark"] #exPickSheet .pick__search,
+:root[data-theme="dark"] #exPickSheet #exPickCustom{background:rgba(var(--ink-rgb),.1)}
+:root[data-theme="dark"] #exPickSheet .pick__filters .pchip:not(.is-active){--pchip-bg:rgba(var(--ink-rgb),.1)}
+:root[data-theme="dark"] #exPickSheet .pickrow .exthumb--sm{outline-color:var(--rule-strong)}
+:root[data-theme="dark"] #exPickSheet .exthumb--empty{background:var(--ink)}
+:root[data-theme="dark"] #exPickSheet .exthumb--empty::after{background:var(--ink-soft);opacity:1}

@@ -3067,6 +3067,7 @@ const EN = {
   "import.action_search": "Search the library",
   "import.in_program": "In your program",
   "import.none_found": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise.",
+  "picker.for_name": "For “{name}”",
 };
 const PT = {
   "catalog.unavailable.title": "Biblioteca de exercícios indisponível",
@@ -6135,6 +6136,7 @@ const PT = {
   "import.action_search": "Buscar na biblioteca",
   "import.in_program": "No seu treino",
   "import.none_found": "Nada na biblioteca se parece com este nome. Busque por ele ou mantenha como exercício seu.",
+  "picker.for_name": "Para “{name}”",
 };
 (function (root) {
   const STRINGS = { en: EN, pt: PT };

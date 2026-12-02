@@ -3064,5 +3064,6 @@
   "import.use": "Use",
   "import.action_search": "Search the library",
   "import.in_program": "In your program",
-  "import.none_found": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
+  "import.none_found": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise.",
+  "picker.for_name": "For “{name}”"
 }
