@@ -166,7 +166,7 @@ async function main() {
     await page.waitForTimeout(200);
     const searched = await page.evaluate(() =>
       [...document.querySelectorAll("#exPickList .pick__section")].map((s) => s.textContent.trim()));
-    assert(searched.includes("Matches for “press”"), "typing searches the whole library from the quick sheet",
+    assert(searched.includes("Matches for \"press\""), "typing searches the whole library from the quick sheet",
       JSON.stringify(searched));
     await page.fill("#exPickSearch", "");
     await page.waitForTimeout(150);

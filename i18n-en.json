@@ -812,10 +812,7 @@
   "import.status.confirmed": "Confirmed",
   "import.target_raw": "Needs a movement",
   "import.target_custom": "New custom exercise",
-  "import.action_link": "Use {name}",
-  "import.action_choose": "Choose…",
   "import.action_custom": "Create custom",
-  "import.more_options": "More options",
   "import.action_change": "Change",
   "import.pick_title": "Match exercise",
   "import.safe": "Your history will not be changed.",
@@ -3060,12 +3057,12 @@
   "import.progress": "{done} of {n} linked",
   "import.section_open": "To review",
   "import.section_done": "Linked",
-  "import.from_name": "From “{name}”",
+  "import.from_name": "From \"{name}\"",
   "import.best_guess": "Best guess",
   "import.use": "Use",
   "import.action_search": "Search the library",
   "import.in_program": "In your program",
   "import.none_found": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise.",
-  "picker.for_name": "For “{name}”",
-  "picker.section_results": "Matches for “{q}”"
+  "picker.for_name": "For \"{name}\"",
+  "picker.section_results": "Matches for \"{q}\""
 }

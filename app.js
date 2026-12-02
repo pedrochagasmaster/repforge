@@ -18703,6 +18703,8 @@ function renderImportReview(){
     const segs=importDraft.rows.map(r=>`<span class="imp-meter__seg${r.reviewed?" is-done":""}"></span>`).join("");
     const parts=[t("import.progress",{done:settled,n:counts.total})];
     if(counts.custom)parts.push(`${counts.custom} ${t("import.count_custom")}`);
+    // The landing proof reads the three counts from here rather than parsing the sentence.
+    countsEl.dataset.linked=counts.linked;countsEl.dataset.review=counts.review;countsEl.dataset.custom=counts.custom;
     countsEl.innerHTML=`<p class="imp-meter__line">${parts.map(esc).join(" · ")}</p>`+
       `<div class="imp-meter" aria-hidden="true">${segs}</div>`}
   const rows=$("#importRows");
