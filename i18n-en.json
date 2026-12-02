@@ -799,7 +799,7 @@
   "toast.exercise_detached": "Exercise detached from the library.",
   "import.aria": "Review imported program",
   "import.heading": "Review the exercises",
-  "import.lede": "Pick the library movement for each name in your program.",
+  "import.lede": "Pick the library movement for each name.",
   "import.file": "{name} · {n} {exercise}",
   "import.file_fallback": "Imported file",
   "import.count_linked": "linked",

@@ -799,7 +799,7 @@
   "toast.exercise_detached": "Exercício desvinculado da biblioteca.",
   "import.aria": "Revisar treino importado",
   "import.heading": "Revise os exercícios",
-  "import.lede": "Escolha o movimento da biblioteca para cada nome do seu treino.",
+  "import.lede": "Escolha o movimento da biblioteca para cada nome.",
   "import.file": "{name} · {n} {exercise}",
   "import.file_fallback": "Arquivo importado",
   "import.count_linked": "vinculados",

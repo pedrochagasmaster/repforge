@@ -8439,8 +8439,8 @@ body.is-entry-editor #entryProgramName,
 #importReview .imp-opt:first-child .imp-opt__use{background:var(--ink);border-color:var(--ink);color:var(--bg)}
 #importReview .improw.is-open .imp-opt:not(:first-child) .imp-opt__use{color:var(--color-ink)}
 #importRows .improw__btn.imp-esc:not([id]){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-8)}
-#importRows .improw__btn.imp-esc:not([id])::before{content:"";flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E")}
-#importRows .improw__btn.imp-esc--custom:not([id])::before{-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='12' y1='5' x2='12' y2='19'/%3E%3Cline x1='5' y1='12' x2='19' y2='12'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='12' y1='5' x2='12' y2='19'/%3E%3Cline x1='5' y1='12' x2='19' y2='12'/%3E%3C/svg%3E")}
+#importRows .improw__btn.imp-esc:not([id])::before{content:"";flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E")}
+#importRows .improw__btn.imp-esc--custom:not([id])::before{-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='12' y1='5' x2='12' y2='19'/%3E%3Cline x1='5' y1='12' x2='19' y2='12'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='12' y1='5' x2='12' y2='19'/%3E%3Cline x1='5' y1='12' x2='19' y2='12'/%3E%3C/svg%3E")}
 #importReview .improw.is-bare>.improw__acts{background:var(--well)}
 #importReview .exthumb--empty{position:relative;box-shadow:inset 0 0 0 1px var(--boundary-decorative)}
 #importReview .exthumb--empty::after{content:"";position:absolute;inset:0;margin:auto;width:24px;height:24px;background:var(--ink-faint);opacity:.55;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='7' y1='12' x2='17' y2='12'/%3E%3Crect x='3.5' y='8' width='3.5' height='8' rx='1'/%3E%3Crect x='17' y='8' width='3.5' height='8' rx='1'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='7' y1='12' x2='17' y2='12'/%3E%3Crect x='3.5' y='8' width='3.5' height='8' rx='1'/%3E%3Crect x='17' y='8' width='3.5' height='8' rx='1'/%3E%3C/svg%3E")}
@@ -8466,7 +8466,7 @@ body.is-entry-editor #entryProgramName,
 :root[data-theme="dark"] #importReview .exthumb--empty{background:var(--ink)}
 :root[data-theme="dark"] #importReview .exthumb--empty::after{background:var(--ink-soft);opacity:1}
 #importReview .onb__head{box-shadow:inset 0 -1px 0 var(--rule-strong)}
-:root[data-theme="dark"] #importReview .imp-meter__seg{background:rgba(var(--ink-rgb),.22)}
+:root[data-theme="dark"] #importReview .imp-meter__seg:not(.is-done){background:rgba(var(--ink-rgb),.22)}
 #importReview .imp-useall{border-radius:var(--radius-pill);border-color:var(--control-selection-boundary)}
 #importReview .improw.is-open>.improw__acts,#importReview .improw.is-bare>.improw__acts{flex-wrap:wrap;gap:var(--space-8);padding:var(--space-12) var(--space-16) var(--space-14);background:transparent}
 #importRows .improw__btn.imp-esc:not([id]){flex:1 1 auto;min-height:40px;padding:var(--space-8) var(--space-14);border-radius:var(--radius-pill);background:rgba(var(--ink-rgb),.07);white-space:nowrap}
@@ -8474,7 +8474,7 @@ body.is-entry-editor #entryProgramName,
 #importReview .impbadge{color:var(--color-ink)}
 #importReview .impbadge.is-none{background:rgba(var(--ink-rgb),.13)}
 #importReview #importCommitReason{color:var(--color-ink);font-weight:var(--weight-medium)}
-#importReview .improw.is-folded{gap:var(--space-12);padding-right:var(--space-4)}
+#importReview .improw.is-folded{gap:var(--space-12);padding-right:var(--space-12)}
 #importRows .improw__btn.improw__btn--change:not([id]){padding:var(--space-4) var(--space-12)}
 #importReview #importBack,#importReview #importReviewCancel{font-weight:var(--weight-regular)}
 @media (max-width:360px){
@@ -8482,6 +8482,24 @@ body.is-entry-editor #entryProgramName,
   #importReview .onb__where{display:flex}
   #importReview #importWhere{font-size:var(--font-size-caption);white-space:nowrap;max-width:none}
   #importReview .improw.is-open>.improw__acts{flex-direction:row}
+}
+
+/* Round 4: the bulk accept leads (filled); each card's recommended action is
+   the strong outline; blockers read as an inverted tag. */
+#importReview .imp-useall{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#importReview .imp-opt:first-child .imp-opt__use{background:transparent;border:1.5px solid var(--ink);color:var(--ink)}
+#importReview .improw.is-open .imp-opt:not(:first-child) .imp-opt__use{border-color:var(--rule-strong)}
+#importRows .improw.is-bare .improw__btn.imp-esc--choose:not([id]){background:transparent;box-shadow:inset 0 0 0 1.5px var(--ink)}
+#importRows .improw__btn.imp-esc:not([id]){flex:1 1 auto;padding-inline:var(--space-12)}
+#importReview .impbadge.is-none{background:var(--ink);color:var(--bg)}
+#importReview .impbadge.is-none::before{box-shadow:inset 0 0 0 1.5px var(--bg)}
+#importReview .improw__from,#importReview .onb__explain{text-wrap:pretty}
+@media (max-width:360px){
+  #importReview #importWhere{font-size:var(--font-size-body-small)}
+  #importReview #importBack,#importReview #importReviewCancel{font-size:var(--font-size-body-small)}
+  #importReview .impreview__head{margin-top:var(--space-12)}
+  #importReview .imp-progress{margin-top:var(--space-12)}
+  #importReview .imp-sec{margin-top:var(--space-18)}
 }
 
 /* Today and day choice use the frozen control roles. */
