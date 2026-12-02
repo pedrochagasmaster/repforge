@@ -16324,7 +16324,7 @@ function programRowHtml(e,common=null){
     // The method is named under a lift only where it differs from the program's usual one (refinement audit A8).
     `<span class="rxrow__name">${esc(exerciseDisplayName(e))}${programStrategyName(e)===common?"":`<span class="rxrow__sub">${esc(programStrategyName(e))}</span>`}</span>`+
     `<span class="rxrow__target">${esc(e.hasRepTarget===false?programPrescriptionSummary(e):`${e.sets} × ${e.min}–${e.max}`)}</span>`+
-    `<span class="rxrow__load"${showLoad?` data-parity-target="${esc(e.id)}"`:""}>${showLoad?mark+(word?`<span class="visually-hidden">${esc(word)} </span>`:"")+esc(fmtLoad(rec.load)):""}</span></button>`}
+    `<span class="rxrow__load"${showLoad?` data-parity-target="${esc(e.id)}"`:""}>${showLoad?mark+(word?`<span class="visually-hidden">${esc(word)} </span>`:"")+esc(fmtLoad(rec.load)):""}</span><span class="chevron rxrow__go" aria-hidden="true"></span></button>`}
 /** A program's goal as the lifter chose it: the engine's goals (hypertrophy, strength, hybrid) read with the entry's
  *  approved labels, and the retired onboarding's goals stored on older programs with theirs. Any other value has no
  *  label, so it is left out: t() answers a missing key with the key itself, and that once reached the Program tab
@@ -16351,18 +16351,20 @@ function renderProgramOverview(){const el=$("#programOverview");if(!el)return;
   ds.forEach((d,i)=>{const exs=prog.forDay(d),sets=sum(exs.map(e=>e.sets)),mus=dayMuscles(d).map(muscleLabel);
     daysHtml+=`<section class="prog-day" aria-labelledby="progDay${i}"><div class="prog-day__head"><h4 class="prog-day__title" id="progDay${i}">${esc(dayLabel(d))}</h4>`+
       `<p class="prog-day__meta">${mus.length?programNameList(mus)+`<span aria-hidden="true"> · </span>`:""}<span>${esc(sets===1?t("history.sets.one",{n:sets}):t("entry.catalogue.sets_exact",{n:sets}))}</span></p></div>`+
-      `<div class="prog-cols" aria-hidden="true"><span>${esc(t("stats.exercise"))}</span><span>${esc(t("ledger.col.sets_range"))}</span><span>${esc(t("ledger.col.next",{unit:unitLabel()}))}</span></div>`+
-      (i===0?`<p class="prog-legend">${esc(t("program.overview.legend"))}</p>`+(methodLine?`<p class="prog-legend prog-legend--method">${esc(methodLine)}</p>`:""):"")+
+      `<div class="prog-cols" aria-hidden="true"><span>${esc(t("stats.exercise"))}</span><span>${esc(t("ledger.col.target"))}</span><span>${esc(t("ledger.col.next",{unit:unitLabel()}))}</span><span></span></div>`+
       exs.map(e=>programRowHtml(e,common)).join("")+`</section>`});
   const planned=prog.volume();let plannedTotal=0;for(const[,v] of planned)plannedTotal+=v.d+v.p;
+  const weekLabel=mc.current!=null||mc.isComplete?(plainWeek?t("program.week_chip",{n:mc.current,total:mc.total}):mesocycleWeekCopy(mc)):"";
+  const vol=programVolumeCompliance();
   el.innerHTML=`<h3 class="prog-overview__name">${esc(meta.name||t("untitled_program"))}</h3>`+
-    `<p class="prog-overview__meta">${esc(lede)}</p>`+
-    (!(goal&&plainWeek)&&(mc.current!=null||mc.isComplete)?`<p class="prog-overview__week">${esc(mesocycleWeekCopy(mc))}</p>`:"")+
-    (mc.current!=null||mc.isComplete?`<div class="segbar" aria-hidden="true" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i+1<Math.min(cur,segs)||mc.isComplete?" is-done":i+1===cur?" is-current":""}"></span>`).join("")}</div>`:"")+
+    `<p class="prog-overview__meta">${programNameList([goal,tOne("program.days_per_week",ds.length)].filter(Boolean))}</p>`+
+    (weekLabel?`<div class="prog-week"><p class="prog-week__label">${esc(weekLabel)}</p>`+
+      `<div class="segbar" aria-hidden="true" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i+1<Math.min(cur,segs)||mc.isComplete?" is-done":i+1===cur?" is-current":""}"></span>`).join("")}</div></div>`:"")+
     `<p class="prog-overview__status">${esc(t("program.overview.status",{status:programStatusLabel(ad,health),n:ad.logged,m:ad.total}))}</p>`+
+    `<p class="prog-key">${esc(t("program.overview.legend"))}${methodLine?`<span aria-hidden="true"> · </span>${esc(methodLine)}`:""}</p>`+
     daysHtml+
     `<p class="section-label">${esc(t("program.planned_volume_label"))}</p>`+
-    `<button type="button" class="listrow" id="seeVolumeAudit" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.effective_sets",{n:fmt(plannedTotal)}))}</div></div>`+
+    `<button type="button" class="listrow" id="seeVolumeAudit" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.effective_sets",{n:fmt(plannedTotal)}))}</div>${vol?`<div class="listrow__sub">${esc(t("program.volume_chip",{pct:Math.round(vol.ratio*100)}))}</div>`:""}</div>`+
     `<span class="listrow__meta">${esc(t("program.see_audit"))}<span class="chevron" aria-hidden="true"></span></span></button>`+
     // Nothing to read out when the program has no days left, so the row waits for one.
     (ds.length?`<button type="button" class="listrow" id="exportProgramText" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.export_text"))}</div>`+
@@ -16429,11 +16431,7 @@ function renderProgramHeader(){
   el.innerHTML=
     `<div class="pmeta__row">`+
       `<label class="pmeta__name">${esc(t("program.name"))}<input id="programName" type="text" value="${esc(meta.name)}" placeholder="${esc(t("program.name.placeholder"))}" aria-label="${esc(t("program.name_aria"))}"></label>`+
-      `<div id="pmetaChipsTop" class="pmeta__chips"></div>`+
-    `</div>`+
-    `<div class="pmeta__row">`+
       `<label class="pmeta__started">${esc(t("program.started"))}<input id="programStarted" type="date" value="${esc(meta.started||"")}" aria-label="${esc(t("program.started_aria"))}"></label>`+
-      `<div id="pmetaChipsBottom" class="pmeta__chips"></div>`+
     `</div>`;
   renderProgramChips();
   const nameInp=$("#programName"),startInp=$("#programStarted");
