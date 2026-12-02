@@ -7,9 +7,7 @@
       "namePt": "Agachamento livre com barra",
       "aliases": [
         "Agachamento com barra",
-        "Agachamento livre",
-        "Back squat",
-        "Barbell squat"
+        "Agachamento livre"
       ],
       "mediaId": "sq_bb"
     },
@@ -51,8 +49,7 @@
         "RDL",
         "Stiff",
         "Stiff com barra",
-        "Levantamento terra romeno",
-        "Romanian deadlift"
+        "Levantamento terra romeno"
       ],
       "mediaId": "hg_bb"
     },
@@ -512,7 +509,6 @@
       "sourceName": "Overhand grip cable lat pulldown",
       "namePt": "Puxada frontal pegada pronada",
       "aliases": [
-        "Lat pulldown",
         "Pulldown",
         "Puxada alta",
         "Puxada frente",
@@ -994,8 +990,7 @@
       "namePt": "Remada curvada com barra",
       "aliases": [
         "Remada curvada pegada pronada com barra",
-        "Remada curvada",
-        "Barbell row"
+        "Remada curvada"
       ]
     },
     "1a15c6f170d880868c06f216e31047c3": {

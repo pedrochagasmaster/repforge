@@ -233,7 +233,7 @@ const v3 = JSON.stringify({
     { id: "slot-heavy", day: "Day 1", order: 1, name: "Barbell back squat", sets: 3, min: 5, max: 8 },
     { id: "slot-volume", day: "Day 1", order: 2, name: "Puxada frontal na máquina pegada neutra", sets: 3, min: 8, max: 12 },
     // The English name a converted reply carries beside the lifter's own: a matching hint only.
-    { day: "Day 1", order: 3, name: "Lat pulldown machine thing", englishName: "Lat pulldown", sets: 3, min: 8, max: 12 },
+    { day: "Day 1", order: 3, name: "Lat pulldown machine thing", englishName: "Overhand grip cable lat pulldown", sets: 3, min: 8, max: 12 },
     { day: "Day 2", order: 1, name: "Zerbulator 9000", sets: 3, min: 8, max: 12 },
     { day: "Day 2", order: 2, name: "My gym row", sets: 3, min: 8, max: 12, libraryId: "custom:shared" },
   ],
