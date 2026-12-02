@@ -16324,7 +16324,7 @@ function programRowHtml(e,common=null){
     // The method is named under a lift only where it differs from the program's usual one (refinement audit A8).
     `<span class="rxrow__name">${esc(exerciseDisplayName(e))}${programStrategyName(e)===common?"":`<span class="rxrow__sub">${esc(programStrategyName(e))}</span>`}</span>`+
     `<span class="rxrow__target">${esc(e.hasRepTarget===false?programPrescriptionSummary(e):`${e.sets} × ${e.min}–${e.max}`)}</span>`+
-    `<span class="rxrow__load"${showLoad?` data-parity-target="${esc(e.id)}"`:""}>${showLoad?mark+(word?`<span class="visually-hidden">${esc(word)} </span>`:"")+esc(fmtLoad(rec.load)):""}</span><span class="chevron rxrow__go" aria-hidden="true"></span></button>`}
+    `<span class="rxrow__load"${showLoad?` data-parity-target="${esc(e.id)}"`:""}>${showLoad?mark+(word?`<span class="visually-hidden">${esc(word)} </span>`:"")+esc(fmtLoad(rec.load)):`<span class="rxrow__none" aria-hidden="true">–</span>`}</span><span class="chevron rxrow__go" aria-hidden="true"></span></button>`}
 /** A program's goal as the lifter chose it: the engine's goals (hypertrophy, strength, hybrid) read with the entry's
  *  approved labels, and the retired onboarding's goals stored on older programs with theirs. Any other value has no
  *  label, so it is left out: t() answers a missing key with the key itself, and that once reached the Program tab
@@ -16358,13 +16358,13 @@ function renderProgramOverview(){const el=$("#programOverview");if(!el)return;
   const vol=programVolumeCompliance();
   el.innerHTML=`<h3 class="prog-overview__name">${esc(meta.name||t("untitled_program"))}</h3>`+
     `<p class="prog-overview__meta">${programNameList([goal,tOne("program.days_per_week",ds.length)].filter(Boolean))}</p>`+
-    (weekLabel?`<div class="prog-week"><p class="prog-week__label">${esc(weekLabel)}</p>`+
-      `<div class="segbar" aria-hidden="true" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i+1<Math.min(cur,segs)||mc.isComplete?" is-done":i+1===cur?" is-current":""}"></span>`).join("")}</div></div>`:"")+
-    `<p class="prog-overview__status">${esc(t("program.overview.status",{status:programStatusLabel(ad,health),n:ad.logged,m:ad.total}))}</p>`+
+    `<div class="prog-week"><p class="prog-week__head">${weekLabel?`<span class="prog-week__label">${esc(weekLabel)}</span>`:""}<span class="prog-week__status">${esc(programStatusLabel(ad,health))}</span></p>`+
+      (weekLabel?`<div class="segbar" aria-hidden="true" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i+1<Math.min(cur,segs)||mc.isComplete?" is-done":i+1===cur?" is-current":""}"></span>`).join("")}</div>`:"")+
+      `<p class="prog-overview__status">${programNameList([t("program.days_last_7",{done:ad.logged,planned:ad.total}),vol?t("program.volume_chip",{pct:Math.round(vol.ratio*100)}):""].filter(Boolean))}</p></div>`+
     `<p class="prog-key">${esc(t("program.overview.legend"))}${methodLine?`<span aria-hidden="true"> · </span>${esc(methodLine)}`:""}</p>`+
     daysHtml+
     `<p class="section-label">${esc(t("program.planned_volume_label"))}</p>`+
-    `<button type="button" class="listrow" id="seeVolumeAudit" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.effective_sets",{n:fmt(plannedTotal)}))}</div>${vol?`<div class="listrow__sub">${esc(t("program.volume_chip",{pct:Math.round(vol.ratio*100)}))}</div>`:""}</div>`+
+    `<button type="button" class="listrow" id="seeVolumeAudit" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.effective_sets",{n:fmt(plannedTotal)}))}</div></div>`+
     `<span class="listrow__meta">${esc(t("program.see_audit"))}<span class="chevron" aria-hidden="true"></span></span></button>`+
     // Nothing to read out when the program has no days left, so the row waits for one.
     (ds.length?`<button type="button" class="listrow" id="exportProgramText" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.export_text"))}</div>`+
