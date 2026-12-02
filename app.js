@@ -18430,8 +18430,14 @@ function renderLibraryBrowse({through=null}={}){
   renderLibraryTabs();renderLibraryFilters();
   const list=$("#libList");if(!list)return;
   const source=libFlow.tab==="yours"?yourExercises():pickableExercises();
+  const focus=PICKER_MUSCLE_GROUPS.find(g=>g[0]===libFlow.muscle)?.[1]||null;
+  const direct=e=>focus&&libraryMuscleAttribution(e,"primary").split(",").some(m=>focus.includes(m))?0:1;
   const rows=source.filter(e=>exerciseMatches(e,libFlow.query,libFlow.muscle,libFlow.equipment))
-    .sort(pickerOrder);
+    .sort((a,b)=>direct(a)-direct(b)||pickerOrder(a,b));
+  const query=libFlow.query.trim();
+  const filterHead=[libFlow.muscle&&t("picker.group."+libFlow.muscle),libFlow.equipment&&t("picker.equipment."+libFlow.equipment)].filter(Boolean).join(" · ");
+  const head=rows.length&&(query||filterHead)?`<p class="pick__section libhead">${esc(query?t("picker.section_results",{q:query}):filterHead)}</p>`:"";
+  const clear=$("#libClear");if(clear)clear.hidden=!libFlow.query;
   // The full catalog is over a thousand rows. The first screenfuls render now
   // and the rest follow a chunk per frame; a newer render abandons the old one.
   const render=++libraryRenderToken;
@@ -18439,7 +18445,7 @@ function renderLibraryBrowse({through=null}={}){
   const needed=through?rows.findIndex(e=>e.id===through)+1:0;
   const first=Math.max(LIBRARY_FIRST_ROWS,needed);
   list.innerHTML=rows.length
-    ?rows.slice(0,first).map(e=>libraryRowHtml(e)).join("")
+    ?head+rows.slice(0,first).map(e=>libraryRowHtml(e)).join("")
     :`<p class="pick__empty">${esc(t("picker.empty",{q:libFlow.query}))}</p>`;
   let next=first;
   list.setAttribute("aria-busy",String(next<rows.length));
@@ -18462,16 +18468,19 @@ let libraryRenderToken=0;
 
 function libraryRowHtml(e){
   const on=libFlow.selected.has(e.id);
-  const mus=[libraryMuscleAttribution(e,"primary"),libraryMuscleAttribution(e,"secondary")].filter(Boolean).join(",").split(",").filter(Boolean).slice(0,2).map(muscleLabel);
-  const eq=(e.equipment||[])[0];
-  const meta=[mus.join(" · "),eq?t("picker.equipment."+eq):""].filter(Boolean).join(" · ");
+  // Same line as the picker: equipment first, then the muscles, the filtered muscle leading.
+  const focus=PICKER_MUSCLE_GROUPS.find(g=>g[0]===libFlow.muscle)?.[1]||[];
+  const muscles=pickerMuscles(e);
+  const mus=muscles.filter(m=>focus.includes(m)).concat(muscles.filter(m=>!focus.includes(m))).slice(0,2).map(muscleLabel);
+  const eq=pickerEquipment(e)[0]||null;
+  const meta=(eq?`<span class="librow__eq">${esc(t("picker.equipment."+eq))}</span>`:"")+esc((eq&&mus.length?" · ":"")+mus.join(" · "));
   return `<div class="librow${on?" is-selected":""}" data-lib-row="${esc(e.id)}">`+
     `<button type="button" class="librow__preview" data-lib-preview="${esc(e.id)}" aria-label="${esc(t("library.preview_aria",{name:libraryName(e)}))}">`+
       exerciseThumb(e,{size:"md"})+
     `</button>`+
     `<div class="librow__text">`+
-      `<p class="librow__name">${esc(libraryName(e))}</p>`+
-      `<p class="librow__meta">${esc(meta)}</p>`+
+      `<p class="librow__name">${esc(libraryName(e)).replace(/(\S+-\S+)/g,'<span class="librow__nb">$1</span>')}</p>`+
+      (meta?`<p class="librow__meta">${meta}</p>`:"")+
       (isCustomLibraryId(e.id)&&!libFlow?.editorScope
         ?`<button type="button" class="librow__edit" data-lib-edit="${esc(e.id)}">${esc(t("library.edit"))}</button>`:"")+
     `</div>`+
@@ -26720,6 +26729,9 @@ function init(){
   const libPrimary=$("#libPrimary");if(libPrimary)libPrimary.onclick=()=>commitLibrarySelection();
   const libSearch=$("#libSearch");
   if(libSearch)libSearch.oninput=()=>{if(libFlow){libFlow.query=libSearch.value;renderLibrary()}};
+  const libClear=$("#libClear");
+  if(libClear)libClear.onclick=()=>{if(!libFlow||!libSearch)return;
+    libSearch.value="";libFlow.query="";renderLibrary();libSearch.focus({preventScroll:true})};
   const libCustom=$("#libCustom");
   if(libCustom)libCustom.onclick=()=>{
     const reopen=libraryResumeOptions();

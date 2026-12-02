@@ -10184,3 +10184,67 @@ body.is-entry-editor #entryProgramName,
 #exPickSheet .pickrow img.exthumb--sm{object-fit:contain;padding:3px;box-sizing:border-box;background:var(--surface)}
 #exPickSheet .pick__search{box-shadow:inset 0 0 0 1px var(--boundary-decorative)}
 #exPickSheet .pick__search:focus{box-shadow:inset 0 0 0 1.5px var(--ink)}
+
+/* ---- Library page and custom exercise sheet, hill-climb 2026-12 ----
+   The page speaks the picker's language: a filled search field with its
+   glyph and clear button, tonal filter pills with the chosen one in ink, a
+   sentence-case heading over filtered results, and rows of framed art, name,
+   then equipment and muscles, the divider starting at the text. */
+#library .libsearch{position:relative;margin:0 0 var(--space-12)}
+#library .libsearch::before{content:"";position:absolute;z-index:1;top:50%;left:var(--space-12);width:20px;height:20px;margin-top:-10px;background:var(--ink-soft);pointer-events:none;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E")}
+#library #libSearch{margin:0;padding:var(--space-12) calc(var(--space-8) + 36px) var(--space-12) calc(var(--space-12) + 20px + var(--space-8));border:0;border-radius:var(--radius-control);background:rgba(var(--ink-rgb),.07);box-shadow:inset 0 0 0 1px var(--boundary-decorative)}
+#library #libSearch::placeholder{color:var(--ink-soft);opacity:1}
+#library #libSearch:focus{outline:0;box-shadow:inset 0 0 0 1.5px var(--ink)}
+:root[data-theme="dark"] #library #libSearch{background:rgba(var(--ink-rgb),.13)}
+#library .pick__clear{position:absolute;z-index:1;top:50%;right:var(--space-4);margin-top:-18px;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink-soft);cursor:pointer}
+#library .pick__clear[hidden]{display:none}
+#library .pick__clear::before{content:"";position:absolute;z-index:-1;width:22px;height:22px;border-radius:50%;background:rgba(var(--ink-rgb),.14)}
+#library .pick__clear > [aria-hidden]{width:12px;height:12px}
+#library .pick__clear:focus-visible{outline:var(--control-focus-outline);outline-offset:-2px}
+#library .pick__filters .pchip{--pchip-bg:rgba(var(--ink-rgb),.07);--pchip-boundary:transparent;padding-inline:calc(var(--space-4) + var(--space-12));font-size:var(--font-size-body-small)}
+#library .pick__filters .pchip.is-active,
+#library .pick__filters .pchip.is-active.is-pressed:not(:disabled){--pchip-bg:var(--ink);--pchip-boundary:var(--ink);--pchip-shadow:none;color:var(--bg)}
+:root[data-theme="dark"] #library .pick__filters .pchip:not(.is-active){--pchip-bg:rgba(var(--ink-rgb),.1)}
+@media (hover: hover) and (pointer: fine){
+#library .pick__filters .pchip:not(.is-active):hover:not(:disabled){--pchip-bg:rgba(var(--ink-rgb),.12);--pchip-boundary:transparent}
+#library .pick__filters .pchip.is-active:hover:not(:disabled){--pchip-bg:var(--ink);--pchip-boundary:var(--ink);--pchip-shadow:none}
+}
+#library .libhead{position:static;background:transparent;padding:var(--space-12) 0 var(--space-4);font-size:var(--font-size-body-small);letter-spacing:0;text-transform:none;color:var(--color-ink-secondary);box-shadow:0 1px 0 var(--boundary-decorative)}
+#library .librow{position:relative;gap:var(--space-12);padding:var(--space-8) 0;border-bottom:0}
+#library .librow::after{content:"";position:absolute;left:calc(56px + var(--space-12));right:0;bottom:0;height:1px;background:var(--boundary-decorative)}
+#library .librow:last-child::after{display:none}
+:root[data-theme="dark"] #library .librow::after{background:var(--rule-strong)}
+#library .librow__preview,#library .librow .exthumb--md{width:56px;height:56px;border-radius:var(--radius-control)}
+#library .librow .exthumb--md{outline:1px solid var(--boundary-decorative);outline-offset:-1px}
+#library .librow img.exthumb--md{object-fit:contain;padding:3px;box-sizing:border-box;background:var(--surface)}
+:root[data-theme="dark"] #library .librow .exthumb--md{outline-color:var(--rule-strong)}
+#library .librow__name{text-wrap:pretty}
+#library .librow__nb{white-space:nowrap}
+#library .librow__meta{white-space:normal;overflow:visible;text-overflow:clip;text-wrap:pretty}
+#library .librow__eq{font-weight:var(--weight-semibold);color:var(--color-ink)}
+#library #libCustom{display:flex;align-items:center;justify-content:center;width:100%;min-height:var(--control-target);margin:var(--space-16) 0 0;border-radius:var(--radius-pill);background:var(--surface);box-shadow:inset 0 0 0 1px var(--rule-strong);color:var(--color-ink);font-weight:var(--weight-semibold);text-decoration:none}
+:root[data-theme="dark"] #library #libCustom{background:transparent;box-shadow:inset 0 0 0 1px var(--ink-soft)}
+
+/* Custom exercise: one label style for every field, a filled name field,
+   tonal pills whose choice reads in ink, and no gap under the title. */
+#exCustomSheet .sheetband{padding-bottom:var(--space-4)}
+#exCustomSheet .pick__body{padding-top:0}
+#exCustomSheet .custom__form > .field:first-child{margin-top:var(--space-4)}
+#exCustomSheet .field,#exCustomSheet .custom__lab{margin:var(--space-16) 0 var(--space-8);font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);letter-spacing:0;text-transform:none;color:var(--color-ink-secondary)}
+#exCustomSheet .field{margin-bottom:0}
+#exCustomSheet .field input{margin-top:var(--space-8);border:0;background:rgba(var(--ink-rgb),.07);box-shadow:inset 0 0 0 1px var(--boundary-decorative)}
+#exCustomSheet .field input::placeholder{color:var(--ink-soft);opacity:1}
+#exCustomSheet .field input:focus{outline:0;box-shadow:inset 0 0 0 1.5px var(--ink)}
+:root[data-theme="dark"] #exCustomSheet .field input{background:rgba(var(--ink-rgb),.13)}
+#exCustomSheet .custom__form .pick__filters{gap:var(--space-8)}
+#exCustomSheet .custom__form .pchip{--pchip-bg:rgba(var(--ink-rgb),.07);--pchip-boundary:transparent;min-height:36px;padding-inline:var(--space-12);font-size:var(--font-size-body-small)}
+#exCustomSheet .custom__form .pchip::before{inset:-4px 0}
+#exCustomSheet .custom__form .pchip.is-active,
+#exCustomSheet .custom__form .pchip.is-active.is-pressed:not(:disabled){--pchip-bg:var(--ink);--pchip-boundary:var(--ink);--pchip-shadow:none;color:var(--bg)}
+:root[data-theme="dark"] #exCustomSheet .custom__form .pchip:not(.is-active){--pchip-bg:rgba(var(--ink-rgb),.1)}
+@media (hover: hover) and (pointer: fine){
+#exCustomSheet .custom__form .pchip:not(.is-active):hover:not(:disabled){--pchip-bg:rgba(var(--ink-rgb),.12);--pchip-boundary:transparent}
+#exCustomSheet .custom__form .pchip.is-active:hover:not(:disabled){--pchip-bg:var(--ink);--pchip-boundary:var(--ink);--pchip-shadow:none}
+}
+#library #libSearch{padding-right:var(--space-12)}
+#library .libsearch:has(#libClear:not([hidden])) #libSearch{padding-right:calc(var(--space-8) + 36px)}

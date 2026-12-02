@@ -373,7 +373,10 @@
       <div class="libwrap">
         <div id="libStep" class="libstep hidden" data-progress-dimension="task" data-progress-scope="exercise-picker-step"></div>
         <div id="libBrowse">
-          <input id="libSearch" type="search" class="pick__search" data-i18n-placeholder="library.search_placeholder" data-i18n-aria="picker.search_aria" placeholder="Search by name, muscle or equipment" autocomplete="off" enterkeyhint="search">
+          <div class="libsearch">
+            <input id="libSearch" type="search" class="pick__search" data-i18n-placeholder="library.search_placeholder" data-i18n-aria="picker.search_aria" placeholder="Search by name, muscle or equipment" autocomplete="off" enterkeyhint="search">
+            <button type="button" class="pick__clear" id="libClear" data-i18n-aria="history.search_clear" aria-label="Clear" hidden><span class="icon-mask icon-mask--close" aria-hidden="true"></span></button>
+          </div>
           <div id="libTabs" class="picktabs" role="tablist" data-i18n-aria="picker.tabs_aria" aria-label="Exercise sources"></div>
           <div id="libFilters" class="pick__filters" role="group" data-i18n-aria="picker.filters_aria" aria-label="Filter exercises"></div>
           <div id="libList" class="pick__list pick__list--page"></div>
