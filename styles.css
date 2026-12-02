@@ -8458,6 +8458,32 @@ body.is-entry-editor #entryProgramName,
   #importRows .improw__btn.imp-esc:not([id])+.imp-esc{border-left:0;border-top:1px solid var(--boundary-decorative)}
 }
 
+/* Round 3: one tile frame for art and empty slots in both themes, one pill
+   language for secondary actions, stronger sticky edge and empty segments. */
+#importReview .exthumb--sm{outline:1px solid var(--boundary-decorative);outline-offset:-1px;border-radius:var(--radius-control)}
+#importReview .exthumb--empty{box-shadow:none}
+:root[data-theme="dark"] #importReview .exthumb--sm{outline-color:var(--rule-strong)}
+:root[data-theme="dark"] #importReview .exthumb--empty{background:var(--ink)}
+:root[data-theme="dark"] #importReview .exthumb--empty::after{background:var(--ink-soft);opacity:1}
+#importReview .onb__head{box-shadow:inset 0 -1px 0 var(--rule-strong)}
+:root[data-theme="dark"] #importReview .imp-meter__seg{background:rgba(var(--ink-rgb),.22)}
+#importReview .imp-useall{border-radius:var(--radius-pill);border-color:var(--control-selection-boundary)}
+#importReview .improw.is-open>.improw__acts,#importReview .improw.is-bare>.improw__acts{flex-wrap:wrap;gap:var(--space-8);padding:var(--space-12) var(--space-16) var(--space-14);background:transparent}
+#importRows .improw__btn.imp-esc:not([id]){flex:1 1 auto;min-height:40px;padding:var(--space-8) var(--space-14);border-radius:var(--radius-pill);background:rgba(var(--ink-rgb),.07);white-space:nowrap}
+#importRows .improw__btn.imp-esc:not([id])+.imp-esc{border-left:0;border-top:0}
+#importReview .impbadge{color:var(--color-ink)}
+#importReview .impbadge.is-none{background:rgba(var(--ink-rgb),.13)}
+#importReview #importCommitReason{color:var(--color-ink);font-weight:var(--weight-medium)}
+#importReview .improw.is-folded{gap:var(--space-12);padding-right:var(--space-4)}
+#importRows .improw__btn.improw__btn--change:not([id]){padding:var(--space-4) var(--space-12)}
+#importReview #importBack,#importReview #importReviewCancel{font-weight:var(--weight-regular)}
+@media (max-width:360px){
+  #importReview .onb__explain{display:block}
+  #importReview .onb__where{display:flex}
+  #importReview #importWhere{font-size:var(--font-size-caption);white-space:nowrap;max-width:none}
+  #importReview .improw.is-open>.improw__acts{flex-direction:row}
+}
+
 /* Today and day choice use the frozen control roles. */
 #todayDash .btn--cta{
   min-height:54px;border:1px solid var(--control-primary-boundary);border-radius:var(--radius-button);
