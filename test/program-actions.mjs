@@ -195,7 +195,7 @@ try {
       role: [...day.querySelectorAll(".rxrow")].map((row) => row.dataset.actionRole || ""),
     })),
     readyLink: document.querySelector("#programReadyLink")?.textContent.trim() || null,
-    readyStats: [...document.querySelectorAll("#programOverview .statrow__cell, #programMeta .pmeta__chip")]
+    readyStats: [...document.querySelectorAll("#programOverview .prog-overview__status > span, #programMeta .pmeta__chip")]
       .map((cell) => cell.textContent.trim())
       .filter((text) => /ready/i.test(text)),
     up: document.querySelectorAll("#programOverview .verdictmark--up").length,
@@ -209,14 +209,14 @@ try {
     "zero readiness renders no ready action, 0-ready chip or up verdict", overview);
   check(overview.reviewRole === "navigation", "Review block is marked as navigation", overview.reviewRole);
   check(overview.volumeAuditAction, "effective-set audit action remains in Program overview", overview);
-  // Refinement audit A8: the progression method most lifts use is named once, under the first day; a row names its
+  // Refinement audit A8: the progression method most lifts use is named once, in the key above the days; a row names its
   // method only where it differs.
   const methods = await page.evaluate(() => {
     const rows = [...document.querySelectorAll("#programOverview .rxrow")];
     const names = [...prog.days()].flatMap((day) => prog.forDay(day)).map(programStrategyName);
     const counts = new Map(); names.forEach((name) => counts.set(name, (counts.get(name) || 0) + 1));
     const common = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
-    return { common, lines: [...document.querySelectorAll("#programOverview .prog-legend--method")].map((el) => el.textContent.trim()),
+    return { common, lines: [...document.querySelectorAll("#programOverview .prog-key__method")].map((el) => el.textContent.trim()),
       subs: rows.map((row) => row.querySelector(".rxrow__sub")?.textContent.trim() || "") };
   });
   check(methods.lines.length === 1 && methods.lines[0].includes(methods.common) && methods.subs.every((sub) => sub !== methods.common),
@@ -315,7 +315,7 @@ try {
   const oracle = await nextLoadOracle(page);
   const rows = await page.evaluate(() => ({
     readyRoute: document.querySelectorAll("#programReadyLink, #programReadyBack, [data-ready-ex]").length,
-    positiveChips: [...document.querySelectorAll("#programMeta .pmeta__chip")]
+    positiveChips: [...document.querySelectorAll("#programOverview .prog-overview__status > span, #programMeta .pmeta__chip")]
       .filter((node) => /ready|pronto/i.test(node.textContent || "")).length,
     targets: [...document.querySelectorAll("#programOverview [data-parity-target]")]
       .map((node) => ({ id: node.dataset.parityTarget, text: node.textContent.trim() })),

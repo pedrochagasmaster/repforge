@@ -2149,8 +2149,9 @@ async function main() {
       title: el.querySelector(".prog-day__title")?.textContent.trim(),
       rows: el.querySelectorAll(".rxrow").length,
       toggles: el.querySelectorAll("[aria-expanded], [data-ovday]").length,
-      legend: !!el.querySelector(".prog-legend"),
+      key: !!el.querySelector(".prog-key"),
     })));
+  const ovKeys = await page.evaluate(() => document.querySelectorAll("#programOverview .prog-key").length);
   assert(
     ovDays.length > 0 && ovDays.every((d) => d.title && d.rows > 0 && d.toggles === 0),
     "Program overview shows every training day open, with its exercises",
@@ -2158,10 +2159,10 @@ async function main() {
     "Program tab → overview → every training day"
   );
   assert(
-    ovDays[0].legend && ovDays.slice(1).every((d) => !d.legend),
-    "Program overview explains the Next column once, under the first day",
-    `days: ${JSON.stringify(ovDays)}`,
-    "Program tab → overview → legend under the first column head"
+    ovKeys === 1 && ovDays.every((d) => !d.key),
+    "Program overview explains the Next column once, in the key above the days",
+    `keys: ${ovKeys}, days: ${JSON.stringify(ovDays)}`,
+    "Program tab → overview → key above Day 1"
   );
 
   await reloadApp(page);

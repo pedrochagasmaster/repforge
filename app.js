@@ -4285,18 +4285,10 @@ function renderBlockPrompt(){const mc=mesocycleWeek();
     el.classList.toggle("hidden",!show);if(show){el.innerHTML=html;
       const btn=el.querySelector(".blockprompt__act");if(btn)btn.onclick=promptEndBlock;
       const dismiss=el.querySelector(".blockprompt__dismiss");if(dismiss)dismiss.onclick=async e=>{e.stopPropagation();await dismissBlockPrompt()}}}}
-function programProgressionHealth(){const withHistory=prog.exercises.filter(ex=>sessionsFor(ex).length>0);
-  if(!withHistory.length)return null;
-  const hot=withHistory.filter(ex=>{const st=recommendation(ex).status;return st==="add"}).length;
-  return{hot,total:withHistory.length,ratio:hot/withHistory.length}}
 function programVolumeCompliance(){const planned=prog.volume();let plannedTotal=0;
   for(const [,v] of planned)plannedTotal+=v.d+v.p;if(!plannedTotal)return null;
   const m=completedHardSets(7);let completed=0;for(const [,v] of m)completed+=v.d+v.p;
   return{planned:plannedTotal,completed,ratio:Math.min(completed/plannedTotal,1)}}
-function programStatusLabel(adherence,health){
-  const hasLog=state.log.some(isWork);if(!hasLog)return t("status.getting_started");
-  const adRatio=adherence.ratio,hRatio=health?.ratio??0;
-  if(adRatio>=1&&hRatio>=0.4)return t("status.on_track");if(adRatio>=0.5)return t("status.partial_week");return t("status.rebuilding")}
 /* Merges an import's custom definitions into the lifter's own library.
 
    An id can already be taken by a different definition — two devices both mint
@@ -16336,12 +16328,10 @@ function programGoalLabel(goal){
   const label=key?t(key):"";
   return label&&label!==key?label:""}
 function renderProgramOverview(){const el=$("#programOverview");if(!el)return;
-  const meta=state.programMeta||defaultProgramMeta(state.log),mc=mesocycleWeek(),ad=programAdherence(),health=programProgressionHealth();
+  const meta=state.programMeta||defaultProgramMeta(state.log),mc=mesocycleWeek(),ad=programAdherence();
   const ds=prog.days(),goal=programGoalLabel(meta.goal);
   const segs=mc.total||6,cur=mc.current||0;
   const plainWeek=!mc.isComplete&&!mc.isFinalWeek&&mc.current!=null;
-  const lede=goal&&plainWeek?t("program.overview.lede",{goal,days:ds.length,n:mc.current,total:mc.total})
-    :[goal,tOne("program.days_per_week",ds.length),plainWeek?t("program.week_chip",{n:mc.current,total:mc.total}):""].filter(Boolean).join(" · ");
   // The progression method most lifts use is said once, under the first day's legend; a lift that differs names its own.
   const methods=ds.flatMap(d=>prog.forDay(d)).map(programStrategyName),counts=new Map();
   methods.forEach(name=>counts.set(name,(counts.get(name)||0)+1));
@@ -16361,7 +16351,7 @@ function renderProgramOverview(){const el=$("#programOverview");if(!el)return;
     `<div class="prog-week">${weekLabel?`<p class="prog-week__head"><span class="prog-week__label">${esc(weekLabel)}</span></p>`:""}`+
       (weekLabel?`<div class="segbar" aria-hidden="true" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i+1<Math.min(cur,segs)||mc.isComplete?" is-done":i+1===cur?" is-current":""}"></span>`).join("")}</div>`:"")+
       `<p class="prog-overview__status">${[t("program.days_last_7",{done:ad.logged,planned:ad.total}),vol?t("program.volume_chip",{pct:Math.round(vol.ratio*100)}):""].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join(`<span class="prog-sep" aria-hidden="true">·</span>`)}</p></div>`+
-    `<p class="prog-key"><span>${esc(t("program.overview.legend"))}</span>${methodLine?`<span>${esc(methodLine)}</span>`:""}</p>`+
+    `<p class="prog-key"><span>${esc(t("program.overview.legend"))}</span>${methodLine?`<span class="prog-key__method">${esc(methodLine)}</span>`:""}</p>`+
     `<div class="prog-days">${daysHtml}</div>`+
     `<p class="section-label">${esc(t("program.planned_volume_label"))}</p>`+
     `<button type="button" class="listrow" id="seeVolumeAudit" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.effective_sets",{n:fmt(plannedTotal)}))}</div></div>`+
@@ -16379,16 +16369,6 @@ function renderProgramOverview(){const el=$("#programOverview");if(!el)return;
   const shareSetup=$("#shareProgramSetup");if(shareSetup)shareSetup.onclick=openShareSetupSheet;
   const sendSessions=$("#sendProgramSessions");if(sendSessions)sendSessions.onclick=openRelaySend;
   const rev=$("#reviewBlockLink");if(rev)rev.onclick=promptEndBlock}
-
-function renderProgramChips(){
-  const top=$("#pmetaChipsTop"),bottom=$("#pmetaChipsBottom");if(!top||!bottom)return;
-  const ad=programAdherence(),mc=mesocycleWeek(),health=programProgressionHealth(),vol=programVolumeCompliance();
-  const status=programStatusLabel(ad,health);
-  const weekChip=(mc.current!=null||mc.isComplete)?`<span class="pmeta__chip">${esc(mesocycleWeekCopy(mc,"program.week_chip"))}</span>`:"";
-  const volChip=vol?`<span class="pmeta__chip">${esc(t("program.volume_chip",{pct:Math.round(vol.ratio*100)}))}</span>`:"";
-  top.innerHTML=`${weekChip}<span class="pmeta__chip pmeta__chip--status">${esc(status)}</span>`;
-  bottom.innerHTML=`<span class="pmeta__chip">${esc(t("program.days_last_7",{done:ad.logged,planned:ad.total}))}</span>${volChip}`;
-}
 
 function renderProgramHeader(){
   const el=$("#programMeta");if(!el)return;
@@ -16433,14 +16413,13 @@ function renderProgramHeader(){
       `<label class="pmeta__name">${esc(t("program.name"))}<input id="programName" type="text" value="${esc(meta.name)}" placeholder="${esc(t("program.name.placeholder"))}" aria-label="${esc(t("program.name_aria"))}"></label>`+
       `<label class="pmeta__started">${esc(t("program.started"))}<input id="programStarted" type="date" value="${esc(meta.started||"")}" aria-label="${esc(t("program.started_aria"))}"></label>`+
     `</div>`;
-  renderProgramChips();
   const nameInp=$("#programName"),startInp=$("#programStarted");
   nameInp.oninput=async()=>{if(installedProgramEditor?.isCommitting?.())return;
     const captured=nameInp.value,result=await persistProgramMeta({name:captured});
     if(!(result.localOk||result.idbOk)&&nameInp.value===captured)nameInp.value=state.programMeta?.name||""};
   startInp.onchange=async()=>{if(installedProgramEditor?.isCommitting?.())return;
     const captured=startInp.value,result=await persistProgramMeta({started:captured||null});
-    if(result.localOk||result.idbOk)renderProgramChips();
+    if(result.localOk||result.idbOk)renderProgramOverview();
     else if(startInp.value===captured)startInp.value=state.programMeta?.started||""};
 }
 
