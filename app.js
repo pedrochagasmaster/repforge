@@ -3360,9 +3360,9 @@ window.__repforgeProgramAdherence=programAdherence;
 function weeklySnapshot(date=today()){const{start,end}=weekRange(date),weekStart=start,weekEnd=end;
   const completedSessions=sessionsInRange(start,end).length,plannedDays=prog.days().length,programDaySet=new Set(prog.days()),loggedDays=new Set();
   for(const x of state.log){if(String(x.date)<start||String(x.date)>end)continue;if(programDaySet.has(x.day))loggedDays.add(x.day)}
-  const completedDays=loggedDays.size,adherence=plannedDays?completedDays/plannedDays:0,hr=+state.settings.hardRir;
+  const completedDays=loggedDays.size,adherence=plannedDays?completedDays/plannedDays:0,hr=normHardRir(state.settings.hardRir);
   let totalWorkingSets=0,totalHardSets=0;for(const x of state.log){if(String(x.date)<start||String(x.date)>end)continue;
-    if(!isWork(x)||!(+x.load>0&&+x.reps>0))continue;totalWorkingSets++;if(+x.rir<=hr)totalHardSets++}
+    if(!isWork(x)||!(+x.load>0&&+x.reps>0))continue;totalWorkingSets++;if(isHardWorkingRow(x,hr))totalHardSets++}
   const prs=detectPRs(state.log).filter(ev=>String(ev.date)>=start&&String(ev.date)<=end);
   const trained=new Map();for(const x of state.log){if(String(x.date)<start||String(x.date)>end)continue;if(!isWork(x)||!(+x.load>0))continue;
     const k=liftKey(x),cur=trained.get(k);if(!cur||compareLogChronology(cur,x)<0)trained.set(k,{session:x.session,date:x.date,created:x.created})}
@@ -3492,9 +3492,16 @@ function previousSessionRowsLog(ex,beforeSessionId,log){const match=matchLift(ex
   if(curIdx<0){const current=(log||[]).find(r=>r.session===beforeSessionId);if(!current)return ordered.length?ordered.at(-1).rows:[];
     const older=ordered.filter(s=>compareLogChronology(s,current)<0);return older.length?older.at(-1).rows:[]}
   return curIdx>0?ordered[curIdx-1].rows:[]}
-function hardSetsInRange(log,program,started,ended,hardRir){const m=new Map();
+function isMeasuredHardRir(row,hardRir=state?.settings?.hardRir){
+  if(!row||row.rirMeasured===false)return false;
+  if(row.rir==null||(typeof row.rir==="string"&&!row.rir.trim()))return false;
+  const rir=Number(row.rir);
+  return Number.isFinite(rir)&&rir>=0&&rir<=normHardRir(hardRir)}
+function isHardWorkingRow(row,hardRir=state?.settings?.hardRir){
+  return isWork(row)&&+row.load>0&&+row.reps>0&&isMeasuredHardRir(row,hardRir)}
+function hardSetsInRange(log,program,started,ended,hardRir){const m=new Map(),hr=normHardRir(hardRir);
   for(const x of log||[]){if(started&&String(x.date)<started)continue;if(ended&&String(x.date)>ended)continue;
-    if(!(+x.load>0&&+x.reps>0&&+x.rir<=hardRir)||!isWork(x))continue;
+    if(!isHardWorkingRow(x,hr))continue;
     const mus=rowMusclesPure(x,program);
     for(const p of muscles(mus.primary))addVol(m,p,1,0);
     for(const s of muscles(mus.secondary))addVol(m,s,0,.5)}
@@ -3504,25 +3511,30 @@ function volumeMapFromRows(rows,program){const m=new Map();
     for(const p of muscles(mus.primary))addVol(m,p,1,0);
     for(const s of muscles(mus.secondary))addVol(m,s,0,.5)}
   return m}
-function buildBlockReview(programMeta,program,log){const p=new Program(program||[]),days=p.days(),total=programMeta?.mesocycleLengthWeeks||6;
-  const started=programMeta?.started||null,ended=today(),hardRir=DEFAULTS.hardRir;
+function buildBlockReview(programMeta,program,log,hardRir=programMeta?.hardRir??state?.settings?.hardRir){
+  const p=new Program(program||[]),days=p.days(),total=programMeta?.mesocycleLengthWeeks||6;
+  const started=programMeta?.started||null,ended=today(),blockId=String(programMeta?.blockId??"").trim();
+  const inBlock=row=>(!blockId||String(row?.blockId??"").trim()===blockId)
+    &&(!started||row.date&&(String(row.date)>=started&&String(row.date)<=ended));
   const plannedSessions=total&&days.length?total*days.length:0;
-  const blockRows=(log||[]).filter(r=>!started||r.date&&(String(r.date)>=started&&String(r.date)<=ended));
+  const blockRows=(log||[]).filter(inBlock);
   const completedSessions=new Set(blockRows.filter(isWork).map(r=>r.session)).size;
   const adherenceRatio=plannedSessions?Math.min(completedSessions/plannedSessions,1):0;
   let improvedLifts=0,flatLifts=0,regressedLifts=0,stalledLifts=0;
-  for(const ex of p.exercises){const sess=sessionsForLog(ex,log),blockSess=started?sess.filter(s=>String(s.date)>=started&&String(s.date)<=ended):sess;
+  for(const ex of p.exercises){const blockSess=sessionsForLog(ex,blockRows);
     if(!blockSess.length)continue;
-    const latest=blockSess.at(-1),latestRows=(log||[]).filter(r=>r.session===latest.session&&matchLift(ex)(r));
-    const delta=buildSessionDelta(previousSessionRowsLog(ex,latest.session,log),workingRows(latestRows));
+    const latest=blockSess.at(-1),match=matchLift(ex),latestRows=blockRows.filter(r=>r.session===latest.session&&match(r));
+    const prevInBlock=previousSessionRowsLog(ex,latest.session,blockRows);
+    const delta=buildSessionDelta(prevInBlock.length?prevInBlock:previousSessionRowsLog(ex,latest.session,log),workingRows(latestRows));
     if(delta.status==="improved")improvedLifts++;
     else if(delta.status==="flat")flatLifts++;
     else if(delta.status==="regressed")regressedLifts++;
-    if(isStalled(sess))stalledLifts++}
-  const prs=detectPRs(log||[]).filter(e=>!started||e.date&&(String(e.date)>=started&&String(e.date)<=ended)).length;
+    if(isStalled(blockSess))stalledLifts++}
+  const prs=detectPRs(log||[]).filter(inBlock).length;
   const plannedMap=p.volume(),plannedHardSetsByMuscle=volMapToObj(plannedMap);
   let totalPlanned=0;for(const[,v]of plannedMap)totalPlanned+=(v.d+v.p)*total;
-  const completedMap=hardSetsInRange(log,program,started,ended,hardRir),completedHardSetsByMuscle=volMapToObj(completedMap);
+  const hr=normHardRir(hardRir);
+  const completedMap=volumeMapFromRows(blockRows.filter(row=>isHardWorkingRow(row,hr)),program),completedHardSetsByMuscle=volMapToObj(completedMap);
   let totalCompleted=0;for(const[,v]of completedMap)totalCompleted+=v.d+v.p;
   const volumeCompliance=totalPlanned?Math.min(totalCompleted/totalPlanned,1):0;
   const improvedHigh=improvedLifts>=3||(improvedLifts>0&&improvedLifts>=flatLifts+regressedLifts);
@@ -4251,7 +4263,7 @@ function commitNextBlock(strategy,io=storageIO,expectedOldId=null){
     const result=blockTransitionDurableResult(persisted);
     if(result.committed){
       captureEvent("block_transition_chosen",{action:"repeat"});
-      pendingBlockTransition=null;day=days()[0]||"Day 1";toast(t("toast.new_block_volume_reduced"));render()}
+      pendingBlockTransition=null;day=days()[0]||"Day 1";toast(t("toast.new_block_same"));render()}
     return result})();
   blockCommitInFlight={oldProgramId:oldId,promise:task};
   const clear=()=>{if(blockCommitInFlight?.promise===task)blockCommitInFlight=null};
@@ -11888,9 +11900,9 @@ function sessionPRs(rows,prevLog){
 /** Hard sets this session put into each muscle — the volume audit's counting
  *  rule (direct 1, partial ½, RIR within the ceiling), scoped to one session. */
 function sessionMuscleWork(rows){
-  const hr=+state.settings.hardRir,m=new Map();
+  const hr=normHardRir(state.settings.hardRir),m=new Map();
   for(const x of rows){
-    if(!isWork(x)||!(+x.load>0&&+x.reps>0&&+x.rir<=hr))continue;
+    if(!isHardWorkingRow(x,hr))continue;
     const mus=rowMuscles(x);
     for(const p of muscles(mus.primary))addVol(m,p,1,0);
     for(const s of muscles(mus.secondary))addVol(m,s,0,.5)}
@@ -14150,8 +14162,8 @@ function renderAttention(){const el=$("#attention");if(!el)return;
 
 // Completed hard sets per muscle over a rolling window (load>0, reps>0, RIR within hardRir).
 // @ci-domain global
-function completedHardSets(windowDays){const cutoff=daysAgo(windowDays-1),hr=+state.settings.hardRir,m=new Map();
-  for(const x of readLogRows()){if(String(x.date)<cutoff)continue;if(!(+x.load>0&&+x.reps>0&&+x.rir<=hr)||!isWork(x))continue;
+function completedHardSets(windowDays){const cutoff=daysAgo(windowDays-1),hr=normHardRir(state.settings.hardRir),m=new Map();
+  for(const x of readLogRows()){if(String(x.date)<cutoff)continue;if(!isHardWorkingRow(x,hr))continue;
     const mus=rowMuscles(x);
     for(const p of muscles(mus.primary))addVol(m,p,1,0);
     for(const s of muscles(mus.secondary))addVol(m,s,0,.5)}
@@ -14202,7 +14214,7 @@ function strengthEvidenceRecords(scope="current-block",log=state.log){
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
     blockId:snapshotBlockId(state)};
   const rows=strengthEvidenceRows(log),programKeys=new Set(prog.exercises.map(ex=>exerciseLiftKey(ex)||`slot:${ex.id}`));
-  const keys=new Set([...programKeys,...rows.map(liftKey)]);
+  const keys=new Set([...programKeys,...rows.map(r=>r.exerciseId)]);
   const outcomeByStatus={improved:"improved",flat:"maintained",regressed:"declined"},records=[];
   const hasEffort=row=>row?.rir!=null&&row.rir!==""&&Number.isFinite(Number(row.rir));
   for(const key of keys){
@@ -14396,7 +14408,9 @@ function progressEvidenceMeta(){return{started:state.programMeta?.started||null,
   plannedVolumeHistory:isValidPlannedVolumeHistory(state.programMeta?.plannedVolumeHistory)
     ?cloneSnapshot(state.programMeta.plannedVolumeHistory):null}}
 function volumePlannedMuscleMap(ev,prescriptions=progressWeekPrescriptions()){
-  const m=new Map(),week=ev.period?.weekNumber||mesocycleLifecycle(state.programMeta).elapsedWeek||1;
+  const m=new Map();
+  if(ev?.periodStatus==="not-started")return m;
+  const week=ev.period?.weekNumber||mesocycleLifecycle(state.programMeta).elapsedWeek||1;
   const elapsed=ev.period?.elapsedNumberedWeeks||0;
   const history=isValidPlannedVolumeHistory(state.programMeta?.plannedVolumeHistory)&&
     state.programMeta.plannedVolumeHistory.throughWeek<=elapsed?state.programMeta.plannedVolumeHistory:null;
@@ -16969,7 +16983,7 @@ function table(rows,cellHtml=(row,key)=>esc(row[key])){if(!rows.length)return`<d
   return`<table><thead><tr>${h.map(x=>`<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows.map((r,i)=>`<tr>${h.map(x=>`<td>${cellHtml(r,x,i)}</td>`).join("")}</tr>`).join("")}</tbody></table>`}
 
 function exportCsv(){
-  const hr=+state.settings.hardRir;
+  const hr=normHardRir(state.settings.hardRir);
   const reading=row=>readLogRow(row);
   const hasPerSideMetric=row=>(row?.metricDefinitions||[]).some(metric=>
     PER_SIDE_LOAD_SEMANTICS.has(metric?.semantic)||metric?.semantic==="repsPerSide");
@@ -16981,7 +16995,7 @@ function exportCsv(){
     ["e1rm",r=>{if(!isWork(r))return "";const value=reading(r);return value.strengthComparable?+value.e1rm.toFixed(2):hasPerSideMetric(r)?"":+e1rm(+r.load,+r.reps).toFixed(2)}],
     ["tonnage",r=>{if(!isWork(r))return "";const value=reading(r);return Number.isFinite(value.tonnage)?+value.tonnage.toFixed(2):hasPerSideMetric(r)?"":+((+r.load||0)*(+r.reps||0)).toFixed(2)}],
     ["primary",r=>rowMuscles(r).primary],["secondary",r=>rowMuscles(r).secondary],
-    ["is_hard_set",r=>(+reading(r).load>0&&+reading(r).reps>0&&+r.rir<=hr&&!r.warmup)?1:0],
+    ["is_hard_set",r=>(isWork(r)&&+reading(r).load>0&&+reading(r).reps>0&&isMeasuredHardRir(r,hr))?1:0],
     ["is_warmup",r=>r.warmup?1:0],
     ["bodyweight",r=>r.bodyweight??""],
     ["notes",r=>r.notes],["exercise_note",r=>r.exNote||""],["created",r=>r.created],["partial_reps",partialCount],
@@ -19405,7 +19419,7 @@ function openFreeformApp(app,event){
     toast(t("entry.freeform.needs_input"));
     return false}
   const prompt=freeformPrompt(program);
-  const isLong=prompt.length>FREEFORM_URL_MAX;
+  const isLong=freeformAppUrl(app,prompt)===null;
   captureEvent("program_import_handoff",{method:app,outcome:"opened",long_prompt:isLong});
   entryFreeformStage=3;
   entryFreeformLastProvider=app;
@@ -23146,7 +23160,7 @@ function wireEntryDom(){
   if(freeformCopy)freeformCopy.onclick=async()=>{
     const ok=await copyFreeformPrompt();
     const prompt=freeformPrompt();
-    const isLong=prompt.length>FREEFORM_URL_MAX;
+    const isLong=Object.keys(FREEFORM_APPS).some(app=>freeformAppUrl(app,prompt)===null);
     captureEvent("program_import_handoff",{method:"copy",outcome:ok?"copied":"copy_failed",long_prompt:isLong});
     if(ok){
       for(const app of Object.keys(FREEFORM_APPS)){

@@ -1373,6 +1373,23 @@ async function main() {
       .map((k) => window.RepForgeI18n.t("entry.freeform." + k, { items: "x" }, "pt")));
     assert(ptRepair.every((v) => v && !/\b(Introduza|regista|assinalados?)\b/i.test(v)),
       "the gap and not-imported notices read as Brazilian Portuguese", JSON.stringify(ptRepair));
+
+    // Accented prompts whose encoded URL exceeds FREEFORM_URL_MAX report long_prompt: true in handoff telemetry.
+    const longEvent = await page.evaluate(() => {
+      const captured = [];
+      localStorage.setItem("repforge_telemetry_enabled_v1", "true");
+      window.RepForgeTelemetry.boot({
+        adapter: { capture: (name, props) => { if (name === "program_import_handoff") captured.push(props); }, setEnabled() {} },
+        storage: localStorage,
+      });
+      entryFreeformInput = "é".repeat(900);
+      const prompt = freeformPrompt();
+      const usesClipboard = freeformAppUrl("chatgpt", prompt) === null;
+      openFreeformApp("chatgpt", { preventDefault() {} });
+      return { chars: prompt.length, usesClipboard, lastEvent: captured.at(-1) || null };
+    });
+    assert(longEvent.chars < 6000 && longEvent.usesClipboard === true && longEvent.lastEvent?.long_prompt === true,
+      "encoded-long non-ASCII prompt emits long_prompt: true matching the clipboard fallback", JSON.stringify(longEvent));
   } finally {
     await context.close();
     await browser.close();
