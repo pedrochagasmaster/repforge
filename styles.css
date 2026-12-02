@@ -8448,7 +8448,6 @@ body.is-entry-editor #entryProgramName,
 #importRows .improw__btn.imp-esc--custom:not([id])::before{-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='12' y1='5' x2='12' y2='19'/%3E%3Cline x1='5' y1='12' x2='19' y2='12'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='12' y1='5' x2='12' y2='19'/%3E%3Cline x1='5' y1='12' x2='19' y2='12'/%3E%3C/svg%3E")}
 #importReview .improw.is-bare>.improw__acts{background:var(--well)}
 #importReview .exthumb--empty{position:relative;box-shadow:inset 0 0 0 1px var(--boundary-decorative)}
-#importReview .exthumb--empty::after{content:"";position:absolute;inset:0;margin:auto;width:24px;height:24px;background:var(--ink-faint);opacity:.55;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='7' y1='12' x2='17' y2='12'/%3E%3Crect x='3.5' y='8' width='3.5' height='8' rx='1'/%3E%3Crect x='17' y='8' width='3.5' height='8' rx='1'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='7' y1='12' x2='17' y2='12'/%3E%3Crect x='3.5' y='8' width='3.5' height='8' rx='1'/%3E%3Crect x='17' y='8' width='3.5' height='8' rx='1'/%3E%3C/svg%3E")}
 #importRows .improw__btn.improw__btn--change:not([id]){min-height:36px;padding:var(--space-4) var(--space-14);border-radius:var(--radius-pill);background:rgba(var(--ink-rgb),.07);text-decoration:none}
 #importReview .improw.is-folded{min-height:68px}
 #importReview .entry__original-text{margin:var(--space-18) 0 0;padding:0 var(--space-16);border:0;border-radius:var(--radius-surface);background:var(--surface);box-shadow:var(--boundary-card-hairline-shadow)}
@@ -8469,8 +8468,7 @@ body.is-entry-editor #entryProgramName,
 #importReview .exthumb--empty{box-shadow:none}
 :root[data-theme="dark"] #importReview .exthumb--sm{outline-color:var(--rule-strong)}
 :root[data-theme="dark"] #importReview .exthumb--empty{background:var(--ink)}
-:root[data-theme="dark"] #importReview .exthumb--empty::after{background:var(--ink-soft);opacity:1}
-#importReview .onb__head{box-shadow:inset 0 -1px 0 var(--rule-strong)}
+:root[data-theme="dark"] #importReview .onb__head{box-shadow:inset 0 -1px 0 var(--rule-strong)}
 :root[data-theme="dark"] #importReview .imp-meter__seg:not(.is-done){background:rgba(var(--ink-rgb),.22)}
 #importReview .imp-useall{border-radius:var(--radius-pill);border-color:var(--control-selection-boundary)}
 #importReview .improw.is-open>.improw__acts,#importReview .improw.is-bare>.improw__acts{flex-wrap:wrap;gap:var(--space-8);padding:var(--space-12) var(--space-16) var(--space-14);background:transparent}
@@ -10128,7 +10126,6 @@ body.is-entry-editor #entryProgramName,
 #exPickSheet .pickrow.is-selected{background:transparent}
 #exPickSheet .pickrow .exthumb--sm{flex:none;width:48px;height:48px;outline:1px solid var(--boundary-decorative);outline-offset:-1px;border-radius:var(--radius-control)}
 #exPickSheet .exthumb--empty{position:relative;box-shadow:none}
-#exPickSheet .exthumb--empty::after{content:"";position:absolute;inset:0;margin:auto;width:24px;height:24px;background:var(--ink-faint);opacity:.55;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='7' y1='12' x2='17' y2='12'/%3E%3Crect x='3.5' y='8' width='3.5' height='8' rx='1'/%3E%3Crect x='17' y='8' width='3.5' height='8' rx='1'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='7' y1='12' x2='17' y2='12'/%3E%3Crect x='3.5' y='8' width='3.5' height='8' rx='1'/%3E%3Crect x='17' y='8' width='3.5' height='8' rx='1'/%3E%3C/svg%3E")}
 #exPickSheet .pickrow__main{gap:var(--space-2,2px)}
 #exPickSheet .pickrow__meta{font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
 #exPickSheet .pickrow__eq{display:inline;padding:0;border:0;border-radius:0;background:none;font-size:inherit;font-weight:var(--weight-semibold);color:var(--color-ink)}
@@ -10139,4 +10136,10 @@ body.is-entry-editor #entryProgramName,
 :root[data-theme="dark"] #exPickSheet .pick__filters .pchip:not(.is-active){--pchip-bg:rgba(var(--ink-rgb),.1)}
 :root[data-theme="dark"] #exPickSheet .pickrow .exthumb--sm{outline-color:var(--rule-strong)}
 :root[data-theme="dark"] #exPickSheet .exthumb--empty{background:var(--ink)}
-:root[data-theme="dark"] #exPickSheet .exthumb--empty::after{background:var(--ink-soft);opacity:1}
+:root[data-theme="dark"] #exPickSheet .pickrow__name,#exPickSheet .pickrow__meta{text-wrap:pretty}
+#exPickSheet .pickrow__meta{font-size:var(--font-size-caption)}
+/* A single pick acts on tap: a quiet chevron says the row goes somewhere. */
+#exPickSheet .pickrow:not([role="checkbox"]) .pickrow__tick{width:16px;height:16px;background:var(--ink-faint);-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E")}
+#exPickSheet .pickrow.is-pressed:not(:disabled){background:rgba(var(--ink-rgb),.06);transform:none}
+#exPickSheet .pick__search:focus{outline:0;box-shadow:inset 0 0 0 1.5px var(--ink)}
+:root[data-theme="dark"] #exPickSheet .pickrow::after{background:var(--rule-strong)}

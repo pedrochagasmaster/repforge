@@ -17617,7 +17617,10 @@ function exerciseThumb(e,{size="md"}={}){
     `loading="lazy" decoding="async" width="${px}" height="${px}">`}
 
 function pickerRow(e,{selected=false,checkbox=false}={}){
-  const shown=pickerMuscles(e).slice(0,2).map(muscleLabel);
+  // Under a muscle filter the muscle that put the row there is named first.
+  const focus=PICKER_MUSCLE_GROUPS.find(g=>g[0]===pickerState?.muscle)?.[1]||[];
+  const muscles=pickerMuscles(e);
+  const shown=muscles.filter(m=>focus.includes(m)).concat(muscles.filter(m=>!focus.includes(m))).slice(0,2).map(muscleLabel);
   const eq=pickerEquipment(e)[0]||null;
   return `<button type="button" class="pickrow${selected?" is-selected":""}" data-pick="${esc(e.id)}"`+
     (checkbox?` role="checkbox" aria-checked="${selected?"true":"false"}"`:"")+`>`+
@@ -17706,9 +17709,14 @@ function renderPickerList(){
   // Rank before name. Alphabetical alone answers "row" with four barbell
   // variants before plain Barbell row, and opens the library on an assisted
   // kneeling dip — the staple for a movement should lead its own results.
-  rest.sort(pickerOrder);
+  // A muscle filter leads with movements that train it first-hand; ones that
+  // only touch it follow.
+  const focus=PICKER_MUSCLE_GROUPS.find(g=>g[0]===muscle)?.[1]||null;
+  const direct=e=>focus&&libraryMuscleAttribution(e,"primary").split(",").some(m=>focus.includes(m))?0:1;
+  rest.sort((a,b)=>direct(a)-direct(b)||pickerOrder(a,b));
+  const filterHead=[muscle&&t("picker.group."+muscle),equipment&&t("picker.equipment."+equipment)].filter(Boolean).join(" · ");
   const section=(key,list)=>list.length
-    ?`<p class="pick__section">${esc(t(key))}</p>`+list.map(e=>pickerRow(e,{selected:selected.has(e.id),checkbox:multi})).join("")
+    ?`<p class="pick__section">${esc(key==="picker.section_all"&&filterHead?filterHead:t(key))}</p>`+list.map(e=>pickerRow(e,{selected:selected.has(e.id),checkbox:multi})).join("")
     :"";
   const html=pickerState.quick&&!query
     ?(all.length?`<p class="pick__section">${esc(t("picker.tab_head."+pickerState.tab))}</p>`+
