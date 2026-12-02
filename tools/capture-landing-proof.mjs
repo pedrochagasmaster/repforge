@@ -226,17 +226,14 @@ async function capturePasteReview(browser, lang, theme, {images}) {
     await page.waitForFunction(() => document.querySelector('#toast')?.classList.contains('hidden') !== false, undefined, {timeout: 10000});
     await settle(page);
     const found = await page.evaluate(() => ({
-      counts: [...document.querySelectorAll('#importCounts .impcount')].map(item => ({
-        n: Number(item.querySelector('b').textContent), label: item.textContent.replace(/^\s*\d+/, '').trim()})),
+      counts: Object.fromEntries(['linked', 'review', 'custom'].map(key => [key, Number(document.querySelector('#importCounts')?.dataset[key])])),
       rows: [...document.querySelectorAll('#importRows .improw')].map(row => ({
         typed: row.querySelector('.improw__from')?.textContent.trim(),
         suggested: row.querySelector('.improw__name')?.textContent.trim(),
         status: row.querySelector('.impbadge')?.textContent.trim(),
         open: row.classList.contains('is-open')})),
     }));
-    const words = await catalog(lang);
-    const byLabel = key => found.counts.find(item => item.label === words[`import.count_${key}`]);
-    const [linked, review, custom] = ['linked', 'review', 'custom'].map(key => byLabel(key)?.n);
+    const {linked, review, custom} = found.counts;
     assert([linked, review, custom].every(Number.isInteger), `${name}: import counts not readable from #importCounts: ${JSON.stringify(found.counts)}`);
     assert.equal(found.rows.length, sample.exercises.length, `${name}: one review row per exercise in the sample message`);
     // The review lists rows that still need a decision first, so compare as sets.

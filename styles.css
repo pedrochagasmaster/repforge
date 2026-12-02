@@ -1620,7 +1620,6 @@ button.ledgerline:focus-visible{outline:var(--control-focus-outline);outline-off
 .ledger__chev{flex:none}
 .ledger__more[aria-expanded="true"] .ledger__chev{transform:rotate(180deg)}
 
-
 /* ---- The shelf ----
    Three fields, the pads for the selected one, and the one action. The shell is
    `.workshelf`; the field, pad and action recipes below sit on their own control
@@ -1954,7 +1953,6 @@ article.exercise--focus > .fx-cue__l1{flex:none;padding:0 var(--gut);font-size:m
 .today-live__tag.is-rest [data-live="elapsed"]{font-variant-numeric:tabular-nums}
 /* Held in the timer sheet: the clock is frozen, so the live dot goes quiet. */
 
-
 /* @ci-domain global */
 /* Hidden legacy gauge (tests may still poke it; UI uses Today readiness) */
 .gauge{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -1986,9 +1984,6 @@ article.exercise--focus > .fx-cue__l1{flex:none;padding:0 var(--gut);font-size:m
 }
 .rec{font-size:var(--font-size-body-small);line-height:1.45;color:var(--ink-soft);margin:0 0 12px}
 .rec b{color:var(--ink);font-weight:600}
-
-
-
 
 
 /* Effort mode drops the RIR column; the picker spans a second line, and the
@@ -2031,7 +2026,6 @@ article.exercise--focus > .fx-cue__l1{flex:none;padding:0 var(--gut);font-size:m
 .stepbtn.is-pressed:not(:disabled){background:var(--row-pressed-bg);color:var(--control-adjustment-ink);border-color:var(--control-adjustment-boundary);transform:var(--control-pressed-transform)}
 .stepbtn:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
 .stepbtn:disabled{background:var(--control-adjustment-bg);color:var(--color-disabled-reason);border-color:var(--boundary-decorative);opacity:1;cursor:not-allowed;transform:none}
-
 
 /* ---- Effort explainer ----
    The reps-left shorthand is an answer to a question, not a permanent caption,
@@ -2232,7 +2226,7 @@ body.is-sheet-open{overflow:hidden}
 }
 #library #libBack:focus-visible,#exercise #exBack:focus-visible,#library #libClose:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
 #library #libClose{min-height:var(--control-target);font-family:var(--font-language);font-size:var(--font-size-control);font-weight:var(--weight-medium);line-height:var(--line-standard);color:var(--color-action-text)}
-#library #libCustom{min-height:var(--control-target);font-family:var(--font-language);font-size:var(--font-size-control);font-weight:var(--weight-medium);line-height:var(--line-standard);color:var(--color-action-text)}
+#library #libCustom{font-family:var(--font-language);font-size:var(--font-size-control);line-height:var(--line-standard)}
 #library #libCustom:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
 .libstep{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 18px}
 .libstep__lab{grid-column:1/-1;margin:0;font-family:var(--font-language);font-size:var(--font-size-label);font-weight:var(--weight-semibold);letter-spacing:.06em;line-height:var(--line-standard);text-transform:uppercase;color:var(--color-ink-secondary)}
@@ -2346,8 +2340,6 @@ body.is-sheet-open{overflow:hidden}
 .impreview__head{margin:6px 0 4px;color:var(--color-ink);font-family:var(--font-language);font-size:var(--font-size-title);font-weight:var(--weight-semibold);line-height:var(--line-tight);letter-spacing:-.01em}
 .impcounts{display:flex;gap:0;margin:16px 0 6px;border-top:1px solid var(--boundary-decorative);border-bottom:1px solid var(--boundary-decorative)}
 /* One tap accepts every Likely top match; each row then keeps its own Change. */
-.impreview__useall{width:100%;margin:var(--space-12) 0 var(--space-4)}
-.impreview__useall[hidden]{display:none}
 .impcount{
   flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;
   padding:12px 4px;color:var(--color-ink-secondary);font-family:var(--font-language);
@@ -2360,7 +2352,6 @@ body.is-sheet-open{overflow:hidden}
   padding:12px 0;border-bottom:1px solid var(--boundary-decorative);
 }
 .improw__from{margin:0;color:var(--color-ink);font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading)}
-.improw__arrow{color:var(--color-ink-secondary);font-size:var(--font-size-caption)}
 .improw__to{min-width:0}
 .improw__name{margin:0;color:var(--color-ink);font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);line-height:var(--line-reading);overflow-wrap:anywhere}
 .impbadge{display:inline-block;margin-top:4px;color:var(--color-ink-secondary);font-family:var(--font-language);font-size:var(--font-size-label);font-weight:var(--weight-semibold);line-height:var(--line-standard)}
@@ -2547,6 +2538,11 @@ body.is-sheet-open{overflow:hidden}
    already clears 50 (52) for the same reason; match that here. */
 #reviewSheetScrim{z-index:53}
 #reviewSheet{z-index:54}
+/* The exercise picker and the custom-exercise form open from import review,
+   which lives inside that same z-index:50 layer; at 41 they opened invisibly
+   underneath it while still taking the taps. */
+#exPickScrim,#exCustomScrim{z-index:53}
+#exPickSheet,#exCustomSheet{z-index:54}
 .review-sheet__body{flex-direction:column;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:0 16px 16px}
 .review-sheet__foot{border-top:1px solid var(--rule)}
 .review-sheet__foot:empty{display:none}
@@ -3517,8 +3513,6 @@ td{font-size:var(--font-size-body-small);color:var(--ink);font-variant-numeric:t
   padding-inline:clamp(4px,calc(28px - .75em),16px)
 }
 
-
-
 /* Plan 074 (ADR 0021): the installed editor in onboarding B's editing language. The rows, tabs, sheet and
    steppers are onboarding's review classes; these rules only place them in the Program tab and add what
    onboarding never needed (the week table, the pinned Apply that stands in for the dock). */
@@ -3792,9 +3786,6 @@ body.is-library,body.is-preview,body.is-import{padding-bottom:env(safe-area-inse
 }
 
 
-
-
-
 /* One thin line (owner, 2026-10-22). Show all keeps its 44px target but gives 4px of it back to the line above and
    below, and paints its chip inside that target, as the checkboxes do. */
 .skipbar{display:flex;align-items:center;justify-content:space-between;gap:10px;
@@ -3804,9 +3795,6 @@ body.is-library,body.is-preview,body.is-import{padding-bottom:env(safe-area-inse
   padding:0 10px;cursor:pointer;font-weight:600;font-size:var(--font-size-label)}
 .skipbar__show::before{content:"";position:absolute;inset:var(--space-8) 0;z-index:-1;
   border:1px solid var(--rule);background:var(--bg);border-radius:var(--radius-control)}
-
-
-
 
 
 .blockprompt{position:relative;background:transparent;border:0;border-left:3px solid var(--accent);
@@ -4361,7 +4349,6 @@ input[aria-invalid="true"],[aria-invalid="true"]{outline:2px solid var(--accent-
 body:has(#history.view.active.is-session-edit) nav{display:none}
 body:has(#history.view.active.is-session-edit){padding-bottom:env(safe-area-inset-bottom,0px)}
 
-
 @keyframes rise{from{opacity:0}to{opacity:1}}
 @keyframes woEnter{from{opacity:0;transform:translateY(16px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes woLeave{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:none}}
@@ -4459,8 +4446,6 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .notifytypes{display:grid;gap:0;margin:2px 0 4px}
 #unfinishedBanner{margin:0 0 .75rem;padding:.75rem 0;border:0;border-bottom:1px solid var(--rule);border-radius:0}
 #unfinishedBanner.hidden{display:none}
-
-
 
 @media (prefers-reduced-motion:reduce){
   /* `*` does not match generated boxes, so the marks drawn in ::before and ::after are named too (R7 V-15). */
@@ -6891,7 +6876,6 @@ body.is-firstrun>nav,body.is-firstrun #installBtn,body.is-firstrun #restBar{disp
   .firstrun-feat__side{align-self:start;margin-top:0}
   /* the paste hand-off, a full-width row under the three columns */
 
-
   /* the left-column titles meet the first row's text */
   .firstrun .firstrun-h2{font-size:var(--font-size-display);letter-spacing:-.02em}
   .firstrun-hero .firstrun-h1{letter-spacing:-.025em}
@@ -8206,10 +8190,8 @@ body.is-entry-editor #entryProgramName,
   background:var(--control-selection-bg);color:var(--color-disabled-reason);
   border-color:var(--boundary-decorative);opacity:1;cursor:not-allowed;transform:none
 }
-#importRows .improw__btn.improw__btn--change:not([id]){
-  min-height:var(--control-target);border-color:var(--control-quiet-boundary);border-radius:var(--radius-control);
-  background:var(--control-quiet-bg);color:var(--control-quiet-ink);
-  font-family:var(--font-language);font-size:var(--font-size-control);font-weight:var(--weight-medium);line-height:var(--line-standard)
+#importRows .improw__btn.improw__btn--change:not([id]){border-color:var(--control-quiet-boundary);
+  font-family:var(--font-language);line-height:var(--line-standard)
 }
 @media (hover: hover) and (pointer: fine){
 #importRows .improw__btn.improw__btn--change:not([id]):hover:not(:disabled){
@@ -8354,13 +8336,11 @@ body.is-entry-editor #entryProgramName,
   mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='15 6 9 12 15 18'/%3E%3C/svg%3E")
 }
 #importReview .impreview{padding:0;margin-bottom:calc(var(--space-26) + env(safe-area-inset-bottom))}
-#importReview .impreview__head{
-  margin:var(--space-18) 0 var(--space-8);font-size:var(--font-size-title);font-weight:var(--weight-semibold);
+#importReview .impreview__head{font-weight:var(--weight-semibold);
   line-height:var(--line-tight);letter-spacing:0;text-wrap:balance;overflow-wrap:anywhere;color:var(--ink)
 }
 #importReview .impreview__head:focus-visible{outline:none}
-#importReview .onb__explain{
-  margin:0 0 var(--space-12);font-size:var(--font-size-body);line-height:var(--line-reading);color:var(--color-ink-secondary)
+#importReview .onb__explain{line-height:var(--line-reading);color:var(--color-ink-secondary)
 }
 #importReview .impreview__file{margin:0 0 var(--space-4);overflow-wrap:anywhere}
 #importReview .impcounts{margin:var(--space-14) 0 var(--space-4)}
@@ -8368,10 +8348,134 @@ body.is-entry-editor #entryProgramName,
 #importReview .impcount+.impcount{border-left:0;padding-left:0}
 #importReview .impcount b{font-weight:var(--weight-medium)}
 #importReview .improw{padding:var(--space-14) 0}
-#importReview .improw.is-folded{padding:var(--space-12) 0}
+
 #importReview .impbadge.is-open{color:var(--color-ink)}
 #importReview .impreview__safe{margin:var(--space-26) 0 0;text-align:left}
 #importReview .impreview__nav{margin-top:0}
+
+/* Import review hill-climb: a progress meter, one card per open question
+   (the candidates as a pick list with their drawings, the two ways out under
+   it) and the settled rows as one inset group with a quiet Change. */
+#importReview .imp-progress{margin:var(--space-18) 0 var(--space-8)}
+#importReview .onb__where{margin-top:var(--space-8)}
+
+#importReview .impreview__head{margin:var(--space-4) 0 var(--space-8);font-size:var(--font-size-section-title)}
+#importReview .onb__explain{margin:0 0 var(--space-4);font-size:var(--font-size-body-small)}
+#importReview .impreview__file{font-size:var(--font-size-caption)}
+#importReview .imp-meter__line{margin:0 0 var(--space-8);color:var(--color-ink);font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-medium);line-height:var(--line-standard)}
+#importReview .imp-meter{display:flex;gap:var(--space-4);height:6px}
+#importReview .imp-meter__seg{flex:1;border-radius:var(--radius-compact);background:rgba(var(--ink-rgb),.12)}
+#importReview .imp-meter__seg.is-done{background:var(--ink)}
+#importReview .imp-sec{display:flex;gap:var(--space-8);margin:var(--space-26) 0 var(--space-8);padding:0 var(--space-4);color:var(--color-ink-secondary);font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);line-height:var(--line-standard)}
+#importReview .imp-sec__n{font-family:var(--font-training-data);font-weight:var(--weight-medium)}
+#importReview .imp-useall{display:flex;align-items:center;justify-content:center;gap:var(--space-8);width:100%;min-height:var(--control-target);margin:0 0 var(--space-12);padding:var(--space-8) var(--space-16);border:1px solid var(--control-secondary-boundary);font-family:var(--font-language);font-size:var(--font-size-control);font-weight:var(--weight-semibold);line-height:var(--line-standard);cursor:pointer}
+#importReview .imp-useall::before{content:"";flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;
+  -webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='5 12.5 10 17.5 19 7'/%3E%3C/svg%3E");
+  mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='5 12.5 10 17.5 19 7'/%3E%3C/svg%3E")}
+/* One open question: a surface group with its own head. */
+#importReview .improw.is-open{display:block;margin:0 0 var(--space-12);padding:var(--space-14) 0 0;border:0;border-radius:var(--radius-surface);background:var(--surface);box-shadow:var(--boundary-card-hairline-shadow);overflow:hidden}
+#importReview .improw__head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-8);padding:0 var(--space-16)}
+#importReview .improw__label{margin:0;color:var(--color-ink-secondary);font-family:var(--font-language);font-size:var(--font-size-caption);font-weight:var(--weight-medium);line-height:var(--line-standard)}
+#importReview .improw.is-open>.improw__from{margin:var(--space-4) 0 var(--space-12);padding:0 var(--space-16);color:var(--color-ink);font-family:var(--font-language);font-size:var(--font-size-subtitle);font-weight:var(--weight-semibold);line-height:var(--line-tight);overflow-wrap:anywhere}
+#importReview .impbadge{display:inline-flex;align-items:center;margin:0;border-radius:var(--radius-pill);font-family:var(--font-language);font-size:var(--font-size-caption);font-weight:var(--weight-medium);line-height:var(--line-standard);white-space:nowrap}
+
+#importReview .improw__none{margin:0 0 var(--space-12);padding:0 var(--space-16);color:var(--color-ink-secondary);font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading)}
+#importReview .improw__opts{border-top:1px solid var(--boundary-decorative)}
+#importRows .improw__btn.imp-opt:not([id]){display:flex;align-items:center;gap:var(--space-12);width:100%;min-height:68px;margin:0;padding:var(--space-8) var(--space-16);border:0;border-radius:var(--radius-none);background:transparent;color:var(--color-ink);text-align:left;font-family:var(--font-language);font-size:var(--font-size-body);font-weight:var(--weight-medium);line-height:var(--line-standard)}
+#importRows .improw__btn.imp-opt:not([id])+.imp-opt{background-image:linear-gradient(var(--boundary-decorative),var(--boundary-decorative));background-size:calc(100% - 80px) 1px;background-position:right top;background-repeat:no-repeat}
+#importReview .imp-opt .exthumb--sm{width:48px;height:48px}
+#importReview .imp-opt__name{flex:1;min-width:0;overflow-wrap:anywhere}
+#importReview .imp-opt__name small{display:block;margin-top:2px;color:var(--color-ink-secondary);font-size:var(--font-size-caption);font-weight:var(--weight-regular)}
+#importReview .imp-opt__use{flex:none;min-width:56px;padding:6px var(--space-12);border:1px solid var(--control-selection-boundary);border-radius:var(--radius-pill);text-align:center;font-size:var(--font-size-body-small);font-weight:var(--weight-semibold)}
+#importReview .imp-opt.is-chosen .imp-opt__use{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#importReview .improw.is-open>.improw__acts{display:flex;margin:0;border-top:1px solid var(--boundary-decorative)}
+#importRows .improw__btn.imp-esc:not([id]){margin:0;border:0;color:var(--color-ink);font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);line-height:var(--line-standard);text-align:center}
+
+/* Settled rows: one inset group, one line each. */
+#importReview .imp-group{padding-left:var(--space-16);border-radius:var(--radius-surface);background:var(--surface);box-shadow:var(--boundary-card-hairline-shadow)}
+#importReview .improw.is-folded{display:flex;align-items:center;padding:var(--space-12) var(--space-8) var(--space-12) 0;border:0}
+#importReview .improw.is-folded+.improw.is-folded{border-top:1px solid var(--boundary-decorative)}
+#importReview .improw.is-folded .exthumb--sm{width:44px;height:44px}
+#importReview .improw.is-folded .improw__to{flex:1;min-width:0}
+#importReview .improw.is-folded .improw__name{font-size:var(--font-size-body);font-weight:var(--weight-medium)}
+#importReview .improw.is-folded .improw__sub{margin:2px 0 0;color:var(--color-ink-secondary);font-size:var(--font-size-body-small);overflow-wrap:anywhere}
+#importRows .improw__btn.improw__btn--change:not([id]){flex:none;border:0;color:var(--color-ink);font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);text-underline-offset:3px;text-decoration-color:var(--boundary-required)}
+#importReview .impreview__safe{color:var(--color-ink-secondary);font-size:var(--font-size-body-small)}
+
+/* Round 2: sticky head with the route name in the bar, solid footer, quiet
+   status tags, filled best-guess Use, icon footers, drawn empty tiles. */
+#importReview .onb__head{position:sticky;top:calc(-1 * (var(--space-12) + env(safe-area-inset-top)));z-index:6;margin:calc(-1 * (var(--space-12) + env(safe-area-inset-top))) calc(-1 * var(--onb-pad-r)) 0 calc(-1 * var(--onb-pad-l));padding:calc(var(--space-12) + env(safe-area-inset-top)) var(--onb-pad-r) var(--space-4) var(--onb-pad-l);background:var(--bg);border-bottom:1px solid var(--boundary-decorative)}
+#importReview .onb__where{position:absolute;left:var(--space-32);right:var(--space-32);top:calc(var(--space-12) + env(safe-area-inset-top));height:var(--control-target);margin:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#importReview #importWhere{max-width:calc(100% - 152px);color:var(--color-ink);font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);text-align:center;line-height:var(--line-tight)}
+#importReview .impreview__head{margin-top:var(--space-18)}
+#importReview .impreview__nav{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;border-top:1px solid var(--boundary-decorative)}
+#importReview .imp-sec__n{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 var(--space-8);border-radius:var(--radius-pill);background:rgba(var(--ink-rgb),.08);color:var(--color-ink);font-size:var(--font-size-caption)}
+#importReview .imp-sec{align-items:center}
+#importReview .impbadge{gap:6px;padding:3px var(--space-8);border:0;background:rgba(var(--ink-rgb),.07)}
+#importReview .impbadge::before{content:"";flex:none;width:7px;height:7px;border-radius:50%;background:var(--ink-soft)}
+#importReview .impbadge.is-none{border-style:none}
+#importReview .impbadge.is-none::before{background:transparent}
+#importReview .imp-opt:first-child .imp-opt__use{border-color:var(--ink)}
+#importReview .improw.is-open .imp-opt:not(:first-child) .imp-opt__use{color:var(--color-ink)}
+#importRows .improw__btn.imp-esc:not([id]){display:inline-flex;align-items:center;justify-content:center;gap:var(--space-8)}
+#importRows .improw__btn.imp-esc:not([id])::before{content:"";flex:none;width:18px;height:18px;background:currentColor;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E")}
+#importRows .improw__btn.imp-esc--custom:not([id])::before{-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='12' y1='5' x2='12' y2='19'/%3E%3Cline x1='5' y1='12' x2='19' y2='12'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cline x1='12' y1='5' x2='12' y2='19'/%3E%3Cline x1='5' y1='12' x2='19' y2='12'/%3E%3C/svg%3E")}
+
+#importReview .exthumb--empty{position:relative}
+#importRows .improw__btn.improw__btn--change:not([id]){min-height:36px;border-radius:var(--radius-pill);background:rgba(var(--ink-rgb),.07);text-decoration:none}
+#importReview .improw.is-folded{min-height:68px}
+#importReview .entry__original-text{margin:var(--space-18) 0 0;padding:0 var(--space-16);border:0;border-radius:var(--radius-surface);background:var(--surface);box-shadow:var(--boundary-card-hairline-shadow)}
+#importReview .entry__original-text>summary{display:flex;align-items:center;justify-content:space-between;list-style:none;padding:var(--space-12) 0;border:0;background:transparent}
+#importReview .entry__original-text>summary::-webkit-details-marker{display:none}
+#importReview .entry__original-text>summary::after{content:"";flex:none;width:18px;height:18px;background:var(--ink-soft);transition:transform .2s;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 6 15 12 9 18'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='9 6 15 12 9 18'/%3E%3C/svg%3E")}
+#importReview .entry__original-text[open]>summary::after{transform:rotate(90deg)}
+#importReview .entry__original-text[open] pre{margin:0;padding:0 0 var(--space-14)}
+@media (max-width:360px){
+
+  #importRows .improw__btn.imp-esc:not([id])+.imp-esc{border-left:0;border-top:1px solid var(--boundary-decorative)}
+}
+
+/* Round 3: one tile frame for art and empty slots in both themes, one pill
+   language for secondary actions, stronger sticky edge and empty segments. */
+#importReview .exthumb--sm{outline:1px solid var(--boundary-decorative);outline-offset:-1px;border-radius:var(--radius-control)}
+#importReview .exthumb--empty{box-shadow:none}
+:root[data-theme="dark"] #importReview .exthumb--sm{outline-color:var(--rule-strong)}
+:root[data-theme="dark"] #importReview .onb__head{border-bottom:1px solid var(--rule-strong)}
+:root[data-theme="dark"] #importReview .imp-meter__seg:not(.is-done){background:rgba(var(--ink-rgb),.22)}
+#importReview .imp-useall{border-radius:var(--radius-pill)}
+#importReview .improw.is-open>.improw__acts,#importReview .improw.is-bare>.improw__acts{flex-wrap:wrap;gap:var(--space-8);padding:var(--space-12) var(--space-16) var(--space-14);background:transparent}
+#importRows .improw__btn.imp-esc:not([id]){min-height:40px;padding:var(--space-8) var(--space-14);border-radius:var(--radius-pill);background:rgba(var(--ink-rgb),.07);white-space:nowrap}
+#importRows .improw__btn.imp-esc:not([id])+.imp-esc{border-left:0;border-top:0}
+#importReview .impbadge{color:var(--color-ink)}
+
+#importReview #importCommitReason{color:var(--color-ink);font-weight:var(--weight-medium)}
+#importReview .improw.is-folded{gap:var(--space-12);padding-right:var(--space-12)}
+#importRows .improw__btn.improw__btn--change:not([id]){padding:var(--space-4) var(--space-12)}
+#importReview #importBack,#importReview #importReviewCancel{font-weight:var(--weight-regular)}
+@media (max-width:360px){
+  #importReview .onb__explain{display:block}
+  #importReview .onb__where{display:flex}
+  #importReview #importWhere{white-space:nowrap;max-width:none}
+  #importReview .improw.is-open>.improw__acts{flex-direction:row}
+}
+
+/* Round 4: the bulk accept leads (filled); each card's recommended action is
+   the strong outline; blockers read as an inverted tag. */
+#importReview .imp-useall{background:var(--ink);border-color:var(--ink);color:var(--bg)}
+#importReview .imp-opt:first-child .imp-opt__use{background:transparent;border:1.5px solid var(--ink);color:var(--ink)}
+#importReview .improw.is-open .imp-opt:not(:first-child) .imp-opt__use{border-color:var(--rule-strong)}
+#importRows .improw.is-bare .improw__btn.imp-esc--choose:not([id]){background:transparent;outline:1.5px solid var(--ink);outline-offset:-1.5px}
+#importRows .improw__btn.imp-esc:not([id]){flex:1 1 auto;padding-inline:var(--space-12)}
+#importReview .impbadge.is-none{background:var(--ink);color:var(--bg)}
+#importReview .impbadge.is-none::before{border:1.5px solid var(--bg);box-sizing:border-box}
+#importReview .improw__from,#importReview .onb__explain{text-wrap:pretty}
+@media (max-width:360px){
+  #importReview #importWhere{font-size:var(--font-size-body-small)}
+  #importReview #importBack,#importReview #importReviewCancel{font-size:var(--font-size-body-small)}
+  #importReview .impreview__head{margin-top:var(--space-12)}
+  #importReview .imp-progress{margin-top:var(--space-12)}
+  #importReview .imp-sec{margin-top:var(--space-18)}
+}
 
 /* Today and day choice use the frozen control roles. */
 #todayDash .btn--cta{
@@ -8948,7 +9052,6 @@ body.is-entry-editor #entryProgramName,
 }
 .entry-dialog .btn:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
 
-
 /* @ci-domain global */
 /* ---- Plan 064 shared components ----
    Every component block declared in this section must be named by a
@@ -9119,7 +9222,6 @@ body.is-entry-editor #entryProgramName,
   border-bottom-color:transparent;border-radius:var(--radius-surface);
   background:var(--well);box-shadow:var(--elevation-selected-quiet-shadow);
 }
-
 
 /* Frequency counts: small bars of sessions per week and per weekday, ink on
    the page ground. Not interactive: the host gives the block one image role
@@ -9308,7 +9410,7 @@ body.is-entry-editor #entryProgramName,
 /* Library: Back, Close and the custom-exercise link are quiet ink; the active tab and filter chip take the quiet
    selected boundary on the well; a ticked row is an ink disc with the tick cut out of it. */
 #library :is(#libBack,#libClose,#libCustom),#exercise #exBack,#exercisePreview #previewBack{color:var(--control-quiet-ink)}
-#library #libCustom{text-decoration:underline;text-underline-offset:.2em}
+#library #libCustom{text-underline-offset:.2em}
 @media (hover: hover) and (pointer: fine){
 #library .picktab.is-active:hover:not(:disabled){border-bottom-color:var(--boundary-selected-quiet)}
 }
@@ -9555,7 +9657,6 @@ body.is-entry-editor #entryProgramName,
 .native-context button.is-destructive{color:var(--menu-destructive-ink)}
 @media(prefers-reduced-motion:reduce){.native-context__preview{transform:none}}
 @media(prefers-reduced-transparency:reduce){.native-context__menu{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}.native-context::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none}}
-
 
 /* @ci-domain today,progress,workout */
 .week-card{padding:var(--space-16) 0;border-bottom:.5px solid var(--boundary-decorative);color:var(--color-ink)}
@@ -9968,3 +10069,211 @@ body.is-entry-editor #entryProgramName,
 .exactions__warm-chip { position:relative; display:flex; align-items:center; justify-content:center; gap:4px; flex:0 0 auto; min-width:var(--control-target); min-height:var(--control-target); padding:var(--space-4) var(--space-12); border:1px solid var(--boundary-required); border-radius:var(--radius-pill); background:transparent; color:var(--color-ink); font-size:var(--font-size-body); font-weight:var(--weight-medium); font-variant-numeric:tabular-nums; }
 .exactions__warm-chip .icon-mask { width:14px; height:14px; }
 .exactions__warm-chip[aria-pressed="true"] { background:var(--ink); color:var(--bg); border-color:var(--boundary-selected-quiet); font-weight:var(--weight-semibold); }
+
+/* ---- Exercise picker (library search), hill-climb 2026-12 ----
+   One quiet tool row (a filled search field with its glyph, tonal filter
+   pills, the chosen one in ink), a sentence-case section head, and rows that
+   read as one list: framed art, name, then equipment and muscles, with the
+   divider starting at the text. Create custom spans the footer. */
+#exPickSheet .sheetband{padding-bottom:var(--space-8)}
+#exPickSheet .pick__tools{position:relative;padding-top:var(--space-4);gap:var(--space-4)}
+#exPickSheet .pick__tools::before{content:"";position:absolute;z-index:1;top:24px;left:calc(16px + var(--space-12));width:20px;height:20px;background:var(--ink-soft);pointer-events:none;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E")}
+#exPickSheet .pick__search{padding:var(--space-12) var(--space-12) var(--space-12) calc(var(--space-12) + 20px + var(--space-8));border:1px solid var(--control-field-boundary);border-radius:var(--radius-control);background:rgba(var(--ink-rgb),.07)}
+#exPickSheet .pick__search::placeholder{color:var(--ink-soft);opacity:1}
+#exPickSheet .pick__filters .pchip{--pchip-bg:rgba(var(--ink-rgb),.07);--pchip-boundary:var(--control-selection-boundary);padding-inline:calc(var(--space-4) + var(--space-12));font-size:var(--font-size-body-small)}
+@media (hover: hover) and (pointer: fine){
+#exPickSheet .pick__filters .pchip:not(.is-active):hover:not(:disabled){--pchip-bg:rgba(var(--ink-rgb),.12);--pchip-boundary:var(--control-selection-boundary)}
+}
+#exPickSheet .pick__body{padding-top:var(--space-4)}
+#exPickSheet .pick__section{padding:var(--space-12) 0 var(--space-4);font-size:var(--font-size-body-small);letter-spacing:0;text-transform:none;color:var(--color-ink-secondary)}
+#exPickSheet .pickrow{position:relative;gap:var(--space-12);min-height:68px;padding:var(--space-8) 0;border-bottom:1px solid var(--control-selection-boundary);background-color:transparent;border-radius:var(--radius-none)}
+#exPickSheet .pickrow.is-selected{background-color:transparent}
+#exPickSheet .pickrow .exthumb--sm{flex:none;width:48px;height:48px;outline:1px solid var(--boundary-decorative);outline-offset:-1px;border-radius:var(--radius-control)}
+#exPickSheet .exthumb--empty{position:relative;box-shadow:none}
+#exPickSheet .pickrow__main{gap:var(--space-2,2px)}
+#exPickSheet .pickrow__meta{color:var(--color-ink-secondary)}
+#exPickSheet .pickrow__eq{display:inline;padding:0;border:0;border-radius:0;background:none;font-size:inherit;font-weight:var(--weight-semibold);color:var(--color-ink)}
+#exPickSheet .sheet__foot--actions{justify-content:stretch}
+#exPickSheet #exPickCustom{flex:1 1 100%;border:1px solid var(--rule-strong);border-radius:var(--radius-pill);color:var(--color-ink)}
+
+:root[data-theme="dark"] #exPickSheet .pick__filters .pchip:not(.is-active){--pchip-bg:rgba(var(--ink-rgb),.1)}
+:root[data-theme="dark"] #exPickSheet .pickrow .exthumb--sm{outline-color:var(--rule-strong)}
+:root[data-theme="dark"] #exPickSheet .pickrow__name,#exPickSheet .pickrow__meta{text-wrap:pretty}
+#exPickSheet .pickrow__meta{font-size:var(--font-size-caption)}
+/* A single pick acts on tap: a quiet chevron says the row goes somewhere. */
+#exPickSheet .pickrow:not([role="checkbox"]) .pickrow__tick{width:16px;height:16px;background:var(--ink-faint);-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5l7 7-7 7'/%3E%3C/svg%3E")}
+#exPickSheet .pickrow.is-pressed:not(:disabled){background-color:rgba(var(--ink-rgb),.06);transform:none}
+
+#exPickSheet .pick__clear{position:absolute;z-index:1;top:12px;right:calc(16px + var(--space-4));display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;margin:0;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink-soft);cursor:pointer}
+#exPickSheet .pick__clear[hidden]{display:none}
+#exPickSheet .pick__clear::before{content:"";position:absolute;z-index:-1;width:22px;height:22px;border-radius:50%;background:rgba(var(--ink-rgb),.14)}
+#exPickSheet .pick__clear > [aria-hidden]{width:12px;height:12px}
+#exPickSheet .pick__clear:focus-visible{outline:var(--control-focus-outline);outline-offset:-2px}
+#exPickSheet .pick__search{padding-right:calc(var(--space-8) + 36px)}
+/* The list fades out over its last 24px rather than slicing a row against the footer. */
+
+#exPickSheet .pick__section{border-bottom:1px solid var(--boundary-decorative);margin-bottom:var(--space-4)}
+#exPickSheet #exPickCustom{background:var(--surface)}
+:root[data-theme="dark"] #exPickSheet #exPickCustom{background:transparent}
+:root[data-theme="dark"] #exPickSheet .pick__search{background:rgba(var(--ink-rgb),.13)}
+@media (max-width:360px){
+  #exPickSheet .sheetband__title{font-size:var(--font-size-metric)}
+  #exPickSheet .sheetband{padding-bottom:var(--space-4)}
+  #exPickSheet .pickrow{min-height:60px;padding:var(--space-4) 0}
+  #exPickSheet .pickrow .exthumb--sm{width:44px;height:44px}
+  #exPickSheet .sheet__foot--actions{padding-top:var(--space-8);padding-bottom:var(--space-8)}
+  #exPickSheet #exPickCustom{min-height:44px}
+}
+/* Rows scrolled under the pinned heading fade into it rather than being cut. */
+#exPickSheet .pick__section::after{content:"";position:absolute;left:0;right:0;top:100%;background:linear-gradient(var(--color-surface),transparent);pointer-events:none}
+#exPickSheet .pick__list{-webkit-mask-image:linear-gradient(to bottom,var(--color-ink) calc(100% - 14px),transparent);mask-image:linear-gradient(to bottom,var(--color-ink) calc(100% - 14px),transparent);padding-bottom:var(--space-8)}
+#exPickSheet .sheet__foot--actions{padding-top:var(--space-8);padding-bottom:var(--space-12)}
+#exPickSheet #exPickCustom{min-height:var(--control-target)}
+/* One metadata line keeps the rows on one rhythm; the name may wrap, the line under it does not. */
+#exPickSheet .pickrow__meta{overflow-wrap:normal}
+:root[data-theme="dark"] #exPickSheet .pick__clear::before{background:rgba(var(--ink-rgb),.24)}
+:root[data-theme="dark"] #exPickSheet .pick__clear{color:var(--ink)}
+@media (max-width:360px){
+  #exPickSheet .pick__section{padding-top:var(--space-8)}
+  #exPickSheet .sheetband__sub{font-size:var(--font-size-caption)}
+}
+#exPickSheet .pickrow__nb{white-space:nowrap}
+/* Metadata wraps rather than cutting a muscle mid-word (PT runs long). */
+#exPickSheet .pickrow__meta{white-space:normal;overflow:visible;text-overflow:clip;text-wrap:pretty}
+#exPickSheet .pick__section::after{height:var(--space-8)}
+:root[data-theme="dark"] #exPickSheet #exPickCustom{border-color:var(--ink-soft)}
+/* The drawing sits inside its frame (contain, 3px inset) instead of being cropped into the border. */
+#exPickSheet .pickrow img.exthumb--sm{object-fit:contain;padding:3px;box-sizing:border-box;background:var(--surface)}
+
+/* ---- Library page and custom exercise sheet, hill-climb 2026-12 ----
+   The page speaks the picker's language: a filled search field with its
+   glyph and clear button, tonal filter pills with the chosen one in ink, a
+   sentence-case heading over filtered results, and rows of framed art, name,
+   then equipment and muscles, the divider starting at the text. */
+#library .libsearch{position:relative;margin:0 0 var(--space-12)}
+#library .libsearch::before{content:"";position:absolute;z-index:1;top:50%;left:var(--space-12);width:20px;height:20px;margin-top:-10px;background:var(--ink-soft);pointer-events:none;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E")}
+#library #libSearch{margin:0;padding:var(--space-12) calc(var(--space-8) + 36px) var(--space-12) calc(var(--space-12) + 20px + var(--space-8));border:1px solid var(--control-field-boundary);border-radius:var(--radius-control);background:rgba(var(--ink-rgb),.07)}
+#library #libSearch::placeholder{color:var(--ink-soft);opacity:1}
+
+:root[data-theme="dark"] #library #libSearch{background:rgba(var(--ink-rgb),.13)}
+#library .pick__clear{position:absolute;z-index:1;top:50%;right:var(--space-4);margin-top:-18px;display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink-soft);cursor:pointer}
+#library .pick__clear[hidden]{display:none}
+#library .pick__clear::before{content:"";position:absolute;z-index:-1;width:22px;height:22px;border-radius:50%;background:rgba(var(--ink-rgb),.14)}
+#library .pick__clear > [aria-hidden]{width:12px;height:12px}
+#library .pick__clear:focus-visible{outline:var(--control-focus-outline);outline-offset:-2px}
+#library .pick__filters .pchip{--pchip-bg:rgba(var(--ink-rgb),.07);--pchip-boundary:var(--control-selection-boundary);padding-inline:calc(var(--space-4) + var(--space-12));font-size:var(--font-size-body-small)}
+:root[data-theme="dark"] #library .pick__filters .pchip:not(.is-active){--pchip-bg:rgba(var(--ink-rgb),.1)}
+@media (hover: hover) and (pointer: fine){
+#library .pick__filters .pchip:not(.is-active):hover:not(:disabled){--pchip-bg:rgba(var(--ink-rgb),.12);--pchip-boundary:var(--control-selection-boundary)}
+}
+#library .libhead{position:static;background:transparent;padding:var(--space-12) 0 var(--space-4);font-size:var(--font-size-body-small);letter-spacing:0;text-transform:none;color:var(--color-ink-secondary);border-bottom:1px solid var(--boundary-decorative)}
+#library .librow{position:relative;gap:var(--space-12);padding:var(--space-8) 0;border-bottom:0}
+#library .librow::after{content:"";position:absolute;left:calc(56px + var(--space-12));right:0;bottom:0;height:1px;background:var(--boundary-decorative)}
+#library .librow:last-child::after{display:none}
+:root[data-theme="dark"] #library .librow::after{background:var(--rule-strong)}
+#library .librow__preview,#library .librow .exthumb--md{width:56px;height:56px;border-radius:var(--radius-control)}
+#library .librow .exthumb--md{outline:1px solid var(--boundary-decorative);outline-offset:-1px}
+#library .librow img.exthumb--md{object-fit:contain;padding:3px;box-sizing:border-box;background:var(--surface)}
+:root[data-theme="dark"] #library .librow .exthumb--md{outline-color:var(--rule-strong)}
+#library .librow__name{text-wrap:pretty}
+#library .librow__nb{white-space:nowrap}
+#library .librow__meta{white-space:normal;overflow:visible;text-overflow:clip;text-wrap:pretty}
+#library .librow__eq{font-weight:var(--weight-semibold);color:var(--color-ink)}
+#library #libCustom{display:flex;align-items:center;justify-content:center;width:100%;min-height:var(--control-target);margin:var(--space-16) 0 0;border-radius:var(--radius-pill);background:var(--surface);border:1px solid var(--rule-strong);color:var(--color-ink);font-weight:var(--weight-semibold);text-decoration:none}
+:root[data-theme="dark"] #library #libCustom{background:transparent;border-color:var(--ink-soft)}
+
+/* Custom exercise: one label style for every field, a filled name field,
+   tonal pills whose choice reads in ink, and no gap under the title. */
+#exCustomSheet .sheetband{padding-bottom:var(--space-4)}
+#exCustomSheet .pick__body{padding-top:0}
+#exCustomSheet .custom__form > .field:first-child{margin-top:var(--space-4)}
+#exCustomSheet .field,#exCustomSheet .custom__lab{margin:var(--space-16) 0 var(--space-8);font-weight:var(--weight-semibold);letter-spacing:0;text-transform:none}
+#exCustomSheet .field{margin-bottom:0}
+#exCustomSheet .field input{margin-top:var(--space-8);border:1px solid var(--control-field-boundary);background:rgba(var(--ink-rgb),.07)}
+#exCustomSheet .field input::placeholder{color:var(--ink-soft);opacity:1}
+
+:root[data-theme="dark"] #exCustomSheet .field input{background:rgba(var(--ink-rgb),.13)}
+
+#exCustomSheet .custom__form .pchip{--pchip-bg:rgba(var(--ink-rgb),.07);--pchip-boundary:var(--control-selection-boundary);padding-inline:var(--space-12);font-size:var(--font-size-body-small)}
+
+:root[data-theme="dark"] #exCustomSheet .custom__form .pchip:not(.is-active){--pchip-bg:rgba(var(--ink-rgb),.1)}
+@media (hover: hover) and (pointer: fine){
+#exCustomSheet .custom__form .pchip:not(.is-active):hover:not(:disabled){--pchip-bg:rgba(var(--ink-rgb),.12);--pchip-boundary:var(--control-selection-boundary)}
+}
+#library #libSearch{padding-right:var(--space-12)}
+#library .libsearch:has(#libClear:not([hidden])) #libSearch{padding-right:calc(var(--space-8) + 36px)}
+
+/* Round 2: the step in hand reads in ink; the header stays while the list scrolls. */
+#library .libstep__bar.is-current{background:var(--ink)}
+#library .exview-head{position:sticky;top:0;z-index:3;background:var(--bg)}
+#exCustomSheet .custom__form .pick__filters{gap:0 var(--space-8)}
+#exCustomSheet .custom__form .pchip{min-height:var(--control-target)}
+#exCustomSheet .custom__form .pchip::before{inset:var(--space-4) 0}
+#exCustomSheet{height:min(88dvh,720px)}
+@media (max-width:360px){
+  #library .librow__preview,#library .librow .exthumb--md{width:48px;height:48px}
+  #library .librow::after{left:calc(48px + var(--space-12))}
+  #library .librow{gap:var(--space-8)}
+}
+
+/* Round 2b: labels lead their groups, section labels stay pinned while their
+   pills scroll, the scroll edges read as edges, and the page's tray and
+   selected rows separate from the list. */
+#exCustomSheet .field,#exCustomSheet .custom__lab{color:var(--color-ink);font-size:var(--font-size-body)}
+#exCustomSheet .custom__lab{top:0;z-index:2;margin:0;padding:var(--space-16) 0 var(--space-8);background:var(--surface)}
+#exCustomSheet .custom__form{padding-bottom:var(--space-16)}
+#exCustomSheet .sheetband{border-bottom:1px solid var(--boundary-decorative)}
+
+:root[data-theme="dark"] #exCustomSheet .custom__form .pchip:not(.is-active),
+:root[data-theme="dark"] #library .pick__filters .pchip:not(.is-active){--pchip-bg:rgba(var(--ink-rgb),.14)}
+:root[data-theme="dark"] .sheetband__close,:root[data-theme="dark"] #library .pick__clear{color:var(--ink)}
+
+#library .librow.is-selected{background:transparent}
+#library .librow.is-selected .librow__name{color:var(--color-ink)}
+#library .librow.is-selected::before{content:"";position:absolute;z-index:-1;border-radius:var(--radius-control);background:rgba(var(--ink-rgb),.05)}
+#library .librow{isolation:isolate}
+
+/* Round 3: a pinned label belongs to its own group and leaves with it; placeholders read as hints. */
+
+#exCustomSheet input::placeholder{font-weight:var(--weight-regular)}
+#exCustomSheet .custom__form{-webkit-mask-image:linear-gradient(to bottom,var(--color-ink) calc(100% - 8px),transparent);mask-image:linear-gradient(to bottom,var(--color-ink) calc(100% - 8px),transparent)}
+#library .exview-head{isolation:isolate}
+#library #libSearch::placeholder{font-weight:var(--weight-regular)}
+#libFilters .pick__filters--row{-webkit-mask-image:linear-gradient(to right,var(--color-ink) calc(100% - 14px),transparent);mask-image:linear-gradient(to right,var(--color-ink) calc(100% - 14px),transparent)}
+@media (max-width:360px){
+  #library .librow__check{margin-right:calc(var(--space-8) * -1)}
+}
+/* Labels scroll with their pills: a pinned label outlived its last row. Groups part with a hairline instead. */
+#exCustomSheet .custom__lab{position:static;box-shadow:none;padding-top:var(--space-16)}
+#exCustomSheet .custom__group{margin-top:var(--space-16);border-top:1px solid var(--boundary-decorative)}
+:root[data-theme="dark"] #exCustomSheet .custom__group{border-top-color:var(--rule-strong)}
+/* Round 3b: the tab in hand leads, the field's focus is a quiet step up from rest,
+   the tray keeps its own edge, the selection tint stays inside the gutter. */
+#library .picktab:not(.is-active){color:var(--color-ink-secondary);font-weight:var(--weight-medium)}
+#library .picktab.is-active{color:var(--color-ink)}
+#library .libbar{border-top:1px solid var(--rule-strong);box-shadow:var(--elevation-persistent-shadow)}
+#library .librow.is-selected::before{inset:2px calc(var(--space-4) * -1)}
+:root[data-theme="dark"] #library .librow.is-selected::before{background:rgba(var(--ink-rgb),.09)}
+#libFilters .pick__filters--row + .pick__filters--row{margin-top:var(--space-4)}
+#library .exview-head::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:-100vmax;right:-100vmax;background:var(--bg);pointer-events:none}
+#library .exview-head{padding-block:var(--space-8);margin-bottom:var(--space-4)}
+#library .exview-head::after{content:"";position:absolute;left:-100vmax;right:-100vmax;bottom:0;height:1px;background:var(--boundary-decorative);pointer-events:none}
+:root[data-theme="dark"] #library .exview-head::after{background:var(--rule-strong)}
+/* Round 4: at phone-small widths the tray is one row (count beside the action), so the list keeps its rows. */
+#library .libbar{background:var(--surface)}
+@media (max-width:360px){
+  #library .libbar{flex-direction:row;align-items:center;gap:var(--space-12);padding-top:var(--space-8)}
+  #library .libbar__count{flex:none}
+  #library #libBar #libPrimary{flex:1;min-width:0}
+}
+
+#exCustomSheet .custom__form .pchip.is-taken{--pchip-bg:transparent;--pchip-boundary:var(--control-selection-boundary);color:var(--color-ink-secondary)}
+#exCustomSheet .custom__form .pchip.is-taken::before{border-style:dashed}
+#library.view{overflow-x:clip}
+#importReview .improw.is-folded .improw__from{display:inline;margin:0;color:inherit;font:inherit}
+/* The section heading is pinned over the list, so a row brought into view stops below it, not under it. */
+#exPickSheet :is(.pick__body,.pick__list){scroll-padding-top:3.5rem}
+
+/* Keyboard focus on the climbed fields and outlined buttons is the shared 2px ring. */
+#exPickSheet .pick__search:focus-visible,#library #libSearch:focus-visible,
+#exPickSheet #exPickCustom:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}

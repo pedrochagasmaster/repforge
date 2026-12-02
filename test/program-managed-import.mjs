@@ -232,7 +232,8 @@ try{
     const before=await page.evaluate(()=>[...document.querySelectorAll("[data-imp-row]")].map(row=>({
       key:row.dataset.impRow,open:row.classList.contains("is-open"),
       badge:row.querySelector(".impbadge")?.textContent,
-      top:row.querySelector('[data-imp-act="pick"][data-imp-idx="0"]')?.textContent.replace(/^Use /,"")||null
+      // The option's name is its first text; "Best guess" and "Use" sit beside it.
+      top:row.querySelector('[data-imp-act="pick"][data-imp-idx="0"] .imp-opt__name')?.firstChild?.textContent.trim()||null
     })));
     const likely=before.filter(row=>row.open&&row.badge==="Likely"&&row.top);
     const otherOpen=before.filter(row=>row.open&&!likely.includes(row));
@@ -245,11 +246,12 @@ try{
     await waitForAsyncCondition(page,()=>document.querySelector("#importUseAll")?.hidden!==false);
     const after=await page.evaluate(()=>Object.fromEntries([...document.querySelectorAll("[data-imp-row]")].map(row=>[row.dataset.impRow,{
       open:row.classList.contains("is-open"),name:row.querySelector(".improw__name")?.textContent,
-      badge:row.querySelector(".impbadge")?.textContent,
+      // A settled row moves under the Linked heading, which carries its status.
+      linked:!!row.closest(".imp-group"),
       change:!!row.querySelector('[data-imp-act="expand"]')
     }])));
     for(const row of likely)
-      assert.deepEqual(after[row.key],{open:false,name:row.top,badge:"Confirmed",change:true},"Likely row takes its top match: "+row.key);
+      assert.deepEqual(after[row.key],{open:false,name:row.top,linked:true,change:true},"Likely row takes its top match: "+row.key);
     for(const row of otherOpen)assert.equal(after[row.key].open,true,"a row that was not Likely stays open: "+row.key);
     assert.equal((await savedProgram(page)).length,0,"accepting suggestions activates nothing");
     // A settled row still reopens to its alternatives.

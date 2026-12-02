@@ -346,8 +346,9 @@ async function main() {
           folded: row.classList.contains("is-folded"),
           acts: [...row.querySelectorAll("[data-imp-act]")].map((b) => b.dataset.impAct),
           changeLabel: row.querySelector('[data-imp-act="expand"]')?.textContent?.trim() || "",
+          // The row sits under the Linked heading, which carries its status.
           keepsIdentity: !!row.querySelector(".improw__from") && !!row.querySelector(".improw__name") &&
-            !!row.querySelector(".impbadge.is-done"),
+            !!row.closest(".imp-group"),
         };
       };
       return { settled: shape("Puxada frontal na máquina pegada neutra"), pending: shape("Zerbulator 9000") };
