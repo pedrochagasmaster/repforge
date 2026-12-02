@@ -355,8 +355,6 @@ const DYNAMIC_FAMILIES = [
     [...keys("entry.review.block.pattern.", Compiler.PERIODIZATIONS), ...variants("entry.review.block.card.", Compiler.PERIODIZATIONS, [".title", ".hint"])]],
   ["tools/check-direction-d.mjs", ["delta.${name}.label", "stats.outcome.${name}"],
     [...variants("delta.", ["improved", "flat", "regressed", "changed_load", "new", "not_comparable"], [".label"]), ...keys("stats.outcome.", "improved maintained declined")]],
-  ["tools/capture-landing-proof.mjs", ["import.count_${key}"],
-    keys("import.count_", "linked review custom")],
   // Their keys come from the literal tp(), tOne() and whyCount() call sites.
   ["tools/i18n-runtime.js", ["\"plural.\"+"], []],
   ["app.js", ["${key}_one"], []],
