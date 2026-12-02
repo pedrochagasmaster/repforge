@@ -79096,7 +79096,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -79105,32 +79105,28 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "2linked1to review0custom",
+          "name": "2 of 3 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "2"
+          "tag": "p",
+          "text": "2 of 3 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "1"
         },
         {
-          "tag": "span",
-          "text": "custom"
+          "tag": "p",
+          "text": "In your program"
         },
         {
-          "tag": "b",
-          "text": "0"
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -79138,16 +79134,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -79157,16 +79149,24 @@
           "type": "button"
         },
         {
-          "tag": "p",
-          "text": "Flat barbell bench press"
+          "tag": "span",
+          "text": "Linked"
+        },
+        {
+          "tag": "span",
+          "text": "2"
         },
         {
           "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From “ ”"
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79176,15 +79176,15 @@
         },
         {
           "tag": "p",
-          "text": "Flat barbell bench press"
-        },
-        {
-          "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From “ ”"
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79248,7 +79248,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -79257,32 +79257,28 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "2linked1to review0custom",
+          "name": "2 of 3 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "2"
+          "tag": "p",
+          "text": "2 of 3 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "1"
         },
         {
-          "tag": "span",
-          "text": "custom"
+          "tag": "p",
+          "text": "In your program"
         },
         {
-          "tag": "b",
-          "text": "0"
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -79290,16 +79286,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -79309,16 +79301,24 @@
           "type": "button"
         },
         {
-          "tag": "p",
-          "text": "Flat barbell bench press"
+          "tag": "span",
+          "text": "Linked"
+        },
+        {
+          "tag": "span",
+          "text": "2"
         },
         {
           "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From “ ”"
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79328,15 +79328,15 @@
         },
         {
           "tag": "p",
-          "text": "Flat barbell bench press"
-        },
-        {
-          "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From “ ”"
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79400,7 +79400,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -79409,32 +79409,28 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "2linked1to review0custom",
+          "name": "2 of 3 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "2"
+          "tag": "p",
+          "text": "2 of 3 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "1"
         },
         {
-          "tag": "span",
-          "text": "custom"
+          "tag": "p",
+          "text": "In your program"
         },
         {
-          "tag": "b",
-          "text": "0"
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -79442,16 +79438,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -79461,16 +79453,24 @@
           "type": "button"
         },
         {
-          "tag": "p",
-          "text": "Flat barbell bench press"
+          "tag": "span",
+          "text": "Linked"
+        },
+        {
+          "tag": "span",
+          "text": "2"
         },
         {
           "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From “ ”"
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79480,15 +79480,15 @@
         },
         {
           "tag": "p",
-          "text": "Flat barbell bench press"
-        },
-        {
-          "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From “ ”"
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79552,7 +79552,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -79561,32 +79561,28 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "2linked1to review0custom",
+          "name": "2 of 3 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "2"
+          "tag": "p",
+          "text": "2 of 3 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "1"
         },
         {
-          "tag": "span",
-          "text": "custom"
+          "tag": "p",
+          "text": "In your program"
         },
         {
-          "tag": "b",
-          "text": "0"
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -79594,16 +79590,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -79613,16 +79605,24 @@
           "type": "button"
         },
         {
-          "tag": "p",
-          "text": "Flat barbell bench press"
+          "tag": "span",
+          "text": "Linked"
+        },
+        {
+          "tag": "span",
+          "text": "2"
         },
         {
           "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From “ ”"
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79632,15 +79632,15 @@
         },
         {
           "tag": "p",
-          "text": "Flat barbell bench press"
-        },
-        {
-          "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From “ ”"
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79704,7 +79704,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -79713,32 +79713,28 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "2linked1to review0custom",
+          "name": "2 of 3 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "2"
+          "tag": "p",
+          "text": "2 of 3 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "1"
         },
         {
-          "tag": "span",
-          "text": "custom"
+          "tag": "p",
+          "text": "In your program"
         },
         {
-          "tag": "b",
-          "text": "0"
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -79746,16 +79742,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -79765,16 +79757,24 @@
           "type": "button"
         },
         {
-          "tag": "p",
-          "text": "Flat barbell bench press"
+          "tag": "span",
+          "text": "Linked"
+        },
+        {
+          "tag": "span",
+          "text": "2"
         },
         {
           "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From “ ”"
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79784,15 +79784,15 @@
         },
         {
           "tag": "p",
-          "text": "Flat barbell bench press"
-        },
-        {
-          "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From “ ”"
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79856,7 +79856,7 @@
         },
         {
           "tag": "p",
-          "text": "Vincule cada nome a um movimento da biblioteca ou crie-o como personalizado."
+          "text": "Escolha o movimento da biblioteca para cada nome."
         },
         {
           "tag": "p",
@@ -79865,32 +79865,28 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "2vinculados1para revisar0personalizados",
+          "name": "2 de 3 vinculados",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "vinculados"
-        },
-        {
-          "tag": "b",
-          "text": "2"
+          "tag": "p",
+          "text": "2 de 3 vinculados"
         },
         {
           "tag": "span",
-          "text": "para revisar"
+          "text": "Para revisar"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "1"
         },
         {
-          "tag": "span",
-          "text": "personalizados"
+          "tag": "p",
+          "text": "No seu treino"
         },
         {
-          "tag": "b",
-          "text": "0"
+          "tag": "span",
+          "text": "Sem correspondência"
         },
         {
           "tag": "p",
@@ -79898,16 +79894,12 @@
         },
         {
           "tag": "p",
-          "text": "Precisa de um movimento"
-        },
-        {
-          "tag": "span",
-          "text": "Sem correspondência"
+          "text": "Nada na biblioteca se parece com este nome. Busque por ele ou mantenha como exercício seu."
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -79917,15 +79909,19 @@
           "type": "button"
         },
         {
-          "tag": "p",
-          "text": "Supino reto com barra"
-        },
-        {
-          "tag": "p",
-          "text": "Supino reto com barra"
+          "tag": "span",
+          "text": "Vinculados"
         },
         {
           "tag": "span",
+          "text": "2"
+        },
+        {
+          "tag": "p",
+          "text": "Supino reto com barra"
+        },
+        {
+          "tag": "p",
           "text": "Confirmado"
         },
         {
@@ -79940,10 +79936,6 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto com barra"
-        },
-        {
-          "tag": "span",
           "text": "Confirmado"
         },
         {
@@ -80008,7 +80000,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -80017,32 +80009,28 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "2linked1to review0custom",
+          "name": "2 of 3 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "2"
+          "tag": "p",
+          "text": "2 of 3 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "1"
         },
         {
-          "tag": "span",
-          "text": "custom"
+          "tag": "p",
+          "text": "In your program"
         },
         {
-          "tag": "b",
-          "text": "0"
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -80050,16 +80038,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80069,16 +80053,24 @@
           "type": "button"
         },
         {
-          "tag": "p",
-          "text": "Flat barbell bench press"
+          "tag": "span",
+          "text": "Linked"
+        },
+        {
+          "tag": "span",
+          "text": "2"
         },
         {
           "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From “ ”"
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -80088,15 +80080,15 @@
         },
         {
           "tag": "p",
-          "text": "Flat barbell bench press"
-        },
-        {
-          "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From “ ”"
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
