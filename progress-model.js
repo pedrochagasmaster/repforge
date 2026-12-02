@@ -84,15 +84,17 @@
 
   // Workout date is the domain chronology. `created` is optional metadata
   // useful for ordering sessions recorded on the same workout date, but it
-  // must never move a later dated workout before an earlier one. When only
-  // one same-day session has creation metadata, fall back to the stable
-  // session identity instead of treating a missing timestamp as earliest.
+  // must never move a later dated workout before an earlier one. Missing
+  // timestamps sort consistently before present timestamps on the same date so
+  // the comparator stays transitive across mixed legacy and timestamped rows.
   function compareChronology(a, b) {
     const dateOrder = isoDate(a?.date).localeCompare(isoDate(b?.date));
     if (dateOrder) return dateOrder;
     const aCreated = a?.created == null ? "" : String(a.created).trim();
     const bCreated = b?.created == null ? "" : String(b.created).trim();
-    if (aCreated && bCreated) {
+    if (aCreated !== bCreated) {
+      if (!aCreated) return -1;
+      if (!bCreated) return 1;
       const createdOrder = aCreated.localeCompare(bCreated);
       if (createdOrder) return createdOrder;
     }
@@ -189,9 +191,22 @@
     return row && row.work !== false && row.warmup !== true && Number(row.load) > 0 && Number(row.reps) > 0;
   }
 
+  function measuredRir(row) {
+    if (!row || row.rirMeasured === false) return null;
+    if (row.rir == null || (typeof row.rir === "string" && !row.rir.trim())) return null;
+    const rir = Number(row.rir);
+    return Number.isFinite(rir) && rir >= 0 ? rir : null;
+  }
+
+  function normalizeHardRirLimit(hardRir) {
+    if (hardRir == null || (typeof hardRir === "string" && !hardRir.trim())) return 4;
+    const limit = Number(hardRir);
+    return Number.isFinite(limit) && limit >= 0 ? limit : 4;
+  }
+
   function isHardWorkingRow(row, hardRir = 4) {
-    const rir = Number(row?.rir);
-    return isWorkingRow(row) && Number.isFinite(rir) && rir <= Number(hardRir);
+    const rir = measuredRir(row);
+    return isWorkingRow(row) && rir !== null && rir <= normalizeHardRirLimit(hardRir);
   }
 
   function rowsInRange(log, start, end) {
@@ -280,6 +295,11 @@
         status: "not-started", outcome: undefined };
     }
     const days = calendarDayDistance(norm.started, today);
+    if (!Number.isFinite(days) || days < 0) {
+      return { week: null, start: null, end: null, plannedSessions: norm.plannedSessionsPerWeek,
+        completedSessions: 0, plannedWorkingSets: norm.plannedWorkingSetsPerWeek, completedWorkingSets: 0,
+        status: "not-started", outcome: undefined };
+    }
     if (days >= norm.weeks * 7) {
       return { week: norm.weeks, start: null, end: null, plannedSessions: 0, completedSessions: 0,
         plannedWorkingSets: 0, completedWorkingSets: 0, status: "complete", outcome: undefined };
@@ -543,6 +563,11 @@
           periodStatus: "not-started", evidenceState: "insufficient", reason: "not-started" };
       }
       const days = calendarDayDistance(norm.started, today);
+      if (!Number.isFinite(days) || days < 0) {
+        return { scope, period: { start: Number.isFinite(days) ? norm.started : null, end: null, elapsedNumberedWeeks: 0, plannedSessions: 0, plannedWorkingSets: 0, periodStatus: "not-started" },
+          start: Number.isFinite(days) ? norm.started : null, end: null, completedSessions: 0, completedWorkingSets: 0, completedRows: [], plannedSessions: 0, plannedWorkingSets: 0,
+          periodStatus: "not-started", evidenceState: "insufficient", reason: "not-started" };
+      }
       const beyondBlock = days >= norm.weeks * 7;
       const weekIndex = Math.min(Math.max(0, Math.floor(days / 7)), norm.weeks - 1);
       const start = addDays(norm.started, weekIndex * 7);

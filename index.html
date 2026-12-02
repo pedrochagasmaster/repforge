@@ -33,7 +33,7 @@
   <link rel="apple-touch-startup-image" href="icons/splash-1640x2360.png" media="screen and (device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="apple-touch-startup-image" href="icons/splash-1668x2224.png" media="screen and (device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="apple-touch-startup-image" href="icons/splash-1536x2048.png" media="screen and (device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
-  <link rel="stylesheet" href="styles.css?v=819">
+  <link rel="stylesheet" href="styles.css?v=835">
   <link rel="stylesheet" href="motion-polish.css?v=643">
   <!-- Runs before the first paint, and only reads.
        Theme: app.js owns the Appearance setting, but it is the last script on the
@@ -373,7 +373,10 @@
       <div class="libwrap">
         <div id="libStep" class="libstep hidden" data-progress-dimension="task" data-progress-scope="exercise-picker-step"></div>
         <div id="libBrowse">
-          <input id="libSearch" type="search" class="pick__search" data-i18n-placeholder="library.search_placeholder" data-i18n-aria="picker.search_aria" placeholder="Search by name, muscle or equipment" autocomplete="off" enterkeyhint="search">
+          <div class="libsearch">
+            <input id="libSearch" type="search" class="pick__search" data-i18n-placeholder="library.search_placeholder" data-i18n-aria="picker.search_aria" placeholder="Search exercises" autocomplete="off" enterkeyhint="search">
+            <button type="button" class="pick__clear" id="libClear" data-i18n-aria="history.search_clear" aria-label="Clear" hidden><span class="icon-mask icon-mask--close" aria-hidden="true"></span></button>
+          </div>
           <div id="libTabs" class="picktabs" role="tablist" data-i18n-aria="picker.tabs_aria" aria-label="Exercise sources"></div>
           <div id="libFilters" class="pick__filters" role="group" data-i18n-aria="picker.filters_aria" aria-label="Filter exercises"></div>
           <div id="libList" class="pick__list pick__list--page"></div>
@@ -417,8 +420,7 @@
           <p class="onb__explain" data-i18n="import.lede">Link each name to a library movement or create it as a custom one.</p>
           <p class="impreview__file" id="importFile"></p>
           <div id="importNotImported"></div>
-          <div class="impcounts" id="importCounts" role="status" aria-live="polite"></div>
-          <button type="button" class="btn btn--steel btn--noarrow impreview__useall" id="importUseAll" hidden></button>
+          <div class="imp-progress" id="importCounts" role="status" aria-live="polite"></div>
           <div id="importRows"></div>
           <div id="importOriginalText"></div>
           <p class="impreview__safe" id="importSafe" data-i18n="import.safe">Your history will not be changed.</p>
@@ -1576,6 +1578,7 @@ Triceps pushdown 3x12-15</pre>
     </div>
     <div class="pick__tools">
       <input id="exPickSearch" type="search" class="pick__search" data-i18n-placeholder="picker.search_placeholder" data-i18n-aria="picker.search_aria" placeholder="Search exercises…" aria-label="Search exercises" autocomplete="off" enterkeyhint="search">
+      <button type="button" class="pick__clear" id="exPickClear" data-i18n-aria="history.search_clear" aria-label="Clear" hidden><span class="icon-mask icon-mask--close" aria-hidden="true"></span></button>
       <div id="exPickTabs" class="picktabs hidden" role="tablist" data-i18n-aria="picker.tabs_aria" aria-label="Exercise sources"></div>
       <div id="exPickFilters" class="pick__filters" role="group" data-i18n-aria="picker.filters_aria" aria-label="Filter exercises"></div>
     </div>
@@ -1599,12 +1602,12 @@ Triceps pushdown 3x12-15</pre>
       <div class="custom__form">
         <label class="field"><span data-i18n="custom.name">Name</span>
           <input id="exCustomName" type="text" data-i18n-placeholder="custom.name_placeholder" placeholder="Hammer Strength row" autocomplete="off"></label>
-        <p class="custom__lab" data-i18n="custom.equipment">Equipment</p>
-        <div id="exCustomEquip" class="pick__filters" role="group" data-i18n-aria="custom.equipment" aria-label="Equipment"></div>
-        <p class="custom__lab" data-i18n="custom.primary">Primary muscles</p>
-        <div id="exCustomPrimary" class="pick__filters" role="group" data-i18n-aria="custom.primary" aria-label="Primary muscles"></div>
-        <p class="custom__lab" data-i18n="custom.secondary">Secondary muscles</p>
-        <div id="exCustomSecondary" class="pick__filters" role="group" data-i18n-aria="custom.secondary" aria-label="Secondary muscles"></div>
+        <div class="custom__group"><p class="custom__lab" data-i18n="custom.equipment">Equipment</p>
+        <div id="exCustomEquip" class="pick__filters" role="group" data-i18n-aria="custom.equipment" aria-label="Equipment"></div></div>
+        <div class="custom__group"><p class="custom__lab" data-i18n="custom.primary">Primary muscles</p>
+        <div id="exCustomPrimary" class="pick__filters" role="group" data-i18n-aria="custom.primary" aria-label="Primary muscles"></div></div>
+        <div class="custom__group"><p class="custom__lab" data-i18n="custom.secondary">Secondary muscles</p>
+        <div id="exCustomSecondary" class="pick__filters" role="group" data-i18n-aria="custom.secondary" aria-label="Secondary muscles"></div></div>
         <label class="field"><span data-i18n="custom.notes">Setup notes</span>
           <input id="exCustomNotes" type="text" data-i18n-placeholder="custom.notes_placeholder" placeholder="Seat 4, handles at chest height" autocomplete="off"></label>
         <button type="button" class="btn btn--steel custom__delete hidden" id="exCustomDelete" data-i18n="custom.delete">Delete exercise</button>
@@ -1728,7 +1731,7 @@ Triceps pushdown 3x12-15</pre>
   <script src="posthog-init.js"></script>
   <script src="schedule.js"></script>
   <script src="notify.js"></script>
-  <script src="i18n.js?v=819"></script>
+  <script src="i18n.js?v=835"></script>
   <script src="exercises.js?v=797"></script>
   <script src="generation-identity.js?v=825"></script>
   <script src="exercise-catalog.js?v=816"></script>
@@ -1770,11 +1773,11 @@ Triceps pushdown 3x12-15</pre>
   <script src="rest-timer.js?v=825"></script>
   <script src="state-schema.js?v=829"></script>
   <script src="durable-state.js?v=829"></script>
-  <script src="progress-model.js?v=818"></script>
-  <script src="history-ui.js?v=818"></script>
+  <script src="progress-model.js?v=834"></script>
+  <script src="history-ui.js?v=834"></script>
   <script src="share-cards.js?v=810"></script>
   <script src="warmup-suggestions.js?v=816"></script>
-  <script src="program-import.js?v=820"></script>
-  <script src="app.js?v=831"></script>
+  <script src="program-import.js?v=833"></script>
+  <script src="app.js?v=835"></script>
 </body>
 </html>

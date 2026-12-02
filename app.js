@@ -3360,9 +3360,9 @@ window.__repforgeProgramAdherence=programAdherence;
 function weeklySnapshot(date=today()){const{start,end}=weekRange(date),weekStart=start,weekEnd=end;
   const completedSessions=sessionsInRange(start,end).length,plannedDays=prog.days().length,programDaySet=new Set(prog.days()),loggedDays=new Set();
   for(const x of state.log){if(String(x.date)<start||String(x.date)>end)continue;if(programDaySet.has(x.day))loggedDays.add(x.day)}
-  const completedDays=loggedDays.size,adherence=plannedDays?completedDays/plannedDays:0,hr=+state.settings.hardRir;
+  const completedDays=loggedDays.size,adherence=plannedDays?completedDays/plannedDays:0,hr=normHardRir(state.settings.hardRir);
   let totalWorkingSets=0,totalHardSets=0;for(const x of state.log){if(String(x.date)<start||String(x.date)>end)continue;
-    if(!isWork(x)||!(+x.load>0&&+x.reps>0))continue;totalWorkingSets++;if(+x.rir<=hr)totalHardSets++}
+    if(!isWork(x)||!(+x.load>0&&+x.reps>0))continue;totalWorkingSets++;if(isHardWorkingRow(x,hr))totalHardSets++}
   const prs=detectPRs(state.log).filter(ev=>String(ev.date)>=start&&String(ev.date)<=end);
   const trained=new Map();for(const x of state.log){if(String(x.date)<start||String(x.date)>end)continue;if(!isWork(x)||!(+x.load>0))continue;
     const k=liftKey(x),cur=trained.get(k);if(!cur||compareLogChronology(cur,x)<0)trained.set(k,{session:x.session,date:x.date,created:x.created})}
@@ -3492,9 +3492,16 @@ function previousSessionRowsLog(ex,beforeSessionId,log){const match=matchLift(ex
   if(curIdx<0){const current=(log||[]).find(r=>r.session===beforeSessionId);if(!current)return ordered.length?ordered.at(-1).rows:[];
     const older=ordered.filter(s=>compareLogChronology(s,current)<0);return older.length?older.at(-1).rows:[]}
   return curIdx>0?ordered[curIdx-1].rows:[]}
-function hardSetsInRange(log,program,started,ended,hardRir){const m=new Map();
+function isMeasuredHardRir(row,hardRir=state?.settings?.hardRir){
+  if(!row||row.rirMeasured===false)return false;
+  if(row.rir==null||(typeof row.rir==="string"&&!row.rir.trim()))return false;
+  const rir=Number(row.rir);
+  return Number.isFinite(rir)&&rir>=0&&rir<=normHardRir(hardRir)}
+function isHardWorkingRow(row,hardRir=state?.settings?.hardRir){
+  return isWork(row)&&+row.load>0&&+row.reps>0&&isMeasuredHardRir(row,hardRir)}
+function hardSetsInRange(log,program,started,ended,hardRir){const m=new Map(),hr=normHardRir(hardRir);
   for(const x of log||[]){if(started&&String(x.date)<started)continue;if(ended&&String(x.date)>ended)continue;
-    if(!(+x.load>0&&+x.reps>0&&+x.rir<=hardRir)||!isWork(x))continue;
+    if(!isHardWorkingRow(x,hr))continue;
     const mus=rowMusclesPure(x,program);
     for(const p of muscles(mus.primary))addVol(m,p,1,0);
     for(const s of muscles(mus.secondary))addVol(m,s,0,.5)}
@@ -3504,25 +3511,30 @@ function volumeMapFromRows(rows,program){const m=new Map();
     for(const p of muscles(mus.primary))addVol(m,p,1,0);
     for(const s of muscles(mus.secondary))addVol(m,s,0,.5)}
   return m}
-function buildBlockReview(programMeta,program,log){const p=new Program(program||[]),days=p.days(),total=programMeta?.mesocycleLengthWeeks||6;
-  const started=programMeta?.started||null,ended=today(),hardRir=DEFAULTS.hardRir;
+function buildBlockReview(programMeta,program,log,hardRir=programMeta?.hardRir??state?.settings?.hardRir){
+  const p=new Program(program||[]),days=p.days(),total=programMeta?.mesocycleLengthWeeks||6;
+  const started=programMeta?.started||null,ended=today(),blockId=String(programMeta?.blockId??"").trim();
+  const inBlock=row=>(!blockId||String(row?.blockId??"").trim()===blockId)
+    &&(!started||row.date&&(String(row.date)>=started&&String(row.date)<=ended));
   const plannedSessions=total&&days.length?total*days.length:0;
-  const blockRows=(log||[]).filter(r=>!started||r.date&&(String(r.date)>=started&&String(r.date)<=ended));
+  const blockRows=(log||[]).filter(inBlock);
   const completedSessions=new Set(blockRows.filter(isWork).map(r=>r.session)).size;
   const adherenceRatio=plannedSessions?Math.min(completedSessions/plannedSessions,1):0;
   let improvedLifts=0,flatLifts=0,regressedLifts=0,stalledLifts=0;
-  for(const ex of p.exercises){const sess=sessionsForLog(ex,log),blockSess=started?sess.filter(s=>String(s.date)>=started&&String(s.date)<=ended):sess;
+  for(const ex of p.exercises){const blockSess=sessionsForLog(ex,blockRows);
     if(!blockSess.length)continue;
-    const latest=blockSess.at(-1),latestRows=(log||[]).filter(r=>r.session===latest.session&&matchLift(ex)(r));
-    const delta=buildSessionDelta(previousSessionRowsLog(ex,latest.session,log),workingRows(latestRows));
+    const latest=blockSess.at(-1),match=matchLift(ex),latestRows=blockRows.filter(r=>r.session===latest.session&&match(r));
+    const prevInBlock=previousSessionRowsLog(ex,latest.session,blockRows);
+    const delta=buildSessionDelta(prevInBlock.length?prevInBlock:previousSessionRowsLog(ex,latest.session,log),workingRows(latestRows));
     if(delta.status==="improved")improvedLifts++;
     else if(delta.status==="flat")flatLifts++;
     else if(delta.status==="regressed")regressedLifts++;
-    if(isStalled(sess))stalledLifts++}
-  const prs=detectPRs(log||[]).filter(e=>!started||e.date&&(String(e.date)>=started&&String(e.date)<=ended)).length;
+    if(isStalled(blockSess))stalledLifts++}
+  const prs=detectPRs(log||[]).filter(inBlock).length;
   const plannedMap=p.volume(),plannedHardSetsByMuscle=volMapToObj(plannedMap);
   let totalPlanned=0;for(const[,v]of plannedMap)totalPlanned+=(v.d+v.p)*total;
-  const completedMap=hardSetsInRange(log,program,started,ended,hardRir),completedHardSetsByMuscle=volMapToObj(completedMap);
+  const hr=normHardRir(hardRir);
+  const completedMap=volumeMapFromRows(blockRows.filter(row=>isHardWorkingRow(row,hr)),program),completedHardSetsByMuscle=volMapToObj(completedMap);
   let totalCompleted=0;for(const[,v]of completedMap)totalCompleted+=v.d+v.p;
   const volumeCompliance=totalPlanned?Math.min(totalCompleted/totalPlanned,1):0;
   const improvedHigh=improvedLifts>=3||(improvedLifts>0&&improvedLifts>=flatLifts+regressedLifts);
@@ -4251,7 +4263,7 @@ function commitNextBlock(strategy,io=storageIO,expectedOldId=null){
     const result=blockTransitionDurableResult(persisted);
     if(result.committed){
       captureEvent("block_transition_chosen",{action:"repeat"});
-      pendingBlockTransition=null;day=days()[0]||"Day 1";toast(t("toast.new_block_volume_reduced"));render()}
+      pendingBlockTransition=null;day=days()[0]||"Day 1";toast(t("toast.new_block_same"));render()}
     return result})();
   blockCommitInFlight={oldProgramId:oldId,promise:task};
   const clear=()=>{if(blockCommitInFlight?.promise===task)blockCommitInFlight=null};
@@ -11880,9 +11892,9 @@ function sessionPRs(rows,prevLog){
 /** Hard sets this session put into each muscle — the volume audit's counting
  *  rule (direct 1, partial ½, RIR within the ceiling), scoped to one session. */
 function sessionMuscleWork(rows){
-  const hr=+state.settings.hardRir,m=new Map();
+  const hr=normHardRir(state.settings.hardRir),m=new Map();
   for(const x of rows){
-    if(!isWork(x)||!(+x.load>0&&+x.reps>0&&+x.rir<=hr))continue;
+    if(!isHardWorkingRow(x,hr))continue;
     const mus=rowMuscles(x);
     for(const p of muscles(mus.primary))addVol(m,p,1,0);
     for(const s of muscles(mus.secondary))addVol(m,s,0,.5)}
@@ -13434,8 +13446,8 @@ window.__repforgeCustomExercises=()=>customExercises();
 window.__repforgeDeleteCustomExercise=id=>deleteCustomExercise(id);
 window.__repforgeRowMuscles=row=>rowMuscles(row);
 window.__repforgeParseProgramSource=(text,name)=>parseProgramSource(text,name);
-window.__repforgeMatchCandidates=name=>{
-  const result=classifyImportRow({name},pickableExercises());
+window.__repforgeMatchCandidates=(name,englishName)=>{
+  const result=classifyImportRow(englishName?{name,englishName}:{name},pickableExercises());
   return{status:result.status,matchId:result.match?.id||null,
     candidateIds:(result.candidates||[]).map(c=>c.entry.id)}};
 window.__repforgeFreeform={
@@ -14142,8 +14154,8 @@ function renderAttention(){const el=$("#attention");if(!el)return;
 
 // Completed hard sets per muscle over a rolling window (load>0, reps>0, RIR within hardRir).
 // @ci-domain global
-function completedHardSets(windowDays){const cutoff=daysAgo(windowDays-1),hr=+state.settings.hardRir,m=new Map();
-  for(const x of readLogRows()){if(String(x.date)<cutoff)continue;if(!(+x.load>0&&+x.reps>0&&+x.rir<=hr)||!isWork(x))continue;
+function completedHardSets(windowDays){const cutoff=daysAgo(windowDays-1),hr=normHardRir(state.settings.hardRir),m=new Map();
+  for(const x of readLogRows()){if(String(x.date)<cutoff)continue;if(!isHardWorkingRow(x,hr))continue;
     const mus=rowMuscles(x);
     for(const p of muscles(mus.primary))addVol(m,p,1,0);
     for(const s of muscles(mus.secondary))addVol(m,s,0,.5)}
@@ -14194,7 +14206,7 @@ function strengthEvidenceRecords(scope="current-block",log=state.log){
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
     blockId:snapshotBlockId(state)};
   const rows=strengthEvidenceRows(log),programKeys=new Set(prog.exercises.map(ex=>exerciseLiftKey(ex)||`slot:${ex.id}`));
-  const keys=new Set([...programKeys,...rows.map(liftKey)]);
+  const keys=new Set([...programKeys,...rows.map(r=>r.exerciseId)]);
   const outcomeByStatus={improved:"improved",flat:"maintained",regressed:"declined"},records=[];
   const hasEffort=row=>row?.rir!=null&&row.rir!==""&&Number.isFinite(Number(row.rir));
   for(const key of keys){
@@ -16946,7 +16958,7 @@ function table(rows,cellHtml=(row,key)=>esc(row[key])){if(!rows.length)return`<d
   return`<table><thead><tr>${h.map(x=>`<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows.map((r,i)=>`<tr>${h.map(x=>`<td>${cellHtml(r,x,i)}</td>`).join("")}</tr>`).join("")}</tbody></table>`}
 
 function exportCsv(){
-  const hr=+state.settings.hardRir;
+  const hr=normHardRir(state.settings.hardRir);
   const reading=row=>readLogRow(row);
   const hasPerSideMetric=row=>(row?.metricDefinitions||[]).some(metric=>
     PER_SIDE_LOAD_SEMANTICS.has(metric?.semantic)||metric?.semantic==="repsPerSide");
@@ -16958,7 +16970,7 @@ function exportCsv(){
     ["e1rm",r=>{if(!isWork(r))return "";const value=reading(r);return value.strengthComparable?+value.e1rm.toFixed(2):hasPerSideMetric(r)?"":+e1rm(+r.load,+r.reps).toFixed(2)}],
     ["tonnage",r=>{if(!isWork(r))return "";const value=reading(r);return Number.isFinite(value.tonnage)?+value.tonnage.toFixed(2):hasPerSideMetric(r)?"":+((+r.load||0)*(+r.reps||0)).toFixed(2)}],
     ["primary",r=>rowMuscles(r).primary],["secondary",r=>rowMuscles(r).secondary],
-    ["is_hard_set",r=>(+reading(r).load>0&&+reading(r).reps>0&&+r.rir<=hr&&!r.warmup)?1:0],
+    ["is_hard_set",r=>(isWork(r)&&+reading(r).load>0&&+reading(r).reps>0&&isMeasuredHardRir(r,hr))?1:0],
     ["is_warmup",r=>r.warmup?1:0],
     ["bodyweight",r=>r.bodyweight??""],
     ["notes",r=>r.notes],["exercise_note",r=>r.exNote||""],["created",r=>r.created],["partial_reps",partialCount],
@@ -17461,11 +17473,45 @@ const PICKER_MUSCLE_GROUPS=Object.freeze([
 let pickerState=null,pickerReturn=null,customState=null,customReturn=null;
 
 const exerciseSearchText=e=>foldSearch(`${e.name} ${e.namePt||""} ${e.primary||""} ${e.secondary||""}`);
+/* The bundled library carries names and art only; muscles and equipment live in
+   the raw catalog. A built-in movement's equipment is read from its resistance
+   groups (each one a way to load it) and folded into the picker's seven
+   words: the first group is the one shown, any group counts for a filter. A
+   custom entry keeps the equipment its owner gave it. */
+const PICKER_EQUIPMENT_RULES=Object.freeze([
+  ["smith",/smith machine(?! functional)/i],
+  ["cable",/cable|pulley|functional trainer|pulldown|crossover/i],
+  ["barbell",/barbell|ez bar|trap bar|axle|safety squat|straight bar/i],
+  ["dumbbell",/dumbbell/i],
+  ["band",/band\b|bands\b/i],
+  ["bodyweight",/bodyweight/i],
+  ["machine",/machine|press|leg |extension|curl|row|assisted|multi|hack/i]]);
+const pickerEquipmentCache=new Map();
+function pickerEquipment(e){
+  if(!e)return[];
+  if(Array.isArray(e.equipment)&&e.equipment.length)return e.equipment;
+  const id=String(e.id||"");
+  if(pickerEquipmentCache.has(id))return pickerEquipmentCache.get(id);
+  const out=[];
+  for(const groupId of rawExercise(id)?.resistanceEquipmentGroupIds||[]){
+    const group=rawCatalogObject(groupId);
+    const names=(group?.type==="equipment"?[group]:(group?.equipment||[]).map(rawCatalogObject))
+      .filter(Boolean).map(item=>item.name).concat(group?.name||"").join(" | ");
+    const hit=PICKER_EQUIPMENT_RULES.find(([,re])=>re.test(names));
+    if(hit&&!out.includes(hit[0]))out.push(hit[0])}
+  if(rawExerciseCatalog)pickerEquipmentCache.set(id,out);
+  return out}
+const pickerMuscles=e=>[libraryMuscleAttribution(e,"primary"),libraryMuscleAttribution(e,"secondary")]
+  .filter(Boolean).join(",").split(",").filter(Boolean);
+/* Staples first: the catalog's search boost says how common a movement is, so
+   "row" answers with Barbell row before its four barbell variants. */
+const pickerOrder=(a,b)=>(b.searchBoostValue??0)-(a.searchBoostValue??0)||libraryName(a).localeCompare(libraryName(b));
+
 function exerciseMatches(e,query,muscleGroup,equipment){
-  if(equipment&&!(e.equipment||[]).includes(equipment))return false;
+  if(equipment&&!pickerEquipment(e).includes(equipment))return false;
   if(muscleGroup){
     const group=PICKER_MUSCLE_GROUPS.find(g=>g[0]===muscleGroup);
-    const tokens=`${e.primary||""},${e.secondary||""}`.split(",");
+    const tokens=pickerMuscles(e);
     if(group&&!tokens.some(x=>group[1].includes(x)))return false}
   if(!query)return true;
   const hay=exerciseSearchText(e);
@@ -17560,17 +17606,21 @@ function exerciseThumb(e,{size="md"}={}){
     `loading="lazy" decoding="async" width="${px}" height="${px}">`}
 
 function pickerRow(e,{selected=false,checkbox=false}={}){
-  const muscles=[e.primary,e.secondary].filter(Boolean).join(",").split(",").filter(Boolean);
-  const shown=muscles.slice(0,3).map(muscleLabel);
-  const eq=(e.equipment||[])[0]||null;
+  // Under a muscle filter the muscle that put the row there is named first.
+  const focus=PICKER_MUSCLE_GROUPS.find(g=>g[0]===pickerState?.muscle)?.[1]||[];
+  const muscles=pickerMuscles(e);
+  const shown=muscles.filter(m=>focus.includes(m)).concat(muscles.filter(m=>!focus.includes(m))).slice(0,2).map(muscleLabel);
+  const eq=pickerEquipment(e)[0]||null;
   return `<button type="button" class="pickrow${selected?" is-selected":""}" data-pick="${esc(e.id)}"`+
     (checkbox?` role="checkbox" aria-checked="${selected?"true":"false"}"`:"")+`>`+
     exerciseThumb(e,{size:"sm"})+
     `<span class="pickrow__main">`+
-      `<span class="pickrow__name">${esc(libraryName(e))}</span>`+
-      `<span class="pickrow__meta">${esc(shown.join(" · "))}</span>`+
+      // A hyphenated word ("T-bar", "Pin-loaded") never breaks at its hyphen.
+      `<span class="pickrow__name">${esc(libraryName(e)).replace(/(\S+-\S+)/g,'<span class="pickrow__nb">$1</span>')}</span>`+
+      ((shown.length||eq)?`<span class="pickrow__meta">`+
+        (eq?`<span class="pickrow__eq">${esc(t("picker.equipment."+eq))}</span>`:"")+
+        esc((eq&&shown.length?" · ":"")+shown.join(" · "))+`</span>`:"")+
     `</span>`+
-    (eq?`<span class="pickrow__eq">${esc(t("picker.equipment."+eq))}</span>`:"")+
     `<span class="pickrow__tick" aria-hidden="true"></span>`+
   `</button>`}
 
@@ -17649,9 +17699,15 @@ function renderPickerList(){
   // Rank before name. Alphabetical alone answers "row" with four barbell
   // variants before plain Barbell row, and opens the library on an assisted
   // kneeling dip — the staple for a movement should lead its own results.
-  rest.sort((a,b)=>(a.rank??50)-(b.rank??50)||libraryName(a).localeCompare(libraryName(b)));
+  // A muscle filter leads with movements that train it first-hand; ones that
+  // only touch it follow.
+  const focus=PICKER_MUSCLE_GROUPS.find(g=>g[0]===muscle)?.[1]||null;
+  const direct=e=>focus&&libraryMuscleAttribution(e,"primary").split(",").some(m=>focus.includes(m))?0:1;
+  rest.sort((a,b)=>direct(a)-direct(b)||pickerOrder(a,b));
+  const filterHead=[muscle&&t("picker.group."+muscle),equipment&&t("picker.equipment."+equipment)].filter(Boolean).join(" · ");
   const section=(key,list)=>list.length
-    ?`<p class="pick__section">${esc(t(key))}</p>`+list.map(e=>pickerRow(e,{selected:selected.has(e.id),checkbox:multi})).join("")
+    ?`<p class="pick__section">${esc(key==="picker.section_all"&&query.trim()?t("picker.section_results",{q:query.trim()})
+      :key==="picker.section_all"&&filterHead?filterHead:t(key))}</p>`+list.map(e=>pickerRow(e,{selected:selected.has(e.id),checkbox:multi})).join("")
     :"";
   const html=pickerState.quick&&!query
     ?(all.length?`<p class="pick__section">${esc(t("picker.tab_head."+pickerState.tab))}</p>`+
@@ -17661,6 +17717,7 @@ function renderPickerList(){
       section("picker.section_known",known)+
       section("picker.section_all",rest);
   el.innerHTML=html||`<p class="pick__empty">${esc(t("picker.empty",{q:query}))}</p>`;
+  const clear=$("#exPickClear");if(clear)clear.hidden=!query;
   $$("#exPickList .pickrow").forEach(b=>b.onclick=()=>choosePicked(b.dataset.pick));
   const done=$("#exPickDone");
   if(done)done.textContent=multi&&selected.size?t("picker.done_count",{n:selected.size}):t("dialog.done")}
@@ -17769,7 +17826,10 @@ function renderCustomChips(){
       renderCustomChips()})}
   for(const [sel,key] of [["#exCustomPrimary","primary"],["#exCustomSecondary","secondary"]]){
     const box=$(sel);if(!box)continue;
-    box.innerHTML=MUSCLE_TOKENS.map(m=>chip(m,muscleLabel(m),customState[key].has(m))).join("");
+    // A muscle already on the other side reads as taken; tapping it still moves it here.
+    const other=customState[key==="primary"?"secondary":"primary"];
+    box.innerHTML=MUSCLE_TOKENS.map(m=>chip(m,muscleLabel(m),customState[key].has(m))
+      .replace('class="pchip"',other.has(m)?'class="pchip is-taken"':'class="pchip"')).join("");
     $$(`${sel} .pchip`).forEach(b=>b.onclick=()=>{
       const v=b.dataset.val;
       if(customState[key].has(v))customState[key].delete(v);
@@ -18184,7 +18244,8 @@ const importCounts=draft=>{
 function importDraftExercises(draft){
   return draft.rows.map(r=>{
     const base=cloneSnapshot(r.raw);
-    delete base.libraryId;delete base.displayName;
+    // The English name only ever helped matching; a template never carries it.
+    delete base.libraryId;delete base.displayName;delete base.englishName;
     if(r.decision==="link"&&r.match)
       return Object.assign(base,exerciseFieldsFromLibrary(r.match));
     if(r.decision==="custom"&&r.createdCustomId)
@@ -18321,8 +18382,8 @@ function renderLibrary({through=null}={}){
   const step=$("#libStep");
   if(step){step.classList.remove("hidden");
     step.innerHTML=`<p class="libstep__lab">${esc(t("library.step",{n:configuring?2:1,total:2}))}</p>`+
-      `<span class="libstep__bar${configuring?" is-done":""}" aria-hidden="true"></span>`+
-      `<span class="libstep__bar${configuring?" is-done":""}" aria-hidden="true"></span>`}
+      `<span class="libstep__bar ${configuring?"is-done":"is-current"}" aria-hidden="true"></span>`+
+      `<span class="libstep__bar${configuring?" is-current":""}" aria-hidden="true"></span>`}
   if(configuring)renderLibraryConfigure();else renderLibraryBrowse({through});
   $("#libCustom")?.classList.toggle("hidden",!!libFlow.editorScope);
   renderLibraryBar()}
@@ -18332,7 +18393,9 @@ function renderLibraryTabs(){
   el.innerHTML=LIB_PAGE_TABS.map(tab=>
     `<button type="button" role="tab" class="picktab${libFlow.tab===tab?" is-active":""}" `+
     `aria-selected="${libFlow.tab===tab?"true":"false"}" data-tab="${tab}">${esc(t("picker.tab."+tab))}</button>`).join("");
-  $$("#libTabs .picktab").forEach(b=>b.onclick=()=>{libFlow.tab=b.dataset.tab;renderLibrary()})}
+  $$("#libTabs .picktab").forEach(b=>b.onclick=()=>{libFlow.tab=b.dataset.tab;renderLibrary();
+    // Search is the field's own mode: the tab hands focus to it.
+    if(b.dataset.tab==="search")$("#libSearch")?.focus({preventScroll:true})})}
 
 function renderLibraryFilters(){
   const el=$("#libFilters");if(!el)return;
@@ -18362,8 +18425,14 @@ function renderLibraryBrowse({through=null}={}){
   renderLibraryTabs();renderLibraryFilters();
   const list=$("#libList");if(!list)return;
   const source=libFlow.tab==="yours"?yourExercises():pickableExercises();
+  const focus=PICKER_MUSCLE_GROUPS.find(g=>g[0]===libFlow.muscle)?.[1]||null;
+  const direct=e=>focus&&libraryMuscleAttribution(e,"primary").split(",").some(m=>focus.includes(m))?0:1;
   const rows=source.filter(e=>exerciseMatches(e,libFlow.query,libFlow.muscle,libFlow.equipment))
-    .sort((a,b)=>(a.rank??50)-(b.rank??50)||libraryName(a).localeCompare(libraryName(b)));
+    .sort((a,b)=>direct(a)-direct(b)||pickerOrder(a,b));
+  const query=libFlow.query.trim();
+  const filterHead=[libFlow.muscle&&t("picker.group."+libFlow.muscle),libFlow.equipment&&t("picker.equipment."+libFlow.equipment)].filter(Boolean).join(" · ");
+  const head=rows.length&&(query||filterHead)?`<p class="pick__section libhead">${esc(query?t("picker.section_results",{q:query}):filterHead)}</p>`:"";
+  const clear=$("#libClear");if(clear)clear.hidden=!libFlow.query;
   // The full catalog is over a thousand rows. The first screenfuls render now
   // and the rest follow a chunk per frame; a newer render abandons the old one.
   const render=++libraryRenderToken;
@@ -18371,7 +18440,7 @@ function renderLibraryBrowse({through=null}={}){
   const needed=through?rows.findIndex(e=>e.id===through)+1:0;
   const first=Math.max(LIBRARY_FIRST_ROWS,needed);
   list.innerHTML=rows.length
-    ?rows.slice(0,first).map(e=>libraryRowHtml(e)).join("")
+    ?head+rows.slice(0,first).map(e=>libraryRowHtml(e)).join("")
     :`<p class="pick__empty">${esc(t("picker.empty",{q:libFlow.query}))}</p>`;
   let next=first;
   list.setAttribute("aria-busy",String(next<rows.length));
@@ -18394,16 +18463,20 @@ let libraryRenderToken=0;
 
 function libraryRowHtml(e){
   const on=libFlow.selected.has(e.id);
-  const mus=[libraryMuscleAttribution(e,"primary"),libraryMuscleAttribution(e,"secondary")].filter(Boolean).join(",").split(",").filter(Boolean).slice(0,2).map(muscleLabel);
-  const eq=(e.equipment||[])[0];
-  const meta=[mus.join(" · "),eq?t("picker.equipment."+eq):""].filter(Boolean).join(" · ");
+  // Same line as the picker: equipment first, then the muscles, the filtered muscle leading.
+  const focus=PICKER_MUSCLE_GROUPS.find(g=>g[0]===libFlow.muscle)?.[1]||[];
+  const muscles=pickerMuscles(e);
+  const mus=muscles.filter(m=>focus.includes(m)).concat(muscles.filter(m=>!focus.includes(m))).slice(0,2).map(muscleLabel);
+  const eq=pickerEquipment(e)[0]||null;
+  // The separator stays with the word before it, so a wrapped line starts on a word.
+  const meta=(eq?`<span class="librow__eq">${esc(t("picker.equipment."+eq))}</span>`:"")+esc((eq&&mus.length?"\u00a0· ":"")+mus.join("\u00a0· "));
   return `<div class="librow${on?" is-selected":""}" data-lib-row="${esc(e.id)}">`+
     `<button type="button" class="librow__preview" data-lib-preview="${esc(e.id)}" aria-label="${esc(t("library.preview_aria",{name:libraryName(e)}))}">`+
       exerciseThumb(e,{size:"md"})+
     `</button>`+
     `<div class="librow__text">`+
-      `<p class="librow__name">${esc(libraryName(e))}</p>`+
-      `<p class="librow__meta">${esc(meta)}</p>`+
+      `<p class="librow__name">${esc(libraryName(e)).replace(/(\S+-\S+)/g,'<span class="librow__nb">$1</span>')}</p>`+
+      (meta?`<p class="librow__meta">${meta}</p>`:"")+
       (isCustomLibraryId(e.id)&&!libFlow?.editorScope
         ?`<button type="button" class="librow__edit" data-lib-edit="${esc(e.id)}">${esc(t("library.edit"))}</button>`:"")+
     `</div>`+
@@ -18430,7 +18503,7 @@ function renderLibraryBar(){
   if(!bar||!primary)return;
   const n=libFlow.selected.size;
   bar.classList.toggle("is-hidden",n===0);
-  if(count)count.textContent=n?t("library.selected",{n}):"";
+  if(count)count.textContent=n?tOne("library.selected",n):"";
   primary.textContent=libFlow.step==="configure"
     ?t("library.save_day",{day:dayLabel(libFlow.day)})
     :t("library.add_n",{n,day:dayLabel(libFlow.day)});
@@ -18613,24 +18686,34 @@ function renderImportReview(){
     }
   }
   const countsEl=$("#importCounts");
-  if(countsEl)countsEl.innerHTML=
-    `<span class="impcount"><b>${counts.linked}</b>${esc(t("import.count_linked"))}</span>`+
-    `<span class="impcount"><b>${counts.review}</b>${esc(t("import.count_review"))}</span>`+
-    `<span class="impcount"><b>${counts.custom}</b>${esc(t("import.count_custom"))}</span>`;
-  const useAll=$("#importUseAll");
-  if(useAll){
-    const n=importSuggestedRows(importDraft).length;
-    useAll.hidden=n<2;
-    useAll.textContent=n<2?"":t("import.use_all",{n});
-    useAll.onclick=acceptImportSuggestions}
+  if(countsEl){
+    // One line and one meter: how far the lifter is. Each segment is a row;
+    // settled ones are ink.
+    const settled=counts.total-counts.review;
+    const segs=importDraft.rows.map(r=>`<span class="imp-meter__seg${r.reviewed?" is-done":""}"></span>`).join("");
+    const parts=[t("import.progress",{done:settled,n:counts.total})];
+    if(counts.custom)parts.push(`${counts.custom} ${t("import.count_custom")}`);
+    // The landing proof reads the three counts from here rather than parsing the sentence.
+    countsEl.dataset.linked=counts.linked;countsEl.dataset.review=counts.review;countsEl.dataset.custom=counts.custom;
+    countsEl.innerHTML=`<p class="imp-meter__line">${parts.map(esc).join(" · ")}</p>`+
+      `<div class="imp-meter" aria-hidden="true">${segs}</div>`}
   const rows=$("#importRows");
   if(rows){
-    // Rows still needing a decision come first: they are the only reason this
-    // screen exists, and a twelve-exercise split should not hide them.
-    const ordered=[...importDraft.rows].sort((a,b)=>(a.reviewed?1:0)-(b.reviewed?1:0));
-    rows.innerHTML=ordered.map(importRowHtml).join("");
+    // Rows still needing a decision come first, each as its own question;
+    // settled rows read as one list underneath with a quiet way back in.
+    const open=importDraft.rows.filter(r=>!r.reviewed||r.expanded);
+    const done=importDraft.rows.filter(r=>r.reviewed&&!r.expanded);
+    const n=importSuggestedRows(importDraft).length;
+    const useAll=n>=2?`<button type="button" class="imp-useall" id="importUseAll">${esc(t("import.use_all",{n}))}</button>`:"";
+    rows.innerHTML=
+      (open.length?`<h2 class="imp-sec"><span>${esc(t("import.section_open"))}</span><span class="imp-sec__n">${open.length}</span></h2>${useAll}`+
+        open.map(importRowHtml).join(""):"")+
+      (done.length?`<h2 class="imp-sec"><span>${esc(t("import.section_done"))}</span><span class="imp-sec__n">${done.length}</span></h2>`+
+        `<div class="imp-group">${done.map(importRowHtml).join("")}</div>`:"");
     $$("#importRows [data-imp-act]").forEach(b=>
       b.onclick=()=>importRowAction(b.dataset.impAct,b.dataset.impKey,b.dataset.impIdx));
+    const useAllBtn=$("#importUseAll");
+    if(useAllBtn)useAllBtn.onclick=acceptImportSuggestions;
   }
   /* The one primary lives in the pinned region. While rows still need a
      decision it is disabled, drops its arrow, and the count says why directly
@@ -18649,51 +18732,53 @@ function renderImportReview(){
 }
 
 function importRowHtml(row){
-  // An unreviewed row shows what is being proposed, not the standing default:
-  // "keep as imported" beside a Likely badge hides the very thing being asked
-  // about. Once decided, the target is the decision.
+  // An unreviewed row shows what is being proposed, not the standing default.
+  // Once decided, the target is the decision.
   const proposed=!row.reviewed&&row.match?row.match:null;
   const shown=row.decision==="link"&&row.match?row.match:proposed;
   const target=shown?libraryName(shown)
-    :row.decision==="custom"?t("import.target_custom")
+    :row.decision==="custom"?(row.raw.name||t("import.target_custom"))
     :t("import.target_raw");
-  const badge=row.reviewed
-    ?`<span class="impbadge is-done">${esc(t("import.status.confirmed"))}</span>`
-    :`<span class="impbadge is-open">${esc(t(importStatusKey[row.status]||"import.status.unmatched"))}</span>`;
-  const art=shown?exerciseThumb(shown,{size:"sm"}):emptyThumb({size:"sm"});
-  // A settled row keeps its name, its target, its art and its badge, and trades
-  // its three remaining alternatives for one quiet way back in. Most settled
-  // rows were matched by the importer rather than chosen by the lifter, so the
-  // alternatives are noise on the screen you read before replacing a program.
   const folded=row.reviewed&&!row.expanded;
+  const key=esc(row.key);
+  if(folded){
+    // A settled row is one line of the list: the movement, the name it came
+    // in as, and one quiet way back in.
+    const art=shown?exerciseThumb(shown,{size:"sm"}):`<span class="exthumb exthumb--sm exthumb--empty" aria-hidden="true"></span>`;
+    // `.improw__from` always holds the name the row came in as, as it does on an open row.
+    const raw=row.raw.name||"";
+    const [before,after]=t("import.from_name",{name:"\u0000"}).split("\u0000");
+    const sub=row.decision==="custom"?`${esc(t("import.target_custom"))}<span class="improw__from" hidden>${esc(raw)}</span>`
+      :raw&&raw!==target?`${esc(before)}<span class="improw__from">${esc(raw)}</span>${esc(after||"")}`
+      :`${esc(t("import.status.confirmed"))}<span class="improw__from" hidden>${esc(raw)}</span>`;
+    return `<div class="improw is-folded" data-imp-row="${key}">${art}`+
+      `<div class="improw__to"><p class="improw__name">${esc(target)}</p><p class="improw__sub">${sub}</p></div>`+
+      `<button type="button" class="improw__btn improw__btn--change" data-imp-act="expand" data-imp-key="${key}">${esc(t("import.action_change"))}</button>`+
+    `</div>`}
+  const status=row.reviewed?"import.status.confirmed":(importStatusKey[row.status]||"import.status.unmatched");
+  const badge=`<span class="impbadge${row.status===IMPORT_UNMATCHED&&!row.reviewed?" is-none":""}">${esc(t(status))}</span>`;
   // Scoring puts the right movement in the shortlist far more reliably than it
-  // puts it first, and a line like "Hack squat" never says whether the barbell
-  // or the machine is meant. So an undecided row offers its candidates instead
-  // of a verdict, and the escape hatches move behind a disclosure rather than
-  // wrapping four buttons onto three lines of a phone.
-  const shortlist=(row.shortlist||[]).filter(Boolean);
-  const chips=!folded&&shortlist.length
-    ?shortlist.map((entry,i)=>
-      `<button type="button" class="improw__btn improw__btn--pick" data-imp-act="pick" data-imp-idx="${i}" data-imp-key="${esc(row.key)}">${esc(t("import.action_link",{name:libraryName(entry)}))}</button>`).join("")
-    :(!folded&&row.match&&row.decision!=="link"
-      ?`<button type="button" class="improw__btn" data-imp-act="link" data-imp-key="${esc(row.key)}">${esc(t("import.action_link",{name:libraryName(row.match)}))}</button>`:"");
+  // puts it first, so an undecided row offers its candidates as a list to pick
+  // from, each with its drawing, and the two ways out sit under it.
+  let shortlist=(row.shortlist||[]).filter(Boolean);
+  let act="pick";
+  if(!shortlist.length&&row.match&&row.decision!=="link"){shortlist=[row.match];act="link"}
+  const chosen=row.reviewed&&row.decision==="link"&&row.match?row.match.id:null;
+  const opts=shortlist.map((entry,i)=>
+    `<button type="button" class="improw__btn improw__btn--pick imp-opt${chosen&&entry.id===chosen?" is-chosen":""}" data-imp-act="${act}"${act==="pick"?` data-imp-idx="${i}"`:""} data-imp-key="${key}">`+
+      exerciseThumb(entry,{size:"sm"})+
+      `<span class="imp-opt__name">${esc(libraryName(entry))}${i===0&&row.status===IMPORT_PROBABLE&&!row.reviewed?`<small>${esc(t("import.best_guess"))}</small>`:""}</span>`+
+      `<span class="imp-opt__use">${esc(t(chosen&&entry.id===chosen?"import.status.confirmed":"import.use"))}</span>`+
+    `</button>`).join("");
   const escapes=
-    // Every slot of a program names a movement, so an unmatched row is settled
-    // by choosing one or creating it; there is no unlinked "keep as typed".
-    `<button type="button" class="improw__btn" data-imp-act="choose" data-imp-key="${esc(row.key)}">${esc(t("import.action_choose"))}</button>`+
+    `<button type="button" class="improw__btn imp-esc imp-esc--choose" data-imp-act="choose" data-imp-key="${key}">${esc(t("import.action_search"))}</button>`+
     (row.decision!=="custom"
-      ?`<button type="button" class="improw__btn" data-imp-act="custom" data-imp-key="${esc(row.key)}">${esc(t("import.action_custom"))}</button>`:"");
-  const acts=folded
-    ?`<button type="button" class="improw__btn improw__btn--change" data-imp-act="expand" data-imp-key="${esc(row.key)}">${esc(t("import.action_change"))}</button>`
-    :chips+(chips
-      ?`<details class="improw__more"><summary>${esc(t("import.more_options"))}</summary><div class="improw__acts">${escapes}</div></details>`
-      :escapes);
-  return `<div class="improw${row.reviewed?"":" is-open"}${folded?" is-folded":""}" data-imp-row="${esc(row.key)}">`+
+      ?`<button type="button" class="improw__btn imp-esc imp-esc--custom" data-imp-act="custom" data-imp-key="${key}">${esc(t("import.action_custom"))}</button>`:"");
+  return `<div class="improw is-open${shortlist.length?"":" is-bare"}" data-imp-row="${key}">`+
+    `<div class="improw__head"><p class="improw__label">${esc(t("import.in_program"))}</p>${badge}</div>`+
     `<p class="improw__from">${esc(row.raw.name||"")}</p>`+
-    `<span class="improw__arrow" aria-hidden="true">→</span>`+
-    art+
-    `<div class="improw__to"><p class="improw__name">${esc(target)}</p>${badge}</div>`+
-    `<div class="improw__acts">${acts}</div>`+
+    (shortlist.length?`<div class="improw__opts">${opts}</div>`:`<p class="improw__none">${esc(t("import.none_found"))}</p>`)+
+    `<div class="improw__acts">${escapes}</div>`+
   `</div>`}
 
 function importRowAction(act,key,idx){
@@ -18713,7 +18798,7 @@ function importRowAction(act,key,idx){
     return}
   if(act==="link"&&row.match){row.decision="link";settleImportRow(row,"top_candidate");return}
   if(act==="choose"){
-    openExercisePicker({title:t("import.pick_title"),subtitle:row.raw.name||"",
+    openExercisePicker({title:t("import.pick_title"),subtitle:row.raw.name?t("picker.for_name",{name:row.raw.name}):"",
       onPick:entry=>{row.match=entry;row.decision="link";settleImportRow(row,"picker")}});
     return}
   if(act==="custom"){
@@ -19382,7 +19467,7 @@ function openFreeformApp(app,event){
     toast(t("entry.freeform.needs_input"));
     return false}
   const prompt=freeformPrompt(program);
-  const isLong=prompt.length>FREEFORM_URL_MAX;
+  const isLong=freeformAppUrl(app,prompt)===null;
   captureEvent("program_import_handoff",{method:app,outcome:"opened",long_prompt:isLong});
   entryFreeformStage=3;
   entryFreeformLastProvider=app;
@@ -23123,7 +23208,7 @@ function wireEntryDom(){
   if(freeformCopy)freeformCopy.onclick=async()=>{
     const ok=await copyFreeformPrompt();
     const prompt=freeformPrompt();
-    const isLong=prompt.length>FREEFORM_URL_MAX;
+    const isLong=Object.keys(FREEFORM_APPS).some(app=>freeformAppUrl(app,prompt)===null);
     captureEvent("program_import_handoff",{method:"copy",outcome:ok?"copied":"copy_failed",long_prompt:isLong});
     if(ok){
       for(const app of Object.keys(FREEFORM_APPS)){
@@ -26577,6 +26662,9 @@ function init(){
   const pkDone=$("#exPickDone");if(pkDone)pkDone.onclick=confirmPickerSelection;
   const pkSearch=$("#exPickSearch");
   if(pkSearch)pkSearch.oninput=()=>{if(pickerState){pickerState.query=pkSearch.value;renderPickerList()}};
+  const pkClear=$("#exPickClear");
+  if(pkClear)pkClear.onclick=()=>{if(!pickerState||!pkSearch)return;
+    pkSearch.value="";pickerState.query="";renderPickerList();pkSearch.focus({preventScroll:true})};
   // Creating a custom exercise is the tail of a search that found nothing, so
   // the typed text becomes the new movement's name and the picker is handed
   // over rather than stacked under a second sheet.
@@ -26642,7 +26730,12 @@ function init(){
   const libClose=$("#libClose");if(libClose)libClose.onclick=()=>closeLibrary();
   const libPrimary=$("#libPrimary");if(libPrimary)libPrimary.onclick=()=>commitLibrarySelection();
   const libSearch=$("#libSearch");
-  if(libSearch)libSearch.oninput=()=>{if(libFlow){libFlow.query=libSearch.value;renderLibrary()}};
+  // Typing is searching, so the tabs follow the field (Yours keeps its own list).
+  if(libSearch)libSearch.oninput=()=>{if(libFlow){libFlow.query=libSearch.value;
+    if(libFlow.tab!=="yours")libFlow.tab=libFlow.query.trim()?"search":"browse";renderLibrary()}};
+  const libClear=$("#libClear");
+  if(libClear)libClear.onclick=()=>{if(!libFlow||!libSearch)return;
+    libSearch.value="";libFlow.query="";if(libFlow.tab==="search")libFlow.tab="browse";renderLibrary();libSearch.focus({preventScroll:true})};
   const libCustom=$("#libCustom");
   if(libCustom)libCustom.onclick=()=>{
     const reopen=libraryResumeOptions();

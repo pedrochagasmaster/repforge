@@ -471,13 +471,23 @@ function historyApplyWorkingInput(event){
     if(key&&parsed){
       const editKey=String(target.dataset.ek||"");
       historySelection.inputEdits||={};
-      historySelection.inputEdits[editKey]=parsed.field
-        ?{valid:false,key:parsed.key}
-        :{valid:true,value:parsed.value};
+      const baselineLoad=historySelection.baselineRows?.[i]?.load;
+      const origLoadParsed=key==="load"&&baselineLoad!=null?parseLoadDisplay(fmtLoadPlain(baselineLoad)):null;
+      if(key==="load"&&origLoadParsed&&!parsed.field&&!origLoadParsed.field&&parsed.value===origLoadParsed.value){
+        delete historySelection.inputEdits[editKey];
+        if(historySelection.workingCopy?.[i])historySelection.workingCopy[i].load=baselineLoad;
+        fixed();
+      }else{
+        historySelection.inputEdits[editKey]=parsed.field
+          ?{valid:false,key:parsed.key}
+          :{valid:true,value:parsed.value};
+      }
     }
     if(parsed&&!parsed.field)fixed();
     if(historySelection.workingCopy?.[i]&&key&&parsed&&!parsed.field){
-      if(key==="metric"&&metric){
+      if(key==="load"&&!Object.hasOwn(historySelection.inputEdits||{},String(target.dataset.ek||""))){
+        // Restored to the untouched canonical load above; do not overwrite with rounded display kg.
+      }else if(key==="metric"&&metric){
         const valueRecord=historySelection.workingCopy[i].metricValues?.find(value=>value.metricId===parts[2]);
         if(valueRecord&&typeof parsed.value==="number"&&Number.isFinite(parsed.value)){
           valueRecord.value=parsed.value;historyMetricProjection(historySelection.workingCopy[i],parts[2],parsed.value)}}

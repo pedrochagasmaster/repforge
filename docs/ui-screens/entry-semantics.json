@@ -1643,48 +1643,48 @@
         },
         {
           "tag": "span",
-          "text": "45° glute-biased leg press"
+          "text": "45° leg press"
         },
         {
           "tag": "button",
-          "name": "Move 45° glute-biased leg press up",
-          "label": "Move 45° glute-biased leg press up",
+          "name": "Move 45° leg press up",
+          "label": "Move 45° leg press up",
           "disabled": true,
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Move 45° glute-biased leg press down",
-          "label": "Move 45° glute-biased leg press down",
+          "name": "Move 45° leg press down",
+          "label": "Move 45° leg press down",
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Remove 45° glute-biased leg press from alternates",
-          "label": "Remove 45° glute-biased leg press from alternates",
+          "name": "Remove 45° leg press from alternates",
+          "label": "Remove 45° leg press from alternates",
           "type": "button"
         },
         {
           "tag": "span",
-          "text": "45° incline barbell press"
+          "text": "Barbell back squat"
         },
         {
           "tag": "button",
-          "name": "Move 45° incline barbell press up",
-          "label": "Move 45° incline barbell press up",
+          "name": "Move Barbell back squat up",
+          "label": "Move Barbell back squat up",
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Move 45° incline barbell press down",
-          "label": "Move 45° incline barbell press down",
+          "name": "Move Barbell back squat down",
+          "label": "Move Barbell back squat down",
           "disabled": true,
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Remove 45° incline barbell press from alternates",
-          "label": "Remove 45° incline barbell press from alternates",
+          "name": "Remove Barbell back squat from alternates",
+          "label": "Remove Barbell back squat from alternates",
           "type": "button"
         },
         {
@@ -3407,48 +3407,48 @@
         },
         {
           "tag": "span",
-          "text": "45° glute-biased leg press"
+          "text": "45° leg press"
         },
         {
           "tag": "button",
-          "name": "Move 45° glute-biased leg press up",
-          "label": "Move 45° glute-biased leg press up",
+          "name": "Move 45° leg press up",
+          "label": "Move 45° leg press up",
           "disabled": true,
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Move 45° glute-biased leg press down",
-          "label": "Move 45° glute-biased leg press down",
+          "name": "Move 45° leg press down",
+          "label": "Move 45° leg press down",
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Remove 45° glute-biased leg press from alternates",
-          "label": "Remove 45° glute-biased leg press from alternates",
+          "name": "Remove 45° leg press from alternates",
+          "label": "Remove 45° leg press from alternates",
           "type": "button"
         },
         {
           "tag": "span",
-          "text": "45° incline barbell press"
+          "text": "Barbell back squat"
         },
         {
           "tag": "button",
-          "name": "Move 45° incline barbell press up",
-          "label": "Move 45° incline barbell press up",
+          "name": "Move Barbell back squat up",
+          "label": "Move Barbell back squat up",
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Move 45° incline barbell press down",
-          "label": "Move 45° incline barbell press down",
+          "name": "Move Barbell back squat down",
+          "label": "Move Barbell back squat down",
           "disabled": true,
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Remove 45° incline barbell press from alternates",
-          "label": "Remove 45° incline barbell press from alternates",
+          "name": "Remove Barbell back squat from alternates",
+          "label": "Remove Barbell back squat from alternates",
           "type": "button"
         },
         {
@@ -5171,48 +5171,48 @@
         },
         {
           "tag": "span",
-          "text": "Abdominal bicicleta"
+          "text": "Agachamento livre com barra"
         },
         {
           "tag": "button",
-          "name": "Mover Abdominal bicicleta para cima",
-          "label": "Mover Abdominal bicicleta para cima",
+          "name": "Mover Agachamento livre com barra para cima",
+          "label": "Mover Agachamento livre com barra para cima",
           "disabled": true,
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Mover Abdominal bicicleta para baixo",
-          "label": "Mover Abdominal bicicleta para baixo",
+          "name": "Mover Agachamento livre com barra para baixo",
+          "label": "Mover Agachamento livre com barra para baixo",
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Remover Abdominal bicicleta das alternativas",
-          "label": "Remover Abdominal bicicleta das alternativas",
+          "name": "Remover Agachamento livre com barra das alternativas",
+          "label": "Remover Agachamento livre com barra das alternativas",
           "type": "button"
         },
         {
           "tag": "span",
-          "text": "Abdominal bicicleta com carga"
+          "text": "Barra fixa pegada pronada"
         },
         {
           "tag": "button",
-          "name": "Mover Abdominal bicicleta com carga para cima",
-          "label": "Mover Abdominal bicicleta com carga para cima",
+          "name": "Mover Barra fixa pegada pronada para cima",
+          "label": "Mover Barra fixa pegada pronada para cima",
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Mover Abdominal bicicleta com carga para baixo",
-          "label": "Mover Abdominal bicicleta com carga para baixo",
+          "name": "Mover Barra fixa pegada pronada para baixo",
+          "label": "Mover Barra fixa pegada pronada para baixo",
           "disabled": true,
           "type": "button"
         },
         {
           "tag": "button",
-          "name": "Remover Abdominal bicicleta com carga das alternativas",
-          "label": "Remover Abdominal bicicleta com carga das alternativas",
+          "name": "Remover Barra fixa pegada pronada das alternativas",
+          "label": "Remover Barra fixa pegada pronada das alternativas",
           "type": "button"
         },
         {
@@ -76101,7 +76101,7 @@
         },
         {
           "tag": "pre",
-          "text": "Rewrite this training program as JSON for the Taurifer app. Reply in exactly one Markdown code block labeled json (opening ```json and closing ```). No text outside the block. Inside it, write valid JSON without backslashes before brackets or braces outside quoted strings. Use exactly this shape: {\"version\":3,\"meta\":{\"name\":\"Program name\"},\"exercises\":[{\"day\":\"Day label\",\"order\":1,\"name\":\"Exercise name\",\"sets\":3,\"min\":6,\"max\":10}],\"missing\":[],\"notImported\":[]} Rules: - Preserve exercise selection, order, day grouping and names exactly as the source writes them, in the source's language. - One entry per exercise per training day. Repeat \"day\" on every exercise in that day, and number \"order\" from 1 within each day. - \"sets\" is the number of working sets, a whole number from 1 to 100. - \"min\" and \"max\" are the rep range as whole numbers. Where the source gives one rep number, use it for both bounds. - Never substitute an exercise, never redesign, never invent a day, an exercise, a set count or a rep range. - Where a required value is genuinely absent, omit the field and name it in \"missing\": [{\"day\":\"Day label\",\"order\":1,\"field\":\"sets\"|\"reps\"}]. Do not guess it, and do not ask a question; return the structure. - Leave out warm-ups, cardio and anything that is not a working exercise. - Also leave out timed holds (for example a plank for 45 seconds) and carries or walks set by distance or time (for example a farmer walk for 30 m). Name them in \"notImported\" as \"other_notes\". - In a superset or bi-set, give every exercise in it the set count written for the group (for example, \"Bi-set: A 3x12 + B to failure\" gives B 3 sets too), and add \"supersets\" to \"notImported\". - Where an exercise is prescribed as the same as another (\"same as X\"), copy X's sets and rep range. - Last, check the whole source again and name in \"notImported\" every kind of information it carried that this shape cannot hold, each category once, using only these categories: \"rest_times\", \"rir_rpe\", \"tempo\", \"supersets\", \"warmups\", \"cardio\", \"progression_rules\", \"deload\", \"other_notes\". The program: Push A Bench press 4x6-8 Overhead press 3x8-10 Pull A Barbell row 4x6-10"
+          "text": "Rewrite this training program as JSON for the Taurifer app. Reply in exactly one Markdown code block labeled json (opening ```json and closing ```). No text outside the block. Inside it, write valid JSON without backslashes before brackets or braces outside quoted strings. Use exactly this shape: {\"version\":3,\"meta\":{\"name\":\"Program name\"},\"exercises\":[{\"day\":\"Day label\",\"order\":1,\"name\":\"Exercise name\",\"englishName\":\"Usual English gym name\",\"sets\":3,\"min\":6,\"max\":10}],\"missing\":[],\"notImported\":[]} Rules: - Preserve exercise selection, order, day grouping and names exactly as the source writes them, in the source's language. - Also give every exercise \"englishName\": the usual English gym name for the same movement, keeping every detail the source states (equipment, attachment, cable height, one arm or both, standing or seated). For example, \"Panturrilha em pé no Smith\" is \"Standing Smith machine calf raise\". Where the source is already in English, repeat its name. It never replaces \"name\". - One entry per exercise per training day. Repeat \"day\" on every exercise in that day, and number \"order\" from 1 within each day. - \"sets\" is the number of working sets, a whole number from 1 to 100. - \"min\" and \"max\" are the rep range as whole numbers. Where the source gives one rep number, use it for both bounds. - Never substitute an exercise, never redesign, never invent a day, an exercise, a set count or a rep range. - Where a required value is genuinely absent, omit the field and name it in \"missing\": [{\"day\":\"Day label\",\"order\":1,\"field\":\"sets\"|\"reps\"}]. Do not guess it, and do not ask a question; return the structure. - Leave out warm-ups, cardio and anything that is not a working exercise. - Also leave out timed holds (for example a plank for 45 seconds) and carries or walks set by distance or time (for example a farmer walk for 30 m). Name them in \"notImported\" as \"other_notes\". - In a superset or bi-set, give every exercise in it the set count written for the group (for example, \"Bi-set: A 3x12 + B to failure\" gives B 3 sets too), and add \"supersets\" to \"notImported\". - Where an exercise is prescribed as the same as another (\"same as X\"), copy X's sets and rep range. - Last, check the whole source again and name in \"notImported\" every kind of information it carried that this shape cannot hold, each category once, using only these categories: \"rest_times\", \"rir_rpe\", \"tempo\", \"supersets\", \"warmups\", \"cardio\", \"progression_rules\", \"deload\", \"other_notes\". The program: Push A Bench press 4x6-8 Overhead press 3x8-10 Pull A Barbell row 4x6-10"
         },
         {
           "tag": "button",
@@ -76204,7 +76204,7 @@
         },
         {
           "tag": "pre",
-          "text": "Rewrite this training program as JSON for the Taurifer app. Reply in exactly one Markdown code block labeled json (opening ```json and closing ```). No text outside the block. Inside it, write valid JSON without backslashes before brackets or braces outside quoted strings. Use exactly this shape: {\"version\":3,\"meta\":{\"name\":\"Program name\"},\"exercises\":[{\"day\":\"Day label\",\"order\":1,\"name\":\"Exercise name\",\"sets\":3,\"min\":6,\"max\":10}],\"missing\":[],\"notImported\":[]} Rules: - Preserve exercise selection, order, day grouping and names exactly as the source writes them, in the source's language. - One entry per exercise per training day. Repeat \"day\" on every exercise in that day, and number \"order\" from 1 within each day. - \"sets\" is the number of working sets, a whole number from 1 to 100. - \"min\" and \"max\" are the rep range as whole numbers. Where the source gives one rep number, use it for both bounds. - Never substitute an exercise, never redesign, never invent a day, an exercise, a set count or a rep range. - Where a required value is genuinely absent, omit the field and name it in \"missing\": [{\"day\":\"Day label\",\"order\":1,\"field\":\"sets\"|\"reps\"}]. Do not guess it, and do not ask a question; return the structure. - Leave out warm-ups, cardio and anything that is not a working exercise. - Also leave out timed holds (for example a plank for 45 seconds) and carries or walks set by distance or time (for example a farmer walk for 30 m). Name them in \"notImported\" as \"other_notes\". - In a superset or bi-set, give every exercise in it the set count written for the group (for example, \"Bi-set: A 3x12 + B to failure\" gives B 3 sets too), and add \"supersets\" to \"notImported\". - Where an exercise is prescribed as the same as another (\"same as X\"), copy X's sets and rep range. - Last, check the whole source again and name in \"notImported\" every kind of information it carried that this shape cannot hold, each category once, using only these categories: \"rest_times\", \"rir_rpe\", \"tempo\", \"supersets\", \"warmups\", \"cardio\", \"progression_rules\", \"deload\", \"other_notes\". The program: Push A Bench press 4x6-8 Overhead press 3x8-10 Pull A Barbell row 4x6-10"
+          "text": "Rewrite this training program as JSON for the Taurifer app. Reply in exactly one Markdown code block labeled json (opening ```json and closing ```). No text outside the block. Inside it, write valid JSON without backslashes before brackets or braces outside quoted strings. Use exactly this shape: {\"version\":3,\"meta\":{\"name\":\"Program name\"},\"exercises\":[{\"day\":\"Day label\",\"order\":1,\"name\":\"Exercise name\",\"englishName\":\"Usual English gym name\",\"sets\":3,\"min\":6,\"max\":10}],\"missing\":[],\"notImported\":[]} Rules: - Preserve exercise selection, order, day grouping and names exactly as the source writes them, in the source's language. - Also give every exercise \"englishName\": the usual English gym name for the same movement, keeping every detail the source states (equipment, attachment, cable height, one arm or both, standing or seated). For example, \"Panturrilha em pé no Smith\" is \"Standing Smith machine calf raise\". Where the source is already in English, repeat its name. It never replaces \"name\". - One entry per exercise per training day. Repeat \"day\" on every exercise in that day, and number \"order\" from 1 within each day. - \"sets\" is the number of working sets, a whole number from 1 to 100. - \"min\" and \"max\" are the rep range as whole numbers. Where the source gives one rep number, use it for both bounds. - Never substitute an exercise, never redesign, never invent a day, an exercise, a set count or a rep range. - Where a required value is genuinely absent, omit the field and name it in \"missing\": [{\"day\":\"Day label\",\"order\":1,\"field\":\"sets\"|\"reps\"}]. Do not guess it, and do not ask a question; return the structure. - Leave out warm-ups, cardio and anything that is not a working exercise. - Also leave out timed holds (for example a plank for 45 seconds) and carries or walks set by distance or time (for example a farmer walk for 30 m). Name them in \"notImported\" as \"other_notes\". - In a superset or bi-set, give every exercise in it the set count written for the group (for example, \"Bi-set: A 3x12 + B to failure\" gives B 3 sets too), and add \"supersets\" to \"notImported\". - Where an exercise is prescribed as the same as another (\"same as X\"), copy X's sets and rep range. - Last, check the whole source again and name in \"notImported\" every kind of information it carried that this shape cannot hold, each category once, using only these categories: \"rest_times\", \"rir_rpe\", \"tempo\", \"supersets\", \"warmups\", \"cardio\", \"progression_rules\", \"deload\", \"other_notes\". The program: Push A Bench press 4x6-8 Overhead press 3x8-10 Pull A Barbell row 4x6-10"
         },
         {
           "tag": "button",
@@ -76307,7 +76307,7 @@
         },
         {
           "tag": "pre",
-          "text": "Rewrite this training program as JSON for the Taurifer app. Reply in exactly one Markdown code block labeled json (opening ```json and closing ```). No text outside the block. Inside it, write valid JSON without backslashes before brackets or braces outside quoted strings. Use exactly this shape: {\"version\":3,\"meta\":{\"name\":\"Program name\"},\"exercises\":[{\"day\":\"Day label\",\"order\":1,\"name\":\"Exercise name\",\"sets\":3,\"min\":6,\"max\":10}],\"missing\":[],\"notImported\":[]} Rules: - Preserve exercise selection, order, day grouping and names exactly as the source writes them, in the source's language. - One entry per exercise per training day. Repeat \"day\" on every exercise in that day, and number \"order\" from 1 within each day. - \"sets\" is the number of working sets, a whole number from 1 to 100. - \"min\" and \"max\" are the rep range as whole numbers. Where the source gives one rep number, use it for both bounds. - Never substitute an exercise, never redesign, never invent a day, an exercise, a set count or a rep range. - Where a required value is genuinely absent, omit the field and name it in \"missing\": [{\"day\":\"Day label\",\"order\":1,\"field\":\"sets\"|\"reps\"}]. Do not guess it, and do not ask a question; return the structure. - Leave out warm-ups, cardio and anything that is not a working exercise. - Also leave out timed holds (for example a plank for 45 seconds) and carries or walks set by distance or time (for example a farmer walk for 30 m). Name them in \"notImported\" as \"other_notes\". - In a superset or bi-set, give every exercise in it the set count written for the group (for example, \"Bi-set: A 3x12 + B to failure\" gives B 3 sets too), and add \"supersets\" to \"notImported\". - Where an exercise is prescribed as the same as another (\"same as X\"), copy X's sets and rep range. - Last, check the whole source again and name in \"notImported\" every kind of information it carried that this shape cannot hold, each category once, using only these categories: \"rest_times\", \"rir_rpe\", \"tempo\", \"supersets\", \"warmups\", \"cardio\", \"progression_rules\", \"deload\", \"other_notes\". The program: Push A Bench press 4x6-8 Overhead press 3x8-10 Pull A Barbell row 4x6-10"
+          "text": "Rewrite this training program as JSON for the Taurifer app. Reply in exactly one Markdown code block labeled json (opening ```json and closing ```). No text outside the block. Inside it, write valid JSON without backslashes before brackets or braces outside quoted strings. Use exactly this shape: {\"version\":3,\"meta\":{\"name\":\"Program name\"},\"exercises\":[{\"day\":\"Day label\",\"order\":1,\"name\":\"Exercise name\",\"englishName\":\"Usual English gym name\",\"sets\":3,\"min\":6,\"max\":10}],\"missing\":[],\"notImported\":[]} Rules: - Preserve exercise selection, order, day grouping and names exactly as the source writes them, in the source's language. - Also give every exercise \"englishName\": the usual English gym name for the same movement, keeping every detail the source states (equipment, attachment, cable height, one arm or both, standing or seated). For example, \"Panturrilha em pé no Smith\" is \"Standing Smith machine calf raise\". Where the source is already in English, repeat its name. It never replaces \"name\". - One entry per exercise per training day. Repeat \"day\" on every exercise in that day, and number \"order\" from 1 within each day. - \"sets\" is the number of working sets, a whole number from 1 to 100. - \"min\" and \"max\" are the rep range as whole numbers. Where the source gives one rep number, use it for both bounds. - Never substitute an exercise, never redesign, never invent a day, an exercise, a set count or a rep range. - Where a required value is genuinely absent, omit the field and name it in \"missing\": [{\"day\":\"Day label\",\"order\":1,\"field\":\"sets\"|\"reps\"}]. Do not guess it, and do not ask a question; return the structure. - Leave out warm-ups, cardio and anything that is not a working exercise. - Also leave out timed holds (for example a plank for 45 seconds) and carries or walks set by distance or time (for example a farmer walk for 30 m). Name them in \"notImported\" as \"other_notes\". - In a superset or bi-set, give every exercise in it the set count written for the group (for example, \"Bi-set: A 3x12 + B to failure\" gives B 3 sets too), and add \"supersets\" to \"notImported\". - Where an exercise is prescribed as the same as another (\"same as X\"), copy X's sets and rep range. - Last, check the whole source again and name in \"notImported\" every kind of information it carried that this shape cannot hold, each category once, using only these categories: \"rest_times\", \"rir_rpe\", \"tempo\", \"supersets\", \"warmups\", \"cardio\", \"progression_rules\", \"deload\", \"other_notes\". The program: Push A Bench press 4x6-8 Overhead press 3x8-10 Pull A Barbell row 4x6-10"
         },
         {
           "tag": "button",
@@ -76410,7 +76410,7 @@
         },
         {
           "tag": "pre",
-          "text": "Rewrite this training program as JSON for the Taurifer app. Reply in exactly one Markdown code block labeled json (opening ```json and closing ```). No text outside the block. Inside it, write valid JSON without backslashes before brackets or braces outside quoted strings. Use exactly this shape: {\"version\":3,\"meta\":{\"name\":\"Program name\"},\"exercises\":[{\"day\":\"Day label\",\"order\":1,\"name\":\"Exercise name\",\"sets\":3,\"min\":6,\"max\":10}],\"missing\":[],\"notImported\":[]} Rules: - Preserve exercise selection, order, day grouping and names exactly as the source writes them, in the source's language. - One entry per exercise per training day. Repeat \"day\" on every exercise in that day, and number \"order\" from 1 within each day. - \"sets\" is the number of working sets, a whole number from 1 to 100. - \"min\" and \"max\" are the rep range as whole numbers. Where the source gives one rep number, use it for both bounds. - Never substitute an exercise, never redesign, never invent a day, an exercise, a set count or a rep range. - Where a required value is genuinely absent, omit the field and name it in \"missing\": [{\"day\":\"Day label\",\"order\":1,\"field\":\"sets\"|\"reps\"}]. Do not guess it, and do not ask a question; return the structure. - Leave out warm-ups, cardio and anything that is not a working exercise. - Also leave out timed holds (for example a plank for 45 seconds) and carries or walks set by distance or time (for example a farmer walk for 30 m). Name them in \"notImported\" as \"other_notes\". - In a superset or bi-set, give every exercise in it the set count written for the group (for example, \"Bi-set: A 3x12 + B to failure\" gives B 3 sets too), and add \"supersets\" to \"notImported\". - Where an exercise is prescribed as the same as another (\"same as X\"), copy X's sets and rep range. - Last, check the whole source again and name in \"notImported\" every kind of information it carried that this shape cannot hold, each category once, using only these categories: \"rest_times\", \"rir_rpe\", \"tempo\", \"supersets\", \"warmups\", \"cardio\", \"progression_rules\", \"deload\", \"other_notes\". The program: Push A Bench press 4x6-8 Overhead press 3x8-10 Pull A Barbell row 4x6-10"
+          "text": "Rewrite this training program as JSON for the Taurifer app. Reply in exactly one Markdown code block labeled json (opening ```json and closing ```). No text outside the block. Inside it, write valid JSON without backslashes before brackets or braces outside quoted strings. Use exactly this shape: {\"version\":3,\"meta\":{\"name\":\"Program name\"},\"exercises\":[{\"day\":\"Day label\",\"order\":1,\"name\":\"Exercise name\",\"englishName\":\"Usual English gym name\",\"sets\":3,\"min\":6,\"max\":10}],\"missing\":[],\"notImported\":[]} Rules: - Preserve exercise selection, order, day grouping and names exactly as the source writes them, in the source's language. - Also give every exercise \"englishName\": the usual English gym name for the same movement, keeping every detail the source states (equipment, attachment, cable height, one arm or both, standing or seated). For example, \"Panturrilha em pé no Smith\" is \"Standing Smith machine calf raise\". Where the source is already in English, repeat its name. It never replaces \"name\". - One entry per exercise per training day. Repeat \"day\" on every exercise in that day, and number \"order\" from 1 within each day. - \"sets\" is the number of working sets, a whole number from 1 to 100. - \"min\" and \"max\" are the rep range as whole numbers. Where the source gives one rep number, use it for both bounds. - Never substitute an exercise, never redesign, never invent a day, an exercise, a set count or a rep range. - Where a required value is genuinely absent, omit the field and name it in \"missing\": [{\"day\":\"Day label\",\"order\":1,\"field\":\"sets\"|\"reps\"}]. Do not guess it, and do not ask a question; return the structure. - Leave out warm-ups, cardio and anything that is not a working exercise. - Also leave out timed holds (for example a plank for 45 seconds) and carries or walks set by distance or time (for example a farmer walk for 30 m). Name them in \"notImported\" as \"other_notes\". - In a superset or bi-set, give every exercise in it the set count written for the group (for example, \"Bi-set: A 3x12 + B to failure\" gives B 3 sets too), and add \"supersets\" to \"notImported\". - Where an exercise is prescribed as the same as another (\"same as X\"), copy X's sets and rep range. - Last, check the whole source again and name in \"notImported\" every kind of information it carried that this shape cannot hold, each category once, using only these categories: \"rest_times\", \"rir_rpe\", \"tempo\", \"supersets\", \"warmups\", \"cardio\", \"progression_rules\", \"deload\", \"other_notes\". The program: Push A Bench press 4x6-8 Overhead press 3x8-10 Pull A Barbell row 4x6-10"
         },
         {
           "tag": "button",
@@ -76513,7 +76513,7 @@
         },
         {
           "tag": "pre",
-          "text": "Rewrite this training program as JSON for the Taurifer app. Reply in exactly one Markdown code block labeled json (opening ```json and closing ```). No text outside the block. Inside it, write valid JSON without backslashes before brackets or braces outside quoted strings. Use exactly this shape: {\"version\":3,\"meta\":{\"name\":\"Program name\"},\"exercises\":[{\"day\":\"Day label\",\"order\":1,\"name\":\"Exercise name\",\"sets\":3,\"min\":6,\"max\":10}],\"missing\":[],\"notImported\":[]} Rules: - Preserve exercise selection, order, day grouping and names exactly as the source writes them, in the source's language. - One entry per exercise per training day. Repeat \"day\" on every exercise in that day, and number \"order\" from 1 within each day. - \"sets\" is the number of working sets, a whole number from 1 to 100. - \"min\" and \"max\" are the rep range as whole numbers. Where the source gives one rep number, use it for both bounds. - Never substitute an exercise, never redesign, never invent a day, an exercise, a set count or a rep range. - Where a required value is genuinely absent, omit the field and name it in \"missing\": [{\"day\":\"Day label\",\"order\":1,\"field\":\"sets\"|\"reps\"}]. Do not guess it, and do not ask a question; return the structure. - Leave out warm-ups, cardio and anything that is not a working exercise. - Also leave out timed holds (for example a plank for 45 seconds) and carries or walks set by distance or time (for example a farmer walk for 30 m). Name them in \"notImported\" as \"other_notes\". - In a superset or bi-set, give every exercise in it the set count written for the group (for example, \"Bi-set: A 3x12 + B to failure\" gives B 3 sets too), and add \"supersets\" to \"notImported\". - Where an exercise is prescribed as the same as another (\"same as X\"), copy X's sets and rep range. - Last, check the whole source again and name in \"notImported\" every kind of information it carried that this shape cannot hold, each category once, using only these categories: \"rest_times\", \"rir_rpe\", \"tempo\", \"supersets\", \"warmups\", \"cardio\", \"progression_rules\", \"deload\", \"other_notes\". The program: Push A Bench press 4x6-8 Overhead press 3x8-10 Pull A Barbell row 4x6-10"
+          "text": "Rewrite this training program as JSON for the Taurifer app. Reply in exactly one Markdown code block labeled json (opening ```json and closing ```). No text outside the block. Inside it, write valid JSON without backslashes before brackets or braces outside quoted strings. Use exactly this shape: {\"version\":3,\"meta\":{\"name\":\"Program name\"},\"exercises\":[{\"day\":\"Day label\",\"order\":1,\"name\":\"Exercise name\",\"englishName\":\"Usual English gym name\",\"sets\":3,\"min\":6,\"max\":10}],\"missing\":[],\"notImported\":[]} Rules: - Preserve exercise selection, order, day grouping and names exactly as the source writes them, in the source's language. - Also give every exercise \"englishName\": the usual English gym name for the same movement, keeping every detail the source states (equipment, attachment, cable height, one arm or both, standing or seated). For example, \"Panturrilha em pé no Smith\" is \"Standing Smith machine calf raise\". Where the source is already in English, repeat its name. It never replaces \"name\". - One entry per exercise per training day. Repeat \"day\" on every exercise in that day, and number \"order\" from 1 within each day. - \"sets\" is the number of working sets, a whole number from 1 to 100. - \"min\" and \"max\" are the rep range as whole numbers. Where the source gives one rep number, use it for both bounds. - Never substitute an exercise, never redesign, never invent a day, an exercise, a set count or a rep range. - Where a required value is genuinely absent, omit the field and name it in \"missing\": [{\"day\":\"Day label\",\"order\":1,\"field\":\"sets\"|\"reps\"}]. Do not guess it, and do not ask a question; return the structure. - Leave out warm-ups, cardio and anything that is not a working exercise. - Also leave out timed holds (for example a plank for 45 seconds) and carries or walks set by distance or time (for example a farmer walk for 30 m). Name them in \"notImported\" as \"other_notes\". - In a superset or bi-set, give every exercise in it the set count written for the group (for example, \"Bi-set: A 3x12 + B to failure\" gives B 3 sets too), and add \"supersets\" to \"notImported\". - Where an exercise is prescribed as the same as another (\"same as X\"), copy X's sets and rep range. - Last, check the whole source again and name in \"notImported\" every kind of information it carried that this shape cannot hold, each category once, using only these categories: \"rest_times\", \"rir_rpe\", \"tempo\", \"supersets\", \"warmups\", \"cardio\", \"progression_rules\", \"deload\", \"other_notes\". The program: Push A Bench press 4x6-8 Overhead press 3x8-10 Pull A Barbell row 4x6-10"
         },
         {
           "tag": "button",
@@ -76616,7 +76616,7 @@
         },
         {
           "tag": "pre",
-          "text": "Reescreva este treino como JSON para o app Taurifer. Responda em um único bloco de código Markdown identificado como json (começando com ```json e terminando com ```). Não escreva nada fora do bloco. Dentro dele, use JSON válido, sem barras invertidas antes de colchetes ou chaves fora de strings. Use exatamente este formato: {\"version\":3,\"meta\":{\"name\":\"Nome do treino\"},\"exercises\":[{\"day\":\"Nome do dia\",\"order\":1,\"name\":\"Nome do exercício\",\"sets\":3,\"min\":6,\"max\":10}],\"missing\":[],\"notImported\":[]} Regras: - Preserve a seleção de exercícios, ordem, agrupamento por dia e nomes exatamente como estão no texto de origem, no mesmo idioma. - Uma entrada por exercício de cada dia de treino. Repita \"day\" em todos os exercícios do dia e numere \"order\" a partir de 1 dentro de cada dia. - \"sets\" é o número de séries de trabalho, um inteiro de 1 a 100. - \"min\" e \"max\" são a faixa de repetições em números inteiros. Se houver só um número, use-o nos dois limites. - Nunca substitua um exercício, nunca redesenhe e nunca invente dias, exercícios, contagem de séries ou repetições. - Se um valor obrigatório estiver ausente, omita o campo e aponte-o em \"missing\": [{\"day\":\"Nome do dia\",\"order\":1,\"field\":\"sets\"|\"reps\"}]. Não adivinhe e não faça perguntas; retorne a estrutura. - Deixe de fora aquecimentos, cardio e tudo que não for série de trabalho. - Deixe de fora também isometrias por tempo (por exemplo, prancha de 45 segundos) e carregamentos ou caminhadas por distância ou tempo (por exemplo, farmer walk de 30 m). Aponte-os em \"notImported\" como \"other_notes\". - Em um bi-set ou superset, dê a cada exercício o número de séries escrito para o grupo (por exemplo, \"Bi-set: A 3x12 + B até a falha\" dá 3 séries também a B) e inclua \"supersets\" em \"notImported\". - Quando um exercício for prescrito como igual a outro (\"mesma coisa do X\"), copie as séries e a faixa de repetições de X. - Por fim, releia toda a fonte e aponte em \"notImported\" cada tipo de informação que ela continha e este formato não suporta, cada categoria uma vez, usando apenas estas categorias: \"rest_times\", \"rir_rpe\", \"tempo\", \"supersets\", \"warmups\", \"cardio\", \"progression_rules\", \"deload\", \"other_notes\". O treino: Empurrar A Supino reto 4x6-8 Desenvolvimento militar 3x8-10 Puxar A Remada curvada 4x6-10"
+          "text": "Reescreva este treino como JSON para o app Taurifer. Responda em um único bloco de código Markdown identificado como json (começando com ```json e terminando com ```). Não escreva nada fora do bloco. Dentro dele, use JSON válido, sem barras invertidas antes de colchetes ou chaves fora de strings. Use exatamente este formato: {\"version\":3,\"meta\":{\"name\":\"Nome do treino\"},\"exercises\":[{\"day\":\"Nome do dia\",\"order\":1,\"name\":\"Nome do exercício\",\"englishName\":\"Nome usual em inglês\",\"sets\":3,\"min\":6,\"max\":10}],\"missing\":[],\"notImported\":[]} Regras: - Preserve a seleção de exercícios, ordem, agrupamento por dia e nomes exatamente como estão no texto de origem, no mesmo idioma. - Dê também a cada exercício \"englishName\": o nome usual em inglês do mesmo movimento, mantendo cada detalhe que a fonte informa (equipamento, pegador, altura da polia, unilateral ou não, em pé ou sentado). Por exemplo, \"Panturrilha em pé no Smith\" é \"Standing Smith machine calf raise\". Se a fonte já estiver em inglês, repita o nome. Ele nunca substitui \"name\". - Uma entrada por exercício de cada dia de treino. Repita \"day\" em todos os exercícios do dia e numere \"order\" a partir de 1 dentro de cada dia. - \"sets\" é o número de séries de trabalho, um inteiro de 1 a 100. - \"min\" e \"max\" são a faixa de repetições em números inteiros. Se houver só um número, use-o nos dois limites. - Nunca substitua um exercício, nunca redesenhe e nunca invente dias, exercícios, contagem de séries ou repetições. - Se um valor obrigatório estiver ausente, omita o campo e aponte-o em \"missing\": [{\"day\":\"Nome do dia\",\"order\":1,\"field\":\"sets\"|\"reps\"}]. Não adivinhe e não faça perguntas; retorne a estrutura. - Deixe de fora aquecimentos, cardio e tudo que não for série de trabalho. - Deixe de fora também isometrias por tempo (por exemplo, prancha de 45 segundos) e carregamentos ou caminhadas por distância ou tempo (por exemplo, farmer walk de 30 m). Aponte-os em \"notImported\" como \"other_notes\". - Em um bi-set ou superset, dê a cada exercício o número de séries escrito para o grupo (por exemplo, \"Bi-set: A 3x12 + B até a falha\" dá 3 séries também a B) e inclua \"supersets\" em \"notImported\". - Quando um exercício for prescrito como igual a outro (\"mesma coisa do X\"), copie as séries e a faixa de repetições de X. - Por fim, releia toda a fonte e aponte em \"notImported\" cada tipo de informação que ela continha e este formato não suporta, cada categoria uma vez, usando apenas estas categorias: \"rest_times\", \"rir_rpe\", \"tempo\", \"supersets\", \"warmups\", \"cardio\", \"progression_rules\", \"deload\", \"other_notes\". O treino: Empurrar A Supino reto 4x6-8 Desenvolvimento militar 3x8-10 Puxar A Remada curvada 4x6-10"
         },
         {
           "tag": "button",
@@ -76719,7 +76719,7 @@
         },
         {
           "tag": "pre",
-          "text": "Rewrite this training program as JSON for the Taurifer app. Reply in exactly one Markdown code block labeled json (opening ```json and closing ```). No text outside the block. Inside it, write valid JSON without backslashes before brackets or braces outside quoted strings. Use exactly this shape: {\"version\":3,\"meta\":{\"name\":\"Program name\"},\"exercises\":[{\"day\":\"Day label\",\"order\":1,\"name\":\"Exercise name\",\"sets\":3,\"min\":6,\"max\":10}],\"missing\":[],\"notImported\":[]} Rules: - Preserve exercise selection, order, day grouping and names exactly as the source writes them, in the source's language. - One entry per exercise per training day. Repeat \"day\" on every exercise in that day, and number \"order\" from 1 within each day. - \"sets\" is the number of working sets, a whole number from 1 to 100. - \"min\" and \"max\" are the rep range as whole numbers. Where the source gives one rep number, use it for both bounds. - Never substitute an exercise, never redesign, never invent a day, an exercise, a set count or a rep range. - Where a required value is genuinely absent, omit the field and name it in \"missing\": [{\"day\":\"Day label\",\"order\":1,\"field\":\"sets\"|\"reps\"}]. Do not guess it, and do not ask a question; return the structure. - Leave out warm-ups, cardio and anything that is not a working exercise. - Also leave out timed holds (for example a plank for 45 seconds) and carries or walks set by distance or time (for example a farmer walk for 30 m). Name them in \"notImported\" as \"other_notes\". - In a superset or bi-set, give every exercise in it the set count written for the group (for example, \"Bi-set: A 3x12 + B to failure\" gives B 3 sets too), and add \"supersets\" to \"notImported\". - Where an exercise is prescribed as the same as another (\"same as X\"), copy X's sets and rep range. - Last, check the whole source again and name in \"notImported\" every kind of information it carried that this shape cannot hold, each category once, using only these categories: \"rest_times\", \"rir_rpe\", \"tempo\", \"supersets\", \"warmups\", \"cardio\", \"progression_rules\", \"deload\", \"other_notes\". The program: Push A Bench press 4x6-8 Overhead press 3x8-10 Pull A Barbell row 4x6-10"
+          "text": "Rewrite this training program as JSON for the Taurifer app. Reply in exactly one Markdown code block labeled json (opening ```json and closing ```). No text outside the block. Inside it, write valid JSON without backslashes before brackets or braces outside quoted strings. Use exactly this shape: {\"version\":3,\"meta\":{\"name\":\"Program name\"},\"exercises\":[{\"day\":\"Day label\",\"order\":1,\"name\":\"Exercise name\",\"englishName\":\"Usual English gym name\",\"sets\":3,\"min\":6,\"max\":10}],\"missing\":[],\"notImported\":[]} Rules: - Preserve exercise selection, order, day grouping and names exactly as the source writes them, in the source's language. - Also give every exercise \"englishName\": the usual English gym name for the same movement, keeping every detail the source states (equipment, attachment, cable height, one arm or both, standing or seated). For example, \"Panturrilha em pé no Smith\" is \"Standing Smith machine calf raise\". Where the source is already in English, repeat its name. It never replaces \"name\". - One entry per exercise per training day. Repeat \"day\" on every exercise in that day, and number \"order\" from 1 within each day. - \"sets\" is the number of working sets, a whole number from 1 to 100. - \"min\" and \"max\" are the rep range as whole numbers. Where the source gives one rep number, use it for both bounds. - Never substitute an exercise, never redesign, never invent a day, an exercise, a set count or a rep range. - Where a required value is genuinely absent, omit the field and name it in \"missing\": [{\"day\":\"Day label\",\"order\":1,\"field\":\"sets\"|\"reps\"}]. Do not guess it, and do not ask a question; return the structure. - Leave out warm-ups, cardio and anything that is not a working exercise. - Also leave out timed holds (for example a plank for 45 seconds) and carries or walks set by distance or time (for example a farmer walk for 30 m). Name them in \"notImported\" as \"other_notes\". - In a superset or bi-set, give every exercise in it the set count written for the group (for example, \"Bi-set: A 3x12 + B to failure\" gives B 3 sets too), and add \"supersets\" to \"notImported\". - Where an exercise is prescribed as the same as another (\"same as X\"), copy X's sets and rep range. - Last, check the whole source again and name in \"notImported\" every kind of information it carried that this shape cannot hold, each category once, using only these categories: \"rest_times\", \"rir_rpe\", \"tempo\", \"supersets\", \"warmups\", \"cardio\", \"progression_rules\", \"deload\", \"other_notes\". The program: Push A Bench press 4x6-8 Overhead press 3x8-10 Pull A Barbell row 4x6-10"
         },
         {
           "tag": "button",
@@ -79096,7 +79096,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -79105,32 +79105,28 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "2linked1to review0custom",
+          "name": "2 of 3 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "2"
+          "tag": "p",
+          "text": "2 of 3 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "1"
         },
         {
-          "tag": "span",
-          "text": "custom"
+          "tag": "p",
+          "text": "In your program"
         },
         {
-          "tag": "b",
-          "text": "0"
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -79138,16 +79134,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -79157,16 +79149,24 @@
           "type": "button"
         },
         {
-          "tag": "p",
-          "text": "Flat barbell bench press"
+          "tag": "span",
+          "text": "Linked"
+        },
+        {
+          "tag": "span",
+          "text": "2"
         },
         {
           "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From \" \""
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79176,15 +79176,15 @@
         },
         {
           "tag": "p",
-          "text": "Flat barbell bench press"
-        },
-        {
-          "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From \" \""
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79248,7 +79248,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -79257,32 +79257,28 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "2linked1to review0custom",
+          "name": "2 of 3 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "2"
+          "tag": "p",
+          "text": "2 of 3 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "1"
         },
         {
-          "tag": "span",
-          "text": "custom"
+          "tag": "p",
+          "text": "In your program"
         },
         {
-          "tag": "b",
-          "text": "0"
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -79290,16 +79286,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -79309,16 +79301,24 @@
           "type": "button"
         },
         {
-          "tag": "p",
-          "text": "Flat barbell bench press"
+          "tag": "span",
+          "text": "Linked"
+        },
+        {
+          "tag": "span",
+          "text": "2"
         },
         {
           "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From \" \""
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79328,15 +79328,15 @@
         },
         {
           "tag": "p",
-          "text": "Flat barbell bench press"
-        },
-        {
-          "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From \" \""
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79400,7 +79400,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -79409,32 +79409,28 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "2linked1to review0custom",
+          "name": "2 of 3 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "2"
+          "tag": "p",
+          "text": "2 of 3 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "1"
         },
         {
-          "tag": "span",
-          "text": "custom"
+          "tag": "p",
+          "text": "In your program"
         },
         {
-          "tag": "b",
-          "text": "0"
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -79442,16 +79438,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -79461,16 +79453,24 @@
           "type": "button"
         },
         {
-          "tag": "p",
-          "text": "Flat barbell bench press"
+          "tag": "span",
+          "text": "Linked"
+        },
+        {
+          "tag": "span",
+          "text": "2"
         },
         {
           "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From \" \""
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79480,15 +79480,15 @@
         },
         {
           "tag": "p",
-          "text": "Flat barbell bench press"
-        },
-        {
-          "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From \" \""
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79552,7 +79552,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -79561,32 +79561,28 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "2linked1to review0custom",
+          "name": "2 of 3 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "2"
+          "tag": "p",
+          "text": "2 of 3 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "1"
         },
         {
-          "tag": "span",
-          "text": "custom"
+          "tag": "p",
+          "text": "In your program"
         },
         {
-          "tag": "b",
-          "text": "0"
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -79594,16 +79590,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -79613,16 +79605,24 @@
           "type": "button"
         },
         {
-          "tag": "p",
-          "text": "Flat barbell bench press"
+          "tag": "span",
+          "text": "Linked"
+        },
+        {
+          "tag": "span",
+          "text": "2"
         },
         {
           "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From \" \""
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79632,15 +79632,15 @@
         },
         {
           "tag": "p",
-          "text": "Flat barbell bench press"
-        },
-        {
-          "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From \" \""
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79704,7 +79704,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -79713,32 +79713,28 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "2linked1to review0custom",
+          "name": "2 of 3 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "2"
+          "tag": "p",
+          "text": "2 of 3 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "1"
         },
         {
-          "tag": "span",
-          "text": "custom"
+          "tag": "p",
+          "text": "In your program"
         },
         {
-          "tag": "b",
-          "text": "0"
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -79746,16 +79742,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -79765,16 +79757,24 @@
           "type": "button"
         },
         {
-          "tag": "p",
-          "text": "Flat barbell bench press"
+          "tag": "span",
+          "text": "Linked"
+        },
+        {
+          "tag": "span",
+          "text": "2"
         },
         {
           "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From \" \""
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79784,15 +79784,15 @@
         },
         {
           "tag": "p",
-          "text": "Flat barbell bench press"
-        },
-        {
-          "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From \" \""
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -79856,7 +79856,7 @@
         },
         {
           "tag": "p",
-          "text": "Vincule cada nome a um movimento da biblioteca ou crie-o como personalizado."
+          "text": "Escolha o movimento da biblioteca para cada nome."
         },
         {
           "tag": "p",
@@ -79865,32 +79865,28 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "2vinculados1para revisar0personalizados",
+          "name": "2 de 3 vinculados",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "vinculados"
-        },
-        {
-          "tag": "b",
-          "text": "2"
+          "tag": "p",
+          "text": "2 de 3 vinculados"
         },
         {
           "tag": "span",
-          "text": "para revisar"
+          "text": "Para revisar"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "1"
         },
         {
-          "tag": "span",
-          "text": "personalizados"
+          "tag": "p",
+          "text": "No seu treino"
         },
         {
-          "tag": "b",
-          "text": "0"
+          "tag": "span",
+          "text": "Sem correspondência"
         },
         {
           "tag": "p",
@@ -79898,16 +79894,12 @@
         },
         {
           "tag": "p",
-          "text": "Precisa de um movimento"
-        },
-        {
-          "tag": "span",
-          "text": "Sem correspondência"
+          "text": "Nada na biblioteca se parece com este nome. Busque por ele ou mantenha como exercício seu."
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -79917,15 +79909,19 @@
           "type": "button"
         },
         {
-          "tag": "p",
-          "text": "Supino reto com barra"
-        },
-        {
-          "tag": "p",
-          "text": "Supino reto com barra"
+          "tag": "span",
+          "text": "Vinculados"
         },
         {
           "tag": "span",
+          "text": "2"
+        },
+        {
+          "tag": "p",
+          "text": "Supino reto com barra"
+        },
+        {
+          "tag": "p",
           "text": "Confirmado"
         },
         {
@@ -79940,10 +79936,6 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto com barra"
-        },
-        {
-          "tag": "span",
           "text": "Confirmado"
         },
         {
@@ -80008,7 +80000,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -80017,32 +80009,28 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "2linked1to review0custom",
+          "name": "2 of 3 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "2"
+          "tag": "p",
+          "text": "2 of 3 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "1"
         },
         {
-          "tag": "span",
-          "text": "custom"
+          "tag": "p",
+          "text": "In your program"
         },
         {
-          "tag": "b",
-          "text": "0"
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -80050,16 +80038,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80069,16 +80053,24 @@
           "type": "button"
         },
         {
-          "tag": "p",
-          "text": "Flat barbell bench press"
+          "tag": "span",
+          "text": "Linked"
+        },
+        {
+          "tag": "span",
+          "text": "2"
         },
         {
           "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From \" \""
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -80088,15 +80080,15 @@
         },
         {
           "tag": "p",
-          "text": "Flat barbell bench press"
-        },
-        {
-          "tag": "p",
           "text": "Barbell bench press"
         },
         {
+          "tag": "p",
+          "text": "From \" \""
+        },
+        {
           "tag": "span",
-          "text": "Confirmed"
+          "text": "Flat barbell bench press"
         },
         {
           "tag": "button",
@@ -80160,7 +80152,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -80169,32 +80161,20 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "0linked4to review0custom",
+          "name": "0 of 4 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "0"
+          "tag": "p",
+          "text": "0 of 4 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "4"
-        },
-        {
-          "tag": "span",
-          "text": "custom"
-        },
-        {
-          "tag": "b",
-          "text": "0"
         },
         {
           "tag": "button",
@@ -80204,43 +80184,63 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto c/ barra"
-        },
-        {
-          "tag": "p",
-          "text": "Barbell bench press"
+          "text": "In your program"
         },
         {
           "tag": "span",
           "text": "Likely"
         },
         {
+          "tag": "p",
+          "text": "Supino reto c/ barra"
+        },
+        {
           "tag": "button",
-          "text": "Use Barbell bench press",
-          "name": "Use Barbell bench press",
+          "name": "Barbell bench pressBest guessUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Barbell bench press"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Dumbbell bench press",
-          "name": "Use Dumbbell bench press",
+          "name": "Banded barbell bench pressUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Banded barbell bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Smith machine bench press",
-          "name": "Use Smith machine bench press",
+          "name": "Tempo bench pressUse",
           "type": "button"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Tempo bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80248,46 +80248,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Abdominal prancha"
         },
         {
-          "tag": "p",
-          "text": "Forearm plank"
+          "tag": "button",
+          "name": "Forearm plankBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Forearm plank"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Forearm plank",
-          "name": "Use Forearm plank",
+          "name": "V sit-upUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "V sit-up"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use V sit-up",
-          "name": "Use V sit-up",
+          "name": "Ab wheel plank rolloutUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Ab wheel rollout",
-          "name": "Use Ab wheel rollout",
-          "type": "button"
+          "tag": "span",
+          "text": "Ab wheel plank rollout"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80295,46 +80315,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Farmer walk"
         },
         {
-          "tag": "p",
-          "text": "Dumbbell farmer’s carry"
+          "tag": "button",
+          "name": "Dumbbell farmer’s carryBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Dumbbell farmer’s carry"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Dumbbell farmer’s carry",
-          "name": "Use Dumbbell farmer’s carry",
+          "name": "Kettlebell farmer’s carryUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Kettlebell farmer’s carry"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Kettlebell farmer’s carry",
-          "name": "Use Kettlebell farmer’s carry",
+          "name": "Farmer’s handles farmer’s carryUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Farmer’s handles farmer’s carry",
-          "name": "Use Farmer’s handles farmer’s carry",
-          "type": "button"
+          "tag": "span",
+          "text": "Farmer’s handles farmer’s carry"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80342,6 +80382,14 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -80349,16 +80397,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80432,7 +80476,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -80441,32 +80485,20 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "0linked4to review0custom",
+          "name": "0 of 4 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "0"
+          "tag": "p",
+          "text": "0 of 4 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "4"
-        },
-        {
-          "tag": "span",
-          "text": "custom"
-        },
-        {
-          "tag": "b",
-          "text": "0"
         },
         {
           "tag": "button",
@@ -80476,43 +80508,63 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto c/ barra"
-        },
-        {
-          "tag": "p",
-          "text": "Barbell bench press"
+          "text": "In your program"
         },
         {
           "tag": "span",
           "text": "Likely"
         },
         {
+          "tag": "p",
+          "text": "Supino reto c/ barra"
+        },
+        {
           "tag": "button",
-          "text": "Use Barbell bench press",
-          "name": "Use Barbell bench press",
+          "name": "Barbell bench pressBest guessUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Barbell bench press"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Dumbbell bench press",
-          "name": "Use Dumbbell bench press",
+          "name": "Banded barbell bench pressUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Banded barbell bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Smith machine bench press",
-          "name": "Use Smith machine bench press",
+          "name": "Tempo bench pressUse",
           "type": "button"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Tempo bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80520,46 +80572,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Abdominal prancha"
         },
         {
-          "tag": "p",
-          "text": "Forearm plank"
+          "tag": "button",
+          "name": "Forearm plankBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Forearm plank"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Forearm plank",
-          "name": "Use Forearm plank",
+          "name": "V sit-upUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "V sit-up"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use V sit-up",
-          "name": "Use V sit-up",
+          "name": "Ab wheel plank rolloutUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Ab wheel rollout",
-          "name": "Use Ab wheel rollout",
-          "type": "button"
+          "tag": "span",
+          "text": "Ab wheel plank rollout"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80567,46 +80639,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Farmer walk"
         },
         {
-          "tag": "p",
-          "text": "Dumbbell farmer’s carry"
+          "tag": "button",
+          "name": "Dumbbell farmer’s carryBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Dumbbell farmer’s carry"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Dumbbell farmer’s carry",
-          "name": "Use Dumbbell farmer’s carry",
+          "name": "Kettlebell farmer’s carryUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Kettlebell farmer’s carry"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Kettlebell farmer’s carry",
-          "name": "Use Kettlebell farmer’s carry",
+          "name": "Farmer’s handles farmer’s carryUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Farmer’s handles farmer’s carry",
-          "name": "Use Farmer’s handles farmer’s carry",
-          "type": "button"
+          "tag": "span",
+          "text": "Farmer’s handles farmer’s carry"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80614,6 +80706,14 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -80621,16 +80721,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80704,7 +80800,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -80713,32 +80809,20 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "0linked4to review0custom",
+          "name": "0 of 4 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "0"
+          "tag": "p",
+          "text": "0 of 4 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "4"
-        },
-        {
-          "tag": "span",
-          "text": "custom"
-        },
-        {
-          "tag": "b",
-          "text": "0"
         },
         {
           "tag": "button",
@@ -80748,43 +80832,63 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto c/ barra"
-        },
-        {
-          "tag": "p",
-          "text": "Barbell bench press"
+          "text": "In your program"
         },
         {
           "tag": "span",
           "text": "Likely"
         },
         {
+          "tag": "p",
+          "text": "Supino reto c/ barra"
+        },
+        {
           "tag": "button",
-          "text": "Use Barbell bench press",
-          "name": "Use Barbell bench press",
+          "name": "Barbell bench pressBest guessUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Barbell bench press"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Dumbbell bench press",
-          "name": "Use Dumbbell bench press",
+          "name": "Banded barbell bench pressUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Banded barbell bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Smith machine bench press",
-          "name": "Use Smith machine bench press",
+          "name": "Tempo bench pressUse",
           "type": "button"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Tempo bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80792,46 +80896,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Abdominal prancha"
         },
         {
-          "tag": "p",
-          "text": "Forearm plank"
+          "tag": "button",
+          "name": "Forearm plankBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Forearm plank"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Forearm plank",
-          "name": "Use Forearm plank",
+          "name": "V sit-upUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "V sit-up"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use V sit-up",
-          "name": "Use V sit-up",
+          "name": "Ab wheel plank rolloutUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Ab wheel rollout",
-          "name": "Use Ab wheel rollout",
-          "type": "button"
+          "tag": "span",
+          "text": "Ab wheel plank rollout"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80839,46 +80963,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Farmer walk"
         },
         {
-          "tag": "p",
-          "text": "Dumbbell farmer’s carry"
+          "tag": "button",
+          "name": "Dumbbell farmer’s carryBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Dumbbell farmer’s carry"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Dumbbell farmer’s carry",
-          "name": "Use Dumbbell farmer’s carry",
+          "name": "Kettlebell farmer’s carryUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Kettlebell farmer’s carry"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Kettlebell farmer’s carry",
-          "name": "Use Kettlebell farmer’s carry",
+          "name": "Farmer’s handles farmer’s carryUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Farmer’s handles farmer’s carry",
-          "name": "Use Farmer’s handles farmer’s carry",
-          "type": "button"
+          "tag": "span",
+          "text": "Farmer’s handles farmer’s carry"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80886,6 +81030,14 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -80893,16 +81045,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -80976,7 +81124,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -80985,32 +81133,20 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "0linked4to review0custom",
+          "name": "0 of 4 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "0"
+          "tag": "p",
+          "text": "0 of 4 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "4"
-        },
-        {
-          "tag": "span",
-          "text": "custom"
-        },
-        {
-          "tag": "b",
-          "text": "0"
         },
         {
           "tag": "button",
@@ -81020,43 +81156,63 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto c/ barra"
-        },
-        {
-          "tag": "p",
-          "text": "Barbell bench press"
+          "text": "In your program"
         },
         {
           "tag": "span",
           "text": "Likely"
         },
         {
+          "tag": "p",
+          "text": "Supino reto c/ barra"
+        },
+        {
           "tag": "button",
-          "text": "Use Barbell bench press",
-          "name": "Use Barbell bench press",
+          "name": "Barbell bench pressBest guessUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Barbell bench press"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Dumbbell bench press",
-          "name": "Use Dumbbell bench press",
+          "name": "Banded barbell bench pressUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Banded barbell bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Smith machine bench press",
-          "name": "Use Smith machine bench press",
+          "name": "Tempo bench pressUse",
           "type": "button"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Tempo bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -81064,46 +81220,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Abdominal prancha"
         },
         {
-          "tag": "p",
-          "text": "Forearm plank"
+          "tag": "button",
+          "name": "Forearm plankBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Forearm plank"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Forearm plank",
-          "name": "Use Forearm plank",
+          "name": "V sit-upUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "V sit-up"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use V sit-up",
-          "name": "Use V sit-up",
+          "name": "Ab wheel plank rolloutUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Ab wheel rollout",
-          "name": "Use Ab wheel rollout",
-          "type": "button"
+          "tag": "span",
+          "text": "Ab wheel plank rollout"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -81111,46 +81287,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Farmer walk"
         },
         {
-          "tag": "p",
-          "text": "Dumbbell farmer’s carry"
+          "tag": "button",
+          "name": "Dumbbell farmer’s carryBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Dumbbell farmer’s carry"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Dumbbell farmer’s carry",
-          "name": "Use Dumbbell farmer’s carry",
+          "name": "Kettlebell farmer’s carryUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Kettlebell farmer’s carry"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Kettlebell farmer’s carry",
-          "name": "Use Kettlebell farmer’s carry",
+          "name": "Farmer’s handles farmer’s carryUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Farmer’s handles farmer’s carry",
-          "name": "Use Farmer’s handles farmer’s carry",
-          "type": "button"
+          "tag": "span",
+          "text": "Farmer’s handles farmer’s carry"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -81158,6 +81354,14 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -81165,16 +81369,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -81248,7 +81448,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -81257,32 +81457,20 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "0linked4to review0custom",
+          "name": "0 of 4 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "0"
+          "tag": "p",
+          "text": "0 of 4 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "4"
-        },
-        {
-          "tag": "span",
-          "text": "custom"
-        },
-        {
-          "tag": "b",
-          "text": "0"
         },
         {
           "tag": "button",
@@ -81292,43 +81480,63 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto c/ barra"
-        },
-        {
-          "tag": "p",
-          "text": "Barbell bench press"
+          "text": "In your program"
         },
         {
           "tag": "span",
           "text": "Likely"
         },
         {
+          "tag": "p",
+          "text": "Supino reto c/ barra"
+        },
+        {
           "tag": "button",
-          "text": "Use Barbell bench press",
-          "name": "Use Barbell bench press",
+          "name": "Barbell bench pressBest guessUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Barbell bench press"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Dumbbell bench press",
-          "name": "Use Dumbbell bench press",
+          "name": "Banded barbell bench pressUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Banded barbell bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Smith machine bench press",
-          "name": "Use Smith machine bench press",
+          "name": "Tempo bench pressUse",
           "type": "button"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Tempo bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -81336,46 +81544,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Abdominal prancha"
         },
         {
-          "tag": "p",
-          "text": "Forearm plank"
+          "tag": "button",
+          "name": "Forearm plankBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Forearm plank"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Forearm plank",
-          "name": "Use Forearm plank",
+          "name": "V sit-upUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "V sit-up"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use V sit-up",
-          "name": "Use V sit-up",
+          "name": "Ab wheel plank rolloutUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Ab wheel rollout",
-          "name": "Use Ab wheel rollout",
-          "type": "button"
+          "tag": "span",
+          "text": "Ab wheel plank rollout"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -81383,46 +81611,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Farmer walk"
         },
         {
-          "tag": "p",
-          "text": "Dumbbell farmer’s carry"
+          "tag": "button",
+          "name": "Dumbbell farmer’s carryBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Dumbbell farmer’s carry"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Dumbbell farmer’s carry",
-          "name": "Use Dumbbell farmer’s carry",
+          "name": "Kettlebell farmer’s carryUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Kettlebell farmer’s carry"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Kettlebell farmer’s carry",
-          "name": "Use Kettlebell farmer’s carry",
+          "name": "Farmer’s handles farmer’s carryUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Farmer’s handles farmer’s carry",
-          "name": "Use Farmer’s handles farmer’s carry",
-          "type": "button"
+          "tag": "span",
+          "text": "Farmer’s handles farmer’s carry"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -81430,6 +81678,14 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -81437,16 +81693,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -81520,7 +81772,7 @@
         },
         {
           "tag": "p",
-          "text": "Vincule cada nome a um movimento da biblioteca ou crie-o como personalizado."
+          "text": "Escolha o movimento da biblioteca para cada nome."
         },
         {
           "tag": "p",
@@ -81529,32 +81781,20 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "0vinculados4para revisar0personalizados",
+          "name": "0 de 4 vinculados",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "vinculados"
-        },
-        {
-          "tag": "b",
-          "text": "0"
+          "tag": "p",
+          "text": "0 de 4 vinculados"
         },
         {
           "tag": "span",
-          "text": "para revisar"
+          "text": "Para revisar"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "4"
-        },
-        {
-          "tag": "span",
-          "text": "personalizados"
-        },
-        {
-          "tag": "b",
-          "text": "0"
         },
         {
           "tag": "button",
@@ -81564,43 +81804,63 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto c/ barra"
-        },
-        {
-          "tag": "p",
-          "text": "Supino reto com barra"
+          "text": "No seu treino"
         },
         {
           "tag": "span",
           "text": "Provável"
         },
         {
+          "tag": "p",
+          "text": "Supino reto c/ barra"
+        },
+        {
           "tag": "button",
-          "text": "Usar Supino reto com barra",
-          "name": "Usar Supino reto com barra",
+          "name": "Supino reto com barraMelhor palpiteUsar",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Supino reto com barra"
+        },
+        {
+          "tag": "small",
+          "text": "Melhor palpite"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
+        },
+        {
           "tag": "button",
-          "text": "Usar Supino reto com halteres",
-          "name": "Usar Supino reto com halteres",
+          "name": "Supino com barra e elásticoUsar",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Supino com barra e elástico"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
+        },
+        {
           "tag": "button",
-          "text": "Usar Supino reto no Smith",
-          "name": "Usar Supino reto no Smith",
+          "name": "Supino com cadênciaUsar",
           "type": "button"
         },
         {
-          "tag": "summary",
-          "text": "Mais opções",
-          "name": "Mais opções"
+          "tag": "span",
+          "text": "Supino com cadência"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -81608,46 +81868,66 @@
           "text": "Criar personalizado",
           "name": "Criar personalizado",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "No seu treino"
+        },
+        {
+          "tag": "span",
+          "text": "Provável"
         },
         {
           "tag": "p",
           "text": "Abdominal prancha"
         },
         {
-          "tag": "p",
-          "text": "Prancha"
+          "tag": "button",
+          "name": "PranchaMelhor palpiteUsar",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Provável"
+          "text": "Prancha"
+        },
+        {
+          "tag": "small",
+          "text": "Melhor palpite"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Usar Prancha",
-          "name": "Usar Prancha",
+          "name": "Abdominal caniveteUsar",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Abdominal canivete"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
+        },
+        {
           "tag": "button",
-          "text": "Usar Abdominal canivete",
-          "name": "Usar Abdominal canivete",
+          "name": "Roda abdominal a partir da pranchaUsar",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Usar Roda abdominal",
-          "name": "Usar Roda abdominal",
-          "type": "button"
+          "tag": "span",
+          "text": "Roda abdominal a partir da prancha"
         },
         {
-          "tag": "summary",
-          "text": "Mais opções",
-          "name": "Mais opções"
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -81655,46 +81935,66 @@
           "text": "Criar personalizado",
           "name": "Criar personalizado",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "No seu treino"
+        },
+        {
+          "tag": "span",
+          "text": "Provável"
         },
         {
           "tag": "p",
           "text": "Farmer walk"
         },
         {
-          "tag": "p",
-          "text": "Caminhada do fazendeiro com halteres"
+          "tag": "button",
+          "name": "Caminhada do fazendeiro com halteresMelhor palpiteUsar",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Provável"
+          "text": "Caminhada do fazendeiro com halteres"
+        },
+        {
+          "tag": "small",
+          "text": "Melhor palpite"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Usar Caminhada do fazendeiro com halteres",
-          "name": "Usar Caminhada do fazendeiro com halteres",
+          "name": "Caminhada do fazendeiro com kettlebellUsar",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Caminhada do fazendeiro com kettlebell"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
+        },
+        {
           "tag": "button",
-          "text": "Usar Caminhada do fazendeiro com kettlebell",
-          "name": "Usar Caminhada do fazendeiro com kettlebell",
+          "name": "Caminhada do fazendeiro com pegadoresUsar",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Usar Caminhada do fazendeiro com pegadores",
-          "name": "Usar Caminhada do fazendeiro com pegadores",
-          "type": "button"
+          "tag": "span",
+          "text": "Caminhada do fazendeiro com pegadores"
         },
         {
-          "tag": "summary",
-          "text": "Mais opções",
-          "name": "Mais opções"
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -81702,6 +82002,14 @@
           "text": "Criar personalizado",
           "name": "Criar personalizado",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "No seu treino"
+        },
+        {
+          "tag": "span",
+          "text": "Sem correspondência"
         },
         {
           "tag": "p",
@@ -81709,16 +82017,12 @@
         },
         {
           "tag": "p",
-          "text": "Precisa de um movimento"
-        },
-        {
-          "tag": "span",
-          "text": "Sem correspondência"
+          "text": "Nada na biblioteca se parece com este nome. Busque por ele ou mantenha como exercício seu."
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -81792,7 +82096,7 @@
         },
         {
           "tag": "p",
-          "text": "Vincule cada nome a um movimento da biblioteca ou crie-o como personalizado."
+          "text": "Escolha o movimento da biblioteca para cada nome."
         },
         {
           "tag": "p",
@@ -81801,32 +82105,20 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "0vinculados4para revisar0personalizados",
+          "name": "0 de 4 vinculados",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "vinculados"
-        },
-        {
-          "tag": "b",
-          "text": "0"
+          "tag": "p",
+          "text": "0 de 4 vinculados"
         },
         {
           "tag": "span",
-          "text": "para revisar"
+          "text": "Para revisar"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "4"
-        },
-        {
-          "tag": "span",
-          "text": "personalizados"
-        },
-        {
-          "tag": "b",
-          "text": "0"
         },
         {
           "tag": "button",
@@ -81836,43 +82128,63 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto c/ barra"
-        },
-        {
-          "tag": "p",
-          "text": "Supino reto com barra"
+          "text": "No seu treino"
         },
         {
           "tag": "span",
           "text": "Provável"
         },
         {
+          "tag": "p",
+          "text": "Supino reto c/ barra"
+        },
+        {
           "tag": "button",
-          "text": "Usar Supino reto com barra",
-          "name": "Usar Supino reto com barra",
+          "name": "Supino reto com barraMelhor palpiteUsar",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Supino reto com barra"
+        },
+        {
+          "tag": "small",
+          "text": "Melhor palpite"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
+        },
+        {
           "tag": "button",
-          "text": "Usar Supino reto com halteres",
-          "name": "Usar Supino reto com halteres",
+          "name": "Supino com barra e elásticoUsar",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Supino com barra e elástico"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
+        },
+        {
           "tag": "button",
-          "text": "Usar Supino reto no Smith",
-          "name": "Usar Supino reto no Smith",
+          "name": "Supino com cadênciaUsar",
           "type": "button"
         },
         {
-          "tag": "summary",
-          "text": "Mais opções",
-          "name": "Mais opções"
+          "tag": "span",
+          "text": "Supino com cadência"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -81880,46 +82192,66 @@
           "text": "Criar personalizado",
           "name": "Criar personalizado",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "No seu treino"
+        },
+        {
+          "tag": "span",
+          "text": "Provável"
         },
         {
           "tag": "p",
           "text": "Abdominal prancha"
         },
         {
-          "tag": "p",
-          "text": "Prancha"
+          "tag": "button",
+          "name": "PranchaMelhor palpiteUsar",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Provável"
+          "text": "Prancha"
+        },
+        {
+          "tag": "small",
+          "text": "Melhor palpite"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Usar Prancha",
-          "name": "Usar Prancha",
+          "name": "Abdominal caniveteUsar",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Abdominal canivete"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
+        },
+        {
           "tag": "button",
-          "text": "Usar Abdominal canivete",
-          "name": "Usar Abdominal canivete",
+          "name": "Roda abdominal a partir da pranchaUsar",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Usar Roda abdominal",
-          "name": "Usar Roda abdominal",
-          "type": "button"
+          "tag": "span",
+          "text": "Roda abdominal a partir da prancha"
         },
         {
-          "tag": "summary",
-          "text": "Mais opções",
-          "name": "Mais opções"
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -81927,46 +82259,66 @@
           "text": "Criar personalizado",
           "name": "Criar personalizado",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "No seu treino"
+        },
+        {
+          "tag": "span",
+          "text": "Provável"
         },
         {
           "tag": "p",
           "text": "Farmer walk"
         },
         {
-          "tag": "p",
-          "text": "Caminhada do fazendeiro com halteres"
+          "tag": "button",
+          "name": "Caminhada do fazendeiro com halteresMelhor palpiteUsar",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Provável"
+          "text": "Caminhada do fazendeiro com halteres"
+        },
+        {
+          "tag": "small",
+          "text": "Melhor palpite"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Usar Caminhada do fazendeiro com halteres",
-          "name": "Usar Caminhada do fazendeiro com halteres",
+          "name": "Caminhada do fazendeiro com kettlebellUsar",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Caminhada do fazendeiro com kettlebell"
+        },
+        {
+          "tag": "span",
+          "text": "Usar"
+        },
+        {
           "tag": "button",
-          "text": "Usar Caminhada do fazendeiro com kettlebell",
-          "name": "Usar Caminhada do fazendeiro com kettlebell",
+          "name": "Caminhada do fazendeiro com pegadoresUsar",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Usar Caminhada do fazendeiro com pegadores",
-          "name": "Usar Caminhada do fazendeiro com pegadores",
-          "type": "button"
+          "tag": "span",
+          "text": "Caminhada do fazendeiro com pegadores"
         },
         {
-          "tag": "summary",
-          "text": "Mais opções",
-          "name": "Mais opções"
+          "tag": "span",
+          "text": "Usar"
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -81974,6 +82326,14 @@
           "text": "Criar personalizado",
           "name": "Criar personalizado",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "No seu treino"
+        },
+        {
+          "tag": "span",
+          "text": "Sem correspondência"
         },
         {
           "tag": "p",
@@ -81981,16 +82341,12 @@
         },
         {
           "tag": "p",
-          "text": "Precisa de um movimento"
-        },
-        {
-          "tag": "span",
-          "text": "Sem correspondência"
+          "text": "Nada na biblioteca se parece com este nome. Busque por ele ou mantenha como exercício seu."
         },
         {
           "tag": "button",
-          "text": "Escolher…",
-          "name": "Escolher…",
+          "text": "Buscar na biblioteca",
+          "name": "Buscar na biblioteca",
           "type": "button"
         },
         {
@@ -82064,7 +82420,7 @@
         },
         {
           "tag": "p",
-          "text": "Link each name to a library movement or create it as a custom one."
+          "text": "Pick the library movement for each name."
         },
         {
           "tag": "p",
@@ -82073,32 +82429,20 @@
         {
           "tag": "div",
           "role": "status",
-          "name": "0linked4to review0custom",
+          "name": "0 of 4 linked",
           "aria-live": "polite"
         },
         {
-          "tag": "span",
-          "text": "linked"
-        },
-        {
-          "tag": "b",
-          "text": "0"
+          "tag": "p",
+          "text": "0 of 4 linked"
         },
         {
           "tag": "span",
-          "text": "to review"
+          "text": "To review"
         },
         {
-          "tag": "b",
+          "tag": "span",
           "text": "4"
-        },
-        {
-          "tag": "span",
-          "text": "custom"
-        },
-        {
-          "tag": "b",
-          "text": "0"
         },
         {
           "tag": "button",
@@ -82108,43 +82452,63 @@
         },
         {
           "tag": "p",
-          "text": "Supino reto c/ barra"
-        },
-        {
-          "tag": "p",
-          "text": "Barbell bench press"
+          "text": "In your program"
         },
         {
           "tag": "span",
           "text": "Likely"
         },
         {
+          "tag": "p",
+          "text": "Supino reto c/ barra"
+        },
+        {
           "tag": "button",
-          "text": "Use Barbell bench press",
-          "name": "Use Barbell bench press",
+          "name": "Barbell bench pressBest guessUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Barbell bench press"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Dumbbell bench press",
-          "name": "Use Dumbbell bench press",
+          "name": "Banded barbell bench pressUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Banded barbell bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Smith machine bench press",
-          "name": "Use Smith machine bench press",
+          "name": "Tempo bench pressUse",
           "type": "button"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Tempo bench press"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -82152,46 +82516,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Abdominal prancha"
         },
         {
-          "tag": "p",
-          "text": "Forearm plank"
+          "tag": "button",
+          "name": "Forearm plankBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Forearm plank"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Forearm plank",
-          "name": "Use Forearm plank",
+          "name": "V sit-upUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "V sit-up"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use V sit-up",
-          "name": "Use V sit-up",
+          "name": "Ab wheel plank rolloutUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Ab wheel rollout",
-          "name": "Use Ab wheel rollout",
-          "type": "button"
+          "tag": "span",
+          "text": "Ab wheel plank rollout"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -82199,46 +82583,66 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "Likely"
         },
         {
           "tag": "p",
           "text": "Farmer walk"
         },
         {
-          "tag": "p",
-          "text": "Dumbbell farmer’s carry"
+          "tag": "button",
+          "name": "Dumbbell farmer’s carryBest guessUse",
+          "type": "button"
         },
         {
           "tag": "span",
-          "text": "Likely"
+          "text": "Dumbbell farmer’s carry"
+        },
+        {
+          "tag": "small",
+          "text": "Best guess"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Use Dumbbell farmer’s carry",
-          "name": "Use Dumbbell farmer’s carry",
+          "name": "Kettlebell farmer’s carryUse",
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Kettlebell farmer’s carry"
+        },
+        {
+          "tag": "span",
+          "text": "Use"
+        },
+        {
           "tag": "button",
-          "text": "Use Kettlebell farmer’s carry",
-          "name": "Use Kettlebell farmer’s carry",
+          "name": "Farmer’s handles farmer’s carryUse",
           "type": "button"
         },
         {
-          "tag": "button",
-          "text": "Use Farmer’s handles farmer’s carry",
-          "name": "Use Farmer’s handles farmer’s carry",
-          "type": "button"
+          "tag": "span",
+          "text": "Farmer’s handles farmer’s carry"
         },
         {
-          "tag": "summary",
-          "text": "More options",
-          "name": "More options"
+          "tag": "span",
+          "text": "Use"
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -82246,6 +82650,14 @@
           "text": "Create custom",
           "name": "Create custom",
           "type": "button"
+        },
+        {
+          "tag": "p",
+          "text": "In your program"
+        },
+        {
+          "tag": "span",
+          "text": "No match"
         },
         {
           "tag": "p",
@@ -82253,16 +82665,12 @@
         },
         {
           "tag": "p",
-          "text": "Needs a movement"
-        },
-        {
-          "tag": "span",
-          "text": "No match"
+          "text": "Nothing in the library looks like this name. Search for it, or keep it as your own exercise."
         },
         {
           "tag": "button",
-          "text": "Choose…",
-          "name": "Choose…",
+          "text": "Search the library",
+          "name": "Search the library",
           "type": "button"
         },
         {
@@ -131496,13 +131904,13 @@
         {
           "tag": "article",
           "role": "button",
-          "name": "Alternating cross-body dumbbell hammer curl",
-          "label": "Alternating cross-body dumbbell hammer curl",
+          "name": "Lying hamstring curl",
+          "label": "Lying hamstring curl",
           "tabindex": "0"
         },
         {
           "tag": "h3",
-          "text": "Alternating cross-body dumbbell hammer curl"
+          "text": "Lying hamstring curl"
         },
         {
           "tag": "span",
@@ -131514,7 +131922,7 @@
         },
         {
           "tag": "span",
-          "text": "reps per side"
+          "text": "reps"
         },
         {
           "tag": "span",
@@ -131534,7 +131942,7 @@
         },
         {
           "tag": "span",
-          "text": "reps per side"
+          "text": "reps"
         },
         {
           "tag": "span",
@@ -131554,7 +131962,7 @@
         },
         {
           "tag": "span",
-          "text": "reps per side"
+          "text": "reps"
         },
         {
           "tag": "span",
@@ -131570,7 +131978,11 @@
         },
         {
           "tag": "span",
-          "text": "Biceps"
+          "text": "Hamstrings"
+        },
+        {
+          "tag": "span",
+          "text": "Calves"
         },
         {
           "tag": "button",
@@ -132363,13 +132775,13 @@
         {
           "tag": "article",
           "role": "button",
-          "name": "Alternating cross-body dumbbell hammer curl",
-          "label": "Alternating cross-body dumbbell hammer curl",
+          "name": "Lying hamstring curl",
+          "label": "Lying hamstring curl",
           "tabindex": "0"
         },
         {
           "tag": "h3",
-          "text": "Alternating cross-body dumbbell hammer curl"
+          "text": "Lying hamstring curl"
         },
         {
           "tag": "span",
@@ -132381,7 +132793,7 @@
         },
         {
           "tag": "span",
-          "text": "reps per side"
+          "text": "reps"
         },
         {
           "tag": "span",
@@ -132401,7 +132813,7 @@
         },
         {
           "tag": "span",
-          "text": "reps per side"
+          "text": "reps"
         },
         {
           "tag": "span",
@@ -132421,7 +132833,7 @@
         },
         {
           "tag": "span",
-          "text": "reps per side"
+          "text": "reps"
         },
         {
           "tag": "span",
@@ -132437,7 +132849,11 @@
         },
         {
           "tag": "span",
-          "text": "Biceps"
+          "text": "Hamstrings"
+        },
+        {
+          "tag": "span",
+          "text": "Calves"
         },
         {
           "tag": "button",
@@ -133230,13 +133646,13 @@
         {
           "tag": "article",
           "role": "button",
-          "name": "Cadeira flexora",
-          "label": "Cadeira flexora",
+          "name": "Mesa flexora",
+          "label": "Mesa flexora",
           "tabindex": "0"
         },
         {
           "tag": "h3",
-          "text": "Cadeira flexora"
+          "text": "Mesa flexora"
         },
         {
           "tag": "span",

@@ -1,14 +1,14 @@
-const CACHE = "repforge-v831";
+const CACHE = "repforge-v835";
 const ASSETS = [
-  "./", "./index.html", "./landing/entry.js?v=831", "./landing/public.css", "./styles.css", "./styles.css?v=819", "./motion-polish.css", "./motion-polish.css?v=643", "./manifest.webmanifest",
+  "./", "./index.html", "./landing/entry.js?v=831", "./landing/public.css", "./styles.css", "./styles.css?v=835", "./motion-polish.css", "./motion-polish.css?v=643", "./manifest.webmanifest",
   { url: "./vendor/motion/motion.js", owner: "RepForgeMotion", required: false, immutable: true },
   { url: "./vendor/dnd-kit/dnd-kit.js", owner: "RepForgeDndRuntime", required: false },
   { url: "./vendor/dnd-kit/dnd-kit.runtime.js", owner: "RepForgeDndRuntime", required: false, immutable: true },
   "./motion-layer.js", "./motion-layer.js?v=800",
-  "./telemetry.js", "./telemetry.js?v=820", "./unsupported-workout-grammar.js", { url: "./posthog-config.js", owner: "RepForgeTelemetry", required: false }, "./posthog-init.js", "./schedule.js", "./notify.js", "./i18n.js", "./i18n.js?v=819", "./exercises.js", "./exercises.js?v=797", "./exercise-catalog.js?v=816", "./assets/exercise-catalog.json?v=067", "./exercise-metrics.js?v=825", "./install-transfer-contract.js", "./install-transfer-contract.js?v=772", "./install-transfer.js", "./install-transfer.js?v=825",
+  "./telemetry.js", "./telemetry.js?v=820", "./unsupported-workout-grammar.js", { url: "./posthog-config.js", owner: "RepForgeTelemetry", required: false }, "./posthog-init.js", "./schedule.js", "./notify.js", "./i18n.js", "./i18n.js?v=835", "./exercises.js", "./exercises.js?v=797", "./exercise-catalog.js?v=816", "./assets/exercise-catalog.json?v=067", "./exercise-metrics.js?v=825", "./install-transfer-contract.js", "./install-transfer-contract.js?v=772", "./install-transfer.js", "./install-transfer.js?v=825",
   "./generation-identity.js", "./generation-identity.js?v=825", "./generation-candidates.js", "./generation-candidates.js?v=466", "./generation-layout.js", "./engine-policy.js", "./engine-policy.js?v=825", "./generation-layout.js?v=560",
-  "./progression-engine.js", "./progression-engine.js?v=816", "./progress-model.js", "./progress-model.js?v=818", "./program-compiler.js", "./program-compiler.js?v=825", "./program-entry.js", "./program-entry.js?v=825", "./program-entry-adapter.js", "./program-entry-adapter.js?v=825", "./program-editor.js", "./program-editor.js?v=825", "./program-review.js", "./program-review.js?v=816",
-  "./shared-setup.js", "./shared-setup.js?v=825", "./trainer-relay-contract.js", "./trainer-relay-contract.js?v=825", "./trainer-relay.js", "./trainer-relay.js?v=801", "./trainer-documents.js", "./trainer-documents.js?v=816", "./qr-code.js", "./qr-code.js?v=801", "./starting-loads.js?v=818", "./workout-draft.js", "./workout-draft.js?v=825", "./effort-calibration.js", "./effort-calibration.js?v=818", "./calibration-gauge.js", "./calibration-gauge.js?v=818", "./program-transition.js", "./program-transition.js?v=825", "./program-engine.js?v=669", "./install-policy.js", "./install-policy.js?v=307", "./rest-timer.js", "./rest-timer.js?v=825", "./guide-registry.js", "./guide-registry.js?v=816", "./state-schema.js", "./state-schema.js?v=829", "./durable-state.js", "./durable-state.js?v=829", "./history-ui.js", "./history-ui.js?v=818", "./share-cards.js", "./share-cards.js?v=810", "./warmup-suggestions.js", "./warmup-suggestions.js?v=816", "./program-import.js", "./program-import.js?v=820", "./app.js", "./app.js?v=831",
+  "./progression-engine.js", "./progression-engine.js?v=816", "./progress-model.js", "./progress-model.js?v=834", "./program-compiler.js", "./program-compiler.js?v=825", "./program-entry.js", "./program-entry.js?v=825", "./program-entry-adapter.js", "./program-entry-adapter.js?v=825", "./program-editor.js", "./program-editor.js?v=825", "./program-review.js", "./program-review.js?v=816",
+  "./shared-setup.js", "./shared-setup.js?v=825", "./trainer-relay-contract.js", "./trainer-relay-contract.js?v=825", "./trainer-relay.js", "./trainer-relay.js?v=801", "./trainer-documents.js", "./trainer-documents.js?v=816", "./qr-code.js", "./qr-code.js?v=801", "./starting-loads.js?v=818", "./workout-draft.js", "./workout-draft.js?v=825", "./effort-calibration.js", "./effort-calibration.js?v=818", "./calibration-gauge.js", "./calibration-gauge.js?v=818", "./program-transition.js", "./program-transition.js?v=825", "./program-engine.js?v=669", "./install-policy.js", "./install-policy.js?v=307", "./rest-timer.js", "./rest-timer.js?v=825", "./guide-registry.js", "./guide-registry.js?v=816", "./state-schema.js", "./state-schema.js?v=829", "./durable-state.js", "./durable-state.js?v=829", "./history-ui.js", "./history-ui.js?v=834", "./share-cards.js", "./share-cards.js?v=810", "./warmup-suggestions.js", "./warmup-suggestions.js?v=816", "./program-import.js", "./program-import.js?v=833", "./app.js", "./app.js?v=835",
   "./icons/icon.svg", "./icons/favicon-32.png", "./icons/icon-192.png",
   "./icons/icon-512.png", "./icons/icon-1024.png",
   "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png",
@@ -144,10 +144,24 @@ self.addEventListener("install", event => {
   event.waitUntil(installReleaseAssets().then(() => self.skipWaiting()));
 });
 
+const CACHE_PREFIX = "repforge-";
+
+async function openReleaseCache() {
+  try { return await caches.open(CACHE); } catch { return null; }
+}
+
+async function storeInCache(cache, request, response) {
+  try {
+    const target = cache || await openReleaseCache();
+    if (target) await target.put(request, response);
+  } catch {}
+}
+
 self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.map(key => key === CACHE ? null : caches.delete(key))))
+      .then(keys => Promise.all(keys.map(key =>
+        key !== CACHE && key.startsWith(CACHE_PREFIX) ? caches.delete(key) : null)))
       .then(() => self.clients.claim())
   );
 });
@@ -183,14 +197,19 @@ self.addEventListener("fetch", event => {
 
   if (codeTypes) {
     event.respondWith((async () => {
-      const cache = await caches.open(CACHE);
+      const cache = await openReleaseCache();
       const asset = releaseAssetForRequest(url);
       const cachedResponse = async () => {
-        let cached = await cache.match(event.request);
-        if (!cached && asset?.required === false) {
-          cached = await cache.match(event.request, { ignoreSearch: true });
+        if (!cache) return null;
+        try {
+          let cached = await cache.match(event.request);
+          if (!cached && asset?.required === false) {
+            cached = await cache.match(event.request, { ignoreSearch: true });
+          }
+          return validCodeResponse(path, cached) ? cached : null;
+        } catch {
+          return null;
         }
-        return validCodeResponse(path, cached) ? cached : null;
       };
 
       if (asset?.immutable) {
@@ -201,7 +220,7 @@ self.addEventListener("fetch", event => {
         const response = await fetch(event.request);
         if (isNavigation && response.status === 404 && !APP_SHELL_PATHS.has(path)) return response;
         if (validCodeResponse(path, response)) {
-          if (asset) await cache.put(event.request, response.clone());
+          if (asset) await storeInCache(cache, event.request, response.clone());
           return response;
         }
       } catch {}
@@ -220,28 +239,35 @@ self.addEventListener("fetch", event => {
         if (response.type === "opaqueredirect") return response;
         if (isNavigation && response.status === 404 && !APP_SHELL_PATHS.has(path)) return response;
         if (response.ok) {
-          const cache = await caches.open(CACHE);
-          await cache.put(event.request, await withoutRedirect(response.clone()));
+          try {
+            await storeInCache(null, event.request, await withoutRedirect(response.clone()));
+          } catch {}
           return response;
         }
       } catch {}
-      const cached = (await caches.match(event.request)) || (await caches.match("./")) || (await caches.match("./index.html"));
-      return (await withoutRedirect(cached)) ||
-        new Response("Document unavailable", { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } });
+      try {
+        const cached = (await caches.match(event.request)) || (await caches.match("./")) || (await caches.match("./index.html"));
+        if (cached) return await withoutRedirect(cached);
+      } catch {}
+      return new Response("Document unavailable", { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } });
     })());
     return;
   }
 
   event.respondWith((async () => {
-    const cache = await caches.open(CACHE);
-    const cached = await cache.match(event.request);
-    if (cached) return cached;
+    const cache = await openReleaseCache();
+    if (cache) {
+      try {
+        const cached = await cache.match(event.request);
+        if (cached) return cached;
+      } catch {}
+    }
     try {
       const response = await fetch(event.request);
       // The host answers a file it does not have with the app shell (200 text/html). Stored under an image's URL
       // that fallback would outlive the deploy that adds the file, so a document is never kept for a non-shell path.
       const isDocument = /^text\/html\b/i.test(response.headers.get("content-type") || "");
-      if (response.ok && !isDocument) await cache.put(event.request, response.clone());
+      if (response.ok && !isDocument) await storeInCache(cache, event.request, response.clone());
       return response;
     } catch {
       return new Response("Asset unavailable", { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } });

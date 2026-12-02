@@ -561,6 +561,33 @@ async function main() {
       "prompt specifies missing and notImported sidecars");
     assert(enPrompt.includes("```json") && !/no code fences/i.test(enPrompt),
       "the assistant prompt requests a copyable JSON code block");
+    assert(/"englishName"/.test(enPrompt) && /never replaces "name"/i.test(enPrompt),
+      "prompt asks for the usual English gym name beside the source's own, never instead of it");
+
+    console.log("\nThe English name travels with a reply as a matching hint only");
+    const english = await page.evaluate(() => {
+      const freeform = window.__repforgeFreeform;
+      const row = (extra) => ({ day: "A", order: 1, name: "Panturrilha em pé no Smith", ...extra });
+      const complete = (extra) => freeform.parseReply(JSON.stringify({ version: 3, meta: { name: "Coach" },
+        exercises: [row({ sets: 3, min: 10, max: 12, ...extra })] }))?.exercises?.[0];
+      const gap = freeform.parseReply(JSON.stringify({ version: 3, meta: { name: "Coach" },
+        exercises: [row({ englishName: "  Standing Smith machine calf raise  ", sets: 3 })] }));
+      const assembled = window.__repforgeParseProgramSource(freeform.assembleDocument(gap, { "0::reps": "10-12" }));
+      return {
+        kept: complete({ englishName: "  Standing Smith machine calf raise  " })?.englishName,
+        oversized: "englishName" in (complete({ englishName: "x".repeat(121) }) || {}),
+        malformed: "englishName" in (complete({ englishName: 42 }) || {}),
+        malformedRowStillImports: complete({ englishName: 42 })?.name,
+        gapKept: gap?.exercises?.[0]?.englishName,
+        assembledKept: assembled?.exercises?.[0]?.englishName,
+      };
+    });
+    assert(english.kept === "Standing Smith machine calf raise",
+      "a complete reply keeps the trimmed English name on its row", JSON.stringify(english));
+    assert(!english.oversized && !english.malformed && english.malformedRowStillImports === "Panturrilha em pé no Smith",
+      "an oversized or non-text English name is dropped without refusing the row", JSON.stringify(english));
+    assert(english.gapKept === "Standing Smith machine calf raise" && english.assembledKept === "Standing Smith machine calf raise",
+      "a reply with gaps keeps the English name through gap completion", JSON.stringify(english));
 
     console.log("\nThe reply envelope and gap reader (Pass 1 fast path and Pass 2 gap reader)");
     const step3Results = await page.evaluate(() => {
@@ -1373,6 +1400,23 @@ async function main() {
       .map((k) => window.RepForgeI18n.t("entry.freeform." + k, { items: "x" }, "pt")));
     assert(ptRepair.every((v) => v && !/\b(Introduza|regista|assinalados?)\b/i.test(v)),
       "the gap and not-imported notices read as Brazilian Portuguese", JSON.stringify(ptRepair));
+
+    // Accented prompts whose encoded URL exceeds FREEFORM_URL_MAX report long_prompt: true in handoff telemetry.
+    const longEvent = await page.evaluate(() => {
+      const captured = [];
+      localStorage.setItem("repforge_telemetry_enabled_v1", "true");
+      window.RepForgeTelemetry.boot({
+        adapter: { capture: (name, props) => { if (name === "program_import_handoff") captured.push(props); }, setEnabled() {} },
+        storage: localStorage,
+      });
+      entryFreeformInput = "é".repeat(900);
+      const prompt = freeformPrompt();
+      const usesClipboard = freeformAppUrl("chatgpt", prompt) === null;
+      openFreeformApp("chatgpt", { preventDefault() {} });
+      return { chars: prompt.length, usesClipboard, lastEvent: captured.at(-1) || null };
+    });
+    assert(longEvent.chars < 6000 && longEvent.usesClipboard === true && longEvent.lastEvent?.long_prompt === true,
+      "encoded-long non-ASCII prompt emits long_prompt: true matching the clipboard fallback", JSON.stringify(longEvent));
   } finally {
     await context.close();
     await browser.close();
