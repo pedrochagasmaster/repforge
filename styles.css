@@ -4503,7 +4503,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 #todayProgram .segbar__seg{background:var(--boundary-required);border-radius:var(--radius-compact)}
 /* Where the lifter is now is the strongest mark: the current week in the accent (as the current exercise is in Focus),
    the weeks behind in soft ink, the weeks ahead a hairline. */
-#todayProgram .segbar__seg.is-done{background:var(--color-ink)}
+#todayProgram .segbar__seg.is-done{background:var(--color-ink-secondary)}
 #todayProgram .segbar__seg.is-current{background:var(--accent)}
 
 /* Today, once a session is saved: a recap stands where the start CTA would be. */
