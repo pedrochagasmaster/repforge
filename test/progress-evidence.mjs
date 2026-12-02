@@ -971,7 +971,6 @@ async function openExerciseCanvas(page) {
     ];
     const retiredRecord = window.__repforgeProgressEvidence.records("all-history").find((r) => r.exerciseId === "library:cu_db") ?? null;
     state.log = prevLog;
-    const futurePlanned = volumePlannedMuscleMap({ scope: "this-week", periodStatus: "not-started" }).size;
     return {
       completedSessions: review.completedSessions,
       improvedLifts: review.improvedLifts,
@@ -979,7 +978,6 @@ async function openExerciseCanvas(page) {
       hardSetsForPrimary: review.completedHardSetsByMuscle[ex.primary]?.d ?? 0,
       retiredOutcome: retiredRecord?.outcome ?? null,
       retiredEvidenceState: retiredRecord?.evidenceState ?? null,
-      futurePlanned,
     };
   });
   assert.equal(check.completedSessions, 3, "block review counts only sessions belonging to the current block");
@@ -988,7 +986,6 @@ async function openExerciseCanvas(page) {
   assert.equal(check.hardSetsForPrimary, 1, "block review applies configured hardRir=1 and excludes rir=3 and unmeasured rir");
   assert.equal(check.retiredEvidenceState, "sufficient", "retired library lift keeps sufficient All History evidence");
   assert.equal(check.retiredOutcome, "improved", "retired library lift keeps its All History outcome");
-  assert.equal(check.futurePlanned, 0, "not-started volume period selects no planned muscle volume");
   await context.close();
 }
 

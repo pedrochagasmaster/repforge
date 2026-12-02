@@ -14408,9 +14408,7 @@ function progressEvidenceMeta(){return{started:state.programMeta?.started||null,
   plannedVolumeHistory:isValidPlannedVolumeHistory(state.programMeta?.plannedVolumeHistory)
     ?cloneSnapshot(state.programMeta.plannedVolumeHistory):null}}
 function volumePlannedMuscleMap(ev,prescriptions=progressWeekPrescriptions()){
-  const m=new Map();
-  if(ev?.periodStatus==="not-started")return m;
-  const week=ev.period?.weekNumber||mesocycleLifecycle(state.programMeta).elapsedWeek||1;
+  const m=new Map(),week=ev.period?.weekNumber||mesocycleLifecycle(state.programMeta).elapsedWeek||1;
   const elapsed=ev.period?.elapsedNumberedWeeks||0;
   const history=isValidPlannedVolumeHistory(state.programMeta?.plannedVolumeHistory)&&
     state.programMeta.plannedVolumeHistory.throughWeek<=elapsed?state.programMeta.plannedVolumeHistory:null;
