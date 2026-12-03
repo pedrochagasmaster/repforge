@@ -4297,18 +4297,10 @@ function renderBlockPrompt(){const mc=mesocycleWeek();
     el.classList.toggle("hidden",!show);if(show){el.innerHTML=html;
       const btn=el.querySelector(".blockprompt__act");if(btn)btn.onclick=promptEndBlock;
       const dismiss=el.querySelector(".blockprompt__dismiss");if(dismiss)dismiss.onclick=async e=>{e.stopPropagation();await dismissBlockPrompt()}}}}
-function programProgressionHealth(){const withHistory=prog.exercises.filter(ex=>sessionsFor(ex).length>0);
-  if(!withHistory.length)return null;
-  const hot=withHistory.filter(ex=>{const st=recommendation(ex).status;return st==="add"}).length;
-  return{hot,total:withHistory.length,ratio:hot/withHistory.length}}
 function programVolumeCompliance(){const planned=prog.volume();let plannedTotal=0;
   for(const [,v] of planned)plannedTotal+=v.d+v.p;if(!plannedTotal)return null;
   const m=completedHardSets(7);let completed=0;for(const [,v] of m)completed+=v.d+v.p;
   return{planned:plannedTotal,completed,ratio:Math.min(completed/plannedTotal,1)}}
-function programStatusLabel(adherence,health){
-  const hasLog=state.log.some(isWork);if(!hasLog)return t("status.getting_started");
-  const adRatio=adherence.ratio,hRatio=health?.ratio??0;
-  if(adRatio>=1&&hRatio>=0.4)return t("status.on_track");if(adRatio>=0.5)return t("status.partial_week");return t("status.rebuilding")}
 /* Merges an import's custom definitions into the lifter's own library.
 
    An id can already be taken by a different definition — two devices both mint
@@ -16335,8 +16327,8 @@ function programRowHtml(e,common=null){
   return `<button type="button" class="rxrow" data-exopen="${esc(e.id)}" data-action-role="navigation">`+
     // The method is named under a lift only where it differs from the program's usual one (refinement audit A8).
     `<span class="rxrow__name">${esc(exerciseDisplayName(e))}${programStrategyName(e)===common?"":`<span class="rxrow__sub">${esc(programStrategyName(e))}</span>`}</span>`+
-    `<span class="rxrow__target">${esc(e.hasRepTarget===false?programPrescriptionSummary(e):`${e.sets} × ${e.min}–${e.max}`)}</span>`+
-    `<span class="rxrow__load"${showLoad?` data-parity-target="${esc(e.id)}"`:""}>${showLoad?mark+(word?`<span class="visually-hidden">${esc(word)} </span>`:"")+esc(fmtLoad(rec.load)):""}</span></button>`}
+    `<span class="rxrow__target">${esc(e.hasRepTarget===false?programPrescriptionSummary(e):e.min===e.max?`${e.sets} × ${e.min}`:`${e.sets} × ${e.min}–${e.max}`)}</span>`+
+    `<span class="rxrow__load"${showLoad?` data-parity-target="${esc(e.id)}"`:""}>${showLoad?mark+(word?`<span class="visually-hidden">${esc(word)} </span>`:"")+esc(fmtLoad(rec.load)):`<span class="rxrow__none" aria-hidden="true">—</span>`}</span><span class="chevron rxrow__go" aria-hidden="true"></span></button>`}
 /** A program's goal as the lifter chose it: the engine's goals (hypertrophy, strength, hybrid) read with the entry's
  *  approved labels, and the retired onboarding's goals stored on older programs with theirs. Any other value has no
  *  label, so it is left out: t() answers a missing key with the key itself, and that once reached the Program tab
@@ -16348,12 +16340,10 @@ function programGoalLabel(goal){
   const label=key?t(key):"";
   return label&&label!==key?label:""}
 function renderProgramOverview(){const el=$("#programOverview");if(!el)return;
-  const meta=state.programMeta||defaultProgramMeta(state.log),mc=mesocycleWeek(),ad=programAdherence(),health=programProgressionHealth();
+  const meta=state.programMeta||defaultProgramMeta(state.log),mc=mesocycleWeek(),ad=programAdherence();
   const ds=prog.days(),goal=programGoalLabel(meta.goal);
   const segs=mc.total||6,cur=mc.current||0;
   const plainWeek=!mc.isComplete&&!mc.isFinalWeek&&mc.current!=null;
-  const lede=goal&&plainWeek?t("program.overview.lede",{goal,days:ds.length,n:mc.current,total:mc.total})
-    :[goal,tOne("program.days_per_week",ds.length),plainWeek?t("program.week_chip",{n:mc.current,total:mc.total}):""].filter(Boolean).join(" · ");
   // The progression method most lifts use is said once, under the first day's legend; a lift that differs names its own.
   const methods=ds.flatMap(d=>prog.forDay(d)).map(programStrategyName),counts=new Map();
   methods.forEach(name=>counts.set(name,(counts.get(name)||0)+1));
@@ -16363,16 +16353,18 @@ function renderProgramOverview(){const el=$("#programOverview");if(!el)return;
   ds.forEach((d,i)=>{const exs=prog.forDay(d),sets=sum(exs.map(e=>e.sets)),mus=dayMuscles(d).map(muscleLabel);
     daysHtml+=`<section class="prog-day" aria-labelledby="progDay${i}"><div class="prog-day__head"><h4 class="prog-day__title" id="progDay${i}">${esc(dayLabel(d))}</h4>`+
       `<p class="prog-day__meta">${mus.length?programNameList(mus)+`<span aria-hidden="true"> · </span>`:""}<span>${esc(sets===1?t("history.sets.one",{n:sets}):t("entry.catalogue.sets_exact",{n:sets}))}</span></p></div>`+
-      `<div class="prog-cols" aria-hidden="true"><span>${esc(t("stats.exercise"))}</span><span>${esc(t("ledger.col.sets_range"))}</span><span>${esc(t("ledger.col.next",{unit:unitLabel()}))}</span></div>`+
-      (i===0?`<p class="prog-legend">${esc(t("program.overview.legend"))}</p>`+(methodLine?`<p class="prog-legend prog-legend--method">${esc(methodLine)}</p>`:""):"")+
+      `<div class="prog-cols" aria-hidden="true"><span>${esc(t("stats.exercise"))}</span><span>${esc(t("ledger.col.next",{unit:unitLabel()}))}</span><span></span></div>`+
       exs.map(e=>programRowHtml(e,common)).join("")+`</section>`});
   const planned=prog.volume();let plannedTotal=0;for(const[,v] of planned)plannedTotal+=v.d+v.p;
+  const weekLabel=mc.current!=null||mc.isComplete?(plainWeek?t("program.week_chip",{n:mc.current,total:mc.total}):mesocycleWeekCopy(mc)):"";
+  const vol=programVolumeCompliance();
   el.innerHTML=`<h3 class="prog-overview__name">${esc(meta.name||t("untitled_program"))}</h3>`+
-    `<p class="prog-overview__meta">${esc(lede)}</p>`+
-    (!(goal&&plainWeek)&&(mc.current!=null||mc.isComplete)?`<p class="prog-overview__week">${esc(mesocycleWeekCopy(mc))}</p>`:"")+
-    (mc.current!=null||mc.isComplete?`<div class="segbar" aria-hidden="true" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i+1<Math.min(cur,segs)||mc.isComplete?" is-done":i+1===cur?" is-current":""}"></span>`).join("")}</div>`:"")+
-    `<p class="prog-overview__status">${esc(t("program.overview.status",{status:programStatusLabel(ad,health),n:ad.logged,m:ad.total}))}</p>`+
-    daysHtml+
+    `<p class="prog-overview__meta">${programNameList([goal,tOne("program.days_per_week",ds.length)].filter(Boolean))}</p>`+
+    `<div class="prog-week">${weekLabel?`<p class="prog-week__head"><span class="prog-week__label">${esc(weekLabel)}</span></p>`:""}`+
+      (weekLabel?`<div class="segbar" aria-hidden="true" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i+1<Math.min(cur,segs)||mc.isComplete?" is-done":i+1===cur?" is-current":""}"></span>`).join("")}</div>`:"")+
+      `<p class="prog-overview__status">${[t("program.days_last_7",{done:ad.logged,planned:ad.total}),vol?t("program.volume_chip",{pct:Math.round(vol.ratio*100)}):""].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join(`<span class="prog-sep" aria-hidden="true">·</span>`)}</p></div>`+
+    `<p class="prog-key"><span>${esc(t("program.overview.legend"))}</span>${methodLine?`<span class="prog-key__method">${esc(methodLine)}</span>`:""}</p>`+
+    `<div class="prog-days">${daysHtml}</div>`+
     `<p class="section-label">${esc(t("program.planned_volume_label"))}</p>`+
     `<button type="button" class="listrow" id="seeVolumeAudit" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.effective_sets",{n:fmt(plannedTotal)}))}</div></div>`+
     `<span class="listrow__meta">${esc(t("program.see_audit"))}<span class="chevron" aria-hidden="true"></span></span></button>`+
@@ -16382,23 +16374,13 @@ function renderProgramOverview(){const el=$("#programOverview");if(!el)return;
     (ds.length?relaySendRowHtml():"")+
     (ds.length?`<button type="button" class="listrow" id="shareProgramSetup" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.share_setup"))}</div>`+
       `<div class="listrow__sub">${esc(t("program.share_setup_sub"))}</div></div><span class="chevron" aria-hidden="true"></span></button>`:"")+
-    `<button type="button" class="listrow" id="reviewBlockLink" data-action-role="navigation" style="border-bottom:0"><div class="listrow__main"><div class="listrow__title">${esc(t("program.review_block"))}</div></div><span class="chevron" aria-hidden="true"></span></button>`;
+    `<button type="button" class="listrow" id="reviewBlockLink" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.review_block"))}</div></div><span class="chevron" aria-hidden="true"></span></button>`;
   $$("#programOverview [data-exopen]").forEach(b=>b.onclick=()=>{if(b.dataset.exopen)openExerciseView(b.dataset.exopen,"program")});
   const audit=$("#seeVolumeAudit");if(audit)audit.onclick=openVolumeAuditSheet;
   const asText=$("#exportProgramText");if(asText)asText.onclick=openProgramTextSheet;
   const shareSetup=$("#shareProgramSetup");if(shareSetup)shareSetup.onclick=openShareSetupSheet;
   const sendSessions=$("#sendProgramSessions");if(sendSessions)sendSessions.onclick=openRelaySend;
   const rev=$("#reviewBlockLink");if(rev)rev.onclick=promptEndBlock}
-
-function renderProgramChips(){
-  const top=$("#pmetaChipsTop"),bottom=$("#pmetaChipsBottom");if(!top||!bottom)return;
-  const ad=programAdherence(),mc=mesocycleWeek(),health=programProgressionHealth(),vol=programVolumeCompliance();
-  const status=programStatusLabel(ad,health);
-  const weekChip=(mc.current!=null||mc.isComplete)?`<span class="pmeta__chip">${esc(mesocycleWeekCopy(mc,"program.week_chip"))}</span>`:"";
-  const volChip=vol?`<span class="pmeta__chip">${esc(t("program.volume_chip",{pct:Math.round(vol.ratio*100)}))}</span>`:"";
-  top.innerHTML=`${weekChip}<span class="pmeta__chip pmeta__chip--status">${esc(status)}</span>`;
-  bottom.innerHTML=`<span class="pmeta__chip">${esc(t("program.days_last_7",{done:ad.logged,planned:ad.total}))}</span>${volChip}`;
-}
 
 function renderProgramHeader(){
   const el=$("#programMeta");if(!el)return;
@@ -16441,20 +16423,15 @@ function renderProgramHeader(){
   el.innerHTML=
     `<div class="pmeta__row">`+
       `<label class="pmeta__name">${esc(t("program.name"))}<input id="programName" type="text" value="${esc(meta.name)}" placeholder="${esc(t("program.name.placeholder"))}" aria-label="${esc(t("program.name_aria"))}"></label>`+
-      `<div id="pmetaChipsTop" class="pmeta__chips"></div>`+
-    `</div>`+
-    `<div class="pmeta__row">`+
       `<label class="pmeta__started">${esc(t("program.started"))}<input id="programStarted" type="date" value="${esc(meta.started||"")}" aria-label="${esc(t("program.started_aria"))}"></label>`+
-      `<div id="pmetaChipsBottom" class="pmeta__chips"></div>`+
     `</div>`;
-  renderProgramChips();
   const nameInp=$("#programName"),startInp=$("#programStarted");
   nameInp.oninput=async()=>{if(installedProgramEditor?.isCommitting?.())return;
     const captured=nameInp.value,result=await persistProgramMeta({name:captured});
     if(!(result.localOk||result.idbOk)&&nameInp.value===captured)nameInp.value=state.programMeta?.name||""};
   startInp.onchange=async()=>{if(installedProgramEditor?.isCommitting?.())return;
     const captured=startInp.value,result=await persistProgramMeta({started:captured||null});
-    if(result.localOk||result.idbOk)renderProgramChips();
+    if(result.localOk||result.idbOk)renderProgramOverview();
     else if(startInp.value===captured)startInp.value=state.programMeta?.started||""};
 }
 

@@ -338,7 +338,9 @@ nothing to it.
    Today's week track marks the current week the same way
    (`#todayProgram .segbar__seg.is-current`, owner, 2026-11-10), and so does
    the week track in Progress's block card (`#progressHero .phero__seg.is-current`,
-   Progress hill-climb, pending owner approval).
+   Progress hill-climb, pending owner approval) and the week track on the
+   Program overview (`#programOverview .segbar__seg.is-current`, Program
+   hill-climb, owner-delegated, 2026-12-02).
    The exercise chart's trend line, its points (the selected one filled) and the
    marker carry the accent too (`.ch-line`, `.ex-pt`, `.ex-pt--sel`,
    `.exchart__marker`, owner hill-climb,

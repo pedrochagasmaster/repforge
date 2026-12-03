@@ -195,7 +195,7 @@ try {
       role: [...day.querySelectorAll(".rxrow")].map((row) => row.dataset.actionRole || ""),
     })),
     readyLink: document.querySelector("#programReadyLink")?.textContent.trim() || null,
-    readyStats: [...document.querySelectorAll("#programOverview .statrow__cell, #programMeta .pmeta__chip")]
+    readyStats: [...document.querySelectorAll("#programOverview .prog-overview__status > span, #programMeta .pmeta__chip")]
       .map((cell) => cell.textContent.trim())
       .filter((text) => /ready/i.test(text)),
     up: document.querySelectorAll("#programOverview .verdictmark--up").length,
@@ -209,14 +209,14 @@ try {
     "zero readiness renders no ready action, 0-ready chip or up verdict", overview);
   check(overview.reviewRole === "navigation", "Review block is marked as navigation", overview.reviewRole);
   check(overview.volumeAuditAction, "effective-set audit action remains in Program overview", overview);
-  // Refinement audit A8: the progression method most lifts use is named once, under the first day; a row names its
+  // Refinement audit A8: the progression method most lifts use is named once, in the key above the days; a row names its
   // method only where it differs.
   const methods = await page.evaluate(() => {
     const rows = [...document.querySelectorAll("#programOverview .rxrow")];
     const names = [...prog.days()].flatMap((day) => prog.forDay(day)).map(programStrategyName);
     const counts = new Map(); names.forEach((name) => counts.set(name, (counts.get(name) || 0) + 1));
     const common = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
-    return { common, lines: [...document.querySelectorAll("#programOverview .prog-legend--method")].map((el) => el.textContent.trim()),
+    return { common, lines: [...document.querySelectorAll("#programOverview .prog-key__method")].map((el) => el.textContent.trim()),
       subs: rows.map((row) => row.querySelector(".rxrow__sub")?.textContent.trim() || "") };
   });
   check(methods.lines.length === 1 && methods.lines[0].includes(methods.common) && methods.subs.every((sub) => sub !== methods.common),
@@ -315,7 +315,7 @@ try {
   const oracle = await nextLoadOracle(page);
   const rows = await page.evaluate(() => ({
     readyRoute: document.querySelectorAll("#programReadyLink, #programReadyBack, [data-ready-ex]").length,
-    positiveChips: [...document.querySelectorAll("#programMeta .pmeta__chip")]
+    positiveChips: [...document.querySelectorAll("#programOverview .prog-overview__status > span, #programMeta .pmeta__chip")]
       .filter((node) => /ready|pronto/i.test(node.textContent || "")).length,
     targets: [...document.querySelectorAll("#programOverview [data-parity-target]")]
       .map((node) => ({ id: node.dataset.parityTarget, text: node.textContent.trim() })),
@@ -334,7 +334,8 @@ try {
   await page.waitForSelector('#stats.view.active[data-page="review"]', { timeout: 5000 });
   check(await page.locator("#stats.view.active").count() === 1, "Review block routes through Progress Review", await page.locator("#stats.view.active").count());
 
-  // #526: the Started date field stays inside the Program gutters, aligned with Program name, at every phone width,
+  // #526: the Started date field stays inside the Program gutters, beside Program name on its row (or under it, at its
+  // width, once the row wraps), at every phone width,
   // at 200% text and in Portuguese, and no ancestor clips it. iOS gives a native date field an intrinsic width wider
   // than the column, so it drops the native appearance as the Session details date field does.
   console.log("Program Started field geometry (#526)");
@@ -356,17 +357,20 @@ try {
           const r = el.getBoundingClientRect();
           if (box.left < r.left - 0.5 || box.right > r.right + 0.5) clippedBy.push(el.id || el.className);
         }
-        return { lang, width, scale, left: box.left, right: box.right, nameLeft: gutter.left, nameRight: gutter.right, vw: innerWidth,
+        return { lang, width, scale, left: box.left, right: box.right, top: box.top, nameLeft: gutter.left, nameRight: gutter.right, nameTop: gutter.top, vw: innerWidth,
           appearance: getComputedStyle(input).appearance, value: input.value, clippedBy, docLang: document.documentElement.lang };
       }, { lang, width, scale }));
     }
   }
   await page.evaluate(async () => { document.documentElement.style.fontSize = ""; document.querySelector("#lang").value = "en"; settingsEditRevision++; await commitSettings(true); });
   await page.setViewportSize({ width: 390, height: 844 });
-  const misplaced = started.filter((r) => Math.abs(r.left - r.nameLeft) > 0.5 || Math.abs(r.right - r.nameRight) > 0.5 || r.right > r.vw - 16 + 0.5 || r.clippedBy.length);
+  const near = (a, b) => Math.abs(a - b) <= 0.5;
+  const placed = (r) => (near(r.top, r.nameTop) && r.left >= r.nameRight && near(r.right, r.vw - 16)) ||
+    (r.top > r.nameTop && near(r.left, r.nameLeft) && near(r.right, r.nameRight));
+  const misplaced = started.filter((r) => !placed(r) || r.left < 16 - 0.5 || r.right > r.vw - 16 + 0.5 || r.clippedBy.length);
   check(started.every((r) => r.docLang.startsWith(r.lang)), "the geometry runs in each language", started.map((r) => r.docLang));
   check(started.length === 12 && misplaced.length === 0,
-    "the Started field sits wholly inside the gutters, aligned with Program name, unclipped, at 320/390/430, 100%/200% text, EN/PT", misplaced.length ? misplaced : started.slice(0, 2));
+    "the Started field sits wholly inside the gutters, beside or under Program name, unclipped, at 320/390/430, 100%/200% text, EN/PT", misplaced.length ? misplaced : started.slice(0, 2));
   check(started.every((r) => r.appearance === "none" && /^\d{4}-\d{2}-\d{2}$/.test(r.value)),
     "the Started field drops iOS's native date appearance and keeps its date", started.map((r) => `${r.appearance}:${r.value}`));
 } finally {

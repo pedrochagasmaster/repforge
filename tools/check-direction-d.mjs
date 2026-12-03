@@ -140,6 +140,8 @@ export const ORANGE_ALLOWLIST = [
   { category: "current-exercise-segment", selector: "#todayProgram .segbar__seg.is-current" },
   // Progress's block card marks the current week the way Today's week track does (Progress hill-climb, 2026-11).
   { category: "current-exercise-segment", selector: "#progressHero .phero__seg.is-current" },
+  // The Program overview's week track does the same (Program hill-climb, owner-delegated, 2026-12-02).
+  { category: "current-exercise-segment", selector: "#programOverview .segbar__seg.is-current" },
   { category: "chart-trend", selector: ".exchart__svg .ch-line" },
   { category: "chart-trend", selector: ".exchart__svg .ex-pt--sel" },
   { category: "chart-trend", selector: ".exchart__marker" },

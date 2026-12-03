@@ -2149,8 +2149,9 @@ async function main() {
       title: el.querySelector(".prog-day__title")?.textContent.trim(),
       rows: el.querySelectorAll(".rxrow").length,
       toggles: el.querySelectorAll("[aria-expanded], [data-ovday]").length,
-      legend: !!el.querySelector(".prog-legend"),
+      key: !!el.querySelector(".prog-key"),
     })));
+  const ovKeys = await page.evaluate(() => document.querySelectorAll("#programOverview .prog-key").length);
   assert(
     ovDays.length > 0 && ovDays.every((d) => d.title && d.rows > 0 && d.toggles === 0),
     "Program overview shows every training day open, with its exercises",
@@ -2158,10 +2159,10 @@ async function main() {
     "Program tab → overview → every training day"
   );
   assert(
-    ovDays[0].legend && ovDays.slice(1).every((d) => !d.legend),
-    "Program overview explains the Next column once, under the first day",
-    `days: ${JSON.stringify(ovDays)}`,
-    "Program tab → overview → legend under the first column head"
+    ovKeys === 1 && ovDays.every((d) => !d.key),
+    "Program overview explains the Next column once, in the key above the days",
+    `keys: ${ovKeys}, days: ${JSON.stringify(ovDays)}`,
+    "Program tab → overview → key above Day 1"
   );
 
   await reloadApp(page);
@@ -4623,7 +4624,7 @@ async function main() {
       await f2Page.waitForSelector("#programOverview", { timeout: 5000 });
       const overviewStatus = (await f2Page.locator("#programOverview .prog-overview__status").textContent()).trim();
       assert(
-        /4 of 5 in the last 7 days/.test(overviewStatus),
+        /4 \/ 5 days in the last 7 days/.test(overviewStatus),
         "F2: Program days status shows rolling 4 of 5",
         `status="${overviewStatus}"`,
         "Program overview → status line"
@@ -4644,7 +4645,7 @@ async function main() {
       await f2Page.waitForSelector("#programOverview", { timeout: 5000 });
       const ptStatus = (await f2Page.locator("#programOverview .prog-overview__status").textContent()).trim();
       assert(
-        /4 de 5 nos últimos 7 dias/.test(ptStatus),
+        /4 \/ 5 dias nos últimos 7 dias/.test(ptStatus),
         "F2: Program overview rolling status is Portuguese",
         `status="${ptStatus}"`,
         "lang=pt → Program overview → status line"
@@ -4967,7 +4968,7 @@ async function main() {
       document.querySelector('nav button[data-view="program"]')?.click();
     });
     await page.waitForSelector("#programOverview", { timeout: 5000 });
-    const progWeek = await page.locator("#programOverview .prog-overview__week").textContent();
+    const progWeek = await page.locator("#programOverview .prog-week__label").textContent();
     const progBanner = await page.locator("#programBlockBanner").textContent();
     assert(
       /Week 6 of 6/.test(progWeek) && /ready for review/i.test(progWeek) && !overrunText(progWeek),
