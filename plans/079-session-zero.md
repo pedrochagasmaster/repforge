@@ -164,7 +164,7 @@ classes" above.
 | `index.html`, `sw.js` | The new script and its precache entry; revisions from live `main` at merge |
 | `i18n-en.json`, `i18n-pt.json` | `focus.cue.find_weight`, `focus.cue.start_at`, `focus.cue.know_weight`, `focus.evidence.prior` ("A starting point from your bodyweight; your first set replaces it"), `focus.evidence.ratio`, `history.row.ramp`; regenerate `i18n.js` |
 | `docs/progressive-overload-mechanics.md` | New section "Finding your weight" with the table and version |
-| `CONTEXT.md` | *Session zero* already defined (2026-11-08); add *Ramp set* and *Opening load* |
+| CONTEXT | *Session zero* already defined (2026-11-08); add *Ramp set* and *Opening load* |
 
 `progression-engine.js`, `program-compiler.js`, `program-entry.js`, `shared-setup.js`: no change.
 
@@ -210,7 +210,7 @@ classes" above.
 | --- | --- | --- |
 | 1 | `starting-loads.js`, the table, the mechanics section, the Node test. Nothing visible changes. | no |
 | 2 | The draft command, the `startingLoad` row key, the contract, the ramp cue and flow in Focus, the browser test, frames | **yes** |
-| 3 | The substitution ratio and the mid-block new-lift opening load; `CONTEXT.md` terms | no |
+| 3 | The substitution ratio and the mid-block new-lift opening load; CONTEXT terms | no |
 
 The table's professional review (D-1) happens between PR 1 and the alpha, and may change values without
 changing shape; `PRIORS_VERSION` is bumped when it does.

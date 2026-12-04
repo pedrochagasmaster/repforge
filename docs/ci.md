@@ -121,7 +121,7 @@ selection with `fullLaneEntries`, so nothing is decided twice. The mapping is:
 
 | Changed file | Full lane |
 | --- | --- |
-| Prose (`*.md`, `*.txt`, …) | Nothing, except the full-lane inputs `DESIGN.md` (`check-design-md`) and `README.md` (simulation). |
+| Prose (`*.md`, `*.txt`, …) | Nothing, except the full-lane inputs DESIGN (`check-design-md`) and `README.md` (simulation). |
 | A full-lane suite | That command. A PR-lane suite already ran in `ci`: nothing. |
 | A test/tool helper | The full-lane commands that import it (the same dependency graph local selection uses). One that reaches a catalog sweep, or nothing scheduled at all, runs everything. |
 | `app.js`, `styles.css` | The domains of the reviewed `@ci-domain` regions its hunks touch (`// @ci-domain a,b` in app.js, `/* @ci-domain a,b */` in styles.css; `tools/visual-domains.mjs`). A hunk outside a region, in a `global` region, or that moves a marker runs everything; so does a patch GitHub does not show. |

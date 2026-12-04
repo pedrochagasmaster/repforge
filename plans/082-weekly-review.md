@@ -147,7 +147,7 @@ facts stand alone, which is the shape a facts-only tier would have later.
 | `i18n-en.json`, `i18n-pt.json` | `review.week.*` facts, `review.pattern.*`, `review.why.*`, `review.proposal.*`, `focus.actions.discomfort`, `focus.skip_reason.*`; regenerate `i18n.js` |
 | `sw.js` | Revisions from live `main` at merge |
 | `docs/block-transition-provenance.md` | A section distinguishing mid-block adaptations from transitions; `adaptations` is not a transition record |
-| `CONTEXT.md` | *Weekly review* already defined; add *Adaptation* and *Pattern* |
+| CONTEXT | *Weekly review* already defined; add *Adaptation* and *Pattern* |
 
 No telemetry change: the review and proposals are unmeasured in the alpha; a later event needs its own
 approval under Plan 071.

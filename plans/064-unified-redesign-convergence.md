@@ -181,7 +181,7 @@ the dependent slice.
 | L-09 | Install promotion by capability and platform with milestone cadence and cooldown; explicit informed install-and-transfer. | ADR 0005, ADR 0013, G-39, G-48, G-72, G-86 |
 | L-10 | No global tour; action-linked contextual guides with Settings replay. | G-40, G-49, G-62, G-69 |
 | L-11 | Focus is the sole logger; List stays deleted; no runtime switch back to the input well once the shelf passes. | G-22, Plan 063 rollback rule (owner, 2026-09-26) |
-| L-12 | History and progression truthfulness: outcomes and recommendations are separate vocabularies; insufficient evidence is a neutral baseline; the session-outcome rule in `CONTEXT.md`; no gamification. | G-24, G-31, ADR 0016 §4, `CONTEXT.md` |
+| L-12 | History and progression truthfulness: outcomes and recommendations are separate vocabularies; insufficient evidence is a neutral baseline; the session-outcome rule in CONTEXT; no gamification. | G-24, G-31, ADR 0016 §4, CONTEXT |
 | L-13 | Dark mode is the `:root[data-theme="dark"]` token swap; paper-backed licensed art stays; no second design. | ADR 0009, G-58 |
 | L-14 | Five navigation destinations; no sixth tab; the production glass dock is unchanged in structure. | Register, Direction D spec §5.12 |
 | L-15 | No executable unsupported workout grammar; #255 is measurement only. | Backlog, clearance non-goals |
@@ -247,7 +247,7 @@ comment asking for OG-1 through OG-5 together so the owner decides once.
 | Gate | Decision needed | Blocks | What the orchestrator provides |
 |---|---|---|---|
 | **OG-1 Onboarding direction** | Which candidate (G, or one of H–L, or G's interaction architecture in another direction's visual treatment) becomes the production entry/onboarding, judged as the beginning of the product Direction D becomes after activation. Advancing J reopens Q622 (PD-1) and advancing L reopens Q624 (PD-4); both also omit Custom, Browse and Build, so either needs an explicit owner reopening of L-07 before it can be built | R4 and the onboarding half of R5 | The reconciliation board and decision matrix in §7.2, built in R0 from existing sources only: each candidate's tournament renders beside Direction D's owner-approved Today and Focus drawings from the review page at the pinned #272 SHA, both normalized to Plan 058's roles and the §8 rules, at 390 PT light and EN dark. No R1 or R3 production output exists when OG-1 is asked and none is claimed; later R1/R3 evidence may confirm the choice but is not a prerequisite for asking |
-| **OG-2 PT terminology** | Confirm or reject issue #274 ("programa" → "treino" for the program, "sessão" for one workout) as the product-wide rule for landing, entry and app | R2 copy, R4 copy, the §8.10 vocabulary | The affected-key inventory (the landing page's `P` override table plus every `programa` value in `i18n-pt.json`), and the `CONTEXT.md` glossary amendment text |
+| **OG-2 PT terminology** | Confirm or reject issue #274 ("programa" → "treino" for the program, "sessão" for one workout) as the product-wide rule for landing, entry and app | R2 copy, R4 copy, the §8.10 vocabulary | The affected-key inventory (the landing page's `P` override table plus every `programa` value in `i18n-pt.json`), and the CONTEXT glossary amendment text |
 | **OG-3 Landing final page** | Accept `docs/design/landing-candidates/final/` as the landing to implement, or name what changes. The branch records no explicit owner selection; "definitive" is the agent's word | R2 | The final page and its screens, plus the list of catalog values it quotes |
 | **OG-4 Direction D polish proposals** | Accept or reject the five open proposals from the 2026-09-30 polish comment on #272 (focal-name role, section-heading role, exercise-complete shelf drawing, invalid-set reason string, overrun after Skip) and the seven proposed 058 content jobs | The affected R3 sub-slices only | The polish audit and comment link; the contract-review text for each content job |
 | **OG-5 Retirements with a telemetry effect** | Confirm the `program_readiness_navigated` allowlist deletion (already decided 2026-09-26 for #272) applies inside this workfront | R3 Program slice | The `telemetry.js` and fixture diff |
@@ -505,7 +505,7 @@ names are R0–R7; sub-slices carry letters.
 - **Owns:** `styles.css` shared and component sections; `motion-polish.css`;
   `motion-layer.js` vocabulary additions; `tools/ui-role-inventory.json`
   rows for the new components; `docs/design/ui-system-semantic-contract.md`
-  contract-review amendment for the approved content jobs; `DESIGN.md`
+  contract-review amendment for the approved content jobs; DESIGN
   draft rules section.
 - **Consumes:** the contract; C-01 resolution; OG-4 outcome for any token D
   proposed.
@@ -538,7 +538,7 @@ names are R0–R7; sub-slices carry letters.
   `styles.css`; the landing render and seen-state functions in `app.js`;
   `landing.*`, `setup.*`, `rec.*`, and (under OG-2) every affected PT value
   in `i18n-en.json` / `i18n-pt.json`; `test/fixtures/recommendation-baseline.json`;
-  landing catalog scenarios and manifest entries; `CONTEXT.md` glossary
+  landing catalog scenarios and manifest entries; CONTEXT glossary
   under OG-2; `docs/design/landing-candidates/` gains only a short
   provenance README pointing at the source branch SHA (candidate rounds are
   not migrated).
@@ -703,7 +703,7 @@ names are R0–R7; sub-slices carry letters.
 
 - **Objective:** apply the shared rules to every rules-only surface
   (Settings, Library, install, Progress lifecycle, Program management, import
-  review), rewrite `DESIGN.md`, regenerate the landing's in-app shots
+  review), rewrite DESIGN, regenerate the landing's in-app shots
   (C-03), regenerate the complete catalog, run the role audit on the union,
   and perform the final reconciliation of the cache-revision lineage:
   `CACHE`, every protected `?v=`, the expected revision in
@@ -711,7 +711,7 @@ names are R0–R7; sub-slices carry letters.
   and advance past the then-live `main`. Earlier slices may already have
   bumped the revision with their precached behaviour changes; R6 reconciles,
   it does not promise that only one bump exists in the branch history.
-- **Owns:** rules-only surface CSS; `DESIGN.md`; `docs/ui-screens/**`;
+- **Owns:** rules-only surface CSS; DESIGN; `docs/ui-screens/**`;
   `tools/ui-role-inventory.json` `catalogStates` and `observed` header;
   `sw.js` `CACHE` and precache URLs; `index.html` script query revisions;
   `test/exercise-library.mjs` expected revision; `docs/design/interaction-runtime-audit.md`.
@@ -956,7 +956,7 @@ one pushed head:
 - the cache-revision lineage reconciled in R6 against the then-live `main`:
   `CACHE`, every protected `?v=`, the expected-revision test and the shell
   inventory agree on the head;
-- `DESIGN.md`, `CONTEXT.md` glossary (under OG-2), the interaction-runtime
+- DESIGN, CONTEXT glossary (under OG-2), the interaction-runtime
   audit, ADR 0016's amendment lines, `plans/README.md` and the backlog
   status rows are current;
 - `docs/backlog.md` and

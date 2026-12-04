@@ -73,7 +73,7 @@ function exportProgram(){const payload={version:2,meta:state.programMeta,exercis
 - Escaping convention: any user-entered string interpolated into HTML goes
   through `esc()` (`app.js:18`). The program name is user-entered. For the
   context line, prefer `textContent` assignment, which needs no escaping.
-- Vocabulary (`CONTEXT.md`): the name for this concept is **Program** /
+- Vocabulary (CONTEXT): the name for this concept is **Program** /
   **Program metadata**; the week number is **Program progress**. "Untitled
   program" is the established placeholder for a blank name
   (see `renderProgramHeader`'s input placeholder).

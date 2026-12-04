@@ -146,7 +146,7 @@ command and drives the journal order; ids come from a counter. A seed therefore 
 A violation throws an assertion whose message starts with the invariant name. Its details include the store's
 canonical, checkpoint, recovery and marker keys and the last twelve trace steps.
 
-| Name | Statement (derived from `docs/contracts/storage-and-state.md`, `docs/durable-state-reconstructed-model.md` and the code) |
+| Name | Statement (derived from storage-and-state, `docs/durable-state-reconstructed-model.md` and the code) |
 | --- | --- |
 | DS0 total | No store call throws, and every outcome status is one the store documents. |
 | DS1 checkpoint state | The checkpoint bytes are absent or a record `readV2Checkpoint` accepts. After a settled boot, canonical stands in the protocol relation: `committed` ↔ its raw; `pending` ↔ base or raw; `pending-removal` ↔ raw or absent; `tombstone` ↔ absent; no checkpoint ↔ no V2 draft. |
@@ -204,7 +204,7 @@ code, and the documents were corrected; one stays open.
   `deferred_pending` only when the journal or a closing marker cannot be removed (`pendingJournalCleanup`). The document
   now says both, citing `normalizeDurableOutcome` and `executeDraftTransaction`. The model treats a rollback that cannot
   finish as uncertain, not as a refusal.
-- Ruled, not yet implemented: `docs/contracts/storage-and-state.md` says that, during a destructive change, "the exact
+- Ruled, not yet implemented: storage-and-state says that, during a destructive change, "the exact
   captured draft is cleared". The code treats a `clear-draft` whose draft is already absent as satisfied, so a stale tab's
   finish of a draft that another tab removed still commits and logs the session. The model counts that clear as a no-op.
   The owner ruled on 2026-11-29 that discard wins: that finish is refused and logs nothing. The contract says so; the

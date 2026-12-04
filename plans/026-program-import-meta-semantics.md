@@ -98,7 +98,7 @@ Import backup JSON → Replace all goes through `applyState` (`app.js:199-200`)
 and correctly restores the device's own meta from its own backup. Only the
 Program tab's program-only import (`importProgramFile`) crosses devices/users.
 
-Domain vocabulary to honor (from `CONTEXT.md`, added by this PR):
+Domain vocabulary to honor (from CONTEXT, added by this PR):
 **Program metadata** = "identity and lifecycle fields for the active program".
 The decision this plan encodes: on program-only import, the *identity* the
 recipient adopts is the template's `name`; the *lifecycle* (`id`, `started`,

@@ -112,7 +112,7 @@ Phase 2's `block review` all reuse the Phase 1.1 delta engine
     `progressionType`, `targetRirStart/End`, `minSets`, `maxSets`, `priority`)
     with defaults so old backups still load; adds `programHistory: []` default
     and its backup round-trip in `normalizeLoaded`/`applyState`/`importJson`.
-  - Ships `CONTEXT.md` domain terms (Mesocycle, Block review, Generated
+  - Ships CONTEXT domain terms (Mesocycle, Block review, Generated
     program).
   - Depends on: `main`.
 - **P5 — Program generation engine** · M
