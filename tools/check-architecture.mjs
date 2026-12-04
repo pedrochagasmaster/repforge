@@ -550,27 +550,25 @@ function testSeams(model) {
   return out;
 }
 
-/** Generated root scripts the ownership table covers through their source file. */
-const GENERATED = new Map([["i18n.js", "i18n-en.json"], ["exercises.js", "tools/exercise-curation.json"]]);
+/** Maximum byte budget for root AGENTS.md; add executable rules here instead of growing prose. */
+export const MAX_AGENTS_MD_BYTES = 2500;
+const PRUNED_AGENT_PROSE_PREFIXES = [".agents/skills/", ".claude/skills/", ".claude/agents/", "docs/agents/"];
+const PRUNED_AGENT_PROSE_FILES = new Set(["CLAUDE.md", "test/AGENTS.md", "tools/AGENTS.md"]);
 
-function ownershipTable(model) {
-  const id = "ownership-table", out = [];
-  if (!model.has("CLAUDE.md")) return out;
-  const text = model.text("CLAUDE.md") ?? "";
-  const start = text.search(/^## Application ownership\b/m);
-  if (start < 0) return out;
-  const heading = lineOf(text, start);
-  const section = text.slice(start).split(/\n## /)[0];
-  const named = new Set();
-  for (const row of section.split("\n").filter((line) => line.startsWith("|"))) {
-    const firstCell = row.split("|")[1] ?? "";
-    for (const [, name] of firstCell.matchAll(/`([^`]+)`/g)) named.add(name);
+function agentProseBudget(model) {
+  const id = "agent-prose-budget", out = [];
+  if (model.has("AGENTS.md")) {
+    const bytes = Buffer.byteLength(model.text("AGENTS.md") ?? "", "utf8");
+    if (bytes > MAX_AGENTS_MD_BYTES) {
+      out.push(violation(id, "AGENTS.md", 1, "AGENTS.md-size",
+        `AGENTS.md is ${bytes} bytes (budget: ${MAX_AGENTS_MD_BYTES}); convert enforceable rules into tools/check-architecture.mjs or tests instead of growing root prose`));
+    }
   }
-  for (const file of model.rootScripts) {
-    const needed = GENERATED.get(file) ?? file;
-    if (named.has(needed)) continue;
-    out.push(violation(id, "CLAUDE.md", heading, file,
-      `${file} is a root module that the CLAUDE.md "Application ownership" table does not name; add it to the first column of the row that owns it${GENERATED.has(file) ? ` (a generated file is named through its source, ${needed})` : ""}`));
+  for (const file of model.tracked) {
+    if (PRUNED_AGENT_PROSE_FILES.has(file) || PRUNED_AGENT_PROSE_PREFIXES.some((prefix) => file.startsWith(prefix))) {
+      out.push(violation(id, file, 1, file,
+        `${file} is a pruned agent-prose/skill path that failed empirical ablation; enforce invariants in code/tests instead of adding agent prose`));
+    }
   }
   return out;
 }
@@ -813,6 +811,7 @@ export const CONTRACT_CHECKERS = [
   { file: "tools/check-canonical-hash-semantics.mjs", args: [], proves: "an independent serializer agrees with the proposal and clone hash helpers, and hostile keys are refused" },
   { file: "tools/check-transition-mapping-negative-controls.mjs", args: [], proves: "the transition mapping oracle accepts the repaired mapping and rejects each isolated corruption" },
   { file: "tools/check-doc-references.mjs", args: ["--all"], proves: "no living markdown document names a repository path that does not exist" },
+  { file: "test/asset-revisions.mjs", args: [], proves: "every changed versioned script or stylesheet bumped its ?v= in index.html, matches sw.js ASSETS, and stays within sw.js CACHE" },
 ];
 
 /** Runs each checker once from the repository root: `{ file, ok, ms, output }` with its stdout and stderr. */
@@ -1064,7 +1063,7 @@ export const RULES = [
   { id: "storage-key-ownership", check: inOrder(storageKeyOwnership) },
   { id: "layer-purity", check: inOrder(layerPurity) },
   { id: "test-seams", check: inOrder(testSeams) },
-  { id: "ownership-table", check: inOrder(ownershipTable) },
+  { id: "agent-prose-budget", check: inOrder(agentProseBudget) },
   { id: "draft-store-owner", check: inOrder(draftStoreOwner) },
   { id: "no-root-deps", check: inOrder(noRootDeps) },
   { id: "no-committed-posthog-config", check: inOrder(noCommittedPosthogConfig) },

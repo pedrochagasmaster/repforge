@@ -168,11 +168,17 @@ test("test-seams: an assigned seam must be in the manifest and read somewhere; a
     "tools/test-seams.json": manifest([]), "test/bar.mjs": "__repforgeBar" }).map((v) => v.match), ["__repforgeBar"]);
 });
 
-test("ownership-table: every root script is named in the CLAUDE.md Application ownership table", () => {
-  const claude = "# CLAUDE.md\n\n## Application ownership\n\n| Owner | Responsibility |\n| --- | --- |\n| `a.js`, `sw.js` | x |\n| `i18n-en.json` | generated `i18n.js` |\n\n## Next\n\n`b.js` mentioned outside the table.\n";
-  const fired = run("ownership-table", { ...SHELL, "CLAUDE.md": claude, "i18n.js": "" });
-  assert.deepEqual(fired.map((v) => [v.file, v.match]), [["CLAUDE.md", "b.js"]]);
-  assert.deepEqual(run("ownership-table", { ...SHELL, "CLAUDE.md": claude.replace("`a.js`, `sw.js`", "`a.js`, `b.js`, `sw.js`") }), []);
+test("agent-prose-budget: AGENTS.md stays within byte budget and pruned agent prose trees stay deleted", () => {
+  assert.deepEqual(run("agent-prose-budget", { ...SHELL, "AGENTS.md": "# Taurifer\nMinimal.\n" }), []);
+  const bloated = run("agent-prose-budget", { ...SHELL, "AGENTS.md": "x".repeat(3000) });
+  assert.deepEqual(bloated.map((v) => [v.file, v.match]), [["AGENTS.md", "AGENTS.md-size"]]);
+  const resurrected = run("agent-prose-budget", {
+    ...SHELL,
+    "CLAUDE.md": "dup",
+    ".agents/skills/foo/SKILL.md": "skill",
+    "docs/agents/hard-rules.md": "prose",
+  });
+  assert.deepEqual(resurrected.map((v) => v.file), [".agents/skills/foo/SKILL.md", "CLAUDE.md", "docs/agents/hard-rules.md"]);
 });
 
 test("draft-store-owner: app.js may not mutate the DraftV2 checkpoint or recovery key, and durable-state.js may not call bare workoutDraftFault", () => {

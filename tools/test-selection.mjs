@@ -389,7 +389,6 @@ const FIXTURE_PATH = /(?:^|\/)(?:fixtures?|__fixtures__)(?:\/|$)/;
 const FULL_INPUT_RULES = [
   { match: PROGRAM_IMPORT_INPUT, suiteFiles: FULL_PROGRAM_IMPORT_SUITES, why: "program import's full-lane browser consumers" },
   { match: /^studio\/|^scripts\/build-studio-dist\.mjs$/, suiteFiles: ["test/studio-shell-browser.mjs", "test/studio-screens-browser.mjs"], why: "trainer site shell and screens on its own origin" },
-  { match: /^DESIGN\.md$/, suiteFiles: ["tools/check-design-md.mjs"], why: "DESIGN.md token contract" },
   { match: /^README\.md$/, suiteFiles: ["test/simulation.mjs"], why: "simulation documentation contract" },
   {
     match: /^programlab\/|^tools\/build-programlab\.mjs$|^engine-policy\.js$|^test\/fixtures\/programlab-/,

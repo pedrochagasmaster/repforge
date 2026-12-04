@@ -4,8 +4,8 @@
   "baselineFiles": 199,
   "prCommands": 106,
   "prFiles": 106,
-  "fullCommands": 179,
-  "fullFiles": 145,
+  "fullCommands": 178,
+  "fullFiles": 144,
   "history": "Supersedes the #446 ledger against 147e4afa (208 commands, 195 files). That ledger's 'reduced' rows are 'full' here: the owner decision of 2026-10-21 keeps them running on main.",
   "entries": [
     {
@@ -369,16 +369,12 @@
     {
       "baselineCommand": "node tools/check-design-md.mjs",
       "baselineLane": "fast",
-      "disposition": "full",
-      "evidence": "Runs unchanged in the full lane (ci-full: every push to main, nightly and on demand). Pull requests rely on the retained risk owners instead.",
-      "retainedRisk": "representative rendering/accessibility, catalog integrity, comparator negatives and cheap motion algorithms",
+      "disposition": "consolidated",
+      "evidence": "DESIGN.md was pruned after failing the empirical agent-text ablation; live CSS/token and visual-system guarantees are owned directly by test/ui-system.mjs and tools/check-architecture.mjs.",
       "owners": [
-        "test/ui-system.mjs",
-        "test/ui-screens.mjs",
-        "tools/check-ui-screens.mjs",
-        "test/motion-vocabulary.mjs"
-      ],
-      "prGuaranteeReduced": "Its dedicated permutations run on main, not on pull requests."
+        "tools/check-architecture.mjs",
+        "test/ui-system.mjs"
+      ]
     },
     {
       "baselineCommand": "node test/manual-matrix.mjs --self-test",

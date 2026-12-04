@@ -964,8 +964,8 @@ test("full-lane selection is exact for suite, fixture, prose and Program Lab cha
   assert.deepEqual(fullFiles(history), ["test/history.mjs"]);
   assert.deepEqual(history.screens, []);
   assert.equal(selectFullLane(["test/native-feel.mjs"]).mode, "none", "a pull-request suite already ran in the PR lane");
-  const design = selectFullLane(["DESIGN.md"]);
-  assert.deepEqual(fullFiles(design), ["tools/check-design-md.mjs"], "DESIGN.md is a full-lane input despite being prose");
+  const readme = selectFullLane(["README.md"]);
+  assert.deepEqual(fullFiles(readme), ["test/simulation.mjs"], "README.md is a full-lane input despite being prose");
   const lab = selectFullLane(["programlab/ui.js"]);
   assert.equal(lab.mode, "selected");
   assert.ok(fullFiles(lab).includes("test/programlab-ui.mjs"));

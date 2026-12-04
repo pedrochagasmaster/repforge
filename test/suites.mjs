@@ -170,7 +170,6 @@ export const FULL_SUITES = {
     s("test/program-managed-import-worker.mjs", [], {domains:["entry","privacy","service"],cost:"tiny",tier:"feedback",nodeArgs:["--test"]}),
     s("tools/check-managed-import-prompts.mjs", ["--check"], {domains:["entry","program","service"],cost:"tiny",tier:"feedback"}),
     s("test/runtime-budget.mjs"),
-    s("tools/check-design-md.mjs", [], { domains: ["shell"], cost: "tiny" }),
     s("test/landing-demo-copy.mjs", [], { domains: ["entry"], cost: "tiny" }),
     s("test/effort-calibration.mjs", [], { domains: ["workout"], cost: "tiny" }),
     s("test/calibration-gauge.mjs", [], { domains: ["workout", "progress"], cost: "tiny" }),
