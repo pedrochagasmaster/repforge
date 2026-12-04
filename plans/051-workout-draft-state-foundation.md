@@ -1,7 +1,7 @@
 # Plan 051: Workout draft state foundation
 
-Implementation and review use the [evidence protocol](../docs/agents/implementation-evidence.md)
-and this plan's [first proof checkpoint](../docs/agents/ui-overhaul-proof-checkpoints.md).
+Implementation and review use the evidence protocol
+and this plan's first proof checkpoint.
 
 - **Plan number:** 051
 - **Phase:** 2A — State and lifecycle foundations

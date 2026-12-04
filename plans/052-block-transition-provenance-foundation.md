@@ -1,7 +1,7 @@
 # Plan 052: Block-transition provenance foundation
 
-Implementation and review use the [evidence protocol](../docs/agents/implementation-evidence.md)
-and this plan's [first proof checkpoint](../docs/agents/ui-overhaul-proof-checkpoints.md).
+Implementation and review use the evidence protocol
+and this plan's first proof checkpoint.
 External Herdr workers additionally follow the Herdr dispatch procedure (removed from the tree on 2026-11-29; in git history)
 and the [Herdr worker packets](#herdr-worker-packets) section below. The coordinator completes every packet field and
 fills live SHAs, thread ID, server origin, and PID into the shared packet template before dispatch; the SHAs, branch

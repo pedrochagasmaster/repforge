@@ -1,6 +1,6 @@
 # Plan 087: Architecture entropy reduction
 
-Status: **in progress** (started 2026-11-29; ADR 0027 accepted and the gated packets G1, G2, G5 and S12 approved by the owner the same day). Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md). Target: [the architecture map](../docs/architecture/README.md). This file is the packet list, the approval register and the progress log.
+Status: **in progress** (started 2026-11-29; ADR 0027 accepted and the gated packets G1, G2, G5 and S12 approved by the owner the same day). Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md). Target: the architecture map. This file is the packet list, the approval register and the progress log.
 
 ## 1. Outcome
 

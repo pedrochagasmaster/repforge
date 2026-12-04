@@ -1,7 +1,7 @@
 # Plan 053: Temporary iOS install-transfer foundation
 
-Implementation and review use the [evidence protocol](../docs/agents/implementation-evidence.md)
-and this plan's [first proof checkpoint](../docs/agents/ui-overhaul-proof-checkpoints.md).
+Implementation and review use the evidence protocol
+and this plan's first proof checkpoint.
 Plan 053 uses native Luna with Max reasoning under the
 [native worker protocol](#native-luna-worker-protocol) below. The latest owner
 instruction for this run removes service-tier and priority selection; it
@@ -451,7 +451,7 @@ Rules for every packet in this plan:
 
 ### Native Luna worker protocol
 
-Use the checked-in [starting prompt](../docs/agents/prompts/plan-053-luna.md).
+Use the checked-in starting prompt.
 The coordinator owns decomposition, contract review, integration decisions,
 PR handoff, and final judgment. Every delegated worker, including reviewers
 and the integrator, uses native Luna with Max reasoning. The latest owner

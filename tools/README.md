@@ -74,7 +74,7 @@ services, and transient edits restored before the final Git check are outside
 the source-state check. Pin relevant environments and inspect the test assertion
 when those affect the claim. The recorder does not infer which tests to run.
 Record environment prerequisites and assertion locations in the PR's acceptance
-contract under the [evidence protocol](../docs/agents/implementation-evidence.md).
+contract for verification provenance.
 
 Upload reports as CI artifacts or attach them to the PR. Keep their tested SHA
 even when a later documentation-only commit changes the branch head. Current-head
@@ -94,7 +94,7 @@ reads files and never runs them, and it runs in the fast lane. Its rules:
 | `storage-key-ownership` | A `repforge_*` key, the IndexedDB, lock and cookie names appear in root `*.js` only in the owner `STORAGE_OWNERS` names. |
 | `layer-purity` | Layer 0 and 1 modules (`PURE_LAYERS`, from the layer map) do not touch `document`, storage, `navigator`, `fetch` or `window.`. |
 | `test-seams` | Every assigned `window.__repforge*` seam is in `tools/test-seams.json` and has a reader: a test, a tool, a sibling site, another root file, or code in its own file outside the assignment (a seam production code calls through its window name has a consumer; comments and strings do not count). |
-| `ownership-table` | Every root `*.js` is named in the `CLAUDE.md` "Application ownership" table. |
+| `module-layers` | Every root `*.js` is assigned a layer in `MODULE_LAYERS` inside `tools/check-architecture.mjs`. |
 | `draft-store-owner` | `app.js` only forwards to the DraftStore that `durable-state.js` owns. |
 | `dead-css` | Class and ID selectors in `styles.css` and `motion-polish.css` have a bare-token consumer or a registered dynamic producer. |
 | `shadowed-css` | A rule has no declaration fully covered by later declarations of the same property and priority for the same selector alternatives and at-rule chain in that file. |
@@ -114,7 +114,7 @@ before removing an earlier declaration that may act as a fallback.
 
 | `tool-inventory` | Every `tools/*.mjs` and `scripts/*.mjs` is scheduled in `test/suites.mjs`, run by the contract-checker step, imported, spawned or invoked by another tool, test, script, `package.json` or workflow (a `.generated.` file that names its generator is provenance, not a call), or is listed in `MANUAL_TOOLS` with why it is manual and who runs it. A listed tool that gains a caller leaves the table. |
 | `fixed-sleeps` | A test file (any `test/` directory; `test/browser.mjs`, which owns the waiting helpers, is exempt) may not wait a fixed time beyond its baseline. It counts `.waitForTimeout(`, a promise whose resolver goes straight to `setTimeout` with a delay other than a literal `0`, and each call of a local helper that wraps one (`const wait = (ms) => new Promise(...)`, a name imported from `node:timers/promises`). It does not count a deadline that rejects, a bare timer, a stubbed `window.setTimeout` or a zero-delay yield. The fix is to wait on an observable state with the helpers in `test/browser.mjs` (hard rule 2). |
-| `app-source-scraping` | A test or tool may read the text of `app.js` (`readFileSync`/`read` of a path ending in `app.js`, a list of files read by the next statement, or `git show <rev>:app.js`) only if `APP_SOURCE_READERS` lists it with a reason: a checker, a syntax gate, the runtime harness, the i18n key scan, selection tooling. `test/AGENTS.md` forbids asserting private implementation text, so the suites that still do are baselined as debt: move the code to a tested module and test its interface. |
+| `app-source-scraping` | A test or tool may read the text of `app.js` (`readFileSync`/`read` of a path ending in `app.js`, a list of files read by the next statement, or `git show <rev>:app.js`) only if `APP_SOURCE_READERS` lists it with a reason: a checker, a syntax gate, the runtime harness, the i18n key scan, selection tooling. Asserting private implementation text is forbidden, so the suites that still do are baselined as debt: move the code to a tested module and test its interface. |
 | `ui-primitives` | In `app.js`, `copyToClipboard` owns the clipboard fallback, `modalShown` owns the modal visibility check, and `openSheet` sets the body marker for the standard sheet sequence. The baseline records sheets with their own opening sequence. |
 
 A failure prints one line per violation: `file:line  rule-id  what is wrong

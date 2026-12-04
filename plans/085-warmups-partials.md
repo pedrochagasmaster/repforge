@@ -540,7 +540,7 @@ validation, and `test/shared-setup-unit.mjs` setup payload invariance.
 `test/telemetry-unit.mjs` and `test/telemetry-leakage.mjs` protect the closed
 schema and network boundary. Use a focused production browser journey for
 each durable first proof, then extend the existing owning assertions.
-Follow the [implementation evidence protocol](../docs/agents/implementation-evidence.md)
+Follow the implementation evidence protocol
 with the failing case, assertion location, exact head, and recorded rerun.
 Use at most only the single owning local suite while correcting on the shared devbox and
 send broader work to CI.
@@ -557,7 +557,7 @@ History, Progress and finish readback. Use reusable variants where the
 state changes only the data. Refresh affected neighbor states in Today,
 Focus, History and Progress. Captures use `tools/capture-ui-screens.mjs`
 with the worktree preview. Review and commit the generated PNGs. Follow
-the [fidelity gate](../.claude/skills/taurifer-fidelity-gate/SKILL.md):
+the fidelity gate:
 390 × 844 and 320 × 568, light and dark, normal and text200, EN and PT,
 top and scrolled as applicable. Save actual prototype/production pairs
 at rest in the PR fidelity folder. Document prototype gaps and seek

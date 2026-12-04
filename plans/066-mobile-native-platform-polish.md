@@ -12,7 +12,7 @@
 
 Read the live [`AGENTS.md`](../AGENTS.md), [`DESIGN.md`](../DESIGN.md),
 [`docs/ci.md`](../docs/ci.md), and
-[`implementation evidence protocol`](../docs/agents/implementation-evidence.md).
+`implementation evidence protocol`.
 Plan 059 owns final release acceptance; use its existing
 [`physical-device gates`](./059-public-launch-ui-validation.md) and
 [`interaction device matrix`](../docs/design/interaction-runtime-device-matrix.md).

@@ -279,7 +279,7 @@ Usar o runner e a seleção atuais em [docs/ci.md](../docs/ci.md). Em implementa
 prova focada, revisão independente e `ci` verde no head final são evidência de
 conclusão. `edit`/`packet` são feedback; não executar `candidate` completo como
 rotina local. Evidências precisam de SHA, comando, fixture e resultado, conforme
-[implementation-evidence](../docs/agents/implementation-evidence.md).
+implementation-evidence.
 
 Mudanças visíveis exigem captura e revisão dos estados afetados no catálogo UI.
 Atualizar i18n pelas fontes e regenerar; arquivos em cache exigem revisão do

@@ -1,7 +1,7 @@
 # Plan 054: Landing and program entry
 
-Implementation and review use the [evidence protocol](../docs/agents/implementation-evidence.md)
-and this plan's [first proof checkpoint](../docs/agents/ui-overhaul-proof-checkpoints.md).
+Implementation and review use the evidence protocol
+and this plan's first proof checkpoint.
 External Herdr workers additionally follow the Herdr dispatch procedure (removed from the tree on 2026-11-29; in git history)
 and the [Herdr worker packets](#herdr-worker-packets) section below. The coordinator fills every packet field and the
 live SHAs, thread ID, server origin, and PID before dispatch.

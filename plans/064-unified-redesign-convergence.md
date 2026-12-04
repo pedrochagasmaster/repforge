@@ -6,9 +6,9 @@ product, delivered as a single comprehensive production PR, developed as
 bounded internal slices by Sonnet workers under an Opus orchestrator.
 
 Implementation and review use the
-[evidence protocol](../docs/agents/implementation-evidence.md). The
+evidence protocol. The
 orchestrator handoff is
-[`docs/agents/prompts/plan-064-opus-orchestrator.md`](../docs/agents/prompts/plan-064-opus-orchestrator.md).
+`docs/agents/prompts/plan-064-opus-orchestrator.md`.
 This plan defines scope, authority, sequence, delegation, proof and gates.
 
 - **Plan number:** 064

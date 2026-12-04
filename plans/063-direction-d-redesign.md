@@ -1,6 +1,6 @@
 # Plan 063: Direction D redesign
 
-Implementation and review use the [evidence protocol](../docs/agents/implementation-evidence.md)
+Implementation and review use the evidence protocol
 and the model-routing policy in the `taurifer-model-policy` Codex skill. This
 plan defines scope, sequence, proof and gates. The screen contracts, owner
 decisions, surface inventory, strings and fixtures live in the
