@@ -34,7 +34,6 @@
   <link rel="apple-touch-startup-image" href="icons/splash-1668x2224.png" media="screen and (device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="apple-touch-startup-image" href="icons/splash-1536x2048.png" media="screen and (device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="preload" href="fonts/plexsans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="preload" href="assets/exercise-catalog.json?v=067" as="fetch" crossorigin>
   <link rel="stylesheet" href="styles.css?v=837">
   <link rel="stylesheet" href="motion-polish.css?v=837">
   <!-- Runs before the first paint, and only reads.
@@ -67,13 +66,23 @@
         }
       }catch(e){}
       var surface="landing";
-      if(typeof uiPrefs.hasAppSurface==="boolean"){
-        surface=uiPrefs.hasAppSurface?"app":"landing";
-      }else{
-        try{
-          var saved=JSON.parse(localStorage.getItem("repforge_v1"));
-          if(saved&&(saved.programMeta&&saved.programMeta.onboarded===true||Array.isArray(saved.log)&&saved.log.length>0||Array.isArray(saved.program)&&saved.program.length>0))surface="app";
-        }catch(e){}
+      var rawState=null;
+      try{rawState=localStorage.getItem("repforge_v1")}catch(e){}
+      if(rawState){
+        if(uiPrefs.hasAppSurface===true){
+          surface="app";
+        }else{
+          try{
+            var saved=JSON.parse(rawState);
+            if(saved&&(saved.programMeta&&saved.programMeta.onboarded===true||Array.isArray(saved.log)&&saved.log.length>0||Array.isArray(saved.program)&&saved.program.length>0))surface="app";
+          }catch(e){}
+        }
+      }
+      if(surface==="app"){
+        var pl=document.createElement("link");
+        pl.rel="preload";pl.as="fetch";pl.crossOrigin="anonymous";
+        pl.href="assets/exercise-catalog.json?v=067";
+        document.head.appendChild(pl);
       }
       root.dataset.boot=surface;
       root.classList.add("is-booting");

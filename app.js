@@ -1421,7 +1421,7 @@ const fmtLoadPlain=kg=>fmtPlain(toDisplay(kg));
 const term=key=>`<button type="button" class="term" data-term="${esc(key)}">${esc(tOr(`glossary.term.${key}`,key))}</button>`;
 /* A Trim or Day toast belongs to the session it was made in. When that session ends or is replaced, the toast
    leaves at once (owner, 2026-11-08); its Undo guards still hold for a button that was already tapped or held. */
-function retireWorkoutUndoToasts(){hideUndoToast(trimToast);hideUndoToast(dayChangeToast);hideUndoToast(abandonToast)}
+function retireWorkoutUndoToasts(){hideUndoToast(trimToast);hideUndoToast(dayChangeToast);hideUndoToast(abandonToast);hideUndoToast(swapClearToast)}
 function resetWorkoutSessionIdentity(){
   retireWorkoutUndoToasts();
   abandonVoiceOp();
@@ -3027,15 +3027,25 @@ async function applyCustomSub(id,raw,libraryRef=null,ui={}){
     // no composition to program; applying would skip the touched-set check.
     if(program==="unconfigured"){toast(t("entry.preview.metrics_required"));return false}
     if(program)payload.replacementProgram=program}
-  let result=await WorkoutSession.dispatch(type,payload,ui);
-  // Numbers typed on the sets still to do belong to the old movement: the swap offers to clear them in the same tap,
-  // and says what to clear by hand only when the lifter keeps them.
+  const result=await WorkoutSession.dispatch(type,payload,ui);
+  // Numbers typed on the sets still to do stay protected on refusal; the toast offers a one-tap clear-and-swap.
   if(result.status==="domain-error"&&result.error?.code==="substitution-touched-pending-set"){
-    if(confirm(t("swap.clear_confirm.body",{name})))
-      result=await WorkoutSession.dispatch(type,{...payload,clearTouchedPending:true},ui);
-    if(result.status==="domain-error"&&result.error?.code==="substitution-touched-pending-set")toast(t("toast.substitute_started_sets"))}
+    showSwapClearToast(type,payload,ui,activeWorkoutDraft?.draftId??null);return false}
   if(result.status!=="applied")return false;
   if(workoutActive)renderWorkout();else renderToday();return true}
+const swapClearToast={el:null,timer:null};
+function showSwapClearToast(type,payload,ui,draftId){
+  hideUndoToast(swapClearToast);hideUndoToast(trimToast);hideUndoToast(abandonToast);
+  const text=t("toast.substitute_started_sets");
+  toast(text,{quiet:true});
+  showUndoToast({slot:swapClearToast,text,undoLabel:t("swap.clear_confirm.action"),
+    className:"trim-toast",undoRole:"swap-clear",duration:7000,
+    onUndo:async()=>{
+      hideUndoToast(swapClearToast);
+      if(!draftId||activeWorkoutDraft?.draftId!==draftId)return;
+      const cleared=await WorkoutSession.dispatch(type,{...payload,clearTouchedPending:true},ui);
+      if(cleared.status==="applied"){if(workoutActive)renderWorkout();else renderToday()}
+      else if(cleared.status==="domain-error"&&cleared.error?.code==="substitution-touched-pending-set")toast(text)}})}
 function sessionSetCount(ex){return activeWorkoutDraft?.exercises?.[ex.id]?.setOrder.length??ex.sets}
 function sessionExercise(ex){
   if(!ex||!substituted.has(ex.id))return ex;
@@ -10200,9 +10210,11 @@ function focusCueBlockHtml(ex,n,r,cue,{peek,name,draft}){
   const evidence=focusEvidenceText(ex,n,r,cue);
   const cancel=cue.kind==="edit"
     ?`<button type="button" class="text-link fx-cue__cancel"${peek?dead():" data-fcancel"}>${esc(t("focus.cancel_edit"))}</button>`:"";
-  return `<div class="fx-cue is-${cue.kind}"><p class="fx-cue__l1">${mark}${cue.headHtml}</p>`+
-    (cue.sub?`<p class="fx-cue__l2">${esc(cue.sub)}</p>`:"")+
-    (cue.plates!=null?`<p class="focus-ex__plates"${cue.plates?"":" hidden"}>${esc(cue.plates)}</p>`:"")+
+  const subRow=(cue.sub||cue.plates!=null)
+    ?`<div class="fx-cue__subrow">`+(cue.sub?`<p class="fx-cue__l2">${esc(cue.sub)}</p>`:"")+
+      (cue.plates!=null?`<p class="focus-ex__plates"${cue.plates?"":" hidden"}>${esc(cue.plates)}</p>`:"")+`</div>`
+    :"";
+  return `<div class="fx-cue is-${cue.kind}"><p class="fx-cue__l1">${mark}${cue.headHtml}</p>`+subRow+
     (cue.kind==="ramp"?`<div class="fx-ramp-actions"><button type="button" class="btn"${peek?dead():` data-ramp-start="${esc(ex.id)}" data-ramp-n="${n}" data-ramp-load="${cue.ramp.loadKg}" data-ramp-basis="${cue.ramp.record.basis}"`}>${esc(t("focus.cue.start_at",{load:fmtLoad(cue.ramp.loadKg),unit:unitLabel()}))}</button>`+
       `<button type="button" class="text-link"${peek?dead():` data-ramp-skip="${esc(ex.id)}" data-ramp-n="${n}"`}>${esc(t("focus.cue.know_weight"))}</button>`+
       (cue.ramp.record.basis==="floor"&&!cue.ramp.set.startingLoad?`<button type="button" class="text-link"${peek?dead():" data-ramp-bodyweight"}>${esc(t("session.sheet.bodyweight"))}</button>`:"")+`</div>`:"")+

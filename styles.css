@@ -1255,6 +1255,7 @@ body:has(.exercise--focus.is-text-scaled) .wo-head__title{font-size:min(var(--fo
    spacing tightens, and the table's column heads give way. The shelf's own labels still name each value. */
 .exercise--focus.is-hero-compact .fx-cue{margin:var(--space-8) 0 var(--space-4)}
 .exercise--focus.is-hero-compact .fx-cue__l1{font-size:min(var(--font-size-feature-title),var(--large-cap-value))}
+.exercise--focus.is-hero-compact .fx-cue__subrow{margin-top:0}
 .exercise--focus.is-hero-compact .fx-cue__l2{margin-top:0;font-size:min(var(--font-size-subtitle),var(--large-cap-subtitle))}
 .exercise--focus.is-hero-compact .fx-cue__evidence{margin-top:var(--space-4);font-size:min(var(--font-size-body-small),var(--large-cap-body))}
 .exercise--focus.is-hero-compact .fcard__ledger{margin-top:0}
@@ -1482,6 +1483,8 @@ article.exercise--focus .fcard__context > .fx-next{margin-top:auto;min-height:52
   margin:0;font-family:var(--font-language);font-size:var(--font-size-focus-meta);line-height:var(--line-reading);
   color:var(--color-ink-secondary);overflow-wrap:anywhere;
 }
+.fx-cue__subrow{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:var(--space-12);row-gap:var(--space-2);margin:var(--space-4) 0 0}
+.fx-cue__subrow>.fx-cue__l2,.fx-cue__subrow>.focus-ex__plates{margin:0}
 .focus-ex__plates{margin:var(--space-4) 0 0;font-size:var(--font-size-caption);color:var(--color-ink-secondary)}
 .focus-ex__plates[hidden]{display:none}
 
@@ -4338,11 +4341,11 @@ input[aria-invalid="true"],[aria-invalid="true"]{outline:2px solid var(--control
 #history .edbtns{display:flex;flex-direction:column;gap:var(--space-8);margin-top:14px}
 #history .edbtns .btn{min-width:0;padding:12px 20px;white-space:normal;overflow-wrap:anywhere}
 #history .edbtns .btn--cta{order:-1}
-.ed-add-set{
+#history .text-link.ed-add-set{
   min-height:var(--control-target);padding:0 var(--space-12);border:0;border-radius:var(--radius-control);
   background:var(--control-quiet-bg);color:var(--control-quiet-ink);font:inherit;cursor:pointer;
 }
-.ed-add-set:focus-visible{outline:var(--control-focus-outline)}
+#history .text-link.ed-add-set:focus-visible{outline:var(--control-focus-outline)}
 /* Throwing the session away sits after the edits and under a rule, so the eye
    reaches Save first and never lands on it while aiming for something else. */
 #history .edrisk{display:flex;justify-content:center;margin-top:var(--space-18)}

@@ -8352,7 +8352,10 @@ async function main() {
 
   await page.evaluate(() => window.startOnboarding("settings", { userInitiated: true, forceFresh: true }));
   await page.waitForSelector("#onboarding.active", { timeout: 5000 });
-  // On the entry hub, Continue stays disabled until a route is selected.
+  // On Build setup, Continue stays disabled until the program has a name.
+  await page.click('[data-entry-hub="build"]');
+  await page.waitForSelector("#entryProgramName", { timeout: 5000 });
+  await page.fill("#entryProgramName", "");
   await page.waitForSelector("#onbNext:not(.hidden)", { timeout: 5000 });
   const onbBeforeValidation = await page.evaluate(() => {
     const b = document.querySelector("#onbNext");
@@ -8365,7 +8368,7 @@ async function main() {
     onbBeforeValidation.disabled === true,
     "F6: incomplete onboarding disables Continue",
     JSON.stringify(onbBeforeValidation),
-    "Entry hub with no route selected"
+    "Build setup with empty program name"
   );
   await page.locator("#onbNext").evaluate((button) => button.click());
   const onbValidation = await page.evaluate(() => {
@@ -8383,9 +8386,11 @@ async function main() {
       onbValidation.continueDisabled === true,
     "F6: disabled Continue cannot advance or surface a stale validation state",
     JSON.stringify(onbValidation),
-    "Entry hub with no route selected"
+    "Build setup with empty program name"
   );
   // A required single choice offers no Continue until it is answered: the tap answers and moves on (owner, 2026-11-28).
+  await page.evaluate(() => window.startOnboarding("settings", { userInitiated: true, forceFresh: true }));
+  await page.waitForSelector('#onboarding.active [data-entry-hub="recommend"]', { timeout: 5000 });
   await answerRecommend(page, { skipBasics: true, until: "desired_result" });
   assert(
     await page.locator("#onbNext").isHidden(),

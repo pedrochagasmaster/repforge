@@ -2143,7 +2143,7 @@
   "exdetail.no_records": "No records yet.",
   "exdetail.see_all_history": "See all {n} sessions in History",
   "ex.actions.substitute": "Swap exercise",
-  "swap.clear_confirm.body": "Swap to {name}? Unlogged numbers on the remaining sets will be cleared.",
+  "swap.clear_confirm.action": "Clear and swap",
   "ex.actions.change_substitution": "Change substitution",
   "ex.actions.restore_original": "Restore original exercise",
   "ex.actions.role_warmup": "Warm-up set",

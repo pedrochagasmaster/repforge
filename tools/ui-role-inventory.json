@@ -8057,7 +8057,9 @@
         "today/profile-scope",
         "today/estimate-info",
         "today/relay-update",
-        "today/relay-send-card"
+        "today/relay-send-card",
+        "install/banner",
+        "workout/invalid-draft"
       ]
     },
     {
@@ -8773,7 +8775,9 @@
         "program/editor-issues",
         "history/ramp-rows",
         "history/metric-overflow",
-        "history/past-zero"
+        "history/past-zero",
+        "workout/last-rep-slow",
+        "workout/max-set-result"
       ]
     },
     {

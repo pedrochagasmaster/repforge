@@ -2143,7 +2143,7 @@
   "exdetail.no_records": "Sem recordes ainda.",
   "exdetail.see_all_history": "Ver todas as {n} sessões no Histórico",
   "ex.actions.substitute": "Substituir exercício",
-  "swap.clear_confirm.body": "Trocar para {name}? Os valores não registrados nas séries restantes serão limpos.",
+  "swap.clear_confirm.action": "Limpar e trocar",
   "ex.actions.change_substitution": "Alterar substituição",
   "ex.actions.restore_original": "Restaurar exercício original",
   "ex.actions.role_warmup": "Série de aquecimento",
