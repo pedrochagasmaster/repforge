@@ -557,6 +557,7 @@ async function revisionF12(browser) {
   // Q6 / F18: changing an answer clears result before the held write resumes.
   const changed = await queuedReviewSetup(browser), nextPage = changed.page;
   await nextPage.locator("#entryReview [data-review-undo]").click();
+  await nextPage.evaluate(() => { window.__heldReviewWorker.hold = true; });
   await nextPage.click("#onbBack");
   await nextPage.locator('#onbBody [data-entry-pick]:not(.is-selected):not([aria-checked="true"]):not([aria-pressed="true"])').first().click();
   check(!(await entry(nextPage)).result, "F18: answer change clears the previous result");

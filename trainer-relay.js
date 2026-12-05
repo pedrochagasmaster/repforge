@@ -15,6 +15,7 @@
     ? require("./trainer-relay-contract.js")
     : root.RepForgeTrainerRelayContract;
   const { LIMITS, ENDPOINTS, PROTOCOL_VERSION } = Contract;
+  const DEFAULT_TIMEOUT_MS = 20_000;
 
   function fail(code) {
     return { ok: false, code };
@@ -22,8 +23,7 @@
 
   function webCrypto(options) {
     const crypto = options?.crypto || root.crypto;
-    if (!crypto?.subtle || typeof crypto.getRandomValues !== "function") throw new Error("crypto unavailable");
-    return crypto;
+    return crypto?.subtle && typeof crypto.getRandomValues === "function" ? crypto : null;
   }
 
   function aad() {
@@ -57,14 +57,14 @@
     return bytes;
   }
 
-  async function gzip(bytes) {
-    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("gzip"));
-    return readBounded(stream, Number.MAX_SAFE_INTEGER);
-  }
-
-  async function gunzip(bytes) {
-    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"));
-    return readBounded(stream, LIMITS.maxPlaintextBytes);
+  async function transformGzip(bytes, Stream, maximum) {
+    if (typeof Stream !== "function") return null;
+    try {
+      const stream = new Blob([bytes]).stream().pipeThrough(new Stream("gzip"));
+      return await readBounded(stream, maximum);
+    } catch {
+      return null;
+    }
   }
 
   /** Compress then encrypt. Returns base64url key, nonce and ciphertext; nothing is uploaded. */
@@ -73,19 +73,24 @@
     const plain = Contract.utf8Bytes(text);
     if (plain.length > LIMITS.maxPlaintextBytes) return fail("payload-too-large");
     const crypto = webCrypto(options);
-    const compressed = await gzip(plain);
+    if (!crypto) return fail("exception");
+    const compressed = await transformGzip(plain, root.CompressionStream, Number.MAX_SAFE_INTEGER);
     if (!compressed) return fail("compression-failed");
-    const rawKey = crypto.getRandomValues(new Uint8Array(LIMITS.keyBytes));
-    const nonce = crypto.getRandomValues(new Uint8Array(LIMITS.nonceBytes));
-    const key = await crypto.subtle.importKey("raw", rawKey, { name: "AES-GCM" }, false, ["encrypt"]);
-    const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
-      { name: "AES-GCM", iv: nonce, additionalData: aad(), tagLength: 128 }, key, compressed));
-    if (ciphertext.length > LIMITS.maxCiphertextBytes) return fail("payload-too-large");
-    return {
-      ok: true,
-      key: Contract.base64UrlEncode(rawKey),
-      record: { v: PROTOCOL_VERSION, nonce: Contract.base64UrlEncode(nonce), ciphertext: Contract.base64UrlEncode(ciphertext) },
-    };
+    try {
+      const rawKey = crypto.getRandomValues(new Uint8Array(LIMITS.keyBytes));
+      const nonce = crypto.getRandomValues(new Uint8Array(LIMITS.nonceBytes));
+      const key = await crypto.subtle.importKey("raw", rawKey, { name: "AES-GCM" }, false, ["encrypt"]);
+      const ciphertext = new Uint8Array(await crypto.subtle.encrypt(
+        { name: "AES-GCM", iv: nonce, additionalData: aad(), tagLength: 128 }, key, compressed));
+      if (ciphertext.length > LIMITS.maxCiphertextBytes) return fail("payload-too-large");
+      return {
+        ok: true,
+        key: Contract.base64UrlEncode(rawKey),
+        record: { v: PROTOCOL_VERSION, nonce: Contract.base64UrlEncode(nonce), ciphertext: Contract.base64UrlEncode(ciphertext) },
+      };
+    } catch {
+      return fail("exception");
+    }
   }
 
   /** Decrypt then decompress. Any failure returns a code and no text. */
@@ -95,6 +100,7 @@
     const rawKey = Contract.base64UrlDecode(keyText);
     if (!rawKey || rawKey.length !== LIMITS.keyBytes) return fail("invalid-key");
     const crypto = webCrypto(options);
+    if (!crypto) return fail("exception");
     let compressed;
     try {
       const key = await crypto.subtle.importKey("raw", rawKey, { name: "AES-GCM" }, false, ["decrypt"]);
@@ -103,7 +109,7 @@
     } catch {
       return fail("decrypt-failed");
     }
-    const plain = await gunzip(compressed);
+    const plain = await transformGzip(compressed, root.DecompressionStream, LIMITS.maxPlaintextBytes);
     if (!plain) return fail("decompress-failed");
     let text;
     try {
@@ -122,21 +128,39 @@
   }
 
   async function post(endpoint, body, options, maxResponseBytes) {
-    const fetchImpl = options?.fetch || root.fetch;
-    let response;
+    const caller = options?.signal;
+    if (caller?.aborted || typeof root.AbortController !== "function") return fail("network");
+    const controller = new root.AbortController();
+    const signal = controller.signal;
+    const abort = () => controller.abort();
+    const cancelled = new Promise(resolve => {
+      signal.addEventListener("abort", () => resolve(fail("network")), { once: true });
+    });
+    caller?.addEventListener("abort", abort, { once: true });
+    const timeout = setTimeout(abort, options?.timeoutMs ?? DEFAULT_TIMEOUT_MS);
     try {
-      response = await fetchImpl(serviceUrl(endpoint, options), {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(body),
-        cache: "no-store",
-        credentials: "omit",
-        redirect: "error",
-        referrerPolicy: "no-referrer",
-      });
+      return await Promise.race([cancelled, request(endpoint, body, options, maxResponseBytes, signal)]);
     } catch {
-      return { ok: false, code: "network" };
+      return fail("network");
+    } finally {
+      clearTimeout(timeout);
+      caller?.removeEventListener("abort", abort);
     }
+  }
+
+  async function request(endpoint, body, options, maxResponseBytes, signal) {
+    const fetchImpl = options?.fetch || root.fetch;
+    const response = await fetchImpl(serviceUrl(endpoint, options), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify(body),
+      cache: "no-store",
+      credentials: "omit",
+      redirect: "error",
+      referrerPolicy: "no-referrer",
+      signal,
+    });
+    if (signal.aborted) return fail("network");
     if (response.status === 404 || response.status === 410) return { ok: false, code: "unavailable", status: response.status };
     if (response.status === 429) return { ok: false, code: "rate-limited", status: response.status };
     if (response.status === 413) return { ok: false, code: "payload-too-large", status: response.status };
@@ -155,6 +179,7 @@
    * Encrypt `text` on this device and upload the ciphertext.
    * options.linkBase: the page the link opens (the app or the trainer site).
    * options.serviceOrigin: the relay's origin (defaults to this page's origin).
+   * send and receive accept options.signal and options.timeoutMs for the HTTP request.
    * Resolves { ok, link, id, expiresAt } or { ok: false, code }.
    */
   async function send(text, options = {}) {

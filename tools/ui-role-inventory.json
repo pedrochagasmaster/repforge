@@ -2880,6 +2880,33 @@
       ]
     },
     {
+      "id": "exactionaddset",
+      "selector": "#exActionAddSet",
+      "roles": {
+        "control": "secondary"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Adds an extra working set to the active lift from Exercise Actions without leaving Focus.",
+      "owner": "exercise-menu",
+      "catalogStates": [
+        "workout/exercise-actions",
+        "workout/skipped-actions",
+        "workout/substituted-actions",
+        "workout/warmup-actions",
+        "workout/discomfort-mark",
+        "workout/prelude-add-disabled",
+        "workout/prelude-add-limit"
+      ]
+    },
+    {
       "id": "exactionsclose",
       "selector": "#exActionsClose",
       "roles": {
@@ -7996,6 +8023,46 @@
       ]
     },
     {
+      "id": "today-prog-name",
+      "selector": "#todayProgram .today-prog__name",
+      "roles": {
+        "control": "quiet-navigation"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible"
+      ],
+      "neverDisabledReason": "Always navigates to Progress Review whenever an active program strip is shown.",
+      "rationale": "Keyboard-accessible program strip trigger that opens Progress Review without competing with Start.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "today/ready",
+        "today/dock-viewer",
+        "today/ready-scrolled",
+        "today/rest-bar",
+        "today/day-picker",
+        "today/done",
+        "today/deload-week",
+        "today/draft-resume",
+        "today/context-menu",
+        "today/skipped",
+        "today/in-progress",
+        "today/week-card",
+        "today/profile-first",
+        "today/profile",
+        "today/profile-scope",
+        "today/estimate-info",
+        "today/relay-update",
+        "today/relay-send-card",
+        "install/banner",
+        "workout/invalid-draft"
+      ]
+    },
+    {
       "id": "focus-deload-note",
       "selector": "#woDaySub.is-deload",
       "roles": {
@@ -8708,7 +8775,9 @@
         "program/editor-issues",
         "history/ramp-rows",
         "history/metric-overflow",
-        "history/past-zero"
+        "history/past-zero",
+        "workout/last-rep-slow",
+        "workout/max-set-result"
       ]
     },
     {
@@ -10062,6 +10131,28 @@
         "workout/max-set-guess",
         "workout/max-set-active",
         "workout/max-set-result"
+      ]
+    },
+    {
+      "id": "text-link-ed-add-set-not-id",
+      "selector": ".text-link.ed-add-set:not([id])",
+      "roles": {
+        "control": "quiet-navigation"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Appends a set row inside History session edit mode without competing with the primary Save control.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "history/edit-dirty",
+        "history/edit-invalid"
       ]
     },
     {
@@ -14095,7 +14186,7 @@
       "id": "settings-progression-save",
       "selector": "#saveSettings",
       "roles": {
-        "control": "primary"
+        "control": "secondary"
       },
       "variant": null,
       "facets": [],

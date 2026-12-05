@@ -1090,8 +1090,8 @@ async function main() {
     }));
     assert(!noLogButtons.merge && noLogButtons.replace,
       "Merge is not offered for a file with no sessions to merge", JSON.stringify(noLogButtons));
-    assert(!/\b0 sessions\b/.test(choice.body),
-      "the choice states what the file holds instead of counting sessions it has none of", choice.body);
+    assert(!/\b0 sessions\b/.test(choice.body) && !/^dialog\.import\./.test(choice.body),
+      "the choice states what the file holds instead of counting sessions it has none of or falling back to a raw key", choice.body);
 
     await page.evaluate(() => document.querySelector("#importReplace").click());
     await settle(page, 900);

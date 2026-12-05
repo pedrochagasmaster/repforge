@@ -53,8 +53,8 @@
     return units >= 0 && sameLoad(loadKg, barKg + units * pairKg) ? units : null;
   }
 
-  function platesFor(loadKg, barKg) {
-    if (barKg === null) return null;
+  function platesFor(loadKg, barKg = 20) {
+    if (!validLoad(barKg)) return null;
     let units = plateUnitsPerSide(loadKg, barKg);
     if (units === null) return null;
     const plates = [];
@@ -477,7 +477,7 @@
     return { onceMore: true, kind: "step", step: { loadKg, reps } };
   }
 
-  const api = Object.freeze({ POLICY, suggestWarmups, classifyWarmupFinish, previewWarmupEdit });
+  const api = Object.freeze({ POLICY, platesFor, suggestWarmups, classifyWarmupFinish, previewWarmupEdit });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RepForgeWarmupSuggestions = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

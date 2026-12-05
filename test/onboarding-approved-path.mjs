@@ -83,13 +83,10 @@ export async function verifyApprovedPath(browser, cells = MATRIX) {
             assert.equal(continueLook.disabled, false, `${cell}: the split screen's Continue is enabled`);
             if (!full) { await tap("#onbBuild"); break; }
           }
-          // Sex holds Continue until it is answered: held, it must look held, not like the enabled one.
+          // Optional Basics screens (sex) never block Continue even before a choice is tapped.
           if (step === "sex") {
-            const held = await look();
-            assert.equal(held.disabled, true, `${cell}: Continue waits for an answer on the sex screen`);
-            assert.equal(held.color, held.disabledInk, `${cell}: a held Continue takes the disabled ink`);
-            assert.equal(held.border, held.disabledBoundary, `${cell}: a held Continue takes the decorative boundary`);
-            assert.notEqual(held.color, continueLook.color, `${cell}: a held Continue does not look like an enabled one`);
+            const open = await look();
+            assert.equal(open.disabled, false, `${cell}: Continue stays enabled on the optional sex screen`);
           }
           if (picks[step]) {
             const [key, value] = picks[step];

@@ -16,10 +16,8 @@
   transition-duration:var(--press-release-duration),.18s,.18s,.18s;
   transition-timing-function:var(--ease-press-release),ease,ease,ease;
 }
-.btn.is-pressed{transform:translateY(1px) scale(.975)}
-.btn--cta.is-pressed{transform:var(--control-pressed-transform)}
-nav button.is-pressed{transform:scale(.975)}
-/* Touch-down is instant; only the release travels (ADR 0023). */
+/* The pressed transforms themselves are styles.css's (--control-pressed-transform, its primary variant, and the dock's
+   nav button.is-pressed). Touch-down is instant; only the release travels (ADR 0023). */
 .btn.is-pressed,nav button.is-pressed{transition-duration:0s}
 nav button{transition-duration:.2s,var(--press-release-duration);transition-timing-function:ease,var(--ease-press-release)}
 
@@ -31,40 +29,7 @@ nav button{transition-duration:.2s,var(--press-release-duration);transition-timi
    `.ledgerline.is-fresh` (styles.css, setland-row); the rules that named the retired
    ledger and set-count markup are gone. */
 
-/* ---- Effort explainer: emerge from the value without growing from nothing ---- */
-.effortpop{
-  transform:translateY(6px) scale(.96);
-  transform-origin:50% 100%;
-}
-.effortpop.is-open{
-  animation:taurifer-effort-in .18s cubic-bezier(.2,.8,.2,1) both;
-}
-.effortpop.is-closing{
-  animation:taurifer-effort-out .13s cubic-bezier(.4,0,.8,.2) both;
-}
-@keyframes taurifer-effort-in{
-  0%{opacity:0;transform:translateY(6px) scale(.96);filter:blur(1px)}
-  100%{opacity:1;transform:none;filter:blur(0)}
-}
-@keyframes taurifer-effort-out{
-  from{opacity:1;transform:none}
-  to{opacity:0;transform:translateY(4px) scale(.97)}
-}
-.effortpop.is-open .effortpop__arrow{
-  animation:taurifer-effort-arrow .16s .02s cubic-bezier(.2,.8,.2,1) both;
-}
-@keyframes taurifer-effort-arrow{
-  from{opacity:0;transform:rotate(45deg) scale(.9)}
-  to{opacity:1;transform:rotate(45deg) scale(1)}
-}
-.effortpop.is-bump .effortpop__hint{
-  animation:taurifer-effort-swap .18s cubic-bezier(.2,.8,.2,1) both;
-}
-@keyframes taurifer-effort-swap{
-  0%{opacity:.45;transform:translateX(-50%) translateY(-3px) scale(.98)}
-  60%{opacity:1;transform:translateX(-50%) scale(1.02)}
-  100%{opacity:1;transform:translateX(-50%) scale(1)}
-}
+/* The effort explainer's open, close, arrow and swap beats are styles.css's (.effortpop): no blur, no overshoot. */
 
 /* ---- Transient runtime UI: interruptible state transitions ----
    Keep these nodes mounted while hidden so both entry and exit can transition.
@@ -287,12 +252,9 @@ nav button{transition-duration:.2s,var(--press-release-duration);transition-timi
 /* Reduced motion is a semantic alternate state, not a slower animation. */
 @media (prefers-reduced-motion:reduce){
   /* A pressed primary keeps its tone and drops its scale (ADR 0023). */
-  :root{--control-primary-pressed-transform:none}
+  :root,.theme-light{--control-primary-pressed-transform:none;--control-pressed-transform:none}
+  nav button.is-pressed{transform:none}
   .view,
-  .effortpop.is-open,
-  .effortpop.is-closing,
-  .effortpop.is-open .effortpop__arrow,
-  .effortpop.is-bump .effortpop__hint,
   .toast,.tour,.installbanner,.toggle::after{transition:none}
   .today-live__dot::after{animation:none;display:none}
   .motion-rise,

@@ -168,6 +168,8 @@
       baselineRows:null,operation:null,operationId:null});
     let historySelection=emptyHistorySelection();
     let histMonth=null,histQuery="";
+    let renderedTableRows=null;
+    const historyPendingOperations=new Set();
     const historyOutcome=(action,status)=>{try{if(typeof captureEvent==="function")captureEvent("history_session_outcome",{action,status})}catch{}};
 const historyDiagnostics={enabled:false,builds:0,sourceRowVisits:0,last:null,onBuilt:null,
   reset(){this.enabled=true;this.builds=0;this.sourceRowVisits=0;this.last=null;this.onBuilt=null},
@@ -273,7 +275,7 @@ function setHistorySearchOpen(open){
 function clearHistorySearch(){
   histQuery="";
   const inp=$("#historySearch");if(inp)inp.value="";
-  renderHistory();
+  renderHistory(state.log,{searchChanged:true});
   setHistorySearchOpen(false)}
 function syncHistorySearchChrome(){
   const open=isHistorySearchOpen()||!!histQuery.trim();
@@ -532,7 +534,7 @@ async function historyReloadLatest(){
   render();
   if(next)historyFocusRead(sid);else historyFocus($("#historyRecentLabel"));
   return next}
-async function historyFinishResult(result,successKey,operation,operationId){
+async function historyFinishResult(result,successKey,operation,operationId,proposed=null){
   const sid=historySelection.sessionId;
   if(!historyOperationCurrent(operationId,sid,operation))return false;
   let settledResult=result;
@@ -557,6 +559,7 @@ async function historyFinishResult(result,successKey,operation,operationId){
     const next=historySelectionFor(sid);
     historySetSelection(next||emptyHistorySelection());
     render();historyFocusRead(sid);toast(t(successKey));return true}
+  if(proposed)historySelection.workingCopy=cloneSnapshot(proposed);
   render();historyFocusFailure(status);return false}
 // A write can wait behind another tab's storage lock. Cancel or Back during
 // that wait retires its operation, so the lock-held preflight refuses it.
@@ -649,28 +652,29 @@ function withoutSessionTiming(snapshot,sid){
 async function deleteSession(sid,{originalFingerprint=null,operationId=null}={}){
   const original=typeof originalFingerprint==="string"?originalFingerprint:"";
   const ownOperation=operationId||historySelection.operationId;
-  if(!original){
-    const result={ok:false,committed:false,settled:true,failed:true,code:"history_missing_fingerprint",revision:readRevision(state),localOk:false,idbOk:false};
+  return withHistoryBusyButton(ownOperation,"[data-history-delete-confirm]",async()=>{
+    if(!original){
+      const result={ok:false,committed:false,settled:true,failed:true,code:"history_missing_fingerprint",revision:readRevision(state),localOk:false,idbOk:false};
+      await historyFinishResult(result,"toast.session_deleted","delete",ownOperation);
+      return result}
+    const proposal=cloneSnapshot(getState());
+    proposal.log=proposal.log.filter(row=>String(row?.session??"")!==String(sid));
+    withoutSessionTiming(proposal,sid);
+    const preflight=({head})=>{
+      if(!historyOperationCurrent(ownOperation,sid,"delete"))return historyCancelledCommit(head);
+      const current=historySessionRows(head.log,sid),fingerprint=historySessionFingerprint(current);
+      if(!current.length)return{reject:true,result:{ok:true,committed:true,alreadyCommitted:true,
+        revision:readRevision(head),localOk:true,idbOk:true,kind:"committed"}};
+      if(fingerprint!==original)return{reject:true,result:{ok:false,committed:false,conflict:true,stale:true,
+        code:"history_stale",revision:readRevision(head),localOk:false,idbOk:false}};
+      const next=cloneSnapshot(head);
+      next.log=next.log.filter(row=>String(row?.session??"")!==String(sid));
+      withoutSessionTiming(next,sid);
+      return{proposal:next};
+    };
+    const result=await commitProposedState(proposal,{preflight});
     await historyFinishResult(result,"toast.session_deleted","delete",ownOperation);
-    return result}
-  const proposal=cloneSnapshot(getState());
-  proposal.log=proposal.log.filter(row=>String(row?.session??"")!==String(sid));
-  withoutSessionTiming(proposal,sid);
-  const preflight=({head})=>{
-    if(!historyOperationCurrent(ownOperation,sid,"delete"))return historyCancelledCommit(head);
-    const current=historySessionRows(head.log,sid),fingerprint=historySessionFingerprint(current);
-    if(!current.length)return{reject:true,result:{ok:true,committed:true,alreadyCommitted:true,
-      revision:readRevision(head),localOk:true,idbOk:true,kind:"committed"}};
-    if(fingerprint!==original)return{reject:true,result:{ok:false,committed:false,conflict:true,stale:true,
-      code:"history_stale",revision:readRevision(head),localOk:false,idbOk:false}};
-    const next=cloneSnapshot(head);
-    next.log=next.log.filter(row=>String(row?.session??"")!==String(sid));
-    withoutSessionTiming(next,sid);
-    return{proposal:next};
-  };
-  const result=await commitProposedState(proposal,{preflight});
-  await historyFinishResult(result,"toast.session_deleted","delete",ownOperation);
-  return result}
+    return result})}
 // ---- The session as a page (Plan 064 R3j) ----
 // Read mode: totals, then one group per lift with its outcome, the previous
 // exposure and the numbered sets. Outcomes come from the same comparison the
@@ -787,8 +791,8 @@ function historyConflictView(s,mode,operation){
     `<div class="edbtns"><button type="button" class="btn btn--steel" data-history-cancel>${esc(t("history.edit.cancel"))}</button>`+
     `<button type="button" class="btn btn--steel" data-history-reload>${esc(t("history.reload"))}</button>`+
     (operation==="edit"?`<button type="button" class="btn btn--cta" data-history-retry>${esc(t("history.retry"))}</button>`:"")+`</div></article>`}
-function bindHistoryEditRows(){
-  $$("[data-edrm]").forEach(b=>b.onclick=e=>{e.stopPropagation();
+function bindHistoryRemoveRow(b){
+  b.onclick=e=>{e.stopPropagation();
     const row=b.closest(".edrow"),card=b.closest(".session--edit");if(!row||!card)return;
     const index=Number(row.dataset.edidx),removed=new Set((historySelection.removedRowIndices||[]).map(Number));
     const removing=!row.classList.contains("is-removed");
@@ -803,7 +807,41 @@ function bindHistoryEditRows(){
       historySelection.dirty=true}
     else{removed.delete(index);historySelection.removedRowIndices=[...removed].sort((a,c)=>a-c);
       row.classList.remove("is-removed");setEdrowRmState(b,false);
-      row.querySelectorAll(".edrow__in").forEach(inp=>inp.disabled=false);historySelection.dirty=true}});
+      row.querySelectorAll(".edrow__in").forEach(inp=>inp.disabled=false);historySelection.dirty=true}}
+}
+function historyAddSet(button){
+  if(historySelection.mode!=="editing"||historyPendingOperations.has(historySelection.operationId))return;
+  const {workingCopy,baselineRows,removedRowIndices}=historySelection,groupIndex=Number(button.dataset.edAddSet);
+  const group=historyEditGroups(workingCopy)[groupIndex];
+  if(!group)return;
+  const removed=new Set(removedRowIndices);
+  const template=(group.rows.findLast(({i})=>!removed.has(i))??group.rows.at(-1)).r;
+  let lastSet=0,lastIndex=-1;
+  for(const row of workingCopy){
+    const sameSlot=template.exerciseId!=null?row.exerciseId===template.exerciseId:liftKey(row)===group.key;
+    if(!sameSlot)continue;
+    const ordinal=Number(row.set)||0;
+    lastSet=Math.max(lastSet,ordinal);
+    if(row.origin!=="suggested-warmup"&&row.origin!=="ramp")
+      lastIndex=Math.max(lastIndex,Number.isInteger(row.setIndex)?row.setIndex:ordinal-1);
+  }
+  const r={...cloneSnapshot(template),set:lastSet+1,setIndex:lastIndex+1};
+  for(const key of ["warmup","warmupOrdinal","work","origin","startingLoad","calibration","lastRepSlow","partialReps",
+    "rirMeasured","effortSource"])delete r[key];
+
+  const i=workingCopy.length;
+  workingCopy.push(r);
+  baselineRows.push(cloneSnapshot(r));
+  (historySelection.addedRowGroups||={})[i]=groupIndex;
+  historySelection.dirty=true;
+  button.insertAdjacentHTML("beforebegin",sessionEditRow({r,i},historyEditGroupLayout(group)));
+  const row=$(`.edrow[data-edidx="${i}"]`),remove=row?.querySelector("[data-edrm]");
+  if(remove)bindHistoryRemoveRow(remove);
+  historyFocus(row?.querySelector(".edrow__in"));
+}
+function bindHistoryEditRows(){
+  $$("[data-edrm]").forEach(bindHistoryRemoveRow);
+  $$("[data-ed-add-set]").forEach(button=>button.onclick=()=>historyAddSet(button));
   $(".session--edit")?.addEventListener("input",historyApplyWorkingInput);
 }
 async function historyCancelOperation(){
@@ -814,6 +852,23 @@ async function historyCancelOperation(){
   renderHistory();
   if(next)historyFocusRead(sid);else historyFocus($("#historyRecentLabel"));historyOutcome("cancel","success");
   return true}
+function setHistoryButtonBusy(button,busy){
+  if(!button)return;
+  button.disabled=busy;
+  if(busy)button.setAttribute("aria-busy","true");
+  else button.removeAttribute("aria-busy")}
+async function withHistoryBusyButton(operationId,selector,run){
+  if(historyPendingOperations.has(operationId))return;
+  const button=$(selector);
+  historyPendingOperations.add(operationId);
+  try{
+    setHistoryButtonBusy(button,true);
+    return await run();
+  }finally{
+    historyPendingOperations.delete(operationId);
+    setHistoryButtonBusy(button,false);
+    if(historySelection.operationId===operationId)setHistoryButtonBusy($(selector),false);
+  }}
 function bindHistorySelection(){
   $("[data-history-back]")?.addEventListener("click",historyBackToCalendar);
   $("[data-history-edit]")?.addEventListener("click",historyStartEditing);
@@ -821,11 +876,16 @@ function bindHistorySelection(){
     const button=event.currentTarget,sid=button.dataset.historyShare,record=historySessionRows(state.log,sid)[0];
     deps.shareSession?.(sid,{week:record?historyWeekOf(record.date):null,opener:button})});
   $("[data-history-delete-cancel]")?.addEventListener("click",historyCancelOperation);
-  $("[data-history-delete-confirm]")?.addEventListener("click",()=>deleteSession($("[data-history-delete-confirm]").dataset.historyDeleteConfirm,{originalFingerprint:historySelection.originalFingerprint,operationId:historySelection.operationId}));
+  const busy=historyPendingOperations.has(historySelection.operationId);
+  const confirmDelete=$("[data-history-delete-confirm]");
+  if(busy)setHistoryButtonBusy(confirmDelete,true);
+  confirmDelete?.addEventListener("click",()=>deleteSession(confirmDelete.dataset.historyDeleteConfirm,{originalFingerprint:historySelection.originalFingerprint,operationId:historySelection.operationId}));
   $$("[data-del]").forEach(b=>b.addEventListener("click",async e=>{
     e.stopPropagation();historyBeginDelete(b.dataset.del)}));
   $$("[data-edcancel]").forEach(b=>b.addEventListener("click",historyCancelOperation));
-  $$("[data-edsave]").forEach(b=>b.addEventListener("click",()=>saveSessionEdit(b.dataset.edsave)));
+  $$("[data-edsave]").forEach(b=>{
+    if(busy)setHistoryButtonBusy(b,true);
+    b.addEventListener("click",()=>saveSessionEdit(b.dataset.edsave))});
   $$("[data-history-reload]").forEach(b=>b.onclick=()=>historyReloadLatest());
   $$("[data-history-cancel]").forEach(b=>b.addEventListener("click",historyCancelOperation));
   $$("[data-history-retry]").forEach(b=>b.addEventListener("click",historyRetryEdit));
@@ -1011,30 +1071,29 @@ function renderHistoryCalendar(index){const el=$("#historyCalendar");if(!el)retu
 
 let historyLedgerObserver=null;
 function bindHistoryLedgers(){
-  const fit=ledger=>{
-    if(!ledger.isConnected||!ledger.clientWidth)return;
-    const frame=ledger.parentElement;
-    frame.classList.remove("is-compact-ledger","is-value-fit");
-    const overflows=()=>ledger.scrollWidth>ledger.clientWidth+1;
-    // Wrap headings first. If their set label still reserves too much room, put it above the column headings.
-    if(overflows())frame.classList.add("is-compact-ledger");
-    // The final minimum belongs to the values, not a long heading. Keep all heading text by letting it wrap further.
-    if(overflows())frame.classList.add("is-value-fit");
-    // If even the value minimum cannot fit, or fits only by breaking a heading past two lines, scroll with readable
-    // whole-word headings.
-    const headingTooTall=()=>[...ledger.querySelectorAll(".histpage__cols .fx-col")].some(cell=>{
+  const fit=ledgers=>{
+    const visible=[...ledgers].filter(ledger=>ledger?.isConnected&&ledger.clientWidth);
+    const overflows=ledger=>ledger.scrollWidth>ledger.clientWidth+1;
+    const headingTooTall=ledger=>[...ledger.querySelectorAll(".histpage__cols .fx-col")].some(cell=>{
       const line=parseFloat(getComputedStyle(cell).lineHeight);
       return Number.isFinite(line)&&line>0&&cell.getBoundingClientRect().height>line*2+1});
-    if(overflows()||headingTooTall())frame.classList.remove("is-value-fit");
-    frame.classList.toggle("is-overflowing",overflows());
+    // Measure every card at each layout before applying that stage's classes.
+    visible.forEach(ledger=>ledger.parentElement.classList.remove("is-compact-ledger","is-value-fit"));
+    visible.filter(overflows).forEach(ledger=>ledger.parentElement.classList.add("is-compact-ledger"));
+    visible.filter(overflows).forEach(ledger=>ledger.parentElement.classList.add("is-value-fit"));
+    // If a heading needs more than two lines, allow scrolling with whole-word headings.
+    visible.filter(ledger=>overflows(ledger)||headingTooTall(ledger))
+      .forEach(ledger=>ledger.parentElement.classList.remove("is-value-fit"));
+    const scrolls=visible.map(overflows);
+    visible.forEach((ledger,i)=>ledger.parentElement.classList.toggle("is-overflowing",scrolls[i]));
   };
   const ledgers=$$(".histlift__ledger");
   if(!ledgers.length)return;
-  ledgers.forEach(fit);
+  fit(ledgers);
   if(typeof ResizeObserver==="function"){
     historyLedgerObserver=new ResizeObserver(entries=>{
       const changed=new Set(entries.map(({target})=>target.closest(".histlift__ledger")));
-      changed.forEach(ledger=>ledger&&fit(ledger));
+      fit(changed);
     });
     for(const ledger of ledgers){
       historyLedgerObserver.observe(ledger);
@@ -1044,10 +1103,11 @@ function bindHistoryLedgers(){
   }
 }
 
-function renderHistory(source=state.log){
+function renderHistory(source=state.log,{searchChanged=false}={}){
   historyLedgerObserver?.disconnect();
   const selected=historySelection.mode!=="calendar";
-  const selectionEl=$("#historySelection"),freqEl=$("#historyFreq"),recent=$("#historyRecentLabel"),tableDetails=$("#historyTable")?.closest("details");
+  const selectionEl=$("#historySelection"),freqEl=$("#historyFreq"),recent=$("#historyRecentLabel");
+  const historyTable=$("#historyTable"),tableDetails=historyTable?.closest("details");
   const listControls=[$("#historySearchBtn"),$("#historyCalBtn"),$("#historyExportBtn")];
   bindHistoryChrome();
   if(selected){
@@ -1072,7 +1132,7 @@ function renderHistory(source=state.log){
     selectionEl.innerHTML=mode==="reading"?historySessionHead(record):mode==="editing"?historyEditHead()
       :`<div class="history-selection__head"><button type="button" class="back-link" data-history-back><span class="chevron" aria-hidden="true"></span>${esc(t("history.title"))}</button>`+
       `<div class="history-selection__date"><span class="section-label">${esc(t("history.selected"))}</span><h3 data-history-selection-heading tabindex="-1">${esc(longDate)}</h3></div></div>`;
-    $("#sessions").innerHTML=body;$("#historyTable").innerHTML="";
+    $("#sessions").innerHTML=body;historyTable.innerHTML="";renderedTableRows=null;
     bindHistorySelection();bindHistoryLedgers();return}
   $("#history")?.classList.remove("is-session-page","is-session-edit");
   recent?.classList.remove("hidden");tableDetails?.classList.remove("hidden");
@@ -1098,10 +1158,10 @@ function renderHistory(source=state.log){
     const next=$$("#sessions .session__open").find(btn=>btn.closest("[data-sess]")?.dataset.sess===focusedSession);
     if(next&&canTakeFocus(next)){try{next.focus({preventScroll:true})}catch{try{next.focus()}catch{}}}}
   $$("#sessions [data-edit]").forEach(b=>b.onclick=e=>{e.stopPropagation();historyStartReading(b.dataset.edit)});
-  // "Every set" (#524): one readable line per set, grouped under its session's date and day, in the same descending
-  // order and with the same figures the old seven-column table carried. A phone column (and the app never runs wider
-  // than 560px) could not hold those columns: names, dates and headings broke into letters.
-  $("#historyTable").innerHTML=everySetHtml(index.tableRows);
+  // Search changes the session list. The closed set table still has the same rows.
+  if(!searchChanged||tableDetails?.open||renderedTableRows!==index.tableRows){
+    historyTable.innerHTML=everySetHtml(index.tableRows);
+    renderedTableRows=index.tableRows}
 }
 
 
@@ -1120,44 +1180,56 @@ function setEdrowRmState(btn,removed){
 // row stays on the page, struck through, until Undo or Save.
 function historyEditHead(){
   return`<div class="histpage__head"><button type="button" class="back-link" data-history-back><span class="chevron" aria-hidden="true"></span>${esc(t("history.title"))}</button></div>`}
+function sessionEditRow({r,i},{metricRows,showRir,count},isRemoved=false){
+  const disabled=isRemoved?" disabled":"",label=t(isRemoved?"history.edit.undo_remove":"history.edit.remove_set"),
+    mark=r.warmup?t("ledger.set.warmup")+warmupNumber(r):r.set,
+    spoken=r.warmup?t("history.everyset.warmup",{n:warmupNumber(r)}):`${t("log.set").toLowerCase()} ${r.set}`,
+    // A suggested warm-up has no effort to correct: its cell is a dash, never an input (Plan 085).
+    noEffort=r.origin==="suggested-warmup",aria=`${esc(shownName(r))} ${esc(spoken)}`;
+  let fields="";
+  if(metricRows){
+    fields=(historyMetricRecords(r)||[]).map(record=>{
+      const metric=record.definition,metricLabel=historyMetricLabel(metric),unit=historyMetricUnit(metric),numeric=metric.semantic==="reps"||metric.semantic==="repsPerSide",
+        value=historyMetricText(record.value,metric),fieldLabel=`${aria} ${esc(metricLabel)}${unit?` (${esc(unit)})`:""}`;
+      return`<input class="edrow__in" data-ek="metric|${i}|${esc(metric.id)}" type="text" inputmode="${numeric?"numeric":"decimal"}" enterkeyhint="next" value="${esc(value)}" aria-label="${fieldLabel}"${disabled}>`}).join("")+
+      (showRir?(noEffort?`<span class="fx-col" aria-hidden="true">–</span>`:`<input class="edrow__in" data-ek="rir|${i}" type="text" inputmode="decimal" enterkeyhint="done" value="${r.rir==null?"":esc(fmt(r.rir))}" aria-label="${aria} ${esc(t("stats.table.rir"))}"${disabled}>`):"")
+  }else fields=`<input class="edrow__in" data-ek="load|${i}" type="text" inputmode="decimal" enterkeyhint="next" value="${esc(fmtLoadPlain(r.load))}" aria-label="${aria} ${unitLabel()}"${disabled}>`+
+    `<input class="edrow__in" data-ek="reps|${i}" type="text" inputmode="numeric" enterkeyhint="next" value="${esc(r.reps)}" aria-label="${aria} ${esc(t("log.reps"))}"${disabled}>`+
+    (noEffort?`<span class="fx-col" aria-hidden="true">–</span>`:`<input class="edrow__in" data-ek="rir|${i}" type="text" inputmode="decimal" enterkeyhint="done" value="${esc(fmt(r.rir))}" aria-label="${aria} ${esc(t("stats.table.rir"))}"${disabled}>`);
+  // A row that could hold partials once its reps left is 0 carries the field, shown while that is the entered value.
+  const partialField=historyCanEditPartials({...r,rir:0,effortSource:"rir"})?`<label class="history-partials-edit"${r.rir===0&&!["effort","failure"].includes(r.effortSource)?"":" hidden"}><span class="history-partials-edit__lab">${esc(t("partials.group"))}</span>
+    <input class="edrow__in" type="text" inputmode="numeric" data-ek="partialReps|${i}" value="${partialCount(r)}"${disabled}></label>`:"";
+  return`<div class="ledgerline edrow${isRemoved?" is-removed":""}" data-edidx="${i}"><span class="ledgerline__idx">${esc(mark)}</span>`+
+    `<span class="ledgerline__vals edrow__vals${metricRows?" history-metric-grid":""}"${metricRows?` style="--history-metric-count:${count}"`:""}>${fields}</span>`+
+    `<button type="button" class="edrow__rm${isRemoved?" is-undo":""}" data-edrm="${i}" aria-label="${esc(label)}" title="${esc(label)}"><span class="edrow__rm-glyph" aria-hidden="true">${isRemoved?EDROW_RM_GLYPH.undo:EDROW_RM_GLYPH.remove}</span></button>${partialField}</div>`}
+function historyEditGroups(sets){
+  const groups=[],added=historySelection.addedRowGroups||{};
+  // Keep the existing groups and row indices stable as edits are added.
+  sets.forEach((r,i)=>{
+    const key=liftKey(r),group=added[i],last=groups.at(-1);
+    if(group!==undefined)groups[group].rows.push({r,i});
+    else if(last?.key===key)last.rows.push({r,i});
+    else groups.push({key,rows:[{r,i}]})});
+  return groups}
+function historyEditGroupLayout({rows}){
+  const first=rows[0].r,metricRows=isSourceMetricRow(first),records=metricRows?historyMetricRecords(first)||[]:[],
+    showRir=metricRows?(historyHasStrengthMetrics(first)||historyHasRir(rows.map(item=>item.r))):true;
+  return{metricRows,records,showRir,count:metricRows?records.length+(showRir?1:0):3}}
 function sessionEditor(s,sets){
   const removed=new Set((historySelection.removedRowIndices||[]).map(Number));
-  const groups=[];
-  // Consecutive sets of one lift share a group, so the DOM keeps the working copy's order.
-  sets.forEach((r,i)=>{
-    const key=liftKey(r),last=groups[groups.length-1];
-    if(last&&last.key===key)last.rows.push({r,i});else groups.push({key,rows:[{r,i}]})});
-  const lifts=groups.map(g=>{
-    const first=g.rows[0].r,name=shownName(first),metricRows=isSourceMetricRow(first),records=metricRows?historyMetricRecords(first)||[]:[],
-      showRir=metricRows?(historyHasStrengthMetrics(first)||historyHasRir(g.rows.map(item=>item.r))):true,count=metricRows?records.length+(showRir?1:0):3,
+  const addKey="history.edit.add_set",labels=root.RepForgeI18n?.STRINGS;
+  const translated=labels&&!labels.en?.[addKey]?null:t(addKey);
+  const addLabel=translated&&translated!==addKey?translated:"Add set";
+  const lifts=historyEditGroups(sets).map((g,group)=>{
+    const first=g.rows[0].r,name=shownName(first),layout=historyEditGroupLayout(g),
+      {metricRows,records,showRir,count}=layout,
       exerciseId=first.performedLibraryId||first.performedMovementId||first.exerciseId||g.key,
       headerValues=metricRows?historyMetricHeader(records)+(showRir?`<span class="fx-col">${esc(t("stats.table.rir"))}</span>`:""):
         `<span class="fx-col">${esc(unitLabel())}</span><span class="fx-col">${esc(t("log.reps"))}</span><span class="fx-col">${esc(t("stats.table.rir"))}</span>`,
       header=`<div class="ledgerline__head histedit__cols"><span>${esc(t("log.set"))}</span>`+
         `<span class="ledgerline__vals edrow__vals${metricRows?" history-metric-grid":""}"${metricRows?` style="--history-metric-count:${count}"`:""}>${headerValues}</span><span></span></div>`;
-    const rows=g.rows.map(({r,i})=>{
-      const isRemoved=removed.has(i),disabled=isRemoved?" disabled":"",label=t(isRemoved?"history.edit.undo_remove":"history.edit.remove_set"),
-        mark=r.warmup?t("ledger.set.warmup")+warmupNumber(r):r.set,
-        spoken=r.warmup?t("history.everyset.warmup",{n:warmupNumber(r)}):`${t("log.set").toLowerCase()} ${r.set}`,
-        // A suggested warm-up has no effort to correct: its cell is a dash, never an input (Plan 085).
-        noEffort=r.origin==="suggested-warmup",aria=`${esc(shownName(r))} ${esc(spoken)}`;
-      let fields="";
-      if(metricRows){
-        fields=(historyMetricRecords(r)||[]).map(record=>{
-          const metric=record.definition,metricLabel=historyMetricLabel(metric),unit=historyMetricUnit(metric),numeric=metric.semantic==="reps"||metric.semantic==="repsPerSide",
-            value=historyMetricText(record.value,metric),fieldLabel=`${aria} ${esc(metricLabel)}${unit?` (${esc(unit)})`:""}`;
-          return`<input class="edrow__in" data-ek="metric|${i}|${esc(metric.id)}" type="text" inputmode="${numeric?"numeric":"decimal"}" enterkeyhint="next" value="${esc(value)}" aria-label="${fieldLabel}"${disabled}>`}).join("")+
-          (showRir?(noEffort?`<span class="fx-col" aria-hidden="true">–</span>`:`<input class="edrow__in" data-ek="rir|${i}" type="text" inputmode="decimal" enterkeyhint="done" value="${r.rir==null?"":esc(fmt(r.rir))}" aria-label="${aria} ${esc(t("stats.table.rir"))}"${disabled}>`):"")
-      }else fields=`<input class="edrow__in" data-ek="load|${i}" type="text" inputmode="decimal" enterkeyhint="next" value="${esc(fmtLoadPlain(r.load))}" aria-label="${aria} ${unitLabel()}"${disabled}>`+
-        `<input class="edrow__in" data-ek="reps|${i}" type="text" inputmode="numeric" enterkeyhint="next" value="${esc(r.reps)}" aria-label="${aria} ${esc(t("log.reps"))}"${disabled}>`+
-        (noEffort?`<span class="fx-col" aria-hidden="true">–</span>`:`<input class="edrow__in" data-ek="rir|${i}" type="text" inputmode="decimal" enterkeyhint="done" value="${esc(fmt(r.rir))}" aria-label="${aria} ${esc(t("stats.table.rir"))}"${disabled}>`);
-      // A row that could hold partials once its reps left is 0 carries the field, shown while that is the entered value.
-      const partialField=historyCanEditPartials({...r,rir:0,effortSource:"rir"})?`<label class="history-partials-edit"${r.rir===0&&!["effort","failure"].includes(r.effortSource)?"":" hidden"}><span class="history-partials-edit__lab">${esc(t("partials.group"))}</span>
-        <input class="edrow__in" type="text" inputmode="numeric" data-ek="partialReps|${i}" value="${partialCount(r)}"${disabled}></label>`:"";
-      return`<div class="ledgerline edrow${isRemoved?" is-removed":""}" data-edidx="${i}"><span class="ledgerline__idx">${esc(mark)}</span>`+
-        `<span class="ledgerline__vals edrow__vals${metricRows?" history-metric-grid":""}"${metricRows?` style="--history-metric-count:${count}"`:""}>${fields}</span>`+
-        `<button type="button" class="edrow__rm${isRemoved?" is-undo":""}" data-edrm="${i}" aria-label="${esc(label)}" title="${esc(label)}"><span class="edrow__rm-glyph" aria-hidden="true">${isRemoved?EDROW_RM_GLYPH.undo:EDROW_RM_GLYPH.remove}</span></button>${partialField}</div>`}).join("");
-    return`<section class="histlift histedit__lift" data-lift="${esc(g.key)}" data-history-exercise-id="${esc(exerciseId)}"><div class="histlift__head"><h3 class="histlift__name edgroup__name">${esc(name)}</h3></div>${header}${rows}</section>`}).join("");
+    const rows=g.rows.map(row=>sessionEditRow(row,layout,removed.has(row.i))).join("");
+    return`<section class="histlift histedit__lift" data-lift="${esc(g.key)}" data-history-exercise-id="${esc(exerciseId)}"><div class="histlift__head"><h3 class="histlift__name edgroup__name">${esc(name)}</h3></div>${header}${rows}<button type="button" class="text-link ed-add-set" data-ed-add-set="${group}">+ ${esc(addLabel)}</button></section>`}).join("");
   return`<div class="session session--edit histedit" data-editing="${esc(s.session)}" data-history-state="editing">`+
     `<p class="histedit__eyebrow" data-history-editing-heading tabindex="-1">${esc(t("history.editing_title"))}</p>`+
     `<h2 class="page-title histpage__title">${esc(dayLabel(s.day))}</h2>`+
@@ -1174,6 +1246,7 @@ function sessionEditor(s,sets){
 // session fingerprint again while holding the durable-state lock, so an edit
 // can never merge over a changed or deleted session.
 async function saveSessionEdit(sid){
+  if(historyPendingOperations.has(historySelection.operationId))return;
   const card=$(".session--edit[data-editing=\""+String(sid).replaceAll("\"","\\\"")+"\"]");if(!card)return;
   const parsed=historySessionFromWorkingCopy(card);
   if(parsed.error){historyMarkValidation(card,parsed.error);historyOutcome("edit_save","failure");return}
@@ -1181,17 +1254,13 @@ async function saveSessionEdit(sid){
   const proposed=parsed.rows,original=String(historySelection.sessionId)===String(sid)?historySelection.originalFingerprint:"";
   const desired=historySessionFingerprint(proposed);
   const operationId=uid();
-  historySelection.workingCopy=cloneSnapshot(proposed);
   historySelection.desiredFingerprint=desired;
-  historySelection.removedRowIndices=[];historySelection.dirty=true;historySelection.operation="edit";historySelection.operationId=operationId;
-  if(!original){
-    historySelection.mode="failure";
-    const result={ok:false,committed:false,settled:true,failed:true,code:"history_missing_fingerprint",revision:readRevision(state),localOk:false,idbOk:false};
-    await historyFinishResult(result,"toast.session_updated","edit",operationId);
-    return result}
-  const result=await historyEditCommit(sid,proposed,original,operationId);
-  await historyFinishResult(result,"toast.session_updated","edit",operationId);
-  return result}
+  historySelection.dirty=true;historySelection.operation="edit";historySelection.operationId=operationId;
+  return withHistoryBusyButton(operationId,"[data-edsave]",async()=>{
+    const result=original?await historyEditCommit(sid,proposed,original,operationId)
+      :{ok:false,committed:false,settled:true,failed:true,code:"history_missing_fingerprint",revision:readRevision(state),localOk:false,idbOk:false};
+    await historyFinishResult(result,"toast.session_updated","edit",operationId,proposed);
+    return result})}
 
     return {
       buildIndex:buildHistoryIndex,
@@ -1216,7 +1285,7 @@ async function saveSessionEdit(sid){
       isSearchOpen:isHistorySearchOpen,
       setSearchOpen:setHistorySearchOpen,
       clearSearch:clearHistorySearch,
-      setQuery(value){histQuery=String(value??"");renderHistory()},
+      setQuery(value){histQuery=String(value??"");renderHistory(state.log,{searchChanged:true})},
       query:()=>histQuery,
     };
   }

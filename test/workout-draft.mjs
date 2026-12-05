@@ -134,6 +134,40 @@ function same(value, expected) {
   return JSON.stringify(value) === JSON.stringify(expected);
 }
 
+{
+  const exerciseInstanceId = "slot-squat";
+  const target = { exerciseInstanceId };
+  const completedAt = "2026-08-15T10:05:00.000Z";
+  const draft = apply(fresh(), "editSetField", { ...target, setId: "squat-set-1", field: "load", value: "57.5" });
+  const completed = apply(draft, "completeSet", { ...target, setId: "squat-set-1", completedAt });
+  const initial = completed.exercises[exerciseInstanceId];
+  const added = apply(completed, "addWorkingSet", target);
+  const exercise = added.exercises[exerciseInstanceId], set = exercise.sets[exercise.setOrder.at(-1)];
+  assert(same(exercise.setOrder, ["squat-set-1", "squat-set-2", "slot-squat:extra:3"]) &&
+    set.ordinal === 3 && set.role === "working" && set.completion === "pending" &&
+    same(set.programmed, initial.sets["squat-set-2"].programmed),
+    "Add set appends a pending working set with the last working prescription");
+  assert(same(set.edited, { load: "57.5", reps: "10", rir: null, effort: null }) &&
+    same(set.touched, { load: false, reps: false, effort: false }),
+    "Add set prefills from completed work and leaves effort empty");
+  assert(same(Draft.parse(JSON.stringify(Draft.serialize(added)), programContext()).draft, added) &&
+    same(initial.sets["squat-set-1"], exercise.sets["squat-set-1"]),
+    "Add set survives serialization and leaves the completed set intact");
+  const finishing = apply(added, "beginFinish");
+  assert(Draft.toHistoryRows(finishing, completedAt).length === 1, "History excludes an untouched extra set");
+  const logged = apply(added, "completeSet", { ...target, setId: set.setId, completedAt });
+  const rows = Draft.toHistoryRows(apply(logged, "beginFinish"), completedAt);
+  assert(rows.length === 2 && rows[1].set === 3 && rows[1].setIndex === 2 && rows[1].load === 57.5,
+    "History includes the completed extra set with its own ordinal and index");
+  const duplicate = command(added, "addWorkingSet", { ...target, setId: set.setId }).result;
+  assert(duplicate.code === "invalid-add-working-set", "Add set refuses an existing set identity");
+  let full = added;
+  for (let count = 3; count < 20; count++) full = apply(full, "addWorkingSet", target);
+  assert(full.exercises[exerciseInstanceId].setOrder.length === 20 &&
+    command(full, "addWorkingSet", target).result.code === "set-limit",
+    "Add set caps an exercise at 20 total sets");
+}
+
 function rawExercise(id) {
   return rawExerciseCatalog.exercises.find(exercise => exercise.id === id);
 }
@@ -872,6 +906,29 @@ const replacementSnapshot = {
 const replacementProgram = metricReplacementProgram(replacementMetricSource);
 let sourceBoundDraft = makeMetricDraft();
 assert(!Draft.isDomainError(sourceBoundDraft), "metric source creates a complete DraftV2 source context", JSON.stringify(sourceBoundDraft));
+{
+  const raw = JSON.stringify(Draft.serialize(sourceBoundDraft));
+  let rowReads = 0;
+  const exercises = new Proxy(rawExerciseCatalog.exercises, {
+    get(target, key, receiver) {
+      if (typeof key === "string" && /^\d+$/.test(key)) rowReads++;
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const catalog = { ...rawExerciseCatalog, exercises };
+  const previous = globalThis.RepForgeExerciseCatalog;
+  globalThis.RepForgeExerciseCatalog = { snapshot: () => catalog };
+  try {
+    const first = Draft.parse(raw);
+    rowReads = 0;
+    const second = Draft.parse(raw);
+    assert(first.kind === "valid" && second.kind === "valid" && same(first.draft, second.draft),
+      "the indexed lookup preserves raw catalog metric binding on repeated parsing");
+    assert(rowReads === 0, "warm draft parsing does not walk the exercise catalog");
+  } finally {
+    globalThis.RepForgeExerciseCatalog = previous;
+  }
+}
 if (!Draft.isDomainError(sourceBoundDraft)) {
   for (const [index, metricId] of originalMetricIds.entries()) {
     sourceBoundDraft = apply(sourceBoundDraft, "editMetricValue", {
@@ -936,6 +993,15 @@ if (!Draft.isDomainError(sourceBoundDraft)) {
 
 let touchedPendingDraft = makeMetricDraft();
 if (!Draft.isDomainError(touchedPendingDraft)) {
+  const completedId = `${metricSlotId}-set-1`;
+  for (const [index, metricId] of originalMetricIds.entries()) {
+    touchedPendingDraft = apply(touchedPendingDraft, "editMetricValue", {
+      exerciseInstanceId: metricSlotId, setId: completedId, metricId, value: index === 0 ? "12" : "18",
+    });
+  }
+  touchedPendingDraft = apply(touchedPendingDraft, "completeSet", {
+    exerciseInstanceId: metricSlotId, setId: completedId, completedAt: "2026-08-15T10:31:00.000Z",
+  });
   touchedPendingDraft = apply(touchedPendingDraft, "editMetricValue", {
     exerciseInstanceId: metricSlotId,
     setId: `${metricSlotId}-set-2`,
@@ -943,15 +1009,29 @@ if (!Draft.isDomainError(touchedPendingDraft)) {
     value: "13",
   });
   const touchedBeforeSwap = JSON.stringify(touchedPendingDraft);
-  const touchedSwap = command(touchedPendingDraft, "substituteExercise", {
+  const swap = {
     exerciseInstanceId: metricSlotId,
     replacement: replacementSnapshot,
     replacementProgram,
     selectedAt: "2026-08-15T10:32:00.000Z",
-  }).result;
+  };
+  const touchedSwap = command(touchedPendingDraft, "substituteExercise", swap).result;
   assert(Draft.isDomainError(touchedSwap) && touchedSwap.code === "substitution-touched-pending-set" &&
     JSON.stringify(touchedPendingDraft) === touchedBeforeSwap,
     "substitution refuses an affected pending set with lifter-owned metric input");
+  const cleared = apply(touchedPendingDraft, "substituteExercise", { ...swap, clearTouchedPending: true });
+  const setId = `${metricSlotId}-set-2`, exercise = cleared.exercises[metricSlotId];
+  assert(same(exercise.sets[setId].programmed.metricIds, replacementMetricIds) &&
+    Object.values(exercise.sets[setId].touched.metrics).every(value => value === false) &&
+    exercise.sets[setId].edited.rir === null &&
+    same(exercise.sets[completedId], touchedPendingDraft.exercises[metricSlotId].sets[completedId]),
+    "Clear and swap resets pending input and preserves the completed set exactly");
+  const added = apply(cleared, "addWorkingSet", { exerciseInstanceId: metricSlotId });
+  const restored = apply(added, "restoreOriginalExercise", { exerciseInstanceId: metricSlotId });
+  const restoredExercise = restored.exercises[metricSlotId];
+  assert(same(restoredExercise.sets[setId], touchedPendingDraft.exercises[metricSlotId].sets[setId]) &&
+    same(restoredExercise.sets[restoredExercise.setOrder.at(-1)].programmed.metricIds, originalMetricIds),
+    "Restore recovers the original pending values and rebinds an extra pending set to the original composition");
 }
 
 const invalidMetricBinding = structuredClone(replacementProgram);

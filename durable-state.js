@@ -878,42 +878,68 @@
   }
 
   // --- IndexedDB Primitives ---
+  const idbConnections = new WeakMap();
   function openIdb() {
-    return new Promise((resolve, reject) => {
-      if (typeof indexedDB === "undefined") {
-        reject(new Error("IndexedDB unavailable"));
-        return;
-      }
-      const req = indexedDB.open(DB, 1);
+    const factory = typeof indexedDB === "undefined" ? null : indexedDB;
+    if (typeof factory?.open !== "function") return Promise.reject(new Error("IndexedDB unavailable"));
+    const cached = idbConnections.get(factory);
+    if (cached) return cached;
+    const forget = () => {
+      if (idbConnections.get(factory) === dbPromise) idbConnections.delete(factory);
+    };
+    const dbPromise = new Promise((resolve, reject) => {
+      const req = factory.open(DB, 1);
       req.onupgradeneeded = () => {
         const db = req.result;
         if (!db.objectStoreNames.contains(STORE)) {
           db.createObjectStore(STORE);
         }
       };
-      req.onsuccess = () => resolve(req.result);
+      req.onsuccess = () => {
+        const db = req.result;
+        db.onclose = forget;
+        db.onversionchange = db.onerror = db.onabort = () => {
+          forget();
+          db.close();
+        };
+        resolve(db);
+      };
       req.onerror = () => reject(req.error || new Error("idb open failed"));
     });
+    idbConnections.set(factory, dbPromise);
+    dbPromise.catch(forget);
+    return dbPromise;
   }
-  const idbOpen = openIdb;
 
-    async function idbGet(key){const db=await idbOpen();
-    try{return await new Promise((res,rej)=>{
-      const tx=db.transaction(STORE,"readonly").objectStore(STORE).get(key);
-      tx.onsuccess=()=>res(tx.result);tx.onerror=()=>rej(tx.error)})}
-    finally{db.close()}}
+  async function idbGet(key) {
+    const db = await openIdb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readonly");
+      const request = tx.objectStore(STORE).get(key);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+      tx.onabort = () => reject(tx.error || new Error("idb read aborted"));
+    });
+  }
 
-    async function idbSet(key,val){const db=await idbOpen();
-    try{return await new Promise((res,rej)=>{
-      const tx=db.transaction(STORE,"readwrite");tx.objectStore(STORE).put(val,key);
-      tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
-    finally{db.close()}}
+  async function idbWrite(write) {
+    const db = await openIdb();
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction(STORE, "readwrite");
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+      tx.onabort = () => reject(tx.error || new Error("idb write aborted"));
+      write(tx.objectStore(STORE));
+    });
+  }
 
-    async function idbDel(key){const db=await idbOpen();
-    try{return await new Promise((res,rej)=>{
-      const tx=db.transaction(STORE,"readwrite");tx.objectStore(STORE).delete(key);
-      tx.oncomplete=()=>res();tx.onerror=()=>rej(tx.error)})}
-    finally{db.close()}}
+  function idbSet(key, value) {
+    return idbWrite(store => store.put(value, key));
+  }
+
+  function idbDel(key) {
+    return idbWrite(store => store.delete(key));
+  }
 
   function requireAuxiliaryIdbKey(key) {
     if (typeof key !== "string" || !key || key === KEY) {

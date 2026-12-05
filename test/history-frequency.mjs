@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
- * History's pure helpers (Plan 064 R3j, Direction D spec 4.7 and 4.8): the
- * frequency counts and the week grouping read the saved log and the block
- * bounds and nothing else. No browser, no stored state.
+ * History frequency, week grouping, and rendering and commit behavior that
+ * can be checked with a supplied view and storage boundary.
  */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { loadRootScripts } from "./lib/load-root.mjs";
 
 const require = createRequire(import.meta.url);
 require("../history-ui.js");
@@ -153,5 +153,152 @@ check("an empty log has no groups", () => {
   assert.deepEqual(weekGroups({ sessions: [], blocks: [current] }), []);
   assert.deepEqual(weekGroups(), []);
 });
+
+{
+  const { RepForgeHistoryUi } = loadRootScripts(["history-ui.js"], {
+    globals: { document: {}, CSS: { escape: String }, canonicalize: value => value, muscleLabel: String, fmtLoadPlain: String },
+  });
+  const noop = () => {};
+  const classList = { add: noop, remove: noop, toggle: noop };
+  const details = { open: false, classList };
+  const table = { closest: () => details };
+  const selection = { classList }, sessions = {};
+  const makeButton = () => {
+    const attrs = new Map();
+    return {
+      addEventListener: noop,
+      setAttribute: (name, value) => attrs.set(name, value),
+      removeAttribute: name => attrs.delete(name),
+      getAttribute: name => attrs.get(name),
+    };
+  };
+  const remove = makeButton(), save = makeButton(), confirm = makeButton(), add = makeButton();
+  const kept = { dataset: { edidx: "0" }, querySelector: () => null };
+  const removed = {
+    dataset: { edidx: "1" }, classList: { add: noop, contains: () => false },
+    querySelector: () => null, querySelectorAll: () => [],
+  };
+  const editRows = [kept, removed];
+  const card = {
+    addEventListener: noop,
+    querySelector: selector => selector === "[data-edsave]" ? save : { value: "2026-08-11" },
+    querySelectorAll: () => editRows,
+  };
+  const extraButton = { ...makeButton(), classList, querySelector: () => null };
+  const extra = {
+    dataset: { edidx: "2" }, classList: { ...classList, contains: () => false },
+    querySelector: selector => selector === "[data-edrm]" ? extraButton : null,
+    querySelectorAll: () => [],
+  };
+  extraButton.closest = selector => selector === ".session--edit" ? card : extra;
+  add.dataset = { edAddSet: "0" };
+  add.insertAdjacentHTML = (position, html) => {
+    assert.equal(position, "beforebegin");
+    assert.match(html, /data-edidx="2"/);
+    editRows.push(extra);
+  };
+  remove.closest = selector => selector === ".session--edit" ? card : removed;
+  remove.querySelector = () => null;
+  remove.classList = classList;
+  const nodes = new Map([
+    ["#historyTable", table], ["#historySelection", selection], ["#sessions", sessions],
+    [".session--edit", card], ['.session--edit[data-editing="saved"]', card],
+    ["[data-edsave]", save], ["[data-history-delete-confirm]", confirm], ['.edrow[data-edidx="2"]', extra],
+  ]);
+  const row = { session: "saved", date: "2026-08-10", day: "Day 1", name: "Squat", load: 100, reps: 5, rir: 2, set: 1, setIndex: 0 };
+  const state = { program: [], log: [row, { ...row, set: 2, setIndex: 1, load: 105 }] };
+  const proposals = [];
+  let finishCommit, preflight;
+  const history = RepForgeHistoryUi.create({
+    $: selector => nodes.get(selector),
+    $$: selector => selector === "[data-edrm]" ? [remove] : selector === "[data-edsave]" ? [save]
+      : selector === "[data-ed-add-set]" ? [add] : [],
+    t: String, esc: String, cloneSnapshot: structuredClone, currentMovementNames: () => new Map(),
+    mergeLogChronology: session => session, compareLogChronology: () => 0, isWork: () => true,
+    liftKey: item => item.name, detectPRs: () => [], displayName: item => item.name,
+    currentNameForRow: noop, dayLabel: String, canTakeFocus: () => false,
+    parseCalendarDate: value => ({ value }), formatLongDate: String, fmtLoad: String, fmt: String,
+    unitLabel: () => "kg", performedRepsHtml: String, performedRepsMarked: String,
+    partialMarkup: String, partialCount: () => 0, validHistoryPartials: () => false,
+    uid: () => String(proposals.length), getState: () => state, readRevision: () => 0, renderApp: noop, toast: noop,
+    commitProposedState: (proposal, options) => {
+      proposals.push(proposal);
+      preflight = options.preflight;
+      return new Promise(resolve => { finishCommit = resolve; });
+    },
+  });
+
+  history.render();
+  const initialTable = table.innerHTML;
+  assert.match(initialTable, /Squat/, "closed details still expose the set rows");
+  let rewrites = 0;
+  Object.defineProperty(table, "innerHTML", {
+    configurable: true, set: () => { rewrites++; }, get: () => initialTable,
+  });
+  history.setQuery("squ");
+  history.setQuery("squat");
+  assert.equal(rewrites, 0, "typing leaves an unchanged closed table alone");
+  history.renderWithSource([row]);
+  assert.equal(rewrites, 1, "changed rows are still rendered while the details are closed");
+
+  history.startReading("saved");
+  history.startEditing();
+  remove.onclick({ stopPropagation: noop });
+  const failed = { ok: false, committed: false, settled: true };
+  const saving = history.saveSessionEdit("saved");
+  await Promise.resolve();
+  const duplicateSave = history.saveSessionEdit("saved");
+  assert.equal(proposals.length, 1, "two Save taps submit only once");
+  assert.equal(save.disabled, true);
+  assert.equal(save.getAttribute("aria-busy"), "true");
+  assert.equal(history.selection().removedRowIndices.join(","), "1");
+  finishCommit(failed);
+  await Promise.all([saving, duplicateSave]);
+  assert.equal(save.disabled, false);
+  assert.equal(save.getAttribute("aria-busy"), undefined);
+  assert.equal(history.selection().removedRowIndices.join(","), "1", "a failed Save retains removals");
+  assert.deepEqual(history.selection().workingCopy.map(item => item.set), [1], "Retry keeps the exact proposal");
+
+  history.startReading("saved");
+  await history.beginDelete("saved");
+  const deleting = history.deleteSession("saved", history.selection());
+  const duplicateDelete = history.deleteSession("saved", history.selection());
+  assert.equal(proposals.length, 2, "two Delete taps submit only once");
+  assert.equal(confirm.disabled, true);
+  assert.equal(confirm.getAttribute("aria-busy"), "true");
+  finishCommit(failed);
+  await Promise.all([deleting, duplicateDelete]);
+  assert.equal(confirm.disabled, false);
+  assert.equal(confirm.getAttribute("aria-busy"), undefined);
+
+  history.startReading("saved");
+  history.startEditing();
+  const originalFingerprint = history.selection().originalFingerprint;
+  assert.match(sessions.innerHTML, /data-ed-add-set="0"[^>]*>\+ Add set<\/button>/);
+  add.onclick({ stopPropagation: noop });
+  assert.equal(history.selection().originalFingerprint, originalFingerprint);
+  assert.equal(state.log.length, 2, "adding a row changes only the working copy");
+  assert.deepEqual(history.selection().workingCopy[2], { ...state.log[1], set: 3, setIndex: 2 });
+  const savingExtra = history.saveSessionEdit("saved");
+  assert.deepEqual(proposals.at(-1).log, [...state.log, { ...state.log[1], set: 3, setIndex: 2 }]
+    .map(item => ({ ...item, date: "2026-08-11" })), "save proposes the new row in the same session");
+  const changed = { ...state, log: [{ ...state.log[0], reps: 6 }, state.log[1]] };
+  assert.equal(preflight({ head: changed }).result.code, "history_stale",
+    "adding a row still conflicts with a concurrent edit to the original session");
+  finishCommit(failed);
+  await savingExtra;
+
+  editRows.pop();
+  history.startReading("saved");
+  history.startEditing();
+  add.onclick({ stopPropagation: noop });
+  extraButton.onclick({ stopPropagation: noop });
+  const savingWithoutExtra = history.saveSessionEdit("saved");
+  assert.deepEqual(proposals.at(-1).log.map(item => item.set), [1, 2], "removing the added row excludes it from the proposal");
+  finishCommit(failed);
+  await savingWithoutExtra;
+  passed++;
+  console.log("  ✓ search skips unchanged rows, pending writes reject double taps, and added sets can be saved or removed");
+}
 
 console.log(`\nhistory-frequency: ${passed} passed, 0 failed`);
