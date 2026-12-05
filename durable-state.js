@@ -238,13 +238,14 @@
         return{status:"checkpoint-missing",raw:read.raw}}
       return read}
     const value=checkpoint.value;
-    const underCheckpointLock=operation=>
-      withOptionalWebLock(STORAGE_LOCK,()=>withDraftWriteLock(async()=>{
+    const underCheckpointLock=async operation=>{
+      if(!navigator.locks?.request)return{status:"lock-unavailable",raw:read.raw};
+      return navigator.locks.request(STORAGE_LOCK,()=>withDraftWriteLock(async()=>{
         const current=DraftStore.readCanonicalStatus(),currentCheckpoint=DraftStore.readV2Checkpoint();
         if(current.status!=="ok")return current;
         if(current.raw!==read.raw||currentCheckpoint.raw!==checkpoint.raw)
           return{status:"stale-recovery",raw:current.raw};
-        return operation(current)}));
+        return operation(current)}))};
     const clearProtected=async(reason,draft)=>{
       if(read.raw!=null)retainDraftRecovery(read.raw,reason);
       return underCheckpointLock(current=>{
@@ -338,6 +339,7 @@
       revision:draft.revision,operationId,programFingerprint:draft.program.programFingerprint}},
     async compareAndSwapV2({expectedRaw,expectedDraftId,expectedRevision,nextRaw,operationId}){
       if(installTransferMutationFrozen())return{status:"transfer-frozen",code:"install-transfer-frozen"};
+      if(!navigator.locks?.request)return{status:"lock-unavailable"};
       if(typeof nextRaw!=="string"||nextRaw.length>PENDING_EFFECT_MAX_RAW)
         return{status:"invalid-next"};
       const candidate=workoutDraft()?.parse(nextRaw);if(candidate?.kind!=="valid")return{status:"invalid-next"};
@@ -385,7 +387,7 @@
           const currentTarget=this.writeTarget();
           return currentTarget?stageFor(currentTarget):null});
         if(staged)return staged;}
-      return withOptionalWebLock(STORAGE_LOCK,()=>withDraftWriteLock(async()=>{
+      return navigator.locks.request(STORAGE_LOCK,()=>withDraftWriteLock(async()=>{
         if(installTransferMutationFrozen())return{status:"transfer-frozen",code:"install-transfer-frozen"};
         const queuedTarget=this.writeTarget();if(queuedTarget)return stageFor(queuedTarget);
         const read=this.readCanonicalStatus();
@@ -445,7 +447,8 @@
       }))},
     async removeV2({expectedDraftId,expectedRevision,operationId}){
       if(installTransferMutationFrozen())return{status:"transfer-frozen",code:"install-transfer-frozen"};
-      return withOptionalWebLock(STORAGE_LOCK,async()=>{
+      if(!navigator.locks?.request)return{status:"lock-unavailable"};
+      return navigator.locks.request(STORAGE_LOCK,async()=>{
         if(installTransferMutationFrozen())return{status:"transfer-frozen",code:"install-transfer-frozen"};
         if(this.writeTarget())return{status:"transaction-active"};
         const read=this.readCanonicalStatus();if(read.status!=="ok")return read;
@@ -474,7 +477,8 @@
        must never clobber state it does not own. */
     async removeLegacy({expectedRaw,operationId}){
       if(installTransferMutationFrozen())return{status:"transfer-frozen",code:"install-transfer-frozen"};
-      return withOptionalWebLock(STORAGE_LOCK,async()=>{
+      if(!navigator.locks?.request)return{status:"lock-unavailable"};
+      return navigator.locks.request(STORAGE_LOCK,async()=>{
         if(installTransferMutationFrozen())return{status:"transfer-frozen",code:"install-transfer-frozen"};
         if(this.writeTarget())return{status:"transaction-active"};
         const read=this.readCanonicalStatus();if(read.status!=="ok")return read;
@@ -1266,12 +1270,9 @@
     if(io===storageIO&&navigator.locks?.request)return navigator.locks.request(STORAGE_LOCK,guarded);
     return guarded()}
 
-  function withOptionalWebLock(name,op){
-    const locks=globalThis.navigator?.locks;
-    if(locks?.request)return locks.request(name,op);
+  function withDraftWriteLock(op){
+    if(navigator.locks?.request)return navigator.locks.request(DRAFT_WRITE_LOCK,op);
     return Promise.resolve().then(op)}
-
-  function withDraftWriteLock(op){return withOptionalWebLock(DRAFT_WRITE_LOCK,op)}
 
   function enqueueWrite(op) {
     const run = () => op();

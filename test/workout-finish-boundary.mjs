@@ -774,7 +774,7 @@ async function prelude(browser) {
     assert.equal(await card.locator(".ledgerline--warmup").count(), 0, "no warm-up row before one is logged");
     assert.equal(await page.evaluate(() => window.__repforgeWorkoutDraft.current().exercises["seed-ex-2"].warmupPrelude ?? null), null,
       "opening the cue writes nothing: browsing is not input");
-    assert.equal(await shelf.getByRole("button", { name: /^Done · .* next$/ }).count(), 1, "the action names what follows");
+    assert.equal(await shelf.getByRole("button", { name: /^Log warm-up · .* next$/ }).count(), 1, "the action names what follows");
 
     // Edit the first warm-up to 60 × 5 and log it.
     const first = await cue.locator(".fx-cue__load").innerText();
@@ -792,7 +792,7 @@ async function prelude(browser) {
       return record.steps.map((step) => [step.source, step.touched, step.completion]);
     });
     assert.deepEqual(edited[0], ["suggested", true, "pending"], "an edit stores the plan and marks the step touched");
-    await shelf.getByRole("button", { name: /^Done · .* next$/ }).click();
+    await shelf.getByRole("button", { name: /^Log warm-up · .* next$/ }).click();
     await page.locator(".resttab__label", { hasText: "Warm-up rest" }).waitFor({ timeout: 5000 });
     assert.match(await page.locator("#restTab").getAttribute("aria-label"), /^Warm-up rest, 0?[01]:\d\d$/, "the spoken label names the warm-up rest");
     assert.equal(await page.evaluate(() => RepForgeRestTimer.view(restClock, Date.now()).lengthSec), 60, "a warm-up rest runs a minute");
@@ -819,13 +819,13 @@ async function prelude(browser) {
     const blank = shelf.locator('input[data-wu-kind="load"]');
     const offered = await blank.inputValue();
     await blank.evaluate((el) => { el.value = ""; el.oninput(); });
-    await shelf.getByRole("button", { name: /^Done · .* next$/ }).click();
+    await shelf.getByRole("button", { name: /^Log warm-up · .* next$/ }).click();
     await page.waitForFunction(() => document.querySelector('#workout .focus-shelf input[data-wu-kind="load"]')?.getAttribute("aria-invalid") === "true");
     assert.equal(await page.evaluate(() => document.activeElement?.matches('input[data-wu-kind="load"]')), true, "focus goes to the field that cannot be logged");
     assert.equal(await page.evaluate(() => window.__repforgeWorkoutDraft.current().exercises["seed-ex-2"].warmupPrelude.steps.filter((step) => step.completion !== "pending").length), 1, "an invalid load logs nothing");
     // A load above the limit is the load's fault: it is marked, not the reps.
     await blank.evaluate((el) => { el.value = "1500"; el.oninput(); });
-    await shelf.getByRole("button", { name: /^Done · .* next$/ }).click();
+    await shelf.getByRole("button", { name: /^Log warm-up · .* next$/ }).click();
     await page.waitForFunction(() => document.querySelector('#workout .focus-shelf input[data-wu-kind="load"]')?.getAttribute("aria-invalid") === "true");
     assert.equal(await page.evaluate(() => document.querySelector('#workout .focus-shelf input[data-wu-kind="reps"]')?.getAttribute("aria-invalid")), null, "the reps are not blamed for a load that is too large");
     await blank.evaluate((el, value) => { el.value = value; el.oninput(); }, offered);

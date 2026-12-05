@@ -446,42 +446,6 @@ const mockLocalStorage = (() => {
 
 globalThis.localStorage = mockLocalStorage;
 
-{
-  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-  Object.defineProperty(globalThis, "navigator", { configurable: true, value: {} });
-  const store = DurableState.DraftStore;
-  const nextRaw = freezeDraftRaw();
-  try {
-    const writes = await Promise.all([
-      store.compareAndSwapV2({ expectedRaw: null, nextRaw, operationId: "first" }),
-      store.compareAndSwapV2({ expectedRaw: null, nextRaw, operationId: "second" }),
-    ]);
-    assert.deepEqual(writes.map(write => write.status), ["applied", "stale"],
-      "without Web Locks, the second single-tab CAS sees the first write");
-    const { draftId, revision } = writes[0].draft;
-    const checkpoint = store.readV2Checkpoint().value;
-    assert.ok(store.writeV2Checkpoint({ ...checkpoint, kind: "pending", baseRaw: null }));
-    const read = store.readCanonicalStatus();
-    assert.equal((await DurableState.reconcileV2Checkpoint(read, "Day 1")).status, "ok");
-    assert.equal(store.readV2Checkpoint().value.kind, "committed",
-      "checkpoint recovery still settles a published draft");
-    const removed = await store.removeV2({ expectedDraftId: draftId, expectedRevision: revision, operationId: "remove" });
-    assert.equal(removed.status, "applied");
-    assert.equal(store.readCanonicalRaw(), null);
-    assert.equal(store.readV2Checkpoint().value.kind, "tombstone");
-    mockLocalStorage.clear();
-    const legacy = JSON.stringify({ __day: "Day 1" });
-    assert.ok(store.publishCanonical(legacy));
-    assert.equal((await store.removeLegacy({ expectedRaw: "different", operationId: "stale" })).status, "stale");
-    assert.equal((await store.removeLegacy({ expectedRaw: legacy, operationId: "legacy" })).status, "applied");
-    assert.equal(store.readCanonicalRaw(), null);
-  } finally {
-    mockLocalStorage.clear();
-    if (descriptor) Object.defineProperty(globalThis, "navigator", descriptor);
-    else delete globalThis.navigator;
-  }
-}
-
 function installReplicaHarness(base) {
   const idbValues = new Map([["repforge_v1", base]]);
   let opened = 0, closed = 0;
