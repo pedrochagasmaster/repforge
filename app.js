@@ -17343,9 +17343,6 @@ function toggleShareAttribution(){
   $("#shareSetupWhoFields")?.classList.toggle("hidden",!open);
   if(open)$("#shareSetupName")?.focus()}
 const singleLine=value=>String(value||"").replace(/\s+/g," ").trim();
-/* The relay client takes the fetch it uses. This one carries a request's abort signal, so a closed sheet or a newer
-   request cancels the upload or read instead of letting it finish for nobody. */
-function relayFetch(signal){return(url,init)=>fetch(url,{...init,signal})}
 let shareRelayController=null;
 function abortShareRelay(){shareRelayController?.abort();shareRelayController=null}
 async function createRelayShare(){
@@ -17366,7 +17363,7 @@ async function createRelayShare(){
   try{
     const encoded=TrainerDocuments.encodeProgramHandoff(input,sharedSetupCodecOptions());
     sent=encoded.ok?await TrainerDocuments.send(encoded,{serviceOrigin:RELAY_SERVICE_ORIGIN,linkBase:relayLinkBase(),
-      fetch:relayFetch(controller.signal)}):encoded}
+      signal:controller.signal}):encoded}
   catch{sent={ok:false,code:"exception"}}
   if(shareRelayController===controller)shareRelayController=null;
   if(request!==shareSetupRequest||controller.signal.aborted)return false;
@@ -27580,7 +27577,7 @@ async function prepareRelayHandoff(candidate){
   sharedSetupDraft={status:"opening",source,encoded:null,payload:null,error:null,previousLang:null,relay:{locator}};
   let received;
   try{received=await TrainerDocuments.receive(locator,TrainerDocuments.HANDOFF_KIND,sharedSetupCodecOptions(),
-    {serviceOrigin:RELAY_SERVICE_ORIGIN,fetch:relayFetch(controller.signal)})}
+    {serviceOrigin:RELAY_SERVICE_ORIGIN,signal:controller.signal})}
   catch{received={ok:false,code:"exception"}}
   if(!isCurrent())return false;
   if(!received?.ok)return fail(relayGateCode(received?.code));
@@ -27792,7 +27789,7 @@ async function openRelayUpdate(candidate){
   relayUpdateController?.abort();
   const controller=relayUpdateController=new AbortController();
   try{received=await TrainerDocuments.receive(locator,TrainerDocuments.HANDOFF_KIND,sharedSetupCodecOptions(),
-    {serviceOrigin:RELAY_SERVICE_ORIGIN,fetch:relayFetch(controller.signal)})}
+    {serviceOrigin:RELAY_SERVICE_ORIGIN,signal:controller.signal})}
   catch{received={ok:false,code:"exception"}}
   if(relayUpdateController===controller)relayUpdateController=null;
   if(request!==relayUpdateRequest||controller.signal.aborted)return;
@@ -28076,7 +28073,7 @@ async function createRelaySend(event,{again=false}={}){
         programMeta:{blockId:snapshotBlockId(state)},log:state.log.filter(row=>ids.has(row?.session))},
         sharedSetupCodecOptions(),{lastSentAt:since});
       sent=encoded.ok?await TrainerDocuments.send(encoded,{serviceOrigin:RELAY_SERVICE_ORIGIN,linkBase:RELAY_STUDIO_ORIGIN+"/",
-        fetch:relayFetch(controller.signal)}):null}}
+        signal:controller.signal}):null}}
   catch{sent=null}
   if(relaySendController===controller)relaySendController=null;
   if(relaySend!==send||request!==relaySendRequest||controller.signal.aborted)return false;
