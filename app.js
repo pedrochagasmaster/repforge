@@ -3027,8 +3027,13 @@ async function applyCustomSub(id,raw,libraryRef=null,ui={}){
     // no composition to program; applying would skip the touched-set check.
     if(program==="unconfigured"){toast(t("entry.preview.metrics_required"));return false}
     if(program)payload.replacementProgram=program}
-  const result=await WorkoutSession.dispatch(type,payload,ui);
-  if(result.status==="domain-error"&&result.error?.code==="substitution-touched-pending-set")toast(t("toast.substitute_started_sets"));
+  let result=await WorkoutSession.dispatch(type,payload,ui);
+  // Numbers typed on the sets still to do belong to the old movement: the swap offers to clear them in the same tap,
+  // and says what to clear by hand only when the lifter keeps them.
+  if(result.status==="domain-error"&&result.error?.code==="substitution-touched-pending-set"){
+    if(confirm(t("swap.clear_confirm.body",{name})))
+      result=await WorkoutSession.dispatch(type,{...payload,clearTouchedPending:true},ui);
+    if(result.status==="domain-error"&&result.error?.code==="substitution-touched-pending-set")toast(t("toast.substitute_started_sets"))}
   if(result.status!=="applied")return false;
   if(workoutActive)renderWorkout();else renderToday();return true}
 function sessionSetCount(ex){return activeWorkoutDraft?.exercises?.[ex.id]?.setOrder.length??ex.sets}
@@ -8554,8 +8559,11 @@ function renderToday(){renderTodayProfile();const dateEl=$("#todayDate");if(date
   const mc=mesocycleWeek(),nm=state.programMeta?.name,progEl=$("#todayProgram");
   if(progEl){if(nm||mc.current!=null||mc.isComplete||todayEstimateNotice){progEl.classList.remove("hidden");
     const segs=mc.total||6,cur=mc.current||0,weekCopy=mesocycleWeekCopy(mc);
-    progEl.innerHTML=`<div class="today-prog__name">${esc(nm||t("untitled_program"))}</div>`+
-      (weekCopy?`<div class="today-prog__week">${esc(weekCopy)}</div>`:"")+
+    // The name is the strip's keyboard stop (the whole strip takes a pointer tap); the estimate's info button stays its
+    // own control beside it, never inside another button. The chevron says the strip goes somewhere.
+    progEl.innerHTML=`<div class="today-prog__name" role="button" tabindex="0"${weekCopy?` aria-describedby="todayProgramWeek"`:""}>${esc(nm||t("untitled_program"))}</div>`+
+      (weekCopy?`<div class="today-prog__week" id="todayProgramWeek">${esc(weekCopy)}</div>`:"")+
+      `<span class="chevron today-prog__chev" aria-hidden="true"></span>`+
       (todayEstimateNotice?`<button type="button" id="todayEstimateInfo" class="icon-btn icon-btn--ghost" aria-haspopup="dialog" aria-label="${esc(findingNeedText(todayEstimateNotice))}"><span aria-hidden="true">ⓘ</span></button>`:"")+
       (isProgramDeloadWeek(mc)?`<div class="today-prog__deload">${esc(t("today.deload_week"))}</div>`:"")+
       `<div class="segbar" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i<Math.min(cur,segs)?" is-done":""}${i===Math.min(cur,segs)-1?" is-current":""}"></span>`).join("")}</div>`}
@@ -8619,7 +8627,11 @@ function renderToday(){renderTodayProfile();const dateEl=$("#todayDate");if(date
   const estimateInfo=$("#todayEstimateInfo");if(estimateInfo)estimateInfo.onclick=event=>{event.stopPropagation();openTodayEstimateInfo()};
   // Program strip also jumps to Progress → Review (legacy #logContext affordance).
   const progClick=$("#todayProgram");if(progClick&&!progClick.classList.contains("hidden")){
-    progClick.style.cursor="pointer";progClick.onclick=()=>{navTo("stats");setStatsSeg("review")}}
+    progClick.style.cursor="pointer";progClick.onclick=()=>{navTo("stats");setStatsSeg("review")};
+    const progKey=progClick.querySelector(".today-prog__name");
+    if(progKey)progKey.onkeydown=event=>{
+      if(event.key!=="Enter"&&event.key!==" ")return;
+      event.preventDefault();progClick.click()}}
   // The workout header names the day until a workout is open; then updateWorkoutHeader owns the title.
   if(!workoutActive){const woTitle=$("#woDayTitle");if(woTitle){woTitle.removeAttribute("aria-label");woTitle.textContent=dayLabel(day)}}
   renderFocusDeloadLine();
@@ -9038,6 +9050,10 @@ function renderExActionsSheet(exId) {
     }
   }
 
+  // One more working set, while the lift is in today's session and under the cap.
+  const addSetBtn = $("#exActionAddSet");
+  if (addSetBtn) addSetBtn.disabled = !focusCanAddSet(exId);
+
   // Substitution
   const substBtn = $("#exActionSubstBtn");
   const restoreOrigBtn = $("#exActionRestoreOrigBtn");
@@ -9124,6 +9140,26 @@ function closeExActionsSheet() {
   return closeModal(sheet);
 }
 window.__repforgeExActions = { open: openExActionsSheet, close: closeExActionsSheet, render: renderExActionsSheet };
+
+/** The most working sets Add set lets one lift carry in a session. */
+const FOCUS_WORKING_SET_LIMIT = 12;
+function focusCanAddSet(exId) {
+  const de = activeWorkoutDraft?.exercises?.[exId];
+  if (!de || de.status === "skipped") return false;
+  return de.setOrder.filter(id => de.sets[id]?.role === "working").length < FOCUS_WORKING_SET_LIMIT;
+}
+/** Add one working set to a lift in the open session. The new set is the first unlogged one, so the shelf opens on it. */
+async function addFocusWorkingSet(exId, { fromSheet = false } = {}) {
+  if (!focusCanAddSet(exId)) return false;
+  const draftId = activeWorkoutDraft.draftId;
+  const result = await WorkoutSession.dispatch("addWorkingSet", { exerciseInstanceId: exId });
+  if (result?.status !== "applied" || activeWorkoutDraft?.draftId !== draftId) return false;
+  if (fromSheet) await closeExActionsSheet();
+  renderWorkout();
+  focusWorkoutHandoff("next");
+  toast(t("toast.set_added"));
+  return true;
+}
 
 
 
@@ -9438,6 +9474,29 @@ function warmupPlateText(view,step){
   if(!Array.isArray(plates)||!Number.isFinite(step.loadKg)||Math.abs(item.loadKg-step.loadKg)>1e-6)return"";
   if(!plates.length)return t("prelude.plate_empty");
   return t("prelude.plate_side",{plates:plates.map(kg=>fmtLoad(kg)).join(" + ")})}
+/** The bar a Focus lift is loaded on, plates per side: the 20 kg barbell in kilograms, or null for anything else
+ *  (another bar, dumbbells, machines, a per-side load, or pounds, whose plates the policy does not know). */
+function focusPlateBarKg(ex){
+  if(isLb())return null;
+  const lift=warmupLift(activeWorkoutDraft?.exercises?.[ex.id]);
+  if(!lift)return null;
+  try{return warmupEquipment(lift).barKg}catch{return null}}
+/** A working load as plates per side, only when it decomposes exactly on that bar. */
+function focusPlateText(barKg,value){
+  const kg=parseDec(value);
+  if(barKg==null||!(kg>0))return"";
+  const plates=window.RepForgeWarmupSuggestions?.platesFor?.(kg,barKg);
+  if(!Array.isArray(plates))return"";
+  if(!plates.length)return t("prelude.plate_empty");
+  return t("prelude.plate_side",{plates:plates.map(p=>fmtLoad(p)).join(" + ")})}
+/** Keep the live card's plate line reading the load the shelf now holds. */
+function syncFocusPlates(value=null){
+  const card=focusCard(),line=card?.querySelector(".fx-cue .focus-ex__plates");if(!line)return;
+  const base=prog.find(card.dataset.ex),ex=base?sessionExercise(base):null,n=ex?focusActiveSet(ex):0;
+  const bar=n?focusPlateBarKg(ex):null;if(bar==null)return;
+  const load=value??setFieldVals(ex,n,recommendation(ex),loadDraft(),last(ex)).kgVal;
+  const text=focusPlateText(bar,load);
+  line.textContent=text;line.hidden=!text}
 function preludeEvidenceHtml(view){
   const ex=view.ex,hasWork=view.plan.workLoadKg>0,load=fmtLoad(view.plan.workLoadKg||0),unit=unitLabel(),reason=view.plan.reason;
   const lift=exerciseDisplayName(ex);
@@ -10143,6 +10202,7 @@ function focusCueBlockHtml(ex,n,r,cue,{peek,name,draft}){
     ?`<button type="button" class="text-link fx-cue__cancel"${peek?dead():" data-fcancel"}>${esc(t("focus.cancel_edit"))}</button>`:"";
   return `<div class="fx-cue is-${cue.kind}"><p class="fx-cue__l1">${mark}${cue.headHtml}</p>`+
     (cue.sub?`<p class="fx-cue__l2">${esc(cue.sub)}</p>`:"")+
+    (cue.plates!=null?`<p class="focus-ex__plates"${cue.plates?"":" hidden"}>${esc(cue.plates)}</p>`:"")+
     (cue.kind==="ramp"?`<div class="fx-ramp-actions"><button type="button" class="btn"${peek?dead():` data-ramp-start="${esc(ex.id)}" data-ramp-n="${n}" data-ramp-load="${cue.ramp.loadKg}" data-ramp-basis="${cue.ramp.record.basis}"`}>${esc(t("focus.cue.start_at",{load:fmtLoad(cue.ramp.loadKg),unit:unitLabel()}))}</button>`+
       `<button type="button" class="text-link"${peek?dead():` data-ramp-skip="${esc(ex.id)}" data-ramp-n="${n}"`}>${esc(t("focus.cue.know_weight"))}</button>`+
       (cue.ramp.record.basis==="floor"&&!cue.ramp.set.startingLoad?`<button type="button" class="text-link"${peek?dead():" data-ramp-bodyweight"}>${esc(t("session.sheet.bodyweight"))}</button>`:"")+`</div>`:"")+
@@ -10657,8 +10717,11 @@ function focusShelfHtml(ex,r,draft,prev,{allDone,hasNext,peek=false}){
       :allDone||!hasNext
         ?`<button type="button" class="btn btn--cta btn--noarrow${rise}"${peek?dead():" data-fearly"}>${esc(t("session.sheet.early_finish"))}</button>`
         :`<button type="button" class="btn btn--cta${rise}"${peek?dead():" data-fnext"}>${esc(t("focus.next_ex"))}</button>`;
+    // One more set on the lift just finished, without opening its actions: the quieter choice under the way on.
+    const addSet=focusCanAddSet(ex.id)
+      ?`<button type="button" class="btn btn--steel btn--noarrow focus-done__add${rise}"${peek?dead():` data-faddset="${esc(ex.id)}"`}>${esc(t("exactions.add_set"))}</button>`:"";
     return `<div class="focus-shelf workshelf is-done" role="region" aria-label="${esc(title)}">`+
-      `<div class="focus-done${rise}"><p class="focus-done__title">${esc(title)}</p><p class="focus-done__sub">${esc(sub)}</p></div>`+cta+`</div>`}
+      `<div class="focus-done${rise}"><p class="focus-done__title">${esc(title)}</p><p class="focus-done__sub">${esc(sub)}</p></div>`+cta+addSet+`</div>`}
   const key=`${ex.id}_${n}`,metricDefinitions=focusMetricDefinitions(ex.id,n),ui=shelfFor(key,metricDefinitions[0]?"metric_"+metricDefinitions[0].id:"reps");
   const editing=!!(focusEdit&&focusEdit.exId===ex.id);
   const vals=setFieldVals(ex,n,r,draft,prev);
@@ -10920,6 +10983,7 @@ function refreshShelf({focus=null}={}){
   }
   bindWorkout();
   syncRestTab();
+  syncFocusPlates();
   // The ledger's open row was not rebuilt: bring it to the values still waiting for their acknowledgement.
   for(const [k,held] of pendingFields){
     if(k.endsWith("_effort")){const setKey=k.slice(0,-7);if(liveEffortField(setKey))setEffortPick(setKey,held.value)}
@@ -11025,7 +11089,8 @@ function syncShelfField(input,padDir=0,value=input.value){
   if(id==="rir")field.classList.remove("is-word");
   const cell=id?input.closest(".exercise")?.querySelector(`.ledgerline--open [data-lv="${id}"]`):null;
   const count=partialCount(draftSetAt(...setKeyParts(field.dataset.set)));
-  if(cell){cell.innerHTML=id==="reps"?performedRepsHtml(text||"—",count):esc(text||"—");cell.classList.remove("is-soft")}}
+  if(cell){cell.innerHTML=id==="reps"?performedRepsHtml(text||"—",count):esc(text||"—");cell.classList.remove("is-soft")}
+  if(id==="load"&&input.closest(".exercise.is-current"))syncFocusPlates(value)}
 function setKeyParts(key){const text=String(key||""),at=text.lastIndexOf("_");return[text.slice(0,at),+text.slice(at+1)]}
 
 /** A field the draft flags must be seen, not just focused: bring its input into the shelf. */
@@ -11072,6 +11137,8 @@ function focusCardHtml(ex,r,draft,prev,opts){
   // Suggested warm-ups (Plan 085): until they are done the cue is the warm-up, and the table shows only the work.
   const prelude=preludeView(ex),warm=prelude?.stage==="warm"&&!editing;
   const cue=n&&!warm?focusCue(ex,n,r,draft,prev,editing):null;
+  // A barbell set's load as plates per side (kilograms only): one quiet line under the reps that follows the shelf.
+  if(cue&&cue.kind!=="ramp"){const bar=focusPlateBarKg(ex);if(bar!=null)cue.plates=focusPlateText(bar,setFieldVals(ex,n,r,draft,prev).kgVal)}
   // The cue slot holds the cue, or while a rest runs the inline rest in its place (L3 swaps the one for the other).
   const slotHtml=warm?`<div class="fx-slot">${preludeCueHtml(prelude,{peek})}</div>`:cue?focusSlotHtml(ex,n,r,cue,{peek,name,draft,editing}):"";
   const quietRow=prelude?.stage==="suppressed"&&!editing?preludeQuietRowHtml(prelude,{peek}):"";
@@ -11847,6 +11914,9 @@ function bindWorkout(){
     // The early finish starts where Session details asks for it: the same confirmation, naming the sets left.
     const fe=$w("[data-fearly]")[0];if(fe)fe.onclick=()=>{openSessionSheet();$("#sessionEarlyFinish")?.click()};
     $w("[data-fnext],[data-fnextrow]").forEach(b=>b.onclick=()=>focusAnimateTo(1));
+    $w("[data-faddset]").forEach(b=>b.onclick=async()=>{
+      if(b.disabled)return;b.disabled=true;
+      if(!await addFocusWorkingSet(b.dataset.faddset)&&b.isConnected)b.disabled=false});
     $w("[data-ledgermore]").forEach(b=>b.onclick=()=>toggleFocusLedger(b));
     $w("[data-slow]").forEach(b=>b.onclick=()=>answerLastRepSlow(b.dataset.slow,b.dataset.v==="1"));
     $w("[data-slowclear]").forEach(b=>b.onclick=()=>answerLastRepSlow(b.dataset.slowclear,null));
@@ -14747,13 +14817,18 @@ function renderExerciseView(){const el=$("#exDetail");if(!el||!exView)return;
     `<p class="section-label">${esc(t("exercise.records"))}</p>`+
     (loadPr?`<div class="listrow listrow--static"><div class="listrow__main"><div class="listrow__title">${esc(t("stats.pr.load"))}</div><div class="listrow__sub">${fmtLoad(loadPr.load)} ${unitLabel()} × ${performedRepsHtml(loadPr.reps,partialCount(loadPr))}</div></div><span class="listrow__meta">${esc(shortDate(loadPr.date))}</span></div>`:"")+
     (e1Pr?`<div class="listrow listrow--static"><div class="listrow__main"><div class="listrow__title">${esc(t("stats.pr.e1rm"))}</div><div class="listrow__sub">${fmt(Math.round(toDisplay(e1rm(e1Pr.load,e1Pr.reps))))} ${unitLabel()}</div></div><span class="listrow__meta">${esc(shortDate(e1Pr.date))}</span></div>`:"")+
+    // With no record yet the heading says so instead of standing over a gap.
+    (!loadPr&&!e1Pr?`<p class="lede">${esc(t("exdetail.no_records"))}</p>`:"")+
     `<button type="button" class="link-row-cta" id="exSeePrs"><span>${esc(t("exercise.see_all_prs"))}</span><span class="chevron" aria-hidden="true"></span></button>`+
-    `<p class="section-label">${esc(t("exercise.recent_sessions"))}</p><div class="exsessions">${historyHtml}</div>`;
+    `<p class="section-label">${esc(t("exercise.recent_sessions"))}</p><div class="exsessions">${historyHtml}</div>`+
+    // The list stops at eight sessions; the rest are a tap away in History, searched for this lift.
+    (sessions.length>8?`<button type="button" class="text-link exsess__all" id="exSeeHistory">${esc(t("exdetail.see_all_history",{n:sessions.length}))}</button>`:"");
   draw(sums,"#exChart");
   playExerciseAnimations(el);
   $$("#exDetail [data-term]").forEach(b=>b.onclick=e=>{e.stopPropagation();glossaryPopover(b.dataset.term,b)});
   $$("#exDetail [data-why]").forEach(b=>b.onclick=e=>{e.stopPropagation();openWhySheetFor(tmpl,b)});
-  const see=$("#exSeePrs");if(see)see.onclick=()=>{closeExerciseView();navTo("stats");setStatsSeg("prs")}}
+  const see=$("#exSeePrs");if(see)see.onclick=()=>{closeExerciseView();navTo("stats");setStatsSeg("prs")};
+  const seeHistory=$("#exSeeHistory");if(seeHistory)seeHistory.onclick=()=>{closeExerciseView();navTo("history");HistoryUi.setQuery(name)}}
 
 // @ci-domain progress
 /* ---- Progress: the exercise chart (Plan 064 R3i) ----
@@ -17838,17 +17913,26 @@ function renderPickerList(){
   el.innerHTML=html||`<p class="pick__empty">${esc(t("picker.empty",{q:query}))}</p>`;
   const clear=$("#exPickClear");if(clear)clear.hidden=!query;
   $$("#exPickList .pickrow").forEach(b=>b.onclick=()=>choosePicked(b.dataset.pick));
-  const done=$("#exPickDone");
-  if(done)done.textContent=multi&&selected.size?t("picker.done_count",{n:selected.size}):t("dialog.done")}
+  syncPickerDone()}
+function syncPickerDone(){
+  const done=$("#exPickDone");if(!done||!pickerState)return;
+  const n=pickerState.selected.size;
+  done.textContent=pickerState.mode==="multi"&&n?t("picker.done_count",{n}):t("dialog.done")}
 
 async function choosePicked(id){
   if(!pickerState||pickerState.choosing)return;
   const entry=pickerEntry(id);
   if(!entry)return;
   if(pickerState.mode==="multi"){
-    if(pickerState.selected.has(id))pickerState.selected.delete(id);
-    else pickerState.selected.add(id);
-    renderPickerList();return}
+    const on=!pickerState.selected.has(id);
+    if(on)pickerState.selected.add(id);
+    else pickerState.selected.delete(id);
+    // A toggle changes one row and the Done count; rebuilding the list would also drop the focus and the scroll
+    // the lifter's tap left there.
+    const row=$(`#exPickList .pickrow[data-pick="${CSS.escape(id)}"]`);
+    if(!row)return renderPickerList();
+    row.classList.toggle("is-selected",on);row.setAttribute("aria-checked",on?"true":"false");
+    syncPickerDone();return}
   const active=pickerState,handler=active.onPick;
   active.choosing=true;
   active.completed=true;
@@ -17955,7 +18039,17 @@ function renderCustomChips(){
       else{customState[key].add(v);
         // A muscle cannot be both; picking a side moves it.
         customState[key==="primary"?"secondary":"primary"].delete(v)}
-      renderCustomChips()})}}
+      renderCustomChips()})}
+  // A group flagged on save is cleared as soon as it holds a choice.
+  if(customState.equipment.size)eq?.removeAttribute("aria-invalid");
+  if(customState.primary.size)$("#exCustomPrimary")?.removeAttribute("aria-invalid")}
+
+/** A required chip group left empty on save is marked where it is: invalid, brought into view, its first chip focused. */
+function flagCustomChipGroup(sel){
+  const box=$(sel);if(!box)return;
+  box.setAttribute("aria-invalid","true");
+  box.scrollIntoView?.({block:"nearest"});
+  box.querySelector(".pchip")?.focus({preventScroll:true})}
 
 function setCustomExercisePhase(active,phase){
   if(customState!==active)return false;
@@ -18016,6 +18110,7 @@ function openCustomExerciseSheet({entry=null,onSave=null,onCancel=null,handoff=f
   customReturn=document.activeElement;
   if(name)name.value=entry?.name||"";
   setCustomNameError(null);
+  for(const sel of ["#exCustomEquip","#exCustomPrimary"])$(sel)?.removeAttribute("aria-invalid");
   const notes=$("#exCustomNotes");if(notes)notes.value=entry?.notes||"";
   const del=$("#exCustomDelete");
   if(del){const action=inUse?"custom.archive":"custom.delete";
@@ -18227,8 +18322,8 @@ async function saveCustomExerciseSheet(){
   // wizard filters on one and the volume audit groups by the other. Exact
   // duplicates above reuse their trusted definition instead of requiring the
   // custom form to restate those facts.
-  if(!active.equipment.size){toast(t("toast.custom_needs_equipment"));return}
-  if(!active.primary.size){toast(t("toast.custom_needs_primary"));return}
+  if(!active.equipment.size){flagCustomChipGroup("#exCustomEquip");toast(t("toast.custom_needs_equipment"));return}
+  if(!active.primary.size){flagCustomChipGroup("#exCustomPrimary");toast(t("toast.custom_needs_primary"));return}
   const editing=!!active.id;
   const operation=editing?"edit":"create";
   const handler=active.onSave;
@@ -19784,6 +19879,13 @@ async function importJson(e){const f=e.target.files?.[0];if(!f)return;
 function leaveSetupGates(){
   if(firstRunOpen())closeFirstRun();
   if($("#onboarding")?.classList.contains("active"))closeOnboarding()}
+/** A restore choice as its verb over one line of what it does. The verb keeps its data-i18n on its own span, so a
+ *  language pass over the page rewrites the verb without wiping the line under it. */
+function importChoiceLabel(button,verbKey,desc){
+  if(!button)return;
+  button.removeAttribute("data-i18n");
+  button.innerHTML=`<span class="importchoice__verb" data-i18n="${esc(verbKey)}">${esc(t(verbKey))}</span>`+
+    `<small class="importchoice__desc">${esc(desc)}</small>`}
 /* The body and the buttons describe the file that is actually in front of the
    lifter. A backup taken before the first workout carries no sessions at all,
    so the session arithmetic is noise and Merge has nothing to add: what the
@@ -19792,6 +19894,10 @@ function leaveSetupGates(){
 function openImportChoice(ctx){const d=$("#importChoice");
   const bodyKey=ctx.bodyKey||"dialog.import.body",mergeable=ctx.inSessions>0;
   $("#importChoiceBody").textContent=t(mergeable?bodyKey:`${bodyKey}_nolog`,{curSessions:ctx.curSessions,curSets:ctx.curSets,inSessions:ctx.inSessions,inSets:ctx.inSets,newSessions:ctx.newSessions});
+  // Each choice says what it does under its own verb.
+  importChoiceLabel($("#importMerge"),"dialog.import.merge",t("dialog.import.merge_desc"));
+  importChoiceLabel($("#importReplace"),"dialog.import.replace_all",t("dialog.import.replace_desc"));
+  importChoiceLabel($("#importProgramOnly"),"dialog.import.program_only",t("dialog.import.program_only_desc"));
   const active=document.activeElement;
   // The file input itself is never the way back: it is the invisible half of a
   // label button. Whichever door this came through, focus returns to that
@@ -21330,7 +21436,7 @@ const entryGenerated=new Map();
 const entryGeneratedKey=request=>ProgramCompiler.generationIdentity(request,rawExerciseCatalog);
 function releaseEntryBuilding(checklist){
   if(!checklist)return;
-  checklist.timers.forEach(clearTimeout);checklist.timers.length=0;checklist.release()}
+  checklist.timers.forEach(clearTimeout);checklist.timers.length=0}
 function supersedeEntryGeneration(){
   const current=entryGeneration;
   if(current.status===ENTRY_GENERATION_STATUS.GENERATING_RESULT){
@@ -21461,10 +21567,10 @@ function syncEntryBusy(){
   const activate=$("#entryActivate");
   if(activate)activate.disabled=answerBusy||activate.dataset.entryBlocked==="true"}
 /* B's building moment (Plan 072): a four-line checklist and a thin bar while
-   the program generates. The step moves to the result when the checklist has
-   finished, or the lifter skipped it, and the program has landed; if the
-   program is still generating then, a hairline says so. Reduced motion draws
-   every line done. Nothing here is persisted: a reload on this step starts
+   the program generates. The step moves to the result as soon as the program
+   has landed, wherever the checklist is. Once the checklist has finished, or
+   the lifter skipped it, with the program still generating, a hairline says
+   so. Reduced motion draws every line done. Nothing here is persisted: a reload on this step starts
    it again, and Back returns to the abilities with the job aborted. */
 const ENTRY_BUILDING_LINE_MS=260;
 function renderBuildingStep(){
@@ -21485,8 +21591,7 @@ function mountEntryBuilding(){
   const root=$("#entryBuilding");if(!root)return;
   // One checklist per arrival on the step; a re-render keeps its progress.
   if(entryGeneration.status!==ENTRY_GENERATION_STATUS.GENERATING_RESULT||!entryGeneration.checklist){
-    let release;const gate=new Promise(resolve=>{release=resolve});
-    const checklist={gate,release,done:false,timers:[]};
+    const checklist={done:false,timers:[]};
     const target=ProgramEntry.advance(entryState);
     if(target.ok)startEntryResult(target.state,{checklist})}
   const run=entryGeneration.checklist,items=[...root.querySelectorAll(".entry-building__steps li")];
@@ -21494,7 +21599,7 @@ function mountEntryBuilding(){
   const finish=()=>{
     if(run.done)return;run.done=true;run.timers.forEach(clearTimeout);
     items.forEach(li=>{li.classList.remove("is-now");li.classList.add("is-done")});
-    root.classList.add("is-done");run.release();
+    root.classList.add("is-done");
     entryBuildingPending(!!entryGeneration.settled)};
   $("#entryBuildingSkip")?.addEventListener("click",finish);
   if(run.done||!beatsOn()){finish();return}
@@ -21526,12 +21631,11 @@ async function startEntryResult(target,{checklist=null}={}){
       without=bare.ok?bare.result:null}}
   catch{return}
   if(entryGeneration!==job)return;
-  // B's building moment shows its checklist through, unless the lifter skips
-  // it; a conflict is shown at once.
+  // A program that has landed is shown at once: the result's own stagger is the
+  // reveal, so the checklist is finished here rather than waited out. A
+  // conflict is shown at once too.
   if(checklist&&outcome.ok){
-    job.settled=true;entryBuildingPending(true);
-    await checklist.gate;
-    if(entryGeneration!==job)return}
+    job.settled=true;checklist.done=true;releaseEntryBuilding(checklist)}
   entryGeneration=ENTRY_GENERATION_IDLE;syncEntryBusy();
   if(entryState!==job.from){releaseEntryBuilding(checklist);return}
   if(!outcome.ok){
@@ -27088,6 +27192,15 @@ function init(){
       toast(t("toast.filled_from_last"));
       closeExActionsSheet();
     }
+  };
+
+  const exActionAddSet=$("#exActionAddSet");
+  if(exActionAddSet)exActionAddSet.onclick=async()=>{
+    const id=activeExActionsId;
+    if(!id||exActionAddSet.disabled)return;
+    exActionAddSet.disabled=true;
+    try{await addFocusWorkingSet(id,{fromSheet:true})}
+    finally{exActionAddSet.disabled=!focusCanAddSet(activeExActionsId)}
   };
 
   const exActionSubst=$("#exActionSubstBtn");

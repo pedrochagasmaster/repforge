@@ -851,7 +851,12 @@ async function onboardingBuildingMainFallback(browser) {
     stats: window.__repforgeProgramEngine?.stats() }), started);
   check(outcome.stats?.mode === "main" && outcome.stats.main > 0,
     "without Worker, generation settles through the production main-thread fallback", outcome.stats);
-  check(outcome.elapsed >= 980, "the main-thread fallback still waits for the building checklist", String(Math.round(outcome.elapsed)));
+  await page.locator("#entryActivate").waitFor({ state: "visible", timeout: 15000 });
+  const landed = await page.evaluate(() => ({ step: window.__repforgeEntryState?.()?.step,
+    building: !!document.querySelector("#entryBuilding") }));
+  check(landed.step === "result" && !landed.building,
+    "the main-thread fallback opens the result as soon as the program lands, without waiting out the checklist",
+    { ...landed, elapsed: Math.round(outcome.elapsed) });
   await run.context.close();
   return run.errors;
 }
