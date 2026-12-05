@@ -19892,8 +19892,11 @@ function importChoiceLabel(button,verbKey,desc){
    file still holds is the program and the settings, and the choice is restore
    it or leave this device alone. */
 function openImportChoice(ctx){const d=$("#importChoice");
-  const bodyKey=ctx.bodyKey||"dialog.import.body",mergeable=ctx.inSessions>0;
-  $("#importChoiceBody").textContent=t(mergeable?bodyKey:`${bodyKey}_nolog`,{curSessions:ctx.curSessions,curSets:ctx.curSets,inSessions:ctx.inSessions,inSets:ctx.inSets,newSessions:ctx.newSessions});
+  const mergeable=ctx.inSessions>0;
+  const resolvedBodyKey=ctx.bodyKey==="dialog.import.body_program"
+    ?(mergeable?"dialog.import.body_program":"dialog.import.body_program_nolog")
+    :(mergeable?"dialog.import.body":"dialog.import.body_nolog");
+  $("#importChoiceBody").textContent=t(resolvedBodyKey,{curSessions:ctx.curSessions,curSets:ctx.curSets,inSessions:ctx.inSessions,inSets:ctx.inSets,newSessions:ctx.newSessions});
   // Each choice says what it does under its own verb.
   importChoiceLabel($("#importMerge"),"dialog.import.merge",t("dialog.import.merge_desc"));
   importChoiceLabel($("#importReplace"),"dialog.import.replace_all",t("dialog.import.replace_desc"));
@@ -21011,14 +21014,10 @@ function entryCommitPicker(stepId){
   if(stepId==="height")entryState=ProgramEntry.setAnswers(entryState,{basics:{...entryBasics(),heightCm:entryHeightDisplayedCm(),heightUnit:entryHeightUnit()}});
   if(stepId==="weight")entryState=ProgramEntry.setAnswers(entryState,{basics:{...entryBasics(),weightKg:entryWeightDisplayedValue(),weightUnit:entryWeightUnit()}});
   entryPickerDraft={}}
-/* Continue is held until a choice exists on the Basics choice screens; a tap
-   on a choice moves on, and Build my program is the way past without one. */
-function entryNeedsChoice(stepId){
-  if(entryHubMode())return !entryHubChoice;
-  if(!entryIsB())return false;
-  if(stepId==="sex")return !entryBasics().sex;
-  if(stepId==="cardio_experience")return !entryBasics().cardioExperience;
-  return false}
+/* Continue is held only on the entry hub until a route is chosen; optional
+   Basics screens (sex, cardio_experience) stay skippable with Continue. */
+function entryNeedsChoice(){
+  return entryHubMode()&&!entryHubChoice}
 /* Steps whose screen shows a default the lifter may accept with Continue. */
 function entryApplyShownDefaults(stepId){
   if(stepId==="split"){const split=entrySplitFor(entryState.answers);if(split&&split!==entryState.answers.splitPreference)entryState=ProgramEntry.setAnswers(entryState,{splitPreference:split})}

@@ -438,8 +438,8 @@ async function onboardingB(browser) {
   const header = await page.evaluate(() => ({ eyebrow: document.querySelector("#onbEyebrow")?.textContent,
     step: document.querySelector("#onbStepLabel")?.textContent, segments: document.querySelectorAll("#onbSegbar .segbar__seg").length,
     skip: !document.querySelector("#onbSkip")?.hidden, blocked: document.querySelector("#onbNext")?.disabled }));
-  check(header.step === "Optional 7 / 10" && header.segments === 1 && !header.skip && header.blocked,
-    "sex is the seventh optional question and Build remains available", header);
+  check(header.step === "Optional 7 / 10" && header.segments === 1 && !header.skip && !header.blocked,
+    "sex is the seventh optional question and both Continue and Build remain available", header);
   await answerRecommend(page, BASICS_ANSWERS);
   await page.locator("#entryActivate").waitFor({ state: "visible", timeout: 20000 });
   const staged = await entry(page);
