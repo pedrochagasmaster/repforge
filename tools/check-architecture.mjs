@@ -649,31 +649,40 @@ function noCommittedPosthogConfig(model) {
 }
 
 /** Historical repforge identifiers that existing installs depend on and must never be renamed. */
-export const FROZEN_REPFORGE_IDENTIFIERS = [
-  { file: "durable-state.js", tokens: ["repforge_v1", "repforge_draft_v1", "repforge_pending_v1", '"repforge"', "repforge:state-write", "repforge:draft-write"] },
-  { file: "shared-setup.js", tokens: ["repforge_setup_v1", "RepForgeSharedSetup"] },
-  { file: "install-transfer.js", tokens: ["repforge_transfer_v1"] },
-  { file: "telemetry.js", tokens: ["repforge_telemetry_enabled_v1", "repforge_telemetry_identity_v1"] },
-  { file: "app.js", tokens: ["repforge_ui_v1"] },
-  { file: "sw.js", tokens: ["repforge-v"] },
-  { file: "i18n.js", tokens: ["RepForgeI18n"] },
-  { file: "schedule.js", tokens: ["RepForgeSchedule"] },
-  { file: "notify.js", tokens: ["RepForgeNotify"] },
-];
+const FROZEN_REPFORGE_IDENTIFIERS = {
+  "durable-state.js": {
+    KEY: "repforge_v1", DB: "repforge", STORAGE_LOCK: "repforge:state-write",
+    DRAFT_WRITE_LOCK: "repforge:draft-write", PENDING: "repforge_pending_v1", DRAFT: "repforge_draft_v1",
+  },
+  "shared-setup.js": { COOKIE_NAME: "repforge_setup_v1", "root.RepForgeSharedSetup": null },
+  "install-transfer.js": { COOKIE_NAME: "repforge_transfer_v1" },
+  "telemetry.js": { PREFERENCE_KEY: "repforge_telemetry_enabled_v1", IDENTITY_KEY: "repforge_telemetry_identity_v1" },
+  "app.js": { INSTALL_UI_KEY: "repforge_ui_v1" },
+  "sw.js": { CACHE: /^repforge-v[0-9]+$/ },
+  "i18n.js": { "root.RepForgeI18n": null },
+  "schedule.js": { "root.RepForgeSchedule": null },
+  "notify.js": { "root.RepForgeNotify": null },
+};
 
 function frozenRepforgeIdentifiers(model) {
   const id = "frozen-repforge-identifiers", out = [];
-  for (const { file, tokens } of FROZEN_REPFORGE_IDENTIFIERS) {
+  for (const [file, bindings] of Object.entries(FROZEN_REPFORGE_IDENTIFIERS)) {
     if (!model.has(file)) continue;
-    const text = model.text(file) ?? "";
-    for (const token of tokens) {
-      const bare = token.replace(/^"|"$/g, "");
-      const found = token.startsWith('"')
-        ? (text.includes(`"${bare}"`) || text.includes(`'${bare}'`))
-        : text.includes(bare);
-      if (!found) {
-        out.push(violation(id, file, 1, bare,
-          `${file} is missing frozen legacy identifier ${bare}; keep historical repforge storage/cache/global identifiers intact so existing installs preserve data`));
+    const { code } = model.scan(file);
+    const source = model.text(file);
+    for (const [binding, expected] of Object.entries(bindings)) {
+      const target = binding.startsWith("root.") ? binding.replace(".", "\\.") : `const\\s+${binding}`;
+      const assignments = [...code.matchAll(new RegExp(`\\b${target}\\s*=\\s*(?!=)`, "g"))];
+      const [assignment] = assignments;
+      const start = assignment ? assignment.index + assignment[0].length : 0;
+      const initializer = /^("[ ]*"|'[ ]*')\s*;/.exec(code.slice(start));
+      const value = initializer ? source.slice(start + 1, start + initializer[1].length - 1) : null;
+      const valid = expected === null || (expected instanceof RegExp ? expected.test(value ?? "") : value === expected);
+      if (assignments.length !== 1 || !valid) {
+        const label = expected === null ? binding : String(expected);
+        const requirement = expected === null ? `publish ${binding}` : `keep ${binding} assigned to ${expected}`;
+        out.push(violation(id, file, lineOf(code, assignment?.index ?? 0), label,
+          `${file} must ${requirement} so existing installs preserve data`));
       }
     }
   }
@@ -710,10 +719,13 @@ function noSensitiveConsoleLogs(model) {
   for (const file of model.rootScripts) {
     if (GENERATED_DATA_MODULES.has(file)) continue;
     const { code } = model.scan(file);
-    for (const match of code.matchAll(/\bconsole\.(?:log|info|warn|error|debug)\s*\(/g)) {
+    const methods = SENSITIVE_NO_CONSOLE_MODULES.has(file)
+      ? /\bconsole\b/g
+      : /\bconsole\s*\.\s*[\w$]+\s*\(/g;
+    for (const match of code.matchAll(methods)) {
       if (SENSITIVE_NO_CONSOLE_MODULES.has(file)) {
         out.push(violation(id, file, lineOf(code, match.index), "console",
-          `${file} calls console.* inside a sensitive link/key/import/transfer boundary; never log keys, links, payloads, cookies, or pasted program text`));
+          `${file} references console inside a sensitive link/key/import/transfer boundary; never log keys, links, payloads, cookies, or pasted program text`));
         continue;
       }
       // Extract call argument span up to matching ')'

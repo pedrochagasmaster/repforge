@@ -700,14 +700,14 @@ test("the gate accepts skipped jobs only when the plan skipped them", () => {
   }
 });
 
-test("every full-history browser runner uses blobless checkout without losing historical commits", () => {
+test("runners that compare history use blobless checkout without losing historical commits", () => {
   const workflow = readFileSync(join(process.cwd(), ".github/workflows/ci.yml"), "utf8");
   const section = (name) => {
     const start = workflow.indexOf(`\n  ${name}:\n`);
     assert.ok(start !== -1, `${name} exists`);
     return workflow.slice(start + 1).split(/\n  (?=[a-z][a-z0-9-]*:\n)/)[0];
   };
-  for (const name of ["browser", "full-browser"]) {
+  for (const name of ["fast", "browser", "full-fast", "full-browser"]) {
     const body = section(name);
     assert.match(body, /uses: actions\/checkout@v5\n\s+with:\n\s+ref: .*\n\s+persist-credentials: false\n\s+filter: blob:none\n(?:\s*#.*\n)*\s+fetch-depth: 0/,
       `${name} fetches all historical commits but only needed file blobs`);

@@ -513,9 +513,20 @@ test("no-committed-posthog-config: index.html must not contain posthog-config.js
 });
 
 test("frozen-repforge-identifiers: historical repforge identifiers may not be renamed or removed", () => {
-  assert.deepEqual(run("frozen-repforge-identifiers", { "shared-setup.js": 'const COOKIE = "repforge_setup_v1"; root.RepForgeSharedSetup = {};' }), []);
-  const renamed = run("frozen-repforge-identifiers", { "shared-setup.js": 'const COOKIE = "taurifer_setup_v1"; root.RepForgeSharedSetup = {};' });
+  assert.deepEqual(run("frozen-repforge-identifiers", { "shared-setup.js": 'const COOKIE_NAME = "repforge_setup_v1"; root.RepForgeSharedSetup = api;' }), []);
+  const renamed = run("frozen-repforge-identifiers", { "shared-setup.js": 'const COOKIE_NAME = "taurifer_setup_v1"; root.RepForgeSharedSetup = api;' });
   assert.deepEqual(renamed.map((v) => [v.file, v.match]), [["shared-setup.js", "repforge_setup_v1"]]);
+});
+
+test("frozen storage bindings reject renamed keys even when comments and longer keys keep the old text", () => {
+  const file = "durable-state.js";
+  const source = readFileSync(`${ROOT}${file}`, "utf8");
+  assert.deepEqual(run("frozen-repforge-identifiers", { [file]: source }), []);
+  const renamed = source
+    .replace('const KEY = "repforge_v1";', 'const KEY = "taurifer_v1";')
+    .replace('const DRAFT = "repforge_draft_v1";', 'const DRAFT = "taurifer_draft_v1";');
+  const fired = run("frozen-repforge-identifiers", { [file]: renamed });
+  assert.deepEqual(fired.map((v) => v.match), ["repforge_v1", "repforge_draft_v1"]);
 });
 
 test("brand-copy-no-repforge: user-facing copy says Taurifer while permitting technical repforge_* identifiers", () => {
@@ -535,10 +546,10 @@ test("no-sensitive-console-logs: sensitive modules and sensitive console argumen
     "shared-setup.js": "function decode(raw) { return raw; }",
   }), []);
   const fired = run("no-sensitive-console-logs", {
-    "shared-setup.js": 'console.log("debug");',
+    "shared-setup.js": 'console.table(document.cookie); console["dir"](document.cookie);',
     "app.js": 'console.warn("bad", setupPayload, document.cookie);',
   });
-  assert.deepEqual(fired.map((v) => [v.file, v.match]), [["app.js", "payload"], ["shared-setup.js", "console"]]);
+  assert.deepEqual(fired.map((v) => [v.file, v.match]), [["app.js", "payload"], ["shared-setup.js", "console"], ["shared-setup.js", "console"]]);
 });
 
 test("no-model-names: model version identifiers are rejected while user-facing tool names stay allowed", () => {
