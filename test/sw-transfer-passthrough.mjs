@@ -3,13 +3,16 @@
  * The production install-transfer Worker is routed at the app's own origin
  * (`taurifer.com/v1/*`). The service worker must leave every `/v1/` request to
  * the network: no cached copy, no navigation shell, and no offline fallback
- * may answer a transfer endpoint. Runs the real sw.js fetch listener in a VM.
+ * may answer a transfer endpoint. Runs the real sw.js listeners in a VM,
+ * including cold launch on a stalled connection and release precaching.
  */
 import assert from "node:assert/strict";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 import { loadRootScripts } from "./lib/load-root.mjs";
+import { parseIndexHtml } from "../tools/release-inventory.mjs";
+import { readFileSync } from "node:fs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 // The contract's ENDPOINTS also names the `/envelope` validation mode, which is not a URL.
@@ -26,7 +29,10 @@ function loadWorker(scope, overrides = {}) {
     clients: { claim: async () => {} },
     skipWaiting: async () => {},
   };
-  loadRootScripts(["sw.js"], { globals: { self, URL, Response, Request, Headers, console, caches: {}, fetch: async () => { throw new Error("network not used in this proof"); }, ...overrides } });
+  loadRootScripts(["sw.js"], { globals: {
+    self, URL, Response, Request, Headers, console, AbortController, setTimeout, clearTimeout,
+    caches: {}, fetch: async () => { throw new Error("network not used in this proof"); }, ...overrides,
+  } });
   const fetchListener = listeners.get("fetch");
   assert.equal(typeof fetchListener, "function", "sw.js registers a fetch listener");
   return fetchListener;
@@ -37,6 +43,13 @@ function dispatch(listener, url, { method = "GET", mode = "cors" } = {}) {
   // A handled request starts cache work this proof does not model; only the respondWith decision matters.
   listener({ request: { url, method, mode }, respondWith(promise) { responded = true; Promise.resolve(promise).catch(() => {}); } });
   return responded;
+}
+
+function workerResponse(listener, url, mode = "cors") {
+  let response;
+  listener({ request: { url, method: "GET", mode }, respondWith(result) { response = result; } });
+  assert.ok(response, `${url} is handled by the worker`);
+  return response;
 }
 
 const cases = [];
@@ -70,14 +83,44 @@ for (const scope of ["https://taurifer.com/", "https://preview.taurifer.pages.de
     fetch: async () => new Response("host 404 page", { status: 404 }),
   });
   for (const path of ["missing-page", "missing-file.js"]) {
-    const request = { url: new URL(path, scope).href, method: "GET", mode: "navigate" };
-    let response;
-    listener({ request, respondWith(result) { response = result; } });
-    assert.ok(response, `${path} navigation is handled by the worker`);
-    const page = await response;
+    const page = await workerResponse(listener, new URL(path, scope).href, "navigate");
     assert.equal(page.status, 404, `${path} retains the host's 404 status`);
     assert.equal(await page.text(), "host 404 page", `${path} retains the host's 404 page`);
   }
+}
+
+// An already-installed release should start even when its origin accepts a
+// connection and then stalls.
+{
+  const scope = "https://taurifer.com/";
+  const index = parseIndexHtml(readFileSync(join(ROOT, "index.html"), "utf8"));
+  const app = index.scripts.find(script => script.path === "/app.js" && script.revision !== null);
+  const versioned = new URL(app.src, scope).href;
+  const code = text => new Response(text, { headers: { "content-type": "text/javascript" } });
+  const cache = {
+    match: async ({ url }) => url === versioned ? code("precached code") : null,
+  };
+  let timeout, fetchSignal, rejectFetch;
+  const listener = loadWorker(scope, {
+    caches: { open: async () => cache, match: async () => new Response("cached shell") },
+    fetch: async (request, options) => {
+      if (request.url === versioned) return code("network code");
+      fetchSignal = options?.signal;
+      return new Promise((_resolve, reject) => { rejectFetch = reject; });
+    },
+    setTimeout: (callback, ms) => {
+      assert.equal(ms, 1500);
+      timeout = callback;
+    },
+    clearTimeout: () => {},
+  });
+  assert.equal(await (await workerResponse(listener, versioned)).text(), "precached code");
+  const navigation = workerResponse(listener, scope, "navigate");
+  assert.equal(typeof timeout, "function", "a stalled navigation has a deadline");
+  timeout();
+  assert.equal(await (await navigation).text(), "cached shell");
+  assert.equal(fetchSignal.aborted, true, "the worker cancels the stalled fetch");
+  rejectFetch(new Error("network failed after the cached response was served"));
 }
 
 // Install precaching fetches each unique asset path at most once (deduplicating versioned + unversioned pairs)
@@ -87,6 +130,7 @@ for (const scope of ["https://taurifer.com/", "https://preview.taurifer.pages.de
   const listeners = new Map();
   const fetched = [];
   const stored = new Map();
+  let pending = 0, peakPending = 0;
   const cache = {
     async put(key, response) { stored.set(key, response); },
     async match(key) { return stored.get(typeof key === "string" ? key : key.url); },
@@ -115,6 +159,9 @@ for (const scope of ["https://taurifer.com/", "https://preview.taurifer.pages.de
       caches: { open: async () => cache, delete: async () => true },
       fetch: async (url) => {
         fetched.push(url);
+        peakPending = Math.max(peakPending, ++pending);
+        await Promise.resolve();
+        pending--;
         const parsed = new URL(url);
         return new Response("ok", { status: 200, headers: { "content-type": contentTypeFor(parsed.pathname) } });
       },
@@ -125,6 +172,7 @@ for (const scope of ["https://taurifer.com/", "https://preview.taurifer.pages.de
   await installDone;
   const fetchedPaths = fetched.map((u) => new URL(u).pathname);
   const uniquePaths = new Set(fetchedPaths);
+  assert(peakPending <= 8, `install fetched ${peakPending} release assets at once`);
   assert.equal(fetched.length, uniquePaths.size,
     `install should fetch each unique path once, got ${fetched.length} fetches for ${uniquePaths.size} unique paths`);
   assert.ok(stored.has("https://taurifer.com/app.js"), "unversioned app.js alias stays cached offline");

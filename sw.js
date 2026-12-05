@@ -1,14 +1,14 @@
-const CACHE = "repforge-v836";
+const CACHE = "repforge-v837";
 const ASSETS = [
-  "./", "./index.html", "./landing/entry.js?v=831", "./landing/public.css", "./styles.css", "./styles.css?v=836", "./motion-polish.css", "./motion-polish.css?v=643", "./manifest.webmanifest",
+  "./", "./index.html", "./landing/entry.js?v=831", "./landing/public.css", "./styles.css", "./styles.css?v=837", "./motion-polish.css", "./motion-polish.css?v=837", "./manifest.webmanifest",
   { url: "./vendor/motion/motion.js", owner: "RepForgeMotion", required: false, immutable: true },
   { url: "./vendor/dnd-kit/dnd-kit.js", owner: "RepForgeDndRuntime", required: false },
   { url: "./vendor/dnd-kit/dnd-kit.runtime.js", owner: "RepForgeDndRuntime", required: false, immutable: true },
-  "./motion-layer.js", "./motion-layer.js?v=800",
-  "./telemetry.js", "./telemetry.js?v=820", "./unsupported-workout-grammar.js", { url: "./posthog-config.js", owner: "RepForgeTelemetry", required: false }, "./posthog-init.js", "./schedule.js", "./notify.js", "./i18n.js", "./i18n.js?v=836", "./exercises.js", "./exercises.js?v=797", "./exercise-catalog.js?v=816", "./assets/exercise-catalog.json?v=067", "./exercise-metrics.js?v=825", "./install-transfer-contract.js", "./install-transfer-contract.js?v=772", "./install-transfer.js", "./install-transfer.js?v=825",
+  "./motion-layer.js", "./motion-layer.js?v=837",
+  "./telemetry.js", "./telemetry.js?v=820", "./unsupported-workout-grammar.js", { url: "./posthog-config.js", owner: "RepForgeTelemetry", required: false }, "./posthog-init.js", "./schedule.js", "./notify.js", "./i18n.js", "./i18n.js?v=837", "./exercises.js", "./exercises.js?v=797", "./exercise-catalog.js?v=816", "./assets/exercise-catalog.json?v=067", "./exercise-metrics.js?v=825", "./install-transfer-contract.js", "./install-transfer-contract.js?v=772", "./install-transfer.js", "./install-transfer.js?v=825",
   "./generation-identity.js", "./generation-identity.js?v=825", "./generation-candidates.js", "./generation-candidates.js?v=466", "./generation-layout.js", "./engine-policy.js", "./engine-policy.js?v=825", "./generation-layout.js?v=560",
-  "./progression-engine.js", "./progression-engine.js?v=816", "./progress-model.js", "./progress-model.js?v=834", "./program-compiler.js", "./program-compiler.js?v=825", "./program-entry.js", "./program-entry.js?v=825", "./program-entry-adapter.js", "./program-entry-adapter.js?v=825", "./program-editor.js", "./program-editor.js?v=825", "./program-review.js", "./program-review.js?v=816",
-  "./shared-setup.js", "./shared-setup.js?v=825", "./trainer-relay-contract.js", "./trainer-relay-contract.js?v=825", "./trainer-relay.js", "./trainer-relay.js?v=801", "./trainer-documents.js", "./trainer-documents.js?v=816", "./qr-code.js", "./qr-code.js?v=801", "./starting-loads.js?v=818", "./workout-draft.js", "./workout-draft.js?v=825", "./effort-calibration.js", "./effort-calibration.js?v=818", "./calibration-gauge.js", "./calibration-gauge.js?v=818", "./program-transition.js", "./program-transition.js?v=825", "./program-engine.js?v=669", "./install-policy.js", "./install-policy.js?v=307", "./rest-timer.js", "./rest-timer.js?v=825", "./guide-registry.js", "./guide-registry.js?v=816", "./state-schema.js", "./state-schema.js?v=829", "./durable-state.js", "./durable-state.js?v=829", "./history-ui.js", "./history-ui.js?v=834", "./share-cards.js", "./share-cards.js?v=810", "./warmup-suggestions.js", "./warmup-suggestions.js?v=816", "./program-import.js", "./program-import.js?v=833", "./app.js", "./app.js?v=836",
+  "./progression-engine.js", "./progression-engine.js?v=816", "./progress-model.js", "./progress-model.js?v=834", "./program-compiler.js", "./program-compiler.js?v=825", "./program-entry.js", "./program-entry.js?v=825", "./program-entry-adapter.js", "./program-entry-adapter.js?v=825", "./program-editor.js", "./program-editor.js?v=837", "./program-review.js", "./program-review.js?v=837",
+  "./shared-setup.js", "./shared-setup.js?v=825", "./trainer-relay-contract.js", "./trainer-relay-contract.js?v=825", "./trainer-relay.js", "./trainer-relay.js?v=837", "./trainer-documents.js", "./trainer-documents.js?v=816", "./qr-code.js", "./qr-code.js?v=801", "./starting-loads.js?v=818", "./workout-draft.js", "./workout-draft.js?v=837", "./effort-calibration.js", "./effort-calibration.js?v=818", "./calibration-gauge.js", "./calibration-gauge.js?v=818", "./program-transition.js", "./program-transition.js?v=825", "./program-engine.js?v=669", "./install-policy.js", "./install-policy.js?v=307", "./rest-timer.js", "./rest-timer.js?v=825", "./guide-registry.js", "./guide-registry.js?v=816", "./state-schema.js", "./state-schema.js?v=829", "./durable-state.js", "./durable-state.js?v=837", "./history-ui.js", "./history-ui.js?v=837", "./share-cards.js", "./share-cards.js?v=810", "./warmup-suggestions.js", "./warmup-suggestions.js?v=837", "./program-import.js", "./program-import.js?v=833", "./app.js", "./app.js?v=837",
   "./icons/icon.svg", "./icons/favicon-32.png", "./icons/icon-192.png",
   "./icons/icon-512.png", "./icons/icon-1024.png",
   "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png",
@@ -50,8 +50,8 @@ function shellPathname(pathname) {
     pathname.startsWith(`${SCOPE_PATH}/`) ? pathname.slice(SCOPE_PATH.length) : pathname;
 }
 
-// ASSETS is the one release/cache inventory. Plain URLs are required and
-// network-first; optional runtimes carry their owner and cache policy inline.
+// ASSETS is the release inventory. Versioned code and immutable runtimes
+// use their precached release bytes first.
 const RELEASE_ASSETS = ASSETS.map(entry => {
   const asset = typeof entry === "string" ? { url: entry } : entry;
   const resolved = new URL(asset.url, self.registration.scope);
@@ -114,26 +114,28 @@ async function installReleaseAssets() {
     if (!list) { list = []; groups.set(asset.path, list); }
     list.push(asset);
   }
-  const failures = await Promise.all([...groups.values()].map(async group => {
-    const primary = group.find(asset => asset.search) || group[0];
-    const anyRequired = group.some(asset => asset.required);
-    try {
-      const response = await fetch(primary.resolved.href, { cache: "reload" });
-      if (!response.ok || response.type === "opaque" ||
-          (expectedCodeType(primary.path) && !validCodeResponse(primary.path, response))) {
-        throw new Error(`Invalid release asset response: ${primary.url}`);
+  const pending = groups.values();
+  let failure;
+  async function precache() {
+    for (const group of pending) {
+      const primary = group.find(asset => asset.search) || group[0];
+      try {
+        const response = await fetch(primary.resolved.href, { cache: "reload" });
+        if (!response.ok || response.type === "opaque" ||
+            (expectedCodeType(primary.path) && !validCodeResponse(primary.path, response))) {
+          throw new Error(`Invalid release asset response: ${primary.url}`);
+        }
+        const clean = await withoutRedirect(response);
+        for (let i = 0; i < group.length; i++) {
+          const entry = i === group.length - 1 ? clean : clean.clone();
+          await cache.put(group[i].resolved.href, entry);
+        }
+      } catch (error) {
+        if (group.some(asset => asset.required)) failure ??= error;
       }
-      const clean = await withoutRedirect(response);
-      for (let i = 0; i < group.length; i++) {
-        const entry = i === group.length - 1 ? clean : clean.clone();
-        await cache.put(group[i].resolved.href, entry);
-      }
-      return null;
-    } catch (error) {
-      return anyRequired ? error : null;
     }
-  }));
-  const failure = failures.find(Boolean);
+  }
+  await Promise.all(Array.from({ length: 8 }, precache));
   if (failure) {
     await caches.delete(CACHE);
     throw failure;
@@ -155,6 +157,35 @@ async function storeInCache(cache, request, response) {
     const target = cache || await openReleaseCache();
     if (target) await target.put(request, response);
   } catch {}
+}
+
+async function fetchShell(request, path, isNavigation) {
+  const controller = isNavigation ? new AbortController() : null;
+  async function fromNetwork() {
+    const response = await fetch(request, controller ? { signal: controller.signal } : undefined);
+    if (controller?.signal.aborted) return null;
+    // Let the browser follow a navigation redirect and ask the worker for the destination.
+    if (response.type === "opaqueredirect") return response;
+    if (isNavigation && response.status === 404 && !APP_SHELL_PATHS.has(path)) return response;
+    if (!response.ok) return null;
+    try {
+      await storeInCache(null, request, await withoutRedirect(response.clone()));
+    } catch {}
+    return response;
+  }
+  if (!controller) return fromNetwork();
+  let timeout;
+  const deadline = new Promise(resolve => {
+    timeout = setTimeout(() => {
+      resolve(null);
+      controller.abort();
+    }, 1500);
+  });
+  try {
+    return await Promise.race([fromNetwork(), deadline]);
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 self.addEventListener("activate", event => {
@@ -199,11 +230,11 @@ self.addEventListener("fetch", event => {
     event.respondWith((async () => {
       const cache = await openReleaseCache();
       const asset = releaseAssetForRequest(url);
-      const cachedResponse = async () => {
+      const cachedResponse = async (allowAlias = true) => {
         if (!cache) return null;
         try {
           let cached = await cache.match(event.request);
-          if (!cached && asset?.required === false) {
+          if (!cached && allowAlias && asset?.required === false) {
             cached = await cache.match(event.request, { ignoreSearch: true });
           }
           return validCodeResponse(path, cached) ? cached : null;
@@ -212,8 +243,8 @@ self.addEventListener("fetch", event => {
         }
       };
 
-      if (asset?.immutable) {
-        const cached = await cachedResponse();
+      if (asset?.search || asset?.immutable) {
+        const cached = await cachedResponse(false);
         if (cached) return cached;
       }
       try {
@@ -233,17 +264,8 @@ self.addEventListener("fetch", event => {
   if (isShell) {
     event.respondWith((async () => {
       try {
-        const response = await fetch(event.request);
-        // A navigation's redirect comes back opaque; hand it to the browser, which follows it (to `/` for the
-        // production host's `/index.html`) and asks the worker again for the destination.
-        if (response.type === "opaqueredirect") return response;
-        if (isNavigation && response.status === 404 && !APP_SHELL_PATHS.has(path)) return response;
-        if (response.ok) {
-          try {
-            await storeInCache(null, event.request, await withoutRedirect(response.clone()));
-          } catch {}
-          return response;
-        }
+        const response = await fetchShell(event.request, path, isNavigation);
+        if (response) return response;
       } catch {}
       try {
         const cached = (await caches.match(event.request)) || (await caches.match("./")) || (await caches.match("./index.html"));

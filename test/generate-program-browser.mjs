@@ -438,8 +438,8 @@ async function onboardingB(browser) {
   const header = await page.evaluate(() => ({ eyebrow: document.querySelector("#onbEyebrow")?.textContent,
     step: document.querySelector("#onbStepLabel")?.textContent, segments: document.querySelectorAll("#onbSegbar .segbar__seg").length,
     skip: !document.querySelector("#onbSkip")?.hidden, blocked: document.querySelector("#onbNext")?.disabled }));
-  check(header.step === "Optional 7 / 10" && header.segments === 1 && !header.skip && header.blocked,
-    "sex is the seventh optional question and Build remains available", header);
+  check(header.step === "Optional 7 / 10" && header.segments === 1 && !header.skip && !header.blocked,
+    "sex is the seventh optional question and both Continue and Build remain available", header);
   await answerRecommend(page, BASICS_ANSWERS);
   await page.locator("#entryActivate").waitFor({ state: "visible", timeout: 20000 });
   const staged = await entry(page);
@@ -851,7 +851,12 @@ async function onboardingBuildingMainFallback(browser) {
     stats: window.__repforgeProgramEngine?.stats() }), started);
   check(outcome.stats?.mode === "main" && outcome.stats.main > 0,
     "without Worker, generation settles through the production main-thread fallback", outcome.stats);
-  check(outcome.elapsed >= 980, "the main-thread fallback still waits for the building checklist", String(Math.round(outcome.elapsed)));
+  await page.locator("#entryActivate").waitFor({ state: "visible", timeout: 15000 });
+  const landed = await page.evaluate(() => ({ step: window.__repforgeEntryState?.()?.step,
+    building: !!document.querySelector("#entryBuilding") }));
+  check(landed.step === "result" && !landed.building,
+    "the main-thread fallback opens the result as soon as the program lands, without waiting out the checklist",
+    { ...landed, elapsed: Math.round(outcome.elapsed) });
   await run.context.close();
   return run.errors;
 }

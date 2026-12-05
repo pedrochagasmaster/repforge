@@ -7,7 +7,21 @@ const require = createRequire(import.meta.url);
 const { savedLiftIdentity } = require("../progression-engine.js");
 const { DEFINITIONS } = require("../exercise-metrics.js");
 const { dumbbellLoadsKg } = require("../starting-loads.js");
-const { suggestWarmups, classifyWarmupFinish, previewWarmupEdit } = require("../warmup-suggestions.js");
+const { platesFor, suggestWarmups, classifyWarmupFinish, previewWarmupEdit } = require("../warmup-suggestions.js");
+
+test("barbell plates are returned heaviest first for each side", () => {
+  assert.deepEqual(platesFor(20), []);
+  assert.deepEqual(platesFor(60), [20]);
+  assert.deepEqual(platesFor(85), [25, 5, 2.5]);
+  assert.deepEqual(platesFor(15, 15), []);
+  assert.deepEqual(platesFor(40, 15), [10, 2.5]);
+  for (const load of [61, 17.5, 0, -1, NaN, Infinity, 1002.5, "60"]) {
+    assert.equal(platesFor(load), null);
+  }
+  for (const bar of [null, 0, -5, NaN, Infinity, "20"]) {
+    assert.equal(platesFor(60, bar), null);
+  }
+});
 
 const NOW = Date.UTC(2026, 10, 20, 12);
 const MINUTE = 60_000;

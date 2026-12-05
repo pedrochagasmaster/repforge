@@ -448,8 +448,9 @@ globalThis.localStorage = mockLocalStorage;
 
 function installReplicaHarness(base) {
   const idbValues = new Map([["repforge_v1", base]]);
+  let opened = 0, closed = 0;
   const database = {
-    objectStoreNames: { contains: () => true }, createObjectStore() {}, close() {},
+    objectStoreNames: { contains: () => true }, createObjectStore() {}, close() { closed++; },
     transaction() {
       const transaction = {
         oncomplete: null, onerror: null, error: null,
@@ -480,6 +481,7 @@ function installReplicaHarness(base) {
     configurable: true,
     value: {
       open() {
+        opened++;
         const request = { result: database, error: null, onupgradeneeded: null, onsuccess: null, onerror: null };
         queueMicrotask(() => request.onsuccess?.());
         return request;
@@ -492,6 +494,8 @@ function installReplicaHarness(base) {
   });
   return {
     idbValues,
+    database,
+    connections: () => ({ opened, closed }),
     restore() {
       if (indexedDbDescriptor) Object.defineProperty(globalThis, "indexedDB", indexedDbDescriptor);
       else delete globalThis.indexedDB;
@@ -499,6 +503,27 @@ function installReplicaHarness(base) {
       else delete globalThis.navigator;
     },
   };
+}
+
+{
+  const replica = installReplicaHarness(null);
+  try {
+    const key = "auxiliary-connection-proof";
+    await Promise.all([
+      DurableState.readAuxiliaryIdbValue(key),
+      DurableState.readAuxiliaryIdbValue(key),
+    ]);
+    await DurableState.writeAuxiliaryIdbValue(key, "saved");
+    assert.equal(await DurableState.readAuxiliaryIdbValue(key), "saved");
+    assert.deepEqual(replica.connections(), { opened: 1, closed: 0 });
+    replica.database.onversionchange();
+    assert.deepEqual(replica.connections(), { opened: 1, closed: 1 });
+    await DurableState.deleteAuxiliaryIdbValue(key);
+    assert.equal(await DurableState.readAuxiliaryIdbValue(key), undefined);
+    assert.deepEqual(replica.connections(), { opened: 2, closed: 1 });
+  } finally {
+    replica.restore();
+  }
 }
 
 // Fault Test A: writeSnapshot with failing adapter

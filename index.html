@@ -33,8 +33,10 @@
   <link rel="apple-touch-startup-image" href="icons/splash-1640x2360.png" media="screen and (device-width: 820px) and (device-height: 1180px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="apple-touch-startup-image" href="icons/splash-1668x2224.png" media="screen and (device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="apple-touch-startup-image" href="icons/splash-1536x2048.png" media="screen and (device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
-  <link rel="stylesheet" href="styles.css?v=836">
-  <link rel="stylesheet" href="motion-polish.css?v=643">
+  <link rel="preload" href="fonts/plexsans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="assets/exercise-catalog.json?v=067" as="fetch" crossorigin>
+  <link rel="stylesheet" href="styles.css?v=837">
+  <link rel="stylesheet" href="motion-polish.css?v=837">
   <!-- Runs before the first paint, and only reads.
        Theme: app.js owns the Appearance setting, but it is the last script on the
        page and a dark install would spend that whole load painted cream. This
@@ -45,17 +47,19 @@
        Boot surface: <html data-boot> says which surface this load will land on,
        "app" when the saved state has an activated program (onboarded, a logged
        set or a program) and "landing" otherwise, the same facts app.js decides
-       on. The launch splash (#bootSplash, first in <body>) covers the page from
-       the first frame until app.js has drawn that surface's real content, so
+       on. Use the saved boot hint when it is available. The launch splash
+       (#bootSplash, first in <body>) covers the page from the first frame
+       until app.js has drawn that surface's real content, so
        neither the landing nor Today is ever seen as an empty shell. If boot has
        not finished in BOOT_STALL_MS and no dialog of its own is asking the
        lifter something, the splash turns into its error state instead of
        holding the lifter there. -->
   <script>
     (function(){
-      var root=document.documentElement;
+      var root=document.documentElement,uiPrefs={};
       try{
-        var pref=(JSON.parse(localStorage.getItem("repforge_ui_v1"))||{}).theme;
+        uiPrefs=JSON.parse(localStorage.getItem("repforge_ui_v1"))||{};
+        var pref=uiPrefs.theme;
         var dark=pref==="dark"||(pref==="system"&&matchMedia("(prefers-color-scheme: dark)").matches);
         if(dark){
           root.dataset.theme="dark";
@@ -63,10 +67,14 @@
         }
       }catch(e){}
       var surface="landing";
-      try{
-        var saved=JSON.parse(localStorage.getItem("repforge_v1"));
-        if(saved&&(saved.programMeta&&saved.programMeta.onboarded===true||Array.isArray(saved.log)&&saved.log.length>0||Array.isArray(saved.program)&&saved.program.length>0))surface="app";
-      }catch(e){}
+      if(typeof uiPrefs.hasAppSurface==="boolean"){
+        surface=uiPrefs.hasAppSurface?"app":"landing";
+      }else{
+        try{
+          var saved=JSON.parse(localStorage.getItem("repforge_v1"));
+          if(saved&&(saved.programMeta&&saved.programMeta.onboarded===true||Array.isArray(saved.log)&&saved.log.length>0||Array.isArray(saved.program)&&saved.program.length>0))surface="app";
+        }catch(e){}
+      }
       root.dataset.boot=surface;
       root.classList.add("is-booting");
       // The failure panel owns the screen while it is up: the covered page is inert and Tab stays on the panel. The
@@ -120,7 +128,7 @@
        hands over to it without a jump. app.js removes it once the surface this load lands on has drawn its real
        content (releaseBootSplash); its failure panel is the boot error state. -->
   <div id="bootSplash" class="bootsplash">
-    <img class="bootsplash__mark" src="assets/brand/mark.png" alt="" width="192" height="192" decoding="sync" aria-hidden="true">
+    <img class="bootsplash__mark" src="assets/brand/mark.png" alt="" width="192" height="192" aria-hidden="true">
     <div class="bootsplash__fail">
       <p class="bootsplash__title" data-i18n="boot.failed.title">Taurifer didn't start</p>
       <p class="bootsplash__body" data-i18n="boot.failed.body">Something stopped the app from loading. Reload to try again.</p>
@@ -290,7 +298,7 @@
         </div>
       </div>
       <div id="historySearchWrap" class="hist-search hidden">
-        <input id="historySearch" type="search" data-i18n-placeholder="history.search_placeholder" data-i18n-aria="history.search_input_aria" placeholder="Filter sessions…" aria-label="Filter sessions by day or exercise" autocomplete="off">
+        <input id="historySearch" type="search" data-i18n-placeholder="history.search_placeholder" data-i18n-aria="history.search_input_aria" placeholder="Filter sessions…" aria-label="Filter sessions by day or exercise" autocomplete="off" enterkeyhint="search">
         <button type="button" id="historySearchClear" class="link-accent" data-i18n="history.search_clear">Clear</button>
       </div>
       <div id="historySelection" class="history-selection hidden" aria-live="polite"></div>
@@ -440,7 +448,7 @@
       </div>
 
       <div class="settings-identity">
-        <div class="settings-identity__mark" aria-hidden="true"><img src="icons/icon-192.png" alt=""></div>
+        <div class="settings-identity__mark" aria-hidden="true"><img src="icons/icon-192.png" alt="" width="36" height="36"></div>
         <div>
           <div class="settings-identity__name">Taurifer</div>
           <div class="settings-identity__cap" data-i18n="settings.local_data">Workout data stays on this device</div>
@@ -472,14 +480,14 @@
             </div>
           </fieldset>
         </div>
-        <p class="lede settings-row__foot" id="rirEffortLede" data-i18n="settings.effort_lede" hidden>Easy ≈ 3 reps left in the tank · Hard ≈ 1 left · Max ≈ nothing left.</p>
-        <div class="settings-row" style="cursor:default">
+        <p class="lede settings-row__foot" id="rirEffortLede" data-i18n="settings.effort_lede" hidden>Easy ≈ 3 reps left · Hard ≈ 1 rep left · Max ≈ 0 left.</p>
+        <div class="settings-row">
           <span class="settings-row__label" data-i18n="settings.max_set_prompts">Test-set prompts</span>
           <button type="button" class="toggle" id="maxSetToggle" aria-pressed="true" data-i18n-aria="settings.max_set_prompts"></button>
           <input type="checkbox" id="maxSetPrompts" class="visually-hidden" tabindex="-1" aria-hidden="true" checked>
         </div>
         <p class="lede" data-i18n="settings.max_set_lede">Before an exercise's last set, Taurifer sometimes offers to make it a test set: guess your reps, then go to failure.</p>
-        <div class="settings-row" style="cursor:default">
+        <div class="settings-row">
           <span class="settings-row__label" data-i18n="settings.slow_rep_taps">Last-rep question</span>
           <button type="button" class="toggle" id="slowRepToggle" aria-pressed="true" data-i18n-aria="settings.slow_rep_taps"></button>
           <input type="checkbox" id="slowRepTaps" class="visually-hidden" tabindex="-1" aria-hidden="true" checked>
@@ -514,7 +522,7 @@
           <label class="field"><span data-i18n="settings.target_rir_ceiling">Target RIR ceiling</span><input id="rirHigh" type="text" inputmode="decimal" enterkeyhint="next"></label>
           <label class="field"><span data-i18n="settings.hard_rir_ceiling">Hard-set RIR ceiling</span><input id="hardRir" type="text" inputmode="decimal" enterkeyhint="done"></label>
           <p class="lede" data-i18n="settings.hard_rir_lede">Taurifer counts sets at or below this RIR as completed hard sets. Changes are saved automatically.</p>
-          <button id="saveSettings" class="btn btn--cta" data-i18n="settings.save">Save settings</button>
+          <button id="saveSettings" class="btn btn--steel" data-i18n="settings.save">Save settings</button>
           </div>
         </div>
       </section>
@@ -532,13 +540,13 @@
             <label class="field"><span data-i18n="settings.rest_timer">Rest timer (seconds, 0 = off)</span><input id="restSec" type="text" inputmode="numeric" enterkeyhint="done" data-step-size="15" data-step-min="0" data-step-max="600"></label>
           </div>
         </div>
-        <div class="settings-row" style="cursor:default">
+        <div class="settings-row">
           <span class="settings-row__label" data-i18n="settings.voice_enable">Enable voice input</span>
           <button type="button" class="toggle" id="voiceToggle" aria-pressed="false" data-i18n-aria="settings.voice_enable"></button>
           <input type="checkbox" id="voiceInputEnabled" class="visually-hidden" tabindex="-1" aria-hidden="true">
         </div>
-        <p class="lede" data-i18n="settings.voice_lede">Your browser controls whether voice input is available. When you enable it, the workout ⋯ menu shows Voice input. Your browser provider may process what you say.</p>
-        <div class="settings-row" style="cursor:default">
+        <p class="lede" data-i18n="settings.voice_lede">Your browser controls whether voice input is available. When you enable it, open the Session sheet for Voice input. Your browser provider may process what you say.</p>
+        <div class="settings-row">
           <span>
             <span class="settings-row__label" data-i18n="settings.notifications">Notifications</span>
             <span class="settings-row__cap" data-i18n="settings.notifications.caption">Timer, today's session and unfinished workout</span>
@@ -576,7 +584,7 @@
       <section class="settings-group" data-settings-group="data" aria-labelledby="settingsGroupData">
         <h2 id="settingsGroupData" class="settings-group__label" data-i18n="settings.group.privacy">Data &amp; privacy</h2>
         <p class="settings-group__summary" data-i18n="settings.group.data_summary">Backups, privacy, analytics, and deleting training data.</p>
-        <div class="settings-row" style="cursor:default">
+        <div class="settings-row">
           <span>
             <span class="settings-row__label" data-i18n="settings.analytics.title">Help improve Taurifer</span>
             <span class="settings-row__cap" data-i18n="settings.analytics.caption">Pseudonymous events and fully masked replay</span>
@@ -614,7 +622,7 @@
         <div id="dataImportPanel" class="settings-panel">
           <label class="btn btn--steel file" tabindex="-1"><span data-i18n-text data-i18n="settings.import_backup_json">Import backup JSON</span><input id="importJson" type="file" accept=".json,application/json"></label>
         </div>
-        <div class="settings-row" style="cursor:default">
+        <div class="settings-row">
           <span class="settings-row__label" data-i18n="settings.storage">Storage</span>
           <span class="settings-row__value" id="storageSize">—</span>
         </div>
@@ -635,19 +643,19 @@
           <p class="lede" data-i18n="settings.guides_body">Replay one guide without changing your training data.</p>
           <div id="guideReplayList"></div>
         </div>
-        <div class="settings-row" style="cursor:default" id="settingsSupport">
+        <div class="settings-row" id="settingsSupport">
           <span>
             <span class="settings-row__label" data-i18n="settings.support">Support</span>
             <span class="settings-row__cap" data-i18n="settings.support_caption">Works offline. No account required.</span>
           </span>
         </div>
-        <div class="settings-row" style="cursor:default" id="settingsMediaCredit">
+        <div class="settings-row" id="settingsMediaCredit">
           <span>
             <span class="settings-row__label" data-i18n="settings.media_credit">Exercise animations</span>
             <span class="settings-row__cap">© Gym visual — https://gymvisual.com/</span>
           </span>
         </div>
-        <div class="settings-row" style="cursor:default" id="settingsAbout">
+        <div class="settings-row" id="settingsAbout">
           <span class="settings-row__label" data-i18n="settings.about">About</span>
           <span class="settings-row__value"><span data-i18n="settings.version">Version</span> 1.0<span id="settingsRelease"></span></span>
         </div>
@@ -856,7 +864,7 @@
               </button>
               <div class="firstrun-hand" id="firstRunHand" hidden>
                 <div class="firstrun-msg">
-                  <div class="firstrun-msg__who"><b data-i18n="landing.ways.paste.coach">Message from your coach</b><span data-i18n="landing.ways.paste.time">7:42 AM</span></div>
+                  <div class="firstrun-msg__who"><b data-i18n="landing.ways.paste.coach">Message from your trainer</b><span data-i18n="landing.ways.paste.time">7:42 AM</span></div>
                   <pre data-i18n="landing.ways.paste.message">DAY A · chest and triceps
 Bench press 3x8-10
 Incline DB press 3x10-12
@@ -1340,6 +1348,11 @@ Triceps pushdown 3x12-15</pre>
           <button type="button" class="exactions__act" id="exActionRepeatBtn"><span class="icon-mask icon-mask--history" aria-hidden="true"></span><span class="exactions__act-text"><span data-i18n="ex.actions.repeat_last">Repeat last sets</span><small id="exActionRepeatHint"></small></span></button>
         </div>
       </section>
+      <section class="exactions__section">
+        <div class="exactions__rows">
+          <button type="button" class="exactions__act" id="exActionAddSet"><span class="icon-mask icon-mask--plus" aria-hidden="true"></span><span class="exactions__act-text"><span data-i18n="exactions.add_set">Add set</span></span></button>
+        </div>
+      </section>
       <section class="exactions__section exactions__health">
         <button type="button" class="exactions__act" id="exActionDiscomfortBtn" data-i18n="focus.actions.discomfort">Report pain or discomfort</button>
         <p class="exactions__status hidden" id="exActionDiscomfortStatus" data-i18n="focus.actions.discomfort_marked">Discomfort recorded. Tap again to clear.</p>
@@ -1478,11 +1491,11 @@ Triceps pushdown 3x12-15</pre>
       <div id="shareSetupWhoFields" class="share-setup__fields hidden">
         <p class="share-setup__caption" data-i18n="relay.share.who_lede">Add who it's from. Everything here is optional.</p>
         <label class="field share-setup__field"><span data-i18n="relay.share.name_label">Your name</span>
-          <input type="text" id="shareSetupName" maxlength="80" autocomplete="name"></label>
+          <input type="text" id="shareSetupName" maxlength="80" autocomplete="name" enterkeyhint="next"></label>
         <label class="field share-setup__field"><span data-i18n="relay.share.registration_label">Registration (optional)</span>
-          <input type="text" id="shareSetupRegistration" maxlength="80" autocomplete="off" data-i18n-placeholder="relay.share.registration_placeholder" placeholder="For example, CREF 012345-G/SP"></label>
+          <input type="text" id="shareSetupRegistration" maxlength="80" autocomplete="off" enterkeyhint="next" data-i18n-placeholder="relay.share.registration_placeholder" placeholder="For example, CREF 012345-G/SP"></label>
         <label class="field share-setup__field"><span data-i18n="relay.share.message_label">Message (optional)</span>
-          <textarea id="shareSetupMessage" rows="3" maxlength="1000"></textarea></label>
+          <textarea id="shareSetupMessage" rows="3" maxlength="1000" enterkeyhint="done"></textarea></label>
         <p class="share-setup__caption" data-i18n="relay.share.attribution_note">Shown when they open the program. Taurifer doesn't check names or registrations.</p>
       </div>
       <p id="shareSetupWarn" class="share-setup__warn hidden" role="status"></p>
@@ -1523,7 +1536,7 @@ Triceps pushdown 3x12-15</pre>
         <p class="relay-update__quote" id="relayUpdateMessage"></p>
       </div>
       <button type="button" class="text-link relay-update__see-all hidden" id="relayUpdateSeeAll" aria-expanded="false" aria-controls="relayUpdateAll" data-i18n="relay.update.see_all">See the whole program</button>
-      <div class="relay-update__diff relay-update__all hidden" id="relayUpdateAll"></div>
+      <div class="relay-update__diff relay-update__all hidden" id="relayUpdateAll" tabindex="-1"></div>
     </div>
     <div class="sheet__foot sheet__foot--actions relay-update__foot">
       <p class="share-setup__caption relay-update__note hidden" id="relayUpdateNote"></p>
@@ -1601,7 +1614,7 @@ Triceps pushdown 3x12-15</pre>
     <div class="sheet__body pick__body">
       <div class="custom__form">
         <label class="field"><span data-i18n="custom.name">Name</span>
-          <input id="exCustomName" type="text" data-i18n-placeholder="custom.name_placeholder" placeholder="Hammer Strength row" autocomplete="off"></label>
+          <input id="exCustomName" type="text" data-i18n-placeholder="custom.name_placeholder" placeholder="Hammer Strength row" autocomplete="off" enterkeyhint="next"></label>
         <div class="custom__group"><p class="custom__lab" data-i18n="custom.equipment">Equipment</p>
         <div id="exCustomEquip" class="pick__filters" role="group" data-i18n-aria="custom.equipment" aria-label="Equipment"></div></div>
         <div class="custom__group"><p class="custom__lab" data-i18n="custom.primary">Primary muscles</p>
@@ -1609,7 +1622,7 @@ Triceps pushdown 3x12-15</pre>
         <div class="custom__group"><p class="custom__lab" data-i18n="custom.secondary">Secondary muscles</p>
         <div id="exCustomSecondary" class="pick__filters" role="group" data-i18n-aria="custom.secondary" aria-label="Secondary muscles"></div></div>
         <label class="field"><span data-i18n="custom.notes">Setup notes</span>
-          <input id="exCustomNotes" type="text" data-i18n-placeholder="custom.notes_placeholder" placeholder="Seat 4, handles at chest height" autocomplete="off"></label>
+          <input id="exCustomNotes" type="text" data-i18n-placeholder="custom.notes_placeholder" placeholder="Seat 4, handles at chest height" autocomplete="off" enterkeyhint="done"></label>
         <button type="button" class="btn btn--steel custom__delete hidden" id="exCustomDelete" data-i18n="custom.delete">Delete exercise</button>
         <p class="custom__note hidden" id="exCustomInUse" data-i18n="custom.in_use">In use by your program or history. Archiving keeps those records intact.</p>
       </div>
@@ -1731,7 +1744,7 @@ Triceps pushdown 3x12-15</pre>
   <script src="posthog-init.js"></script>
   <script src="schedule.js"></script>
   <script src="notify.js"></script>
-  <script src="i18n.js?v=836"></script>
+  <script src="i18n.js?v=837"></script>
   <script src="exercises.js?v=797"></script>
   <script src="generation-identity.js?v=825"></script>
   <script src="exercise-catalog.js?v=816"></script>
@@ -1745,23 +1758,23 @@ Triceps pushdown 3x12-15</pre>
   <script src="vendor/motion/motion.js" data-optional-runtime="RepForgeMotion"></script>
   <script src="vendor/dnd-kit/dnd-kit.js" data-optional-runtime="RepForgeDndRuntime"></script>
   <div hidden inert aria-hidden="true" id="legacyWorkoutShell"><span id="modeFull"></span><span id="modeFocus"></span><input id="date" type="date"><input id="bodyweight"><textarea id="notes"></textarea></div>
-  <script src="motion-layer.js?v=800"></script>
+  <script src="motion-layer.js?v=837"></script>
   <script src="generation-candidates.js?v=466"></script>
   <script src="engine-policy.js?v=825"></script>
   <script src="generation-layout.js?v=560"></script>
   <script src="program-compiler.js?v=825"></script>
   <script src="program-entry.js?v=825"></script>
   <script src="program-entry-adapter.js?v=825"></script>
-  <script src="program-editor.js?v=825"></script>
-  <script src="program-review.js?v=816"></script>
+  <script src="program-editor.js?v=837"></script>
+  <script src="program-review.js?v=837"></script>
   <script src="shared-setup.js?v=825"></script>
   <!-- The trainer relay (Plan 086): encrypted program handoffs and their QR codes. -->
   <script src="trainer-relay-contract.js?v=825"></script>
-  <script src="trainer-relay.js?v=801"></script>
+  <script src="trainer-relay.js?v=837"></script>
   <script src="trainer-documents.js?v=816"></script>
   <script src="qr-code.js?v=801"></script>
   <script src="starting-loads.js?v=818"></script>
-  <script src="workout-draft.js?v=825"></script>
+  <script src="workout-draft.js?v=837"></script>
   <script src="effort-calibration.js?v=818"></script>
   <script src="calibration-gauge.js?v=818"></script>
   <script src="program-transition.js?v=825"></script>
@@ -1772,12 +1785,12 @@ Triceps pushdown 3x12-15</pre>
   <script src="guide-registry.js?v=816"></script>
   <script src="rest-timer.js?v=825"></script>
   <script src="state-schema.js?v=829"></script>
-  <script src="durable-state.js?v=829"></script>
+  <script src="durable-state.js?v=837"></script>
   <script src="progress-model.js?v=834"></script>
-  <script src="history-ui.js?v=834"></script>
+  <script src="history-ui.js?v=837"></script>
   <script src="share-cards.js?v=810"></script>
-  <script src="warmup-suggestions.js?v=816"></script>
+  <script src="warmup-suggestions.js?v=837"></script>
   <script src="program-import.js?v=833"></script>
-  <script src="app.js?v=836"></script>
+  <script src="app.js?v=837"></script>
 </body>
 </html>

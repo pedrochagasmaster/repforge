@@ -24,6 +24,7 @@
   const MAX_RIR = 6;
   const DELOAD_RIR_OFFSET = 2;
   const REST_PRESETS = Object.freeze([60, 90, 120, 150, 180, 240]);
+  const PRESCRIPTION_EDITS = new Set(["sets", "rep_range", "rir", "rest"]);
   const MAX_DAY_NAME = 40;
   const ADDED_SETS = 3;
   const REP_SEMANTICS = Object.freeze(["reps", "repsPerSide"]);
@@ -552,12 +553,12 @@
     const matchesCandidate = pinned => (!adapter.candidate || pinned != null) && candidateNow() === pinned;
     // The host owns the current mount; queued work can outlive the one that asked for it.
     const present = options => adapter.present ? adapter.present(options) : presentHere(options);
-    function presentHere({ before = null, focus = null, toast = null, announcement = null, clearToast = false, clearReorder = false } = {}) {
+    function presentHere({ before = null, focus = null, toast = null, announcement = null, clearToast = false, clearReorder = false, prescriptionSlotId = null } = {}) {
       if (disposed) return;
       if (clearToast) hideToast();
       if (clearReorder) view.reorder = null;
       paint({ before, focus });
-      paintSheet();
+      paintSheet({ prescriptionSlotId });
       if (toast) showToast(toast);
       else if (announcement) adapter.announce(announcement);
     }
@@ -731,8 +732,7 @@
       const state = read();
       const definition = state.definition;
       if (view.tab == null || view.tab >= definition.days.length) view.tab = trainingIndex(definition);
-      const count = changes(state.baseline, definition).count;
-      const marks = changes(state.baseline, definition).slots;
+      const { count, slots: marks } = changes(state.baseline, definition);
       const name = state.name;
       host.innerHTML = `<div class="review" data-review>` +
         `<p class="entry__eyebrow review__kicker">${esc(t("entry.review.source"))}</p>` +
@@ -814,6 +814,7 @@
         if (!matchesCandidate(pinned)) return false;
         const state = read();
         const edit = typeof editInput === "function" ? editInput(state) : editInput;
+        if (!edit) return false;
         const result = applyEdit(state.definition, edit, { ...editorContext(state), ordinal: state.edits.length + 1 });
         if (!result.ok) { observe("refused", edit.kind); adapter.announce(t("entry.review.refused")); return false; }
         const before = flip ? measure() : null;
@@ -826,6 +827,7 @@
         if (!saved?.ok) { observe("save_failed", edit.kind); adapter.announce(t("entry.review.save_failed")); paint(); paintSheet(); return FAILED_EDIT; }
         const count = changes(read().baseline, read().definition).count;
         present({ before: disposed ? null : before, toast,
+          prescriptionSlotId: PRESCRIPTION_EDITS.has(edit.kind) ? edit.slotId : null,
           announcement: t(count === 1 ? "entry.review.changes_one" : "entry.review.changes", { n: count }) });
         return true;
       });
@@ -890,21 +892,80 @@
       toastEl = null;
     }
 
+    const setsLabel = (n) => t(n === 1 ? "entry.review.sheet.n_sets_one" : "entry.review.sheet.n_sets", { n });
+    const rangeEndLabel = (end, n) => t(`entry.review.sheet.range_${end}_n`, { n });
+    const rangeStepLabel = (bound, direction) => direction === "down"
+      ? t(`entry.review.sheet.${bound}_down`) : t(`entry.review.sheet.${bound}_up`);
+    const rangeStepLimits = (first, bound) => ({
+      down: bound === "min" ? first.min > 1 : first.max > first.min,
+      up: bound === "min" ? first.min < first.max : first.max < MAX_REPS,
+    });
+    function ledgerRowHtml(set, index) {
+      const n = index + 1;
+      return `<div class="review-sheet__lr" role="row"><span class="review__setn num" role="cell">${n}</span><span role="cell" data-review-set-reps>${nums(repsText(set))}</span>` +
+        `<span class="review-step review-step--sm" role="cell"><button type="button" data-review-rir="${n}:-1" aria-label="${esc(t("entry.review.sheet.rir_down", { n }))}"${!(set.rir > 0) ? " disabled" : ""}>−</button><b class="num" data-review-set-rir>${esc(String(set.rir ?? "–"))}</b>` +
+        `<button type="button" data-review-rir="${n}:1" aria-label="${esc(t("entry.review.sheet.rir_up", { n }))}"${!(set.rir < MAX_RIR) ? " disabled" : ""}>+</button></span></div>`;
+    }
     /** The rep range (#520): the two endpoints as one segmented choice, and one shared − + that adjusts the chosen one. */
     function rangeControlHtml(first) {
       const bound = sheet?.bound === "max" ? "max" : "min";
       const ends = ["min", "max"].map((end) => {
         const on = end === bound;
         return `<button type="button" role="radio" class="review-seg__opt num${on ? " is-on" : ""}" aria-checked="${on}" data-review-range-end="${end}" ` +
-          `aria-label="${esc(t(`entry.review.sheet.range_${end}_n`, { n: first[end] }))}">${first[end]}</button>`;
+          `aria-label="${esc(rangeEndLabel(end, first[end]))}">${first[end]}</button>`;
       }).join(`<span class="review-range__dash" aria-hidden="true">–</span>`);
-      const canDown = bound === "min" ? first.min > 1 : first.max > first.min;
-      const canUp = bound === "min" ? first.min < first.max : first.max < MAX_REPS;
+      const limits = rangeStepLimits(first, bound);
       return `<div class="review-sheet__ctl"><span class="review-sheet__lab" id="reviewRangeLab">${esc(t("entry.review.sheet.range"))}</span><span class="review-sheet__range">` +
         `<span class="review-seg review-range__ends" role="radiogroup" aria-labelledby="reviewRangeLab">${ends}</span>` +
         `<span class="review-step review-step--sm review-range__step">` +
-        `<button type="button" data-review-range-step="-1" aria-label="${esc(t(`entry.review.sheet.${bound}_down`))}"${canDown ? "" : " disabled"}>−</button>` +
-        `<button type="button" data-review-range-step="1" aria-label="${esc(t(`entry.review.sheet.${bound}_up`))}"${canUp ? "" : " disabled"}>+</button></span></span></div>`;
+        `<button type="button" data-review-range-step="-1" aria-label="${esc(rangeStepLabel(bound, "down"))}"${limits.down ? "" : " disabled"}>−</button>` +
+        `<button type="button" data-review-range-step="1" aria-label="${esc(rangeStepLabel(bound, "up"))}"${limits.up ? "" : " disabled"}>+</button></span></span></div>`;
+    }
+    function updatePrescription(body, ledger, sets, first, restShown, dayTime) {
+      const top = body.scrollTop;
+      const rows = ledger.querySelectorAll(".review-sheet__lr");
+      sets.forEach((set, index) => {
+        const row = rows[index];
+        if (!row) {
+          ledger.insertAdjacentHTML("beforeend", ledgerRowHtml(set, index));
+          return;
+        }
+        const reps = row.querySelector("[data-review-set-reps]");
+        const markup = nums(repsText(set));
+        if (reps.innerHTML !== markup) reps.innerHTML = markup;
+        row.querySelector("[data-review-set-rir]").textContent = String(set.rir ?? "–");
+        row.querySelector(`[data-review-rir="${index + 1}:-1"]`).disabled = !(set.rir > 0);
+        row.querySelector(`[data-review-rir="${index + 1}:1"]`).disabled = !(set.rir < MAX_RIR);
+      });
+      for (let index = sets.length; index < rows.length; index++) rows[index].remove();
+      body.querySelector("[data-review-set-count]").textContent = setsLabel(sets.length);
+      body.querySelector('[data-review-sets="-1"]').disabled = sets.length <= MIN_SETS;
+      body.querySelector('[data-review-sets="1"]').disabled = sets.length >= MAX_SETS;
+      const select = (option, on) => {
+        option.classList.toggle("is-on", on);
+        option.setAttribute("aria-checked", String(on));
+      };
+      if (first) {
+        const bound = sheet.bound === "max" ? "max" : "min";
+        for (const option of body.querySelectorAll("[data-review-range-end]")) {
+          const end = option.dataset.reviewRangeEnd;
+          option.textContent = first[end];
+          option.setAttribute("aria-label", rangeEndLabel(end, first[end]));
+          select(option, end === bound);
+        }
+        const limits = rangeStepLimits(first, bound);
+        for (const [delta, direction] of [[-1, "down"], [1, "up"]]) {
+          const button = body.querySelector(`[data-review-range-step="${delta}"]`);
+          button.disabled = !limits[direction];
+          button.setAttribute("aria-label", rangeStepLabel(bound, direction));
+        }
+      }
+      for (const option of body.querySelectorAll("[data-review-rest]")) {
+        select(option, Number(option.dataset.reviewRest) === restShown);
+      }
+      const readout = body.querySelector("[data-review-day-time]");
+      if (readout.innerHTML !== dayTime) readout.innerHTML = dayTime;
+      if (body.scrollTop !== top) body.scrollTop = top;
     }
     // ----- sheets -----
     function exerciseSheet(slotId) {
@@ -927,7 +988,7 @@
       sheet = null;
       await adapter.closeSheet();
     }
-    function paintSheet() {
+    function paintSheet({ prescriptionSlotId = null } = {}) {
       if (!sheet || disposed) return;
       const parts = adapter.sheet();
       const state = read(), definition = state.definition;
@@ -957,6 +1018,19 @@
         const base = (state.baseline.days.find((day) => day.id === at.day.id));
         const was = base ? minutesOf(state.ctx, base) : minutesOf(state.ctx, at.day);
         const now = minutesOf(state.ctx, at.day);
+        const rest = sets[0]?.restSeconds;
+        // A slot with no stored rest inherits the Settings rest length: its preset reads selected while restSeconds stays
+        // null, and a tap on it stores it (the rest handler compares with the stored value). A default that is no preset
+        // selects none (owner, 2026-10-25: option A).
+        const inherited = rest == null ? adapter.defaultRestSeconds?.() ?? null : null;
+        const restShown = rest ?? (REST_PRESETS.includes(inherited) ? inherited : null);
+        const dayTime = nums(was === now ? t("entry.review.sheet.day_time", { n: now }) : t("entry.review.sheet.day_time_change", { from: was, to: now })) +
+          (state.sessionMinutes && now > state.sessionMinutes ? ` · ${nums(t("entry.review.over", { n: state.sessionMinutes }))}` : "");
+        const ledger = prescriptionSlotId === slot.id ? parts.body.querySelector("[data-review-set-ledger]") : null;
+        if (ledger?.dataset.reviewSetLedger === slot.id) {
+          updatePrescription(parts.body, ledger, sets, first, restShown, dayTime);
+          return;
+        }
         const deload = (definition.deloadCycles || []).length > 0;
         const subs = substitutions(definition, slot.id);
         const shown = sheet.showAll ? subs : subs.slice(0, SUGGESTED_SUBSTITUTIONS);
@@ -964,12 +1038,6 @@
         const max = state.ctx.compiler.MAX_SLOT_ALTERNATES || 5;
         const suggestions = subs.filter((id) => !alternates.includes(id)).slice(0, ALTERNATE_SUGGESTIONS);
         const others = definition.days.filter((day) => day.kind === "training" && day.id !== at.day.id);
-        const rest = sets[0]?.restSeconds;
-        // A slot with no stored rest inherits the Settings rest length: its preset reads selected while restSeconds stays
-        // null, and a tap on it stores it (the rest handler compares with the stored value). A default that is no preset
-        // selects none (owner, 2026-10-25: option A).
-        const inherited = rest == null ? adapter.defaultRestSeconds?.() ?? null : null;
-        const restShown = rest ?? (REST_PRESETS.includes(inherited) ? inherited : null);
         const modeNeeded = needsExecutionMode(slot);
         const name = slotName(slot);
         parts.title.textContent = name;
@@ -981,17 +1049,14 @@
               `<button type="button" class="radio-card" data-review-execution-mode="${mode}"><span class="radio-card__body"><span class="radio-card__title">${esc(t(key))}</span></span><span class="radio-card__mark" aria-hidden="true"></span></button>`).join("") +
             `</div></section>` : "") +
           `<section class="review-sheet__sec"><h3 class="sheetgroup__head">${esc(t("entry.review.sheet.sets"))}</h3>` +
-          `<div class="review-sheet__ledger" role="table" aria-label="${esc(t("entry.review.sheet.sets"))}"><div class="review-sheet__lh" role="row"><span role="columnheader">${esc(t("entry.review.sheet.set_col"))}</span><span role="columnheader">${esc(t("entry.review.sheet.reps_col"))}</span><span role="columnheader">${esc(t("entry.review.sheet.rir_col"))}</span></div>` +
-          sets.map((set, index) => `<div class="review-sheet__lr" role="row"><span class="review__setn num" role="cell">${index + 1}</span><span role="cell">${nums(repsText(set))}</span>` +
-            `<span class="review-step review-step--sm" role="cell"><button type="button" data-review-rir="${index + 1}:-1" aria-label="${esc(t("entry.review.sheet.rir_down", { n: index + 1 }))}"${!(set.rir > 0) ? " disabled" : ""}>−</button><b class="num">${esc(String(set.rir ?? "–"))}</b>` +
-            `<button type="button" data-review-rir="${index + 1}:1" aria-label="${esc(t("entry.review.sheet.rir_up", { n: index + 1 }))}"${!(set.rir < MAX_RIR) ? " disabled" : ""}>+</button></span></div>`).join("") + `</div>` +
+          `<div class="review-sheet__ledger" role="table" aria-label="${esc(t("entry.review.sheet.sets"))}" data-review-set-ledger="${esc(slot.id)}"><div class="review-sheet__lh" role="row"><span role="columnheader">${esc(t("entry.review.sheet.set_col"))}</span><span role="columnheader">${esc(t("entry.review.sheet.reps_col"))}</span><span role="columnheader">${esc(t("entry.review.sheet.rir_col"))}</span></div>` +
+          sets.map(ledgerRowHtml).join("") + `</div>` +
           `<div class="review-sheet__ctl"><span class="review-sheet__lab">${esc(t("entry.review.sheet.sets"))}</span><span class="review-step"><button type="button" data-review-sets="-1" aria-label="${esc(t("entry.review.sheet.fewer"))}"${sets.length <= MIN_SETS ? " disabled" : ""}>−</button>` +
-          `<b class="num">${esc(t(sets.length === 1 ? "entry.review.sheet.n_sets_one" : "entry.review.sheet.n_sets", { n: sets.length }))}</b><button type="button" data-review-sets="1" aria-label="${esc(t("entry.review.sheet.more"))}"${sets.length >= MAX_SETS ? " disabled" : ""}>+</button></span></div>` +
+          `<b class="num" data-review-set-count>${esc(setsLabel(sets.length))}</b><button type="button" data-review-sets="1" aria-label="${esc(t("entry.review.sheet.more"))}"${sets.length >= MAX_SETS ? " disabled" : ""}>+</button></span></div>` +
           (first ? rangeControlHtml(first) : "") +
           `<div class="review-sheet__ctl review-sheet__ctl--col"><span class="review-sheet__lab" id="reviewRestLab">${esc(t("entry.review.sheet.rest"))}</span><div class="review-seg" role="radiogroup" aria-labelledby="reviewRestLab">` +
           REST_PRESETS.map((seconds) => `<button type="button" role="radio" class="review-seg__opt num${seconds === restShown ? " is-on" : ""}" aria-checked="${seconds === restShown}" data-review-rest="${seconds}">${esc(t("entry.review.sheet.seconds", { n: seconds }))}</button>`).join("") + `</div></div>` +
-          `<p class="review-sheet__time" data-review-day-time>${nums(was === now ? t("entry.review.sheet.day_time", { n: now }) : t("entry.review.sheet.day_time_change", { from: was, to: now }))}` +
-          `${state.sessionMinutes && now > state.sessionMinutes ? ` · ${nums(t("entry.review.over", { n: state.sessionMinutes }))}` : ""}</p>` +
+          `<p class="review-sheet__time" data-review-day-time>${dayTime}</p>` +
           (deload ? `<p class="review-sheet__note">${esc(t("entry.review.sheet.deload_note"))}</p>` : "") + `</section>` +
           `<section class="review-sheet__sec"><h3 class="sheetgroup__head">${esc(t("entry.review.sheet.swap"))}</h3>` +
           (subs.length ? `<p class="review-sheet__lede">${esc(t("entry.review.sheet.swap_lede"))}</p><ul class="review-sheet__list">${shown.map((id) =>
@@ -1115,28 +1180,33 @@
       }
       const at = findSlot(state.definition, sheet.slotId);
       if (!at) return;
-      const slot = at.slot, sets = slot.prescriptionsByCycle[0].sets, first = range(sets[0]);
+      const slot = at.slot, slotId = slot.id, sets = slot.prescriptionsByCycle[0].sets;
       let button;
       if ((button = hit("[data-review-execution-mode]"))) {
         apply({ kind: "execution_mode", slotId: slot.id, executionMode: button.dataset.reviewExecutionMode });
       } else if ((button = hit("[data-review-sets]"))) {
-        const slotId = slot.id, delta = Number(button.dataset.reviewSets);
+        const delta = Number(button.dataset.reviewSets);
         apply(current => ({ kind: "sets", slotId,
           count: (findSlot(current.definition, slotId)?.slot.prescriptionsByCycle[0].sets.length || 0) + delta }));
       }
       else if ((button = hit("[data-review-rir]"))) {
         const [setIndex, dir] = button.dataset.reviewRir.split(":").map(Number);
-        apply({ kind: "rir", slotId: slot.id, setIndex, rir: (sets[setIndex - 1].rir ?? 2) + dir });
+        apply(current => {
+          const set = findSlot(current.definition, slotId)?.slot.prescriptionsByCycle[0].sets[setIndex - 1];
+          return set ? { kind: "rir", slotId, setIndex, rir: (set.rir ?? 2) + dir } : null;
+        });
       } else if ((button = hit("[data-review-range-end]"))) {
         // Choosing an endpoint changes nothing in the program: it only points the shared stepper (#520).
         sheet.bound = button.dataset.reviewRangeEnd === "max" ? "max" : "min";
-        paintSheet();
+        paintSheet({ prescriptionSlotId: slot.id });
         adapter.sheet().body.querySelector(`[data-review-range-end="${sheet.bound}"]`)?.focus({ preventScroll: true });
       } else if ((button = hit("[data-review-range-step]"))) {
-        const delta = Number(button.dataset.reviewRangeStep);
-        apply(sheet.bound === "max"
-          ? { kind: "rep_range", slotId: slot.id, min: first.min, max: first.max + delta }
-          : { kind: "rep_range", slotId: slot.id, min: first.min + delta, max: first.max });
+        const delta = Number(button.dataset.reviewRangeStep), bound = sheet.bound === "max" ? "max" : "min";
+        apply(current => {
+          const first = range(findSlot(current.definition, slotId)?.slot.prescriptionsByCycle[0].sets[0]);
+          if (!first) return null;
+          return { kind: "rep_range", slotId, min: first.min, max: first.max, [bound]: first[bound] + delta };
+        });
       }
       else if ((button = hit("[data-review-rest]"))) {
         const seconds = Number(button.dataset.reviewRest);
@@ -1146,14 +1216,31 @@
         apply({ kind: "swap", slotId: slot.id, exerciseId: id }, { toast: t("entry.review.toast.swapped", { name: adapter.exerciseName(id) }) });
       } else if (hit("[data-review-more-subs]")) { sheet.showAll = true; paintSheet(); }
       else if (hit("[data-review-search]")) pick("replace", slot.id);
-      else if ((button = hit("[data-review-alt-add]"))) apply({ kind: "alternates", slotId: slot.id, alternates: [...(slot.alternates || []), button.dataset.reviewAltAdd] });
-      else if ((button = hit("[data-review-alt-remove]"))) apply({ kind: "alternates", slotId: slot.id, alternates: (slot.alternates || []).filter((id) => id !== button.dataset.reviewAltRemove) });
+      else if ((button = hit("[data-review-alt-add]"))) {
+        const id = button.dataset.reviewAltAdd;
+        apply(current => {
+          const latest = findSlot(current.definition, slotId)?.slot;
+          if (!latest || latest.alternates?.includes(id)) return null;
+          return { kind: "alternates", slotId, alternates: [...(latest.alternates || []), id] };
+        });
+      }
+      else if ((button = hit("[data-review-alt-remove]"))) {
+        const id = button.dataset.reviewAltRemove;
+        apply(current => {
+          const list = findSlot(current.definition, slotId)?.slot.alternates;
+          if (!list?.includes(id)) return null;
+          return { kind: "alternates", slotId, alternates: list.filter(item => item !== id) };
+        });
+      }
       else if ((button = hit("[data-review-alt-move]"))) {
         const [id, dir] = button.dataset.reviewAltMove.split(":");
-        const list = [...(slot.alternates || [])], from = list.indexOf(id), to = from + Number(dir);
-        if (from < 0 || to < 0 || to >= list.length) return;
-        [list[from], list[to]] = [list[to], list[from]];
-        apply({ kind: "alternates", slotId: slot.id, alternates: list });
+        apply(current => {
+          const list = [...(findSlot(current.definition, slotId)?.slot.alternates || [])];
+          const from = list.indexOf(id), to = from + Number(dir);
+          if (from < 0 || to < 0 || to >= list.length) return null;
+          [list[from], list[to]] = [list[to], list[from]];
+          return { kind: "alternates", slotId, alternates: list };
+        });
       } else if ((button = hit("[data-review-move-to]"))) {
         const day = state.definition.days.find((item) => item.id === button.dataset.reviewMoveTo);
         apply({ kind: "move", slotId: slot.id, toDayId: day.id }, { toast: t("entry.review.toast.moved", { day: dayName(state.definition, day) }), flip: true, close: true });

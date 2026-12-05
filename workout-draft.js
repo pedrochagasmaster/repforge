@@ -29,6 +29,7 @@
   const INTEGER = /^\d+$/;
   const MAX_TEXT = 10000;
   const MAX_ID = 240;
+  const MAX_EXERCISE_SETS = 20;
   const CONTEXT_TOUCHED_FIELDS = ["day", "date", "sessionNotes", "bodyweight"];
   // The engine/compiler ceiling for a programmed target RIR, added with the
   // Plan 067 engine replacement. Before that release, validation only
@@ -311,11 +312,21 @@
     }
   }
 
+  const rawExercisesByCatalog = new WeakMap();
   function rawCatalogExercise(libraryId) {
     if (!isText(libraryId, { max: MAX_ID })) return null;
     try {
       const catalog = root?.RepForgeExerciseCatalog?.snapshot?.() || bundledCatalog();
-      return catalog?.exercises?.find(exercise => exercise?.id === libraryId) || null;
+      if (!catalog) return null;
+      let byId = rawExercisesByCatalog.get(catalog);
+      if (!byId) {
+        byId = new Map();
+        for (const exercise of catalog.exercises || []) {
+          if (exercise && !byId.has(exercise.id)) byId.set(exercise.id, exercise);
+        }
+        rawExercisesByCatalog.set(catalog, byId);
+      }
+      return byId.get(libraryId) || null;
     } catch {
       return null;
     }
@@ -686,8 +697,7 @@
     }
     const ramps = value.setOrder.filter(id => value.sets[id]?.origin === "ramp").length;
     if (ramps > 3) issues.push(`${path}.ramp-limit`);
-    // Keep the authored count. Earlier readers require exact coverage and route
-    // this expanded aggregate to their existing recovery surface, retaining it.
+    // The session count includes every non-ramp set, including added working sets.
     if (value.programmed?.sets + ramps !== value.setOrder.length) issues.push(`${path}.programmed.sets:coverage`);
     if (hasOwn(value, "warmupPrelude")) validatePrelude(value.warmupPrelude, `${path}.warmupPrelude`, issues);
   }
@@ -1602,6 +1612,29 @@
     }
   }
 
+  function pendingWorkingSet(setId, ordinal, template, prefill) {
+    const programmed = jsonClone(template.programmed);
+    const load = effectiveText(prefill, "load");
+    const reps = effectiveText(prefill, "reps");
+    const edited = {
+      load: validDecimal(load, { positive: true, max: 1000 }) != null ? load : editableText(programmed.suggestedLoad),
+      reps: validInteger(reps, { positive: true }) != null ? reps : editableText(programmed.minReps),
+      rir: null,
+      effort: null,
+    };
+    const touched = { load: false, reps: false, effort: false };
+    if (programmed.metrics) {
+      edited.metrics = Object.fromEntries(programmed.metrics.map(metric => {
+        const target = programmed.targets?.[metric.semantic];
+        const fields = [prefill.edited.metrics?.[metric.id], template.edited.metrics?.[metric.id],
+          editableText(target?.min ?? target)];
+        return [metric.id, fields.find(value => value != null && metricValue(value, metric) != null) ?? null];
+      }));
+      touched.metrics = Object.fromEntries(programmed.metrics.map(metric => [metric.id, false]));
+    }
+    return { setId, ordinal, role: "working", programmed, edited, touched, completion: "pending" };
+  }
+
   function reduce(draft, command) {
     const checked = validate(draft);
     if (!checked.ok) return error("invalid-draft", { issues: checked.issues });
@@ -1616,6 +1649,46 @@
     const next = jsonClone(draft);
     let item;
     switch (command.type) {
+      case "addWorkingSet": {
+        item = targetExercise(next, command);
+        if (isDomainError(item)) return item;
+        const { exercise } = item;
+        if (exercise.setOrder.length >= MAX_EXERCISE_SETS) return error("set-limit");
+        const sets = exercise.setOrder.map(id => exercise.sets[id]);
+        const template = sets.findLast(set => set.role === "working") ?? sets.at(-1);
+        if (!template) return error("invalid-add-working-set");
+        const active = activeMovement(exercise);
+        const movement = eventMovement(active).exerciseId;
+        const prefill = sets.map(set => set.correction ?? set).findLast(set =>
+          set.role === "working" && set.completion !== "pending" &&
+          eventMovement(set.performed ?? active).exerciseId === movement) ?? template;
+        const ordinal = sets.length + 1;
+        let setId = command.setId;
+        if (setId === undefined) {
+          let suffix = ordinal;
+          do {
+            const end = `:extra:${suffix++}`;
+            setId = exercise.exerciseInstanceId.slice(0, MAX_ID - end.length) + end;
+          } while (hasOwn(exercise.sets, setId));
+        }
+        if (!isText(setId, { max: MAX_ID }) || hasOwn(exercise.sets, setId)) return error("invalid-add-working-set");
+        const set = pendingWorkingSet(setId, ordinal, template, prefill);
+        const issues = [];
+        validateSet(set, setId, "addWorkingSet", issues);
+        if (issues.length) return error("invalid-add-working-set", { issues });
+
+        const originals = exercise.substitution?.originalPendingSets;
+        const originalTemplate = originals?.[template.setId];
+        if (originalTemplate) {
+          exercise.substitution.originalPendingSets = {
+            ...originals, [setId]: pendingWorkingSet(setId, ordinal, originalTemplate, originalTemplate),
+          };
+        }
+        exercise.sets = { ...exercise.sets, [setId]: set };
+        exercise.setOrder.push(setId);
+        exercise.programmed.sets++;
+        break;
+      }
       case "insertSet": {
         item = targetExercise(next, command);
         if (isDomainError(item)) return item;
@@ -2107,15 +2180,17 @@
         if (movementChanged && command.replacementProgram != null) {
           const program = validateReplacementProgram(command.replacementProgram, command.replacement, exercise.setOrder.length);
           if (!program.ok) return error("invalid-substitution-program", { issues: program.issues });
-          // Completed sets keep the composition they were performed under; only
-          // untouched pending sets take the replacement's prescriptions.
+          // Completed work keeps its composition. Touched pending inputs
+          // require explicit permission to replace them.
           const pendingIds = exercise.setOrder.filter(setId => exercise.sets[setId].completion === "pending" && !exercise.sets[setId].correction);
           const touched = pendingIds.filter(setId => {
             const set = exercise.sets[setId];
             return set.touched.load || set.touched.reps || set.touched.effort ||
               Object.values(set.touched.metrics || {}).some(Boolean);
           });
-          if (touched.length) return error("substitution-touched-pending-set", { setIds: touched });
+          if (command.clearTouchedPending !== true && touched.length) {
+            return error("substitution-touched-pending-set", { setIds: touched });
+          }
           const originalPendingSets = exercise.substitution?.originalPendingSets ||
             Object.fromEntries(pendingIds.map(setId => [setId, jsonClone(exercise.sets[setId])]));
           for (const setId of pendingIds) {
@@ -2123,6 +2198,10 @@
             const spec = program.value.programmedSets[set.ordinal - 1];
             const metrics = editedMetricsFromPrevious(program.value, spec);
             clearOpening(set);
+            if (command.clearTouchedPending === true) {
+              delete set.partialReps;
+              delete set.calibration;
+            }
             set.programmed = programmedSetFromReplacement(program.value, spec);
             set.edited = { load: editableText(spec.suggestedLoad), reps: editableText(spec.suggestedReps),
               rir: null, effort: null, metrics };

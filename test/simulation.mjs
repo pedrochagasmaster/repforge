@@ -8352,16 +8352,7 @@ async function main() {
 
   await page.evaluate(() => window.startOnboarding("settings", { userInitiated: true, forceFresh: true }));
   await page.waitForSelector("#onboarding.active", { timeout: 5000 });
-  // A required single choice offers no Continue until it is answered: the tap answers and moves on (owner, 2026-11-28).
-  await answerRecommend(page, { skipBasics: true, until: "desired_result" });
-  assert(
-    await page.locator("#onbNext").isHidden(),
-    "F6: an unanswered required choice offers no Continue",
-    "",
-    "Recommend desired-result with no choice selected"
-  );
-  // The sex screen holds Continue until it is answered.
-  await answerRecommend(page, { until: "sex" });
+  // On the entry hub, Continue stays disabled until a route is selected.
   await page.waitForSelector("#onbNext:not(.hidden)", { timeout: 5000 });
   const onbBeforeValidation = await page.evaluate(() => {
     const b = document.querySelector("#onbNext");
@@ -8374,7 +8365,7 @@ async function main() {
     onbBeforeValidation.disabled === true,
     "F6: incomplete onboarding disables Continue",
     JSON.stringify(onbBeforeValidation),
-    "Recommend sex with no choice selected"
+    "Entry hub with no route selected"
   );
   await page.locator("#onbNext").evaluate((button) => button.click());
   const onbValidation = await page.evaluate(() => {
@@ -8382,21 +8373,37 @@ async function main() {
     const button = document.querySelector("#onbNext");
     return {
       stepBefore: window.__repforgeOnboarding.entry().step,
-      stepClass: document.querySelector("#onbBody")?.className || "",
       alertVisible: !!alert && getComputedStyle(alert).display !== "none",
       continueDisabled: button?.disabled,
     };
   });
   assert(
     onbValidation.stepBefore === onbBeforeValidation.step &&
-      onbValidation.stepClass.includes("entry-body--sex") &&
       !onbValidation.alertVisible &&
       onbValidation.continueDisabled === true,
     "F6: disabled Continue cannot advance or surface a stale validation state",
     JSON.stringify(onbValidation),
+    "Entry hub with no route selected"
+  );
+  // A required single choice offers no Continue until it is answered: the tap answers and moves on (owner, 2026-11-28).
+  await answerRecommend(page, { skipBasics: true, until: "desired_result" });
+  assert(
+    await page.locator("#onbNext").isHidden(),
+    "F6: an unanswered required choice offers no Continue",
+    "",
+    "Recommend desired-result with no choice selected"
+  );
+  // Optional Basics screens (sex) keep Continue enabled without forcing an answer.
+  await answerRecommend(page, { until: "sex" });
+  await page.waitForSelector("#onbNext:not(.hidden)", { timeout: 5000 });
+  const onbSexEnabled = await page.evaluate(() => document.querySelector("#onbNext")?.disabled);
+  assert(
+    onbSexEnabled === false,
+    "F6: optional Basics screen keeps Continue enabled",
+    JSON.stringify({ disabled: onbSexEnabled }),
     "Recommend sex with no choice selected"
   );
-  // The tap answers and moves on to a screen whose Continue is enabled.
+  // Tapping an answer moves on to a screen whose Continue is enabled.
   await page.click('[data-entry-pick="basicsSex"][data-entry-val="female"]');
   await page.waitForFunction(() => window.__repforgeOnboarding.entry().step === "birth_date", undefined, { timeout: 5000 });
   const onbEnabled = await page.evaluate(() => {
