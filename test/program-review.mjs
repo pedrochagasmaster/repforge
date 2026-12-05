@@ -355,6 +355,69 @@ console.log("program-review: alternates");
   check(cleared.ok && !("alternates" in slotById(cleared.definition, slot.id)), "alternates: an empty list removes the field");
 }
 
+{
+  const slot = slotsOf(plain)[0];
+  const [a, b, c, d, e] = Catalog.exercises.filter(exercise => exercise.id !== slot.exerciseId).slice(0, 5).map(exercise => exercise.id);
+  const definition = apply(plain, { kind: "alternates", slotId: slot.id, alternates: [a, b, c] }).definition;
+  const before = slot.prescriptionsByCycle[0].sets[0];
+  const candidate = {};
+  let state = { baseline: definition, definition, edits: [], name: "Review", ctx };
+  const text = value => String(value);
+  const noop = () => {};
+  const makePanel = () => {
+    const listeners = new Map();
+    return {
+      addEventListener: (name, listener) => listeners.set(name, listener),
+      removeEventListener: name => listeners.delete(name),
+      querySelector: () => null,
+      setAttribute: noop,
+      removeAttribute: noop,
+      click: (attribute, property, value) => listeners.get("click")({ target: new Control(attribute, property, value) }),
+    };
+  };
+  class Control {
+    constructor(attribute, property, value) {
+      this.selector = `[data-review-${attribute}]`;
+      this.dataset = { [property]: value };
+    }
+    closest(selector) { return selector === this.selector ? this : null; }
+  }
+  const host = makePanel();
+  const sheet = { el: makePanel(), title: {}, body: makePanel(), foot: {} };
+  const previousElement = globalThis.Element;
+  globalThis.Element = Control;
+  let mounted;
+  try {
+    mounted = Review.mountProgramReview(host, {
+      candidate: () => candidate,
+      read: () => state,
+      commit: async next => { state = { ...state, ...next }; return { ok: true }; },
+      esc: text, t: text, dayName: day => day.name, exerciseName: text, exerciseWord: text, exerciseCount: text,
+      tile: () => "", muscleName: text, sheet: () => sheet, openSheet: noop, closeSheet: noop, present: noop, announce: noop,
+    });
+    host.click("slot", "reviewSlot", slot.id);
+    const tap = (attribute, property, ...values) => values.forEach(value => sheet.el.click(attribute, property, value));
+    tap("rir", "reviewRir", "1:1", "1:1");
+    tap("range-end", "reviewRangeEnd", "max");
+    tap("range-step", "reviewRangeStep", "1", "1");
+    tap("alt-move", "reviewAltMove", `${c}:-1`, `${c}:-1`);
+    tap("alt-add", "reviewAltAdd", d, e);
+    tap("alt-remove", "reviewAltRemove", a, b);
+    await Review.whenIdle(candidate);
+    const edited = slotById(state.definition, slot.id);
+    const first = edited.prescriptionsByCycle[0].sets[0];
+    check(first.rir === before.rir + 2, "queued RIR taps accumulate");
+    check(repsOf(first).max === repsOf(before).max + 2, "queued range taps accumulate on the chosen endpoint");
+    check(same(edited.alternates, [c, d, e]), "queued alternate moves, adds and removals compose", edited.alternates);
+    check(same(state.edits.filter(edit => edit.kind === "alternates")[1]?.alternates, [c, a, b]),
+      "moving the same alternate twice reorders against its latest position");
+  } finally {
+    mounted?.dispose();
+    if (previousElement === undefined) delete globalThis.Element;
+    else globalThis.Element = previousElement;
+  }
+}
+
 console.log("program-review: move, remove, reorder");
 {
   const training = plain.days.filter((day) => day.kind === "training");

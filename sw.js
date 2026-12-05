@@ -50,8 +50,8 @@ function shellPathname(pathname) {
     pathname.startsWith(`${SCOPE_PATH}/`) ? pathname.slice(SCOPE_PATH.length) : pathname;
 }
 
-// ASSETS is the one release/cache inventory. Plain URLs are required and
-// network-first; optional runtimes carry their owner and cache policy inline.
+// ASSETS is the release inventory. Versioned code and immutable runtimes
+// use their precached release bytes first.
 const RELEASE_ASSETS = ASSETS.map(entry => {
   const asset = typeof entry === "string" ? { url: entry } : entry;
   const resolved = new URL(asset.url, self.registration.scope);
@@ -114,26 +114,28 @@ async function installReleaseAssets() {
     if (!list) { list = []; groups.set(asset.path, list); }
     list.push(asset);
   }
-  const failures = await Promise.all([...groups.values()].map(async group => {
-    const primary = group.find(asset => asset.search) || group[0];
-    const anyRequired = group.some(asset => asset.required);
-    try {
-      const response = await fetch(primary.resolved.href, { cache: "reload" });
-      if (!response.ok || response.type === "opaque" ||
-          (expectedCodeType(primary.path) && !validCodeResponse(primary.path, response))) {
-        throw new Error(`Invalid release asset response: ${primary.url}`);
+  const pending = groups.values();
+  let failure;
+  async function precache() {
+    for (const group of pending) {
+      const primary = group.find(asset => asset.search) || group[0];
+      try {
+        const response = await fetch(primary.resolved.href, { cache: "reload" });
+        if (!response.ok || response.type === "opaque" ||
+            (expectedCodeType(primary.path) && !validCodeResponse(primary.path, response))) {
+          throw new Error(`Invalid release asset response: ${primary.url}`);
+        }
+        const clean = await withoutRedirect(response);
+        for (let i = 0; i < group.length; i++) {
+          const entry = i === group.length - 1 ? clean : clean.clone();
+          await cache.put(group[i].resolved.href, entry);
+        }
+      } catch (error) {
+        if (group.some(asset => asset.required)) failure ??= error;
       }
-      const clean = await withoutRedirect(response);
-      for (let i = 0; i < group.length; i++) {
-        const entry = i === group.length - 1 ? clean : clean.clone();
-        await cache.put(group[i].resolved.href, entry);
-      }
-      return null;
-    } catch (error) {
-      return anyRequired ? error : null;
     }
-  }));
-  const failure = failures.find(Boolean);
+  }
+  await Promise.all(Array.from({ length: 8 }, precache));
   if (failure) {
     await caches.delete(CACHE);
     throw failure;
@@ -155,6 +157,35 @@ async function storeInCache(cache, request, response) {
     const target = cache || await openReleaseCache();
     if (target) await target.put(request, response);
   } catch {}
+}
+
+async function fetchShell(request, path, isNavigation) {
+  const controller = isNavigation ? new AbortController() : null;
+  async function fromNetwork() {
+    const response = await fetch(request, controller ? { signal: controller.signal } : undefined);
+    if (controller?.signal.aborted) return null;
+    // Let the browser follow a navigation redirect and ask the worker for the destination.
+    if (response.type === "opaqueredirect") return response;
+    if (isNavigation && response.status === 404 && !APP_SHELL_PATHS.has(path)) return response;
+    if (!response.ok) return null;
+    try {
+      await storeInCache(null, request, await withoutRedirect(response.clone()));
+    } catch {}
+    return response;
+  }
+  if (!controller) return fromNetwork();
+  let timeout;
+  const deadline = new Promise(resolve => {
+    timeout = setTimeout(() => {
+      resolve(null);
+      controller.abort();
+    }, 1500);
+  });
+  try {
+    return await Promise.race([fromNetwork(), deadline]);
+  } finally {
+    clearTimeout(timeout);
+  }
 }
 
 self.addEventListener("activate", event => {
@@ -199,11 +230,11 @@ self.addEventListener("fetch", event => {
     event.respondWith((async () => {
       const cache = await openReleaseCache();
       const asset = releaseAssetForRequest(url);
-      const cachedResponse = async () => {
+      const cachedResponse = async (allowAlias = true) => {
         if (!cache) return null;
         try {
           let cached = await cache.match(event.request);
-          if (!cached && asset?.required === false) {
+          if (!cached && allowAlias && asset?.required === false) {
             cached = await cache.match(event.request, { ignoreSearch: true });
           }
           return validCodeResponse(path, cached) ? cached : null;
@@ -212,8 +243,8 @@ self.addEventListener("fetch", event => {
         }
       };
 
-      if (asset?.immutable) {
-        const cached = await cachedResponse();
+      if (asset?.search || asset?.immutable) {
+        const cached = await cachedResponse(false);
         if (cached) return cached;
       }
       try {
@@ -233,17 +264,8 @@ self.addEventListener("fetch", event => {
   if (isShell) {
     event.respondWith((async () => {
       try {
-        const response = await fetch(event.request);
-        // A navigation's redirect comes back opaque; hand it to the browser, which follows it (to `/` for the
-        // production host's `/index.html`) and asks the worker again for the destination.
-        if (response.type === "opaqueredirect") return response;
-        if (isNavigation && response.status === 404 && !APP_SHELL_PATHS.has(path)) return response;
-        if (response.ok) {
-          try {
-            await storeInCache(null, event.request, await withoutRedirect(response.clone()));
-          } catch {}
-          return response;
-        }
+        const response = await fetchShell(event.request, path, isNavigation);
+        if (response) return response;
       } catch {}
       try {
         const cached = (await caches.match(event.request)) || (await caches.match("./")) || (await caches.match("./index.html"));

@@ -168,6 +168,8 @@
       baselineRows:null,operation:null,operationId:null});
     let historySelection=emptyHistorySelection();
     let histMonth=null,histQuery="";
+    let renderedTableRows=null;
+    const historyPendingOperations=new Set();
     const historyOutcome=(action,status)=>{try{if(typeof captureEvent==="function")captureEvent("history_session_outcome",{action,status})}catch{}};
 const historyDiagnostics={enabled:false,builds:0,sourceRowVisits:0,last:null,onBuilt:null,
   reset(){this.enabled=true;this.builds=0;this.sourceRowVisits=0;this.last=null;this.onBuilt=null},
@@ -273,7 +275,7 @@ function setHistorySearchOpen(open){
 function clearHistorySearch(){
   histQuery="";
   const inp=$("#historySearch");if(inp)inp.value="";
-  renderHistory();
+  renderHistory(state.log,{searchChanged:true});
   setHistorySearchOpen(false)}
 function syncHistorySearchChrome(){
   const open=isHistorySearchOpen()||!!histQuery.trim();
@@ -532,7 +534,7 @@ async function historyReloadLatest(){
   render();
   if(next)historyFocusRead(sid);else historyFocus($("#historyRecentLabel"));
   return next}
-async function historyFinishResult(result,successKey,operation,operationId){
+async function historyFinishResult(result,successKey,operation,operationId,proposed=null){
   const sid=historySelection.sessionId;
   if(!historyOperationCurrent(operationId,sid,operation))return false;
   let settledResult=result;
@@ -557,6 +559,7 @@ async function historyFinishResult(result,successKey,operation,operationId){
     const next=historySelectionFor(sid);
     historySetSelection(next||emptyHistorySelection());
     render();historyFocusRead(sid);toast(t(successKey));return true}
+  if(proposed)historySelection.workingCopy=cloneSnapshot(proposed);
   render();historyFocusFailure(status);return false}
 // A write can wait behind another tab's storage lock. Cancel or Back during
 // that wait retires its operation, so the lock-held preflight refuses it.
@@ -649,28 +652,29 @@ function withoutSessionTiming(snapshot,sid){
 async function deleteSession(sid,{originalFingerprint=null,operationId=null}={}){
   const original=typeof originalFingerprint==="string"?originalFingerprint:"";
   const ownOperation=operationId||historySelection.operationId;
-  if(!original){
-    const result={ok:false,committed:false,settled:true,failed:true,code:"history_missing_fingerprint",revision:readRevision(state),localOk:false,idbOk:false};
+  return withHistoryBusyButton(ownOperation,"[data-history-delete-confirm]",async()=>{
+    if(!original){
+      const result={ok:false,committed:false,settled:true,failed:true,code:"history_missing_fingerprint",revision:readRevision(state),localOk:false,idbOk:false};
+      await historyFinishResult(result,"toast.session_deleted","delete",ownOperation);
+      return result}
+    const proposal=cloneSnapshot(getState());
+    proposal.log=proposal.log.filter(row=>String(row?.session??"")!==String(sid));
+    withoutSessionTiming(proposal,sid);
+    const preflight=({head})=>{
+      if(!historyOperationCurrent(ownOperation,sid,"delete"))return historyCancelledCommit(head);
+      const current=historySessionRows(head.log,sid),fingerprint=historySessionFingerprint(current);
+      if(!current.length)return{reject:true,result:{ok:true,committed:true,alreadyCommitted:true,
+        revision:readRevision(head),localOk:true,idbOk:true,kind:"committed"}};
+      if(fingerprint!==original)return{reject:true,result:{ok:false,committed:false,conflict:true,stale:true,
+        code:"history_stale",revision:readRevision(head),localOk:false,idbOk:false}};
+      const next=cloneSnapshot(head);
+      next.log=next.log.filter(row=>String(row?.session??"")!==String(sid));
+      withoutSessionTiming(next,sid);
+      return{proposal:next};
+    };
+    const result=await commitProposedState(proposal,{preflight});
     await historyFinishResult(result,"toast.session_deleted","delete",ownOperation);
-    return result}
-  const proposal=cloneSnapshot(getState());
-  proposal.log=proposal.log.filter(row=>String(row?.session??"")!==String(sid));
-  withoutSessionTiming(proposal,sid);
-  const preflight=({head})=>{
-    if(!historyOperationCurrent(ownOperation,sid,"delete"))return historyCancelledCommit(head);
-    const current=historySessionRows(head.log,sid),fingerprint=historySessionFingerprint(current);
-    if(!current.length)return{reject:true,result:{ok:true,committed:true,alreadyCommitted:true,
-      revision:readRevision(head),localOk:true,idbOk:true,kind:"committed"}};
-    if(fingerprint!==original)return{reject:true,result:{ok:false,committed:false,conflict:true,stale:true,
-      code:"history_stale",revision:readRevision(head),localOk:false,idbOk:false}};
-    const next=cloneSnapshot(head);
-    next.log=next.log.filter(row=>String(row?.session??"")!==String(sid));
-    withoutSessionTiming(next,sid);
-    return{proposal:next};
-  };
-  const result=await commitProposedState(proposal,{preflight});
-  await historyFinishResult(result,"toast.session_deleted","delete",ownOperation);
-  return result}
+    return result})}
 // ---- The session as a page (Plan 064 R3j) ----
 // Read mode: totals, then one group per lift with its outcome, the previous
 // exposure and the numbered sets. Outcomes come from the same comparison the
@@ -814,6 +818,23 @@ async function historyCancelOperation(){
   renderHistory();
   if(next)historyFocusRead(sid);else historyFocus($("#historyRecentLabel"));historyOutcome("cancel","success");
   return true}
+function setHistoryButtonBusy(button,busy){
+  if(!button)return;
+  button.disabled=busy;
+  if(busy)button.setAttribute("aria-busy","true");
+  else button.removeAttribute("aria-busy")}
+async function withHistoryBusyButton(operationId,selector,run){
+  if(historyPendingOperations.has(operationId))return;
+  const button=$(selector);
+  historyPendingOperations.add(operationId);
+  try{
+    setHistoryButtonBusy(button,true);
+    return await run();
+  }finally{
+    historyPendingOperations.delete(operationId);
+    setHistoryButtonBusy(button,false);
+    if(historySelection.operationId===operationId)setHistoryButtonBusy($(selector),false);
+  }}
 function bindHistorySelection(){
   $("[data-history-back]")?.addEventListener("click",historyBackToCalendar);
   $("[data-history-edit]")?.addEventListener("click",historyStartEditing);
@@ -821,11 +842,16 @@ function bindHistorySelection(){
     const button=event.currentTarget,sid=button.dataset.historyShare,record=historySessionRows(state.log,sid)[0];
     deps.shareSession?.(sid,{week:record?historyWeekOf(record.date):null,opener:button})});
   $("[data-history-delete-cancel]")?.addEventListener("click",historyCancelOperation);
-  $("[data-history-delete-confirm]")?.addEventListener("click",()=>deleteSession($("[data-history-delete-confirm]").dataset.historyDeleteConfirm,{originalFingerprint:historySelection.originalFingerprint,operationId:historySelection.operationId}));
+  const busy=historyPendingOperations.has(historySelection.operationId);
+  const confirmDelete=$("[data-history-delete-confirm]");
+  if(busy)setHistoryButtonBusy(confirmDelete,true);
+  confirmDelete?.addEventListener("click",()=>deleteSession(confirmDelete.dataset.historyDeleteConfirm,{originalFingerprint:historySelection.originalFingerprint,operationId:historySelection.operationId}));
   $$("[data-del]").forEach(b=>b.addEventListener("click",async e=>{
     e.stopPropagation();historyBeginDelete(b.dataset.del)}));
   $$("[data-edcancel]").forEach(b=>b.addEventListener("click",historyCancelOperation));
-  $$("[data-edsave]").forEach(b=>b.addEventListener("click",()=>saveSessionEdit(b.dataset.edsave)));
+  $$("[data-edsave]").forEach(b=>{
+    if(busy)setHistoryButtonBusy(b,true);
+    b.addEventListener("click",()=>saveSessionEdit(b.dataset.edsave))});
   $$("[data-history-reload]").forEach(b=>b.onclick=()=>historyReloadLatest());
   $$("[data-history-cancel]").forEach(b=>b.addEventListener("click",historyCancelOperation));
   $$("[data-history-retry]").forEach(b=>b.addEventListener("click",historyRetryEdit));
@@ -1011,30 +1037,29 @@ function renderHistoryCalendar(index){const el=$("#historyCalendar");if(!el)retu
 
 let historyLedgerObserver=null;
 function bindHistoryLedgers(){
-  const fit=ledger=>{
-    if(!ledger.isConnected||!ledger.clientWidth)return;
-    const frame=ledger.parentElement;
-    frame.classList.remove("is-compact-ledger","is-value-fit");
-    const overflows=()=>ledger.scrollWidth>ledger.clientWidth+1;
-    // Wrap headings first. If their set label still reserves too much room, put it above the column headings.
-    if(overflows())frame.classList.add("is-compact-ledger");
-    // The final minimum belongs to the values, not a long heading. Keep all heading text by letting it wrap further.
-    if(overflows())frame.classList.add("is-value-fit");
-    // If even the value minimum cannot fit, or fits only by breaking a heading past two lines, scroll with readable
-    // whole-word headings.
-    const headingTooTall=()=>[...ledger.querySelectorAll(".histpage__cols .fx-col")].some(cell=>{
+  const fit=ledgers=>{
+    const visible=[...ledgers].filter(ledger=>ledger?.isConnected&&ledger.clientWidth);
+    const overflows=ledger=>ledger.scrollWidth>ledger.clientWidth+1;
+    const headingTooTall=ledger=>[...ledger.querySelectorAll(".histpage__cols .fx-col")].some(cell=>{
       const line=parseFloat(getComputedStyle(cell).lineHeight);
       return Number.isFinite(line)&&line>0&&cell.getBoundingClientRect().height>line*2+1});
-    if(overflows()||headingTooTall())frame.classList.remove("is-value-fit");
-    frame.classList.toggle("is-overflowing",overflows());
+    // Measure every card at each layout before applying that stage's classes.
+    visible.forEach(ledger=>ledger.parentElement.classList.remove("is-compact-ledger","is-value-fit"));
+    visible.filter(overflows).forEach(ledger=>ledger.parentElement.classList.add("is-compact-ledger"));
+    visible.filter(overflows).forEach(ledger=>ledger.parentElement.classList.add("is-value-fit"));
+    // If a heading needs more than two lines, allow scrolling with whole-word headings.
+    visible.filter(ledger=>overflows(ledger)||headingTooTall(ledger))
+      .forEach(ledger=>ledger.parentElement.classList.remove("is-value-fit"));
+    const scrolls=visible.map(overflows);
+    visible.forEach((ledger,i)=>ledger.parentElement.classList.toggle("is-overflowing",scrolls[i]));
   };
   const ledgers=$$(".histlift__ledger");
   if(!ledgers.length)return;
-  ledgers.forEach(fit);
+  fit(ledgers);
   if(typeof ResizeObserver==="function"){
     historyLedgerObserver=new ResizeObserver(entries=>{
       const changed=new Set(entries.map(({target})=>target.closest(".histlift__ledger")));
-      changed.forEach(ledger=>ledger&&fit(ledger));
+      fit(changed);
     });
     for(const ledger of ledgers){
       historyLedgerObserver.observe(ledger);
@@ -1044,10 +1069,11 @@ function bindHistoryLedgers(){
   }
 }
 
-function renderHistory(source=state.log){
+function renderHistory(source=state.log,{searchChanged=false}={}){
   historyLedgerObserver?.disconnect();
   const selected=historySelection.mode!=="calendar";
-  const selectionEl=$("#historySelection"),freqEl=$("#historyFreq"),recent=$("#historyRecentLabel"),tableDetails=$("#historyTable")?.closest("details");
+  const selectionEl=$("#historySelection"),freqEl=$("#historyFreq"),recent=$("#historyRecentLabel");
+  const historyTable=$("#historyTable"),tableDetails=historyTable?.closest("details");
   const listControls=[$("#historySearchBtn"),$("#historyCalBtn"),$("#historyExportBtn")];
   bindHistoryChrome();
   if(selected){
@@ -1072,7 +1098,7 @@ function renderHistory(source=state.log){
     selectionEl.innerHTML=mode==="reading"?historySessionHead(record):mode==="editing"?historyEditHead()
       :`<div class="history-selection__head"><button type="button" class="back-link" data-history-back><span class="chevron" aria-hidden="true"></span>${esc(t("history.title"))}</button>`+
       `<div class="history-selection__date"><span class="section-label">${esc(t("history.selected"))}</span><h3 data-history-selection-heading tabindex="-1">${esc(longDate)}</h3></div></div>`;
-    $("#sessions").innerHTML=body;$("#historyTable").innerHTML="";
+    $("#sessions").innerHTML=body;historyTable.innerHTML="";renderedTableRows=null;
     bindHistorySelection();bindHistoryLedgers();return}
   $("#history")?.classList.remove("is-session-page","is-session-edit");
   recent?.classList.remove("hidden");tableDetails?.classList.remove("hidden");
@@ -1098,10 +1124,10 @@ function renderHistory(source=state.log){
     const next=$$("#sessions .session__open").find(btn=>btn.closest("[data-sess]")?.dataset.sess===focusedSession);
     if(next&&canTakeFocus(next)){try{next.focus({preventScroll:true})}catch{try{next.focus()}catch{}}}}
   $$("#sessions [data-edit]").forEach(b=>b.onclick=e=>{e.stopPropagation();historyStartReading(b.dataset.edit)});
-  // "Every set" (#524): one readable line per set, grouped under its session's date and day, in the same descending
-  // order and with the same figures the old seven-column table carried. A phone column (and the app never runs wider
-  // than 560px) could not hold those columns: names, dates and headings broke into letters.
-  $("#historyTable").innerHTML=everySetHtml(index.tableRows);
+  // Search changes the session list. The closed set table still has the same rows.
+  if(!searchChanged||tableDetails?.open||renderedTableRows!==index.tableRows){
+    historyTable.innerHTML=everySetHtml(index.tableRows);
+    renderedTableRows=index.tableRows}
 }
 
 
@@ -1174,6 +1200,7 @@ function sessionEditor(s,sets){
 // session fingerprint again while holding the durable-state lock, so an edit
 // can never merge over a changed or deleted session.
 async function saveSessionEdit(sid){
+  if(historyPendingOperations.has(historySelection.operationId))return;
   const card=$(".session--edit[data-editing=\""+String(sid).replaceAll("\"","\\\"")+"\"]");if(!card)return;
   const parsed=historySessionFromWorkingCopy(card);
   if(parsed.error){historyMarkValidation(card,parsed.error);historyOutcome("edit_save","failure");return}
@@ -1181,17 +1208,13 @@ async function saveSessionEdit(sid){
   const proposed=parsed.rows,original=String(historySelection.sessionId)===String(sid)?historySelection.originalFingerprint:"";
   const desired=historySessionFingerprint(proposed);
   const operationId=uid();
-  historySelection.workingCopy=cloneSnapshot(proposed);
   historySelection.desiredFingerprint=desired;
-  historySelection.removedRowIndices=[];historySelection.dirty=true;historySelection.operation="edit";historySelection.operationId=operationId;
-  if(!original){
-    historySelection.mode="failure";
-    const result={ok:false,committed:false,settled:true,failed:true,code:"history_missing_fingerprint",revision:readRevision(state),localOk:false,idbOk:false};
-    await historyFinishResult(result,"toast.session_updated","edit",operationId);
-    return result}
-  const result=await historyEditCommit(sid,proposed,original,operationId);
-  await historyFinishResult(result,"toast.session_updated","edit",operationId);
-  return result}
+  historySelection.dirty=true;historySelection.operation="edit";historySelection.operationId=operationId;
+  return withHistoryBusyButton(operationId,"[data-edsave]",async()=>{
+    const result=original?await historyEditCommit(sid,proposed,original,operationId)
+      :{ok:false,committed:false,settled:true,failed:true,code:"history_missing_fingerprint",revision:readRevision(state),localOk:false,idbOk:false};
+    await historyFinishResult(result,"toast.session_updated","edit",operationId,proposed);
+    return result})}
 
     return {
       buildIndex:buildHistoryIndex,
@@ -1216,7 +1239,7 @@ async function saveSessionEdit(sid){
       isSearchOpen:isHistorySearchOpen,
       setSearchOpen:setHistorySearchOpen,
       clearSearch:clearHistorySearch,
-      setQuery(value){histQuery=String(value??"");renderHistory()},
+      setQuery(value){histQuery=String(value??"");renderHistory(state.log,{searchChanged:true})},
       query:()=>histQuery,
     };
   }

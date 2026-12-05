@@ -311,11 +311,21 @@
     }
   }
 
+  const rawExercisesByCatalog = new WeakMap();
   function rawCatalogExercise(libraryId) {
     if (!isText(libraryId, { max: MAX_ID })) return null;
     try {
       const catalog = root?.RepForgeExerciseCatalog?.snapshot?.() || bundledCatalog();
-      return catalog?.exercises?.find(exercise => exercise?.id === libraryId) || null;
+      if (!catalog) return null;
+      let byId = rawExercisesByCatalog.get(catalog);
+      if (!byId) {
+        byId = new Map();
+        for (const exercise of catalog.exercises || []) {
+          if (exercise && !byId.has(exercise.id)) byId.set(exercise.id, exercise);
+        }
+        rawExercisesByCatalog.set(catalog, byId);
+      }
+      return byId.get(libraryId) || null;
     } catch {
       return null;
     }

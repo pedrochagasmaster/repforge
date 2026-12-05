@@ -731,8 +731,7 @@
       const state = read();
       const definition = state.definition;
       if (view.tab == null || view.tab >= definition.days.length) view.tab = trainingIndex(definition);
-      const count = changes(state.baseline, definition).count;
-      const marks = changes(state.baseline, definition).slots;
+      const { count, slots: marks } = changes(state.baseline, definition);
       const name = state.name;
       host.innerHTML = `<div class="review" data-review>` +
         `<p class="entry__eyebrow review__kicker">${esc(t("entry.review.source"))}</p>` +
@@ -814,6 +813,7 @@
         if (!matchesCandidate(pinned)) return false;
         const state = read();
         const edit = typeof editInput === "function" ? editInput(state) : editInput;
+        if (!edit) return false;
         const result = applyEdit(state.definition, edit, { ...editorContext(state), ordinal: state.edits.length + 1 });
         if (!result.ok) { observe("refused", edit.kind); adapter.announce(t("entry.review.refused")); return false; }
         const before = flip ? measure() : null;
@@ -1115,28 +1115,33 @@
       }
       const at = findSlot(state.definition, sheet.slotId);
       if (!at) return;
-      const slot = at.slot, sets = slot.prescriptionsByCycle[0].sets, first = range(sets[0]);
+      const slot = at.slot, slotId = slot.id, sets = slot.prescriptionsByCycle[0].sets;
       let button;
       if ((button = hit("[data-review-execution-mode]"))) {
         apply({ kind: "execution_mode", slotId: slot.id, executionMode: button.dataset.reviewExecutionMode });
       } else if ((button = hit("[data-review-sets]"))) {
-        const slotId = slot.id, delta = Number(button.dataset.reviewSets);
+        const delta = Number(button.dataset.reviewSets);
         apply(current => ({ kind: "sets", slotId,
           count: (findSlot(current.definition, slotId)?.slot.prescriptionsByCycle[0].sets.length || 0) + delta }));
       }
       else if ((button = hit("[data-review-rir]"))) {
         const [setIndex, dir] = button.dataset.reviewRir.split(":").map(Number);
-        apply({ kind: "rir", slotId: slot.id, setIndex, rir: (sets[setIndex - 1].rir ?? 2) + dir });
+        apply(current => {
+          const set = findSlot(current.definition, slotId)?.slot.prescriptionsByCycle[0].sets[setIndex - 1];
+          return set ? { kind: "rir", slotId, setIndex, rir: (set.rir ?? 2) + dir } : null;
+        });
       } else if ((button = hit("[data-review-range-end]"))) {
         // Choosing an endpoint changes nothing in the program: it only points the shared stepper (#520).
         sheet.bound = button.dataset.reviewRangeEnd === "max" ? "max" : "min";
         paintSheet();
         adapter.sheet().body.querySelector(`[data-review-range-end="${sheet.bound}"]`)?.focus({ preventScroll: true });
       } else if ((button = hit("[data-review-range-step]"))) {
-        const delta = Number(button.dataset.reviewRangeStep);
-        apply(sheet.bound === "max"
-          ? { kind: "rep_range", slotId: slot.id, min: first.min, max: first.max + delta }
-          : { kind: "rep_range", slotId: slot.id, min: first.min + delta, max: first.max });
+        const delta = Number(button.dataset.reviewRangeStep), bound = sheet.bound === "max" ? "max" : "min";
+        apply(current => {
+          const first = range(findSlot(current.definition, slotId)?.slot.prescriptionsByCycle[0].sets[0]);
+          if (!first) return null;
+          return { kind: "rep_range", slotId, min: first.min, max: first.max, [bound]: first[bound] + delta };
+        });
       }
       else if ((button = hit("[data-review-rest]"))) {
         const seconds = Number(button.dataset.reviewRest);
@@ -1146,14 +1151,31 @@
         apply({ kind: "swap", slotId: slot.id, exerciseId: id }, { toast: t("entry.review.toast.swapped", { name: adapter.exerciseName(id) }) });
       } else if (hit("[data-review-more-subs]")) { sheet.showAll = true; paintSheet(); }
       else if (hit("[data-review-search]")) pick("replace", slot.id);
-      else if ((button = hit("[data-review-alt-add]"))) apply({ kind: "alternates", slotId: slot.id, alternates: [...(slot.alternates || []), button.dataset.reviewAltAdd] });
-      else if ((button = hit("[data-review-alt-remove]"))) apply({ kind: "alternates", slotId: slot.id, alternates: (slot.alternates || []).filter((id) => id !== button.dataset.reviewAltRemove) });
+      else if ((button = hit("[data-review-alt-add]"))) {
+        const id = button.dataset.reviewAltAdd;
+        apply(current => {
+          const latest = findSlot(current.definition, slotId)?.slot;
+          if (!latest || latest.alternates?.includes(id)) return null;
+          return { kind: "alternates", slotId, alternates: [...(latest.alternates || []), id] };
+        });
+      }
+      else if ((button = hit("[data-review-alt-remove]"))) {
+        const id = button.dataset.reviewAltRemove;
+        apply(current => {
+          const list = findSlot(current.definition, slotId)?.slot.alternates;
+          if (!list?.includes(id)) return null;
+          return { kind: "alternates", slotId, alternates: list.filter(item => item !== id) };
+        });
+      }
       else if ((button = hit("[data-review-alt-move]"))) {
         const [id, dir] = button.dataset.reviewAltMove.split(":");
-        const list = [...(slot.alternates || [])], from = list.indexOf(id), to = from + Number(dir);
-        if (from < 0 || to < 0 || to >= list.length) return;
-        [list[from], list[to]] = [list[to], list[from]];
-        apply({ kind: "alternates", slotId: slot.id, alternates: list });
+        apply(current => {
+          const list = [...(findSlot(current.definition, slotId)?.slot.alternates || [])];
+          const from = list.indexOf(id), to = from + Number(dir);
+          if (from < 0 || to < 0 || to >= list.length) return null;
+          [list[from], list[to]] = [list[to], list[from]];
+          return { kind: "alternates", slotId, alternates: list };
+        });
       } else if ((button = hit("[data-review-move-to]"))) {
         const day = state.definition.days.find((item) => item.id === button.dataset.reviewMoveTo);
         apply({ kind: "move", slotId: slot.id, toDayId: day.id }, { toast: t("entry.review.toast.moved", { day: dayName(state.definition, day) }), flip: true, close: true });

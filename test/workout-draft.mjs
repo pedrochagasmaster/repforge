@@ -872,6 +872,29 @@ const replacementSnapshot = {
 const replacementProgram = metricReplacementProgram(replacementMetricSource);
 let sourceBoundDraft = makeMetricDraft();
 assert(!Draft.isDomainError(sourceBoundDraft), "metric source creates a complete DraftV2 source context", JSON.stringify(sourceBoundDraft));
+{
+  const raw = JSON.stringify(Draft.serialize(sourceBoundDraft));
+  let rowReads = 0;
+  const exercises = new Proxy(rawExerciseCatalog.exercises, {
+    get(target, key, receiver) {
+      if (typeof key === "string" && /^\d+$/.test(key)) rowReads++;
+      return Reflect.get(target, key, receiver);
+    },
+  });
+  const catalog = { ...rawExerciseCatalog, exercises };
+  const previous = globalThis.RepForgeExerciseCatalog;
+  globalThis.RepForgeExerciseCatalog = { snapshot: () => catalog };
+  try {
+    const first = Draft.parse(raw);
+    rowReads = 0;
+    const second = Draft.parse(raw);
+    assert(first.kind === "valid" && second.kind === "valid" && same(first.draft, second.draft),
+      "the indexed lookup preserves raw catalog metric binding on repeated parsing");
+    assert(rowReads === 0, "warm draft parsing does not walk the exercise catalog");
+  } finally {
+    globalThis.RepForgeExerciseCatalog = previous;
+  }
+}
 if (!Draft.isDomainError(sourceBoundDraft)) {
   for (const [index, metricId] of originalMetricIds.entries()) {
     sourceBoundDraft = apply(sourceBoundDraft, "editMetricValue", {
