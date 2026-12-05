@@ -288,6 +288,8 @@ const storageIO=DurableState.storageIO;
 const {DRAFT_PRECONDITION_ABORT_CHANGED,DRAFT_PRECONDITION_ABORT_SAME_DAY,DRAFT_EFFECT_VALID,DRAFT_EFFECT_INVALID}=StateSchema;
 let mutationBase=null;
 let storageDegradedToast=false;
+/* Counts writes that reached neither replica; each has already said so (toast.storage_full). */
+let storageWriteFailures=0;
 DurableState.addStorageHealthListener((h) => { noteWriteHealth(h); });
 DurableState.setMutationFreezeCheck(() => (typeof installTransferMutationFrozen === "function" ? installTransferMutationFrozen() : false));
 function enqueueWrite(op){return DurableState.enqueueWrite(op)}
@@ -297,7 +299,7 @@ function flushStorage(){
 async function writeSnapshot(snapshot,io){return DurableState.writeSnapshot(snapshot,io)}
 function noteWriteHealth(result){
   const both=!!(result.localOk&&result.idbOk),none=!result.localOk&&!result.idbOk,degraded=!both&&!none;
-  if(none){storageDegradedToast=false;toast(t("toast.storage_full"),{assertive:true})}
+  if(none){storageWriteFailures++;storageDegradedToast=false;toast(t("toast.storage_full"),{assertive:true})}
   else if(degraded){if(!storageDegradedToast){storageDegradedToast=true;toast(t("toast.storage_degraded"))}}
   else storageDegradedToast=false;
   const el=$("#storageDegraded");
@@ -315,7 +317,21 @@ function rebaseStateChange(base, proposal, target, options) { return DurableStat
 function storageSnapshotsEqual(a, b) { return DurableState.storageSnapshotsEqual(a, b); }
 function resetPersistenceBase(snapshot){
   mutationBase=cloneSnapshot(snapshot);
-  DurableState.setPersistHead(snapshot)}
+  DurableState.setPersistHead(snapshot);
+  syncAppSurfaceHint()}
+/* Whether this device opens on the app rather than the landing: the rule index.html's pre-paint script applies.
+   The answer is mirrored into the small UI-prefs record as `hasAppSurface`, so that script need not parse the whole
+   durable state on a cold boot. It is derived and is rewritten only when it changes; it never makes a device
+   meaningful to an install transfer on its own (installTransferUiMeaningful). */
+function snapshotHasAppSurface(snapshot){
+  return !!snapshot&&(snapshot.programMeta?.onboarded===true||Array.isArray(snapshot.log)&&snapshot.log.length>0||
+    Array.isArray(snapshot.program)&&snapshot.program.length>0)}
+function syncAppSurfaceHint(){
+  try{
+    const value=snapshotHasAppSurface(state);
+    if(uiPrefs?.hasAppSurface===value)return;
+    updateUiPrefs(prefs=>({...prefs,hasAppSurface:value}))}
+  catch{/* Called before the UI prefs exist (early boot): the next accepted snapshot writes it. */}}
 async function refreshPersistenceHead(){return DurableState.refreshPersistenceHead()}
 function withStorageLock(io,op){return DurableState.withStorageLock(io,op)}
 function applyAcceptedSnapshot(base,snapshot){
@@ -328,7 +344,8 @@ function applyAcceptedSnapshot(base,snapshot){
       record.proposalHash===activeRecoveryRecord.proposalHash&&record.diff?.recoveryWeek?.blockId===liveBlock);
   if(sameCarrierRecord){activeRecoveryRecordBlockId=liveBlock}
   else{activeRecoveryRecord=null;activeRecoveryRecordBlockId=null}
-  mutationBase=cloneSnapshot(snapshot)}
+  mutationBase=cloneSnapshot(snapshot);
+  syncAppSurfaceHint()}
 function draftEffectOutcome(effect){return DurableState.draftEffectOutcome(effect)}
 function pendingDraftTransaction(snapshot){return DurableState.pendingDraftTransaction(snapshot)}
 function pendingJournalEffectState(effect){return DurableState.pendingJournalEffectState(effect)}
@@ -1316,7 +1333,8 @@ function fillEffortPop(pop,eff,{bump=false}={}){
   if(!pop)return;
   const hint=pop.querySelector(".effortpop__hint");
   if(hint)hint.textContent=effortHint(eff);
-  if(!bump)return;
+  // Restarting the pulse forces a layout; reduced motion has no pulse to restart.
+  if(!bump||!beatsOn())return;
   clearTimeout(pop.bumpT);pop.classList.remove("is-bump");void pop.offsetWidth;
   pop.classList.add("is-bump");
   pop.bumpT=setTimeout(()=>pop.classList.remove("is-bump"),420)}
@@ -1403,7 +1421,7 @@ const fmtLoadPlain=kg=>fmtPlain(toDisplay(kg));
 const term=key=>`<button type="button" class="term" data-term="${esc(key)}">${esc(tOr(`glossary.term.${key}`,key))}</button>`;
 /* A Trim or Day toast belongs to the session it was made in. When that session ends or is replaced, the toast
    leaves at once (owner, 2026-11-08); its Undo guards still hold for a button that was already tapped or held. */
-function retireWorkoutUndoToasts(){hideUndoToast(trimToast);hideUndoToast(dayChangeToast)}
+function retireWorkoutUndoToasts(){hideUndoToast(trimToast);hideUndoToast(dayChangeToast);hideUndoToast(abandonToast)}
 function resetWorkoutSessionIdentity(){
   retireWorkoutUndoToasts();
   abandonVoiceOp();
@@ -3079,7 +3097,7 @@ function trimmedNamesText(ids){
    Undo restores the lifts this Trim hid and re-hides any it had brought back without recording a new reason. */
 const trimToast={el:null,timer:null};
 function showTrimToast(trimmed,restored,draftId){
-  hideUndoToast(trimToast);
+  hideUndoToast(trimToast);hideUndoToast(abandonToast);
   showUndoToast({slot:trimToast,text:trimmedNamesText(trimmed),undoLabel:t("common.undo"),
     className:"trim-toast",undoRole:"trim-undo",duration:6000,
     onUndo:async()=>{hideUndoToast(trimToast);await undoFatigueTrim(trimmed,restored,draftId)}})}
@@ -4477,6 +4495,7 @@ function installTransferUiMeaningful(uiRaw,ui){
   const remaining={...ui};
   if(validUiPrefStamps(remaining[UI_PREF_STAMPS]))delete remaining[UI_PREF_STAMPS];
   if(remaining.entryLandingSeen===true)delete remaining.entryLandingSeen;
+  delete remaining.hasAppSurface;
   if(validProfileScope(remaining.profileScope)&&!remaining.profileScope.acknowledged&&!remaining.profileScope.scope.length)delete remaining.profileScope;
   for(const[key,value]of Object.entries({installLastOfferedMilestone:null,installLastOfferedAt:null,
     installDismissedMilestone:null,installDismissedAt:null})){
@@ -7752,7 +7771,7 @@ async function commitPickerDay(d){
  * day change replaces it outright rather than stacking. */
 const dayChangeToast={el:null,timer:null};
 function showDayChangeToast(previousDay,newDay){
-  hideUndoToast(dayChangeToast);
+  hideUndoToast(dayChangeToast);hideUndoToast(abandonToast);
   const draftId=activeWorkoutDraft?.draftId??null;
   const n=days().indexOf(newDay)+1;
   showUndoToast({slot:dayChangeToast,text:t("today.day_changed",{n}),undoLabel:t("common.undo"),
@@ -8590,7 +8609,7 @@ function renderToday(){renderTodayProfile();const dateEl=$("#todayDate");if(date
   const lastEl=$("#todayLast");if(lastEl&&recap)lastEl.innerHTML="";
   else if(lastEl){const dates=state.log.map(r=>String(r.date)).filter(Boolean).sort();
     if(dates.length){const lastD=dates.at(-1),n=Math.max(0,Math.round((new Date(`${today()}T12:00:00`)-new Date(`${lastD}T12:00:00`))/86400000));
-      lastEl.innerHTML=`<span class="today-footer__icon" aria-hidden="true">⏱</span>${esc(n===0?t("today.last_trained_today"):n===1?t("today.last_trained_one"):t("today.last_trained",{n}))}`}
+      lastEl.innerHTML=`<span class="today-footer__icon icon-mask icon-mask--sm icon-mask--clock" aria-hidden="true"></span>${esc(n===0?t("today.last_trained_today"):n===1?t("today.last_trained_one"):t("today.last_trained",{n}))}`}
     else lastEl.innerHTML=""}
   const lc=$("#logContext");if(lc){const nm2=state.programMeta?.name,mc2=mesocycleWeek();
     const hasCtx=!!(nm2||mc2.current!=null||mc2.isComplete);
@@ -8694,6 +8713,8 @@ function mountSessionSorting(mapEl) {
     element: row, handle: row.querySelector("[data-session-drag]"), transition: glide,
   }, manager));
   sessionSorting = { manager, sortables };
+  // The row lifting off the list is felt as well as seen.
+  manager.monitor.addEventListener("dragstart", () => { navigator.vibrate?.(6); });
   manager.monitor.addEventListener("dragend", event => {
     if (event.canceled) return;
     const source = event.operation?.source, sortable = source?.sortable || source;
@@ -8867,7 +8888,8 @@ function openAbandonPrompt({from="sheet"}={}){
   $("#sessionEarlyPrompt")?.classList.add("hidden");
   $("#sessionAbandon")?.classList.add("hidden");
   const prompt=$("#sessionAbandonPrompt");if(prompt){prompt.dataset.from=from;prompt.classList.remove("hidden");prompt.scrollIntoView({block:"nearest"})}
-  focusRoute("#sessionAbandonConfirm")}
+  // Keep training takes focus, so a stray Enter or Space cannot end a live workout.
+  focusRoute("#sessionAbandonCancel")}
 function cancelAbandonPrompt(){
   const fromActions=$("#sessionAbandonPrompt")?.dataset.from==="actions";
   closeAbandonPrompt();
@@ -8881,11 +8903,31 @@ async function abandonWorkout(){
   const working=Object.values(draft.exercises||{}).some(exercise=>Object.values(exercise?.sets||{})
     .some(set=>set.role!=="warmup"&&set.completion!=="pending"));
   const closing=closeSessionSheet();if(closing&&typeof closing.then==="function")await closing;
+  const abandonedRaw=readDraftRaw();
   if(!await clearDraft())return false;
   captureEvent("session_abandoned",reason?{stage:working?"working":"before_set",reason}:{stage:working?"working":"before_set"});
   resetSessionContextFields();
   workoutLeft=true;focusEdit=null;setWorkoutActive(false);document.body.classList.remove("is-focus-wo");renderToday();updateSessionBanner();window.scrollTo({top:0});
-  toast(t("toast.session_abandoned"));
+  if(typeof abandonedRaw==="string"&&abandonedRaw)showAbandonToast(abandonedRaw);
+  else toast(t("toast.session_abandoned"));
+  return true}
+/* Ending without saving can be undone for a few seconds: Undo puts the ended draft back exactly as it was and reopens
+   it. It takes the day-change toast's place and shape, and any later workout, Trim or day change retires it. */
+const abandonToast={el:null,timer:null};
+function showAbandonToast(raw){
+  hideUndoToast(abandonToast);
+  showUndoToast({slot:abandonToast,text:t("toast.session_abandoned"),undoLabel:t("common.undo"),
+    className:"daychange-toast abandon-toast",undoRole:"abandon-undo",duration:7000,
+    onUndo:()=>{hideUndoToast(abandonToast);undoAbandonWorkout(raw)}})}
+async function undoAbandonWorkout(raw){
+  if(activeWorkoutDraft)return false;
+  const restored=await DraftStore.compareAndSwapV2({expectedRaw:null,nextRaw:raw,operationId:`undo-abandon-${uid()}`});
+  if(restored.status!=="applied"){toast(t("workout.leave_failed"));return false}
+  // Today may have moved on to another day since: the restored workout reopens on its own.
+  const label=restored.draft?.program?.dayLabel;if(label&&days().includes(label))day=label;
+  if(!await enterWorkout({}))return false;
+  const d=WorkoutSession.projection();
+  contextTouched=contextFlagsFromDraft(d);applyDraftContextToDom();updateSessionBanner();
   return true}
 
 function renderEarlyFinishPreview(){
@@ -10721,6 +10763,8 @@ window.__repforgeWheel={state(){
 function wheelSyncAria(index){
   const ui=wheelUi,col=$("#wheelCol");if(!ui||!col)return;
   const v=ui.values[index];
+  // A light detent as the band crosses each value, as the rest dial has (where the hardware has one).
+  if(ui.index!=null&&ui.index!==index)navigator.vibrate?.(4);
   ui.index=index;
   col.setAttribute("aria-valuenow",String(v));
   col.setAttribute("aria-valuetext",wheelItemText(v,ui.kind,ui.unit));
@@ -10969,12 +11013,12 @@ function liveShelfInput(key){return $w(".shelf__input").find(el=>el.dataset.k===
 function liveEffortField(setKey){return $w("[data-effspin]").find(el=>el.dataset.effspin===setKey)?.closest(".shelf__field")||null}
 
 /** Keep the shelf and the open ledger row reading what a field now holds. */
-function syncShelfField(input,padDir=0){
+function syncShelfField(input,padDir=0,value=input.value){
   const field=input.closest(".shelf__field");if(!field)return;
   // A metric field writes the ledger column its metric fills (load or reps).
   const metricId=field.dataset.metric,metric=metricId?focusMetricDefinitions(...setKeyParts(field.dataset.set)).find(item=>item.id===metricId):null;
   const id=metric?(METRIC_FIELD_SEMANTICS.reps.includes(metric.semantic)?"reps":METRIC_FIELD_SEMANTICS.load.includes(metric.semantic)?"load":null):field.dataset.field;
-  const text=id==="rir"?repsLeftView(input.value,true).text:id==="reps"?String(input.value||""):shelfText(input.value);
+  const text=id==="rir"?repsLeftView(value,true).text:id==="reps"?String(value||""):shelfText(value);
   const val=field.querySelector(".shelf__val");
   if(val){const moved=val.textContent!==(text||"—");val.textContent=text||"—";if(moved)shelfValueMove(val,padDir)}
   field.classList.remove("is-untouched");
@@ -11247,7 +11291,8 @@ function openSkipReasonSheet(exerciseInstanceId){
       else if(!activeModal)quietFocus(workoutActive?$("#sessionSheetBtn"):$("#startWorkout"));
     }else if(skipReasonTarget===target)choices.querySelectorAll("button").forEach(control=>control.disabled=false);
   });
-  openModal(sheet,{initialFocus:sheet,returnFocus:document.activeElement,onEscape:closeSkipReasonSheet,scrim});
+  // The sheet slides out as every other bottom sheet does, rather than vanishing on close.
+  openModal(sheet,{initialFocus:sheet,returnFocus:document.activeElement,onEscape:closeSkipReasonSheet,scrim,delayHide:reducedMotion()?0:280});
   requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim.classList.add("is-open")});
 }
 async function todayRowContext(row,opener=row){
@@ -11571,6 +11616,8 @@ function bindWorkout(){
       exerciseInstanceId:target.exerciseInstanceId,setId:target.setId,field:target.metricId?null:target.field,
       metricId:target.metricId||null};
     const beforePartials=partialCount(activeWorkoutDraft.exercises[target.exerciseInstanceId].sets[target.setId]);
+    // Paint the label and ledger now: a pad tap or keystroke shows at once, not after the write's lock.
+    syncShelfField(i,padDir);
     let result;
     try{
       if(target.metricId){
@@ -11582,7 +11629,12 @@ function bindWorkout(){
         setId:target.setId,field:target.field,value:canonicalDraftField(target.field,i.value)},
         {pendingValue:i.value,pendingField:{key,token},recoveryField})}
     finally{settlePendingField(key,token,{rejected:result?.status!=="applied"})}
-    if(result.status!=="applied")return;
+    if(result.status!=="applied"){
+      // The early paint was refused: the label and ledger go back to the acknowledged value, unless a later edit or
+      // the recovery surface now owns this field.
+      const live=liveShelfInput(key),acknowledged=loadDraft()[key];
+      if(live&&!draftUiRecovery&&!hasPendingField(key)&&acknowledged!==undefined)syncShelfField(live,0,String(acknowledged??""));
+      return}
     const live=liveShelfInput(key);
     if(!live)return;
     syncShelfField(live,padDir);
@@ -11646,6 +11698,8 @@ function bindWorkout(){
       // The corrected row redraws with its new figures, so the confirmation is said rather than shown (#521).
       if(editing&&nowDone){focusEdit=null;focusLedgerOpen=null;toast(t("toast.set_updated"),{quiet:true})}
       // The rest runs for the exercise just logged: its own rest in the program, else the Settings default.
+      // A logged working set lands with a short tap under the thumb.
+      if(nowDone&&!editing&&loggedSet.role!=="warmup")navigator.vibrate?.(8);
       if(nowDone&&!editing){lastCommitAt=Date.now();if(!sessionStartedAt)sessionStartedAt=lastCommitAt;
         applyRest(RepForgeRestTimer.setLength(restClock,0));startRest(exerciseRestSec(prog.find(target.exerciseInstanceId)),target.exerciseInstanceId);armUnfinishedWatch()}
       if(nowDone&&!editing)focusLogged={exId:target.exerciseInstanceId,n:target.ordinal};
@@ -12281,7 +12335,9 @@ async function saveWorkoutV2(operation){
     exercise_count:window.RepForgeTelemetry?.bucketCount(new Set(rows.filter(isWork).map(row=>row.exerciseId)).size,"exercises"),
     duration:window.RepForgeTelemetry?.bucketDuration(startedAt?Math.max(0,(Date.now()-startedAt)/60000):0),
     days_since_last:window.RepForgeTelemetry?.bucketDaysSince?.(daysSinceLastSession(prevLog,date))||undefined});
-  const btn=$(".btn--save");if(btn){btn.classList.remove("is-stamped");void btn.offsetWidth;btn.classList.add("is-stamped")}
+  // Focus hides the classic Save button, so its stamp (and the layout the restart forces) only runs where it shows.
+  const btn=$(".btn--save");
+  if(btn&&beatsOn()&&!document.body.classList.contains("is-focus-wo")){btn.classList.remove("is-stamped");void btn.offsetWidth;btn.classList.add("is-stamped")}
   const savedFallback=()=>{
     render();
     clearSessionSummaryView();
@@ -14200,12 +14256,12 @@ function compareProgressStrengthSession(ex,currentRows,readerContext){
   const previousPoint=series.points[index-1],forPoint=selected=>rows.filter(row=>row.exerciseId===key&&row.sessionKey===selected.sessionKey&&
     row.strengthComparable!==false&&(row.strengthConvention||"load")===convention);
   return compareProjectedSessionOutcome(forPoint(point),forPoint(previousPoint),convention)}
-function strengthEvidenceRecords(scope="current-block",log=state.log){
+function strengthEvidenceRecords(scope="current-block",log=state.log,evidenceRows=null){
   const Model=RepForgeProgressModel;
   const meta={started:state.programMeta?.started||null,
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
     blockId:snapshotBlockId(state)};
-  const rows=strengthEvidenceRows(log),programKeys=new Set(prog.exercises.map(ex=>exerciseLiftKey(ex)||`slot:${ex.id}`));
+  const rows=evidenceRows||strengthEvidenceRows(log),programKeys=new Set(prog.exercises.map(ex=>exerciseLiftKey(ex)||`slot:${ex.id}`));
   const keys=new Set([...programKeys,...rows.map(r=>r.exerciseId)]);
   const outcomeByStatus={improved:"improved",flat:"maintained",regressed:"declined"},records=[];
   const hasEffort=row=>row?.rir!=null&&row.rir!==""&&Number.isFinite(Number(row.rir));
@@ -14244,16 +14300,24 @@ function strengthProjection(scope="current-block"){
   const Model=RepForgeProgressModel,meta={started:state.programMeta?.started||null,
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
     blockId:snapshotBlockId(state)};
-  const records=strengthEvidenceRecords(scope),rows=strengthEvidenceRows(),dashboard=[],keys=new Set();
+  const rows=strengthEvidenceRows(),records=strengthEvidenceRecords(scope,state.log,rows),dashboard=[],keys=new Set();
   for(const ex of prog.exercises)keys.add(exerciseLiftKey(ex)||`slot:${ex.id}`);
-  for(const row of rows)keys.add(row.exerciseId);
+  const rowsByLift=new Map();
+  for(const row of rows){keys.add(row.exerciseId);
+    const list=rowsByLift.get(row.exerciseId);if(list)list.push(row);else rowsByLift.set(row.exerciseId,[row])}
+  // The log's PRs are found once and handed to each lift, not re-detected across the whole log per lift.
+  let prsByLift=null;
+  const liftPrs=key=>{
+    if(!prsByLift){prsByLift=new Map();
+      for(const event of detectPRs(state.log)){const list=prsByLift.get(event.liftKey);if(list)list.push(event);else prsByLift.set(event.liftKey,[event])}}
+    return prsByLift.get(key)||[]};
   const series=new Map();
   for(const key of keys){
     const current=Model.buildStrengthEvidence(scope,key,rows,{...meta,evidenceRecords:records});
     if(!prog.exercises.some(ex=>(exerciseLiftKey(ex)||`slot:${ex.id}`)===key)&&current.evidenceCount===0)continue;
     const pointKeys=new Set(current.points.map(point=>point.sessionKey));
     const convention=current.comparisonConvention??"load";
-    const liftRows=rows.filter(row=>row.exerciseId===key&&pointKeys.has(row.sessionKey)&&row.strengthComparable!==false&&
+    const liftRows=(rowsByLift.get(key)||[]).filter(row=>pointKeys.has(row.sessionKey)&&row.strengthComparable!==false&&
       (row.strengthConvention??"load")===(convention??"load"));
     current.perSideLoad=liftRows.length>0&&liftRows.every(row=>row.perSideLoad===true);
     current.perSideReps=liftRows.length>0&&liftRows.every(row=>row.perSideReps===true);
@@ -14270,8 +14334,7 @@ function strengthProjection(scope="current-block"){
     const latest=liftSessions.at(-1);
     if(latest){
       const first=liftSessions[0],best=Math.max(...liftSessions.map(session=>session.e1rm));
-      const scopedPrs=detectPRs(state.log).filter(event=>event.liftKey===key&&
-        pointKeys.has(strengthSessionKey(event)));
+      const scopedPrs=liftPrs(key).filter(event=>pointKeys.has(strengthSessionKey(event)));
       const ex=currentExerciseForLiftKey(key),rec=ex?recommendation(ex):{label:"—"};
       // Keep the historical read-only hook's fields stable while the primary
       // Strength surfaces consume the numeric projection above. `latest` is
@@ -14285,7 +14348,7 @@ function strengthProjection(scope="current-block"){
   const sessions=[...series].flatMap(([key,current])=>{
     const pointKeys=new Set(current.points.map(point=>point.sessionKey));
     const convention=current.comparisonConvention??"load";
-    const matching=rows.filter(row=>row.exerciseId===key&&pointKeys.has(row.sessionKey)&&row.strengthComparable!==false&&
+    const matching=(rowsByLift.get(key)||[]).filter(row=>pointKeys.has(row.sessionKey)&&row.strengthComparable!==false&&
       (row.strengthConvention??"load")===(convention??"load"));
     return current.points.map(point=>{
       const source=matching.filter(row=>row.sessionKey===point.sessionKey);
@@ -14429,12 +14492,30 @@ function chartPalette(){
     surface:tok("--color-surface")||"#FFFFFF",
     captionSize:rootSize*(parseFloat(tok("--font-size-caption"))||.75),
     fontFamily:tok("--font-language")||"sans-serif",
+    // Numbers on a chart are training data: tabular, as they are everywhere else in the app.
+    dataFontFamily:tok("--font-training-data")||"ui-monospace,monospace",
     strongWeight:tok("--weight-semibold")||"600"
   }}
 window.__repforgeChartPalette=chartPalette;
+/* The canvas is drawn at its box's width. A box that changes width without a window resize (a rotation settling
+   late, a scrollbar, a split view) redraws once per frame, and only when the width it was drawn at is stale. */
+const chartDrawnWidth=new WeakMap();
+let chartResizeObserver=null,chartResizeFrame=0;
+function observeChartResize(canvas){
+  if(typeof ResizeObserver!=="function"||!canvas.parentElement)return;
+  if(!chartResizeObserver)chartResizeObserver=new ResizeObserver(entries=>{
+    // A replaced chart's old box is let go rather than watched forever.
+    for(const entry of entries)if(!entry.target.isConnected)chartResizeObserver.unobserve(entry.target);
+    if(chartResizeFrame)return;
+    const stale=entries.some(entry=>{const c=entry.target.querySelector("canvas");
+      return c?.isConnected&&chartDrawnWidth.has(c)&&chartDrawnWidth.get(c)!==(c.clientWidth||320)});
+    if(stale)chartResizeFrame=requestAnimationFrame(()=>{chartResizeFrame=0;redrawChart()})});
+  chartResizeObserver.observe(canvas.parentElement)}
 function draw(rows,sel="#chart"){
   const c=$(sel);if(!c)return;
   const ctx=c.getContext("2d"),w=c.clientWidth||320,h=240,ratio=devicePixelRatio||1;
+  if(!chartDrawnWidth.has(c))observeChartResize(c);
+  chartDrawnWidth.set(c,w);
   c.width=w*ratio;c.height=h*ratio;ctx.setTransform(ratio,0,0,ratio,0,0);ctx.clearRect(0,0,w,h);
   const pal=chartPalette(),C={accent:pal.accent,steel:pal.text,dim:pal.text,rule:pal.rule,mist:pal.ink};
   const fontSize=`${pal.captionSize}px`,fontFamily=pal.fontFamily;
@@ -14455,6 +14536,7 @@ function draw(rows,sel="#chart"){
   const lo=Math.max(0,min-pad),hi=max+pad,rng=hi-lo||1;
   const decimals=chartLabelDecimals(rng),yLabel=v=>{const d=toDisplay(v);return decimals?fmt(+d.toFixed(1)):fmt(Math.round(d))};
   const tickLabels=Array.from({length:4},(_,i)=>`${yLabel(hi-(rng*i/3))} ${unitLabel()}`);
+  ctx.font=`${fontSize} ${pal.dataFontFamily}`;
   const measuredLeft=Math.max(...tickLabels.map(label=>ctx.measureText(label).width));
   const padL=Math.max(42,Math.ceil(measuredLeft)+12),padR=14;
   const padT=Math.max(22,pal.captionSize*1.35),padB=Math.max(26,pal.captionSize*1.5);
@@ -14463,6 +14545,7 @@ function draw(rows,sel="#chart"){
   const accent=pal.accent;
   ctx.strokeStyle=C.rule;ctx.lineWidth=1;ctx.fillStyle=C.dim;ctx.textAlign="right";
   for(let i=0;i<=3;i++){const gy=padT+ih*i/3;ctx.beginPath();ctx.moveTo(padL,gy);ctx.lineTo(w-padR,gy);ctx.stroke();ctx.fillText(tickLabels[i],padL-8,gy)}
+  ctx.font=`${fontSize} ${fontFamily}`;
   // Sparse-evidence policy (UI-29 / G-27): one point is a snapshot with no
   // connector, two points a comparison with a restrained secondary connector,
   // three or more a trend. The line never draws before the evidence supports it.
@@ -14477,7 +14560,7 @@ function draw(rows,sel="#chart"){
   rows.forEach((r,i)=>{const v=r.e1rm??r.top,last=i===rows.length-1;ctx.beginPath();ctx.arc(X(i),Y(v),last?4:3.5,0,7);
     ctx.fillStyle=accent;ctx.fill()});
   const lastV=rows.at(-1).e1rm??rows.at(-1).top,lx=X(rows.length-1),ly=Y(lastV),valueLabel=`${fmt(Math.round(toDisplay(lastV)))} ${unitLabel()}`;
-  ctx.fillStyle=pal.deep;ctx.font=`${pal.strongWeight} ${fontSize} ${fontFamily}`;
+  ctx.fillStyle=pal.deep;ctx.font=`${pal.strongWeight} ${fontSize} ${pal.dataFontFamily}`;
   const alignRight=lx+ctx.measureText(valueLabel).width+10>w-padR;ctx.textAlign=alignRight?"right":"left";
   ctx.fillText(valueLabel,lx+(alignRight?-10:9),ly-pal.captionSize*.75);
   ctx.fillStyle=C.dim;ctx.font=`${fontSize} ${fontFamily}`;ctx.textBaseline="alphabetic";
@@ -14588,13 +14671,12 @@ function renderExerciseView(){const el=$("#exDetail");if(!el||!exView)return;
   const name=latest?exerciseDisplayName(latest):((tmpl&&exerciseDisplayName(tmpl))||key);
   const exRef=tmpl||(latest?exerciseIdentityFromRow(latest):null);
   const backKey=exView.from==="stats"?"nav.stats":exView.from==="program"?"nav.program":exView.from==="history"?"nav.history":"nav.log";
-  const back=$("#exBack");if(back)back.textContent=`‹ ${t(backKey)}`;
+  // Every back link draws the same chevron glyph, never a text arrow.
+  const back=$("#exBack");if(back)back.innerHTML=`<span class="chevron" aria-hidden="true"></span>${esc(t(backKey))}`;
   // Reached from Progress, the page is the lift's chart: the step series, the
   // scope and metric toggles, a plot that snaps to a session, and its table.
   $("#exercise")?.classList.toggle("exview--chart",exView.from==="stats");
-  if(exView.from==="stats"){
-    if(back)back.innerHTML=`<span class="chevron" aria-hidden="true"></span>${esc(t(backKey))}`;
-    return renderExerciseChart(el,key,sessions,tmpl)}
+  if(exView.from==="stats")return renderExerciseChart(el,key,sessions,tmpl);
 
   /* Unlike a list thumbnail this drawing is the only place the lifter can see
      how the movement is set up, so it gets a describing alt and no lazy hint —
@@ -16422,18 +16504,31 @@ function renderProgramHeader(){
   const meta=state.programMeta||defaultProgramMeta(state.log);
   el.innerHTML=
     `<div class="pmeta__row">`+
-      `<label class="pmeta__name">${esc(t("program.name"))}<input id="programName" type="text" value="${esc(meta.name)}" placeholder="${esc(t("program.name.placeholder"))}" aria-label="${esc(t("program.name_aria"))}"></label>`+
+      `<label class="pmeta__name">${esc(t("program.name"))}<input id="programName" type="text" value="${esc(meta.name)}" maxlength="80" placeholder="${esc(t("program.name.placeholder"))}" aria-label="${esc(t("program.name_aria"))}"></label>`+
       `<label class="pmeta__started">${esc(t("program.started"))}<input id="programStarted" type="date" value="${esc(meta.started||"")}" aria-label="${esc(t("program.started_aria"))}"></label>`+
     `</div>`;
   const nameInp=$("#programName"),startInp=$("#programStarted");
-  nameInp.oninput=async()=>{if(installedProgramEditor?.isCommitting?.())return;
-    const captured=nameInp.value,result=await persistProgramMeta({name:captured});
-    if(!(result.localOk||result.idbOk)&&nameInp.value===captured)nameInp.value=state.programMeta?.name||""};
+  // The name commits when the lifter is done with it (change: blur or Enter), not per keystroke: each commit writes
+  // the whole snapshot to both replicas. A page hidden mid-edit flushes it (flushProgramName).
+  nameInp.onchange=()=>commitProgramName(nameInp);
   startInp.onchange=async()=>{if(installedProgramEditor?.isCommitting?.())return;
     const captured=startInp.value,result=await persistProgramMeta({started:captured||null});
     if(result.localOk||result.idbOk)renderProgramOverview();
     else if(startInp.value===captured)startInp.value=state.programMeta?.started||""};
 }
+
+async function commitProgramName(input){
+  if(!input?.isConnected||installedProgramEditor?.isCommitting?.())return;
+  const captured=input.value;
+  if(captured.trim()===String(state.programMeta?.name??""))return;
+  const result=await persistProgramMeta({name:captured});
+  if(!(result.localOk||result.idbOk)&&input.value===captured)input.value=state.programMeta?.name||""}
+function flushProgramName(){
+  if(setupEditorOpen)return;
+  const input=$("#programName");
+  if(input&&document.activeElement===input)commitProgramName(input)}
+addEventListener("pagehide",flushProgramName);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")flushProgramName()});
 
 // Collapsed program days live in UI prefs so the state survives reloads without touching training data.
 function collapsedProgramDays(prefs=uiPrefs){const v=prefs.collapsedProgramDays;return Array.isArray(v)?v.filter(x=>typeof x==="string"):[]}
@@ -17248,6 +17343,11 @@ function toggleShareAttribution(){
   $("#shareSetupWhoFields")?.classList.toggle("hidden",!open);
   if(open)$("#shareSetupName")?.focus()}
 const singleLine=value=>String(value||"").replace(/\s+/g," ").trim();
+/* The relay client takes the fetch it uses. This one carries a request's abort signal, so a closed sheet or a newer
+   request cancels the upload or read instead of letting it finish for nobody. */
+function relayFetch(signal){return(url,init)=>fetch(url,{...init,signal})}
+let shareRelayController=null;
+function abortShareRelay(){shareRelayController?.abort();shareRelayController=null}
 async function createRelayShare(){
   const candidate=shareRelayCandidate;
   if(!candidate||!TrainerDocuments||(shareSetupPhase!=="start"&&!candidate.fallback))return false;
@@ -17261,11 +17361,15 @@ async function createRelayShare(){
   const input={program:value.program,settings:value.settings,language:value.language,startingLoads:[],
     ...(name?{trainer:{displayName:name,...(registration?{registration}:{})}}:{}),...(message?{message}:{})};
   let sent;
+  abortShareRelay();
+  const controller=shareRelayController=new AbortController();
   try{
     const encoded=TrainerDocuments.encodeProgramHandoff(input,sharedSetupCodecOptions());
-    sent=encoded.ok?await TrainerDocuments.send(encoded,{serviceOrigin:RELAY_SERVICE_ORIGIN,linkBase:relayLinkBase()}):encoded}
+    sent=encoded.ok?await TrainerDocuments.send(encoded,{serviceOrigin:RELAY_SERVICE_ORIGIN,linkBase:relayLinkBase(),
+      fetch:relayFetch(controller.signal)}):encoded}
   catch{sent={ok:false,code:"exception"}}
-  if(request!==shareSetupRequest)return false;
+  if(shareRelayController===controller)shareRelayController=null;
+  if(request!==shareSetupRequest||controller.signal.aborted)return false;
   if(!shareSetupProgramUnchanged(candidate.basis)){buildShareSetupLink();return false}
   if(sent?.ok){
     shareSetupLink=sent.link;shareRelayExpiresAt=sent.expiresAt;
@@ -17317,6 +17421,7 @@ function settleShareSetup(request,phase,message,options){
   shareSetupPhase=phase;setShareSetupState(message,options);
 }
 async function buildShareSetupLink(){
+  abortShareRelay();
   const request=++shareSetupRequest;
   shareSetupLink="";shareSetupOutcome=null;shareSetupPhase="building";shareRelayCandidate=null;shareRelayExpiresAt=null;
   setShareSetupState(t("program.share_setup_building"),{blockers:[]});
@@ -17435,7 +17540,7 @@ function closeShareSetupSheet(){
   if(!modalShown(sheet))return Promise.resolve(false);
   shareSetupReturn=null;
   // A build still encoding belongs to the sheet that was closed; it must not land in the next one.
-  shareSetupRequest++;shareSetupPhase="idle";
+  shareSetupRequest++;shareSetupPhase="idle";abortShareRelay();
   return closeModal(sheet)}
 function copySetupLink(){
   if(shareSetupPhase!=="ready")return Promise.resolve(false);
@@ -17457,7 +17562,14 @@ async function shareSetupLinkNow(){
 /* Search is accent- and case-blind, and reads both languages at once: a
    Portuguese lifter still types "bench press" for a machine whose plate says
    so, and an English one still finds "supino". */
-const foldSearch=s=>String(s??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+/* Folding is memoized: a keystroke re-reads 1,300 names and the whole log, and the same strings fold the same way. */
+const foldSearchMemo=new Map();
+const foldSearch=s=>{
+  const key=String(s??"");let folded=foldSearchMemo.get(key);
+  if(folded===undefined){folded=key.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"");
+    if(foldSearchMemo.size>=12000)foldSearchMemo.clear();
+    foldSearchMemo.set(key,folded)}
+  return folded};
 const MUSCLE_TOKENS=window.RepForgeProgramEntry.MUSCLE_TOKENS;
 const PICKER_EQUIPMENT=window.RepForgeProgramEntry.KNOWN_EQUIPMENT;
 /* Muscle filters lifters actually think in, each covering the tokens under it. */
@@ -17527,7 +17639,15 @@ function programLibraryIds(){
 /* What the lifter has actually trained, for promoting familiar movements in the
    picker. Library ids are the reliable half — names only match when the log was
    written in the language the picker is being read in. */
+/* Committed snapshots replace the log and program arrays, so the refs for one pair are read once. */
+const loggedExerciseRefsMemo=new WeakMap();
 function loggedExerciseRefs(){
+  const log=state.log||[],program=state.program||[],held=loggedExerciseRefsMemo.get(log);
+  if(held&&held.program===program&&held.length===log.length)return held.refs;
+  const refs=readLoggedExerciseRefs();
+  loggedExerciseRefsMemo.set(log,{program,length:log.length,refs});
+  return refs}
+function readLoggedExerciseRefs(){
   const ids=new Set(),names=new Set();
   for(const r of state.log||[]){
     if(r?.performedLibraryId)ids.add(String(r.performedLibraryId));
@@ -17583,9 +17703,11 @@ function playExerciseAnimations(root){
    each one the first time it is shown. Offline, one never shown fails to load:
    a thumbnail then becomes the empty tile, a large figure disappears, and an
    animation that fails leaves its still in place. */
+/* A precached illustration can still fail (an evicted cache, a partial install); it degrades the same way. */
+const EXERCISE_ILLUSTRATION=/^(?:\.\/)?assets\/exercises\/[\w-]+\.webp$/;
 function exerciseMediaFailed(ev){
-  const img=ev.target;
-  if(!(img instanceof HTMLImageElement)||!EXERCISE_STILL.test(img.getAttribute("src")||""))return;
+  const img=ev.target,src=img instanceof HTMLImageElement?img.getAttribute("src")||"":"";
+  if(!(img instanceof HTMLImageElement)||!(EXERCISE_STILL.test(src)||EXERCISE_ILLUSTRATION.test(src)))return;
   img.removeAttribute("src");img.alt="";img.setAttribute("aria-hidden","true");
   if(img.classList.contains("exthumb")&&!img.classList.contains("exthumb--lg"))img.classList.add("exthumb--empty");
   else (img.closest(".exdet-art")||img).hidden=true}
@@ -18510,10 +18632,16 @@ function renderLibraryBar(){
   primary.disabled=n===0;
   syncLibraryBarClearance()}
 function syncLibraryBarClearance(){
+  // Measuring the bar forces layout: only the open library has a bar to clear.
+  if(!document.body.classList.contains("is-library"))return;
   const bar=$("#libBar"),wrap=$("#library .libwrap");if(!bar||!wrap)return;
   if(bar.classList.contains("is-hidden")){wrap.style.removeProperty("--libbar-clearance");return}
   wrap.style.setProperty("--libbar-clearance",`${Math.ceil(bar.getBoundingClientRect().height+16)}px`)}
-window.addEventListener("resize",syncLibraryBarClearance,{passive:true});
+/* A resize burst (rotation, the keyboard) measures once per frame. */
+let libraryBarClearanceFrame=0;
+window.addEventListener("resize",()=>{
+  if(libraryBarClearanceFrame||!document.body.classList.contains("is-library"))return;
+  libraryBarClearanceFrame=requestAnimationFrame(()=>{libraryBarClearanceFrame=0;syncLibraryBarClearance()})},{passive:true});
 
 /* ---- configure step ---- */
 
@@ -18558,9 +18686,19 @@ function renderLibraryConfigure(){
     if(!libFlow.selected.size){libFlow.step="browse"}
     renderLibrary()})}
 
+/* A second tap while the first commit is still writing must not add the same exercises twice. */
+let libCommitting=false;
 async function commitLibrarySelection(){
-  if(!libFlow||!libFlow.selected.size)return null;
+  if(libCommitting||!libFlow||!libFlow.selected.size)return null;
   if(libFlow.step!=="configure"){libFlow.step="configure";renderLibrary();window.scrollTo({top:0});return null}
+  const primary=$("#libPrimary");
+  libCommitting=true;
+  if(primary){primary.disabled=true;primary.setAttribute("aria-busy","true")}
+  try{return await commitLibrarySelectionNow()}
+  finally{
+    libCommitting=false;
+    if(primary){primary.removeAttribute("aria-busy");primary.disabled=!libFlow?.selected?.size}}}
+async function commitLibrarySelectionNow(){
   const rows=libraryConfigureRows();
   const editorScope=!!libFlow.editorScope;
   const proposal=libFlow.editorScope?programEditorSnapshot():cloneSnapshot(state);
@@ -18929,8 +19067,17 @@ function importCandidate(draft){
 /* Review decisions become an owned setup candidate. Durable active state moves
    only through the common explicit activation transaction on the next screen. */
 // @ci-domain global
+let importCommitting=false;
 async function commitImportReview(){
-  if(!importDraft)return null;
+  if(importCommitting||!importDraft)return null;
+  const button=$("#importCommit"),wasDisabled=!!button?.disabled;
+  importCommitting=true;
+  if(button){button.disabled=true;button.setAttribute("aria-busy","true")}
+  try{return await commitImportReviewNow()}
+  finally{
+    importCommitting=false;
+    if(button){button.removeAttribute("aria-busy");button.disabled=wasDisabled}}}
+async function commitImportReviewNow(){
   const counts=importCounts(importDraft);
   if(counts.review>0){toast(t("toast.import_needs_review",{n:counts.review,exercise:tp(counts.review,"lift")}));return null}
   const draft=importDraft;
@@ -19129,12 +19276,19 @@ function updateManagedImportUI(){
     status.setAttribute("role",managedImportError?"alert":"status");
   }
 }
+/* A config read that never reached the service (offline, timed out) may be tried again once the device is back
+   online; a service that answered "unavailable" stays so until reload. */
+let managedImportRetryable=false;
 function loadManagedImportConfig(){
   if(managedImportState!=="idle")return;
-  managedImportState="loading";
+  managedImportState="loading";managedImportRetryable=false;
+  // AbortSignal.timeout is missing from older Safari; a controller and a timer do the same everywhere.
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
+  let answered=false;
   fetch(MANAGED_IMPORT_CONFIG_URL,{cache:"no-store",headers:{Accept:"application/json"},
-    signal:AbortSignal.timeout(6000)})
+    signal:controller.signal})
     .then(async res=>{
+      answered=true;
       if(!res.ok)throw Error("unavailable");
       const info=await res.json();
       if(info?.enabled!==true||typeof info.sitekey!=="string"||
@@ -19142,12 +19296,18 @@ function loadManagedImportConfig(){
       managedImportConfig={sitekey:info.sitekey};
       managedImportState="ready";
     })
-    .catch(()=>{managedImportState="unavailable"})
+    .catch(()=>{managedImportState="unavailable";managedImportRetryable=!answered})
     .finally(()=>{
+      clearTimeout(timer);
       updateManagedImportUI();
       if(managedImportState==="ready")mountManagedImportWidget();
     });
 }
+function retryManagedImportConfig(){
+  if(managedImportState!=="unavailable"||!managedImportRetryable||navigator.onLine===false)return false;
+  managedImportState="idle";managedImportRetryable=false;return true}
+window.addEventListener("online",()=>{
+  if(retryManagedImportConfig()&&$("#entryManagedPanel"))loadManagedImportConfig()});
 function ensureManagedTurnstile(){
   if(typeof window.turnstile?.render==="function")return Promise.resolve();
   if(managedImportScript)return managedImportScript;
@@ -19648,23 +19808,36 @@ function openImportChoice(ctx){const d=$("#importChoice");
   if(mergeBtn)mergeBtn.classList.toggle("hidden",!mergeable);
   openModal(d,{initialFocus:$("#importCancel"),returnFocus:opener,onEscape:close});
   let importBusy=false;
+  const choiceButtons=[$("#importReplace"),$("#importMerge"),onlyBtn].filter(Boolean);
+  const setImportBusy=busy=>{importBusy=busy;
+    const held=busy?null:document.activeElement;
+    for(const button of choiceButtons){button.disabled=busy;if(busy)button.setAttribute("aria-busy","true");else button.removeAttribute("aria-busy")}
+    // Disabling the pressed button dropped focus; a refusal that keeps the dialog open hands it back.
+    if(!busy&&d.open&&(!held||held===document.body))$("#importCancel")?.focus()};
+  setImportBusy(false);
+  // A refused restore or merge leaves the dialog open; say so unless the failed write already did.
+  const reportRefused=(result,failuresBefore)=>{
+    if(!(result?.localOk||result?.idbOk)&&storageWriteFailures===failuresBefore)toast(t("review.error.failed"),{assertive:true})};
   $("#importCancel").onclick=()=>{if(importBusy)return;close();toast(t("toast.import_cancelled"))};
   if(onlyBtn)onlyBtn.onclick=()=>{
     if(importBusy||!ctx.programOnly)return;
     // Nothing has been written, so this is still just a change of screen.
     close();ctx.programOnly()};
   $("#importReplace").onclick=async()=>{
-    if(importBusy)return;importBusy=true;
-    const discardDraftRaw=readDraftRaw();
+    if(importBusy)return;setImportBusy(true);
+    const discardDraftRaw=readDraftRaw(),failuresBefore=storageWriteFailures;
     try{const result=await replaceImportedState(ctx.s,io,{discardDraftRaw});
-      if(result.localOk||result.idbOk){close();resetDraftSessionState();day=days()[0]||"Day 1";syncLang();leaveSetupGates();render();toast(tOne("toast.imported_sessions",ctx.inSessions,{sessions:ctx.inSessions}))}}
-    finally{importBusy=false}};
+      if(result.localOk||result.idbOk){close();resetDraftSessionState();day=days()[0]||"Day 1";syncLang();leaveSetupGates();render();toast(tOne("toast.imported_sessions",ctx.inSessions,{sessions:ctx.inSessions}))}
+      else reportRefused(result,failuresBefore)}
+    finally{setImportBusy(false)}};
   $("#importMerge").onclick=async()=>{
-    if(importBusy)return;importBusy=true;
+    if(importBusy)return;setImportBusy(true);
+    const failuresBefore=storageWriteFailures;
     try{const result=await mergeImportedLog(ctx.s,io);
       if(result.added===0){close();toast(t("toast.nothing_to_merge"));return}
-      if(result.localOk||result.idbOk){close();leaveSetupGates();render();toast(t("toast.merged_sessions",{n:result.added,sessions:tp(result.added,"session")}))}}
-    finally{importBusy=false}}}
+      if(result.localOk||result.idbOk){close();leaveSetupGates();render();toast(t("toast.merged_sessions",{n:result.added,sessions:tp(result.added,"session")}))}
+      else reportRefused(result,failuresBefore)}
+    finally{setImportBusy(false)}}}
 function mergeLog(s){return mergeImportedLog(s)}
 
 // @ci-domain global
@@ -20879,6 +21052,75 @@ function entryMustMatches(query){
   const pool=pickableExercises().filter(entry=>!taken.has(entry.id)&&!avoided.has(entry.id)&&entry.id!==entryPendingAvoid);
   if(!q)return pool.slice(0,8);
   return pool.filter(entry=>foldSearch(libraryName(entry)).includes(q)||foldSearch(entry.id).includes(q)).slice(0,8)}
+/* One search result: a compact card whose attribute names what tapping it does. */
+function entrySearchOptionsHtml(matches,addAttr){
+  return matches.map(entry=>`<button type="button" class="entry-card entry-card--compact" ${addAttr}="${esc(entry.id)}" role="option"><span class="entry-card__title">${esc(libraryName(entry))}</span></button>`).join("")}
+/* A query that finds nothing says so, beside the list rather than inside it (a listbox holds options only). */
+function entrySearchEmptyHtml(query,count){
+  return String(query||"").trim()&&!count?`<p class="entry__hint entry__search-empty" role="status">${esc(t("import.status.unmatched"))}</p>`:""}
+function entryExerciseResultRowsHtml(matches){
+  return matches.map(entry=>{const exercise=libraryName(entry);
+    const includeLabel=`${t("entry.exercise_preferences.include")} ${exercise}`;
+    const avoidLabel=`${t("entry.exercise_preferences.avoid")} ${exercise}`;
+    return `<div class="entry__exercise-result" role="listitem"><span class="entry__exercise-name">${esc(exercise)}</span><span class="entry__exercise-actions">`+
+    `<button type="button" class="entry__exercise-action" aria-label="${esc(includeLabel)}" data-entry-exercise-add="${esc(entry.id)}" data-entry-exercise-status="include">${esc(t("entry.exercise_preferences.include"))}</button>`+
+    `<button type="button" class="entry__exercise-action" aria-label="${esc(avoidLabel)}" data-entry-exercise-add="${esc(entry.id)}" data-entry-exercise-status="avoid">${esc(t("entry.exercise_preferences.avoid"))}</button></span></div>`}).join("")}
+/* The taps on search results, bound on the whole step after a render and on one search's results after a patch. */
+function bindEntrySearchResults(root){
+  root.querySelectorAll('[data-entry-must-add]').forEach(btn=>btn.onclick=()=>{
+    const exerciseId=btn.dataset.entryMustAdd;
+    const selected=[...(entryState.answers.mustHaveExercises||[])];
+    if(!selected.includes(exerciseId)&&selected.length<32)selected.push(exerciseId);
+    entryMustQuery="";
+    entryPatchAnswers({mustHaveExercises:selected})});
+  root.querySelectorAll('[data-entry-exercise-add]').forEach(btn=>btn.onclick=()=>{
+    const exerciseId=btn.dataset.entryExerciseAdd,status=btn.dataset.entryExerciseStatus;
+    const included=[...(entryState.answers.mustHaveExercises||[])];
+    const constraints=[...(entryState.answers.exerciseConstraints||[])];
+    if(included.includes(exerciseId)||constraints.some(item=>item.exerciseId===exerciseId))return;
+    if(status==="include"){
+      if(included.length>=32)return;
+      included.push(exerciseId);entryExerciseQuery="";entryPatchAnswers({mustHaveExercises:included});
+      return}
+    if(status==="avoid"){
+      if(constraints.length>=32)return;
+      entryPendingAvoid=exerciseId;entryExerciseQuery="";renderOnboarding()}
+  });
+  // B leaves an exercise out at once: no reason to choose, so the shape's reason is "other".
+  root.querySelectorAll("[data-entry-leave-out]").forEach(btn=>btn.onclick=()=>{
+    const exerciseId=btn.dataset.entryLeaveOut,constraints=[...(entryState.answers.exerciseConstraints||[])];
+    if(constraints.some(item=>item.exerciseId===exerciseId)||constraints.length>=32)return;
+    constraints.push({exerciseId,reason:"other"});
+    entryAvoidQuery="";
+    entryPatchAnswers({exerciseConstraints:constraints})});
+  root.querySelectorAll("[data-entry-avoid-add]").forEach(btn=>btn.onclick=()=>{
+    const exerciseId=btn.dataset.entryAvoidAdd;
+    const constraints=[...(entryState.answers.exerciseConstraints||[])];
+    if(constraints.some(item=>item.exerciseId===exerciseId))return;
+    if(constraints.length>=32)return;
+    entryPendingAvoid=exerciseId;
+    entryAvoidQuery="";
+    renderOnboarding()})}
+/* Replace the results (and the no-match note) that follow one search field, leaving the field and its caret alone. */
+function patchEntrySearchResults(input){
+  const label=input?.closest?.("label"),host=label?.parentNode;
+  if(!host){renderOnboarding();return}
+  const query=input.value;
+  let list="",count=0;
+  if(input.id==="entryExerciseSearch"){
+    const matches=entryExerciseMatches(query);count=matches.length;
+    list=`<div class="entry__exercise-results" role="list" aria-label="${esc(t("entry.exercise_preferences.results"))}">${entryExerciseResultRowsHtml(matches)}</div>`}
+  else{
+    const avoid=input.id==="entryAvoidSearch",b=!!label.closest(".entry-b__prefs");
+    const matches=avoid?entryAvoidMatches(query):entryMustMatches(query);count=matches.length;
+    const attr=avoid?(b?"data-entry-leave-out":"data-entry-avoid-add"):"data-entry-must-add";
+    const labelKey=avoid?"entry.priorities.avoid_search":"entry.priorities.must_search";
+    // B shows its results only while something is typed.
+    list=b&&!query?"":`<div class="entry__avoid-results" role="listbox" aria-label="${esc(t(labelKey))}">${entrySearchOptionsHtml(matches,attr)}</div>`}
+  for(let next=label.nextElementSibling;next?.matches(".entry__avoid-results,.entry__exercise-results,.entry__search-empty");){
+    const gone=next;next=next.nextElementSibling;gone.remove()}
+  label.insertAdjacentHTML("afterend",list+entrySearchEmptyHtml(query,count));
+  bindEntrySearchResults(host)}
 function renderMustHaveSection(){
   const selected=entryState?.answers?.mustHaveExercises||[];
   const matches=entryMustMatches(entryMustQuery);
@@ -20888,8 +21130,8 @@ function renderMustHaveSection(){
     `<span class="entry__field-ico icon-mask icon-mask--search" aria-hidden="true"></span>`+
     `<input id="entryMustSearch" type="search" autocomplete="off" value="${esc(entryMustQuery)}" placeholder="${esc(t("entry.priorities.must_search"))}"></label>`+
     `<div class="entry__avoid-results" role="listbox" aria-label="${esc(t("entry.priorities.must_search"))}">`+
-    matches.map(entry=>`<button type="button" class="entry-card entry-card--compact" data-entry-must-add="${esc(entry.id)}" role="option"><span class="entry-card__title">${esc(libraryName(entry))}</span></button>`).join("")+
-    `</div>`+(selected.length?`<ul class="entry__avoid-list">`+selected.map(exerciseId=>{
+    entrySearchOptionsHtml(matches,"data-entry-must-add")+
+    `</div>`+entrySearchEmptyHtml(entryMustQuery,matches.length)+(selected.length?`<ul class="entry__avoid-list">`+selected.map(exerciseId=>{
       const entry=libraryEntry(exerciseId);
       return `<li class="entry__avoid-item"><div class="entry__avoid-head"><strong>${esc(entry?libraryName(entry):exerciseId)}</strong>`+
         `<button type="button" class="entry__remove" data-entry-must-remove="${esc(exerciseId)}">${esc(t("entry.priorities.must_remove"))}</button></div></li>`}).join("")+`</ul>`:"")}
@@ -20902,8 +21144,8 @@ function renderAvoidanceSection(){
     `<span class="entry__field-ico icon-mask icon-mask--search" aria-hidden="true"></span>`+
     `<input id="entryAvoidSearch" type="search" autocomplete="off" value="${esc(entryAvoidQuery)}" placeholder="${esc(t("entry.search_placeholder"))}"></label>`+
     `<div class="entry__avoid-results" role="listbox" aria-label="${esc(t("entry.priorities.avoid_search"))}">`+
-    matches.map(entry=>`<button type="button" class="entry-card entry-card--compact" data-entry-avoid-add="${esc(entry.id)}" role="option"><span class="entry-card__title">${esc(libraryName(entry))}</span></button>`).join("")+
-    `</div>`+
+    entrySearchOptionsHtml(matches,"data-entry-avoid-add")+
+    `</div>`+entrySearchEmptyHtml(entryAvoidQuery,matches.length)+
     (entryPendingAvoid?(()=>{const entry=libraryEntry(entryPendingAvoid);
       const exercise=entry?libraryName(entry):entryPendingAvoid;
       const reasonLab=t("entry.priorities.avoid_reason",{exercise});
@@ -20929,12 +21171,7 @@ function entryExercisePreferencesBody(){
   const included=entryState?.answers?.mustHaveExercises||[];
   const constraints=entryState?.answers?.exerciseConstraints||[];
   const matches=entryExerciseMatches(entryExerciseQuery);
-  const resultRows=matches.map(entry=>{const exercise=libraryName(entry);
-    const includeLabel=`${t("entry.exercise_preferences.include")} ${exercise}`;
-    const avoidLabel=`${t("entry.exercise_preferences.avoid")} ${exercise}`;
-    return `<div class="entry__exercise-result" role="listitem"><span class="entry__exercise-name">${esc(exercise)}</span><span class="entry__exercise-actions">`+
-    `<button type="button" class="entry__exercise-action" aria-label="${esc(includeLabel)}" data-entry-exercise-add="${esc(entry.id)}" data-entry-exercise-status="include">${esc(t("entry.exercise_preferences.include"))}</button>`+
-    `<button type="button" class="entry__exercise-action" aria-label="${esc(avoidLabel)}" data-entry-exercise-add="${esc(entry.id)}" data-entry-exercise-status="avoid">${esc(t("entry.exercise_preferences.avoid"))}</button></span></div>`}).join("");
+  const resultRows=entryExerciseResultRowsHtml(matches);
   const pending=entryPendingAvoid?(()=>{
     const entry=libraryEntry(entryPendingAvoid),exercise=entry?libraryName(entry):entryPendingAvoid;
     const reasonLab=t("entry.exercise_preferences.avoid_reason",{exercise});
@@ -20958,6 +21195,7 @@ function entryExercisePreferencesBody(){
     `<span class="entry__field-ico icon-mask icon-mask--search" aria-hidden="true"></span>`+
     `<input id="entryExerciseSearch" type="search" autocomplete="off" value="${esc(entryExerciseQuery)}" placeholder="${esc(t("entry.exercise_preferences.search"))}"></label>`+
     `<div class="entry__exercise-results" role="list" aria-label="${esc(t("entry.exercise_preferences.results"))}">${resultRows}</div>`+
+    entrySearchEmptyHtml(entryExerciseQuery,matches.length)+
     `<section class="entry__exercise-selected-group" aria-labelledby="entryIncludeListLabel"><p class="entry__group-lab" id="entryIncludeListLabel">${esc(t("entry.exercise_preferences.include_list"))}</p>${includeList}</section>`+
     `<section class="entry__exercise-selected-group" aria-labelledby="entryAvoidListLabel"><p class="entry__group-lab" id="entryAvoidListLabel">${esc(t("entry.exercise_preferences.avoid_list"))}</p>${pending}${avoidList}</section>`+
     (hasPain?`<p class="entry__pain" role="note"><span class="entry__pain-ico icon-mask icon-mask--shield" aria-hidden="true"></span><span>${esc(t("entry.priorities.pain_note"))}</span></p>`:"")}
@@ -20976,7 +21214,7 @@ function entryExerciseSearchSection(id,labelKey,queryValue,matches,addAttr,headi
     `<span class="entry__field-ico icon-mask icon-mask--search" aria-hidden="true"></span>`+
     `<input id="${id}" type="search" autocomplete="off" value="${esc(queryValue)}" placeholder="${esc(t(labelKey))}"></label>`+
     (queryValue?`<div class="entry__avoid-results" role="listbox" aria-label="${esc(t(labelKey))}">`+
-      matches.map(entry=>`<button type="button" class="entry-card entry-card--compact" ${addAttr}="${esc(entry.id)}" role="option"><span class="entry-card__title">${esc(libraryName(entry))}</span></button>`).join("")+`</div>`:"")+
+      entrySearchOptionsHtml(matches,addAttr)+`</div>`:"")+entrySearchEmptyHtml(queryValue,matches.length)+
     `</section>`}
 function renderExercisePreferencesB(){
   const a=entryState.answers||{};
@@ -23172,6 +23410,7 @@ function wireEntryDom(){
   const managedConvert=$("#entryManagedConvert");
   if(managedConvert)managedConvert.onclick=submitManagedImport;
   if($("#entryManagedPanel")){
+    retryManagedImportConfig();
     if(managedImportState==="idle")loadManagedImportConfig();
     updateManagedImportUI();
     if(managedImportState==="ready")mountManagedImportWidget();
@@ -23314,58 +23553,26 @@ function wireEntryDom(){
     pick(btn);
     if(advance)entryAdvance()});
   const clear=$("[data-entry-action='clear-priorities']");if(clear)clear.onclick=()=>entryPatchAnswers({primaryMuscles:[]});
+  // Each keystroke patches only the results under its field; rebuilding the step would replace the field itself.
   const avoidSearch=$("#entryAvoidSearch");
   if(avoidSearch){
-    avoidSearch.oninput=()=>{entryAvoidQuery=avoidSearch.value;renderOnboarding();const el=$("#entryAvoidSearch");if(el){el.focus();el.setSelectionRange?.(entryAvoidQuery.length,entryAvoidQuery.length)}}}
+    avoidSearch.oninput=()=>{entryAvoidQuery=avoidSearch.value;patchEntrySearchResults(avoidSearch)}}
   const mustSearch=$("#entryMustSearch");
   if(mustSearch){
-    mustSearch.oninput=()=>{entryMustQuery=mustSearch.value;renderOnboarding();const el=$("#entryMustSearch");if(el){el.focus();el.setSelectionRange?.(entryMustQuery.length,entryMustQuery.length)}}}
-  $$('[data-entry-must-add]').forEach(btn=>btn.onclick=()=>{
-    const exerciseId=btn.dataset.entryMustAdd;
-    const selected=[...(entryState.answers.mustHaveExercises||[])];
-    if(!selected.includes(exerciseId)&&selected.length<32)selected.push(exerciseId);
-    entryMustQuery="";
-    entryPatchAnswers({mustHaveExercises:selected})});
+    mustSearch.oninput=()=>{entryMustQuery=mustSearch.value;patchEntrySearchResults(mustSearch)}}
+  bindEntrySearchResults(document);
   $$('[data-entry-must-remove]').forEach(btn=>btn.onclick=()=>{
     const exerciseId=btn.dataset.entryMustRemove;
     entryPatchAnswers({mustHaveExercises:(entryState.answers.mustHaveExercises||[]).filter(id=>id!==exerciseId)})});
   const exerciseSearch=$("#entryExerciseSearch");
   if(exerciseSearch){
-    exerciseSearch.oninput=()=>{entryExerciseQuery=exerciseSearch.value;renderOnboarding();const el=$("#entryExerciseSearch");if(el){el.focus();el.setSelectionRange?.(entryExerciseQuery.length,entryExerciseQuery.length)}}}
-  $$('[data-entry-exercise-add]').forEach(btn=>btn.onclick=()=>{
-    const exerciseId=btn.dataset.entryExerciseAdd,status=btn.dataset.entryExerciseStatus;
-    const included=[...(entryState.answers.mustHaveExercises||[])];
-    const constraints=[...(entryState.answers.exerciseConstraints||[])];
-    if(included.includes(exerciseId)||constraints.some(item=>item.exerciseId===exerciseId))return;
-    if(status==="include"){
-      if(included.length>=32)return;
-      included.push(exerciseId);entryExerciseQuery="";entryPatchAnswers({mustHaveExercises:included});
-      return}
-    if(status==="avoid"){
-      if(constraints.length>=32)return;
-      entryPendingAvoid=exerciseId;entryExerciseQuery="";renderOnboarding()}
-  });
+    exerciseSearch.oninput=()=>{entryExerciseQuery=exerciseSearch.value;patchEntrySearchResults(exerciseSearch)}}
   $$('[data-entry-exercise-remove]').forEach(btn=>btn.onclick=()=>{
     const exerciseId=btn.dataset.entryExerciseRemove;
     entryPatchAnswers({
       mustHaveExercises:(entryState.answers.mustHaveExercises||[]).filter(id=>id!==exerciseId),
       exerciseConstraints:(entryState.answers.exerciseConstraints||[]).filter(item=>item.exerciseId!==exerciseId),
     })});
-  // B leaves an exercise out at once: no reason to choose, so the shape's reason is "other".
-  $$("[data-entry-leave-out]").forEach(btn=>btn.onclick=()=>{
-    const exerciseId=btn.dataset.entryLeaveOut,constraints=[...(entryState.answers.exerciseConstraints||[])];
-    if(constraints.some(item=>item.exerciseId===exerciseId)||constraints.length>=32)return;
-    constraints.push({exerciseId,reason:"other"});
-    entryAvoidQuery="";
-    entryPatchAnswers({exerciseConstraints:constraints})});
-  $$("[data-entry-avoid-add]").forEach(btn=>btn.onclick=()=>{
-    const exerciseId=btn.dataset.entryAvoidAdd;
-    const constraints=[...(entryState.answers.exerciseConstraints||[])];
-    if(constraints.some(item=>item.exerciseId===exerciseId))return;
-    if(constraints.length>=32)return;
-    entryPendingAvoid=exerciseId;
-    entryAvoidQuery="";
-    renderOnboarding()});
   $$("[data-entry-avoid-remove]").forEach(btn=>btn.onclick=()=>{
     const exerciseId=btn.dataset.entryAvoidRemove;
     entryPatchAnswers({exerciseConstraints:(entryState.answers.exerciseConstraints||[]).filter(item=>item.exerciseId!==exerciseId)})});
@@ -24319,14 +24526,15 @@ function showInstallTransferDivergenceDialog(onConfirm){
         <span class="sheetband__handle" aria-hidden="true"></span>
         <h2 class="sheetband__title" id="divergenceTitle">${esc(t("install.transfer.divergence_title")||"Permanent Divergence Warning")}</h2>
       </div>
-      <div style="padding:16px;">
+      <div class="sheetbody">
         <p id="divergenceBody">${esc(t("install.transfer.divergence_body")||"If you resume in browser, future changes here and in the installed app will not merge and will develop separate workout histories.")}</p>
-        <div style="display:flex;gap:12px;margin-top:16px;">
-          <button type="button" class="btn btn--secondary" id="divergenceDismiss">${esc(t("dialog.cancel")||"Dismiss")}</button>
-          <button type="button" class="btn btn--cta" id="divergenceConfirm">${esc(t("install.transfer.confirm_resume")||"Confirm and Resume")}</button>
-        </div>
+      </div>
+      <div class="sheetfoot sheetfoot--pair">
+        <button type="button" class="btn btn--steel" id="divergenceDismiss">${esc(t("dialog.cancel")||"Dismiss")}</button>
+        <button type="button" class="btn btn--cta" id="divergenceConfirm">${esc(t("install.transfer.confirm_resume")||"Confirm and Resume")}</button>
       </div>
     `;
+    dialog.setAttribute("aria-describedby","divergenceBody");
     document.body.appendChild(dialog);
   }
   const scrim=$("#iosInstallScrim");
@@ -26466,6 +26674,7 @@ function returnToTab(view){
   $$(".view").forEach(v=>v.classList.toggle("active",v.id===view));
   window.scrollTo({top:0})}
 function navTo(view){
+  if(view!=="program")flushProgramName();
   if(view==="settings"){showSettings();return}
   const b=$(`nav button[data-view="${view}"]`);
   if(b){if(!b.classList.contains("active"))b.click();return}
@@ -27370,7 +27579,8 @@ async function prepareRelayHandoff(candidate){
   if(source==="fragment"){try{SharedSetup.writeHandoffCookie(locator)}catch{}}
   sharedSetupDraft={status:"opening",source,encoded:null,payload:null,error:null,previousLang:null,relay:{locator}};
   let received;
-  try{received=await TrainerDocuments.receive(locator,TrainerDocuments.HANDOFF_KIND,sharedSetupCodecOptions(),{serviceOrigin:RELAY_SERVICE_ORIGIN})}
+  try{received=await TrainerDocuments.receive(locator,TrainerDocuments.HANDOFF_KIND,sharedSetupCodecOptions(),
+    {serviceOrigin:RELAY_SERVICE_ORIGIN,fetch:relayFetch(controller.signal)})}
   catch{received={ok:false,code:"exception"}}
   if(!isCurrent())return false;
   if(!received?.ok)return fail(relayGateCode(received?.code));
@@ -27555,8 +27765,9 @@ function showRelayUpdateSheet(){
   document.body.classList.add("is-sheet-open");
   requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")});
   return true}
+let relayUpdateController=null;
 function closeRelayUpdateSheet(){
-  relayUpdateRequest++;
+  relayUpdateRequest++;relayUpdateController?.abort();relayUpdateController=null;
   relayUpdate=null;
   const sheet=$("#relayUpdateSheet");
   if(!modalShown(sheet))return Promise.resolve(false);
@@ -27578,9 +27789,13 @@ async function openRelayUpdate(candidate){
   // The Home Screen app starts without the fragment; the cookie carries the locator across, as for a new client.
   if(source==="fragment"){try{SharedSetup.writeHandoffCookie(locator)}catch{}}
   let received;
-  try{received=await TrainerDocuments.receive(locator,TrainerDocuments.HANDOFF_KIND,sharedSetupCodecOptions(),{serviceOrigin:RELAY_SERVICE_ORIGIN})}
+  relayUpdateController?.abort();
+  const controller=relayUpdateController=new AbortController();
+  try{received=await TrainerDocuments.receive(locator,TrainerDocuments.HANDOFF_KIND,sharedSetupCodecOptions(),
+    {serviceOrigin:RELAY_SERVICE_ORIGIN,fetch:relayFetch(controller.signal)})}
   catch{received={ok:false,code:"exception"}}
-  if(request!==relayUpdateRequest)return;
+  if(relayUpdateController===controller)relayUpdateController=null;
+  if(request!==relayUpdateRequest||controller.signal.aborted)return;
   if(!received?.ok){failRelayUpdate(update,relayGateCode(received?.code),received?.code);return}
   removeRelayFragment();
   // The installed app has opened the program: the cookie's job is done (owner, 2026-11-26).
@@ -27660,7 +27875,7 @@ window.__repforgeRelayUpdate={
    No handoff cookie and no automatic sending; telemetry is one closed event when a link is ready. A relay that
    cannot be reached offers Try again only. */
 const RELAY_SEND_SNOOZE_MS=7*864e5;
-let relaySend=null,relaySendRequest=0,relaySendMemo=null;
+let relaySend=null,relaySendRequest=0,relaySendMemo=null,relaySendController=null;
 const programTrainer=()=>TrainerDocuments?normalizeTrainerAttribution(state?.programMeta?.trainer):null;
 const trainerFirstName=trainer=>trainer.displayName.trim().split(/\s+/)[0];
 /** The sending record counts only for the block it names: a new block starts a fresh update. */
@@ -27828,8 +28043,8 @@ function openRelaySend(){
   requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")});
   return true}
 function closeRelaySendSheet(){
-  // An upload still in flight belongs to the sheet that was closed: its link is dropped and nothing is marked sent.
-  relaySendRequest++;
+  // An upload still in flight belongs to the sheet that was closed: it is cancelled, and nothing is marked sent.
+  relaySendRequest++;relaySendController?.abort();relaySendController=null;
   relaySend=null;
   const sheet=$("#relaySendSheet");
   if(!modalShown(sheet))return Promise.resolve(false);
@@ -27848,6 +28063,8 @@ async function createRelaySend(event,{again=false}={}){
   const batch=again?relaySendLastBatch(context.record):relaySendBatch(context.pending);
   const since=again?context.record?.prevSentAt||null:context.record?.lastSentAt||null;
   const request=++relaySendRequest;
+  relaySendController?.abort();
+  const controller=relaySendController=new AbortController();
   send.creating=true;send.again=again;send.phase=send.origin;
   renderRelaySend();
   let sent=null;
@@ -27858,9 +28075,11 @@ async function createRelaySend(event,{again=false}={}){
       const encoded=TrainerDocuments.encodeTrainingUpdate({program:buildSharedSetupPayload().program,
         programMeta:{blockId:snapshotBlockId(state)},log:state.log.filter(row=>ids.has(row?.session))},
         sharedSetupCodecOptions(),{lastSentAt:since});
-      sent=encoded.ok?await TrainerDocuments.send(encoded,{serviceOrigin:RELAY_SERVICE_ORIGIN,linkBase:RELAY_STUDIO_ORIGIN+"/"}):null}}
+      sent=encoded.ok?await TrainerDocuments.send(encoded,{serviceOrigin:RELAY_SERVICE_ORIGIN,linkBase:RELAY_STUDIO_ORIGIN+"/",
+        fetch:relayFetch(controller.signal)}):null}}
   catch{sent=null}
-  if(relaySend!==send||request!==relaySendRequest)return false;
+  if(relaySendController===controller)relaySendController=null;
+  if(relaySend!==send||request!==relaySendRequest||controller.signal.aborted)return false;
   send.creating=false;
   if(!sent?.ok){send.phase="unavailable";renderRelaySend();return false}
   // The next send starts after the newest session in this one; a link made again moves nothing. The marker is this
