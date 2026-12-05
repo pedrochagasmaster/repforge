@@ -269,6 +269,10 @@
       });
   }
 
+  /* One spring per row. A reorder that lands while a row is still springing from
+     the last one stops that run first, so the row's new place is measured without
+     the old offset, and the superseded run's clean-up cannot clear the new one's. */
+  const reorderRuns = new WeakMap();
   function animateExerciseReorder(rows, before) {
     if (!available || !rows?.length || !before?.size) return false;
     if (reducedMotion()) return false;
@@ -276,6 +280,7 @@
     for (const row of rows) {
       const previous = before.get(row.dataset.id);
       if (!previous) continue;
+      reorderRuns.get(row)?.stop();
       const delta = previous.top - row.getBoundingClientRect().top;
       if (Math.abs(delta) < 1) continue;
       moved = true;
@@ -284,11 +289,16 @@
         row.style.transform = value ? `translate3d(0,${value}px,0)` : "";
       });
       hint(row, "transform");
-      animate(y, 0, VOCABULARY.layoutShift).then(() => true, () => false).finally(() => {
+      const run = { stop() {
+        if (reorderRuns.get(row) === run) reorderRuns.delete(row);
         stopPaint();
         y.stop();
         row.style.transform = "";
         hint(row, null);
+      } };
+      reorderRuns.set(row, run);
+      animate(y, 0, VOCABULARY.layoutShift).then(() => true, () => false).finally(() => {
+        if (reorderRuns.get(row) === run) run.stop();
       });
     }
     return moved;
@@ -1663,15 +1673,35 @@
     return complete;
   }
 
+  /* A close that lands while the open is still springing stops it and starts
+     from what is on screen; only the latest run writes the panel's resting
+     opacity, so a superseded open cannot show a menu that is closing. */
+  const contextMenuRuns = new WeakMap();
   function animateContextMenu(panel, preview, open = true) {
     if (!available || reducedMotion()) return settled;
+    const panelNow = getComputedStyle(panel), previewNow = getComputedStyle(preview);
+    const panelTransform = panelNow.transform, panelOpacity = Number(panelNow.opacity), previewTransform = previewNow.transform;
+    contextMenuRuns.get(panel)?.stop();
     const spring = open ? VOCABULARY.gestureSettle : VOCABULARY.gestureExit;
-    panel.style.opacity = open ? "0" : getComputedStyle(panel).opacity;
-    return Promise.all([
-      animate(panel, { transform: open ? ["scale(.9)", "scale(1)"] : [getComputedStyle(panel).transform, "scale(.9)"],
-        opacity: open ? [0, 1] : [Number(getComputedStyle(panel).opacity), 0] }, spring),
-      animate(preview, { transform: open ? ["scale(1)", "scale(1.03)"] : [getComputedStyle(preview).transform, "scale(1)"] }, spring)
-    ]).then(() => { panel.style.opacity = open ? "1" : "0"; });
+    panel.style.opacity = open ? "0" : String(panelOpacity);
+    const animations = [
+      animate(panel, { transform: open ? ["scale(.9)", "scale(1)"] : [panelTransform, "scale(.9)"],
+        opacity: open ? [0, 1] : [panelOpacity, 0] }, spring),
+      animate(preview, { transform: open ? ["scale(1)", "scale(1.03)"] : [previewTransform, "scale(1)"] }, spring)
+    ];
+    const arrivals = animations.map(animation => arrival(animation, () => contextMenuRuns.get(panel) === run));
+    const run = { stop() {
+      if (contextMenuRuns.get(panel) === run) contextMenuRuns.delete(panel);
+      arrivals.forEach(arrived => arrived.abandon());
+      animations.forEach(animation => animation?.stop?.());
+    } };
+    contextMenuRuns.set(panel, run);
+    return Promise.all(arrivals).then(results => {
+      if (contextMenuRuns.get(panel) !== run) return false;
+      contextMenuRuns.delete(panel);
+      panel.style.opacity = open ? "1" : "0";
+      return results.every(Boolean);
+    });
   }
 
   const segmentedMounts = new WeakSet();
@@ -2104,6 +2134,7 @@
     vocabulary: VOCABULARY,
     projectMomentum,
     nearestSnap,
+    rubberband,
     trackSheetGesture,
     registerSheetGuard,
     unregisterSheetGuard,

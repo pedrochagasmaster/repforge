@@ -155,6 +155,12 @@
     return n > 0 ? n : fallback;
   };
   const equal = (a, b) => laxCanonicalJson(a) === laxCanonicalJson(b);
+  /* A typed number from a text field with a decimal keypad: a decimal comma (pt, most of
+     Europe) reads as the point. Anything else that is not a plain number is NaN. */
+  const decimalInput = raw => {
+    const text = String(raw).trim().replace(",", ".");
+    return /^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(text) ? Number(text) : NaN;
+  };
   const cssEscape = value => {
     try { return root.CSS?.escape ? root.CSS.escape(String(value)) : String(value).replace(/[^a-zA-Z0-9_-]/g, "\\$&"); }
     catch { return String(value).replace(/[^a-zA-Z0-9_-]/g, "\\$&"); }
@@ -735,9 +741,13 @@
       return Promise.resolve(result).then(value => {
         const returnedDocument = value?.document?.document || value?.document?.nextDocument || value?.document;
         if (value?.ok !== false && returnedDocument?.program && returnedDocument?.programMeta) {
-          document = clone(returnedDocument);
-          ensureStructure(document);
-          if (redraw) {
+          const accepted = clone(returnedDocument);
+          ensureStructure(accepted);
+          // The host usually hands back the document it was given: the optimistic
+          // render already drew it, so only a document the host changed redraws.
+          const same = equal(accepted, document);
+          document = accepted;
+          if (redraw && !same) {
             if (!pendingFocus && focusRequest) pendingFocus = focusRequest;
             scheduleRender();
           }
@@ -1091,7 +1101,7 @@
       const rir = field === "rir", fieldLabel = label(rir ? "metricRir" : "metricRestSeconds");
       const unit = rir ? "" : "s", value = set[field];
       const cycleTitle = label("metricCycle", { n: cycle.cycleIndex }), setTitle = label("metricSet", { n: set.setIndex });
-      return `<label class="program-editor__metric-field program-editor__prescription-field"><span>${esc(fieldLabel)}${unit ? ` <small>${esc(unit)}</small>` : ""}</span><input type="number" inputmode="decimal" min="0" max="${rir ? "6" : "86400"}" step="${rir ? "any" : "1"}" data-role="prescription-field" data-id="${esc(exercise.id)}" data-slot-id="${esc(slot.id)}" data-cycle-index="${cycle.cycleIndex}" data-set-index="${set.setIndex}" data-field="${field}" value="${value == null ? "" : esc(String(value))}" aria-label="${esc(label("prescriptionFieldAria", { cycle: cycleTitle, set: setTitle, field: fieldLabel }))}"></label>`;
+      return `<label class="program-editor__metric-field program-editor__prescription-field"><span>${esc(fieldLabel)}${unit ? ` <small>${esc(unit)}</small>` : ""}</span><input type="text" inputmode="${rir ? "decimal" : "numeric"}" enterkeyhint="done" autocomplete="off" data-role="prescription-field" data-id="${esc(exercise.id)}" data-slot-id="${esc(slot.id)}" data-cycle-index="${cycle.cycleIndex}" data-set-index="${set.setIndex}" data-field="${field}" value="${value == null ? "" : esc(String(value))}" aria-label="${esc(label("prescriptionFieldAria", { cycle: cycleTitle, set: setTitle, field: fieldLabel }))}"></label>`;
     }
     function renderMetricComposition(exercise, slot) {
       const currentIds = Array.isArray(slot.metricIds) ? slot.metricIds : [];
@@ -1291,7 +1301,7 @@
         `</div>` : "";
       return `<section class="program-editor__suggest-loads is-on" data-role="suggest-loads-section" data-slot-id="${esc(slot.id)}">${toggle}` +
         (range ? `<p class="program-editor__suggest-loads-range" data-role="suggest-loads-range">${esc(label("suggestLoadsRange", { min: format(adapter, range.min), max: format(adapter, range.max) }))}</p>` : "") +
-        `<label class="program-editor__metric-field"><span>${esc(label("metricRir"))}</span><input type="number" inputmode="decimal" min="0" max="6" step="any" required data-role="suggest-loads-rir" data-id="${esc(exercise.id)}" data-slot-id="${esc(slot.id)}" value="${rir == null ? "" : esc(String(rir))}"${rir == null && variedRir(slot) ? ` placeholder="${esc(rirVaries())}"` : ""}></label>` +
+        `<label class="program-editor__metric-field"><span>${esc(label("metricRir"))}</span><input type="text" inputmode="decimal" enterkeyhint="done" autocomplete="off" required data-role="suggest-loads-rir" data-id="${esc(exercise.id)}" data-slot-id="${esc(slot.id)}" value="${rir == null ? "" : esc(String(rir))}"${rir == null && variedRir(slot) ? ` placeholder="${esc(rirVaries())}"` : ""}></label>` +
         renderLoadStep(exercise, slot) + mode + `</section>`;
     }
     function toggleSuggestLoads(button) {
@@ -1309,7 +1319,7 @@
       const slotId = input.dataset.slotId, slot = definitionSlot(document, slotId);
       if (!slot) return;
       setFieldError(input, null);
-      const raw = input.value.trim(), after = raw ? Number(raw) : null;
+      const raw = input.value.trim(), after = raw ? decimalInput(raw) : null;
       if (after != null && !validRir(after)) {
         setFieldError(input, label("invalid"));
         return;
@@ -1456,7 +1466,7 @@
       const raw = input.value.trim();
       let after = null;
       if (raw) {
-        after = Number(raw);
+        after = decimalInput(raw);
         const valid = field === "rir"
           ? Number.isFinite(after) && after >= 0 && after <= 6
           : Number.isSafeInteger(after) && after >= 0 && after <= 86400;
@@ -1637,9 +1647,9 @@
       }
       if (!parts.length) return null;
       let selectionStart = null, selectionEnd = null;
-      // type="number" inputs (the rir/restSeconds prescription fields) throw
-      // on selection access in some engines; losing the caret position there
-      // is a minor cosmetic cost next to losing the value itself.
+      // type="number" inputs (the rep range's min and max) throw on selection
+      // access in some engines; losing the caret position there is a minor
+      // cosmetic cost next to losing the value itself.
       try { selectionStart = active.selectionStart; selectionEnd = active.selectionEnd; } catch { /* unsupported */ }
       const snapshot = { selector: parts.join(""), value: active.value, selectionStart, selectionEnd, committedDuringTeardown: false };
       // A genuinely dirty field (real typing) fires its own "change"
@@ -2357,7 +2367,6 @@
       toastEl.innerHTML = `<span class="review-toast__text">${esc(text)}</span><button type="button" class="review-toast__undo" data-role="toast-undo">${esc(label("undo"))}</button>`;
       toastEl.querySelector('[data-role="toast-undo"]').addEventListener("click", () => { hideToast(); undoLast(); });
       doc.body.append(toastEl);
-      try { root.RepForgeMotion?.revealToast?.(toastEl); } catch { /* shown without motion */ }
       toastTimer = setTimeout(hideToast, 4200);
     }
     function hideToast() {
@@ -2456,10 +2465,13 @@
         `<p class="program-editor__status${reviewStatus?.error ? " is-error" : ""}" data-role="editor-status" role="status" aria-live="polite" tabindex="-1"${reviewStatus ? "" : " hidden"}>${esc(reviewStatus?.message || "")}</p>` +
         changesBar + tabs +
         `<div class="review__panel" id="programEditorPanel" role="tabpanel" data-role="day-panel">${view.tab == null ? `<p class="program-editor__empty">${esc(label("emptyDays"))}</p>` : dayPanelHtml(view.tab)}</div>` +
-        `<div class="program-editor-a__bar" data-role="apply-bar" data-elevation="persistent-action">` +
-          (blocked ? `<p class="program-editor-a__reason" data-role="apply-reason">${esc(label("emptyDays"))}</p>` : "") +
-          `<button type="button" class="btn btn--cta" data-role="apply"${blocked ? " disabled" : ""}>${esc(rt("program.editor.apply_changes", undefined, "Apply changes"))}</button>` +
-        `</div></div>`;
+        // While a day's exercises are being reordered, that list's Done is the one primary action: the Apply bar waits.
+        (view.reorderDay != null ? "" :
+          `<div class="program-editor-a__bar" data-role="apply-bar" data-elevation="persistent-action">` +
+            (blocked ? `<p class="program-editor-a__reason" data-role="apply-reason">${esc(label("emptyDays"))}</p>` : "") +
+            `<button type="button" class="btn btn--cta" data-role="apply"${blocked ? " disabled" : ""}>${esc(rt("program.editor.apply_changes", undefined, "Apply changes"))}</button>` +
+          `</div>`) +
+        `</div>`;
       adapter.afterRender?.(host);
       // Only the Reorder exercises list drags; every other render has nothing to sort.
       if (view.reorderDay != null) mountSorting(); else teardownSorting();
@@ -3264,8 +3276,21 @@
     }
     /* The handle drag of onboarding's reorder list, for the days: the row follows
        the pointer, the rows it passes make room, the drop is one day_move. The
-       arrows are the accessible path to the same move. */
+       arrows are the accessible path to the same move. Past the first or last
+       slot the row rubber-bands; on release it settles from where the finger left
+       it into its slot. Reduced motion drops the glides and keeps the moves. */
     let dayDrag = null;
+    const dragReduced = () => {
+      const motion = root.RepForgeMotion;
+      if (typeof motion?.reducedMotion === "function") return motion.reducedMotion();
+      try { return !!root.matchMedia?.("(prefers-reduced-motion: reduce)").matches; } catch { return false; }
+    };
+    const DAY_SETTLE = { duration: 200, easing: "cubic-bezier(.2,.7,.2,1)" };
+    function settleDayRow(row, offset) {
+      if (!row || Math.abs(offset) < 1 || dragReduced() || typeof row.animate !== "function") return;
+      try { row.animate([{ transform: `translate3d(0,${offset}px,0)` }, { transform: "translate3d(0,0,0)" }], DAY_SETTLE); }
+      catch { /* the row simply sits in its slot */ }
+    }
     function onSheetPointerDown(event) {
       const handle = event.target instanceof Element ? event.target.closest('[data-role="day-handle"]') : null;
       if (!handle || view.sheet?.kind !== "days") return;
@@ -3274,13 +3299,21 @@
       event.stopPropagation();
       const rows = [...handle.closest('[data-role="days-list"]').querySelectorAll('[data-role="days-row"]')];
       const row = handle.closest('[data-role="days-row"]');
-      dayDrag = { id: event.pointerId, row, rows, from: rows.indexOf(row), to: rows.indexOf(row), y0: event.clientY, h: row.offsetHeight || 1 };
+      const list = row.parentElement;
+      dayDrag = { id: event.pointerId, row, rows, list, from: rows.indexOf(row), to: rows.indexOf(row), y0: event.clientY, dy: 0, h: row.offsetHeight || 1 };
       row.classList.add("is-lifted");
+      // The rows the lifted one passes glide aside (styles.css), unless motion is reduced.
+      list?.classList.toggle("is-day-dragging", !dragReduced());
       handle.setPointerCapture?.(event.pointerId);
     }
     function onSheetPointerMove(event) {
       if (!dayDrag || event.pointerId !== dayDrag.id) return;
-      const dy = event.clientY - dayDrag.y0;
+      const raw = event.clientY - dayDrag.y0;
+      const first = -dayDrag.from * dayDrag.h, last = (dayDrag.rows.length - 1 - dayDrag.from) * dayDrag.h;
+      const band = root.RepForgeMotion?.rubberband;
+      const resist = overshoot => (typeof band === "function" ? band(overshoot, dayDrag.h) : overshoot);
+      const dy = raw < first ? first + resist(raw - first) : raw > last ? last + resist(raw - last) : raw;
+      dayDrag.dy = dy;
       dayDrag.row.style.transform = `translate3d(0,${dy}px,0)`;
       dayDrag.to = Math.max(0, Math.min(dayDrag.rows.length - 1, dayDrag.from + Math.round(dy / dayDrag.h)));
       dayDrag.rows.forEach((row, index) => {
@@ -3292,12 +3325,24 @@
     }
     function onSheetPointerUp(event) {
       if (!dayDrag || event.pointerId !== dayDrag.id) return;
-      const { rows, row, from, to } = dayDrag;
+      const { rows, row, list, from, to, dy, h } = dayDrag;
       dayDrag = null;
-      rows.forEach(item => { item.style.transform = ""; });
-      row.classList.remove("is-lifted");
-      if (event.type === "pointercancel" || to === from) return;
-      moveDay(row.dataset.day, to);
+      const release = () => {
+        rows.forEach(item => { item.style.transform = ""; });
+        row.classList.remove("is-lifted");
+        list?.classList.remove("is-day-dragging");
+      };
+      if (event.type === "pointercancel" || to === from) { release(); settleDayRow(row, dy); return; }
+      const day = row.dataset.day, offset = dy - (to - from) * h;
+      // The rows hold where the drag left them until the move redraws the list; then the row in its
+      // new slot settles from where the finger let go.
+      moveDay(day, to).then(result => {
+        release();
+        // A refused move leaves the row in its old slot: it settles back there instead.
+        const shift = result === false || result?.ok === false ? dy : offset;
+        const settle = () => settleDayRow(sheetParts()?.body?.querySelector(`[data-role="days-row"][data-day="${cssEscape(day)}"]`), shift);
+        if (typeof root.requestAnimationFrame === "function") root.requestAnimationFrame(settle); else settle();
+      }, release);
     }
     let reviewSheetEl = null;
     function mountReviewLayout() {
