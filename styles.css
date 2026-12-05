@@ -1483,6 +1483,7 @@ article.exercise--focus .fcard__context > .fx-next{margin-top:auto;min-height:52
   color:var(--color-ink-secondary);overflow-wrap:anywhere;
 }
 .focus-ex__plates{margin:var(--space-4) 0 0;font-size:var(--font-size-caption);color:var(--color-ink-secondary)}
+.focus-ex__plates[hidden]{display:none}
 
 /* The hero (#523): the verb and the load as the screen's headline, the reps under it, then one line of evidence
    ending in the Why link (#518). The verdict mark rides inline before the words; a cue without one has no gap. */
@@ -4185,8 +4186,10 @@ body.is-focus-wo #glossary .glossary__body{font-family:var(--font-language);font
 .importchoice::backdrop{background:var(--scrim)}
 .importchoice__title{font-weight:var(--weight-semibold);font-size:var(--font-size-subtitle);margin:0 0 8px;text-transform:none;letter-spacing:0}
 .importchoice__body{margin:0 0 14px;font-size:var(--font-size-body-small);line-height:1.45;color:var(--ink-soft);white-space:pre-line}
-.importchoice__opt{display:grid;flex:1 1 100%;gap:var(--space-4);min-width:0}
-.importchoice__desc{margin:0;font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
+.importchoice .btn:has(.importchoice__desc){flex-direction:column;align-items:flex-start;text-align:left;gap:var(--space-4);padding-block:var(--space-12)}
+.importchoice__verb{display:block}
+.importchoice__desc{display:block;margin:0;font-size:var(--font-size-caption);font-weight:var(--weight-regular);line-height:var(--line-standard);color:var(--color-ink-secondary)}
+.importchoice .btn--cta .importchoice__desc{color:var(--cta-ink)}
 
 .storage-recovery{
   position:fixed;left:50%;top:calc(var(--vv-top,0px) + var(--vvh,100dvh) / 2);transform:translate(-50%,-50%);z-index:80;width:min(92%,380px);margin:0;
@@ -4526,7 +4529,8 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .icon-btn{color:var(--ink)}
 .icon-btn--ghost{color:var(--ink)}
 .today-prog{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:var(--space-8);padding:0 0 12px;border-bottom:1px solid var(--boundary-decorative)}
-:is(.today-prog__btn,.today-prog):focus-visible{outline:var(--control-focus-outline)}
+.today-prog__name:focus-visible{outline:var(--control-focus-outline);outline-offset:2px;border-radius:var(--radius-compact)}
+.today-prog__chev{margin-left:auto;align-self:center;color:var(--color-ink-secondary)}
 .today-prog > .segbar{flex-basis:100%}
 .today-prog > .today-prog__week::before{content:"·";margin-right:var(--space-8)}
 .today-prog__name{font-family:var(--font-language);font-size:var(--font-size-body);font-weight:var(--weight-semibold);line-height:var(--line-standard);color:var(--color-ink)}

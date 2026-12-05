@@ -9141,12 +9141,12 @@ function closeExActionsSheet() {
 }
 window.__repforgeExActions = { open: openExActionsSheet, close: closeExActionsSheet, render: renderExActionsSheet };
 
-/** The most working sets Add set lets one lift carry in a session. */
-const FOCUS_WORKING_SET_LIMIT = 12;
+/** The most sets Add set lets one lift carry in a session (matches WorkoutDraft MAX_EXERCISE_SETS). */
+const FOCUS_SET_LIMIT = 20;
 function focusCanAddSet(exId) {
   const de = activeWorkoutDraft?.exercises?.[exId];
   if (!de || de.status === "skipped") return false;
-  return de.setOrder.filter(id => de.sets[id]?.role === "working").length < FOCUS_WORKING_SET_LIMIT;
+  return de.setOrder.length < FOCUS_SET_LIMIT;
 }
 /** Add one working set to a lift in the open session. The new set is the first unlogged one, so the shelf opens on it. */
 async function addFocusWorkingSet(exId, { fromSheet = false } = {}) {
