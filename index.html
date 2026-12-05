@@ -522,7 +522,7 @@
           <label class="field"><span data-i18n="settings.target_rir_ceiling">Target RIR ceiling</span><input id="rirHigh" type="text" inputmode="decimal" enterkeyhint="next"></label>
           <label class="field"><span data-i18n="settings.hard_rir_ceiling">Hard-set RIR ceiling</span><input id="hardRir" type="text" inputmode="decimal" enterkeyhint="done"></label>
           <p class="lede" data-i18n="settings.hard_rir_lede">Taurifer counts sets at or below this RIR as completed hard sets. Changes are saved automatically.</p>
-          <button id="saveSettings" class="btn btn--cta" data-i18n="settings.save">Save settings</button>
+          <button id="saveSettings" class="btn btn--steel" data-i18n="settings.save">Save settings</button>
           </div>
         </div>
       </section>
@@ -1348,6 +1348,11 @@ Triceps pushdown 3x12-15</pre>
           <button type="button" class="exactions__act" id="exActionRepeatBtn"><span class="icon-mask icon-mask--history" aria-hidden="true"></span><span class="exactions__act-text"><span data-i18n="ex.actions.repeat_last">Repeat last sets</span><small id="exActionRepeatHint"></small></span></button>
         </div>
       </section>
+      <section class="exactions__section">
+        <div class="exactions__rows">
+          <button type="button" class="exactions__act" id="exActionAddSet"><span class="icon-mask icon-mask--plus" aria-hidden="true"></span><span class="exactions__act-text"><span data-i18n="exactions.add_set">Add set</span></span></button>
+        </div>
+      </section>
       <section class="exactions__section exactions__health">
         <button type="button" class="exactions__act" id="exActionDiscomfortBtn" data-i18n="focus.actions.discomfort">Report pain or discomfort</button>
         <p class="exactions__status hidden" id="exActionDiscomfortStatus" data-i18n="focus.actions.discomfort_marked">Discomfort recorded. Tap again to clear.</p>
@@ -1486,11 +1491,11 @@ Triceps pushdown 3x12-15</pre>
       <div id="shareSetupWhoFields" class="share-setup__fields hidden">
         <p class="share-setup__caption" data-i18n="relay.share.who_lede">Add who it's from. Everything here is optional.</p>
         <label class="field share-setup__field"><span data-i18n="relay.share.name_label">Your name</span>
-          <input type="text" id="shareSetupName" maxlength="80" autocomplete="name"></label>
+          <input type="text" id="shareSetupName" maxlength="80" autocomplete="name" enterkeyhint="next"></label>
         <label class="field share-setup__field"><span data-i18n="relay.share.registration_label">Registration (optional)</span>
-          <input type="text" id="shareSetupRegistration" maxlength="80" autocomplete="off" data-i18n-placeholder="relay.share.registration_placeholder" placeholder="For example, CREF 012345-G/SP"></label>
+          <input type="text" id="shareSetupRegistration" maxlength="80" autocomplete="off" enterkeyhint="next" data-i18n-placeholder="relay.share.registration_placeholder" placeholder="For example, CREF 012345-G/SP"></label>
         <label class="field share-setup__field"><span data-i18n="relay.share.message_label">Message (optional)</span>
-          <textarea id="shareSetupMessage" rows="3" maxlength="1000"></textarea></label>
+          <textarea id="shareSetupMessage" rows="3" maxlength="1000" enterkeyhint="done"></textarea></label>
         <p class="share-setup__caption" data-i18n="relay.share.attribution_note">Shown when they open the program. Taurifer doesn't check names or registrations.</p>
       </div>
       <p id="shareSetupWarn" class="share-setup__warn hidden" role="status"></p>
@@ -1609,7 +1614,7 @@ Triceps pushdown 3x12-15</pre>
     <div class="sheet__body pick__body">
       <div class="custom__form">
         <label class="field"><span data-i18n="custom.name">Name</span>
-          <input id="exCustomName" type="text" data-i18n-placeholder="custom.name_placeholder" placeholder="Hammer Strength row" autocomplete="off"></label>
+          <input id="exCustomName" type="text" data-i18n-placeholder="custom.name_placeholder" placeholder="Hammer Strength row" autocomplete="off" enterkeyhint="next"></label>
         <div class="custom__group"><p class="custom__lab" data-i18n="custom.equipment">Equipment</p>
         <div id="exCustomEquip" class="pick__filters" role="group" data-i18n-aria="custom.equipment" aria-label="Equipment"></div></div>
         <div class="custom__group"><p class="custom__lab" data-i18n="custom.primary">Primary muscles</p>
@@ -1617,7 +1622,7 @@ Triceps pushdown 3x12-15</pre>
         <div class="custom__group"><p class="custom__lab" data-i18n="custom.secondary">Secondary muscles</p>
         <div id="exCustomSecondary" class="pick__filters" role="group" data-i18n-aria="custom.secondary" aria-label="Secondary muscles"></div></div>
         <label class="field"><span data-i18n="custom.notes">Setup notes</span>
-          <input id="exCustomNotes" type="text" data-i18n-placeholder="custom.notes_placeholder" placeholder="Seat 4, handles at chest height" autocomplete="off"></label>
+          <input id="exCustomNotes" type="text" data-i18n-placeholder="custom.notes_placeholder" placeholder="Seat 4, handles at chest height" autocomplete="off" enterkeyhint="done"></label>
         <button type="button" class="btn btn--steel custom__delete hidden" id="exCustomDelete" data-i18n="custom.delete">Delete exercise</button>
         <p class="custom__note hidden" id="exCustomInUse" data-i18n="custom.in_use">In use by your program or history. Archiving keeps those records intact.</p>
       </div>

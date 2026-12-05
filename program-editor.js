@@ -2491,7 +2491,7 @@
       // stays open and is never program data.
       if (next?.kind === "exercise" && !(view.sheet?.kind === "exercise" && view.sheet.id === next.id)) rangeBound = "min";
       view.sheet = next;
-      paintSheet();
+      paintSheet({ preserveExercise: wasOpen });
       if (!wasOpen) {
         try { adapter.openSheet?.({ onClose: () => { view.sheet = null; } }); } catch { /* the host has no sheet */ }
       }
@@ -2572,7 +2572,7 @@
         nameField + field("notes", exercise.notes) + field("primary", exercise.primary, { readonly: !!linked }) + field("secondary", exercise.secondary, { readonly: !!linked }) +
         composition + `</details>`;
     }
-    function exerciseSheetHtml(exercise) {
+    function exerciseControlsHtml(exercise) {
       const slot = slotOfExercise(exercise);
       const cycle = slot ? displayCycle(slot) : null;
       const sets = cycle?.sets || [];
@@ -2587,7 +2587,6 @@
       const restShown = rest ?? (REST_PRESETS.includes(inherited) ? inherited : null);
       const base = (baseDocument.program || []).find(item => item.id === exercise.id);
       const was = dayMinutes(baseDocument, base?.day || exercise.day), now = dayMinutes(document, exercise.day);
-      const muscles = [exercise.primary, exercise.secondary].filter(Boolean).join(", ");
       const others = labels(document).filter(day => day !== exercise.day);
       const differs = slot ? differingWeeks(slot) : [];
       const cycles = cyclesOf(slot).length;
@@ -2628,9 +2627,7 @@
       const legacy = !slot ? `<div class="review-sheet__ctl"><span class="review-sheet__lab">${esc(label("repRange"))}</span><span class="review-sheet__range">` +
         `<input class="input program-editor-a__num" type="text" inputmode="numeric" data-role="exercise-field" data-id="${esc(exercise.id)}" data-field="min" value="${esc(exercise.min)}" aria-label="${esc(label("min"))}">` +
         `<span aria-hidden="true">–</span><input class="input program-editor-a__num" type="text" inputmode="numeric" data-role="exercise-field" data-id="${esc(exercise.id)}" data-field="max" value="${esc(exercise.max)}" aria-label="${esc(label("max"))}"></span></div>` : "";
-      return `<div data-pe-sheet="exercise" data-id="${esc(exercise.id)}">` +
-        `<div class="review-sheet__head">${tile(exercise.libraryId, "lg")}<div>${muscles ? `<p class="review-sheet__note">${esc(muscles)}</p>` : ""}</div></div>` +
-        `<section class="review-sheet__sec">${ledger}${setsControl}${rangeControl}${legacy}${restControl}${time}</section>` +
+      return `<section class="review-sheet__sec">${ledger}${setsControl}${rangeControl}${legacy}${restControl}${time}</section>` +
         (weeksRow ? `<section class="review-sheet__sec">${weeksRow}</section>` : "") +
         loadsHtml(exercise, slot) +
         `<section class="review-sheet__sec">` +
@@ -2639,8 +2636,22 @@
         (others.length ? `<section class="review-sheet__sec"><h3 class="sheetgroup__head">${esc(rt("entry.review.sheet.move", undefined, label("moveOther")))}</h3><div class="review-sheet__chips">${others.map(day =>
           `<button type="button" class="review-chipbtn" data-role="move-to-day" data-id="${esc(exercise.id)}" data-day="${esc(day)}">${esc(titleForDay(day))}</button>`).join("")}</div></section>` : "") +
         detailsHtml(exercise, slot) +
-        `<section class="review-sheet__sec"><button type="button" class="btn btn--steel btn--destructive" id="programEditorRemove" data-role="remove-exercise" data-action-role="removal" data-id="${esc(exercise.id)}">${esc(rt("entry.review.sheet.remove", undefined, label("removeExercise")))}</button></section>` +
-        `</div>`;
+        `<section class="review-sheet__sec"><button type="button" class="btn btn--steel btn--destructive" id="programEditorRemove" data-role="remove-exercise" data-action-role="removal" data-id="${esc(exercise.id)}">${esc(rt("entry.review.sheet.remove", undefined, label("removeExercise")))}</button></section>`;
+    }
+    function paintExerciseSheet(body, exercise, preserveExercise) {
+      const current = preserveExercise ? body.querySelector('[data-pe-sheet="exercise"]') : null;
+      const sameExercise = current?.dataset.id === String(exercise.id);
+      const detailsOpen = sameExercise && current.querySelector('[data-role="more-details"]')?.open;
+      const libraryId = String(exercise.libraryId ?? "");
+      if (!sameExercise || current.dataset.libraryId !== libraryId) {
+        body.innerHTML = `<div data-pe-sheet="exercise" data-id="${esc(exercise.id)}" data-library-id="${esc(libraryId)}">` +
+          `<div class="review-sheet__head">${tile(exercise.libraryId, "lg")}<div></div></div><div data-pe-exercise-controls></div></div>`;
+      }
+      const muscles = [exercise.primary, exercise.secondary].filter(Boolean).join(", ");
+      body.querySelector(".review-sheet__head > div").innerHTML = muscles ? `<p class="review-sheet__note">${esc(muscles)}</p>` : "";
+      const controls = body.querySelector("[data-pe-exercise-controls]");
+      controls.innerHTML = exerciseControlsHtml(exercise);
+      if (detailsOpen) controls.querySelector('[data-role="more-details"]').open = true;
     }
     function weekTableHtml(exercise, slot, cycle, common) {
       const definitions = (slot.metricIds || []).map(id => (slot.metricDefinitions || []).find(metric => metric.id === id)).filter(Boolean);
@@ -2771,7 +2782,7 @@
         return result;
       });
     }
-    function paintSheet() {
+    function paintSheet({ preserveExercise = true } = {}) {
       const sheet = view.sheet, parts = sheetParts();
       if (!sheet || !parts || destroyed) return;
       const done = `<button type="button" class="btn btn--cta btn--noarrow" data-role="sheet-done">${esc(rt("entry.review.sheet.done", undefined, "Done"))}</button>`;
@@ -2781,7 +2792,8 @@
         if (!exercise) { closeSheetView(); return; }
         parts.title.textContent = sheet.kind === "weeks" ? rt("program.editor.weeks", undefined, "Weeks")
           : sheet.kind === "swap" ? rt("entry.review.sheet.swap", undefined, label("replaceExercise")) : exerciseDisplayLabel(adapter, exercise);
-        parts.body.innerHTML = sheet.kind === "weeks" ? weeksSheetHtml(exercise) : sheet.kind === "swap" ? swapSheetHtml(exercise) : exerciseSheetHtml(exercise);
+        if (sheet.kind === "exercise") paintExerciseSheet(parts.body, exercise, preserveExercise);
+        else parts.body.innerHTML = sheet.kind === "weeks" ? weeksSheetHtml(exercise) : swapSheetHtml(exercise);
         parts.foot.innerHTML = sheet.kind === "swap" ? "" : done;
       } else if (sheet.kind === "rename") {
         parts.title.textContent = sheet.target === "day" ? rt("entry.review.day_menu.rename", undefined, "Rename day") : rt("entry.review.rename_program", undefined, "Rename program");
