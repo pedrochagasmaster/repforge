@@ -34,13 +34,13 @@ a changed test/tool input reaches no PR suite. CI does not use it.
 
 ## Agent verification loop
 
-**Agent sessions on the shared machine follow hard rule 11** ([`docs/agents/hard-rules.md`](agents/hard-rules.md), owner 2026-11-29): agents run no test suites locally beyond fast static checks (`node tools/check-architecture.mjs`, `git diff --check`); CI is the proof. Multi-suite runs, `packet`/`all` lanes, UI-system or catalog sweeps, simulations, and benchmarks go to CI. Push coherent commits promptly so remote CI starts; do not delay a push merely to finish broader local verification that can run concurrently. Run independent review in parallel with that CI run. Do not push half-implemented or known-red work just to start CI early.
+**Agent sessions on the shared machine run fast static checks locally** (`node tools/check-architecture.mjs`, `git diff --check`); CI is the proof. Multi-suite runs, `packet`/`all` lanes, UI-system or catalog sweeps, simulations, and benchmarks go to CI. Push coherent commits promptly so remote CI starts; do not delay a push merely to finish broader local verification that can run concurrently. Run independent review in parallel with that CI run. Do not push half-implemented or known-red work just to start CI early.
 
 **Developers on their own machine** may, during correction, run the exact owning suite, or `node tools/run-tests.mjs edit` when ownership is unclear, and may run `node tools/run-tests.mjs packet --base <packet-start-sha>` in parallel when the local environment can complete it usefully; `packet` is supplemental feedback, not merge evidence. If the environment cannot complete `packet` reliably or within its limits, report that limitation and keep it off the critical path rather than duplicating the complete remote inventory locally.
 
 For a non-prose PR, `ci` runs the pull-request inventory on its pushed head; genuinely prose-only PRs verify the plan and skip test jobs. Every run also runs the full lane behind the separate `ci-full` check, after the PR lane: the complete lane on pushes to `main`, the nightly schedule and manual runs, and on a pull request only the full-lane commands and catalog states its changed files can affect, started only once `ci` passed (ADR 0024). Never dispatch `ci-full` by hand. A red `ci-full` on `main` is a main breakage to triage per "When `ci-full` is red on main" below. Under hard rule 17 (owner 2026-11-29), a pull request merges on a green `ci` check on its final head without waiting for `ci-full`, except changes to the trainer relay, install transfer, or any production configuration, which wait for both `ci` and `ci-full`; after merging, the coordinator cancels the merged pull request's remaining `ci-full` jobs. Focused owning proofs, independent review, and the required green CI check(s) on the final head are completion evidence.
 
-Do **not** run the exhaustive local `candidate` mode as routine handoff evidence; use it, or `shard k/n`, only to reproduce a CI failure or diagnose the verification tooling. `edit` and `packet` are feedback, not completion evidence; `branch` (the old `affected` semantics) is diagnostic. Focus an exact failure with `--suite-id` and use runner `--evidence /tmp/proof.json` on a clean commit when provenance is required. Do not retry a failed Actions run to seek green; diagnostic replay never changes red to green. Inspect retained logs/traces. Do not poll Actions repeatedly while useful independent work remains. See [`test/AGENTS.md`](../test/AGENTS.md).
+Do **not** run the exhaustive local `candidate` mode as routine handoff evidence; use it, or `shard k/n`, only to reproduce a CI failure or diagnose the verification tooling. `edit` and `packet` are feedback, not completion evidence; `branch` (the old `affected` semantics) is diagnostic. Focus an exact failure with `--suite-id` and use runner `--evidence /tmp/proof.json` on a clean commit when provenance is required. Do not retry a failed Actions run to seek green; diagnostic replay never changes red to green. Inspect retained logs/traces. Do not poll Actions repeatedly while useful independent work remains.
 
 ## Generative property suite
 
@@ -75,7 +75,7 @@ whatever the PR lane's result.
 
 | Job | What |
 | --- | --- |
-| `full-fast` | The full lane's selected pure-Node commands (DESIGN.md token equality, runtime budget, manual-matrix self-test, Program Lab). |
+| `full-fast` | The full lane's selected pure-Node commands (runtime budget, manual-matrix self-test, Program Lab). |
 | `full-browser` × the planned count | The exhaustive catalog verify (every frame), the role/contrast audit over every state × theme × locale, the Direction-D and rules-only audits, the year-long simulation, and the retired dedicated browser permutations; on a pull request, the selected subset. |
 | `ci-full` | The aggregate check: every selected full job passed (after a passing PR lane, on a pull request), and the UI-system shard reports merge: under the catalog-wide never-rendered rule for the complete lane, against exactly the selected states for a targeted one. |
 
@@ -95,7 +95,7 @@ schedule or a manual dispatch runs the PR lane. There is no draft/ready distinct
 remote candidate mode. **The merge gate is a green `ci` check on the PR head**
 without waiting for `ci-full`, except changes to the trainer relay, install
 transfer, or any production configuration, which wait for both `ci` and
-`ci-full` ([hard rule 17](agents/hard-rules.md), owner 2026-11-29); the
+`ci-full` (owner 2026-11-29); the
 coordinator cancels a merged pull request's remaining `ci-full` jobs. Nobody dispatches `ci-full` by hand: the push runs it. Pull requests
 test their head commit, so a red run reproduces with `git checkout <sha>` and
 the printed rerun command.
@@ -121,7 +121,7 @@ selection with `fullLaneEntries`, so nothing is decided twice. The mapping is:
 
 | Changed file | Full lane |
 | --- | --- |
-| Prose (`*.md`, `*.txt`, …) | Nothing, except the full-lane inputs `DESIGN.md` (`check-design-md`) and `README.md` (simulation). |
+| Prose (`*.md`, `*.txt`, …) | Nothing, except the full-lane input `README.md` (simulation). |
 | A full-lane suite | That command. A PR-lane suite already ran in `ci`: nothing. |
 | A test/tool helper | The full-lane commands that import it (the same dependency graph local selection uses). One that reaches a catalog sweep, or nothing scheduled at all, runs everything. |
 | `app.js`, `styles.css` | The domains of the reviewed `@ci-domain` regions its hunks touch (`// @ci-domain a,b` in app.js, `/* @ci-domain a,b */` in styles.css; `tools/visual-domains.mjs`). A hunk outside a region, in a `global` region, or that moves a marker runs everything; so does a patch GitHub does not show. |
@@ -332,7 +332,7 @@ In a fresh checkout, run `(cd test && npm ci && npx playwright install --with-de
 
 ## UI screen catalog
 
-`docs/ui-screens/screens/` is the mobile phone-frame reference. **Agent sessions on the shared machine follow hard rule 11** ([`docs/agents/hard-rules.md`](agents/hard-rules.md)): do not run catalog sweeps locally; push the change, let CI render any changed frames, and fetch them with `node tools/fetch-ci-captures.mjs <run-id>` for review and commit. **Developers on their own machine** may, for a user-visible change, run `node tools/capture-ui-screens.mjs --affected --accept-visual-change` and review/commit the updated PNGs, or use unfiltered capture for shared/global changes or new screens (`--list-affected` shows the plan). Leave `REPFORGE_URL` unset in normal automated test and capture runs; both tools own an isolated worktree preview. Screens, variants and paths are declared in `docs/ui-screens/manifest.json`; a new screen needs a manifest entry and scenario.
+`docs/ui-screens/screens/` is the mobile phone-frame reference. **Agent sessions on the shared machine do not run catalog sweeps locally**: push the change, let CI render any changed frames, and fetch them with `node tools/fetch-ci-captures.mjs <run-id>` for review and commit. **Developers on their own machine** may, for a user-visible change, run `node tools/capture-ui-screens.mjs --affected --accept-visual-change` and review/commit the updated PNGs, or use unfiltered capture for shared/global changes or new screens (`--list-affected` shows the plan). Leave `REPFORGE_URL` unset in normal automated test and capture runs; both tools own an isolated worktree preview. Screens, variants and paths are declared in `docs/ui-screens/manifest.json`; a new screen needs a manifest entry and scenario.
 
 Pull-request CI verifies every cell in the explicit representative matrix in `tools/critical-ui.mjs`, using fresh pixels, semantics and live roles, and its targeted full lane recaptures and compares the states the change can affect; the complete full lane (every push to `main` and nightly) covers every frame and audits roles in every state. A stale frame fails the PR. CI publishes the frames it rendered differently; `node tools/fetch-ci-captures.mjs <run-id>` places them for review instead of a local recapture. The affected-screen selector decides which authoring artifacts to regenerate locally. Do not hand-edit PNGs.
 

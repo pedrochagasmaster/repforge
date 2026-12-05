@@ -1,6 +1,6 @@
 # Plan 063: Direction D redesign
 
-Implementation and review use the [evidence protocol](../docs/agents/implementation-evidence.md)
+Implementation and review use the evidence protocol
 and the model-routing policy in the `taurifer-model-policy` Codex skill. This
 plan defines scope, sequence, proof and gates. The screen contracts, owner
 decisions, surface inventory, strings and fixtures live in the
@@ -47,7 +47,7 @@ needs drawing, 107 rules only, 2 retired.
 - The session-outcome rule (already on the branch) and its catalog frames.
 - The review page as the drawing surface for P1, trimmed to D in P12d.
 - New i18n keys from the strings appendix, the D catalog fixture, the
-  real-app acceptance gate, and the `DESIGN.md` rewrite.
+  real-app acceptance gate, and the DESIGN rewrite.
 
 ### Out of scope
 
@@ -199,7 +199,7 @@ the final contract review.
 - The gate (P3a) is the review page's five checks moved to the real app,
   specified in spec §10. Its seeded failures are part of its own test.
 - Outcome and target parity keep an independent oracle: outcomes from
-  `compareExerciseSession` in the app versus the rule table in `CONTEXT.md`
+  `compareExerciseSession` in the app versus the rule table in CONTEXT
   encoded in the test; targets versus `evaluateProgression` in Node.
 - Visual evidence: the D fixture's captures are compared by the owner with the
   review page's drawings of the same state.

@@ -15,7 +15,7 @@ Out of scope: accounts, sync, payment, messaging beyond the one optional note pe
 - ADR 0026 for the relay, the two payloads, consent and the trainer site.
 - ADR 0007 for released setup-link payloads. The semantic version-1 document and the released envelopes stay locked; the handoff document is a new versioned kind, not a mutation.
 - `AGENTS.md` for storage, privacy, cache and script-revision rules, and the naming inventory.
-- `CONTEXT.md` for vocabulary. Slice 0 adds the trainer terms there before any copy is written.
+- CONTEXT for vocabulary. Slice 0 adds the trainer terms there before any copy is written.
 - `program-transition.js` and the `app.js` transition adapter own replacing a program while keeping history. Slice 3 uses them for a new program and a new block. A related update changes the block in place through the same commit boundary as the program editor (ADR 0026 amendment of 2026-11-28).
 - Telemetry stays a closed event list in `telemetry.js`. No payload content, link, record id or trainer name is ever an event property.
 
@@ -25,7 +25,7 @@ Each slice is one pull request with its owning tests. Slices 3 and 4 can run in 
 
 | # | Slice | Delivers | Owning proof |
 | --- | --- | --- | --- |
-| 0 | Contracts | Owner resolves ADR 0026 open items 2, 4 and 5. Amend ADR 0007, the `plans/README.md` guardrails, `AGENTS.md`, `CONTEXT.md` and the Privacy page text in one prose-only PR. | Owner review. |
+| 0 | Contracts | Owner resolves ADR 0026 open items 2, 4 and 5. Amend ADR 0007, the `plans/README.md` guardrails, `AGENTS.md`, CONTEXT and the Privacy page text in one prose-only PR. | Owner review. |
 | 1 | Relay | A new service under `services/`, a shared request/record contract module, and a browser client that encrypts, uploads, downloads and decrypts. No UI. | Section 4. |
 | 1b | Large-text sheets | Before slice 2, its own PR: at 200% text a bottom sheet scrolls as one column (header, body and actions) instead of squeezing the body, so the Share sheet's Portuguese copy fits at 320 wide. | Catalog frames at 390 and 320, normal and 200% text, EN and PT, through the fidelity gate against the #841 mocks. |
 | 2 | Program handoff | The handoff document (program, settings, starting loads, message, attribution). The app's Share uses the relay at `relay.taurifer.com`, with optional name, registration and message behind one collapsed row; a share from the app carries no starting loads, so no app copy promises them; a new client receives at the first-run gate with the trainer's name shown; the iOS handoff cookie carries the record locator, the installed app clears it once it has opened the program, and a browser tab keeps it only while the program is an unopened proposal; fallback to link or file when the relay is down. | Codec unit and generative suites; setup-flow browser suite extended; catalog frames. |

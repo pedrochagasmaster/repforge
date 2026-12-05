@@ -700,14 +700,14 @@ test("the gate accepts skipped jobs only when the plan skipped them", () => {
   }
 });
 
-test("every full-history browser runner uses blobless checkout without losing historical commits", () => {
+test("runners that compare history use blobless checkout without losing historical commits", () => {
   const workflow = readFileSync(join(process.cwd(), ".github/workflows/ci.yml"), "utf8");
   const section = (name) => {
     const start = workflow.indexOf(`\n  ${name}:\n`);
     assert.ok(start !== -1, `${name} exists`);
     return workflow.slice(start + 1).split(/\n  (?=[a-z][a-z0-9-]*:\n)/)[0];
   };
-  for (const name of ["browser", "full-browser"]) {
+  for (const name of ["fast", "browser", "full-fast", "full-browser"]) {
     const body = section(name);
     assert.match(body, /uses: actions\/checkout@v5\n\s+with:\n\s+ref: .*\n\s+persist-credentials: false\n\s+filter: blob:none\n(?:\s*#.*\n)*\s+fetch-depth: 0/,
       `${name} fetches all historical commits but only needed file blobs`);
@@ -964,8 +964,8 @@ test("full-lane selection is exact for suite, fixture, prose and Program Lab cha
   assert.deepEqual(fullFiles(history), ["test/history.mjs"]);
   assert.deepEqual(history.screens, []);
   assert.equal(selectFullLane(["test/native-feel.mjs"]).mode, "none", "a pull-request suite already ran in the PR lane");
-  const design = selectFullLane(["DESIGN.md"]);
-  assert.deepEqual(fullFiles(design), ["tools/check-design-md.mjs"], "DESIGN.md is a full-lane input despite being prose");
+  const readme = selectFullLane(["README.md"]);
+  assert.deepEqual(fullFiles(readme), ["test/simulation.mjs"], "README.md is a full-lane input despite being prose");
   const lab = selectFullLane(["programlab/ui.js"]);
   assert.equal(lab.mode, "selected");
   assert.ok(fullFiles(lab).includes("test/programlab-ui.mjs"));

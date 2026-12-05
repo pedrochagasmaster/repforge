@@ -3,7 +3,7 @@
 - **Status:** Accepted, 2026-09-25 (owner)
 - **Supersedes:** G-23, G-29, G-44, G-60 and G-65 from the original overhaul register, retained in git history,
   for the surfaces named below
-- **Amends:** [`DESIGN.md`](../../DESIGN.md) once Plan 063 lands
+- **Amends:** DESIGN once Plan 063 lands
 - **Implemented by:** [Plan 063](../../plans/063-direction-d-redesign.md);
   specified in [`docs/design/direction-d-implementation-spec.md`](../design/direction-d-implementation-spec.md)
 
@@ -36,7 +36,7 @@ in one bottom shelf.
    row, the History frequency counts) goes through 058's contract review as a
    new content job.
 4. **Outcomes describe the logged sets.** The "Session outcome" rule in
-   `CONTEXT.md` lands with D, in the same workfront PR (#272).
+   CONTEXT lands with D, in the same workfront PR (#272).
 5. **Superseded decisions.** The owner reviewed each overlap between D and an
    implemented overhaul decision:
 
@@ -58,7 +58,7 @@ in one bottom shelf.
 - The catalog loses `today/preview` and `program/readiness` and gains D's
   states (inline rest, in-session Why, the mixed-strategy Today, first
   session). Every changed frame is reviewed by the owner.
-- `DESIGN.md` is rewritten to D's rules on 058's roles when Plan 063 lands:
+- DESIGN is rewritten to D's rules on 058's roles when Plan 063 lands:
   the orange budget, the shelf as the only floating layer besides the dock
   and sheets, ledger rows instead of cards, and the ledger type roles.
 - The review page (drawn in PR #264, carried on the workfront PR #272) stays

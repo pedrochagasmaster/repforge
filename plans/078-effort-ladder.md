@@ -172,7 +172,7 @@ later.
 | `sw.js` | Cache revision and precache URLs for the touched scripts, allocated from live `main` at merge |
 | `docs/progressive-overload-mechanics.md` §2 | Effort is recorded as *reps left*, in words or as a count 0–5+; RIR named once as the term's other name |
 | `docs/ui-screens/README.md`, `manifest.json` | §7 frames |
-| `CONTEXT.md` | Already carries *Reps left* (2026-11-08); no change unless copy review renames |
+| CONTEXT | Already carries *Reps left* (2026-11-08); no change unless copy review renames |
 
 `shared-setup.js`, `program-entry.js`, `durable-state.js`, `progression-engine.js`, `effort-calibration.js`:
 no change.

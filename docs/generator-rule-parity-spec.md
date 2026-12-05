@@ -9,7 +9,7 @@ Base de código examinada:
 Documento de comportamento e aceitação. A sequência executável está no
 [Plano 073](../plans/073-generator-rule-parity.md). A prioridade permanece no
 [backlog](backlog.md). Esta spec é acompanhada pela [issue #421](https://github.com/pedrochagasmaster/repforge/issues/421),
-conforme a [convenção do tracker](agents/issue-tracker.md).
+conforme `docs/backlog.md`.
 
 ## 1. Problema e resultado esperado
 

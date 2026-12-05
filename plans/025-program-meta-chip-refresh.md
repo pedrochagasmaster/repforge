@@ -89,7 +89,7 @@ Conventions that apply:
   `esc()` where it is already used.
 - Handlers are assigned with `.onclick=`/`.oninput=` after `innerHTML` writes
   (see `renderProgramHeader` itself, or `bindEditor` at `app.js:744`).
-- Domain vocabulary (from `CONTEXT.md`): these chips are **Program progress**
+- Domain vocabulary (from CONTEXT): these chips are **Program progress**
   ("derived signals … computed from the log, not entered manually") and
   **Program status** ("plain-language summary … not a gamified score"). Keep
   names like `renderProgramChips` in that vocabulary.

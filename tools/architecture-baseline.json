@@ -30,6 +30,13 @@
         "reason": "map is wrong or the module is mixed: the setup-link codec also reads and writes its cookie (owner decides)"
       }
     ],
+    "layer-direction": [
+      {
+        "file": "trainer-documents.js",
+        "match": "RepForgeTrainerRelay",
+        "reason": "pre-existing upward reference from layer 1 trainer-documents.js to layer 2 trainer-relay.js; inject or move helper down"
+      }
+    ],
     "test-seams": [
       {
         "file": "app.js",

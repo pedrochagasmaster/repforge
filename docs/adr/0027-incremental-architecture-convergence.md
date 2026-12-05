@@ -3,7 +3,7 @@
 - **Status:** Accepted, 2026-11-29 (owner)
 - **Decision owner:** Product owner
 - **Relates to:** the paused architecture migration (former #447, #448, #467) in [the backlog](../backlog.md); [ADR 0022](0022-fast-pr-full-main-verification.md) and [ADR 0024](0024-targeted-staged-full-lane.md) for verification
-- **Affects:** every root module, `tools/`, `test/`, [`docs/architecture/README.md`](../architecture/README.md), [Plan 087](../../plans/087-architecture-entropy-reduction.md)
+- **Affects:** every root module, `tools/`, `test/`, [`tools/check-architecture.mjs`](../../tools/check-architecture.mjs), [Plan 087](../../plans/087-architecture-entropy-reduction.md)
 
 ## Context
 
@@ -22,7 +22,7 @@ A first answer was tried in October 2026: rewrite to native modules with strict 
 ## Decision
 
 1. **Stay in the current architecture.** Classic scripts, one global per module, no build step, no package manager at the root. This ADR does not reopen the module-system migration.
-2. **Adopt the layer map** in `docs/architecture/README.md` as the target: primitives, domain, adapters, UI modules, coordinator, with dependencies pointing down and one owner per concept.
+2. **Adopt the layer map** in `tools/check-architecture.mjs` (`MODULE_LAYERS`) as the target: primitives, domain, adapters, UI modules, coordinator, with dependencies pointing down and one owner per concept.
 3. **Move toward it only through small, behaviour-preserving changes.** Each is one pull request that (a) removes dead code, (b) merges equal implementations into their owner, or (c) moves code out of `app.js` into the module that owns the concept, unchanged. A change that alters behaviour is a different packet with its own failing test first.
 4. **Never leave two ways.** A replacement migrates every consumer and deletes what it replaces in the same pull request.
 5. **Enforce each rule as it becomes true.** One checker, `tools/check-architecture.mjs`, owns the structural rules. A rule the code does not yet satisfy enters with an explicit list of today's violations that may only shrink. The checker runs inside the existing fast lane and does not add a pull-request command.

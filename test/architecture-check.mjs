@@ -168,11 +168,17 @@ test("test-seams: an assigned seam must be in the manifest and read somewhere; a
     "tools/test-seams.json": manifest([]), "test/bar.mjs": "__repforgeBar" }).map((v) => v.match), ["__repforgeBar"]);
 });
 
-test("ownership-table: every root script is named in the CLAUDE.md Application ownership table", () => {
-  const claude = "# CLAUDE.md\n\n## Application ownership\n\n| Owner | Responsibility |\n| --- | --- |\n| `a.js`, `sw.js` | x |\n| `i18n-en.json` | generated `i18n.js` |\n\n## Next\n\n`b.js` mentioned outside the table.\n";
-  const fired = run("ownership-table", { ...SHELL, "CLAUDE.md": claude, "i18n.js": "" });
-  assert.deepEqual(fired.map((v) => [v.file, v.match]), [["CLAUDE.md", "b.js"]]);
-  assert.deepEqual(run("ownership-table", { ...SHELL, "CLAUDE.md": claude.replace("`a.js`, `sw.js`", "`a.js`, `b.js`, `sw.js`") }), []);
+test("agent-prose-budget: AGENTS.md stays within byte budget and pruned agent prose trees stay deleted", () => {
+  assert.deepEqual(run("agent-prose-budget", { ...SHELL, "AGENTS.md": "# Taurifer\nMinimal.\n" }), []);
+  const bloated = run("agent-prose-budget", { ...SHELL, "AGENTS.md": "x".repeat(3000) });
+  assert.deepEqual(bloated.map((v) => [v.file, v.match]), [["AGENTS.md", "AGENTS.md-size"]]);
+  const resurrected = run("agent-prose-budget", {
+    ...SHELL,
+    "CLAUDE.md": "dup",
+    ".agents/skills/foo/SKILL.md": "skill",
+    "docs/agents/hard-rules.md": "prose",
+  });
+  assert.deepEqual(resurrected.map((v) => v.file), [".agents/skills/foo/SKILL.md", "CLAUDE.md", "docs/agents/hard-rules.md"]);
 });
 
 test("draft-store-owner: app.js may not mutate the DraftV2 checkpoint or recovery key, and durable-state.js may not call bare workoutDraftFault", () => {
@@ -468,4 +474,94 @@ test("layer-purity: state-schema.js cannot read storage or fetch", () => {
   const files = { ...SHELL, "state-schema.js": "function schema() { return localStorage.getItem(key) || fetch(url); }" };
   assert.deepEqual(run("layer-purity", files).map(v => [v.file, v.match]),
     [["state-schema.js", "localStorage"], ["state-schema.js", "fetch("]]);
+});
+
+test("module-layers: every root script must have a layer assignment", () => {
+  assert.deepEqual(run("module-layers", { "schedule.js": "", "state-schema.js": "" }), []);
+  const unlisted = run("module-layers", { "schedule.js": "", "mystery-module.js": "" });
+  assert.deepEqual(unlisted.map((v) => [v.file, v.match]), [["mystery-module.js", "mystery-module.js"]]);
+});
+
+test("layer-direction: lower layers may not reference higher-layer globals", () => {
+  const clean = {
+    "schedule.js": "root.RepForgeSchedule = {};",
+    "state-schema.js": "root.RepForgeStateSchema = { use: () => RepForgeSchedule };",
+    "durable-state.js": "root.RepForgeDurableState = { use: () => RepForgeStateSchema };",
+  };
+  assert.deepEqual(run("layer-direction", clean), []);
+  const upward = run("layer-direction", {
+    ...clean,
+    "schedule.js": "root.RepForgeSchedule = { bad: () => RepForgeStateSchema };",
+    "state-schema.js": "root.RepForgeStateSchema = { bad: () => RepForgeDurableState };",
+  });
+  assert.deepEqual(upward.map((v) => [v.file, v.match]), [
+    ["schedule.js", "RepForgeStateSchema"],
+    ["state-schema.js", "RepForgeDurableState"],
+  ]);
+});
+
+test("no-root-deps: root package manager and bundler config files are forbidden", () => {
+  assert.deepEqual(run("no-root-deps", { "index.html": "", "test/package.json": "{}", "tools/vendor-runtimes/package.json": "{}" }), []);
+  const fired = run("no-root-deps", { "package.json": "{}", "tsconfig.json": "{}" });
+  assert.deepEqual(fired.map((v) => v.file), ["package.json", "tsconfig.json"]);
+});
+
+test("no-committed-posthog-config: index.html must not contain posthog-config.js", () => {
+  assert.deepEqual(run("no-committed-posthog-config", { "index.html": '<script src="posthog-init.js"></script>' }), []);
+  const fired = run("no-committed-posthog-config", { "index.html": '<script src="posthog-config.js?v=local"></script>' });
+  assert.deepEqual(fired.map((v) => [v.file, v.match]), [["index.html", "posthog-config.js"]]);
+});
+
+test("frozen-repforge-identifiers: historical repforge identifiers may not be renamed or removed", () => {
+  assert.deepEqual(run("frozen-repforge-identifiers", { "shared-setup.js": 'const COOKIE_NAME = "repforge_setup_v1"; root.RepForgeSharedSetup = api;' }), []);
+  const renamed = run("frozen-repforge-identifiers", { "shared-setup.js": 'const COOKIE_NAME = "taurifer_setup_v1"; root.RepForgeSharedSetup = api;' });
+  assert.deepEqual(renamed.map((v) => [v.file, v.match]), [["shared-setup.js", "repforge_setup_v1"]]);
+});
+
+test("frozen storage bindings reject renamed keys even when comments and longer keys keep the old text", () => {
+  const file = "durable-state.js";
+  const source = readFileSync(`${ROOT}${file}`, "utf8");
+  assert.deepEqual(run("frozen-repforge-identifiers", { [file]: source }), []);
+  const renamed = source
+    .replace('const KEY = "repforge_v1";', 'const KEY = "taurifer_v1";')
+    .replace('const DRAFT = "repforge_draft_v1";', 'const DRAFT = "taurifer_draft_v1";');
+  const fired = run("frozen-repforge-identifiers", { [file]: renamed });
+  assert.deepEqual(fired.map((v) => v.match), ["repforge_v1", "repforge_draft_v1"]);
+});
+
+test("brand-copy-no-repforge: user-facing copy says Taurifer while permitting technical repforge_* identifiers", () => {
+  assert.deepEqual(run("brand-copy-no-repforge", {
+    "i18n-en.json": JSON.stringify({ title: "Taurifer", cookie: "The repforge_setup_v1 cookie carries the proposal." }),
+  }), []);
+  const leak = run("brand-copy-no-repforge", {
+    "i18n-en.json": JSON.stringify({ title: "Welcome to RepForge!" }),
+    "i18n-pt.json": JSON.stringify({ sub: "Use o repforge no celular" }),
+  });
+  assert.deepEqual(leak.map((v) => [v.file, v.match]), [["i18n-en.json", "title"], ["i18n-pt.json", "sub"]]);
+});
+
+test("no-sensitive-console-logs: sensitive modules and sensitive console arguments are rejected", () => {
+  assert.deepEqual(run("no-sensitive-console-logs", {
+    "app.js": 'console.warn("program generation failed", error);',
+    "shared-setup.js": "function decode(raw) { return raw; }",
+  }), []);
+  const fired = run("no-sensitive-console-logs", {
+    "shared-setup.js": 'console.table(document.cookie); console["dir"](document.cookie);',
+    "app.js": 'console.warn("bad", setupPayload, document.cookie);',
+  });
+  assert.deepEqual(fired.map((v) => [v.file, v.match]), [["app.js", "payload"], ["shared-setup.js", "console"], ["shared-setup.js", "console"]]);
+});
+
+test("no-model-names: model version identifiers are rejected while user-facing tool names stay allowed", () => {
+  assert.deepEqual(run("no-model-names", {
+    "app.js": 'const provider = "Claude"; // ChatGPT handoff',
+    "AGENTS.md": "Keep instructions minimal.",
+  }), []);
+  const m1 = ["claude", "sonnet", "9"].join("-");
+  const m2 = ["gpt", "9", "mini"].join("-");
+  const fired = run("no-model-names", {
+    "app.js": `// fixed by ${m1}`,
+    "AGENTS.md": `Use ${m2} here.`,
+  });
+  assert.deepEqual(fired.map((v) => [v.file, v.match]), [["AGENTS.md", m2], ["app.js", m1]]);
 });

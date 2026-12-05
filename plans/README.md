@@ -60,7 +60,7 @@ not grant merge authority for the next plan.
 | Plan | State | Meaning |
 |---|---|---|
 | [086](./086-trainer-loop.md) | **APPROVED — IMPLEMENTATION IN PROGRESS** (relay #837, documents #838) | The trainer loop: a seven-day encrypted relay, program handoff and update with attribution, the lifter's training update, and the separate trainer site with its client list. |
-| [087](./087-architecture-entropy-reduction.md) | **IN PROGRESS** (ADR 0027 accepted) | Architecture entropy reduction: dead code out, one owner per concept, code moved from `app.js` to its owning module unchanged, and one checker that enforces the layer map in [docs/architecture](../docs/architecture/README.md). No behaviour, data or pixel change. |
+| [087](./087-architecture-entropy-reduction.md) | **IN PROGRESS** (ADR 0027 accepted) | Architecture entropy reduction: dead code out, one owner per concept, code moved from `app.js` to its owning module unchanged, and one checker that enforces the layer map in docs/architecture. No behaviour, data or pixel change. |
 | [075](./075-ios-native-feel.md) | **APPROVED — IMPLEMENTATION IN PROGRESS** (phase 1) | An iOS-native feel in Taurifer's look (ADR 0023, prototypes on PR #477): touch physics, sheets with detents and one exit, a wheel picker for load and reps, navigation with large titles and the back swipe, native-style controls, and large-text resilience. One PR per phase. |
 | [083](./083-landing-test-set.md) | **APPROVED IN SUBSTANCE** (D-14, 2026-11-08) | The landing's additive change: the proof's lift becomes an eligible one, a fifth chapter shows a test set, one band shows two numbers per set, two FAQ entries; headline, structure and actions kept, no coach comparison. The `landing_action.chapter` range widens to 1–5 (owner, 2026-11-08). |
 | [082](./082-weekly-review.md) | **APPROVED IN SUBSTANCE** (D-9, 2026-11-08) | The weekly review: last week's facts (sessions, lifts moved and stalled, pain, skips) in Progress › Review during the block and a once-a-week Today card; `sessionEvents` and the pain and skip capture; four recurring patterns, three bounded changes (swap, drop, fewer sets) proposed, approved, versioned as `programMeta.adaptations` and evaluated. Both facts and proposals on in the alpha. PR 1 needs a Worker redeploy. |
@@ -119,8 +119,8 @@ direction was superseded.
 
 ## How to create or use a plan
 
-For the UI overhaul, use the [implementation evidence protocol](../docs/agents/implementation-evidence.md)
-and [phase proof checkpoints](../docs/agents/ui-overhaul-proof-checkpoints.md).
+For the UI overhaul, use the implementation evidence protocol
+and phase proof checkpoints.
 They govern first-slice proof and correction review; the numbered plans retain
 their product scope, dependencies, atomic commits, and owner gates.
 

@@ -60,7 +60,7 @@ Both are versioned documents validated before anything is persisted, with the sa
 - Nothing leaves the client's device until the client taps Send, every time. There is no automatic or scheduled sending and the trainer cannot request data from the client's device.
 - The send sheet lists what goes and what stays before the tap, and states that an encrypted copy is held for up to seven days and that anyone with the link can open it.
 - A program from a trainer is a proposal. A new client confirms at the first-run gate as today. An existing client sees what changed and chooses to use it or keep the current program; history is kept either way. This replaces ADR 0007's rule that a link is never applied once a program or history exists, for relay program handoffs only. Plain setup links keep that rule until the owner decides otherwise.
-- Attribution is text. It never restyles the app and never affects a recommendation (`CONTEXT.md`, shared-program provenance).
+- Attribution is text. It never restyles the app and never affects a recommendation (CONTEXT, shared-program provenance).
 
 ## The trainer site
 
@@ -69,7 +69,7 @@ Both are versioned documents validated before anything is persisted, with the sa
 - It reuses the program editor, exercise catalogue, program compiler and the payload codecs. It does not include workout logging, Progress or History for the trainer.
 - Because clearing browser data or changing devices would erase a trainer's client list, a backup export and import ships in the same slice as the client list.
 - It works on a phone and on a laptop.
-- Copy never calls Taurifer a coach or implies that Taurifer supervises training. The trainer is the professional; Taurifer is their tool. The existing `CONTEXT.md` rule stays.
+- Copy never calls Taurifer a coach or implies that Taurifer supervises training. The trainer is the professional; Taurifer is their tool. The existing CONTEXT rule stays.
 
 ## Threats considered
 

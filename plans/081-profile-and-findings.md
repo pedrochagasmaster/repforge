@@ -126,7 +126,7 @@ Nothing in a finding is a verdict on the person: no "you missed", no "keep it up
 | `i18n-en.json`, `i18n-pt.json` | `profile.*`, `finding.*` (seven findings and their needs), `summary.new_today`; `calib.*` retired except the test-set rows; regenerate `i18n.js` |
 | `sw.js` | Revisions from live `main` at merge |
 | `docs/ui-screens/README.md`, `manifest.json` | §7 |
-| `CONTEXT.md` | *Finding* and *Profile* already defined (2026-11-08); no change unless copy review renames |
+| CONTEXT | *Finding* and *Profile* already defined (2026-11-08); no change unless copy review renames |
 
 No draft, row or contract change; no Worker redeploy. No telemetry change: the profile and findings are
 unmeasured in the alpha (frozen allowlist).

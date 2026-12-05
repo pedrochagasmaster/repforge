@@ -127,7 +127,6 @@ const required = (file, substrings) => {
 required("plans/README.md", ["049", "history", "backlog.md"]);
 check(!/PLANNED — START FIRST/.test(docs.get("plans/README.md")), "plans/README.md: stale 049 planned-first state");
 required("docs/backlog.md", ["## Now (before alpha)", "## Waiting on owner", "## After alpha (Next)", "## Bugs after alpha", "## Paid tier (gated)", "## After paid-beta economics", "## Later / evidence-only", "## Engineering"]);
-required("AGENTS.md", ["adr/0013-temporary-install-transfer", "task-only"]);
 required("README.md", ["repforge_transfer_v1", "Privacy page"]);
 required("docs/brand-guide.md", ["adr/0012-ui-overhaul-canonical-reconciliation", "task-only"]);
 required("docs/adr/0009-appearance-setting-dark-theme.md", ["0013-temporary-install-transfer"]);
@@ -295,7 +294,7 @@ required("docs/recovery-week-policy.md", [
     "plans/052-block-transition-provenance-foundation.md",
     "plans/056-progress-and-block-lifecycle.md",
     "docs/progression-strategy-contract.md",
-    "docs/agents/ui-overhaul-proof-checkpoints.md",
+    ...(existsSync(join(ROOT, "docs/agents/ui-overhaul-proof-checkpoints.md")) ? ["docs/agents/ui-overhaul-proof-checkpoints.md"] : []),
   ].map((p) => [p, docs.has(p) ? docs.get(p) : read(p)]);
   const recoveryAnchors = [
     "policy version 2",
@@ -325,7 +324,10 @@ required("docs/recovery-week-policy.md", [
     check(normalized.includes("horizontal press"), `${file}: settled recovery anchor missing "horizontal press"`);
     check(normalized.includes("hip/hinge"), `${file}: settled recovery anchor missing "hip/hinge"`);
   }
-  for (const file of ["docs/progression-strategy-contract.md", "docs/agents/ui-overhaul-proof-checkpoints.md"]) {
+  for (const file of [
+    "docs/progression-strategy-contract.md",
+    ...(existsSync(join(ROOT, "docs/agents/ui-overhaul-proof-checkpoints.md")) ? ["docs/agents/ui-overhaul-proof-checkpoints.md"] : []),
+  ]) {
     const normalized = normalize(docs.has(file) ? docs.get(file) : read(file));
     check(normalized.toLowerCase().includes("policy version 2"), `${file}: settled recovery anchor missing "policy version 2"`);
   }
@@ -509,10 +511,9 @@ for (const p of SCOPE) {
   check(!/`recovery-week`/.test(docs.get(p)), `${p}: hyphenated recovery enum identifier (use recovery_week)`);
 }
 
-// Shipped setup formats: v1, v2, and v3 decode forever; v2 is skipped for
-// progression-carrying payloads.
-for (const p of ["AGENTS.md", "README.md", "docs/adr/0007-shared-setup-links.md"]) {
-  check(docs.get(p).includes("v3."), `${p}: shipped v3 setup format not documented`);
+// Historical v3 setup format record lives in ADR 0007 and README (shared-setup.js ships v4./v5.; v1.-v3. are retired).
+for (const p of ["README.md", "docs/adr/0007-shared-setup-links.md"]) {
+  check(docs.get(p).includes("v3."), `${p}: historical v3 setup format not documented`);
 }
 
 // The backlog stays a short work list, without a second history or status table.

@@ -75,6 +75,9 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          filter: blob:none
+          # The architecture check compares versioned assets with their fork point on main.
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: "22"

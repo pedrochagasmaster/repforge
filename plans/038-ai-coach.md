@@ -114,7 +114,7 @@ any of them is a STOP condition.
    URL/connection); no temperature or token dials in the UI.
 10. **Persona:** system prompt speaks this repo's domain language
     (session, log row, training day, RIR, double progression — see
-    `CONTEXT.md`), reasons only from the provided context and must say
+    CONTEXT), reasons only from the provided context and must say
     when the log doesn't show something, hard-deflects injury/pain/medical
     topics to professionals, respects the app's double-progression
     philosophy, and emits proposals only when concretely justified.

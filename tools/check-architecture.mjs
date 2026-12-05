@@ -416,17 +416,29 @@ function storageKeyOwnership(model) {
 }
 
 /**
- * Layer 0 (primitives) and layer 1 (domain) modules of the layer map (docs/architecture/README.md, Plan 087; keep
- * this list in step with the map's table). They take time, storage and the network as arguments.
+ * Authoritative layer map for every root JavaScript module (replaces duplicated prose tables).
+ *   0 = Primitives (pure values & calculations; no DOM, storage, network, or upward refs)
+ *   1 = Domain (pure business rules, validation, canonical codecs, generated static data)
+ *   2 = Adapters (platform services: storage, locks, network, workers, notifications, analytics)
+ *   3 = UI modules (self-contained surfaces mounted by coordinator; no app.js globals)
+ *   4 = Coordinator (app.js: boot, routing, wiring)
  */
-export const PURE_LAYERS = new Map([
+export const MODULE_LAYERS = new Map([
   ...["exercise-metrics", "engine-policy", "generation-identity", "generation-candidates", "generation-layout", "calibration-gauge",
     "effort-calibration", "starting-loads", "warmup-suggestions", "schedule", "rest-timer", "qr-code", "unsupported-workout-grammar",
     "trainer-relay-contract", "install-policy", "guide-registry"].map((name) => [`${name}.js`, 0]),
   ...["exercise-catalog", "program-compiler", "program-entry", "program-entry-adapter", "program-import", "program-transition", "program-review",
     "state-schema", "workout-draft", "progression-engine", "progress-model", "shared-setup", "trainer-documents", "install-transfer-contract",
-    "telemetry"].map((name) => [`${name}.js`, 1]),
+    "telemetry", "i18n", "exercises"].map((name) => [`${name}.js`, 1]),
+  ...["durable-state", "install-transfer", "trainer-relay", "program-engine", "notify", "posthog-init", "sw"].map((name) => [`${name}.js`, 2]),
+  ...["motion-layer", "program-editor", "history-ui", "share-cards"].map((name) => [`${name}.js`, 3]),
+  ["app.js", 4],
 ]);
+const GENERATED_DATA_MODULES = new Set(["i18n.js", "exercises.js"]);
+/** Layer 0 and 1 handwritten modules that must not touch platform globals directly. */
+export const PURE_LAYERS = new Map(
+  [...MODULE_LAYERS].filter(([file, layer]) => layer <= 1 && !GENERATED_DATA_MODULES.has(file)),
+);
 const PLATFORM = [
   { token: "document", pattern: /(?:(?<![\w$.])|\b(?:root|window|globalThis|self)\.)document(?![\w$])/g },
   { token: "localStorage", pattern: /(?:(?<![\w$.])|\b(?:root|window|globalThis|self)\.)localStorage(?![\w$])/g },
@@ -538,25 +550,215 @@ function testSeams(model) {
   return out;
 }
 
-/** Generated root scripts the ownership table covers through their source file. */
-const GENERATED = new Map([["i18n.js", "i18n-en.json"], ["exercises.js", "tools/exercise-curation.json"]]);
+/** Maximum byte budget for root AGENTS.md; add executable rules here instead of growing prose. */
+export const MAX_AGENTS_MD_BYTES = 2500;
+const PRUNED_AGENT_PROSE_PREFIXES = [".agents/skills/", ".claude/skills/", ".claude/agents/", "docs/agents/"];
+const PRUNED_AGENT_PROSE_FILES = new Set(["CLAUDE.md", "test/AGENTS.md", "tools/AGENTS.md"]);
 
-function ownershipTable(model) {
-  const id = "ownership-table", out = [];
-  const text = model.text("CLAUDE.md") ?? "";
-  const start = text.search(/^## Application ownership\b/m);
-  const heading = start < 0 ? 1 : lineOf(text, start);
-  const section = start < 0 ? "" : text.slice(start).split(/\n## /)[0];
-  const named = new Set();
-  for (const row of section.split("\n").filter((line) => line.startsWith("|"))) {
-    const firstCell = row.split("|")[1] ?? "";
-    for (const [, name] of firstCell.matchAll(/`([^`]+)`/g)) named.add(name);
+function agentProseBudget(model) {
+  const id = "agent-prose-budget", out = [];
+  if (model.has("AGENTS.md")) {
+    const bytes = Buffer.byteLength(model.text("AGENTS.md") ?? "", "utf8");
+    if (bytes > MAX_AGENTS_MD_BYTES) {
+      out.push(violation(id, "AGENTS.md", 1, "AGENTS.md-size",
+        `AGENTS.md is ${bytes} bytes (budget: ${MAX_AGENTS_MD_BYTES}); convert enforceable rules into tools/check-architecture.mjs or tests instead of growing root prose`));
+    }
+  }
+  for (const file of model.tracked) {
+    if (PRUNED_AGENT_PROSE_FILES.has(file) || PRUNED_AGENT_PROSE_PREFIXES.some((prefix) => file.startsWith(prefix))) {
+      out.push(violation(id, file, 1, file,
+        `${file} is a pruned agent-prose/skill path that failed empirical ablation; enforce invariants in code/tests instead of adding agent prose`));
+    }
+  }
+  return out;
+}
+
+function moduleLayers(model) {
+  const id = "module-layers", out = [];
+  for (const file of model.rootScripts) {
+    if (!MODULE_LAYERS.has(file)) {
+      out.push(violation(id, file, 1, file,
+        `${file} is a root script with no layer assignment; add it to MODULE_LAYERS in tools/check-architecture.mjs (0=primitives, 1=domain, 2=adapters, 3=UI, 4=coordinator)`));
+    }
+  }
+  if (model.has("app.js")) {
+    for (const file of MODULE_LAYERS.keys()) {
+      if (!model.has(file)) {
+        out.push(violation(id, "tools/check-architecture.mjs", 1, file,
+          `MODULE_LAYERS lists ${file}, which git does not track; remove the stale entry`));
+      }
+    }
+  }
+  return out;
+}
+
+function layerDirection(model) {
+  const id = "layer-direction", out = [];
+  const definer = new Map();
+  const ordered = [...model.rootScripts].sort(
+    (a, b) => (MODULE_LAYERS.get(a) ?? 99) - (MODULE_LAYERS.get(b) ?? 99) || a.localeCompare(b),
+  );
+  for (const file of ordered) {
+    if (!MODULE_LAYERS.has(file)) continue;
+    for (const name of definedGlobals(model.scan(file).code)) {
+      if (!definer.has(name)) definer.set(name, file);
+    }
   }
   for (const file of model.rootScripts) {
-    const needed = GENERATED.get(file) ?? file;
-    if (named.has(needed)) continue;
-    out.push(violation(id, "CLAUDE.md", heading, file,
-      `${file} is a root module that the CLAUDE.md "Application ownership" table does not name; add it to the first column of the row that owns it${GENERATED.has(file) ? ` (a generated file is named through its source, ${needed})` : ""}`));
+    const myLayer = MODULE_LAYERS.get(file);
+    if (myLayer == null) continue;
+    const { code } = model.scan(file);
+    for (const [globalName, owner] of definer) {
+      const ownerLayer = MODULE_LAYERS.get(owner);
+      if (ownerLayer == null || ownerLayer <= myLayer || owner === file) continue;
+      const pattern = new RegExp(`(?<![\\w$])${globalName.replace(/\$/g, "\\$")}(?![\\w$])`, "g");
+      for (const match of code.matchAll(pattern)) {
+        out.push(violation(id, file, lineOf(code, match.index), globalName,
+          `${file} (layer ${myLayer}) references ${globalName} owned by ${owner} (layer ${ownerLayer}); dependencies must point downward — inject it as an argument or move the caller up`));
+      }
+    }
+  }
+  return out;
+}
+
+const FORBIDDEN_ROOT_BUILD_FILES = new Set([
+  "package.json", "package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb",
+  "tsconfig.json", "vite.config.js", "vite.config.mjs", "webpack.config.js", "rollup.config.js", "esbuild.config.js",
+]);
+
+function noRootDeps(model) {
+  const id = "no-root-deps", out = [];
+  for (const file of model.tracked) {
+    if (!file.includes("/") && FORBIDDEN_ROOT_BUILD_FILES.has(file)) {
+      out.push(violation(id, file, 1, file,
+        `${file} is forbidden at repository root: Taurifer ships with no root package manager or build step (test deps live in test/; offline runtime build deps in tools/vendor-runtimes/)`));
+    }
+  }
+  return out;
+}
+
+function noCommittedPosthogConfig(model) {
+  const id = "no-committed-posthog-config", out = [];
+  const html = model.text("index.html");
+  if (html == null) return out;
+  for (const match of html.matchAll(/posthog-config\.js/gi)) {
+    out.push(violation(id, "index.html", lineOf(html, match.index), "posthog-config.js",
+      `index.html references posthog-config.js (injected by tools/local-preview.mjs); restore index.html before committing`));
+  }
+  return out;
+}
+
+/** Historical repforge identifiers that existing installs depend on and must never be renamed. */
+const FROZEN_REPFORGE_IDENTIFIERS = {
+  "durable-state.js": {
+    KEY: "repforge_v1", DB: "repforge", STORAGE_LOCK: "repforge:state-write",
+    DRAFT_WRITE_LOCK: "repforge:draft-write", PENDING: "repforge_pending_v1", DRAFT: "repforge_draft_v1",
+  },
+  "shared-setup.js": { COOKIE_NAME: "repforge_setup_v1", "root.RepForgeSharedSetup": null },
+  "install-transfer.js": { COOKIE_NAME: "repforge_transfer_v1" },
+  "telemetry.js": { PREFERENCE_KEY: "repforge_telemetry_enabled_v1", IDENTITY_KEY: "repforge_telemetry_identity_v1" },
+  "app.js": { INSTALL_UI_KEY: "repforge_ui_v1" },
+  "sw.js": { CACHE: /^repforge-v[0-9]+$/ },
+  "i18n.js": { "root.RepForgeI18n": null },
+  "schedule.js": { "root.RepForgeSchedule": null },
+  "notify.js": { "root.RepForgeNotify": null },
+};
+
+function frozenRepforgeIdentifiers(model) {
+  const id = "frozen-repforge-identifiers", out = [];
+  for (const [file, bindings] of Object.entries(FROZEN_REPFORGE_IDENTIFIERS)) {
+    if (!model.has(file)) continue;
+    const { code } = model.scan(file);
+    const source = model.text(file);
+    for (const [binding, expected] of Object.entries(bindings)) {
+      const target = binding.startsWith("root.") ? binding.replace(".", "\\.") : `const\\s+${binding}`;
+      const assignments = [...code.matchAll(new RegExp(`\\b${target}\\s*=\\s*(?!=)`, "g"))];
+      const [assignment] = assignments;
+      const start = assignment ? assignment.index + assignment[0].length : 0;
+      const initializer = /^("[ ]*"|'[ ]*')\s*;/.exec(code.slice(start));
+      const value = initializer ? source.slice(start + 1, start + initializer[1].length - 1) : null;
+      const valid = expected === null || (expected instanceof RegExp ? expected.test(value ?? "") : value === expected);
+      if (assignments.length !== 1 || !valid) {
+        const label = expected === null ? binding : String(expected);
+        const requirement = expected === null ? `publish ${binding}` : `keep ${binding} assigned to ${expected}`;
+        out.push(violation(id, file, lineOf(code, assignment?.index ?? 0), label,
+          `${file} must ${requirement} so existing installs preserve data`));
+      }
+    }
+  }
+  return out;
+}
+
+function brandCopyNoRepforge(model) {
+  const id = "brand-copy-no-repforge", out = [];
+  for (const file of ["i18n-en.json", "i18n-pt.json"]) {
+    if (!model.has(file)) continue;
+    const raw = model.text(file) ?? "";
+    let data;
+    try { data = JSON.parse(raw); } catch { continue; }
+    for (const [key, value] of Object.entries(data)) {
+      if (typeof value !== "string") continue;
+      // Exact technical cookie/storage identifiers (e.g. repforge_setup_v1) are permitted in privacy disclosures.
+      const scrubbed = value.replace(/\brepforge_[a-z0-9_]+\b/g, "");
+      if (/repforge/i.test(scrubbed)) {
+        out.push(violation(id, file, lineOfTag(raw, `"${key}"`), key,
+          `${file} key "${key}" exposes "RepForge" in user-facing copy; user-facing brand copy must say Taurifer`));
+      }
+    }
+  }
+  return out;
+}
+
+const SENSITIVE_NO_CONSOLE_MODULES = new Set([
+  "shared-setup.js", "install-transfer.js", "trainer-relay.js", "trainer-documents.js", "program-import.js",
+]);
+const SENSITIVE_LOG_ARG_RE = /(?:cookie|payload|token|secret|relayKey|sealedToken|freeform|pasted|rawSetup|setupHash|setupLink|relayLink|credential|plaintext|ciphertext|privateKey|location\.hash|document\.cookie)/i;
+
+function noSensitiveConsoleLogs(model) {
+  const id = "no-sensitive-console-logs", out = [];
+  for (const file of model.rootScripts) {
+    if (GENERATED_DATA_MODULES.has(file)) continue;
+    const { code } = model.scan(file);
+    const methods = SENSITIVE_NO_CONSOLE_MODULES.has(file)
+      ? /\bconsole\b/g
+      : /\bconsole\s*\.\s*[\w$]+\s*\(/g;
+    for (const match of code.matchAll(methods)) {
+      if (SENSITIVE_NO_CONSOLE_MODULES.has(file)) {
+        out.push(violation(id, file, lineOf(code, match.index), "console",
+          `${file} references console inside a sensitive link/key/import/transfer boundary; never log keys, links, payloads, cookies, or pasted program text`));
+        continue;
+      }
+      // Extract call argument span up to matching ')'
+      let depth = 1, end = match.index + match[0].length;
+      for (; end < code.length && depth > 0; end++) {
+        if (code[end] === "(") depth++;
+        else if (code[end] === ")") depth--;
+      }
+      const args = code.slice(match.index + match[0].length, Math.max(match.index + match[0].length, end - 1));
+      const hit = SENSITIVE_LOG_ARG_RE.exec(args);
+      if (hit) {
+        out.push(violation(id, file, lineOf(code, match.index), hit[0].toLowerCase(),
+          `${file} passes sensitive identifier "${hit[0]}" to console.*; never log keys, links, payloads, cookies, or pasted program text`));
+      }
+    }
+  }
+  return out;
+}
+
+const MODEL_VERSION_RE = /\b(?:claude-(?:opus|sonnet|haiku|fable)[\w.-]*|gpt-[3-9][\w.-]*|gemini-\d[\w.-]*|o[13]-(?:mini|pro|preview)[\w.-]*|llama-\d[\w.-]*|deepseek-[\w.-]+)\b/gi;
+
+function noModelNames(model) {
+  const id = "no-model-names", out = [];
+  const targets = [
+    ...model.rootScripts.filter((f) => !GENERATED_DATA_MODULES.has(f)),
+    ...["index.html", "styles.css", "AGENTS.md", "CLAUDE.md"].filter((f) => model.has(f)),
+  ];
+  for (const file of targets) {
+    const text = model.text(file) ?? "";
+    for (const match of text.matchAll(MODEL_VERSION_RE)) {
+      out.push(violation(id, file, lineOf(text, match.index), match[0].toLowerCase(),
+        `${file} mentions model identifier "${match[0]}"; never put model names in code, comments, or living docs`));
+    }
   }
   return out;
 }
@@ -621,6 +823,7 @@ export const CONTRACT_CHECKERS = [
   { file: "tools/check-canonical-hash-semantics.mjs", args: [], proves: "an independent serializer agrees with the proposal and clone hash helpers, and hostile keys are refused" },
   { file: "tools/check-transition-mapping-negative-controls.mjs", args: [], proves: "the transition mapping oracle accepts the repaired mapping and rejects each isolated corruption" },
   { file: "tools/check-doc-references.mjs", args: ["--all"], proves: "no living markdown document names a repository path that does not exist" },
+  { file: "test/asset-revisions.mjs", args: [], proves: "every changed versioned script or stylesheet bumped its ?v= in index.html, matches sw.js ASSETS, and stays within sw.js CACHE" },
 ];
 
 /** Runs each checker once from the repository root: `{ file, ok, ms, output }` with its stdout and stderr. */
@@ -864,14 +1067,22 @@ const inOrder = (check) => (model) => check(model).sort((a, b) => a.file.localeC
 export const RULES = [
   { id: "release-inventory", check: inOrder(releaseInventory) },
   { id: "load-order", check: inOrder(loadOrder) },
+  { id: "module-layers", check: inOrder(moduleLayers) },
+  { id: "layer-direction", check: inOrder(layerDirection), debt: "lower-layer module references a higher-layer global; inject or move caller up" },
   { id: "kg-per-lb-owner", check: inOrder(kgPerLbOwnership) },
   { id: "local-host-owner", check: inOrder(localHostOwnership) },
   { id: "runtime-doors", check: inOrder(runtimeDoors) },
   { id: "storage-key-ownership", check: inOrder(storageKeyOwnership) },
   { id: "layer-purity", check: inOrder(layerPurity) },
   { id: "test-seams", check: inOrder(testSeams) },
-  { id: "ownership-table", check: inOrder(ownershipTable) },
+  { id: "agent-prose-budget", check: inOrder(agentProseBudget) },
   { id: "draft-store-owner", check: inOrder(draftStoreOwner) },
+  { id: "no-root-deps", check: inOrder(noRootDeps) },
+  { id: "no-committed-posthog-config", check: inOrder(noCommittedPosthogConfig) },
+  { id: "frozen-repforge-identifiers", check: inOrder(frozenRepforgeIdentifiers) },
+  { id: "brand-copy-no-repforge", check: inOrder(brandCopyNoRepforge) },
+  { id: "no-sensitive-console-logs", check: inOrder(noSensitiveConsoleLogs) },
+  { id: "no-model-names", check: inOrder(noModelNames) },
   { id: "dead-css", check: inOrder(deadCss) },
   { id: "shadowed-css", check: inOrder(shadowedCss) },
   { id: "tool-inventory", check: inOrder(toolInventory), debt: "no known caller: nothing schedules, imports or documents it as a manual tool (Plan 087 T3)" },

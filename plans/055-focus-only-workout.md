@@ -1,7 +1,7 @@
 # Plan 055: Focus-only workout
 
-Implementation and review use the [evidence protocol](../docs/agents/implementation-evidence.md)
-and this plan's [first proof checkpoint](../docs/agents/ui-overhaul-proof-checkpoints.md).
+Implementation and review use the evidence protocol
+and this plan's first proof checkpoint.
 Execution mechanics are intentionally outside this plan's scope; this plan defines product scope, sequencing, proof,
 and owner gates only.
 

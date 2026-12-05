@@ -627,7 +627,7 @@ is the weighted sum of A, H, W, S and R.
 8. **Docs:**
    - OD-23a: supersede notes on ADR 0003 and the strategy contract;
    - a new ADR, "Effort calibration (Free)", recording the decided ODs;
-   - `CONTEXT.md` terms: *max set*, *calibration evidence*, *effort source*.
+   - CONTEXT terms: *max set*, *calibration evidence*, *effort source*.
 
 ## 6. Setup-link, transfer, Worker, migration and draft safety
 
