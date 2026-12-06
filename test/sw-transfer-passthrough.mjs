@@ -89,22 +89,42 @@ for (const scope of ["https://taurifer.com/", "https://preview.taurifer.pages.de
   }
 }
 
-// An already-installed release should start even when its origin accepts a
-// connection and then stalls.
+// An already-installed release starts instantly from cache (shell, versioned code,
+// unversioned code, and optional aliases) without waiting on a stalled origin;
+// an uncached or non-shell navigation still aborts a stalled origin at the 1500ms deadline.
 {
   const scope = "https://taurifer.com/";
   const index = parseIndexHtml(readFileSync(join(ROOT, "index.html"), "utf8"));
   const app = index.scripts.find(script => script.path === "/app.js" && script.revision !== null);
   const versioned = new URL(app.src, scope).href;
-  const code = text => new Response(text, { headers: { "content-type": "text/javascript" } });
+  const unversioned = new URL("schedule.js", scope).href;
+  const publicCss = new URL("landing/public.css", scope).href;
+  const posthogAlias = new URL("posthog-config.js?v=pages-sha", scope).href;
+  const code = (text, type = "text/javascript") => new Response(text, { headers: { "content-type": type } });
+  const stored = new Map([
+    [scope, new Response("cached shell", { headers: { "content-type": "text/html" } })],
+    [new URL("index.html", scope).href, new Response("cached index", { headers: { "content-type": "text/html" } })],
+    [versioned, code("precached versioned code")],
+    [unversioned, code("precached unversioned code")],
+    [publicCss, code("body{}", "text/css")],
+    [new URL("posthog-config.js", scope).href, code("window.__POSTHOG_CONFIG__={};")],
+  ]);
   const cache = {
-    match: async ({ url }) => url === versioned ? code("precached code") : null,
+    match: async (req, opts) => {
+      const key = typeof req === "string" ? new URL(req, scope).href : req.url;
+      if (stored.has(key)) return stored.get(key).clone();
+      if (opts?.ignoreSearch) {
+        const stripped = key.split("?", 1)[0];
+        if (stored.has(stripped)) return stored.get(stripped).clone();
+      }
+      return null;
+    },
   };
-  let timeout, fetchSignal, rejectFetch;
+  let networkCalls = 0, timeout, fetchSignal, rejectFetch;
   const listener = loadWorker(scope, {
-    caches: { open: async () => cache, match: async () => new Response("cached shell") },
+    caches: { open: async () => cache, match: cache.match },
     fetch: async (request, options) => {
-      if (request.url === versioned) return code("network code");
+      networkCalls++;
       fetchSignal = options?.signal;
       return new Promise((_resolve, reject) => { rejectFetch = reject; });
     },
@@ -114,13 +134,117 @@ for (const scope of ["https://taurifer.com/", "https://preview.taurifer.pages.de
     },
     clearTimeout: () => {},
   });
-  assert.equal(await (await workerResponse(listener, versioned)).text(), "precached code");
-  const navigation = workerResponse(listener, scope, "navigate");
-  assert.equal(typeof timeout, "function", "a stalled navigation has a deadline");
+  assert.equal(await (await workerResponse(listener, scope, "navigate")).text(), "cached shell", "installed shell root answers immediately from cache");
+  assert.equal(await (await workerResponse(listener, new URL("index.html?goto=log", scope).href, "navigate")).text(), "cached shell", "installed shell with query answers immediately from cache");
+  assert.equal(await (await workerResponse(listener, versioned)).text(), "precached versioned code");
+  assert.equal(await (await workerResponse(listener, unversioned)).text(), "precached unversioned code");
+  assert.equal(await (await workerResponse(listener, publicCss)).text(), "body{}");
+  assert.equal(await (await workerResponse(listener, posthogAlias)).text(), "window.__POSTHOG_CONFIG__={};");
+  assert.equal(networkCalls, 0, "installed shell and all precached code assets serve with zero network waits");
+
+  // A non-shell navigation still hits the network with a 1500ms deadline and falls back to the cached shell.
+  const stalled = workerResponse(listener, new URL("deep-link", scope).href, "navigate");
+  assert.equal(typeof timeout, "function", "a stalled non-shell navigation has a deadline");
   timeout();
-  assert.equal(await (await navigation).text(), "cached shell");
+  assert.equal(await (await stalled).text(), "cached shell");
   assert.equal(fetchSignal.aborted, true, "the worker cancels the stalled fetch");
   rejectFetch(new Error("network failed after the cached response was served"));
+}
+
+// Cross-release upgrade reuses exact-URL versioned and immutable assets from the previous
+// release cache, preserves the persistent media cache on activate, and warms only exercise media.
+{
+  const scope = "https://taurifer.com/";
+  const listeners = new Map();
+  const fetched = [];
+  const cacheStores = new Map();
+  const makeCache = (name) => {
+    let map = cacheStores.get(name);
+    if (!map) { map = new Map(); cacheStores.set(name, map); }
+    return {
+      async put(key, response) { map.set(typeof key === "string" ? key : key.url, response); },
+      async match(key) {
+        const hit = map.get(typeof key === "string" ? key : key.url);
+        return hit ? hit.clone() : undefined;
+      },
+    };
+  };
+  const catalogHref = new URL("assets/exercise-catalog.json?v=067", scope).href;
+  const motionHref = new URL("vendor/motion/motion.js", scope).href;
+  const prevCache = makeCache("repforge-v100");
+  await prevCache.put(catalogHref, new Response('{"cached":true}', { status: 200, headers: { "content-type": "application/json" } }));
+  await prevCache.put(motionHref, new Response("/*motion*/", { status: 200, headers: { "content-type": "application/javascript" } }));
+  const mediaCache = makeCache("repforge-media-v1");
+  await mediaCache.put(new URL("assets/exercise-stills/0002.webp", scope).href, new Response("webp", { status: 200, headers: { "content-type": "image/webp" } }));
+  makeCache("sibling-app-offline");
+
+  const deleted = [];
+  const self = {
+    registration: { scope },
+    location: new URL("sw.js", scope),
+    addEventListener(type, listener) { listeners.set(type, listener); },
+    clients: { claim: async () => {} },
+    skipWaiting: async () => {},
+  };
+  const contentTypeFor = (pathname) => {
+    if (pathname.endsWith(".css")) return "text/css";
+    if (pathname.endsWith(".js")) return "application/javascript";
+    if (pathname.endsWith(".json")) return "application/json";
+    if (pathname.endsWith(".webmanifest")) return "application/manifest+json";
+    if (pathname.endsWith(".svg")) return "image/svg+xml";
+    if (pathname.endsWith(".png")) return "image/png";
+    if (pathname.endsWith(".webp")) return "image/webp";
+    if (pathname.endsWith(".woff2")) return "font/woff2";
+    return "text/html";
+  };
+  loadRootScripts(["sw.js"], {
+    globals: {
+      self, URL, Response, Request, Headers, console,
+      caches: {
+        open: async (name) => makeCache(name),
+        keys: async () => [...cacheStores.keys()],
+        delete: async (name) => { deleted.push(name); return cacheStores.delete(name); },
+      },
+      fetch: async (url) => {
+        fetched.push(url);
+        const parsed = new URL(url);
+        return new Response("fresh", { status: 200, headers: { "content-type": contentTypeFor(parsed.pathname) } });
+      },
+    },
+  });
+  let installDone;
+  listeners.get("install")({ waitUntil(p) { installDone = p; } });
+  await installDone;
+  assert.equal(fetched.includes(catalogHref), false, "unchanged versioned exercise-catalog.json is reused from previous release cache");
+  assert.equal(fetched.includes(motionHref), false, "immutable motion.js is reused from previous release cache");
+  assert.equal(fetched.includes(new URL("index.html", scope).href) || fetched.includes(scope), true, "unversioned shell is still fetched fresh on release upgrade");
+
+  let activateDone;
+  listeners.get("activate")({ waitUntil(p) { activateDone = p; } });
+  await activateDone;
+  assert.deepEqual(deleted, ["repforge-v100"], "activate deletes only obsolete release caches and keeps media and sibling caches");
+  assert.ok(cacheStores.has("repforge-media-v1"), "persistent media cache survives release activation");
+  assert.ok(cacheStores.has("sibling-app-offline"), "unrelated sibling cache survives release activation");
+
+  let warmDone;
+  const fetchedBeforeWarm = fetched.length;
+  listeners.get("message")({
+    data: {
+      type: "taurifer:warm-media",
+      urls: [
+        "assets/exercise-stills/0002.webp",
+        "assets/exercise-stills/0047.webp",
+        "https://evil.example/assets/exercise-stills/9999.webp",
+        "app.js",
+      ],
+    },
+    waitUntil(p) { warmDone = p; },
+  });
+  await warmDone;
+  assert.deepEqual(fetched.slice(fetchedBeforeWarm), [new URL("assets/exercise-stills/0047.webp", scope).href],
+    "warm-media fetches only uncached same-origin exercise media");
+  assert.ok(cacheStores.get("repforge-media-v1").has(new URL("assets/exercise-stills/0047.webp", scope).href),
+    "warmed exercise still is stored in the persistent media cache");
 }
 
 // Install precaching fetches each unique asset path at most once (deduplicating versioned + unversioned pairs)

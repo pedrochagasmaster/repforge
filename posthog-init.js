@@ -138,6 +138,18 @@
       } catch {}
       return true;
     }
+    if (browser.navigator?.onLine === false) {
+      if (current?.state !== "offline") {
+        runtimeByBrowser.set(browser, { state: "offline" });
+        try { telemetry.boot({ sdkPending: false }); } catch {}
+        if (typeof browser.addEventListener === "function") {
+          browser.addEventListener("online", () => {
+            if (runtimeByBrowser.get(browser)?.state === "offline") start(browser);
+          }, { once: true });
+        }
+      }
+      return true;
+    }
     const document = browser.document;
     if (!document?.createElement || !document.head?.appendChild) return true;
     let script;

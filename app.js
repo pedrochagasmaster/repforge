@@ -2012,8 +2012,9 @@ function createProgramEngineInstance(){
   if(!Engine||!ProgramCompiler)return null;
   const scripts=["exercise-metrics.js","generation-identity.js","generation-candidates.js","engine-policy.js","generation-layout.js","program-compiler.js","exercise-catalog.js","program-transition.js"].map(Engine.pageScript);
   const pin=window.RepForgeExercises?.catalogSha256;
+  const identityPin=window.RepForgeExercises?.catalogIdentity;
   return Engine.create({compiler:ProgramCompiler,transition:transitionDomain(),catalog:()=>rawExerciseCatalog,
-    worker:Engine.url&&scripts.every(Boolean)&&typeof pin==="string"?{url:Engine.url,scripts,catalogSha256:pin}:null})}
+    worker:Engine.url&&scripts.every(Boolean)&&typeof pin==="string"?{url:Engine.url,scripts,catalogSha256:pin,catalogIdentity:typeof identityPin==="string"?identityPin:null}:null})}
 function programEngine(){
   if(programEngineInstance||!window.RepForgeProgramEngine||!ProgramCompiler)return programEngineInstance;
   programEngineInstance=createProgramEngineInstance();return programEngineInstance}
@@ -19385,6 +19386,10 @@ function updateManagedImportUI(){
 let managedImportRetryable=false;
 function loadManagedImportConfig(){
   if(managedImportState!=="idle")return;
+  if(navigator.onLine===false){
+    managedImportState="unavailable";managedImportRetryable=true;
+    updateManagedImportUI();return;
+  }
   managedImportState="loading";managedImportRetryable=false;
   // AbortSignal.timeout is missing from older Safari; a controller and a timer do the same everywhere.
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
@@ -28301,7 +28306,7 @@ async function handleSharedSetupHash(){
   // Start action has already entered the common preview. Do not reopen the
   // first-run gate over that preview.
   if(firstRunPending()&&!entryState)openFirstRun()}
-async function installTransferBootNeedsLock(){
+async function installTransferBootProbe(){
   // Ordinary boots must not publish a transfer freeze marker. Read both
   // mirrored import-marker stores before deciding whether transfer work needs
   // the cross-tab lock; an IDB-only or divergent marker must still fail closed
@@ -28309,15 +28314,33 @@ async function installTransferBootNeedsLock(){
   // A tab that dies inside the transfer lock releases the lock without running
   // its finally, so its freeze signal blocks every durable write. Reclaim it
   // only as the lock's next owner; never infer an expiry.
-  if(installTransferFreezeSignal()!==null)return true;
+  if(installTransferFreezeSignal()!==null)return{needsLock:true};
   const importMarker=await installTransferReadMarker();
-  if(importMarker!==null)return true;
-  if(installTransferReadInboundMarker()!==null)return true;
-  if(window.__repforgeInstallTransferPreBootRequest!==undefined)return true;
+  if(importMarker!==null)return{needsLock:true};
+  if(installTransferReadInboundMarker()!==null)return{needsLock:true};
+  if(window.__repforgeInstallTransferPreBootRequest!==undefined)return{needsLock:true};
   try{
     const {transfer}=await ensureInstallTransferModules();
-    return transfer.contextFrom()==="standalone"&&!!transfer.readTransferCookie({document});
-  }catch{return false}}
+    if(transfer.contextFrom()==="standalone"&&!!transfer.readTransferCookie({document}))return{needsLock:true};
+  }catch{}
+  return{needsLock:false,importMarker:null}}
+let lastWarmedProgramMediaKey="";
+function warmActiveProgramMedia(){
+  if(navigator.onLine===false)return;
+  const sw=navigator.serviceWorker?.controller;
+  if(!sw||!Array.isArray(state?.program)||!state.program.length)return;
+  const urls=[];
+  const seen=new Set();
+  for(const row of state.program){
+    const entry=exerciseRefEntry(row);
+    const media=exerciseMedia(entry);
+    if(media&&EXERCISE_STILL.test(media)&&!seen.has(media)){seen.add(media);urls.push(media)}
+  }
+  if(!urls.length)return;
+  const key=urls.join("|");
+  if(key===lastWarmedProgramMediaKey)return;
+  lastWarmedProgramMediaKey=key;
+  try{sw.postMessage({type:"taurifer:warm-media",urls})}catch{}}
 async function boot(){
   // The full source catalog is an offline shell asset. Load it before state
   // normalization or any program surface can consume metric/taxonomy details;
@@ -28330,8 +28353,8 @@ async function boot(){
   // the language has to be settled before that — not after the state exists.
   const sharedCandidate=captureSharedSetupSource();
   installTransferGuardTelemetry();
-  const transferWork=async()=>{
-    const importMarker=await installTransferReadMarker();
+  const transferWork=async(preReadMarker)=>{
+    const importMarker=preReadMarker!==undefined?preReadMarker:await installTransferReadMarker();
     if(importMarker?.invalid)return{ok:false,code:importMarker.code||"install-import-marker-invalid"};
     const transferResume=importMarker
       ?await installTransferResumeMarker(importMarker):{ok:true,absent:true};
@@ -28349,8 +28372,9 @@ async function boot(){
     if(standaloneTransfer?.ok!==true)return{...(standaloneTransfer||{ok:false,code:"standalone-transfer-failed"}),decision,productRecovery:true};
     return{ok:true,decision,preBootTransfer,transferResult:standaloneTransfer};
   };
-  const transferResult=await installTransferBootNeedsLock()
-    ?await withInstallTransferLock(transferWork):await transferWork();
+  const transferProbe=await installTransferBootProbe();
+  const transferResult=transferProbe.needsLock
+    ?await withInstallTransferLock(()=>transferWork()):await transferWork(transferProbe.importMarker);
   if(transferResult?.ok!==true){
     window.__repforgeBootFailure=transferResult;
     if(transferResult.productRecovery!==true)throw new Error(transferResult?.code||"install-transfer-failed");
@@ -28416,7 +28440,9 @@ async function boot(){
   if(draftBoot.status!=="ready"&&draftBoot.status!=="absent")showDraftInitializationRecovery(draftBoot);
   captureEvent("app_boot",{first_run:firstRunPending(),language:I18N?.getLang?.()==="pt"?"pt":"en",platform_class:telemetryPlatformClass(),display_mode:isStandalone()?"standalone":"browser"});
   if(sharedSetupDraft.status==="existing")toast(t("setup.shared.existing"),{assertive:true});
-  if(decision.draftConflict)toast(t("toast.draft_conflict_retry"),{assertive:true})}
+  if(decision.draftConflict)toast(t("toast.draft_conflict_retry"),{assertive:true});
+  if(typeof requestIdleCallback==="function")requestIdleCallback(()=>warmActiveProgramMedia());
+  else queueMicrotask(()=>warmActiveProgramMedia())}
 if(DurableState){
   DurableState.configureHost({
     workoutDraft:WorkoutDraft,

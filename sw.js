@@ -1,44 +1,21 @@
-const CACHE = "repforge-v837";
+const CACHE = "repforge-v838";
+const MEDIA_CACHE = "repforge-media-v1";
 const ASSETS = [
   "./", "./index.html", "./landing/entry.js?v=831", "./landing/public.css", "./styles.css", "./styles.css?v=837", "./motion-polish.css", "./motion-polish.css?v=837", "./manifest.webmanifest",
   { url: "./vendor/motion/motion.js", owner: "RepForgeMotion", required: false, immutable: true },
   { url: "./vendor/dnd-kit/dnd-kit.js", owner: "RepForgeDndRuntime", required: false },
   { url: "./vendor/dnd-kit/dnd-kit.runtime.js", owner: "RepForgeDndRuntime", required: false, immutable: true },
   "./motion-layer.js", "./motion-layer.js?v=837",
-  "./telemetry.js", "./telemetry.js?v=820", "./unsupported-workout-grammar.js", { url: "./posthog-config.js", owner: "RepForgeTelemetry", required: false }, "./posthog-init.js", "./schedule.js", "./notify.js", "./i18n.js", "./i18n.js?v=837", "./exercises.js", "./exercises.js?v=797", "./exercise-catalog.js?v=816", "./assets/exercise-catalog.json?v=067", "./exercise-metrics.js?v=825", "./install-transfer-contract.js", "./install-transfer-contract.js?v=772", "./install-transfer.js", "./install-transfer.js?v=825",
-  "./generation-identity.js", "./generation-identity.js?v=825", "./generation-candidates.js", "./generation-candidates.js?v=466", "./generation-layout.js", "./engine-policy.js", "./engine-policy.js?v=825", "./generation-layout.js?v=560",
+  "./telemetry.js", "./telemetry.js?v=820", "./unsupported-workout-grammar.js", { url: "./posthog-config.js", owner: "RepForgeTelemetry", required: false }, "./posthog-init.js", "./schedule.js", "./notify.js", "./i18n.js", "./i18n.js?v=837", "./exercises.js", "./exercises.js?v=838", "./exercise-catalog.js?v=838", "./assets/exercise-catalog.json?v=067", "./exercise-metrics.js?v=825", "./install-transfer-contract.js", "./install-transfer-contract.js?v=772", "./install-transfer.js", "./install-transfer.js?v=825",
+  "./generation-identity.js", "./generation-identity.js?v=838", "./generation-candidates.js", "./generation-candidates.js?v=466", "./generation-layout.js", "./engine-policy.js", "./engine-policy.js?v=825", "./generation-layout.js?v=560",
   "./progression-engine.js", "./progression-engine.js?v=816", "./progress-model.js", "./progress-model.js?v=834", "./program-compiler.js", "./program-compiler.js?v=825", "./program-entry.js", "./program-entry.js?v=825", "./program-entry-adapter.js", "./program-entry-adapter.js?v=825", "./program-editor.js", "./program-editor.js?v=837", "./program-review.js", "./program-review.js?v=837",
-  "./shared-setup.js", "./shared-setup.js?v=825", "./trainer-relay-contract.js", "./trainer-relay-contract.js?v=825", "./trainer-relay.js", "./trainer-relay.js?v=837", "./trainer-documents.js", "./trainer-documents.js?v=816", "./qr-code.js", "./qr-code.js?v=801", "./starting-loads.js?v=818", "./workout-draft.js", "./workout-draft.js?v=837", "./effort-calibration.js", "./effort-calibration.js?v=818", "./calibration-gauge.js", "./calibration-gauge.js?v=818", "./program-transition.js", "./program-transition.js?v=825", "./program-engine.js?v=669", "./install-policy.js", "./install-policy.js?v=307", "./rest-timer.js", "./rest-timer.js?v=825", "./guide-registry.js", "./guide-registry.js?v=816", "./state-schema.js", "./state-schema.js?v=829", "./durable-state.js", "./durable-state.js?v=837", "./history-ui.js", "./history-ui.js?v=837", "./share-cards.js", "./share-cards.js?v=810", "./warmup-suggestions.js", "./warmup-suggestions.js?v=837", "./program-import.js", "./program-import.js?v=833", "./app.js", "./app.js?v=837",
+  "./shared-setup.js", "./shared-setup.js?v=825", "./trainer-relay-contract.js", "./trainer-relay-contract.js?v=825", "./trainer-relay.js", "./trainer-relay.js?v=837", "./trainer-documents.js", "./trainer-documents.js?v=816", "./qr-code.js", "./qr-code.js?v=801", "./starting-loads.js?v=818", "./workout-draft.js", "./workout-draft.js?v=837", "./effort-calibration.js", "./effort-calibration.js?v=818", "./calibration-gauge.js", "./calibration-gauge.js?v=818", "./program-transition.js", "./program-transition.js?v=825", "./program-engine.js?v=838", "./install-policy.js", "./install-policy.js?v=307", "./rest-timer.js", "./rest-timer.js?v=825", "./guide-registry.js", "./guide-registry.js?v=816", "./state-schema.js", "./state-schema.js?v=829", "./durable-state.js", "./durable-state.js?v=837", "./history-ui.js", "./history-ui.js?v=837", "./share-cards.js", "./share-cards.js?v=810", "./warmup-suggestions.js", "./warmup-suggestions.js?v=837", "./program-import.js", "./program-import.js?v=833", "./app.js", "./app.js?v=838",
   "./icons/icon.svg", "./icons/favicon-32.png", "./icons/icon-192.png",
   "./icons/icon-512.png", "./icons/icon-1024.png",
   "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png",
   "./assets/brand/mark.png",
   "./assets/brand/paste-review-en-light.webp", "./assets/brand/paste-review-en-dark.webp", "./assets/brand/paste-review-pt-light.webp",
   "./assets/brand/paste-review-pt-dark.webp",
-  "./assets/exercises/ab_cb.webp", "./assets/exercises/ab_mc.webp", "./assets/exercises/abc_mc.webp", "./assets/exercises/abdb_bw.webp",
-  "./assets/exercises/ablr_bw.webp", "./assets/exercises/abr_bw.webp", "./assets/exercises/abrt_bw.webp", "./assets/exercises/ad_mc.webp",
-  "./assets/exercises/arn_db.webp", "./assets/exercises/be_mc.webp", "./assets/exercises/cd_bw.webp", "./assets/exercises/cf_db.webp",
-  "./assets/exercises/chn_bw.webp", "./assets/exercises/ci_cb.webp", "./assets/exercises/ci_mc.webp", "./assets/exercises/cu_bb.webp",
-  "./assets/exercises/cu_cb.webp", "./assets/exercises/cu_db.webp", "./assets/exercises/cu_ez.webp", "./assets/exercises/cu_mc.webp",
-  "./assets/exercises/cuh_db.webp", "./assets/exercises/cup_bb.webp", "./assets/exercises/cv_mc.webp", "./assets/exercises/cvl_mc.webp",
-  "./assets/exercises/cvs_mc.webp", "./assets/exercises/cx_cb.webp", "./assets/exercises/dl_bb.webp", "./assets/exercises/dl_cb.webp",
-  "./assets/exercises/dlt_bb.webp", "./assets/exercises/fp_cb.webp", "./assets/exercises/ghr_bw.webp", "./assets/exercises/hg_bb.webp",
-  "./assets/exercises/hg_db.webp", "./assets/exercises/hg_mc.webp", "./assets/exercises/hg_sm.webp", "./assets/exercises/hr_mc.webp",
-  "./assets/exercises/ht_bb.webp", "./assets/exercises/ht_mc.webp", "./assets/exercises/hx_bw.webp", "./assets/exercises/ilc_bw.webp",
-  "./assets/exercises/ip_bb.webp", "./assets/exercises/ip_db.webp", "./assets/exercises/ip_mc.webp", "./assets/exercises/ip_sm.webp",
-  "./assets/exercises/lc_mc.webp", "./assets/exercises/lcl_mc.webp", "./assets/exercises/le_mc.webp", "./assets/exercises/lg_bb.webp",
-  "./assets/exercises/lg_db.webp", "./assets/exercises/lp1_mc.webp", "./assets/exercises/lph_mc.webp", "./assets/exercises/lr_db.webp",
-  "./assets/exercises/lr_mc.webp", "./assets/exercises/pd_bw.webp", "./assets/exercises/pd_mc.webp", "./assets/exercises/pl_cb.webp",
-  "./assets/exercises/pl_mc.webp", "./assets/exercises/pr_bb.webp", "./assets/exercises/pr_db.webp", "./assets/exercises/pr_mc.webp",
-  "./assets/exercises/pr_sm.webp", "./assets/exercises/pu_bw.webp", "./assets/exercises/pup_bw.webp", "./assets/exercises/pupn_bw.webp",
-  "./assets/exercises/pupw_wt.webp", "./assets/exercises/pv_db.webp", "./assets/exercises/rd_db.webp", "./assets/exercises/rd_mc.webp",
-  "./assets/exercises/rw1_db.webp", "./assets/exercises/rw_bb.webp", "./assets/exercises/rw_cb.webp", "./assets/exercises/rw_db.webp",
-  "./assets/exercises/rw_mc.webp", "./assets/exercises/sh_bb.webp", "./assets/exercises/sh_db.webp", "./assets/exercises/sp_bb.webp",
-  "./assets/exercises/sp_db.webp", "./assets/exercises/sp_mc.webp", "./assets/exercises/sps_db.webp", "./assets/exercises/sq_bb.webp",
-  "./assets/exercises/sq_db.webp", "./assets/exercises/sq_lp.webp", "./assets/exercises/sq_sm.webp", "./assets/exercises/sqf_bb.webp",
-  "./assets/exercises/sqk_mc.webp", "./assets/exercises/ss_bw.webp", "./assets/exercises/ss_db.webp", "./assets/exercises/su_db.webp",
-  "./assets/exercises/tb_mc.webp", "./assets/exercises/tr_cb.webp", "./assets/exercises/tr_mc.webp", "./assets/exercises/trd_bw.webp",
-  "./assets/exercises/tro_cb.webp", "./assets/exercises/trr_cb.webp", "./assets/exercises/trs_db.webp", "./assets/exercises/wc_bb.webp",
   "./fonts/plexsans.woff2",
   "./fonts/plexmono-400.woff2", "./fonts/plexmono-500.woff2", "./fonts/plexmono-600.woff2"
 ];
@@ -50,8 +27,9 @@ function shellPathname(pathname) {
     pathname.startsWith(`${SCOPE_PATH}/`) ? pathname.slice(SCOPE_PATH.length) : pathname;
 }
 
-// ASSETS is the release inventory. Versioned code and immutable runtimes
-// use their precached release bytes first.
+// ASSETS is the release inventory. Installed release documents, code, and
+// immutable runtimes serve their precached release bytes first for instant
+// cold starts and full offline reliability.
 const RELEASE_ASSETS = ASSETS.map(entry => {
   const asset = typeof entry === "string" ? { url: entry } : entry;
   const resolved = new URL(asset.url, self.registration.scope);
@@ -73,6 +51,10 @@ function releaseAssetForRequest(url) {
   const exact = RELEASE_ASSETS.find(asset => asset.path === path && asset.search === url.search);
   if (exact) return exact;
   return RELEASE_ASSETS.find(asset => asset.path === path && !asset.search && asset.required === false) || null;
+}
+
+function isExerciseMediaPath(path) {
+  return /^\/assets\/exercise-(?:stills|gifs)\//.test(path);
 }
 
 function expectedCodeType(path) {
@@ -105,8 +87,35 @@ async function withoutRedirect(response) {
   return new Response(await response.blob(), { status: response.status, statusText: response.statusText, headers: response.headers });
 }
 
+const CACHE_PREFIX = "repforge-";
+
+async function openPreviousReleaseCaches() {
+  if (typeof caches.keys !== "function") return [];
+  try {
+    const keys = await caches.keys();
+    const older = keys.filter(key => key !== CACHE && key !== MEDIA_CACHE && key.startsWith(CACHE_PREFIX));
+    return await Promise.all(older.map(key => caches.open(key)));
+  } catch {
+    return [];
+  }
+}
+
+async function reusePreviousAsset(previousCaches, primary) {
+  // Only exact-URL query-versioned (?v=N) or immutable assets may be carried forward across releases.
+  if ((!primary.search && !primary.immutable) || !previousCaches.length) return null;
+  for (const prev of previousCaches) {
+    try {
+      const hit = await prev.match(primary.resolved.href);
+      if (!hit || !hit.ok || hit.type === "opaque") continue;
+      if (expectedCodeType(primary.path) && !validCodeResponse(primary.path, hit)) continue;
+      return await withoutRedirect(hit);
+    } catch {}
+  }
+  return null;
+}
+
 async function installReleaseAssets() {
-  const cache = await caches.open(CACHE);
+  const [cache, previousCaches] = await Promise.all([caches.open(CACHE), openPreviousReleaseCaches()]);
   // Deduplicate network fetches when ASSETS declares both a versioned (?v=) and an unversioned URL for the same path.
   const groups = new Map();
   for (const asset of RELEASE_ASSETS) {
@@ -120,12 +129,15 @@ async function installReleaseAssets() {
     for (const group of pending) {
       const primary = group.find(asset => asset.search) || group[0];
       try {
-        const response = await fetch(primary.resolved.href, { cache: "reload" });
-        if (!response.ok || response.type === "opaque" ||
-            (expectedCodeType(primary.path) && !validCodeResponse(primary.path, response))) {
-          throw new Error(`Invalid release asset response: ${primary.url}`);
+        let clean = await reusePreviousAsset(previousCaches, primary);
+        if (!clean) {
+          const response = await fetch(primary.resolved.href, { cache: "reload" });
+          if (!response.ok || response.type === "opaque" ||
+              (expectedCodeType(primary.path) && !validCodeResponse(primary.path, response))) {
+            throw new Error(`Invalid release asset response: ${primary.url}`);
+          }
+          clean = await withoutRedirect(response);
         }
-        const clean = await withoutRedirect(response);
         for (let i = 0; i < group.length; i++) {
           const entry = i === group.length - 1 ? clean : clean.clone();
           await cache.put(group[i].resolved.href, entry);
@@ -146,10 +158,12 @@ self.addEventListener("install", event => {
   event.waitUntil(installReleaseAssets().then(() => self.skipWaiting()));
 });
 
-const CACHE_PREFIX = "repforge-";
-
 async function openReleaseCache() {
   try { return await caches.open(CACHE); } catch { return null; }
+}
+
+async function openMediaCache() {
+  try { return await caches.open(MEDIA_CACHE); } catch { return null; }
 }
 
 async function storeInCache(cache, request, response) {
@@ -157,6 +171,19 @@ async function storeInCache(cache, request, response) {
     const target = cache || await openReleaseCache();
     if (target) await target.put(request, response);
   } catch {}
+}
+
+async function cachedShell(cache, request, path) {
+  if (!cache) return null;
+  try {
+    const exact = await cache.match(request);
+    if (exact) return await withoutRedirect(exact);
+    if (path === "/" || path === "/index.html") {
+      const fallback = (await cache.match("./")) || (await cache.match("./index.html"));
+      if (fallback) return await withoutRedirect(fallback);
+    }
+  } catch {}
+  return null;
 }
 
 async function fetchShell(request, path, isNavigation) {
@@ -192,7 +219,7 @@ self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(keys.map(key =>
-        key !== CACHE && key.startsWith(CACHE_PREFIX) ? caches.delete(key) : null)))
+        key !== CACHE && key !== MEDIA_CACHE && key.startsWith(CACHE_PREFIX) ? caches.delete(key) : null)))
       .then(() => self.clients.claim())
   );
 });
@@ -201,11 +228,48 @@ self.addEventListener("activate", event => {
 // shell, or offline fallback may stand in for it.
 const TRANSFER_ORIGIN = new URL(self.registration.scope).origin;
 
+async function warmMediaAssets(urls) {
+  const cache = await openMediaCache();
+  if (!cache) return;
+  const queue = [];
+  const seen = new Set();
+  for (const raw of urls) {
+    if (queue.length >= 120) break;
+    if (typeof raw !== "string" || !raw) continue;
+    let resolved;
+    try { resolved = new URL(raw, self.registration.scope); } catch { continue; }
+    if (resolved.origin !== self.location.origin) continue;
+    if (!isExerciseMediaPath(shellPathname(resolved.pathname))) continue;
+    if (seen.has(resolved.href)) continue;
+    seen.add(resolved.href);
+    queue.push(resolved.href);
+  }
+  if (!queue.length) return;
+  const pending = queue.values();
+  async function worker() {
+    for (const href of pending) {
+      try {
+        if (await cache.match(href)) continue;
+        const response = await fetch(href);
+        const isDocument = /^text\/html\b/i.test(response.headers.get("content-type") || "");
+        if (response.ok && !isDocument) await cache.put(href, response);
+      } catch {}
+    }
+  }
+  await Promise.all(Array.from({ length: 4 }, worker));
+}
+
 // The running build's release, for Settings' Version row (owner, 2026-10-23): the digits of the CACHE this worker
 // installs and serves under, so a phone can show which build it is running.
 self.addEventListener("message", event => {
-  if (event.data?.type !== "taurifer:release") return;
-  event.ports?.[0]?.postMessage({ release: CACHE.replace(/^\D+/, "") });
+  if (event.data?.type === "taurifer:release") {
+    event.ports?.[0]?.postMessage({ release: CACHE.replace(/^\D+/, "") });
+    return;
+  }
+  if (event.data?.type === "taurifer:warm-media" && Array.isArray(event.data.urls)) {
+    const work = warmMediaAssets(event.data.urls);
+    if (typeof event.waitUntil === "function") event.waitUntil(work);
+  }
 });
 
 // Crawl-control and error host documents always go to the network, never answered by the app-shell fallback.
@@ -246,6 +310,9 @@ self.addEventListener("fetch", event => {
       if (asset?.search || asset?.immutable) {
         const cached = await cachedResponse(false);
         if (cached) return cached;
+      } else if (asset) {
+        const cached = await cachedResponse(asset.required === false);
+        if (cached) return cached;
       }
       try {
         const response = await fetch(event.request);
@@ -263,6 +330,11 @@ self.addEventListener("fetch", event => {
   const isShell = isNavigation || APP_SHELL_PATHS.has(path);
   if (isShell) {
     event.respondWith((async () => {
+      if (APP_SHELL_PATHS.has(path)) {
+        const cache = await openReleaseCache();
+        const cached = await cachedShell(cache, event.request, path);
+        if (cached) return cached;
+      }
       try {
         const response = await fetchShell(event.request, path, isNavigation);
         if (response) return response;
@@ -277,7 +349,8 @@ self.addEventListener("fetch", event => {
   }
 
   event.respondWith((async () => {
-    const cache = await openReleaseCache();
+    const media = isExerciseMediaPath(path);
+    const cache = media ? await openMediaCache() : await openReleaseCache();
     if (cache) {
       try {
         const cached = await cache.match(event.request);

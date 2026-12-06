@@ -14,12 +14,12 @@
 
   if (inWorker) {
     let ready = null;
-    const init = (scripts, catalogSha256) => {
+    const init = (scripts, catalogSha256, catalogIdentity) => {
       if (!ready) {
         ready = Promise.resolve().then(() => {
           // exercise-catalog.js reads its integrity pin from the search index,
           // which this worker never loads.
-          root.RepForgeExercises = { library: [], catalogSha256 };
+          root.RepForgeExercises = { library: [], catalogSha256, catalogIdentity };
           root.importScripts(...scripts);
           return root.RepForgeExerciseCatalog.load();
         });
@@ -37,7 +37,7 @@
       const message = event.data || {};
       if (message.type === "init") {
         try {
-          await init(message.scripts, message.catalogSha256);
+          await init(message.scripts, message.catalogSha256, message.catalogIdentity);
           root.postMessage({ type: "ready" });
         } catch (error) {
           root.postMessage({ type: "failed", message: String(error?.message || error) });
@@ -165,7 +165,7 @@
       };
       armStartupWatchdog(worker);
       try {
-        worker.postMessage({ type: "init", scripts: opts.worker.scripts, catalogSha256: opts.worker.catalogSha256 });
+        worker.postMessage({ type: "init", scripts: opts.worker.scripts, catalogSha256: opts.worker.catalogSha256, catalogIdentity: opts.worker.catalogIdentity });
       } catch { fallBack(); }
       return started;
     }

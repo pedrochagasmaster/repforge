@@ -6,6 +6,7 @@
 (function(){
 "use strict";
 const EXERCISE_CATALOG_SHA256 = "08945f092b708884f14e0bd87d7ac8ac79e2399a9c795fee8aeb2c106b2311b7";
+const EXERCISE_CATALOG_IDENTITY = "607e061a09d0381870f4d5819dfae33fa93e502bf9172b2a5a1b126d617d610f";
 const EXERCISE_LIBRARY = [
   {"id":"2a15c6f170d88066b38fd65f8757716f","name":"45° cable rear delt fly","namePt":"Crucifixo inverso 45° na polia","aliases":["Crucifixo invertido 45° na polia","Crucifixo inverso de cima para baixo na polia","High-to-low cable rear delt fly","45° cable reverse fly"],"searchBoostValue":4,"media":null,"mediaBg":null},
   {"id":"2aa5c6f170d880c08fcbf27e03a0e2dc","name":"45° glute-biased leg press","namePt":"Leg press 45° com ênfase em glúteos","aliases":["Leg press articulado com ênfase em glúteos","Plate-loaded glute-biased leg press"],"searchBoostValue":5,"media":"assets/exercise-stills/0739.webp","mediaBg":"#ffffff"},
@@ -1354,6 +1355,6 @@ const EXERCISE_LIBRARY = [
   {"id":"2165c6f170d88097ba97ce6ce53902de","name":"Zombie front squat","namePt":"Agachamento frontal zumbi","aliases":["Agachamento frontal sem as mãos","Hands-free front squat"],"searchBoostValue":3,"media":"assets/exercise-stills/3194.webp","mediaBg":"#ffffff"}
 ];
 const LEGACY_LIBRARY_IDS = {};
-if (typeof window !== "undefined") window.RepForgeExercises = {library: EXERCISE_LIBRARY, legacyIds: LEGACY_LIBRARY_IDS, catalogSha256: EXERCISE_CATALOG_SHA256};
-if (typeof module !== "undefined" && module.exports) module.exports = {EXERCISE_LIBRARY, LEGACY_LIBRARY_IDS, EXERCISE_CATALOG_SHA256};
+if (typeof window !== "undefined") window.RepForgeExercises = {library: EXERCISE_LIBRARY, legacyIds: LEGACY_LIBRARY_IDS, catalogSha256: EXERCISE_CATALOG_SHA256, catalogIdentity: EXERCISE_CATALOG_IDENTITY};
+if (typeof module !== "undefined" && module.exports) module.exports = {EXERCISE_LIBRARY, LEGACY_LIBRARY_IDS, EXERCISE_CATALOG_SHA256, EXERCISE_CATALOG_IDENTITY};
 })();
