@@ -31,8 +31,9 @@
   }
 
   function expectedCatalogSha256() {
-    const browserPin = root.RepForgeExercises?.catalogSha256;
-    if (typeof browserPin === "string") return browserPin;
+    if (root.RepForgeExercises) {
+      return typeof root.RepForgeExercises.catalogSha256 === "string" ? root.RepForgeExercises.catalogSha256 : null;
+    }
     if (typeof require === "function") {
       const imported = require("./exercises.js");
       return imported.EXERCISE_CATALOG_SHA256;
@@ -40,15 +41,29 @@
     return null;
   }
 
-  async function sha256(text) {
-    const bytes = new TextEncoder().encode(text);
+  function expectedCatalogIdentity() {
+    if (root.RepForgeExercises) {
+      return typeof root.RepForgeExercises.catalogIdentity === "string" ? root.RepForgeExercises.catalogIdentity : null;
+    }
+    if (typeof require === "function") {
+      const imported = require("./exercises.js");
+      return typeof imported.EXERCISE_CATALOG_IDENTITY === "string" ? imported.EXERCISE_CATALOG_IDENTITY : null;
+    }
+    return null;
+  }
+
+  async function sha256Bytes(bytes) {
     if (root.crypto?.subtle?.digest) {
       const digest = await root.crypto.subtle.digest("SHA-256", bytes);
       return [...new Uint8Array(digest)].map(value => value.toString(16).padStart(2, "0")).join("");
     }
     if (typeof require === "function")
-      return require("node:crypto").createHash("sha256").update(text, "utf8").digest("hex");
+      return require("node:crypto").createHash("sha256").update(bytes).digest("hex");
     throw new Error("SHA-256 is unavailable for local exercise catalog verification");
+  }
+
+  async function sha256(text) {
+    return sha256Bytes(new TextEncoder().encode(text));
   }
 
   function load() {
@@ -56,24 +71,33 @@
       const attempt = Promise.resolve().then(() => {
         if (typeof fetch !== "function") throw new Error("Fetch is unavailable for the local exercise catalog");
         return fetch(ASSET_URL);
-      }).then(response => {
+      }).then(async response => {
         if (!response || response.ok !== true) throw new Error("The local exercise catalog could not be loaded");
-        if (typeof response.text !== "function") throw new Error("The local exercise catalog response has no text body");
-        return response.text();
-      }).then(async sourceText => {
-        if (typeof sourceText !== "string") throw new Error("The local exercise catalog has an invalid body");
         const expected = expectedCatalogSha256();
         if (!/^[0-9a-f]{64}$/.test(String(expected || "")))
           throw new Error("The local exercise catalog has no release integrity pin");
-        if (await sha256(sourceText) !== expected)
-          throw new Error("The local exercise catalog failed its release integrity check");
+        let sourceText;
+        if (typeof response.arrayBuffer === "function" && typeof TextDecoder === "function") {
+          const buffer = await response.arrayBuffer();
+          const bytes = new Uint8Array(buffer);
+          if (await sha256Bytes(bytes) !== expected)
+            throw new Error("The local exercise catalog failed its release integrity check");
+          sourceText = new TextDecoder("utf-8").decode(bytes);
+        } else {
+          if (typeof response.text !== "function") throw new Error("The local exercise catalog response has no text body");
+          sourceText = await response.text();
+          if (typeof sourceText !== "string") throw new Error("The local exercise catalog has an invalid body");
+          if (await sha256(sourceText) !== expected)
+            throw new Error("The local exercise catalog failed its release integrity check");
+        }
         let value;
         try { value = JSON.parse(sourceText); }
         catch { throw new Error("The local exercise catalog is not valid JSON"); }
         if (!validCatalog(value)) throw new Error("The local exercise catalog has an invalid shape");
         const identity = root.RepForgeGenerationIdentity || (typeof require === "function" ? require("./generation-identity.js") : null);
         if (!identity) throw new Error("The catalog identity module is unavailable");
-        identity.prepareCatalog(value);
+        const pinnedIdentity = expectedCatalogIdentity();
+        identity.prepareCatalog(value, pinnedIdentity ? { verifiedIdentity: pinnedIdentity } : undefined);
         rawCatalog = value;
         exerciseById = new Map(value.exercises.map(exercise => [exercise.id, exercise]));
         return value;

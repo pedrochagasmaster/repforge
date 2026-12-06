@@ -598,7 +598,9 @@ async function pastZero(browser) {
     await page.waitForFunction(() => window.__repforgeShareSheet.state()?.file, undefined, { timeout: 15000 });
     const fills = await page.evaluate(() => window.__fills);
     const px = font => Number(/([\d.]+)px/.exec(font)?.[1]);
-    const suffix = fills.find(draw => draw.text === "+3"), base = fills.find(draw => /(^|\s)6$/.test(draw.text));
+    const suffixAt = fills.findIndex(draw => draw.text === "+3");
+    const suffix = suffixAt >= 0 ? fills[suffixAt] : null;
+    const base = suffixAt > 0 && /(^|\s)6$/.test(fills[suffixAt - 1].text) ? fills[suffixAt - 1] : null;
     assert.ok(suffix && base, `a share card draws 6 and +3 as separate runs: ${JSON.stringify(fills.map(draw => draw.text).slice(0, 40))}`);
     assert.ok(px(suffix.font) < px(base.font), "the partial count is drawn smaller than the full reps");
     assert.notEqual(suffix.fill, base.fill, "the partial count is drawn in the accent colour");

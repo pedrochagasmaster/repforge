@@ -59,34 +59,45 @@
   ]);
   const rotate = (word, bits) => (word >>> bits) | (word << (32 - bits));
 
-  function sha256(text) {
+  const utf8Encoder = typeof TextEncoder === "function" ? new TextEncoder() : null;
+
+  function encodeUtf8(text) {
+    if (utf8Encoder) return utf8Encoder.encode(text);
     let length = 0;
     for (const character of text) {
       const point = character.codePointAt(0);
       length += point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4;
     }
-    const bytes = new Uint8Array(Math.ceil((length + 9) / 64) * 64);
+    const encoded = new Uint8Array(length);
     let cursor = 0;
     for (const character of text) {
       const point = character.codePointAt(0);
-      if (point < 0x80) bytes[cursor++] = point;
+      if (point < 0x80) encoded[cursor++] = point;
       else if (point < 0x800) {
-        bytes[cursor++] = 0xc0 | (point >>> 6);
-        bytes[cursor++] = 0x80 | (point & 63);
+        encoded[cursor++] = 0xc0 | (point >>> 6);
+        encoded[cursor++] = 0x80 | (point & 63);
       } else if (point < 0x10000) {
-        bytes[cursor++] = 0xe0 | (point >>> 12);
-        bytes[cursor++] = 0x80 | ((point >>> 6) & 63);
-        bytes[cursor++] = 0x80 | (point & 63);
+        encoded[cursor++] = 0xe0 | (point >>> 12);
+        encoded[cursor++] = 0x80 | ((point >>> 6) & 63);
+        encoded[cursor++] = 0x80 | (point & 63);
       } else {
-        bytes[cursor++] = 0xf0 | (point >>> 18);
-        bytes[cursor++] = 0x80 | ((point >>> 12) & 63);
-        bytes[cursor++] = 0x80 | ((point >>> 6) & 63);
-        bytes[cursor++] = 0x80 | (point & 63);
+        encoded[cursor++] = 0xf0 | (point >>> 18);
+        encoded[cursor++] = 0x80 | ((point >>> 12) & 63);
+        encoded[cursor++] = 0x80 | ((point >>> 6) & 63);
+        encoded[cursor++] = 0x80 | (point & 63);
       }
     }
+    return encoded;
+  }
+
+  function sha256(text) {
+    const encoded = encodeUtf8(text);
+    const length = encoded.length;
+    const bytes = new Uint8Array(Math.ceil((length + 9) / 64) * 64);
+    bytes.set(encoded);
     bytes[length] = 0x80;
     const high = Math.floor(length / 0x20000000), low = (length * 8) >>> 0;
-    cursor = bytes.length - 8;
+    let cursor = bytes.length - 8;
     for (const word of [high, low]) {
       bytes[cursor++] = word >>> 24;
       bytes[cursor++] = (word >>> 16) & 255;
@@ -166,14 +177,21 @@
     return sha256(canonicalJSON(normalized));
   }
 
-  function prepareCatalog(catalog) {
+  function prepareCatalog(catalog, options) {
     if (preparedCatalogs.has(catalog)) return catalog;
-    const identity = catalogIdentity(catalog);
+    const verified = typeof options?.verifiedIdentity === "string" && /^[0-9a-f]{64}$/.test(options.verifiedIdentity)
+      ? options.verifiedIdentity : null;
+    const identity = verified || catalogIdentity(catalog);
     const seen = new Set();
     function freeze(value) {
       if (!value || typeof value !== "object" || seen.has(value)) return;
       seen.add(value);
-      for (const descriptor of Object.values(Object.getOwnPropertyDescriptors(value))) freeze(descriptor.value);
+      if (Array.isArray(value)) {
+        for (let i = 0; i < value.length; i++) freeze(value[i]);
+      } else {
+        const keys = Object.keys(value);
+        for (let i = 0; i < keys.length; i++) freeze(value[keys[i]]);
+      }
       Object.freeze(value);
     }
     freeze(catalog);
