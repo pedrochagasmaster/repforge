@@ -2694,7 +2694,7 @@ async function main() {
   await page.waitForSelector("#prTimeline .prtl__row", { timeout: 5000 });
   const ledger = await page.evaluate(() => [...document.querySelectorAll("#prTimeline .recrow__kind")].map((el) => el.textContent.trim()).join(" "));
   assert(
-    /load/i.test(ledger) && /e1RM/i.test(ledger),
+    /load/i.test(ledger) && /Est\.\s*1RM|e1RM/i.test(ledger),
     "PR timeline renders load and e1RM PRs",
     `Kinds: ${ledger}`,
     "Stats → PRs → timeline"

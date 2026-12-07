@@ -111,7 +111,7 @@ const HISTORY_EDIT_DRAFT_KEY="repforge_history_edit_draft_v1";
 const installedEditorDraftStorage={
   read(){
     try{
-      const raw=localStorage.getItem(INSTALLED_EDITOR_DRAFT_KEY);
+      const raw=sessionStorage.getItem(INSTALLED_EDITOR_DRAFT_KEY);
       if(!raw)return null;
       const parsed=JSON.parse(raw);
       return parsed&&typeof parsed==="object"?parsed:null;
@@ -119,18 +119,18 @@ const installedEditorDraftStorage={
   },
   write(payload){
     try{
-      if(payload==null)localStorage.removeItem(INSTALLED_EDITOR_DRAFT_KEY);
-      else localStorage.setItem(INSTALLED_EDITOR_DRAFT_KEY,JSON.stringify(payload));
+      if(payload==null)sessionStorage.removeItem(INSTALLED_EDITOR_DRAFT_KEY);
+      else sessionStorage.setItem(INSTALLED_EDITOR_DRAFT_KEY,JSON.stringify(payload));
     }catch{}
   },
   clear(){
-    try{localStorage.removeItem(INSTALLED_EDITOR_DRAFT_KEY)}catch{}
+    try{sessionStorage.removeItem(INSTALLED_EDITOR_DRAFT_KEY)}catch{}
   },
 };
 const historyEditDraftStorage={
   read(sid){
     try{
-      const raw=localStorage.getItem(HISTORY_EDIT_DRAFT_KEY);
+      const raw=sessionStorage.getItem(HISTORY_EDIT_DRAFT_KEY);
       if(!raw)return null;
       const parsed=JSON.parse(raw);
       if(!parsed||typeof parsed!=="object")return null;
@@ -140,19 +140,19 @@ const historyEditDraftStorage={
   },
   write(payload){
     try{
-      if(payload==null)localStorage.removeItem(HISTORY_EDIT_DRAFT_KEY);
-      else localStorage.setItem(HISTORY_EDIT_DRAFT_KEY,JSON.stringify(payload));
+      if(payload==null)sessionStorage.removeItem(HISTORY_EDIT_DRAFT_KEY);
+      else sessionStorage.setItem(HISTORY_EDIT_DRAFT_KEY,JSON.stringify(payload));
     }catch{}
   },
   clear(sid){
     try{
-      if(sid==null){localStorage.removeItem(HISTORY_EDIT_DRAFT_KEY);return}
-      const raw=localStorage.getItem(HISTORY_EDIT_DRAFT_KEY);
+      if(sid==null){sessionStorage.removeItem(HISTORY_EDIT_DRAFT_KEY);return}
+      const raw=sessionStorage.getItem(HISTORY_EDIT_DRAFT_KEY);
       if(!raw)return;
       const parsed=JSON.parse(raw);
       if(!parsed||typeof parsed!=="object"||String(parsed.sessionId??"")===String(sid))
-        localStorage.removeItem(HISTORY_EDIT_DRAFT_KEY);
-    }catch{try{localStorage.removeItem(HISTORY_EDIT_DRAFT_KEY)}catch{}}
+        sessionStorage.removeItem(HISTORY_EDIT_DRAFT_KEY);
+    }catch{try{sessionStorage.removeItem(HISTORY_EDIT_DRAFT_KEY)}catch{}}
   },
 };
 const {
@@ -7611,7 +7611,7 @@ function profileStageReaderHtml(lift){
     `<ol class="profile-stage-list">${list}</ol><section class="profile-depth"><h2>${esc(t("profile.reader.growing"))}</h2>`+
     `<p>${esc(t(weighted?"profile.reader.depth_weighted":lift.depthSteps>=RepForgeProgressModel.PROFILE_WEIGHTS.dateCap?"profile.reader.depth_full":"profile.reader.depth",{n:weighted?fmt(Math.min(lift.depthSteps,RepForgeProgressModel.PROFILE_WEIGHTS.dateCap)):lift.depthDates.length,dates:lift.depthDates.length,cap:RepForgeProgressModel.PROFILE_WEIGHTS.dateCap}))}</p><p class="profile-caption">${esc(t(weighted?"profile.reader.optional_weighted":"profile.reader.optional"))}</p>`+
     `<p>${esc(t("profile.reader.calibration",{reading:""}).trim())}<br>${esc(profileCheckReading(lift.current.calibration))}</p>`+
-    (lift.checks.length||lift.current.calibration?.n?`<p><button type="button" class="text-link" data-calibration-reset="${esc(lift.key)}">${esc(t("profile.calibration.reset"))}</button></p>`:"")+
+    (lift.checks.length||lift.current.calibration?.n?`<div class="profile-depth__action"><button type="button" class="text-link" data-calibration-reset="${esc(lift.key)}">${esc(t("profile.calibration.reset"))}</button></div>`:"")+
     (lift.anchor?.opening!=null?`<p>${esc(t("profile.opening",{opening:fmtLoad(lift.anchor.opening),worked:fmtLoad(lift.anchor.load),unit:unitLabel()}))}</p>`:"")+`</section>`}
 function profileScopeHtml(profile,change){
   const before=profile.lifts.filter(lift=>change.before.includes(lift.key));
@@ -14568,13 +14568,19 @@ function renderPRTimeline(){const el=$("#prTimeline");if(!el)return;
   const q=movementToken(prSearchQuery);
   const events=prTimeline(prFilter).filter(ev=>!q||movementToken(liftDisplayName(ev.exerciseName,ev.liftKey)).includes(q));
   if(!events.length){el.innerHTML=`<div class="empty">${esc(t("stats.empty.no_pr_filter"))}</div>`;return}
-  // Records by day, newest first: the day is the group's heading, each set a tappable row opening its exercise detail.
+  // Records by day, newest first: the day is the group's heading, each set expands its breakdown with a link to its exercise detail.
   const days=new Map();
   prRecordSets(events).forEach((group,i)=>{const d=group[0].date;if(!days.has(d))days.set(d,[]);days.get(d).push([group,i])});
   el.innerHTML=[...days].map(([date,list])=>`<h3 class="recday">${esc(longDate(date))}</h3><div class="sumcard">`+list.map(([group,i])=>{
     const ev=group[0],targetKey=currentExerciseForLiftKey(ev.liftKey)?.id||ev.liftKey;
-    const extra=group.length>1?`<div class="recrow__detail">${group.map(item=>{const d=prDeltaText(item);return `<p class="lede">${esc(`${prKindLabel(item.kind)} · ${fmtLoad(item.load)} ${unitLabel()} × `)}${performedRepsHtml(item.reps,partialCount(item))}${d?` · ${esc(d)}`:""}</p>`}).join("")}</div>`:"";
-    return `<button type="button" class="recrow prtl__row" data-prrow="${i}" data-pr-open="${esc(targetKey)}">${recordRowBody(group,false)}<span class="chevron" aria-hidden="true"></span></button>${extra}`}).join("")+`</div>`).join("");
+    return `<button type="button" class="recrow prtl__row" data-prrow="${i}" aria-expanded="false">${recordRowBody(group,false)}<span class="chevron is-down" aria-hidden="true"></span></button>`+
+      `<div class="evrow__detail recrow__detail" data-prdetail="${i}" hidden><p class="lede">${esc(longDate(ev.date))}</p>`+
+      group.map(item=>{const d=prDeltaText(item);return `<p class="lede">${esc(`${prKindLabel(item.kind)} · ${fmtLoad(item.load)} ${unitLabel()} × `)}${performedRepsHtml(item.reps,partialCount(item))}${d?` · ${esc(d)}`:""}</p>`}).join("")+
+      `<button type="button" class="text-link" data-pr-open="${esc(targetKey)}">${esc(t("stats.prs.open_exercise"))}</button></div>`}).join("")+`</div>`).join("");
+  $$("#prTimeline [data-prrow]").forEach(b=>b.onclick=()=>{
+    const detail=$(`[data-prdetail="${b.dataset.prrow}"]`);if(!detail)return;
+    const open=detail.hidden;detail.hidden=!open;b.setAttribute("aria-expanded",open?"true":"false");
+    const chev=b.querySelector(".chevron");if(chev){chev.classList.toggle("is-down",!open);chev.classList.toggle("is-up",open)}});
   $$("#prTimeline [data-pr-open]").forEach(b=>b.onclick=()=>openExerciseView(b.dataset.prOpen,"stats"))}
 
 // Needs action is derived only from canonical sufficient evidence records.

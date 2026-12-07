@@ -554,8 +554,8 @@ function historyApplyWorkingInput(event){
         fixed();
       }else{
         historySelection.inputEdits[editKey]=parsed.field
-          ?{valid:false,key:parsed.key}
-          :{valid:true,value:parsed.value};
+          ?{valid:false,key:parsed.key,raw:String(target.value)}
+          :{valid:true,value:parsed.value,raw:String(target.value)};
       }
     }
     if(parsed&&!parsed.field)fixed();
@@ -1317,19 +1317,20 @@ function sessionEditRow({r,i},{metricRows,showRir,count},isRemoved=false){
     spoken=r.warmup?t("history.everyset.warmup",{n:warmupNumber(r)}):`${t("log.set").toLowerCase()} ${r.set}`,
     // A suggested warm-up has no effort to correct: its cell is a dash, never an input (Plan 085).
     noEffort=r.origin==="suggested-warmup",aria=`${esc(shownName(r))} ${esc(spoken)}`;
+  const editVal=(key,fallback)=>{const entry=historySelection.inputEdits?.[key];return entry&&typeof entry.raw==="string"?entry.raw:fallback};
   let fields="";
   if(metricRows){
     fields=(historyMetricRecords(r)||[]).map(record=>{
       const metric=record.definition,metricLabel=historyMetricLabel(metric),unit=historyMetricUnit(metric),numeric=metric.semantic==="reps"||metric.semantic==="repsPerSide",
-        value=historyMetricText(record.value,metric),fieldLabel=`${aria} ${esc(metricLabel)}${unit?` (${esc(unit)})`:""}`;
-      return`<input class="edrow__in" data-ek="metric|${i}|${esc(metric.id)}" type="text" inputmode="${numeric?"numeric":"decimal"}" enterkeyhint="next" value="${esc(value)}" aria-label="${fieldLabel}"${disabled}>`}).join("")+
-      (showRir?(noEffort?`<span class="fx-col" aria-hidden="true">–</span>`:`<input class="edrow__in" data-ek="rir|${i}" type="text" inputmode="decimal" enterkeyhint="done" value="${r.rir==null?"":esc(fmt(r.rir))}" aria-label="${aria} ${esc(t("stats.table.rir"))}"${disabled}>`):"")
-  }else fields=`<input class="edrow__in" data-ek="load|${i}" type="text" inputmode="decimal" enterkeyhint="next" value="${esc(fmtLoadPlain(r.load))}" aria-label="${aria} ${unitLabel()}"${disabled}>`+
-    `<input class="edrow__in" data-ek="reps|${i}" type="text" inputmode="numeric" enterkeyhint="next" value="${esc(r.reps)}" aria-label="${aria} ${esc(t("log.reps"))}"${disabled}>`+
-    (noEffort?`<span class="fx-col" aria-hidden="true">–</span>`:`<input class="edrow__in" data-ek="rir|${i}" type="text" inputmode="decimal" enterkeyhint="done" value="${esc(fmt(r.rir))}" aria-label="${aria} ${esc(t("stats.table.rir"))}"${disabled}>`);
+        ek=`metric|${i}|${metric.id}`,value=editVal(ek,historyMetricText(record.value,metric)),fieldLabel=`${aria} ${esc(metricLabel)}${unit?` (${esc(unit)})`:""}`;
+      return`<input class="edrow__in" data-ek="${esc(ek)}" type="text" inputmode="${numeric?"numeric":"decimal"}" enterkeyhint="next" value="${esc(value)}" aria-label="${fieldLabel}"${disabled}>`}).join("")+
+      (showRir?(noEffort?`<span class="fx-col" aria-hidden="true">–</span>`:`<input class="edrow__in" data-ek="rir|${i}" type="text" inputmode="decimal" enterkeyhint="done" value="${esc(editVal(`rir|${i}`,r.rir==null?"":fmt(r.rir)))}" aria-label="${aria} ${esc(t("stats.table.rir"))}"${disabled}>`):"")
+  }else fields=`<input class="edrow__in" data-ek="load|${i}" type="text" inputmode="decimal" enterkeyhint="next" value="${esc(editVal(`load|${i}`,fmtLoadPlain(r.load)))}" aria-label="${aria} ${unitLabel()}"${disabled}>`+
+    `<input class="edrow__in" data-ek="reps|${i}" type="text" inputmode="numeric" enterkeyhint="next" value="${esc(editVal(`reps|${i}`,r.reps))}" aria-label="${aria} ${esc(t("log.reps"))}"${disabled}>`+
+    (noEffort?`<span class="fx-col" aria-hidden="true">–</span>`:`<input class="edrow__in" data-ek="rir|${i}" type="text" inputmode="decimal" enterkeyhint="done" value="${esc(editVal(`rir|${i}`,fmt(r.rir)))}" aria-label="${aria} ${esc(t("stats.table.rir"))}"${disabled}>`);
   // A row that could hold partials once its reps left is 0 carries the field, shown while that is the entered value.
   const partialField=historyCanEditPartials({...r,rir:0,effortSource:"rir"})?`<label class="history-partials-edit"${r.rir===0&&!["effort","failure"].includes(r.effortSource)?"":" hidden"}><span class="history-partials-edit__lab">${esc(t("partials.group"))}</span>
-    <input class="edrow__in" type="text" inputmode="numeric" data-ek="partialReps|${i}" value="${partialCount(r)}"${disabled}></label>`:"";
+    <input class="edrow__in" type="text" inputmode="numeric" data-ek="partialReps|${i}" value="${esc(editVal(`partialReps|${i}`,partialCount(r)))}"${disabled}></label>`:"";
   return`<div class="ledgerline edrow${isRemoved?" is-removed":""}" data-edidx="${i}"><span class="ledgerline__idx">${esc(mark)}</span>`+
     `<span class="ledgerline__vals edrow__vals${metricRows?" history-metric-grid":""}"${metricRows?` style="--history-metric-count:${count}"`:""}>${fields}</span>`+
     `<button type="button" class="edrow__rm${isRemoved?" is-undo":""}" data-edrm="${i}" aria-label="${esc(label)}" title="${esc(label)}"><span class="edrow__rm-glyph" aria-hidden="true">${isRemoved?EDROW_RM_GLYPH.undo:EDROW_RM_GLYPH.remove}</span></button>${partialField}</div>`}

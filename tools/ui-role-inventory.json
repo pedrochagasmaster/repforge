@@ -18011,6 +18011,27 @@
       "catalogStates": [
         "progress/profile-reader"
       ]
+    },
+    {
+      "id": "pr-timeline-open-exercise",
+      "selector": "[data-pr-open]",
+      "roles": {
+        "control": "quiet-navigation"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible"
+      ],
+      "owner": "plan-058",
+      "rationale": "Opens the exercise detail chart from an expanded personal record row.",
+      "neverDisabledReason": "The action is rendered only inside an expanded personal record row.",
+      "catalogStates": [
+        "progress/prs-drill-in"
+      ]
     }
   ],
   "contextualVariants": [

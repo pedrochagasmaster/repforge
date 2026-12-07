@@ -49,6 +49,7 @@ async function clearState(page) {
     for (const name of Object.keys(localStorage)) {
       if (name.startsWith("repforge_ui_v1")) localStorage.removeItem(name);
     }
+    try { sessionStorage.clear(); } catch {}
     await new Promise((resolve) => {
       const request = indexedDB.deleteDatabase("repforge");
       request.onsuccess = resolve;
