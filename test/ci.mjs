@@ -2108,20 +2108,28 @@ test("a root module evaluated fresh is a new instance, from the file or from giv
   }
 });
 
-test("the shared storage names equal the production owners' and the one app-owned literal is still declared by app.js", () => {
+test("the shared storage names equal the production owners' and the app-owned literals are still declared by app.js", () => {
   const durable = createRequire(import.meta.url)("../durable-state.js");
+  const literalNames = new Set(["UI_KEY", "DRAFT_WRITE_LOCK", "INSTALLED_EDITOR_DRAFT_KEY", "HISTORY_EDIT_DRAFT_KEY"]);
   assert.deepEqual(
     { STATE_KEY: durable.KEY, DRAFT_KEY: durable.DRAFT, DRAFT_CHECKPOINT_KEY: durable.DRAFT_V2_CHECKPOINT,
       DRAFT_PENDING_PREFIX: durable.DRAFT_PENDING_PREFIX, DRAFT_CLOSE_PREFIX: durable.DRAFT_CLOSE_PREFIX,
       PENDING_KEY: durable.PENDING, PENDING_PREFIX: durable.PENDING_PREFIX,
       DB_NAME: durable.DB, STORE_NAME: durable.STORE, STATE_WRITE_LOCK: durable.STORAGE_LOCK },
-    Object.fromEntries(Object.entries(storageNames).filter(([name]) => name !== "UI_KEY" && name !== "DRAFT_WRITE_LOCK")),
-    "every exported name except the literal one is read from durable-state.js");
+    Object.fromEntries(Object.entries(storageNames).filter(([name]) => !literalNames.has(name))),
+    "every exported name except the app/lock literals is read from durable-state.js");
   assert.equal(storageNames.STATE_KEY, "repforge_v1", "persisted names are compatibility contracts: an installed device keeps its data under them");
   assert.equal(storageNames.DRAFT_KEY, "repforge_draft_v1");
-  assert.match(readFileSync(join(process.cwd(), "app.js"), "utf8"), /INSTALL_UI_KEY\s*=\s*"repforge_ui_v1"/,
+  const appSource = readFileSync(join(process.cwd(), "app.js"), "utf8");
+  assert.match(appSource, /INSTALL_UI_KEY\s*=\s*"repforge_ui_v1"/,
     "UI_KEY is a literal in the helper because app.js does not export it; this fails the day the owner changes it");
   assert.equal(storageNames.UI_KEY, "repforge_ui_v1");
+  assert.match(appSource, /INSTALLED_EDITOR_DRAFT_KEY\s*=\s*"repforge_installed_editor_draft_v1"/,
+    "INSTALLED_EDITOR_DRAFT_KEY is declared by app.js");
+  assert.equal(storageNames.INSTALLED_EDITOR_DRAFT_KEY, "repforge_installed_editor_draft_v1");
+  assert.match(appSource, /HISTORY_EDIT_DRAFT_KEY\s*=\s*"repforge_history_edit_draft_v1"/,
+    "HISTORY_EDIT_DRAFT_KEY is declared by app.js");
+  assert.equal(storageNames.HISTORY_EDIT_DRAFT_KEY, "repforge_history_edit_draft_v1");
   assert.match(readFileSync(join(process.cwd(), "durable-state.js"), "utf8"), /DRAFT_WRITE_LOCK\s*=\s*"repforge:draft-write"/,
     "DRAFT_WRITE_LOCK is a literal in the helper because durable-state.js does not export it; this fails the day the owner changes it");
   assert.equal(storageNames.DRAFT_WRITE_LOCK, "repforge:draft-write");
