@@ -5992,7 +5992,7 @@ async function main() {
     "Log tab → tap an exercise name"
   );
   assert(
-    /sessions/i.test(exDetailText) && /best e1rm/i.test(exDetailText),
+    /sessions/i.test(exDetailText) && /best est\. 1rm/i.test(exDetailText),
     "Exercise page shows summary metrics",
     `Content: ${(exDetailText || "").slice(0, 300)}`,
     "Log tab → tap an exercise name"
@@ -6722,7 +6722,8 @@ async function main() {
   );
 
   await openSessionEditor(page, histSid);
-  await page.fill('.session--edit [data-ek="metric|0|2555c6f170d8805cafa6d16d3fdddbaa"]', "-3");
+  const historyLoad = page.locator('.session--edit [data-ek="metric|0|2555c6f170d8805cafa6d16d3fdddbaa"]');
+  await historyLoad.fill("-3");
   const histInvalid = JSON.stringify(await histSnap());
   await page.evaluate(() => window.__repforgeSaveSessionEdit(document.querySelector("[data-edsave]").dataset.edsave));
   await page.waitForTimeout(80);
@@ -6742,6 +6743,14 @@ async function main() {
   );
 
   await openSessionEditor(page, histSid);
+  assert(await historyLoad.inputValue() === "-3",
+    "History restores the unsaved input after reload",
+    "the restored editor did not contain the invalid input",
+    "Invalid History save → Settings save → reload → reopen History editor");
+  await page.locator(".session--edit [data-edcancel]").click();
+  await page.locator("#historyDiscardDrop").click();
+  await page.locator(".session--edit").waitFor({ state: "hidden" });
+  await openSessionEditor(page, histSid);
   const histCount = (await histSnap()).length;
   await page.click('[data-edrm="1"]');
   assert(
@@ -6757,23 +6766,21 @@ async function main() {
     "row still removed",
     "History editor → Remove set → Undo remove"
   );
-  await page.evaluate(() => window.__repforgeSaveSessionEdit(document.querySelector("[data-edsave]").dataset.edsave));
-  await page.waitForTimeout(80);
+  const undoRemoveSave = await page.evaluate(() => window.__repforgeSaveSessionEdit(document.querySelector("[data-edsave]").dataset.edsave));
   assert(
-    (await histSnap()).length === histCount,
+    undoRemoveSave?.committed === true && (await histSnap()).length === histCount,
     "History remove + undo + save keeps every row",
-    `count=${(await histSnap()).length}`,
+    `committed=${undoRemoveSave?.committed} count=${(await histSnap()).length}`,
     "History editor → remove → undo → Save changes"
   );
 
   await openSessionEditor(page, histSid);
   await page.click('[data-edrm="1"]');
-  await page.evaluate(() => window.__repforgeSaveSessionEdit(document.querySelector("[data-edsave]").dataset.edsave));
-  await page.waitForTimeout(80);
+  const removeSave = await page.evaluate(() => window.__repforgeSaveSessionEdit(document.querySelector("[data-edsave]").dataset.edsave));
   assert(
-    (await histSnap()).length === histCount - 1,
+    removeSave?.committed === true && (await histSnap()).length === histCount - 1,
     "History remove + save drops the staged row",
-    `count=${(await histSnap()).length} expected ${histCount - 1}`,
+    `committed=${removeSave?.committed} count=${(await histSnap()).length} expected ${histCount - 1}`,
     "History editor → Remove set → Save changes"
   );
 
