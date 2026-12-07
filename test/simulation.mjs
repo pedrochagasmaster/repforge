@@ -1947,9 +1947,10 @@ async function main() {
   await page.click('#programEditor [data-role="add-exercise"][data-day="Push Day"]');
   await page.waitForSelector("#exPickSheet.is-open .pickrow", { timeout: 5000 });
   await page.fill("#exPickSearch", "pec deck");
-  await page.waitForTimeout(120);
-  const pickedName = ((await page.locator("#exPickList .pickrow__name").first().textContent()) || "").trim();
-  await page.click("#exPickList .pickrow");
+  const pickedName = "Overhand grip pec deck fly";
+  await page.locator("#exPickList .pickrow").filter({
+    has: page.getByText(pickedName, { exact: true }),
+  }).click();
   await page.waitForSelector("#exPickSheet", { state: "hidden", timeout: 5000 });
   await editorSettled(page);
   await applyProgramEditor(page);
