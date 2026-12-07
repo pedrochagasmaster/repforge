@@ -524,8 +524,10 @@ async function onboardingBNavigation(browser) {
   const edgeY = Math.round(liveBox.y + 40);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 4, y: edgeY }] });
   await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 244, y: edgeY }] });
-  await page.waitForFunction(() => !!document.querySelector("#onbBody .entry-motion-page.is-edge-swiping"), undefined,
-    { timeout: 5000 });
+  await page.waitForFunction(() => {
+    const live = document.querySelector("#onbBody .entry-motion-page.is-edge-swiping");
+    return live && new DOMMatrixReadOnly(getComputedStyle(live).transform).m41 >= 120;
+  }, undefined, { timeout: 5000 });
   const swipe = await page.evaluate((expectedUnderText) => {
     const body = document.querySelector("#onbBody");
     const current = body?.querySelector(".entry-motion-page:not([aria-hidden='true'])");
@@ -679,13 +681,19 @@ async function onboardingResume(browser) {
     await waitForAppBoot(resumePage, { base: BASE });
     if (!await resumePage.locator("#onboarding.active").count()) await resumePage.click("#firstRunCreate");
     await resumePage.waitForSelector("#onboarding.active #entryResumeContinue", { timeout: 10000 });
+    if (expected === "building") await holdGeneration(resumePage);
     await resumePage.click("#entryResumeContinue");
     const restored = await resumePage.waitForFunction((step) => window.__repforgeEntryState?.()?.step === step &&
       !document.querySelector("#entryResumeContinue") && (step === "result"
         ? !!document.querySelector("#entryReview [data-review-slot]")
         : !!document.querySelector("#onbBody #entryHeading")), expected, { timeout: 15000 }).then(() => true, () => false);
     check(restored, `reloading on ${expected} resumes that B screen`);
+    if (expected === "building") {
+      await resumePage.waitForFunction(() => window.__heldGenerations?.length > 0);
+      await releaseGeneration(resumePage);
+    }
     if (index + 1 < routeSteps.length) {
+      if (routeSteps[index + 1] === "building") await holdGeneration(resumePage);
       await answerRecommend(resumePage, { skipBasics: true, until: routeSteps[index + 1] });
       await resumePage.waitForFunction(() => !document.querySelector("#onbBody .is-push-over"), undefined,
         { timeout: 5000 });
