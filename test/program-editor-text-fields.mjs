@@ -15,7 +15,7 @@ import { selectEntryRoute } from "./browser.mjs";
 import { launchChromium } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { SHEET, applyInstalledEditor, closeEditorSheet, editorSettled, openExerciseSheet, openInstalledEditor, setSheetSetCount } from "./fixtures/installed-editor.mjs";
-import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { STATE_KEY as KEY, DRAFT_KEY as DRAFT, INSTALLED_EDITOR_DRAFT_KEY } from "./lib/storage-names.mjs";
 import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
@@ -88,7 +88,7 @@ async function waitForApp(page) {
 
 async function writeFixture(page, state) {
   await page.evaluate(() => window.__repforgeStorage.flush());
-  await seedDurableState(page, state, { removeKeys: [DRAFT, "repforge_installed_editor_draft_v1"] });
+  await seedDurableState(page, state, { removeKeys: [DRAFT, INSTALLED_EDITOR_DRAFT_KEY] });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 }
