@@ -8241,6 +8241,56 @@
       ]
     },
     {
+      "id": "upnextpreviewbtn",
+      "selector": "#upNextPreviewBtn",
+      "roles": {
+        "control": "disclosure"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible"
+      ],
+      "rationale": "Expands the next workout's exercise list in place.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "install/banner",
+        "today/done",
+        "today/draft-resume",
+        "today/ready",
+        "today/dock-viewer",
+        "today/skipped",
+        "today/rest-bar",
+        "workout/invalid-draft",
+        "today/deload-week",
+        "today/ready-scrolled",
+        "today/in-progress",
+        "today/week-card",
+        "today/profile",
+        "today/profile-first",
+        "today/profile-scope",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
+      ]
+    },
+    {
       "id": "upnextbtn",
       "selector": "#upNextBtn",
       "roles": {

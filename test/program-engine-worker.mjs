@@ -383,8 +383,7 @@ async function heldFlow(browser) {
   "async flow: the superseded program is discarded when it lands");
   check(await page.locator("#entryCandidateReview").getAttribute("aria-busy") === null, "async flow: the review is no longer rebuilding");
 
-  // An adjusted review asks before a rebuild discards it, and the rebuild
-  // then starts from the recommendation.
+  // An adjusted review asks before rebuilding and retains compatible edits.
   const firstSlot = latest.result.preview.programDefinition.days.find((day) => day.kind === "training").slots[0];
   await page.locator(`#entryReview [data-review-slot="${firstSlot.id}"]`).click();
   await page.waitForSelector("#reviewSheet.is-open [data-review-sets]", { timeout: 5000 });
@@ -397,21 +396,23 @@ async function heldFlow(browser) {
   await page.click('#entryEditor [data-entry-pick="daysPerWeek"][data-entry-val="4"]');
   await page.click("#entryChipApply");
   await page.locator("#reviewConfirmGo").waitFor({ timeout: 10000 });
-  check(await held(page) === beforeGuard, "async flow: nothing generates until the lifter confirms discarding the adjustment");
+  check(await held(page) === beforeGuard, "async flow: nothing generates until the lifter confirms the rebuild");
   await page.click("#reviewConfirmGo");
   await page.waitForFunction((count) => window.__held.length > count, beforeGuard);
   await release(page, (await held(page)) - 1);
   await page.waitForFunction(() => window.__repforgeEntryState?.()?.answers?.daysPerWeek === 4);
   const rebuilt = await entry(page);
-  check(sameDefinition(rebuilt, rebuilt.answers), "async flow: the confirmed rebuild commits the program for the new answer");
+  check(rebuilt.result.preview.programDefinition.days.filter((day) => day.kind === "training").length === 4,
+    "async flow: the confirmed rebuild commits a four-day program");
   await page.locator("#entryReview [data-review-slot]").first().waitFor({ timeout: 15000 });
-  check(!await page.locator("#entryReview [data-review-mark]").count(), "async flow: the rebuilt review carries no adjustment");
+  check(await page.locator("#entryReview [data-review-mark]").count() > 0, "async flow: the rebuilt review shows its carried adjustment");
 
   // A conflict keeps the committed program and explains itself.
   await page.click('[data-entry-chip="days"]');
   await page.click('#entryEditor [data-entry-pick="daysPerWeek"][data-entry-val="5"]');
   const beforeConflict = await held(page);
   await page.click("#entryChipApply");
+  await page.locator("#reviewConfirmGo").click();
   await page.waitForFunction((count) => window.__held.length > count, beforeConflict);
   await release(page, (await held(page)) - 1, { ok: false, conflicts: [{ code: "time_ceiling_exceeded" }] });
   await page.locator("#entryEditorError").waitFor({ timeout: 10000 });

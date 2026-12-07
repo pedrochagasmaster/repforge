@@ -53,6 +53,7 @@ try {
     const protocolOnly = process.argv.includes("--protocol-self-test");
     const captures = criticalCaptures(manifest).filter(c => !protocolOnly || ["workout/why-manual", "settings/guides-replay"].includes(screenKey(c)));
     const changedFrames = [];
+    const changedSemantics = [];
     let semanticChanged = false;
     for (const capture of captures) {
       const key = screenKey(capture), id = captureKey(capture), onboarding = capture.flow.startsWith("onboarding");
@@ -83,7 +84,12 @@ try {
         }
         if (!comparison.ok && protocolOnly) console.log(`pixel diagnostic remains failed: ${id}: ${comparison.reasons.join(" | ")}`);
         cell.semanticComparison = !onboarding || JSON.stringify(semantics.get(id)) === JSON.stringify(baselineSemantics.get(id));
-        if (!cell.semanticComparison) { cell.problems.push("fresh semantics differ from committed selected frame"); cell.frameProblems++; semanticChanged = true; }
+        if (!cell.semanticComparison) {
+          cell.problems.push("fresh semantics differ from committed selected frame");
+          cell.frameProblems++;
+          semanticChanged = true;
+          changedSemantics.push({ key: id, semantic: semantics.get(id) });
+        }
         const coverage = await page.evaluate(inspectRoleCoverage, { key, components: inventory.components, exceptions: inventory.exceptions, progressCandidateSelectors: inventory.progressCandidateSelectors });
         cell.problems.push(...coverage.problems);
         const pixels = png.toString("base64");
@@ -138,6 +144,9 @@ try {
     }
     // CI publishes the frames it rendered differently so a session can review and commit them (tools/fetch-ci-captures.mjs).
     if (!protocolOnly && (changedFrames.length || semanticChanged)) recordCiCaptures({ producer: "critical-ui", source: sourceHead(), frames: changedFrames, semanticChanged });
+    if (changedSemantics.length) {
+      writeFileSync(join(artifact, "changed-entry-semantics.json"), JSON.stringify(changedSemantics, null, 2));
+    }
     await runProgramEntryA11y(browser, (condition, name, detail) => assert.ok(condition, `${name}: ${JSON.stringify(detail)}`));
     if (report.cells.every(c => c.status === "passed")) report.status = "passed";
     if (protocolOnly) {

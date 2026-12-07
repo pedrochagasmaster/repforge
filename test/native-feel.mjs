@@ -612,6 +612,15 @@ async function nativeControls(browser, { appearanceOnly = false } = {}) {
   assert(stepped, 'a step from the row commits and shows the formatted value', await page.locator('#restSecDisplay').textContent());
   await restStepperRelease(page);
   await page.click('#progressionRow');
+  if (await page.locator('#unitSegments [data-value="lb"]').getAttribute('aria-checked') === 'true') {
+    assert((await page.locator('#minJumpRow').textContent()).replace(/\s+/g, ' ').trim() === '5.5 lb',
+      "Smallest load change uses the selected units");
+    const minJumpKg = await page.evaluate(() => JSON.parse(localStorage.getItem('repforge_v1')).settings.minJump);
+    assert(minJumpKg === 2.5, "changing the rest setting in lb keeps the stored kilogram increment", minJumpKg);
+    await page.locator('#unitSegments [data-value="kg"]').click();
+    await page.waitForFunction(() => JSON.parse(localStorage.getItem('repforge_v1')).settings.unit === 'kg'
+      && document.querySelector('#minJumpUnit').textContent === 'kg');
+  }
   const loadRow = await page.evaluate(() => {
     const value = document.querySelector('#minJumpRow'), row = value?.closest('.settings-row');
     const buttons = [...document.querySelectorAll('[data-step-input="minJump"]')];

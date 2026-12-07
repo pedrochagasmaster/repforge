@@ -199,7 +199,7 @@ async function nonRampParity(browser){
           const api=window.__repforgeProgression,rec=api.recommendation(api.programSlot(id));
           const inputs=rec.progressionInputs;
           const withoutPartialEvidence=({executionMode,...set})=>set;
-          return{rec,inputs:inputs?{history:inputs.history.map(session=>({...session,sets:session.sets.map(withoutPartialEvidence)})),
+          return{rec,inputs:inputs?{history:inputs.history.map(({created,...session})=>({...session,sets:session.sets.map(withoutPartialEvidence)})),
             currentSession:inputs.currentSession.map(withoutPartialEvidence)}:null};
         }),targets.map(target=>target.id)));
       }

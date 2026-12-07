@@ -88,7 +88,7 @@ async function waitForApp(page) {
 
 async function writeFixture(page, state) {
   await page.evaluate(() => window.__repforgeStorage.flush());
-  await seedDurableState(page, state, { removeKeys: [DRAFT] });
+  await seedDurableState(page, state, { removeKeys: [DRAFT, "repforge_installed_editor_draft_v1"] });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForApp(page);
 }

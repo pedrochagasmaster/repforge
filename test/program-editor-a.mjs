@@ -569,6 +569,9 @@ async function emptyDayJourney(page) {
   check(stack.toast <= stack.bar, "the Undo toast rides above the pinned Apply", stack);
   check(stack.reserve >= stack.viewport - stack.bar && Math.abs(stack.reserve - (stack.band + 16)) <= 1,
     "the sheet's own scroller reserves the Apply band and no dead space for a pill", stack);
+  await page.click("#programEditCancel");
+  await page.click("#programEditorDiscard");
+  await page.waitForSelector("#programEditorWrap", { state: "hidden" });
 }
 
 /** #519: a rest running, then run over, while the full-screen editor is open. No legacy pill shows over the sheet,

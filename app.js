@@ -17533,9 +17533,10 @@ async function commitSettings(silent){const editRevision=settingsEditRevision;co
   const originalDraftRaw=oldUnit===newUnit?null:readDraftRaw();
   const unitEffect=draftUnitConversionEffect(originalDraftRaw,oldUnit,newUnit);
   const proposal=cloneSnapshot(state);
-  const nextMinJump=oldUnit!==newUnit
+  const minJumpInput=$("#minJump")?.value;
+  const nextMinJump=oldUnit!==newUnit||parseDec(minJumpInput)===displayMinJumpForUnit(state.settings.minJump,oldUnit)
     ?state.settings.minJump
-    :storedMinJumpFromDisplay($("#minJump")?.value,oldUnit);
+    :storedMinJumpFromDisplay(minJumpInput,oldUnit);
   proposal.settings=normalizeSettings({
     jumpPct:num("#jumpPct",2.5,0),minJump:nextMinJump,rirHigh:num("#rirHigh",2,0),hardRir:num("#hardRir",4,0),restSec,
     lastExport:state.settings.lastExport,unit:newUnit,lang:newLang,rirMode:newRirMode,
