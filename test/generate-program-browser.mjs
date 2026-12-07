@@ -523,6 +523,8 @@ async function onboardingBNavigation(browser) {
   const cdp = await run.context.newCDPSession(page);
   const edgeY = Math.round(liveBox.y + 40);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 4, y: edgeY }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 20, y: edgeY }] });
+  await page.locator("#onbBody .entry-motion-page.is-edge-swiping").waitFor();
   await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 244, y: edgeY }] });
   await page.waitForFunction(() => {
     const live = document.querySelector("#onbBody .entry-motion-page.is-edge-swiping");
