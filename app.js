@@ -22834,8 +22834,7 @@ async function applyEntryAnswerEdit(patch,{lead,beforeLabel,afterLabel}={}){
   if(hadReviewEdits&&compiled.preview?.programDefinition){
     const carriedDef=carryOnboardingReviewEdits(previousEditedDef,previousBaselineDef,compiled.preview.programDefinition);
     if(carriedDef!==compiled.preview.programDefinition){
-      compiled.preview={...compiled.preview,programDefinition:carriedDef,
-        exercises:durableProgramRows(carriedDef,customExercises(),{programDefinition:carriedDef})}}}
+      compiled.preview=generatedPreview(carriedDef,route)}}
   // The completion event belongs to the walk, not to each rebuild.
   if(before.telemetry?.completed===true&&compiled.telemetry)compiled.telemetry={...compiled.telemetry,completed:true};
   const final=ProgramEntry.setResult(next,compiled);

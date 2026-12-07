@@ -541,9 +541,17 @@ try {
     return current?.answers?.movementConfirmations?.[exerciseId] && slot?.exerciseId === exerciseId;
   }, { ...offerPosition, exerciseId: offerTarget.exerciseId }, { timeout: 20000 });
   const confirmedBeforeReload = await entry(page);
+  assert.deepEqual(await page.evaluate(() => window.__repforgeEntryPersistenceDiagnostic()?.issues), [],
+    "the regenerated preview with carried edits passes setup-draft validation");
+  await page.waitForFunction(({ exerciseId, definition }) => {
+    const saved = JSON.parse(localStorage.getItem("repforge_program_setup_draft_v1") || "null")?.state;
+    return saved?.answers?.movementConfirmations?.[exerciseId] &&
+      JSON.stringify(saved.result?.preview?.programDefinition) === JSON.stringify(definition);
+  }, { exerciseId: offerTarget.exerciseId, definition: confirmedBeforeReload.result.preview.programDefinition }, { timeout: 10000 });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForAppBoot(page, { base: BASE });
   await resumeEntryReview(page);
+  await page.locator(`#entryReview [data-review-tab="${offerPosition.dayIndex}"]`).click();
   await page.locator(`#entryReview [data-review-confirmed="${offerTarget.exerciseId}"]`).waitFor({ state: "visible", timeout: 15000 });
   const confirmedAfterReload = await entry(page);
   assert.deepEqual(confirmedAfterReload.result.preview.programDefinition, confirmedBeforeReload.result.preview.programDefinition,
