@@ -7611,8 +7611,8 @@ function profileStageReaderHtml(lift){
     `<ol class="profile-stage-list">${list}</ol><section class="profile-depth"><h2>${esc(t("profile.reader.growing"))}</h2>`+
     `<p>${esc(t(weighted?"profile.reader.depth_weighted":lift.depthSteps>=RepForgeProgressModel.PROFILE_WEIGHTS.dateCap?"profile.reader.depth_full":"profile.reader.depth",{n:weighted?fmt(Math.min(lift.depthSteps,RepForgeProgressModel.PROFILE_WEIGHTS.dateCap)):lift.depthDates.length,dates:lift.depthDates.length,cap:RepForgeProgressModel.PROFILE_WEIGHTS.dateCap}))}</p><p class="profile-caption">${esc(t(weighted?"profile.reader.optional_weighted":"profile.reader.optional"))}</p>`+
     `<p>${esc(t("profile.reader.calibration",{reading:""}).trim())}<br>${esc(profileCheckReading(lift.current.calibration))}</p>`+
-    (lift.checks.length||lift.current.calibration?.n?`<div class="profile-depth__action"><button type="button" class="text-link" data-calibration-reset="${esc(lift.key)}">${esc(t("profile.calibration.reset"))}</button></div>`:"")+
-    (lift.anchor?.opening!=null?`<p>${esc(t("profile.opening",{opening:fmtLoad(lift.anchor.opening),worked:fmtLoad(lift.anchor.load),unit:unitLabel()}))}</p>`:"")+`</section>`}
+    (lift.anchor?.opening!=null?`<p>${esc(t("profile.opening",{opening:fmtLoad(lift.anchor.opening),worked:fmtLoad(lift.anchor.load),unit:unitLabel()}))}</p>`:"")+`</section>`+
+    (lift.checks.length||lift.current.calibration?.n?`<div class="profile-depth__action"><button type="button" class="text-link" data-calibration-reset="${esc(lift.key)}">${esc(t("profile.calibration.reset"))}</button></div>`:"")}
 function profileScopeHtml(profile,change){
   const before=profile.lifts.filter(lift=>change.before.includes(lift.key));
   const weights=RepForgeProgressModel.PROFILE_WEIGHTS,budget=weights.date*weights.dateCap+weights.transition*weights.transitions;
@@ -19497,7 +19497,7 @@ function importRowHtml(row){
       ?` · ${esc(t("import.english_name",{name:englishName}))}`:"";
     const sub=row.decision==="custom"?`${esc(t("import.target_custom"))}<span class="improw__from" hidden>${esc(raw)}</span>`
       :raw&&raw!==target?`${aliasTag}${esc(before)}<span class="improw__from">${esc(raw)}</span>${esc(after||"")}${engHint}`
-      :`${aliasTag}${esc(t(isAlias?"import.status.alias":"import.status.confirmed"))}${engHint}<span class="improw__from" hidden>${esc(raw)}</span>`;
+      :`${aliasTag}${esc(t("import.status.confirmed"))}${engHint}<span class="improw__from" hidden>${esc(raw)}</span>`;
     return `<div class="improw is-folded${isAlias?" is-alias":""}" data-imp-row="${key}">${art}`+
       `<div class="improw__to"><p class="improw__name">${esc(target)}</p><p class="improw__sub">${sub}</p></div>`+
       `<button type="button" class="improw__btn improw__btn--change" data-imp-act="expand" data-imp-key="${key}">${esc(t("import.action_change"))}</button>`+
