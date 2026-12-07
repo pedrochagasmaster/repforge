@@ -10234,7 +10234,7 @@ function focusOpeningLoad(options,de,loadMetric){
     const from={exercise,lookup:rawCatalogObject,convention:row.loadingConvention,
       equipmentName:row.equipmentId?rawCatalogObject(row.equipmentId)?.name:null,experience:options.experience};
     const opening=loads.ratioLoad({anchorLoadKg:seen.load,from,to:options});
-    if(opening.basis==="ratio")return{...opening,anchorName:exerciseLabel(row)||libraryName(exercise)||""};
+    if(opening.basis==="ratio")return{...opening,anchorName:row.performedName||libraryName(libraryEntry(sourceId))||libraryName(exercise)};
   }
   return plain;
 }
