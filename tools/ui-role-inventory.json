@@ -9925,7 +9925,9 @@
         "progress/prs",
         "progress/prs-drill-in"
       ],
-      "neverDisabledReason": "The clear action is hidden for an empty filter."
+      "neverDisabledReason": "The clear action is hidden for an empty filter.",
+      "sourceOnly": true,
+      "sourceOnlyReason": "The clear button is hidden while the personal-records search input is empty; catalog states render the unfiltered list."
     },
     {
       "id": "prtl-row-not-id",
