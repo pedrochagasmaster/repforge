@@ -44,8 +44,8 @@ const gapReply=JSON.stringify({
 const EN={
   continue:"Continue",
   external:"Use ChatGPT or Claude instead",
-  providerFailed:"The import service could not read your program. No changes were saved.",
-  rateLimited:"The import limit was reached. Try again later, or use your own assistant.",
+  unreadable:"The AI reply could not be read cleanly. Your draft reply was kept so you can edit or repair it manually.",
+  rateLimited:"Import limit reached. Try again in 2 minutes, or use your own assistant.",
   failed:"Could not import this program right now. Try again or use your assistant."
 };
 
@@ -95,7 +95,7 @@ async function scenario(name,{config={enabled:true,sitekey:SITEKEY,maxChars:1200
     sent.push(route.request().postDataJSON());
     const reply=await worker(sent.items.length);
     if(reply==="abort")return route.abort("failed").catch(()=>{});
-    return route.fulfill({status:reply.status||200,contentType:"application/json",
+    return route.fulfill({status:reply.status||200,contentType:"application/json",headers:reply.headers,
       body:JSON.stringify(reply.body)}).catch(()=>{});
   });
   try{
@@ -269,11 +269,13 @@ try{
       await readyToImport(page);
       await page.locator("#entryManagedConvert").click();
       await settledWithStatus(page);
-      assert.equal(await statusText(page),EN.providerFailed);
+      assert.equal(await statusText(page),EN.unreadable);
       assert.equal(await page.locator("#entryManagedStatus").getAttribute("role"),"alert");
       await stillOnSource(page,source);
       assert.equal(await page.locator("#entryFreeformContinue").isDisabled(),false,"manual handoff stays available");
       await page.waitForSelector("#entryManagedConvert:not([disabled])");
+      await page.locator("#entryManagedRepair").click();
+      assert.equal(await page.locator("#entryFreeformOut").inputValue(),reply,"repair opens the exact reply for editing");
     });
   }
 
@@ -339,12 +341,13 @@ try{
   });
 
   await scenario("rate limit → message, source kept, manual handoff still works",{
-    worker:()=>({status:429,body:{ok:false,code:"limit_reached",retryAfter:120}})
+    worker:()=>({status:429,headers:{"Retry-After":"120"},body:{ok:false,code:"limit_reached",retryAfter:120}})
   },async({page})=>{
     await readyToImport(page);
     await page.locator("#entryManagedConvert").click();
     await settledWithStatus(page);
     assert.equal(await statusText(page),EN.rateLimited);
+    assert.equal(await page.locator("#entryManagedRepair").isHidden(),true,"a rate limit offers no repair without a reply");
     await stillOnSource(page,source);
     await page.locator("#entryFreeformContinue").click();
     await page.waitForSelector("#entryFreeformCopy");

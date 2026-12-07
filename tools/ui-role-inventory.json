@@ -17967,6 +17967,50 @@
         "onboarding-start/hub-existing",
         "onboarding-start/hub-guide"
       ]
+    },
+    {
+      "id": "entry-managed-repair",
+      "selector": "#entryManagedRepair",
+      "roles": {
+        "control": "quiet-navigation"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible"
+      ],
+      "owner": "adr-0025",
+      "rationale": "Opens the stored managed reply in the manual editor.",
+      "neverDisabledReason": "The action is hidden until there is an unreadable reply to edit.",
+      "catalogStates": [
+        "onboarding-import/freeform-managed"
+      ],
+      "sourceOnly": true,
+      "sourceOnlyReason": "The browser import suite exercises an unreadable reply; catalog scenarios cover review, missing fields and rate limits."
+    },
+    {
+      "id": "profile-calibration-reset",
+      "selector": "[data-calibration-reset]",
+      "roles": {
+        "control": "secondary"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible"
+      ],
+      "owner": "plan-084",
+      "rationale": "Opens confirmation before resetting effort calibration for this movement.",
+      "neverDisabledReason": "The action is rendered only for a lift with calibration evidence.",
+      "catalogStates": [
+        "progress/profile-reader"
+      ]
     }
   ],
   "contextualVariants": [

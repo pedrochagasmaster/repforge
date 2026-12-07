@@ -19905,6 +19905,7 @@ function updateManagedImportUI(){
   if(repairBtn){
     const canRepair=!managedImportBusy&&managedImportRawReplyAvailable&&!!entryFreeformReply.trim();
     repairBtn.hidden=!canRepair;
+    repairBtn.classList.toggle("hidden",!canRepair);
     repairBtn.onclick=()=>{
       if(!entryFreeformReply.trim())return;
       entryFreeformStage=3;
@@ -23414,7 +23415,7 @@ function renderFreeformSourceStep(){
         `<div class="entry__managed-widget" id="entryManagedWidget" aria-label="${esc(t("entry.freeform.managed_verify"))}"></div>`+
         `<button type="button" class="btn btn--cta" id="entryManagedConvert" disabled>${esc(t("entry.freeform.managed_submit"))}</button>`+
         `<p class="entry__notice entry__notice--warn" id="entryManagedStatus" role="status" hidden></p>`+
-        `<button type="button" class="btn btn--steel" id="entryManagedRepair" hidden>${esc(t("entry.freeform.managed_repair"))}</button>`+
+        `<button type="button" class="btn btn--steel hidden" id="entryManagedRepair" hidden>${esc(t("entry.freeform.managed_repair"))}</button>`+
       `</div>`+
       `<button type="button" class="btn btn--cta entry__managed-fallback" id="entryFreeformContinue"${program?"":" disabled"}>${esc(t("entry.freeform.continue"))}</button>`;
   }else if(entryFreeformStage===2){
