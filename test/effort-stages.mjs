@@ -186,6 +186,8 @@ try {
   for (const [width, font] of [[320, "16px"], [320, "32px"], [390, "32px"]]) {
     await page.setViewportSize({ width, height: 844 });
     await page.evaluate(font => { document.documentElement.style.fontSize = font; }, font);
+    await page.waitForFunction((scaled) => document.querySelector("#workout .exercise.is-current")?.classList.contains("is-text-scaled") === scaled,
+      font === "32px", { timeout: 5000 });
     const boxes = await page.locator(`${SHELF} .shelf__chip`).evaluateAll(chips => chips.map(chip => {
       const r = chip.getBoundingClientRect();
       return { top: r.top, left: r.left, right: r.right, width: r.width, height: r.height, clipped: chip.scrollWidth > chip.clientWidth };
