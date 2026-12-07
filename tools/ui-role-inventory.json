@@ -8375,6 +8375,182 @@
       ]
     },
     {
+      "id": "warmupsuggestionstoggle",
+      "selector": "#warmupSuggestionsToggle",
+      "roles": {
+        "control": "selection"
+      },
+      "variant": null,
+      "facets": [
+        "icon-only"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "selected"
+      ],
+      "rationale": "Controls suggested warm-up sets.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "settings/appearance",
+        "settings/guides",
+        "settings/guides-replay",
+        "settings/load-controls",
+        "settings/main",
+        "settings/privacy",
+        "settings/rest-controls",
+        "settings/language-menu",
+        "settings/effort-menu"
+      ],
+      "neverDisabledReason": "The setting can be changed whenever the toggle is visible."
+    },
+    {
+      "id": "expandreprangetoggle",
+      "selector": "#expandRepRangeToggle",
+      "roles": {
+        "control": "selection"
+      },
+      "variant": null,
+      "facets": [
+        "icon-only"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "selected"
+      ],
+      "rationale": "Controls whether recommendations may widen the rep range.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "settings/load-controls"
+      ],
+      "neverDisabledReason": "The setting can be changed whenever the toggle is visible."
+    },
+    {
+      "id": "weightmatchtoggle",
+      "selector": "#weightMatchToggle",
+      "roles": {
+        "control": "selection"
+      },
+      "variant": null,
+      "facets": [
+        "icon-only"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "selected"
+      ],
+      "rationale": "Controls whether recommendations prefer to keep the current load.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "settings/load-controls"
+      ],
+      "neverDisabledReason": "The setting can be changed whenever the toggle is visible."
+    },
+    {
+      "id": "restautostarttoggle",
+      "selector": "#restAutoStartToggle",
+      "roles": {
+        "control": "selection"
+      },
+      "variant": null,
+      "facets": [
+        "icon-only"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "selected"
+      ],
+      "rationale": "Controls whether logging a set starts the rest timer.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "settings/appearance",
+        "settings/guides",
+        "settings/guides-replay",
+        "settings/load-controls",
+        "settings/main",
+        "settings/privacy",
+        "settings/rest-controls",
+        "settings/language-menu",
+        "settings/effort-menu"
+      ],
+      "neverDisabledReason": "The setting can be changed whenever the toggle is visible."
+    },
+    {
+      "id": "restchimetoggle",
+      "selector": "#restChimeToggle",
+      "roles": {
+        "control": "selection"
+      },
+      "variant": null,
+      "facets": [
+        "icon-only"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "selected"
+      ],
+      "rationale": "Controls whether rest completion plays a chime.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "settings/appearance",
+        "settings/guides",
+        "settings/guides-replay",
+        "settings/load-controls",
+        "settings/main",
+        "settings/privacy",
+        "settings/rest-controls",
+        "settings/language-menu",
+        "settings/effort-menu"
+      ],
+      "neverDisabledReason": "The setting can be changed whenever the toggle is visible."
+    },
+    {
+      "id": "keepawaketoggle",
+      "selector": "#keepAwakeToggle",
+      "roles": {
+        "control": "selection"
+      },
+      "variant": null,
+      "facets": [
+        "icon-only"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "selected"
+      ],
+      "rationale": "Controls whether the app requests a screen wake lock during workouts.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "settings/appearance",
+        "settings/guides",
+        "settings/guides-replay",
+        "settings/load-controls",
+        "settings/main",
+        "settings/privacy",
+        "settings/rest-controls",
+        "settings/language-menu",
+        "settings/effort-menu"
+      ],
+      "neverDisabledReason": "The setting can be changed whenever the toggle is visible."
+    },
+    {
       "id": "volumedash-vrow-bar",
       "selector": "#volumeDash .vrow__bar",
       "roles": {
@@ -9706,6 +9882,50 @@
         "onboarding-build/editor-alternates",
         "onboarding-import/editor-empty-day"
       ]
+    },
+    {
+      "id": "prsearch",
+      "selector": "#prSearch",
+      "roles": {
+        "control": "field"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible"
+      ],
+      "rationale": "Filters personal records by exercise.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "progress/prs",
+        "progress/prs-drill-in"
+      ],
+      "neverDisabledReason": "The filter accepts a query even if no records match."
+    },
+    {
+      "id": "prsearchclear",
+      "selector": "#prSearchClear",
+      "roles": {
+        "control": "secondary"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible"
+      ],
+      "rationale": "Clears the record filter and returns focus to the search field.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "progress/prs",
+        "progress/prs-drill-in"
+      ],
+      "neverDisabledReason": "The clear action is hidden for an empty filter."
     },
     {
       "id": "prtl-row-not-id",
