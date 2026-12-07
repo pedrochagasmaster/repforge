@@ -562,6 +562,7 @@
       if(Object.prototype.hasOwnProperty.call(s,"warmupObservations")&&(!WorkoutDraft.validateWarmupObservations(s.warmupObservations)||
         Object.keys(s.warmupObservations).length>new Set(s.log.map(row=>String(row?.session??""))).size))return false;
       if(Object.prototype.hasOwnProperty.call(s,"warmupPreferences")&&!WorkoutDraft.validateWarmupPreferences(s.warmupPreferences))return false;
+      if(Object.prototype.hasOwnProperty.call(s,"calibrationPreferences")&&!isValidCalibrationPreferences(s.calibrationPreferences))return false;
       if(Object.prototype.hasOwnProperty.call(s,"programMeta")&&!isSafeProgressionMeta(s.programMeta,s.customExercises||[],options))return false;
       if(Object.prototype.hasOwnProperty.call(s,"recoveryTransitions")&&!isValidRecoveryTransitions(s.recoveryTransitions))return false;
       if(Object.prototype.hasOwnProperty.call(s,STORAGE_DRAFT_TXN)&&!pendingDraftTransaction(s,options))return false;
@@ -651,7 +652,16 @@
 
   const movementToken=s=>String(s??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," ").trim();
 
-  const DEFAULTS={jumpPct:2.5,minJump:2.5,rirHigh:2,hardRir:4,restSec:120,lastExport:"",unit:"kg",lang:null,rirMode:"effort",voiceInputEnabled:false,maxSetPrompts:true,slowRepTaps:true,notify:{enabled:false,timer:true,session:true,unfinished:true,missed:true}};
+  function isValidCalibrationPreferences(value){
+    if(!isPlainStateObject(value))return false;
+    const entries=Object.entries(value);
+    if(entries.length>200)return false;
+    for(const[k,v]of entries){
+      if(!k||k.length>128||!isPlainStateObject(v))return false;
+      if(v.v!==1||typeof v.resetAt!=="string"||!Number.isFinite(Date.parse(v.resetAt)))return false}
+    return true}
+
+  const DEFAULTS={jumpPct:2.5,minJump:2.5,rirHigh:2,hardRir:4,restSec:120,lastExport:"",unit:"kg",lang:null,rirMode:"effort",voiceInputEnabled:false,maxSetPrompts:true,slowRepTaps:true,expandRepRange:true,weightMatch:false,warmupSuggestions:true,restAutoStart:true,restChime:true,keepAwake:true,notify:{enabled:false,timer:true,session:true,unfinished:true,missed:true}};
 
   const normSetting=(v,def,min=0)=>Number.isFinite(+v)&&+v>=min?+v:def;
 
@@ -678,7 +688,7 @@
   function normalizeNotify(n){
     return withUnknownKeys(n,{enabled:!!(n&&n.enabled),timer:n?.timer!==false,session:n?.session!==false,unfinished:n?.unfinished!==false,missed:n?.missed!==false})}
 
-  const normalizeSettings=(s,{i18n: I18N=root.RepForgeI18n,defaultLang}={})=>{const lang=I18N?.normalizeLang(s?.lang)||I18N?.normalizeLang(defaultLang)||"en";const normalized=withUnknownKeys(s,{jumpPct:normSetting(s?.jumpPct,DEFAULTS.jumpPct,0),minJump:normSetting(s?.minJump,DEFAULTS.minJump,0.01),rirHigh:normSetting(s?.rirHigh,DEFAULTS.rirHigh,0),hardRir:normHardRir(s?.hardRir),restSec:normalizeRestSec(s?.restSec),lastExport:typeof s?.lastExport==="string"?s.lastExport:"",unit:s?.unit==="lb"?"lb":"kg",lang,rirMode:s?.rirMode==="numeric"||s?.rirMode==="effort"&&s?.effortScale==="reps"?"numeric":"effort",voiceInputEnabled:normBool(s?.voiceInputEnabled,DEFAULTS.voiceInputEnabled),maxSetPrompts:normBool(s?.maxSetPrompts,DEFAULTS.maxSetPrompts),slowRepTaps:normBool(s?.slowRepTaps,DEFAULTS.slowRepTaps),notify:normalizeNotify(s?.notify)});delete normalized.effortScale;return normalized};
+  const normalizeSettings=(s,{i18n: I18N=root.RepForgeI18n,defaultLang}={})=>{const lang=I18N?.normalizeLang(s?.lang)||I18N?.normalizeLang(defaultLang)||"en";const normalized=withUnknownKeys(s,{jumpPct:normSetting(s?.jumpPct,DEFAULTS.jumpPct,0),minJump:normSetting(s?.minJump,DEFAULTS.minJump,0.01),rirHigh:normSetting(s?.rirHigh,DEFAULTS.rirHigh,0),hardRir:normHardRir(s?.hardRir),restSec:normalizeRestSec(s?.restSec),lastExport:typeof s?.lastExport==="string"?s.lastExport:"",unit:s?.unit==="lb"?"lb":"kg",lang,rirMode:s?.rirMode==="numeric"||s?.rirMode==="effort"&&s?.effortScale==="reps"?"numeric":"effort",voiceInputEnabled:normBool(s?.voiceInputEnabled,DEFAULTS.voiceInputEnabled),maxSetPrompts:normBool(s?.maxSetPrompts,DEFAULTS.maxSetPrompts),slowRepTaps:normBool(s?.slowRepTaps,DEFAULTS.slowRepTaps),expandRepRange:normBool(s?.expandRepRange,DEFAULTS.expandRepRange),weightMatch:normBool(s?.weightMatch,DEFAULTS.weightMatch),warmupSuggestions:normBool(s?.warmupSuggestions,DEFAULTS.warmupSuggestions),restAutoStart:normBool(s?.restAutoStart,DEFAULTS.restAutoStart),restChime:normBool(s?.restChime,DEFAULTS.restChime),keepAwake:normBool(s?.keepAwake,DEFAULTS.keepAwake),notify:normalizeNotify(s?.notify)});delete normalized.effortScale;return normalized};
 
   function progressionIncompatibility(kind,value,checked,source){
     return{version:1,kind,source:source||"state-restore",reason:Array.isArray(checked?.issues)?checked.issues.join("; "):"incompatible",value:cloneSnapshot(value)}
@@ -1030,6 +1040,8 @@
       if(observations)out.warmupObservations=cloneSnapshot(observations)}
     if(s.warmupPreferences&&typeof s.warmupPreferences==="object"&&Object.keys(s.warmupPreferences).length)
       out.warmupPreferences=cloneSnapshot(s.warmupPreferences);
+    if(s.calibrationPreferences&&typeof s.calibrationPreferences==="object"&&Object.keys(s.calibrationPreferences).length)
+      out.calibrationPreferences=cloneSnapshot(s.calibrationPreferences);
     if(Object.prototype.hasOwnProperty.call(s,"programmingContext")){
       const Entry=programEntry();
       if(Entry){
