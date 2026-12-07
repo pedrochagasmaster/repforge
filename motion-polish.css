@@ -247,7 +247,7 @@ nav button{transition-duration:.2s,var(--press-release-duration);transition-timi
   height:2px;
   border-radius:var(--radius-round);
   background:var(--accent);
-  box-shadow:0 0 0 2.5px var(--accent);
+  box-shadow:var(--live-dot-pulse-ring);
   pointer-events:none;
   animation:taurifer-live-dot 1.8s ease-out infinite;
 }

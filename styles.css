@@ -184,6 +184,7 @@
   --minibar-shadow:var(--elevation-nav-shadow);
   --live-dot-pulse-from:0 0 0 0 rgba(var(--accent-rgb),.45);
   --live-dot-pulse-to:0 0 0 9px rgba(var(--accent-rgb),0);
+  --live-dot-pulse-ring:0 0 0 2.5px var(--accent);
   --row-pressed-bg:rgba(var(--ink-rgb),.06);
   --sheet-grabber:rgba(var(--ink-rgb),.22);
   --control-toggle-thumb-shadow:0 3px 8px rgba(var(--shadow-rgb),.15),0 3px 1px rgba(var(--shadow-rgb),.06),0 0 0 .5px rgba(var(--shadow-rgb),.04);
