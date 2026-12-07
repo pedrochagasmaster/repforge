@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { buildProgramLab } from "../build-programlab.mjs";
 import { maybeStartLocalPreview } from "../local-preview.mjs";
 import { catalogState, directionDState, emptyEntryState, lifterExerciseNote, localeState, pastZeroState, portugueseLifterState } from "./fixtures.mjs";
-import { CAPTURE_NOW, dismissChrome, LOG_DRAFT, replayGuide, seed, sleep } from "./session.mjs";
+import { CAPTURE_NOW, dismissChrome, LOG_DRAFT, replayGuide, seed, settle, sleep } from "./session.mjs";
 import { definitionSlot, installGeneratedProgram, isWeightRepsSlot, metricLogRow } from "../../test/fixtures/history-metric-rows.mjs";
 import { finishEarly } from "../../test/fixtures/focus-workout.mjs";
 import { fakeRelay, sealHandoff } from "../../test/fixtures/relay-handoff.mjs";
@@ -3505,8 +3505,14 @@ export const APP_SCENARIOS = {
   "workout/discomfort-mark": async page => {
     await focusMode(page);await page.locator("#workout [data-ex-actions]").click();
     await page.locator("#exActionDiscomfortBtn").click();
-    await page.locator("#exActionDiscomfortStatus:not(.hidden)").waitFor();
-    await page.locator("#exActionDiscomfortStatus").scrollIntoViewIfNeeded();
+    const status = page.locator("#exActionDiscomfortStatus:not(.hidden)");
+    await status.waitFor();
+    await settle(page);
+    await status.evaluate((element) => {
+      const body = element.closest(".exactions-sheet__body");
+      const bottomPadding = parseFloat(getComputedStyle(body).paddingBottom);
+      body.scrollTop += element.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom + bottomPadding;
+    });
   },
   "workout/skip-reason": async page => {
     await focusMode(page);await page.locator("#workout [data-ex-actions]").click();
