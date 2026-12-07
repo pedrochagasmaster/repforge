@@ -538,6 +538,17 @@
     const view = adapter.view || {};
     const esc = adapter.esc;
     const t = adapter.t;
+    const tFallback = (key, vars, fallback) => {
+      const strings = root?.RepForgeI18n?.STRINGS;
+      const keyLoaded = !strings || !strings.en || Object.prototype.hasOwnProperty.call(strings.en, key);
+      if (keyLoaded) {
+        try {
+          const translated = t(key, vars);
+          if (translated && translated !== key) return translated;
+        } catch { /* fall back to English copy when key is absent */ }
+      }
+      return typeof fallback === "function" ? fallback(vars || {}) : fallback;
+    };
     // Figures in Plex Mono, words in the language font (R7 V-18).
     const nums = adapter.nums || esc;
     let sheet = null;
@@ -692,8 +703,18 @@
       const offeredName = adapter.exerciseName(offer.offeredExerciseId);
       const sentence = t("entry.review.confirm_offer", { exercise: "__EXERCISE__" });
       const [before, after] = sentence.split("__EXERCISE__");
+      const alsoNames = unique((Array.isArray(offer.alsoChangedSlotIds) ? offer.alsoChangedSlotIds : [])
+        .filter((id) => id && id !== slot.id)
+        .map((id) => {
+          const hit = findSlot(definition, id);
+          return hit ? slotName(hit.slot) : "";
+        })
+        .filter(Boolean));
+      const alsoNote = alsoNames.length
+        ? `<span class="review__offer-also" data-review-confirm-also style="display:block;margin-top:var(--space-4)">${esc(tFallback("review.confirm.also_changes", { exercises: alsoNames.join(", ") }, ({ exercises }) => `Also updates: ${exercises}`))}</span>`
+        : "";
       return row + `<div class="review__offer" data-review-confirm-offer="${esc(slot.id)}" data-review-offer-exercise-id="${esc(offer.offeredExerciseId)}">` +
-        `<p>${esc(before)}<strong>${esc(offeredName)}</strong>${esc(after)}</p>` +
+        `<p>${esc(before)}<strong>${esc(offeredName)}</strong>${esc(after)}${alsoNote}</p>` +
         `<button type="button" class="btn btn--steel" data-review-confirm-offer-action="${esc(slot.id)}">${esc(t("entry.review.confirm_offer_action"))}</button></div>`;
     }
     function dayHtml(definition, marks) {
