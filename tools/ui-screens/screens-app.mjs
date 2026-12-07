@@ -899,15 +899,19 @@ async function preludeFocus(page, state) {
     return;
   }
   const log = async () => {
-    await active.locator(".saveset").click();
-    await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
+    const cta = active.locator("[data-wu-log]");
+    const step = await cta.getAttribute("data-wu-step");
+    await cta.click();
+    await page.waitForFunction((previous) => document.querySelector(
+      "#workout .exercise.is-current:not(.is-peek) [data-wu-log]"
+    )?.getAttribute("data-wu-step") !== previous, step);
   };
   if (state === "rest" || state === "summary" || state === "tie") {
     await log();
     await page.locator("#restTab").waitFor();
   }
   if (state === "summary" || state === "tie") {
-    while (await active.locator(".fx-cue--warm").count()) await log();
+    while (await active.locator("[data-wu-log]").count()) await log();
     await active.locator(".ledgerline--warmup").waitFor();
   }
   if (state === "tie") {
