@@ -184,21 +184,33 @@
     const origin = Math.max(0, Number(from) || 0);
     const width = page.offsetWidth || global.innerWidth || 1;
     const x = motionValue(origin);
+    let underPages = queryPushUnder();
     const paint = value => {
-      page.style.transform = `translate3d(${Math.max(0, value)}px,0,0)`;
-      paintCover(Math.max(0, value), width);
+      const clamped = Math.max(0, value);
+      page.style.transform = `translate3d(${clamped}px,0,0)`;
+      paintCover(clamped, width, underPages);
     };
     const stopPaint = x.on("change", paint);
-    paint(origin);
     page.classList.add(EDGE_SWIPING);
+    paint(origin);
     hint(page, "transform");
 
     let disposed = false;
     let commitRun = null;
+    // app.js mounts `.is-push-under` from a MutationObserver on `is-edge-swiping`,
+    // which runs in the microtask queued by `classList.add` above. Refresh once after it.
+    if (!underPages.length) {
+      Promise.resolve().then(() => {
+        if (disposed) return;
+        underPages = queryPushUnder();
+        paintCover(Math.max(0, x.get()), width, underPages);
+      });
+    }
     const handOff = () => {
       page.style.transform = "";
       page.classList.remove(EDGE_SWIPING);
-      clearCover();
+      clearCover(underPages);
+      underPages = [];
       hint(page, null);
     };
     const dispose = ({ preserve = false } = {}) => {
@@ -455,12 +467,31 @@
      covered, 0–1, to the page under itself (`.is-push-under`, which app.js
      mounts), so only that page restyles each frame and it follows whichever
      spring or thumb is moving. */
-  function paintCover(x, width) {
-    const cover = String(Math.round(Math.min(1, Math.max(0, 1 - x / Math.max(1, width))) * 1000) / 1000);
-    for (const under of document.querySelectorAll(".is-push-under")) under.style.setProperty("--push-cover", cover);
+  const paintedCoverEls = new Set();
+  function queryPushUnder() {
+    return typeof document.querySelectorAll === "function"
+      ? [...document.querySelectorAll(".is-push-under")]
+      : [];
   }
-  function clearCover() {
-    for (const under of document.querySelectorAll("[style*='--push-cover']")) under.style.removeProperty("--push-cover");
+  function paintCover(x, width, targets) {
+    const list = targets ?? queryPushUnder();
+    if (!list.length) return;
+    const cover = String(Math.round(Math.min(1, Math.max(0, 1 - x / Math.max(1, width))) * 1000) / 1000);
+    for (const under of list) {
+      if (!under.isConnected) continue;
+      under.style.setProperty("--push-cover", cover);
+      paintedCoverEls.add(under);
+    }
+  }
+  function clearCover(targets) {
+    if (targets) {
+      for (const under of targets) {
+        under.style.removeProperty("--push-cover");
+        paintedCoverEls.delete(under);
+      }
+    }
+    for (const under of paintedCoverEls) under.style.removeProperty("--push-cover");
+    paintedCoverEls.clear();
   }
   /* Under reduced motion a push doesn't travel: the arriving page cross-fades
      in over 170ms (ADR 0023, audit F-18). Web Animations, so the stylesheet's
@@ -490,9 +521,10 @@
     const x = motionValue(from);
     const run = { x };
     pushRuns.set(page, run);
+    const underPages = queryPushUnder();
     const paint = value => {
       page.style.transform = value > 0.01 ? `translate3d(${value}px,0,0)` : "";
-      paintCover(value, width);
+      paintCover(value, width, underPages);
     };
     run.stopPaint = x.on("change", paint);
     paint(from);
@@ -503,7 +535,7 @@
       if (pushRuns.get(page) !== run) return;
       pushRuns.delete(page);
       page.style.transform = "";
-      clearCover();
+      clearCover(underPages);
       hint(page, null);
     });
     done.cancel = () => {
@@ -513,7 +545,7 @@
       x.stop();
       run.stopPaint();
       page.style.transform = "";
-      clearCover();
+      clearCover(underPages);
       hint(page, null);
     };
     return done;
@@ -745,6 +777,7 @@
   const FOCUS_LOCK = 10;
   const FOCUS_STALE_MS = 100; // a stationary thumb no longer has fling velocity
   const FOCUS_SLIDE_MS = 210;
+  const FOCUS_QUEUE_MAX = 3;
   const sheetRuns = new Map();
   let sheetGesture = null;
   /* A guarded sheet (Plan 075 phase 2B, ADR 0023: the Program editor's page
@@ -833,10 +866,30 @@
     // swipeable by touch where the note-sheet contract explicitly allows it.
     if (target.closest("[data-sheet-hold],button,a[href],select,summary,[role='button'],[role='slider'],[role='switch'],[role='radio'],[role='checkbox'],[role='tab']")) return;
     sheetGesture = {
-      id: event.pointerId, sheet, scrim: currentScrim(), x: event.clientX, y: event.clientY,
-      anchorY: event.clientY, dy: 0, live: false, velocity: 0, upward: onSheetRail(target, sheet),
+      id: event.pointerId, sheet, scrim: currentScrim(), target, x: event.clientX, y: event.clientY,
+      anchorY: event.clientY, dy: 0, live: false, claimed: false, velocity: 0, upward: onSheetRail(target, sheet),
       lastY: event.clientY, lastT: event.timeStamp || performance.now(), motion: null,
     };
+  }
+  /* Non-passive touchmove partner for sheet drags (mirrors focusTouchMove): once
+     a downward drag crosses SHEET_LOCK with the sheet's scrollers at scrollTop 0
+     (or an upward drag on the rail/medium detent), claim the touch so native
+     vertical overscroll cannot hijack the drag via pointercancel. */
+  function sheetTouchMove(event) {
+    const gesture = sheetGesture;
+    if (!gesture || !event.cancelable || event.touches.length !== 1) return;
+    if (!gesture.sheet.isConnected || gesture.sheet.hidden || !gesture.sheet.classList.contains("is-open")) return;
+    if (!gesture.claimed && !gesture.live) {
+      const point = event.touches[0];
+      const dy = point.clientY - gesture.y;
+      const dx = point.clientX - gesture.x;
+      if (Math.abs(dx) >= SHEET_LOCK && Math.abs(dx) > Math.abs(dy)) return;
+      if (dy <= -SHEET_LOCK && !gesture.upward) return;
+      if (Math.abs(dy) < SHEET_LOCK || Math.abs(dx) > Math.abs(dy)) return;
+      if (dy > 0 && sheetScrollHeld(gesture.target, gesture.sheet)) return;
+    }
+    gesture.claimed = true;
+    event.preventDefault();
   }
   function sheetPointerMove(event) {
     const gesture = sheetGesture;
@@ -994,9 +1047,21 @@
     hint(track, "transform");
     return current;
   }
-  function cleanupFocusSlide(run, { clearTransform = true } = {}) {
+  function stopFocusSlideMotion(run) {
     if (!run) return;
     clearTimeout(run.timer);
+    run.timer = null;
+    if (run.motion) {
+      const active = run.motion;
+      run.motion = null;
+      active.arrived?.abandon();
+      active.stopPaint();
+      active.x.stop();
+    }
+  }
+  function cleanupFocusSlide(run, { clearTransform = true } = {}) {
+    if (!run) return;
+    stopFocusSlideMotion(run);
     run.track.classList.remove("is-settling");
     run.deck?.classList.remove("is-swiping");
     run.track.style.removeProperty("transition");
@@ -1007,24 +1072,57 @@
   function finishFocusSlide(run) {
     if (!run || focusSlide !== run) return;
     const commit = run.commitDir;
-    const queued = run.queuedDir;
+    const queuedSteps = run.queuedSteps;
     cleanupFocusSlide(run);
     if (commit) global.focusGo?.(commit);
-    const owner=activeGestureController;
-    if (commit && queued) requestAnimationFrame(() => {
-      if(owner && activeGestureController===owner)owner.navigate(queued);
-    });
+    const owner = activeGestureController;
+    if (commit && queuedSteps) {
+      const nextDir = Math.sign(queuedSteps);
+      const remaining = queuedSteps - nextDir;
+      requestAnimationFrame(() => {
+        if (!owner || activeGestureController !== owner) return;
+        if (owner.navigate(nextDir) && focusSlide && remaining && focusSlide.commitDir === nextDir) {
+          focusSlide.queuedSteps = Math.max(-FOCUS_QUEUE_MAX, Math.min(FOCUS_QUEUE_MAX, focusSlide.queuedSteps + remaining));
+        }
+      });
+    }
   }
-  function retargetFocusSlide(run, target) {
+  function retargetFocusSlide(run, target, { from = null, velocity = 0, spring = false } = {}) {
+    const liveX = run.motion ? run.motion.x.get() : null;
+    const liveVel = run.motion && typeof run.motion.x.getVelocity === "function"
+      ? run.motion.x.getVelocity() / 1000
+      : velocity;
+    stopFocusSlideMotion(run);
+    if (spring && available && !reducedMotion()) {
+      const start = liveX != null ? liveX : (from != null ? Number(from) || 0 : matrixTranslateX(run.track));
+      run.track.style.transition = "none";
+      run.track.classList.add("is-settling");
+      run.deck?.classList.add("is-swiping");
+      hint(run.track, "transform");
+      const x = motionValue(start);
+      const stopPaint = x.on("change", value => {
+        setFocusTrack(run.track, value);
+      });
+      setFocusTrack(run.track, start);
+      const motion = { x, stopPaint, arrived: null };
+      run.motion = motion;
+      motion.arrived = arrival(
+        animate(x, target, { ...VOCABULARY.gestureExit, velocity: perSecond(liveVel) }),
+        () => focusSlide === run && run.motion === motion
+      );
+      motion.arrived.then(arrived => {
+        if (arrived && focusSlide === run && run.motion === motion) finishFocusSlide(run);
+      });
+      return;
+    }
     freezeFocusPresentation(run.track);
     run.track.classList.add("is-settling");
     run.deck?.classList.add("is-swiping");
     run.track.getBoundingClientRect();
     setFocusTrack(run.track, target);
-    clearTimeout(run.timer);
     run.timer = setTimeout(() => finishFocusSlide(run), FOCUS_SLIDE_MS);
   }
-  function fluidFocusAnimateTo(dir, { from = null } = {}) {
+  function fluidFocusAnimateTo(dir, { from = null, velocity = 0, spring = false } = {}) {
     dir = Math.sign(Number(dir) || 0);
     if (!dir || !focusActive()) return false;
     if (reducedMotion()) {
@@ -1039,7 +1137,7 @@
     if (focusSlide) {
       const run = focusSlide;
       if (run.commitDir === dir) {
-        run.queuedDir = dir;
+        run.queuedSteps = Math.max(-FOCUS_QUEUE_MAX, Math.min(FOCUS_QUEUE_MAX, run.queuedSteps + dir));
         return true;
       }
       /* An opposite input is reversal, not navigation to a logical previous
@@ -1047,36 +1145,42 @@
          where focusCanGo(-1) is correctly false. */
       if (run.commitDir) {
         run.commitDir = 0;
-        run.queuedDir = 0;
-        retargetFocusSlide(run, 0);
+        run.queuedSteps = 0;
+        retargetFocusSlide(run, 0, { spring: !!run.motion });
         return true;
       }
       /* The transition is already returning to this card. A valid direction
          can reverse that return again without waiting for it to finish. */
       if (!focusCanGo(dir)) return false;
       run.commitDir = dir;
-      retargetFocusSlide(run, -dir * focusStep());
+      run.queuedSteps = 0;
+      retargetFocusSlide(run, -dir * focusStep(), { spring: !!run.motion });
       return true;
     }
 
     if (!focusCanGo(dir)) return false;
-    if (from != null) {
+    const useSpring = spring && available && !reducedMotion();
+    if (from != null && !useSpring) {
       track.style.transition = "none";
       setFocusTrack(track, Number(from) || 0);
       track.getBoundingClientRect();
       track.style.removeProperty("transition");
     }
-    const run = { track, deck, commitDir: dir, queuedDir: 0, timer: null };
+    const run = { track, deck, commitDir: dir, queuedSteps: 0, timer: null, motion: null };
     focusSlide = run;
-    retargetFocusSlide(run, -dir * focusStep());
+    retargetFocusSlide(run, -dir * focusStep(), { from, velocity, spring: useSpring });
     return true;
   }
   function cancelFocusSlideForDrag() {
     const run = focusSlide;
     if (!run) return 0;
-    const current = freezeFocusPresentation(run.track);
-    clearTimeout(run.timer);
+    const current = run.motion ? run.motion.x.get() : freezeFocusPresentation(run.track);
+    stopFocusSlideMotion(run);
+    run.track.style.transition = "none";
     run.track.classList.remove("is-settling");
+    setFocusTrack(run.track, current);
+    run.track.style.removeProperty("transition");
+    hint(run.track, "transform");
     run.deck?.classList.add("is-swiping");
     focusSlide = null;
     return current;
@@ -1185,7 +1289,7 @@
       }
       return;
     }
-    fluidFocusAnimateTo(choice.dir, { from: gesture.dx });
+    fluidFocusAnimateTo(choice.dir, { from: gesture.dx, velocity, spring: true });
   }
 
   /* The third gesture owner: an interactive edge swipe back on a pushed page.
@@ -1291,7 +1395,7 @@
     const gesture = edgeGesture;
     if (!gesture || event.pointerId !== gesture.id) return;
     if (!gesture.page.isConnected || gesture.page.hidden || focusActive()) { cancelEdgeSwipe(); return; }
-    const dx = event.clientX - gesture.x;
+    let dx = event.clientX - gesture.x;
     const dy = event.clientY - gesture.y;
     if (!gesture.live) {
       if (dx <= -EDGE_LOCK || (Math.abs(dy) >= EDGE_LOCK && Math.abs(dy) * 1.2 >= Math.abs(dx))) {
@@ -1299,6 +1403,8 @@
       }
       if (dx < EDGE_LOCK) return;
       gesture.live = true;
+      gesture.x = event.clientX;
+      dx = 0;
       try { gesture.page.setPointerCapture?.(gesture.id); } catch {}
       const previous = edgeRun;
       const from = previous?.takeover?.() || 0;
@@ -1432,6 +1538,7 @@
     const fEnd = useFluid ? focusPointerEnd : global.focusDragEnd;
 
     if (sDown) document.addEventListener("pointerdown", sDown);
+    if (useFluid) document.addEventListener("touchmove", sheetTouchMove, { passive: false });
     if (sMove) global.addEventListener("pointermove", sMove, { passive: true });
     if (sEnd) {
       global.addEventListener("pointerup", sEnd);
@@ -1487,6 +1594,7 @@
         if (observer) observer.disconnect();
 
         if (sDown) document.removeEventListener("pointerdown", sDown);
+        if (useFluid) document.removeEventListener("touchmove", sheetTouchMove, { passive: false });
         if (sMove) global.removeEventListener("pointermove", sMove);
         if (sEnd) {
           global.removeEventListener("pointerup", sEnd);
@@ -1728,7 +1836,8 @@
         if (focus) option.focus({ preventScroll: true });
         input.dispatchEvent(new Event("change", { bubbles: true }));
       };
-      let dragging = false, moved = false, pressedOption = null;
+      const SEGMENT_DRAG_GRACE = 48;
+      let dragging = false, moved = false, pressedOption = null, dragPointerId = null, originalValue = null;
       group.addEventListener("click", event => {
         if (moved && event.detail !== 0) { moved = false; event.preventDefault(); return; }
         choose(event.target.closest('[role="radio"]'));
@@ -1742,22 +1851,51 @@
         choose(options[event.key === "Home" ? 0 : event.key === "End" ? options.length - 1 : (index + delta + options.length) % options.length], true);
       });
       group.addEventListener("pointerdown", event => {
+        if (dragging) return;
         moved = false;
         pressedOption = event.target.closest('[role="radio"]');
         dragging = event.button === 0 && pressedOption?.getAttribute("aria-checked") === "true";
-        if (dragging && event.isTrusted) group.setPointerCapture(event.pointerId);
+        if (dragging) {
+          dragPointerId = event.pointerId;
+          originalValue = input.value;
+          if (event.isTrusted) {
+            try { group.setPointerCapture?.(event.pointerId); } catch {}
+          }
+        }
       });
       group.addEventListener("pointermove", event => {
-        if (!dragging) return;
-        const option = document.elementFromPoint(event.clientX, event.clientY)?.closest('[role="radio"]');
+        if (!dragging || event.pointerId !== dragPointerId) return;
+        const groupRect = group.getBoundingClientRect();
+        if (event.clientY < groupRect.top - SEGMENT_DRAG_GRACE || event.clientY > groupRect.bottom + SEGMENT_DRAG_GRACE) return;
+        let option = options.find(opt => {
+          const r = opt.getBoundingClientRect();
+          return event.clientX >= r.left && event.clientX <= r.right;
+        });
+        if (!option && event.clientX >= groupRect.left && event.clientX <= groupRect.right) {
+          option = options.reduce((best, opt) => {
+            const r = opt.getBoundingClientRect();
+            const dist = Math.abs(event.clientX - (r.left + r.right) / 2);
+            return !best || dist < best.dist ? { opt, dist } : best;
+          }, null)?.opt || null;
+        }
         if (option && group.contains(option) && option.dataset.value !== input.value) { moved = true; choose(option); }
       });
       const stop = event => {
-        if (dragging && event.type === "pointerup") {
+        if (!dragging || event.pointerId !== dragPointerId) return;
+        try { group.releasePointerCapture?.(dragPointerId); } catch {}
+        if (event.type === "pointerup") {
           if (!moved) choose(pressedOption);
           else options.find(option => option.dataset.value === input.value)?.focus({ preventScroll: true });
+        } else if (event.type === "pointercancel") {
+          if (moved && originalValue != null && input.value !== originalValue) {
+            const originalOption = options.find(option => option.dataset.value === originalValue);
+            if (originalOption) choose(originalOption);
+          }
+          moved = false;
         }
         dragging = false;
+        dragPointerId = null;
+        originalValue = null;
       };
       group.addEventListener("pointerup", stop);
       group.addEventListener("pointercancel", stop);
@@ -1812,18 +1950,43 @@
   /* Slide-to-select: after a long press opens a context menu, the same finger can
      slide onto an item and lift to choose it. The menu's owner hands over its panel
      and hears only the chosen item. */
+  const CONTEXT_MENU_ITEM = '[role="menuitem"],[role="menuitemradio"]';
+  const CONTEXT_SLIDE_GRACE = 48;
+  const STEPPER_HOLD_SLOP = 12;
   let contextSlide = null;
   function trackContextSlide(panel, choose) {
+    const menuItems = () => [...panel.querySelectorAll(CONTEXT_MENU_ITEM)];
+    const clearPressed = () => {
+      menuItems().forEach(el => el.classList.remove("is-pressed"));
+    };
+    const itemAt = (x, y) => {
+      const hit = document.elementFromPoint(x, y)?.closest(CONTEXT_MENU_ITEM);
+      if (hit && panel.contains(hit)) return !hit.disabled ? hit : null;
+      const panelRect = panel.getBoundingClientRect();
+      if (x < panelRect.left - CONTEXT_SLIDE_GRACE || x > panelRect.right + CONTEXT_SLIDE_GRACE) return null;
+      if (y < panelRect.top || y > panelRect.bottom) return null;
+      const projected = menuItems().find(el => {
+        const r = el.getBoundingClientRect();
+        return y >= r.top && y <= r.bottom;
+      });
+      return projected && !projected.disabled ? projected : null;
+    };
     const run = {
       move(x, y, up) {
-        const hit = document.elementFromPoint(x, y)?.closest('[role="menuitem"],[role="menuitemradio"]');
-        const item = hit && panel.contains(hit) && !hit.disabled ? hit : null;
-        panel.querySelectorAll('[role="menuitem"],[role="menuitemradio"]').forEach(el => el.classList.toggle("is-pressed", el === item && !up));
+        const item = itemAt(x, y);
+        menuItems().forEach(el => el.classList.toggle("is-pressed", el === item && !up));
         if (up && item) choose(item);
-      }
+      },
+      cancel() {
+        clearPressed();
+        if (contextSlide === run) contextSlide = null;
+      },
     };
     contextSlide = run;
-    return () => { if (contextSlide === run) contextSlide = null; };
+    return () => {
+      clearPressed();
+      if (contextSlide === run) contextSlide = null;
+    };
   }
 
   function installNativeControls() {
@@ -1844,12 +2007,25 @@
       syncNativeControls(stepper);
       return true;
     };
-    const stopRepeat = () => { clearTimeout(repeat); repeat = null; hold = null; };
+    const stopRepeat = () => {
+      clearTimeout(repeat);
+      repeat = null;
+      const active = hold;
+      hold = null;
+      if (active) {
+        try { active.button.releasePointerCapture?.(active.pointerId); } catch {}
+      }
+    };
+    const endRepeat = event => {
+      if (!hold || event.pointerId !== hold.pointerId) return;
+      stopRepeat();
+    };
     document.addEventListener("pointerdown", event => {
       suppressedRow = null;
       const button = event.target.closest?.("[data-step-delta]");
       if (!button || button.disabled || event.button !== 0) return;
-      stopRepeat(); repeatedButton = null; hold = { button, id: event.pointerId, steps: 0 };
+      stopRepeat(); repeatedButton = null; hold = { button, pointerId: event.pointerId, steps: 0 };
+      try { button.setPointerCapture?.(event.pointerId); } catch {}
       const tick = () => {
         if (!hold) return;
         repeatedButton = button;
@@ -1859,12 +2035,13 @@
       repeat = setTimeout(tick, 400);
     });
     document.addEventListener("pointermove", event => {
-      if (!hold || hold.id !== event.pointerId) return;
+      if (!hold || hold.pointerId !== event.pointerId) return;
       const r = hold.button.getBoundingClientRect();
-      if (event.clientX < r.left || event.clientX > r.right || event.clientY < r.top || event.clientY > r.bottom) stopRepeat();
+      if (event.clientX < r.left - STEPPER_HOLD_SLOP || event.clientX > r.right + STEPPER_HOLD_SLOP ||
+          event.clientY < r.top - STEPPER_HOLD_SLOP || event.clientY > r.bottom + STEPPER_HOLD_SLOP) stopRepeat();
     }, { passive: true });
-    document.addEventListener("pointerup", stopRepeat);
-    document.addEventListener("pointercancel", stopRepeat);
+    document.addEventListener("pointerup", endRepeat);
+    document.addEventListener("pointercancel", endRepeat);
     document.addEventListener("scroll", stopRepeat, { capture: true, passive: true });
     global.addEventListener("blur", stopRepeat);
     document.addEventListener("visibilitychange", stopRepeat);
@@ -1889,7 +2066,7 @@
     }, { passive: true });
     document.addEventListener("touchmove", event => {
       const run = contextTouch; if (!run) return;
-      if (event.touches.length !== 1) { cancelHold(); return; }
+      if (event.touches.length !== 1) { if (run.fired) contextSlide?.cancel?.(); cancelHold(); return; }
       const p = event.touches[0];
       if (!run.fired) { if (Math.hypot(p.clientX - run.x, p.clientY - run.y) > 10) cancelHold(); return; }
       if (event.cancelable) event.preventDefault();
@@ -1901,7 +2078,10 @@
       const p = event.changedTouches[0];
       contextSlide?.move(p.clientX, p.clientY, true);
     }, { passive: false });
-    document.addEventListener("touchcancel", cancelHold);
+    document.addEventListener("touchcancel", () => {
+      cancelHold();
+      contextSlide?.cancel?.();
+    });
     document.addEventListener("scroll", () => { if (!contextTouch?.fired) cancelHold(); }, { capture: true, passive: true });
     document.addEventListener("click", event => {
       if (event.detail !== 0 && suppressedRow?.contains(event.target)) { event.preventDefault(); event.stopImmediatePropagation(); suppressedRow = null; }

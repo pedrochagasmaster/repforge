@@ -235,18 +235,25 @@ nav button{transition-duration:.2s,var(--press-release-duration);transition-timi
 }
 
 /* Today's live dot (owner, 2026-10-23, option A): a soft accent ring breathes out from the dot while a session is open.
-   The ring is a spreading shadow on the dot's own pseudo-element, so it paints outside the dot without ever adding
-   scrollable overflow (a scaled layer would); reduced motion leaves the dot and its still halo. */
+   The pseudo-element's 2px layout box stays inside the 7px dot even at peak scale(3), while its static 2.5px spread
+   shadow paints the full 7px-to-21px breathing ring as ink overflow: compositor-only (transform + opacity) without
+   adding scrollable overflow. Reduced motion leaves the dot and its still halo. */
 .today-live__dot::after{
   content:"";
   position:absolute;
   inset:0;
+  margin:auto;
+  width:2px;
+  height:2px;
   border-radius:var(--radius-round);
+  background:var(--accent);
+  box-shadow:0 0 0 2.5px var(--accent);
+  pointer-events:none;
   animation:taurifer-live-dot 1.8s ease-out infinite;
 }
 @keyframes taurifer-live-dot{
-  from{box-shadow:var(--live-dot-pulse-from)}
-  to{box-shadow:var(--live-dot-pulse-to)}
+  from{transform:scale(1);opacity:.45}
+  to{transform:scale(3);opacity:0}
 }
 
 /* Reduced motion is a semantic alternate state, not a slower animation. */
