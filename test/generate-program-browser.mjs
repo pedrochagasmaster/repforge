@@ -712,18 +712,29 @@ async function onboardingResume(browser) {
 async function holdGeneration(page) {
   // On the prototype, so a program worker started earlier (the split step's estimates start it) is held as well.
   await page.evaluate(() => {
-    const post = Worker.prototype.postMessage;
+    const post = window.__origWorkerPostMessage || (window.__origWorkerPostMessage = Worker.prototype.postMessage);
+    const terminate = window.__origWorkerTerminate || (window.__origWorkerTerminate = Worker.prototype.terminate);
+    const terminated = new WeakSet();
     window.__heldGenerations = [];
+    Worker.prototype.terminate = function (...args) {
+      terminated.add(this);
+      window.__heldGenerations = window.__heldGenerations.filter((entry) => entry.worker !== this);
+      return terminate.call(this, ...args);
+    };
     Worker.prototype.postMessage = function (message, ...args) {
-      if (message?.type === "generate") {
-        window.__heldGenerations.push(() => post.call(this, message, ...args));
+      if (message?.type === "generate" && !terminated.has(this)) {
+        window.__heldGenerations.push({ worker: this, run: () => post.call(this, message, ...args) });
         return;
       }
       return post.call(this, message, ...args);
     };
   });
 }
-const releaseGeneration = (page) => page.evaluate(() => { const run = window.__heldGenerations.shift(); run?.(); return !!run; });
+const releaseGeneration = (page) => page.evaluate(() => {
+  const entry = window.__heldGenerations.shift();
+  entry?.run?.();
+  return !!entry;
+});
 
 async function onboardingBuilding(browser) {
   const run = await fresh(browser);
