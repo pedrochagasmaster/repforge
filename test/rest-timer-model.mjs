@@ -19,7 +19,7 @@ import assert from "node:assert/strict";
 const require = createRequire(import.meta.url);
 const clock = require("../rest-timer.js");
 
-const { createRestClock, view, start, toggleHold, setRemaining, nudge, setLength, settle, stop, snapshot, restore, expiresAt, snapshotValid, capReached, fromSnapshot, EFFECTS, OVERTIME_MAX_SEC, MAX_SEC } = clock;
+const { createRestClock, view, start, toggleHold, setRemaining, nudge, setLength, settle, stop, snapshot, restore, reconcileRemoteRest, expiresAt, snapshotValid, capReached, fromSnapshot, EFFECTS, OVERTIME_MAX_SEC, MAX_SEC } = clock;
 const T0 = 1_000_000;
 const SEC = 1000;
 let passed = 0;
@@ -635,6 +635,67 @@ check("accessing a denied storage object stays within the operation's error guar
   assert.deepEqual(calls.splice(0), ["local"]);
   assert.equal(store.restore(createRestClock(), DRAFT_ID).kind, "ignored");
   assert.deepEqual(calls, ["session", "local", "session", "session", "local", "local", "session"]);
+});
+
+check("reconcileRemoteRest stops an active clock on null or { ended: true } and leaves idle unchanged", () => {
+  const active = running(90);
+  const idle = createRestClock(90);
+  for (const clearing of [null, { ended: true }, { draftId: DRAFT_ID, ended: true }, JSON.stringify({ draftId: DRAFT_ID, ended: true })]) {
+    const stopped = reconcileRemoteRest(active, clearing, T0);
+    assert.equal(stopped.state.kind, "idle");
+    assert.equal(stopped.state.lengthSec, 0);
+    assert.deepEqual(stopped.effects, [EFFECTS.CLEARED]);
+    const idleRes = reconcileRemoteRest(idle, clearing, T0);
+    assert.equal(idleRes.state, idle);
+    assert.deepEqual(idleRes.effects, []);
+  }
+});
+
+check("reconcileRemoteRest adopts valid remote snapshots (raw or wrapped) with no effects when different", () => {
+  const idle = createRestClock(0);
+  const remoteRunning = running(120, T0);
+  const snapRunning = snapshot(remoteRunning, T0);
+  const adopted = reconcileRemoteRest(idle, snapRunning, T0);
+  assert.equal(adopted.state.kind, "running");
+  assert.equal(adopted.state.deadlineMs, remoteRunning.deadlineMs);
+  assert.equal(adopted.state.lengthSec, 120);
+  assert.deepEqual(adopted.effects, []);
+
+  // Identical state is a no-op returning the original reference.
+  const same = reconcileRemoteRest(adopted.state, snapRunning, T0);
+  assert.equal(same.state, adopted.state);
+  assert.deepEqual(same.effects, []);
+
+  // Wrapped { draftId, rest } record and JSON string are both supported; pause/nudge/restKind changes reconcile.
+  const remotePaused = toggleHold(running(120, T0, { restKind: "warmup" }), T0 + 15 * SEC).state;
+  const wrapped = { draftId: DRAFT_ID, rest: snapshot(remotePaused, T0 + 15 * SEC) };
+  const fromWrapped = reconcileRemoteRest(adopted.state, wrapped, T0 + 20 * SEC);
+  assert.equal(fromWrapped.state.kind, "paused");
+  assert.equal(fromWrapped.state.remainingMs, remotePaused.remainingMs);
+  assert.equal(fromWrapped.state.restKind, "warmup");
+  assert.deepEqual(fromWrapped.effects, []);
+
+  const fromJson = reconcileRemoteRest(idle, JSON.stringify(wrapped), T0 + 20 * SEC);
+  assert.equal(fromJson.state.kind, "paused");
+  assert.equal(fromJson.state.restKind, "warmup");
+  assert.deepEqual(fromJson.effects, []);
+
+  // Different rang flag triggers reconciliation.
+  const rungRemote = settle(remoteRunning, T0 + 121 * SEC).state;
+  const reconciledRang = reconcileRemoteRest(remoteRunning, snapshot(rungRemote, T0 + 121 * SEC), T0 + 121 * SEC);
+  assert.equal(reconciledRang.state.rang, true);
+  assert.deepEqual(reconciledRang.effects, []);
+});
+
+check("reconcileRemoteRest ignores invalid, expired, malformed, or undefined records", () => {
+  const active = running(60, T0);
+  const expired = snapshot(running(60, T0), T0);
+  const pastExpiry = expired.expiresAt + 1;
+  for (const bad of [undefined, "not-json{", {}, { kind: "bogus" }, { rest: null }, expired]) {
+    const res = reconcileRemoteRest(active, bad, pastExpiry);
+    assert.equal(res.state, active);
+    assert.deepEqual(res.effects, []);
+  }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);

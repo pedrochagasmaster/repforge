@@ -155,7 +155,12 @@ async function installReleaseAssets() {
 }
 
 self.addEventListener("install", event => {
-  event.waitUntil(installReleaseAssets().then(() => self.skipWaiting()));
+  event.waitUntil(installReleaseAssets().then(() => {
+    // Activate immediately on a fresh install. On an upgrade, keep the new worker waiting
+    // until an active client explicitly posts taurifer:skip-waiting so in-progress tabs do not
+    // lose their release cache mid-workout.
+    if (!self.registration?.active) return self.skipWaiting();
+  }));
 });
 
 async function openReleaseCache() {
@@ -262,6 +267,11 @@ async function warmMediaAssets(urls) {
 // The running build's release, for Settings' Version row (owner, 2026-10-23): the digits of the CACHE this worker
 // installs and serves under, so a phone can show which build it is running.
 self.addEventListener("message", event => {
+  if (event.data?.type === "taurifer:skip-waiting") {
+    const work = self.skipWaiting();
+    if (typeof event.waitUntil === "function") event.waitUntil(work);
+    return;
+  }
   if (event.data?.type === "taurifer:release") {
     event.ports?.[0]?.postMessage({ release: CACHE.replace(/^\D+/, "") });
     return;

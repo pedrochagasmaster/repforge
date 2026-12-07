@@ -175,22 +175,137 @@
     }
   }
 
-  /**
-   * Encrypt `text` on this device and upload the ciphertext.
-   * options.linkBase: the page the link opens (the app or the trainer site).
-   * options.serviceOrigin: the relay's origin (defaults to this page's origin).
-   * send and receive accept options.signal and options.timeoutMs for the HTTP request.
-   * Resolves { ok, link, id, expiresAt } or { ok: false, code }.
-   */
-  async function send(text, options = {}) {
+  const MAX_COMPLETED_ATTEMPTS = 32;
+  const inFlightSends = new Map();
+  const completedAttempts = new Map();
+
+  function attemptTokenOf(options) {
+    const raw = options?.attemptId ?? options?.idempotencyKey;
+    return typeof raw === "string" && raw.length > 0 ? raw : null;
+  }
+
+  function payloadFingerprint(text) {
+    const seeds = [0x811c9dc5, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35];
+    let out = `${text.length}:`;
+    for (let s = 0; s < seeds.length; s += 1) {
+      let h = seeds[s];
+      for (let i = 0; i < text.length; i += 1) {
+        h ^= text.charCodeAt(i);
+        h = Math.imul(h, 0x01000193);
+      }
+      out += (h >>> 0).toString(16).padStart(8, "0");
+    }
+    return out;
+  }
+
+  function rememberAttempt(key, result) {
+    if (completedAttempts.has(key)) completedAttempts.delete(key);
+    else if (completedAttempts.size >= MAX_COMPLETED_ATTEMPTS) {
+      completedAttempts.delete(completedAttempts.keys().next().value);
+    }
+    completedAttempts.set(key, Object.freeze({ ...result }));
+  }
+
+  function cachedAttempt(key) {
+    const entry = completedAttempts.get(key);
+    if (!entry) return null;
+    if (Date.parse(entry.expiresAt) <= Date.now()) {
+      completedAttempts.delete(key);
+      return null;
+    }
+    return { ...entry };
+  }
+
+  async function executeSend(text, options) {
     const sealed = await seal(text, options);
     if (!sealed.ok) return sealed;
+    // The relay Worker's CORS policy allows only Accept and Content-Type, so
+    // idempotency is enforced client-side without adding custom HTTP headers.
     const response = await post(ENDPOINTS.create, sealed.record, options, 1024);
     if (!response.ok) return fail(response.code);
     const created = Contract.validateCreateResponse(response.value);
     if (!created.ok) return fail("invalid-response");
     const link = Contract.formatLink(options.linkBase || root.location?.href.split("#")[0], created.value.id, sealed.key);
     return { ok: true, link, id: created.value.id, expiresAt: created.value.expiresAt };
+  }
+
+  function awaitSendEntry(entry, callerSignal) {
+    if (!callerSignal) {
+      return entry.promise.then(value => ({ ...value }));
+    }
+    return new Promise(resolve => {
+      let settled = false;
+      const onAbort = () => {
+        if (settled) return;
+        settled = true;
+        entry.waiters -= 1;
+        if (entry.waiters <= 0) {
+          if (inFlightSends.get(entry.key) === entry) inFlightSends.delete(entry.key);
+          entry.controller?.abort();
+        }
+        resolve(fail("network"));
+      };
+      callerSignal.addEventListener("abort", onAbort, { once: true });
+      entry.promise.then(value => {
+        if (settled) return;
+        settled = true;
+        callerSignal.removeEventListener("abort", onAbort);
+        resolve({ ...value });
+      }, () => {
+        if (settled) return;
+        settled = true;
+        callerSignal.removeEventListener("abort", onAbort);
+        resolve(fail("network"));
+      });
+    });
+  }
+
+  /**
+   * Encrypt `text` on this device and upload the ciphertext.
+   * options.linkBase: the page the link opens (the app or the trainer site).
+   * options.serviceOrigin: the relay's origin (defaults to this page's origin).
+   * options.attemptId / options.idempotencyKey: optional client attempt token to
+   * deduplicate concurrent uploads and return the already-created link on retry.
+   * send and receive accept options.signal and options.timeoutMs for the HTTP request.
+   * Resolves { ok, link, id, expiresAt } or { ok: false, code }.
+   */
+  function send(text, options = {}) {
+    if (typeof text !== "string" || text.length === 0) return Promise.resolve(fail("empty-payload"));
+    const callerSignal = options?.signal;
+    if (callerSignal?.aborted) return Promise.resolve(fail("network"));
+
+    const serviceOrigin = options?.serviceOrigin || root.location?.origin || "";
+    const linkBase = options?.linkBase || root.location?.href?.split("#")[0] || "";
+    const attemptToken = attemptTokenOf(options);
+    const fingerprint = payloadFingerprint(text);
+    const key = attemptToken
+      ? `attempt:${serviceOrigin}\0${linkBase}\0${attemptToken}\0${fingerprint}`
+      : `payload:${serviceOrigin}\0${linkBase}\0${fingerprint}`;
+
+    if (attemptToken) {
+      const hit = cachedAttempt(key);
+      if (hit) return Promise.resolve(hit);
+    }
+
+    let entry = inFlightSends.get(key);
+    if (entry) {
+      entry.waiters += 1;
+      return awaitSendEntry(entry, callerSignal);
+    }
+
+    const controller = typeof root.AbortController === "function" ? new root.AbortController() : null;
+    const sharedOptions = controller ? { ...options, signal: controller.signal } : { ...options, signal: undefined };
+    entry = { key, controller, waiters: 1, promise: null };
+    entry.promise = executeSend(text, sharedOptions).then(result => {
+      if (inFlightSends.get(key) === entry) inFlightSends.delete(key);
+      if (attemptToken && result?.ok) rememberAttempt(key, result);
+      return result;
+    }, () => {
+      if (inFlightSends.get(key) === entry) inFlightSends.delete(key);
+      return fail("exception");
+    });
+    inFlightSends.set(key, entry);
+    return awaitSendEntry(entry, callerSignal);
   }
 
   /**
