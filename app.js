@@ -106,6 +106,55 @@ const INSTALL_OUTBOUND_KEY="repforge_transfer_outbound_v1";
 const INSTALL_FREEZE_KEY="repforge_install_transfer_freeze_v1";
 const INSTALL_FREEZE_CHANNEL="repforge_install_transfer_v1";
 const INSTALL_UI_KEY="repforge_ui_v1";
+const INSTALLED_EDITOR_DRAFT_KEY="repforge_installed_editor_draft_v1";
+const HISTORY_EDIT_DRAFT_KEY="repforge_history_edit_draft_v1";
+const installedEditorDraftStorage={
+  read(){
+    try{
+      const raw=localStorage.getItem(INSTALLED_EDITOR_DRAFT_KEY);
+      if(!raw)return null;
+      const parsed=JSON.parse(raw);
+      return parsed&&typeof parsed==="object"?parsed:null;
+    }catch{return null}
+  },
+  write(payload){
+    try{
+      if(payload==null)localStorage.removeItem(INSTALLED_EDITOR_DRAFT_KEY);
+      else localStorage.setItem(INSTALLED_EDITOR_DRAFT_KEY,JSON.stringify(payload));
+    }catch{}
+  },
+  clear(){
+    try{localStorage.removeItem(INSTALLED_EDITOR_DRAFT_KEY)}catch{}
+  },
+};
+const historyEditDraftStorage={
+  read(sid){
+    try{
+      const raw=localStorage.getItem(HISTORY_EDIT_DRAFT_KEY);
+      if(!raw)return null;
+      const parsed=JSON.parse(raw);
+      if(!parsed||typeof parsed!=="object")return null;
+      if(sid!=null&&String(parsed.sessionId??"")!==String(sid))return null;
+      return parsed;
+    }catch{return null}
+  },
+  write(payload){
+    try{
+      if(payload==null)localStorage.removeItem(HISTORY_EDIT_DRAFT_KEY);
+      else localStorage.setItem(HISTORY_EDIT_DRAFT_KEY,JSON.stringify(payload));
+    }catch{}
+  },
+  clear(sid){
+    try{
+      if(sid==null){localStorage.removeItem(HISTORY_EDIT_DRAFT_KEY);return}
+      const raw=localStorage.getItem(HISTORY_EDIT_DRAFT_KEY);
+      if(!raw)return;
+      const parsed=JSON.parse(raw);
+      if(!parsed||typeof parsed!=="object"||String(parsed.sessionId??"")===String(sid))
+        localStorage.removeItem(HISTORY_EDIT_DRAFT_KEY);
+    }catch{try{localStorage.removeItem(HISTORY_EDIT_DRAFT_KEY)}catch{}}
+  },
+};
 const {
   PREFERENCE_KEY:TELEMETRY_ENABLED_KEY="repforge_telemetry_enabled_v1",
   IDENTITY_KEY:TELEMETRY_IDENTITY_KEY="repforge_telemetry_identity_v1",
@@ -5352,6 +5401,7 @@ async function deleteTrainingLog(io=storageIO,{discardDraftRaw=readDraftRaw()}={
   const effect=destructiveDraftClearEffect(discardDraftRaw);
   const result=await commitProposedState(proposal,io,{effect});
   if(result.localOk||result.idbOk){
+    historyEditDraftStorage.clear();
     resetDraftSessionState();render();toast(t("toast.log_deleted"))}
   return result}
 window.__repforgeStorage={
@@ -14999,6 +15049,8 @@ const HistoryUi=window.RepForgeHistoryUi.create({
   canShareSession:sid=>!!window.TauriferShareCards&&state.log.some(row=>String(row?.session??"")===String(sid)&&isWork(row)&&+row.load>0&&+row.reps>0),
   shareSession:(sid,{week,opener})=>{const s=historyShareSummary(sid,{week});if(s)openShareSheet(opener,{summary:s,origin:"history"})},
   adoptHistoryDurableHead, captureEvent,
+  draftStorage:historyEditDraftStorage,
+  onDraftRestored:()=>{try{toast(t("program.editor.draft_saved"))}catch{}},
 });
 window.__repforgeHistory=HistoryUi;
 window.__repforgeSaveSessionEdit=HistoryUi.saveSessionEdit;
@@ -16187,6 +16239,17 @@ function createInstalledProgramEditorAdapter(){
     revert:(count,document)=>revertInstalledEditorSession(count,document),
     done:()=>requestInstalledDone(),
     afterRender:()=>updateInstalledEditorDoneButton(),
+    draftStorage:installedEditorDraftStorage,
+    onDraftRestored:({document,edits}={})=>{
+      if(document&&typeof document==="object"){
+        installedEditorSession={
+          document:cloneSnapshot(document),
+          token:installedEditorToken(),
+          edits:Array.isArray(edits)?cloneSnapshot(edits):[],
+        };
+      }
+      try{announceEditorChange(t("program.editor.draft_saved"))}catch{}
+    },
   }
 }
 function installedEditorDefinitionDay(document,day){
@@ -22676,10 +22739,22 @@ function entryCanon(value){
 function carryOnboardingReviewEdits(editedDef,baselineDef,freshDef){
   if(!editedDef||!freshDef||!Array.isArray(editedDef.days)||!Array.isArray(freshDef.days))return freshDef;
   const Transition=typeof RepForgeProgramTransition!=="undefined"?RepForgeProgramTransition:window.RepForgeProgramTransition;
+  if(typeof Transition?.carryDraftEdits==="function"){
+    try{
+      const carried=Transition.carryDraftEdits({
+        predecessor:editedDef,
+        successor:freshDef,
+        baseline:baselineDef||null,
+        catalogSnapshot:rawExerciseCatalog,
+        compiler:ProgramCompiler,
+        customExerciseDefinitions:compilerCustomDefinitions(customExercises()),
+      });
+      if(carried?.ok&&carried.value)return carried.value;
+    }catch{}}
   let next=cloneSnapshot(freshDef);
   if(typeof Transition?.carryEdits==="function"){
     try{
-      const carried=Transition.carryEdits(editedDef,next,rawExerciseCatalog,ProgramCompiler);
+      const carried=Transition.carryEdits(editedDef,next,rawExerciseCatalog,ProgramCompiler,baselineDef||null);
       if(carried?.value)next=carried.value;
     }catch{}}
   else if(baselineDef&&Array.isArray(baselineDef.days)){

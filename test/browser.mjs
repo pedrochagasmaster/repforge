@@ -169,6 +169,29 @@ export async function waitForAsyncCondition(target, predicate, arg, { timeout = 
 }
 
 /**
+ * Upgrades to a worker that defers `skipWaiting()` until explicitly signalled
+ * (`taurifer:skip-waiting`) so active tabs are not evicted mid-workout. Waits
+ * for the waiting worker to finish installing (or already take over), then
+ * posts `{ type: "taurifer:skip-waiting" }` so `waitForWorkerTakeover` completes.
+ */
+export async function activateWaitingWorker(page, { cache = null, replaced = null, timeout = 20000 } = {}) {
+  return waitForAsyncCondition(page, async ({ cache, replaced }) => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    const names = await caches.keys();
+    if (registration?.waiting?.state === "installed" && !registration.installing) {
+      registration.waiting.postMessage({ type: "taurifer:skip-waiting" });
+      return "signalled";
+    }
+    if (cache && registration?.active?.state === "activated" && !registration.installing && !registration.waiting &&
+        navigator.serviceWorker.controller === registration.active &&
+        names.includes(cache) && !names.includes(replaced)) {
+      return "already-active";
+    }
+    return false;
+  }, { cache, replaced }, { timeout });
+}
+
+/**
  * A worker has taken over once it is the activated registration controlling the
  * page, no successor is installing or waiting, and `cache` exists while the
  * cache it replaced (when named) is gone.

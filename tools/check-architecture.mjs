@@ -389,6 +389,7 @@ export const STORAGE_OWNERS = new Map([
   ["repforge_share_attribution_v1", "app.js"], ["repforge_install_import_v1", "app.js"],
   ["repforge_install_transfer_v1", "app.js"], ["repforge_install_transfer_freeze_v1", "app.js"],
   ["repforge_transfer_inbound_v1", "app.js"], ["repforge_transfer_outbound_v1", "app.js"],
+  ["repforge_installed_editor_draft_v1", "app.js"], ["repforge_history_edit_draft_v1", "app.js"],
 ]);
 /** Exact-literal names (database, store, locks); every other name is found as a `repforge_*` prefix of a literal. */
 const EXACT_STORAGE_NAMES = new Set(["repforge", "kv", "repforge:state-write", "repforge:draft-write", "install-transfer"]);

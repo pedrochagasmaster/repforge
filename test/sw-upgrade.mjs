@@ -11,7 +11,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { launchChromium, traceWorkerLifecycle, waitForAppBoot, waitForAsyncCondition, waitForWorkerTakeover } from "./browser.mjs";
+import { activateWaitingWorker, launchChromium, traceWorkerLifecycle, waitForAppBoot, waitForAsyncCondition, waitForWorkerTakeover } from "./browser.mjs";
 import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
 
@@ -164,6 +164,22 @@ try {
   console.log(`held worker hand-off: ${JSON.stringify(held)}`);
   releaseOldFetch();
   assert.equal(await page.evaluate(() => window.__oldWorkerFetch), "released", "the old worker's held fetch is acknowledged");
+  // Safe upgrade lifecycle: after the old fetch finishes, the new worker stays waiting
+  // with both caches intact until the client explicitly posts taurifer:skip-waiting.
+  const waitingBeforeSignal = await page.evaluate(async ({ oldCache, currentCache }) => {
+    const registration = await navigator.serviceWorker.getRegistration();
+    const names = await caches.keys();
+    return {
+      waiting: registration?.waiting?.state || null,
+      controllerIsOld: navigator.serviceWorker.controller === registration?.active,
+      hasOld: names.includes(oldCache),
+      hasCurrent: names.includes(currentCache),
+    };
+  }, { oldCache, currentCache });
+  assert.deepEqual(waitingBeforeSignal, { waiting: "installed", controllerIsOld: true, hasOld: true, hasCurrent: true },
+    "upgraded worker stays waiting until the client explicitly signals taurifer:skip-waiting");
+  assert.equal(await activateWaitingWorker(page, { cache: currentCache, replaced: oldCache, timeout: 20000 }), "signalled",
+    "posting taurifer:skip-waiting signals the waiting upgrade worker");
   await waitForWorkerTakeover(page, { cache: currentCache, replaced: oldCache, timeout: 20000 });
   await page.goto(base, { waitUntil: "domcontentloaded" });
   await waitForAppBoot(page, { base });

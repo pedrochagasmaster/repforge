@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { launchChromium, waitForAppBoot, waitForWorkerTakeover } from "./browser.mjs";
+import { activateWaitingWorker, launchChromium, waitForAppBoot, waitForWorkerTakeover } from "./browser.mjs";
 import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
 import { startStaticServer } from "./lib/static-server.mjs";
 
@@ -81,6 +81,7 @@ try {
 
   workerGeneration = "current";
   await page.evaluate(async () => { const registration = await navigator.serviceWorker.ready; await registration.update(); });
+  await activateWaitingWorker(page, { cache: currentCache, replaced: oldCache, timeout: 20000 });
   await waitForWorkerTakeover(page, { cache: currentCache, replaced: oldCache, timeout: 20000 });
   remoteState = "claimed-expired";
   await page.reload({ waitUntil: "domcontentloaded" });
