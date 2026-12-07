@@ -476,8 +476,15 @@ try {
     "the confirmed recommendation carries no caller seed");
   assert.deepEqual(afterOffer.answers.movementConfirmations[offerTarget.exerciseId], expectedOffer.prerequisiteIds,
     "confirming an offer stores only that movement's prerequisites in the answers");
-  const carriedSlot = (definition) => definition.days.flatMap((day) => day.slots)
-    .find((slot) => slot.id === offerEditedSlot.id);
+  const sameMovement = (slot) => slot.exerciseId === offerEditedSlot.exerciseId &&
+    JSON.stringify(slot.metricIds) === JSON.stringify(offerEditedSlot.metricIds);
+  const matchingSlots = (definition) => definition.days.flatMap((day) => day.slots).filter(sameMovement);
+  const movementIndex = matchingSlots(beforeOfferDefinition).findIndex((slot) => slot.id === offerEditedSlot.id);
+  const carriedSlot = (definition) => {
+    const slot = matchingSlots(definition)[movementIndex];
+    assert.ok(slot, "the edited movement still has a compatible slot after regeneration");
+    return slot;
+  };
   assert.equal(carriedSlot(afterOffer.result.preview.programDefinition).prescriptionsByCycle[0].sets.length,
     carriedSlot(offerRebuildProbe.definition).prescriptionsByCycle[0].sets.length + 1,
     "confirming an offer carries the unrelated extra set");

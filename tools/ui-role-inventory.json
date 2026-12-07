@@ -8256,6 +8256,7 @@
       ],
       "rationale": "Expands the next workout's exercise list in place.",
       "owner": "plan-058",
+      "neverDisabledReason": "The button is shown only when a next workout is available and can always expand or collapse its list.",
       "catalogStates": [
         "install/banner",
         "today/done",
