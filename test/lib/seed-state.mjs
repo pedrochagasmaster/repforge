@@ -71,7 +71,6 @@ async function writeInPage({ replicas, key, removeKeys, transientDraftKeys, stat
   }
   if (source === null && Array.isArray(transientDraftKeys)) {
     for (const draftKey of transientDraftKeys) {
-      localStorage.removeItem(draftKey);
       try { sessionStorage.removeItem(draftKey); } catch {}
     }
   }
