@@ -3305,18 +3305,18 @@
     }
     function onSheetPointerDown(event) {
       const handle = event.target instanceof Element ? event.target.closest('[data-role="day-handle"]') : null;
-      if (!handle || view.sheet?.kind !== "days") return;
+      if (!handle || view.sheet?.kind !== "days" || event.button !== 0 || dayDrag) return;
       event.preventDefault();
       // The sheet's drag-to-dismiss listens on the document; a day drag is not a dismiss.
       event.stopPropagation();
       const rows = [...handle.closest('[data-role="days-list"]').querySelectorAll('[data-role="days-row"]')];
       const row = handle.closest('[data-role="days-row"]');
       const list = row.parentElement;
-      dayDrag = { id: event.pointerId, row, rows, list, from: rows.indexOf(row), to: rows.indexOf(row), y0: event.clientY, dy: 0, h: row.offsetHeight || 1 };
+      dayDrag = { id: event.pointerId, handle, row, rows, list, from: rows.indexOf(row), to: rows.indexOf(row), y0: event.clientY, dy: 0, h: row.offsetHeight || 1 };
       row.classList.add("is-lifted");
       // The rows the lifted one passes glide aside (styles.css), unless motion is reduced.
       list?.classList.toggle("is-day-dragging", !dragReduced());
-      handle.setPointerCapture?.(event.pointerId);
+      try { handle.setPointerCapture?.(event.pointerId); } catch { /* synthetic or cancelled pointer */ }
     }
     function onSheetPointerMove(event) {
       if (!dayDrag || event.pointerId !== dayDrag.id) return;
@@ -3337,14 +3337,15 @@
     }
     function onSheetPointerUp(event) {
       if (!dayDrag || event.pointerId !== dayDrag.id) return;
-      const { rows, row, list, from, to, dy, h } = dayDrag;
+      const { id, handle, rows, row, list, from, to, dy, h } = dayDrag;
       dayDrag = null;
+      try { if (handle?.hasPointerCapture?.(id)) handle.releasePointerCapture(id); } catch { /* capture already released */ }
       const release = () => {
         rows.forEach(item => { item.style.transform = ""; });
         row.classList.remove("is-lifted");
         list?.classList.remove("is-day-dragging");
       };
-      if (event.type === "pointercancel" || to === from) { release(); settleDayRow(row, dy); return; }
+      if (event.type === "pointercancel" || event.type === "lostpointercapture" || to === from) { release(); settleDayRow(row, dy); return; }
       const day = row.dataset.day, offset = dy - (to - from) * h;
       // The rows hold where the drag left them until the move redraws the list; then the row in its
       // new slot settles from where the finger let go.
@@ -3371,6 +3372,7 @@
       reviewSheetEl?.addEventListener("pointermove", onSheetPointerMove);
       reviewSheetEl?.addEventListener("pointerup", onSheetPointerUp);
       reviewSheetEl?.addEventListener("pointercancel", onSheetPointerUp);
+      reviewSheetEl?.addEventListener("lostpointercapture", onSheetPointerUp);
     }
     function unmountReviewLayout() {
       host.removeEventListener("click", onReviewClick);
@@ -3385,6 +3387,7 @@
       reviewSheetEl?.removeEventListener("pointermove", onSheetPointerMove);
       reviewSheetEl?.removeEventListener("pointerup", onSheetPointerUp);
       reviewSheetEl?.removeEventListener("pointercancel", onSheetPointerUp);
+      reviewSheetEl?.removeEventListener("lostpointercapture", onSheetPointerUp);
       reviewSheetEl = null;
       hideToast();
       if (view.sheet) { view.sheet = null; try { adapter.closeSheet?.(); } catch { /* already closed */ } }

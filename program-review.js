@@ -1404,14 +1404,15 @@
     let drag = null;
     function onPointerDown(event) {
       const handle = event.target instanceof Element ? event.target.closest("[data-review-handle]") : null;
-      if (!handle) return;
+      if (!handle || event.button !== 0 || drag) return;
       event.preventDefault();
+      event.stopPropagation();
       const list = host.querySelector("[data-review-reorder]");
       const rows = [...list.querySelectorAll(".review__ro")];
       const row = handle.closest(".review__ro");
-      drag = { id: event.pointerId, row, rows, from: rows.indexOf(row), to: rows.indexOf(row), y0: event.clientY, h: row.offsetHeight };
+      drag = { id: event.pointerId, handle, row, rows, from: rows.indexOf(row), to: rows.indexOf(row), y0: event.clientY, h: row.offsetHeight || 1 };
       row.classList.add("is-lifted");
-      handle.setPointerCapture?.(event.pointerId);
+      try { handle.setPointerCapture?.(event.pointerId); } catch { /* synthetic or cancelled pointer */ }
     }
     function onPointerMove(event) {
       if (!drag || event.pointerId !== drag.id) return;
@@ -1427,11 +1428,12 @@
     }
     function onPointerUp(event) {
       if (!drag || event.pointerId !== drag.id) return;
-      const { rows, row, from, to } = drag;
+      const { id, handle, rows, row, from, to } = drag;
       drag = null;
+      try { if (handle?.hasPointerCapture?.(id)) handle.releasePointerCapture(id); } catch { /* capture already released */ }
       rows.forEach((item) => { item.style.transform = ""; });
       row.classList.remove("is-lifted");
-      if (event.type === "pointercancel" || to === from) return;
+      if (event.type === "pointercancel" || event.type === "lostpointercapture" || to === from) return;
       const day = read().definition.days[view.tab];
       const ids = day.slots.map((slot) => slot.id);
       ids.splice(to, 0, ...ids.splice(from, 1));
@@ -1440,6 +1442,7 @@
     /* A horizontal swipe on the day moves between days, as in the prototype. */
     let swipe = null;
     function onPanelDown(event) {
+      if (event.pointerType === "mouse" || swipe) return;
       if (!(event.target instanceof Element) || event.target.closest("[data-review-handle]") || !event.target.closest("[data-review-panel]")) return;
       swipe = { x: event.clientX, y: event.clientY, id: event.pointerId };
     }
@@ -1452,6 +1455,10 @@
         setTab(view.tab + (dx < 0 ? 1 : -1));
       }
     }
+    function onPanelCancel(event) {
+      if (!swipe || swipe.id !== event.pointerId) return;
+      swipe = null;
+    }
 
     const sheetParts = adapter.sheet();
     host.addEventListener("click", onClick);
@@ -1460,8 +1467,10 @@
     host.addEventListener("pointermove", onPointerMove);
     host.addEventListener("pointerup", onPointerUp);
     host.addEventListener("pointercancel", onPointerUp);
+    host.addEventListener("lostpointercapture", onPointerUp);
     host.addEventListener("pointerdown", onPanelDown);
     host.addEventListener("pointerup", onPanelUp);
+    host.addEventListener("pointercancel", onPanelCancel);
     sheetParts.el.addEventListener("click", onSheetClick);
     sheetParts.el.addEventListener("keydown", onSheetKey);
     sheetParts.el.addEventListener("input", onSheetInput);
@@ -1479,8 +1488,10 @@
         host.removeEventListener("pointermove", onPointerMove);
         host.removeEventListener("pointerup", onPointerUp);
         host.removeEventListener("pointercancel", onPointerUp);
+        host.removeEventListener("lostpointercapture", onPointerUp);
         host.removeEventListener("pointerdown", onPanelDown);
         host.removeEventListener("pointerup", onPanelUp);
+        host.removeEventListener("pointercancel", onPanelCancel);
         sheetParts.el.removeEventListener("click", onSheetClick);
         sheetParts.el.removeEventListener("keydown", onSheetKey);
         sheetParts.el.removeEventListener("input", onSheetInput);

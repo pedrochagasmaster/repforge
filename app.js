@@ -2732,7 +2732,10 @@ async function settleSubstitutionEvent(reason){
       return result})
     .finally(()=>{pending.inFlight=null});
   return pending.inFlight}
-addEventListener("pagehide",()=>settleSubstitutionEvent(null));
+addEventListener("pagehide",()=>{
+  settleSubstitutionEvent(null);
+  try{Promise.resolve(WorkoutSession?.flush?.()).catch(()=>{})}catch{}
+  try{Promise.resolve(DurableState?.flushStorage?.()).catch(()=>{})}catch{}});
 function enqueueDraftCommand(type,payload={},ui={}){
   const operationId=`draft-${uid()}`;
   const focus=draftFocusIdentity(payload),pendingValue=Object.prototype.hasOwnProperty.call(ui,"pendingValue")?
@@ -3098,8 +3101,8 @@ async function applyFatigueTrim(){
   if(!activeWorkoutDraft)return;
   const draftId=activeWorkoutDraft.draftId;
   // What this Trim changes, so its toast names the lifts and Undo puts back exactly that (owner, 2026-11-04).
+  // Lifts skipped by hand stay skipped; Trim only hides newly flagged ones.
   const restored=[],trimmed=[];
-  for(const id of [...skipped])if(!flagged.has(id)){const result=await WorkoutSession.dispatch("restoreExercise",{exerciseInstanceId:id});if(result.status!=="applied")return;restored.push(id)}
   for(const id of flagged)if(!skipped.has(id)){const result=await WorkoutSession.dispatch("skipExercise",{exerciseInstanceId:id,reason:"trim"},{bulk:true});if(result.status!=="applied")return;trimmed.push(id)}
   renderWorkout();
   if(trimmed.length)showTrimToast(trimmed,restored,draftId)}
@@ -6853,7 +6856,7 @@ function paintRestSheet(){
 function openRestSheet(){
   const sheet=$("#restSheet"),scrim=$("#restSheetScrim");
   if(!sheet)return;
-  restSheetReturn=document.activeElement;
+  restSheetReturn=routeInvokerControl()||document.activeElement;
   document.body.classList.add("is-sheet-open");
   openModal(sheet,{
     initialFocus:$("#restHold"),
@@ -6900,6 +6903,7 @@ function setRestLeftMs(ms,length){
    jumps to where the finger landed), and one turn is the rest's full length as the drag began, so a quarter-turn is
    always a quarter of it. Past that length the ring stays full and the length grows with the time. Idle, it sets
    the next rest. It is a slider for the keyboard and assistive technology: the arrows step 15 seconds. */
+const REST_DIAL_DEADZONE=0.22,REST_DIAL_HYSTERESIS=2.5;
 const snapDialSec=sec=>Math.min(REST_DIAL_MAX,Math.max(REST_DIAL_MIN,Math.round(sec/REST_DIAL_STEP)*REST_DIAL_STEP));
 let restDialDrag=null;
 function releaseRestDialDrag(pointerId=null){
@@ -6915,10 +6919,11 @@ function setRestFromDial(sec,scale=restPlanSec()){
   if(!restState().active){applyRest(RepForgeRestTimer.setLength(restClock,sec));syncRest();paintRestSheet();return}
   setRestLeftMs(sec*1000,Math.max(scale,sec));
   paintRestSheet()}
-/** The angle of a point around the dial's centre: 0 at the top, growing clockwise, in turns. */
-function restDialAngle(dial,x,y){
+/** Polar coordinates of a point around the dial's centre: 0 at the top, growing clockwise, in turns. */
+function restDialPoint(dial,x,y){
   const r=dial.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
-  return Math.atan2(x-cx,cy-y)/(2*Math.PI)}
+  return{angle:Math.atan2(x-cx,cy-y)/(2*Math.PI),dist:Math.hypot(x-cx,y-cy),radius:Math.min(r.width,r.height)/2}}
+function restDialAngle(dial,x,y){return restDialPoint(dial,x,y).angle}
 function restDialValueText(sec){
   const total=Math.max(0,Math.round(sec)),m=Math.floor(total/60),s=total%60;
   if(!m)return t("rest.dial.value_s",{s,su:tp(s,"second")});
@@ -6937,18 +6942,28 @@ function bindRestDial(){
   dial.dataset.bound="1";
   dial.addEventListener("pointerdown",event=>{
     if(event.button!==0||restDialDrag)return;
-    const angle=restDialAngle(dial,event.clientX,event.clientY);
-    restDialDrag={id:event.pointerId,last:angle,turns:0,from:restDialLeftSec(),scale:restPlanSec(),value:null};
+    const pt=restDialPoint(dial,event.clientX,event.clientY);
+    const inDeadzone=pt.radius>0&&pt.dist<pt.radius*REST_DIAL_DEADZONE;
+    restDialDrag={id:event.pointerId,last:inDeadzone?null:pt.angle,turns:0,from:restDialLeftSec(),scale:restPlanSec(),value:null};
     try{dial.setPointerCapture(event.pointerId)}catch{}
     dial.classList.add("is-turning");
     event.preventDefault()});
   dial.addEventListener("pointermove",event=>{
     const drag=restDialDrag;if(!drag||event.pointerId!==drag.id)return;
-    const angle=restDialAngle(dial,event.clientX,event.clientY);
+    const pt=restDialPoint(dial,event.clientX,event.clientY);
+    // Ignore angle samples near the dial center so thumb drift never causes ±180° jumps.
+    if(pt.radius>0&&pt.dist<pt.radius*REST_DIAL_DEADZONE)return;
+    if(drag.last==null){drag.last=pt.angle;return}
     // The shortest way round from the last sample, so a drag across the top keeps counting instead of wrapping.
-    let step=angle-drag.last;if(step>.5)step-=1;else if(step<-.5)step+=1;
-    drag.last=angle;drag.turns+=step;
-    const value=snapDialSec(drag.from+drag.turns*drag.scale);
+    let step=pt.angle-drag.last;if(step>.5)step-=1;else if(step<-.5)step+=1;
+    drag.last=pt.angle;
+    const scale=drag.scale||REST_DIAL_STEP;
+    // Clamp raw accumulation to the dial range so reversing at 0:15 or 10:00 responds with zero dead-wind zone.
+    const raw=Math.min(REST_DIAL_MAX,Math.max(REST_DIAL_MIN,drag.from+(drag.turns+step)*scale));
+    drag.turns=(raw-drag.from)/scale;
+    // Require crossing past the detent midpoint by a small hysteresis band before flipping steps.
+    if(drag.value!=null&&Math.abs(raw-drag.value)<REST_DIAL_STEP/2+REST_DIAL_HYSTERESIS)return;
+    const value=snapDialSec(raw);
     if(value===drag.value)return;
     const first=drag.value==null;drag.value=value;
     // A light detent where the hardware has one; the time and the arc step with it.
@@ -6956,7 +6971,11 @@ function bindRestDial(){
     setRestFromDial(value,drag.scale)});
   const end=event=>releaseRestDialDrag(event.pointerId);
   dial.addEventListener("pointerup",end);
-  dial.addEventListener("pointercancel",end);
+  dial.addEventListener("pointercancel",event=>{
+    const drag=restDialDrag;if(!drag||event.pointerId!==drag.id)return;
+    const rollback=drag.value!=null?{from:drag.from,scale:drag.scale}:null;
+    releaseRestDialDrag(event.pointerId);
+    if(rollback)setRestFromDial(rollback.from,rollback.scale)});
   dial.addEventListener("lostpointercapture",end);
   dial.addEventListener("keydown",event=>{
     const steps={ArrowRight:1,ArrowUp:1,ArrowLeft:-1,ArrowDown:-1,PageUp:4,PageDown:-4}[event.key];
@@ -9594,9 +9613,10 @@ function preludeCtaText(view){
   return next.loadMetric?t("prelude.cta.next",{load:warmupLoadText(next.loadKg),unit:unitLabel()}):t("prelude.cta.next_reps",{reps:fmt(next.reps)})}
 function preludeShelfHtml(view,{peek}){
   const label=preludeCtaText(view);
-  return `<div class="focus-shelf workshelf is-prelude" role="region" aria-label="${esc(label)}"><div class="shelf__fields ${view.steps[view.current].loadMetric?"shelf__fields--two":"shelf__fields--one"}">`+
+  const step=view.steps[view.current],stepToken=step?.stepId||`idx:${view.current}`;
+  return `<div class="focus-shelf workshelf is-prelude" role="region" aria-label="${esc(label)}"><div class="shelf__fields ${step.loadMetric?"shelf__fields--two":"shelf__fields--one"}">`+
     `${preludeFieldHtml(view,"load",{peek})}${preludeFieldHtml(view,"reps",{peek})}</div>${preludePadsHtml(view,{peek})}`+
-    `<button type="button" class="btn btn--cta btn--noarrow saveset"${peek?dead():` data-wu-log="${esc(view.ex.id)}"`}>${esc(label)}</button></div>`}
+    `<button type="button" class="btn btn--cta btn--noarrow saveset"${peek?dead():` data-wu-log="${esc(view.ex.id)}" data-wu-step="${esc(stepToken)}"`}>${esc(label)}</button></div>`}
 /** The one quiet W row above the work: the logged loads in order, and that they do not count. */
 function preludeSummaryRowHtml(view,{peek}){
   const facts=view.logged.map(step=>warmupStepFacts(step,null)),unit=unitLabel();
@@ -9659,16 +9679,24 @@ async function editWarmupField(input){
     // The acknowledged draft owns the value from here; a newer keystroke keeps its own held text.
     if(warmupPendingFields.get(heldKey)===input.value)warmupPendingFields.delete(heldKey)}
   updateSaveMeta()}
-async function logWarmupStep(exId){
+async function logWarmupStep(exId,expectedStepId=null){
   const draftId=activeWorkoutDraft?.draftId;if(!draftId)return;
   await WorkoutSession.flush();
   if(activeWorkoutDraft?.draftId!==draftId)return;
   const ex=warmupExerciseById(exId);if(!ex)return;
   const before=preludeView(ex);if(!before||before.stage!=="warm")return;
+  const isIdx=typeof expectedStepId==="string"&&expectedStepId.startsWith("idx:");
+  if(isIdx&&before.current!==Number(expectedStepId.slice(4)))return;
   const record=await ensurePrelude(ex),step=warmupCurrentStep(record);if(!step)return;
+  if(expectedStepId){
+    if(isIdx){
+      const afterInit=preludeView(ex);
+      if(!afterInit||afterInit.stage!=="warm"||afterInit.current!==Number(expectedStepId.slice(4)))return;
+    }else if(step.stepId!==expectedStepId)return}
   const suggestionIndex=record.steps.filter(item=>item.source==="suggested").indexOf(step);
   const result=await WorkoutSession.dispatch("completeWarmupStep",{exerciseInstanceId:exId,stepId:step.stepId,completedAt:new Date().toISOString()});
   if(result.status==="domain-error"){
+    if(result.error?.code==="warmup-step-not-pending"||result.error?.code==="warmup-step-not-current")return;
     // A load or reps that cannot be logged: say which, mark it and put the lifter on it (the working shelf does the same).
     const facts=warmupStepFacts(step,record.composition),parsed=facts.loadMetric?ExerciseMetrics.parseMetricValue(facts.loadMetric,step.values[facts.loadMetric.id]):null;
     // The metric's own parse decides: a load above the limit or in a form the draft refuses is the load's fault, not the reps'.
@@ -9752,12 +9780,28 @@ async function resetWarmupLearning(exId){
   if(result.committed!==true&&!(result.localOk||result.idbOk))return false;
   toast(t("prelude.toast.reset"),{placement:"top"});
   return true}
+function stepWarmupPad(button){
+  const[exId,metricId]=String(button?.dataset?.wuStep||"").split(":"),kind=button?.dataset?.wuKind,dir=+button?.dataset?.dir||0;
+  const input=$(`input[data-wk="${CSS.escape(exId)}:${CSS.escape(metricId)}"]`);if(!input)return false;
+  const before=input.value,current=parseDec(before)||0;
+  let next;
+  if(kind==="reps")next=fmtPlain(Math.max(1,current+dir));
+  else{
+    const de=activeWorkoutDraft?.exercises?.[exId],ladder=de?warmupLadder(de):null;
+    const step=parseDec(shelfLoadStep())||1;
+    next=fmtPlain(ladder?ladderNeighbour(ladder,current,dir):Math.max(0,Math.round((current+step*dir)*10)/10))}
+  if(next===before)return false;
+  input.value=next;
+  const el=input.closest(".shelf__field")?.querySelector(".shelf__val");
+  if(el)el.textContent=shelfText(input.value);
+  editWarmupField(input);
+  return true}
 /* The wheel and the typed field share the shelf's own paths: a value is written through the field's input. */
 function bindWarmupControls(){
   $w("[data-wu-skip]").forEach(button=>button.onclick=()=>skipWarmups(button.dataset.wuSkip));
   $w("[data-wu-why]").forEach(button=>button.onclick=e=>{e.stopPropagation();openWarmupWhySheet(button.dataset.wuWhy,button)});
   $w("[data-wu-add]").forEach(button=>button.onclick=()=>addManualWarmup(button.dataset.wuAdd));
-  $w("[data-wu-log]").forEach(button=>button.onclick=()=>logWarmupStep(button.dataset.wuLog));
+  $w("[data-wu-log]").forEach(button=>button.onclick=()=>logWarmupStep(button.dataset.wuLog,button.dataset.wuStep));
   $w("input[data-wk]").forEach(input=>{input.oninput=()=>editWarmupField(input);input.onfocus=()=>input.select()});
   $w("[data-wu-field]").forEach(button=>button.onclick=()=>{
     const exId=button.dataset.wuEx,kind=button.dataset.wuField;
@@ -9765,18 +9809,9 @@ function bindWarmupControls(){
       const input=$(`input[data-wk^="${CSS.escape(exId)}:"][data-wu-kind="${kind}"]`);
       if(input){openWarmupWheel(exId,kind,input,button);return}}
     warmupUi.exId=exId;warmupUi.field=kind;warmupUi.editing=false;refreshWarmupShelf(kind)});
-  $w("[data-wu-step]").forEach(button=>button.onclick=()=>{
-    const[exId,metricId]=button.dataset.wuStep.split(":"),kind=button.dataset.wuKind,dir=+button.dataset.dir||0;
-    const input=$(`input[data-wk="${CSS.escape(exId)}:${CSS.escape(metricId)}"]`);if(!input)return;
-    const current=parseDec(input.value)||0;
-    if(kind==="reps")input.value=fmtPlain(Math.max(1,current+dir));
-    else{
-      const de=activeWorkoutDraft?.exercises?.[exId],ladder=de?warmupLadder(de):null;
-      const step=parseDec(shelfLoadStep())||1;
-      input.value=fmtPlain(ladder?ladderNeighbour(ladder,current,dir):Math.max(0,Math.round((current+step*dir)*10)/10))}
-    const el=input.closest(".shelf__field")?.querySelector(".shelf__val");
-    if(el)el.textContent=shelfText(input.value);
-    editWarmupField(input)})}
+  $w(".stepbtn[data-wu-step]").forEach(button=>button.onclick=event=>{
+    if(consumeFocusStepRepeatClick(button,event))return;
+    stepWarmupPad(button)})}
 /** The shelf alone, rebuilt for a field choice. Focus goes to the control the lifter was on. */
 function refreshWarmupShelf(focus=null){
   const card=focusCard();if(!card)return;
@@ -10864,7 +10899,9 @@ function wheelSettled(index){
   if(wheelUi&&wheelUi.lastCommitted==null&&index===wheelUi.openedIndex)return;
   wheelCommit(index)}
 /** ArrowUp/Down step one item, PageUp/Down ten, Home/End the ends — and each
- *  commits at once, the way Done and the keyboard button do. */
+ *  commits at once, the way Done and the keyboard button do.
+ *  Keeps WAI-ARIA role="spinbutton" polarity: ArrowUp increases aria-valuenow
+ *  (ui.index + 1) and ArrowDown decreases it (ui.index - 1). */
 function wheelKeydown(e){
   const ui=wheelUi;if(!ui)return;
   let next=ui.index;
@@ -11500,7 +11537,7 @@ function watchFocusFit(){
  *  context region's floor and the shelf) as `--focus-floor` and `--focus-form-floor`; the stylesheet lets banners above
  *  the deck give way to it. Watching the header and the shelf republishes it when a timer widens a chip
  *  or an edit rebuilds the shelf. */
-let focusFloorWatch=null,focusFloorWatched=[];
+let focusFloorWatch=null,focusFloorWatched=[],focusFloorRaf=0;
 function syncFocusFloor(){
   const card=focusCard(),shell=$("#workoutShell"),shelf=card?.querySelector(".focus-shelf"),head=shell?.querySelector(".wo-head");
   if(!card||!shell||!shelf||!head)return;
@@ -11542,7 +11579,9 @@ function syncFocusFloor(){
   // open set has to be brought back into it.
   const watched=[head,shelf,target,$("#woProgress"),context,...(context?.children||[])].filter(Boolean);
   if(focusFloorWatched.length===watched.length&&watched.every((el,i)=>el===focusFloorWatched[i]))return;
-  focusFloorWatch??=new ResizeObserver(()=>syncFocusFloor());
+  focusFloorWatch??=new ResizeObserver(()=>{
+    if(focusFloorRaf)return;
+    focusFloorRaf=requestAnimationFrame(()=>{focusFloorRaf=0;syncFocusFloor()})});
   focusFloorWatch.disconnect();
   watched.forEach(el=>focusFloorWatch.observe(el));
   focusFloorWatched=watched}
@@ -11677,11 +11716,73 @@ function applyDraftIssue(issues){
   const key=field==="reps"?"validation.reps":field==="rir"?"validation.rir":field==="effort"?"validation.effort":
     field==="date"?"validation.date":field==="bodyweight"?"validation.bodyweight":loadErrorKey;
   return applyFieldError({ok:false,error:{key},el})}
+let focusStepRepeatTimer=null,focusStepRepeatedBtn=null,focusStepHold=null,focusStepRepeatInstalled=false;
+const FOCUS_STEP_SLOP=12;
+function stopFocusStepRepeat(pointerId=null){
+  if(pointerId!=null&&focusStepHold&&focusStepHold.id!==pointerId)return;
+  clearTimeout(focusStepRepeatTimer);focusStepRepeatTimer=null;focusStepHold=null}
+function consumeFocusStepRepeatClick(button,event){
+  const suppress=!!event&&event.detail!==0&&focusStepRepeatedBtn===button;
+  if(focusStepRepeatedBtn===button)focusStepRepeatedBtn=null;
+  return suppress}
+async function stepFocusPad(b){
+  if(!b?.dataset?.step)return false;
+  const inp=$(`[data-k="${b.dataset.step}"]`);if(!inp)return false;
+  const key=b.dataset.step||"",dir=+b.dataset.dir||0,before=inp.value;
+  const target=draftTargetFromKey(key);
+  let next;
+  if(target?.metricId){
+    const metric=activeWorkoutDraft?.exercises?.[target.exerciseInstanceId]?.sets?.[target.setId]?.programmed?.metrics?.find(item=>item.id===target.metricId);
+    const cur=parseDec(before)||0,load=["loadKg","assistanceKg","loadPerSideKg","persistentLoadPerSideKg"].includes(metric?.semantic);
+    // A dumbbell lift steps a rung of its ladder at a time.
+    const ladder=load?setLoadLadderKg(key):null;
+    const step=load?(parseDec(shelfLoadStep())||1):1;
+    next=fmtPlain(ladder?ladderNeighbour(ladder,cur,dir):Math.max(0,Math.round((cur+step*dir)*10)/10));
+  }else if(/_reps$|_rir$/.test(key)){
+    const cur=parseDec(before)||0;next=fmtPlain(Math.max(0,cur+dir));
+  }else{
+    const ladder=setLoadLadderKg(key);
+    const incKg=parseDec(state.settings.minJump)||2.5,curKg=fromDisplay(before||0),
+      nextKg=Math.max(0,Math.round((curKg+incKg*dir)/incKg)*incKg);
+    next=fmtPlain(ladder?ladderNeighbour(ladder,toDisplay(curKg),dir):toDisplay(nextKg));
+  }
+  if(next===before)return false;
+  inp.value=next;
+  padTap.set(inp,dir);
+  await inp.oninput?.();
+  return true}
+function installFocusStepRepeat(){
+  if(focusStepRepeatInstalled)return;
+  focusStepRepeatInstalled=true;
+  document.addEventListener("pointerdown",event=>{
+    const button=event.target?.closest?.(".focus-shelf .stepbtn[data-step][data-dir],.focus-shelf .stepbtn[data-wu-step][data-dir]");
+    if(!button||button.disabled||event.button!==0||button.closest(".is-peek"))return;
+    stopFocusStepRepeat();focusStepRepeatedBtn=null;
+    const hold=focusStepHold={button,id:event.pointerId,steps:0};
+    const tick=()=>{
+      if(focusStepHold!==hold||button.disabled||!button.isConnected){stopFocusStepRepeat();return}
+      focusStepRepeatedBtn=button;
+      const run=button.dataset.step?stepFocusPad(button):stepWarmupPad(button);
+      Promise.resolve(run).then(ok=>{
+        if(focusStepHold!==hold)return;
+        if(ok===false||button.disabled||!button.isConnected){stopFocusStepRepeat();return}
+        focusStepRepeatTimer=setTimeout(tick,++hold.steps>=12?45:90)},()=>stopFocusStepRepeat())};
+    focusStepRepeatTimer=setTimeout(tick,400)});
+  document.addEventListener("pointermove",event=>{
+    if(!focusStepHold||focusStepHold.id!==event.pointerId)return;
+    const r=focusStepHold.button.getBoundingClientRect();
+    if(event.clientX<r.left-FOCUS_STEP_SLOP||event.clientX>r.right+FOCUS_STEP_SLOP||event.clientY<r.top-FOCUS_STEP_SLOP||event.clientY>r.bottom+FOCUS_STEP_SLOP)stopFocusStepRepeat()},{passive:true});
+  document.addEventListener("pointerup",event=>stopFocusStepRepeat(event.pointerId));
+  document.addEventListener("pointercancel",event=>stopFocusStepRepeat(event.pointerId));
+  document.addEventListener("scroll",()=>stopFocusStepRepeat(),{capture:true,passive:true});
+  window.addEventListener("blur",()=>stopFocusStepRepeat());
+  document.addEventListener("visibilitychange",()=>stopFocusStepRepeat())}
 /** Controls of the live workout. The deck also holds a full copy of each
  *  neighbouring card, so every focus control exists three times over; only the
  *  live one takes a handler. */
 const $w=sel=>$$(`#workout ${sel}`).filter(el=>!el.closest(".is-peek"));
 function bindWorkout(){
+  installFocusStepRepeat();
   $$("#workout [data-ramp-bodyweight]").forEach(button=>button.onclick=()=>{openSessionSheet();$("#sessionBodyweight")?.focus()});
   $$("#workout [data-ramp-start]").forEach(button=>button.onclick=()=>startFocusRamp(button.dataset.rampStart,+button.dataset.rampN,false,{loadKg:+button.dataset.rampLoad,basis:button.dataset.rampBasis}));
   $$("#workout [data-ramp-skip]").forEach(button=>button.onclick=()=>startFocusRamp(button.dataset.rampSkip,+button.dataset.rampN,true));
@@ -11797,27 +11898,9 @@ function bindWorkout(){
     const result=await WorkoutSession.dispatch(warmups.has(key)?"markWorking":"markWarmup",
       {exerciseInstanceId:target.exerciseInstanceId,setId:target.setId});if(result.status!=="applied")return;
     renderWorkout()});
-  $w(".stepbtn").forEach(b=>b.onclick=async()=>{if(!b.dataset.step)return;
-    const inp=$(`[data-k="${b.dataset.step}"]`);if(!inp)return;
-    const key=b.dataset.step||"",dir=+b.dataset.dir||0;
-    const target=draftTargetFromKey(key);
-    if(target?.metricId){
-      const metric=activeWorkoutDraft?.exercises?.[target.exerciseInstanceId]?.sets?.[target.setId]?.programmed?.metrics?.find(item=>item.id===target.metricId);
-      const cur=parseDec(inp.value)||0,load=["loadKg","assistanceKg","loadPerSideKg","persistentLoadPerSideKg"].includes(metric?.semantic);
-      // A dumbbell lift steps a rung of its ladder at a time.
-      const ladder=load?setLoadLadderKg(key):null;
-      const step=load?(parseDec(shelfLoadStep())||1):1;
-      inp.value=fmtPlain(ladder?ladderNeighbour(ladder,cur,dir):Math.max(0,Math.round((cur+step*dir)*10)/10));
-    }else if(/_reps$|_rir$/.test(key)){
-      const cur=parseDec(inp.value)||0;inp.value=fmtPlain(Math.max(0,cur+dir));
-    }else{
-      const ladder=setLoadLadderKg(key);
-      const incKg=parseDec(state.settings.minJump)||2.5,curKg=fromDisplay(inp.value||0),
-        nextKg=Math.max(0,Math.round((curKg+incKg*dir)/incKg)*incKg);
-      inp.value=fmtPlain(ladder?ladderNeighbour(ladder,toDisplay(curKg),dir):toDisplay(nextKg));
-    }
-    padTap.set(inp,dir);
-    await inp.oninput?.()});
+  $w(".stepbtn").forEach(b=>b.onclick=async event=>{if(!b.dataset.step)return;
+    if(consumeFocusStepRepeatClick(b,event))return;
+    await stepFocusPad(b)});
   /** Record one effort choice for a set: a word, a reps-left chip or "Not sure". The shelf shows it at once; a choice
    *  that changes how the field is drawn ("Not sure" on a stage C set, or back) redraws the card once it is stored. */
   const pickEffort=async(key,next,dir=0)=>{
@@ -13116,9 +13199,13 @@ function startShareGesture(ed){
     :{kind:"move",x0:points[0].x,y0:points[0].y,base:{...ed.edits.offset},k:canvas.width/frame.clientWidth}}
 function bindShareEditor(){
   const frame=$("#shareEditFrame");if(!frame)return;
+  const releaseCapture=pointerId=>{
+    try{if(frame.hasPointerCapture?.(pointerId))frame.releasePointerCapture(pointerId)}catch{}};
   frame.addEventListener("pointerdown",event=>{
-    const ed=shareSheet?.editor;if(!ed?.hit)return;
-    event.preventDefault();frame.setPointerCapture?.(event.pointerId);
+    const ed=shareSheet?.editor;if(!ed?.hit||event.button!==0)return;
+    event.preventDefault();
+    try{frame.setPointerCapture?.(event.pointerId)}catch{}
+    if(!ed.pointers.size)ed.gestureSnapshot=structuredClone(ed.edits);
     ed.pointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
     frame.classList.add("is-active");startShareGesture(ed)});
   frame.addEventListener("pointermove",event=>{
@@ -13128,10 +13215,20 @@ function bindShareEditor(){
     if(g.kind==="pinch"&&points.length>=2)ed.edits.scale=Math.max(lo,Math.min(hi,g.s0*Math.hypot(points[0].x-points[1].x,points[0].y-points[1].y)/g.d0));
     else if(g.kind==="move")ed.edits.offset={x:ed.hit.axis==="xy"?g.base.x+(event.clientX-g.x0)*g.k:0,y:g.base.y+(event.clientY-g.y0)*g.k};
     scheduleShareEditor()});
-  const end=event=>{
+  frame.addEventListener("pointerup",event=>{
+    releaseCapture(event.pointerId);
     const ed=shareSheet?.editor;if(!ed||!ed.pointers.delete(event.pointerId))return;
-    if(ed.pointers.size)startShareGesture(ed);else{ed.gesture=null;frame.classList.remove("is-active")}};
-  frame.addEventListener("pointerup",end);frame.addEventListener("pointercancel",end);
+    if(ed.pointers.size)startShareGesture(ed);
+    else{ed.gesture=null;ed.gestureSnapshot=null;frame.classList.remove("is-active")}});
+  frame.addEventListener("pointercancel",event=>{
+    releaseCapture(event.pointerId);
+    const ed=shareSheet?.editor;if(!ed||!ed.pointers.has(event.pointerId))return;
+    const snap=ed.gestureSnapshot;
+    ed.pointers.clear();ed.gesture=null;ed.gestureSnapshot=null;frame.classList.remove("is-active");
+    if(snap){ed.edits=snap;paintShareEditor()}});
+  frame.addEventListener("lostpointercapture",event=>{
+    const ed=shareSheet?.editor;if(!ed||!ed.pointers.has(event.pointerId))return;
+    ed.pointers.clear();ed.gesture=null;ed.gestureSnapshot=null;frame.classList.remove("is-active")});
   $("#shareEditSize")?.addEventListener("input",event=>{const ed=shareSheet?.editor;if(!ed)return;ed.edits.scale=+event.target.value;scheduleShareEditor()});
   $("#shareEditShade")?.addEventListener("click",()=>{const ed=shareSheet?.editor;if(!ed)return;ed.edits.shade=ed.edits.shade===false;paintShareEditor()});
   $("#shareEditReset")?.addEventListener("click",()=>{const ed=shareSheet?.editor;if(!ed)return;ed.edits=structuredClone(SHARE_EDIT_DEFAULT);paintShareEditor()});
@@ -14720,8 +14817,12 @@ function exerciseSessionsDetail(key){const m=new Map();
     if(!e.note&&String(r.exNote||"").trim())e.note=String(r.exNote).trim()}
   return [...m.values()].sort(compareLogChronology)}
 
+const tabScrollY=new Map();
+function saveTabScroll(id=currentViewId()){if(id)tabScrollY.set(id,window.scrollY||0)}
+function restoreTabScroll(id){window.scrollTo({top:tabScrollY.get(id)||0})}
 function currentViewId(){return $$(".view").find(v=>v.classList.contains("active"))?.id||"log"}
 function openExerciseView(key,from){if(!key)return;
+  if(!workoutActive)saveTabScroll(currentViewId());
   // Leaving the logging route retires voice: a recognizer started in Focus must not outlive it.
   abandonVoiceOp();cancelWorkoutEntry();
   const slot=prog.find(key),movement=slot?(workoutActive?sessionExercise(slot):slot):null;
@@ -14740,7 +14841,7 @@ function closeExerciseView(){const back=exView?.from||"log",openKey=exView?.open
   if(back==="settings"){showSettings();settle?.();return}
   $$("nav button").forEach(x=>{const on=x.dataset.view===back;x.classList.toggle("active",on);x.setAttribute("aria-current",on?"page":"false")});
   $$(".view").forEach(v=>v.classList.toggle("active",v.id===back));
-  window.scrollTo({top:0});render();
+  render();restoreTabScroll(back);
   // Back puts focus on the row that opened the page (found again by its key: the render replaced it).
   const sel=openKey?[`data-exopen`,`data-ovkey`,`data-action-lift`].map(a=>`#${back} [${a}="${CSS.escape(openKey)}"]`).join(","):null;
   // Ending a push in that is still arriving clears the inert page beneath first.
@@ -14975,12 +15076,36 @@ function renderExerciseChart(el,key,sessions,tmpl){
     model.pts.map((_,i)=>i).reverse().map(i=>chartRowHtml(model,i)).join("")+`</div>`;
   bindChartToggles();
   const surface=$("#exDetail .exchart__plot");
-  const pick=e=>{const r=surface.getBoundingClientRect();if(!r.width)return;
+  const pick=(e,{hysteresis=false}={})=>{const r=surface.getBoundingClientRect();if(!r.width)return;
     const at=(e.clientX-r.left)/r.width*CHART_W,xs=plot.xs;let best=0;
     xs.forEach((v,i)=>{if(Math.abs(v-at)<Math.abs(xs[best]-at))best=i});
+    if(hysteresis&&chartLive&&best!==chartLive.model.sel){
+      const cur=chartLive.model.sel,cx=xs[cur],nx=xs[best];
+      if(cx!=null&&nx!=null){
+        const span=Math.abs(nx-cx),margin=Math.min(6,span*0.12),mid=(cx+nx)/2;
+        if((nx>cx&&at<mid+margin)||(nx<cx&&at>mid-margin))return}}
     selectChartPoint(best)};
-  surface.addEventListener("pointerdown",e=>{pick(e);try{surface.setPointerCapture(e.pointerId)}catch{}});
-  surface.addEventListener("pointermove",e=>{if(e.buttons)pick(e)});
+  let scrub=null;
+  const finishScrub=(e,revert=false)=>{
+    if(!scrub||e.pointerId!==scrub.id)return;
+    const state=scrub;scrub=null;
+    try{if(surface.hasPointerCapture?.(state.id))surface.releasePointerCapture(state.id)}catch{}
+    if(revert&&state.active){if(state.downPt!=null)selectChartPoint(state.downPt);return}
+    if(!revert&&!state.active&&Math.hypot(e.clientX-state.downX,e.clientY-state.downY)<10)pick(e)};
+  surface.addEventListener("pointerdown",e=>{
+    if(e.button!==0||scrub)return;
+    scrub={id:e.pointerId,downX:e.clientX,downY:e.clientY,downPt:chartLive?.model?.sel??null,active:false}});
+  surface.addEventListener("pointermove",e=>{
+    if(!scrub||e.pointerId!==scrub.id)return;
+    if(!scrub.active){
+      const dx=Math.abs(e.clientX-scrub.downX),dy=Math.abs(e.clientY-scrub.downY);
+      if(dx<=8||dx<=dy)return;
+      scrub.active=true;
+      try{surface.setPointerCapture(e.pointerId)}catch{}}
+    pick(e,{hysteresis:true})});
+  surface.addEventListener("pointerup",e=>finishScrub(e,false));
+  surface.addEventListener("pointercancel",e=>finishScrub(e,true));
+  surface.addEventListener("lostpointercapture",e=>{if(scrub&&e.pointerId===scrub.id)scrub=null});
   $$("#exDetail .exrow").forEach(b=>b.onclick=()=>selectChartPoint(+b.dataset.pt));
   if(intent)chartMotionPlay(el,surface,intent,prev,live,ghost)}
 
@@ -17611,7 +17736,7 @@ function openShareSetupSheet({repairFocus=null}={}){
   // With enlarged text the band, body and actions scroll as one column (Plan 086 slice 1b), so it opens at the top.
   sheet.classList.toggle("is-text-scaled",rootTextScaled());sheet.scrollTop=0;
   resetShareAttribution();
-  shareSetupReturn=document.activeElement;
+  shareSetupReturn=routeInvokerControl()||document.activeElement;
   document.body.classList.add("is-sheet-open");
   openModal(sheet,{initialFocus:repairFocus?()=>shareSetupRepairButton(repairFocus.exerciseInstanceId)||$("#shareSetupClose"):$("#shareSetupClose"),returnFocus:shareSetupReturn,
     onEscape:closeShareSetupSheet,scrim,delayHide:reducedMotion()?0:280});
@@ -17655,8 +17780,8 @@ const foldSearch=s=>{
     if(foldSearchMemo.size>=12000)foldSearchMemo.clear();
     foldSearchMemo.set(key,folded)}
   return folded};
-const MUSCLE_TOKENS=window.RepForgeProgramEntry.MUSCLE_TOKENS;
-const PICKER_EQUIPMENT=window.RepForgeProgramEntry.KNOWN_EQUIPMENT;
+const MUSCLE_TOKENS=window.RepForgeProgramEntry?.MUSCLE_TOKENS||[];
+const PICKER_EQUIPMENT=window.RepForgeProgramEntry?.KNOWN_EQUIPMENT||[];
 /* Muscle filters lifters actually think in, each covering the tokens under it. */
 const PICKER_MUSCLE_GROUPS=Object.freeze([
   ["chest",["Chest"]],
@@ -17669,7 +17794,12 @@ const PICKER_MUSCLE_GROUPS=Object.freeze([
 
 let pickerState=null,pickerReturn=null,customState=null,customReturn=null;
 
-const exerciseSearchText=e=>foldSearch(`${e.name} ${e.namePt||""} ${e.primary||""} ${e.secondary||""}`);
+const exerciseSearchText=e=>{
+  if(!e)return"";
+  const aliases=Array.isArray(e.aliases)?e.aliases.join(" "):"";
+  const eqList=pickerEquipment(e);
+  const equipText=eqList.length?eqList.map(item=>`${item} ${tOr("picker.equipment."+item,"")}`).join(" "):typeof e.equipment==="string"?e.equipment:"";
+  return foldSearch(`${e.name||""} ${e.namePt||""} ${aliases} ${e.primary||""} ${e.secondary||""} ${equipText}`)};
 /* The bundled library carries names and art only; muscles and equipment live in
    the raw catalog. A built-in movement's equipment is read from its resistance
    groups (each one a way to load it) and folded into the picker's seven
@@ -17839,6 +17969,9 @@ const SUBSTITUTION_REASON_LABELS=Object.freeze({equipment:"picker.reason.equipme
   pain:"picker.reason.pain",crowded:"picker.reason.crowded",other:"picker.reason.other"});
 function showPickerReasonStep(entry){
   const sheet=$("#exPickSheet"),list=$("#exPickList");if(!sheet||!list||!pickerState)return;
+  ++pickerRenderToken;
+  list.onclick=null;
+  list.setAttribute("aria-busy","false");
   sheet.classList.add("is-reason-step");
   list.innerHTML=`<div class="pick__followup">`+
     `<p class="pick__followup-done">${esc(t("picker.reason_swapped",{name:libraryName(entry)}))}</p>`+
@@ -17864,6 +17997,8 @@ function showPickerReasonStep(entry){
   list.querySelector("[data-pick-reason]")?.focus({preventScroll:true})}
 function renderPickerFilters(){
   const el=$("#exPickFilters");if(!el||!pickerState)return;
+  const focused=el.contains(document.activeElement)?document.activeElement:null;
+  const focusKey=focused?.matches?.(".pchip")?{filter:focused.dataset.filter,val:focused.dataset.val}:null;
   const chip=(kind,val,label,active)=>
     `<button type="button" class="pchip${active?" is-active":""}" data-filter="${kind}" data-val="${esc(val)}" aria-pressed="${active?"true":"false"}">${esc(label)}</button>`;
   const parts=[chip("clear","",t("picker.filter_all"),!pickerState.muscle&&!pickerState.equipment)];
@@ -17877,10 +18012,15 @@ function renderPickerFilters(){
     if(kind==="clear"){pickerState.muscle=null;pickerState.equipment=null}
     else if(kind==="muscle")pickerState.muscle=pickerState.muscle===b.dataset.val?null:b.dataset.val;
     else pickerState.equipment=pickerState.equipment===b.dataset.val?null:b.dataset.val;
-    renderPickerFilters();renderPickerList()})}
+    renderPickerFilters();renderPickerList()});
+  if(focusKey){
+    const next=el.querySelector(`.pchip[data-filter="${CSS.escape(focusKey.filter||"")}"][data-val="${CSS.escape(focusKey.val||"")}"]`);
+    next?.focus({preventScroll:true})}}
 
 const pickerCandidates=()=>(pickerState?.extras||[]).concat(pickableExercises());
 const pickerEntry=id=>pickerCandidates().find(e=>e.id===id)||libraryEntry(id);
+const PICKER_FIRST_ROWS=40,PICKER_CHUNK_ROWS=80;
+let pickerRenderToken=0;
 
 function renderPickerList(){
   const el=$("#exPickList");if(!el||!pickerState)return;
@@ -17912,20 +18052,49 @@ function renderPickerList(){
   const direct=e=>focus&&libraryMuscleAttribution(e,"primary").split(",").some(m=>focus.includes(m))?0:1;
   rest.sort((a,b)=>direct(a)-direct(b)||pickerOrder(a,b));
   const filterHead=[muscle&&t("picker.group."+muscle),equipment&&t("picker.equipment."+equipment)].filter(Boolean).join(" · ");
-  const section=(key,list)=>list.length
-    ?`<p class="pick__section">${esc(key==="picker.section_all"&&query.trim()?t("picker.section_results",{q:query.trim()})
-      :key==="picker.section_all"&&filterHead?filterHead:t(key))}</p>`+list.map(e=>pickerRow(e,{selected:selected.has(e.id),checkbox:multi})).join("")
-    :"";
-  const html=pickerState.quick&&!query
-    ?(all.length?`<p class="pick__section">${esc(t("picker.tab_head."+pickerState.tab))}</p>`+
-      all.map(e=>pickerRow(e,{selected:selected.has(e.id),checkbox:multi})).join(""):"")
-    :section(pickerState.leading.title,leading)+
-      section("picker.section_custom",custom)+
-      section("picker.section_known",known)+
-      section("picker.section_all",rest);
-  el.innerHTML=html||`<p class="pick__empty">${esc(t("picker.empty",{q:query}))}</p>`;
+  const items=[];
+  const pushSection=(titleFn,list)=>{
+    if(!list.length)return;
+    items.push({head:`<p class="pick__section">${esc(titleFn())}</p>`});
+    for(const e of list)items.push({entry:e})};
+  if(pickerState.quick&&!query){
+    pushSection(()=>t("picker.tab_head."+pickerState.tab),all);
+  }else{
+    pushSection(()=>t(pickerState.leading.title),leading);
+    pushSection(()=>t("picker.section_custom"),custom);
+    pushSection(()=>t("picker.section_known"),known);
+    pushSection(()=>query.trim()?t("picker.section_results",{q:query.trim()}):filterHead||t("picker.section_all"),rest);
+  }
+  // Render the first screenfuls synchronously and stream remaining rows per frame so typing never dumps 1,300+ nodes at once.
+  const render=++pickerRenderToken;
+  const renderSlice=(start,limit)=>{
+    let out="",rows=0,i=start;
+    while(i<items.length&&rows<limit){
+      const item=items[i++];
+      if(item.head){out+=item.head;continue}
+      out+=pickerRow(item.entry,{selected:selected.has(item.entry.id),checkbox:multi});
+      rows++}
+    return{html:out,next:i}};
+  if(!items.length){
+    el.innerHTML=`<p class="pick__empty">${esc(t("picker.empty",{q:query}))}</p>`;
+    el.setAttribute("aria-busy","false");
+  }else{
+    const first=renderSlice(0,PICKER_FIRST_ROWS);
+    el.innerHTML=first.html;
+    let next=first.next;
+    el.setAttribute("aria-busy",String(next<items.length));
+    const appendChunk=()=>{
+      if(!pickerState||render!==pickerRenderToken||!el.isConnected||next>=items.length)return;
+      const part=renderSlice(next,PICKER_CHUNK_ROWS);
+      el.insertAdjacentHTML("beforeend",part.html);
+      next=part.next;
+      if(next>=items.length)el.setAttribute("aria-busy","false");
+      else requestAnimationFrame(appendChunk)};
+    if(next<items.length)requestAnimationFrame(appendChunk)}
   const clear=$("#exPickClear");if(clear)clear.hidden=!query;
-  $$("#exPickList .pickrow").forEach(b=>b.onclick=()=>choosePicked(b.dataset.pick));
+  el.onclick=event=>{
+    const row=event.target.closest?.(".pickrow[data-pick]");
+    if(row)choosePicked(row.dataset.pick)};
   syncPickerDone()}
 function syncPickerDone(){
   const done=$("#exPickDone");if(!done||!pickerState)return;
@@ -17974,7 +18143,7 @@ function openExercisePicker({title=null,subtitle="",mode="single",selected=[],ex
     // Kept so the custom-exercise detour can put this exact picker back, with
     // whatever was typed and filtered still in place.
     reopen:{title,subtitle,mode,exclude:[...exclude],extras:[...extras],onPick,onCancel,stageOnly,repairSeed,quick,day:dayName,leading,catalogOnly,reasons,returnFocus}};
-  pickerReturn=returnFocus||document.activeElement;
+  pickerReturn=returnFocus||routeInvokerControl()||document.activeElement;
   sheet.classList.remove("is-reason-step");
   $("#exPickTitle").textContent=title||t("picker.title");
   const sub=$("#exPickFor");if(sub)sub.textContent=subtitle||"";
@@ -17996,6 +18165,7 @@ function openExercisePicker({title=null,subtitle="",mode="single",selected=[],ex
 function closeExercisePicker(){
   const sheet=$("#exPickSheet");
   if(!modalShown(sheet))return Promise.resolve(false);
+  ++pickerRenderToken;
   const active=pickerState,notifyCancel=!!active&&!active.choosing&&!active.completed&&typeof active.onCancel==="function";
   // Closing on the reason question by any other way than a reason is a skip.
   settleSubstitutionEvent(null);
@@ -18031,6 +18201,10 @@ function editCustomExercise(id){
 
 function renderCustomChips(){
   if(!customState)return;
+  const groups=["#exCustomEquip","#exCustomPrimary","#exCustomSecondary"];
+  const activeEl=document.activeElement;
+  const focusedGroup=groups.find(sel=>$(sel)?.contains(activeEl));
+  const focusedVal=focusedGroup&&activeEl?.matches?.(".pchip")?activeEl.dataset.val:null;
   const chip=(val,label,active)=>
     `<button type="button" class="pchip${active?" is-active":""}" data-val="${esc(val)}" aria-pressed="${active?"true":"false"}">${esc(label)}</button>`;
   const eq=$("#exCustomEquip");
@@ -18055,7 +18229,10 @@ function renderCustomChips(){
       renderCustomChips()})}
   // A group flagged on save is cleared as soon as it holds a choice.
   if(customState.equipment.size)eq?.removeAttribute("aria-invalid");
-  if(customState.primary.size)$("#exCustomPrimary")?.removeAttribute("aria-invalid")}
+  if(customState.primary.size)$("#exCustomPrimary")?.removeAttribute("aria-invalid");
+  if(focusedGroup&&focusedVal!=null){
+    const next=$(`${focusedGroup} .pchip[data-val="${CSS.escape(focusedVal)}"]`);
+    next?.focus({preventScroll:true})}}
 
 /** A required chip group left empty on save is marked where it is: invalid, brought into view, its first chip focused. */
 function flagCustomChipGroup(sel){
@@ -18120,7 +18297,7 @@ function openCustomExerciseSheet({entry=null,onSave=null,onCancel=null,handoff=f
     primary:new Set(String(entry?.primary||"").split(",").filter(Boolean)),
     secondary:new Set(String(entry?.secondary||"").split(",").filter(Boolean))};
   setCustomExercisePhase(customState,"editing");
-  customReturn=document.activeElement;
+  customReturn=routeInvokerControl()||document.activeElement;
   if(name)name.value=entry?.name||"";
   setCustomNameError(null);
   for(const sel of ["#exCustomEquip","#exCustomPrimary"])$(sel)?.removeAttribute("aria-invalid");
@@ -18563,12 +18740,14 @@ function libraryResumeOptions(){
     equipment:libFlow.equipment,step:libFlow.step,editorScope:libFlow.editorScope,
     selected:[...libFlow.selected.entries()].map(cloneSnapshot)}}
 function openLibrary({day:dayName=day,selected=[],step="browse",tab="browse",query="",muscle=null,equipment=null,editorScope=false,returnTo=null}={}){
+  const fromView=currentViewId();
+  if(fromView&&fromView!=="library")saveTabScroll(fromView);
   libFlow={day:dayName,tab:LIB_PAGE_TABS.includes(tab)?tab:"browse",query:String(query||""),muscle,equipment,step,
     editorScope:!!editorScope,selected:librarySelectionMap(selected)};
   // Reached through the picker, the control that was pressed is the picker's own and it is gone by now: the caller
   // names the control that opened the picker instead (R7 J-19).
   libReturn=returnTo||document.activeElement;
-  const settle=routePushBegin("in",{pushed:$("#library"),under:routeViewEl(currentViewId())});
+  const settle=routePushBegin("in",{pushed:$("#library"),under:routeViewEl(fromView)});
   document.body.classList.add("is-library");
   document.body.classList.remove("is-preview");
   $$(".view").forEach(v=>v.classList.toggle("active",v.id==="library"));
@@ -18847,8 +19026,10 @@ async function commitLibrarySelectionNow(){
 
 function openExercisePreview(id){
   const entry=libraryEntry(id);if(!entry)return;
+  const fromView=currentViewId();
+  if(fromView&&fromView!=="exercisePreview")saveTabScroll(fromView);
   previewState={id,from:libFlow?"library":"picker",returnId:id};
-  const settle=routePushBegin("in",{pushed:$("#exercisePreview"),under:routeViewEl(currentViewId())});
+  const settle=routePushBegin("in",{pushed:$("#exercisePreview"),under:routeViewEl(fromView)});
   document.body.classList.add("is-preview");
   $$(".view").forEach(v=>v.classList.toggle("active",v.id==="exercisePreview"));
   window.scrollTo({top:0});
@@ -18862,6 +19043,7 @@ function closeExercisePreview(){
   const settle=routePushBegin("out",{pushed:$("#exercisePreview"),under:routeViewEl(back==="library"&&libFlow?"library":"program")});
   document.body.classList.remove("is-preview");
   if(back==="library"&&libFlow){$$(".view").forEach(v=>v.classList.toggle("active",v.id==="library"));renderLibrary({through:returnId});
+    restoreTabScroll("library");
     requestAnimationFrame(()=>{const target=$(`[data-lib-preview="${CSS.escape(returnId||"")}"]`);if(target)target.focus({preventScroll:true})})}
   else{document.body.classList.remove("is-library");returnToTab("program")}
   settle?.()}
@@ -20009,14 +20191,14 @@ const ProgramEntry=typeof window!=="undefined"?window.RepForgeProgramEntry:null;
 const ProgramEntryAdapter=typeof window!=="undefined"?window.RepForgeProgramEntryAdapter:null;
 /* Generate (owner, 2026-11-28): six required questions, then ten optional ones
    that each offer Build my program. A single-choice question moves on when tapped. */
-const ENTRY_REQUIRED_QUESTIONS=ProgramEntry?ProgramEntry.RECOMMEND_REQUIRED_STEPS:[];
-const ENTRY_OPTIONAL_QUESTIONS=ProgramEntry?ProgramEntry.ROUTE_STEPS.recommend.filter(step=>
-  !ENTRY_REQUIRED_QUESTIONS.includes(step)&&step!=="building"&&step!=="result"):[];
+const ENTRY_REQUIRED_QUESTIONS=ProgramEntry?.RECOMMEND_REQUIRED_STEPS||[];
+const ENTRY_OPTIONAL_QUESTIONS=(ProgramEntry?.ROUTE_STEPS?.recommend||[]).filter(step=>
+  !ENTRY_REQUIRED_QUESTIONS.includes(step)&&step!=="building"&&step!=="result");
 const ENTRY_SINGLE_CHOICE_QUESTIONS=new Set(["desired_result","background","days_per_week","session_length","environment","split","sex","cardio_experience"]);
-const ENTRY_MUSCLES=ProgramEntry.ENTRY_MUSCLES;
-const ENTRY_MOVEMENTS=ProgramEntry.ENTRY_MOVEMENTS;
-const ENTRY_ENVIRONMENTS=ProgramEntry.ENTRY_ENVIRONMENTS;
-const ENTRY_AVOID_REASONS=ProgramEntry.CONSTRAINT_REASONS;
+const ENTRY_MUSCLES=ProgramEntry?.ENTRY_MUSCLES||[];
+const ENTRY_MOVEMENTS=ProgramEntry?.ENTRY_MOVEMENTS||[];
+const ENTRY_ENVIRONMENTS=ProgramEntry?.ENTRY_ENVIRONMENTS||[];
+const ENTRY_AVOID_REASONS=ProgramEntry?.CONSTRAINT_REASONS||[];
 let entryState=null,entryEngaged=false,entryUiNotice=null,entryCompileError=null,entryAvoidQuery="",entryMustQuery="",entryExerciseQuery="",entryPendingAvoid=null,entryValidationNotice=false,entryEditorStatusFocusPending=false,entryEditorStatusFocusTimer=null,entryPinnedVersionsExecutable=false,entryDurableConflictNeedsReload=false,entryVisibleScreenKey=null;
 let entryMotionRun=null,entryMotionCleanup=null,entryEdgeSwipe=null,entryEdgeUnder=null,entrySwipeCommitting=false;
 let entryPersistenceDiagnostic=null;
@@ -20787,7 +20969,7 @@ function renderMusclePrioritiesStep(){
   return entryHeading(t("entry.muscle_priorities.title"))+`<p class="onb__explain">${esc(t("entry.muscle_priorities.lede"))}</p>`+
     `<div class="entry-b__priorities">${rows}</div>`+
     `<p class="entry__hint entry__limit" id="entryPriorityLimit" role="status"${entryPriorityLimitShown?"":" hidden"}>${esc(t("entry.muscle_priorities.limit"))}</p>`}
-const ENTRY_B_MUSCLES=ProgramEntry.ENTRY_MUSCLES;
+const ENTRY_B_MUSCLES=ProgramEntry?.ENTRY_MUSCLES||[];
 function entrySetMusclePriority(muscle,status){
   if(!ENTRY_B_MUSCLES.includes(muscle)||!["skip","reduce","normal","prioritize"].includes(status))return;
   const a=entryState.answers;
@@ -26789,14 +26971,16 @@ function returnToTab(view){
   $$("nav button").forEach(b=>{const on=b.dataset.view===view;
     b.classList.toggle("active",on);b.setAttribute("aria-current",on?"page":"false")});
   $$(".view").forEach(v=>v.classList.toggle("active",v.id===view));
-  window.scrollTo({top:0})}
+  restoreTabScroll(view)}
 function navTo(view){
   if(view!=="program")flushProgramName();
+  const prevView=currentViewId();
+  if(prevView&&prevView!==view&&!document.body.classList.contains("is-workout")&&!document.body.classList.contains("is-exercise")&&!document.body.classList.contains("is-library")&&!document.body.classList.contains("is-preview")&&!document.body.classList.contains("is-settings"))saveTabScroll(prevView);
   if(view==="settings"){showSettings();return}
   const b=$(`nav button[data-view="${view}"]`);
   if(b){if(!b.classList.contains("active"))b.click();return}
   $$(".view").forEach(v=>v.classList.toggle("active",v.id===view));
-  window.scrollTo({top:0});render()
+  render();restoreTabScroll(view)
 }
 /* Plan 075 phase 3 (ADR 0023): tapping the dock's own current tab is not a
    navigation. A History session page returns to the list exactly as its own
@@ -26816,6 +27000,7 @@ function dockRetap(b){
     $(EDGE_BACK.stats)?.click();
     return true}
   if(window.scrollY>0)window.scrollTo({top:0,behavior:scrollBehavior()});
+  if(b.dataset.view)tabScrollY.set(b.dataset.view,0);
   return true}
 window.__repforgeEnterWorkout=enterWorkout;
 window.__repforgeGoToLogExercise=goToLogExercise;
@@ -27401,12 +27586,19 @@ function init(){
   if(advanced)advanced.addEventListener("toggle",()=>{if(!advanced.open)syncProgramJson({force:true})});
   $("#exportProgram").onclick=exportProgram;
   $("#importProgram").onchange=importProgramFile;
-  $("#addDay").onclick=async()=>{
-    const proposal=programEditorSnapshot(),nextProgram=makeProgram(proposal.program,null,proposal.programMeta);
-    const nextDay=nextProgram.addDay();proposal.program=nextProgram.toJSON();
-    syncProgramStructureFromProgram(proposal,nextProgram);
-    const result=await commitProgramEditorProposal(proposal);
-    if(result.localOk||result.idbOk){if(!setupEditorOpen)day=nextDay;render();toast(t("toast.day_added"))}};
+  let addDayBusy=false;
+  const addDayBtn=$("#addDay");
+  if(addDayBtn)addDayBtn.onclick=async()=>{
+    if(addDayBusy)return;
+    addDayBusy=true;addDayBtn.disabled=true;addDayBtn.setAttribute("aria-busy","true");
+    try{
+      const proposal=programEditorSnapshot(),nextProgram=makeProgram(proposal.program,null,proposal.programMeta);
+      const nextDay=nextProgram.addDay();proposal.program=nextProgram.toJSON();
+      syncProgramStructureFromProgram(proposal,nextProgram);
+      const result=await commitProgramEditorProposal(proposal);
+      if(result.localOk||result.idbOk){if(!setupEditorOpen)day=nextDay;render();toast(t("toast.day_added"))}
+    }finally{
+      addDayBusy=false;addDayBtn.disabled=false;addDayBtn.removeAttribute("aria-busy")}};
   $("#endBlock").onclick=promptEndBlock;
   $("#saveSettings").onclick=()=>commitSettings(false);
   $("#createProgram").onclick=()=>startOnboarding("settings");
@@ -27436,6 +27628,8 @@ function init(){
     }
     if(programEditMode)finishInstalledEditor();
     if(dockRetap(b))return;
+    const prevView=currentViewId();
+    if(prevView&&prevView!==b.dataset.view&&!document.body.classList.contains("is-workout")&&!document.body.classList.contains("is-exercise")&&!document.body.classList.contains("is-library")&&!document.body.classList.contains("is-preview")&&!document.body.classList.contains("is-settings"))saveTabScroll(prevView);
     if(b.dataset.view!=="stats")clearSummaryProfileReturn();
     abandonVoiceOp();
     exView=null;profilePageState=null;cancelWorkoutEntry();workoutActive=false;workoutLeft=true;
@@ -27443,7 +27637,7 @@ function init(){
     const opensReview=b.dataset.view==="stats"&&statsSeg==="review"&&!evidenceView&&!$("#stats")?.classList.contains("active");
     document.body.classList.remove("is-settings","is-exercise","is-profile","is-onboarding","is-workout");
     $$("nav button").forEach(x=>{const on=x===b;x.classList.toggle("active",on);x.setAttribute("aria-current",on?"page":"false")});
-    $$(".view").forEach(v=>v.classList.toggle("active",v.id===b.dataset.view));window.scrollTo({top:0});render();
+    $$(".view").forEach(v=>v.classList.toggle("active",v.id===b.dataset.view));render();restoreTabScroll(b.dataset.view);
     if(opensReview)captureBlockReviewViewed()});
   $("#exBack").onclick=closeExerciseView;
   $("nav button.active")?.setAttribute("aria-current","page");
