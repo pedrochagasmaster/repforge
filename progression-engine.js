@@ -441,9 +441,10 @@
     return fatigue.adjacentDrops.find((entry) => entry.fromSetIndex === fromSetIndex)?.drop ?? 0;
   }
 
-  function futureCapacity(capacityKg, prescriptionSetIndex, fatigue) {
+  function futureCapacity(capacityKg, prescriptionSetIndex, fatigue, fromAnchorSetIndex = 0) {
     let projected = capacityKg;
-    for (let fromSetIndex = 0; fromSetIndex < prescriptionSetIndex - 1; fromSetIndex += 1) {
+    const start = Number.isInteger(fromAnchorSetIndex) && fromAnchorSetIndex >= 0 ? fromAnchorSetIndex : 0;
+    for (let fromSetIndex = start; fromSetIndex < prescriptionSetIndex - 1; fromSetIndex += 1) {
       projected *= 1 - fatigueDropAfter(fatigue, fromSetIndex);
     }
     return projected;
@@ -609,9 +610,7 @@
       const anchor = live.anchor || makeHistoryAnchor(parsedHistory);
       if (!anchor) return { parsedHistory, live, anchor: null };
       const fatigue = fatigueFrom(parsedHistory);
-      const projectedCapacityKg = live.anchor
-        ? live.anchor.capacityKg * (1 - fatigueDropAfter(fatigue, live.anchor.setIndex))
-        : futureCapacity(anchor.capacityKg, prescription.setIndex, fatigue);
+      const projectedCapacityKg = futureCapacity(anchor.capacityKg, prescription.setIndex, fatigue, anchor.setIndex);
       let selected = null;
       let searchedRange = { ...shape.range };
       let candidates = candidatesForRange(searchedRange, shape, config, projectedCapacityKg,

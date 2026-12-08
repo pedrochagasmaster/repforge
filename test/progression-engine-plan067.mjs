@@ -952,6 +952,53 @@ const liveThirdSet = recommend(prescription({ setIndex: 3, id: "slot-a:c1:s3" })
 assert.equal(liveThirdSet.fatigue.projectedCapacityKg, liveThirdSet.historyAnchor.capacityKg,
   "a live third-set recommendation applies the independently measured set-one to set-two factor after anchoring at set one");
 
+// Finding #18: when an intermediate set in the live session is skipped / "Not sure" (rir: null),
+// live fatigue projection must compound all adjacent drops from live.anchor.setIndex to prescription.setIndex - 2.
+{
+  const fourSetHistory = [
+    { sessionId: "comp-1", completed: true, sets: [
+      performedSet({ loadKg: 100, reps: 6, rir: 2, setIndex: 0 }),
+      performedSet({ loadKg: 90, reps: 6, rir: 2, setIndex: 1 }),
+      performedSet({ loadKg: 85.5, reps: 6, rir: 2, setIndex: 2 }),
+      performedSet({ loadKg: 76.95, reps: 6, rir: 2, setIndex: 3 }),
+    ] },
+  ];
+  const unsureSet = (setIndex) => ({
+    ...performedSet({ loadKg: 100, reps: 6, rir: 2, setIndex }),
+    rir: null,
+    effortSource: "unsure",
+  });
+  const set3WithGap = recommend(prescription({ setIndex: 3, id: "slot-a:c1:s3" }), fourSetHistory, [
+    performedSet({ loadKg: 100, reps: 6, rir: 2, setIndex: 0 }),
+    unsureSet(1),
+  ]);
+  assert.equal(set3WithGap.historyAnchor.source, "current_session");
+  assert.equal(set3WithGap.historyAnchor.setIndex, 0);
+  const expectedSet3Capacity = set3WithGap.historyAnchor.capacityKg * 0.9 * 0.95;
+  assert.ok(Math.abs(set3WithGap.fatigue.projectedCapacityKg - expectedSet3Capacity) < 1e-9,
+    `set 3 anchored at set 0 must compound 0->1 (10%) and 1->2 (5%) drops; got ${set3WithGap.fatigue.projectedCapacityKg}, expected ${expectedSet3Capacity}`);
+
+  const set4WithGapFromSet1 = recommend(prescription({ setIndex: 4, id: "slot-a:c1:s4" }), fourSetHistory, [
+    performedSet({ loadKg: 100, reps: 6, rir: 2, setIndex: 0 }),
+    performedSet({ loadKg: 120, reps: 6, rir: 2, setIndex: 1 }),
+    unsureSet(2),
+  ]);
+  assert.equal(set4WithGapFromSet1.historyAnchor.source, "current_session");
+  assert.equal(set4WithGapFromSet1.historyAnchor.setIndex, 1);
+  const expectedSet4Capacity = set4WithGapFromSet1.historyAnchor.capacityKg * 0.95 * 0.9;
+  assert.ok(Math.abs(set4WithGapFromSet1.fatigue.projectedCapacityKg - expectedSet4Capacity) < 1e-9,
+    `set 4 anchored at set 1 must compound 1->2 (5%) and 2->3 (10%) drops; got ${set4WithGapFromSet1.fatigue.projectedCapacityKg}, expected ${expectedSet4Capacity}`);
+
+  const set4WithTwoGaps = recommend(prescription({ setIndex: 4, id: "slot-a:c1:s4" }), fourSetHistory, [
+    performedSet({ loadKg: 100, reps: 6, rir: 2, setIndex: 0 }),
+    unsureSet(1),
+    unsureSet(2),
+  ]);
+  const expectedSet4FromSet0 = set4WithTwoGaps.historyAnchor.capacityKg * 0.9 * 0.95 * 0.9;
+  assert.ok(Math.abs(set4WithTwoGaps.fatigue.projectedCapacityKg - expectedSet4FromSet0) < 1e-9,
+    "set 4 anchored at set 0 must compound all three drops (0->1, 1->2, 2->3)");
+}
+
 const firstOrdinalSameSet = recommend(prescription({ setIndex: 1 }), [{
   sessionId: "first-history", completed: true,
   sets: [performedSet({ loadKg: 110, reps: 6, rir: 2, setIndex: 0 })],
