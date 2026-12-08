@@ -598,6 +598,9 @@ async function main() {
     );
   });
 
+  const { run: runInstallPolicyMatrix } = await import("./entry-install-policy-matrix.mjs");
+  runInstallPolicyMatrix();
+
   console.log(`  ${results.passed} passed, ${results.failed} failed`);
   if (results.failed) process.exitCode = 1;
 }

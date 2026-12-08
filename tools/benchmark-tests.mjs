@@ -91,14 +91,18 @@ async function benchmark(base, head, scope) {
         if (!entries?.length) throw new Error(`Invalid benchmark scope ${scope}`);
         // Locks must match before installed dependencies can be copied. This measures test
         // execution separately from installation, on identical dependencies.
-        const dependency = scope === "service" ? "services/install-transfer" : "test";
-        const lock = `${dependency}/package-lock.json`;
-        if (!readFileSync(join(worktree, lock)).equals(readFileSync(join(ROOT, lock)))) throw new Error(`Dependency lock changed: ${lock}`);
-        // A directory symlink is not covered by a trailing-slash .gitignore
-        // rule, so it would make every source identity dirty. Real directories
-        // preserve both source cleanliness and each phase's isolated caches.
-        cpSync(join(ROOT, dependency, "node_modules"), join(worktree, dependency, "node_modules"),
-          { recursive: true, verbatimSymlinks: true });
+        const dependencies = scope === "service"
+          ? ["services/install-transfer", "services/trainer-relay"]
+          : ["test"];
+        for (const dependency of dependencies) {
+          const lock = `${dependency}/package-lock.json`;
+          if (!readFileSync(join(worktree, lock)).equals(readFileSync(join(ROOT, lock)))) throw new Error(`Dependency lock changed: ${lock}`);
+          // A directory symlink is not covered by a trailing-slash .gitignore
+          // rule, so it would make every source identity dirty. Real directories
+          // preserve both source cleanliness and each phase's isolated caches.
+          cpSync(join(ROOT, dependency, "node_modules"), join(worktree, dependency, "node_modules"),
+            { recursive: true, verbatimSymlinks: true });
+        }
         let browserVersion = null;
         if (browser) {
           const require = createRequire(join(worktree, "test/package.json"));

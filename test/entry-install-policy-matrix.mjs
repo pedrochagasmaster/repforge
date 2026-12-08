@@ -322,7 +322,7 @@ export function referenceRecordInstallDismissal(prefs, { milestone, nowMs }) {
   return Object.freeze(base);
 }
 
-function run() {
+export function run() {
   const results = { passed: 0, failed: 0, failures: [] };
   const phase = (title) => console.log(`\n${title}`);
   const assert = (condition, name, detail) => {

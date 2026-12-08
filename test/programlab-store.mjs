@@ -105,6 +105,8 @@ try {
   }
   const tab1State = await page.evaluate(async () => {
     const store = await ProgramLabStore.open();
+    // Clear any leftover unfinished runs from earlier persistence proofs (e.g. "fault").
+    await store.recoverInterrupted();
     const experiment = { experimentId: "multi-tab", revision: 1, name: "MultiTab", marker: "v1" };
     const plan = { experiment, cells: [{ cellKey: "a" }, { cellKey: "b" }], cellCount: 2 };
     const orphaned = { kind: "taurifer-programlab-run", schemaVersion: 1, runId: "orphaned-run", plan, status: "running", records: [], total: 2, completed: 0, saved: true, error: null };

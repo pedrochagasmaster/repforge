@@ -28,6 +28,7 @@ import { maskCacheRevision, maskRevisionTokens, parseCacheDeclaration, parseInde
 import { stripAppBootCall } from "../tools/app-runtime-harness.mjs";
 import { mimeType, startStaticServer } from "./lib/static-server.mjs";
 import { loadFreshModule, loadRootScripts } from "./lib/load-root.mjs";
+import "./local-preview.mjs";
 import * as storageNames from "./lib/storage-names.mjs";
 import { mutateDurableState, readDurableReplicas, seedDurableState } from "./lib/seed-state.mjs";
 import { holdLock, releaseLock, waitForNoPendingLocks, waitForPendingLocks } from "./lib/locks.mjs";
@@ -709,7 +710,7 @@ test("runners that compare history use blobless checkout without losing historic
   };
   for (const name of ["fast", "browser", "full-fast", "full-browser"]) {
     const body = section(name);
-    assert.match(body, /uses: actions\/checkout@v5\n\s+with:\n\s+ref: .*\n\s+persist-credentials: false\n\s+filter: blob:none\n(?:\s*#.*\n)*\s+fetch-depth: 0/,
+    assert.match(body, /uses: actions\/checkout@(?:[0-9a-f]{40}(?:\s+#\s+v5)?|v5)\n\s+with:\n\s+ref: .*\n\s+persist-credentials: false\n\s+filter: blob:none\n(?:\s*#.*\n)*\s+fetch-depth: 0/,
       `${name} fetches all historical commits but only needed file blobs`);
     assert.equal((body.match(/fetch-depth: 0/g) || []).length, 1, `${name} keeps exactly one full-history checkout`);
   }
@@ -760,7 +761,7 @@ test("the workflow stages the targeted full lane behind a passing PR lane", () =
     assert.match(body, /REPFORGE_CI_CAPTURES_DIR: \$\{\{ github\.workspace \}\}\/\.ci-captures/, `${name} publishes changed frames`);
     assert.match(body, /name: ci-captures-\$\{\{ github\.job \}\}-\$\{\{ strategy\.job-index \}\}-\$\{\{ github\.run_attempt \}\}\n\s+path: \.ci-captures\/\n\s+include-hidden-files: true\n\s+if-no-files-found: ignore/,
       "the dot-directory is uploaded (upload-artifact skips hidden paths by default)");
-    assert.match(body, /uses: actions\/cache@v4\n\s+with:\n\s+path: \|\n\s+~\/\.cache\/ms-playwright\n\s+~\/\.cache\/playwright-apt/,
+    assert.match(body, /uses: actions\/cache@(?:[0-9a-f]{40}(?:\s+#\s+v4)?|v4)\n\s+with:\n\s+path: \|\n\s+~\/\.cache\/ms-playwright\n\s+~\/\.cache\/playwright-apt/,
       `${name} reuses the browser and its system packages instead of a slow mirror`);
   }
 });
