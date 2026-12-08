@@ -116,10 +116,12 @@ async function benchmark(base, head, scope) {
         const env = { ...process.env, CI_SOURCE_SHA: sha, REPFORGE_GENERATIVE_SEED: SEED, REPFORGE_DIAGNOSTIC_REPLAY: "0" };
         console.log(`Paired benchmark ${phase}: ${sha}, scope ${scope}, seed ${SEED}`);
         const sourceBefore = sourceAt(worktree);
+        const hadWranglerCache = existsSync(join(worktree, ".wrangler"));
         const started = performance.now();
         let commandsPassed = true;
         for (const command of commands) commandsPassed = await run(command, worktree, env) && commandsPassed;
         const durationMs = performance.now() - started;
+        if (!hadWranglerCache) rmSync(join(worktree, ".wrangler"), { recursive: true, force: true });
         const sourceAfter = sourceAt(worktree);
         if (sourceBefore.head !== sha || sourceBefore.status || sourceAfter.status
             || JSON.stringify(sourceBefore) !== JSON.stringify(sourceAfter)) {
