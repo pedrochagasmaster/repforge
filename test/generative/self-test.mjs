@@ -242,4 +242,12 @@ test("draft store model rejects a store that acknowledges without publishing, ac
   await assert.rejects(runDraftStoreModel([modelSave, { type: "reboot" }], { tabs: 1, mutate(tab) {
     tab.api.reconcileV2Checkpoint = async () => { tab.api.DraftStore.publishCanonical(null); return { status: "ok", raw: null }; };
   } }), /DS7 recovery retention|DS2 acknowledged save/);
+  await assert.rejects(runDraftStoreModel([{ type: "legacyWrite" }], { tabs: 1, mutate(tab) {
+    const original = tab.api.resolveBootReplicas;
+    tab.api.resolveBootReplicas = async (...args) => {
+      const result = await original.apply(tab.api, args);
+      if (tab.api.DraftStore.readCanonicalRaw()) tab.api.DraftStore.publishCanonical(null);
+      return result;
+    };
+  } }), /DS7 recovery retention/);
 });

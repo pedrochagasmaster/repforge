@@ -400,7 +400,13 @@
             catch (cause) { current.saved = false; current.status = "failed"; current.error = { code: "finalization_failed", message: String(cause.message || cause) }; }
           }
           publish(); return runSnapshot();
-        } finally { dispose(state); if (active === state) active = null; }
+        } finally {
+          dispose(state);
+          if (active === state) active = null;
+          if (!allowUnsaved && store && typeof store.releaseRun === "function") {
+            try { await store.releaseRun(identity); } catch {}
+          }
+        }
       })();
       state.done = task;
       return task;

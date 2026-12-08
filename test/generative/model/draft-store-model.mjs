@@ -588,7 +588,8 @@ async function bootTab(world, tab) {
   const [decision] = await world.platform.settle([() => api.resolveBootReplicas()]);
   if (decision.status === "rejected") fail(world, "DS0 total", "boot replica resolution threw", { error: String(decision.reason) });
   record.decision = decision.value.kind;
-  record.afterReplicas = baseKey(canonical(world));
+  record.afterReplicasRaw = canonical(world);
+  record.afterReplicas = baseKey(record.afterReplicasRaw);
   if (decision.value.kind === "chosen") tab.state = clone(decision.value.snapshot);
   api.resetPersistenceBase(tab.state);
   const [promoted] = await world.platform.settle([() => api.DraftStore.promote(null, draftContextFingerprint(tab.state))]);
@@ -636,6 +637,19 @@ async function reboot(world) {
     const value = checkpointValue(world);
     return { unreadable: value.status === "garbage" || world.foreign.has(value.raw) };
   })();
+  const stagedSidecarsBefore = [...world.platform.bytes.entries()]
+    .filter(([key]) => key.startsWith(KEYS.sidecar))
+    .flatMap(([key, raw]) => {
+      try {
+        const parsed = JSON.parse(raw);
+        return typeof parsed?.raw === "string" || parsed?.raw === null ? [{ key, raw: parsed.raw }] : [];
+      } catch { return []; }
+    });
+  const pendingTransactionBefore = [...world.platform.bytes.keys()].some(
+    key => key.startsWith(KEYS.closing) || key.startsWith(KEYS.journal)) || (() => {
+    try { return Boolean(JSON.parse(world.platform.bytes.get(KEYS.state) ?? "null")?._storageDraftTransaction); }
+    catch { return false; }
+  })();
   const records = [];
   for (let i = 0; i < world.tabCount; i++) {
     const tab = openTab(world);
@@ -661,9 +675,16 @@ async function reboot(world) {
     const legitimate = storeValue && (pendingValues.has(after) || savedThenCleared);
     const retained = world.recoveryWrites.some(write => write.raw === canonicalBefore);
     if (!retained && !legitimate) {
-      const evidence = { foreignBefore: world.foreign.has(canonicalBefore), checkpointUnreadableBefore: checkpointBefore.unreadable,
+      const promotedSidecarInReplicas = stagedSidecarsBefore.some(entry =>
+        entry.raw === records[0].afterReplicasRaw && !world.platform.bytes.has(entry.key));
+      const evidence = {
+        foreignBefore: world.foreign.has(canonicalBefore),
+        checkpointUnreadableBefore: checkpointBefore.unreadable,
+        pendingTransactionBefore,
+        promotedSidecarInReplicas,
         phase: records[0].afterReplicas !== baseKey(canonicalBefore) ? "replicas"
-          : records[0].afterPromote !== baseKey(canonicalBefore) ? "promote" : "reconcile" };
+          : records[0].afterPromote !== baseKey(canonicalBefore) ? "promote" : "reconcile",
+      };
       if (!known(world, "DS7 recovery retention", evidence))
         fail(world, "DS7 recovery retention", "boot replaced draft bytes without retaining them",
           { canonicalBefore: excerpt(canonicalBefore), after: excerpt(after), evidence });

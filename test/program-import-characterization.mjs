@@ -202,6 +202,78 @@ export function registerProgramImportCharacterization() {
       await t.test(name, () => assert.equal(importResultDigest(run()), golden.outputs[name]));
     }
   });
+
+  test("program import treats declared missing fields as gaps despite placeholders and guards malformed text-export appendices", () => {
+    const importer = require("../program-import.js");
+    const deps = { MuscleDomain, grammar, notImportedKeys, locale: "en-US" };
+
+    for (const malformedExercises of [{}, "bad", 123, true, [null, "bad", { day: "Day 1", order: 1, id: "slot-1" }]]) {
+      const text = `LEGACY\nDAY 1\n1. Bench press — 4× 4-8\nTAURIFER-DATA\n${JSON.stringify({ version: 1, exercises: malformedExercises })}`;
+      const parsed = importer.parseProgramSource(text, "program.txt", deps);
+      assert.equal(parsed?.format, "text");
+      assert.equal(parsed?.exercises?.length, 1);
+      assert.deepEqual(
+        { day: parsed.exercises[0].day, order: parsed.exercises[0].order, name: parsed.exercises[0].name, sets: parsed.exercises[0].sets, min: parsed.exercises[0].min, max: parsed.exercises[0].max },
+        { day: "Day 1", order: 1, name: "Bench press", sets: 4, min: 4, max: 8 },
+      );
+      if (Array.isArray(malformedExercises)) assert.equal(parsed.exercises[0].id, "slot-1");
+    }
+    for (const badAppendix of ["123", "[]", "{bad json"]) {
+      const text = `LEGACY\nDAY 1\n1. Bench press — 4× 4-8\nTAURIFER-DATA\n${badAppendix}`;
+      const parsed = importer.parseProgramSource(text, "program.txt", deps);
+      assert.equal(parsed?.exercises?.length, 1);
+    }
+
+    const setsPlaceholderReply = JSON.stringify({
+      version: 3,
+      meta: { name: "Split" },
+      exercises: [{ day: "Push", order: 1, name: "Barbell bench press", sets: 3, min: 8, max: 12 }],
+      missing: [{ day: "Push", order: 1, field: "sets" }],
+    });
+    assert.equal(importer.parseProgramSource(setsPlaceholderReply, "reply.json", deps), null,
+      "parseProgramSource must not accept placeholder numbers for fields declared in missing");
+    const gapSets = importer.parseFreeformProgramReply(setsPlaceholderReply, deps);
+    assert.equal(gapSets?.status, "gaps");
+    assert.deepEqual(gapSets.gaps.map(g => g.key), ["0::sets"]);
+    assert.equal(gapSets.exercises[0].sets, undefined);
+    assert.equal(importer.assembleFreeformProgramDocument(gapSets, {}, "Fallback"), null);
+    const assembledSets = JSON.parse(importer.assembleFreeformProgramDocument(gapSets, { "0::sets": "5" }, "Fallback"));
+    assert.equal(assembledSets.exercises[0].sets, 5);
+    assert.equal(assembledSets.exercises[0].min, 8);
+    assert.equal(assembledSets.exercises[0].max, 12);
+
+    const repsPlaceholderReply = JSON.stringify({
+      version: 3,
+      meta: { name: "Split" },
+      exercises: [
+        { day: "Push", order: 1, name: "Barbell bench press", sets: 4, min: 8, max: 12 },
+        { day: "Pull", order: 1, name: "Lat pulldown", min: 10, max: 12 },
+      ],
+      missing: [
+        { day: "Push", order: 1, field: "reps" },
+        { day: "Pull", order: 1, field: "sets" },
+      ],
+    });
+    const gapReps = importer.parseFreeformProgramReply(repsPlaceholderReply, deps);
+    assert.equal(gapReps?.status, "gaps");
+    assert.deepEqual(gapReps.gaps.map(g => g.key), ["0::reps", "1::sets"]);
+    assert.equal(gapReps.exercises[0].min, undefined);
+    assert.equal(gapReps.exercises[0].max, undefined);
+    const assembledReps = JSON.parse(importer.assembleFreeformProgramDocument(gapReps, { "0::reps": "15-20", "1::sets": "4" }, "Fallback"));
+    assert.deepEqual(assembledReps.exercises.map(({ sets, min, max }) => ({ sets, min, max })), [
+      { sets: 4, min: 15, max: 20 },
+      { sets: 4, min: 10, max: 12 },
+    ]);
+
+    // Even a pre-built gapResult carrying placeholder numbers in exercises must still apply gapAnswers when gaps lists the field.
+    const syntheticGap = {
+      envelope: { meta: { name: "Synthetic" } },
+      exercises: [{ day: "Push", order: 1, name: "Bench", sets: 3, min: 8, max: 12 }],
+      gaps: [{ key: "0::sets", rowIndex: 0, day: "Push", order: 1, name: "Bench", field: "sets" }],
+    };
+    assert.equal(importer.assembleFreeformProgramDocument(syntheticGap, {}, "Fallback"), null);
+    assert.equal(JSON.parse(importer.assembleFreeformProgramDocument(syntheticGap, { "0::sets": "6" }, "Fallback")).exercises[0].sets, 6);
+  });
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {

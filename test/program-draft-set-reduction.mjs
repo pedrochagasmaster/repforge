@@ -108,7 +108,7 @@ async function reloadApp(page) {
 async function writeFixture(page, state) {
   await page.evaluate(() => window.__repforgeStorage.flush());
   await clearPersistenceArtifacts(page);
-  await seedDurableState(page, state, { removeKeys: [DRAFT] });
+  await seedDurableState(page, state, { removeKeys: [DRAFT, `${DRAFT}:v2-checkpoint`, `${DRAFT}:recovery`] });
   const seeded = await readRuntime(page);
   if (
     seeded.local?._storageRevision !== state._storageRevision ||
@@ -532,11 +532,13 @@ async function main() {
       durableSets: programSets(afterAllowedReduction.local),
     });
     check(
-      afterAllowedReduction.draftRaw === allowedDraft.draftRaw,
-      "allowed reduction leaves the active draft unchanged",
+      afterAllowedReduction.draft?.draftId === allowedDraft.draft?.draftId &&
+        JSON.stringify(afterAllowedReduction.draft?.exercises) === JSON.stringify(allowedDraft.draft?.exercises) &&
+        afterAllowedReduction.draft?.program?.programFingerprint !== allowedDraft.draft?.program?.programFingerprint,
+      "allowed reduction preserves the active draft's entries and rebinds its program fingerprint",
       {
-        before: allowedDraft.draftRaw,
-        after: afterAllowedReduction.draftRaw,
+        before: allowedDraft.draft,
+        after: afterAllowedReduction.draft,
       }
     );
 

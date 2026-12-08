@@ -1814,15 +1814,24 @@
 
   const segmentedMounts = new WeakSet();
   function syncNativeControls(root = document) {
-    root.querySelectorAll("[data-segment-input]").forEach(group => {
-      const input = document.getElementById(group.dataset.segmentInput);
-      const options = [...group.querySelectorAll('[role="radio"]')];
-      const thumb = group.querySelector(".native-segments__thumb");
+    const groups = [
+      ...(root.matches?.("[data-segment-input]") ? [root] : []),
+      ...(root.querySelectorAll?.("[data-segment-input]") || []),
+    ];
+    groups.forEach(group => {
+      const getInput = () => group.dataset?.segmentInput ? document.getElementById(group.dataset.segmentInput) : null;
+      const getOptions = () => [...group.querySelectorAll('[role="radio"]')];
+      const getThumb = () => group.querySelector(".native-segments__thumb");
       const place = (animate = false) => {
+        const input = getInput();
+        const options = getOptions();
+        const thumb = getThumb();
+        if (!input) return;
         const selected = options.find(option => option.dataset.value === input.value);
         if (!selected) return;
-        const from = thumb.getBoundingClientRect();
+        const from = thumb ? thumb.getBoundingClientRect() : null;
         options.forEach(option => { const on = option === selected; option.setAttribute("aria-checked", String(on)); option.tabIndex = on ? 0 : -1; });
+        if (!thumb) return;
         thumb.style.left = `${selected.offsetLeft}px`;
         thumb.style.width = `${selected.offsetWidth}px`;
         if (animate) animateIndicator(thumb, from);
@@ -1831,7 +1840,8 @@
       if (segmentedMounts.has(group)) return;
       segmentedMounts.add(group);
       const choose = (option, focus = false) => {
-        if (!option || !group.contains(option)) return;
+        const input = getInput();
+        if (!input || !option || !group.contains(option)) return;
         input.value = option.dataset.value; place(true);
         if (focus) option.focus({ preventScroll: true });
         input.dispatchEvent(new Event("change", { bubbles: true }));
@@ -1840,9 +1850,11 @@
       let dragging = false, moved = false, pressedOption = null, dragPointerId = null, originalValue = null;
       group.addEventListener("click", event => {
         if (moved && event.detail !== 0) { moved = false; event.preventDefault(); return; }
-        choose(event.target.closest('[role="radio"]'));
+        choose(event.target?.closest?.('[role="radio"]'));
       });
       group.addEventListener("keydown", event => {
+        const options = getOptions();
+        if (!options.length) return;
         const index = options.indexOf(document.activeElement);
         if (index < 0) return;
         const delta = /^(ArrowRight|ArrowDown)$/.test(event.key) ? 1 : /^(ArrowLeft|ArrowUp)$/.test(event.key) ? -1 : 0;
@@ -1853,8 +1865,9 @@
       group.addEventListener("pointerdown", event => {
         if (dragging) return;
         moved = false;
-        pressedOption = event.target.closest('[role="radio"]');
-        dragging = event.button === 0 && pressedOption?.getAttribute("aria-checked") === "true";
+        pressedOption = event.target?.closest?.('[role="radio"]') || null;
+        const input = getInput();
+        dragging = event.button === 0 && !!input && pressedOption?.getAttribute("aria-checked") === "true";
         if (dragging) {
           dragPointerId = event.pointerId;
           originalValue = input.value;
@@ -1865,6 +1878,9 @@
       });
       group.addEventListener("pointermove", event => {
         if (!dragging || event.pointerId !== dragPointerId) return;
+        const input = getInput();
+        const options = getOptions();
+        if (!input || !options.length) return;
         const groupRect = group.getBoundingClientRect();
         if (event.clientY < groupRect.top - SEGMENT_DRAG_GRACE || event.clientY > groupRect.bottom + SEGMENT_DRAG_GRACE) return;
         let option = options.find(opt => {
@@ -1883,23 +1899,26 @@
       const stop = event => {
         if (!dragging || event.pointerId !== dragPointerId) return;
         try { group.releasePointerCapture?.(dragPointerId); } catch {}
+        const input = getInput();
+        const options = getOptions();
         if (event.type === "pointerup") {
           if (!moved) choose(pressedOption);
-          else options.find(option => option.dataset.value === input.value)?.focus({ preventScroll: true });
+          else if (input) options.find(option => option.dataset.value === input.value)?.focus({ preventScroll: true });
         } else if (event.type === "pointercancel") {
-          if (moved && originalValue != null && input.value !== originalValue) {
+          if (moved && originalValue != null && input && input.value !== originalValue) {
             const originalOption = options.find(option => option.dataset.value === originalValue);
             if (originalOption) choose(originalOption);
           }
           moved = false;
         }
         dragging = false;
+        pressedOption = null;
         dragPointerId = null;
         originalValue = null;
       };
       group.addEventListener("pointerup", stop);
       group.addEventListener("pointercancel", stop);
-      new ResizeObserver(() => place()).observe(group);
+      if (typeof ResizeObserver === "function") new ResizeObserver(() => place()).observe(group);
     });
     [...(root.matches?.(".native-stepper") ? [root] : []), ...root.querySelectorAll(".native-stepper")].forEach(stepper => {
       const input = stepper.querySelector("input");

@@ -91,14 +91,18 @@ async function benchmark(base, head, scope) {
         if (!entries?.length) throw new Error(`Invalid benchmark scope ${scope}`);
         // Locks must match before installed dependencies can be copied. This measures test
         // execution separately from installation, on identical dependencies.
-        const dependency = scope === "service" ? "services/install-transfer" : "test";
-        const lock = `${dependency}/package-lock.json`;
-        if (!readFileSync(join(worktree, lock)).equals(readFileSync(join(ROOT, lock)))) throw new Error(`Dependency lock changed: ${lock}`);
-        // A directory symlink is not covered by a trailing-slash .gitignore
-        // rule, so it would make every source identity dirty. Real directories
-        // preserve both source cleanliness and each phase's isolated caches.
-        cpSync(join(ROOT, dependency, "node_modules"), join(worktree, dependency, "node_modules"),
-          { recursive: true, verbatimSymlinks: true });
+        const dependencies = scope === "service"
+          ? ["services/install-transfer", "services/trainer-relay"]
+          : ["test"];
+        for (const dependency of dependencies) {
+          const lock = `${dependency}/package-lock.json`;
+          if (!readFileSync(join(worktree, lock)).equals(readFileSync(join(ROOT, lock)))) throw new Error(`Dependency lock changed: ${lock}`);
+          // A directory symlink is not covered by a trailing-slash .gitignore
+          // rule, so it would make every source identity dirty. Real directories
+          // preserve both source cleanliness and each phase's isolated caches.
+          cpSync(join(ROOT, dependency, "node_modules"), join(worktree, dependency, "node_modules"),
+            { recursive: true, verbatimSymlinks: true });
+        }
         let browserVersion = null;
         if (browser) {
           const require = createRequire(join(worktree, "test/package.json"));
@@ -112,10 +116,12 @@ async function benchmark(base, head, scope) {
         const env = { ...process.env, CI_SOURCE_SHA: sha, REPFORGE_GENERATIVE_SEED: SEED, REPFORGE_DIAGNOSTIC_REPLAY: "0" };
         console.log(`Paired benchmark ${phase}: ${sha}, scope ${scope}, seed ${SEED}`);
         const sourceBefore = sourceAt(worktree);
+        const hadWranglerCache = existsSync(join(worktree, ".wrangler"));
         const started = performance.now();
         let commandsPassed = true;
         for (const command of commands) commandsPassed = await run(command, worktree, env) && commandsPassed;
         const durationMs = performance.now() - started;
+        if (!hadWranglerCache) rmSync(join(worktree, ".wrangler"), { recursive: true, force: true });
         const sourceAfter = sourceAt(worktree);
         if (sourceBefore.head !== sha || sourceBefore.status || sourceAfter.status
             || JSON.stringify(sourceBefore) !== JSON.stringify(sourceAfter)) {

@@ -380,6 +380,45 @@ describe("receiving a training update", () => {
     assert.equal(again.workspace, first.workspace);
   });
 
+  test("a corrected update with identical sessionIds and slotIds is accepted as a new update", () => {
+    const { workspace: seeded, clients, program, options } = seededWorkspace();
+    const workspace = handOff(seeded, options, clients[0], program);
+    const programCopy = clientProgram(workspace, clients[0]);
+    const original = trainingUpdate({ program: programCopy });
+    const editedDate = original.value.sessions[0].date;
+    const corrected = trainingUpdate({
+      program: programCopy,
+      mutateLog: (log) => log.map((row) => (row.date === editedDate
+        ? { ...row, notes: "Corrigido: aumentei a carga", load: row.load === null ? null : row.load + 5 }
+        : row)),
+    });
+    assert.deepEqual(original.value.sessions.map((s) => s.id), corrected.value.sessions.map((s) => s.id));
+    const first = must(Model.receiveUpdate(workspace, { id: "update-1", document: original.value, now: NOW }, options));
+    const second = must(Model.receiveUpdate(first.workspace, { id: "update-2", document: corrected.value, now: "2026-11-29T12:00:00.000Z" }, options));
+    assert.equal(second.duplicate, false);
+    assert.equal(second.id, "update-2");
+    assert.equal(Object.keys(second.workspace.updates).length, 2);
+    assert.equal(Model.validateSnapshot({
+      ...second.workspace,
+      updateBodies: { "update-1": original.value, "update-2": corrected.value },
+    }, options).ok, true);
+  });
+
+  test("legacy update records without bodyDigest remain valid and backward-compatible", () => {
+    const { workspace: seeded, clients, program, options } = seededWorkspace();
+    const workspace = handOff(seeded, options, clients[0], program);
+    const update = trainingUpdate({ program: clientProgram(workspace, clients[0]) });
+    const first = must(Model.receiveUpdate(workspace, { id: "update-1", document: update.value, now: NOW }, options));
+    const { bodyDigest: _omit, ...legacyRecord } = first.workspace.updates["update-1"];
+    const legacyWorkspace = { ...first.workspace, updates: { "update-1": legacyRecord } };
+    assert.equal(Model.validateSnapshot(legacyWorkspace, options, { bodies: false }).ok, true);
+    assert.equal(Model.validateUpdateBody(legacyRecord, update.value, options).ok, true);
+    // A corrected update against a legacy record lacking bodyDigest is never wrongly discarded as a duplicate.
+    const next = must(Model.receiveUpdate(legacyWorkspace, { id: "update-2", document: structuredClone(update.value), now: NOW }, options));
+    assert.equal(next.duplicate, false);
+    assert.equal(Object.keys(next.workspace.updates).length, 2);
+  });
+
   test("removing a client removes their handoff records and updates, and nothing of anyone else", () => {
     const { workspace: seeded, clients, program, options } = seededWorkspace();
     let workspace = handOff(seeded, options, clients[0], program);

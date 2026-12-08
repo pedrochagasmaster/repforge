@@ -890,7 +890,7 @@ function toolInventory(model) {
 
 // ------------------------------------------------------------------------------------------------ the debt ratchets
 
-const SLEEP_SCOPE = /(?:^|\/)test\/.+\.m?js$/;
+const SLEEP_SCOPE = /(?:^|\/)(?:test|tools\/ui-screens)\/.+\.m?js$/;
 /** The file that owns the sanctioned waiting helpers: their polling interval is the one legitimate timer wait. */
 const SLEEP_EXEMPT = new Set(["test/browser.mjs"]);
 const SLEEP_PROMISE = /new\s+Promise\(\s*(?:\(\s*([\w$]+)\s*(?:,\s*[\w$]+\s*)?\)|([\w$]+))\s*=>\s*\{?\s*(?:[\w$.]+\s*=\s*)?(?:(?:window|globalThis|self)\.)?setTimeout\(\s*([\w$]+)\s*,\s*([^,)]*)/g;

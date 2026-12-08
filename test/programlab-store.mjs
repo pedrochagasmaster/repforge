@@ -93,4 +93,75 @@ try {
     return { offThreadValidation: true, importedNewIdentity: true, rejectedWithoutWrites: true };
   }, workerSource);
   console.log(JSON.stringify(workerProof));
+
+  // Multi-tab proof (Finding #21 Part B): a second tab calling recoverInterrupted() on boot
+  // must leave a live tab's active run untouched while recovering genuinely orphaned runs.
+  const page2 = await context.newPage();
+  const storageUrl = new URL("programlab-storage-test.html", base).href;
+  await page2.route(storageUrl, route => route.fulfill({ contentType: "text/html", body: "<!doctype html><title>Program Lab tab 2</title>" }));
+  await page2.goto(storageUrl);
+  for (const file of ["generation-identity.js", "programlab/domain.js", "programlab/store.js"]) {
+    await page2.addScriptTag({ content: readFileSync(new URL(`../${file}`, import.meta.url), "utf8") });
+  }
+  const tab1State = await page.evaluate(async () => {
+    const store = await ProgramLabStore.open();
+    // Clear any leftover unfinished runs from earlier persistence proofs (e.g. "fault").
+    await store.recoverInterrupted();
+    const experiment = { experimentId: "multi-tab", revision: 1, name: "MultiTab", marker: "v1" };
+    const plan = { experiment, cells: [{ cellKey: "a" }, { cellKey: "b" }], cellCount: 2 };
+    const orphaned = { kind: "taurifer-programlab-run", schemaVersion: 1, runId: "orphaned-run", plan, status: "running", records: [], total: 2, completed: 0, saved: true, error: null };
+    await store.begin(experiment, orphaned);
+    await store.close(); // Released its lock without finalizing -> genuinely orphaned.
+
+    const liveStore = await ProgramLabStore.open();
+    window.__tab1Store = liveStore;
+    const live = { kind: "taurifer-programlab-run", schemaVersion: 1, runId: "live-run", plan, status: "running", records: [], total: 2, completed: 0, saved: true, error: null };
+    await liveStore.begin(experiment, live);
+    const cellA = { cellKey: "a", outcome: "conflict", result: { ok: false, value: null, conflicts: [], explanations: [] }, error: null };
+    await liveStore.checkpoint("live-run", cellA);
+    return { liveStarted: true };
+  });
+  assert.ok(tab1State.liveStarted);
+
+  const tab2State = await page2.evaluate(async () => {
+    const store2 = await ProgramLabStore.open();
+    const recovered = await store2.recoverInterrupted();
+    const orphanedAfter = await store2.loadRun("orphaned-run");
+    const liveAfter = await store2.loadRun("live-run");
+    await store2.close();
+    return { recovered, orphanedStatus: orphanedAfter?.status, liveStatus: liveAfter?.status, liveCompleted: liveAfter?.completed };
+  });
+  assert.equal(tab2State.recovered, 1, "only the genuinely orphaned run is recovered");
+  assert.equal(tab2State.orphanedStatus, "interrupted");
+  assert.equal(tab2State.liveStatus, "running", "live tab active run must not be interrupted by second tab");
+  assert.equal(tab2State.liveCompleted, 1);
+
+  const tab1Final = await page.evaluate(async () => {
+    const liveStore = window.__tab1Store;
+    const cellA = { cellKey: "a", outcome: "conflict", result: { ok: false, value: null, conflicts: [], explanations: [] }, error: null };
+    const cellB = { cellKey: "b", outcome: "conflict", result: { ok: false, value: null, conflicts: [], explanations: [] }, error: null };
+    await liveStore.checkpoint("live-run", cellB);
+    const before = await liveStore.loadRun("live-run");
+    await liveStore.finalize({ ...before, status: "completed", records: [cellA, cellB], completed: 2 });
+    const done = await liveStore.loadRun("live-run");
+    await liveStore.close();
+
+    // Also verify fallback mode when navigator.locks is unavailable.
+    const noLocksStore1 = await ProgramLabStore.open({ locks: null });
+    const noLocksStore2 = await ProgramLabStore.open({ locks: null });
+    const experiment = { experimentId: "multi-tab-nolocks", revision: 1, name: "Fallback", marker: "v1" };
+    const plan = { experiment, cells: [{ cellKey: "a" }], cellCount: 1 };
+    await noLocksStore1.begin(experiment, { kind: "taurifer-programlab-run", schemaVersion: 1, runId: "nolock-live", plan, status: "running", records: [], total: 1, completed: 0, saved: true, error: null });
+    const recoveredFallback = await noLocksStore2.recoverInterrupted();
+    const fallbackStatus = (await noLocksStore2.loadRun("nolock-live"))?.status;
+    await noLocksStore1.close();
+    await noLocksStore2.close();
+    return { finalStatus: done.status, finalCompleted: done.completed, recoveredFallback, fallbackStatus };
+  });
+  assert.equal(tab1Final.finalStatus, "completed");
+  assert.equal(tab1Final.finalCompleted, 2);
+  assert.equal(tab1Final.recoveredFallback, 0);
+  assert.equal(tab1Final.fallbackStatus, "running");
+  await page2.close();
+  console.log(JSON.stringify({ multiTabRecoveryIsolation: true, fallbackLockIsolation: true }));
 } finally { await context.close(); await browser.close(); }

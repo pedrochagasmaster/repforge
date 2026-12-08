@@ -29,6 +29,7 @@
   "use strict";
 
   const node = typeof module !== "undefined" && module.exports;
+  const Identity = node ? require("../generation-identity.js") : root.RepForgeGenerationIdentity;
   const Setup = node ? require("../shared-setup.js") : root.RepForgeSharedSetup;
   const Docs = node ? require("../trainer-documents.js") : root.RepForgeTrainerDocuments;
   const Contract = node ? require("../trainer-relay-contract.js") : root.RepForgeTrainerRelayContract;
@@ -61,6 +62,8 @@
   const HANDOFF_KEYS = ["id", "rev", "clientId", "programId", "recordId", "expiresAt", "sentAt", "slotIds", "startingLoads", "message"];
   const UPDATE_KEYS = ["id", "rev", "clientId", "candidates", "match", "receivedAt", "recordId", "expiresAt", "sessionIds",
     "firstDate", "lastDate", "slotIds"];
+  // Optional so update records stored before content digests existed still validate.
+  const UPDATE_OPTIONAL_KEYS = ["bodyDigest"];
   const MATCHES = Object.freeze(["exact", "overlap", "ambiguous", "unknown", "assigned"]);
   // eslint-disable-next-line no-control-regex
   const CONTROL_RE = /[\u0000-\u0008\u000b-\u001f\u007f]/u;
@@ -232,7 +235,7 @@
 
   function validateUpdate(update, key, workspace, issues) {
     const path = "updates." + key;
-    if (!exactKeys(update, UPDATE_KEYS, UPDATE_KEYS, path, issues)) return;
+    if (!exactKeys(update, [...UPDATE_KEYS, ...UPDATE_OPTIONAL_KEYS], UPDATE_KEYS, path, issues)) return;
     if (update.id !== key || !validId(update.id)) issues.push(path + ".id: invalid");
     if (!validRev(update)) issues.push(path + ".rev: invalid");
     if (!(update.clientId === null || isPlainObject(workspace.clients?.[update.clientId]))) issues.push(path + ".clientId: unknown client");
@@ -247,6 +250,9 @@
     if (!idList(update.sessionIds, Docs.LIMITS.sessions) || update.sessionIds.length === 0) issues.push(path + ".sessionIds: invalid");
     for (const field of ["firstDate", "lastDate"]) if (!text(update[field], { max: 40 })) issues.push(path + "." + field + ": invalid");
     if (!idList(update.slotIds)) issues.push(path + ".slotIds: invalid");
+    if (own(update, "bodyDigest") && (typeof update.bodyDigest !== "string" || !/^[0-9a-f]{64}$/u.test(update.bodyDigest))) {
+      issues.push(path + ".bodyDigest: invalid");
+    }
   }
 
   /** What an update record must say about its body. */
@@ -256,6 +262,7 @@
       firstDate: document.sessions.map((session) => session.date).sort()[0],
       lastDate: document.sessions.map((session) => session.date).sort().at(-1),
       slotIds: trainingSlotIds(document.program.definition),
+      bodyDigest: Identity.digestCanonical(document),
     };
   }
 
@@ -263,7 +270,8 @@
     const checked = Docs.validateTrainingUpdate(document, setupOptions);
     if (!checked.ok) return checked;
     const described = describeUpdateBody(checked.value);
-    if (Object.keys(described).some((key) => JSON.stringify(described[key]) !== JSON.stringify(record[key]))) {
+    const keys = Object.keys(described).filter((key) => key !== "bodyDigest" || own(record, "bodyDigest"));
+    if (keys.some((key) => JSON.stringify(described[key]) !== JSON.stringify(record[key]))) {
       return fail("summary-mismatch");
     }
     return checked;
@@ -768,7 +776,8 @@
     const described = describeUpdateBody(checked.value);
     const incoming = JSON.stringify(described.sessionIds);
     const duplicate = Object.values(workspace.updates).find((update) => JSON.stringify(update.sessionIds) === incoming
-      && JSON.stringify(update.slotIds) === JSON.stringify(described.slotIds));
+      && JSON.stringify(update.slotIds) === JSON.stringify(described.slotIds)
+      && own(update, "bodyDigest") && update.bodyDigest === described.bodyDigest);
     if (duplicate) return { ok: true, workspace, changes: [], id: duplicate.id, duplicate: true, clientId: duplicate.clientId, match: duplicate.match };
     const matched = matchUpdate(workspace, described.slotIds);
     const update = { id, rev: 1, ...matched, receivedAt: now, recordId, expiresAt, ...described };

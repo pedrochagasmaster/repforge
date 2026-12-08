@@ -346,6 +346,31 @@ describe("training update through the relay", () => {
       [...review.attendance.flatMap((row) => row.sessions.map((session) => session.date))].sort(), "and the history stays in date order");
   });
 
+  test("a corrected update for the exact same sessions replaces stale values in the review", async () => {
+    let time = NOW;
+    const { studio, first } = await studioWithHandoff({ now: () => time });
+    const program = clientProgram(studio.workspace, first);
+    const edited = "2026-09-07";
+    const initial = await clientSendsUpdate({ program, weeks: 1 });
+    const firstRecv = must(await studio.receiveUpdate(initial.link));
+    assert.equal(firstRecv.duplicate, false);
+    // Exact replay is still a duplicate.
+    assert.equal(must(await studio.receiveUpdate(initial.link)).duplicate, true);
+    // Client corrects a note and load for the exact same week/sessions and sends again.
+    time = "2026-11-29T10:00:00.000Z";
+    const corrected = await clientSendsUpdate({
+      program,
+      weeks: 1,
+      mutateLog: (log) => log.map((row) => (
+        row.date === edited ? { ...row, notes: "Carga corrigida na segunda tentativa.", load: row.load === null ? null : 99.5 } : row)),
+    });
+    const secondRecv = must(await studio.receiveUpdate(corrected.link));
+    assert.equal(secondRecv.duplicate, false);
+    assert.equal(Object.keys(studio.workspace.updates).length, 2);
+    const review = must(await studio.reviewClient(first)).review;
+    assert.equal(review.sessionNotes.find((entry) => entry.date === edited)?.text, "Carga corrigida na segunda tentativa.");
+  });
+
   test("an update from a program nobody was sent is held as unknown until the trainer assigns it", async () => {
     const { studio, second } = await studioWithHandoff();
     const sent = await clientSendsUpdate({ program: distinctProgram("-x") });

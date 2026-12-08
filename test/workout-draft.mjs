@@ -1646,4 +1646,87 @@ console.log(`\n${results.passed} passed, ${results.failed} failed`);
   assert(Draft.parse(Draft.serialize(logged)).kind === "valid", "Prelude: a reps-only record survives serialization");
   assert(command(draft, "addWarmupStep", { exerciseInstanceId: slot, stepId: "bw2", plan, values: { [repsId]: "8", other: "1" } }).result.code === "unknown-warmup-metric", "Prelude: a reps-only step takes only its reps");
 }
+{
+  // Repeat last session: never overwrite completed sets, and return the unchanged draft on a no-op.
+  const exId = "slot-squat";
+  const completedAt = "2026-08-15T10:05:00.000Z";
+  let d = fresh();
+  d = apply(d, "editSetField", { exerciseInstanceId: exId, setId: "squat-set-1", field: "load", value: "100" });
+  d = apply(d, "editSetField", { exerciseInstanceId: exId, setId: "squat-set-1", field: "reps", value: "8" });
+  d = apply(d, "setNumericEffort", { exerciseInstanceId: exId, setId: "squat-set-1", value: "0", partialReps: 0 });
+  d = apply(d, "setNumericEffort", { exerciseInstanceId: exId, setId: "squat-set-1", value: "0", partialReps: 2 });
+  d = apply(d, "completeSet", { exerciseInstanceId: exId, setId: "squat-set-1", completedAt });
+  d = apply(d, "setNumericEffort", { exerciseInstanceId: exId, setId: "squat-set-2", value: "0", partialReps: 0 });
+  d = apply(d, "setNumericEffort", { exerciseInstanceId: exId, setId: "squat-set-2", value: "0", partialReps: 1 });
+  const completedSet1Before = JSON.stringify(d.exercises[exId].sets["squat-set-1"]);
+  const revBefore = d.revision;
+  const repeatedMixed = apply(d, "repeatPreviousSetValues", {
+    exerciseInstanceId: exId,
+    values: [
+      { ordinal: 1, load: 80, reps: 12, rir: 3 },
+      { ordinal: 2, load: 82.5, reps: 10, rir: 2 },
+    ],
+  });
+  const set1After = repeatedMixed.exercises[exId].sets["squat-set-1"];
+  const set2After = repeatedMixed.exercises[exId].sets["squat-set-2"];
+  assert(JSON.stringify(set1After) === completedSet1Before && set1After.partialReps === 2 &&
+    set1After.completion.completedAt === completedAt && set1After.completion.effortSource === "reps_left",
+    "repeatPreviousSetValues leaves an already-completed set and its partials/completion intact", JSON.stringify(set1After));
+  assert(same(set2After.edited, { load: "82.5", reps: "10", rir: "2", effort: null }) &&
+    set2After.touched.load && set2After.touched.reps && set2After.touched.effort &&
+    !Object.hasOwn(set2After, "partialReps") && repeatedMixed.revision === revBefore + 1,
+    "repeatPreviousSetValues still updates pending sets and clears their partials", JSON.stringify(set2After));
+
+  const bothDone = apply(repeatedMixed, "completeSet", { exerciseInstanceId: exId, setId: "squat-set-2", completedAt: "2026-08-15T10:08:00.000Z" });
+  const bothDoneSnapshot = JSON.stringify(bothDone);
+  const noOpByOrdinal = command(bothDone, "repeatPreviousSetValues", {
+    exerciseInstanceId: exId,
+    values: [
+      { ordinal: 1, load: 60, reps: 15, rir: 4 },
+      { ordinal: 2, load: 60, reps: 15, rir: 4 },
+    ],
+  }).result;
+  assert(noOpByOrdinal === bothDone && noOpByOrdinal.revision === bothDone.revision &&
+    JSON.stringify(noOpByOrdinal) === bothDoneSnapshot,
+    "repeatPreviousSetValues returns the unchanged draft with no revision bump when no pending sets match");
+
+  const noOpBySetId = command(bothDone, "repeatPreviousSetValues", {
+    exerciseInstanceId: exId,
+    values: [{ setId: "squat-set-1", load: 60, reps: 15, rir: 4 }],
+  }).result;
+  assert(noOpBySetId === bothDone,
+    "repeatPreviousSetValues returns the unchanged draft when targeting a completed setId");
+
+  const noOpEmpty = command(d, "repeatPreviousSetValues", { exerciseInstanceId: exId, values: [] }).result;
+  assert(noOpEmpty === d, "repeatPreviousSetValues returns the unchanged draft when values is empty");
+
+  // Metric sets: a completed set with metrics is skipped cleanly; a pending set with metrics is updated.
+  const benchId = rawExerciseCatalog.exercises.find(exercise => {
+    const defs = ExerciseMetrics.definitionsForIds(exercise.exerciseMetrics).value;
+    return defs.length === 2 && defs.some(m => m.semantic === "loadKg") && defs.some(m => m.semantic === "reps");
+  }).id;
+  const metricSlot = "metric-repeat-slot";
+  const metricDefs = ExerciseMetrics.definitionsForIds(rawExercise(benchId).exerciseMetrics).value;
+  const loadMetricId = metricDefs.find(m => m.semantic === "loadKg").id;
+  const repsMetricId = metricDefs.find(m => m.semantic === "reps").id;
+  let md = Draft.create(metricProgramContext(benchId, metricSlot), { ...sessionSelection(), draftId: "draft-repeat-metrics", selectedExerciseId: metricSlot }, {});
+  md = apply(md, "editMetricValue", { exerciseInstanceId: metricSlot, setId: `${metricSlot}-set-1`, metricId: loadMetricId, value: "90" });
+  md = apply(md, "editMetricValue", { exerciseInstanceId: metricSlot, setId: `${metricSlot}-set-1`, metricId: repsMetricId, value: "6" });
+  md = apply(md, "editSetField", { exerciseInstanceId: metricSlot, setId: `${metricSlot}-set-1`, field: "rir", value: "1" });
+  md = apply(md, "completeSet", { exerciseInstanceId: metricSlot, setId: `${metricSlot}-set-1`, completedAt });
+  const mSet1Before = JSON.stringify(md.exercises[metricSlot].sets[`${metricSlot}-set-1`]);
+  const mdRepeated = apply(md, "repeatPreviousSetValues", {
+    exerciseInstanceId: metricSlot,
+    values: [
+      { ordinal: 1, metrics: { "nonexistent-after-swap": "50" }, rir: 3 },
+      { ordinal: 2, metrics: { [loadMetricId]: 75, [repsMetricId]: 8 }, rir: 2 },
+    ],
+  });
+  assert(JSON.stringify(mdRepeated.exercises[metricSlot].sets[`${metricSlot}-set-1`]) === mSet1Before,
+    "repeatPreviousSetValues skips completed metric sets without overwriting or failing on historical metrics");
+  assert(mdRepeated.exercises[metricSlot].sets[`${metricSlot}-set-2`].edited.metrics[loadMetricId] === "75" &&
+    mdRepeated.exercises[metricSlot].sets[`${metricSlot}-set-2`].edited.metrics[repsMetricId] === "8" &&
+    mdRepeated.exercises[metricSlot].sets[`${metricSlot}-set-2`].edited.rir === "2",
+    "repeatPreviousSetValues updates pending metric sets");
+}
 if (results.failed) process.exitCode = 1;

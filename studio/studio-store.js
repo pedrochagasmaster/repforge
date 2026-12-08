@@ -65,6 +65,30 @@
     return Object.fromEntries(Model.STORES.map((store) => [store, {}]));
   }
 
+  /** Collect client deletions, client puts, and client IDs referenced by written records in `changes`. */
+  function clientRefs(changes) {
+    const deletedClients = new Set();
+    const putClients = new Set();
+    const referencedClients = new Set();
+    for (const change of changes) {
+      if (change.store === "clients") {
+        if (change.op === "delete") deletedClients.add(change.key);
+        else if (change.op === "put") putClients.add(change.key);
+        continue;
+      }
+      if (change.op !== "put") continue;
+      if ((change.store === "handoffs" || change.store === "programs") && typeof change.value?.clientId === "string") {
+        referencedClients.add(change.value.clientId);
+      } else if (change.store === "updates") {
+        if (typeof change.value?.clientId === "string") referencedClients.add(change.value.clientId);
+        if (Array.isArray(change.value?.candidates)) {
+          for (const id of change.value.candidates) if (typeof id === "string") referencedClients.add(id);
+        }
+      }
+    }
+    return { deletedClients, putClients, referencedClients };
+  }
+
   function toWorkspace(records, { bodies }) {
     const meta = records.meta[Model.META_KEY];
     if (!meta) return null;
@@ -113,10 +137,34 @@
         if (!validChanges(changes)) return fail("invalid-changes");
         if (!sameEpoch(epoch, records.meta[Model.META_KEY])) return fail("stale");
         if (changes.some((change) => !expected(change, records[change.store][change.key]))) return fail("stale");
+        const { deletedClients, referencedClients } = clientRefs(changes);
         const next = clone(records);
+        const changedKeys = new Set();
         for (const change of changes) {
+          changedKeys.add(change.store + "\u0000" + change.key);
           if (change.op === "put") next[change.store][change.key] = clone(change.value);
           else delete next[change.store][change.key];
+        }
+        for (const clientId of referencedClients) {
+          if (!next.clients[clientId]) return fail("stale");
+        }
+        if (deletedClients.size) {
+          for (const [key, program] of Object.entries(next.programs)) {
+            if (!changedKeys.has("programs\u0000" + key) && program && deletedClients.has(program.clientId)) delete next.programs[key];
+          }
+          for (const [key, handoff] of Object.entries(next.handoffs)) {
+            if (!changedKeys.has("handoffs\u0000" + key) && handoff && deletedClients.has(handoff.clientId)) delete next.handoffs[key];
+          }
+          for (const [key, update] of Object.entries(next.updates)) {
+            if (changedKeys.has("updates\u0000" + key) || !update) continue;
+            if (deletedClients.has(update.clientId)) {
+              delete next.updates[key];
+              if (!changedKeys.has("updateBodies\u0000" + key)) delete next.updateBodies[key];
+            } else if (Array.isArray(update.candidates) && update.candidates.some((id) => deletedClients.has(id))) {
+              next.updates[key] = { ...update, rev: Number.isSafeInteger(update.rev) ? update.rev + 1 : 1,
+                candidates: update.candidates.filter((id) => !deletedClients.has(id)) };
+            }
+          }
         }
         return commit(next);
       },
@@ -194,15 +242,27 @@
       return new Promise((resolve) => {
         let transaction;
         let value;
+        let failure = null;
+        let settled = false;
+        const finish = (result) => {
+          if (settled) return;
+          settled = true;
+          resolve(result);
+        };
         try {
           transaction = opened.db.transaction(stores, mode);
-          transaction.oncomplete = () => resolve({ ok: true, value });
-          transaction.onabort = () => resolve(fail(errorCode(transaction.error)));
-          transaction.onerror = (event) => { event.preventDefault?.(); };
+          transaction.oncomplete = () => finish({ ok: true, value });
+          transaction.onabort = () => finish(fail(errorCode(failure || transaction.error)));
+          // Never call preventDefault() here: let any request error abort the transaction atomically.
+          transaction.onerror = (event) => {
+            failure ||= event?.target?.error || transaction.error;
+            try { transaction.abort(); } catch { /* already aborting or finished */ }
+          };
           value = work(transaction);
         } catch (error) {
+          failure ||= error;
           try { transaction?.abort(); } catch { /* already finished */ }
-          resolve(fail(errorCode(error)));
+          finish(fail(errorCode(failure)));
         }
       });
     }
@@ -234,18 +294,58 @@
         if (!validChanges(changes)) return fail("invalid-changes");
         if (!changes.length) return { ok: true };
         const checkEpoch = epoch !== undefined && epoch !== null;
-        const stores = [...new Set([...changes.map((change) => change.store), ...(checkEpoch ? ["meta"] : [])])];
+        const { deletedClients, putClients, referencedClients } = clientRefs(changes);
+        for (const clientId of referencedClients) {
+          if (deletedClients.has(clientId)) return fail("stale");
+        }
+        const checkClients = [...referencedClients].filter((id) => !putClients.has(id));
+        const stores = [...new Set([
+          ...changes.map((change) => change.store),
+          ...(checkEpoch ? ["meta"] : []),
+          ...(checkClients.length ? ["clients"] : []),
+          ...(deletedClients.size ? ["programs", "handoffs", "updates", "updateBodies"] : []),
+        ])];
         let stale = false;
         const result = await transact(stores, "readwrite", (transaction) => {
-          // Read every record a change expects to replace, inside the same transaction, and write only when all match.
-          const checks = changes.filter((change) => Number.isSafeInteger(change.expect)).map((change) => ({ change, store: change.store, key: change.key }));
-          if (checkEpoch) checks.push({ change: null, store: "meta", key: Model.META_KEY });
-          let pending = checks.length;
+          // Read every record a change expects to replace, referenced clients, and cascading records inside the same transaction.
+          const checks = changes.filter((change) => Number.isSafeInteger(change.expect))
+            .map((change) => ({ kind: "expect", change, store: change.store, key: change.key }));
+          if (checkEpoch) checks.push({ kind: "epoch", store: "meta", key: Model.META_KEY });
+          for (const clientId of checkClients) checks.push({ kind: "client", store: "clients", key: clientId });
+          const scanStores = deletedClients.size ? ["programs", "handoffs", "updates"] : [];
+          const scanned = { programs: {}, handoffs: {}, updates: {} };
+          let pending = checks.length + scanStores.length;
           const write = () => {
+            const changedKeys = new Set();
             for (const change of changes) {
+              changedKeys.add(change.store + "\u0000" + change.key);
               const store = transaction.objectStore(change.store);
               if (change.op === "put") store.put(change.value, change.key);
               else store.delete(change.key);
+            }
+            if (!deletedClients.size) return;
+            for (const [key, program] of Object.entries(scanned.programs)) {
+              if (!changedKeys.has("programs\u0000" + key) && program && deletedClients.has(program.clientId)) {
+                transaction.objectStore("programs").delete(key);
+              }
+            }
+            for (const [key, handoff] of Object.entries(scanned.handoffs)) {
+              if (!changedKeys.has("handoffs\u0000" + key) && handoff && deletedClients.has(handoff.clientId)) {
+                transaction.objectStore("handoffs").delete(key);
+              }
+            }
+            for (const [key, update] of Object.entries(scanned.updates)) {
+              if (changedKeys.has("updates\u0000" + key) || !update) continue;
+              if (deletedClients.has(update.clientId)) {
+                transaction.objectStore("updates").delete(key);
+                if (!changedKeys.has("updateBodies\u0000" + key)) transaction.objectStore("updateBodies").delete(key);
+              } else if (Array.isArray(update.candidates) && update.candidates.some((id) => deletedClients.has(id))) {
+                transaction.objectStore("updates").put({
+                  ...update,
+                  rev: Number.isSafeInteger(update.rev) ? update.rev + 1 : 1,
+                  candidates: update.candidates.filter((id) => !deletedClients.has(id)),
+                }, key);
+              }
             }
           };
           if (!pending) { write(); return; }
@@ -253,8 +353,21 @@
             const request = transaction.objectStore(check.store).get(check.key);
             request.onsuccess = () => {
               if (stale) return;
-              const matches = check.change ? expected(check.change, request.result) : sameEpoch(epoch, request.result);
+              const matches = check.kind === "expect" ? expected(check.change, request.result)
+                : check.kind === "epoch" ? sameEpoch(epoch, request.result)
+                  : Boolean(request.result);
               if (!matches) { stale = true; transaction.abort(); return; }
+              pending -= 1;
+              if (pending === 0) write();
+            };
+          }
+          for (const storeName of scanStores) {
+            const source = transaction.objectStore(storeName);
+            const keys = source.getAllKeys();
+            const values = source.getAll();
+            values.onsuccess = () => {
+              if (stale) return;
+              keys.result.forEach((key, index) => { scanned[storeName][key] = values.result[index]; });
               pending -= 1;
               if (pending === 0) write();
             };

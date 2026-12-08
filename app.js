@@ -407,7 +407,7 @@ function draftPreservationEffect(expectedRaw){
   if(expectedRaw==null)return destructiveDraftClearEffect(null);
   return draftEffectOutcome({required:true,kind:"replace-draft",expectedRaw,replacementRaw:expectedRaw,
     precondition:DRAFT_PRECONDITION_ABORT_CHANGED})}
-function draftDayReplacementEffect(oldDay,newDay,nextProgramSnapshot=null){
+function draftDayReplacementEffect(oldDay,newDay,nextProgramSnapshot=null,{precondition=DRAFT_PRECONDITION_ABORT_SAME_DAY}={}){
   try{
     const expectedRaw=DraftStore.readRaw();
     if(expectedRaw==null)return draftEffectOutcome({required:true,kind:"clear-draft",expectedRaw:null,
@@ -417,8 +417,11 @@ function draftDayReplacementEffect(oldDay,newDay,nextProgramSnapshot=null){
       const draft=JSON.parse(expectedRaw);
       if(draft&&typeof draft==="object"&&!Array.isArray(draft)){
         if(draft.schemaVersion===2&&draft.program?.dayLabel===oldDay&&nextProgramSnapshot){
-          const operationId=`day-rename-${uid()}`;
+          const operationId=`${oldDay===newDay?"program-rebind":"day-rename"}-${uid()}`;
           draft.program.dayLabel=newDay;
+          const nextDay=nextProgramSnapshot.programMeta?.programDefinition?.days?.find?.(
+            item=>item?.kind==="training"&&item.name===newDay);
+          if(nextDay?.id)draft.program.dayId=String(nextDay.id);
           draft.program.programFingerprint=workoutProgramFingerprint(nextProgramSnapshot);
           draft.revision+=1;draft.session.updatedAt=new Date().toISOString();draft.writer=draftWriter(operationId);
           const checked=WorkoutDraft?.parse(draft);
@@ -427,7 +430,7 @@ function draftDayReplacementEffect(oldDay,newDay,nextProgramSnapshot=null){
         else if(draft.__day===oldDay){draft.__day=newDay;replacementRaw=JSON.stringify(draft)}}}
     catch{}
     return draftEffectOutcome({required:true,kind:"replace-draft",expectedRaw,replacementRaw,
-      precondition:DRAFT_PRECONDITION_ABORT_SAME_DAY,conflictDay:oldDay})}
+      precondition,...(precondition===DRAFT_PRECONDITION_ABORT_SAME_DAY?{conflictDay:oldDay}:{})})}
   catch{return{status:DRAFT_EFFECT_INVALID,effect:null,reason:"draft-read"}}}
 function draftProgramFingerprint(snapshot){return DurableState.draftProgramFingerprint(snapshot)}
 /* DraftV2 bounds its stored fingerprint. Hash the complete canonical program
@@ -1137,6 +1140,10 @@ const uid=()=>crypto?.randomUUID?.()||`id_${Date.now()}_${Math.random().toString
 const allocateBlockId=()=>`block_${uid()}`;
 const {localIsoDate}=RepForgeProgressModel;
 const today=()=>localIsoDate(new Date());
+function localIsoDateFromTimestamp(timestamp){
+  if(typeof timestamp==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(timestamp))return timestamp;
+  const parsed=new Date(timestamp);
+  return Number.isFinite(parsed.getTime())?localIsoDate(parsed):today()}
 const esc=v=>String(v??"").replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#039;");
 const fmtPlain=v=>Number.isFinite(Number(v))?(Number.isInteger(Number(v))?String(Number(v)):Number(v).toFixed(2).replace(/\.?0+$/,"")):"";
 // DraftV2 stores loads and bodyweight in kilograms. Display formatting is
@@ -3038,7 +3045,7 @@ function draftRirModeEffect(expectedRaw,newMode){
     replacementRaw:JSON.stringify(WorkoutDraft.serialize(next)),precondition:DRAFT_PRECONDITION_ABORT_CHANGED})}
 /** After a commit replaced the live draft, read it back so the session works on what was stored. */
 async function reloadDraftAfterEffect(){
-  if(!activeWorkoutDraft)return;
+  if(!activeWorkoutDraft&&DraftStore.readRaw()==null)return;
   const loaded=await initializeWorkoutDraft();
   if(loaded.status==="ready")hydrateDraftCollections(WorkoutSession.projection(),{restoreSelection:false})}
 /** Store a stage chosen outside Settings (the shelf's arrow menu). */
@@ -5399,10 +5406,13 @@ async function deleteTrainingLog(io=storageIO,{discardDraftRaw=readDraftRaw()}={
   proposal.log=[];delete proposal.sessionTiming;delete proposal.sessionEvents;
   delete proposal.warmupObservations;delete proposal.warmupPreferences;delete proposal.calibrationPreferences;
   const effect=destructiveDraftClearEffect(discardDraftRaw);
+  const failuresBefore=storageWriteFailures;
   const result=await commitProposedState(proposal,io,{effect});
-  if(result.localOk||result.idbOk){
+  if(result?.committed===true&&result?.settled===true){
     historyEditDraftStorage.clear();
     resetDraftSessionState();render();toast(t("toast.log_deleted"))}
+  else if(storageWriteFailures===failuresBefore&&!(result?.draftConflict&&!result?.journalFailed))
+    toast(t("review.error.failed"),{assertive:true});
   return result}
 window.__repforgeStorage={
   flush:flushStorage,
@@ -6148,6 +6158,15 @@ function dumbbellLadderKg(exerciseId,equipmentId=null){
 function availableLoadsKg(exerciseId,equipmentId=null){
   const ladder=dumbbellLadderKg(exerciseId,equipmentId);
   return ladder?[...ladder]:loadGridKg(loadStepKg(exerciseId))}
+/** The exercise library id for a draft set key (`exId_n` or a field key under it), or null. */
+function setLoadExerciseId(key){
+  const target=draftTargetFromKey(key);if(!target)return null;
+  const de=activeWorkoutDraft?.exercises?.[target.exerciseInstanceId];
+  const set=de?.sets?.[target.setId];
+  return set?.programmed?.sourceLibraryId||de?.substitution?.replacement?.libraryId||de?.libraryId||null}
+function warmupLoadExerciseId(de){
+  const lift=de?warmupLift(de):null;
+  return lift?.performed?.libraryId||lift?.id||de?.libraryId||null}
 /** The dumbbell ladder for the set a Focus key names (`exId_n` or a field key under it), or null. */
 function setLoadLadderKg(key){
   const target=draftTargetFromKey(key);
@@ -9831,11 +9850,12 @@ function preludeFieldHtml(view,kind,{peek}){
 function preludePadsHtml(view,{peek}){
   const step=view.steps[view.current],kind=warmupSelectedField(view),metric=kind==="load"?step.loadMetric:step.repsMetric;
   const ladder=kind==="load"?warmupLadder(view.de):null;
+  const exerciseId=warmupLoadExerciseId(view.de)||view.ex?.libraryId||null;
   const pad=dir=>{
     // A dumbbell lift's pads say how far the next rung is, as the working shelf's do.
     const view_=ladder?ladderPad(ladder,parseDec(warmupFieldText(step,"load")),dir,unitLabel()):null;
     const text=kind==="reps"?t("focus.shelf.pad_reps",{sign:dir>0?"+":"−"})
-      :view_?view_.text:t("focus.shelf.pad_load",{sign:dir>0?"+":"−",step:shelfLoadStep(),unit:unitLabel()});
+      :view_?view_.text:t("focus.shelf.pad_load",{sign:dir>0?"+":"−",step:shelfLoadStep(exerciseId),unit:unitLabel()});
     return `<button type="button" class="stepbtn shelf__pad"${peek?dead():` data-wu-step="${esc(view.ex.id)}:${esc(metric.id)}" data-wu-kind="${kind}" data-dir="${dir}"${view_?.off?" disabled":""}`}>${esc(text)}</button>`};
   return `<div class="shelf__pads">${pad(-1)}${pad(1)}</div>`}
 function preludeCtaText(view){
@@ -10019,8 +10039,8 @@ function stepWarmupPad(button){
   if(kind==="reps")next=fmtPlain(Math.max(1,current+dir));
   else{
     const de=activeWorkoutDraft?.exercises?.[exId],ladder=de?warmupLadder(de):null;
-    const step=parseDec(shelfLoadStep())||1;
-    next=fmtPlain(ladder?ladderNeighbour(ladder,current,dir):Math.max(0,Math.round((current+step*dir)*10)/10))}
+    const step=parseDec(shelfLoadStep(warmupLoadExerciseId(de)))||1;
+    next=fmtPlain(ladder?ladderNeighbour(ladder,current,dir):Math.max(0,Math.round((current+step*dir)*100)/100))}
   if(next===before)return false;
   input.value=next;
   const el=input.closest(".shelf__field")?.querySelector(".shelf__val");
@@ -10056,6 +10076,7 @@ function openWarmupWheel(exId,kind,input,opener){
   const key=`${exId}_wu`;
   const de=activeWorkoutDraft?.exercises?.[exId];
   openWheelSheet(key,kind,kind,{input,opener,ladder:kind==="load"&&de?warmupLadder(de):null,
+    exerciseId:warmupLoadExerciseId(de),
     onKeyboard:()=>{warmupUi.exId=exId;warmupUi.field=kind;warmupUi.editing=true;refreshWarmupShelf();
       const el=focusCard()?.querySelector(`.focus-shelf input[data-wu-kind="${kind}"]`);if(el){try{el.focus({preventScroll:true})}catch{}el.select()}}})}
 /* ---- Why this warm-up ---- */
@@ -10756,9 +10777,10 @@ function showPartialPage(key,show,{entrance=false}={}){
 /** A field's text as the lifter reads it: a number in their locale, anything else as typed. */
 const shelfText=raw=>{const v=parseDec(raw);return Number.isFinite(v)?fmt(v):String(raw??"")};
 /** The load step the pads move by, in the unit the lifter sees. */
-function shelfLoadStep(){
-  const kg=parseDec(state.settings.minJump)||2.5;
-  return fmt(Math.round(toDisplay(kg)*10)/10)}
+function shelfLoadStep(exerciseId=null){
+  const kg=loadStepKg(exerciseId);
+  const shown=toDisplay(kg);
+  return fmt(isLb()?Math.round(shown*10)/10:Math.round(shown*100)/100)}
 /** Load or Reps, by a metric's own semantic — the two the wheel picker opens for
  *  (Plan 075 phase 2W, ADR 0023 choice 8). Anything else (duration, distance) is null. */
 function metricWheelKind(metric){
@@ -10947,11 +10969,13 @@ function shelfPadsHtml(ex,n,ui,vals,{peek}){
   if(metric){
     const reps=metric.semantic==="reps"||metric.semantic==="repsPerSide";
     const load=["loadKg","assistanceKg","loadPerSideKg","persistentLoadPerSideKg"].includes(metric.semantic);
-    const unit=metricDisplayUnit(metric),step=load?shelfLoadStep():"1";
-    const attrs=' data-step="'+key+"_metric_"+metric.id+'"';
+    const inputKey=`${key}_metric_${metric.id}`;
+    const exerciseId=setLoadExerciseId(inputKey)||ex.libraryId||null;
+    const unit=metricDisplayUnit(metric),step=load?shelfLoadStep(exerciseId):"1";
+    const attrs=' data-step="'+inputKey+'"';
     // A dumbbell lift's pads say how far each rung is from the load in the field; at an end of the ladder that pad rests.
     const ladder=load?setLoadLadderKg(key):null;
-    const inputKey=`${key}_metric_${metric.id}`,set=ladder?draftSetAt(ex.id,n):null;
+    const set=ladder?draftSetAt(ex.id,n):null;
     const shown=ladder?parseDec(pendingFieldValue(inputKey)??(document.querySelector(`[data-k="${CSS.escape(inputKey)}"]`)?.value
       ||metricTextValue(set?.edited?.metrics?.[metric.id]??"",metric))):NaN;
     return [-1,1].map(dir=>{
@@ -10961,7 +10985,8 @@ function shelfPadsHtml(ex,n,ui,vals,{peek}){
           :(dir>0?"+":"−")+"1"+(unit?" "+unit:"");
       return pad(dir,text,{attrs})}).join("")}
   const attrs=` data-step="${esc(key)}_${id}"`;
-  return [-1,1].map(dir=>pad(dir,id==="load"?t("focus.shelf.pad_load",{sign:sign(dir),step:shelfLoadStep(),unit:unitLabel()})
+  const loadStep=id==="load"?shelfLoadStep(setLoadExerciseId(`${key}_${id}`)||ex.libraryId||null):null;
+  return [-1,1].map(dir=>pad(dir,id==="load"?t("focus.shelf.pad_load",{sign:sign(dir),step:loadStep,unit:unitLabel()})
     :id==="reps"?t("focus.shelf.pad_reps",{sign:sign(dir)}):t("focus.shelf.pad_rir",{sign:sign(dir)}),{attrs})).join("")}
 
 /** The pad row: the pads for the selected field. Rest controls live in the rest sheet behind the tab. */
@@ -11180,10 +11205,11 @@ function openWheelSheet(key,id,kind,warm=null){
   const btn=warm?.opener||$(`[data-shelf-field="${CSS.escape(id)}"][data-set="${CSS.escape(key)}"]`);
   const label=btn?.querySelector(".shelf__lab")?.textContent||"";
   const unit=kind==="load"?unitLabel():"";
-  const step=kind==="load"?(parseDec(shelfLoadStep())||1):1;
+  const target=warm?null:draftTargetFromKey(`${key}_${id}`);
+  const exerciseId=warm?(warm.exerciseId??null):setLoadExerciseId(`${key}_${id}`);
+  const step=kind==="load"?(parseDec(shelfLoadStep(exerciseId))||1):1;
   // The field already shows the typed value, the carried load (#440) or the suggestion; an empty one opens on the
   // most useful value instead (wheelOpeningValue), as the prototype's wheel opens on the aim.
-  const target=warm?null:draftTargetFromKey(`${key}_${id}`);
   const range=kind==="reps"?wheelRepsRange(target):null;
   const typed=parseDec(input.value);
   const current=Number.isFinite(typed)?typed:wheelOpeningValue(target,kind,range);
@@ -11968,20 +11994,20 @@ async function stepFocusPad(b){
   if(!b?.dataset?.step)return false;
   const inp=$(`[data-k="${b.dataset.step}"]`);if(!inp)return false;
   const key=b.dataset.step||"",dir=+b.dataset.dir||0,before=inp.value;
-  const target=draftTargetFromKey(key);
+  const target=draftTargetFromKey(key),exerciseId=setLoadExerciseId(key);
   let next;
   if(target?.metricId){
     const metric=activeWorkoutDraft?.exercises?.[target.exerciseInstanceId]?.sets?.[target.setId]?.programmed?.metrics?.find(item=>item.id===target.metricId);
     const cur=parseDec(before)||0,load=["loadKg","assistanceKg","loadPerSideKg","persistentLoadPerSideKg"].includes(metric?.semantic);
     // A dumbbell lift steps a rung of its ladder at a time.
     const ladder=load?setLoadLadderKg(key):null;
-    const step=load?(parseDec(shelfLoadStep())||1):1;
-    next=fmtPlain(ladder?ladderNeighbour(ladder,cur,dir):Math.max(0,Math.round((cur+step*dir)*10)/10));
+    const step=load?(parseDec(shelfLoadStep(exerciseId))||1):1;
+    next=fmtPlain(ladder?ladderNeighbour(ladder,cur,dir):Math.max(0,Math.round((cur+step*dir)*100)/100));
   }else if(/_reps$|_rir$/.test(key)){
     const cur=parseDec(before)||0;next=fmtPlain(Math.max(0,cur+dir));
   }else{
     const ladder=setLoadLadderKg(key);
-    const incKg=parseDec(state.settings.minJump)||2.5,curKg=fromDisplay(before||0),
+    const incKg=loadStepKg(exerciseId),curKg=fromDisplay(before||0),
       nextKg=Math.max(0,Math.round((curKg+incKg*dir)/incKg)*incKg);
     next=fmtPlain(ladder?ladderNeighbour(ladder,toDisplay(curKg),dir):toDisplay(nextKg));
   }
@@ -14323,7 +14349,7 @@ const repforgeProgramTransitionAdapter = {
         ...cloneSnapshot(head.programMeta),
         id: proposal.successor.programId,
         blockId: allocateBlockId(),
-        started: confirmedAt.slice(0, 10),
+        started: localIsoDateFromTimestamp(confirmedAt),
         mesocycleStatus: "active",
         daysPerWeek: definition.days.filter((day) => day.kind === "training").length,
         mesocycleLengthWeeks: definition.cycles,
@@ -16074,6 +16100,29 @@ function syncEditorCanonicalIntent(document,baseDocument,edit,{cycleIndex=1,impo
   if(!checked)return false;
   meta.programDefinition=checked;
   return true}
+function composedDayRenames(edits){
+  const originOf=new Map();
+  for(const edit of edits||[]){
+    if(edit?.kind==="day_name"&&edit.before!==undefined&&edit.after!==undefined){
+      const from=String(edit.before),to=String(edit.after);
+      if(from===to)continue;
+      const origin=originOf.has(from)?originOf.get(from):from;
+      originOf.delete(from);
+      originOf.set(to,origin);
+    }else if(edit?.kind==="day_remove"&&edit.targetDay!==undefined){
+      originOf.delete(String(edit.targetDay));
+    }
+  }
+  const renames=new Map();
+  for(const [to,from] of originOf)if(from!==to)renames.set(from,to);
+  return renames}
+function editorCanonicalSnapshot(document,base=state){
+  const rawProposal=editorSnapshotFromDocument(document,base);
+  const snapshot=canonicalizeDurableMuscleAttributions(rawProposal);
+  const structured=withExplicitProgramStructure(snapshot.program,
+    snapshot.programMeta||defaultProgramMeta(snapshot.log));
+  snapshot.program=structured.program;snapshot.programMeta=structured.meta;
+  return snapshot}
 function installedEditorImpact(document,base=state,edits=[]){
   const current=editorDocumentFromSnapshot(base),next=editorDocumentFromSnapshot(document);
   const active=draftHasProgress(),draftRaw=readDraftRaw();
@@ -16088,19 +16137,17 @@ function installedEditorImpact(document,base=state,edits=[]){
   let draft={};try{const parsed=JSON.parse(readDraftRaw()||"{}");if(isPlainStateObject(parsed))draft=parsed}catch{}
   const referenced=editorDraftExerciseIds(draft),draftDayLabel=draft?.schemaVersion===2?draft.program?.dayLabel:draft.__day;
   const currentById=new Map((current.program||[]).map(item=>[item.id,item]));
-  let incompatible=false,effect=null;
+  let incompatible=false,effect=null,trackedDay=draftDayLabel;
   for(const edit of edits||[]){
     if(edit?.kind==="exercise_remove"||edit?.kind==="exercise_replace"||edit?.kind==="exercise_move"){
       if(referenced.has(String(edit.targetId)))incompatible=true;
     }else if(edit?.kind==="day_remove"){
-      if(draftDayLabel===edit.targetDay)incompatible=true;
+      if(trackedDay===edit.targetDay)incompatible=true;
     }else if(edit?.kind==="prescription"&&edit.field==="sets"&&Number(edit.after)<Number(edit.before)&&referenced.has(String(edit.targetId))){
       const before=currentById.get(edit.targetId);
       if(before&&draftHasProgressInRemovedSets(edit.targetId,Number(edit.after),Number(before.sets),draft))incompatible=true;
-    }else if(edit?.kind==="day_name"&&draftDayLabel===edit.before&&editorDocumentDays(next).includes(String(edit.after))){
-      // Preserve a workout's selected day when a user simply renames that day.
-      effect=draftDayReplacementEffect(edit.before,edit.after,next);
-      if(effect.status!==DRAFT_EFFECT_VALID)incompatible=true;
+    }else if(edit?.kind==="day_name"&&edit.before!==undefined&&edit.after!==undefined&&trackedDay===String(edit.before)){
+      trackedDay=String(edit.after);
     }
   }
   // A legacy caller may provide a complete changed document without intents.
@@ -16112,6 +16159,26 @@ function installedEditorImpact(document,base=state,edits=[]){
       if(before&&Number(after.sets)<Number(before.sets)&&draftHasProgressInRemovedSets(id,Number(after.sets),Number(before.sets),draft)){incompatible=true;break}
     }
     if(draftDayLabel&&!editorDocumentDays(next).includes(draftDayLabel))incompatible=true;
+  }else if(trackedDay&&!editorDocumentDays(next).includes(trackedDay)){
+    incompatible=true;
+  }
+  if(!incompatible&&draft?.schemaVersion===2){
+    const targetDay=trackedDay||draftDayLabel;
+    const nextSnapshot=editorCanonicalSnapshot(document,base);
+    const nextFingerprint=workoutProgramFingerprint(nextSnapshot);
+    const renamed=Boolean(draftDayLabel&&targetDay&&targetDay!==draftDayLabel);
+    const nextDayId=nextSnapshot.programMeta?.programDefinition?.days?.find?.(
+      item=>item?.kind==="training"&&item.name===targetDay)?.id;
+    const dayIdChanged=Boolean(nextDayId&&String(nextDayId)!==draft.program?.dayId);
+    if(renamed||dayIdChanged||draft.program?.programFingerprint!==nextFingerprint){
+      effect=draftDayReplacementEffect(draftDayLabel,targetDay,nextSnapshot,
+        {precondition:renamed?DRAFT_PRECONDITION_ABORT_SAME_DAY:DRAFT_PRECONDITION_ABORT_CHANGED});
+      if(effect.status!==DRAFT_EFFECT_VALID)incompatible=true;
+    }
+  }else if(!incompatible&&draftDayLabel&&trackedDay&&trackedDay!==draftDayLabel){
+    // Preserve a legacy workout's selected day when a user simply renames that day.
+    effect=draftDayReplacementEffect(draftDayLabel,trackedDay,next);
+    if(effect.status!==DRAFT_EFFECT_VALID)incompatible=true;
   }
   return{active:true,incompatible,harmless:!incompatible,effect:incompatible?null:effect}
 }
@@ -16166,12 +16233,17 @@ function createInstalledProgramEditorAdapter(){
       if(impact.active&&impact.incompatible&&intent.kind!=="apply_discard_workout")
         return{ok:false,workoutConflict:true,impact};
       const proposal=editorSnapshotFromDocument(document,head);
-      const rename=edits.find(edit=>edit?.kind==="day_name"&&edit.before!==undefined&&edit.after!==undefined);
-      const renameEffect=rename?draftDayReplacementEffect(String(rename.before),String(rename.after),proposal):null;
+      const composedRenames=composedDayRenames(edits);
+      const renameEntry=[...composedRenames.entries()][0]||null;
+      const renameEffect=renameEntry?draftDayReplacementEffect(renameEntry[0],renameEntry[1],editorCanonicalSnapshot(document,head)):null;
       const effect=impact.active&&impact.incompatible||intent.kind==="apply_discard_workout"&&readDraftRaw()!=null
         ?destructiveDraftClearEffect(readDraftRaw()):impact.effect||renameEffect;
-      const dayRenames=edits.filter(edit=>edit?.kind==="day_name"&&edit.before!==undefined&&edit.after!==undefined)
-        .map(edit=>({from:String(edit.before),to:String(edit.after)}));
+      const renameKeys=new Set(composedRenames.keys()),renameValues=new Set(composedRenames.values());
+      const hasRenameSwap=[...renameValues].some(name=>renameKeys.has(name));
+      const dayRenames=hasRenameSwap
+        ?edits.filter(edit=>edit?.kind==="day_name"&&edit.before!==undefined&&edit.after!==undefined)
+          .map(edit=>({from:String(edit.before),to:String(edit.after)}))
+        :[...composedRenames.entries()].map(([from,to])=>({from,to}));
       const draftBefore=activeWorkoutDraft;
       const result=await commitProposedState(proposal,storageIO,{effect,dayRenames,
         expectedProgramId:headToken.programId,expectedBlockId:headToken.blockId,
@@ -16181,7 +16253,8 @@ function createInstalledProgramEditorAdapter(){
             return{reject:true,result:{ok:false,conflict:true,editorConflict:true,staleBlock:true}};
           if(adaptation&&!editorTokenEqual(headToken,lockedToken))
             return{reject:true,result:{ok:false,conflict:true,editorConflict:true}};
-          if(!editorTokenEqual(headToken,lockedToken)){
+          const rebasedEdit=!editorTokenEqual(headToken,lockedToken);
+          if(rebasedEdit){
             const rebased=editorRebaseDocument({edits},lockedHead);
             if(rebased.conflict)
               return{reject:true,result:{ok:false,conflict:true,editorConflict:true,code:rebased.code}};
@@ -16193,22 +16266,38 @@ function createInstalledProgramEditorAdapter(){
           const lockedImpact=installedEditorImpact(document,lockedHead,edits);
           if(lockedImpact.active&&lockedImpact.incompatible&&intent.kind!=="apply_discard_workout")
             return{reject:true,result:{ok:false,workoutConflict:true,impact:lockedImpact}};
-          // A rename that started with no draft must still abort if a second
-          // tab creates a draft for the old day while this write waits on the
-          // lock. There is no frozen replace-draft receipt to settle in that
-          // case, so reject before preparing either durable replica.
+          // A rename or harmless edit that started without a replace-draft receipt
+          // must still abort if a second tab creates a draft while this write
+          // waits on the lock, so that draft is neither silently left behind nor
+          // stranded with an outdated program fingerprint.
           if(intent.kind!=="apply_discard_workout"&&lockedImpact.effect?.status==="valid"&&
-            lockedImpact.effect.effect?.precondition==="abort-same-day"&&
-            !(effect?.status==="valid"&&effect.effect?.precondition==="abort-same-day"))
+            lockedImpact.effect.effect?.kind==="replace-draft"&&
+            !(effect?.status==="valid"&&effect.effect?.kind==="replace-draft"))
             return{reject:true,result:{ok:false,draftConflict:true,impact:lockedImpact}};
           const lockedProposal=editorSnapshotFromDocument(document,lockedHead);
+          if(rebasedEdit&&intent.kind!=="apply_discard_workout"&&
+            effect?.status==="valid"&&effect.effect?.kind==="replace-draft"&&
+            lockedImpact.effect?.status==="valid"&&lockedImpact.effect.effect?.kind==="replace-draft"){
+            try{
+              const a=JSON.parse(effect.effect.replacementRaw),b=JSON.parse(lockedImpact.effect.effect.replacementRaw);
+              if(a?.schemaVersion===2&&b?.schemaVersion===2&&(
+                a.program?.programFingerprint!==b.program?.programFingerprint||
+                a.program?.dayLabel!==b.program?.dayLabel||
+                a.program?.dayId!==b.program?.dayId))
+                return{reject:true,result:{ok:false,conflict:true,editorConflict:true}};
+            }catch{}
+          }
           return{proposal:lockedProposal};
         }});
       if(result.committed===true&&result.settled===true){
         const discarded=effect?.status==="valid"&&effect.effect?.kind==="clear-draft";
         if(discarded)reportWorkoutDiscarded(activeWorkoutDraft||draftBefore,"program_edit");
         if(!adaptation)captureEvent("active_program_edited",{outcome:discarded?"discarded_workout":"saved"});
+        if(!setupEditorOpen&&composedRenames.has(day)&&days().includes(composedRenames.get(day)))
+          day=composedRenames.get(day);
         if(discarded)resetDraftSessionState();
+        else if(effect?.status==="valid"&&effect.effect?.kind==="replace-draft")
+          await reloadDraftAfterEffect();
         if(installedEditorSession===startedSession)installedEditorSession=null;return{...result,ok:true,document,token:installedEditorToken(state)}}
       return{...result,ok:false,conflict:!!(result.conflict||result.staleRevision)};
     },
@@ -17578,6 +17667,11 @@ async function commitSettings(silent){const editRevision=settingsEditRevision;co
 function table(rows,cellHtml=(row,key)=>esc(row[key])){if(!rows.length)return`<div class="empty">${esc(t("stats.table.no_data"))}</div>`;const h=Object.keys(rows[0]);
   return`<table><thead><tr>${h.map(x=>`<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows.map((r,i)=>`<tr>${h.map(x=>`<td>${cellHtml(r,x,i)}</td>`).join("")}</tr>`).join("")}</tbody></table>`}
 
+function csvCell(value){
+  if(typeof value==="number"&&Number.isFinite(value))return `"${value}"`;
+  const text=String(value??"");
+  const safe=/^\s*[=+\-@\t\r]/.test(text)?`'${text}`:text;
+  return `"${safe.replaceAll('"','""')}"`}
 function exportCsv(){
   const hr=normHardRir(state.settings.hardRir);
   const reading=row=>readLogRow(row);
@@ -17596,9 +17690,8 @@ function exportCsv(){
     ["bodyweight",r=>r.bodyweight??""],
     ["notes",r=>r.notes],["exercise_note",r=>r.exNote||""],["created",r=>r.created],["partial_reps",partialCount],
   ];
-  const q=v=>`"${String(v??"").replaceAll('"','""')}"`;
   const csv=[cols.map(c=>c[0]).join(","),
-    ...state.log.map(r=>cols.map(c=>q(c[1](r))).join(","))].join("\n");
+    ...state.log.map(r=>cols.map(c=>csvCell(c[1](r))).join(","))].join("\n");
   download(csv,`taurifer_log_${today()}.csv`,"text/csv");
 }
 /* Settings → Export backup JSON and the finish screen's backup cue (#817). The file is built and handed to the share
@@ -20504,7 +20597,9 @@ function openImportChoice(ctx){const d=$("#importChoice");
   setImportBusy(false);
   // A refused restore or merge leaves the dialog open; say so unless the failed write already did.
   const reportRefused=(result,failuresBefore)=>{
-    if(!(result?.localOk||result?.idbOk)&&storageWriteFailures===failuresBefore)toast(t("review.error.failed"),{assertive:true})};
+    if(!(result?.committed===true&&result?.settled===true)&&storageWriteFailures===failuresBefore&&
+      !(result?.draftConflict&&!result?.journalFailed))
+      toast(t("review.error.failed"),{assertive:true})};
   $("#importCancel").onclick=()=>{if(importBusy)return;close();toast(t("toast.import_cancelled"))};
   if(onlyBtn)onlyBtn.onclick=()=>{
     if(importBusy||!ctx.programOnly)return;
@@ -20514,7 +20609,7 @@ function openImportChoice(ctx){const d=$("#importChoice");
     if(importBusy)return;setImportBusy(true);
     const discardDraftRaw=readDraftRaw(),failuresBefore=storageWriteFailures;
     try{const result=await replaceImportedState(ctx.s,io,{discardDraftRaw});
-      if(result.localOk||result.idbOk){close();resetDraftSessionState();day=days()[0]||"Day 1";syncLang();leaveSetupGates();render();toast(tOne("toast.imported_sessions",ctx.inSessions,{sessions:ctx.inSessions}))}
+      if(result?.committed===true&&result?.settled===true){close();resetDraftSessionState();day=days()[0]||"Day 1";syncLang();leaveSetupGates();render();toast(tOne("toast.imported_sessions",ctx.inSessions,{sessions:ctx.inSessions}))}
       else reportRefused(result,failuresBefore)}
     finally{setImportBusy(false)}};
   $("#importMerge").onclick=async()=>{
@@ -20522,7 +20617,7 @@ function openImportChoice(ctx){const d=$("#importChoice");
     const failuresBefore=storageWriteFailures;
     try{const result=await mergeImportedLog(ctx.s,io);
       if(result.added===0){close();toast(t("toast.nothing_to_merge"));return}
-      if(result.localOk||result.idbOk){close();leaveSetupGates();render();toast(t("toast.merged_sessions",{n:result.added,sessions:tp(result.added,"session")}))}
+      if(result?.committed===true&&result?.settled===true){close();leaveSetupGates();render();toast(t("toast.merged_sessions",{n:result.added,sessions:tp(result.added,"session")}))}
       else reportRefused(result,failuresBefore)}
     finally{setImportBusy(false)}}}
 function mergeLog(s){return mergeImportedLog(s)}

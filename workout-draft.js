@@ -2238,6 +2238,7 @@
         item = targetExercise(next, command);
         if (isDomainError(item)) return item;
         if (!Array.isArray(command.values)) return error("invalid-repeat-values");
+        let changed = false;
         for (const previous of command.values) {
           if (!isPlainObject(previous)) return error("invalid-repeat-values");
           if (previous.setId && !hasOwn(item.exercise.sets, previous.setId)) {
@@ -2252,14 +2253,25 @@
           const targetSet = typeof set === "string" && hasOwn(item.exercise.sets, set)
             ? item.exercise.sets[set]
             : isPlainObject(set) ? set : null;
-          if (!targetSet) continue;
-          delete targetSet.partialReps;
+          // Completed sets keep their recorded lift values, partial reps, and completion provenance.
+          if (!targetSet || targetSet.completion !== "pending") continue;
+          if (hasOwn(targetSet, "partialReps")) {
+            delete targetSet.partialReps;
+            changed = true;
+          }
           for (const field of EDIT_FIELDS) {
             if (!hasOwn(previous, field)) continue;
             const value = editableText(previous[field]);
             if (value === undefined) return error("invalid-repeat-values", { field });
-            targetSet.edited[field] = value;
-            targetSet.touched[field === "rir" || field === "effort" ? "effort" : field] = true;
+            const owner = field === "rir" || field === "effort" ? "effort" : field;
+            if (targetSet.edited[field] !== value) {
+              targetSet.edited[field] = value;
+              changed = true;
+            }
+            if (!targetSet.touched[owner]) {
+              targetSet.touched[owner] = true;
+              changed = true;
+            }
           }
           if (hasOwn(previous, "metrics")) {
             if (!isPlainObject(previous.metrics)) return error("invalid-repeat-values", { field: "metrics" });
@@ -2269,11 +2281,18 @@
               if (!definition || value === undefined || metricValue(value, definition) == null) {
                 return error("invalid-repeat-values", { field: metricId });
               }
-              targetSet.edited.metrics[metricId] = value;
-              targetSet.touched.metrics[metricId] = true;
+              if (targetSet.edited.metrics[metricId] !== value) {
+                targetSet.edited.metrics[metricId] = value;
+                changed = true;
+              }
+              if (!targetSet.touched.metrics[metricId]) {
+                targetSet.touched.metrics[metricId] = true;
+                changed = true;
+              }
             }
           }
         }
+        if (!changed) return draft;
         break;
       }
       case "setExerciseNotes": {
