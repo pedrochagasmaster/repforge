@@ -8241,6 +8241,57 @@
       ]
     },
     {
+      "id": "upnextpreviewbtn",
+      "selector": "#upNextPreviewBtn",
+      "roles": {
+        "control": "disclosure"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible"
+      ],
+      "rationale": "Expands the next workout's exercise list in place.",
+      "owner": "plan-058",
+      "neverDisabledReason": "The button is shown only when a next workout is available and can always expand or collapse its list.",
+      "catalogStates": [
+        "install/banner",
+        "today/done",
+        "today/draft-resume",
+        "today/ready",
+        "today/dock-viewer",
+        "today/skipped",
+        "today/rest-bar",
+        "workout/invalid-draft",
+        "today/deload-week",
+        "today/ready-scrolled",
+        "today/in-progress",
+        "today/week-card",
+        "today/profile",
+        "today/profile-first",
+        "today/profile-scope",
+        "today/relay-update",
+        "today/relay-update-new",
+        "today/relay-update-length",
+        "today/relay-update-deload",
+        "today/relay-update-no-deload",
+        "today/relay-update-shorter",
+        "today/relay-update-unavailable",
+        "today/relay-update-expired",
+        "today/relay-update-newer",
+        "today/relay-update-draft",
+        "today/relay-send-card",
+        "today/relay-send",
+        "today/relay-send-ready",
+        "today/relay-send-too-many",
+        "today/relay-send-unavailable",
+        "today/relay-send-nothing"
+      ]
+    },
+    {
       "id": "upnextbtn",
       "selector": "#upNextBtn",
       "roles": {
@@ -8322,6 +8373,182 @@
         "settings/language-menu",
         "settings/effort-menu"
       ]
+    },
+    {
+      "id": "warmupsuggestionstoggle",
+      "selector": "#warmupSuggestionsToggle",
+      "roles": {
+        "control": "selection"
+      },
+      "variant": null,
+      "facets": [
+        "icon-only"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "selected"
+      ],
+      "rationale": "Controls suggested warm-up sets.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "settings/appearance",
+        "settings/guides",
+        "settings/guides-replay",
+        "settings/load-controls",
+        "settings/main",
+        "settings/privacy",
+        "settings/rest-controls",
+        "settings/language-menu",
+        "settings/effort-menu"
+      ],
+      "neverDisabledReason": "The setting can be changed whenever the toggle is visible."
+    },
+    {
+      "id": "expandreprangetoggle",
+      "selector": "#expandRepRangeToggle",
+      "roles": {
+        "control": "selection"
+      },
+      "variant": null,
+      "facets": [
+        "icon-only"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "selected"
+      ],
+      "rationale": "Controls whether recommendations may widen the rep range.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "settings/load-controls"
+      ],
+      "neverDisabledReason": "The setting can be changed whenever the toggle is visible."
+    },
+    {
+      "id": "weightmatchtoggle",
+      "selector": "#weightMatchToggle",
+      "roles": {
+        "control": "selection"
+      },
+      "variant": null,
+      "facets": [
+        "icon-only"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "selected"
+      ],
+      "rationale": "Controls whether recommendations prefer to keep the current load.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "settings/load-controls"
+      ],
+      "neverDisabledReason": "The setting can be changed whenever the toggle is visible."
+    },
+    {
+      "id": "restautostarttoggle",
+      "selector": "#restAutoStartToggle",
+      "roles": {
+        "control": "selection"
+      },
+      "variant": null,
+      "facets": [
+        "icon-only"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "selected"
+      ],
+      "rationale": "Controls whether logging a set starts the rest timer.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "settings/appearance",
+        "settings/guides",
+        "settings/guides-replay",
+        "settings/load-controls",
+        "settings/main",
+        "settings/privacy",
+        "settings/rest-controls",
+        "settings/language-menu",
+        "settings/effort-menu"
+      ],
+      "neverDisabledReason": "The setting can be changed whenever the toggle is visible."
+    },
+    {
+      "id": "restchimetoggle",
+      "selector": "#restChimeToggle",
+      "roles": {
+        "control": "selection"
+      },
+      "variant": null,
+      "facets": [
+        "icon-only"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "selected"
+      ],
+      "rationale": "Controls whether rest completion plays a chime.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "settings/appearance",
+        "settings/guides",
+        "settings/guides-replay",
+        "settings/load-controls",
+        "settings/main",
+        "settings/privacy",
+        "settings/rest-controls",
+        "settings/language-menu",
+        "settings/effort-menu"
+      ],
+      "neverDisabledReason": "The setting can be changed whenever the toggle is visible."
+    },
+    {
+      "id": "keepawaketoggle",
+      "selector": "#keepAwakeToggle",
+      "roles": {
+        "control": "selection"
+      },
+      "variant": null,
+      "facets": [
+        "icon-only"
+      ],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "selected"
+      ],
+      "rationale": "Controls whether the app requests a screen wake lock during workouts.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "settings/appearance",
+        "settings/guides",
+        "settings/guides-replay",
+        "settings/load-controls",
+        "settings/main",
+        "settings/privacy",
+        "settings/rest-controls",
+        "settings/language-menu",
+        "settings/effort-menu"
+      ],
+      "neverDisabledReason": "The setting can be changed whenever the toggle is visible."
     },
     {
       "id": "volumedash-vrow-bar",
@@ -9655,6 +9882,52 @@
         "onboarding-build/editor-alternates",
         "onboarding-import/editor-empty-day"
       ]
+    },
+    {
+      "id": "prsearch",
+      "selector": "#prSearch",
+      "roles": {
+        "control": "field"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible"
+      ],
+      "rationale": "Filters personal records by exercise.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "progress/prs",
+        "progress/prs-drill-in"
+      ],
+      "neverDisabledReason": "The filter accepts a query even if no records match."
+    },
+    {
+      "id": "prsearchclear",
+      "selector": "#prSearchClear",
+      "roles": {
+        "control": "secondary"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible"
+      ],
+      "rationale": "Clears the record filter and returns focus to the search field.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "progress/prs",
+        "progress/prs-drill-in"
+      ],
+      "neverDisabledReason": "The clear action is hidden for an empty filter.",
+      "sourceOnly": true,
+      "sourceOnlyReason": "The clear button is hidden while the personal-records search input is empty; catalog states render the unfiltered list."
     },
     {
       "id": "prtl-row-not-id",
@@ -17695,6 +17968,71 @@
         "onboarding-start/hub",
         "onboarding-start/hub-existing",
         "onboarding-start/hub-guide"
+      ]
+    },
+    {
+      "id": "entry-managed-repair",
+      "selector": "#entryManagedRepair",
+      "roles": {
+        "control": "quiet-navigation"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible"
+      ],
+      "owner": "adr-0025",
+      "rationale": "Opens the stored managed reply in the manual editor.",
+      "neverDisabledReason": "The action is hidden until there is an unreadable reply to edit.",
+      "catalogStates": [
+        "onboarding-import/freeform-managed"
+      ],
+      "sourceOnly": true,
+      "sourceOnlyReason": "The browser import suite exercises an unreadable reply; catalog scenarios cover review, missing fields and rate limits."
+    },
+    {
+      "id": "profile-calibration-reset",
+      "selector": "[data-calibration-reset]",
+      "roles": {
+        "control": "secondary"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible"
+      ],
+      "owner": "plan-084",
+      "rationale": "Opens confirmation before resetting effort calibration for this movement.",
+      "neverDisabledReason": "The action is rendered only for a lift with calibration evidence.",
+      "catalogStates": [
+        "progress/profile-reader"
+      ]
+    },
+    {
+      "id": "pr-timeline-open-exercise",
+      "selector": "[data-pr-open]",
+      "roles": {
+        "control": "quiet-navigation"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible"
+      ],
+      "owner": "plan-058",
+      "rationale": "Opens the exercise detail chart from an expanded personal record row.",
+      "neverDisabledReason": "The action is rendered only inside an expanded personal record row.",
+      "catalogStates": [
+        "progress/prs-drill-in"
       ]
     }
   ],

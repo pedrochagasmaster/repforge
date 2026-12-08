@@ -15,6 +15,8 @@ const durable = createRequire(import.meta.url)("../../durable-state.js");
 
 export const STATE_KEY = durable.KEY;
 export const DRAFT_KEY = durable.DRAFT;
+export const INSTALLED_EDITOR_DRAFT_KEY = "repforge_installed_editor_draft_v1";
+export const HISTORY_EDIT_DRAFT_KEY = "repforge_history_edit_draft_v1";
 export const DRAFT_CHECKPOINT_KEY = durable.DRAFT_V2_CHECKPOINT;
 export const DRAFT_PENDING_PREFIX = durable.DRAFT_PENDING_PREFIX;
 export const DRAFT_CLOSE_PREFIX = durable.DRAFT_CLOSE_PREFIX;

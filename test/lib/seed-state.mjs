@@ -30,9 +30,10 @@
  *   key         the storage key (default: the app state key).
  *   onError     "throw" (default) rejects when IndexedDB cannot be opened or read; "null" reports idb as null instead.
  */
-import { DB_NAME, STATE_KEY, STORE_NAME } from "./storage-names.mjs";
+import { DB_NAME, HISTORY_EDIT_DRAFT_KEY, INSTALLED_EDITOR_DRAFT_KEY, STATE_KEY, STORE_NAME } from "./storage-names.mjs";
 
 const REPLICAS = new Set(["both", "local", "idb"]);
+const TRANSIENT_DRAFT_KEYS = [INSTALLED_EDITOR_DRAFT_KEY, HISTORY_EDIT_DRAFT_KEY];
 
 function checkOptions({ replicas = "both", key = STATE_KEY, removeKeys = [] }) {
   if (!REPLICAS.has(replicas)) throw new Error(`seed-state: replicas must be "both", "local" or "idb", not ${JSON.stringify(replicas)}`);
@@ -42,13 +43,13 @@ function checkOptions({ replicas = "both", key = STATE_KEY, removeKeys = [] }) {
 
 export async function seedDurableState(page, state, options = {}) {
   const { replicas, key, removeKeys } = checkOptions(options);
-  await page.evaluate(writeInPage, { replicas, key, removeKeys, state, source: null, dbName: DB_NAME, storeName: STORE_NAME });
+  await page.evaluate(writeInPage, { replicas, key, removeKeys, transientDraftKeys: TRANSIENT_DRAFT_KEYS, state, source: null, dbName: DB_NAME, storeName: STORE_NAME });
 }
 
 export async function mutateDurableState(page, source, options = {}) {
   if (typeof source !== "string") throw new Error("mutateDurableState: source is the string body of a function of (s, w)");
   const { replicas, key, removeKeys } = checkOptions(options);
-  await page.evaluate(writeInPage, { replicas, key, removeKeys, state: null, source, dbName: DB_NAME, storeName: STORE_NAME });
+  await page.evaluate(writeInPage, { replicas, key, removeKeys, transientDraftKeys: [], state: null, source, dbName: DB_NAME, storeName: STORE_NAME });
 }
 
 export async function readDurableReplicas(page, { key = STATE_KEY, onError = "throw" } = {}) {
@@ -56,7 +57,7 @@ export async function readDurableReplicas(page, { key = STATE_KEY, onError = "th
   return page.evaluate(readInPage, { key, onError, dbName: DB_NAME, storeName: STORE_NAME });
 }
 
-async function writeInPage({ replicas, key, removeKeys, state, source, dbName, storeName }) {
+async function writeInPage({ replicas, key, removeKeys, transientDraftKeys, state, source, dbName, storeName }) {
   let value = state;
   if (source !== null) {
     value = JSON.parse(localStorage.getItem(key) || "{}");
@@ -64,7 +65,15 @@ async function writeInPage({ replicas, key, removeKeys, state, source, dbName, s
     new Function("s", "w", source)(value, window);
   }
   if (replicas !== "idb") localStorage.setItem(key, JSON.stringify(value));
-  for (const removed of removeKeys) localStorage.removeItem(removed);
+  for (const removed of removeKeys) {
+    localStorage.removeItem(removed);
+    try { sessionStorage.removeItem(removed); } catch {}
+  }
+  if (source === null && Array.isArray(transientDraftKeys)) {
+    for (const draftKey of transientDraftKeys) {
+      try { sessionStorage.removeItem(draftKey); } catch {}
+    }
+  }
   if (replicas === "local") return;
   const db = await new Promise((resolve, reject) => {
     const request = indexedDB.open(dbName, 1);

@@ -10353,10 +10353,11 @@ body.is-entry-editor #entryProgramName,
 #exCustomSheet .custom__form .pchip.is-taken{--pchip-bg:transparent;--pchip-boundary:var(--control-selection-boundary);color:var(--color-ink-secondary)}
 #exCustomSheet .custom__form .pchip.is-taken::before{border-style:dashed}
 #library.view{overflow-x:clip}
-#importReview .improw.is-folded .improw__from{display:inline;margin:0;color:inherit;font:inherit}
+#importReview .improw.is-folded .improw__from:not([hidden]){display:inline;margin:0;color:inherit;font:inherit}
 /* The section heading is pinned over the list, so a row brought into view stops below it, not under it. */
 #exPickSheet :is(.pick__body,.pick__list){scroll-padding-top:3.5rem}
 
 /* Keyboard focus on the climbed fields and outlined buttons is the shared 2px ring. */
 #exPickSheet .pick__search:focus-visible,#library #libSearch:focus-visible,
 #exPickSheet #exPickCustom:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
+#upNextPreviewBtn,#prTimeline [data-pr-open]{color:var(--control-quiet-ink)}

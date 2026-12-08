@@ -722,8 +722,42 @@
       return this.promoteUnlocked(transactionId,contextFingerprint)},
     retainRecovery: retainDraftRecovery,
     getLastRecovery(){return lastDraftRecovery},
-    clearLastRecovery(){lastDraftRecovery=null}
+    clearLastRecovery(){lastDraftRecovery=null},
+    readCurrentDraftId(){return readCurrentDraftId()},
+    hasDraftMismatch(expectedDraftId){return hasDraftMismatch(expectedDraftId)}
   };
+
+  function parseDraftIdFromRaw(raw) {
+    if (typeof raw !== "string" || !raw) return null;
+    const parsed = workoutDraft()?.parse(raw);
+    if (parsed?.kind === "valid") return parsed.draft.draftId;
+    try {
+      const value = JSON.parse(raw);
+      if (value && typeof value === "object" && !Array.isArray(value) &&
+        typeof value.draftId === "string" && value.draftId) {
+        return value.draftId;
+      }
+    } catch {}
+    return null;
+  }
+
+  function readCurrentDraftId() {
+    const contextFingerprint = draftContextFingerprint(currentStateSnapshot());
+    const queued = DraftStore.pending().entries.filter(entry =>
+      entry.value.programFingerprint === contextFingerprint).at(-1);
+    if (queued) return parseDraftIdFromRaw(queued.value.raw);
+    const checkpoint = DraftStore.readV2Checkpoint();
+    if (checkpoint.status === "valid") {
+      if (checkpoint.value.kind === "tombstone") return null;
+      if (checkpoint.value.kind === "committed") return checkpoint.value.draftId;
+    }
+    return parseDraftIdFromRaw(DraftStore.readCanonicalRaw());
+  }
+
+  function hasDraftMismatch(expectedDraftId) {
+    const expected = typeof expectedDraftId === "string" && expectedDraftId ? expectedDraftId : null;
+    return readCurrentDraftId() !== expected;
+  }
 
   function installTransferMutationFrozen() {
     return isMutationFrozen();
@@ -1806,7 +1840,7 @@
   // --- Enqueue State Change ---
     function enqueueStateChangeRaw(base,proposal,io,{replace=false,liveBase=base,expectedProgramId=null,
     expectedProgramFingerprint=null,expectedBlockId=undefined,expectedStorageRevision=undefined,expectedFirstRunEmpty=false,
-    expectedSetupDraftRaw=undefined,
+    expectedSetupDraftRaw=undefined,expectedDraftId=undefined,
     reconcileSessionIds=[],dayRenames=[],effect=null,preflight=null,preflightJournalPending=undefined,recoveryTransaction=false,
     customMutationIntent=null}={}){
     requireAdapter(io,"enqueueStateChange");
@@ -1936,6 +1970,8 @@
         return discardPending({revision:readRevision(head),localOk:false,idbOk:false,duplicate:true,staleBlock:true})}
       if(expectedFirstRunEmpty&&(head?.programMeta?.onboarded||head?.log?.length||head?.programHistory?.length)){
         return discardPending({revision:readRevision(head),localOk:false,idbOk:false,duplicate:true,ineligible:true})}
+      if(expectedDraftId!==undefined&&hasDraftMismatch(expectedDraftId)){
+        return discardPending({revision:readRevision(head),localOk:false,idbOk:false,draftConflict:true})}
       if(pendingRecord&&(draftEffectRequiresCoordination(frozenEffectOutcome)||recoveryTransaction)){
         const armed=armPendingJournalRollback(pendingRecord,head,{forceRollback:recoveryTransaction});
         if(!armed){
@@ -2599,6 +2635,12 @@
       const read=DraftStore.readCanonicalStatus();if(read.status!=="ok")return false;
       const currentRaw=read.raw;
       if(receipt.kind==="clear-draft"){
+        /* Crash-replay invariant: post-write settlement and boot replay must keep
+           accepting `currentRaw == null` so an interrupted commit that already
+           cleared the draft replays idempotently without rolling back. Pre-write
+           cross-tab discard-vs-finish safety is enforced before `writeSnapshot`
+           via `expectedDraftId` under `STORAGE_LOCK`, and surfaced to tabs via
+           `readCurrentDraftId()` / `hasDraftMismatch()`. */
         if(currentRaw==null)return true;
         const after=pendingJournalEffectState(receipt);
         return receipt.precondition===DRAFT_PRECONDITION_ABORT_SAME_DAY&&after.status==="mismatch"}
@@ -3075,6 +3117,8 @@
     // DraftV2 storage owner
     DraftStore,
     reconcileV2Checkpoint,
+    readCurrentDraftId,
+    hasDraftMismatch,
 
     // Normalizer & Contracts
     normalizeDurableOutcome,

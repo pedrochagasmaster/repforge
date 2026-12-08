@@ -476,8 +476,18 @@ try {
     "the confirmed recommendation carries no caller seed");
   assert.deepEqual(afterOffer.answers.movementConfirmations[offerTarget.exerciseId], expectedOffer.prerequisiteIds,
     "confirming an offer stores only that movement's prerequisites in the answers");
-  assert.deepEqual(afterOffer.result.preview.programDefinition, offerRebuildProbe.definition,
-    "confirming an offer rebuilds from the compiler baseline, discarding the canceled Review edits");
+  const sameMovement = (slot) => slot.exerciseId === offerEditedSlot.exerciseId &&
+    JSON.stringify(slot.metricIds) === JSON.stringify(offerEditedSlot.metricIds);
+  const matchingSlots = (definition) => definition.days.flatMap((day) => day.slots).filter(sameMovement);
+  const movementIndex = matchingSlots(beforeOfferDefinition).findIndex((slot) => slot.id === offerEditedSlot.id);
+  const carriedSlot = (definition) => {
+    const slot = matchingSlots(definition)[movementIndex];
+    assert.ok(slot, "the edited movement still has a compatible slot after regeneration");
+    return slot;
+  };
+  assert.equal(carriedSlot(afterOffer.result.preview.programDefinition).prescriptionsByCycle[0].sets.length,
+    carriedSlot(offerRebuildProbe.definition).prescriptionsByCycle[0].sets.length + 1,
+    "confirming an offer carries the unrelated extra set");
   const changedOfferRows = await page.evaluate(({ before, target }) => {
     const current = window.__repforgeEntryState().result.preview.programDefinition;
     const positions = before.days.flatMap((day, dayIndex) => day.slots.map((slot, slotIndex) => ({ slot, dayIndex, slotIndex })));
@@ -517,35 +527,46 @@ try {
   assert.equal(await page.evaluate(() => document.activeElement?.dataset?.reviewConfirmationUndo), offerTarget.exerciseId,
     "confirming an offer moves focus to its Undo control");
   await page.locator(`#entryReview [data-review-confirmation-undo="${offerTarget.exerciseId}"]`).click();
+  await page.locator("#reviewConfirmGo").click();
   await page.waitForFunction((exerciseId) => !window.__repforgeEntryState()?.answers?.movementConfirmations?.[exerciseId],
     offerTarget.exerciseId, { timeout: 20000 });
-  assert.deepEqual((await entry(page)).result.preview.programDefinition, beforeOfferDefinition,
-    "Undo removes the answer confirmation and rebuilds the original recommendation");
+  assert.equal(carriedSlot((await entry(page)).result.preview.programDefinition).prescriptionsByCycle[0].sets.length,
+    offerEditedSlotSetsBefore + 1, "Undo preserves the unrelated extra set");
   await page.locator(`[data-review-confirm-offer-action="${offerTarget.slotId}"]`).waitFor({ state: "visible", timeout: 15000 });
   await page.locator(`[data-review-confirm-offer-action="${offerTarget.slotId}"]`).click();
+  await page.locator("#reviewConfirmGo").click();
   await page.waitForFunction(({ dayIndex, slotIndex, exerciseId }) => {
     const current = window.__repforgeEntryState();
     const slot = current?.result?.preview?.programDefinition?.days[dayIndex]?.slots[slotIndex];
     return current?.answers?.movementConfirmations?.[exerciseId] && slot?.exerciseId === exerciseId;
   }, { ...offerPosition, exerciseId: offerTarget.exerciseId }, { timeout: 20000 });
   const confirmedBeforeReload = await entry(page);
+  assert.deepEqual(await page.evaluate(() => window.__repforgeEntryPersistenceDiagnostic()?.issues), [],
+    "the regenerated preview with carried edits passes setup-draft validation");
+  await page.waitForFunction(({ exerciseId, definition }) => {
+    const saved = JSON.parse(localStorage.getItem("repforge_program_setup_draft_v1") || "null")?.state;
+    return saved?.answers?.movementConfirmations?.[exerciseId] &&
+      JSON.stringify(saved.result?.preview?.programDefinition) === JSON.stringify(definition);
+  }, { exerciseId: offerTarget.exerciseId, definition: confirmedBeforeReload.result.preview.programDefinition }, { timeout: 10000 });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForAppBoot(page, { base: BASE });
   await resumeEntryReview(page);
+  await page.locator(`#entryReview [data-review-tab="${offerPosition.dayIndex}"]`).click();
   await page.locator(`#entryReview [data-review-confirmed="${offerTarget.exerciseId}"]`).waitFor({ state: "visible", timeout: 15000 });
   const confirmedAfterReload = await entry(page);
   assert.deepEqual(confirmedAfterReload.result.preview.programDefinition, confirmedBeforeReload.result.preview.programDefinition,
     "the confirmed movement and regenerated program survive setup-draft reload");
   await page.evaluate(() => { window.__repforgeOfferWorkerHarness.hold = true; });
   await page.locator(`#entryReview [data-review-confirmation-undo="${offerTarget.exerciseId}"]`).click();
+  await page.locator("#reviewConfirmGo").click();
   await page.waitForFunction(({ exerciseId, previousFingerprint }) => {
     const current = window.__repforgeEntryState();
     return current?.step === "result" && !current.answers?.movementConfirmations?.[exerciseId] &&
       current.result?.fingerprint && current.result.fingerprint !== previousFingerprint;
   }, { exerciseId: offerTarget.exerciseId, previousFingerprint: confirmedAfterReload.result.fingerprint }, { timeout: 20000 });
   const undoResult = await entry(page);
-  assert.deepEqual(undoResult.result.preview.programDefinition, beforeOfferDefinition,
-    "Undo settles back to the canonical compiler baseline before its verifier is held");
+  assert.equal(carriedSlot(undoResult.result.preview.programDefinition).prescriptionsByCycle[0].sets.length,
+    offerEditedSlotSetsBefore + 1, "Undo after reload still preserves the unrelated extra set");
   const undoIdentity = {
     resultFingerprint: undoResult.result.fingerprint,
     answersFingerprint: undoResult.result.answersFingerprint,
@@ -646,6 +667,7 @@ try {
   await page.locator("#reviewSheet [data-review-sheet-close]").click();
   await page.locator("#reviewSheet").waitFor({ state: "hidden", timeout: 5000 });
 
+  const baselineBeforeBlock = (await entry(page)).result.preview.programDefinition;
   await editFirstSlotToSixSets(page, firstSlot.id);
   const editedBeforeBlock = await entry(page);
   const editedBeforeSlot = editedBeforeBlock.result.preview.programDefinition.days.flatMap((day) => day.slots)
@@ -676,14 +698,18 @@ try {
     window.__repforgeEntryState()?.answers?.deload === true,
   undefined, { timeout: 20000 });
   const rebuilt = await entry(page);
-  const canonicalRebuilt = await page.evaluate(() => {
+  const expectedRebuilt = await page.evaluate(({ predecessor, baseline }) => {
     const current = window.__repforgeEntryState();
-    const catalog = window.RepForgeExerciseCatalog.snapshot();
-    const mapped = window.RepForgeProgramEntryAdapter.programRequestFromAnswers(current.answers, catalog);
-    return mapped.ok ? window.RepForgeProgramCompiler.generateProgram(mapped.value, catalog).value : null;
-  });
-  assert.deepEqual(rebuilt.result.preview.programDefinition, canonicalRebuilt,
-    "the block edit commits the complete canonical program for its new answers");
+    const catalogSnapshot = window.RepForgeExerciseCatalog.snapshot();
+    const compiler = window.RepForgeProgramCompiler;
+    const mapped = window.RepForgeProgramEntryAdapter.programRequestFromAnswers(current.answers, catalogSnapshot);
+    const successor = compiler.generateProgram(mapped.value, catalogSnapshot).value;
+    return window.RepForgeProgramTransition.carryDraftEdits({
+      predecessor, baseline, successor, catalogSnapshot, compiler,
+    }).value;
+  }, { predecessor: editedBeforeBlock.result.preview.programDefinition, baseline: baselineBeforeBlock });
+  assert.deepEqual(rebuilt.result.preview.programDefinition, expectedRebuilt,
+    "the block edit commits the new canonical program with compatible review edits carried forward");
   assert.deepEqual(rebuilt.result.preview.programDefinition.deloadCycles, [8], "deload moves to the new last week");
   assert.equal(rebuilt.result.preview.programDefinition.days.flatMap((day) => day.slots)[0]
     .prescriptionsByCycle[0].sets[0].provenance.periodization, "undulating", "the new rep pattern reaches the compiler output");

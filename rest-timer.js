@@ -200,6 +200,43 @@
     return clock ? result(clock, NO_EFFECTS) : unchanged(state);
   }
 
+  function sameClock(a, b) {
+    return a.kind === b.kind
+      && a.deadlineMs === b.deadlineMs
+      && a.remainingMs === b.remainingMs
+      && a.lengthSec === b.lengthSec
+      && a.exerciseId === b.exerciseId
+      && a.rang === b.rang
+      && kindOf(a) === kindOf(b);
+  }
+
+  /**
+   * Reconcile this tab's rest clock against a remote update to `repforge_rest_v1` (a parsed snapshot,
+   * a stored `{ draftId, rest }` or `{ ended: true }` record, its JSON text, or `null` when removed).
+   * A remote removal or `{ ended: true }` tombstone stops an active clock so another tab cannot resurrect
+   * an ended rest; a valid remote snapshot that differs from `currentClock` is adopted with no bell/notice
+   * side effects; invalid, expired, or identical records leave `currentClock` untouched.
+   */
+  function reconcileRemoteRest(currentClock, rawRecord, now) {
+    if (rawRecord === null) {
+      return currentClock.kind !== "idle" ? stop() : unchanged(currentClock);
+    }
+    let record = rawRecord;
+    if (typeof record === "string") {
+      try { record = JSON.parse(record); } catch { return unchanged(currentClock); }
+      if (record === null) return unchanged(currentClock);
+    }
+    if (!record || typeof record !== "object" || Array.isArray(record)) return unchanged(currentClock);
+    if (record.ended === true) {
+      return currentClock.kind !== "idle" ? stop() : unchanged(currentClock);
+    }
+    const saved = Object.prototype.hasOwnProperty.call(record, "rest") ? record.rest : record;
+    const remote = fromSnapshot(saved, now);
+    if (!remote) return unchanged(currentClock);
+    if (sameClock(currentClock, remote)) return unchanged(currentClock);
+    return result(remote, NO_EFFECTS);
+  }
+
   function createRestRecordStore(storage) {
     const { key = "repforge_rest_v1", endedKey = "repforge_rest_ended_v1", now } = storage;
     let unsaved = false;
@@ -336,6 +373,7 @@
     capReached,
     fromSnapshot,
     restore,
+    reconcileRemoteRest,
     createRestRecordStore,
   });
 });

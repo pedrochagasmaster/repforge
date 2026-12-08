@@ -1,15 +1,15 @@
-const CACHE = "repforge-v839";
+const CACHE = "repforge-v846";
 const MEDIA_CACHE = "repforge-media-v1";
 const ASSETS = [
-  "./", "./index.html", "./landing/entry.js?v=831", "./landing/public.css", "./styles.css", "./styles.css?v=839", "./motion-polish.css", "./motion-polish.css?v=839", "./manifest.webmanifest",
+  "./", "./index.html", "./landing/entry.js?v=831", "./landing/public.css", "./styles.css", "./styles.css?v=846", "./motion-polish.css", "./motion-polish.css?v=840", "./manifest.webmanifest",
   { url: "./vendor/motion/motion.js", owner: "RepForgeMotion", required: false, immutable: true },
   { url: "./vendor/dnd-kit/dnd-kit.js", owner: "RepForgeDndRuntime", required: false },
   { url: "./vendor/dnd-kit/dnd-kit.runtime.js", owner: "RepForgeDndRuntime", required: false, immutable: true },
-  "./motion-layer.js", "./motion-layer.js?v=839",
-  "./telemetry.js", "./telemetry.js?v=820", "./unsupported-workout-grammar.js", { url: "./posthog-config.js", owner: "RepForgeTelemetry", required: false }, "./posthog-init.js", "./schedule.js", "./notify.js", "./i18n.js", "./i18n.js?v=837", "./exercises.js", "./exercises.js?v=838", "./exercise-catalog.js?v=838", "./assets/exercise-catalog.json?v=067", "./exercise-metrics.js?v=825", "./install-transfer-contract.js", "./install-transfer-contract.js?v=772", "./install-transfer.js", "./install-transfer.js?v=825",
+  "./motion-layer.js", "./motion-layer.js?v=840",
+  "./telemetry.js", "./telemetry.js?v=820", "./unsupported-workout-grammar.js", { url: "./posthog-config.js", owner: "RepForgeTelemetry", required: false }, "./posthog-init.js", "./schedule.js", "./notify.js", "./i18n.js", "./i18n.js?v=845", "./exercises.js", "./exercises.js?v=838", "./exercise-catalog.js?v=838", "./assets/exercise-catalog.json?v=067", "./exercise-metrics.js?v=825", "./install-transfer-contract.js", "./install-transfer-contract.js?v=772", "./install-transfer.js", "./install-transfer.js?v=825",
   "./generation-identity.js", "./generation-identity.js?v=838", "./generation-candidates.js", "./generation-candidates.js?v=466", "./generation-layout.js", "./engine-policy.js", "./engine-policy.js?v=825", "./generation-layout.js?v=560",
-  "./progression-engine.js", "./progression-engine.js?v=816", "./progress-model.js", "./progress-model.js?v=834", "./program-compiler.js", "./program-compiler.js?v=839", "./program-entry.js", "./program-entry.js?v=825", "./program-entry-adapter.js", "./program-entry-adapter.js?v=825", "./program-editor.js", "./program-editor.js?v=839", "./program-review.js", "./program-review.js?v=839",
-  "./shared-setup.js", "./shared-setup.js?v=825", "./trainer-relay-contract.js", "./trainer-relay-contract.js?v=825", "./trainer-relay.js", "./trainer-relay.js?v=837", "./trainer-documents.js", "./trainer-documents.js?v=816", "./qr-code.js", "./qr-code.js?v=801", "./starting-loads.js?v=818", "./workout-draft.js", "./workout-draft.js?v=837", "./effort-calibration.js", "./effort-calibration.js?v=818", "./calibration-gauge.js", "./calibration-gauge.js?v=818", "./program-transition.js", "./program-transition.js?v=825", "./program-engine.js?v=838", "./install-policy.js", "./install-policy.js?v=307", "./rest-timer.js", "./rest-timer.js?v=825", "./guide-registry.js", "./guide-registry.js?v=816", "./state-schema.js", "./state-schema.js?v=829", "./durable-state.js", "./durable-state.js?v=837", "./history-ui.js", "./history-ui.js?v=837", "./share-cards.js", "./share-cards.js?v=810", "./warmup-suggestions.js", "./warmup-suggestions.js?v=837", "./program-import.js", "./program-import.js?v=833", "./app.js", "./app.js?v=839",
+  "./progression-engine.js", "./progression-engine.js?v=816", "./progress-model.js", "./progress-model.js?v=834", "./program-compiler.js", "./program-compiler.js?v=840", "./program-entry.js", "./program-entry.js?v=825", "./program-entry-adapter.js", "./program-entry-adapter.js?v=825", "./program-editor.js", "./program-editor.js?v=840", "./program-review.js", "./program-review.js?v=840",
+  "./shared-setup.js", "./shared-setup.js?v=825", "./trainer-relay-contract.js", "./trainer-relay-contract.js?v=825", "./trainer-relay.js", "./trainer-relay.js?v=840", "./trainer-documents.js", "./trainer-documents.js?v=816", "./qr-code.js", "./qr-code.js?v=801", "./starting-loads.js?v=818", "./workout-draft.js", "./workout-draft.js?v=837", "./effort-calibration.js", "./effort-calibration.js?v=818", "./calibration-gauge.js", "./calibration-gauge.js?v=818", "./program-transition.js", "./program-transition.js?v=840", "./program-engine.js?v=838", "./install-policy.js", "./install-policy.js?v=307", "./rest-timer.js", "./rest-timer.js?v=840", "./guide-registry.js", "./guide-registry.js?v=816", "./state-schema.js", "./state-schema.js?v=840", "./durable-state.js", "./durable-state.js?v=840", "./history-ui.js", "./history-ui.js?v=845", "./share-cards.js", "./share-cards.js?v=810", "./warmup-suggestions.js", "./warmup-suggestions.js?v=837", "./program-import.js", "./program-import.js?v=833", "./app.js", "./app.js?v=846",
   "./icons/icon.svg", "./icons/favicon-32.png", "./icons/icon-192.png",
   "./icons/icon-512.png", "./icons/icon-1024.png",
   "./icons/icon-maskable-512.png", "./icons/apple-touch-icon.png",
@@ -155,7 +155,12 @@ async function installReleaseAssets() {
 }
 
 self.addEventListener("install", event => {
-  event.waitUntil(installReleaseAssets().then(() => self.skipWaiting()));
+  event.waitUntil(installReleaseAssets().then(() => {
+    // Activate immediately on a fresh install. On an upgrade, keep the new worker waiting
+    // until an active client explicitly posts taurifer:skip-waiting so in-progress tabs do not
+    // lose their release cache mid-workout.
+    if (!self.registration?.active) return self.skipWaiting();
+  }));
 });
 
 async function openReleaseCache() {
@@ -262,6 +267,11 @@ async function warmMediaAssets(urls) {
 // The running build's release, for Settings' Version row (owner, 2026-10-23): the digits of the CACHE this worker
 // installs and serves under, so a phone can show which build it is running.
 self.addEventListener("message", event => {
+  if (event.data?.type === "taurifer:skip-waiting") {
+    const work = self.skipWaiting();
+    if (typeof event.waitUntil === "function") event.waitUntil(work);
+    return;
+  }
   if (event.data?.type === "taurifer:release") {
     event.ports?.[0]?.postMessage({ release: CACHE.replace(/^\D+/, "") });
     return;

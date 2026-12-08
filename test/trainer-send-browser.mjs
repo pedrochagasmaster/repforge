@@ -591,7 +591,7 @@ async function main() {
     // ---- The Privacy page ------------------------------------------------------------------------------------------
     const privacy = await page.evaluate(() => document.getElementById("privacySheet")?.textContent || "");
     check(privacy.includes("Trainer links and sending your sessions") && privacy.includes("Your sessions leave this device only when you tap Send, every time.")
-      && privacy.includes("Your trainer keeps what you send on their own device.") && privacy.includes("or send your sessions to your trainer."),
+      && privacy.includes("Your trainer keeps what you send on their own device.") && privacy.includes("send your sessions to your trainer, or convert a pasted program"),
       "the Privacy page describes sending and who keeps what is sent");
 
     check(errors.flat().length === 0, "no page errors", errors.flat().slice(0, 3));

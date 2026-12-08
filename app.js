@@ -106,6 +106,55 @@ const INSTALL_OUTBOUND_KEY="repforge_transfer_outbound_v1";
 const INSTALL_FREEZE_KEY="repforge_install_transfer_freeze_v1";
 const INSTALL_FREEZE_CHANNEL="repforge_install_transfer_v1";
 const INSTALL_UI_KEY="repforge_ui_v1";
+const INSTALLED_EDITOR_DRAFT_KEY="repforge_installed_editor_draft_v1";
+const HISTORY_EDIT_DRAFT_KEY="repforge_history_edit_draft_v1";
+const installedEditorDraftStorage={
+  read(){
+    try{
+      const raw=sessionStorage.getItem(INSTALLED_EDITOR_DRAFT_KEY);
+      if(!raw)return null;
+      const parsed=JSON.parse(raw);
+      return parsed&&typeof parsed==="object"?parsed:null;
+    }catch{return null}
+  },
+  write(payload){
+    try{
+      if(payload==null)sessionStorage.removeItem(INSTALLED_EDITOR_DRAFT_KEY);
+      else sessionStorage.setItem(INSTALLED_EDITOR_DRAFT_KEY,JSON.stringify(payload));
+    }catch{}
+  },
+  clear(){
+    try{sessionStorage.removeItem(INSTALLED_EDITOR_DRAFT_KEY)}catch{}
+  },
+};
+const historyEditDraftStorage={
+  read(sid){
+    try{
+      const raw=sessionStorage.getItem(HISTORY_EDIT_DRAFT_KEY);
+      if(!raw)return null;
+      const parsed=JSON.parse(raw);
+      if(!parsed||typeof parsed!=="object")return null;
+      if(sid!=null&&String(parsed.sessionId??"")!==String(sid))return null;
+      return parsed;
+    }catch{return null}
+  },
+  write(payload){
+    try{
+      if(payload==null)sessionStorage.removeItem(HISTORY_EDIT_DRAFT_KEY);
+      else sessionStorage.setItem(HISTORY_EDIT_DRAFT_KEY,JSON.stringify(payload));
+    }catch{}
+  },
+  clear(sid){
+    try{
+      if(sid==null){sessionStorage.removeItem(HISTORY_EDIT_DRAFT_KEY);return}
+      const raw=sessionStorage.getItem(HISTORY_EDIT_DRAFT_KEY);
+      if(!raw)return;
+      const parsed=JSON.parse(raw);
+      if(!parsed||typeof parsed!=="object"||String(parsed.sessionId??"")===String(sid))
+        sessionStorage.removeItem(HISTORY_EDIT_DRAFT_KEY);
+    }catch{try{sessionStorage.removeItem(HISTORY_EDIT_DRAFT_KEY)}catch{}}
+  },
+};
 const {
   PREFERENCE_KEY:TELEMETRY_ENABLED_KEY="repforge_telemetry_enabled_v1",
   IDENTITY_KEY:TELEMETRY_IDENTITY_KEY="repforge_telemetry_identity_v1",
@@ -2074,9 +2123,13 @@ let activeRecoveryRecord=null,activeRecoveryRecordBlockId=null;
 // cap read from the deadline). This file reads the wall clock, keeps the one interval the clock asks for, and carries out
 // the effects each transition names.
 let restClock=RepForgeRestTimer.createRestClock(0),restIntervalId=null;
+let restStorageKey=RepForgeRestTimer?.KEY||null;
 // Resolve the storage objects inside each guarded store operation.
 const restRecords=RepForgeRestTimer.createRestRecordStore({
-  get local(){return localStorage},
+  get local(){return{
+    getItem:k=>{if(!restStorageKey&&typeof k==="string")restStorageKey=k;return localStorage.getItem(k)},
+    setItem:(k,v)=>{if(!restStorageKey&&typeof k==="string")restStorageKey=k;return localStorage.setItem(k,v)},
+    removeItem:k=>{if(!restStorageKey&&typeof k==="string")restStorageKey=k;return localStorage.removeItem(k)}}},
   get session(){return sessionStorage},
   now:()=>Date.now()});
 let restDraftId=null;
@@ -3750,6 +3803,7 @@ function weeklyAdaptationContext(record){
   const day=state.programMeta.programDefinition?.days.find(day=>day.slots.some(slot=>slot.id===record.target.slotId))?.name||latest?.day||observedDay;
   return{day,lift:name||libraryName(libraryEntry(record.target.exerciseId))||t("program.default.exercise")};
 }
+let weeklyAdaptationIndex=0;
 function weeklyAdaptationHtml(){
   const week=weekStart(today()),blockId=snapshotBlockId(state),records=state.programMeta.adaptations||[];
   const patterns=weeklyPatterns(week);
@@ -3761,9 +3815,12 @@ function weeklyAdaptationHtml(){
     const change=t(`review.proposal.applied.${record.kind}`,{lift,replacement});
     return `<p data-adaptation-evaluation>${esc(t(`review.proposal.evaluation.${record.evaluation.outcome}`,{week:longDate(record.week),change}))}</p>`;
   }).join("");
-  const pattern=patterns.find(pattern=>pattern.pattern!=="stall_hard"&&
+  const eligible=patterns.filter(pattern=>pattern.pattern!=="stall_hard"&&
     RepForgeProgramTransition.adaptationEligible(records,pattern,blockId,week)&&weeklyProposal(pattern,null));
-  if(!pattern){weeklyAdaptationView=null;return lines+evaluations}
+  if(!eligible.length){weeklyAdaptationView=null;weeklyAdaptationIndex=0;return lines+evaluations}
+  const idx=((weeklyAdaptationIndex%eligible.length)+eligible.length)%eligible.length;
+  weeklyAdaptationIndex=idx;
+  const pattern=eligible[idx];
   const key=`${blockId}:${week}:${pattern.pattern}:${pattern.slotId}:${pattern.exerciseId}`;
   if(weeklyAdaptationView?.key!==key)weeklyAdaptationView={key,pattern,cause:pattern.pattern==="recurring_pain"?"pain":null,
     proposedAt:new Date().toISOString(),token:installedEditorToken()};
@@ -3781,8 +3838,13 @@ function weeklyAdaptationHtml(){
   }).join(""):"";
   const why=needsCause?`<p id="weeklyAdaptationWhy">${esc(t("review.proposal.ask_why"))}</p><div class="week-proposal__causes" role="group" aria-labelledby="weeklyAdaptationWhy">`+
     RepForgeProgramTransition.ADAPTATION_CAUSES[pattern.pattern].map(cause=>`<button type="button" class="week-proposal__cause" data-adaptation-cause="${cause}" aria-pressed="${view.cause===cause}"${weeklyAdaptationBusy?" disabled":""}>${esc(t(`review.why.${cause}`))}</button>`).join("")+`</div>`:"";
+  const switcher=eligible.length>1
+    ?`<div class="week-proposal__pager"><span class="lede">${esc(t("review.proposal.count",{current:idx+1,total:eligible.length}))}</span> `+
+      `<button type="button" class="text-link" data-adaptation-next${weeklyAdaptationBusy?" disabled":""}>${esc(t("review.proposal.next"))}</button></div>`
+    :"";
   return lines+evaluations+`<section class="review__week week-proposal" data-adaptation-card aria-labelledby="weeklyAdaptationTitle">`+
     `<h4 class="section-label" id="weeklyAdaptationTitle">${esc(t("review.proposal.title"))}</h4>`+
+    switcher+
     `<p>${esc(t(`review.pattern.${pattern.pattern}`,{lift,day:dayLabel(pattern.day)}))}</p>`+why+
     `<p data-adaptation-change>${esc(change)}</p>`+setChanges+
     (view.error?`<p role="alert">${esc(t("review.proposal.save_failed"))}</p>`:"")+
@@ -3793,6 +3855,11 @@ function bindWeeklyAdaptation(){
     if(weeklyAdaptationBusy||!weeklyAdaptationView)return;
     weeklyAdaptationView.cause=button.dataset.adaptationCause;renderReview();
     $(`[data-adaptation-cause="${button.dataset.adaptationCause}"]`)?.focus({preventScroll:true});
+  });
+  $$('[data-adaptation-next]').forEach(button=>button.onclick=()=>{
+    if(weeklyAdaptationBusy)return;
+    weeklyAdaptationIndex++;weeklyAdaptationView=null;renderReview();
+    $('[data-adaptation-next]')?.focus({preventScroll:true});
   });
   $$('[data-adaptation-why]').forEach(button=>button.onclick=()=>openWhySheetFor(prog.find(button.dataset.adaptationWhy),button,{surface:"exercise",measure:false}));
   $$('[data-adaptation-action]').forEach(button=>button.onclick=()=>decideWeeklyAdaptation(button.dataset.adaptationAction));
@@ -5330,10 +5397,11 @@ async function runInstallTransferPreBootRequest(){
 async function deleteTrainingLog(io=storageIO,{discardDraftRaw=readDraftRaw()}={}){
   const proposal=cloneSnapshot(state);
   proposal.log=[];delete proposal.sessionTiming;delete proposal.sessionEvents;
-  delete proposal.warmupObservations;delete proposal.warmupPreferences;
+  delete proposal.warmupObservations;delete proposal.warmupPreferences;delete proposal.calibrationPreferences;
   const effect=destructiveDraftClearEffect(discardDraftRaw);
   const result=await commitProposedState(proposal,io,{effect});
   if(result.localOk||result.idbOk){
+    historyEditDraftStorage.clear();
     resetDraftSessionState();render();toast(t("toast.log_deleted"))}
   return result}
 window.__repforgeStorage={
@@ -5981,13 +6049,25 @@ function enginePerformedRow(row,exerciseId,metricIds){
     ...(partialCount(row)?{partialReps:row.partialReps}:{}),
     executionMode:executionModeForLogRow(row),
     ...(row.effortSource==="failure"&&WorkoutDraft?.validCalibration?.(row.calibration)?{calibration:cloneSnapshot(row.calibration)}:{})}}
+function calibrationResetAt(exerciseId){
+  const key=String(exerciseId||"");
+  if(!key)return null;
+  const resetAt=state?.calibrationPreferences?.[key]?.resetAt;
+  return typeof resetAt==="string"&&Number.isFinite(Date.parse(resetAt))?resetAt:null}
+function calibrationResetExcludes(resetAt,date,created){
+  if(!resetAt)return false;
+  const resetMs=Date.parse(resetAt);
+  if(created&&Number.isFinite(Date.parse(created)))return Date.parse(created)<=resetMs;
+  if(date)return String(date)<=resetAt.slice(0,10);
+  return false}
 /** A lift's calibration checks: its max sets in the comparable history (same equipment and loading as today), with any
  *  of `extra` (sessions not yet in the log), read by the estimator. */
 function liftCheckSessions(history,context,metricDefinitions,extra=[]){
   const repsMetric=(metricDefinitions||[]).find(metric=>metric.semantic==="reps"||metric.semantic==="repsPerSide")?.id;
   const comparable=set=>(set.equipmentId??null)===(context?.equipmentId??null)&&set.loadingConvention===context?.loadingConvention;
   return[...history,...extra].map(session=>({date:session.date,checks:(session.sets||[])
-    .filter(set=>set.effortSource==="failure"&&set.calibration&&comparable(set))
+    .filter(set=>set.effortSource==="failure"&&set.calibration&&comparable(set)&&
+      !calibrationResetExcludes(calibrationResetAt(set.exerciseId),session.date,session.created))
     .map(set=>({predictedReps:set.calibration.predictedReps,reps:set.metricValues?.find(value=>value.metricId===repsMetric)?.value}))}))}
 /** `asOf` (an ISO date) reads the lift as it stood that day, for a replay of an earlier suggestion; by default, today. */
 function liftCalibration(history,context,metricDefinitions,extra=[],asOf=null){
@@ -6008,7 +6088,7 @@ function progressionHistoryFor(exerciseId,metricIds,slotProjection,metricDefinit
     if(!grouped.has(sessionId))grouped.set(sessionId,{sessionId,date:row.date,created:row.created,completed:true,sets:[]});
     grouped.get(sessionId).sets.push(performed)}
   return[...grouped.values()].sort(compareLogChronology).map(session=>({
-    sessionId:session.sessionId,date:session.date,completed:true,sets:session.sets.sort((a,b)=>a.setIndex-b.setIndex)}))}
+    sessionId:session.sessionId,date:session.date,created:session.created,completed:true,sets:session.sets.sort((a,b)=>a.setIndex-b.setIndex)}))}
 function progressionCurrentSession(prescription){
   if(!activeWorkoutDraft?.exercises)return[];
   const exercise=activeWorkoutDraft.exercises[prescription.slotId]||
@@ -6633,12 +6713,45 @@ function restState(){return RepForgeRestTimer.view(restClock,Date.now())}
 function restLeftMs(){const v=restState();return v.active?v.leftMs:restPlanSec()*1000}
 /** Whole seconds left, as the clock reads them: zero or negative once the bell has gone. */
 const restTimeLeftSec=()=>Math.round(restLeftMs()/1000);
-/** The bell: the live-region line, then the buzz, or the OS notice when the page is hidden. The clock rings it once per deadline. */
+let restAudioCtx=null;
+/** Initialize or resume a shared Web Audio context inside a user gesture so iOS Safari and Bluetooth headphones play the rest chime. */
+function unlockRestAudio(){
+  if(state?.settings?.restChime===false)return;
+  try{
+    const Ctor=window.AudioContext||window.webkitAudioContext;
+    if(!Ctor)return;
+    if(!restAudioCtx)restAudioCtx=new Ctor();
+    if(restAudioCtx.state==="suspended")restAudioCtx.resume().catch(()=>{});
+  }catch{}}
+/** Play a gentle two-tone completion chime while the app is open, honoring state.settings.restChime. */
+function playRestChime(){
+  if(state?.settings?.restChime===false)return;
+  try{
+    const Ctor=window.AudioContext||window.webkitAudioContext;
+    if(!Ctor)return;
+    if(!restAudioCtx)restAudioCtx=new Ctor();
+    if(restAudioCtx.state==="suspended")restAudioCtx.resume().catch(()=>{});
+    const ctx=restAudioCtx,now=ctx.currentTime;
+    const tone=(freq,start,dur)=>{
+      const osc=ctx.createOscillator(),gain=ctx.createGain();
+      osc.type="sine";osc.frequency.setValueAtTime(freq,start);
+      gain.gain.setValueAtTime(0.0001,start);
+      gain.gain.exponentialRampToValueAtTime(0.14,start+0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001,start+dur);
+      osc.connect(gain);gain.connect(ctx.destination);
+      osc.start(start);osc.stop(start+dur+0.02)};
+    tone(660,now,0.16);
+    tone(880,now+0.2,0.22);
+  }catch{}}
+/** The bell: the live-region line, foreground haptic + chime, or the OS notice when the page is hidden. The clock rings it once per deadline. */
 function ringRest(){
   announceRestDone();
+  if(document.visibilityState==="visible"){
+    try{navigator.vibrate?.([200,100,200])}catch{}
+    playRestChime();
+    return}
   if(!window.RepForgeNotify||!RepForgeNotify.enabledFor(state.settings,"timer"))return;
-  if(document.visibilityState==="visible")navigator.vibrate?.([200,100,200]);
-  else RepForgeNotify.fireOS({title:t("notify.title"),body:t("notify.rest.body"),tag:"repforge-rest",url:"./"})}
+  RepForgeNotify.fireOS({title:t("notify.title"),body:t("notify.rest.body"),tag:"repforge-rest",url:"./"})}
 /** Keep a transition's new state, carry out its effects, then run the one interval the clock asks for. A clock that this
     transition takes to the one-hour cap ends here, whatever carried it there. The finish question is offered only when the
     count-up itself reached the cap (`timed`, a tick or a return to the page): a hand nudge, a resume or a dial turn ends the
@@ -6700,6 +6813,7 @@ function syncRest(){
   paintRest();
   updateRestChrome()}
 function startRest(sec,exerciseId,restKind="working"){
+  unlockRestAudio();
   const v=restState();
   // The rest belongs to the exercise whose set started it, or, from the sheet, to the one Focus is on.
   const owner=exerciseId??(v.active?v.exerciseId:focusCard()?.dataset.ex)??null;
@@ -6798,24 +6912,47 @@ async function saveExerciseRest(ex,sec,isCurrent){
   const proposal=cloneSnapshot(state),slot=restSlotOf(ex,proposal);
   if(!slot)return false;
   for(const cycle of slot.prescriptionsByCycle||[])for(const set of cycle.sets||[])
-    if((set.restSeconds??null)===shown)set.restSeconds=sec;
+    if((set.restSeconds??null)===shown){if(sec==null)delete set.restSeconds;else set.restSeconds=sec}
   const result=await commitProposedState(proposal,storageIO,{
     preflight:()=>isCurrent()?null:{reject:true,result:{superseded:true}}});
   return!!(result?.localOk||result?.idbOk)}
 let restPresetRequest=0;
+const restPresetUndoSlot={el:null,timer:null};
 /** A preset sets this exercise's rest, and the rest on the clock restarts at it; idle, it is what the next one runs for. */
 async function chooseRestPreset(sec){
+  unlockRestAudio();
   const s=clampRestSec(sec),ex=restExercise(),request=++restPresetRequest;
   const isCurrent=()=>request===restPresetRequest;
   await DurableState.flushStorage();
   if(!isCurrent())return;
-  const saved=!ex||exerciseStoredRest(ex)===s||await saveExerciseRest(ex,s,isCurrent);
+  const prevStored=ex?exerciseStoredRest(ex):null;
+  const mutated=!!ex&&prevStored!==s;
+  const saved=!mutated||await saveExerciseRest(ex,s,isCurrent);
   if(!isCurrent())return;
   if(!saved){toast(t("toast.program_save_failed"));renderRestPresets();paintRestSheet();return}
   if(restState().active)startRest(s);
   else{applyRest(RepForgeRestTimer.setLength(restClock,0));syncRest()}
   paintRestSheet();
-  renderRestPresets();paintRestSheet()}
+  renderRestPresets();paintRestSheet();
+  if(mutated){
+    hideUndoToast(restPresetUndoSlot);
+    showUndoToast({
+      slot:restPresetUndoSlot,
+      text:t("toast.rest_preset_saved",{time:fmtClock(s)}),
+      undoLabel:t("common.undo"),
+      className:"review-toast--rest",
+      undoRole:"rest-preset-undo",
+      duration:5000,
+      onUndo:async()=>{
+        hideUndoToast(restPresetUndoSlot);
+        const undoReq=++restPresetRequest;
+        const ok=await saveExerciseRest(ex,prevStored,()=>undoReq===restPresetRequest);
+        if(!ok)return;
+        const nextSec=prevStored??normalizeRestSec(state.settings.restSec);
+        if(restState().active&&nextSec>0)startRest(nextSec);
+        else{applyRest(RepForgeRestTimer.setLength(restClock,0));syncRest()}
+        renderRestPresets();paintRestSheet();
+        toast(t("toast.rest_preset_undone"))}})}}
 /** The next set, for the dial: the set the Focus shelf is on, its load and reps. */
 function restNextLine(){
   const card=focusCard();if(!card||!activeWorkoutDraft)return"";
@@ -6997,9 +7134,28 @@ function resetRest(){if(!restState().active)return;startRest(restPlanSec(),undef
 function endRestFromSheet(){stopRest();closeRestSheet()}
 /** Once the slot has its new height, the context region is brought back to whole lines under the segment bar. */
 function settleFocusContext(moved){Promise.resolve(moved).then(()=>sizeFocusCard(focusCard()),()=>{})}
-/** Shared visibility handler — rest-timer catch-up + session banner. */
+let screenWakeLock=null;
+/** Acquire or release the Screen Wake Lock while a Focus workout is active and keepAwake is on. */
+async function syncWakeLock(){
+  const want=!!workoutActive&&state?.settings?.keepAwake!==false&&document.visibilityState==="visible";
+  if(!want){
+    if(screenWakeLock){
+      const held=screenWakeLock;screenWakeLock=null;
+      try{await held.release()}catch{}}
+    return}
+  if(screenWakeLock||typeof navigator==="undefined"||!navigator.wakeLock?.request)return;
+  try{
+    const sentinel=await navigator.wakeLock.request("screen");
+    if(!workoutActive||state?.settings?.keepAwake===false||document.visibilityState!=="visible"){
+      try{await sentinel.release()}catch{}
+      return}
+    screenWakeLock=sentinel;
+    sentinel.addEventListener?.("release",()=>{if(screenWakeLock===sentinel)screenWakeLock=null});
+  }catch{}}
+/** Shared visibility handler — rest-timer catch-up, wake lock re-acquire, + session banner. */
 function onAppVisible(){
-  if(document.visibilityState!=="visible")return;
+  if(document.visibilityState!=="visible"){syncWakeLock();return}
+  syncWakeLock();
   // Background throttling freezes the tick: a deadline that passed while the page was hidden is settled from the wall
   // clock now. The tick (re)starts from the state the settle leaves, if the count-up still needs one.
   const v=restState();
@@ -7076,6 +7232,8 @@ function setWorkoutActive(on){const was=workoutActive;workoutActive=!!on;if(was&
   if(dash)dash.classList.toggle("hidden",workoutActive);
   if(shell)shell.classList.toggle("hidden",!workoutActive);
   if(!workoutActive){abandonVoiceOp();document.body.classList.remove("is-focus-wo")}
+  syncWakeLock();
+  if(!workoutActive)maybeShowSwUpdateBanner();
   updateFocusChrome();
   if(workoutActive!==was){
     if(settle)settle();
@@ -7154,16 +7312,50 @@ function gaugeHits(){
           reps:typeof reps==="number"?reps:reps?.min,rir:prescription.rir}})})}
   catch(error){console.warn("calibration replay failed",error);return[]}}
 /** The gauge and its breakdown, or null without a program or any logged workout. */
+/** Reusable in-app confirmation dialog using Taurifer's native <dialog> pattern (Escape dismiss, focus trap & return). */
+function confirmInAppDialog({title,body,confirmLabel,cancelLabel,destructive=false,opener=null}={}){
+  return new Promise(resolve=>{
+    const prev=opener||document.activeElement;
+    let el=$("#appConfirmDialog");
+    if(!el){
+      el=document.createElement("dialog");
+      el.id="appConfirmDialog";el.className="entry-dialog";el.setAttribute("aria-modal","true");
+      el.innerHTML=`<h2 class="entry-dialog__title" id="appConfirmTitle" tabindex="-1"></h2>`+
+        `<p class="entry-dialog__body" id="appConfirmBody"></p>`+
+        `<div class="entry-dialog__actions">`+
+        `<button type="button" id="appConfirmGo" class="btn"></button>`+
+        `<button type="button" id="appConfirmCancel" class="btn btn--steel"></button></div>`;
+      document.body.append(el)}
+    let settled=false;
+    const finish=ok=>{
+      if(settled)return;settled=true;
+      try{if(el.open)el.close()}catch{}
+      try{prev?.focus?.({preventScroll:true})}catch{}
+      resolve(ok)};
+    el.setAttribute("aria-labelledby","appConfirmTitle");
+    el.setAttribute("aria-describedby","appConfirmBody");
+    el.querySelector("#appConfirmTitle").textContent=title||"";
+    el.querySelector("#appConfirmBody").textContent=body||"";
+    const go=el.querySelector("#appConfirmGo"),cancel=el.querySelector("#appConfirmCancel");
+    go.textContent=confirmLabel||t("dialog.done");
+    go.className=destructive?"btn btn--steel btn--destructive":"btn btn--cta btn--noarrow";
+    cancel.textContent=cancelLabel||t("dialog.cancel");
+    go.onclick=()=>finish(true);
+    cancel.onclick=()=>finish(false);
+    el.oncancel=e=>{e.preventDefault();finish(false)};
+    try{el.showModal()}catch{el.setAttribute("open","")}
+    try{cancel.focus({preventScroll:true})}catch{}})}
+
 function calibrationGauge(){
   if(!CalibrationGauge||!Array.isArray(state.log)||!state.log.length||!state.program?.length)return null;
   const log=state.log,lastRow=log[log.length-1];
-  const key=JSON.stringify([log.length,lastRow?.created,lastRow?.session,state.programMeta?.id,state.programMeta?.blockId,today(),state.settings.slowRepTaps!==false]);
+  const key=JSON.stringify([log.length,lastRow?.created,lastRow?.session,state.programMeta?.id,state.programMeta?.blockId,today(),state.settings.slowRepTaps!==false,state.calibrationPreferences]);
   if(gaugeCache.key===key)return gaugeCache.value;
   const observations=[],checks=[],recent=[];
   for(const row of log){
     if(!row||row.warmup)continue;
     const keyOf=maxSetRowKey(row);
-    if(row.effortSource==="failure"&&row.calibration){
+    if(row.effortSource==="failure"&&row.calibration&&!calibrationResetExcludes(calibrationResetAt(keyOf),row.date,row.created)){
       const read=readLogRow(row);
       checks.push({key:keyOf,date:row.date});
       recent.push({date:row.date,name:row.performedName||row.name||"",guess:row.calibration.predictedReps,did:read.reps});
@@ -7253,7 +7445,7 @@ function findingReadings(){
       records,improved}]})}}
 let findingsCache={key:"",value:null};
 function profileFindings(){
-  const key=JSON.stringify([state.log,state.program,state.programMeta,state.settings,today(),I18N.getLang()]);
+  const key=JSON.stringify([state.log,state.program,state.programMeta,state.settings,state.calibrationPreferences,today(),I18N.getLang()]);
   if(findingsCache.key!==key)findingsCache={key,value:RepForgeProgressModel.buildFindings(
     readLogRows(),state.program,state.programMeta,today(),findingReadings())};
   return findingsCache.value}
@@ -7291,15 +7483,22 @@ function savedProfileLoadingContext(slot,log){
   const bodyweight=Number(measured?.loadingContext?.bodyweightKg??measured?.bodyweight)||interpretedProfile(state.profile).weightKg||null;
   return{...projection,equipmentId:null,bodyweightKg:bodyweight,bodyweightContributionEnabled:coefficient>0&&bodyweight>0}}
 function savedProfile(log=state.log,asOf=today()){
-  const key=JSON.stringify([log,state.program,state.programMeta,state.settings,state.profile,asOf,I18N.getLang()]);
+  const key=JSON.stringify([log,state.program,state.programMeta,state.settings,state.profile,state.calibrationPreferences,asOf,I18N.getLang()]);
   if(savedProfileCache.key===key)return savedProfileCache.value;
+  const effectiveLog=state.calibrationPreferences&&Object.keys(state.calibrationPreferences).length
+    ?(log||[]).map(row=>{
+      if(!row||row.effortSource!=="failure"||!row.calibration)return row;
+      const resetAt=calibrationResetAt(row.performedLibraryId||row.sourceLibraryId||row.performedName||row.name);
+      if(!calibrationResetExcludes(resetAt,row.date,row.created))return row;
+      const copy={...row};delete copy.calibration;return copy})
+    :log;
   const compiler=window.RepForgeProgramCompiler,definition=state.programMeta?.programDefinition;
   const prescriptions=definition?compiler.prescriptionsForCycle(definition,1):[];
   const lifts=days().flatMap(day=>state.program.filter(ex=>ex.day===day)).map(ex=>{
     const slot=canonicalPrescriptionSlot(ex)?.slot,first=prescriptions.find(item=>item.slotId===slot?.id);
     return{...first,exerciseId:first?.exerciseId||ex.libraryId||ex.id,name:exerciseDisplayName(ex),
-      context:slot?savedProfileLoadingContext(slot,log):null}});
-  const value=RepForgeProgressModel.buildSavedProfile({log,lifts,now:asOf});
+      context:slot?savedProfileLoadingContext(slot,effectiveLog):null}});
+  const value=RepForgeProgressModel.buildSavedProfile({log:effectiveLog,lifts,now:asOf});
   savedProfileCache={key,value};return value}
 function validProfileScope(record){
   return isPlainStateObject(record)&&Object.keys(record).length===3&&record.v===1&&
@@ -7412,7 +7611,8 @@ function profileStageReaderHtml(lift){
     `<ol class="profile-stage-list">${list}</ol><section class="profile-depth"><h2>${esc(t("profile.reader.growing"))}</h2>`+
     `<p>${esc(t(weighted?"profile.reader.depth_weighted":lift.depthSteps>=RepForgeProgressModel.PROFILE_WEIGHTS.dateCap?"profile.reader.depth_full":"profile.reader.depth",{n:weighted?fmt(Math.min(lift.depthSteps,RepForgeProgressModel.PROFILE_WEIGHTS.dateCap)):lift.depthDates.length,dates:lift.depthDates.length,cap:RepForgeProgressModel.PROFILE_WEIGHTS.dateCap}))}</p><p class="profile-caption">${esc(t(weighted?"profile.reader.optional_weighted":"profile.reader.optional"))}</p>`+
     `<p>${esc(t("profile.reader.calibration",{reading:""}).trim())}<br>${esc(profileCheckReading(lift.current.calibration))}</p>`+
-    (lift.anchor?.opening!=null?`<p>${esc(t("profile.opening",{opening:fmtLoad(lift.anchor.opening),worked:fmtLoad(lift.anchor.load),unit:unitLabel()}))}</p>`:"")+`</section>`}
+    (lift.anchor?.opening!=null?`<p>${esc(t("profile.opening",{opening:fmtLoad(lift.anchor.opening),worked:fmtLoad(lift.anchor.load),unit:unitLabel()}))}</p>`:"")+`</section>`+
+    (lift.checks.length||lift.current.calibration?.n?`<div class="profile-depth__action"><button type="button" class="text-link" data-calibration-reset="${esc(lift.key)}">${esc(t("profile.calibration.reset"))}</button></div>`:"")}
 function profileScopeHtml(profile,change){
   const before=profile.lifts.filter(lift=>change.before.includes(lift.key));
   const weights=RepForgeProgressModel.PROFILE_WEIGHTS,budget=weights.date*weights.dateCap+weights.transition*weights.transitions;
@@ -7426,10 +7626,32 @@ function profileScopeHtml(profile,change){
     `<p>${esc(t("profile.scope.carry"))}</p></li>`+(change.added.length?`<li><b>${esc(tOne("profile.scope.new_count",change.added.length))}</b><p>${esc(t("profile.scope.start"))}</p></li>`:"")+
     (change.removed.length?`<li><b>${esc(tOne("profile.scope.archived",change.removed.length))}</b><p>${esc(t("profile.scope.archive_detail"))}</p></li>`:"")+`</ul>`+
     `<p class="profile-caption">${esc(t("profile.scope.scale"))}</p><button type="button" class="btn btn--cta" id="profileScopeContinue">${esc(t("profile.scope.continue"))}</button></section>`}
+async function resetLiftCalibration(lift,opener){
+  let movementId="";
+  try{movementId=JSON.parse(lift.key)[0]||""}catch{movementId=String(lift.key||"")}
+  if(!movementId)return false;
+  const ok=await confirmInAppDialog({
+    title:t("profile.calibration.reset_title"),
+    body:t("profile.calibration.reset_confirm",{lift:profileLiftName(lift)}),
+    confirmLabel:t("profile.calibration.reset_action"),
+    cancelLabel:t("dialog.cancel"),
+    destructive:true,
+    opener});
+  if(!ok)return false;
+  const proposal=cloneSnapshot(state);
+  proposal.calibrationPreferences={...(proposal.calibrationPreferences||{}),[movementId]:{v:1,resetAt:new Date().toISOString()}};
+  const result=await commitProposedState(proposal);
+  if(!(result.localOk||result.idbOk))return false;
+  gaugeCache={key:"",value:null};findingsCache={key:"",value:null};savedProfileCache={key:"",value:null};
+  render();renderProfilePage();
+  toast(t("toast.calibration_reset"));
+  return true}
 function renderProfilePage(){
   const el=$("#profilePageContent");if(!el||!profilePageState)return;
   const profile=savedProfile(),page=profilePageState,lift=profile.lifts.find(lift=>lift.key===page.key);
   el.innerHTML=lift?profileStageReaderHtml(lift):`<h1 id="profilePageTitle">${esc(t("profile.unavailable"))}</h1>`;
+  const resetBtn=el.querySelector("[data-calibration-reset]");
+  if(resetBtn&&lift)resetBtn.onclick=()=>resetLiftCalibration(lift,resetBtn);
   $("#profilePageBack").textContent=t("profile.reader.back");$("#profilePageBack").onclick=()=>closeProfilePage();
 }
 
@@ -8638,10 +8860,18 @@ function renderToday(){renderTodayProfile();const dateEl=$("#todayDate");if(date
     weekEl.innerHTML=`<div class="ov-week-line">${esc(t("today.sessions_done",{done:w.completedDays,planned:w.plannedDays}))}</div>`+
       (recap?"":`<div class="week-letters" data-progress-dimension="week" data-progress-scope="current-week-trained-days">${cells}</div>`)}
   const up=$("#todayUpNext");if(up){const next=nextDayAfter(recap?recap.lastDay:day);
-    if(next){const nEx=exercises(next).length;
+    if(next){const nextExs=exercises(next),nEx=nextExs.length;
+      const previewItems=nextExs.map(ex=>`<li>${esc(exerciseDisplayName(ex))}</li>`).join("");
       up.innerHTML=`<button type="button" class="listrow" id="upNextBtn"><div class="listrow__main"><div class="listrow__title">${esc(dayLabel(next))}</div>`+
-        `<div class="listrow__sub">${esc(tOne("today.exercise_count",nEx))}</div></div><span class="chevron" aria-hidden="true"></span></button>`;
-      $("#upNextBtn").onclick=()=>enterWorkout({day:next})}
+        `<div class="listrow__sub">${esc(tOne("today.exercise_count",nEx))}</div></div><span class="chevron" aria-hidden="true"></span></button>`+
+        `<button type="button" class="text-link" id="upNextPreviewBtn" aria-expanded="false" aria-controls="upNextPreviewList">${esc(t("today.up_next_preview"))}</button>`+
+        `<ul id="upNextPreviewList" class="lede" hidden>${previewItems}</ul>`;
+      $("#upNextBtn").onclick=()=>enterWorkout({day:next});
+      const prevBtn=$("#upNextPreviewBtn"),prevList=$("#upNextPreviewList");
+      if(prevBtn&&prevList)prevBtn.onclick=()=>{
+        const open=prevList.hidden;prevList.hidden=!open;
+        prevBtn.setAttribute("aria-expanded",open?"true":"false");
+        prevBtn.textContent=t(open?"today.up_next_preview_hide":"today.up_next_preview")}}
     else up.innerHTML=`<p class="lede">${esc(t("today.no_up_next"))}</p>`}
   // The recap above already says today was trained; the footer would only echo it.
   const lastEl=$("#todayLast");if(lastEl&&recap)lastEl.innerHTML="";
@@ -9452,7 +9682,8 @@ function computePreludeView(ex){
     (!record?.steps.some(step=>!warmupPending(step))&&warmupFirstSetTouched(de));
   const view={ex,de,record,logged,workStarted,stage:null,steps:[],current:-1,plan:null,suggestion:null,composition:record?.composition||null};
   // A swap retired the old plan (it kept only what was logged): the replacement gets a fresh one if it is eligible.
-  const live=(!record||record.plan===null)&&!workStarted&&!warmupPreempted(ex,de)?warmupSuggest(ex):null;
+  const autoWarmupsOn=state?.settings?.warmupSuggestions!==false;
+  const live=autoWarmupsOn&&(!record||record.plan===null)&&!workStarted&&!warmupPreempted(ex,de)?warmupSuggest(ex):null;
   view.suggestion=live;
   if(record?.plan){
     view.plan=record.plan;
@@ -9710,7 +9941,7 @@ async function logWarmupStep(exId,expectedStepId=null){
   if(result.status!=="applied")return;
   lastCommitAt=Date.now();if(!sessionStartedAt)sessionStartedAt=lastCommitAt;
   // The rest after a warm-up is its own short one, and only for an exercise that rests at all (Plan 085, Q4).
-  if(exerciseRestSec(prog.find(exId))>0){applyRest(RepForgeRestTimer.setLength(restClock,0));startRest(WARMUP_REST_SEC,exId,"warmup")}
+  if(state.settings.restAutoStart!==false&&exerciseRestSec(prog.find(exId))>0){applyRest(RepForgeRestTimer.setLength(restClock,0));startRest(WARMUP_REST_SEC,exId,"warmup")}
   armUnfinishedWatch();
   const after=activeWorkoutDraft.exercises[exId].warmupPrelude,lastStep=!after.steps.some(warmupPending);
   const toastText=warmupEditToast(after,step.stepId,suggestionIndex,before);
@@ -10003,7 +10234,7 @@ function focusOpeningLoad(options,de,loadMetric){
     const from={exercise,lookup:rawCatalogObject,convention:row.loadingConvention,
       equipmentName:row.equipmentId?rawCatalogObject(row.equipmentId)?.name:null,experience:options.experience};
     const opening=loads.ratioLoad({anchorLoadKg:seen.load,from,to:options});
-    if(opening.basis==="ratio")return opening;
+    if(opening.basis==="ratio")return{...opening,anchorName:row.performedName||libraryName(libraryEntry(sourceId))||libraryName(exercise)};
   }
   return plain;
 }
@@ -10022,12 +10253,13 @@ function focusRamp(ex,n,r){
   const grid=availableLoadsKg(ex.libraryId,set.programmed.equipmentId),exercise=rawExercise(ex.libraryId);
   const equipmentName=set.programmed.equipmentId?rawCatalogObject(set.programmed.equipmentId)?.name:null;
   const recorded=set.startingLoad;
-  const opening=recorded?{loadKg:recorded.openingKg,basis:recorded.basis}
-    :focusOpeningLoad({exercise,lookup:rawCatalogObject,equipmentName,convention,bodyweightKg:sessionBodyweightKg(),
-      experience:state.programMeta?.experience||"beginner",grid},de,loadMetric);
+  const computedOpening=(!recorded||recorded.basis==="ratio")
+    ?focusOpeningLoad({exercise,lookup:rawCatalogObject,equipmentName,convention,bodyweightKg:sessionBodyweightKg(),
+      experience:state.programMeta?.experience||"beginner",grid},de,loadMetric):null;
+  const opening=recorded?{loadKg:recorded.openingKg,basis:recorded.basis,anchorName:computedOpening?.anchorName||""}:computedOpening;
   if(opening.loadKg==null)return null;
   const load=Number(set.edited?.metrics?.[loadMetric.id]);
-  return{set,de,loadMetric,repsMetric,grid,loadKg:load>0?load:opening.loadKg,
+  return{set,de,loadMetric,repsMetric,grid,loadKg:load>0?load:opening.loadKg,anchorName:opening.anchorName||"",
     record:recorded||{v:1,openingKg:opening.loadKg,basis:opening.basis,
       ramps:de.setOrder.filter(id=>de.sets[id].origin==="ramp"&&de.sets[id].programmed.sourceLibraryId===ex.libraryId).length,version:loads.PRIORS_VERSION}}}
 async function startFocusRamp(exId,n,typed=false,offered=null){
@@ -10060,7 +10292,8 @@ async function saveRampEasy(ex,n,r){
   const completed=await WorkoutSession.dispatch("completeSet",{exerciseInstanceId:ex.id,setId});
   if(completed.status!=="applied")return true;
   lastCommitAt=Date.now();if(!sessionStartedAt)sessionStartedAt=lastCommitAt;
-  applyRest(RepForgeRestTimer.setLength(restClock,0));startRest(exerciseRestSec(prog.find(ex.id)),ex.id);armUnfinishedWatch();
+  if(state.settings.restAutoStart!==false){applyRest(RepForgeRestTimer.setLength(restClock,0));startRest(exerciseRestSec(prog.find(ex.id)),ex.id)}
+  armUnfinishedWatch();
   focusLogged={exId:ex.id,n};
   renderWorkout();focusWorkoutHandoff("next",{exId:ex.id,n});return true}
 /** Working cues read the engine's setSuggestion; a first opening uses the declared prior. */
@@ -10197,7 +10430,10 @@ function currentPartialEvidence(ex,n,rec,{markup=false,marked=false}={}){
 
 function focusEvidenceText(ex,n,r,cue){
   if(cue.kind==="edit")return"";
-  if(cue.kind==="ramp")return esc(t(`focus.evidence.${cue.ramp.record.basis}`));
+  if(cue.kind==="ramp"){
+    if(cue.ramp.record.basis==="ratio"&&cue.ramp.anchorName)
+      return esc(t("focus.evidence.ratio_named",{exercise:cue.ramp.anchorName}));
+    return esc(t(`focus.evidence.${cue.ramp.record.basis}`))}
   // One quiet sentence: only the performed set's figures ride in Mono (owner review of #550).
   const effort=isWordMode(),mono=evidenceFig,plain=v=>esc(v),say=evidenceSay;
   if(cue.kind==="planned")return esc(t("focus.evidence.planned"));
@@ -11397,11 +11633,14 @@ function openSkipReasonSheet(exerciseInstanceId){
   if(!activeWorkoutDraft?.exercises?.[exerciseInstanceId])return;
   const target={exerciseInstanceId,draftId:activeWorkoutDraft.draftId};skipReasonTarget=target;
   const sheet=$("#skipReasonSheet"),scrim=$("#skipReasonScrim"),choices=$("#skipReasonChoices");
-  choices.innerHTML=SESSION_SKIP_REASONS.map(reason=>`<button type="button" class="exactions__act" data-skip-reason="${reason}">${esc(t(`focus.skip_reason.${reason}`))}</button>`).join("");
+  choices.innerHTML=SESSION_SKIP_REASONS.map(reason=>`<button type="button" class="exactions__act" data-skip-reason="${reason}">${esc(t(`focus.skip_reason.${reason}`))}</button>`).join("")+
+    `<button type="button" class="exactions__act exactions__act--quiet" data-skip-reason="">${esc(t("focus.skip_reason.none"))}</button>`;
   choices.querySelectorAll("[data-skip-reason]").forEach(button=>button.onclick=async()=>{
     if(skipReasonTarget!==target)return;
     choices.querySelectorAll("button").forEach(control=>control.disabled=true);
-    const result=await WorkoutSession.dispatch("skipExercise",{exerciseInstanceId,reason:button.dataset.skipReason},{draftId:target.draftId});
+    const reason=button.dataset.skipReason;
+    const payload=reason?{exerciseInstanceId,reason}:{exerciseInstanceId};
+    const result=await WorkoutSession.dispatch("skipExercise",payload,{draftId:target.draftId});
     if(result.status==="applied"){
       if(workoutActive)renderWorkout();else renderToday();
       if(skipReasonTarget===target)await closeSkipReasonSheet();
@@ -11882,7 +12121,8 @@ function bindWorkout(){
       // A logged working set lands with a short tap under the thumb.
       if(nowDone&&!editing&&loggedSet.role!=="warmup")navigator.vibrate?.(8);
       if(nowDone&&!editing){lastCommitAt=Date.now();if(!sessionStartedAt)sessionStartedAt=lastCommitAt;
-        applyRest(RepForgeRestTimer.setLength(restClock,0));startRest(exerciseRestSec(prog.find(target.exerciseInstanceId)),target.exerciseInstanceId);armUnfinishedWatch()}
+        if(state.settings.restAutoStart!==false){applyRest(RepForgeRestTimer.setLength(restClock,0));startRest(exerciseRestSec(prog.find(target.exerciseInstanceId)),target.exerciseInstanceId)}
+        armUnfinishedWatch()}
       if(nowDone&&!editing)focusLogged={exId:target.exerciseInstanceId,n:target.ordinal};
       if(nowDone&&refreshReservation){refreshStarted=true;const refreshed=await refreshReservation.start(()=>runRefreshSuggestions(target.exerciseInstanceId));
         if(refreshed.status!=="applied"&&refreshed.status!=="unchanged")return}
@@ -14314,22 +14554,34 @@ function recordRowBody(group,withDate){
   return `<span class="recrow__body"><span class="recrow__l1"><b class="recrow__name">${esc(liftDisplayName(ev.exerciseName,ev.liftKey))}</b>`+
     `<span class="recrow__set">${esc(`${fmtLoad(ev.load)} ${unitLabel()} × `)}${performedRepsHtml(ev.reps,partialCount(ev))}</span></span>`+
     `<span class="recrow__l2"><span class="recrow__recs">${kinds}</span>${withDate?`<span class="recrow__date">${esc(prDateText(ev.date))}</span>`:""}</span></span>`}
+let prSearchQuery="";
 function renderPRTimeline(){const el=$("#prTimeline");if(!el)return;
   $$("#prFilterSeg button").forEach(b=>{const on=b.dataset.prf===prFilter;b.classList.toggle("active",on);b.setAttribute("aria-pressed",on?"true":"false");
     b.onclick=()=>{prFilter=b.dataset.prf;renderPRTimeline()}});
-  const events=prTimeline(prFilter);
+  const search=$("#prSearch"),clear=$("#prSearchClear");
+  if(search){
+    if(search.value!==prSearchQuery)search.value=prSearchQuery;
+    search.oninput=()=>{prSearchQuery=search.value;renderPRTimeline()}}
+  if(clear){
+    clear.hidden=!prSearchQuery.trim();
+    clear.onclick=()=>{prSearchQuery="";if(search)search.value="";renderPRTimeline();search?.focus({preventScroll:true})}}
+  const q=movementToken(prSearchQuery);
+  const events=prTimeline(prFilter).filter(ev=>!q||movementToken(liftDisplayName(ev.exerciseName,ev.liftKey)).includes(q));
   if(!events.length){el.innerHTML=`<div class="empty">${esc(t("stats.empty.no_pr_filter"))}</div>`;return}
-  // Records by day, newest first: the day is the group's heading, each set a row beneath it.
+  // Records by day, newest first: the day is the group's heading, each set expands its breakdown with a link to its exercise detail.
   const days=new Map();
   prRecordSets(events).forEach((group,i)=>{const d=group[0].date;if(!days.has(d))days.set(d,[]);days.get(d).push([group,i])});
-  el.innerHTML=[...days].map(([date,list])=>`<h3 class="recday">${esc(longDate(date))}</h3><div class="sumcard">`+list.map(([group,i])=>
-    `<button type="button" class="recrow prtl__row" data-prrow="${i}" aria-expanded="false">${recordRowBody(group,false)}<span class="chevron is-down" aria-hidden="true"></span></button>`+
-    `<div class="evrow__detail recrow__detail" data-prdetail="${i}" hidden><p class="lede">${esc(longDate(group[0].date))}</p>`+
-      group.map(item=>{const d=prDeltaText(item);return `<p class="lede">${esc(`${prKindLabel(item.kind)} · ${fmtLoad(item.load)} ${unitLabel()} × `)}${performedRepsHtml(item.reps,partialCount(item))}${d?` · ${esc(d)}`:""}</p>`}).join("")+`</div>`).join("")+`</div>`).join("");
+  el.innerHTML=[...days].map(([date,list])=>`<h3 class="recday">${esc(longDate(date))}</h3><div class="sumcard">`+list.map(([group,i])=>{
+    const ev=group[0],targetKey=currentExerciseForLiftKey(ev.liftKey)?.id||ev.liftKey;
+    return `<button type="button" class="recrow prtl__row" data-prrow="${i}" aria-expanded="false">${recordRowBody(group,false)}<span class="chevron is-down" aria-hidden="true"></span></button>`+
+      `<div class="evrow__detail recrow__detail" data-prdetail="${i}" hidden><p class="lede">${esc(longDate(ev.date))}</p>`+
+      group.map(item=>{const d=prDeltaText(item);return `<p class="lede">${esc(`${prKindLabel(item.kind)} · ${fmtLoad(item.load)} ${unitLabel()} × `)}${performedRepsHtml(item.reps,partialCount(item))}${d?` · ${esc(d)}`:""}</p>`}).join("")+
+      `<button type="button" class="text-link" data-pr-open="${esc(targetKey)}">${esc(t("stats.prs.open_exercise"))}</button></div>`}).join("")+`</div>`).join("");
   $$("#prTimeline [data-prrow]").forEach(b=>b.onclick=()=>{
     const detail=$(`[data-prdetail="${b.dataset.prrow}"]`);if(!detail)return;
     const open=detail.hidden;detail.hidden=!open;b.setAttribute("aria-expanded",open?"true":"false");
-    const chev=b.querySelector(".chevron");if(chev){chev.classList.toggle("is-down",!open);chev.classList.toggle("is-up",open)}})}
+    const chev=b.querySelector(".chevron");if(chev){chev.classList.toggle("is-down",!open);chev.classList.toggle("is-up",open)}});
+  $$("#prTimeline [data-pr-open]").forEach(b=>b.onclick=()=>openExerciseView(b.dataset.prOpen,"stats"))}
 
 // Needs action is derived only from canonical sufficient evidence records.
 function attentionGroups(){
@@ -14803,6 +15055,8 @@ const HistoryUi=window.RepForgeHistoryUi.create({
   canShareSession:sid=>!!window.TauriferShareCards&&state.log.some(row=>String(row?.session??"")===String(sid)&&isWork(row)&&+row.load>0&&+row.reps>0),
   shareSession:(sid,{week,opener})=>{const s=historyShareSummary(sid,{week});if(s)openShareSheet(opener,{summary:s,origin:"history"})},
   adoptHistoryDurableHead, captureEvent,
+  draftStorage:historyEditDraftStorage,
+  onDraftRestored:()=>{try{toast(t("program.editor.draft_saved"))}catch{}},
 });
 window.__repforgeHistory=HistoryUi;
 window.__repforgeSaveSessionEdit=HistoryUi.saveSessionEdit;
@@ -15991,6 +16245,17 @@ function createInstalledProgramEditorAdapter(){
     revert:(count,document)=>revertInstalledEditorSession(count,document),
     done:()=>requestInstalledDone(),
     afterRender:()=>updateInstalledEditorDoneButton(),
+    draftStorage:installedEditorDraftStorage,
+    onDraftRestored:({document,edits}={})=>{
+      if(document&&typeof document==="object"){
+        installedEditorSession={
+          document:cloneSnapshot(document),
+          token:installedEditorToken(),
+          edits:Array.isArray(edits)?cloneSnapshot(edits):[],
+        };
+      }
+      try{announceEditorChange(t("program.editor.draft_saved"))}catch{}
+    },
   }
 }
 function installedEditorDefinitionDay(document,day){
@@ -16982,7 +17247,12 @@ async function saveProgram(){try{const parsed=JSON.parse($("#programJson").value
   const definition=canonicalProgramDefinition(parsed,currentSnapshot.customExercises||[]);
   if(!definition){toast(t("toast.program_invalid"),{assertive:true});return}
   const draftActive=!setupEditorOpen&&draftHasProgress(),discardDraftRaw=setupEditorOpen?null:readDraftRaw();
-  if(draftActive&&!confirm(t("confirm.replace_program_discard_draft")))return;
+  if(draftActive&&!await confirmInAppDialog({
+    title:t("dialog.replace_program_title"),
+    body:t("confirm.replace_program_discard_draft"),
+    confirmLabel:t("dialog.replace_program_confirm"),
+    cancelLabel:t("dialog.cancel"),
+    destructive:true}))return;
   const proposal=currentSnapshot;
   proposal.programMeta={...(proposal.programMeta||{}),programDefinition:definition,
     daysPerWeek:definition.days.filter(day=>day.kind==="training").length,mesocycleLengthWeeks:definition.cycles};
@@ -17163,21 +17433,45 @@ async function clearProfile(){
   const proposal=cloneSnapshot(state);delete proposal.profile;
   const result=await commitProposedState(proposal);
   if(result.localOk||result.idbOk){renderProfileSettings();toast(t("settings.profile.cleared"))}}
+function displayMinJumpForUnit(minJumpKg,unit){
+  const kg=Number.isFinite(+minJumpKg)&&+minJumpKg>0?+minJumpKg:DEFAULTS.minJump;
+  if(unit!=="lb")return kg;
+  return Math.max(0.5,Math.round(toDisplayUnit(kg,"lb")*2)/2)}
+function storedMinJumpFromDisplay(rawVal,unit){
+  const n=parseDec(rawVal);
+  if(!(Number.isFinite(n)&&n>0))return DEFAULTS.minJump;
+  if(unit!=="lb")return n;
+  return Math.max(0.05,Math.round(fromDisplayUnit(n,"lb")*1000)/1000)}
+function paintSettingsToggle(toggleSel,inputSel,on){
+  const inp=$(inputSel);if(inp)inp.checked=!!on;
+  const tog=$(toggleSel);if(tog){tog.classList.toggle("is-on",!!on);tog.setAttribute("aria-pressed",on?"true":"false")}}
 function renderSettings(){
   renderProfileSettings();
   renderGuideReplayList();
+  const unitNow=state.settings.unit==="lb"?"lb":"kg";
   const jp=$("#jumpPct"),mj=$("#minJump"),rh=$("#rirHigh"),hr=$("#hardRir"),rs=$("#restSec"),un=$("#unit");
-  if(jp)jp.value=state.settings.jumpPct;if(mj)mj.value=state.settings.minJump;if(rh)rh.value=state.settings.rirHigh;if(hr)hr.value=state.settings.hardRir;
-  if(rs)rs.value=state.settings.restSec;if(un)un.value=state.settings.unit;
+  const shownJump=displayMinJumpForUnit(state.settings.minJump,unitNow);
+  if(jp)jp.value=state.settings.jumpPct;
+  if(mj){
+    mj.value=shownJump;
+    mj.dataset.stepSize=unitNow==="lb"?"2.5":"0.5";
+    mj.dataset.stepMin=unitNow==="lb"?"1":"0.5";
+    mj.dataset.stepMax=unitNow==="lb"?"25":"10"}
+  const jumpUnit=$("#minJumpUnit");if(jumpUnit)jumpUnit.textContent=unitNow;
+  if(rh)rh.value=state.settings.rirHigh;if(hr)hr.value=state.settings.hardRir;
+  if(rs)rs.value=state.settings.restSec;if(un)un.value=unitNow;
   const langSel=$("#lang");if(langSel){langSel.value=state.settings.lang;[...langSel.options].forEach(o=>{o.textContent=t("settings.lang."+o.value)})}
   const themeSel=$("#theme");if(themeSel){themeSel.value=currentTheme();[...themeSel.options].forEach(o=>{o.textContent=t("settings.appearance."+o.value)})}
   $$('input[name="rirMode"]').forEach(r=>{r.checked=r.value===STAGE_PICK[effortStage()]});
-  const vi=$("#voiceInputEnabled");if(vi)vi.checked=!!state.settings.voiceInputEnabled;
-  const vt=$("#voiceToggle");if(vt){vt.classList.toggle("is-on",!!state.settings.voiceInputEnabled);vt.setAttribute("aria-pressed",state.settings.voiceInputEnabled?"true":"false")}
-  const msOn=state.settings.maxSetPrompts!==false,ms=$("#maxSetPrompts");if(ms)ms.checked=msOn;
-  const mt=$("#maxSetToggle");if(mt){mt.classList.toggle("is-on",msOn);mt.setAttribute("aria-pressed",msOn?"true":"false")}
-  const srOn=state.settings.slowRepTaps!==false,sr=$("#slowRepTaps");if(sr)sr.checked=srOn;
-  const st=$("#slowRepToggle");if(st){st.classList.toggle("is-on",srOn);st.setAttribute("aria-pressed",srOn?"true":"false")}
+  paintSettingsToggle("#voiceToggle","#voiceInputEnabled",!!state.settings.voiceInputEnabled);
+  paintSettingsToggle("#maxSetToggle","#maxSetPrompts",state.settings.maxSetPrompts!==false);
+  paintSettingsToggle("#slowRepToggle","#slowRepTaps",state.settings.slowRepTaps!==false);
+  paintSettingsToggle("#warmupSuggestionsToggle","#warmupSuggestions",state.settings.warmupSuggestions!==false);
+  paintSettingsToggle("#expandRepRangeToggle","#expandRepRange",state.settings.expandRepRange!==false);
+  paintSettingsToggle("#weightMatchToggle","#weightMatch",state.settings.weightMatch===true);
+  paintSettingsToggle("#restAutoStartToggle","#restAutoStart",state.settings.restAutoStart!==false);
+  paintSettingsToggle("#restChimeToggle","#restChime",state.settings.restChime!==false);
+  paintSettingsToggle("#keepAwakeToggle","#keepAwake",state.settings.keepAwake!==false);
   const telemetryEnabled=window.RepForgeTelemetry?.isEnabled?.()!==false;
   const tt=$("#telemetryToggle");if(tt){tt.classList.toggle("is-on",telemetryEnabled);tt.setAttribute("aria-pressed",telemetryEnabled?"true":"false")}
   reconcileNotifyPermission();
@@ -17189,7 +17483,7 @@ function renderSettings(){
   const ia=$("#installApp");if(ia)ia.classList.toggle("hidden",!manualInstall.eligible&&installMode()!=="safari");
   const sec=normalizeRestSec(state.settings.restSec),disp=$("#restSecDisplay");
   if(disp)disp.textContent=sec?fmtClock(sec):t("settings.rest_off");
-  const jumpDisp=$("#minJumpDisplay");if(jumpDisp)jumpDisp.textContent=fmt(+state.settings.minJump||DEFAULTS.minJump);
+  const jumpDisp=$("#minJumpDisplay");if(jumpDisp)jumpDisp.textContent=fmt(shownJump);
   const rirDisp=$("#rirModeDisplay");if(rirDisp)rirDisp.textContent=t(STAGE_LABEL[effortStage()]);
   // A word or chip stage's explanation stands under its row while that is the stage (it was the panel's lede).
   const effortLede=$("#rirEffortLede");
@@ -17216,7 +17510,9 @@ function renderSettings(){
 
 /* Which settings a save changed (Plan 071 §5.5): names only, never values. */
 const SETTINGS_TELEMETRY=Object.freeze([["lang","language"],["unit","unit"],["rirMode","rir_mode"],["restSec","rest_timer"],
-  ["voiceInputEnabled","voice"],["notify","notifications"],["jumpPct","progression"],["minJump","progression"],["rirHigh","progression"],["hardRir","progression"]]);
+  ["restAutoStart","rest_timer"],["restChime","rest_timer"],
+  ["voiceInputEnabled","voice"],["notify","notifications"],["jumpPct","progression"],["minJump","progression"],
+  ["rirHigh","progression"],["hardRir","progression"],["expandRepRange","progression"],["weightMatch","progression"]]);
 function reportSettingsChanged(before,after){
   const changed=new Set(SETTINGS_TELEMETRY.filter(([key])=>JSON.stringify(before?.[key])!==JSON.stringify(after?.[key])).map(([,name])=>name));
   for(const setting of changed)captureEvent("settings_changed",{setting})}
@@ -17243,12 +17539,29 @@ async function commitSettings(silent){const editRevision=settingsEditRevision;co
   const originalDraftRaw=oldUnit===newUnit?null:readDraftRaw();
   const unitEffect=draftUnitConversionEffect(originalDraftRaw,oldUnit,newUnit);
   const proposal=cloneSnapshot(state);
-  proposal.settings=normalizeSettings({jumpPct:num("#jumpPct",2.5,0),minJump:(()=>{const n=parseDec($("#minJump").value);return Number.isFinite(n)&&n>0?n:2.5})(),rirHigh:num("#rirHigh",2,0),hardRir:num("#hardRir",4,0),restSec,lastExport:state.settings.lastExport,unit:newUnit,lang:newLang,rirMode:newRirMode,voiceInputEnabled:!!$("#voiceInputEnabled")?.checked,maxSetPrompts:$("#maxSetPrompts")?$("#maxSetPrompts").checked:state.settings.maxSetPrompts!==false,slowRepTaps:$("#slowRepTaps")?$("#slowRepTaps").checked:state.settings.slowRepTaps!==false,notify:normalizeNotify({enabled:!!state.settings.notify?.enabled,timer:!!$("#notifyTimer")?.checked,session:!!$("#notifySession")?.checked,unfinished:!!$("#notifyUnfinished")?.checked,missed:!!$("#notifyMissed")?.checked})});
+  const minJumpInput=$("#minJump")?.value;
+  const nextMinJump=oldUnit!==newUnit||parseDec(minJumpInput)===displayMinJumpForUnit(state.settings.minJump,oldUnit)
+    ?state.settings.minJump
+    :storedMinJumpFromDisplay(minJumpInput,oldUnit);
+  proposal.settings=normalizeSettings({
+    jumpPct:num("#jumpPct",2.5,0),minJump:nextMinJump,rirHigh:num("#rirHigh",2,0),hardRir:num("#hardRir",4,0),restSec,
+    lastExport:state.settings.lastExport,unit:newUnit,lang:newLang,rirMode:newRirMode,
+    voiceInputEnabled:!!$("#voiceInputEnabled")?.checked,
+    maxSetPrompts:$("#maxSetPrompts")?$("#maxSetPrompts").checked:state.settings.maxSetPrompts!==false,
+    slowRepTaps:$("#slowRepTaps")?$("#slowRepTaps").checked:state.settings.slowRepTaps!==false,
+    warmupSuggestions:$("#warmupSuggestions")?$("#warmupSuggestions").checked:state.settings.warmupSuggestions!==false,
+    expandRepRange:$("#expandRepRange")?$("#expandRepRange").checked:state.settings.expandRepRange!==false,
+    weightMatch:$("#weightMatch")?$("#weightMatch").checked:state.settings.weightMatch===true,
+    restAutoStart:$("#restAutoStart")?$("#restAutoStart").checked:state.settings.restAutoStart!==false,
+    restChime:$("#restChime")?$("#restChime").checked:state.settings.restChime!==false,
+    keepAwake:$("#keepAwake")?$("#keepAwake").checked:state.settings.keepAwake!==false,
+    notify:normalizeNotify({enabled:!!state.settings.notify?.enabled,timer:!!$("#notifyTimer")?.checked,session:!!$("#notifySession")?.checked,unfinished:!!$("#notifyUnfinished")?.checked,missed:!!$("#notifyMissed")?.checked})});
   const result=await commitProposedState(proposal,storageIO,{effect:unitEffect||modeEffect});
   if(!(result.localOk||result.idbOk)){if(editRevision===settingsEditRevision)renderSettings();return result}
   // Overlapping held steps can retain an earlier completion in live state.
   // Once the latest edit commits, the durable owner supplies the settings to paint.
   if(editRevision===settingsEditRevision)state.settings=DurableState.getPersistHead().settings;
+  syncWakeLock();
   reportSettingsChanged(settingsBefore,state.settings);
   if(modeEffect)await reloadDraftAfterEffect();
   // A length picked in the timer sheet holds for the session, but a new default
@@ -18801,10 +19114,14 @@ function renderLibraryTabs(){
     `aria-selected="${libFlow.tab===tab?"true":"false"}" data-tab="${tab}">${esc(t("picker.tab."+tab))}</button>`).join("");
   $$("#libTabs .picktab").forEach(b=>b.onclick=()=>{libFlow.tab=b.dataset.tab;renderLibrary();
     // Search is the field's own mode: the tab hands focus to it.
-    if(b.dataset.tab==="search")$("#libSearch")?.focus({preventScroll:true})})}
+    if(b.dataset.tab==="search"){
+      const s=$("#libSearch");
+      if(s){s.focus({preventScroll:true});requestAnimationFrame(()=>s.focus({preventScroll:true}))}}})}
 
 function renderLibraryFilters(){
   const el=$("#libFilters");if(!el)return;
+  if(libFlow.tab==="search"&&!libFlow.muscle&&!libFlow.equipment){el.innerHTML="";el.hidden=true;return}
+  el.hidden=false;
   // Muscle and equipment are separate ideas, so they get separate rails here
   // rather than one undifferentiated row of chips.
   const chip=(kind,val,label,active)=>
@@ -19166,6 +19483,8 @@ function importRowHtml(row){
     :t("import.target_raw");
   const folded=row.reviewed&&!row.expanded;
   const key=esc(row.key);
+  const englishName=String(row.englishName||row.raw?.englishName||"").trim();
+  const isAlias=row.status===IMPORT_ALIAS;
   if(folded){
     // A settled row is one line of the list: the movement, the name it came
     // in as, and one quiet way back in.
@@ -19173,15 +19492,18 @@ function importRowHtml(row){
     // `.improw__from` always holds the name the row came in as, as it does on an open row.
     const raw=row.raw.name||"";
     const [before,after]=t("import.from_name",{name:"\u0000"}).split("\u0000");
+    const aliasTag=isAlias?`<span class="impbadge is-alias">${esc(t("import.status.alias"))}</span> `:"";
+    const engHint=englishName&&englishName.toLowerCase()!==raw.toLowerCase()&&englishName.toLowerCase()!==target.toLowerCase()
+      ?` · ${esc(t("import.english_name",{name:englishName}))}`:"";
     const sub=row.decision==="custom"?`${esc(t("import.target_custom"))}<span class="improw__from" hidden>${esc(raw)}</span>`
-      :raw&&raw!==target?`${esc(before)}<span class="improw__from">${esc(raw)}</span>${esc(after||"")}`
-      :`${esc(t("import.status.confirmed"))}<span class="improw__from" hidden>${esc(raw)}</span>`;
-    return `<div class="improw is-folded" data-imp-row="${key}">${art}`+
+      :raw&&raw!==target?`${aliasTag}${esc(before)}<span class="improw__from">${esc(raw)}</span>${esc(after||"")}${engHint}`
+      :`${aliasTag}${esc(t("import.status.confirmed"))}${engHint}<span class="improw__from" hidden>${esc(raw)}</span>`;
+    return `<div class="improw is-folded${isAlias?" is-alias":""}" data-imp-row="${key}">${art}`+
       `<div class="improw__to"><p class="improw__name">${esc(target)}</p><p class="improw__sub">${sub}</p></div>`+
       `<button type="button" class="improw__btn improw__btn--change" data-imp-act="expand" data-imp-key="${key}">${esc(t("import.action_change"))}</button>`+
     `</div>`}
-  const status=row.reviewed?"import.status.confirmed":(importStatusKey[row.status]||"import.status.unmatched");
-  const badge=`<span class="impbadge${row.status===IMPORT_UNMATCHED&&!row.reviewed?" is-none":""}">${esc(t(status))}</span>`;
+  const status=isAlias?"import.status.alias":row.reviewed?"import.status.confirmed":(importStatusKey[row.status]||"import.status.unmatched");
+  const badge=`<span class="impbadge${row.status===IMPORT_UNMATCHED&&!row.reviewed?" is-none":""}${isAlias?" is-alias":""}">${esc(t(status))}</span>`;
   // Scoring puts the right movement in the shortlist far more reliably than it
   // puts it first, so an undecided row offers its candidates as a list to pick
   // from, each with its drawing, and the two ways out sit under it.
@@ -19199,9 +19521,12 @@ function importRowHtml(row){
     `<button type="button" class="improw__btn imp-esc imp-esc--choose" data-imp-act="choose" data-imp-key="${key}">${esc(t("import.action_search"))}</button>`+
     (row.decision!=="custom"
       ?`<button type="button" class="improw__btn imp-esc imp-esc--custom" data-imp-act="custom" data-imp-key="${key}">${esc(t("import.action_custom"))}</button>`:"");
-  return `<div class="improw is-open${shortlist.length?"":" is-bare"}" data-imp-row="${key}">`+
+  const openEngHint=englishName&&englishName.toLowerCase()!==(row.raw.name||"").toLowerCase()
+    ?`<p class="improw__sub">${esc(t("import.english_name",{name:englishName}))}</p>`:"";
+  return `<div class="improw is-open${shortlist.length?"":" is-bare"}${isAlias?" is-alias":""}" data-imp-row="${key}">`+
     `<div class="improw__head"><p class="improw__label">${esc(t("import.in_program"))}</p>${badge}</div>`+
     `<p class="improw__from">${esc(row.raw.name||"")}</p>`+
+    openEngHint+
     (shortlist.length?`<div class="improw__opts">${opts}</div>`:`<p class="improw__none">${esc(t("import.none_found"))}</p>`)+
     `<div class="improw__acts">${escapes}</div>`+
   `</div>`}
@@ -19506,15 +19831,29 @@ const MANAGED_IMPORT_CONFIG_URL="/api/program-import/config";
 let managedImportState="idle",managedImportConfig=null,managedImportToken=null;
 let managedImportWidgetId=null,managedImportWidgetHost=null,managedImportScript=null;
 let managedImportBusy=false,managedImportError=null,managedImportController=null;
+let managedImportRetryAfterSec=null,managedImportRawReplyAvailable=false;
 const MANAGED_IMPORT_ERROR_KEYS={
   limit_reached:"entry.freeform.managed_rate_limited",
   challenge_failed:"entry.freeform.managed_challenge_failed",
   provider_unavailable:"entry.freeform.managed_provider_failed",
+  unreadable_reply:"entry.freeform.managed_unreadable",
   invalid_program:"entry.freeform.managed_invalid",
   unavailable:"entry.freeform.managed_unavailable",
   quota_unavailable:"entry.freeform.managed_unavailable",
   origin_not_allowed:"entry.freeform.managed_unavailable"
 };
+function parseRetryAfterSeconds(headerVal){
+  if(!headerVal)return null;
+  const trimmed=String(headerVal).trim();
+  if(/^\d+$/.test(trimmed)){const n=Number(trimmed);return n>0?n:null}
+  const parsed=Date.parse(trimmed);
+  if(Number.isFinite(parsed)){const delta=Math.ceil((parsed-Date.now())/1000);return delta>0?delta:null}
+  return null}
+function formatRetryWait(seconds){
+  if(!(Number.isFinite(seconds)&&seconds>0))return"";
+  if(seconds<60)return t("entry.freeform.retry_seconds",{n:seconds,unit:tp(seconds,"second")});
+  const mins=Math.ceil(seconds/60);
+  return t("entry.freeform.retry_minutes",{n:mins,unit:tp(mins,"minute")})}
 function clearManagedImportWidget(){
   managedImportToken=null;
   if(managedImportWidgetId!==null&&window.turnstile?.remove)
@@ -19529,6 +19868,8 @@ function abortManagedImport(){
   }
   managedImportBusy=false;
   managedImportError=null;
+  managedImportRetryAfterSec=null;
+  managedImportRawReplyAvailable=false;
   clearManagedImportWidget();
 }
 function updateManagedImportUI(){
@@ -19556,11 +19897,31 @@ function updateManagedImportUI(){
   }
   const status=$("#entryManagedStatus");
   if(status){
-    const message=managedImportBusy?"entry.freeform.managed_working":managedImportError?
-      (MANAGED_IMPORT_ERROR_KEYS[managedImportError]||"entry.freeform.managed_failed"):"";
-    status.textContent=message?t(message):"";
-    status.hidden=!message;
+    let text="";
+    if(managedImportBusy)text=t("entry.freeform.managed_working");
+    else if(managedImportError==="limit_reached"&&managedImportRetryAfterSec>0)
+      text=t("entry.freeform.managed_rate_limited_wait",{wait:formatRetryWait(managedImportRetryAfterSec)});
+    else if(managedImportError)
+      text=t(MANAGED_IMPORT_ERROR_KEYS[managedImportError]||"entry.freeform.managed_failed");
+    status.textContent=text;
+    status.hidden=!text;
     status.setAttribute("role",managedImportError?"alert":"status");
+  }
+  const repairBtn=$("#entryManagedRepair");
+  if(repairBtn){
+    const canRepair=!managedImportBusy&&managedImportRawReplyAvailable&&!!entryFreeformReply.trim();
+    repairBtn.hidden=!canRepair;
+    repairBtn.classList.toggle("hidden",!canRepair);
+    repairBtn.onclick=()=>{
+      if(!entryFreeformReply.trim())return;
+      entryFreeformStage=3;
+      entryFreeformStatus="unreadable";
+      entryFreeformFailReason="invalid_json";
+      entryFreeformLastProvider="taurifer";
+      managedImportError=null;
+      managedImportRawReplyAvailable=false;
+      saveFreeformSession();
+      renderOnboarding()};
   }
 }
 /* A config read that never reached the service (offline, timed out) may be tried again once the device is back
@@ -19663,6 +20024,8 @@ async function submitManagedImport(){
   const token=managedImportToken;
   managedImportBusy=true;
   managedImportError=null;
+  managedImportRetryAfterSec=null;
+  managedImportRawReplyAvailable=false;
   managedImportToken=null;
   const controller=new AbortController();
   managedImportController=controller;
@@ -19674,17 +20037,25 @@ async function submitManagedImport(){
       cache:"no-store",credentials:"same-origin",signal:controller.signal,
       body:JSON.stringify({source:source.trim(),locale:isPt()?"pt":"en",token})
     });
-    const result=await res.json();
-    if(!res.ok)throw Error(typeof result?.code==="string"?result.code:"provider_unavailable");
+    const retryAfter=res.status===429?parseRetryAfterSeconds(res.headers?.get?.("Retry-After")):null;
+    let result=null;
+    try{result=await res.json()}catch{}
+    if(!res.ok){
+      if(retryAfter)managedImportRetryAfterSec=retryAfter;
+      throw Error(res.status===429?"limit_reached":typeof result?.code==="string"?result.code:"provider_unavailable");
+    }
     if(typeof result?.reply!=="string"||!result.reply.trim())
       throw Error("provider_unavailable");
     if(!managedImportCurrent(epoch,source))return;
-    // An unreadable reply stays on the source with the manual path, instead of
-    // opening the paste-reply stage on text the lifter never saw.
+    // Preserve unreadable replies so the lifter can edit or repair manually in Stage 3 without losing a rate-limit slot.
     const parsed=parseFreeformProgramReply(result.reply);
     if(!parsed||parsed.status==="unreadable"||(parsed.status!=="gaps"&&!parsed.exercises?.length)){
       captureEvent("program_import_parsed",{source:"freeform",outcome:"unreadable",gap_count:0});
-      throw Error("provider_unavailable");
+      entryFreeformReply=result.reply;
+      entryFreeformLastProvider="taurifer";
+      managedImportRawReplyAvailable=true;
+      saveFreeformSession();
+      throw Error("unreadable_reply");
     }
     entryFreeformReply=result.reply;
     entryFreeformStatus=null;
@@ -19709,28 +20080,35 @@ async function submitManagedImport(){
 }
 
 
-function loadFreeformSession(){
+const FREEFORM_SESSION_TTL_MS=24*60*60*1000;
+function readFreeformStore(store){
   try{
-    const raw=sessionStorage.getItem(FREEFORM_SESSION_KEY);
-    if(!raw)return false;
+    const raw=store.getItem(FREEFORM_SESSION_KEY);
+    if(!raw)return null;
     const data=JSON.parse(raw);
-    if(typeof data.source==="string")entryFreeformInput=data.source;
-    if(typeof data.reply==="string")entryFreeformReply=data.reply;
-    if(Number.isInteger(data.stage)&&data.stage>=1&&data.stage<=3)entryFreeformStage=data.stage;
-    if(typeof data.lastProvider==="string")entryFreeformLastProvider=data.lastProvider;
-    entryFreeformCopiedApps.clear();
-    if(Array.isArray(data.copiedApps))
-      for(const app of data.copiedApps)if(FREEFORM_APPS[app])entryFreeformCopiedApps.add(app);
-    return true;
-  }catch{
-    return false;
-  }
+    if(Number.isFinite(data?.savedAt)&&Date.now()-data.savedAt>FREEFORM_SESSION_TTL_MS){
+      try{store.removeItem(FREEFORM_SESSION_KEY)}catch{}
+      return null}
+    return data;
+  }catch{return null}}
+function loadFreeformSession(){
+  const data=readFreeformStore(sessionStorage)||readFreeformStore(localStorage);
+  if(!data)return false;
+  if(typeof data.source==="string")entryFreeformInput=data.source;
+  if(typeof data.reply==="string")entryFreeformReply=data.reply;
+  if(Number.isInteger(data.stage)&&data.stage>=1&&data.stage<=3)entryFreeformStage=data.stage;
+  if(typeof data.lastProvider==="string")entryFreeformLastProvider=data.lastProvider;
+  entryFreeformCopiedApps.clear();
+  if(Array.isArray(data.copiedApps))
+    for(const app of data.copiedApps)if(FREEFORM_APPS[app])entryFreeformCopiedApps.add(app);
+  return true;
 }
 
 function saveFreeformSession(){
   try{
     if(!entryFreeformInput&&!entryFreeformReply&&entryFreeformStage===1){
-      sessionStorage.removeItem(FREEFORM_SESSION_KEY);
+      try{sessionStorage.removeItem(FREEFORM_SESSION_KEY)}catch{}
+      try{localStorage.removeItem(FREEFORM_SESSION_KEY)}catch{}
       return;
     }
     const data={
@@ -19739,13 +20117,17 @@ function saveFreeformSession(){
       stage:entryFreeformStage||1,
       lastProvider:entryFreeformLastProvider||null,
       copiedApps:[...entryFreeformCopiedApps],
+      savedAt:Date.now(),
     };
-    sessionStorage.setItem(FREEFORM_SESSION_KEY,JSON.stringify(data));
+    const serialized=JSON.stringify(data);
+    try{sessionStorage.setItem(FREEFORM_SESSION_KEY,serialized)}catch{}
+    try{localStorage.setItem(FREEFORM_SESSION_KEY,serialized)}catch{}
   }catch{}
 }
 
 function clearFreeformSession(){
   try{sessionStorage.removeItem(FREEFORM_SESSION_KEY)}catch{}
+  try{localStorage.removeItem(FREEFORM_SESSION_KEY)}catch{}
 }
 /* Which door a staged import came through, kept alive from the review commit to
    the activation that happens a screen later. It cannot ride importDraft, which
@@ -22362,11 +22744,79 @@ function entryCanon(value){
    have no result, so nothing between the two is ever persisted or resumed.
    An answer changed while an earlier change is still generating builds on
    that change and supersedes it: the last answer wins and none is lost. */
+function carryOnboardingReviewEdits(editedDef,baselineDef,freshDef){
+  if(!editedDef||!freshDef||!Array.isArray(editedDef.days)||!Array.isArray(freshDef.days))return freshDef;
+  const Transition=typeof RepForgeProgramTransition!=="undefined"?RepForgeProgramTransition:window.RepForgeProgramTransition;
+  if(typeof Transition?.carryDraftEdits==="function"){
+    try{
+      const carried=Transition.carryDraftEdits({
+        predecessor:editedDef,
+        successor:freshDef,
+        baseline:baselineDef||null,
+        catalogSnapshot:rawExerciseCatalog,
+        compiler:ProgramCompiler,
+        customExerciseDefinitions:compilerCustomDefinitions(customExercises()),
+      });
+      if(carried?.ok&&carried.value)return carried.value;
+    }catch{}}
+  let next=cloneSnapshot(freshDef);
+  if(typeof Transition?.carryEdits==="function"){
+    try{
+      const carried=Transition.carryEdits(editedDef,next,rawExerciseCatalog,ProgramCompiler,baselineDef||null);
+      if(carried?.value)next=carried.value;
+    }catch{}}
+  else if(baselineDef&&Array.isArray(baselineDef.days)){
+    const slotsOf=def=>def.days.filter(d=>d.kind==="training").flatMap(d=>d.slots||[]);
+    const baseById=new Map(slotsOf(baselineDef).map(s=>[s.id,s]));
+    const editedSlots=slotsOf(editedDef);
+    const freshByEx=new Map();
+    for(const slot of slotsOf(next)){
+      const k=slot.exerciseId;
+      if(!freshByEx.has(k))freshByEx.set(k,[]);
+      freshByEx.get(k).push(slot)}
+    for(const src of editedSlots){
+      const base=baseById.get(src.id);
+      if(!base||JSON.stringify(src.prescriptionsByCycle)===JSON.stringify(base.prescriptionsByCycle)&&src.executionMode===base.executionMode)continue;
+      const target=freshByEx.get(src.exerciseId)?.shift();
+      if(!target)continue;
+      if(src.executionMode&&src.executionMode!==base.executionMode)target.executionMode=src.executionMode;
+      const srcFirst=src.prescriptionsByCycle?.[0]?.sets,baseFirst=base.prescriptionsByCycle?.[0]?.sets;
+      if(Array.isArray(srcFirst)&&Array.isArray(baseFirst)&&JSON.stringify(srcFirst)!==JSON.stringify(baseFirst)){
+        for(const cyc of target.prescriptionsByCycle||[]){
+          if(!Array.isArray(cyc.sets)||!cyc.sets.length)continue;
+          const desiredLen=srcFirst.length;
+          if(desiredLen>0&&desiredLen!==baseFirst.length){
+            while(cyc.sets.length<desiredLen)cyc.sets.push(cloneSnapshot(cyc.sets.at(-1)));
+            if(cyc.sets.length>desiredLen)cyc.sets.length=desiredLen}
+          const srcRest=srcFirst[0]?.restSeconds,baseRest=baseFirst[0]?.restSeconds;
+          if(srcRest!==baseRest){
+            for(const s of cyc.sets){if(srcRest==null)delete s.restSeconds;else s.restSeconds=srcRest}}}}}}
+  if(typeof Transition?.carryAlternates==="function"){
+    try{next=Transition.carryAlternates(editedDef,next)||next}catch{}}
+  else{
+    const slotsOf=def=>def.days.filter(d=>d.kind==="training").flatMap(d=>d.slots||[]);
+    const freshByEx=new Map();
+    for(const slot of slotsOf(next)){
+      const k=slot.exerciseId;
+      if(!freshByEx.has(k))freshByEx.set(k,[]);
+      freshByEx.get(k).push(slot)}
+    for(const src of slotsOf(editedDef)){
+      if(!Array.isArray(src.alternates)||!src.alternates.length)continue;
+      const target=freshByEx.get(src.exerciseId)?.shift();
+      if(target){
+        const kept=src.alternates.filter(id=>id!==target.exerciseId);
+        if(kept.length)target.alternates=[...kept]}}}
+  const checked=ProgramCompiler?.validateProgramDefinition?.(next,rawExerciseCatalog);
+  return checked?.ok?next:freshDef}
 async function applyEntryAnswerEdit(patch,{lead,beforeLabel,afterLabel}={}){
   if(!ProgramEntry||!entryState?.result?.preview)return{ok:false};
   const route=entryState.route;
   if(route!=="recommend"&&route!=="custom")return{ok:false};
   const committed=entryState,before=committed.result;
+  const previousBaselineDef=entryAdjust?.baseline?.preview?.programDefinition||null;
+  const previousEditedDef=before?.preview?.programDefinition||null;
+  const hadReviewEdits=!!(previousBaselineDef&&previousEditedDef&&
+    JSON.stringify(previousBaselineDef)!==JSON.stringify(previousEditedDef));
   const current=entryGeneration;
   const next=ProgramEntry.setAnswers(current.status===ENTRY_GENERATION_STATUS.REBUILDING_ANSWER&&current.committed===committed?current.next:committed,patch);
   if(before.preview.programDefinition?.provenance?.source==="recovered_generation_rules"){
@@ -22386,6 +22836,12 @@ async function applyEntryAnswerEdit(patch,{lead,beforeLabel,afterLabel}={}){
   if(entryState!==committed)return{ok:false,superseded:true};
   if(!outcome.ok)return{ok:false,failure:outcome.failure};
   const compiled=outcome.result;
+  // Carry forward manual Review edits & alternates onto matching slots in the rebuilt candidate where possible.
+  const freshBaseline=cloneSnapshot(compiled);
+  if(hadReviewEdits&&compiled.preview?.programDefinition){
+    const carriedDef=carryOnboardingReviewEdits(previousEditedDef,previousBaselineDef,compiled.preview.programDefinition);
+    if(carriedDef!==compiled.preview.programDefinition){
+      compiled.preview=generatedPreview(carriedDef,route)}}
   // The completion event belongs to the walk, not to each rebuild.
   if(before.telemetry?.completed===true&&compiled.telemetry)compiled.telemetry={...compiled.telemetry,completed:true};
   const final=ProgramEntry.setResult(next,compiled);
@@ -22395,7 +22851,7 @@ async function applyEntryAnswerEdit(patch,{lead,beforeLabel,afterLabel}={}){
   entryEditor=null;entryResetEditorFields();entryReviewError=null;
   entryPinnedVersionsExecutable=false;
   entryState=final;
-  if(entryAdjustRoute())adoptEntryAdjust(cloneSnapshot(compiled));
+  if(entryAdjustRoute())adoptEntryAdjust(freshBaseline);
   entrySetState(entryState);
   startEntryOfferVerification(entryState,outcome);
   entryShowChange();
@@ -22965,6 +23421,7 @@ function renderFreeformSourceStep(){
         `<div class="entry__managed-widget" id="entryManagedWidget" aria-label="${esc(t("entry.freeform.managed_verify"))}"></div>`+
         `<button type="button" class="btn btn--cta" id="entryManagedConvert" disabled>${esc(t("entry.freeform.managed_submit"))}</button>`+
         `<p class="entry__notice entry__notice--warn" id="entryManagedStatus" role="status" hidden></p>`+
+        `<button type="button" class="btn btn--steel hidden" id="entryManagedRepair" hidden>${esc(t("entry.freeform.managed_repair"))}</button>`+
       `</div>`+
       `<button type="button" class="btn btn--cta entry__managed-fallback" id="entryFreeformContinue"${program?"":" disabled"}>${esc(t("entry.freeform.continue"))}</button>`;
   }else if(entryFreeformStage===2){
@@ -23063,8 +23520,11 @@ function renderEntryChangeStatement(change){
   if(!change||!change.key||change.key!==entryChangeKey())return"";
   const sentence=!change.changed?t("entry.change.none"):change.changed===1
     ?t("entry.change.one",{total:change.total}):t("entry.change.many",{n:change.changed,total:change.total});
+  const extraNames=change.changedNames?.length>1
+    ?`<p class="entry__change-extra">${esc(t("review.confirm.also_changes",{exercises:change.changedNames.join(", ")}))}</p>`:"";
   return `<div class="entry__change" id="entryChange" tabindex="-1" role="status" aria-live="polite" data-change-statement data-changed="${change.changed}" data-total="${change.total}">`+
     `<p class="entry__change-line">${esc([change.lead,sentence].filter(Boolean).join(" "))}${change.changedNames?.length?` <span class="visually-hidden">${esc(change.changedNames.join(", "))}</span>`:""}</p>`+
+    extraNames+
     (change.before&&change.after&&(change.changed||change.before!==change.after)?
       `<dl class="entry__change-grid"><dt>${esc(change.beforeLabel||t("entry.change.before"))}</dt><dd>${monoNums(change.before)}</dd><dt>${esc(change.afterLabel||t("entry.change.after"))}</dt><dd>${monoNums(change.after)}</dd></dl>`:"")+
     `</div>`}
@@ -24590,8 +25050,30 @@ function updateUiPrefs(update){
     }else uiPrefs=live;
     repairUiPrefs();return true
   }catch(error){console.warn("ui prefs save failed",error);return false}}
+function reconcileCrossTabRest(rawValue){
+  let parsed=null;
+  if(typeof rawValue==="string"&&rawValue.trim()){try{parsed=JSON.parse(rawValue)}catch{parsed=null}}
+  const now=Date.now();
+  let nextClock=null;
+  if(typeof window.RepForgeRestTimer?.reconcileRemoteRest==="function"){
+    const res=window.RepForgeRestTimer.reconcileRemoteRest(restClock,parsed,now);
+    nextClock=res?.state||res||null;
+  }else if(!parsed||parsed.ended===true){
+    if(restClock.kind!=="idle")nextClock=RepForgeRestTimer.stop().state;
+  }else if(parsed.draftId&&activeWorkoutDraft?.draftId===parsed.draftId&&parsed.rest){
+    const remote=RepForgeRestTimer.fromSnapshot(parsed.rest,now);
+    if(remote)nextClock=RepForgeRestTimer.settle(remote,now).state;
+  }
+  if(nextClock&&nextClock!==restClock){
+    restClock=nextClock;
+    restReconcileTicker();
+    syncRest()}}
 window.addEventListener("storage",event=>{
-  if(event.storageArea!==localStorage||event.key!==null&&event.key!==UIKEY)return;
+  if(event.storageArea!==localStorage)return;
+  if(event.key!==null&&restStorageKey&&event.key===restStorageKey){
+    reconcileCrossTabRest(event.newValue);
+    return}
+  if(event.key!==null&&event.key!==UIKEY)return;
   if(event.key===null||event.newValue===null||installTransferMutationFrozen())resetUiPrefRepairs();
   stageUiPrefRepairs();
   if(uiPrefUnconfirmed.size&&!installTransferMutationFrozen()){
@@ -26578,8 +27060,23 @@ function engineWhyRows(ex,rec,n=1){
       {n:sessions,load:fmtLoad(anchor.displayLoadKg),cap,unit:u})}))}
   if(facts.fatigued)
     rows.push(whyRow("fatigue",{text:t("why.engine.fatigue",{cap:fmtLoad(Math.round(projected*2)/2),unit:u})}));
-  if(load!=null&&reps!=null)rows.push(whyRow("target",{text:t(rir!=null?(reps===1?"why.engine.target.one":"why.engine.target.other"):(reps===1?"why.engine.target_norir.one":"why.engine.target_norir.other"),
-    {rir:fmt(rir),reps,load:fmtLoad(load),unit:u})}));
+  if(load!=null&&reps!=null){
+    rows.push(whyRow("target",{text:t(rir!=null?(reps===1?"why.engine.target.one":"why.engine.target.other"):(reps===1?"why.engine.target_norir.one":"why.engine.target_norir.other"),
+      {rir:fmt(rir),reps,load:fmtLoad(load),unit:u})}));
+    if(Number.isFinite(anchor.displayLoadKg)){
+      const diff=load-anchor.displayLoadKg;
+      if(diff>1e-9)rows.push(whyRow("delta",{text:t("why.engine.delta_up",{delta:fmtLoad(diff),from:fmtLoad(anchor.displayLoadKg),to:fmtLoad(load),unit:u})}));
+      else if(diff<-1e-9)rows.push(whyRow("delta",{text:t("why.engine.delta_down",{delta:fmtLoad(-diff),from:fmtLoad(anchor.displayLoadKg),to:fmtLoad(load),unit:u})}));
+      else rows.push(whyRow("delta",{text:t("why.engine.delta_hold",{load:fmtLoad(load),unit:u})}))}}
+  const codes=Array.isArray(result.reasonCodes)?result.reasonCodes:[];
+  if(codes.includes("rep_range_expanded")&&result.repRange)
+    rows.push(whyRow("reason_expanded",{text:t("why.engine.reason_expanded",{min:result.repRange.min,max:result.repRange.max})}));
+  if(codes.includes("anchor_jump_clamped")||codes.includes("jump_clamped"))
+    rows.push(whyRow("reason_clamped",{text:t("why.engine.reason_clamped")}));
+  const anchorSet=engineAnchorSet(rec,facts);
+  const rirCap=window.RepForgeProgression?.RIR_CREDIT_CAP??5;
+  if(codes.includes("rir_credit_capped")||(anchorSet&&Number.isFinite(anchorSet.rir)&&anchorSet.rir>rirCap))
+    rows.push(whyRow("reason_rir_cap",{text:t("why.engine.reason_rir_cap",{cap:fmt(rirCap)})}));
   const loads=(assumptions.availableLoadsKg||[]).slice().sort((a,b)=>a-b);
   const steps=loads.slice(1).map((value,index)=>Math.round((value-loads[index])*1000)/1000).filter(step=>step>0);
   // A ladder (the dumbbell rack) has two step sizes: say both and where the larger one starts.
@@ -26612,17 +27109,22 @@ function engineWhyModel(ex,rec,model,head,partial){
   const block=(leadKey,lead,text)=>{if(text)model.blocks.push({leadKey,lead,text})};
   block("engine-anchor",t("why.lead.engine_anchor"),[performed,partial||take("anchor")?.text,take("fatigue")?.text].filter(Boolean).join(" "));
   if(partial)block("partials-rule",t("partials.rule_title"),t("partials.rule"));
-  block("engine-target",t(n>1?"why.lead.set2":"why.lead.engine_target",{n}),take("target")?.text);
+  block("engine-target",t(n>1?"why.lead.set2":"why.lead.engine_target",{n}),[take("delta")?.text,take("target")?.text].filter(Boolean).join(" "));
   block("engine-assumptions",t("why.lead.engine_assumptions"),
-    [take("step")?.text,take("per_side")?.text,take("per_side_bodyweight")?.text,take("bodyweight")?.text].filter(Boolean).join(" "));
+    [take("step")?.text,take("per_side")?.text,take("per_side_bodyweight")?.text,take("bodyweight")?.text,
+      take("reason_expanded")?.text,take("reason_clamped")?.text,take("reason_rir_cap")?.text].filter(Boolean).join(" "));
   addStandingBlock(model,targetStanding(rec,n));
   // What the lift's test sets say (Plan 077, OD-22), in words and only once there is one: a tendency only when it moved
-  // this suggestion.
+  // this suggestion, together with the numeric shift applied.
   const cal=rec.calibration;
   if(cal?.n>0){
     const key=cal.state==="under"?(cal.moved?"why.calibration.under":null):cal.state==="over"?(cal.moved?"why.calibration.over":null)
       :cal.state==="calibrated"?"why.calibration.calibrated":"why.calibration.uncalibrated";
-    if(key)block("engine-calibration",t("why.lead.calibration"),t(key))}
+    if(key){
+      const shift=(cal.moved&&Number.isFinite(cal.delta)&&Math.abs(cal.delta)>0)
+        ?t("why.calibration.shift",{shift:`${cal.delta>0?"+":"-"}${fmt(Math.round(Math.abs(cal.delta)*10)/10)}`})
+        :"";
+      block("engine-calibration",t("why.lead.calibration"),[t(key),shift].filter(Boolean).join(" "))}}
   if(prev.length){model.calc.push({group:t("why.calc.last",{date:shortDate(prev[0].date)})});
     prev.forEach((x,i)=>model.calc.push({k:t("why.calc.set",{n:i+1}),v:`${fmtLoad(x.load)} × ${performedRepsMarked(x.reps,partialCount(x))}`,rir:effortOrRirLabel(x.rir)}));
     model.evidence=t("why.evidence",{n:1,date:shortDate(prev[0].date)})}
@@ -26955,12 +27457,42 @@ function renderBuildRelease(){
     worker.postMessage({type:"taurifer:release"},[channel.port2])};
   ask(sw.controller);
   sw.addEventListener("controllerchange",()=>ask(sw.controller))}
+let pendingSwUpdate=null,swReloadPending=false;
+const swUpdateToastSlot={el:null,timer:null};
+function maybeShowSwUpdateBanner(){
+  if(!pendingSwUpdate||workoutActive||swUpdateToastSlot.el)return;
+  showUndoToast({
+    slot:swUpdateToastSlot,
+    text:t("sw.update_ready"),
+    undoLabel:t("sw.update_reload"),
+    className:"review-toast--sw",
+    undoRole:"sw-update-reload",
+    duration:15000,
+    onUndo:()=>{
+      hideUndoToast(swUpdateToastSlot);
+      if(!pendingSwUpdate)return;
+      swReloadPending=true;
+      try{pendingSwUpdate.postMessage({type:"taurifer:skip-waiting"})}catch{window.location.reload()}}})}
+function watchSwRegistration(reg){
+  if(!reg)return;
+  const offer=worker=>{
+    if(!worker)return;
+    pendingSwUpdate=worker;
+    maybeShowSwUpdateBanner()};
+  if(reg.waiting)offer(reg.waiting);
+  reg.addEventListener("updatefound",()=>{
+    const installing=reg.installing;if(!installing)return;
+    installing.addEventListener("statechange",()=>{
+      if(installing.state==="installed"&&navigator.serviceWorker?.controller)offer(reg.waiting||installing)})});
+  navigator.serviceWorker?.addEventListener("controllerchange",()=>{
+    if(swReloadPending){swReloadPending=false;window.location.reload()}})}
 function showSettings(){
   clearSummaryProfileReturn();
   $$("nav button").forEach(x=>{x.classList.remove("active");x.setAttribute("aria-current","false")});
   $$(".view").forEach(v=>v.classList.toggle("active",v.id==="settings"));
   document.body.classList.add("is-settings");document.body.classList.remove("is-exercise","is-onboarding","is-workout");
-  abandonVoiceOp();cancelWorkoutEntry();workoutActive=false;workoutLeft=true;window.scrollTo({top:0});render();
+  abandonVoiceOp();cancelWorkoutEntry();workoutActive=false;workoutLeft=true;syncWakeLock();window.scrollTo({top:0});render();
+  maybeShowSwUpdateBanner();
   // Settings opens on its heading (R7 J-09); Back, below, returns to the control that opened it.
   focusRoute(routeHeading("settings"));
   queueMicrotask(()=>maybeShowContextualGuides(["install","privacy"]))}
@@ -27073,7 +27605,7 @@ window.__repforgeOnboarding={
   clearDraft:clearSetupDraft};
 
 function init(){
-  if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  if("serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").then(watchSwRegistration).catch(()=>{});
   renderBuildRelease();
   ensureInstallPolicyPrefs();
   ensureGuidePrefs({persist:currentEntryLanding()==="generic"});
@@ -27550,6 +28082,9 @@ function init(){
   const voiceTog=$("#voiceToggle");if(voiceTog)voiceTog.onclick=()=>{const c=$("#voiceInputEnabled");if(c){c.checked=!c.checked;commitChangedSettings()}};
   const maxTog=$("#maxSetToggle");if(maxTog)maxTog.onclick=()=>{const c=$("#maxSetPrompts");if(c){c.checked=!c.checked;commitChangedSettings()}};
   const slowTog=$("#slowRepToggle");if(slowTog)slowTog.onclick=()=>{const c=$("#slowRepTaps");if(c){c.checked=!c.checked;commitChangedSettings()}};
+  [["#warmupSuggestionsToggle","#warmupSuggestions"],["#expandRepRangeToggle","#expandRepRange"],["#weightMatchToggle","#weightMatch"],
+    ["#restAutoStartToggle","#restAutoStart"],["#restChimeToggle","#restChime"],["#keepAwakeToggle","#keepAwake"]].forEach(([togSel,chkSel])=>{
+    const tog=$(togSel);if(tog)tog.onclick=()=>{const c=$(chkSel);if(c){c.checked=!c.checked;if(chkSel==="#restChime"&&c.checked)unlockRestAudio();commitChangedSettings()}}});
   const telemetryTog=$("#telemetryToggle");if(telemetryTog)telemetryTog.onclick=()=>{
     try{window.RepForgeTelemetry?.setEnabled(!(window.RepForgeTelemetry?.isEnabled?.()!==false))}catch{}
     renderSettings()};
@@ -27632,7 +28167,7 @@ function init(){
     if(prevView&&prevView!==b.dataset.view&&!document.body.classList.contains("is-workout")&&!document.body.classList.contains("is-exercise")&&!document.body.classList.contains("is-library")&&!document.body.classList.contains("is-preview")&&!document.body.classList.contains("is-settings"))saveTabScroll(prevView);
     if(b.dataset.view!=="stats")clearSummaryProfileReturn();
     abandonVoiceOp();
-    exView=null;profilePageState=null;cancelWorkoutEntry();workoutActive=false;workoutLeft=true;
+    exView=null;profilePageState=null;cancelWorkoutEntry();workoutActive=false;workoutLeft=true;syncWakeLock();
     // Progress remembers its segment, so arriving there can itself open the review.
     const opensReview=b.dataset.view==="stats"&&statsSeg==="review"&&!evidenceView&&!$("#stats")?.classList.contains("active");
     document.body.classList.remove("is-settings","is-exercise","is-profile","is-onboarding","is-workout");

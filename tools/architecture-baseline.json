@@ -368,7 +368,7 @@
       {
         "file": "test/simulation.mjs",
         "match": "fixed sleep",
-        "count": 85,
+        "count": 83,
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {

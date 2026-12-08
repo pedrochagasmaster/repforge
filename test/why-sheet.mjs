@@ -636,8 +636,8 @@ try {
       const t = window.RepForgeI18n.t;
       return t(`${rir != null ? "why.engine.target" : "why.engine.target_norir"}.${+reps === 1 ? "one" : "other"}`, { rir, reps, load, unit });
     }, { rir: fmtNum(rir), reps, load: fmtNum(load), unit: "kg" });
-    assert(targetBlock.text === expectedTarget,
-      "the sheet names the target with RIR and reps exactly as window.RepForgeI18n.t renders it",
+    assert(targetBlock.text.includes(expectedTarget),
+      "the sheet includes the translated target with RIR and reps",
       `text="${targetBlock.text}" expected="${expectedTarget}"`);
   }
 

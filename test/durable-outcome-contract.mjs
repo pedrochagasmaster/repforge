@@ -1198,6 +1198,102 @@ function installReplicaHarness(base) {
   check(DurableState.DraftStore.getLastRecovery() === null, "clearLastRecovery resets in-memory recovery state");
 }
 
+// Fault Test H: Cross-tab draft identity inspection and expectedDraftId discard-vs-finish guard
+{
+  mockLocalStorage.clear();
+  const base = { program: [], log: [], programHistory: [], settings: {}, programMeta: {}, _storageRevision: 10 };
+  const finishProposal = { ...base, log: [{ session: "freeze-draft", day: "Day 1", exercise: "freeze-slot", set: 1, load: 20, reps: 8, date: "2026-09-12" }] };
+  mockLocalStorage.setItem("repforge_v1", JSON.stringify(base));
+  DurableState.setPersistHead(base);
+  const { idbValues, restore } = installReplicaHarness(base);
+  try {
+    check(DurableState.readCurrentDraftId() === null, "readCurrentDraftId returns null when no draft exists");
+    check(DurableState.hasDraftMismatch(null) === false, "hasDraftMismatch(null) is false when no draft exists");
+    check(DurableState.hasDraftMismatch("freeze-draft") === true, "hasDraftMismatch detects missing expected draft");
+
+    const draftRaw = freezeDraftRaw();
+    const cas = await DurableState.DraftStore.compareAndSwapV2({
+      expectedRaw: null,
+      nextRaw: draftRaw,
+      operationId: "test-h-create",
+    });
+    check(cas.status === "applied", "DraftStore creates active DraftV2 for cross-tab guard test", cas);
+    check(DurableState.readCurrentDraftId() === "freeze-draft", "readCurrentDraftId returns active DraftV2 id");
+    check(DurableState.hasDraftMismatch("freeze-draft") === false, "hasDraftMismatch is false for matching active draft");
+    check(DurableState.hasDraftMismatch("other-draft") === true, "hasDraftMismatch is true for different draft id");
+
+    // Tab A discards the draft before Tab B commits with expectedDraftId.
+    const removed = await DurableState.DraftStore.removeV2({
+      expectedDraftId: "freeze-draft",
+      expectedRevision: 0,
+      operationId: "test-h-discard",
+    });
+    check(removed.status === "applied", "Tab A discards DraftV2 and writes tombstone", removed);
+    check(DurableState.readCurrentDraftId() === null, "readCurrentDraftId returns null after discard tombstone");
+    check(DurableState.hasDraftMismatch("freeze-draft") === true, "hasDraftMismatch detects cross-tab discard");
+
+    // Even if a legacy writer overwrites canonical bytes over the tombstone, tombstone remains authoritative.
+    mockLocalStorage.setItem("repforge_draft_v1", draftRaw);
+    check(DurableState.readCurrentDraftId() === null, "readCurrentDraftId respects V2 tombstone over foreign canonical bytes");
+    mockLocalStorage.removeItem("repforge_draft_v1");
+
+    const clearEffect = DurableState.draftEffectOutcome({
+      required: true,
+      kind: "clear-draft",
+      expectedRaw: draftRaw,
+      precondition: "abort-changed",
+    });
+    const rejected = await DurableState.enqueueStateChange(base, finishProposal, DurableState.storageIO, {
+      effect: clearEffect,
+      expectedDraftId: "freeze-draft",
+    });
+    check(rejected.kind === "rejected_conflict" && rejected.draftConflict === true && rejected.committed === false && rejected.settled === true,
+      "Tab B finish with expectedDraftId is rejected after Tab A discarded the draft", rejected);
+    check(JSON.parse(mockLocalStorage.getItem("repforge_v1")).log.length === 0 && idbValues.get("repforge_v1").log.length === 0,
+      "Rejected discard-vs-finish leaves both replicas untouched");
+
+    // When the expected draft IS still active, expectedDraftId allows commit and clears the draft.
+    const cas2 = await DurableState.DraftStore.compareAndSwapV2({
+      expectedRaw: null,
+      nextRaw: draftRaw,
+      operationId: "test-h-recreate",
+    });
+    check(cas2.status === "applied", "Draft recreated for matching expectedDraftId commit", cas2);
+    const committed = await DurableState.enqueueStateChange(base, finishProposal, DurableState.storageIO, {
+      effect: clearEffect,
+      expectedDraftId: "freeze-draft",
+    });
+    check(committed.kind === "committed" && committed.committed === true && committed.settled === true,
+      "Finish with matching expectedDraftId commits cleanly", committed);
+    check(JSON.parse(mockLocalStorage.getItem("repforge_v1")).log.length === 1 && mockLocalStorage.getItem("repforge_draft_v1") === null,
+      "Committed finish records session and clears draft");
+
+    // Crash-replay idempotency: a stored prepared _storageDraftTransaction whose draft was already cleared
+    // before crash still settles and commits on resolveBootReplicas().
+    const replayBase = { ...base, _storageRevision: 20 };
+    const replayFinal = { ...finishProposal, _storageRevision: 21 };
+    const replayPrepared = {
+      ...replayFinal,
+      _storageDraftTransaction: {
+        version: 1,
+        id: "test-h-replay-txn",
+        previous: replayBase,
+        effect: clearEffect.effect,
+      },
+    };
+    mockLocalStorage.setItem("repforge_v1", JSON.stringify(replayPrepared));
+    idbValues.set("repforge_v1", replayPrepared);
+    mockLocalStorage.removeItem("repforge_draft_v1");
+    const replayed = await DurableState.resolveBootReplicas();
+    check(replayed.kind === "chosen" && replayed.draftConflict === false && replayed.snapshot?.log?.length === 1 && !replayed.snapshot?._storageDraftTransaction,
+      "Crash replay of clear-draft with already-absent draft still commits idempotently", replayed);
+  } finally {
+    DurableState.clearAllPendingJournal();
+    mockLocalStorage.clear();
+    restore();
+  }
+}
+
 if (failures.length > 0) {
   console.error(`\nFAILED: ${failures.length} test(s) failed`);
   process.exit(1);

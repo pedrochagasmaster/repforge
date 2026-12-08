@@ -34,8 +34,8 @@
   <link rel="apple-touch-startup-image" href="icons/splash-1668x2224.png" media="screen and (device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="apple-touch-startup-image" href="icons/splash-1536x2048.png" media="screen and (device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="preload" href="fonts/plexsans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=839">
-  <link rel="stylesheet" href="motion-polish.css?v=839">
+  <link rel="stylesheet" href="styles.css?v=846">
+  <link rel="stylesheet" href="motion-polish.css?v=840">
   <!-- Runs before the first paint, and only reads.
        Theme: app.js owns the Appearance setting, but it is the last script on the
        page and a dark install would spend that whole load painted cream. This
@@ -287,8 +287,12 @@
           <button type="button" data-prf="all" class="active" aria-pressed="true" data-i18n="stats.pr_filter.all">All</button>
           <button type="button" data-prf="load" aria-pressed="false" data-i18n="stats.pr_filter.load">Load</button>
           <button type="button" data-prf="reps" aria-pressed="false" data-i18n="stats.pr_filter.reps">Reps</button>
-          <button type="button" data-prf="e1rm" aria-pressed="false" data-i18n="stats.pr_filter.e1rm">e1RM</button>
+          <button type="button" data-prf="e1rm" aria-pressed="false" data-i18n="stats.pr_filter.e1rm">Est. 1RM</button>
           <button type="button" data-prf="program" aria-pressed="false" data-i18n="stats.pr_filter.program">Program</button>
+        </div>
+        <div class="hist-search">
+          <input id="prSearch" type="search" data-i18n-placeholder="stats.pr_search_placeholder" data-i18n-aria="stats.pr_search_aria" placeholder="Filter by exercise" aria-label="Filter personal records by exercise" autocomplete="off" enterkeyhint="search">
+          <button type="button" id="prSearchClear" class="link-accent" data-i18n="history.search_clear" hidden>Clear</button>
         </div>
         <div id="prTimeline" class="prtimeline"></div>
       </div>
@@ -502,6 +506,12 @@
           <input type="checkbox" id="slowRepTaps" class="visually-hidden" tabindex="-1" aria-hidden="true" checked>
         </div>
         <p class="lede" data-i18n="settings.slow_rep_lede">Shows a one-tap question while you rest after the last set of an exercise. Your answers help calibrate your effort estimates.</p>
+        <div class="settings-row">
+          <span class="settings-row__label" data-i18n="settings.warmup_suggestions">Suggested warm-ups</span>
+          <button type="button" class="toggle" id="warmupSuggestionsToggle" aria-pressed="true" data-i18n-aria="settings.warmup_suggestions"></button>
+          <input type="checkbox" id="warmupSuggestions" class="visually-hidden" tabindex="-1" aria-hidden="true" checked>
+        </div>
+        <p class="lede" data-i18n="settings.warmup_suggestions_lede">Shows warm-up sets before your first working set when a lift starts heavy enough to warm up.</p>
         <button type="button" class="settings-row" id="createProgram">
           <span class="settings-row__label" data-i18n="settings.create_program">Create new program</span>
           <span class="settings-row__value"><span class="chevron" aria-hidden="true"></span></span>
@@ -515,22 +525,34 @@
         </button>
         <div id="progressionDetails" class="settings-panel">
           <div id="progressionPanel">
-          <p class="lede" data-i18n="settings.progression.lede">Start with these defaults. Change them when you need a different load step or RIR target.</p>
-          <label class="field"><span data-i18n="settings.load_jump_pct">Load jump %</span><input id="jumpPct" type="text" inputmode="decimal" enterkeyhint="next"></label>
+          <p class="lede" data-i18n="settings.progression.lede">Start with these defaults. Change them when you need a different load step or target behavior.</p>
+          <div class="settings-row">
+            <span class="settings-row__label" data-i18n="settings.expand_rep_range">Adjust rep range to fit available weights</span>
+            <button type="button" class="toggle" id="expandRepRangeToggle" aria-pressed="true" data-i18n-aria="settings.expand_rep_range"></button>
+            <input type="checkbox" id="expandRepRange" class="visually-hidden" tabindex="-1" aria-hidden="true" checked>
+          </div>
+          <p class="lede" data-i18n="settings.expand_rep_range_lede">Lets Taurifer widen a lift's rep range slightly when no available weight step fits the exact prescription.</p>
+          <div class="settings-row">
+            <span class="settings-row__label" data-i18n="settings.weight_match">Prefer matching exact weight increments</span>
+            <button type="button" class="toggle" id="weightMatchToggle" aria-pressed="false" data-i18n-aria="settings.weight_match"></button>
+            <input type="checkbox" id="weightMatch" class="visually-hidden" tabindex="-1" aria-hidden="true">
+          </div>
+          <p class="lede" data-i18n="settings.weight_match_lede">Prefers keeping your current load and progressing reps when that weight still lands inside the target range.</p>
           <div class="native-stepper native-stepper--row">
             <div class="settings-row settings-row--stepper">
               <span class="settings-row__label" id="minJumpLabel" data-i18n="program.editor.load_step">Smallest load change</span>
-              <button type="button" class="native-stepper__value" id="minJumpRow" aria-expanded="false" aria-controls="minJumpPanel" aria-labelledby="minJumpLabel minJumpDisplay"><span id="minJumpDisplay" aria-live="polite">2.5</span> <span class="native-stepper__unit">kg</span></button>
+              <button type="button" class="native-stepper__value" id="minJumpRow" aria-expanded="false" aria-controls="minJumpPanel" aria-labelledby="minJumpLabel minJumpDisplay"><span id="minJumpDisplay" aria-live="polite">2.5</span> <span class="native-stepper__unit" id="minJumpUnit">kg</span></button>
               <div class="native-stepper__buttons"><button type="button" data-step-input="minJump" data-step-delta="-1" data-i18n-aria="program.editor.step_smaller" aria-label="Smaller step"><span class="icon-mask icon-mask--minus" aria-hidden="true"></span></button><button type="button" data-step-input="minJump" data-step-delta="1" data-i18n-aria="program.editor.step_larger" aria-label="Larger step"><span class="icon-mask icon-mask--plus" aria-hidden="true"></span></button></div>
             </div>
             <div id="minJumpPanel" class="settings-panel">
               <label class="field"><span data-i18n="program.editor.load_step">Smallest load change</span><input id="minJump" type="text" inputmode="decimal" enterkeyhint="next" data-step-size="0.5" data-step-min="0.5" data-step-max="10"></label>
             </div>
           </div>
-          <p class="lede" data-i18n="settings.minimum_jump_lede">The smallest load change is always set in kg, regardless of your display units.</p>
-          <label class="field"><span data-i18n="settings.target_rir_ceiling">Target RIR ceiling</span><input id="rirHigh" type="text" inputmode="decimal" enterkeyhint="next"></label>
-          <label class="field"><span data-i18n="settings.hard_rir_ceiling">Hard-set RIR ceiling</span><input id="hardRir" type="text" inputmode="decimal" enterkeyhint="done"></label>
-          <p class="lede" data-i18n="settings.hard_rir_lede">Taurifer counts sets at or below this RIR as completed hard sets. Changes are saved automatically.</p>
+          <p class="lede" data-i18n="settings.minimum_jump_lede">Shown in your selected units and used when an exercise has no custom weight step.</p>
+          <label class="field"><span data-i18n="settings.hard_rir_ceiling">Hard-set reps-left ceiling</span><input id="hardRir" type="text" inputmode="decimal" enterkeyhint="done"></label>
+          <p class="lede" data-i18n="settings.hard_rir_lede">Taurifer counts sets at or below this value as completed hard sets. Changes save when you leave a field.</p>
+          <label class="field"><span data-i18n="settings.load_jump_pct">Load jump %</span><input id="jumpPct" type="text" inputmode="decimal" enterkeyhint="next"></label>
+          <label class="field"><span data-i18n="settings.target_rir_ceiling">Target reps-left ceiling</span><input id="rirHigh" type="text" inputmode="decimal" enterkeyhint="next"></label>
           <button id="saveSettings" class="btn btn--steel" data-i18n="settings.save">Save settings</button>
           </div>
         </div>
@@ -549,6 +571,24 @@
             <label class="field"><span data-i18n="settings.rest_timer">Rest timer (seconds, 0 = off)</span><input id="restSec" type="text" inputmode="numeric" enterkeyhint="done" data-step-size="15" data-step-min="0" data-step-max="600"></label>
           </div>
         </div>
+        <div class="settings-row">
+          <span class="settings-row__label" data-i18n="settings.rest_auto_start">Auto-start rest timer</span>
+          <button type="button" class="toggle" id="restAutoStartToggle" aria-pressed="true" data-i18n-aria="settings.rest_auto_start"></button>
+          <input type="checkbox" id="restAutoStart" class="visually-hidden" tabindex="-1" aria-hidden="true" checked>
+        </div>
+        <p class="lede" data-i18n="settings.rest_auto_start_lede">Starts the rest timer automatically when you log a set. Turn off to start rest manually.</p>
+        <div class="settings-row">
+          <span class="settings-row__label" data-i18n="settings.rest_chime">Rest completion chime</span>
+          <button type="button" class="toggle" id="restChimeToggle" aria-pressed="true" data-i18n-aria="settings.rest_chime"></button>
+          <input type="checkbox" id="restChime" class="visually-hidden" tabindex="-1" aria-hidden="true" checked>
+        </div>
+        <p class="lede" data-i18n="settings.rest_chime_lede">Plays a gentle tone when rest finishes while the app is open, including over headphones.</p>
+        <div class="settings-row">
+          <span class="settings-row__label" data-i18n="settings.keep_awake">Keep screen awake during workout</span>
+          <button type="button" class="toggle" id="keepAwakeToggle" aria-pressed="true" data-i18n-aria="settings.keep_awake"></button>
+          <input type="checkbox" id="keepAwake" class="visually-hidden" tabindex="-1" aria-hidden="true" checked>
+        </div>
+        <p class="lede" data-i18n="settings.keep_awake_lede">Prevents your screen from dimming while a workout is open, when your browser supports it.</p>
         <div class="settings-row">
           <span class="settings-row__label" data-i18n="settings.voice_enable">Enable voice input</span>
           <button type="button" class="toggle" id="voiceToggle" aria-pressed="false" data-i18n-aria="settings.voice_enable"></button>
@@ -1135,7 +1175,7 @@ Triceps pushdown 3x12-15</pre>
       <span class="sheetband__handle" aria-hidden="true"></span>
       <h2 class="sheetband__title" id="privacyTitle" data-i18n="privacy.title">Privacy</h2>
       <button type="button" class="sheetband__close" id="privacyClose" data-i18n-aria="dialog.close" aria-label="Close"><span class="icon-mask icon-mask--close" aria-hidden="true"></span></button>
-      <p class="sheetband__sub" data-i18n="privacy.local_first">Your training data stays on this device except when you explicitly create an install transfer or send your sessions to your trainer.</p>
+      <p class="sheetband__sub" data-i18n="privacy.local_first">Your training data stays on this device except when you explicitly create an install transfer, send your sessions to your trainer, or convert a pasted program with Managed AI import.</p>
     </div>
     <div class="privacy-sheet">
       <div class="privacy-sheet__body" data-sheet-scroll>
@@ -1161,9 +1201,13 @@ Triceps pushdown 3x12-15</pre>
           <p data-i18n="privacy.transfer.recovery">Safari keeps its original local data. After a completed or uncertain transfer it becomes a recovery snapshot. To resume there, you must confirm that future Safari and installed-app changes stay separate and never merge.</p>
           <p data-i18n="privacy.transfer.scope">The transfer preserves analytics consent, telemetry identity, and UI preferences. It is not an account, cloud backup, or synchronization. The intentional Safari and installed-app copies remain on their devices.</p>
         </section>
+        <section aria-labelledby="privacyImportTitle">
+          <h3 id="privacyImportTitle" data-i18n="privacy.import.title">Managed AI program import</h3>
+          <p data-i18n="privacy.import.body">When you paste a program and tap Convert, Taurifer sends that text through its Cloudflare Worker (protected by Cloudflare Turnstile) to Anthropic's API to structure your exercises. Nothing is sent unless you tap Convert, and the request follows Anthropic's standard API retention. You can use the manual copy-and-paste option instead at any time.</p>
+        </section>
         <section aria-labelledby="privacyTelemetryTitle">
           <h3 id="privacyTelemetryTitle" data-i18n="privacy.telemetry.title">Telemetry and consent</h3>
-          <p data-i18n="privacy.telemetry.body">Telemetry is on by default, and you can turn it off at any time in Settings. It sends coarse product funnels with a pseudonymous installation ID, never workout values, exercise names, notes, free text, setup links, trainer links or names, transfer tokens, or backup data.</p>
+          <p data-i18n="privacy.telemetry.body">Optional anonymous usage telemetry is on by default and can be turned off anytime in Settings. It sends coarse product funnels with a pseudonymous installation ID, never workout values, exercise names, notes, free text, setup links, trainer links or names, transfer tokens, or backup data.</p>
         </section>
         <section aria-labelledby="privacyControlsTitle">
           <h3 id="privacyControlsTitle" data-i18n="privacy.controls.title">Export and delete</h3>
@@ -1677,7 +1721,7 @@ Triceps pushdown 3x12-15</pre>
         </button>
         <button type="button" class="restround" id="restPlus" data-i18n-aria="rest.sheet.plus_aria" aria-label="Add 30 seconds"><span data-i18n="rest.sheet.plus">+30s</span></button>
       </div>
-      <p class="restsheet__cap" id="restPresetsLabel" data-i18n="rest.sheet.this_exercise">Rest for this exercise</p>
+      <p class="restsheet__cap" id="restPresetsLabel" data-i18n="rest.sheet.this_exercise">Sets this exercise's default rest</p>
       <select id="restPresetInput" class="visually-hidden" aria-hidden="true" tabindex="-1"></select>
       <div class="native-segments restsheet__presets" id="restPresets" data-segment-input="restPresetInput" role="radiogroup" aria-labelledby="restPresetsLabel"><span class="native-segments__thumb" data-state-indicator aria-hidden="true"></span></div>
       <div class="restsheet__links">
@@ -1753,7 +1797,7 @@ Triceps pushdown 3x12-15</pre>
   <script src="posthog-init.js"></script>
   <script src="schedule.js"></script>
   <script src="notify.js"></script>
-  <script src="i18n.js?v=837"></script>
+  <script src="i18n.js?v=845"></script>
   <script src="exercises.js?v=838"></script>
   <script src="generation-identity.js?v=838"></script>
   <script src="exercise-catalog.js?v=838"></script>
@@ -1767,39 +1811,39 @@ Triceps pushdown 3x12-15</pre>
   <script src="vendor/motion/motion.js" data-optional-runtime="RepForgeMotion"></script>
   <script src="vendor/dnd-kit/dnd-kit.js" data-optional-runtime="RepForgeDndRuntime"></script>
   <div hidden inert aria-hidden="true" id="legacyWorkoutShell"><span id="modeFull"></span><span id="modeFocus"></span><input id="date" type="date"><input id="bodyweight"><textarea id="notes"></textarea></div>
-  <script src="motion-layer.js?v=839"></script>
+  <script src="motion-layer.js?v=840"></script>
   <script src="generation-candidates.js?v=466"></script>
   <script src="engine-policy.js?v=825"></script>
   <script src="generation-layout.js?v=560"></script>
-  <script src="program-compiler.js?v=839"></script>
+  <script src="program-compiler.js?v=840"></script>
   <script src="program-entry.js?v=825"></script>
   <script src="program-entry-adapter.js?v=825"></script>
-  <script src="program-editor.js?v=839"></script>
-  <script src="program-review.js?v=839"></script>
+  <script src="program-editor.js?v=840"></script>
+  <script src="program-review.js?v=840"></script>
   <script src="shared-setup.js?v=825"></script>
   <!-- The trainer relay (Plan 086): encrypted program handoffs and their QR codes. -->
   <script src="trainer-relay-contract.js?v=825"></script>
-  <script src="trainer-relay.js?v=837"></script>
+  <script src="trainer-relay.js?v=840"></script>
   <script src="trainer-documents.js?v=816"></script>
   <script src="qr-code.js?v=801"></script>
   <script src="starting-loads.js?v=818"></script>
   <script src="workout-draft.js?v=837"></script>
   <script src="effort-calibration.js?v=818"></script>
   <script src="calibration-gauge.js?v=818"></script>
-  <script src="program-transition.js?v=825"></script>
+  <script src="program-transition.js?v=840"></script>
   <script src="program-engine.js?v=838"></script>
   <script src="install-transfer-contract.js?v=772"></script>
   <script src="install-transfer.js?v=825"></script>
   <script src="install-policy.js?v=307"></script>
   <script src="guide-registry.js?v=816"></script>
-  <script src="rest-timer.js?v=825"></script>
-  <script src="state-schema.js?v=829"></script>
-  <script src="durable-state.js?v=837"></script>
+  <script src="rest-timer.js?v=840"></script>
+  <script src="state-schema.js?v=840"></script>
+  <script src="durable-state.js?v=840"></script>
   <script src="progress-model.js?v=834"></script>
-  <script src="history-ui.js?v=837"></script>
+  <script src="history-ui.js?v=845"></script>
   <script src="share-cards.js?v=810"></script>
   <script src="warmup-suggestions.js?v=837"></script>
   <script src="program-import.js?v=833"></script>
-  <script src="app.js?v=839"></script>
+  <script src="app.js?v=846"></script>
 </body>
 </html>

@@ -528,13 +528,14 @@ async function assertCanonicalOutcomeLabels(page, outcomes) {
   await context.close();
 }
 
-// PRs: drill-in rows with a long locale date.
+// PRs: drill-in rows with a long locale date and link to the exercise chart.
 {
   const { context, page } = await freshPage();
   await page.evaluate(() => window.__repforgeStatsNav.setEvidenceView("prs"));
   await page.waitForSelector("#segPRs.active", { timeout: 5000 });
   const prRows = page.locator("#prTimeline .prtl__row");
   assert.ok(await prRows.count() > 0, "PR timeline renders entries");
+  const exerciseName = await prRows.first().locator(".recrow__name").textContent();
   await prRows.first().click();
   const detail = await page.evaluate(() => {
     const d = document.querySelector("#prTimeline .evrow__detail:not([hidden])");
@@ -554,6 +555,10 @@ async function assertCanonicalOutcomeLabels(page, outcomes) {
   assert.equal(rowsBySet.rows, rowsBySet.sets, `one PR row per set, not per record (${JSON.stringify(rowsBySet)})`);
   assert.equal(rowsBySet.unique, rowsBySet.rows, "no two PR rows show the same set");
   assert.ok(rowsBySet.paired, "each record on a row carries its kind with its gain");
+  await page.locator("#prTimeline .evrow__detail:not([hidden]) [data-pr-open]").first().click();
+  await page.waitForSelector("#exercise.view.active .exchart__plot", { timeout: 5000 });
+  assert.ok((await page.locator("#exDetail").textContent()).includes(exerciseName),
+    "the record opens the chart for its exercise");
   await context.close();
 }
 
@@ -829,7 +834,7 @@ async function openExerciseCanvas(page) {
   assert.equal(view.ticks, 0, "the e1RM line draws no load-increase ticks");
   const bestE1rm = Math.max(...model.sessions.map((x) => x.e1rm));
   assert.match(view.figs[0], new RegExp(String(Math.round(bestE1rm * 10) / 10).replace(".", "\\.")), "the first figure is the best e1RM");
-  assert.match(view.figs[0], /e1RM/);
+  assert.match(view.figs[0], /est\. 1RM/i);
 
   // All history adds the earlier session, ruled off from the block.
   await page.click('#exDetail [data-metric="top"]');

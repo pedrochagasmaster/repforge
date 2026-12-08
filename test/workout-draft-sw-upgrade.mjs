@@ -16,7 +16,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { dirname, extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { launchChromium, waitForAppBoot, waitForWorkerTakeover } from "./browser.mjs";
+import { activateWaitingWorker, launchChromium, waitForAppBoot, waitForWorkerTakeover } from "./browser.mjs";
 import { legacyRelease } from "./fixtures/legacy-release.mjs";
 import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
 import { mimeType, startStaticServer } from "./lib/static-server.mjs";
@@ -175,6 +175,9 @@ try {
 
   mode = "current";
   await updateWorker("update to the current worker");
+  const signalled = await stage("signal the waiting current worker to take over",
+    () => activateWaitingWorker(page, { cache: currentCache, replaced: oldCache, timeout: 30000 }), 30000);
+  assert.equal(signalled, "signalled", "the upgraded worker waits safely during an active workout until signalled");
   await workerSettled("current worker controls the page and removed the released cache", { cache: currentCache, replaced: oldCache });
   await reload("reload under the current worker");
   const migrated = await stage("read the migrated draft", () => page.evaluate(({ draft, checkpoint, secondId }) => {

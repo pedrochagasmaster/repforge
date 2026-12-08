@@ -318,7 +318,8 @@
   // edits back compounds first and in slot order: an edit stays whole if the
   // day still fits, gives back extra sets if that is enough, or is dropped.
   function fitCarried(successor, generated, carried, compiler, catalog) {
-    const ceiling = successor.request.timeCeilingMinutes * 60;
+    const ceiling = Number.isFinite(successor.request?.timeCeilingMinutes)
+      ? successor.request.timeCeilingMinutes * 60 : Infinity;
     const cycleIndexes = Array.from({ length: successor.cycles }, (_, index) => index + 1);
     for (const day of successor.days.filter((entry) => entry.kind === "training")) {
       const fresh = generated.days.find((entry) => entry.id === day.id);
@@ -369,8 +370,10 @@
     return next;
   }
 
-  function carryEdits(predecessor, successor, catalog, compiler) {
-    const baseline = generatorBaseline(predecessor, catalog, compiler);
+  function carryEdits(predecessor, successor, catalog, compiler, baselineOverride = null) {
+    const resolvedCatalog = catalogFrom(catalog);
+    const resolvedCompiler = compiler || compilerApi();
+    const baseline = baselineOverride || generatorBaseline(predecessor, resolvedCatalog, resolvedCompiler);
     if (!baseline) return { value: successor, carry: { identified: false, entries: [] } };
     const next = copyJson(successor, "programDefinition");
     const baselineSlots = new Map(trainingSlots(baseline).map((slot) => [slot.id, slot]));
@@ -390,7 +393,7 @@
       for (const edit of edits) applyCycleEdit(target, source, edit);
       carried.set(target, entry);
     }
-    fitCarried(next, successor, carried, compiler, catalog);
+    fitCarried(next, successor, carried, resolvedCompiler, resolvedCatalog);
     return { value: next, carry: { identified: true, entries: entries.map((entry) => ({
       exerciseId: entry.source.exerciseId,
       predecessorSlotId: entry.source.id,
@@ -404,6 +407,41 @@
         sets: entry.target ? cycleOf(entry.target, edit.cycleIndex)?.sets.length ?? null : null,
       })),
     })) } };
+  }
+
+  /** Carries manual review prescription edits and slot alternates from an edited
+   *  draft definition onto a newly regenerated draft definition (same-program
+   *  answer-chip rebuild rather than a block transition). Pure and validated. */
+  function carryDraftEdits(input) {
+    if (!plainRecord(input) || !plainRecord(input.predecessor) || !plainRecord(input.successor)) {
+      return resultInvalid("carry_input_invalid");
+    }
+    const catalog = catalogFrom(input.catalogSnapshot ?? input.catalog);
+    const compiler = input.compiler || compilerApi();
+    const custom = Array.isArray(input.customExerciseDefinitions) ? input.customExerciseDefinitions : [];
+    const predecessor = validateProgramDefinition(input.predecessor, custom, catalog);
+    if (!predecessor.ok) return resultInvalid(predecessor.code);
+    const successor = validateProgramDefinition(input.successor, custom, catalog);
+    if (!successor.ok) return resultInvalid(successor.code);
+    let baseline = null;
+    if (input.baseline !== undefined && input.baseline !== null) {
+      const checkedBaseline = validateProgramDefinition(input.baseline, custom, catalog);
+      if (!checkedBaseline.ok) return resultInvalid(checkedBaseline.code);
+      baseline = checkedBaseline.value;
+    }
+    const carried = carryEdits(predecessor.value, successor.value, catalog, compiler, baseline);
+    const beforeAlternates = new Map(trainingSlots(carried.value).map((slot) => [slot.id, laxCanonicalJson(slot.alternates || [])]));
+    const withAlternates = carryAlternates(predecessor.value, carried.value);
+    const checked = validateProgramDefinition(withAlternates, custom, catalog);
+    if (!checked.ok) return resultInvalid("carried_definition_invalid");
+    const alternatesCarried = trainingSlots(checked.value)
+      .filter((slot) => beforeAlternates.get(slot.id) !== laxCanonicalJson(slot.alternates || [])).length;
+    return {
+      ok: true,
+      value: checked.value,
+      carry: carried.carry,
+      alternatesCarried,
+    };
   }
 
   function reduceVolume(definition) {
@@ -825,6 +863,9 @@
     hashProposal,
     fingerprintProgramDefinition,
     deriveSuccessor,
+    carryDraftEdits,
+    carryEdits,
+    carryAlternates,
     createReplacementProposal,
     validateProposal,
     commitRecord,

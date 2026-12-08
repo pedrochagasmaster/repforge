@@ -656,9 +656,20 @@
     return issues;
   }
 
-  function mountProgramEditor(host, adapter) {
+  function mountProgramEditor(host, adapter, options = null) {
     if (!host || !adapter || typeof adapter.read !== "function" || typeof adapter.commit !== "function")
       throw new TypeError("mountProgramEditor(host, adapter) requires read and commit");
+    const draftStorage = adapter.draftStorage || options?.draftStorage || null;
+    const draftIdentity = (doc, tok) => {
+      const programId = tok?.programId ?? doc?.programMeta?.id ?? null;
+      const rawRevision = tok?.revision !== undefined ? tok.revision
+        : tok?.baseRevision !== undefined ? tok.baseRevision
+        : tok?.draftRevision !== undefined ? tok.draftRevision : null;
+      return {
+        programId: programId == null ? null : String(programId),
+        baseRevision: rawRevision === undefined ? null : rawRevision,
+      };
+    };
     const initial = adapter.read() || {};
     let document = clone(initial.document || initial.nextDocument || initial);
     // True from the moment Apply hands its document to the host until the host settles it (#658): no edit may land in between.
@@ -669,7 +680,12 @@
     // incorrectly make the document dirty.
     ensureStructure(document);
     let baseDocument = clone(document);
+    let baseIdentity = draftIdentity(baseDocument, token);
     let edits = [];
+    let undoStack = [];
+    let draftRestored = false;
+    let draftPersistQueued = false;
+    let lastPersistedDraftSig = null;
     let expandedExercises = new Set();
     let expandedMetricCycles = new Set();
     let initializedMetricCycleSlots = new Set();
@@ -718,6 +734,87 @@
       if (!INTENT_SET.has(kind)) throw new TypeError(`Unknown program editor intent: ${kind}`);
       return Object.freeze({ kind, ...clone(detail) });
     };
+    const draftSignature = (identity, doc, editList) => laxCanonicalJson({
+      programId: identity.programId,
+      baseRevision: identity.baseRevision,
+      document: doc,
+      edits: editList,
+    });
+    const clearDraft = () => {
+      draftPersistQueued = false;
+      lastPersistedDraftSig = null;
+      if (typeof draftStorage?.clear !== "function") return;
+      try { draftStorage.clear(); } catch { /* storage failure stays non-fatal */ }
+    };
+    const flushDraftPersist = () => {
+      draftPersistQueued = false;
+      if (typeof draftStorage?.write !== "function" || committing) return;
+      if (!changed()) {
+        if (lastPersistedDraftSig !== null) clearDraft();
+        return;
+      }
+      const sig = draftSignature(baseIdentity, document, edits);
+      if (sig === lastPersistedDraftSig) return;
+      try {
+        draftStorage.write({
+          programId: baseIdentity.programId,
+          baseRevision: baseIdentity.baseRevision,
+          document: clone(document),
+          edits: clone(edits),
+          savedAt: new Date().toISOString(),
+        });
+        lastPersistedDraftSig = sig;
+      } catch { /* quota or private mode never blocks editing */ }
+    };
+    const queueDraftPersist = () => {
+      if (typeof draftStorage?.write !== "function" || committing || destroyed || draftPersistQueued) return;
+      draftPersistQueued = true;
+      Promise.resolve().then(() => {
+        if (!draftPersistQueued || destroyed || committing) return;
+        flushDraftPersist();
+      });
+    };
+    const restoreDraftOnMount = () => {
+      if (typeof draftStorage?.read !== "function") return false;
+      let saved = null;
+      try { saved = draftStorage.read(); } catch { return false; }
+      if (!saved || typeof saved !== "object") return false;
+      if (!saved.document || typeof saved.document !== "object" || !Array.isArray(saved.document.program)) {
+        clearDraft();
+        return false;
+      }
+      const savedProgramId = saved.programId == null ? null : String(saved.programId);
+      const savedRevision = saved.baseRevision === undefined ? null : saved.baseRevision;
+      if (savedProgramId !== baseIdentity.programId || savedRevision !== baseIdentity.baseRevision) {
+        clearDraft();
+        return false;
+      }
+      const restoredDoc = clone(saved.document);
+      ensureStructure(restoredDoc);
+      if (equal(restoredDoc, baseDocument)) {
+        clearDraft();
+        return false;
+      }
+      const restoredEdits = Array.isArray(saved.edits)
+        ? clone(saved.edits.filter(item => item && typeof item === "object" && INTENT_SET.has(item.kind)))
+        : [];
+      document = restoredDoc;
+      edits = restoredEdits;
+      undoStack = [{ document: clone(baseDocument), editCount: 0 }];
+      draftRestored = true;
+      host.dataset.editorDraftRestored = "true";
+      lastPersistedDraftSig = draftSignature(baseIdentity, document, edits);
+      try {
+        adapter.onDraftRestored?.({
+          programId: baseIdentity.programId,
+          baseRevision: baseIdentity.baseRevision,
+          document: clone(document),
+          edits: clone(edits),
+          savedAt: saved.savedAt ?? null,
+        });
+      } catch { /* host hook is optional */ }
+      return true;
+    };
     const scheduleRender = () => {
       if (renderQueued || destroyed) return;
       renderQueued = true;
@@ -730,6 +827,7 @@
       const focusRequest = pendingFocus;
       document = normalizeOrders(clone(next));
       edits.push(intent(edit.kind, edit));
+      queueDraftPersist();
       if (redraw) scheduleRender();
       let result;
       try {
@@ -753,6 +851,7 @@
           }
         }
         if (value?.token !== undefined && value?.staged !== false) token = clone(value.token);
+        if (value?.ok !== false && !committing) flushDraftPersist();
         if (value?.ok === false || value?.localOk === false && value?.staged !== true && value?.setupDraft !== true) {
           setStatus(value?.message || label("invalid"), { error: true });
         }
@@ -1013,7 +1112,10 @@
       // A name typed in the rename sheet and not yet saved is part of what Apply applies (#445).
       if (reviewLayout && (pendingRename() || heldRename)) return flushPendingRename().then(saved => saved === false
         ? { ok: false, invalid: true, renameRefused: true } : apply({ kind }));
-      if (!edits.length && !changed()) return Promise.resolve({ ok: true, unchanged: true, document: clone(document), token: clone(token) });
+      if (!edits.length && !changed()) {
+        clearDraft();
+        return Promise.resolve({ ok: true, unchanged: true, document: clone(document), token: clone(token) });
+      }
       const issues = validation(document), blocked = blockers();
       if (blocked.length) {
         const optIn = suggestLoadsIssues(document, adapter.suggestLoads)[0] || null;
@@ -1030,23 +1132,39 @@
         if (value?.ok === false || value?.conflict || value?.staleRevision) return value;
         baseDocument = clone(document); edits = []; undoMove = null; undoStack = [];
         if (value?.token !== undefined) token = clone(value.token);
+        baseIdentity = draftIdentity(baseDocument, token);
+        draftRestored = false;
+        delete host.dataset.editorDraftRestored;
+        clearDraft();
         return value;
       }, error => { committing = false; throw error; });
     };
     const discard = () => {
       const latest = adapter.read() || {};
       document = clone(latest.document || latest.nextDocument || latest); token = clone(latest.token);
-      baseDocument = clone(document); edits = []; undoMove = null; undoStack = []; heldRename = null; expandedExercises.clear(); expandedMetricCycles.clear(); initializedMetricCycleSlots.clear(); collapsedDays.clear(); collapsedDaysInitialized = false;
+      ensureStructure(document);
+      baseDocument = clone(document); baseIdentity = draftIdentity(baseDocument, token);
+      edits = []; undoMove = null; undoStack = []; heldRename = null; draftRestored = false;
+      delete host.dataset.editorDraftRestored;
+      clearDraft();
+      expandedExercises.clear(); expandedMetricCycles.clear(); initializedMetricCycleSlots.clear(); collapsedDays.clear(); collapsedDaysInitialized = false;
       scheduleRender();
       return document;
     };
     const refresh = () => {
       const latest = adapter.read() || {};
       const latestDocument = clone(latest.document || latest.nextDocument || latest);
+      ensureStructure(latestDocument);
+      const latestIdentity = draftIdentity(latestDocument, latest.token);
+      const identityChanged = latestIdentity.programId !== baseIdentity.programId || latestIdentity.baseRevision !== baseIdentity.baseRevision;
       if (!edits.length && !changed()) {
-        document = latestDocument; token = clone(latest.token); baseDocument = clone(document); scheduleRender();
+        document = latestDocument; token = clone(latest.token); baseDocument = clone(document);
+        baseIdentity = latestIdentity;
+        if (identityChanged) clearDraft();
+        scheduleRender();
         return { refreshed: true, dirty: false };
       }
+      if (identityChanged) clearDraft();
       if (!equal(latestDocument, baseDocument)) {
         setStatus(label("invalid"), { error: true });
         host.dataset.editorConflict = "true";
@@ -2120,7 +2238,6 @@
     let rangeBound = "min";
     /** Slots whose typed load-step field is open; it stays open across redraws. */
     const openLoadSteps = new Set();
-    let undoStack = [];
     let heldRename = null; // a typed name that Back set aside while the host asks about leaving
     let busy = 0;
     let reviewQueue = Promise.resolve();
@@ -2310,6 +2427,7 @@
       document = clone(entry.document);
       edits = edits.slice(0, entry.editCount);
       try { await adapter.revert?.(entry.editCount, clone(document)); } catch { /* the editor's own copy is restored */ }
+      flushDraftPersist();
     }
     /** One user action: the steps run in order, each on the document the last one left. All of it undoes at once. */
     function userAction(steps, options) { return act(() => userActionTask(steps, options)); }
@@ -3393,14 +3511,28 @@
       if (view.sheet) { view.sheet = null; try { adapter.closeSheet?.(); } catch { /* already closed */ } }
     }
 
+    restoreDraftOnMount();
     if (reviewLayout) mountReviewLayout();
     render();
     return {
       refresh,
-      dispose() { destroyed = true; if (reviewLayout) unmountReviewLayout(); teardownSorting(); if (statusTimer) clearTimeout(statusTimer); host.classList.remove("program-editor-host"); host.dataset.editorMounted = "false"; host.replaceChildren(); },
+      dispose() {
+        if (draftPersistQueued && !committing && changed()) flushDraftPersist();
+        draftPersistQueued = false;
+        destroyed = true;
+        if (reviewLayout) unmountReviewLayout();
+        teardownSorting();
+        if (statusTimer) clearTimeout(statusTimer);
+        host.classList.remove("program-editor-host");
+        host.dataset.editorMounted = "false";
+        delete host.dataset.editorDraftRestored;
+        host.replaceChildren();
+      },
       getDocument: () => clone(document),
       getToken: () => clone(token),
       isDirty: () => edits.length > 0 || changed() || (reviewLayout && (!!pendingRename() || !!heldRename)),
+      wasDraftRestored: () => draftRestored,
+      clearDraft,
       // Mirrors renderReview's own `blocked`: false exactly when an empty training
       // day blocks Apply. A structural read of the current document, never storage
       // or a route (Plan 075 phase 2B: the host's page-sheet Done button).

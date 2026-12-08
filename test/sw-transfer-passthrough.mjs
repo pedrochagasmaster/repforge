@@ -303,4 +303,60 @@ for (const scope of ["https://taurifer.com/", "https://preview.taurifer.pages.de
   assert.ok([...stored.keys()].some((k) => /^https:\/\/taurifer\.com\/app\.js\?v=\d+$/.test(k)), "versioned app.js stays cached offline");
 }
 
+// Install lifecycle: a fresh install (no active worker) calls skipWaiting immediately;
+// an upgrade with an active worker waits until a client posts taurifer:skip-waiting.
+{
+  const scope = "https://taurifer.com/";
+  const contentTypeFor = (pathname) => {
+    if (pathname.endsWith(".css")) return "text/css";
+    if (pathname.endsWith(".js")) return "application/javascript";
+    if (pathname.endsWith(".json")) return "application/json";
+    if (pathname.endsWith(".webmanifest")) return "application/manifest+json";
+    if (pathname.endsWith(".svg")) return "image/svg+xml";
+    if (pathname.endsWith(".png")) return "image/png";
+    if (pathname.endsWith(".webp")) return "image/webp";
+    if (pathname.endsWith(".woff2")) return "font/woff2";
+    return "text/html";
+  };
+  async function runInstall({ active }) {
+    const listeners = new Map();
+    const stored = new Map();
+    let skipWaitingCalls = 0;
+    const cache = {
+      async put(key, response) { stored.set(key, response); },
+      async match(key) { return stored.get(typeof key === "string" ? key : key.url); },
+    };
+    const self = {
+      registration: active ? { scope, active } : { scope },
+      location: new URL("sw.js", scope),
+      addEventListener(type, listener) { listeners.set(type, listener); },
+      clients: { claim: async () => {} },
+      skipWaiting: async () => { skipWaitingCalls++; },
+    };
+    loadRootScripts(["sw.js"], {
+      globals: {
+        self, URL, Response, Request, Headers, console,
+        caches: { open: async () => cache, delete: async () => true },
+        fetch: async (url) => new Response("ok", { status: 200, headers: { "content-type": contentTypeFor(new URL(url).pathname) } }),
+      },
+    });
+    let installDone;
+    listeners.get("install")({ waitUntil(p) { installDone = p; } });
+    await installDone;
+    return { listeners, skipWaitingCalls: () => skipWaitingCalls };
+  }
+
+  const fresh = await runInstall({ active: null });
+  assert.equal(fresh.skipWaitingCalls(), 1, "fresh install activates immediately via skipWaiting");
+
+  const upgrade = await runInstall({ active: { state: "activated" } });
+  assert.equal(upgrade.skipWaitingCalls(), 0, "upgrade with an active worker stays waiting instead of calling skipWaiting");
+  upgrade.listeners.get("message")({ data: { type: "taurifer:unrelated" } });
+  assert.equal(upgrade.skipWaitingCalls(), 0, "unrelated messages do not trigger skipWaiting");
+  let skipDone;
+  upgrade.listeners.get("message")({ data: { type: "taurifer:skip-waiting" }, waitUntil(p) { skipDone = p; } });
+  await skipDone;
+  assert.equal(upgrade.skipWaitingCalls(), 1, "taurifer:skip-waiting message triggers skipWaiting on the waiting worker");
+}
+
 console.log(`sw transfer passthrough: ${cases.length} /v1/ requests left to the network`);

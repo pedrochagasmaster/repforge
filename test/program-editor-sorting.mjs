@@ -30,7 +30,7 @@
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { openExerciseSheet, openInstalledEditor } from "./fixtures/installed-editor.mjs";
-import { DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
+import { DRAFT_KEY, INSTALLED_EDITOR_DRAFT_KEY } from "./lib/storage-names.mjs";
 import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
@@ -80,7 +80,7 @@ function fixture(lang = "en") {
 async function writeFixture(page, lang) {
   const state = fixture(lang);
   await page.evaluate(() => window.__repforgeStorage.flush());
-  await seedDurableState(page, state, { removeKeys: [DRAFT] });
+  await seedDurableState(page, state, { removeKeys: [DRAFT_KEY, INSTALLED_EDITOR_DRAFT_KEY] });
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForAppBoot(page, { base: BASE });
 }

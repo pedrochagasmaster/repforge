@@ -78,7 +78,7 @@
       parseHistoryMetricInput,
       weekdayLetters, table, fmt, today, uid, readRevision, commitProposedState,
       readDurableState, settleHistoryAlreadyCommitted, settlePendingJournal, getState,
-      renderApp, captureEvent,
+      renderApp, captureEvent, draftStorage, onDraftRestored,
     } = deps;
     /* What a row's lift reads as on screen: the host may show a library movement's name in the
        lifter's language. Grouping, sorting and searching keep using displayName (the stored name). */
@@ -167,10 +167,60 @@
       desiredFingerprint:null,workingCopy:null,removedRowIndices:[],dirty:false,validation:null,
       baselineRows:null,operation:null,operationId:null});
     let historySelection=emptyHistorySelection();
-    let histMonth=null,histQuery="";
+    let histMonth=null,histQuery="",histCalDay=null;
     let renderedTableRows=null;
+    let lastHistoryDraftSig=null;
     const historyPendingOperations=new Set();
     const historyOutcome=(action,status)=>{try{if(typeof captureEvent==="function")captureEvent("history_session_outcome",{action,status})}catch{}};
+    function historyDraftSig(payload){
+      return JSON.stringify([payload.sessionId,payload.fingerprint,payload.workingCopy,
+        payload.inputEdits,payload.removedRowIndices,payload.addedRowGroups])}
+    function clearHistoryDraft(sid=historySelection.sessionId){
+      lastHistoryDraftSig=null;
+      if(typeof draftStorage?.clear!=="function")return;
+      try{draftStorage.clear(sid!=null?String(sid):undefined)}catch{}}
+    function persistHistoryDraft(){
+      if(typeof draftStorage?.write!=="function"||historySelection.mode!=="editing"||
+        !historySelection.sessionId||!Array.isArray(historySelection.workingCopy))return;
+      const payload={
+        sessionId:String(historySelection.sessionId),
+        fingerprint:String(historySelection.originalFingerprint||""),
+        workingCopy:cloneSnapshot(historySelection.workingCopy),
+        baselineRows:cloneSnapshot(historySelection.baselineRows||historySelection.workingCopy),
+        inputEdits:cloneSnapshot(historySelection.inputEdits||{}),
+        removedRowIndices:Array.isArray(historySelection.removedRowIndices)?[...historySelection.removedRowIndices]:[],
+        addedRowGroups:cloneSnapshot(historySelection.addedRowGroups||{}),
+        savedAt:new Date().toISOString(),
+      };
+      const sig=historyDraftSig(payload);
+      if(sig===lastHistoryDraftSig)return;
+      try{draftStorage.write(payload);lastHistoryDraftSig=sig}catch{}}
+    function readMatchingHistoryDraft(sid,fingerprint,rows,{clearStale=true}={}){
+      if(typeof draftStorage?.read!=="function")return null;
+      let saved=null;
+      try{saved=draftStorage.read(String(sid))}catch{return null}
+      if(!saved||typeof saved!=="object")return null;
+      if(String(saved.sessionId??"")!==String(sid))return null;
+      if(String(saved.fingerprint??"")!==String(fingerprint)){
+        if(clearStale)clearHistoryDraft(sid);
+        return null}
+      if(!Array.isArray(saved.workingCopy)||!saved.workingCopy.length){
+        if(clearStale)clearHistoryDraft(sid);
+        return null}
+      const workingCopy=cloneSnapshot(saved.workingCopy);
+      const baselineRows=Array.isArray(saved.baselineRows)&&saved.baselineRows.length>=rows.length
+        ?cloneSnapshot(saved.baselineRows):cloneSnapshot(rows);
+      while(baselineRows.length<workingCopy.length)baselineRows.push(cloneSnapshot(workingCopy[baselineRows.length]));
+      const inputEdits=saved.inputEdits&&typeof saved.inputEdits==="object"&&!Array.isArray(saved.inputEdits)
+        ?cloneSnapshot(saved.inputEdits):{};
+      const removedRowIndices=Array.isArray(saved.removedRowIndices)
+        ?[...new Set(saved.removedRowIndices.map(Number).filter(n=>Number.isInteger(n)&&n>=0&&n<workingCopy.length))].sort((a,b)=>a-b):[];
+      const addedRowGroups=saved.addedRowGroups&&typeof saved.addedRowGroups==="object"&&!Array.isArray(saved.addedRowGroups)
+        ?cloneSnapshot(saved.addedRowGroups):{};
+      const unchanged=historySessionFingerprint(workingCopy)===fingerprint&&!removedRowIndices.length&&
+        !Object.keys(inputEdits).length&&workingCopy.length===rows.length;
+      if(unchanged){if(clearStale)clearHistoryDraft(sid);return null}
+      return{workingCopy,baselineRows,inputEdits,removedRowIndices,addedRowGroups,savedAt:saved.savedAt??null}}
 const historyDiagnostics={enabled:false,builds:0,sourceRowVisits:0,last:null,onBuilt:null,
   reset(){this.enabled=true;this.builds=0;this.sourceRowVisits=0;this.last=null;this.onBuilt=null},
   disable(){this.enabled=false;this.last=null;this.onBuilt=null}};
@@ -241,9 +291,14 @@ function buildHistoryIndex(log){
     if(!months.has(ym))months.set(ym,{sessions:new Set(),sets:0,byDay:new Map()});
     const bucket=months.get(ym);bucket.sessions.add(row.session);if(row.origin!=="suggested-warmup")bucket.sets++;
     const dayNum=+date.slice(8,10);
-    if(!bucket.byDay.has(dayNum))bucket.byDay.set(dayNum,{sets:0,pr:false});
+    if(!bucket.byDay.has(dayNum))bucket.byDay.set(dayNum,{sets:0,pr:false,sessions:[]});
     if(row.origin!=="suggested-warmup")bucket.byDay.get(dayNum).sets++;
     if(prDates.has(date))bucket.byDay.get(dayNum).pr=true}
+  for(const sess of sessions){
+    const date=String(sess.date||""),ym=date.slice(0,7);
+    if(!/^\d{4}-\d{2}$/.test(ym))continue;
+    const dayNum=+date.slice(8,10),entry=months.get(ym)?.byDay?.get(dayNum);
+    if(entry)entry.sessions.push(sess)}
   const tableRows=[...rows].sort((a,b)=>compareLogChronology(b,a)||displayName(a).localeCompare(displayName(b))||bySetThenOrdinal(a,b));
   const index={rows,sessions,months,prEvents,tableRows,liftPred};
   if(historyDiagnostics.enabled){
@@ -367,7 +422,9 @@ async function historyDiscardAgreed(sid){
   return agreed&&String(historySelection.sessionId)===String(sid)}
 async function historyBackToCalendar(){
   const sid=historySelection.sessionId;
+  const wasEditing=historySelection.mode==="editing";
   if(historySelection.dirty&&!await historyDiscardAgreed(sid))return false;
+  if(wasEditing)clearHistoryDraft(sid);
   historySetSelection(emptyHistorySelection());
   renderHistory();
   historyFocus(historyCalendarAction(sid)||$("#historyRecentLabel"));historyOutcome("cancel","success");
@@ -378,9 +435,25 @@ function historyStartReading(sid){
   historyFocus($("[data-history-selection-heading]"));historyOutcome("read","success");return true}
 function historyStartEditing(){
   const sid=historySelection.sessionId,rows=historySessionRows(state.log,sid);if(!rows.length)return false;
-  historySetSelection({mode:"editing",sessionId:String(sid),originalFingerprint:historySelection.originalFingerprint,
-    desiredFingerprint:null,workingCopy:cloneSnapshot(rows),baselineRows:cloneSnapshot(rows),inputEdits:{},removedRowIndices:[],dirty:false,validation:null,
-    operation:null,operationId:null});
+  const fingerprint=historySelection.originalFingerprint||historySessionFingerprint(rows);
+  const restored=readMatchingHistoryDraft(String(sid),fingerprint,rows);
+  const nextSelection=restored
+    ?{mode:"editing",sessionId:String(sid),originalFingerprint:fingerprint,
+      desiredFingerprint:null,workingCopy:restored.workingCopy,baselineRows:restored.baselineRows,
+      inputEdits:restored.inputEdits,removedRowIndices:restored.removedRowIndices,
+      addedRowGroups:restored.addedRowGroups,dirty:true,draftRestored:true,validation:null,
+      operation:null,operationId:null}
+    :{mode:"editing",sessionId:String(sid),originalFingerprint:fingerprint,
+      desiredFingerprint:null,workingCopy:cloneSnapshot(rows),baselineRows:cloneSnapshot(rows),
+      inputEdits:{},removedRowIndices:[],dirty:false,validation:null,
+      operation:null,operationId:null};
+  historySetSelection(nextSelection);
+  if(restored){
+    lastHistoryDraftSig=historyDraftSig({sessionId:String(sid),fingerprint,
+      workingCopy:restored.workingCopy,inputEdits:restored.inputEdits,
+      removedRowIndices:restored.removedRowIndices,addedRowGroups:restored.addedRowGroups});
+    try{if(typeof onDraftRestored==="function")onDraftRestored({sessionId:String(sid),fingerprint,savedAt:restored.savedAt})}catch{}}
+  else lastHistoryDraftSig=null;
   renderHistory();
   // The editor is a new page: it opens at its top, whatever the read page was scrolled to, so the heading focus lands in view (R7 J-06).
   try{root.scrollTo?.(0,0)}catch{}
@@ -481,8 +554,8 @@ function historyApplyWorkingInput(event){
         fixed();
       }else{
         historySelection.inputEdits[editKey]=parsed.field
-          ?{valid:false,key:parsed.key}
-          :{valid:true,value:parsed.value};
+          ?{valid:false,key:parsed.key,raw:String(target.value)}
+          :{valid:true,value:parsed.value,raw:String(target.value)};
       }
     }
     if(parsed&&!parsed.field)fixed();
@@ -510,7 +583,8 @@ function historyApplyWorkingInput(event){
   if(target.matches('[data-ed="date"]')){
     const parsed=parseCalendarDate(target.value);
     if(!parsed.field){fixed();for(const row of historySelection.workingCopy||[])row.date=parsed.value}}
-  historySelection.dirty=true}
+  historySelection.dirty=true;
+  persistHistoryDraft()}
 function historyResultMessage(result,successKey,operation,operationId){
   const action=operation==="edit"?"edit_save":"delete";
   if(result?.committed===true&&result?.settled===true){historyOutcome(action,"success");return"committed"}
@@ -529,6 +603,7 @@ async function historyReloadLatest(){
   // selection.
   if(refreshed?.ok!==true||refreshed.pendingJournal===true)return null;
   if(refreshed?.head)adoptHistoryDurableHead(refreshed.head);
+  clearHistoryDraft(sid);
   const next=historySelectionFor(sid);
   if(next)historySetSelection(next);else historySetSelection(emptyHistorySelection());
   render();
@@ -556,6 +631,7 @@ async function historyFinishResult(result,successKey,operation,operationId,propo
   }
   const status=historyResultMessage(settledResult,successKey,operation,operationId);
   if(status==="committed"){
+    clearHistoryDraft(sid);
     const next=historySelectionFor(sid);
     historySetSelection(next||emptyHistorySelection());
     render();historyFocusRead(sid);toast(t(successKey));return true}
@@ -633,9 +709,10 @@ async function historyRetryEdit(){
   return result?.committed===true&&result?.settled===true}
 async function historyBeginDelete(sid){
   const rows=historySessionRows(state.log,sid);if(!rows.length)return false;
-  if(historySelection.mode==="editing"&&historySelection.dirty){
+  if(historySelection.mode==="editing"){
     const editing=historySelection.sessionId;
-    if(!await historyDiscardAgreed(editing))return false}
+    if(historySelection.dirty&&!await historyDiscardAgreed(editing))return false;
+    clearHistoryDraft(editing)}
   const selected=String(historySelection.sessionId)===String(sid)&&typeof historySelection.originalFingerprint==="string"&&historySelection.originalFingerprint;
   historySetSelection({mode:"deleting",sessionId:String(sid),originalFingerprint:selected||historySessionFingerprint(rows),
     desiredFingerprint:null,workingCopy:null,removedRowIndices:[],dirty:false,validation:null,
@@ -769,6 +846,19 @@ function historySessionMeta(week,sid){
     minutes!=null?`<span aria-hidden="true">${esc(t("today.live.minutes",{n:minutes}).replace(/ /g,"\u00a0"))}</span><span class="visually-hidden">${esc(`${minutes} ${minutes===1?t("plural.minute.one"):t("plural.minute.other")}`)}</span>`:null].filter(Boolean);
   return`<p class="histpage__lede histpage__meta">${parts.join(`<span aria-hidden="true"> · </span>`)}</p>`}
 /** Back, the day's name as the page title, the date, then its block week and duration. */
+function historySameDaySwitcher(record){
+  const date=String(record?.date||"");if(!date)return"";
+  const sameDay=(historyIndexFor(state.log).sessions||[]).filter(item=>String(item.date||"")===date);
+  if(sameDay.length<2)return"";
+  const labelCounts=new Map();
+  for(const item of sameDay){const lbl=dayLabel(item.day);labelCounts.set(lbl,(labelCounts.get(lbl)||0)+1)}
+  const seen=new Map();
+  const chips=sameDay.map(item=>{
+    const lbl=dayLabel(item.day),n=(seen.get(lbl)||0)+1;seen.set(lbl,n);
+    const text=labelCounts.get(lbl)>1?`${lbl} #${n}`:lbl;
+    const active=String(item.session)===String(record.session);
+    return`<button type="button" class="review-chipbtn" data-history-switch-session="${esc(item.session)}"${active?' aria-current="page" disabled':""}>${esc(text)}</button>`}).join("");
+  return`<div class="review-sheet__chips" data-history-sameday role="navigation" aria-label="${esc(formatLongDate(date))}">${chips}</div>`}
 function historySessionHead(record){
   const longDate=formatLongDate(String(record.date||"")),week=historyWeekOf(record.date);
   const sid=record.session;
@@ -777,7 +867,7 @@ function historySessionHead(record){
       `<button type="button" class="icon-btn" data-history-share="${esc(sid)}" aria-label="${esc(t("history.session.share"))}"><span class="icon-mask icon-mask--share" aria-hidden="true"></span></button>`:""}`+
     `<button type="button" class="text-link" data-history-edit="${esc(sid)}">${esc(t("history.session.edit"))}</button></div></div>`+
     `<h2 class="page-title histpage__title" data-history-selection-heading tabindex="-1">${esc(dayLabel(record.day))}</h2>`+
-    `<p class="histpage__lede">${esc(longDate)}</p>${historySessionMeta(week,record.session)}</div>`}
+    `<p class="histpage__lede">${esc(longDate)}</p>${historySessionMeta(week,record.session)}${historySameDaySwitcher(record)}</div>`}
 function historyDeleteView(s){
   return '<article class="session session--delete" data-deleting="'+esc(s.session)+'" role="alert">'+
     '<div class="history-delete__icon" aria-hidden="true">!</div><h3 data-history-delete-status tabindex="-1">'+esc(t("history.delete_title"))+'</h3>'+
@@ -804,10 +894,10 @@ function bindHistoryRemoveRow(b){
       // A removed row is not saved, so a reason about its values goes with them.
       if(row.querySelector('.edrow__in[aria-invalid="true"]'))historyClearErrors(card);
       row.querySelectorAll(".edrow__in").forEach(inp=>{inp.disabled=true;inp.removeAttribute("aria-invalid")});
-      historySelection.dirty=true}
+      historySelection.dirty=true;persistHistoryDraft()}
     else{removed.delete(index);historySelection.removedRowIndices=[...removed].sort((a,c)=>a-c);
       row.classList.remove("is-removed");setEdrowRmState(b,false);
-      row.querySelectorAll(".edrow__in").forEach(inp=>inp.disabled=false);historySelection.dirty=true}}
+      row.querySelectorAll(".edrow__in").forEach(inp=>inp.disabled=false);historySelection.dirty=true;persistHistoryDraft()}}
 }
 function historyAddSet(button){
   if(historySelection.mode!=="editing"||historyPendingOperations.has(historySelection.operationId))return;
@@ -834,6 +924,7 @@ function historyAddSet(button){
   baselineRows.push(cloneSnapshot(r));
   (historySelection.addedRowGroups||={})[i]=groupIndex;
   historySelection.dirty=true;
+  persistHistoryDraft();
   button.insertAdjacentHTML("beforebegin",sessionEditRow({r,i},historyEditGroupLayout(group)));
   const row=$(`.edrow[data-edidx="${i}"]`),remove=row?.querySelector("[data-edrm]");
   if(remove)bindHistoryRemoveRow(remove);
@@ -847,6 +938,7 @@ function bindHistoryEditRows(){
 async function historyCancelOperation(){
   const sid=historySelection.sessionId;
   if(historySelection.dirty&&!await historyDiscardAgreed(sid))return false;
+  clearHistoryDraft(sid);
   const next=historySelectionFor(historySelection.sessionId);
   historySetSelection(next||emptyHistorySelection());
   renderHistory();
@@ -872,6 +964,8 @@ async function withHistoryBusyButton(operationId,selector,run){
 function bindHistorySelection(){
   $("[data-history-back]")?.addEventListener("click",historyBackToCalendar);
   $("[data-history-edit]")?.addEventListener("click",historyStartEditing);
+  $$("[data-history-switch-session]").forEach(b=>b.addEventListener("click",()=>{
+    if(!b.disabled&&b.dataset.historySwitchSession)historyStartReading(b.dataset.historySwitchSession)}));
   $("[data-history-share]")?.addEventListener("click",event=>{
     const button=event.currentTarget,sid=button.dataset.historyShare,record=historySessionRows(state.log,sid)[0];
     deps.shareSession?.(sid,{week:record?historyWeekOf(record.date):null,opener:button})});
@@ -1016,6 +1110,7 @@ function openHistoryCalendar(){
   $("#historyCalBtn")?.setAttribute("aria-expanded","true");
   return true}
 function closeHistoryCalendar(){
+  histCalDay=null;
   const sheet=$("#historyCalSheet");
   $("#historyCalBtn")?.setAttribute("aria-expanded","false");
   if(!sheet||sheet.hidden||typeof deps.closeModal!=="function")return Promise.resolve(false);
@@ -1028,8 +1123,21 @@ function bindHistoryChrome(){
   const scrim=$("#historyCalScrim");if(scrim)scrim.onclick=closeHistoryCalendar;
   const cal=$("#historyCalendar");
   if(cal)cal.onclick=event=>{
+    const pick=event.target instanceof Element?event.target.closest("[data-cal-pick-session]"):null;
+    if(pick){
+      histCalDay=null;
+      const sid=pick.dataset.calPickSession;
+      closeHistoryCalendar().then(()=>historyStartReading(sid));
+      return}
     const day=event.target instanceof Element?event.target.closest("[data-cal-session]"):null;
     if(!day)return;
+    const count=Number(day.dataset.calSessionCount)||1;
+    if(count>1&&day.dataset.calDate){
+      histCalDay=histCalDay===day.dataset.calDate?null:day.dataset.calDate;
+      renderHistoryCalendar(historyIndexFor(state.log));
+      if(histCalDay)historyFocus($("[data-cal-pick-session]"));
+      return}
+    histCalDay=null;
     const sid=day.dataset.calSession;
     // Wait for the sheet to hand the page back, or the heading cannot take focus.
     closeHistoryCalendar().then(()=>historyStartReading(sid))}}
@@ -1042,32 +1150,55 @@ function renderHistoryCalendar(index){const el=$("#historyCalendar");if(!el)retu
   const ym=`${y}-${String(m+1).padStart(2,"0")}`;
   const month=index?.months?.get(ym)||{sessions:new Set(),sets:0,byDay:new Map()};
   const sessCount=month.sessions.size,setCount=month.sets;
-  // The newest session of each trained day is the one a tap opens.
-  const opens=new Map();
+  const sessionsByDay=new Map();
   for(const s of index?.sessions||[]){
     if(String(s.date||"").slice(0,7)!==ym)continue;
-    const dayNum=+String(s.date).slice(8,10);if(!opens.has(dayNum))opens.set(dayNum,s)}
+    const dayNum=+String(s.date).slice(8,10);
+    if(!sessionsByDay.has(dayNum))sessionsByDay.set(dayNum,[]);
+    sessionsByDay.get(dayNum).push(s)}
   const letters=weekdayLetters();
   // Monday-start letters already match weekdayLetters
   let cells=letters.map(l=>`<div class="cal-grid__dow">${esc(l)}</div>`).join("");
+  let pickedSessions=null;
   for(let i=0;i<42;i++){let dayNum,out=false,iso;
     if(i<startDow){dayNum=prevDays-startDow+i+1;out=true;const pm=m===0?11:m-1,py=m===0?y-1:y;iso=calendarDateKey(py,pm,dayNum)}
     else if(i-startDow>=daysInMonth){dayNum=i-startDow-daysInMonth+1;out=true;const nm=m===11?0:m+1,ny=m===11?y+1:y;iso=calendarDateKey(ny,nm,dayNum)}
     else{dayNum=i-startDow+1;iso=calendarDateKey(y,m,dayNum)}
-    const trained=!out&&opens.get(dayNum),isToday=iso===today();
-    const cls=`cal-grid__day${out?" is-out":""}${trained?" is-on":""}${isToday&&!out?" is-today":""}`;
+    const dayMeta=!out?month.byDay?.get(dayNum):null;
+    const daySessions=!out?(Array.isArray(dayMeta?.sessions)&&dayMeta.sessions.length?dayMeta.sessions:sessionsByDay.get(dayNum)||[]):[];
+    const trained=daySessions[0]||null,isToday=iso===today();
+    const hasPr=!out&&!!dayMeta?.pr;
+    const multi=daySessions.length>1;
+    const expanded=multi&&histCalDay===iso;
+    if(expanded)pickedSessions=daySessions;
+    const cls=`cal-grid__day${out?" is-out":""}${trained?" is-on":""}${isToday&&!out?" is-today":""}${hasPr?" is-pr":""}${multi?" is-multi":""}`;
+    const baseAria=trained?(multi?`${formatLongDate(iso)}, ${historyCountText("sessions",daySessions.length)}`:t("history.session_open_aria",{day:dayLabel(trained.day)})):"";
+    const fullAria=hasPr&&baseAria?`${baseAria}, ${t("history.pr")}`:baseAria;
+    const prDot=hasPr?`<span class="cal-grid__pr" aria-hidden="true" style="position:absolute;bottom:4px;left:50%;transform:translateX(-50%);width:5px;height:5px;border-radius:999px;background:var(--color-improved)"></span>`:"";
     cells+=trained
-      ?`<button type="button" class="${cls}" data-cal-session="${esc(trained.session)}" aria-label="${esc(t("history.session_open_aria",{day:dayLabel(trained.day)}))}">${dayNum}</button>`
+      ?`<button type="button" class="${cls}" data-cal-session="${esc(trained.session)}" data-cal-date="${esc(iso)}" data-cal-session-count="${daySessions.length}"${hasPr?' data-pr="true" style="position:relative"':""}${multi?` aria-expanded="${expanded?"true":"false"}"`:""} aria-label="${esc(fullAria)}">${dayNum}${prDot}</button>`
       :`<div class="${cls}">${dayNum}</div>`;
     if(i===41)break;if(i>=startDow+daysInMonth-1&&(i+1)%7===0)break}
+  if(histCalDay&&!pickedSessions)histCalDay=null;
+  let dayPickerHtml="";
+  if(histCalDay&&pickedSessions?.length>1){
+    const prLifts=historyPrLifts(index);
+    dayPickerHtml=`<div class="exactions__section" data-cal-day-picker="${esc(histCalDay)}" role="region" aria-label="${esc(formatLongDate(histCalDay))}">`+
+      `<p class="histcal__hint">${esc(formatLongDate(histCalDay))} · ${esc(historyCountText("sessions",pickedSessions.length))}</p>`+
+      `<div class="exactions__rows">${pickedSessions.map(s=>{
+        const prs=prLifts.get(String(s.session))?.size||0,minutes=historyDurationMinutes(s.session);
+        const meta=[historySetsText(s.rows.length),minutes!=null?t("today.live.minutes",{n:minutes}):null,prs?historyPrText(prs):null].filter(Boolean).join(" · ");
+        return`<button type="button" class="exactions__act" data-cal-pick-session="${esc(s.session)}">`+
+          `<span class="exactions__act-text"><span>${esc(dayLabel(s.day))}</span><small>${esc(meta)}</small></span>`+
+          `<span class="chevron" aria-hidden="true" style="margin-left:auto"></span></button>`}).join("")}</div></div>`}
   const title=$("#historyCalTitle"),sub=$("#historyCalSub");
   if(title)title.textContent=t("history.month_title",{month:historyMonthName(m),year:y});
   if(sub)sub.textContent=t("history.month_summary",{sessions:historyCountText("sessions",sessCount),sets:historyCountText("sets",setCount)});
   el.innerHTML=`<div class="cal-head"><button type="button" class="icon-btn icon-btn--ghost" id="calPrev" aria-label="${esc(t("history.calendar_prev_aria"))}"><span class="chevron cal-head__prev" aria-hidden="true"></span></button>`+
     `<button type="button" class="icon-btn icon-btn--ghost" id="calNext" aria-label="${esc(t("history.calendar_next_aria"))}"><span class="chevron" aria-hidden="true"></span></button></div>`+
-    `<div class="cal-grid">${cells}</div>`;
-  $("#calPrev").onclick=()=>{if(histMonth.m===0){histMonth={y:histMonth.y-1,m:11}}else histMonth={y:histMonth.y,m:histMonth.m-1};renderHistoryCalendar(index)};
-  $("#calNext").onclick=()=>{if(histMonth.m===11){histMonth={y:histMonth.y+1,m:0}}else histMonth={y:histMonth.y,m:histMonth.m+1};renderHistoryCalendar(index)}}
+    `<div class="cal-grid">${cells}</div>${dayPickerHtml}`;
+  $("#calPrev").onclick=()=>{histCalDay=null;if(histMonth.m===0){histMonth={y:histMonth.y-1,m:11}}else histMonth={y:histMonth.y,m:histMonth.m-1};renderHistoryCalendar(index)};
+  $("#calNext").onclick=()=>{histCalDay=null;if(histMonth.m===11){histMonth={y:histMonth.y+1,m:0}}else histMonth={y:histMonth.y,m:histMonth.m+1};renderHistoryCalendar(index)}}
 
 let historyLedgerObserver=null;
 function bindHistoryLedgers(){
@@ -1112,7 +1243,7 @@ function renderHistory(source=state.log,{searchChanged=false}={}){
   bindHistoryChrome();
   if(selected){
     const record=historySelectedRecord(source);
-    if(!record){historySetSelection(emptyHistorySelection());return renderHistory(source)}
+    if(!record){clearHistoryDraft(historySelection.sessionId);historySetSelection(emptyHistorySelection());return renderHistory(source)}
     // A session page never sits under the calendar sheet.
     closeHistoryCalendar();
     freqEl?.classList.add("hidden");recent?.classList.add("hidden");tableDetails?.classList.add("hidden");
@@ -1186,19 +1317,20 @@ function sessionEditRow({r,i},{metricRows,showRir,count},isRemoved=false){
     spoken=r.warmup?t("history.everyset.warmup",{n:warmupNumber(r)}):`${t("log.set").toLowerCase()} ${r.set}`,
     // A suggested warm-up has no effort to correct: its cell is a dash, never an input (Plan 085).
     noEffort=r.origin==="suggested-warmup",aria=`${esc(shownName(r))} ${esc(spoken)}`;
+  const editVal=(key,fallback)=>{const entry=historySelection.inputEdits?.[key];return entry&&typeof entry.raw==="string"?entry.raw:fallback};
   let fields="";
   if(metricRows){
     fields=(historyMetricRecords(r)||[]).map(record=>{
       const metric=record.definition,metricLabel=historyMetricLabel(metric),unit=historyMetricUnit(metric),numeric=metric.semantic==="reps"||metric.semantic==="repsPerSide",
-        value=historyMetricText(record.value,metric),fieldLabel=`${aria} ${esc(metricLabel)}${unit?` (${esc(unit)})`:""}`;
-      return`<input class="edrow__in" data-ek="metric|${i}|${esc(metric.id)}" type="text" inputmode="${numeric?"numeric":"decimal"}" enterkeyhint="next" value="${esc(value)}" aria-label="${fieldLabel}"${disabled}>`}).join("")+
-      (showRir?(noEffort?`<span class="fx-col" aria-hidden="true">–</span>`:`<input class="edrow__in" data-ek="rir|${i}" type="text" inputmode="decimal" enterkeyhint="done" value="${r.rir==null?"":esc(fmt(r.rir))}" aria-label="${aria} ${esc(t("stats.table.rir"))}"${disabled}>`):"")
-  }else fields=`<input class="edrow__in" data-ek="load|${i}" type="text" inputmode="decimal" enterkeyhint="next" value="${esc(fmtLoadPlain(r.load))}" aria-label="${aria} ${unitLabel()}"${disabled}>`+
-    `<input class="edrow__in" data-ek="reps|${i}" type="text" inputmode="numeric" enterkeyhint="next" value="${esc(r.reps)}" aria-label="${aria} ${esc(t("log.reps"))}"${disabled}>`+
-    (noEffort?`<span class="fx-col" aria-hidden="true">–</span>`:`<input class="edrow__in" data-ek="rir|${i}" type="text" inputmode="decimal" enterkeyhint="done" value="${esc(fmt(r.rir))}" aria-label="${aria} ${esc(t("stats.table.rir"))}"${disabled}>`);
+        ek=`metric|${i}|${metric.id}`,value=editVal(ek,historyMetricText(record.value,metric)),fieldLabel=`${aria} ${esc(metricLabel)}${unit?` (${esc(unit)})`:""}`;
+      return`<input class="edrow__in" data-ek="${esc(ek)}" type="text" inputmode="${numeric?"numeric":"decimal"}" enterkeyhint="next" value="${esc(value)}" aria-label="${fieldLabel}"${disabled}>`}).join("")+
+      (showRir?(noEffort?`<span class="fx-col" aria-hidden="true">–</span>`:`<input class="edrow__in" data-ek="rir|${i}" type="text" inputmode="decimal" enterkeyhint="done" value="${esc(editVal(`rir|${i}`,r.rir==null?"":fmt(r.rir)))}" aria-label="${aria} ${esc(t("stats.table.rir"))}"${disabled}>`):"")
+  }else fields=`<input class="edrow__in" data-ek="load|${i}" type="text" inputmode="decimal" enterkeyhint="next" value="${esc(editVal(`load|${i}`,fmtLoadPlain(r.load)))}" aria-label="${aria} ${unitLabel()}"${disabled}>`+
+    `<input class="edrow__in" data-ek="reps|${i}" type="text" inputmode="numeric" enterkeyhint="next" value="${esc(editVal(`reps|${i}`,r.reps))}" aria-label="${aria} ${esc(t("log.reps"))}"${disabled}>`+
+    (noEffort?`<span class="fx-col" aria-hidden="true">–</span>`:`<input class="edrow__in" data-ek="rir|${i}" type="text" inputmode="decimal" enterkeyhint="done" value="${esc(editVal(`rir|${i}`,fmt(r.rir)))}" aria-label="${aria} ${esc(t("stats.table.rir"))}"${disabled}>`);
   // A row that could hold partials once its reps left is 0 carries the field, shown while that is the entered value.
   const partialField=historyCanEditPartials({...r,rir:0,effortSource:"rir"})?`<label class="history-partials-edit"${r.rir===0&&!["effort","failure"].includes(r.effortSource)?"":" hidden"}><span class="history-partials-edit__lab">${esc(t("partials.group"))}</span>
-    <input class="edrow__in" type="text" inputmode="numeric" data-ek="partialReps|${i}" value="${partialCount(r)}"${disabled}></label>`:"";
+    <input class="edrow__in" type="text" inputmode="numeric" data-ek="partialReps|${i}" value="${esc(editVal(`partialReps|${i}`,partialCount(r)))}"${disabled}></label>`:"";
   return`<div class="ledgerline edrow${isRemoved?" is-removed":""}" data-edidx="${i}"><span class="ledgerline__idx">${esc(mark)}</span>`+
     `<span class="ledgerline__vals edrow__vals${metricRows?" history-metric-grid":""}"${metricRows?` style="--history-metric-count:${count}"`:""}>${fields}</span>`+
     `<button type="button" class="edrow__rm${isRemoved?" is-undo":""}" data-edrm="${i}" aria-label="${esc(label)}" title="${esc(label)}"><span class="edrow__rm-glyph" aria-hidden="true">${isRemoved?EDROW_RM_GLYPH.undo:EDROW_RM_GLYPH.remove}</span></button>${partialField}</div>`}
@@ -1287,6 +1419,10 @@ async function saveSessionEdit(sid){
       clearSearch:clearHistorySearch,
       setQuery(value){histQuery=String(value??"");renderHistory(state.log,{searchChanged:true})},
       query:()=>histQuery,
+      hasEditDraft(sid){
+        const rows=historySessionRows(state.log,sid);
+        return rows.length?!!readMatchingHistoryDraft(String(sid),historySessionFingerprint(rows),rows,{clearStale:false}):false},
+      clearEditDraft:sid=>clearHistoryDraft(sid),
     };
   }
   root.RepForgeHistoryUi={create:createHistoryUi,frequency:historyFrequency,weekGroups:historyWeekGroups};

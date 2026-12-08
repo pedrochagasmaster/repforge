@@ -15,6 +15,7 @@ const BASE=process.env.REPFORGE_URL||"http://localhost:8000/";
 let checks=0;
 const check=(value,label)=>{assert.ok(value,label);checks++;console.log(`  ✓ ${label}`)};
 const card="#workout .exercise.is-current";
+const ratioAnchorName="Pendulum squat";
 async function open(browser,{mode="effort",planned=false,bodyweight=80,historySource=null,targetName=null}={}){
   const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block"}),page=await context.newPage();
   await page.goto(BASE);await waitForAppBoot(page,{base:BASE});
@@ -199,7 +200,7 @@ async function nonRampParity(browser){
           const api=window.__repforgeProgression,rec=api.recommendation(api.programSlot(id));
           const inputs=rec.progressionInputs;
           const withoutPartialEvidence=({executionMode,...set})=>set;
-          return{rec,inputs:inputs?{history:inputs.history.map(session=>({...session,sets:session.sets.map(withoutPartialEvidence)})),
+          return{rec,inputs:inputs?{history:inputs.history.map(({created,...session})=>({...session,sets:session.sets.map(withoutPartialEvidence)})),
             currentSession:inputs.currentSession.map(withoutPartialEvidence)}:null};
         }),targets.map(target=>target.id)));
       }
@@ -267,30 +268,30 @@ async function openingNoops(browser){
 async function openingChanges(browser){
   const session=await open(browser,{historySource:"Pendulum squat"}),page=session.page;
   const pending=async()=>{const ex=await exercise(page);return ex.sets[ex.setOrder.find(id=>ex.sets[id].role==="working"&&ex.sets[id].completion==="pending")];};
-  async function offer(load,basis,label){
+  async function offer(load,evidence,label){
     await exercise(page);
-    await waitForAsyncCondition(page,({load,basis})=>{
+    await waitForAsyncCondition(page,({load,evidence})=>{
       const card=document.querySelector("#workout .exercise.is-current");
       return card?.querySelector("[data-ramp-start]")?.textContent===`Start at ${load} kg`&&
-        card.querySelector(".fx-cue__evidence")?.textContent.includes(basis==="ratio"?"exercise that you have logged":"bodyweight");
-    },{load,basis});
+        card.querySelector(".fx-cue__evidence")?.textContent.includes(evidence);
+    },{load,evidence});
     check(await page.locator(`${card} [data-ramp-start]`).innerText()===`Start at ${load} kg`,`${label}: destination opening is ${load} kg`);
-    check((await page.locator(`${card} .fx-cue__evidence`).innerText()).includes(basis==="ratio"?"exercise that you have logged":"bodyweight"),`${label}: destination evidence matches its basis`);
+    check((await page.locator(`${card} .fx-cue__evidence`).innerText()).includes(evidence),`${label}: destination evidence matches its basis`);
     check(!(await pending()).startingLoad,`${label}: the previous accepted opening is invalidated`);
   }
   await startOpening(page);await answer(page,"easy");await waitWarmups(page,1);
   const warmup=orderedSets(await exercise(page)).find(set=>set.origin==="ramp");
-  await swapOpening(page,"Barbell bench press");await offer(22.5,"prior","machine squat to free-bar press");
-  await page.reload();await waitForAppBoot(page,{base:BASE});await offer(22.5,"prior","reload after changing movement");
+  await swapOpening(page,"Barbell bench press");await offer(22.5,"bodyweight","machine squat to free-bar press");
+  await page.reload();await waitForAppBoot(page,{base:BASE});await offer(22.5,"bodyweight","reload after changing movement");
   await startOpening(page);
-  await swapOpening(page,"Low incline dumbbell press");await offer(8,"prior","total load to per-hand load (the dumbbell ladder)");
+  await swapOpening(page,"Low incline dumbbell press");await offer(8,"bodyweight","total load to per-hand load (the dumbbell ladder)");
   await startOpening(page);await answer(page,"easy");await waitWarmups(page,2);
   check((await waitForOpening(page)).startingLoad.ramps===1,"the new movement counts its own ramp trial");
-  await swapOpening(page,"Barbell bench press");await offer(22.5,"prior","per-hand load back to total load");
+  await swapOpening(page,"Barbell bench press");await offer(22.5,"bodyweight","per-hand load back to total load");
   await page.locator("#workout [data-ex-actions]").click();
   await page.locator("#exActionRestoreOrigBtn").click();await exercise(page,{substitutionId:null});
-  await offer(35,"ratio","restore recomputes the original movement opening");
-  await page.reload();await waitForAppBoot(page,{base:BASE});await offer(35,"ratio","restored movement after reload");
+  await offer(35,ratioAnchorName,"restore recomputes the original movement opening");
+  await page.reload();await waitForAppBoot(page,{base:BASE});await offer(35,ratioAnchorName,"restored movement after reload");
   check(JSON.stringify(orderedSets(await exercise(page)).find(set=>set.setId===warmup.setId))===JSON.stringify(warmup),"the old movement's completed warm-up remains unchanged");
   const oldId=warmup.programmed.sourceLibraryId;
   await startOpening(page);await answer(page,"hard");await nextWorking(page,1);
@@ -335,14 +336,14 @@ async function ratioJourneys(browser){
   // A mid-block new movement uses a real working observation, never the newer 400 kg ramp.
   const added=await open(browser,{historySource:"Pendulum squat"});
   check(await added.page.locator(`${card} [data-ramp-start]`).innerText()==="Start at 35 kg","mid-block new lift carries the same-row/class working anchor");
-  check((await added.page.locator(`${card} .fx-cue__evidence`).innerText()).includes("exercise that you have logged"),"ratio opening uses the approved explanation");
+  check((await added.page.locator(`${card} .fx-cue__evidence`).innerText()).includes(ratioAnchorName),"ratio opening names the movement actually logged");
   const ratioOpening=await startOpening(added.page);
   check(ratioOpening.startingLoad.basis==="ratio","ratio is opening provenance only");
   check(((await storedState(added.page)).log).length===2,"offering and accepting a ratio invents no history row");
   await added.context.close();
   const unrelated=await open(browser,{historySource:"Barbell bench press"});
   check(await unrelated.page.locator(`${card} [data-ramp-start]`).innerText()==="Start at 62.5 kg","an unrelated movement keeps the destination's plain prior");
-  check(!(await unrelated.page.locator(`${card} .fx-cue__evidence`).innerText()).includes("exercise that you have logged"),"the fallback explains its own prior");
+  check((await unrelated.page.locator(`${card} .fx-cue__evidence`).innerText()).includes("bodyweight"),"the fallback explains its own prior");
   await unrelated.context.close();
   const swapped=await open(browser,{historySource:"original"});
   const replacement=await swapped.page.evaluate(()=>window.RepForgeExerciseCatalog.snapshot().exercises.find(ex=>ex.name==="Pendulum squat").id);
