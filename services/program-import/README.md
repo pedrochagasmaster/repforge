@@ -36,7 +36,7 @@ node --test test/program-managed-import-worker.mjs
 node tools/run-tests.mjs full-browser --suite program-managed-import
 ```
 
-From this directory, with Wrangler installed (`npm install`):
+From this directory, with Wrangler installed (`npm ci`):
 
 ```bash
 npx wrangler deploy --dry-run --env production

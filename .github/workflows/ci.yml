@@ -53,11 +53,11 @@ jobs:
       full_selection: ${{ steps.plan.outputs.full_selection }}
       capture_shards: ${{ steps.plan.outputs.capture_shards }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"
       - id: plan
@@ -71,14 +71,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
           filter: blob:none
           # The architecture check compares versioned assets with their fork point on main.
           fetch-depth: 0
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"
           cache: npm
@@ -88,7 +88,7 @@ jobs:
       - run: python3 -B plans/073/test_verify.py
       - run: node tools/run-tests.mjs fast --keep-going
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: fast-${{ github.run_attempt }}
           path: .ci-results/
@@ -109,7 +109,7 @@ jobs:
       REPFORGE_DIAGNOSTIC_REPLAY: "1"
       REPFORGE_CI_CAPTURES_DIR: ${{ github.workspace }}/.ci-captures
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
@@ -117,7 +117,7 @@ jobs:
           # Keep the full commit graph for historical migration contract tests;
           # missing older file blobs are fetched on demand from this public repo.
           fetch-depth: 0
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"
           cache: npm
@@ -125,7 +125,7 @@ jobs:
       # The Chromium shell and the system packages it needs (fonts included, so
       # frames render exactly as the committed catalog) are cached: the Azure apt
       # mirror sometimes serves them at ~30 kB/s, which cost shards 10+ minutes.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ~/.cache/ms-playwright
@@ -143,7 +143,7 @@ jobs:
       - name: Run browser shard ${{ matrix.shard }}
         run: node tools/run-tests.mjs shard "${{ matrix.shard }}" --keep-going
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: shard-${{ strategy.job-index }}-${{ github.run_attempt }}
           path: .ci-results/
@@ -151,7 +151,7 @@ jobs:
           retention-days: 7
       # Frames this run rendered differently from the committed catalog: node tools/fetch-ci-captures.mjs <run-id>.
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ci-captures-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}
           path: .ci-captures/
@@ -165,11 +165,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"
           cache: npm
@@ -182,7 +182,7 @@ jobs:
         working-directory: services/trainer-relay
       - run: node tools/run-tests.mjs service --keep-going
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: service-${{ github.run_attempt }}
           path: .ci-results/service/
@@ -214,15 +214,15 @@ jobs:
             echo "::error::The plan job (${PLAN}) produced no run decision, so no tests ran. This branch predates the sharded CI: merge main into it so tools/ci-plan.mjs matches .github/workflows/ci.yml."
             exit 1
           fi
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"
       - if: needs.plan.outputs.run == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: shard-*
           path: .ci-results/shards
@@ -252,7 +252,7 @@ jobs:
     env:
       REPFORGE_FULL_SELECTION: ${{ needs.plan.outputs.full_selection }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
@@ -260,7 +260,7 @@ jobs:
           # test/asset-revisions.mjs compares the branch with its fork point on main: a changed shell asset must move
           # its ?v= revision. Missing older blobs are fetched on demand from this public repo.
           fetch-depth: 0
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"
           cache: npm
@@ -268,7 +268,7 @@ jobs:
       - run: npm ci --prefix test
       - run: node tools/run-tests.mjs full-fast --keep-going
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: full-fast-${{ github.run_attempt }}
           path: .ci-results/
@@ -289,7 +289,7 @@ jobs:
       REPFORGE_CI_CAPTURES_DIR: ${{ github.workspace }}/.ci-captures
       REPFORGE_FULL_SELECTION: ${{ needs.plan.outputs.full_selection }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
@@ -297,7 +297,7 @@ jobs:
           # Keep the full commit graph for historical migration contract tests;
           # missing older file blobs are fetched on demand from this public repo.
           fetch-depth: 0
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"
           cache: npm
@@ -305,7 +305,7 @@ jobs:
       # The Chromium shell and the system packages it needs (fonts included, so
       # frames render exactly as the committed catalog) are cached: the Azure apt
       # mirror sometimes serves them at ~30 kB/s, which cost shards 10+ minutes.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ~/.cache/ms-playwright
@@ -323,7 +323,7 @@ jobs:
       - name: Run full-lane browser shard ${{ matrix.shard }}
         run: node tools/run-tests.mjs full-shard "${{ matrix.shard }}" --keep-going
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: full-shard-${{ strategy.job-index }}-${{ github.run_attempt }}
           path: .ci-results/
@@ -331,7 +331,7 @@ jobs:
           retention-days: 14
       # Frames this run rendered differently from the committed catalog: node tools/fetch-ci-captures.mjs <run-id>.
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ci-captures-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}
           path: .ci-captures/
@@ -356,11 +356,11 @@ jobs:
       REPFORGE_CI_CAPTURES_DIR: ${{ github.workspace }}/.ci-captures
       REPFORGE_FULL_SELECTION: ${{ needs.plan.outputs.full_selection }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"
           cache: npm
@@ -368,7 +368,7 @@ jobs:
       # The Chromium shell and the system packages it needs (fonts included, so
       # frames render exactly as the committed catalog) are cached: the Azure apt
       # mirror sometimes serves them at ~30 kB/s, which cost shards 10+ minutes.
-      - uses: actions/cache@v4
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: |
             ~/.cache/ms-playwright
@@ -386,14 +386,14 @@ jobs:
       - name: Capture verify stripe ${{ matrix.shard }}
         run: node tools/run-tests.mjs full-verify "${{ matrix.shard }}" --keep-going
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: capture-shard-${{ strategy.job-index }}-${{ github.run_attempt }}
           path: .ci-results/
           include-hidden-files: true
           retention-days: 7
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: ci-captures-${{ github.job }}-${{ strategy.job-index }}-${{ github.run_attempt }}
           path: .ci-captures/
@@ -412,11 +412,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"
       - name: Require every selected full-lane job to pass
@@ -425,7 +425,7 @@ jobs:
           EVENT: ${{ github.event_name }}
         run: node tools/ci-plan.mjs gate-full
       - if: needs.plan.outputs.full_browser == 'true'
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: full-shard-*
           path: .ci-results/full-shards
