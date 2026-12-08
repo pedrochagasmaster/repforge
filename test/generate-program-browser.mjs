@@ -523,9 +523,13 @@ async function onboardingBNavigation(browser) {
   const cdp = await run.context.newCDPSession(page);
   const edgeY = Math.round(liveBox.y + 40);
   await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 4, y: edgeY }] });
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 20, y: edgeY }] });
+  await page.locator("#onbBody .entry-motion-page.is-edge-swiping").waitFor();
   await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 244, y: edgeY }] });
-  await page.waitForFunction(() => !!document.querySelector("#onbBody .entry-motion-page.is-edge-swiping"), undefined,
-    { timeout: 5000 });
+  await page.waitForFunction(() => {
+    const live = document.querySelector("#onbBody .entry-motion-page.is-edge-swiping");
+    return live && new DOMMatrixReadOnly(getComputedStyle(live).transform).m41 >= 120;
+  }, undefined, { timeout: 5000 });
   const swipe = await page.evaluate((expectedUnderText) => {
     const body = document.querySelector("#onbBody");
     const current = body?.querySelector(".entry-motion-page:not([aria-hidden='true'])");
@@ -679,13 +683,19 @@ async function onboardingResume(browser) {
     await waitForAppBoot(resumePage, { base: BASE });
     if (!await resumePage.locator("#onboarding.active").count()) await resumePage.click("#firstRunCreate");
     await resumePage.waitForSelector("#onboarding.active #entryResumeContinue", { timeout: 10000 });
+    if (expected === "building") await holdGeneration(resumePage);
     await resumePage.click("#entryResumeContinue");
     const restored = await resumePage.waitForFunction((step) => window.__repforgeEntryState?.()?.step === step &&
       !document.querySelector("#entryResumeContinue") && (step === "result"
         ? !!document.querySelector("#entryReview [data-review-slot]")
         : !!document.querySelector("#onbBody #entryHeading")), expected, { timeout: 15000 }).then(() => true, () => false);
     check(restored, `reloading on ${expected} resumes that B screen`);
+    if (expected === "building") {
+      await resumePage.waitForFunction(() => window.__heldGenerations?.length > 0);
+      await releaseGeneration(resumePage);
+    }
     if (index + 1 < routeSteps.length) {
+      if (routeSteps[index + 1] === "building") await holdGeneration(resumePage);
       await answerRecommend(resumePage, { skipBasics: true, until: routeSteps[index + 1] });
       await resumePage.waitForFunction(() => !document.querySelector("#onbBody .is-push-over"), undefined,
         { timeout: 5000 });
@@ -702,18 +712,29 @@ async function onboardingResume(browser) {
 async function holdGeneration(page) {
   // On the prototype, so a program worker started earlier (the split step's estimates start it) is held as well.
   await page.evaluate(() => {
-    const post = Worker.prototype.postMessage;
+    const post = window.__origWorkerPostMessage || (window.__origWorkerPostMessage = Worker.prototype.postMessage);
+    const terminate = window.__origWorkerTerminate || (window.__origWorkerTerminate = Worker.prototype.terminate);
+    const terminated = new WeakSet();
     window.__heldGenerations = [];
+    Worker.prototype.terminate = function (...args) {
+      terminated.add(this);
+      window.__heldGenerations = window.__heldGenerations.filter((entry) => entry.worker !== this);
+      return terminate.call(this, ...args);
+    };
     Worker.prototype.postMessage = function (message, ...args) {
-      if (message?.type === "generate") {
-        window.__heldGenerations.push(() => post.call(this, message, ...args));
+      if (message?.type === "generate" && !terminated.has(this)) {
+        window.__heldGenerations.push({ worker: this, run: () => post.call(this, message, ...args) });
         return;
       }
       return post.call(this, message, ...args);
     };
   });
 }
-const releaseGeneration = (page) => page.evaluate(() => { const run = window.__heldGenerations.shift(); run?.(); return !!run; });
+const releaseGeneration = (page) => page.evaluate(() => {
+  const entry = window.__heldGenerations.shift();
+  entry?.run?.();
+  return !!entry;
+});
 
 async function onboardingBuilding(browser) {
   const run = await fresh(browser);

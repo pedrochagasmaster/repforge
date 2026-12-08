@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { buildProgramLab } from "../build-programlab.mjs";
 import { maybeStartLocalPreview } from "../local-preview.mjs";
 import { catalogState, directionDState, emptyEntryState, lifterExerciseNote, localeState, pastZeroState, portugueseLifterState } from "./fixtures.mjs";
-import { CAPTURE_NOW, dismissChrome, LOG_DRAFT, replayGuide, seed, sleep } from "./session.mjs";
+import { CAPTURE_NOW, dismissChrome, LOG_DRAFT, replayGuide, seed, settle, sleep } from "./session.mjs";
 import { definitionSlot, installGeneratedProgram, isWeightRepsSlot, metricLogRow } from "../../test/fixtures/history-metric-rows.mjs";
 import { finishEarly } from "../../test/fixtures/focus-workout.mjs";
 import { fakeRelay, sealHandoff } from "../../test/fixtures/relay-handoff.mjs";
@@ -899,15 +899,19 @@ async function preludeFocus(page, state) {
     return;
   }
   const log = async () => {
-    await active.locator(".saveset").click();
-    await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
+    const cta = active.locator("[data-wu-log]");
+    const step = await cta.getAttribute("data-wu-step");
+    await cta.click();
+    await page.waitForFunction((previous) => document.querySelector(
+      "#workout .exercise.is-current:not(.is-peek) [data-wu-log]"
+    )?.getAttribute("data-wu-step") !== previous, step);
   };
   if (state === "rest" || state === "summary" || state === "tie") {
     await log();
     await page.locator("#restTab").waitFor();
   }
   if (state === "summary" || state === "tie") {
-    while (await active.locator(".fx-cue--warm").count()) await log();
+    while (await active.locator("[data-wu-log]").count()) await log();
     await active.locator(".ledgerline--warmup").waitFor();
   }
   if (state === "tie") {
@@ -3501,8 +3505,14 @@ export const APP_SCENARIOS = {
   "workout/discomfort-mark": async page => {
     await focusMode(page);await page.locator("#workout [data-ex-actions]").click();
     await page.locator("#exActionDiscomfortBtn").click();
-    await page.locator("#exActionDiscomfortStatus:not(.hidden)").waitFor();
-    await page.locator("#exActionDiscomfortStatus").scrollIntoViewIfNeeded();
+    const status = page.locator("#exActionDiscomfortStatus:not(.hidden)");
+    await status.waitFor();
+    await settle(page);
+    await status.evaluate((element) => {
+      const body = element.closest(".exactions-sheet__body");
+      const bottomPadding = parseFloat(getComputedStyle(body).paddingBottom);
+      body.scrollTop += element.getBoundingClientRect().bottom - body.getBoundingClientRect().bottom + bottomPadding;
+    });
   },
   "workout/skip-reason": async page => {
     await focusMode(page);await page.locator("#workout [data-ex-actions]").click();

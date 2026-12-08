@@ -704,6 +704,19 @@
 
   function failure(conflicts) { return { ok: false, value: null, conflicts, explanations: [] }; }
 
+  function inferManualRole(exercise, goal) {
+    const prefix = goal === "strength" ? "strength" : "hypertrophy";
+    const altPrefix = prefix === "strength" ? "hypertrophy" : "strength";
+    const suffixes = ["PrimaryCompound", "SecondaryCompound", "Accessory"];
+    for (const p of [prefix, altPrefix]) {
+      for (const s of suffixes) {
+        const role = `${p}${s}`;
+        if (roleTier(exercise, role) !== null) return role;
+      }
+    }
+    return null;
+  }
+
   function findSubstitutions(program, slotId, context, catalog) {
     if (!validCatalog(catalog) || !isPlainObject(program) || !Array.isArray(program.days)) return [];
     let selectedSlot = null;
@@ -711,8 +724,23 @@
       if (!Array.isArray(day.slots)) continue;
       selectedSlot = day.slots.find((slot) => slot.id === slotId) || selectedSlot;
     }
-    if (!selectedSlot || !selectedSlot.purposeId || selectedSlot.role === "manual") return [];
+    if (!selectedSlot) return [];
+    const isManual = selectedSlot.role === "manual";
+    if (!isManual && !selectedSlot.purposeId) return [];
+    const selectedExercise = catalog.exercises.find((exercise) => exercise.id === selectedSlot.exerciseId);
+    if (isManual && !selectedExercise) return [];
     const normalizedContext = { ...(isPlainObject(program.request) ? program.request : {}), ...(isPlainObject(context) ? context : {}) };
+    if (isManual) {
+      if (!["hybrid", "hypertrophy", "strength"].includes(normalizedContext.goal)) normalizedContext.goal = "hypertrophy";
+      if (!["beginner", "intermediate", "advanced"].includes(normalizedContext.experience)) normalizedContext.experience = "intermediate";
+      const hasEquip = Array.isArray(normalizedContext.gymProfile?.equipmentIds) || Array.isArray(normalizedContext.equipmentIds);
+      if (!hasEquip) {
+        const allEquipmentIds = Object.entries(catalog.uuidIndex)
+          .filter(([, item]) => item?.type === "equipment")
+          .map(([id]) => id);
+        normalizedContext.gymProfile = { ...(isPlainObject(normalizedContext.gymProfile) ? normalizedContext.gymProfile : {}), equipmentIds: allEquipmentIds };
+      }
+    }
     const excludedIds = new Set();
     const usedIds = new Set();
     const usedGroups = new Set();
@@ -723,23 +751,39 @@
       for (const id of exercise?.exclusionGroupings || []) usedGroups.add(id);
     }
     excludedIds.add(selectedSlot.exerciseId);
-    if (!Array.isArray(selectedSlot.movementPatternIds) || !Array.isArray(selectedSlot.musclePurposeIds)
-      || typeof selectedSlot.exerciseTypeId !== "string") return [];
-    const selectedExercise = catalog.exercises.find((exercise) => exercise.id === selectedSlot.exerciseId);
-    const purposeMuscles = selectedSlot.role.endsWith("Accessory") ? selectedSlot.musclePurposeIds
-      : selectedExercise?.primaryFeatureMuscle || selectedSlot.musclePurposeIds;
+    const patternIds = isManual
+      ? (Array.isArray(selectedSlot.movementPatternIds) && selectedSlot.movementPatternIds.length
+        ? selectedSlot.movementPatternIds
+        : (Array.isArray(selectedExercise.movementPattern) ? selectedExercise.movementPattern : []))
+      : selectedSlot.movementPatternIds;
+    const rawMuscleIds = isManual
+      ? (Array.isArray(selectedExercise.primaryFeatureMuscle) && selectedExercise.primaryFeatureMuscle.length
+        ? selectedExercise.primaryFeatureMuscle
+        : (Array.isArray(selectedSlot.musclePurposeIds) ? selectedSlot.musclePurposeIds : []))
+      : selectedSlot.musclePurposeIds;
+    const exerciseTypeId = isManual
+      ? (typeof selectedSlot.exerciseTypeId === "string"
+        ? selectedSlot.exerciseTypeId
+        : (typeof selectedExercise.exerciseType === "string" ? selectedExercise.exerciseType : null))
+      : selectedSlot.exerciseTypeId;
+    if (!Array.isArray(patternIds) || !patternIds.length || !Array.isArray(rawMuscleIds) || !rawMuscleIds.length
+      || typeof exerciseTypeId !== "string") return [];
+    const effectiveRole = isManual ? inferManualRole(selectedExercise, normalizedContext.goal) : selectedSlot.role;
+    if (!effectiveRole) return [];
+    const purposeMuscles = effectiveRole.endsWith("Accessory") ? rawMuscleIds
+      : selectedExercise?.primaryFeatureMuscle || rawMuscleIds;
     const pool = candidatesForJob({
-      purposeId: selectedSlot.purposeId,
-      patternIds: selectedSlot.movementPatternIds,
+      purposeId: selectedSlot.purposeId || `manual_${selectedSlot.id}`,
+      patternIds,
       muscleIds: purposeMuscles,
-      exerciseTypeId: selectedSlot.exerciseTypeId,
-    }, selectedSlot.role, normalizedContext, catalog, { excludedIds, usedIds, usedGroups });
+      exerciseTypeId,
+    }, effectiveRole, normalizedContext, catalog, { excludedIds, usedIds, usedGroups });
     let sourceSelector;
     try { sourceSelector = CANDIDATES.create(catalog, normalizedContext, (exercise) =>
       prerequisitesSatisfied(exercise, normalizedContext, catalog).ok); }
     catch { return []; }
-    const sourceType = selectedSlot.role.endsWith("PrimaryCompound") ? "primary"
-      : selectedSlot.role.endsWith("Accessory") ? "accessory" : "secondary";
+    const sourceType = effectiveRole.endsWith("PrimaryCompound") ? "primary"
+      : effectiveRole.endsWith("Accessory") ? "accessory" : "secondary";
     return pool.candidates.filter((candidate) => sourceSelector.eligibleForRole(candidate.exerciseId, sourceType)).map((candidate) => ({
       exerciseId: candidate.exerciseId,
       roleTier: candidate.roleTier,

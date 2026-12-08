@@ -22,7 +22,7 @@
     // The cache a service worker will use. A new surface: no `repforge` codename.
     CACHE_PREFIX: "taurifer-studio-v",
     // Moves whenever the bytes of any file below change (studio/test/sw.test.mjs holds it).
-    REVISION: 14,
+    REVISION: 15,
     root: Object.freeze(["index.html", "sw.js"]),
     // Host crawl-control, 404 and Pages header files published at site root; never precached by studio/sw.js.
     host: Object.freeze(["robots.txt", "404.html", "_headers"]),
