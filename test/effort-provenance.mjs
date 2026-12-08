@@ -129,6 +129,7 @@ try {
   await page.locator(`${SHELF} [data-effmenu]`).click();
   await page.locator('#nativeContextMenu [data-menu-value="c"]').click();
   await page.waitForSelector("#nativeContextMenu", { state: "detached" });
+  await page.waitForFunction(() => window.__repforgeWorkoutDraft.current()?.program?.rirMode === "numeric", undefined, { timeout: 10000 });
   await page.evaluate(async () => { await window.__repforgeStorage.flush(); await window.__repforgeWorkoutDraft.flush(); });
   await page.evaluate(() => window.__repforgeFocus.to(0));
   const retainedWord = await page.locator('#workout .exercise.is-current [data-editn="1"] [data-lv="rir"]').textContent();
@@ -140,6 +141,10 @@ try {
   await page.locator(field("rir")).click();
   const numericShown = await page.locator(`${SHELF} .shelf__chip.is-offered`).textContent();
   await page.locator(`${SHELF} .saveset`).click();
+  await page.waitForFunction(() => {
+    const draft = window.__repforgeWorkoutDraft.current(), ex = draft?.exercises?.[draft.exerciseOrder[1]];
+    return ex && ex.sets[ex.setOrder[0]].completion !== "pending";
+  }, undefined, { timeout: 10000 });
   await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
   const numeric = await page.evaluate(() => {
     const draft = window.__repforgeWorkoutDraft.current(), ex = draft.exercises[draft.exerciseOrder[1]], set = ex.sets[ex.setOrder[0]];
