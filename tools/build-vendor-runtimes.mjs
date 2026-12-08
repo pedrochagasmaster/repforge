@@ -55,7 +55,32 @@ function header(runtime, version, esbuild) {
 }
 
 function dndBootstrap(runtime, versions) {
-  return `/* ${runtime.pkg} ${versions[runtime.pkg]} — lazy runtime bootstrap for Taurifer. Generated file: do not edit.\n   Heavy runtime: vendor/dnd-kit/dnd-kit.runtime.js\n   Regenerate with: node tools/build-vendor-runtimes.mjs dnd-kit */\n(function (global) {\n  "use strict";\n  let pending = null;\n  const ready = () => !!global.DndKit?.DragDropManager;\n  function load() {\n    if (ready()) return Promise.resolve(global.DndKit);\n    if (pending) return pending;\n    pending = new Promise((resolve, reject) => {\n      const script = document.createElement("script");\n      script.src = "vendor/dnd-kit/dnd-kit.runtime.js";\n      script.async = true;\n      script.dataset.tauriferRuntime = "dnd-kit";\n      script.onload = () => ready()\n        ? resolve(global.DndKit)\n        : reject(new Error("@dnd-kit runtime loaded without DndKit global"));\n      script.onerror = () => reject(new Error("Unable to load vendored @dnd-kit runtime"));\n      document.head.append(script);\n    });\n    return pending;\n  }\n  global.RepForgeDndRuntime = { available: ready, load };\n  const prime = () => load().catch(() => {});\n  if (document.readyState === "loading")\n    document.addEventListener("DOMContentLoaded", () => setTimeout(prime, 0), { once: true });\n  else setTimeout(prime, 0);\n})(typeof window !== "undefined" ? window : this);\n`;
+  return `/* ${runtime.pkg} ${versions[runtime.pkg]} — lazy runtime bootstrap for Taurifer. Generated file: do not edit.
+   Heavy runtime: vendor/dnd-kit/dnd-kit.runtime.js
+   Regenerate with: node tools/build-vendor-runtimes.mjs dnd-kit */
+(function (global) {
+  "use strict";
+  let pending = null;
+  const ready = () => !!global.DndKit?.DragDropManager;
+  function load() {
+    if (ready()) return Promise.resolve(global.DndKit);
+    if (pending) return pending;
+    pending = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      script.src = "vendor/dnd-kit/dnd-kit.runtime.js";
+      script.async = true;
+      script.dataset.tauriferRuntime = "dnd-kit";
+      script.onload = () => ready()
+        ? resolve(global.DndKit)
+        : reject(new Error("@dnd-kit runtime loaded without DndKit global"));
+      script.onerror = () => reject(new Error("Unable to load vendored @dnd-kit runtime"));
+      document.head.append(script);
+    });
+    return pending;
+  }
+  global.RepForgeDndRuntime = { available: ready, load };
+})(typeof window !== "undefined" ? window : this);
+`;
 }
 
 function readPin(file) {
@@ -128,29 +153,31 @@ function writePin(file, runtime, versions, text, extra = {}) {
   }, null, 2) + "\n");
 }
 
-function build(only) {
+function build(only, { bootstrapOnly = false } = {}) {
   const versions = pinnedVersions();
   const esbuildBin = join(BUILD_DIR, "node_modules", ".bin", "esbuild");
-  if (!existsSync(esbuildBin)) {
+  if (!bootstrapOnly && !existsSync(esbuildBin)) {
     console.error(`missing ${esbuildBin} — run: (cd tools/vendor-runtimes && npm ci)`);
     process.exit(1);
   }
   for (const runtime of RUNTIMES) {
     if (only.length && !only.includes(runtime.name)) continue;
-    const installed = JSON.parse(readFileSync(join(BUILD_DIR, "node_modules", ...runtime.pkg.split("/"), "package.json"), "utf8")).version;
-    if (installed !== versions[runtime.pkg]) {
-      console.error(`installed ${runtime.pkg}@${installed} does not match the pin ${versions[runtime.pkg]} — run npm ci`);
-      process.exit(1);
+    if (!bootstrapOnly) {
+      const installed = JSON.parse(readFileSync(join(BUILD_DIR, "node_modules", ...runtime.pkg.split("/"), "package.json"), "utf8")).version;
+      if (installed !== versions[runtime.pkg]) {
+        console.error(`installed ${runtime.pkg}@${installed} does not match the pin ${versions[runtime.pkg]} — run npm ci`);
+        process.exit(1);
+      }
+      const bundled = execFileSync(esbuildBin, [
+        join(BUILD_DIR, runtime.entry),
+        "--bundle", "--format=iife", `--global-name=${runtime.globalName}`,
+        "--minify", "--target=es2020", "--legal-comments=none", "--platform=browser",
+      ], { encoding: "utf8", cwd: BUILD_DIR, maxBuffer: 64 * 1024 * 1024 });
+      const bundle = header(runtime, versions[runtime.pkg], versions.esbuild) + bundled.trimEnd() + "\n";
+      writeFileSync(abs(runtime.out), bundle);
+      writePin(runtime.pin, runtime, versions, bundle, { kind: "runtime" });
+      console.log(`wrote ${runtime.out} (${runtime.pkg}@${versions[runtime.pkg]}, ${Buffer.byteLength(bundle, "utf8")} bytes)`);
     }
-    const bundled = execFileSync(esbuildBin, [
-      join(BUILD_DIR, runtime.entry),
-      "--bundle", "--format=iife", `--global-name=${runtime.globalName}`,
-      "--minify", "--target=es2020", "--legal-comments=none", "--platform=browser",
-    ], { encoding: "utf8", cwd: BUILD_DIR, maxBuffer: 64 * 1024 * 1024 });
-    const bundle = header(runtime, versions[runtime.pkg], versions.esbuild) + bundled.trimEnd() + "\n";
-    writeFileSync(abs(runtime.out), bundle);
-    writePin(runtime.pin, runtime, versions, bundle, { kind: "runtime" });
-    console.log(`wrote ${runtime.out} (${runtime.pkg}@${versions[runtime.pkg]}, ${Buffer.byteLength(bundle, "utf8")} bytes)`);
 
     if (runtime.bootstrapOut) {
       const bootstrap = dndBootstrap(runtime, versions);
@@ -163,4 +190,4 @@ function build(only) {
 
 const args = process.argv.slice(2);
 if (args.includes("--check")) check();
-else build(args.filter(arg => !arg.startsWith("--")));
+else build(args.filter(arg => !arg.startsWith("--")), { bootstrapOnly: args.includes("--bootstrap") });

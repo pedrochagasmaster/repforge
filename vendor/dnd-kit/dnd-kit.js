@@ -22,8 +22,4 @@
     return pending;
   }
   global.RepForgeDndRuntime = { available: ready, load };
-  const prime = () => load().catch(() => {});
-  if (document.readyState === "loading")
-    document.addEventListener("DOMContentLoaded", () => setTimeout(prime, 0), { once: true });
-  else setTimeout(prime, 0);
 })(typeof window !== "undefined" ? window : this);
