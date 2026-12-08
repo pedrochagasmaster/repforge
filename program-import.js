@@ -41,7 +41,7 @@
     const lines=String(text||"").split(/\r?\n/);
     const dataIndex=lines.findIndex(line=>line.trim()===PROGRAM_TEXT_DATA_MARKER);
     let data=null;
-    if(dataIndex>=0){try{const parsed=JSON.parse(lines[dataIndex+1]||"");if(parsed&&parsed.version===1)data=parsed}catch{}}
+    if(dataIndex>=0){try{const parsed=JSON.parse(lines[dataIndex+1]||"");if(parsed&&typeof parsed==="object"&&!Array.isArray(parsed)&&parsed.version===1)data=parsed}catch{}}
     const content=dataIndex<0?lines:lines.filter((_,index)=>index!==dataIndex&&index!==dataIndex+1);
     const days=[];let current=null,title="";
     const exRe=/^\s*(\d+)\.\s*(.+?)(?:\s*[—-]\s*|\s*:\s*)(\d+)\s*[×x]\s*(\d+)(?:\s*(?:[–-]|to|a)\s*(\d+))?\s*$/iu;
@@ -66,10 +66,11 @@
       const label=line.split(/\s*[—-]\s+|\s*:\s+/)[0].trim();
       if(!label)continue;
       current={day:restoreExportCase(label,locale),rows:[]};days.push(current)}
+    const dataExercises=Array.isArray(data?.exercises)?data.exercises:null;
     const exercises=[];
     for(const d of days)
       d.rows.forEach((r,i)=>{
-        const carried=data?.exercises?.find(ex=>ex?.day===d.day&&ex?.order===i+1);
+        const carried=dataExercises?.find(ex=>ex&&typeof ex==="object"&&ex.day===d.day&&ex.order===i+1);
         exercises.push({day:d.day,order:i+1,name:r.name,sets:r.sets,min:r.min,max:r.max,
           ...(carried?.id?{id:carried.id}:{ }),...(carried?.movementId?{movementId:carried.movementId}:{ }),
           ...(carried?.progression?{progression:carried.progression}:r.progression?{progression:r.progression}:{}),
@@ -167,12 +168,16 @@
     if(!definition)return null;
     return{format:"json",legacy:false,exercises:flatProgramFromDefinition(definition,normalizedCustoms,1),
       customExercises:normalizedCustoms,meta:{name:String(parsed.name||"").slice(0,80)},definition}}
+  function hasDeclaredMissingFields(parsed){
+    return Array.isArray(parsed?.missing)&&parsed.missing.some(m=>
+      m&&typeof m==="object"&&(m.field==="sets"||m.field==="reps"))}
   function parseProgramSource(text,fileName="",deps){
     const {MuscleDomain,locale}=deps;
     const trimmed=String(text||"").trim();
     if(trimmed.startsWith("{")||trimmed.startsWith("[")){
       const parsed=boundedImportJson(trimmed);if(parsed===null)return null;
       if(parsed?.kind===PROGRAM_FILE_KIND)return parseCanonicalProgramFile(parsed,deps);
+      if(hasDeclaredMissingFields(parsed))return null;
       const imp=parseProgramImport(parsed);
       if(!imp?.exercises?.length||!imp.exercises.every(row=>validRawImportedExerciseRow(row,MuscleDomain))||
         !imp.customExercises.every(entry=>validImportedCustomExercise(entry,MuscleDomain)))return null;
@@ -472,6 +477,10 @@
     const exercises=Array.isArray(raw.exercises)?raw.exercises:(Array.isArray(raw.program)?raw.program:null);
     if(!Array.isArray(exercises)||!exercises.length||exercises.length>IMPORT_MAX_NODES)return null;
 
+    const missingSidecar=Array.isArray(raw.missing)?raw.missing:[];
+    const hasSidecarGap=(day,order,field)=>missingSidecar.some(m=>
+      m&&typeof m==="object"&&typeof m.day==="string"&&m.day.trim()===day&&m.order===order&&m.field===field);
+
     const normalized=[];
     const orders=new Map();
     for(let i=0;i<exercises.length;i++){
@@ -490,12 +499,15 @@
         return null;
       }
 
-      let sets=row.sets;
+      const sidecarSets=hasSidecarGap(day,order,"sets");
+      const sidecarReps=hasSidecarGap(day,order,"reps");
+
+      let sets=sidecarSets?undefined:row.sets;
       let setsValid=Number.isInteger(sets)&&sets>=1&&sets<=100;
       if(sets!==undefined&&sets!==null&&!setsValid)return null;
 
-      let min=row.min??row.repLow;
-      let max=row.max??row.repHigh;
+      let min=sidecarReps?undefined:(row.min??row.repLow);
+      let max=sidecarReps?undefined:(row.max??row.repHigh);
       let minValid=Number.isInteger(min)&&min>=1&&min<=1000;
       let maxValid=Number.isInteger(max)&&max>=1&&max<=1000&&(!minValid||max>=min);
       let repsValid=minValid&&maxValid;
@@ -513,14 +525,10 @@
       });
     }
 
-    const missingSidecar=Array.isArray(raw.missing)?raw.missing:[];
     const gaps=[];
     for(let i=0;i<normalized.length;i++){
       const r=normalized[i];
-      const sidecarSets=missingSidecar.some(m=>m&&m.day===r.day&&m.order===r.order&&m.field==="sets");
-      const sidecarReps=missingSidecar.some(m=>m&&m.day===r.day&&m.order===r.order&&m.field==="reps");
-
-      if(r.sets===undefined||sidecarSets){
+      if(r.sets===undefined){
         gaps.push({
           key:`${i}::sets`,
           rowIndex:i,
@@ -530,7 +538,7 @@
           field:"sets",
         });
       }
-      if(r.min===undefined||r.max===undefined||sidecarReps){
+      if(r.min===undefined||r.max===undefined){
         gaps.push({
           key:`${i}::reps`,
           rowIndex:i,
@@ -565,13 +573,15 @@
       const nextOrder=(orders.get(copy.day)||0)+1;
       orders.set(copy.day,nextOrder);
       copy.order=nextOrder;
-      if(copy.sets===undefined){
+      const hasSetsGap=Array.isArray(gapResult.gaps)&&gapResult.gaps.some(g=>g&&g.rowIndex===i&&g.field==="sets");
+      const hasRepsGap=Array.isArray(gapResult.gaps)&&gapResult.gaps.some(g=>g&&g.rowIndex===i&&g.field==="reps");
+      if(copy.sets===undefined||hasSetsGap){
         const val=gapAnswers[`${i}::sets`];
         const parsedSets=parseSetsInput(val);
         if(parsedSets===null)return null;
         copy.sets=parsedSets;
       }
-      if(copy.min===undefined||copy.max===undefined){
+      if(copy.min===undefined||copy.max===undefined||hasRepsGap){
         const val=gapAnswers[`${i}::reps`];
         const parsedReps=parseRepsInput(val);
         if(parsedReps===null)return null;

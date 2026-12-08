@@ -538,4 +538,111 @@ assert.deepEqual(pullProgram(true), yes, "capability answers regenerate determin
 assert.equal(generatedBytes.digest("hex"), "74dd0d2bd9c9e1f67444d05f40f6605f4874873c9a711ef88c2e28869f1a0cb1",
   "compiler fixture results retain their original JSON bytes");
 
+// Finding #10: canonical validation rejects duplicate training-day names (and
+// training/rest name collisions) while allowing rest days to share "Rest".
+{
+  const dupTraining = structuredClone(standard.value);
+  const trainingDays = dupTraining.days.filter((day) => day.kind === "training");
+  trainingDays[1].name = trainingDays[0].name;
+  const dupCheck = Compiler.validateProgramDefinition(dupTraining, raw);
+  assert.equal(dupCheck.ok, false, "duplicate training-day names are rejected");
+  assert.ok(dupCheck.issues.some((issue) => issue.endsWith(".name: repeated day name")), JSON.stringify(dupCheck.issues));
+  assert.equal(Compiler.validateProgramDefinitionStructure(dupTraining).ok, false,
+    "structural validation also rejects duplicate training-day names");
+
+  const dupTrimmed = structuredClone(standard.value);
+  const trimmedTrainingDays = dupTrimmed.days.filter((day) => day.kind === "training");
+  trimmedTrainingDays[1].name = ` ${trimmedTrainingDays[0].name} `;
+  assert.equal(Compiler.validateProgramDefinition(dupTrimmed, raw).ok, false,
+    "whitespace-trimmed duplicate training-day names are rejected");
+
+  const blankName = structuredClone(standard.value);
+  blankName.days[0].name = "   ";
+  assert.equal(Compiler.validateProgramDefinition(blankName, raw).ok, false,
+    "whitespace-only day names are rejected");
+
+  const trainingUsesRestName = structuredClone(standard.value);
+  trainingUsesRestName.days.find((day) => day.kind === "training").name = "Rest";
+  assert.equal(Compiler.validateProgramDefinition(trainingUsesRestName, raw).ok, false,
+    "a training day cannot share a name with a rest day");
+
+  const restUsesTrainingName = structuredClone(standard.value);
+  restUsesTrainingName.days.find((day) => day.kind === "rest").name =
+    restUsesTrainingName.days.find((day) => day.kind === "training").name;
+  assert.equal(Compiler.validateProgramDefinition(restUsesTrainingName, raw).ok, false,
+    "a rest day cannot share a name with a training day");
+
+  const restDays = standard.value.days.filter((day) => day.kind === "rest");
+  assert.ok(restDays.length >= 2 && restDays.every((day) => day.name === "Rest"));
+  assert.equal(Compiler.validateProgramDefinition(standard.value, raw).ok, true,
+    "multiple rest days named Rest remain valid");
+}
+
+// Finding #25: estimateDaySeconds / estimateSlotSeconds honors fixed rep targets,
+// per-set rep targets, and per-set restSeconds while preserving _setCount fallbacks.
+{
+  const repsDef = Metrics.byName("Reps");
+  const fixedSlot = {
+    role: "primaryCompound",
+    metricDefinitions: [repsDef],
+    executionMode: "bilateral",
+    prescriptionsByCycle: [{
+      sets: [
+        { targets: { reps: 5 }, restSeconds: 120 },
+        { targets: { reps: 5 }, restSeconds: 120 },
+        { targets: { reps: 5 }, restSeconds: 120 },
+      ],
+    }],
+  };
+  // 180 day overhead + 60 slot overhead + 3 * (5 * 4) work + 2 * 120 rest = 540 (not 600 from 8-12 fallback)
+  assert.equal(Compiler.estimateDaySeconds({ kind: "training", slots: [fixedSlot] }), 540,
+    "fixed scalar rep targets use their exact rep count instead of falling back to 8-12");
+
+  const variedSlot = {
+    role: "primaryCompound",
+    metricDefinitions: [repsDef],
+    executionMode: "bilateral",
+    prescriptionsByCycle: [{
+      sets: [
+        { targets: { reps: 5 }, restSeconds: 180 },
+        { targets: { reps: 5 }, restSeconds: 120 },
+        { targets: { reps: { min: 8, max: 10 } }, restSeconds: 60 },
+      ],
+    }],
+  };
+  // 180 + 60 + (5*4 + 5*4 + 9*4) work + (180 + 120) rest = 616 (last set's restSeconds is not counted)
+  assert.equal(Compiler.estimateDaySeconds({ kind: "training", slots: [variedSlot] }), 616,
+    "per-set rep targets and per-set restSeconds are summed across sets");
+
+  const unilateralFixedSlot = {
+    role: "hypertrophyAccessory",
+    metricDefinitions: [repsPerSideDefinition],
+    executionMode: "unilateral",
+    prescriptionsByCycle: [{
+      sets: [
+        { targets: { repsPerSide: 6 }, restSeconds: 90 },
+        { targets: { repsPerSide: 6 }, restSeconds: 90 },
+      ],
+    }],
+  };
+  // 180 + 60 + 2 * (6 * 4 * 2) work + 90 rest = 426
+  assert.equal(Compiler.estimateDaySeconds({ kind: "training", slots: [unilateralFixedSlot] }), 426,
+    "unilateral fixed repsPerSide counts both sides");
+
+  const extraCountSlot = {
+    role: "hypertrophyAccessory",
+    _setCount: 3,
+    metricDefinitions: [repsDef],
+    prescriptionsByCycle: [{ sets: [{ targets: { reps: 5 }, restSeconds: null }] }],
+  };
+  // 180 + 60 + 3 * (5 * 4) + 2 * 90 = 480
+  assert.equal(Compiler.estimateDaySeconds({ kind: "training", slots: [extraCountSlot] }), 480,
+    "slot._setCount beyond cycle.sets.length falls back to first set and default accessory rest");
+
+  const absentSetsSlot = { role: "primaryCompound", _setCount: 2, metricDefinitions: [repsDef] };
+  // 180 + 60 + 2 * (10 * 4) + 120 = 440
+  assert.equal(Compiler.estimateDaySeconds({ kind: "training", slots: [absentSetsSlot] }), 440,
+    "slot._setCount with absent cycle.sets keeps default 8-12 reps and default rest fallback");
+}
+
 console.log("PASS program compiler dose, eligibility and definition contracts");

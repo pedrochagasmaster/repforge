@@ -621,21 +621,37 @@
     return { ok: true, value: output, conflicts: [], explanations: [{ code: policyResult.isDefault ? "recovered_initial_rules" : "experimental_engine_policy", generationBudgetMinutes: layout.budgetMinutes }], confirmationOffers: confirmationOffers(output, request, catalog) };
   }
 
+  function estimateSetReps(target) {
+    if (finite(target) && target >= 0) return target;
+    if (finite(target?.value) && target.value >= 0) return target.value;
+    if (finite(target?.exact) && target.exact >= 0) return target.exact;
+    const repMin = finite(target?.min) ? target.min : 8;
+    const repMax = finite(target?.max) ? target.max : 12;
+    return (repMin + repMax) / 2;
+  }
+
   function estimateSlotSeconds(slot, cycleIndex) {
     const cycle = cycleIndex === undefined ? slot.prescriptionsByCycle?.[0]
       : slot.prescriptionsByCycle?.find((cycle) => cycle.cycleIndex === cycleIndex);
-    const sets = Number.isInteger(slot._setCount) ? slot._setCount : (Array.isArray(cycle?.sets) ? cycle.sets.length : 0);
-    if (!sets) return 0;
+    const cycleSets = Array.isArray(cycle?.sets) ? cycle.sets : [];
+    const sets = Number.isInteger(slot._setCount) ? slot._setCount : cycleSets.length;
+    if (sets <= 0) return 0;
     const repetitionMetric = slot.metricDefinitions?.find((entry) => entry.semantic === "reps" || entry.semantic === "repsPerSide");
-    const target = cycle?.sets?.[0]?.targets?.[repetitionMetric?.semantic];
-    const repMin = finite(target?.min) ? target.min : 8;
-    const repMax = finite(target?.max) ? target.max : 12;
-    const reps = (repMin + repMax) / 2;
+    const repSemantic = repetitionMetric?.semantic;
     const mode = slot._executionMode ?? slot.executionMode;
-    const sides = repetitionMetric?.semantic === "repsPerSide" && mode === "unilateral" ? 2 : 1;
-    const workSeconds = sets * reps * 4 * sides;
-    const rest = cycle?.sets?.[0]?.restSeconds;
-    const restSeconds = Math.max(0, sets - 1) * (finite(rest) ? rest : (slot.role?.endsWith("Accessory") ? 90 : 120));
+    const sides = repSemantic === "repsPerSide" && mode === "unilateral" ? 2 : 1;
+    const defaultRest = slot.role?.endsWith("Accessory") ? 90 : 120;
+    let workSeconds = 0;
+    let restSeconds = 0;
+    for (let i = 0; i < sets; i += 1) {
+      const set = cycleSets[i] ?? cycleSets[0];
+      const reps = estimateSetReps(repSemantic ? set?.targets?.[repSemantic] : undefined);
+      workSeconds += reps * 4 * sides;
+      if (i < sets - 1) {
+        const rest = set?.restSeconds;
+        restSeconds += finite(rest) && rest >= 0 ? rest : defaultRest;
+      }
+    }
     return 60 + workSeconds + restSeconds;
   }
 
@@ -1011,6 +1027,8 @@
     issues.push(...checkedCustomDefinitions.issues);
     const customById = checkedCustomDefinitions.byId;
     const dayIds = new Set();
+    const trainingDayNames = new Set();
+    const restDayNames = new Set();
     const slotIds = new Set();
     const prescriptionIds = new Set();
     const generatedExerciseIds = new Set();
@@ -1019,8 +1037,18 @@
       if (!checkKeys(day, DAY_KEYS, dayPath, issues)) return;
       if (typeof day.id !== "string" || !day.id || dayIds.has(day.id)) issues.push(`${dayPath}.id: missing or repeated`);
       dayIds.add(day.id);
-      if (typeof day.name !== "string" || !day.name) issues.push(`${dayPath}.name: expected a name`);
+      const dayName = typeof day.name === "string" ? day.name.trim() : "";
+      if (!dayName) issues.push(`${dayPath}.name: expected a name`);
       if (!["training", "rest"].includes(day.kind)) issues.push(`${dayPath}.kind: expected training or rest`);
+      if (dayName) {
+        if (day.kind === "training") {
+          if (trainingDayNames.has(dayName) || restDayNames.has(dayName)) issues.push(`${dayPath}.name: repeated day name`);
+          trainingDayNames.add(dayName);
+        } else if (day.kind === "rest") {
+          if (trainingDayNames.has(dayName)) issues.push(`${dayPath}.name: repeated day name`);
+          restDayNames.add(dayName);
+        }
+      }
       if (day.order !== dayIndex + 1) issues.push(`${dayPath}.order: must follow week order`);
       if (!Array.isArray(day.slots)) { issues.push(`${dayPath}.slots: expected an array`); return; }
       if (day.kind === "rest" && day.slots.length) issues.push(`${dayPath}.slots: rest days cannot contain slots`);
