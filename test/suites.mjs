@@ -101,6 +101,8 @@ export const SUITES = {
     s("test/notify.mjs", [], {"domains": ["today", "settings"], "cost": "tiny", "tier": "feedback", "nodeArgs": ["--test"]}),
     s("test/entry-install-policy-matrix.mjs", [], {"domains": ["entry", "install"], "cost": "tiny", "tier": "feedback"}),
     s("test/local-preview.mjs", [], {"domains": ["global"], "cost": "tiny", "tier": "feedback", "nodeArgs": ["--test"]}),
+    s("test/motion-headers-dnd.mjs", [], {"domains": ["global", "today", "program"], "cost": "tiny", "tier": "feedback", "nodeArgs": ["--test"]}),
+    s("test/app-audit-fixes.mjs", [], {"domains": ["workout", "today", "program", "history", "persistence"], "cost": "tiny", "tier": "feedback", "nodeArgs": ["--test"]}),
   ],
   "state": [
     s("test/programlab-store.mjs", [], { domains: ["program", "persistence", "privacy"], seconds: 2 }),

@@ -57,9 +57,9 @@ assert(index.includes('src="vendor/motion/motion.js"') && index.includes('src="v
 assert(!index.includes('src="vendor/dnd-kit/dnd-kit.runtime.js"'),
   "the heavy dnd-kit bundle is not an initial document script");
 assert(dndBootstrap.includes('script.src = "vendor/dnd-kit/dnd-kit.runtime.js"') &&
-       dndBootstrap.includes('document.addEventListener("DOMContentLoaded"') &&
-       dndBootstrap.includes("setTimeout(prime, 0)"),
-  "dnd-kit is loaded locally only after the document bootstrap path completes");
+       !dndBootstrap.includes('DOMContentLoaded') &&
+       !dndBootstrap.includes("setTimeout(prime, 0)"),
+  "dnd-kit is loaded locally on demand via RepForgeDndRuntime.load() without priming on boot");
 assert(!/https?:\/\//.test(dndBootstrap.replace(/^\/\*[\s\S]*?\*\//, "")),
   "the dnd bootstrap cannot reach a third-party origin");
 
