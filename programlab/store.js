@@ -4,8 +4,10 @@
   const DB_NAME = "taurifer_programlab_v1", DB_VERSION = 1;
   const unfinished = status => status === "validating" || status === "running";
   const summary = run => { const { records, ...metadata } = run; return D.snapshot(metadata); };
+  const lockName = runId => "programlab-run-" + runId;
+  const fallbackLocks = new Set();
 
-  function open() {
+  function open({ locks = root.navigator?.locks } = {}) {
     return new Promise((resolve, reject) => {
       const request = root.indexedDB.open(DB_NAME, DB_VERSION);
       request.onerror = () => reject(request.error);
@@ -18,7 +20,63 @@
       };
       request.onsuccess = () => {
         const db = request.result;
-        db.onversionchange = () => db.close();
+        const heldLocks = new Map();
+        async function releaseRun(runId) {
+          const entry = heldLocks.get(runId);
+          if (!entry) return;
+          heldLocks.delete(runId);
+          entry.release();
+          await entry.done;
+        }
+        async function acquireRunLock(runId) {
+          if (heldLocks.has(runId)) throw new Error("Run identity already exists");
+          const name = lockName(runId);
+          if (locks && typeof locks.request === "function") {
+            let release;
+            const held = new Promise(resolveRelease => { release = resolveRelease; });
+            let grantedResolve, grantedReject;
+            const granted = new Promise((res, rej) => { grantedResolve = res; grantedReject = rej; });
+            const done = locks.request(name, { ifAvailable: true }, lock => {
+              if (!lock) {
+                grantedReject(new Error("Run is already active in another tab"));
+                return;
+              }
+              grantedResolve();
+              return held;
+            }).catch(error => {
+              grantedReject(error);
+            });
+            await granted;
+            heldLocks.set(runId, { release, done });
+            return;
+          }
+          if (fallbackLocks.has(name)) throw new Error("Run is already active in another tab");
+          fallbackLocks.add(name);
+          heldLocks.set(runId, { release: () => fallbackLocks.delete(name), done: Promise.resolve() });
+        }
+        async function tryWithRecoveryLock(runId, action) {
+          const name = lockName(runId);
+          if (locks && typeof locks.request === "function") {
+            return locks.request(name, { ifAvailable: true }, async lock => {
+              if (!lock) return false;
+              await action();
+              return true;
+            });
+          }
+          if (fallbackLocks.has(name)) return false;
+          fallbackLocks.add(name);
+          try {
+            await action();
+            return true;
+          } finally {
+            fallbackLocks.delete(name);
+          }
+        }
+        async function close() {
+          db.close();
+          await Promise.all([...heldLocks.keys()].map(releaseRun));
+        }
+        db.onversionchange = () => { close(); };
         function transact(stores, mode, action) {
           return new Promise((resolveTransaction, rejectTransaction) => {
             const tx = db.transaction(stores, mode);
@@ -31,21 +89,29 @@
             try { action(tx, value => { result = value; }, guard, abort); } catch (error) { abort(error); }
           });
         }
-        function begin(experiment, run) {
+        async function begin(experiment, run) {
           const revision = D.snapshot(experiment), initial = D.snapshot(summary(run));
           if (!unfinished(initial.status) || initial.completed !== 0 || run.records.length !== 0
-            || initial.total !== initial.plan.cells.length || D.digest(initial.plan.experiment) !== D.digest(revision)) return Promise.reject(new Error("Invalid initial run snapshot"));
-          return transact(["revisions", "runs"], "readwrite", (tx, done, guard) => {
-            const revisions = tx.objectStore("revisions"), runs = tx.objectStore("runs");
-            revisions.get([revision.experimentId, revision.revision]).onsuccess = guard(previous => {
-              if (previous && D.digest(previous) !== D.digest(revision)) throw new Error("Experiment revision is immutable");
-              if (!previous) revisions.add(revision);
-              runs.get(initial.runId).onsuccess = guard(previousRun => {
-                if (previousRun) throw new Error("Run identity already exists");
-                runs.add(initial); done(initial.runId);
+            || initial.total !== initial.plan.cells.length || D.digest(initial.plan.experiment) !== D.digest(revision)) {
+            throw new Error("Invalid initial run snapshot");
+          }
+          await acquireRunLock(initial.runId);
+          try {
+            return await transact(["revisions", "runs"], "readwrite", (tx, done, guard) => {
+              const revisions = tx.objectStore("revisions"), runs = tx.objectStore("runs");
+              revisions.get([revision.experimentId, revision.revision]).onsuccess = guard(previous => {
+                if (previous && D.digest(previous) !== D.digest(revision)) throw new Error("Experiment revision is immutable");
+                if (!previous) revisions.add(revision);
+                runs.get(initial.runId).onsuccess = guard(previousRun => {
+                  if (previousRun) throw new Error("Run identity already exists");
+                  runs.add(initial); done(initial.runId);
+                });
               });
             });
-          });
+          } catch (error) {
+            await releaseRun(initial.runId);
+            throw error;
+          }
         }
         function checkpoint(runId, record) {
           const cell = D.snapshot(record);
@@ -68,10 +134,10 @@
             });
           });
         }
-        function finalize(run) {
+        async function finalize(run) {
           const final = D.snapshot(summary(run));
-          if (!["completed", "canceled", "failed", "interrupted"].includes(final.status)) return Promise.reject(new Error("Invalid final run state"));
-          return transact(["runs"], "readwrite", (tx, done, guard) => {
+          if (!["completed", "canceled", "failed", "interrupted"].includes(final.status)) throw new Error("Invalid final run state");
+          const id = await transact(["runs"], "readwrite", (tx, done, guard) => {
             const runs = tx.objectStore("runs");
             runs.get(final.runId).onsuccess = guard(previous => {
               if (!previous || !unfinished(previous.status)) throw new Error("Run cannot be finalized twice");
@@ -81,6 +147,8 @@
               runs.put(final); done(final.runId);
             });
           });
+          await releaseRun(final.runId);
+          return id;
         }
         function loadRun(runId) {
           return transact(["runs", "cells"], "readonly", (tx, done, guard) => {
@@ -95,15 +163,33 @@
             });
           });
         }
-        function recoverInterrupted() {
-          return transact(["runs"], "readwrite", (tx, done, guard) => {
-            let recovered = 0;
+        async function recoverInterrupted() {
+          const candidates = await transact(["runs"], "readonly", (tx, done, guard) => {
+            const unfinishedIds = [];
             tx.objectStore("runs").openCursor().onsuccess = guard(cursor => {
-              if (!cursor) { done(recovered); return; }
-              if (unfinished(cursor.value.status)) { cursor.update({ ...cursor.value, status: "interrupted" }); recovered++; }
+              if (!cursor) { done(unfinishedIds); return; }
+              if (unfinished(cursor.value.status)) unfinishedIds.push(cursor.value.runId);
               cursor.continue();
             });
           });
+          let recovered = 0;
+          for (const runId of candidates) {
+            await tryWithRecoveryLock(runId, async () => {
+              const updated = await transact(["runs"], "readwrite", (tx, done, guard) => {
+                const runs = tx.objectStore("runs");
+                runs.get(runId).onsuccess = guard(run => {
+                  if (run && unfinished(run.status)) {
+                    runs.put({ ...run, status: "interrupted" });
+                    done(true);
+                  } else {
+                    done(false);
+                  }
+                });
+              });
+              if (updated) recovered++;
+            });
+          }
+          return recovered;
         }
         function saveExperiment(experiment) {
           const revision = D.snapshot(experiment);
@@ -167,8 +253,8 @@
             done(D.snapshot({ experiment, run, archived: !!source.archived }));
           });
         }
-        resolve(Object.freeze({ begin, checkpoint, finalize, loadRun, recoverInterrupted,
-          saveExperiment, resolveRevision, listExperiments, listRuns, loadExperiment, importArchive, close: () => db.close() }));
+        resolve(Object.freeze({ begin, checkpoint, finalize, loadRun, recoverInterrupted, releaseRun,
+          saveExperiment, resolveRevision, listExperiments, listRuns, loadExperiment, importArchive, close }));
       };
     });
   }
