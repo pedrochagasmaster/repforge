@@ -426,6 +426,22 @@
         "match": "fixed sleep",
         "count": 9,
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "tools/ui-screens/screens-app.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "tools/ui-screens/screens-onboarding.mjs",
+        "match": "fixed sleep",
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
+      },
+      {
+        "file": "tools/ui-screens/session.mjs",
+        "match": "fixed sleep",
+        "count": 2,
+        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       }
     ],
     "app-source-scraping": [

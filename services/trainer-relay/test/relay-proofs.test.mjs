@@ -1,7 +1,10 @@
 // Plan 086 section 4: the five slice-1 proofs against a local relay.
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
+import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
 import jsQR from "jsqr";
 import QRCode from "qrcode";
 import { APP_ORIGIN, Client, Contract, startRelay } from "./local-relay.mjs";
@@ -170,6 +173,123 @@ describe("trainer relay slice-1 proofs", () => {
       assert.deepEqual(malformed, { ok: false, code: "invalid-link" });
     } finally {
       await relay.stop();
+    }
+  });
+
+  test("proof 4: RecordDO.alarm() purges expired storage and reschedules unexpired records", async () => {
+    const recordDoPath = join(dirname(fileURLToPath(import.meta.url)), "../src/record-do.js");
+    const built = await build({
+      entryPoints: [recordDoPath],
+      bundle: true,
+      format: "esm",
+      write: false,
+      plugins: [{
+        name: "stub-cloudflare-workers",
+        setup(pluginBuild) {
+          pluginBuild.onResolve({ filter: /^cloudflare:workers$/ }, () => ({
+            path: "cloudflare:workers",
+            namespace: "cloudflare-workers-stub",
+          }));
+          pluginBuild.onLoad({ filter: /.*/, namespace: "cloudflare-workers-stub" }, () => ({
+            contents: "export class DurableObject { constructor(ctx, env) { this.ctx = ctx; this.env = env; } }",
+            loader: "js",
+          }));
+        },
+      }],
+    });
+    const { RelayRecordDurableObject } = await import(
+      `data:text/javascript;base64,${Buffer.from(built.outputFiles[0].text).toString("base64")}`
+    );
+
+    const createFakeCtx = () => {
+      let row = null;
+      const state = {
+        alarmAt: null,
+        setAlarmCalls: [],
+        deleteAlarmCalls: 0,
+        deleteAllCalls: 0,
+      };
+      const ctx = {
+        storage: {
+          sql: {
+            exec(sql, ...params) {
+              if (/CREATE TABLE IF NOT EXISTS record/i.test(sql)) return { toArray: () => [] };
+              if (/SELECT\s+version,\s*nonce,\s*ciphertext,\s*created_at,\s*expires_at,\s*size\s+FROM\s+record/i.test(sql)) {
+                return { toArray: () => (row ? [row] : []) };
+              }
+              if (/INSERT INTO record/i.test(sql)) {
+                const [version, nonce, ciphertext, created_at, expires_at, size] = params;
+                row = { version, nonce, ciphertext, created_at, expires_at, size };
+                return { toArray: () => [] };
+              }
+              throw new Error(`Unexpected SQL in fake RecordDO storage: ${sql}`);
+            },
+          },
+          async setAlarm(ts) {
+            state.alarmAt = ts;
+            state.setAlarmCalls.push(ts);
+          },
+          async deleteAlarm() {
+            state.deleteAlarmCalls += 1;
+            state.alarmAt = null;
+          },
+          async deleteAll() {
+            state.deleteAllCalls += 1;
+            row = null;
+          },
+        },
+      };
+      return { ctx, state, hasRow: () => row !== null };
+    };
+
+    const nonce = new Uint8Array(LIMITS.nonceBytes).fill(3);
+    const ciphertext = new Uint8Array(32).fill(9);
+
+    // 1. Unexpired record: alarm() keeps storage intact and reschedules the alarm.
+    {
+      const { ctx, state, hasRow } = createFakeCtx();
+      const recordDo = new RelayRecordDurableObject(ctx, {});
+      const now = Date.now();
+      const created = await recordDo.create({ version: 1, nonce, ciphertext, now, lifetimeMs: 60_000 });
+      assert.equal(created.kind, "created");
+      assert.deepEqual(state.setAlarmCalls, [created.expiresAt]);
+
+      await recordDo.alarm();
+      assert.equal(hasRow(), true, "alarm() keeps an unexpired record intact");
+      assert.equal(state.deleteAllCalls, 0);
+      assert.equal(state.deleteAlarmCalls, 0);
+      assert.deepEqual(state.setAlarmCalls, [created.expiresAt, created.expiresAt], "alarm() reschedules to expires_at");
+      const readBack = await recordDo.read({ now });
+      assert.equal(readBack.kind, "record");
+      assert.deepEqual(readBack.nonce, nonce);
+      assert.deepEqual(readBack.ciphertext, ciphertext);
+    }
+
+    // 2. Expired record: alarm() deletes storage and clears the alarm.
+    {
+      const { ctx, state, hasRow } = createFakeCtx();
+      const recordDo = new RelayRecordDurableObject(ctx, {});
+      const pastNow = Date.now() - 10_000;
+      const created = await recordDo.create({ version: 1, nonce, ciphertext, now: pastNow, lifetimeMs: 5_000 });
+      assert.equal(created.kind, "created");
+      assert.ok(Date.now() >= created.expiresAt);
+
+      await recordDo.alarm();
+      assert.equal(hasRow(), false, "alarm() deletes an expired record's storage");
+      assert.equal(state.deleteAlarmCalls, 1);
+      assert.equal(state.deleteAllCalls, 1);
+      assert.equal(state.alarmAt, null);
+      const afterPurge = await recordDo.read({ now: created.expiresAt - 1 });
+      assert.deepEqual(afterPurge, { kind: "gone" });
+    }
+
+    // 3. Empty DO: alarm() purges cleanly without throwing.
+    {
+      const { ctx, state } = createFakeCtx();
+      const recordDo = new RelayRecordDurableObject(ctx, {});
+      await recordDo.alarm();
+      assert.equal(state.deleteAlarmCalls, 1);
+      assert.equal(state.deleteAllCalls, 1);
     }
   });
 

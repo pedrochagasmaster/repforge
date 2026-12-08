@@ -98,6 +98,9 @@ export const SUITES = {
     s("tools/check-ui-screens.mjs", [], {"domains": ["global"], "cost": "normal", "tier": "feedback"}),
     s("tools/check-ui-semantic-roles.mjs", ["--check"], {"domains": ["global"], "cost": "normal", "tier": "feedback"}),
     s("test/install-transfer-recovery.mjs", [], {"domains": ["install"], "cost": "normal", "tier": "feedback", "nodeArgs": ["--test"]}),
+    s("test/notify.mjs", [], {"domains": ["today", "settings"], "cost": "tiny", "tier": "feedback", "nodeArgs": ["--test"]}),
+    s("test/entry-install-policy-matrix.mjs", [], {"domains": ["entry", "install"], "cost": "tiny", "tier": "feedback"}),
+    s("test/local-preview.mjs", [], {"domains": ["global"], "cost": "tiny", "tier": "feedback", "nodeArgs": ["--test"]}),
   ],
   "state": [
     s("test/programlab-store.mjs", [], { domains: ["program", "persistence", "privacy"], seconds: 2 }),

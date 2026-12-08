@@ -94,6 +94,7 @@ export const KNOWN_FAILURES = [
     ],
     // Foreign canonical bytes replaced while boot settled a pending state
     // transaction (its staged sidecar was promoted).
-    matches: evidence => evidence.foreignBefore && evidence.phase === "replicas",
+    matches: evidence => evidence.foreignBefore && evidence.phase === "replicas" &&
+      evidence.pendingTransactionBefore && evidence.promotedSidecarInReplicas,
   },
 ];

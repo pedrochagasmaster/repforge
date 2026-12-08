@@ -11,23 +11,77 @@ import { BROWSER_LANES, KNOWN_LANES } from "../test/suites.mjs";
 const ROOT = resolve(import.meta.dirname, "..");
 
 const PREVIEW_GENERATED_FILES = ["index.html", "posthog-config.js"];
+const GENERATED_POSTHOG_TAG_PATTERN = /^\s*<script src="posthog-config\.js\?v=[^"]+" data-optional-runtime="RepForgeTelemetry"><\/script>\r?\n/m;
 const PREVIEW_READINESS_TIMEOUT_MS = 500;
+
+function readOptionalBytes(path) {
+  try {
+    return { exists: true, bytes: readFileSync(path) };
+  } catch (error) {
+    if (error.code === "ENOENT") return { exists: false, bytes: null };
+    throw error;
+  }
+}
+
 function snapshotPreviewFiles(cwd) {
   return PREVIEW_GENERATED_FILES.map((relativePath) => {
     const path = join(cwd, relativePath);
-    try {
-      return { path, exists: true, bytes: readFileSync(path) };
-    } catch (error) {
-      if (error.code === "ENOENT") return { path, exists: false, bytes: null };
-      throw error;
-    }
+    return {
+      relativePath,
+      path,
+      ...readOptionalBytes(path),
+      generatedRecorded: false,
+      generatedExists: false,
+      generatedBytes: null,
+      insertedTag: null,
+    };
   });
+}
+
+function recordGeneratedPreviewFiles(snapshot) {
+  for (const file of snapshot) {
+    const current = readOptionalBytes(file.path);
+    file.generatedRecorded = true;
+    file.generatedExists = current.exists;
+    file.generatedBytes = current.bytes;
+    file.insertedTag = null;
+    if (file.relativePath === "index.html" && file.exists && current.exists) {
+      const originalText = file.bytes.toString("utf8");
+      const generatedText = current.bytes.toString("utf8");
+      if (!GENERATED_POSTHOG_TAG_PATTERN.test(originalText)) {
+        const match = GENERATED_POSTHOG_TAG_PATTERN.exec(generatedText);
+        if (match) {
+          const withoutTag = generatedText.slice(0, match.index) + generatedText.slice(match.index + match[0].length);
+          if (withoutTag === originalText) file.insertedTag = match[0];
+        }
+      }
+    }
+  }
 }
 
 function restorePreviewFiles(snapshot) {
   for (const file of snapshot) {
-    if (file.exists) writeFileSync(file.path, file.bytes);
-    else rmSync(file.path, { force: true });
+    if (!file.generatedRecorded) continue;
+    const previewChangedFile = file.exists !== file.generatedExists ||
+      (file.exists && Buffer.compare(file.bytes, file.generatedBytes) !== 0);
+    if (!previewChangedFile) continue;
+    const current = readOptionalBytes(file.path);
+    const matchesGenerated = current.exists === file.generatedExists &&
+      (!file.generatedExists || Buffer.compare(current.bytes, file.generatedBytes) === 0);
+    if (matchesGenerated) {
+      if (file.exists) writeFileSync(file.path, file.bytes);
+      else rmSync(file.path, { force: true });
+      continue;
+    }
+    // Preserve concurrent developer edits: only revert preview's injected script tag if it is still intact.
+    if (file.insertedTag && current.exists) {
+      const currentText = current.bytes.toString("utf8");
+      const index = currentText.indexOf(file.insertedTag);
+      if (index !== -1) {
+        const reverted = currentText.slice(0, index) + currentText.slice(index + file.insertedTag.length);
+        writeFileSync(file.path, reverted, "utf8");
+      }
+    }
   }
 }
 
@@ -183,11 +237,15 @@ export async function maybeStartLocalPreview(entries, {
 
     if (prepareApp) {
       snapshot = snapshotPreviewFiles(cwd);
-      execFileSyncImpl(process.execPath, ["scripts/generate-posthog-config.mjs"], {
-        cwd,
-        stdio: "ignore",
-        env: { ...env, CF_PAGES_BRANCH: "", POSTHOG_ENABLE_PREVIEWS: "false", POSTHOG_PROJECT_TOKEN: "" },
-      });
+      try {
+        execFileSyncImpl(process.execPath, ["scripts/generate-posthog-config.mjs"], {
+          cwd,
+          stdio: "ignore",
+          env: { ...env, CF_PAGES_BRANCH: "", POSTHOG_ENABLE_PREVIEWS: "false", POSTHOG_PROJECT_TOKEN: "" },
+        });
+      } finally {
+        recordGeneratedPreviewFiles(snapshot);
+      }
     }
     if (interrupted) throw new Error("Temporary local preview startup interrupted");
     const port = await allocatePort();
