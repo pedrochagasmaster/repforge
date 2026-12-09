@@ -1,12 +1,14 @@
 #!/usr/bin/env node
 import { createRequire } from "node:module";
 import fc from "fast-check";
+// Plan 088 C3: every History projection below is checked against the cross-boundary shape contract.
+import { assertHistoryProjectionCoverage, withHistoryProjectionContract } from "./workout-draft-shape.mjs";
 
 const require = createRequire(import.meta.url);
 const ExerciseMetrics = require("../exercise-metrics.js");
 const rawExerciseCatalog = require("../assets/exercise-catalog.json");
 globalThis.RepForgeExerciseCatalog = { snapshot: () => rawExerciseCatalog };
-const Draft = require("../workout-draft.js");
+const Draft = withHistoryProjectionContract(require("../workout-draft.js"));
 
 const results = { passed: 0, failed: 0 };
 function assert(condition, name, detail = "") {
@@ -1729,4 +1731,5 @@ console.log(`\n${results.passed} passed, ${results.failed} failed`);
     mdRepeated.exercises[metricSlot].sets[`${metricSlot}-set-2`].edited.rir === "2",
     "repeatPreviousSetValues updates pending metric sets");
 }
+assertHistoryProjectionCoverage();
 if (results.failed) process.exitCode = 1;
