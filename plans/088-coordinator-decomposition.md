@@ -63,7 +63,9 @@ Plan 087 section 3 applies unchanged (one packet per branch, behaviour-preservin
 
 ### Track M: one source of workout state (shipped, tier A, serial)
 
-One collection per pull request, least-read first: `touched`, `substituted` with `substitutedRef`, `warmups`, `skipped`, `committed`. Each packet:
+**M0 (first, behaviour change approved by the owner on 2026-12-09):** every assignment of the active draft goes through `setActiveWorkoutDraft`, which derives the mirrors from the draft in the same synchronous step and clears them for `null`. `hydrateDraftCollections` keeps its callers and splits into the derivation (`deriveDraftCollections`, text unchanged) and `restoreDraftSession` (`sessionStartedAt` and the optional selection restore). The checker rule `draft-assignment-point` keeps the assignment in that one function. The mirrors still also depend on the program and the exercise library, and no program or library change calls `hydrateDraftCollections`: they are re-derived only incidentally, through the `hydrateWorkoutDraft()` calls in render helpers. Those changes are `applyAcceptedSnapshot`, `persist`'s structure pass, `adoptHistoryDurableHead` and the custom-library edits that reach the state through them. The per-collection packets below remove that dependency with the collections.
+
+Then one collection per pull request, least-read first: `touched`, `substituted` with `substitutedRef`, `warmups`, `skipped`, `committed`. Each packet:
 
 1. Adds a characterization test through the production interface for every reader of that collection, green on the unchanged code.
 2. Replaces the readers with a read of the DraftV2 projection through one accessor that applies the same filter the mirror applies today (entries for exercises that no longer exist are dropped; substitution names are trimmed to 80 characters).
