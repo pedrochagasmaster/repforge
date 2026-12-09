@@ -811,6 +811,33 @@ function draftStoreOwner(model) {
       `draft-store ownership: ${problem}; durable-state.js owns DraftStore and the DraftV2 checkpoint, and app.js only forwards to it`));
 }
 
+/**
+ * Plan 088 M0: app.js assigns the active workout draft only through setActiveWorkoutDraft, which brings the in-memory
+ * draft mirrors in line in the same step. Any other assignment of `activeWorkoutDraft` or `activeWorkoutDraftRaw`
+ * (besides their one `let` declaration) could leave the mirrors describing another draft.
+ */
+function draftAssignmentPoint(model) {
+  const text = model.text("app.js");
+  if (text == null) return [];
+  const { code } = scanSource(text);
+  const fail = (index, match, message) => violation("draft-assignment-point", "app.js", lineOf(text, index), match, message);
+  const head = code.search(/(?<![\w$.])function setActiveWorkoutDraft\s*\(/);
+  if (head < 0) return [fail(0, "setActiveWorkoutDraft", "app.js has no setActiveWorkoutDraft; the active draft needs one assignment point")];
+  let depth = 0, end = -1;
+  for (let i = code.indexOf("{", head); i < code.length; i++) {
+    if (code[i] === "{") depth++;
+    else if (code[i] === "}" && --depth === 0) { end = i; break; }
+  }
+  const declaration = code.indexOf("let activeWorkoutDraft=null,activeWorkoutDraftRaw=null;");
+  const declared = (index) => declaration >= 0 && index >= declaration && index < declaration + 56;
+  const out = [];
+  for (const m of code.matchAll(/(?<![\w$.])(activeWorkoutDraft(?:Raw)?)\s*(?:\|\||&&|\?\?)?=(?!=)/g)) {
+    if ((m.index > head && m.index < end) || declared(m.index)) continue;
+    out.push(fail(m.index, m[1], `app.js assigns ${m[1]} outside setActiveWorkoutDraft; route it through that function so the draft mirrors follow`));
+  }
+  return out;
+}
+
 // ------------------------------------------------------------------------------------ tools and scripts have callers
 
 /**
@@ -1502,6 +1529,7 @@ export const RULES = [
   { id: "test-seams", check: inOrder(testSeams) },
   { id: "agent-prose-budget", check: inOrder(agentProseBudget) },
   { id: "draft-store-owner", check: inOrder(draftStoreOwner) },
+  { id: "draft-assignment-point", check: inOrder(draftAssignmentPoint) },
   { id: "no-root-deps", check: inOrder(noRootDeps) },
   { id: "no-committed-posthog-config", check: inOrder(noCommittedPosthogConfig) },
   { id: "frozen-repforge-identifiers", check: inOrder(frozenRepforgeIdentifiers) },
