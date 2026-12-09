@@ -8,7 +8,7 @@ import { dirname, join } from "path";
 import { fileURLToPath, pathToFileURL } from "url";
 import { createRequire } from "module";
 import { loadRootScripts } from "./lib/load-root.mjs";
-import { readRepository, scanSource } from "../tools/check-architecture.mjs";
+import { MODULE_LAYERS, createModel, readRepository, scanSource } from "../tools/check-architecture.mjs";
 import { STATE_KEY as KEY, DRAFT_KEY as DRAFT } from "./lib/storage-names.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -410,8 +410,17 @@ function keyBuilders(source, { code, strings }) {
   return builders;
 }
 
-function checkReaderCoverage(en, pt) {
-  const repo = readRepository(ROOT);
+// The root modules that read the app dictionary, derived from the layer map so a key keeps its reader when code moves
+// between modules: every UI module and the coordinator (layers 3 and 4), and any lower module that calls the translator.
+// The generated catalogs hold the keys, not readers of them.
+export function dictionaryModule(file, source, scan) {
+  if (!MODULE_LAYERS.has(file) || /^(?:i18n|exercises)\.js$/.test(file)) return false;
+  if (MODULE_LAYERS.get(file) >= 3) return true;
+  const { literals, plurals } = extractJsKeys(source, scan);
+  return literals.size > 0 || plurals.size > 0 || /(?<![\w$.])(?:tOne|whyCount)\(/.test(scan.code);
+}
+
+export function checkReaderCoverage(en, pt, { repo = readRepository(ROOT), check = assert } = {}) {
   const readers = new Set();
   const required = new Set();
   const buildersByFile = new Map();
@@ -434,8 +443,8 @@ function checkReaderCoverage(en, pt) {
     const builders = keyBuilders(source, scan);
     buildersByFile.set(file, builders);
 
-    // These modules use the app dictionary. Program Lab has its own translator.
-    if (!/^(?:app|notify|schedule|history-ui|program-review|program-editor)\.js$/.test(file)) continue;
+    // The shipped root modules use the app dictionary. Program Lab has its own translator.
+    if (!dictionaryModule(file, source, scan)) continue;
     const { literals, plurals } = extractJsKeys(source, scan);
     for (const key of literals) required.add(key);
     for (const word of plurals) {
@@ -470,10 +479,10 @@ function checkReaderCoverage(en, pt) {
     for (const expr of expressions) if (!found.has(expr)) stale.push(`${files.join(", ")}: ${expr}`);
     for (const key of familyKeys) required.add(key);
   }
-  assert(!unmatched.length, "App key builders have declared families", unmatched.join("\n    "));
-  assert(!stale.length, "Every declared family has a live builder", stale.join("\n    "));
+  check(!unmatched.length, "App key builders have declared families", unmatched.join("\n    "));
+  check(!stale.length, "Every declared family has a live builder", stale.join("\n    "));
   const missing = [...required].filter(key => !Object.hasOwn(en, key) || !Object.hasOwn(pt, key));
-  assert(!missing.length, "App translation families exist in both languages", missing.join(", "));
+  check(!missing.length, "App translation families exist in both languages", missing.join(", "));
   for (const key of required) readers.add(key);
 
   const allowed = new Set();
@@ -486,10 +495,28 @@ function checkReaderCoverage(en, pt) {
       allowed.add(key);
     }
   }
-  assert(!staleExceptions.length, "Unused-key exceptions still need protection", staleExceptions.join("\n    "));
+  check(!staleExceptions.length, "Unused-key exceptions still need protection", staleExceptions.join("\n    "));
   const unused = Object.keys(en).filter(key => !readers.has(key) && !allowed.has(key));
-  assert(!unused.length, "Every catalog key has a reader or a documented exception",
+  check(!unused.length, "Every catalog key has a reader or a documented exception",
     `${unused.length} unused keys\n    ${unused.join("\n    ")}`);
+}
+
+/** Negative control: the unused-key check still reports a key nobody reads, and it finds readers in a layer 3 module
+ *  (a counted noun the Share screen reads through tp() after it left app.js), not only in app.js. */
+function readerCoverageControl() {
+  const catalog = { "plural.workout.one": "workout", "plural.workout.other": "workouts", "control.orphan": "Nobody reads me" };
+  const unusedIn = (files) => {
+    const seen = new Map();
+    checkReaderCoverage(catalog, catalog, { repo: createModel(files), check: (ok, name, detail) => seen.set(name, ok ? "" : String(detail)) });
+    return seen.get("Every catalog key has a reader or a documented exception").split("\n").slice(1).map(line => line.trim());
+  };
+  const layer3 = [...MODULE_LAYERS].find(([, layer]) => layer === 3)[0];
+  const moved = unusedIn({ "app.js": "", [layer3]: 'const label=n=>tp(n,"workout");' });
+  assert(moved.join() === "control.orphan",
+    `the unused-key check reads tp() in ${layer3} and still reports a key nobody reads`, moved.join(", "));
+  const outside = unusedIn({ "app.js": "", "scratch/notes.js": 'const label=n=>tp(n,"workout");' });
+  assert(outside.join() === "plural.workout.one,plural.workout.other,control.orphan",
+    "a tp() outside the layer map does not keep a plural alive", outside.join(", "));
 }
 
 async function runBrowserParity(en, pt) {
@@ -756,6 +783,7 @@ async function main() {
   assert(!missingDom.length, "Every index.html i18n attribute exists in both languages", missingDom.join(", "));
 
   checkReaderCoverage(en, pt);
+  readerCoverageControl();
 
   let browserMissing = [];
   try {

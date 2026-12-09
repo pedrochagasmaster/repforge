@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadRootScripts } from "./lib/load-root.mjs";
+import { MODULE_LAYERS } from "../tools/check-architecture.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = file => readFileSync(join(ROOT, file), "utf8");
@@ -394,7 +395,10 @@ await section(async () => {
     "the wheel reads its springs from the vocabulary and declares none");
   const outside = layer.replace(vocab, "").replace(curve, "").replace(wheelReader, "");
   assert(!/stiffness|damping|restDelta|restSpeed/.test(outside), "no spring parameter appears in the layer outside the vocabulary");
-  for (const file of ["app.js", "program-editor.js", "history-ui.js"]) {
+  // The coordinator and every UI module from the layer map, so a screen that leaves app.js stays covered. app.js is
+  // named so the app-source-scraping baseline keeps seeing this read.
+  const uiModules = [...MODULE_LAYERS].filter(([file, layer]) => layer === 3 && file !== "motion-layer.js").map(([file]) => file);
+  for (const file of ["app.js", ...uiModules]) {
     assert(!/\bstiffness\b|type\s*:\s*["']spring["']/.test(read(file)), `${file} declares no spring`);
   }
   for (const name of ["animateIndicator", "animateCoordinates", "animateSlot", "animatePush", "trackEdgeSwipe", "mountWheel"]) {

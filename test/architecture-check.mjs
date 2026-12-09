@@ -336,7 +336,7 @@ test("recordRule: introduces a rule's baseline once from today's violations; it 
   assert.throws(() => recordRule("no-such-rule", [], { rules: {} }, "why"), /unknown rule/);
 });
 
-test("ui-primitives: clipboard, modal visibility and sheet body markers belong to their app.js helpers", () => {
+test("ui-primitives: clipboard, modal visibility and sheet body markers belong to their helpers in app.js and the UI modules", () => {
   const app = (source) => run("ui-primitives", { "app.js": source });
   const helpers = [
     'async function copyToClipboard(text) { return document.execCommand("copy"); }',
@@ -371,8 +371,12 @@ test("ui-primitives: clipboard, modal visibility and sheet body markers belong t
     [9, "is-sheet-open in bypass"],
     [11, "is-sheet-open"],
   ]);
+  // Code that leaves app.js for a layer 3 UI module stays under the rule; modules below the UI layers are not governed.
+  const bypass = 'function openPanel() { document.body.classList.add("is-sheet-open"); }';
+  assert.deepEqual(run("ui-primitives", { "share-cards.js": bypass, "program-editor.js": bypass })
+    .map((v) => [v.file, v.match]), [["program-editor.js", "is-sheet-open in openPanel"], ["share-cards.js", "is-sheet-open in openPanel"]]);
   assert.deepEqual(run("ui-primitives", {
-    "program-editor.js": 'document.execCommand("copy"); document.body.classList.add("is-sheet-open");',
+    "notify.js": 'document.execCommand("copy"); document.body.classList.add("is-sheet-open");',
   }), []);
 });
 

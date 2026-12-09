@@ -548,6 +548,21 @@
         "file": "app.js",
         "match": "is-sheet-open in openRelaySend",
         "reason": "Sets the marker only after the modal accepts the request and clears send state on refusal."
+      },
+      {
+        "file": "history-ui.js",
+        "match": "is-sheet-open in historyConfirmDiscard",
+        "reason": "Sets the marker before deps.openModal opens the History discard question; openSheet is an app.js helper this layer 3 module cannot call."
+      },
+      {
+        "file": "history-ui.js",
+        "match": "is-sheet-open in openHistoryCalendar",
+        "reason": "Renders the month before setting the marker and opening the calendar through deps.openModal; openSheet is an app.js helper this layer 3 module cannot call."
+      },
+      {
+        "file": "share-cards.js",
+        "match": "is-sheet-open in openShareSheet",
+        "reason": "Restores the summary beneath the handoff and labels the carousel before scheduling the open frame. Moved from app.js with the Share screen (Plan 088 X1)."
       }
     ],
     "dead-css": [

@@ -994,8 +994,16 @@ function appSourceScraping(model) {
   return out;
 }
 
+/** The files the UI-primitive helpers govern: the coordinator and every layer 3 UI module, so code that moves out of
+ *  app.js into a UI module stays under the rule. */
+export const UI_PRIMITIVE_FILES = [...MODULE_LAYERS].filter(([, layer]) => layer >= 3).map(([file]) => file);
+
 function uiPrimitives(model) {
-  const id = "ui-primitives", file = "app.js", out = [];
+  return UI_PRIMITIVE_FILES.filter((file) => model.has(file)).flatMap((file) => uiPrimitivesIn(model, file));
+}
+
+function uiPrimitivesIn(model, file) {
+  const id = "ui-primitives", out = [];
   const { code, strings } = model.scan(file);
   const literals = new Map(strings.filter((literal) => literal.kind === "string").map((literal) => [literal.index, literal.value]));
   const names = new Map([...code.matchAll(/^(?:async )?(function\s+([\w$]+)\s*\()/gm)]
