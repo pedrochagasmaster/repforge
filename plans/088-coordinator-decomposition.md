@@ -120,9 +120,27 @@ Origin, from `git log -S` on the owning modules: D1 to D4 were all exported unti
 | D4 | `RepForgeProgramCompiler.migrateLegacyStructure` | `withExplicitProgramStructure` | Not exported, so the function returns the program and meta it was given. |
 | D5 | `RepForgeRestTimer.KEY` | the `restStorageKey` initializer | Not exported. The value starts empty and is learned from the record store's first access. Harmless; a dead read. |
 
+Status after packet R2 (owner-approved deletion, behaviour-preserving, `app.js` only):
+
+| # | Status |
+| --- | --- |
+| D1 | Removed in R2. `validateRecoveryCarrierRecord` returns `{kind:"unavailable"}` directly, so a stored shape-valid recovery record still lands on the blocked storage-recovery dialog (the owner decides that outcome separately). The projection cache, `activeRecoveryRecord`, the recovery-week receipt and their helpers are gone. |
+| D2 | Partly removed in R2. The `SHARED_EQUIPMENT` and `ENTRY_MUSCLES` table reads are gone. The mapping branch is reachable: `program-entry.js` still accepts `sharedMeta.equipment` and `priorityMuscles` in a stored setup draft, so the raw fallback stays (equipment trimmed and lower-cased, muscles trimmed). `exerciseIdentity` stays baselined for its own packet. |
+| D3 | Removed from `app.js` in R2. The inherited `compilerContext` is still copied, unvalidated, from the base proposal (`cloneSnapshot(state)` in `activateEntryPreview`, or the one passed through `__repforgeFinalizeProgramSetup`). |
+| D4 | Removed from `app.js` in R2. `withExplicitProgramStructure` is the identity, kept only as the `state-schema.js` option; each local call site keeps its `programMeta` default. |
+| D5 | Removed in R2: `restStorageKey` starts at `null`. |
+
+Leftovers for a later gated batch (files R2 may not edit):
+
+- `state-schema.js` 806-809: `normalizeProgramMeta` reads `ProgramCompiler.validateContext`, which no module exports.
+- `state-schema.js` `normalizeProgramHistory` and `normalizeLoaded`: the `withExplicitProgramStructure` option (and its `freezeHistory` argument) is now always the identity; `test/state-schema.mjs` stubs it.
+- `tools/audit-program-generation.mjs` 91 calls `C.validateContext`.
+- Docs that describe removed mechanisms: `docs/recovery-week-policy.md`, `docs/block-transition-provenance.md`.
+
 ## 8. Progress log
 
 | Date | Packet | Pull request | Result |
 | --- | --- | --- | --- |
 | 2026-12-09 | Plan and C1 coupling report | this one | Written. Baseline in section 3. |
 | 2026-12-09 | C2 module member contract | #932 | Rule `module-member-contract` in `tools/check-architecture.mjs`. 44 module globals, 43 with exports read from source, 1 skipped with a reason (`mountProgramEditor`, a function). About 1,400 member reads checked across root scripts, `test/`, `tools/`, `studio/` and `programlab/`. Baseline: 11 reads in `app.js` under 8 entries, all defect candidates D1 to D5 in section 7; none in tests or tools. |
+| 2026-12-09 | R2 dead consumers | (R2 PR) | D1, D3, D4, D5 removed from `app.js`; D2 table reads removed, reachable raw fallback kept. 7 `module-member-contract` entries pruned; `exerciseIdentity` remains. |
