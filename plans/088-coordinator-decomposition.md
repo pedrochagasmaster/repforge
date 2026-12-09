@@ -37,6 +37,7 @@ What the numbers say:
 - The entry region is the largest clean cut: 17.6% of the file, and 89 of its 101 state names are used nowhere else.
 - Share, the Why sheet and the landing write almost no outside state. They are the cheapest first packets and prove the mechanic.
 - Progress looks self-contained on the page but calls 238 outside functions and has 56 load-time statements. It goes late.
+- The Why row above also covers the iOS install sheet, which shares its marker range. X2 moved only the Why sheet (27051–27294 here, 244 lines); the install sheet (124 lines, 3 private state names, writes `activeModal.onEscape`) belongs to X8.
 - The "Contextual guides" marker (27419–29283) also covers `init` and boot. It is not a screen as it stands and needs sub-ranges before it is a candidate.
 - The workout path is called from 289 outside functions and exposes 65 state names. It is not extractable until Track M has removed the mirrors.
 
@@ -82,13 +83,13 @@ After the last one, `hydrateDraftCollections` keeps only what is not a mirror (`
 | # | Region | Destination | Notes |
 | --- | --- | --- | --- |
 | X1 | Share (13115–13579) | `share-cards.js` | Writes no outside state. First, to prove the mechanic. Host: 5 commands, 3 state readers, 20 pure helpers. The section's last 54 lines stay in `app.js` for the Finish and Progress packets. |
-| X2 | Why this weight | new layer 3 module | Reads only. |
+| X2 | Why this weight | new layer 3 module | Reads only. The sheet and its engine-fact readers only; the iOS install sheet that §3's row included goes to X8. |
 | X3 | Landing | new layer 3 module | Two outside writes; five load-time statements become `mount()`. |
 | X4 | Entry, onboarding, free-form import | new layer 3 module, in slices | Largest cut. Sliced by sub-range after a second report. Starts only when no onboarding pull request is open. |
 | X5 | Exercise library and custom editor | new layer 3 module | The picker is also opened from the workout path; its entry points become exports. |
 | X6 | Installed-editor host and weekly volume | `program-editor.js` | Writes 17 outside state names: split first. |
 | X7 | Progress | new layer 3 module, in slices | Highest outward coupling; after X1–X5 have moved the helpers it shares. |
-| X8 | Guides, device preferences, install helpers | to be ranged | Needs the report on sub-ranges first. |
+| X8 | Guides, device preferences, install helpers | to be ranged | Needs the report on sub-ranges first. Includes the iOS install sheet and Privacy sheet ("iOS install instructions" marker, `app.js` 26691–26814 at `3b28a8a`), left out of X2. |
 
 ### Track W: the workout path (shipped, tier A, after Track M)
 
