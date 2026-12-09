@@ -1454,7 +1454,7 @@ function resetWorkoutSessionIdentity(){
   abandonVoiceOp();
   clearUnfinishedWatch();
   lastCommitAt=0;sessionStartedAt=0;
-  committed.clear();touched.clear();warmups.clear();skipped.clear();substituted.clear();substitutedRef.clear();
+  committed.clear();warmups.clear();skipped.clear();substituted.clear();substitutedRef.clear();
   contextTouched={day:false,date:false,sessionNotes:false,bodyweight:false};
   activeWorkoutDraft=null;activeWorkoutDraftRaw=null;draftUiRecovery=null;
 }
@@ -2188,7 +2188,6 @@ const substituted=new Map();
    than folded into it so old drafts (name-only) still hydrate. */
 const substitutedRef=new Map();
 const committed=new Set();
-const touched=new Set();
 const warmups=new Set();
 let contextTouched={day:false,date:false,sessionNotes:false,bodyweight:false};
 const draftTabId=uid();
@@ -2815,7 +2814,6 @@ function hydrateDraftCollections(d,{restoreSelection=false}={}){
   const known=knownExerciseIds();
   sessionStartedAt=+d.__startedAt||0;
   committed.clear();retainSetKeys(d.__done,known).forEach(k=>committed.add(k));
-  touched.clear();retainSetKeys(d.__touched,known).forEach(k=>touched.add(k));
   warmups.clear();retainSetKeys(d.__warm,known).forEach(k=>warmups.add(k));
   skipped.clear();(d.__skipped||[]).forEach(id=>{if(known.has(id))skipped.add(id)});
   if(restoreSelection){const selectedIndex=focusList().findIndex(ex=>ex.id===d.__selectedExerciseId);
