@@ -1383,6 +1383,11 @@ test("substantive or unprovable service-worker changes retain the full SW owner 
 test("affected selection is narrow when proven and fail-safe when it is not", () => {
   assert.equal(selectAffected(["docs/ci.md"]).mode, "none");
   assert.equal(selectAffected(["docs/backlog.md"]).mode, "none");
+  // A layer 3 module that left app.js keeps the narrowing its @ci-domain region had (Plan 088 section 4).
+  const share = selectAffected(["share-cards.js"]);
+  assert.equal(share.mode, "selected");
+  assert.deepEqual([...new Set(share.entries.map(({ lane }) => lane))].sort(), ["fast", "workout"]);
+  assert.equal(selectFullLane(["share-cards.js"], { patches: {} }).mode, "selected", "share-cards.js maps to session and today");
   const direct = selectAffected(["test/focus-pending-field.mjs"]);
   assert.equal(direct.mode, "selected");
   assert.ok(direct.entries.some(({ suite }) => suite.file === "test/focus-pending-field.mjs"));

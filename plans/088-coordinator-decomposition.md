@@ -20,7 +20,7 @@ Measured with `node tools/app-coupling.mjs` (packet C1). `app.js` has 29,367 lin
 
 | Candidate | Lines | Functions | State (private) | Calls out | Outside state used (written) | Called from outside | State read from outside |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Share (13115–13635) | 521 | 41 | 4 (4) | 43 | 4 (0) | 6 | 0 |
+| Share (13115–13579; the marker's section ran to 13635, see the note under the table) | 465 | 39 | 4 (4) | 25 | 3 (0) | 4 | 0 |
 | Why this weight (27051–27418, with the iOS install sheet) | 368 | 27 | 3 (3) | 47 | 6 (0) | 13 | 0 |
 | Landing (25618–27050) | 1,433 | 44 | 13 (13) | 41 | 6 (2) | 9 | 0 |
 | Entry, onboarding and free-form import (19871–25032) | 5,162 | 394 | 101 (89) | 114 | 15 (8) | 47 | 12 |
@@ -29,6 +29,8 @@ Measured with `node tools/app-coupling.mjs` (packet C1). `app.js` has 29,367 lin
 | Installed-editor host and weekly volume (16465–18168) | 1,704 | 114 | 24 (22) | 137 | 32 (17) | 50 | 2 |
 | Progress (13636–16464) | 2,829 | 150 | 12 (9) | 238 | 35 (14) | 36 | 3 |
 | Workout path (1854–12327) | 10,474 | 837 | 156 (91) | 240 | 25 (8) | 289 | 65 |
+
+The Share marker's section (13115–13635: 521 lines, 41 functions, 43 calls out, 4 outside state names, 6 called from outside, 3 load-time statements) ended with four things that are not Share. X1 measured them and left them in `app.js`: `historyShareSummary` (a session-summary builder, which `test/workout-finish-boundary.mjs` also calls by name) and the `__repforgeSessionSummary` seam go with Finish and session summary; `summaries()` and the `__repforgeProgression` seam go with Progress. The Share row above is the real cut.
 
 What the numbers say:
 
@@ -50,6 +52,7 @@ Plan 087 section 3 applies unchanged (one packet per branch, behaviour-preservin
 4. **No state is shared by reference in both directions.** Where the rest of the file reads a region's state, the module exports a reader. Where the region writes outside state, the host provides a named command. A packet that would need more than about ten host commands is split.
 5. **Load-time statements move into an explicit `mount()`** that `app.js` calls where the statements ran, so the order of effects is kept.
 6. Shipped packets batch as approved on 2026-11-29: agents push branches, the coordinator combines non-overlapping regions into one pull request with one revision.
+7. **A packet that creates or fills a layer 3 module adds its CI selection mapping in the same pull request**: a `MAPPING` row in `tools/visual-domains.mjs` with the domains of the `@ci-domain` region the code left, and a `DOMAIN_RULES` row in `tools/test-selection.mjs`. An unmapped module is safe, but every change to it runs the whole lane.
 
 ## 5. Packets
 
@@ -60,6 +63,7 @@ Plan 087 section 3 applies unchanged (one packet per branch, behaviour-preservin
 | C1 | Coupling report | `tools/app-coupling.mjs`: per section or line range, the top-level names a region reads, writes and calls outside itself, and the names it declares that the rest of the file uses. Scoped handling of local names that shadow a top-level one. | C |
 | C2 | Module member contract | A checker rule: every `Global.member` a root script, test or tool reads on a root module's global names a member that module exports. The export lists are derived from the modules, not hand-kept. Today's violations enter the baseline and may only shrink. | C |
 | C3 | Domain shape contracts | For layer 0–1 modules whose results cross a boundary (progression recommendation, compiled program, draft projection, state schema), one Node suite per module that asserts the result shape on the existing fixtures, inside an existing fast-lane command. | C |
+| C4 | Checks follow moved code | Checks that find UI code take their files from `MODULE_LAYERS` instead of naming `app.js` or a hand-kept list: the i18n unused-key and key-family checks (layer 3 and 4 modules, plus any module that calls the translator), the `ui-primitives` rule (`app.js` and every layer 3 module) and the motion sweeps. Each with a negative control. Lands on the X1 pull request, whose move exposed it. | C |
 
 ### Track M: one source of workout state (shipped, tier A, serial)
 
@@ -77,7 +81,7 @@ After the last one, `hydrateDraftCollections` keeps only what is not a mirror (`
 
 | # | Region | Destination | Notes |
 | --- | --- | --- | --- |
-| X1 | Share | `share-cards.js` | Writes no outside state. First, to prove the mechanic. |
+| X1 | Share (13115–13579) | `share-cards.js` | Writes no outside state. First, to prove the mechanic. Host: 5 commands, 3 state readers, 20 pure helpers. The section's last 54 lines stay in `app.js` for the Finish and Progress packets. |
 | X2 | Why this weight | new layer 3 module | Reads only. |
 | X3 | Landing | new layer 3 module | Two outside writes; five load-time statements become `mount()`. |
 | X4 | Entry, onboarding, free-form import | new layer 3 module, in slices | Largest cut. Sliced by sub-range after a second report. Starts only when no onboarding pull request is open. |
@@ -152,7 +156,9 @@ Found in the draft mirror work (Track M):
 | Date | Packet | Pull request | Result |
 | --- | --- | --- | --- |
 | 2026-12-09 | Plan and C1 coupling report | this one | Written. Baseline in section 3. |
+| 2026-12-09 | X1 Share | #931 | `TauriferShareCards.create(host)` holds the card row, the sheet and its editor (465 lines, moved unchanged). `app.js` 29,367 to 28,913 lines. Revision 854 (850 before #934, #933 merged). |
 | 2026-12-09 | C2 module member contract | #932 | Rule `module-member-contract` in `tools/check-architecture.mjs`. 44 module globals, 43 with exports read from source, 1 skipped with a reason (`mountProgramEditor`, a function). About 1,400 member reads checked across root scripts, `test/`, `tools/`, `studio/` and `programlab/`. Baseline: 11 reads in `app.js` under 8 entries, all defect candidates D1 to D5 in section 7; none in tests or tools. |
 | 2026-12-09 | M1 `touched` mirror | #930 | Dead-mirror deletion. The Set had no reader: its three references were the reset and the two writes in `hydrateDraftCollections`; every other `touched` in `app.js` is a local binding. Deleted with no accessor, since nothing would call one. Code that needs the data already reads the projection (`__touched`) or the DraftV2 set. `app.js` takes v849. |
 | 2026-12-09 | M0 one draft assignment point | #934 | Behaviour change, owner-approved. Failing test first (section 1b2 of `workout-draft-storage.mjs`), red in CI on unchanged code for both scenarios. Then `setActiveWorkoutDraft` and the `draft-assignment-point` rule. The first CI run's hang was the test (an unanswered day-change discard sheet), not the app. The install-transfer draft write is routed through the assignment point: all its production calls run at boot and are re-read there. Stacks on #929 and #930. `app.js` takes v851. |
 | 2026-12-09 | R2 dead consumers | #933 | D1, D3, D4, D5 removed from `app.js`; D2 table reads removed, reachable raw fallback kept; dead `is-new` tag path, its CSS and string removed (owner decision). All 8 `module-member-contract` entries pruned. |
+| 2026-12-09 | C4 checks follow moved code | #931 | `test/i18n.mjs` read `t()`/`tp()` call sites only in six named modules, so `plural.workout.*` (read by Share in `share-cards.js`) looked unused. The set is now derived from `MODULE_LAYERS`. `ui-primitives` covers layer 3: three findings outside `app.js` baselined with reasons (`share-cards.js` `openShareSheet`, `history-ui.js` `historyConfirmDiscard` and `openHistoryCalendar`). `share-cards.js` gets its selection rows (session, today; PR lanes fast and workout), restoring the narrowing its `app.js` region had; rule 7 in section 4. Not fixed, for the coordinator: `app-source-scraping` sees only reads of `app.js` named by a literal, not reads of layer 3 module text. |

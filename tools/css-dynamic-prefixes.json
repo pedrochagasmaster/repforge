@@ -16,7 +16,7 @@
   {"prefix":"is-","file":"app.js","matcher":"recblock is-${rec.status}","reason":"Exercise recommendation status","suffixes":["add","configuration_required","hold","manual","new","reduce"]},
   {"prefix":"is-","file":"app.js","matcher":"session-map__mark is-${state}","reason":"Session map status","suffixes":["complete","current","pending","skipped"]},
   {"prefix":"is-","file":"app.js","matcher":"fx-cue is-${cue.kind}","reason":"Workout cue type","suffixes":["edit","manual","maxset","now","planned","ramp","setup","start"]},
-  {"prefix":"is-","file":"app.js","matcher":"sharesheet__swatch is-${g}","reason":"Share card background","suffixes":["clear","dark","orange"]},
+  {"prefix":"is-","file":"share-cards.js","matcher":"sharesheet__swatch is-${g}","reason":"Share card background","suffixes":["clear","dark","orange"]},
   {"prefix":"ledgerline__","suffixes":["ring"],"file":"app.js","matcher":"travelOutline(open,openRow.rect,\"ledgerline\")","reason":"Travelling ledger outline"},
   {"prefix":"shelf__","suffixes":["ring"],"file":"app.js","matcher":"travelOutline(nowSel,fromRect,\"shelf\")","reason":"Travelling field outline"},
   {"prefix":"verdictmark--","file":"app.js","matcher":"verdictmark--${move}","reason":"Training verdict direction"}

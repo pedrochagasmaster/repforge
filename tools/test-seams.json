@@ -322,10 +322,6 @@
       "file": "app.js"
     },
     {
-      "name": "__repforgeShareSheet",
-      "file": "app.js"
-    },
-    {
       "name": "__repforgeShelfValueBeat",
       "file": "app.js"
     },
@@ -388,6 +384,10 @@
     {
       "name": "__repforgeI18nMissingRequests",
       "file": "i18n.js"
+    },
+    {
+      "name": "__repforgeShareSheet",
+      "file": "share-cards.js"
     }
   ]
 }
