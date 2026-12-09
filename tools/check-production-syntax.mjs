@@ -10,7 +10,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
-import { expectedRootModules, readRepository } from "./check-architecture.mjs";
+import { MODULE_LAYERS, expectedRootModules, readRepository } from "./check-architecture.mjs";
 
 const files = execFileSync("git", ["ls-files", "-z", "--", "*.js"], { encoding: "utf8" })
   .split("\0")
@@ -36,7 +36,10 @@ console.log(`production syntax: ${files.length} modules pass`);
 const require = createRequire(import.meta.url);
 const Telemetry = require("../telemetry.js");
 const allowedEvents = new Set(Telemetry.getEventNames("all"));
-const producers = ["app.js", "history-ui.js"].map((file) => readFileSync(file, "utf8")).join("\n");
+// Producers are the coordinator and the layer 3 UI modules, taken from the layer map so a screen that leaves app.js
+// keeps its events (Plan 088: the Why sheet's recommendation_explained moved to why-sheet.js).
+const producerFiles = [...MODULE_LAYERS].filter(([, layer]) => layer >= 3).map(([file]) => file);
+const producers = producerFiles.map((file) => readFileSync(file, "utf8")).join("\n");
 const captured = [...producers.matchAll(/captureEvent\("([^"]+)"/g)].map((match) => match[1]);
 const unknownEvents = [...new Set(captured)].filter((name) => !allowedEvents.has(name));
 if (unknownEvents.length) {
