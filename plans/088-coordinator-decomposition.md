@@ -38,7 +38,7 @@ What the numbers say:
 - The "Contextual guides" marker (27419–29283) also covers `init` and boot. It is not a screen as it stands and needs sub-ranges before it is a candidate.
 - The workout path is called from 289 outside functions and exposes 65 state names. It is not extractable until Track M has removed the mirrors.
 
-The mirror collections are `committed`, `touched`, `warmups`, `skipped`, `substituted` and `substitutedRef` (`app.js` 2213–2222). They are in memory only. `hydrateDraftCollections` rebuilds them from the DraftV2 projection and is called from nine places; nothing else writes them. Reads outside local shadows: `committed` 16, `skipped` 12, `warmups` 6, `substituted` 6, `touched` 3.
+The mirror collections are `committed`, `touched`, `warmups`, `skipped`, `substituted` and `substitutedRef` (`app.js` 2213–2222). They are in memory only. `hydrateDraftCollections` rebuilds them from the DraftV2 projection and is called from nine places; nothing else writes them. References outside local shadows: `committed` 16, `skipped` 12, `warmups` 6, `substituted` 6, `touched` 3. Packet M1 found that `touched` had no reader: its 3 references were the reset and the two writes in `hydrateDraftCollections`.
 
 ## 4. Rules for every packet
 
@@ -113,4 +113,4 @@ None yet. A packet that confirms one files an issue and records it here; it does
 | Date | Packet | Pull request | Result |
 | --- | --- | --- | --- |
 | 2026-12-09 | Plan and C1 coupling report | this one | Written. Baseline in section 3. |
-| 2026-12-09 | M1 `touched` mirror | #930 | The Set had no reader: its three references were the reset and the two writes in `hydrateDraftCollections`; every other `touched` in `app.js` is a local binding. Deleted with no accessor, since nothing would call one. Code that needs the data already reads the projection (`__touched`) or the DraftV2 set. `app.js` takes v849. |
+| 2026-12-09 | M1 `touched` mirror | #930 | Dead-mirror deletion. The Set had no reader: its three references were the reset and the two writes in `hydrateDraftCollections`; every other `touched` in `app.js` is a local binding. Deleted with no accessor, since nothing would call one. Code that needs the data already reads the projection (`__touched`) or the DraftV2 set. `app.js` takes v849. |
