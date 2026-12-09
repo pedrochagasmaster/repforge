@@ -190,7 +190,6 @@ function isValidMuscleDomainTree(...args){return StateSchema.isValidMuscleDomain
 function invalidMuscleDomainCommit(value=null){
   return{ok:false,committed:false,invalid:true,code:"invalid-muscle-domain",
     message:t("program.editor.invalid_muscles"),localOk:false,idbOk:false}}
-function isValidBlockId(...args){return StateSchema.isValidBlockId(...args)}
 function isBoundedProgressionValue(...args){return StateSchema.isBoundedProgressionValue(...args)}
 
 function isValidPlannedVolumeHistory(...args){return StateSchema.isValidPlannedVolumeHistory(...args)}
@@ -201,36 +200,13 @@ const RECOVERY_CARRIER_INSTANT_RE=StateSchema.RECOVERY_CARRIER_INSTANT_RE;
 
 function recoveryCodeUnitCompare(...args){return StateSchema.recoveryCodeUnitCompare(...args)}
 
-function isValidRecoveryTransitions(...args){return StateSchema.isValidRecoveryTransitions(...args)}
 
 function classifyRecoveryCarrier(...args){return StateSchema.classifyRecoveryCarrier(...args)}
 function recoveryCarrierConflictGroups(...args){return StateSchema.recoveryCarrierConflictGroups(...args)}
-async function validateRecoveryCarrierRecord(snapshot,record){
-  const Transition=typeof RepForgeProgramTransition!=="undefined"?RepForgeProgramTransition:null;
-  const Compiler=typeof ProgramCompiler!=="undefined"?ProgramCompiler:null;
-  const catalogue=typeof EXERCISE_LIBRARY!=="undefined"?EXERCISE_LIBRARY:null;
-  if(!Transition||typeof Transition.validateRecoveryRecord!=="function"||
-    typeof Transition.approvedRecoveryPolicy!=="function"||!Compiler||
-    !Compiler.VERSIONS||typeof Compiler.VERSIONS!=="object")return{kind:"unavailable"};
-  const instance=recoveryCompilerInstance(snapshot,Compiler,catalogue);
-  if(!instance)return{kind:"unavailable"};
-  let validation;
-  try{
-    validation=await Transition.validateRecoveryRecord(record,{
-      predecessor:cloneSnapshot(record.predecessor),
-      predecessorInstance:instance,
-      approvedPolicy:Transition.approvedRecoveryPolicy(),
-      supportedVersions:Compiler.VERSIONS,
-      // Validate each candidate independently. The candidate itself is the
-      // only repeat context, so two independently valid records can become a
-      // deterministic target conflict after validation.
-      existingRecoveryRecords:[record],
-    });
-  }catch{return{kind:"unavailable"}}
-  if(validation?.ok===true&&validation.record)return{kind:"valid"};
-  if(!validation||typeof validation!=="object")return{kind:"unavailable"};
-  return{kind:"malformed"};
-}
+// No module validates a recovery record (program-transition.js has exported no
+// validator since Plan 067), so every stored record classifies as unavailable
+// and lands on blocked storage recovery. Plan 088 R2 kept that outcome.
+async function validateRecoveryCarrierRecord(){return{kind:"unavailable"}}
 async function classifyRecoveryCarrierSemantics(snapshot,classification){
   const valid=[],malformed=[...classification.malformed];
   for(const record of classification.valid){
@@ -388,11 +364,6 @@ function applyAcceptedSnapshot(base,snapshot){
   live[STORAGE_REV]=readRevision(snapshot);
   state=live;
   prog=makeProgram(state.program,null,state.programMeta);state.program=prog.toJSON();
-  const liveBlock=snapshotBlockId(state),sameCarrierRecord=activeRecoveryRecord&&
-    recoveryCarrierRecords(state).some(record=>record.transitionId===activeRecoveryRecord.transitionId&&
-      record.proposalHash===activeRecoveryRecord.proposalHash&&record.diff?.recoveryWeek?.blockId===liveBlock);
-  if(sameCarrierRecord){activeRecoveryRecordBlockId=liveBlock}
-  else{activeRecoveryRecord=null;activeRecoveryRecordBlockId=null}
   mutationBase=cloneSnapshot(snapshot);
   syncAppSurfaceHint()}
 function draftEffectOutcome(effect){return DurableState.draftEffectOutcome(effect)}
@@ -2125,12 +2096,11 @@ function liftDisplayName(name,key){
   const k=String(key??"");
   return k.startsWith("library:")?localizedMovementName(name,k.slice(8)):String(name??"")}
 let state,prog,day,installPrompt=null;
-let activeRecoveryRecord=null,activeRecoveryRecordBlockId=null;
 // The rest clock is one state value: rest-timer.js decides every transition (idle, running, paused, with overtime and the
 // cap read from the deadline). This file reads the wall clock, keeps the one interval the clock asks for, and carries out
 // the effects each transition names.
 let restClock=RepForgeRestTimer.createRestClock(0),restIntervalId=null;
-let restStorageKey=RepForgeRestTimer?.KEY||null;
+let restStorageKey=null;
 // Resolve the storage objects inside each guarded store operation.
 const restRecords=RepForgeRestTimer.createRestRecordStore({
   get local(){return{
@@ -3256,16 +3226,9 @@ function normalizeTrainerAttribution(...args){return StateSchema.normalizeTraine
 function normalizeTrainerSend(...args){return StateSchema.normalizeTrainerSend(...args)}
 function normalizeLoadingConfiguration(...args){return StateSchema.normalizeLoadingConfiguration(...args)}
 
-function withExplicitProgramStructure(program,meta,{freezeHistory=false}={}){
-  if(!ProgramCompiler?.migrateLegacyStructure)return{program,meta};
-  if(meta?.plannedVolumeHistory!=null&&!isValidPlannedVolumeHistory(meta.plannedVolumeHistory))
-    throw new TypeError("plannedVolumeHistory: expected bounded aggregate");
-  const migrated=ProgramCompiler.migrateLegacyStructure(program,meta?.programStructure);
-  const compacted=compactProgramPrescriptionState(migrated.structure,migrated.program,meta,{freezeHistory});
-  const nextMeta={...meta,programStructure:compacted.structure};
-  if(compacted.history)nextMeta.plannedVolumeHistory=compacted.history;
-  return{program:migrated.program,meta:nextMeta}
-}
+// state-schema.js still takes this option. program-compiler.js has exported no
+// migrateLegacyStructure since Plan 067, so it returns its input unchanged.
+function withExplicitProgramStructure(program,meta){return{program,meta}}
 function isImportableState(s){return isValidStateShape(s)}
 function isLegacyBackup(snapshot){
   return StateSchema.isLegacyBackup(snapshot,{now:stateNormalizationTime,catalogSnapshot:rawExerciseCatalog})}
@@ -3529,49 +3492,6 @@ function programWeekContext(name,mc){
   if(mc.isFinalWeek)return t("log.context.program_week_ready",{name:nm,n:mc.current,total:mc.total});
   if(mc.current!=null)return t("log.context.program_week",{name:nm,n:mc.current,total:mc.total});
   return nm}
-function recoveryCarrierRecords(snapshot=state){
-  const carrier=snapshot?.recoveryTransitions;
-  return isValidRecoveryTransitions(carrier)?carrier.records:[];
-}
-function recoveryCompilerInstance(snapshot,Compiler,catalogue){
-  const meta=snapshot?.programMeta;
-  if(classifyCompilerTransitionProvenance(meta)!=="present"||!meta?.compilerContext||
-    typeof Compiler?.compile!=="function")return null;
-  try{
-    const instance=Compiler.compile(meta.compilerContext,catalogue);
-    if(!instance||instance.kind!=="compiled"||!compilerProgramMatchesLive(snapshot.program,instance.program,snapshot.customExercises))return null;
-    return instance;
-  }catch{return null}}
-async function validatedRecoveryRecordForSnapshot(snapshot,record){
-  const Transition=typeof RepForgeProgramTransition!=="undefined"?RepForgeProgramTransition:null;
-  const Compiler=typeof ProgramCompiler!=="undefined"?ProgramCompiler:null;
-  const catalogue=typeof EXERCISE_LIBRARY!=="undefined"?EXERCISE_LIBRARY:null;
-  if(!Transition||typeof Transition.validateRecoveryRecord!=="function"||
-    typeof Transition.approvedRecoveryPolicy!=="function"||!Compiler)return null;
-  const instance=recoveryCompilerInstance(snapshot,Compiler,catalogue);
-  if(!instance)return null;
-  const validation=await Transition.validateRecoveryRecord(record,{
-    predecessor:cloneSnapshot(record.predecessor),
-    predecessorInstance:instance,
-    approvedPolicy:Transition.approvedRecoveryPolicy(),
-    supportedVersions:Compiler.VERSIONS,
-    existingRecoveryRecords:recoveryCarrierRecords(snapshot),
-  });
-  return validation?.ok?validation.record:null;
-}
-async function refreshRecoveryProjectionCache(snapshot=state){
-  activeRecoveryRecord=null;activeRecoveryRecordBlockId=null;
-  const blockId=snapshotBlockId(snapshot),records=recoveryCarrierRecords(snapshot);
-  if(!isValidBlockId(blockId,snapshot?.programMeta?.id))return null;
-  const matches=records.filter(record=>record?.diff?.recoveryWeek?.blockId===blockId);
-  // Two valid records for one target are retained but neither applies. The
-  // later quarantine/conflict policy must not be inferred in this slice.
-  if(matches.length!==1)return null;
-  const validated=await validatedRecoveryRecordForSnapshot(snapshot,matches[0]);
-  if(!validated)return null;
-  activeRecoveryRecord=validated;activeRecoveryRecordBlockId=blockId;
-  return validated;
-}
 function rowMusclesPure(row,program){
   if(row.performedPrimary!=null||row.performedSecondary!=null)
     return{primary:row.performedPrimary||"",secondary:row.performedSecondary||""};
@@ -4272,8 +4192,7 @@ function materializeProgramReplacementCapture(intent,snapshot=state){
   // This is the archive-time boundary. Finalize the still-live predecessor
   // using the current clock/state, while preserving the deferred intent's
   // original identity/revision/fingerprint pins for the lock-held CAS.
-  const finalized=withExplicitProgramStructure(program,meta);
-  return{...cloneSnapshot(intent),oldMeta:cloneSnapshot(finalized.meta),oldProgram:cloneSnapshot(finalized.program)}}
+  return{...cloneSnapshot(intent),oldMeta:cloneSnapshot(meta),oldProgram:cloneSnapshot(program)}}
 function captureProgramReplacement(snapshot=state,review=null){
   const intent=captureProgramReplacementIntent(snapshot,review);
   return intent?materializeProgramReplacementCapture(intent,snapshot):null}
@@ -4527,8 +4446,7 @@ function rebaseSharedSetupSnapshot(snapshot,head,seed){
 function save(){return persist()}
 function persist(opts={}){
   const base=cloneSnapshot(mutationBase||state);
-  const structured=withExplicitProgramStructure(state.program,state.programMeta||defaultProgramMeta(state.log));
-  state.program=structured.program;state.programMeta=structured.meta;
+  state.programMeta=state.programMeta||defaultProgramMeta(state.log);
   const snapshot=cloneSnapshot(state);
   return enqueueStateChange(base,snapshot,storageIO,opts)}
 // State-shape validation still reads legacy dangling references losslessly.
@@ -4543,8 +4461,7 @@ async function commitProposedState(proposal,io=storageIO,opts={}){
   const base=cloneSnapshot(mutationBase||state);
   const liveBase=cloneSnapshot(state);
   const snapshot=cloneSnapshot(durableProposal);
-  const structured=withExplicitProgramStructure(snapshot.program,snapshot.programMeta||defaultProgramMeta(snapshot.log));
-  snapshot.program=structured.program;snapshot.programMeta=structured.meta;
+  snapshot.programMeta=snapshot.programMeta||defaultProgramMeta(snapshot.log);
   // A lock-held preflight may replace the optimistic proposal with a compiler
   // successor. Normalize that returned successor at the same boundary as the
   // optimistic proposal so boot never has to perform a second, revisionful
@@ -4558,9 +4475,7 @@ async function commitProposedState(proposal,io=storageIO,opts={}){
     let next=context.proposal;
     if(checked?.proposal){
       next=canonicalizeDurableMuscleAttributions(checked.proposal);
-      const nextStructured=withExplicitProgramStructure(next.program,
-        next.programMeta||defaultProgramMeta(next.log));
-      next.program=nextStructured.program;next.programMeta=nextStructured.meta;
+      next.programMeta=next.programMeta||defaultProgramMeta(next.log);
     }
     const candidateHead=durableOpts.replace?cloneSnapshot(context.head):
       rebaseStateChange(base,liveBase,context.head);
@@ -5527,14 +5442,13 @@ function isSparsePrescriptionOverride(entry){
   const phase=String(entry?.phase||"").trim();
   return!!phase&&!['normal','manual_edit'].includes(phase);
 }
-function historicalPrescriptionForWeek(existing,versions,program,week,recoveryRecord){
+function historicalPrescriptionForWeek(existing,versions,program,week){
   const version=[...versions].reverse().find(entry=>entry.fromWeek<=week);
   const sourceProgram=Array.isArray(version?.program)?version.program:program;
-  const receipt=preservePrescriptionReceipt(existing,sourceProgram,week)||
+  return preservePrescriptionReceipt(existing,sourceProgram,week)||
     plannedPrescriptionForProgram(sourceProgram,week,null);
-  return week===1?recoveryReceiptForWeek(receipt,recoveryRecord):receipt;
 }
-function compactProgramPrescriptionState(structure,program,meta,{pastProgram=null,previousMeta=null,force=false,recoveryRecord=null,freezeHistory=false}={}){
+function compactProgramPrescriptionState(structure,program,meta,{pastProgram=null,previousMeta=null,force=false}={}){
   const source=structure&&typeof structure==="object"&&!Array.isArray(structure)
     ?cloneSnapshot(structure):{};
   const rawWeeks=Array.isArray(source.weekPrescriptions)?source.weekPrescriptions:[];
@@ -5549,15 +5463,6 @@ function compactProgramPrescriptionState(structure,program,meta,{pastProgram=nul
     entry.fromWeek<=total&&Array.isArray(entry.program)).sort((a,b)=>a.fromWeek-b.fromWeek);
   const existingHistory=isValidPlannedVolumeHistory(meta?.plannedVolumeHistory)
     ?cloneSnapshot(meta.plannedVolumeHistory):null;
-  // An old archive may predate the compact aggregate. It is still a
-  // historical snapshot, so keep its bounded legacy receipts intact rather
-  // than projecting an unknown horizon from today's clock or silently
-  // discarding versioned prescription facts.
-  if(freezeHistory&&!existingHistory){
-    source.weekPrescriptions=cloneSnapshot(rawWeeks);
-    if(rawVersions.length)source.programVersions=cloneSnapshot(rawVersions);
-    return{structure:source,history:null};
-  }
   const shouldCompact=force||existingHistory!=null||versions.length>0||rawWeeks.some(receiptHasMuscleAttribution);
   if(!shouldCompact){
     source.weekPrescriptions=cloneSnapshot(rawWeeks);
@@ -5567,14 +5472,9 @@ function compactProgramPrescriptionState(structure,program,meta,{pastProgram=nul
   const history=existingHistory||emptyPlannedVolumeHistory();
   const historicalProgram=Array.isArray(pastProgram)?pastProgram:program;
   const sourceMeta=previousMeta||meta;
-  const target=freezeHistory
-    ?history.throughWeek
-    :Math.max(history.throughWeek,plannedVolumeHistoryTarget(sourceMeta,total));
-  const appliedRecovery=recoveryRecord||
-    (activeRecoveryRecord&&activeRecoveryRecord.diff?.recoveryWeek?.blockId===meta?.blockId
-      ?activeRecoveryRecord:null);
+  const target=Math.max(history.throughWeek,plannedVolumeHistoryTarget(sourceMeta,total));
   for(let week=history.throughWeek+1;week<=target;week++){
-    const receipt=historicalPrescriptionForWeek(existingWeeks.get(week),versions,historicalProgram,week,appliedRecovery);
+    const receipt=historicalPrescriptionForWeek(existingWeeks.get(week),versions,historicalProgram,week);
     addPlannedVolumeHistory(history,prescriptionForReceipt(receipt,historicalProgram));
     history.throughWeek=week;
   }
@@ -14025,26 +13925,6 @@ function classifyCompilerTransitionProvenance(meta) {
     .every(key => Number.isSafeInteger(provenance[key]) && provenance[key] >= 1)) return "invalid";
   return "present";
 }
-function canonicalTransitionProgram(program, customExercises) {
-  const rows = new Program(program, snapshotLookup(customExercises)).toJSON();
-  return rows.map(row => {
-    const canonical = cloneSnapshot(row);
-    // Compiler pattern labels are derived display data. Linked durable rows
-    // resolve those labels from the catalogue; identity and every authored
-    // field (including notes, sets, progression, and slot placement) remain.
-    delete canonical.primary;
-    delete canonical.secondary;
-    return canonical;
-  });
-}
-function compilerProgramMatchesLive(liveProgram, compilerProgram, customExercises) {
-  try {
-    return JSON.stringify(canonicalize(canonicalTransitionProgram(liveProgram, customExercises))) ===
-      JSON.stringify(canonicalize(canonicalTransitionProgram(compilerProgram, customExercises)));
-  } catch {
-    return false;
-  }
-}
 // Exact, read-only classification of a stored transition-in against a proposal.
 // "match" -> already committed (return success, no mutation); "conflict" -> the
 // stored record is partial or disagrees (typed invalid, never success);
@@ -14897,14 +14777,6 @@ function prescriptionForReceipt(receipt,program=state.program){
     plannedWorkingSets+=sets;add(primary,sets,0);add(secondary,0,sets*.5)}
   return{plannedSessions:days.filter(day=>Array.isArray(day?.slots)&&day.slots.length).length,
     plannedWorkingSets,musclesByName:volMapToObj(musclesByName)}}
-function recoveryReceiptForWeek(receipt,record){
-  if(!record)return receipt;
-  const bySlot=new Map((record.diff?.recoveryWeek?.entries||[])
-    .map(entry=>[String(entry.slot),Number.isFinite(+entry.effectiveWorkingSets)?Math.max(0,+entry.effectiveWorkingSets):0]));
-  if(!bySlot.size)return receipt;
-  return{...receipt,phase:"recovery",days:(Array.isArray(receipt?.days)?receipt.days:[]).map(day=>({...day,
-    slots:(Array.isArray(day?.slots)?day.slots:[]).map(slot=>bySlot.has(String(slot?.slotId))
-      ?{...slot,sets:bySlot.get(String(slot.slotId))}:slot)}))}}
 function progressWeekPrescriptions(){
   const weeks=Math.max(1,Number(state.programMeta?.mesocycleLengthWeeks)||6);
   // A canonical program plans each week from that cycle's own prescription (a
@@ -14916,14 +14788,13 @@ function progressWeekPrescriptions(){
     return Array.from({length:weeks},(_,index)=>{
       const rows=flatProgramFromDefinition(definition,customs,Math.min(cycles,index+1));
       return prescriptionForReceipt(plannedPrescriptionForProgram(rows,index+1,null),rows)})}
-  const record=activeRecoveryRecord&&activeRecoveryRecordBlockId===snapshotBlockId(state)?activeRecoveryRecord:null;
   const structure=state.programMeta?.programStructure;
   const receipts=Array.isArray(structure?.weekPrescriptions)?structure.weekPrescriptions:[];
   const numbered=receipts.some(entry=>Number.isInteger(entry?.week));
   return Array.from({length:weeks},(_,index)=>{
     const receipt=(numbered?receipts.find(entry=>entry?.week===index+1):receipts[index])||
       plannedPrescriptionForProgram(state.program,index+1,null);
-    return prescriptionForReceipt(index===0?recoveryReceiptForWeek(receipt,record):receipt,state.program);
+    return prescriptionForReceipt(receipt,state.program);
   })}
 function progressEvidenceMeta(){return{started:state.programMeta?.started||null,
   mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,hardRir:+state.settings.hardRir,
@@ -16130,9 +16001,7 @@ function composedDayRenames(edits){
 function editorCanonicalSnapshot(document,base=state){
   const rawProposal=editorSnapshotFromDocument(document,base);
   const snapshot=canonicalizeDurableMuscleAttributions(rawProposal);
-  const structured=withExplicitProgramStructure(snapshot.program,
-    snapshot.programMeta||defaultProgramMeta(snapshot.log));
-  snapshot.program=structured.program;snapshot.programMeta=structured.meta;
+  snapshot.programMeta=snapshot.programMeta||defaultProgramMeta(snapshot.log);
   return snapshot}
 function installedEditorImpact(document,base=state,edits=[]){
   const current=editorDocumentFromSnapshot(base),next=editorDocumentFromSnapshot(document);
@@ -22538,16 +22407,11 @@ function entryPreviewAnswers(preview){
   const answers=entryState?.answers||{},meta=preview?.sharedMeta;
   if(entryState?.route!=="shared"||!meta||typeof meta!=="object")return answers;
   const environment={...(answers.environment||{})};
-  if(Array.isArray(meta.equipment))environment.equipment=meta.equipment.map(value=>{
-    const raw=String(value).trim().toLowerCase();
-    const match=Object.entries(ProgramEntryAdapter?.SHARED_EQUIPMENT||{}).find(([,shared])=>shared===raw);
-    return match?.[0]||raw;
-  }).filter(Boolean);
-  const primaryMuscles=Array.isArray(meta.priorityMuscles)?meta.priorityMuscles.map(value=>{
-    const raw=String(value).trim();
-    const normalized=raw.toLowerCase().replace(/[^a-z]+/g,"_").replace(/^_+|_+$/g,"");
-    return (ProgramEntryAdapter?.ENTRY_MUSCLES||[]).includes(normalized)?normalized:raw;
-  }).filter(Boolean):answers.primaryMuscles;
+  // A setup draft stored before Plan 067 may still carry shared equipment and
+  // muscles; they show as stored, trimmed (no module maps them since then).
+  if(Array.isArray(meta.equipment))environment.equipment=meta.equipment.map(value=>String(value).trim().toLowerCase()).filter(Boolean);
+  const primaryMuscles=Array.isArray(meta.priorityMuscles)
+    ?meta.priorityMuscles.map(value=>String(value).trim()).filter(Boolean):answers.primaryMuscles;
   return{...answers,environment,primaryMuscles};
 }
 function entryPriorityLabel(answers=entryState?.answers||{}){
@@ -22700,31 +22564,16 @@ function entryChangeKey(state=entryState){
 function entryFactsText(preview){
   const facts=entryPreviewFacts(preview);
   return t("entry.change.facts",{ex:entryExerciseCountLabel(facts.exercises),sets:t("entry.preview.sets",{n:facts.sets})})}
-/* The rows of `after` that `before` did not have, counted as a multiset so a
-   duplicated movement is added only as often as it was added. Every changed row
-   is marked, including when a correction replaces all of them (Q637, SPEC-04):
-   the statement counts them as changed, so each carries the tag and accent edge. */
-function entryAddedRowIds(before,after){
-  const identity=ProgramEntryAdapter?.exerciseIdentity;
-  if(!identity)return[];
-  const left=new Map();
-  for(const row of before?.program||[]){const key=identity(row);left.set(key,(left.get(key)||0)+1)}
-  const added=[];
-  for(const row of after?.program||[]){
-    const key=identity(row);
-    if(left.get(key)>0)left.set(key,left.get(key)-1);else added.push(row.id)}
-  return added}
 function entryBuildChange(beforePreview,afterPreview,state,{lead,beforeLabel="",afterLabel=""}={}){
   const diff=ProgramEntryAdapter?.identityDiff?.(beforePreview,afterPreview)||{n:0,total:(afterPreview?.program||[]).length};
   return{key:entryChangeKey(state),lead,beforeLabel,afterLabel,before:entryFactsText(beforePreview),after:entryFactsText(afterPreview),
-    changed:diff.n,total:diff.total,added:entryAddedRowIds(beforePreview,afterPreview)}}
+    changed:diff.n,total:diff.total}}
 function entryChangedExerciseNames(beforePreview,afterPreview){
   const before=beforePreview?.programDefinition?.days||[];
   const changed=new Set((afterPreview?.programDefinition?.days||[]).flatMap((day,dayIndex)=>
     day.slots.filter((slot,slotIndex)=>before[dayIndex]?.slots[slotIndex]?.exerciseId!==slot.exerciseId).map(slot=>slot.id)));
   return(afterPreview?.program||[]).filter(row=>changed.has(row.slotId||row.id))
     .map(row=>libraryName(libraryEntry(row.libraryId))||row.name).filter(Boolean)}
-function entryChangeNow(){return entryChange&&entryChange.key&&entryChange.key===entryChangeKey()?entryChange:null}
 /* After a change the statement is the first thing the lifter should see: the top
    of the review when name, facts and statement fit above the pinned region,
    otherwise the statement itself just below the top edge. */
@@ -23672,18 +23521,15 @@ function renderSharedReviewStep(){
       configurationIssue:entryNeedsMetricConfiguration(),reviewIssue:entryAdjustIssue()})+
     `</section>`}
 /* The week is a stack of hairline bands. The first day is open, so the first
-   exercise is on the first screen (K-32); the others fold away, except a day
-   that holds an exercise the last change added. */
+   exercise is on the first screen (K-32); the others fold away. */
 function renderEntryWeek(preview){
-  const added=new Set(entryChangeNow()?.added||[]);
   return (preview.days||[]).map((day,index)=>{
     const exercises=day.exercises||[],sets=sum(exercises.map(exercise=>+exercise.sets||0)),minutes=previewDayMinutes(preview,day);
     const dayName=previewDayLabel(day,index,preview);
-    const open=index===0||exercises.some(exercise=>added.has(exercise.id));
-    return `<details class="onb__day"${open?" open":""}><summary class="onb__dayname"><span class="onb__daynum" aria-hidden="true">${index+1}</span>${esc(dayName)}`+
+    return `<details class="onb__day"${index===0?" open":""}><summary class="onb__dayname"><span class="onb__daynum" aria-hidden="true">${index+1}</span>${esc(dayName)}`+
     `<span>${monoNums(`${entryExerciseCountLabel(exercises.length)} · ${t("entry.preview.sets",{n:sets})}${minutes?` · ${t("entry.preview.minutes",{n:minutes})}`:""}`)}</span></summary>`+
-    exercises.map(ex=>{const isNew=added.has(ex.id),summary=ex.hasRepTarget===false?programPrescriptionSummary(ex):`${ex.sets}×${ex.min}–${ex.max}`;
-      return `<div class="onb__ex${isNew?" is-new":""}"><b>${esc(exerciseDisplayName(ex))}</b>${isNew?` <span class="entry__new">${esc(t("entry.preview.new"))}</span>`:""}${ex.sets!=null?` · ${esc(summary)}`:""}</div>`}).join("")+
+    exercises.map(ex=>{const summary=ex.hasRepTarget===false?programPrescriptionSummary(ex):`${ex.sets}×${ex.min}–${ex.max}`;
+      return `<div class="onb__ex"><b>${esc(exerciseDisplayName(ex))}</b>${ex.sets!=null?` · ${esc(summary)}`:""}</div>`}).join("")+
     (!exercises.length?`<div class="onb__ex">${esc(t("program.empty.exercises"))}</div>`:"")+
     `</details>`})}
 function renderEntryMore({edit=true}={}){
@@ -24979,14 +24825,7 @@ async function finalizeProgramSetup({exercises,name,answers,destination,origin,i
   }
   if(routeEff==="recommend"||routeEff==="custom"||routeEff==="browse"){
     const rawContext=compilerContext||baseProposal?.programMeta?.compilerContext;
-    if(rawContext){
-      if(typeof ProgramCompiler?.validateContext==="function"){
-        const checked=ProgramCompiler.validateContext(rawContext);
-        if(checked.ok)meta.compilerContext=cloneSnapshot(rawContext);
-      }else if(rawContext&&typeof rawContext==="object"){
-        meta.compilerContext=cloneSnapshot(rawContext);
-      }
-    }
+    if(rawContext&&typeof rawContext==="object")meta.compilerContext=cloneSnapshot(rawContext);
   }
   // A program a trainer handed over keeps their attribution (Plan 086 slice 4); every other route starts without one.
   const trainerAttribution=routeEff==="shared"?normalizeTrainerAttribution(trainer):null;
@@ -28424,7 +28263,6 @@ async function applyBootDecision(decision){
   prog=makeProgram(state.program,null,state.programMeta);state.program=prog.toJSON();
   state.programMeta=normalizeProgramMeta(state.programMeta,state.log,state.program);
   resetPersistenceBase(decision.kind==="first-run"?state:decision.snapshot);
-  await refreshRecoveryProjectionCache(state);
   await DraftStore.promote(null,draftContextFingerprint(state));
   day=defaultPlannedDay();
   applyGotoParam();

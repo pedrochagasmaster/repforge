@@ -122,6 +122,23 @@ Origin, from `git log -S` on the owning modules: D1 to D4 were all exported unti
 | D4 | `RepForgeProgramCompiler.migrateLegacyStructure` | `withExplicitProgramStructure` | Not exported, so the function returns the program and meta it was given. |
 | D5 | `RepForgeRestTimer.KEY` | the `restStorageKey` initializer | Not exported. The value starts empty and is learned from the record store's first access. Harmless; a dead read. |
 
+Status after packet R2 (owner-approved deletion, behaviour-preserving, `app.js` only):
+
+| # | Status |
+| --- | --- |
+| D1 | Removed in R2. `validateRecoveryCarrierRecord` returns `{kind:"unavailable"}` directly, so a stored shape-valid recovery record still lands on the blocked storage-recovery dialog (the owner decides that outcome separately). The projection cache, `activeRecoveryRecord`, the recovery-week receipt and their helpers are gone. |
+| D2 | Removed in R2. The `SHARED_EQUIPMENT` and `ENTRY_MUSCLES` table reads are gone. The mapping branch is reachable: `program-entry.js` still accepts `sharedMeta.equipment` and `priorityMuscles` in a stored setup draft, so the raw fallback stays (equipment trimmed and lower-cased, muscles trimmed). The `exerciseIdentity` read went too, by owner decision: `entryAddedRowIds`, the `added` field of the entry change and the `is-new` rendering in `renderEntryWeek` (always empty, so only day 1 opened and no row was tagged), with the `.is-new`/`.entry__new` CSS and the `entry.preview.new` string. The Q637 tag has not rendered since Plan 070 moved the recommend/custom correction review to `program-review.js`, which never calls `renderEntryWeek`; restoring it is a design question in `docs/backlog.md`. `exerciseIdentity` stays private in `program-entry-adapter.js`. |
+| D3 | Removed from `app.js` in R2. The inherited `compilerContext` is still copied, unvalidated, from the base proposal (`cloneSnapshot(state)` in `activateEntryPreview`, or the one passed through `__repforgeFinalizeProgramSetup`). |
+| D4 | Removed from `app.js` in R2. `withExplicitProgramStructure` is the identity, kept only as the `state-schema.js` option; each local call site keeps its `programMeta` default. |
+| D5 | Removed in R2: `restStorageKey` starts at `null`. |
+
+Leftovers for a later gated batch (files R2 may not edit):
+
+- `state-schema.js` 806-809: `normalizeProgramMeta` reads `ProgramCompiler.validateContext`, which no module exports.
+- `state-schema.js` `normalizeProgramHistory` and `normalizeLoaded`: the `withExplicitProgramStructure` option (and its `freezeHistory` argument) is now always the identity; `test/state-schema.mjs` stubs it.
+- `tools/audit-program-generation.mjs` 91 calls `C.validateContext`.
+- Docs that describe removed mechanisms: `docs/recovery-week-policy.md`, `docs/block-transition-provenance.md`.
+
 Found in the draft mirror work (Track M):
 
 | # | Found by | Status | Defect |
@@ -138,3 +155,4 @@ Found in the draft mirror work (Track M):
 | 2026-12-09 | C2 module member contract | #932 | Rule `module-member-contract` in `tools/check-architecture.mjs`. 44 module globals, 43 with exports read from source, 1 skipped with a reason (`mountProgramEditor`, a function). About 1,400 member reads checked across root scripts, `test/`, `tools/`, `studio/` and `programlab/`. Baseline: 11 reads in `app.js` under 8 entries, all defect candidates D1 to D5 in section 7; none in tests or tools. |
 | 2026-12-09 | M1 `touched` mirror | #930 | Dead-mirror deletion. The Set had no reader: its three references were the reset and the two writes in `hydrateDraftCollections`; every other `touched` in `app.js` is a local binding. Deleted with no accessor, since nothing would call one. Code that needs the data already reads the projection (`__touched`) or the DraftV2 set. `app.js` takes v849. |
 | 2026-12-09 | M0 one draft assignment point | #934 | Behaviour change, owner-approved. Failing test first (section 1b2 of `workout-draft-storage.mjs`), red in CI on unchanged code for both scenarios. Then `setActiveWorkoutDraft` and the `draft-assignment-point` rule. The first CI run's hang was the test (an unanswered day-change discard sheet), not the app. The install-transfer draft write is routed through the assignment point: all its production calls run at boot and are re-read there. Stacks on #929 and #930. `app.js` takes v851. |
+| 2026-12-09 | R2 dead consumers | #933 | D1, D3, D4, D5 removed from `app.js`; D2 table reads removed, reachable raw fallback kept; dead `is-new` tag path, its CSS and string removed (owner decision). All 8 `module-member-contract` entries pruned. |
