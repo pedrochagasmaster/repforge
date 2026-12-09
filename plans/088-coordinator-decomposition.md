@@ -40,7 +40,7 @@ What the numbers say:
 - The "Contextual guides" marker (27419–29283) also covers `init` and boot. It is not a screen as it stands and needs sub-ranges before it is a candidate.
 - The workout path is called from 289 outside functions and exposes 65 state names. It is not extractable until Track M has removed the mirrors.
 
-The mirror collections are `committed`, `touched`, `warmups`, `skipped`, `substituted` and `substitutedRef` (`app.js` 2213–2222). They are in memory only. `hydrateDraftCollections` rebuilds them from the DraftV2 projection and is called from nine places; nothing else writes them. Reads outside local shadows: `committed` 16, `skipped` 12, `warmups` 6, `substituted` 6, `touched` 3.
+The mirror collections are `committed`, `touched`, `warmups`, `skipped`, `substituted` and `substitutedRef` (`app.js` 2213–2222). They are in memory only. `hydrateDraftCollections` rebuilds them from the DraftV2 projection and is called from nine places; nothing else writes them. References outside local shadows: `committed` 16, `skipped` 12, `warmups` 6, `substituted` 6, `touched` 3. Packet M1 found that `touched` had no reader: its 3 references were the reset and the two writes in `hydrateDraftCollections`.
 
 ## 4. Rules for every packet
 
@@ -124,6 +124,12 @@ Origin, from `git log -S` on the owning modules: D1 to D4 were all exported unti
 | D4 | `RepForgeProgramCompiler.migrateLegacyStructure` | `withExplicitProgramStructure` | Not exported, so the function returns the program and meta it was given. |
 | D5 | `RepForgeRestTimer.KEY` | the `restStorageKey` initializer | Not exported. The value starts empty and is learned from the record store's first access. Harmless; a dead read. |
 
+Found in the draft mirror work (Track M):
+
+| # | Found by | Status | Defect |
+| --- | --- | --- | --- |
+| DM1 | M1 follow-up analysis | Read, not reproduced. No issue filed yet. | **Entry refreshes suggestions before the mirrors are hydrated.** `presentWorkoutEntry` (`app.js` 8388) adopts the stored draft through `startWorkoutDraft` → `initializeWorkoutDraft`, which assigns `activeWorkoutDraft` (2543), then awaits `refreshSuggestions` (8403) and only afterwards calls `hydrateDraftCollections` (8407). In between, `persistUntouchedSuggestions` (6413) reads the mirrors as they were at the previous hydrate: `sessionExercise` (3112, `substituted`), `hasCommittedSets` (6378, `committed`) and, when the refresh wrote nothing (an applied write hydrates), `applyAcknowledgedSuggestions` (6372, `committed` and `warmups`). When the adopted draft was changed by another tab since this tab last hydrated (two tabs open; the other one starts the workout and substitutes the first exercise), the suggestions written into the draft are computed for the programmed movement, not the one being performed. No storage or visibility handler hydrates the draft across tabs. The same holds for the other sites that assign the draft without a synchronous hydrate: the `null` paths of `initializeWorkoutDraft` (2510, 2541, 2546), `createWorkoutDraft` reached from the day change (3014) and the Today action sheet (11690), and `installTransferWriteDraft` (5171). Line numbers are for this packet's head. |
+
 ## 8. Progress log
 
 | Date | Packet | Pull request | Result |
@@ -131,4 +137,5 @@ Origin, from `git log -S` on the owning modules: D1 to D4 were all exported unti
 | 2026-12-09 | Plan and C1 coupling report | this one | Written. Baseline in section 3. |
 | 2026-12-09 | X1 Share | #931 | `TauriferShareCards.create(host)` holds the card row, the sheet and its editor (465 lines, moved unchanged). `app.js` 29,367 to 28,913 lines. Revision 850. |
 | 2026-12-09 | C2 module member contract | #932 | Rule `module-member-contract` in `tools/check-architecture.mjs`. 44 module globals, 43 with exports read from source, 1 skipped with a reason (`mountProgramEditor`, a function). About 1,400 member reads checked across root scripts, `test/`, `tools/`, `studio/` and `programlab/`. Baseline: 11 reads in `app.js` under 8 entries, all defect candidates D1 to D5 in section 7; none in tests or tools. |
+| 2026-12-09 | M1 `touched` mirror | #930 | Dead-mirror deletion. The Set had no reader: its three references were the reset and the two writes in `hydrateDraftCollections`; every other `touched` in `app.js` is a local binding. Deleted with no accessor, since nothing would call one. Code that needs the data already reads the projection (`__touched`) or the DraftV2 set. `app.js` takes v849. |
 | 2026-12-09 | C4 checks follow moved code | #931 | `test/i18n.mjs` read `t()`/`tp()` call sites only in six named modules, so `plural.workout.*` (read by Share in `share-cards.js`) looked unused. The set is now derived from `MODULE_LAYERS`. `ui-primitives` covers layer 3: three findings outside `app.js` baselined with reasons (`share-cards.js` `openShareSheet`, `history-ui.js` `historyConfirmDiscard` and `openHistoryCalendar`). `share-cards.js` gets its selection rows (session, today; PR lanes fast and workout), restoring the narrowing its `app.js` region had; rule 7 in section 4. Not fixed, for the coordinator: `app-source-scraping` sees only reads of `app.js` named by a literal, not reads of layer 3 module text. |
