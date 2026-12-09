@@ -75,7 +75,7 @@ const SEEDS = {
     family: "landing",
     anchor: "      restoreBodyInert(rec.prevInert);\n      if(activeModal===rec)activeModal=null;",
     replace:
-      "      restoreBodyInert(rec.prevInert);\n      if(activeModal===rec)activeModal=null;\n      if(firstRunPending()&&!hasProgramContent())openFirstRun();",
+      "      restoreBodyInert(rec.prevInert);\n      if(activeModal===rec)activeModal=null;\n      if(LandingUi.firstRunPending()&&!hasProgramContent())LandingUi.openFirstRun();",
   },
   "scroll-lost": {
     family: "scroll",

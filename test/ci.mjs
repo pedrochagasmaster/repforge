@@ -1392,6 +1392,11 @@ test("affected selection is narrow when proven and fail-safe when it is not", ()
   const why = selectAffected(["why-sheet.js"]);
   assert.equal(why.mode, "selected");
   assert.deepEqual([...new Set(why.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "privacy", "state", "workout"]);
+  // The landing left an entry,install region; it emits landing telemetry, so the privacy lane comes too.
+  const landing = selectAffected(["landing-ui.js"]);
+  assert.equal(landing.mode, "selected");
+  assert.deepEqual([...new Set(landing.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "privacy", "state"]);
+  assert.equal(selectFullLane(["landing-ui.js"], { patches: {} }).mode, "selected", "landing-ui.js maps to entry and install");
   const direct = selectAffected(["test/focus-pending-field.mjs"]);
   assert.equal(direct.mode, "selected");
   assert.ok(direct.entries.some(({ suite }) => suite.file === "test/focus-pending-field.mjs"));

@@ -155,15 +155,15 @@
     },
     {
       "name": "__repforgeLandingFeatureSeek",
-      "file": "app.js"
+      "file": "landing-ui.js"
     },
     {
       "name": "__repforgeLandingProof",
-      "file": "app.js"
+      "file": "landing-ui.js"
     },
     {
       "name": "__repforgeLandingSeek",
-      "file": "app.js"
+      "file": "landing-ui.js"
     },
     {
       "name": "__repforgeLastAbandon",

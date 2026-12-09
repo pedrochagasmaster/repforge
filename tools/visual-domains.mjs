@@ -20,6 +20,7 @@ const MAPPING = [
   [/^share-cards\.js$/, ["session", "today"]],
   // The Why sheet left a `global` region of app.js: it opens from Focus, the exercise page and Today.
   [/^why-sheet\.js$/, ["global"]],
+  [/^landing-ui\.js$/, ["entry", "install"]],
   [/^effort-calibration\.js$/, ["workout", "settings"]],
   [/^guide-registry\.js$/, ["entry", "settings", "progress", "workout", "today"]],
   [/^install-(?:policy|transfer)\.js$/, ["install", "entry", "settings"]],

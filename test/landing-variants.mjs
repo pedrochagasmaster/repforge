@@ -636,19 +636,19 @@ function copyPins() {
   // The import-review counts are measured from the live app by tools/capture-landing-proof.mjs
   // into assets/brand/landing-proof-spots.json; the page's own table must be those numbers, so
   // a recapture that moves a count fails here instead of shipping an alt that miscounts.
-  const APP_SOURCE = readFileSync(new URL("../app.js", import.meta.url), "latin1");
+  const APP_SOURCE = readFileSync(new URL("../landing-ui.js", import.meta.url), "latin1");
   const literal = (name) => {
     const match = new RegExp(`const ${name}=(\\{[\\s\\S]*?\\});\\n`).exec(APP_SOURCE);
     return match ? new Function(`"use strict";return (${match[1]});`)() : null;
   };
   const pagePaste = literal("LANDING_PASTE_SHOT");
-  assert(!!pagePaste && !/const LANDING_SPOTS=/.test(APP_SOURCE), "app.js carries the import-review figures and no retired lens spots");
+  assert(!!pagePaste && !/const LANDING_SPOTS=/.test(APP_SOURCE), "landing-ui.js carries the import-review figures and no retired lens spots");
   let stored = null;
   try { stored = JSON.parse(readFileSync(new URL("../assets/brand/landing-proof-spots.json", import.meta.url), "utf8")); } catch {}
   if (stored && pagePaste) {
     assert(!("scenes" in stored), "the measured file keeps no retired lens spots", JSON.stringify(Object.keys(stored)));
     const counts = Object.fromEntries(Object.entries(stored.pasteReview).map(([lang, c]) => [lang, { linked: c.linked, review: c.review }]));
-    assert(isDeepStrictEqual(counts, pagePaste.counts), "the import-review counts in app.js are each language's own measured counts", JSON.stringify({ stored: counts, page: pagePaste.counts }));
+    assert(isDeepStrictEqual(counts, pagePaste.counts), "the import-review counts in landing-ui.js are each language's own measured counts", JSON.stringify({ stored: counts, page: pagePaste.counts }));
     assert(stored.frame.width === 390, "the import review was measured on the 390-wide frame its capture is", JSON.stringify(stored.frame));
   } else {
     console.log("  (assets/brand/landing-proof-spots.json is not written yet: the counts are not compared)");
