@@ -1,0 +1,115 @@
+# Plan 088: Coordinator decomposition
+
+Status: **in progress** (started 2026-12-09). Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md), which this plan continues; no new ADR. Predecessor: [Plan 087](./087-architecture-entropy-reduction.md). This file is the packet list, the approval register and the progress log.
+
+## 1. Outcome
+
+`app.js` composes screens instead of implementing them. Each screen is a layer 3 module with its own state behind `create(host)`, the workout path reads one source of truth, and the long workflows have explicit states. Behaviour, stored data, wire formats and pixels do not change, except in Track F, where each change is approved on its own.
+
+Out of scope: the module-system migration (paused in the backlog), a framework, a storage redesign, and any new feature.
+
+## 2. Owner decisions (2026-12-09)
+
+- The release candidate ([Plan 059](./059-public-launch-ui-validation.md)) waits for this plan. It is cut after the last packet, and the workout part of the real-phone pass is repeated on it.
+- Extraction uses `create(host)` modules, the pattern `history-ui.js` already follows. A plain split into more classic scripts that share globals is not used.
+- Plan 087's G3 (draft mirror Sets) moves from "after alpha" to this plan, before the workout path is extracted. It is Track M below.
+
+## 3. Baseline (main at `2904b21d4`, 2026-12-08)
+
+Measured with `node tools/app-coupling.mjs` (packet C1). `app.js` has 29,367 lines, 2,186 top-level functions (1,975 declarations and 211 arrow constants), 419 top-level state names (`let`, and `const` containers that are mutated in place) and 206 constants.
+
+| Candidate | Lines | Functions | State (private) | Calls out | Outside state used (written) | Called from outside | State read from outside |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Share (13115–13635) | 521 | 41 | 4 (4) | 43 | 4 (0) | 6 | 0 |
+| Why this weight (27051–27418, with the iOS install sheet) | 368 | 27 | 3 (3) | 47 | 6 (0) | 13 | 0 |
+| Landing (25618–27050) | 1,433 | 44 | 13 (13) | 41 | 6 (2) | 9 | 0 |
+| Entry, onboarding and free-form import (19871–25032) | 5,162 | 394 | 101 (89) | 114 | 15 (8) | 47 | 12 |
+| Exercise library and custom editor (18169–19870) | 1,702 | 99 | 22 (16) | 89 | 10 (3) | 45 | 6 |
+| Finish and session summary (12328–13114) | 787 | 44 | 7 (5) | 94 | 12 (4) | 16 | 2 |
+| Installed-editor host and weekly volume (16465–18168) | 1,704 | 114 | 24 (22) | 137 | 32 (17) | 50 | 2 |
+| Progress (13636–16464) | 2,829 | 150 | 12 (9) | 238 | 35 (14) | 36 | 3 |
+| Workout path (1854–12327) | 10,474 | 837 | 156 (91) | 240 | 25 (8) | 289 | 65 |
+
+What the numbers say:
+
+- The entry region is the largest clean cut: 17.6% of the file, and 89 of its 101 state names are used nowhere else.
+- Share, the Why sheet and the landing write almost no outside state. They are the cheapest first packets and prove the mechanic.
+- Progress looks self-contained on the page but calls 238 outside functions and has 56 load-time statements. It goes late.
+- The "Contextual guides" marker (27419–29283) also covers `init` and boot. It is not a screen as it stands and needs sub-ranges before it is a candidate.
+- The workout path is called from 289 outside functions and exposes 65 state names. It is not extractable until Track M has removed the mirrors.
+
+The mirror collections are `committed`, `touched`, `warmups`, `skipped`, `substituted` and `substitutedRef` (`app.js` 2213–2222). They are in memory only. `hydrateDraftCollections` rebuilds them from the DraftV2 projection and is called from nine places; nothing else writes them. Reads outside local shadows: `committed` 16, `skipped` 12, `warmups` 6, `substituted` 6, `touched` 3.
+
+## 4. Rules for every packet
+
+Plan 087 section 3 applies unchanged (one packet per branch, behaviour-preserving, verify before deleting, baseline first, consumers migrate in the same pull request, next revision for shipped files, guard with the fix, independent review, no model names). In addition:
+
+1. **Measure first.** A packet's pull request carries the `app-coupling.mjs --range` report for its region, taken on its base commit. The "host would provide" list is the host interface; the "module would export" list is the module's surface.
+2. **Function bodies move verbatim.** Only the wiring changes: outside names become `host.` reads, and the region's own state becomes the module's closure state.
+3. **Existing owner first** (ADR 0027 point 7). Share code goes to `share-cards.js`, installed-editor host code to `program-editor.js`. A new root script is added only where no layer 3 owner exists, and it enters `MODULE_LAYERS` in the same pull request.
+4. **No state is shared by reference in both directions.** Where the rest of the file reads a region's state, the module exports a reader. Where the region writes outside state, the host provides a named command. A packet that would need more than about ten host commands is split.
+5. **Load-time statements move into an explicit `mount()`** that `app.js` calls where the statements ran, so the order of effects is kept.
+6. Shipped packets batch as approved on 2026-11-29: agents push branches, the coordinator combines non-overlapping regions into one pull request with one revision.
+
+## 5. Packets
+
+### Track C: tools and checks (not shipped, parallel)
+
+| # | Packet | What it does | Tier |
+| --- | --- | --- | --- |
+| C1 | Coupling report | `tools/app-coupling.mjs`: per section or line range, the top-level names a region reads, writes and calls outside itself, and the names it declares that the rest of the file uses. Scoped handling of local names that shadow a top-level one. | C |
+| C2 | Module member contract | A checker rule: every `Global.member` a root script, test or tool reads on a root module's global names a member that module exports. The export lists are derived from the modules, not hand-kept. Today's violations enter the baseline and may only shrink. | C |
+| C3 | Domain shape contracts | For layer 0–1 modules whose results cross a boundary (progression recommendation, compiled program, draft projection, state schema), one Node suite per module that asserts the result shape on the existing fixtures, inside an existing fast-lane command. | C |
+
+### Track M: one source of workout state (shipped, tier A, serial)
+
+One collection per pull request, least-read first: `touched`, `substituted` with `substitutedRef`, `warmups`, `skipped`, `committed`. Each packet:
+
+1. Adds a characterization test through the production interface for every reader of that collection, green on the unchanged code.
+2. Replaces the readers with a read of the DraftV2 projection through one accessor that applies the same filter the mirror applies today (entries for exercises that no longer exist are dropped; substitution names are trimmed to 80 characters).
+3. Deletes the collection and its lines in `hydrateDraftCollections` and the reset.
+
+After the last one, `hydrateDraftCollections` keeps only what is not a mirror (`sessionStartedAt`, the restored selection), and the checker forbids a top-level collection that mirrors draft fields.
+
+### Track X: screens off the workout path (shipped, tier B, batched; parallel with Track M)
+
+| # | Region | Destination | Notes |
+| --- | --- | --- | --- |
+| X1 | Share | `share-cards.js` | Writes no outside state. First, to prove the mechanic. |
+| X2 | Why this weight | new layer 3 module | Reads only. |
+| X3 | Landing | new layer 3 module | Two outside writes; five load-time statements become `mount()`. |
+| X4 | Entry, onboarding, free-form import | new layer 3 module, in slices | Largest cut. Sliced by sub-range after a second report. Starts only when no onboarding pull request is open. |
+| X5 | Exercise library and custom editor | new layer 3 module | The picker is also opened from the workout path; its entry points become exports. |
+| X6 | Installed-editor host and weekly volume | `program-editor.js` | Writes 17 outside state names: split first. |
+| X7 | Progress | new layer 3 module, in slices | Highest outward coupling; after X1–X5 have moved the helpers it shares. |
+| X8 | Guides, device preferences, install helpers | to be ranged | Needs the report on sub-ranges first. |
+
+### Track W: the workout path (shipped, tier A, after Track M)
+
+Re-run the report after Track M and Track X; the numbers in section 3 will have changed. Expected packets: rest and shelf, Focus and gestures, session and exercise sheets, finish and summary, the program model. Each is defined here with its measured interface before it starts.
+
+### Track F: explicit workflow states (changes behaviour; each needs the owner)
+
+For each workflow: write down the states and transitions the code has today, show the owner where today's code allows a transition the table does not, and change only what is approved, with a failing test first. Candidates, in order: workout session lifecycle (start, edit, finish, settle, recover), draft recovery, program entry generation, install transfer. The first two already carry partial state (`WorkoutSession`, `ENTRY_GENERATION_STATUS`) and are consolidated rather than invented.
+
+### Track K: CSS by owner (shipped, full-lane pixel proof, last)
+
+After Track X and W fix the screen boundaries: order `styles.css` into one block per screen module with shared rules first, with no rule text changed, proved by an unchanged screen catalog. Whether the file is then split is a separate owner decision, because it changes the asset inventory.
+
+### Order
+
+C1, then C2 and C3 in parallel with everything. Track M and X1–X3 start together. X4–X8 follow as branches free up. Track W after M. Track F after W for the workout workflows. Track K last. Then Plan 059.
+
+## 6. Gates
+
+The ADR 0027 gates stay in force. For this plan the owner approved Track M on 2026-12-09. Still needing the owner each time: every Track F change, any packet that touches a file bundled into the install-transfer Workers (one batch, one redeploy), any visible change, and splitting `styles.css`.
+
+## 7. Defects found, not fixed here
+
+None yet. A packet that confirms one files an issue and records it here; it does not widen.
+
+## 8. Progress log
+
+| Date | Packet | Pull request | Result |
+| --- | --- | --- | --- |
+| 2026-12-09 | Plan and C1 coupling report | this one | Written. Baseline in section 3. |
