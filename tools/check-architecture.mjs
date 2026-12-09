@@ -296,12 +296,14 @@ function releaseInventory(model) {
   return out;
 }
 
+const GLOBAL_HOLDER = "(?:root|global|globalThis|window|self)";
+const GLOBAL_ASSIGNMENT = new RegExp(`\\b${GLOBAL_HOLDER}\\.([A-Za-z_$][\\w$]*)\\s*=(?![=>])`, "g");
+const isModuleGlobalName = (name) => /^[A-Z]/.test(name) || name === "mountProgramEditor";
+
 /** The globals a script defines: `<root>.<Name> = ...` at any depth (the export assignment). */
 function definedGlobals(code) {
   const names = new Set();
-  for (const [, name] of code.matchAll(/\b(?:root|global|globalThis|window|self)\.([A-Za-z_$][\w$]*)\s*=(?![=>])/g)) {
-    if (/^[A-Z]/.test(name) || name === "mountProgramEditor") names.add(name);
-  }
+  for (const [, name] of code.matchAll(GLOBAL_ASSIGNMENT)) if (isModuleGlobalName(name)) names.add(name);
   return names;
 }
 
@@ -1065,6 +1067,419 @@ function localHostOwnership(model) {
   return out;
 }
 
+// ------------------------------------------------------------------------------------------ module member contract
+
+const OBJECT_MEMBERS = new Set(Object.getOwnPropertyNames(Object.prototype));
+const escapeName = (name) => name.replace(/\$/g, "\\$");
+const skipSpace = (code, at) => { while (at < code.length && /\s/.test(code[at])) at++; return at; };
+
+/**
+ * Globals whose member list the checker cannot read from the source, each with the reason. The member contract does
+ * not check reads on them. A global leaves this table when its module assigns a shape the checker reads (below).
+ */
+export const MEMBER_CONTRACT_SKIPPED = new Map([
+  ["mountProgramEditor", "a function, not a namespace: program-editor.js assigns it api.mountProgramEditor, and callers call it"],
+]);
+
+const structures = new Map();
+/** Bracket pairs and function bodies of code-only text, computed once per text. */
+function structureOf(code) {
+  let found = structures.get(code);
+  if (found) return found;
+  const close = new Map(), open = new Map(), stack = [];
+  for (let k = 0; k < code.length; k++) {
+    const c = code[k];
+    if (c === "(" || c === "{" || c === "[") stack.push(k);
+    else if (c === ")" || c === "}" || c === "]") { const from = stack.pop(); if (from != null) { close.set(from, k); open.set(k, from); } }
+  }
+  const bodies = functionBodies(code).sort((a, b) => a.start - b.start || b.end - a.end);
+  const parents = new Map(), nesting = [];
+  for (const body of bodies) {
+    while (nesting.length && nesting[nesting.length - 1].end <= body.start) nesting.pop();
+    parents.set(body, nesting[nesting.length - 1] ?? null);
+    nesting.push(body);
+  }
+  /** The innermost function body that contains an offset, or null at the top level. */
+  const bodyAt = (pos) => {
+    let low = 0, high = bodies.length;
+    while (low < high) { const mid = (low + high) >> 1; if (bodies[mid].start <= pos) low = mid + 1; else high = mid; }
+    let body = bodies[low - 1] ?? null;
+    while (body && body.end <= pos) body = parents.get(body);
+    return body;
+  };
+  /** The innermost open bracket (any of `brackets`) that contains an offset, or -1. */
+  const enclosing = (pos, brackets) => {
+    for (let k = pos - 1; k >= 0; k--) {
+      const c = code[k];
+      if (c === ")" || c === "}" || c === "]") { if (!open.has(k)) return -1; k = open.get(k); }
+      else if (brackets.includes(c)) return k;
+    }
+    return -1;
+  };
+  found = { close, open, bodies, bodyAt, enclosing, blockAt: (pos) => enclosing(pos, "{") };
+  structures.set(code, found);
+  return found;
+}
+
+/** The entries of a braced or bracketed list opened at `open`: `[start, end)` per entry, split at its own commas. */
+function listEntries(code, open, close) {
+  const entries = [];
+  let start = open + 1;
+  for (let k = open + 1; k <= close.get(open); k++) {
+    const c = code[k];
+    if ((c === "(" || c === "{" || c === "[") && close.has(k)) { k = close.get(k); continue; }
+    if (c === "," || k === close.get(open)) { if (code.slice(start, k).trim()) entries.push([skipSpace(code, start), k]); start = k + 1; }
+  }
+  return entries;
+}
+
+/**
+ * The keys an object literal (or an object destructuring pattern) names: `{ keys, spreads, defaults, computed }`.
+ * `spreads` are the offsets of spread operands, `defaults` the keys a pattern gives a default value, `computed` whether
+ * a `[key]` makes the list incomplete.
+ */
+function literalKeys(code, strings, open, close) {
+  const keys = new Set(), defaults = new Set(), spreads = [];
+  let computed = false;
+  for (const [start, end] of listEntries(code, open, close)) {
+    if (code.startsWith("...", start)) { spreads.push(skipSpace(code, start + 3)); continue; }
+    let at = start, key = null;
+    for (;;) { // modifiers: `async name(`, `get name(`, `set name(`, `*name(`
+      const modifier = /^(?:(?:async|get|set)\s+(?=[\w$"'\[*])|\*\s*)/.exec(code.slice(at, end));
+      if (!modifier) break;
+      at += modifier[0].length;
+    }
+    if (code[at] === "[") { computed = true; continue; }
+    if (code[at] === '"' || code[at] === "'") key = strings.find((literal) => literal.index === at)?.value ?? null;
+    else key = /^[\w$]+/.exec(code.slice(at, end))?.[0] ?? null;
+    if (key == null) { computed = true; continue; }
+    keys.add(key);
+    let depth = 0;
+    for (let k = at; k < end; k++) {
+      if ("([{".includes(code[k])) depth++; else if (")]}".includes(code[k])) depth--;
+      else if (depth === 0 && code[k] === "=" && code[k + 1] !== ">" && code[k + 1] !== "=") { defaults.add(key); break; }
+    }
+  }
+  return { keys, spreads, defaults, computed };
+}
+
+/** The ordered parameter names of a function body's head (null for a parameter that is a pattern). */
+function parameterNames(code, body, close) {
+  const paren = code.indexOf("(", body.literal);
+  if (paren < 0 || paren >= body.start || !close.has(paren)) return [/[A-Za-z_$][\w$]*/.exec(code.slice(body.literal, body.start))?.[0] ?? null];
+  return listEntries(code, paren, close).map(([start, end]) => /^[A-Za-z_$][\w$]*(?=\s*(?:=|$))/.exec(code.slice(start, end).trim())?.[0] ?? null);
+}
+
+/**
+ * The members a value expression has, read statically: `{ members }` or `{ unknown: reason }`. It reads an object
+ * literal (shorthand, methods, accessors, quoted keys, spreads of values it can read), `Object.freeze(...)` around
+ * one, a name declared once in scope with such a value (plus `name.key = ...` and `Object.defineProperty(name, "key"`
+ * anywhere in the file), the wrapper form `factory()` where `factory` is a parameter of an immediately called function
+ * and the argument is a function with one `return`, and a reference to the global being defined (which adds nothing).
+ * Anything else is unknown: the caller skips, it does not guess.
+ */
+function valueMembers(context, at, seen = new Set()) {
+  const { code, strings, self } = context, { close, bodies, bodyAt } = structureOf(code);
+  at = skipSpace(code, at);
+  const frozen = /^Object\s*\.\s*freeze\s*\(/.exec(code.slice(at, at + 40));
+  if (frozen) return valueMembers(context, at + frozen[0].length, seen);
+  if (code[at] === "{") {
+    if (!close.has(at)) return { unknown: "an unbalanced object literal" };
+    const { keys, spreads, computed } = literalKeys(code, strings, at, close);
+    if (computed) return { unknown: "an object literal with a computed key" };
+    for (const spread of spreads) {
+      const inner = valueMembers(context, spread, seen);
+      if (inner.unknown) return { unknown: `an object literal that spreads ${inner.unknown}` };
+      for (const key of inner.members) keys.add(key);
+    }
+    return { members: keys };
+  }
+  const selfReference = new RegExp(`^(?:${GLOBAL_HOLDER}\\s*\\??\\.\\s*)?${escapeName(self)}(?![\\w$])\\s*(?=[;,)}\\n]|$)`).exec(code.slice(at, at + 200));
+  if (selfReference) return { members: new Set() };
+  const word = /^[A-Za-z_$][\w$]*/.exec(code.slice(at, at + 200))?.[0];
+  if (!word) return { unknown: `an expression the checker does not read (${code.slice(at, at + 40).trim()})` };
+  const after = skipSpace(code, at + word.length);
+  if (code[after] === "(") { // factory(...): the argument the enclosing immediately called function receives
+    const wrapper = bodyAt(at);
+    const index = wrapper ? parameterNames(code, wrapper, close).indexOf(word) : -1;
+    const call = wrapper ? skipSpace(code, code[skipSpace(code, wrapper.end)] === ")" ? skipSpace(code, wrapper.end) + 1 : wrapper.end) : -1;
+    if (index < 0 || code[call] !== "(" || !close.has(call)) return { unknown: `the result of calling ${word}()` };
+    const argument = listEntries(code, call, close)[index];
+    const factory = argument && bodies.find((body) => body.literal === argument[0] && body.end <= argument[1] && !code.slice(body.end, argument[1]).trim());
+    if (!factory) return { unknown: `the result of calling ${word}(), whose argument is not a function literal` };
+    const returns = [...code.slice(factory.start, factory.end).matchAll(/(?<![\w$.])return(?![\w$])/g)].map((m) => factory.start + m.index).filter((pos) => bodyAt(pos) === factory);
+    if (returns.length !== 1) return { unknown: `the result of a factory with ${returns.length} return statements` };
+    return valueMembers(context, returns[0] + 6, seen);
+  }
+  if (!/[;,)}]/.test(code[after] ?? ";") && !/\n\s*$/.test(code.slice(at + word.length, after))) return { unknown: `an expression the checker does not read (${code.slice(at, at + 40).trim()})` };
+  if (seen.has(word)) return { unknown: `the name ${word}, which refers to itself` };
+  const name = escapeName(word);
+  const visible = [...code.matchAll(new RegExp(`(?<![\\w$.])(?:const|let|var)\\s+${name}\\s*=(?![=>])`, "g"))]
+    .map((m) => ({ at: m.index + m[0].length, body: bodyAt(m.index) }))
+    .filter((declaration) => !declaration.body || (declaration.body.start <= at && at < declaration.body.end));
+  const size = (body) => (body ? body.end - body.start : Infinity);
+  const nearest = Math.min(...visible.map((declaration) => size(declaration.body)));
+  const declarations = visible.filter((declaration) => size(declaration.body) === nearest);
+  if (declarations.length !== 1) return { unknown: `the name ${word}, which has ${declarations.length} declarations in scope` };
+  const value = valueMembers(context, declarations[0].at, new Set([...seen, word]));
+  if (value.unknown) return value;
+  const members = new Set(value.members);
+  if (new RegExp(`Object\\s*\\.\\s*assign\\s*\\(\\s*${name}\\s*,`).test(code)) return { unknown: `the name ${word}, which Object.assign extends` };
+  for (const match of code.matchAll(new RegExp(`(?<![\\w$.])${name}\\s*\\.\\s*([A-Za-z_$][\\w$]*)\\s*=(?![=>])`, "g"))) members.add(match[1]);
+  for (const match of code.matchAll(new RegExp(`Object\\s*\\.\\s*defineProperty\\s*\\(\\s*${name}\\s*,\\s*(?=["'])`, "g"))) {
+    const key = strings.find((literal) => literal.index === match.index + match[0].length)?.value;
+    if (key == null) return { unknown: `the name ${word}, which gains a property the checker does not read` };
+    members.add(key);
+  }
+  return { members };
+}
+
+/** Every `<holder>.<Global> = value` of a file: `{ name, members } | { name, unknown }`, in source order. */
+function globalAssignments(code, strings) {
+  return [...code.matchAll(GLOBAL_ASSIGNMENT)].filter((match) => isModuleGlobalName(match[1]))
+    .map((match) => ({ name: match[1], index: match.index, ...valueMembers({ code, strings, self: match[1] }, match.index + match[0].length) }));
+}
+
+/** What `module.exports = value` gives a Node caller of a file: `{ members }`, `{ unknown }`, or null without one. */
+function nodeExports(code, strings) {
+  const assignments = [...code.matchAll(/(?<![\w$.])module\s*\.\s*exports\s*=(?![=>])/g)];
+  if (!assignments.length) return null;
+  const members = new Set();
+  for (const match of assignments) {
+    const value = valueMembers({ code, strings, self: "module.exports" }, match.index + match[0].length);
+    if (value.unknown) return value;
+    for (const key of value.members) members.add(key);
+  }
+  return { members };
+}
+
+/**
+ * The export surface of the root modules, derived from their source:
+ * `Map<global, { files, members, node } | { files, unknown }>`. A global several scripts assign (the worker's catalog
+ * stub in program-engine.js, the telemetry guard in app.js) has the union of what they assign; one unreadable
+ * assignment makes the whole global unknown. `node` is what the assigning files give `require()`, which a name bound to
+ * `root.X || require("./x.js")` may also hold (exercises.js exports other names to Node than to the page); it is null
+ * when one of them cannot be read, and such a name is then not checked.
+ */
+export function moduleMembers(model) {
+  const globals = new Map();
+  for (const file of model.rootScripts) {
+    const { code, strings } = model.scan(file);
+    for (const assignment of globalAssignments(code, strings)) {
+      const entry = globals.get(assignment.name) ?? { files: [], members: new Set(), node: new Set() };
+      if (!entry.files.includes(file)) {
+        entry.files.push(file);
+        const exported = nodeExports(code, strings);
+        if (exported?.unknown) entry.node = null;
+        else for (const key of exported?.members ?? []) entry.node?.add(key);
+      }
+      if (assignment.unknown) entry.unknown = entry.unknown ?? `${file} assigns it ${assignment.unknown}`;
+      else for (const key of assignment.members) entry.members.add(key);
+      globals.set(assignment.name, entry);
+    }
+  }
+  for (const entry of globals.values()) if (entry.unknown) delete entry.members;
+  return globals;
+}
+
+/**
+ * The end of an initializer that only reaches one module global, or null: `window.X`, a bare `X`, guards around them
+ * (`typeof window !== "undefined" ? window.X : null`, `(typeof window !== "undefined" && window.X) || null`,
+ * `root?.X || (typeof require === "function" ? require("./x.js") : null)`). Returns `{ global, node, end }`, `node`
+ * when a `require()` may supply the value.
+ */
+function aliasInitializer(code, at, globalPattern) {
+  let depth = 0, global = null, node = false, k = at;
+  const token = new RegExp(`^(?:(?:${GLOBAL_HOLDER}\\s*\\??\\.\\s*)?(${globalPattern})(?![\\w$])|typeof\\s+(?:${GLOBAL_HOLDER}\\s*\\??\\.\\s*)?[\\w$]+\\s*[!=]==?\\s*(?:"\\s*"|'\\s*')|require\\s*\\(\\s*(?:"\\s*"|'\\s*')\\s*\\)|null(?![\\w$])|undefined(?![\\w$])|&&|\\|\\||\\?\\?|[?:])`);
+  for (;;) {
+    while (k < code.length && (code[k] === " " || code[k] === "\t" || (depth > 0 && /\s/.test(code[k])))) k++;
+    if (code[k] === "(") { depth++; k++; continue; }
+    if (code[k] === ")" && depth > 0) { depth--; k++; continue; }
+    const match = token.exec(code.slice(k, k + 160));
+    if (!match) break;
+    if (match[1]) { if (global && global !== match[1]) return null; global = match[1]; }
+    else if (match[0].startsWith("require")) node = true;
+    k += match[0].length;
+  }
+  if (!global || depth !== 0) return null;
+  // The initializer ends here: at a separator, or at a line break the next line does not continue.
+  const rest = code.slice(k, k + 80);
+  const ends = /^[ \t]*[,;)}]/.test(rest) || /^\s*$/.test(rest) || (/^[ \t]*\r?\n/.test(rest) && !/^\s*[.?(\[|&:+\-*/=<>]/.test(rest));
+  return ends ? { global, node, end: k } : null;
+}
+
+/** Is the declarator that starts at `at` part of a const/let/var statement? Returns the keyword or null. */
+function declarationKeyword(code, at, open) {
+  for (let k = at - 1; k >= 0; k--) {
+    const c = code[k];
+    if (c === ")" || c === "}" || c === "]") { if (!open.has(k)) return null; k = open.get(k); continue; }
+    if (c === ";" || c === "(" || c === "{" || c === "[") return null;
+    if (c === "\n") {
+      let before = k - 1; while (before >= 0 && /\s/.test(code[before])) before--;
+      const next = skipSpace(code, k);
+      if (!",([{=+-*/&|?:<>!".includes(code[before] ?? ";") && !",.?:+-*/&|)]}=<>".includes(code[next] ?? ";")) return null;
+    }
+    const keyword = /(?<![\w$.])(const|let|var)$/.exec(code.slice(Math.max(0, k - 6), k + 1));
+    if (keyword && /\s/.test(code[k + 1] ?? "")) return keyword[1];
+  }
+  return null;
+}
+
+/**
+ * Local names that stand for a module global, and members a file reads by destructuring one:
+ * `{ aliases: [{ name, global, node, range, holes }], destructured: [{ global, node, member, index }] }`. An alias is
+ * a declarator `const NAME = <aliasInitializer>`; it holds from there to the end of its block (its function for `var`). Where a
+ * nested function binds the same name again, that function is left out; where the alias's own function does (another
+ * declaration, an assignment, a parameter, a pattern), the alias is dropped. The check may miss a read through a
+ * name it drops; it never reads a different value as the module.
+ */
+function moduleAliases(code, globalPattern) {
+  const { close, open, bodies, bodyAt, enclosing, blockAt } = structureOf(code);
+  const aliases = [], destructured = [];
+  /** Does this occurrence of a name bind or assign it (a declaration, an assignment, a catch, a pattern)? */
+  const rebinds = (at, length) => {
+    const after = skipSpace(code, at + length);
+    if (code[after] === "=" && code[after + 1] !== "=" && code[after + 1] !== ">") return true;
+    if (/(?<![\w$.])(?:const|let|var|function\s*\*?|class)\s+$|catch\s*\(\s*$/.test(code.slice(Math.max(0, at - 24), at))) return true;
+    if (!",}]".includes(code[after] ?? "")) return false;
+    const pattern = enclosing(at, "{[(");
+    if (pattern < 0 || code[pattern] === "(" || !close.has(pattern)) return false;
+    return /^\s*(?:=(?![=>])|of(?![\w$])|in(?![\w$]))/.test(code.slice(close.get(pattern) + 1, close.get(pattern) + 12));
+  };
+  const binding = new RegExp(`(?<![\\w$.])(?:([A-Za-z_$][\\w$]*)|(\\}))\\s*=(?![=>])(?=[^;\\n]{0,160}?(?:${globalPattern}))`, "g");
+  for (const match of code.matchAll(binding)) {
+    const initializer = aliasInitializer(code, match.index + match[0].length, globalPattern);
+    if (!initializer) continue;
+    const start = match[2] ? open.get(match.index) : match.index;
+    if (start == null) continue;
+    const keyword = declarationKeyword(code, start, open);
+    if (!keyword) continue;
+    if (match[2]) {
+      const { keys, defaults, computed } = literalKeys(code, [], start, close);
+      if (!computed) for (const key of keys) if (!defaults.has(key)) destructured.push({ global: initializer.global, node: initializer.node, member: key, index: start });
+      continue;
+    }
+    const name = match[1], own = bodyAt(match.index);
+    const block = blockAt(match.index);
+    const scopeEnd = keyword === "var" ? (own ? own.end : code.length) : block < 0 ? code.length : close.get(block) ?? code.length;
+    const range = [initializer.end, scopeEnd];
+    const occurrence = new RegExp(`(?<![\\w$.])${escapeName(name)}(?![\\w$])`, "g");
+    const sites = [
+      ...[...code.slice(range[0], range[1]).matchAll(occurrence)].map((m) => range[0] + m.index).filter((site) => rebinds(site, name.length)),
+      ...bodies.filter((body) => body.literal >= range[0] && body.end <= range[1] && code.slice(body.literal, body.start).search(occurrence) >= 0).map((body) => body.start),
+    ];
+    const holes = [];
+    let dropped = false;
+    for (const site of sites) {
+      const body = bodyAt(site);
+      if (body === own || !body) { dropped = true; break; }
+      holes.push([body.literal, body.end]);
+    }
+    if (dropped) continue;
+    aliases.push({ name, global: initializer.global, node: initializer.node, range, holes });
+    // `const { a, b } = NAME` reads a and b of the module.
+    for (const pattern of code.slice(range[0], range[1]).matchAll(new RegExp(`\\}\\s*=(?![=>])\\s*${escapeName(name)}(?![\\w$])\\s*(?=[;,)\\n]|$)`, "g"))) {
+      const from = open.get(range[0] + pattern.index);
+      if (from == null || holes.some(([low, high]) => low <= from && from < high)) continue;
+      const { keys, defaults, computed } = literalKeys(code, [], from, close);
+      if (!computed) for (const key of keys) if (!defaults.has(key)) destructured.push({ global: initializer.global, node: initializer.node, member: key, index: from });
+    }
+  }
+  return { aliases, destructured };
+}
+
+/** Who is checked: root scripts, and the tests, tools and sibling sites that reach the same globals. Vendored code is not ours. */
+const MEMBER_READER_SCOPE = /^(?:test|tools|studio|programlab)\/(?!(?:.*\/)?vendor\/).+\.(?:m?js|cjs)$|^[^/]+\.js$/;
+
+/**
+ * Member accesses of module globals in code-only text: `{ reads, writes }`, each `{ global, member, index, node }`. A
+ * read is `Global.member` or `Global?.member`, directly or through an alias (moduleAliases), and a key destructured
+ * from the global. Not reads, as tools/README.md documents: an assignment to the member (a write); an optional-feature
+ * probe (`typeof Global.member`, `Global.member?.`), which cannot throw and is how a caller tolerates a member that
+ * may be absent; a computed access; and the members every object has.
+ */
+export function memberAccesses(code, globalNames) {
+  const reads = [], writes = [];
+  if (!globalNames.length) return { reads, writes };
+  const globalPattern = globalNames.map(escapeName).sort((a, b) => b.length - a.length).join("|");
+  if (!new RegExp(`(?<![\\w$])(?:${globalPattern})(?![\\w$])`).test(code)) return { reads, writes };
+  const member = "\\s*(?:\\?\\.|\\.)\\s*([A-Za-z_$][\\w$]*)";
+  const consider = (access, end) => {
+    if (OBJECT_MEMBERS.has(access.member)) return;
+    const after = code.slice(end, end + 12);
+    if (/^\s*(?:=(?![=>])|(?:[-+*/%&|^]|\*\*|&&|\|\||\?\?|<<|>>>?)=(?!=))/.test(after)) { writes.push(access); return; }
+    if (/^\s*\?\./.test(after)) return;
+    let before = access.index;
+    for (;;) { // back over the holder chain: window.X, frame.contentWindow.X
+      const holder = /[\w$]+\s*\??\.\s*$/.exec(code.slice(Math.max(0, before - 80), before));
+      if (!holder) break;
+      before -= holder[0].length;
+    }
+    if (/(?<![\w$.])typeof\s*$/.test(code.slice(Math.max(0, before - 12), before))) return;
+    reads.push(access);
+  };
+  // A file that binds the global's own name (`const RepForgeX = require("../x.js")`) may hold the Node exports.
+  const bound = new Set([...code.matchAll(new RegExp(`(?<![\\w$.])(?:const|let|var|import)\\s+(?:\\*\\s*as\\s+)?(${globalPattern})(?![\\w$])`, "g"))].map((m) => m[1]));
+  for (const match of code.matchAll(new RegExp(`(?<![\\w$])(${globalPattern})(?![\\w$])${member}`, "g"))) {
+    consider({ global: match[1], member: match[2], index: match.index, node: bound.has(match[1]) }, match.index + match[0].length);
+  }
+  const { aliases, destructured } = moduleAliases(code, globalPattern);
+  for (const alias of aliases) {
+    for (const match of code.slice(...alias.range).matchAll(new RegExp(`(?<![\\w$.])${escapeName(alias.name)}(?![\\w$])${member}`, "g"))) {
+      const index = alias.range[0] + match.index;
+      if (alias.holes.some(([from, to]) => from <= index && index < to)) continue;
+      consider({ global: alias.global, member: match[1], index, node: alias.node }, index + match[0].length);
+    }
+  }
+  for (const read of destructured) if (!OBJECT_MEMBERS.has(read.member)) reads.push(read);
+  reads.sort((a, b) => a.index - b.index);
+  return { reads, writes };
+}
+
+function memberContract(model) {
+  const id = "module-member-contract", out = [];
+  const globals = moduleMembers(model);
+  for (const [name, entry] of globals) {
+    if (entry.unknown && !MEMBER_CONTRACT_SKIPPED.has(name)) {
+      out.push(violation(id, entry.files[0], 1, name,
+        `the member contract cannot read what ${name} exports: ${entry.unknown}; assign it an object literal (or Object.freeze of one, or a name declared with one), or add ${name} with a reason to MEMBER_CONTRACT_SKIPPED in tools/check-architecture.mjs`));
+    }
+  }
+  for (const [name] of MEMBER_CONTRACT_SKIPPED) {
+    const entry = globals.get(name);
+    if (entry ? !entry.unknown : model.has("index.html")) { // a synthetic model without the page has no modules to miss
+      out.push(violation(id, "tools/check-architecture.mjs", 1, name,
+        `MEMBER_CONTRACT_SKIPPED lists ${name}, ${entry ? "whose members the checker now reads" : "which no root module assigns"}; remove the entry`));
+    }
+  }
+  const checked = [...globals].filter(([, entry]) => entry.members).map(([name]) => name);
+  const rootScripts = new Set(model.rootScripts);
+  for (const file of model.tracked) {
+    if (!MEMBER_READER_SCOPE.test(file)) continue;
+    const { code, strings } = model.scan(file);
+    const { reads, writes } = memberAccesses(code, checked);
+    if (!reads.length) continue;
+    // What this file adds itself: a test that stubs a global, or sets one member of it, may read what it set.
+    const own = new Map();
+    const unreadable = new Set();
+    if (!rootScripts.has(file)) {
+      for (const assignment of globalAssignments(code, strings)) {
+        if (assignment.unknown) unreadable.add(assignment.name);
+        else own.set(assignment.name, new Set([...(own.get(assignment.name) ?? []), ...assignment.members]));
+      }
+    }
+    for (const write of writes) own.set(write.global, new Set([...(own.get(write.global) ?? []), write.member]));
+    for (const read of reads) {
+      const entry = globals.get(read.global);
+      if (entry.members.has(read.member) || own.get(read.global)?.has(read.member) || unreadable.has(read.global)) continue;
+      if (read.node && (!entry.node || entry.node.has(read.member))) continue;
+      out.push(violation(id, file, lineOf(code, read.index), `${read.global}.${read.member}`,
+        `${file} reads ${read.global}.${read.member}, but ${entry.files.join(" and ")} ${entry.files.length > 1 ? "do" : "does"} not export ${read.member}; call a member the module exports, or export it from ${entry.files[0]} in the same change (a probe that tolerates its absence is written typeof ${read.global}.${read.member} or ${read.global}.${read.member}?.())`));
+    }
+  }
+  return out;
+}
+
 const inOrder = (check) => (model) => check(model).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 export const RULES = [
   { id: "release-inventory", check: inOrder(releaseInventory) },
@@ -1091,6 +1506,7 @@ export const RULES = [
   { id: "fixed-sleeps", check: inOrder(fixedSleepRule), debt: "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)" },
   { id: "app-source-scraping", check: inOrder(appSourceScraping), debt: "asserts private app.js source; move the code to a tested module" },
   { id: "ui-primitives", check: inOrder(uiPrimitives) },
+  { id: "module-member-contract", check: inOrder(memberContract), debt: "reads a member its module does not export; call an exported member or export this one from the module" },
 ];
 
 // ----------------------------------------------------------------------------------------------------- the baseline

@@ -8,7 +8,8 @@ import { test } from "node:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { APP_SOURCE_READERS, CONTRACT_CHECKERS, MANUAL_TOOLS, RULES, applyBaseline, createModel, readRepository, recordRule, runContractCheckers, scanSource }
+import { APP_SOURCE_READERS, CONTRACT_CHECKERS, MANUAL_TOOLS, MEMBER_CONTRACT_SKIPPED, RULES, applyBaseline, createModel, moduleMembers, readRepository, recordRule,
+  runContractCheckers, scanSource }
   from "../tools/check-architecture.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -564,4 +565,93 @@ test("no-model-names: model version identifiers are rejected while user-facing t
     "AGENTS.md": `Use ${m2} here.`,
   });
   assert.deepEqual(fired.map((v) => [v.file, v.match]), [["AGENTS.md", m2], ["app.js", m1]]);
+});
+
+test("module-member-contract: a read of Global.member must name a member the module exports", () => {
+  const MODULE = [
+    "(function (root) {",
+    "  const EXTRA = { fromSpread: 1 };",
+    "  function run() {}",
+    '  const api = Object.freeze({ run, VERSION: 1, async load() {}, get size() { return 0; }, "quoted-key": 1, renamed: run, ...EXTRA });',
+    "  api.late = 1;",
+    "  if (typeof module !== \"undefined\" && module.exports) module.exports = api;",
+    "  else root.RepForgeThing = api;",
+    "})(globalThis);",
+  ].join("\n");
+  const check = (files) => run("module-member-contract", { "thing.js": MODULE, ...files });
+  const matches = (files) => check(files).map((v) => [v.file, v.line, v.match]);
+  const app = (body) => matches({ "app.js": body });
+
+  assert.deepEqual(app("RepForgeThing.run(); window.RepForgeThing.load(); RepForgeThing?.VERSION; RepForgeThing.size; RepForgeThing.renamed(); RepForgeThing.fromSpread; RepForgeThing.late;"), [],
+    "shorthand, methods, accessors, renamed keys, a spread constant and a later api.key assignment are all exports");
+  const fired = check({ "app.js": "const a = 1;\nRepForgeThing.missing();\nwindow.RepForgeThing?.gone;" });
+  assert.deepEqual(fired.map((v) => [v.file, v.line, v.match]), [["app.js", 2, "RepForgeThing.missing"], ["app.js", 3, "RepForgeThing.gone"]]);
+  assert.match(fired[0].message, /thing\.js does not export missing/, "the message names the owner and the member");
+  assert.deepEqual(app("// RepForgeThing.missing()\nconst s = 'RepForgeThing.missing'; const t = `RepForgeThing.missing`;"), [], "comments and strings are not reads");
+  assert.deepEqual(app("RepForgeThing.toString(); RepForgeThing.hasOwnProperty('x'); RepForgeThing[name]; RepForgeThing?.[name];"), [], "members every object has, and computed access, are not checked");
+
+  // Optional-feature probes cannot throw; a call guarded by one still names a member nobody exports.
+  assert.deepEqual(app("if (typeof RepForgeThing.maybe === 'function') {}\nconst on = typeof window.RepForgeThing?.maybe;\nRepForgeThing.maybe?.();\nRepForgeThing?.maybe?.deep;"), [], "typeof Global.member and Global.member?. are probes");
+  assert.deepEqual(app("if (typeof RepForgeThing.maybe === 'function') RepForgeThing.maybe();\nif (!RepForgeThing?.maybe) stop();"), [["app.js", 1, "RepForgeThing.maybe"], ["app.js", 2, "RepForgeThing.maybe"]],
+    "the guarded call and a truthiness test are reads");
+
+  // A write is not a read, and a file may read what it set or stubbed itself.
+  assert.deepEqual(matches({ "test/x.mjs": "await page.evaluate(() => { window.RepForgeThing.patched = () => 1; return window.RepForgeThing.patched(); });" }), []);
+  assert.deepEqual(matches({ "test/x.mjs": "window.RepForgeThing = { fake() {} };\nwindow.RepForgeThing.fake();\nwindow.RepForgeThing.missing();" }), [["test/x.mjs", 3, "RepForgeThing.missing"]]);
+  assert.deepEqual(matches({ "test/x.mjs": "window.RepForgeThing = makeStub();\nwindow.RepForgeThing.anything();" }), [], "a stub the checker cannot read is not guessed at");
+
+  // Local names that stand for the module.
+  assert.deepEqual(app("const Thing = typeof window !== 'undefined' ? window.RepForgeThing : null;\nThing.run();\nThing?.missing();\nfunction f() { return Thing.gone; }"),
+    [["app.js", 3, "RepForgeThing.missing"], ["app.js", 4, "RepForgeThing.gone"]], "a guarded alias is followed, into nested functions too");
+  assert.deepEqual(app("function a() { const t = window.RepForgeThing; t.run(); }\nfunction b(t) { t.missing(); }\nconst t = other; t.missing();"), [], "an alias ends with its block");
+  assert.deepEqual(app("const Thing = window.RepForgeThing;\nfunction f(Thing) { return Thing.missing; }\nconst g = () => { const Thing = other; return Thing.missing; };\nThing.missing;"),
+    [["app.js", 4, "RepForgeThing.missing"]], "a function that binds the name again is left out");
+  assert.deepEqual(app("let Thing = window.RepForgeThing;\nThing = other;\nThing.missing();"), [], "a reassigned alias is dropped: the check may miss, it never invents");
+  assert.deepEqual(app("const Thing = window.RepForgeThing || { missing() {} };\nThing.missing();\nconst Other = pick(window.RepForgeThing);\nOther.missing();"), [], "an initializer that can hold another value is not an alias");
+  assert.deepEqual(app("const x = 1, Thing = window.RepForgeThing, y = Thing.missing;\nconst { run, gone, maybe = null } = window.RepForgeThing;\nconst { VERSION, lost } = Thing;"),
+    [["app.js", 1, "RepForgeThing.missing"], ["app.js", 2, "RepForgeThing.gone"], ["app.js", 3, "RepForgeThing.lost"]], "later declarators and destructured keys are reads; a key with a default is a probe");
+  assert.deepEqual(app("const t = window.RepForgeThing;\nif (!t.flag) { t.flag = true; }"), [], "a write through an alias counts for the file");
+
+  // Export shapes: the wrapper factory, a direct literal, several assigners, and what cannot be read.
+  const wrapper = "(function (root, factory) {\n  const api = factory(root);\n  if (typeof module === 'object' && module.exports) module.exports = api;\n  else root.RepForgeWrapped = api;\n})(globalThis, function (root) {\n  function helper() { return { notExported: 1 }; }\n  return Object.freeze({ helper, create });\n});";
+  assert.deepEqual(matches({ "wrapped.js": wrapper, "app.js": "RepForgeWrapped.helper(); RepForgeWrapped.create();\nRepForgeWrapped.notExported;" }), [["app.js", 2, "RepForgeWrapped.notExported"]],
+    "the factory's own return is read, not the returns of its inner functions");
+  const guard = "function wrap() { const inner = window.RepForgeThing; const guarded = { ...inner, extra() {} };\n  Object.defineProperty(guarded, '__marked', { value: true }); window.RepForgeThing = guarded; }\nRepForgeThing.extra(); RepForgeThing.run(); RepForgeThing.__marked;\nRepForgeThing.missing;";
+  assert.deepEqual(app(guard), [["app.js", 4, "RepForgeThing.missing"]], "a second assigner adds to the union; a spread of the global itself adds nothing unknown");
+  const unreadable = check({ "built.js": "root.RepForgeBuilt = build();", "app.js": "RepForgeBuilt.anything();" });
+  assert.deepEqual(unreadable.map((v) => [v.file, v.match]), [["built.js", "RepForgeBuilt"]], "a module whose exports cannot be read is reported once, and its readers are not guessed at");
+  assert.match(unreadable[0].message, /MEMBER_CONTRACT_SKIPPED/);
+  assert.equal(check({ "computed.js": "root.RepForgeComputed = { [name]: 1 };" }).length, 1, "a computed key makes the list incomplete");
+  assert.equal(check({ "assigned.js": "const api = { a: 1 }; Object.assign(api, more); root.RepForgeAssigned = api;" }).length, 1);
+  assert.deepEqual(matches({ "program-editor.js": "(function (root) { const api = { mountProgramEditor() {} }; root.mountProgramEditor = api.mountProgramEditor; })(globalThis);", "app.js": "mountProgramEditor(host);" }), [],
+    "a global the skip table lists with a reason is not reported");
+  assert.deepEqual(check({ "index.html": "", "app.js": "boot();" }).map((v) => [v.file, v.match]), [["tools/check-architecture.mjs", "mountProgramEditor"]], "a skip-table row no module assigns is stale");
+  assert.ok(MEMBER_CONTRACT_SKIPPED.get("mountProgramEditor").length > 20, "every skipped global carries its reason");
+
+  // Node callers may get other names than the page (exercises.js): only a name that may hold require() sees them.
+  const data = "(function(){ const LIBRARY = [];\nif (typeof window !== 'undefined') window.RepForgeData = { library: LIBRARY };\nif (typeof module !== 'undefined' && module.exports) module.exports = { LIBRARY };\n})();";
+  assert.deepEqual(matches({ "data.js": data, "reader.js": "const source = root.RepForgeData || (typeof require === 'function' ? require('./data.js') : null);\nsource?.library ?? source?.LIBRARY;\nsource.missing;\nwindow.RepForgeData.LIBRARY;" }),
+    [["reader.js", 3, "RepForgeData.missing"], ["reader.js", 4, "RepForgeData.LIBRARY"]]);
+
+  // Scope: root scripts, test/, tools/, studio/ and programlab/; not vendored code, not services/.
+  const scoped = (file) => matches({ [file]: "RepForgeThing.missing();" }).length;
+  assert.deepEqual(["x.js", "test/x.mjs", "tools/x.mjs", "studio/x.js", "programlab/x.js", "studio/test/x.test.mjs"].map(scoped), [1, 1, 1, 1, 1, 1]);
+  assert.deepEqual(["studio/vendor/lib/x.js", "services/x/src/index.mjs", "docs/x.js"].map(scoped), [0, 0, 0]);
+
+  // The baseline keys on Global.member per file and only shrinks.
+  const found = check({ "app.js": "RepForgeThing.missing();\nRepForgeThing.missing();" });
+  const entry = (count) => ({ rules: { "module-member-contract": [{ file: "app.js", match: "RepForgeThing.missing", count, reason: "r" }] } });
+  assert.deepEqual(applyBaseline(found, entry(2)), { failures: [], stale: [] });
+  assert.equal(applyBaseline(found, entry(1)).failures.length, 2);
+  assert.equal(applyBaseline(found.slice(0, 1), entry(2)).stale.length, 1);
+});
+
+test("module-member-contract: the real modules' exports are read from their source", () => {
+  const globals = moduleMembers(readRepository(ROOT));
+  const unreadable = [...globals].filter(([, entry]) => entry.unknown).map(([name]) => name);
+  assert.deepEqual(unreadable.sort(), [...MEMBER_CONTRACT_SKIPPED.keys()].sort(), "only the listed globals are skipped");
+  assert.ok(globals.get("RepForgeRestTimer").members.has("createRestClock"), "a wrapper factory's return is read");
+  assert.ok(globals.get("RepForgeHistoryUi").members.has("create"), "a literal assigned to the global is read");
+  assert.deepEqual(globals.get("RepForgeExercises").files, ["exercises.js", "program-engine.js"], "the worker's catalog stub is a second assigner");
+  assert.ok(globals.get("RepForgeExercises").node.has("EXERCISE_LIBRARY") && !globals.get("RepForgeExercises").members.has("EXERCISE_LIBRARY"));
 });
