@@ -587,12 +587,6 @@
         "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
       },
       {
-        "file": "durable-state.js",
-        "match": "empty catch",
-        "count": 12,
-        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
-      },
-      {
         "file": "history-ui.js",
         "match": "empty catch",
         "count": 9,
@@ -697,12 +691,6 @@
         "file": "app.js",
         "match": "silent catch",
         "count": 39,
-        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
-      },
-      {
-        "file": "durable-state.js",
-        "match": "silent catch",
-        "count": 19,
         "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
       },
       {
@@ -941,12 +929,6 @@
         "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
       },
       {
-        "file": "durable-state.js",
-        "match": "typeof function",
-        "count": 21,
-        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
-      },
-      {
         "file": "exercise-catalog.js",
         "match": "typeof function",
         "count": 3,
@@ -1080,12 +1062,6 @@
         "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
       },
       {
-        "file": "durable-state.js",
-        "match": "function > 80 lines",
-        "count": 11,
-        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
-      },
-      {
         "file": "generation-candidates.js",
         "match": "function > 80 lines",
         "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
@@ -1190,23 +1166,11 @@
         "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
       }
     ],
-    "max-nesting-depth": [
-      {
-        "file": "durable-state.js",
-        "match": "nesting > 5",
-        "reason": "control-flow nesting exceeds 5 levels; use early returns or extract a helper"
-      }
-    ],
     "max-params": [
       {
         "file": "app.js",
         "match": "params > 6",
         "count": 2,
-        "reason": "function takes more than 6 parameters; pass a typed options object"
-      },
-      {
-        "file": "durable-state.js",
-        "match": "params > 6",
         "reason": "function takes more than 6 parameters; pass a typed options object"
       },
       {
@@ -1238,12 +1202,6 @@
         "file": "app.js",
         "match": "thin wrapper",
         "count": 75,
-        "reason": "pass-through forwarding wrapper; call the target directly"
-      },
-      {
-        "file": "durable-state.js",
-        "match": "thin wrapper",
-        "count": 3,
         "reason": "pass-through forwarding wrapper; call the target directly"
       },
       {

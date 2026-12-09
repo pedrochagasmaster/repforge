@@ -32,7 +32,7 @@ export function loadTypeScript(root = ROOT) {
  * Run TypeScript `--checkJs --strict` over `tsconfigPath` (or an explicit file list) and return sorted diagnostics
  * `{ file, line, column, code, message }`.
  */
-export function runTypeCheck({ root = ROOT, tsconfigPath = TSCONFIG_PATH, files = null, ts = loadTypeScript(root) } = {}) {
+export function runTypeCheck({ root = ROOT, tsconfigPath = TSCONFIG_PATH, files = null, filterFiles = null, ts = loadTypeScript(root) } = {}) {
   if (!ts) throw new Error("TypeScript is not installed under test/node_modules; run `npm ci --prefix test`");
   const configFile = resolve(root, tsconfigPath);
   const parsed = ts.readConfigFile(configFile, ts.sys.readFile);
@@ -41,10 +41,17 @@ export function runTypeCheck({ root = ROOT, tsconfigPath = TSCONFIG_PATH, files 
   if (cfg.errors.length) throw new Error(cfg.errors.map((e) => ts.flattenDiagnosticMessageText(e.messageText, "\n")).join("\n"));
 
   const fileNames = files ? files.map((file) => resolve(root, file)) : cfg.fileNames;
-  const targetSet = new Set(fileNames.map((file) => relative(root, file).replaceAll("\\", "/")));
   const program = ts.createProgram({ rootNames: fileNames, options: cfg.options });
+  const wanted = filterFiles ? filterFiles.map((file) => resolve(root, file)) : null;
+  const targetSet = new Set((wanted || fileNames).map((file) => relative(root, file).replaceAll("\\", "/")));
+  const rawDiagnostics = wanted
+    ? wanted.flatMap((file) => {
+      const sf = program.getSourceFile(file);
+      return sf ? ts.getPreEmitDiagnostics(program, sf) : [];
+    })
+    : ts.getPreEmitDiagnostics(program);
   const diagnostics = [];
-  for (const diag of ts.getPreEmitDiagnostics(program)) {
+  for (const diag of rawDiagnostics) {
     const file = diag.file ? relative(root, diag.file.fileName).replaceAll("\\", "/") : "(global)";
     if (diag.file && !targetSet.has(file)) continue;
     const pos = diag.file && diag.start != null ? diag.file.getLineAndCharacterOfPosition(diag.start) : { line: 0, character: 0 };
@@ -145,7 +152,7 @@ function main(argv) {
   if (fileFlag >= 0) {
     const target = argv[fileFlag + 1];
     if (!target) { console.error("typecheck: --file requires a path"); return 1; }
-    const diags = runTypeCheck({ root: ROOT, files: [target, "tools/types/globals.d.ts"], ts });
+    const diags = runTypeCheck({ root: ROOT, filterFiles: [target], ts });
     for (const d of diags) console.log(formatDiag(d));
     console.log(`typecheck: ${target} has ${diags.length} diagnostic(s) (${Date.now() - started} ms)`);
     return diags.length ? 1 : 0;
