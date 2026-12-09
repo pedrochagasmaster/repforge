@@ -181,6 +181,18 @@ test("agent-prose-budget: AGENTS.md stays within byte budget and pruned agent pr
   assert.deepEqual(resurrected.map((v) => v.file), [".agents/skills/foo/SKILL.md", "CLAUDE.md", "docs/agents/hard-rules.md"]);
 });
 
+test("draft-assignment-point: app.js assigns the active draft only inside setActiveWorkoutDraft", () => {
+  const app = readFileSync(`${ROOT}app.js`, "utf8");
+  assert.deepEqual(run("draft-assignment-point", { "app.js": app }), []);
+  const stray = run("draft-assignment-point", { "app.js": `${app}\nfunction adoptElsewhere(d){activeWorkoutDraft=d;activeWorkoutDraftRaw ??= "x"}\n` });
+  assert.deepEqual(stray.map((v) => v.match), ["activeWorkoutDraft", "activeWorkoutDraftRaw"]);
+  assert.ok(stray.every((v) => v.line > app.split("\n").length));
+  const quiet = run("draft-assignment-point", { "app.js": `${app}\n// activeWorkoutDraft=null\nconst same=activeWorkoutDraft===null,s="activeWorkoutDraft=1";\n` });
+  assert.deepEqual(quiet, [], "comments, strings and comparisons are not assignments");
+  const missing = run("draft-assignment-point", { "app.js": "let activeWorkoutDraft=null,activeWorkoutDraftRaw=null;\n" });
+  assert.deepEqual(missing.map((v) => v.match), ["setActiveWorkoutDraft"]);
+});
+
 test("draft-store-owner: app.js may not mutate the DraftV2 checkpoint or recovery key, and durable-state.js may not call bare workoutDraftFault", () => {
   const app = readFileSync(`${ROOT}app.js`, "utf8"), durable = readFileSync(`${ROOT}durable-state.js`, "utf8");
   assert.deepEqual(run("draft-store-owner", { "app.js": app, "durable-state.js": durable }), []);
