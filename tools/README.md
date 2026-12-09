@@ -80,6 +80,26 @@ Upload reports as CI artifacts or attach them to the PR. Keep their tested SHA
 even when a later documentation-only commit changes the branch head. Current-head
 claims require a new run. This tool never labels a phase complete or changes a PR.
 
+## app-coupling.mjs
+
+Reports how a part of `app.js` is tied to the rest of it, for
+[Plan 088](../plans/088-coordinator-decomposition.md). Run by hand; it changes
+nothing.
+
+```bash
+node tools/app-coupling.mjs                                # one row per section marker
+node tools/app-coupling.mjs --range landing=25618-27050    # a detailed report for a range
+node tools/app-coupling.mjs --json                         # the same data as JSON
+node tools/app-coupling.mjs --file program-editor.js       # another classic script
+```
+
+For a range it lists what a `create(host)` module made from it would need from
+its host (outside functions, state and constants, with write counts), what it
+would export (names the rest of the file uses), and the state that moves with
+it. It reads tokens, not a syntax tree: a local that shadows a top-level name is
+resolved by scope, but names built from strings or reached through `window.` are
+not seen, and `var` is treated as block-scoped.
+
 ## check-architecture.mjs
 
 The one owner of the repository's structural rules (ADR 0027, Plan 087 T1). It
