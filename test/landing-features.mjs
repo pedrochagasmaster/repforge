@@ -2,7 +2,7 @@
 /**
  * The landing's feature tabs (owner, 2026-10-30): five scenes built from the app's own strings and markup.
  *
- * Part 1, Node only (app.js and the two catalogs):
+ * Part 1, Node only (landing-ui.js and the two catalogs):
  *   1. every key in LANDING_FEATURE_KEYS exists, non-empty, in both catalogs;
  *   2. every literal key the scenes' code passes to t() is on that list, and every data-i18n key the section's markup
  *      names is too (the list is complete);
@@ -22,7 +22,7 @@ import { readFileSync } from "node:fs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
+const app = readFileSync(new URL("../landing-ui.js", import.meta.url), "utf8");
 const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const catalogs = Object.fromEntries(["en", "pt"].map((lang) =>
   [lang, JSON.parse(readFileSync(new URL(`../i18n-${lang}.json`, import.meta.url), "utf8"))]));
@@ -47,7 +47,7 @@ const section = (() => {
 
 await check("the key list and the scenes' code are found", () => {
   assert(KEYS.length > 60, `LANDING_FEATURE_KEYS has ${KEYS.length} keys`);
-  assert(sceneCode.includes("function landingFeatureScreens()"), "the scene builder is in app.js");
+  assert(sceneCode.includes("function landingFeatureScreens()"), "the scene builder is in landing-ui.js");
   assert(section.includes("data-feature-screen"), "the features section is in index.html");
 });
 await check("every listed key exists, non-empty, in both catalogs", () => {
@@ -78,7 +78,7 @@ const SCENES = (() => {
   const match = /scenes:(\[\{len:[^\]]+\])/.exec(app);
   return match ? new Function(`return ${match[1]}`)() : [];
 })();
-/** Each scene's camera shots, as app.js lists them. */
+/** Each scene's camera shots, as landing-ui.js lists them. */
 const SHOTS = (() => {
   const match = /shots:(\[\s*\[\{at:[\s\S]*?\][,\s]*\])\[i\]/.exec(app);
   return match ? new Function(`return ${match[1]}`)() : [];

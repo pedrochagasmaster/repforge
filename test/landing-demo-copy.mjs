@@ -1,18 +1,20 @@
 #!/usr/bin/env node
 /**
  * The landing proof's phone shows the app's own strings (the cue, the evidence, the ledger, the shelf and the rest tab),
- * listed in app.js as LANDING_DEMO_KEYS. This guard keeps that list honest and the phone in step with Focus:
+ * listed in landing-ui.js as LANDING_DEMO_KEYS. This guard keeps that list honest and the phone in step with Focus:
  *
  * 1. every listed key exists, non-empty, in both catalogs;
  * 2. every key the phone's code says is on the list (the list is complete);
- * 3. every non-landing key on the list is still said by app.js outside the landing's own code, so when Focus stops
+ * 3. every non-landing key on the list is still said by the app outside the proof's own code, so when Focus stops
  *    showing a string the landing cannot go on showing it unnoticed.
  *
- * Node only: reads app.js and the two catalogs.
+ * Node only: reads landing-ui.js, app.js and the two catalogs.
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
+// The landing's code moved to landing-ui.js (Plan 088 X3); Focus stays in app.js.
+const landing = readFileSync(new URL("../landing-ui.js", import.meta.url), "utf8");
 const app = readFileSync(new URL("../app.js", import.meta.url), "utf8");
 const catalogs = Object.fromEntries(["en", "pt"].map((lang) =>
   [lang, JSON.parse(readFileSync(new URL(`../i18n-${lang}.json`, import.meta.url), "utf8"))]));
@@ -21,22 +23,22 @@ function check(name, fn) {
   try { fn(); console.log(`  ✓ ${name}`); } catch (error) { failed++; console.error(`  ✗ ${name}\n    ${error.message}`); }
 }
 
-const listed = /const LANDING_DEMO_KEYS=(\[[\s\S]*?\]);/.exec(app);
+const listed = /const LANDING_DEMO_KEYS=(\[[\s\S]*?\]);/.exec(landing);
 const keys = listed ? JSON.parse(listed[1]) : [];
 /** The phone's own code: the markup builder with its layout, and the frame painter (not the chapter captions). */
 const between = (from, to) => {
-  const start = app.indexOf(from), end = app.indexOf(to, start);
-  return start >= 0 && end > start ? app.slice(start, end) : "";
+  const start = landing.indexOf(from), end = landing.indexOf(to, start);
+  return start >= 0 && end > start ? landing.slice(start, end) : "";
 };
 const block = between("function landingDemoHtml(", "function renderLandingProof(") +
   between("function paintLandingDemo(", "function renderLandingWays(");
 const said = [...block.matchAll(/\bt\("([\w.]+)"/g)].map((match) => match[1]);
-const outside = app.slice(0, app.indexOf("/* ---- The proof: the workout screen, playing itself")) +
-  app.slice(app.indexOf("/** Everything on the landing that is a number")) +
+const outside = app + landing.slice(0, landing.indexOf("/* ---- The proof: the workout screen, playing itself")) +
+  landing.slice(landing.indexOf("/** Everything on the landing that is a number")) +
   readFileSync(new URL("../index.html", import.meta.url), "utf8").split('id="maxSetSheet"')[1]?.split('id="workoutActionScrim"')[0];
 
 console.log("Landing proof copy");
-check("app.js lists the phone's strings and holds its builder", () => {
+check("landing-ui.js lists the phone's strings and holds its builder", () => {
   assert(keys.length > 10, `LANDING_DEMO_KEYS has ${keys.length} keys`);
   assert(block.includes("function paintLandingDemo(") && block.includes("function landingDemoHtml("), "the builder and the painter are found");
 });
