@@ -434,7 +434,7 @@ export const MODULE_LAYERS = new Map([
     "state-schema", "workout-draft", "progression-engine", "progress-model", "shared-setup", "trainer-documents", "install-transfer-contract",
     "telemetry", "i18n", "exercises"].map((name) => [`${name}.js`, 1]),
   ...["durable-state", "install-transfer", "trainer-relay", "program-engine", "notify", "posthog-init", "sw"].map((name) => [`${name}.js`, 2]),
-  ...["motion-layer", "program-editor", "history-ui", "share-cards"].map((name) => [`${name}.js`, 3]),
+  ...["motion-layer", "program-editor", "history-ui", "share-cards", "why-sheet"].map((name) => [`${name}.js`, 3]),
   ["app.js", 4],
 ]);
 const GENERATED_DATA_MODULES = new Set(["i18n.js", "exercises.js"]);

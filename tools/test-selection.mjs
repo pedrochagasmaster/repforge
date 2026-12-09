@@ -263,6 +263,7 @@ const DOMAIN_RULES = [
   { match: /^(program-entry(?:-adapter)?\.js|program-compiler\.js)$/, lanes: ["fast", "state", "entry", "workout"], why: "program entry/compiler contract" },
   { match: /^program-editor\.js$/, lanes: ["entry", "workout"], why: "program editor UI" },
   { match: /^share-cards\.js$/, lanes: ["fast", "workout"], why: "Share cards and the share sheet on the finish screen" },
+  { match: /^why-sheet\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "Why this weight sheet and engine-fact readers; left a global app.js region, so the app shell's lanes" },
   { match: /^progress-model\.js$/, lanes: ["fast", "workout"], why: "Progress projections and History consumers" },
   { match: /^progression-engine\.js$/, lanes: ["fast", "state", "workout"], why: "progression domain and offline behavior" },
   { match: /^shared-setup\.js$/, lanes: ["fast", "state", "entry", "workout"], why: "shared setup contract" },

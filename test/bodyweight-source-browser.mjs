@@ -81,7 +81,7 @@ try {
   console.log("\n1b. Bodyweight is not a material share of this lift (owner rule, 2026-11-05)");
   const material = await page.evaluate((id) => {
     const ex = sessionExercise(prog.find(id)), rec = recommendation(ex);
-    const rows = engineWhyRows(ex, rec, 2) || [];
+    const rows = WhyUi.engineWhyRows(ex, rec, 2) || [];
     return {
       whyBodyweight: rows.filter((row) => row.kind === "bodyweight" || row.kind === "per_side_bodyweight").map((row) => row.text),
       whyText: rows.map((row) => row.text).join(" "),

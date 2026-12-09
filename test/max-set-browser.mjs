@@ -331,7 +331,7 @@ try {
     try {
       const ex = sessionExercise(prog.find(id)), rec = recommendation(ex);
       return { n: rec.calibration.n, state: rec.calibration.state, delta: rec.calibration.delta, moved: rec.calibration.moved,
-        given: given.at(-1)?.calibration ?? null, why: whySheetModel(ex).blocks.some((block) => block.leadKey === "engine-calibration") };
+        given: given.at(-1)?.calibration ?? null, why: WhyUi.whySheetModel(ex).blocks.some((block) => block.leadKey === "engine-calibration") };
     } finally { window.RepForgeProgression = engine; }
   }, exId);
   assert(cal.n === 3 && cal.state === "under" && Math.abs(cal.delta + 1) < 1e-9, "three checks of −2 read as under-estimating, shift −1", cal);

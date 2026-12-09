@@ -369,7 +369,7 @@ async function main() {
     }));
     assert(why.targetHidden && why.body && !/the program sets this load/i.test(why.body),
       "P069-S1-WHY: a Build slot has no invented target and Why does not claim the program sets its load", JSON.stringify(why));
-    await page.evaluate(() => window.closeWhySheet?.());
+    await page.evaluate(() => WhyUi.closeWhySheet());
     await page.waitForSelector("#whySheet", { state: "hidden", timeout: 5000 });
 
     /* ---- User exercise note ---- */

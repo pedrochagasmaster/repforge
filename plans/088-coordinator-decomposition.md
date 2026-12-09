@@ -37,6 +37,7 @@ What the numbers say:
 - The entry region is the largest clean cut: 17.6% of the file, and 89 of its 101 state names are used nowhere else.
 - Share, the Why sheet and the landing write almost no outside state. They are the cheapest first packets and prove the mechanic.
 - Progress looks self-contained on the page but calls 238 outside functions and has 56 load-time statements. It goes late.
+- The Why row above also covers the iOS install sheet, which shares its marker range. X2 moved only the Why sheet (27051–27294 here, 244 lines); the install sheet (124 lines, 3 private state names, writes `activeModal.onEscape`) belongs to X8.
 - The "Contextual guides" marker (27419–29283) also covers `init` and boot. It is not a screen as it stands and needs sub-ranges before it is a candidate.
 - The workout path is called from 289 outside functions and exposes 65 state names. It is not extractable until Track M has removed the mirrors.
 
@@ -82,13 +83,13 @@ After the last one, `hydrateDraftCollections` keeps only what is not a mirror (`
 | # | Region | Destination | Notes |
 | --- | --- | --- | --- |
 | X1 | Share (13115–13579) | `share-cards.js` | Writes no outside state. First, to prove the mechanic. Host: 5 commands, 3 state readers, 20 pure helpers. The section's last 54 lines stay in `app.js` for the Finish and Progress packets. |
-| X2 | Why this weight | new layer 3 module | Reads only. |
+| X2 | Why this weight | new layer 3 module | Reads only. The sheet and its engine-fact readers only; the iOS install sheet that §3's row included goes to X8. |
 | X3 | Landing | new layer 3 module | Two outside writes; five load-time statements become `mount()`. |
 | X4 | Entry, onboarding, free-form import | new layer 3 module, in slices | Largest cut. Sliced by sub-range after a second report. Starts only when no onboarding pull request is open. |
 | X5 | Exercise library and custom editor | new layer 3 module | The picker is also opened from the workout path; its entry points become exports. |
 | X6 | Installed-editor host and weekly volume | `program-editor.js` | Writes 17 outside state names: split first. |
 | X7 | Progress | new layer 3 module, in slices | Highest outward coupling; after X1–X5 have moved the helpers it shares. |
-| X8 | Guides, device preferences, install helpers | to be ranged | Needs the report on sub-ranges first. |
+| X8 | Guides, device preferences, install helpers | to be ranged | Needs the report on sub-ranges first. Includes the iOS install sheet and Privacy sheet ("iOS install instructions" marker, `app.js` 26691–26814 at `3b28a8a`), left out of X2. |
 
 ### Track W: the workout path (shipped, tier A, after Track M)
 
@@ -162,3 +163,4 @@ Found in the draft mirror work (Track M):
 | 2026-12-09 | M0 one draft assignment point | #934 | Behaviour change, owner-approved. Failing test first (section 1b2 of `workout-draft-storage.mjs`), red in CI on unchanged code for both scenarios. Then `setActiveWorkoutDraft` and the `draft-assignment-point` rule. The first CI run's hang was the test (an unanswered day-change discard sheet), not the app. The install-transfer draft write is routed through the assignment point: all its production calls run at boot and are re-read there. Stacks on #929 and #930. `app.js` takes v851. |
 | 2026-12-09 | R2 dead consumers | #933 | D1, D3, D4, D5 removed from `app.js`; D2 table reads removed, reachable raw fallback kept; dead `is-new` tag path, its CSS and string removed (owner decision). All 8 `module-member-contract` entries pruned. |
 | 2026-12-09 | C4 checks follow moved code | #931 | `test/i18n.mjs` read `t()`/`tp()` call sites only in six named modules, so `plural.workout.*` (read by Share in `share-cards.js`) looked unused. The set is now derived from `MODULE_LAYERS`. `ui-primitives` covers layer 3: three findings outside `app.js` baselined with reasons (`share-cards.js` `openShareSheet`, `history-ui.js` `historyConfirmDiscard` and `openHistoryCalendar`). `share-cards.js` gets its selection rows (session, today; PR lanes fast and workout), restoring the narrowing its `app.js` region had; rule 7 in section 4. Not fixed, for the coordinator: `app-source-scraping` sees only reads of `app.js` named by a literal, not reads of layer 3 module text. |
+| 2026-12-09 | X2 Why this weight | #936 | `TauriferWhySheet.create(host)` in a new layer 3 `why-sheet.js` holds the Why sheet and the engine-fact readers it shares (`engineSetFacts`, `engineWhyRows`, `setsTargetLine`, `recCueLoad`, `whyList`), 244 lines (app.js 26447–26690 on `3b28a8a`) moved unchanged except three outside-state reads (`prog`, `committed`, `state`) that became host readers. Measured: reads only, 0 outside writes, 0 load-time statements, 0 private state; host 4 commands, 4 state readers, 33 pure helpers, 3 constants. The iOS install sheet that §3's row bundled (26691–26814: three private state names, writes `activeModal.onEscape`) stays in `app.js` for X8. Four browser tests that called moved functions as page globals now call `WhyUi.*`. `tools/check-production-syntax.mjs` read telemetry producers from `app.js` and `history-ui.js` only, so the moved `recommendation_explained` producer looked orphaned; producers now come from `MODULE_LAYERS` (layer 3 and 4). Selection: the region was `global`, so `why-sheet.js` maps to `global` and to the app shell's lanes. `app.js` 28,762 to 28,533 lines. Revision 855. |

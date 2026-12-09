@@ -200,7 +200,7 @@ const DYNAMIC_FAMILIES = [
     keys("focus.evidence.", "prior floor ratio")],
   ["app.js", ["landing.check.${kind}"],
     keys("landing.check.", "more fewer equal")],
-  ["app.js", ["why.standing.${reason}", "why.standing.${standing.reasons[0]||\"evidence\"}"],
+  [["app.js", "why-sheet.js"], ["why.standing.${reason}", "why.standing.${standing.reasons[0]||\"evidence\"}"],
     keys("why.standing.", "no_history live_only few_sets few_sessions disagreement inconsistent_checks break evidence")],
   ["app.js", ["review.week.sessions_only.${facts.completedSessions===1?\"one\":\"other\"}"],
     keys("review.week.sessions_only.", "one other")],
@@ -289,9 +289,9 @@ const DYNAMIC_FAMILIES = [
     keys("stats.evidence.reason.", "untested single-observation missing-effort incompatible-exposure changed-load")],
   ["app.js", ["stats.recommendation.${key}"],
     keys("stats.recommendation.", "progress repeat review")],
-  ["app.js", ["why.setup.mode.${mode}"],
+  ["why-sheet.js", ["why.setup.mode.${mode}"],
     keys("why.setup.mode.", "bilateral unilateral")],
-  ["app.js", ["focus.cue.${cue.move}", "focus.cue.${move}"],
+  [["app.js", "why-sheet.js"], ["focus.cue.${cue.move}", "focus.cue.${move}"],
     keys("focus.cue.", "up down hold")],
   ["app.js", ["focus.prev_line.${family}.${ending}"],
     variants("focus.prev_line.", ["per_side_load", "total_load_reps_per_side", "both_per_side", "bodyweight_reps_per_side"], [".rir", ".norir", ".effort", ".left"])],
@@ -358,7 +358,7 @@ const DYNAMIC_FAMILIES = [
   // Their keys come from the literal tp(), tOne() and whyCount() call sites.
   ["tools/i18n-runtime.js", ["\"plural.\"+"], []],
   ["app.js", ["${key}_one"], []],
-  ["app.js", ["${key}.${Number(n)===1?\"one\":\"other\"}"], []],
+  ["why-sheet.js", ["${key}.${Number(n)===1?\"one\":\"other\"}"], []],
 ];
 
 // Keep this list shrinking. Enumerate exceptions so a new catalog entry cannot

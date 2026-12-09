@@ -1388,6 +1388,10 @@ test("affected selection is narrow when proven and fail-safe when it is not", ()
   assert.equal(share.mode, "selected");
   assert.deepEqual([...new Set(share.entries.map(({ lane }) => lane))].sort(), ["fast", "workout"]);
   assert.equal(selectFullLane(["share-cards.js"], { patches: {} }).mode, "selected", "share-cards.js maps to session and today");
+  // The Why sheet left a global region, so it keeps the app shell's lanes rather than the whole matrix.
+  const why = selectAffected(["why-sheet.js"]);
+  assert.equal(why.mode, "selected");
+  assert.deepEqual([...new Set(why.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "privacy", "state", "workout"]);
   const direct = selectAffected(["test/focus-pending-field.mjs"]);
   assert.equal(direct.mode, "selected");
   assert.ok(direct.entries.some(({ suite }) => suite.file === "test/focus-pending-field.mjs"));
