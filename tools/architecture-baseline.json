@@ -521,11 +521,6 @@
       },
       {
         "file": "app.js",
-        "match": "is-sheet-open in openShareSheet",
-        "reason": "Restores the summary beneath the handoff and labels the carousel before scheduling the open frame."
-      },
-      {
-        "file": "app.js",
         "match": "is-sheet-open in openShareSetupSheet",
         "reason": "Starts an asynchronous link build after scheduling the open frame and can refocus the repair control."
       },

@@ -20,7 +20,7 @@ Measured with `node tools/app-coupling.mjs` (packet C1). `app.js` has 29,367 lin
 
 | Candidate | Lines | Functions | State (private) | Calls out | Outside state used (written) | Called from outside | State read from outside |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Share (13115–13635) | 521 | 41 | 4 (4) | 43 | 4 (0) | 6 | 0 |
+| Share (13115–13579; the marker's section ran to 13635, see the note under the table) | 465 | 39 | 4 (4) | 25 | 3 (0) | 4 | 0 |
 | Why this weight (27051–27418, with the iOS install sheet) | 368 | 27 | 3 (3) | 47 | 6 (0) | 13 | 0 |
 | Landing (25618–27050) | 1,433 | 44 | 13 (13) | 41 | 6 (2) | 9 | 0 |
 | Entry, onboarding and free-form import (19871–25032) | 5,162 | 394 | 101 (89) | 114 | 15 (8) | 47 | 12 |
@@ -29,6 +29,8 @@ Measured with `node tools/app-coupling.mjs` (packet C1). `app.js` has 29,367 lin
 | Installed-editor host and weekly volume (16465–18168) | 1,704 | 114 | 24 (22) | 137 | 32 (17) | 50 | 2 |
 | Progress (13636–16464) | 2,829 | 150 | 12 (9) | 238 | 35 (14) | 36 | 3 |
 | Workout path (1854–12327) | 10,474 | 837 | 156 (91) | 240 | 25 (8) | 289 | 65 |
+
+The Share marker's section (13115–13635: 521 lines, 41 functions, 43 calls out, 4 outside state names, 6 called from outside, 3 load-time statements) ended with four things that are not Share. X1 measured them and left them in `app.js`: `historyShareSummary` (a session-summary builder, which `test/workout-finish-boundary.mjs` also calls by name) and the `__repforgeSessionSummary` seam go with Finish and session summary; `summaries()` and the `__repforgeProgression` seam go with Progress. The Share row above is the real cut.
 
 What the numbers say:
 
@@ -75,7 +77,7 @@ After the last one, `hydrateDraftCollections` keeps only what is not a mirror (`
 
 | # | Region | Destination | Notes |
 | --- | --- | --- | --- |
-| X1 | Share | `share-cards.js` | Writes no outside state. First, to prove the mechanic. |
+| X1 | Share (13115–13579) | `share-cards.js` | Writes no outside state. First, to prove the mechanic. Host: 5 commands, 3 state readers, 20 pure helpers. The section's last 54 lines stay in `app.js` for the Finish and Progress packets. |
 | X2 | Why this weight | new layer 3 module | Reads only. |
 | X3 | Landing | new layer 3 module | Two outside writes; five load-time statements become `mount()`. |
 | X4 | Entry, onboarding, free-form import | new layer 3 module, in slices | Largest cut. Sliced by sub-range after a second report. Starts only when no onboarding pull request is open. |
@@ -113,3 +115,4 @@ None yet. A packet that confirms one files an issue and records it here; it does
 | Date | Packet | Pull request | Result |
 | --- | --- | --- | --- |
 | 2026-12-09 | Plan and C1 coupling report | this one | Written. Baseline in section 3. |
+| 2026-12-09 | X1 Share | #PRNUM | `TauriferShareCards.create(host)` holds the card row, the sheet and its editor (465 lines, moved unchanged). `app.js` 29,367 to 28,913 lines. Revision 850. |
