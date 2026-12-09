@@ -578,13 +578,6 @@
         "match": ".firstrun-hero .firstrun-hero__data :: text-wrap",
         "reason": "Safari 17.5 through 18 supports balance. Safari 26 adds pretty, so the earlier declaration still applies on those releases."
       }
-    ],
-    "module-member-contract": [
-      {
-        "file": "app.js",
-        "match": "RepForgeProgramEntryAdapter.exerciseIdentity",
-        "reason": "program-entry-adapter.js defines exerciseIdentity but does not export it: entryAddedRowIds returns no rows (Plan 088 section 7, D2)"
-      }
     ]
   }
 }

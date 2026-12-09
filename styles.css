@@ -9087,11 +9087,6 @@ body.is-entry-editor #entryProgramName,
   font-size:var(--font-size-label);font-weight:var(--weight-semibold);letter-spacing:var(--track-label);text-transform:uppercase;color:var(--ink-faint)
 }
 .entry__change-grid dd{margin:0;font-family:var(--font-language);font-size:var(--font-size-body-small);font-variant-numeric:tabular-nums}
-.onb__ex.is-new{border-left:3px solid var(--accent);padding-left:calc(var(--space-32) - 3px)}
-.entry__new{
-  margin-left:var(--space-8);font-size:var(--font-size-label);font-weight:var(--weight-semibold);letter-spacing:var(--track-label);
-  text-transform:uppercase;color:var(--accent-deep)
-}
 
 /* Dialogs: cancel, replace and start over, and the contextual guides, share one modal panel. */
 .entry-dialog{

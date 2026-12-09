@@ -22553,31 +22553,16 @@ function entryChangeKey(state=entryState){
 function entryFactsText(preview){
   const facts=entryPreviewFacts(preview);
   return t("entry.change.facts",{ex:entryExerciseCountLabel(facts.exercises),sets:t("entry.preview.sets",{n:facts.sets})})}
-/* The rows of `after` that `before` did not have, counted as a multiset so a
-   duplicated movement is added only as often as it was added. Every changed row
-   is marked, including when a correction replaces all of them (Q637, SPEC-04):
-   the statement counts them as changed, so each carries the tag and accent edge. */
-function entryAddedRowIds(before,after){
-  const identity=ProgramEntryAdapter?.exerciseIdentity;
-  if(!identity)return[];
-  const left=new Map();
-  for(const row of before?.program||[]){const key=identity(row);left.set(key,(left.get(key)||0)+1)}
-  const added=[];
-  for(const row of after?.program||[]){
-    const key=identity(row);
-    if(left.get(key)>0)left.set(key,left.get(key)-1);else added.push(row.id)}
-  return added}
 function entryBuildChange(beforePreview,afterPreview,state,{lead,beforeLabel="",afterLabel=""}={}){
   const diff=ProgramEntryAdapter?.identityDiff?.(beforePreview,afterPreview)||{n:0,total:(afterPreview?.program||[]).length};
   return{key:entryChangeKey(state),lead,beforeLabel,afterLabel,before:entryFactsText(beforePreview),after:entryFactsText(afterPreview),
-    changed:diff.n,total:diff.total,added:entryAddedRowIds(beforePreview,afterPreview)}}
+    changed:diff.n,total:diff.total}}
 function entryChangedExerciseNames(beforePreview,afterPreview){
   const before=beforePreview?.programDefinition?.days||[];
   const changed=new Set((afterPreview?.programDefinition?.days||[]).flatMap((day,dayIndex)=>
     day.slots.filter((slot,slotIndex)=>before[dayIndex]?.slots[slotIndex]?.exerciseId!==slot.exerciseId).map(slot=>slot.id)));
   return(afterPreview?.program||[]).filter(row=>changed.has(row.slotId||row.id))
     .map(row=>libraryName(libraryEntry(row.libraryId))||row.name).filter(Boolean)}
-function entryChangeNow(){return entryChange&&entryChange.key&&entryChange.key===entryChangeKey()?entryChange:null}
 /* After a change the statement is the first thing the lifter should see: the top
    of the review when name, facts and statement fit above the pinned region,
    otherwise the statement itself just below the top edge. */
@@ -23525,18 +23510,15 @@ function renderSharedReviewStep(){
       configurationIssue:entryNeedsMetricConfiguration(),reviewIssue:entryAdjustIssue()})+
     `</section>`}
 /* The week is a stack of hairline bands. The first day is open, so the first
-   exercise is on the first screen (K-32); the others fold away, except a day
-   that holds an exercise the last change added. */
+   exercise is on the first screen (K-32); the others fold away. */
 function renderEntryWeek(preview){
-  const added=new Set(entryChangeNow()?.added||[]);
   return (preview.days||[]).map((day,index)=>{
     const exercises=day.exercises||[],sets=sum(exercises.map(exercise=>+exercise.sets||0)),minutes=previewDayMinutes(preview,day);
     const dayName=previewDayLabel(day,index,preview);
-    const open=index===0||exercises.some(exercise=>added.has(exercise.id));
-    return `<details class="onb__day"${open?" open":""}><summary class="onb__dayname"><span class="onb__daynum" aria-hidden="true">${index+1}</span>${esc(dayName)}`+
+    return `<details class="onb__day"${index===0?" open":""}><summary class="onb__dayname"><span class="onb__daynum" aria-hidden="true">${index+1}</span>${esc(dayName)}`+
     `<span>${monoNums(`${entryExerciseCountLabel(exercises.length)} · ${t("entry.preview.sets",{n:sets})}${minutes?` · ${t("entry.preview.minutes",{n:minutes})}`:""}`)}</span></summary>`+
-    exercises.map(ex=>{const isNew=added.has(ex.id),summary=ex.hasRepTarget===false?programPrescriptionSummary(ex):`${ex.sets}×${ex.min}–${ex.max}`;
-      return `<div class="onb__ex${isNew?" is-new":""}"><b>${esc(exerciseDisplayName(ex))}</b>${isNew?` <span class="entry__new">${esc(t("entry.preview.new"))}</span>`:""}${ex.sets!=null?` · ${esc(summary)}`:""}</div>`}).join("")+
+    exercises.map(ex=>{const summary=ex.hasRepTarget===false?programPrescriptionSummary(ex):`${ex.sets}×${ex.min}–${ex.max}`;
+      return `<div class="onb__ex"><b>${esc(exerciseDisplayName(ex))}</b>${ex.sets!=null?` · ${esc(summary)}`:""}</div>`}).join("")+
     (!exercises.length?`<div class="onb__ex">${esc(t("program.empty.exercises"))}</div>`:"")+
     `</details>`})}
 function renderEntryMore({edit=true}={}){
