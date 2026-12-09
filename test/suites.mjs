@@ -328,6 +328,10 @@ export const FULL_SUITES = {
 
 export const SUPPORT = {
   "test/state-schema.mjs": "State schema contracts run by the fast durable-outcome-contract suite.",
+  "test/state-schema-shape.mjs": "Plan 088 C3 normalized-state shape contract; imported by state-schema.mjs, so it runs in the fast durable-outcome-contract suite.",
+  "test/progression-engine-shape.mjs": "Plan 088 C3 recommendation shape contract; executed by progression-engine-plan067.mjs in the PR lane.",
+  "test/program-compiler-shape.mjs": "Plan 088 C3 compiled-program and prescription shape contract; executed by program-compiler-plan067.mjs in the PR lane.",
+  "test/workout-draft-shape.mjs": "Plan 088 C3 History projection shape contract; executed by workout-draft.mjs in the PR lane.",
   "test/profile-finish-browser.mjs": "Plan 084 successful-save profile delta, motion and return-path proofs executed by test/profile-browser.mjs.",
   "test/profile-ring-browser.mjs": "Plan 084 navigation, scope and transfer proofs executed by test/profile-browser.mjs.",
   "test/saved-profile.mjs": "Plan 084 saved-evidence profile proofs executed by test/progress-model.mjs in the PR lane.",

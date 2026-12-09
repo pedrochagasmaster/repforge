@@ -5,14 +5,17 @@ import "./engine-standing.mjs";
 // Request policy is a consumer of standing; retain its module proof in the PR engine owner.
 import "./effort-calibration.mjs";
 import "./warmup-suggestions.mjs";
+// Plan 088 C3: every recommendation below is also checked against the cross-boundary shape contract.
+import { assertRecommendationCoverage, withRecommendationContract } from "./progression-engine-shape.mjs";
 import assert from "node:assert/strict";
+import test from "node:test";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
-const Engine = require(path.join(root, "progression-engine.js"));
+const Engine = withRecommendationContract(require(path.join(root, "progression-engine.js")));
 const Metrics = require(path.join(root, "exercise-metrics.js"));
 assert.equal(Engine.ENGINE_VERSION, "078.4");
 assert.equal(Engine.RIR_CREDIT_CAP, 5);
@@ -1138,3 +1141,7 @@ for (const extra of [{ origin: "suggested-warmup" }, { work: false }, { origin: 
 }
 assert.deepEqual(recommend(prescription(), [priorPartial], morePartials.sets),
   recommend(prescription(), withoutPartials.slice(0, 1), withoutPartials[1].sets));
+
+// Plan 088 C3: the fixtures above, with the standing fixtures, produce every field the recommendation contract declares.
+// Registered last, so it runs after every test above (and the imported suites' tests) has computed its recommendations.
+test("Plan 088 C3: every declared recommendation field is produced by a fixture", () => assertRecommendationCoverage());

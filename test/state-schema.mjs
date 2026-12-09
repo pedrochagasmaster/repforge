@@ -5,7 +5,10 @@ import Catalog from "../exercise-catalog.js";
 import Metrics from "../exercise-metrics.js";
 import Entry from "../program-entry.js";
 import I18n from "../i18n.js";
-import Schema from "../state-schema.js";
+import RawSchema from "../state-schema.js";
+// Plan 088 C3: the normalized-state shape contract, with this suite's own normalizeLoaded calls checked against it.
+import { assertStateCoverage, withStateContract } from "./state-schema-shape.mjs";
+const Schema = withStateContract(RawSchema);
 
 const state = (overrides = {}) => ({ program: [], log: [], ...overrides });
 const instant = "2026-09-12T10:00:00.000Z";
@@ -254,7 +257,8 @@ test("normalizeLoaded preserves incoming data and delegates row construction for
       ({ program, meta: { ...meta, freezeHistory } }),
   };
   const before = structuredClone(input);
-  const normalized = Schema.normalizeLoaded(input, options);
+  // The stub hooks above add fields production never adds (freezeHistory), so this call is outside the C3 contract.
+  const normalized = RawSchema.normalizeLoaded(input, options);
   assert.deepEqual(input, before);
   assert.deepEqual(normalized.program, [{ id: "current", preserveLinkedSnapshot: false, unknownLibraryId: null }]);
   assert.deepEqual(normalized.programHistory, [{
@@ -271,3 +275,5 @@ test("normalizeLoaded preserves incoming data and delegates row construction for
   assert.equal(Schema.normalizeLoaded(null, options).settings.rirMode, "effort");
   assert.throws(() => Schema.normalizeLoaded(state({ log: null }), options), /Invalid Taurifer state/);
 });
+
+test("Plan 088 C3: every declared normalized-state field is produced by a fixture", () => assertStateCoverage());

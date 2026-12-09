@@ -5,10 +5,12 @@ import { createHash } from "node:crypto";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { fileURLToPath } from "node:url";
+// Plan 088 C3: the corpus shape contract, and every generation below checked against it.
+import { withCompilerContract } from "./program-compiler-shape.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
-const Compiler = require(path.join(root, "program-compiler.js"));
+const Compiler = withCompilerContract(require(path.join(root, "program-compiler.js")));
 const Metrics = require(path.join(root, "exercise-metrics.js"));
 const raw = JSON.parse(fs.readFileSync(path.join(root, "plans/067/data/app_file.json"), "utf8"));
 require(path.join(root, "generation-identity.js")).prepareCatalog(raw);
