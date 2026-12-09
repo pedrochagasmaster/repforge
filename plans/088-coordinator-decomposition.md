@@ -115,4 +115,4 @@ None yet. A packet that confirms one files an issue and records it here; it does
 | Date | Packet | Pull request | Result |
 | --- | --- | --- | --- |
 | 2026-12-09 | Plan and C1 coupling report | this one | Written. Baseline in section 3. |
-| 2026-12-09 | X1 Share | #PRNUM | `TauriferShareCards.create(host)` holds the card row, the sheet and its editor (465 lines, moved unchanged). `app.js` 29,367 to 28,913 lines. Revision 850. |
+| 2026-12-09 | X1 Share | #931 | `TauriferShareCards.create(host)` holds the card row, the sheet and its editor (465 lines, moved unchanged). `app.js` 29,367 to 28,913 lines. Revision 850. |
