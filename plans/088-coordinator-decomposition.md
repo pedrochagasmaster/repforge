@@ -209,3 +209,48 @@ Unverified, for a later check: `install-transfer-contract.js` `validateCanonical
 | 2026-12-09 | X2 Why this weight | #936 | `TauriferWhySheet.create(host)` in a new layer 3 `why-sheet.js` holds the Why sheet and the engine-fact readers it shares (`engineSetFacts`, `engineWhyRows`, `setsTargetLine`, `recCueLoad`, `whyList`), 244 lines (app.js 26447–26690 on `3b28a8a`) moved unchanged except three outside-state reads (`prog`, `committed`, `state`) that became host readers. Measured: reads only, 0 outside writes, 0 load-time statements, 0 private state; host 4 commands, 4 state readers, 33 pure helpers, 3 constants. The iOS install sheet that §3's row bundled (26691–26814: three private state names, writes `activeModal.onEscape`) stays in `app.js` for X8. Four browser tests that called moved functions as page globals now call `WhyUi.*`. `tools/check-production-syntax.mjs` read telemetry producers from `app.js` and `history-ui.js` only, so the moved `recommendation_explained` producer looked orphaned; producers now come from `MODULE_LAYERS` (layer 3 and 4). Selection: the region was `global`, so `why-sheet.js` maps to `global` and to the app shell's lanes. `app.js` 28,762 to 28,533 lines. Revision 855. |
 | 2026-12-09 | C3 domain shape contracts | this branch | `test/lib/shape.mjs`: closed-object shape specs with abstract coverage paths and a mutation control. Four contracts, each executed by the module's existing fast owner (no new command): `progression-engine-shape.mjs` (recommendSets, every status) in `progression-engine-plan067.mjs`; `program-compiler-shape.mjs` (generateProgram on 55 of the 180 corpus requests, prescriptionsForCycle, and the compiler-to-engine boundary: 16,296 compiled prescriptions, none refused by the engine) in `program-compiler-plan067.mjs`; `workout-draft-shape.mjs` (toHistoryRows rows and session events) in `workout-draft.mjs`; `state-schema-shape.mjs` (normalizeLoaded) via `state-schema.mjs` in `durable-outcome-contract.mjs`. Each owner wraps its module, so every result its existing fixtures produce is checked, and fails if a declared field is reached by no fixture (reasoned exemptions listed per contract). Negative control: each contract rejects a list of mutations, and each owner command was shown to fail on a one-field producer change (reverted). Tests only. No shipped file and no Workers redeploy. Mismatches C3-a to C3-k are in section 7. `app.js`'s `workoutDraftProjection` is layer 4 and is not covered; its contract is owed by the Track W packet that moves it. Consumer side: a one-off manual audit of the readers, in the pull request body, not an automated scan of `app.js`. |
 | 2026-12-09 | X3 Landing | #938 | `TauriferLandingUi.create(host)` in a new layer 3 `landing-ui.js` holds the landing page, the proof, the feature tabs and the first-run gate: `app.js` 25014–26444 at `3b377c5` (1,431 lines, 44 functions, 13 private state names), plus `renderLandingSavedSetup` (6 lines from the entry region; the landing was its only caller). Measured as the plan said: two outside writes (`firstRunActive`, `installPresentedDecision`), now the host commands `setFirstRunActive` and `clearInstallPresentedDecision`; the five load-time statements (three test hooks, `window.openFirstRun`/`closeFirstRun`) are `mount()`, called where they ran. Host: 9 commands, 13 state readers (`landingSavedSetup` among them), 25 pure helpers, 7 constants. Bodies unchanged except eight outside-state reads and writes. `test/landing-features.mjs` and `test/landing-variants.mjs` read `landing-ui.js` (their `app-source-scraping` entries pruned); `test/landing-demo-copy.mjs` reads both; the `landing-reshown` seed in `test/journeys-out.mjs` calls `LandingUi.*`. i18n families and five CSS dynamic prefixes name `landing-ui.js`. Selection: `entry`, `install`; lanes fast, state, entry, privacy. `app.js` 28,533 to 27,114 lines. Revision 856. |
+
+## 9. Resume here (handoff, 2026-12-09)
+
+The owner paused the plan after X3. Nothing is in flight: no open pull request, no running session.
+
+### State of main (`a5fdd3c`)
+
+- `app.js` is 27,114 lines (29,367 at the baseline). Revision 856, `CACHE` `repforge-v856`; Studio `REVISION` 20.
+- Out of `app.js`, each as `create(host)` in a layer 3 module: Share (`share-cards.js`), Why this weight (`why-sheet.js`), Landing (`landing-ui.js`).
+- New checker rules: `module-member-contract` (baseline empty) and `draft-assignment-point`. Checks that find UI code take their files from `MODULE_LAYERS`.
+- Shape contracts run inside the existing fast owners for the progression recommendation, the compiled program, draft-to-History rows and the normalized state.
+- Draft mirrors left in `app.js`: `committed`, `warmups`, `skipped`, `substituted`, `substitutedRef`. They are derived in `setActiveWorkoutDraft` and nowhere else assigns the draft.
+
+### Done and remaining
+
+| Track | Done | Remaining |
+| --- | --- | --- |
+| C | C1, C2, C3, C4 | none |
+| M | M0, M1 (`touched`) | `substituted` with `substitutedRef`, `warmups`, `skipped`, `committed` |
+| X | X1, X2, X3 | X4a, X4b, X4c, X5, X6, X7, X8 |
+| W, F, K | none | all; W and F are defined after a fresh report |
+| Cleanup | R2 | the dead reads C3-a to C3-k in section 7 |
+
+### Next packets, in the order recommended
+
+1. **X4a free-form import**, as defined in section 5: one pull request, a prep commit then the verbatim move, re-measured between the two.
+2. **Triage of C3-a to C3-k.** Verify each against the code first. Delete what is plainly dead (C3-b to C3-f, C3-h, C3-j) in one `app.js` pull request. C3-a (clamped-jump Why row), C3-g (entry conflict job list) and C3-i (review job label) look like features that never show: each needs the owner to choose between deleting the dead path and making it work, which is a visible change.
+3. **X5 to X8 before X4b and X4c**, unless X4a's numbers say otherwise: the smaller screens remove shared helpers the entry core also uses.
+4. **Track M**, one collection per pull request. It edits the same file as Track X, so it takes its turn in the same queue.
+
+### Waiting on the owner
+
+- The three choices in item 2.
+- The boot lockout for a stored recovery record (D1). The owner confirmed on 2026-12-09 that nobody else ran a build from before 2026-10-07, so it is low priority. A fix still needs approval and a failing test first.
+- Whether Plan 059 starts after Tracks M and X, with W and F after the alpha.
+
+### How the work was run
+
+- A coordinator session writes briefs, reviews diffs and merges. Each packet is implemented by its own session, which reports by message and never merges. The owner chooses the model tier for implementation sessions; ask before starting one.
+- **One `app.js` pull request at a time.** Every one takes a revision, so a merge forces any other open one through a main merge and another full CI round (about an hour). A second session is worth running only on work that touches no production file.
+- Revisions are assigned by hand, next free number, in `index.html` and `sw.js` (URL and `CACHE`). A change to a file the trainer site precaches (`styles.css`, `i18n.js`, the generation modules) also moves `studio/studio-assets.js` `REVISION` and the hash in `studio/test/sw.test.mjs`.
+- Each session measures with `tools/app-coupling.mjs` before writing code and stops if the numbers contradict this plan. X4 is the example: the measurement replaced one packet with three.
+- Review before merge: the lines removed from `app.js` must reappear unchanged in the new module, apart from call sites that stay and outside state read through the host. Both lanes (`ci`, `ci-full`) green on the exact head merged.
+- A run on a superseded head is cancelled and shows as a failure; it is not one. A job that fails in runner setup before any test may be re-run once.
+- One full-lane failure stays unexplained: `test/motion-integration.mjs` "Focus carries off to the right as the reverse push" saw 2 frames where 5 are required, once, on #934's first head. It passed on replay and on every run since, and that code path does not assign the draft. If it recurs, treat it as a real timing problem in the check or the motion, not as noise.
