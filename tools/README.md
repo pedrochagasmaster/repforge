@@ -116,6 +116,7 @@ reads files and never runs them, and it runs in the fast lane. Its rules:
 | `test-seams` | Every assigned `window.__repforge*` seam is in `tools/test-seams.json` and has a reader: a test, a tool, a sibling site, another root file, or code in its own file outside the assignment (a seam production code calls through its window name has a consumer; comments and strings do not count). |
 | `module-layers` | Every root `*.js` is assigned a layer in `MODULE_LAYERS` inside `tools/check-architecture.mjs`. |
 | `draft-store-owner` | `app.js` only forwards to the DraftStore that `durable-state.js` owns. |
+| `draft-assignment-point` | `app.js` assigns `activeWorkoutDraft` and `activeWorkoutDraftRaw` only inside `setActiveWorkoutDraft`, which derives the draft mirrors in the same step. |
 | `dead-css` | Class and ID selectors in `styles.css` and `motion-polish.css` have a bare-token consumer or a registered dynamic producer. |
 | `shadowed-css` | A rule has no declaration fully covered by later declarations of the same property and priority for the same selector alternatives and at-rule chain in that file. |
 

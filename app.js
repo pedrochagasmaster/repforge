@@ -1454,9 +1454,9 @@ function resetWorkoutSessionIdentity(){
   abandonVoiceOp();
   clearUnfinishedWatch();
   lastCommitAt=0;sessionStartedAt=0;
-  committed.clear();warmups.clear();skipped.clear();substituted.clear();substitutedRef.clear();
+  setActiveWorkoutDraft(null,null);
   contextTouched={day:false,date:false,sessionNotes:false,bodyweight:false};
-  activeWorkoutDraft=null;activeWorkoutDraftRaw=null;draftUiRecovery=null;
+  draftUiRecovery=null;
 }
 function resetDraftSessionPresentation(){
   const el=$("#unfinishedBanner");
@@ -2477,7 +2477,7 @@ async function initializeWorkoutDraft({restoreDay=false}={}){
     if(early.kind==="stale"&&isDisposableDraft(early.draft)){
       const dropped=await DraftStore.removeV2({expectedDraftId:early.draft.draftId,
         expectedRevision:early.draft.revision,operationId:`stale-pristine-${uid()}`});
-      if(dropped.status==="applied"){activeWorkoutDraft=null;activeWorkoutDraftRaw=null;abandonVoiceOp();return{status:"absent"}}}}
+      if(dropped.status==="applied"){setActiveWorkoutDraft(null,null);abandonVoiceOp();return{status:"absent"}}}}
   read=await reconcileV2Checkpoint(read,checkpointLabel);
   if(read.status!=="ok")return read;
   let parsed=WorkoutDraft.parse(read.raw);
@@ -2489,7 +2489,7 @@ async function initializeWorkoutDraft({restoreDay=false}={}){
     const nextRaw=JSON.stringify(WorkoutDraft.serialize(migrated));
     const installed=await DraftStore.compareAndSwapV2({expectedRaw:read.raw,nextRaw,operationId:migrated.writer.operationId});
     if(installed.status!=="applied")return installed;
-    parsed={kind:"valid",draft:installed.draft};activeWorkoutDraftRaw=installed.raw;read={status:"ok",raw:installed.raw}}
+    parsed={kind:"valid",draft:installed.draft};setActiveWorkoutDraft(activeWorkoutDraft,installed.raw);read={status:"ok",raw:installed.raw}}
   if(parsed.kind==="valid"){
     const context=workoutParseContext(parsed.draft.program.dayLabel);
     let checked=WorkoutDraft.parse(read.raw,context);
@@ -2508,12 +2508,12 @@ async function initializeWorkoutDraft({restoreDay=false}={}){
       // removal race falls through to it as well.
       const dropped=await DraftStore.removeV2({expectedDraftId:checked.draft.draftId,
         expectedRevision:checked.draft.revision,operationId:`stale-pristine-${uid()}`});
-      if(dropped.status==="applied"){activeWorkoutDraft=null;activeWorkoutDraftRaw=null;abandonVoiceOp();return{status:"absent"}}}
+      if(dropped.status==="applied"){setActiveWorkoutDraft(null,null);abandonVoiceOp();return{status:"absent"}}}
     if(checked.kind!=="valid"){DraftStore.retainRecovery(read.raw,checked.kind==="stale"?`stale-${checked.reason}`:checked.code);return{status:checked.kind,error:checked,raw:read.raw}}
-    activeWorkoutDraft=checked.draft;activeWorkoutDraftRaw=read.raw;
+    setActiveWorkoutDraft(checked.draft,read.raw);
     if(restoreDay&&days().includes(activeWorkoutDraft.program.dayLabel))day=activeWorkoutDraft.program.dayLabel;
     return{status:"ready",draft:activeWorkoutDraft}}
-  if(parsed.kind==="absent"){activeWorkoutDraft=null;activeWorkoutDraftRaw=null;abandonVoiceOp();restRecords.remove(restDraftId);if(restClock.kind!=="idle")stopRest();return{status:"absent"}}
+  if(parsed.kind==="absent"){setActiveWorkoutDraft(null,null);abandonVoiceOp();restRecords.remove(restDraftId);if(restClock.kind!=="idle")stopRest();return{status:"absent"}}
   DraftStore.retainRecovery(read.raw,parsed.code||parsed.kind);return{status:parsed.kind,error:parsed,raw:read.raw}}
 async function createWorkoutDraft(label=day,{contextTouched:selectionContextTouched}={}){
   const existing=await initializeWorkoutDraft();if(existing.status==="ready")return existing;
@@ -2527,7 +2527,7 @@ async function createWorkoutDraft(label=day,{contextTouched:selectionContextTouc
   if(WorkoutDraft.isDomainError(draft))return{status:"create-error",error:draft};
   const nextRaw=JSON.stringify(WorkoutDraft.serialize(draft));
   const installed=await DraftStore.compareAndSwapV2({expectedRaw:null,nextRaw,operationId});
-  if(installed.status==="applied"){retireWorkoutUndoToasts();activeWorkoutDraft=installed.draft;activeWorkoutDraftRaw=installed.raw;return{status:"ready",draft:installed.draft}}
+  if(installed.status==="applied"){retireWorkoutUndoToasts();setActiveWorkoutDraft(installed.draft,installed.raw);return{status:"ready",draft:installed.draft}}
   return installed}
 function draftFocusIdentity(payload={}){
   const el=document.activeElement;
@@ -2631,9 +2631,9 @@ function clearDraftUiRecovery(){draftUiRecovery=null;WorkoutSession.clearRecover
 function copyDraftRecoveryValue(){const value=draftRecoveryCopyValue(draftUiRecovery);if(value==null)return Promise.resolve(false);
   return copyToClipboard(()=>String(value),"draft.recovery.copied","draft.recovery.copy_failed",{assertive:true})}
 async function applyDraftRetryResult(result,recovery){
-  if(result.status==="applied"){activeWorkoutDraft=result.draft;activeWorkoutDraftRaw=result.raw;
+  if(result.status==="applied"){setActiveWorkoutDraft(result.draft,result.raw);
     if(recovery.telemetry)captureDraftCommandTelemetry(recovery.telemetry.command,recovery.telemetry.before,result.draft,recovery.telemetry.ui);
-    hydrateDraftCollections(WorkoutSession.projection());clearDraftUiRecovery();renderWorkout();restoreDraftFocus(recovery.focus);return result}
+    restoreDraftSession(WorkoutSession.projection());clearDraftUiRecovery();renderWorkout();restoreDraftFocus(recovery.focus);return result}
   showDraftCommandRecovery(result.status,recovery.attempt,recovery);return result}
 function retryDraftRecovery(){
   const recovery=draftUiRecovery;if(!recovery)return Promise.resolve({status:"missing"});
@@ -2793,9 +2793,9 @@ function enqueueDraftCommand(type,payload={},ui={}){
       return{status:"storage-error",code:"simulated-persist-failure"};
     }
     const written=await DraftStore.compareAndSwapV2(attempt);
-    if(written.status==="applied"){activeWorkoutDraft=written.draft;activeWorkoutDraftRaw=written.raw;
+    if(written.status==="applied"){setActiveWorkoutDraft(written.draft,written.raw);
       captureDraftCommandTelemetry(command,before,written.draft,ui);
-      hydrateDraftCollections(WorkoutSession.projection());clearDraftUiRecovery()}
+      restoreDraftSession(WorkoutSession.projection());clearDraftUiRecovery()}
     else showDraftCommandRecovery(written.status,attempt,{pendingValue,pendingField:ui.pendingField,recoveryField,focus,telemetry:{command,before,ui}});
     return written});
   const settled=task.then(()=>undefined,()=>undefined);
@@ -2810,14 +2810,27 @@ function contextFlagsFromDraft(d){
     :d&&typeof d.__contextTouched==="object"&&d.__contextTouched?d.__contextTouched:{};
   const safe=flags&&typeof flags==="object"?flags:{};
   return {day:!!safe.day,date:!!safe.date,sessionNotes:!!safe.sessionNotes,bodyweight:!!safe.bodyweight}}
-function hydrateDraftCollections(d,{restoreSelection=false}={}){
-  const known=knownExerciseIds();
+/* The one assignment point for the active draft (Plan 088 M0). The in-memory mirrors below are derived from the
+   draft in the same synchronous step, and cleared with it, so no caller can read a draft and mirrors that disagree.
+   The mirrors also depend on the program and the exercise library; callers that change those still re-derive
+   through hydrateDraftCollections. */
+function setActiveWorkoutDraft(draft,raw){
+  activeWorkoutDraft=draft;activeWorkoutDraftRaw=raw;
+  if(draft)deriveDraftCollections(workoutDraftProjection(draft));else clearDraftCollections()}
+function clearDraftCollections(){committed.clear();warmups.clear();skipped.clear();substituted.clear();substitutedRef.clear()}
+/* What a caller restores from the draft beyond the mirrors: when the session started and, on request, the selection. */
+function restoreDraftSession(d,{restoreSelection=false}={}){
   sessionStartedAt=+d.__startedAt||0;
+  if(restoreSelection){const selectedIndex=focusList().findIndex(ex=>ex.id===d.__selectedExerciseId);
+    focusIndex=selectedIndex>=0?selectedIndex:0}}
+function hydrateDraftCollections(d,{restoreSelection=false}={}){
+  deriveDraftCollections(d);
+  restoreDraftSession(d,{restoreSelection})}
+function deriveDraftCollections(d){
+  const known=knownExerciseIds();
   committed.clear();retainSetKeys(d.__done,known).forEach(k=>committed.add(k));
   warmups.clear();retainSetKeys(d.__warm,known).forEach(k=>warmups.add(k));
   skipped.clear();(d.__skipped||[]).forEach(id=>{if(known.has(id))skipped.add(id)});
-  if(restoreSelection){const selectedIndex=focusList().findIndex(ex=>ex.id===d.__selectedExerciseId);
-    focusIndex=selectedIndex>=0?selectedIndex:0}
   substituted.clear();substitutedRef.clear();
   const subs=d.__substituted&&typeof d.__substituted==="object"?d.__substituted:{};
   const refs=d.__substitutedRef&&typeof d.__substitutedRef==="object"?d.__substitutedRef:{};
@@ -5083,7 +5096,7 @@ async function installTransferWriteDraft(logical,durableRevision){
   const nextRaw=JSON.stringify(WorkoutDraft.serialize(checked.draft));
   const written=await DraftStore.compareAndSwapV2({expectedRaw:current.raw,nextRaw,operationId});
   if(written.status==="applied"){
-    activeWorkoutDraft=written.draft;activeWorkoutDraftRaw=written.raw;DraftStore.clearLastRecovery();
+    setActiveWorkoutDraft(written.draft,written.raw);DraftStore.clearLastRecovery();
     // The draft is replaced, so any rest that belonged to the one before ends with it.
     endWorkoutRest();
     return{ok:true,status:written.status,raw:written.raw}}
