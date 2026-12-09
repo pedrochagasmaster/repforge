@@ -578,6 +578,51 @@
         "match": ".firstrun-hero .firstrun-hero__data :: text-wrap",
         "reason": "Safari 17.5 through 18 supports balance. Safari 26 adds pretty, so the earlier declaration still applies on those releases."
       }
+    ],
+    "module-member-contract": [
+      {
+        "file": "app.js",
+        "match": "RepForgeProgramCompiler.migrateLegacyStructure",
+        "count": 2,
+        "reason": "program-compiler.js exports no migrateLegacyStructure: withExplicitProgramStructure returns its input (Plan 088 section 7, D4)"
+      },
+      {
+        "file": "app.js",
+        "match": "RepForgeProgramCompiler.validateContext",
+        "reason": "program-compiler.js exports no validateContext: the compiler context is copied unvalidated (Plan 088 section 7, D3)"
+      },
+      {
+        "file": "app.js",
+        "match": "RepForgeProgramEntryAdapter.ENTRY_MUSCLES",
+        "reason": "program-entry-adapter.js exports no ENTRY_MUSCLES (program-entry.js does): the shared preview keeps the raw muscle value (Plan 088 section 7, D2)"
+      },
+      {
+        "file": "app.js",
+        "match": "RepForgeProgramEntryAdapter.exerciseIdentity",
+        "reason": "program-entry-adapter.js defines exerciseIdentity but does not export it: entryAddedRowIds returns no rows (Plan 088 section 7, D2)"
+      },
+      {
+        "file": "app.js",
+        "match": "RepForgeProgramEntryAdapter.SHARED_EQUIPMENT",
+        "reason": "program-entry-adapter.js exports no SHARED_EQUIPMENT: the shared preview keeps the raw equipment value (Plan 088 section 7, D2)"
+      },
+      {
+        "file": "app.js",
+        "match": "RepForgeProgramTransition.approvedRecoveryPolicy",
+        "count": 2,
+        "reason": "program-transition.js exports no approvedRecoveryPolicy: read only beside validateRecoveryRecord (Plan 088 section 7, D1)"
+      },
+      {
+        "file": "app.js",
+        "match": "RepForgeProgramTransition.validateRecoveryRecord",
+        "count": 2,
+        "reason": "program-transition.js exports no validateRecoveryRecord: both recovery-record validators in app.js take their unavailable path (Plan 088 section 7, D1)"
+      },
+      {
+        "file": "app.js",
+        "match": "RepForgeRestTimer.KEY",
+        "reason": "rest-timer.js exports no KEY: the read is always empty and the key is learned from the record store instead (Plan 088 section 7, D5)"
+      }
     ]
   }
 }

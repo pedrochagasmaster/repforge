@@ -106,10 +106,23 @@ The ADR 0027 gates stay in force. For this plan the owner approved Track M on 20
 
 ## 7. Defects found, not fixed here
 
-None yet. A packet that confirms one files an issue and records it here; it does not widen.
+A packet that confirms one files an issue and records it here; it does not widen.
+
+Found by the member contract (packet C2). Each is a read in `app.js` of a member that no module exports. Every one sits behind a guard, so nothing throws: the code takes its fallback path on every run. They are baselined under `module-member-contract` and reported to the coordinator; none is confirmed against intent or filed yet. Each needs a decision: export the member (a behaviour change, with a failing test first) or delete the dead branch.
+
+Origin, from `git log -S` on the owning modules: D1 to D4 were all exported until Plan 067's engine replacement (commit `962e33255`, 2026-10-07, pull request #312), which rewrote `program-transition.js`, `program-entry-adapter.js` and `program-compiler.js` without them while the guarded consumers stayed in `app.js`. `exerciseIdentity` survived as a function and lost only its export. None was removed by a Plan 087 dead-export packet. D5 never existed: `rest-timer.js` has never exported `KEY`, and the read arrived with pull request #925 (2026-12-07).
+
+| # | Read | Where | Effect today |
+| --- | --- | --- | --- |
+| D1 | `RepForgeProgramTransition.validateRecoveryRecord`, `.approvedRecoveryPolicy` | `validateRecoveryCarrierRecord`, `validatedRecoveryRecordForSnapshot` | `program-transition.js` exports neither, and no other file defines them. The first function always returns `{kind:"unavailable"}` and the second always returns `null`, so a recovery record is never validated. |
+| D2 | `RepForgeProgramEntryAdapter.exerciseIdentity`, `.SHARED_EQUIPMENT`, `.ENTRY_MUSCLES` | `entryAddedRowIds`, `entryPreviewAnswers` | `program-entry-adapter.js` defines `exerciseIdentity` but does not export it, so `entryAddedRowIds` always returns no rows and the review never marks an added row. It exports neither constant (`ENTRY_MUSCLES` is exported by `program-entry.js`), so the shared preview keeps the raw equipment and muscle values. |
+| D3 | `RepForgeProgramCompiler.validateContext` | the entry proposal builder (`meta.compilerContext`), and `state-schema.js` `normalizeProgramMeta` through its own `programCompiler()` accessor, which the rule does not follow | `program-compiler.js` exports no `validateContext`. `app.js` copies the context unvalidated; `state-schema.js`, which the install-transfer Workers bundle, falls back to accepting any object whose `schemaVersion` is a number of at least 1. The page and the Workers take the same fallback, so they agree. `workout-draft.js` does not read it (`validateContextTouched` there is unrelated). |
+| D4 | `RepForgeProgramCompiler.migrateLegacyStructure` | `withExplicitProgramStructure` | Not exported, so the function returns the program and meta it was given. |
+| D5 | `RepForgeRestTimer.KEY` | the `restStorageKey` initializer | Not exported. The value starts empty and is learned from the record store's first access. Harmless; a dead read. |
 
 ## 8. Progress log
 
 | Date | Packet | Pull request | Result |
 | --- | --- | --- | --- |
 | 2026-12-09 | Plan and C1 coupling report | this one | Written. Baseline in section 3. |
+| 2026-12-09 | C2 module member contract | #932 | Rule `module-member-contract` in `tools/check-architecture.mjs`. 44 module globals, 43 with exports read from source, 1 skipped with a reason (`mountProgramEditor`, a function). About 1,400 member reads checked across root scripts, `test/`, `tools/`, `studio/` and `programlab/`. Baseline: 11 reads in `app.js` under 8 entries, all defect candidates D1 to D5 in section 7; none in tests or tools. |
