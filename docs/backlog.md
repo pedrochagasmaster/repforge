@@ -26,6 +26,7 @@ The only list of open, deferred and paused work. Order is top to bottom within e
 - Trainer site slice 6 follow-ups (2026-11-29, from Plan 086 slice 6): a client created from unassigned sessions has no program of their own on the site, so the review offers no Adjust until a program is handed over (adopting the received program as that client's copy, keeping its slot ids, is not built).
 - Trainer site storage compaction (2026-11-28, from the #856 review): overlapping training updates are each stored whole, so a session and the program can sit on the trainer's device more than once (about 170 KB or more per extra copy). The review already counts each session once. Storing sessions once per client is a schema change; decide after real update sizes are known.
 - Exercise guidance for the 174 movements without an illustration (owner, 2026-11-25): decide between more licensed illustrations, a short text cue, or nothing; beginners and casual users asked for it in the synthetic panel. Builds on the illustration-style item below.
+- Added-exercise tag in setup review (2026-12-09, owner, from Plan 088 R2): the Q637 "new" tag and accent edge on an exercise a correction added have not rendered since Plan 070 moved the recommend/custom correction review to `program-review.js`, which never calls `renderEntryWeek`. R2 deleted the dead path and its copy. Whether to bring the tag back, and where, is a design question.
 
 ## Bugs after alpha
 
