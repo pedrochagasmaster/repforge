@@ -5,7 +5,7 @@
  * The old RT-01/RT-02/RT-05 audit fixtures described the retired strategy
  * engine (percent/minJump load arithmetic, `rec.strategy`, flat program
  * rows). On a canonical generated program the Why sheet is built by
- * `engineWhyModel`/`engineWhyRows` in app.js straight from
+ * `engineWhyModel`/`engineWhyRows` in why-sheet.js straight from
  * `recommendation()`'s own facts (`result.historyAnchor`,
  * `result.loadingAssumptions`, `result.targets`) — there is no load
  * arithmetic left in the sheet to re-derive and check (RT-02's subject),
@@ -351,7 +351,7 @@ async function recommendationSurfaces(page, id, label, variant = null) {
         suggestions: Array.from({ length: ex.sets }, (_, i) => P.setSuggestion(ex, i + 1, rec, draft, prev.find(x => x.set === i + 1))),
         today: rxTargetText(ex, rec),
         explanation: P.explainRecommendation(ex).map(row => ({ ...row })),
-        why: variant ? null : whySheetModel(ex),
+        why: variant ? null : WhyUi.whySheetModel(ex),
       };
     } finally { state.programMeta = meta; }
   }, { id, variant });
