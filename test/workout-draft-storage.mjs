@@ -418,9 +418,13 @@ async function draftMirrorAdoption(browser) {
   await waitForBoot(setup);
   const exId = fixture.slotId;
   const enterDay = async (tab) => {
-    if (!await tab.evaluate((label) => window.__repforgeEnterWorkout({ day: label }), fixture.day)) {
-      throw new Error("could not enter the mirror adoption day");
-    }
+    // A deadline, not a sleep: an entry that waits on a prompt nobody answers fails this section instead of the suite.
+    let deadline;
+    const entered = await Promise.race([
+      tab.evaluate((label) => window.__repforgeEnterWorkout({ day: label }), fixture.day),
+      new Promise((_, reject) => { deadline = setTimeout(() => reject(new Error("the mirror adoption entry did not settle")), 20000); }),
+    ]).finally(() => clearTimeout(deadline));
+    if (!entered) throw new Error("could not enter the mirror adoption day");
     await tab.waitForSelector("#workout.is-focus .exercise.is-current", { timeout: 10000 });
     await tab.evaluate(() => window.__repforgeWorkoutDraft.flush());
   };
@@ -513,8 +517,13 @@ async function draftMirrorAdoption(browser) {
     }, { draft: DRAFT, checkpoint: CHECKPOINT, recovery: RECOVERY });
     await idleA.reload({ waitUntil: "domcontentloaded" });
     await waitForBoot(idleA);
+    // Boot opens on the next day after the recorded session (#528). Tab A starts and abandons a workout on the
+    // fixture's day, which leaves it on that day with no draft and empty mirrors. Entering the day later then joins
+    // B's draft instead of asking to discard another day's unfinished workout.
+    await enterDay(idleA);
+    await abandon(idleA);
     check(await idleA.evaluate(() => window.__repforgeWorkoutDraft.current() === null),
-      "mirror fixture: tab A is open with no draft");
+      "mirror fixture: tab A is open on the day with no draft");
     const startB = await openPinned(SESSION_TWO, "mirror starting tab B");
     await enterDay(startB);
     await completeSets(startB, 1, "60");
