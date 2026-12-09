@@ -374,6 +374,161 @@ async function rawState(page) {
   }, { state: STATE, draft: DRAFT, checkpoint: CHECKPOINT, recovery: RECOVERY });
 }
 
+/** Plan 088 M0: a tab's in-memory draft mirrors must follow every draft it adopts or drops. The entry refresh
+ * writes recommendations into the pending sets of the day's exercises that have no completed set, and which
+ * exercises those are is read from the tab's mirror of completed sets. Two tabs share one draft: a mirror left
+ * from an earlier draft, or never filled for the adopted one, picks the wrong exercises and the wrong values are
+ * written. Real two-tab sequences on a generated program whose second exercise has a recommendation. */
+async function draftMirrorAdoption(browser) {
+  const SESSION_ONE = "2026-03-02T09:00:00.000Z", SESSION_TWO = "2026-03-04T09:00:00.000Z";
+  const context = await browser.newContext({
+    viewport: { width: 393, height: 852 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: "block",
+  });
+  const openPinned = async (iso, label) => {
+    const tab = await context.newPage();
+    noteCrash(tab, label);
+    tab.on("dialog", (dialog) => dialog.accept());
+    await pinFixedDate(tab, iso);
+    await tab.goto(BASE, { waitUntil: "domcontentloaded" });
+    await waitForBoot(tab);
+    return tab;
+  };
+  const setup = await openPinned(SESSION_ONE, "mirror setup tab");
+  const fixture = await setup.evaluate(async ({ request, weight, reps }) => {
+    const generated = window.RepForgeProgramCompiler.generateProgram(request, window.RepForgeExerciseCatalog.snapshot());
+    if (!generated.ok) return { ok: false, code: "generation-failed" };
+    const definition = generated.value;
+    const weighted = (slot) => JSON.stringify(slot.metricIds) === JSON.stringify([weight, reps]) &&
+      slot.prescriptionsByCycle[0].sets.length >= 2;
+    // The exercise under test is not the day's first: the entry refresh always targets the first one.
+    const day = definition.days.find((candidate) => candidate.kind === "training" && candidate.slots.slice(1).some(weighted));
+    if (!day) return { ok: false, code: "no-weighted-later-slot" };
+    const finalized = await window.__repforgeFinalizeProgramSetup({
+      programDefinition: definition, name: "Draft mirror adoption", answers: {}, destination: "log", origin: "first-run",
+      draftConfirmed: true, telemetryRoute: "recommend", entrySource: { route: "recommend", fingerprint: "draft-mirror-adoption" },
+    });
+    await window.__repforgeStorage.flush();
+    return { ok: !!(finalized?.localOk || finalized?.idbOk), day: day.name, slotId: day.slots.slice(1).find(weighted).id };
+  }, { request: REQUEST, weight: WEIGHT, reps: REPS });
+  if (!fixture.ok) throw new Error(`mirror adoption setup failed: ${fixture.code || "finalize"}`);
+  const quiet = JSON.parse(await setup.evaluate((key) => localStorage.getItem(key), STATE));
+  quiet.settings = { ...quiet.settings, restSec: 0, rirMode: "numeric", unit: "kg", lang: "en" };
+  await seedDurableState(setup, quiet);
+  await setup.reload({ waitUntil: "domcontentloaded" });
+  await waitForBoot(setup);
+  const exId = fixture.slotId;
+  const enterDay = async (tab) => {
+    if (!await tab.evaluate((label) => window.__repforgeEnterWorkout({ day: label }), fixture.day)) {
+      throw new Error("could not enter the mirror adoption day");
+    }
+    await tab.waitForSelector("#workout.is-focus .exercise.is-current", { timeout: 10000 });
+    await tab.evaluate(() => window.__repforgeWorkoutDraft.flush());
+  };
+  /** Complete the exercise's sets in order through the draft command, which runs no suggestion refresh. */
+  const completeSets = (tab, count, load) => tab.evaluate(async ({ id, count, load, weight, reps }) => {
+    const hook = window.__repforgeWorkoutDraft;
+    for (const setId of hook.current().exercises[id].setOrder.slice(0, count ?? undefined)) {
+      await hook.dispatch("editMetricValue", { exerciseInstanceId: id, setId, metricId: weight, value: load });
+      await hook.dispatch("editMetricValue", { exerciseInstanceId: id, setId, metricId: reps, value: "8" });
+      await hook.dispatch("editSetField", { exerciseInstanceId: id, setId, field: "rir", value: "2" });
+      await hook.dispatch("completeSet", { exerciseInstanceId: id, setId, completedAt: new Date().toISOString() });
+    }
+    await hook.flush();
+  }, { id: exId, count, load, weight: WEIGHT, reps: REPS });
+  /** Each pending set's stored load beside the load the engine recommends for it now. */
+  const loadsAgainstEngine = (tab, stored) => tab.evaluate(({ id, weight, stored }) => {
+    const rec = window.__repforgeRecommendation({ id });
+    return stored.setOrder.map((setId) => stored.sets[setId]).filter((set) => set.completion === "pending")
+      .map((set) => {
+        const metric = (set.programmed.metrics || []).find((entry) => entry.id === weight);
+        const target = rec.targetSets?.find((item) => item.prescription.setIndex === set.ordinal);
+        const engine = target?.status === "recommended" ? target.result.targets?.[metric?.semantic]
+          : target?.planned ? target.planned.value : null;
+        return { ordinal: set.ordinal, stored: set.edited?.metrics?.[weight] ?? null, engine: engine ?? null };
+      });
+  }, { id: exId, weight: WEIGHT, stored });
+  const storedExercise = async (tab) => JSON.parse(await tab.evaluate((key) => localStorage.getItem(key), DRAFT))
+    ?.exercises?.[exId] ?? null;
+  const abandon = async (tab) => {
+    await tab.locator("#sessionSheetBtn").click();
+    await tab.waitForSelector("#sessionSheet.is-open", { timeout: 5000 });
+    await tab.locator("#sessionAbandon").click();
+    await tab.waitForSelector("#sessionAbandonPrompt:not(.hidden)", { timeout: 5000 });
+    await tab.locator("#sessionAbandonConfirm").click();
+    await tab.waitForFunction(() => window.__repforgeLastAbandon != null, undefined, { timeout: 10000 });
+    await tab.evaluate(() => window.__repforgeLastAbandon);
+    await tab.waitForFunction((key) => localStorage.getItem(key) === null, DRAFT, { timeout: 10000 });
+  };
+  try {
+    console.log("\n1b2. Plan 088 M0: the entry refresh reads the adopted draft, not the tab's previous mirrors");
+    // Session one records the history the next session adapts from.
+    await enterDay(setup);
+    await completeSets(setup, null, "100");
+    const first = await finishEarly(setup);
+    await setup.evaluate(() => window.__repforgeStorage.flush());
+    check(first?.localOk || first?.idbOk, "mirror fixture: the generated program records a session to adapt from");
+    await setup.close();
+
+    // (a) A mirror left from a draft another tab ended. Tab A logs a set on the exercise, tab B adopts that
+    // draft and ends it without saving, and tab A starts again: the new draft's exercise has no completed set,
+    // so the entry refresh owes it the engine's values.
+    const tabA = await openPinned(SESSION_TWO, "mirror tab A");
+    await enterDay(tabA);
+    await completeSets(tabA, 1, "60");
+    const endedDraftId = await tabA.evaluate(() => window.__repforgeWorkoutDraft.current().draftId);
+    const tabB = await openPinned(SESSION_TWO, "mirror tab B");
+    await enterDay(tabB);
+    await abandon(tabB);
+    await tabB.close();
+    await tabA.evaluate((id) => {
+      window.__repforgeBeforeSuggestionRefresh = () => {
+        window.__mirrorPreRefresh = JSON.stringify(window.__repforgeWorkoutDraft.current()?.exercises?.[id] ?? null);
+      };
+    }, exId);
+    await enterDay(tabA);
+    const restarted = await tabA.evaluate(() => ({ draftId: window.__repforgeWorkoutDraft.current()?.draftId,
+      pre: window.__mirrorPreRefresh ?? null }));
+    const restartedExercise = await storedExercise(tabA);
+    const restartedLoads = await loadsAgainstEngine(tabA, restartedExercise);
+    const preLoads = restarted.pre ? await loadsAgainstEngine(tabA, JSON.parse(restarted.pre)) : [];
+    check(restarted.draftId && restarted.draftId !== endedDraftId && restarted.pre != null,
+      "tab A starts a new draft after tab B ended the one it had logged on", restarted.draftId);
+    check(preLoads.length >= 2 && preLoads.every((row) => row.engine != null) &&
+      preLoads.some((row) => Number(row.stored) !== row.engine),
+    "mirror fixture: before the entry refresh, the new draft's exercise holds loads the engine would replace", preLoads);
+    check(restartedLoads.length >= 2 && restartedLoads.every((row) => row.engine != null && Number(row.stored) === row.engine),
+      "the entry refresh writes the engine's loads into an exercise only the ended draft had logged on", restartedLoads);
+    await abandon(tabA);
+    await tabA.close();
+
+    // (b) A mirror never filled for an adopted draft. Tab A is open with no draft; tab B starts the workout
+    // and completes the exercise's first set, at a load that moves the engine's target for the next one, and
+    // no refresh follows that write. Tab A then starts and adopts B's draft: the exercise already has a
+    // completed set, so the entry refresh must leave it alone.
+    const idleA = await openPinned(SESSION_TWO, "mirror idle tab A");
+    const startB = await openPinned(SESSION_TWO, "mirror starting tab B");
+    await enterDay(startB);
+    await completeSets(startB, 1, "60");
+    const logged = await storedExercise(startB);
+    await startB.close();
+    await enterDay(idleA);
+    const adopted = await storedExercise(idleA);
+    // Measured on B's bytes: the engine, reading the adopted draft's logged set, would move a pending load.
+    const loggedLoads = await loadsAgainstEngine(idleA, logged);
+    check(loggedLoads.some((row) => row.engine != null && Number(row.stored) !== row.engine),
+      "mirror fixture: after the logged set, the engine targets a different load for a pending set", loggedLoads);
+    check(JSON.stringify(adopted) === JSON.stringify(logged),
+      "adopting another tab's draft leaves an exercise that draft has completed sets on untouched by the entry refresh",
+      { logged: logged && loadsSummary(logged), adopted: adopted && loadsSummary(adopted) });
+  } finally {
+    await context.close();
+  }
+}
+function loadsSummary(stored) {
+  return stored.setOrder.map((setId) => stored.sets[setId])
+    .map((set) => ({ ordinal: set.ordinal, completion: set.completion, load: set.edited?.metrics?.[WEIGHT] ?? null }));
+}
+
 async function main() {
   const browser = await launchChromium();
   const context = await browser.newContext({
@@ -910,6 +1065,8 @@ async function main() {
       "Retry recomputes from the latest acknowledged V2 source and clears recovery");
     await adaptiveContext.close();
     page = mainPage;
+
+    await draftMirrorAdoption(browser);
 
     await reset(page, { legacy: true });
     const legacyMigrationWriter = await openOldApp(context);
