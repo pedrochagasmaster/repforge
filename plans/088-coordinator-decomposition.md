@@ -143,4 +143,4 @@ Leftovers for a later gated batch (files R2 may not edit):
 | --- | --- | --- | --- |
 | 2026-12-09 | Plan and C1 coupling report | this one | Written. Baseline in section 3. |
 | 2026-12-09 | C2 module member contract | #932 | Rule `module-member-contract` in `tools/check-architecture.mjs`. 44 module globals, 43 with exports read from source, 1 skipped with a reason (`mountProgramEditor`, a function). About 1,400 member reads checked across root scripts, `test/`, `tools/`, `studio/` and `programlab/`. Baseline: 11 reads in `app.js` under 8 entries, all defect candidates D1 to D5 in section 7; none in tests or tools. |
-| 2026-12-09 | R2 dead consumers | (R2 PR) | D1, D3, D4, D5 removed from `app.js`; D2 table reads removed, reachable raw fallback kept. 7 `module-member-contract` entries pruned; `exerciseIdentity` remains. |
+| 2026-12-09 | R2 dead consumers | #933 | D1, D3, D4, D5 removed from `app.js`; D2 table reads removed, reachable raw fallback kept. 7 `module-member-contract` entries pruned; `exerciseIdentity` remains. |
