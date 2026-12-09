@@ -33,6 +33,7 @@ import * as storageNames from "./lib/storage-names.mjs";
 import { mutateDurableState, readDurableReplicas, seedDurableState } from "./lib/seed-state.mjs";
 import { holdLock, releaseLock, waitForNoPendingLocks, waitForPendingLocks } from "./lib/locks.mjs";
 import { createChecker } from "./lib/check.mjs";
+import { acceptedMutations, arrayOf, assertShape, declaredPaths, literal, matchesShape, object, oneOf, record, ShapeError, unseenPaths } from "./lib/shape.mjs";
 
 /** A fixture lane's progress lines stay out of this file's stdout: under node --test that stream is also the runner's
  *  message channel, and a progress line written into it could split a frame ("Unable to deserialize cloned data"). */
@@ -2455,4 +2456,49 @@ test("app-runtime-harness fails loudly when top-level boot call is missing or du
     () => stripAppBootCall(null),
     TypeError,
   );
+});
+
+test("shape contracts: closed objects, alternatives, abstract coverage paths and the mutation control", () => {
+  const Entry = object({ id: "text", sets: arrayOf("integer", { min: 1 }), kind: literal("a", "b") },
+    { note: oneOf("string", "null"), byDay: record(object({ n: "number" })), gone: "undefined" });
+  const seen = assertShape({ id: "x", sets: [1, 2], kind: "a", byDay: { mon: { n: 1.5 } } }, Entry);
+  assert.deepEqual([...seen].sort(), ["$.byDay", "$.byDay{}.n", "$.id", "$.kind", "$.sets"]);
+  assert.deepEqual(unseenPaths(Entry, seen), ["$.gone", "$.note"]);
+  assert.deepEqual([...declaredPaths(Entry)].sort(), ["$.byDay", "$.byDay{}.n", "$.gone", "$.id", "$.kind", "$.note", "$.sets"]);
+  assert.equal(matchesShape({ id: "x", sets: [1], kind: "a", gone: undefined }, Entry), true, "an undefined-valued key is a present key");
+  for (const [value, path] of [
+    [{ sets: [1], kind: "a" }, /^\$\.id: required field is missing/],
+    [{ id: "", sets: [1], kind: "a" }, /^\$\.id: expected text/],
+    [{ id: "x", sets: [], kind: "a" }, /^\$\.sets: expected at least 1/],
+    [{ id: "x", sets: [1.5], kind: "a" }, /^\$\.sets\[\]: expected integer/],
+    [{ id: "x", sets: [1], kind: "c" }, /^\$\.kind: expected one of/],
+    [{ id: "x", sets: [1], kind: "a", extra: 1 }, /^\$\.extra: field is not in the contract/],
+    [{ id: "x", sets: [1], kind: "a", note: 1 }, /^\$\.note: matched no alternative/],
+    [{ id: "x", sets: [1], kind: "a", byDay: { mon: { n: Infinity } } }, /^\$\.byDay\{\}\.n: expected number/],
+  ]) assert.throws(() => assertShape(value, Entry), (error) => error instanceof ShapeError && path.test(error.message));
+  assert.equal(matchesShape({ any: 1 }, object({}, {}, { open: true })), true, "an open object keeps unknown keys");
+  assert.equal(matchesShape([1, 2], arrayOf("any", { max: 1 })), false);
+  // A failed alternative does not record the paths it visited.
+  const partial = assertShape({ b: 1 }, oneOf(object({ a: "text" }, { b: "number" }), object({ b: "number" })));
+  assert.deepEqual([...partial], ["$.b"]);
+  assert.deepEqual(acceptedMutations({ id: "x", sets: [1], kind: "a" }, Entry, [
+    ["drop id", (value) => { delete value.id; }], ["harmless note", (value) => { value.note = null; }],
+  ]), ["harmless note"], "the control reports exactly the mutations a contract accepts");
+  assert.throws(() => object({ a: "nope" }), /unknown primitive/);
+  assert.throws(() => object({ a: "text" }, { a: "text" }), /both required and optional/);
+});
+
+test("Plan 088 C3: a domain module or its shape contract selects the fast owner that runs the contract", () => {
+  for (const [module, shape, owner] of [
+    ["progression-engine.js", "test/progression-engine-shape.mjs", "test/progression-engine-plan067.mjs"],
+    ["program-compiler.js", "test/program-compiler-shape.mjs", "test/program-compiler-plan067.mjs"],
+    ["workout-draft.js", "test/workout-draft-shape.mjs", "test/workout-draft.mjs"],
+    ["state-schema.js", "test/state-schema-shape.mjs", "test/durable-outcome-contract.mjs"],
+  ]) {
+    assert.ok(SUITES.fast.some((suite) => suite.file === owner), `${owner} is a fast-lane command`);
+    assert.ok(Object.hasOwn(SUPPORT, shape), `${shape} is inventoried as a support file`);
+    assert.ok(suiteFiles(selectAffected([module])).includes(owner), `${module} selects ${owner}`);
+    assert.ok(suiteFiles(selectAffected([shape])).includes(owner), `${shape} selects ${owner}`);
+  }
+  assert.ok(suiteFiles(selectAffected(["test/lib/shape.mjs"])).includes("test/progression-engine-plan067.mjs"), "the shared helper selects its importers");
 });
