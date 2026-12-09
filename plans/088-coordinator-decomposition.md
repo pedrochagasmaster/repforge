@@ -113,4 +113,4 @@ None yet. A packet that confirms one files an issue and records it here; it does
 | Date | Packet | Pull request | Result |
 | --- | --- | --- | --- |
 | 2026-12-09 | Plan and C1 coupling report | this one | Written. Baseline in section 3. |
-| 2026-12-09 | M1 `touched` mirror | pending | The Set had no reader: its three references were the reset and the two writes in `hydrateDraftCollections`; every other `touched` in `app.js` is a local binding. Deleted with no accessor, since nothing would call one. Code that needs the data already reads the projection (`__touched`) or the DraftV2 set. `app.js` takes v849. |
+| 2026-12-09 | M1 `touched` mirror | #930 | The Set had no reader: its three references were the reset and the two writes in `hydrateDraftCollections`; every other `touched` in `app.js` is a local binding. Deleted with no accessor, since nothing would call one. Code that needs the data already reads the projection (`__touched`) or the DraftV2 set. `app.js` takes v849. |
