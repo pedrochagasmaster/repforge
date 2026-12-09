@@ -450,11 +450,11 @@ async function draftMirrorAdoption(browser) {
   const storedExercise = async (tab) => JSON.parse(await tab.evaluate((key) => localStorage.getItem(key), DRAFT))
     ?.exercises?.[exId] ?? null;
   const abandon = async (tab) => {
-    await tab.locator("#sessionSheetBtn").click();
+    await tab.locator("#sessionSheetBtn").click({ timeout: 10000 });
     await tab.waitForSelector("#sessionSheet.is-open", { timeout: 5000 });
-    await tab.locator("#sessionAbandon").click();
+    await tab.locator("#sessionAbandon").click({ timeout: 10000 });
     await tab.waitForSelector("#sessionAbandonPrompt:not(.hidden)", { timeout: 5000 });
-    await tab.locator("#sessionAbandonConfirm").click();
+    await tab.locator("#sessionAbandonConfirm").click({ timeout: 10000 });
     await tab.waitForFunction(() => window.__repforgeLastAbandon != null, undefined, { timeout: 10000 });
     await tab.evaluate(() => window.__repforgeLastAbandon);
     await tab.waitForFunction((key) => localStorage.getItem(key) === null, DRAFT, { timeout: 10000 });
@@ -498,7 +498,6 @@ async function draftMirrorAdoption(browser) {
     "mirror fixture: before the entry refresh, the new draft's exercise holds loads the engine would replace", preLoads);
     check(restartedLoads.length >= 2 && restartedLoads.every((row) => row.engine != null && Number(row.stored) === row.engine),
       "the entry refresh writes the engine's loads into an exercise only the ended draft had logged on", restartedLoads);
-    await abandon(tabA);
     await tabA.close();
 
     // (b) A mirror never filled for an adopted draft. Tab A is open with no draft; tab B starts the workout
@@ -506,6 +505,16 @@ async function draftMirrorAdoption(browser) {
     // no refresh follows that write. Tab A then starts and adopts B's draft: the exercise already has a
     // completed set, so the entry refresh must leave it alone.
     const idleA = await openPinned(SESSION_TWO, "mirror idle tab A");
+    // Clear the draft (a) left behind, as reset() does, and boot again with none.
+    await idleA.evaluate(({ draft, checkpoint, recovery }) => {
+      for (const key of [...Array(localStorage.length)].map((_, index) => localStorage.key(index))) {
+        if (key === draft || key === checkpoint || key === recovery || key?.startsWith(`${draft}:pending:`)) localStorage.removeItem(key);
+      }
+    }, { draft: DRAFT, checkpoint: CHECKPOINT, recovery: RECOVERY });
+    await idleA.reload({ waitUntil: "domcontentloaded" });
+    await waitForBoot(idleA);
+    check(await idleA.evaluate(() => window.__repforgeWorkoutDraft.current() === null),
+      "mirror fixture: tab A is open with no draft");
     const startB = await openPinned(SESSION_TWO, "mirror starting tab B");
     await enterDay(startB);
     await completeSets(startB, 1, "60");
@@ -520,6 +529,9 @@ async function draftMirrorAdoption(browser) {
     check(JSON.stringify(adopted) === JSON.stringify(logged),
       "adopting another tab's draft leaves an exercise that draft has completed sets on untouched by the entry refresh",
       { logged: logged && loadsSummary(logged), adopted: adopted && loadsSummary(adopted) });
+  } catch (error) {
+    // A step that gives up fails this section only; the suite's later sections still run.
+    check(false, "the draft mirror adoption section runs to the end", error?.message?.split("\n")[0]);
   } finally {
     await context.close();
   }
