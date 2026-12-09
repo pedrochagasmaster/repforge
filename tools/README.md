@@ -138,6 +138,16 @@ before removing an earlier declaration that may act as a fallback.
 | `app-source-scraping` | A test or tool may read the text of `app.js` (`readFileSync`/`read` of a path ending in `app.js`, a list of files read by the next statement, or `git show <rev>:app.js`) only if `APP_SOURCE_READERS` lists it with a reason: a checker, a syntax gate, the runtime harness, the i18n key scan, selection tooling. Asserting private implementation text is forbidden, so the suites that still do are baselined as debt: move the code to a tested module and test its interface. |
 | `ui-primitives` | In `app.js`, `copyToClipboard` owns the clipboard fallback, `modalShown` owns the modal visibility check, and `openSheet` sets the body marker for the standard sheet sequence. The baseline records sheets with their own opening sequence. |
 | `module-member-contract` | Every `Global.member` read on a root module's global names a member that module exports. The export lists are read from the modules (`moduleMembers`): an object literal, `Object.freeze` of one, a name declared with one, a later `api.key = ...`, the return of the wrapper factory, and the union when two scripts assign the same global. A global whose exports cannot be read statically fails unless `MEMBER_CONTRACT_SKIPPED` lists it with a reason; its readers are then not checked. Readers are root scripts and `test/`, `tools/`, `studio/` and `programlab/` (not `vendor/`). A read is `Global.member` or `Global?.member`, the same through a local name whose initializer can only hold that global (`const Model = window.RepForgeProgressModel`, with `typeof` guards or a `require()` fallback), and a key destructured from either. Not reads: an assignment to the member (and a file may read what it set or stubbed itself); the probes `typeof Global.member` and `Global.member?.`, which cannot throw; computed access; comments and strings. A call guarded by a probe is still a read: all modules ship in one revision, so a member no module exports is dead code, not an optional feature. A local name that is rebound is dropped, so the rule may miss a read but does not invent one. The baseline holds the reads `app.js` makes today of members no module exports (Plan 088 section 7). |
+| `no-ts-directives` | Forbids `@ts-ignore`, `@ts-expect-error`, and `@ts-nocheck` comments in handwritten root scripts (zero baseline). |
+| `no-useless-catch` | Forbids `catch (e) { throw e; }` in handwritten root scripts (zero baseline). |
+| `no-empty-catch` | Debt ratchet: flags empty or comment-only `catch` blocks in handwritten root scripts. |
+| `no-silent-catch` | Debt ratchet: flags `catch` blocks that silently return a bare literal (`null`, `undefined`, `false`, `true`, `0`, `""`, `[]`, `{}`). |
+| `no-conditional-empty-object-spread` | Debt ratchet: flags `...(cond ? expr : {})` and `...(cond ? {} : expr)`. |
+| `no-runtime-typeof` | Debt ratchet: flags non-environment `typeof x === "function"` / `"undefined"` (and `!==`) guards. |
+| `max-function-lines` | Debt ratchet: flags functions longer than 80 lines (excluding top-level module IIFE/factory wrappers). |
+| `max-nesting-depth` | Debt ratchet: flags functions with braced control-flow nesting deeper than 5 levels (`else if` stays at the same level). |
+| `max-params` | Debt ratchet: flags functions with more than 6 formal parameters. |
+| `no-thin-wrapper` | Debt ratchet: flags named single-statement pass-through forwarding wrappers (`function f(a, b) { return g(a, b); }`). |
 
 A failure prints one line per violation: `file:line  rule-id  what is wrong
 and what to do instead`. Fix the code the line names. Never add a new
@@ -152,9 +162,12 @@ contracts, plan numbers and links), `check-recovery-invariants` (the recovery
 policy against the 20 compiler fixtures and its mutation controls),
 `check-canonical-hash-semantics` (an independent serializer against the hash
 helpers), `check-transition-mapping-negative-controls` (the transition oracle
-rejects each isolated corruption) and `check-doc-references --all` (no living
-document names a missing path). Add a checker to the list; do not schedule it
-as a separate pull-request command (the lane is capped at 106).
+rejects each isolated corruption), `check-doc-references --all` (no living
+document names a missing path), `test/asset-revisions.mjs`, and
+`check-types.mjs --optional-env` (strict TypeScript `--checkJs --strict`
+ratchet against `tools/typecheck-baseline.json`, always enforced in CI and
+locally when `test/node_modules` is installed). Add a checker to the list; do
+not schedule it as a separate pull-request command (the lane is capped at 106).
 
 `tools/architecture-baseline.json` lists today's violations, one entry per
 rule, file and `match` (a global, key, token or seam name; never a line number),

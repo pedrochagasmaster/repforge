@@ -578,6 +578,765 @@
         "match": ".firstrun-hero .firstrun-hero__data :: text-wrap",
         "reason": "Safari 17.5 through 18 supports balance. Safari 26 adds pretty, so the earlier declaration still applies on those releases."
       }
+    ],
+    "no-empty-catch": [
+      {
+        "file": "app.js",
+        "match": "empty catch",
+        "count": 133,
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "durable-state.js",
+        "match": "empty catch",
+        "count": 12,
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "history-ui.js",
+        "match": "empty catch",
+        "count": 9,
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "install-transfer-contract.js",
+        "match": "empty catch",
+        "count": 2,
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "install-transfer.js",
+        "match": "empty catch",
+        "count": 2,
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "landing-ui.js",
+        "match": "empty catch",
+        "count": 2,
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "motion-layer.js",
+        "match": "empty catch",
+        "count": 16,
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "notify.js",
+        "match": "empty catch",
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "posthog-init.js",
+        "match": "empty catch",
+        "count": 6,
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "program-editor.js",
+        "match": "empty catch",
+        "count": 38,
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "program-engine.js",
+        "match": "empty catch",
+        "count": 2,
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "program-import.js",
+        "match": "empty catch",
+        "count": 3,
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "program-review.js",
+        "match": "empty catch",
+        "count": 4,
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "rest-timer.js",
+        "match": "empty catch",
+        "count": 4,
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "share-cards.js",
+        "match": "empty catch",
+        "count": 2,
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "shared-setup.js",
+        "match": "empty catch",
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "state-schema.js",
+        "match": "empty catch",
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "sw.js",
+        "match": "empty catch",
+        "count": 10,
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      },
+      {
+        "file": "telemetry.js",
+        "match": "empty catch",
+        "count": 6,
+        "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
+      }
+    ],
+    "no-silent-catch": [
+      {
+        "file": "app.js",
+        "match": "silent catch",
+        "count": 39,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "durable-state.js",
+        "match": "silent catch",
+        "count": 19,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "history-ui.js",
+        "match": "silent catch",
+        "count": 2,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "install-transfer-contract.js",
+        "match": "silent catch",
+        "count": 5,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "install-transfer.js",
+        "match": "silent catch",
+        "count": 8,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "motion-layer.js",
+        "match": "silent catch",
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "notify.js",
+        "match": "silent catch",
+        "count": 2,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "posthog-init.js",
+        "match": "silent catch",
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "program-compiler.js",
+        "match": "silent catch",
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "program-editor.js",
+        "match": "silent catch",
+        "count": 10,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "program-engine.js",
+        "match": "silent catch",
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "program-entry.js",
+        "match": "silent catch",
+        "count": 3,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "program-import.js",
+        "match": "silent catch",
+        "count": 2,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "program-transition.js",
+        "match": "silent catch",
+        "count": 3,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "rest-timer.js",
+        "match": "silent catch",
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "share-cards.js",
+        "match": "silent catch",
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "shared-setup.js",
+        "match": "silent catch",
+        "count": 7,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "state-schema.js",
+        "match": "silent catch",
+        "count": 4,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "sw.js",
+        "match": "silent catch",
+        "count": 4,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "telemetry.js",
+        "match": "silent catch",
+        "count": 6,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "trainer-relay-contract.js",
+        "match": "silent catch",
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "trainer-relay.js",
+        "match": "silent catch",
+        "count": 2,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "workout-draft.js",
+        "match": "silent catch",
+        "count": 2,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      }
+    ],
+    "no-conditional-empty-object-spread": [
+      {
+        "file": "app.js",
+        "match": "conditional empty spread",
+        "count": 65,
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "generation-layout.js",
+        "match": "conditional empty spread",
+        "count": 2,
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "install-policy.js",
+        "match": "conditional empty spread",
+        "count": 2,
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "posthog-init.js",
+        "match": "conditional empty spread",
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "program-compiler.js",
+        "match": "conditional empty spread",
+        "count": 3,
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "program-editor.js",
+        "match": "conditional empty spread",
+        "count": 4,
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "program-engine.js",
+        "match": "conditional empty spread",
+        "count": 2,
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "program-entry.js",
+        "match": "conditional empty spread",
+        "count": 10,
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "program-import.js",
+        "match": "conditional empty spread",
+        "count": 4,
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "program-review.js",
+        "match": "conditional empty spread",
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "program-transition.js",
+        "match": "conditional empty spread",
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "progress-model.js",
+        "match": "conditional empty spread",
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "progression-engine.js",
+        "match": "conditional empty spread",
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "state-schema.js",
+        "match": "conditional empty spread",
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "telemetry.js",
+        "match": "conditional empty spread",
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "trainer-documents.js",
+        "match": "conditional empty spread",
+        "count": 4,
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "why-sheet.js",
+        "match": "conditional empty spread",
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "workout-draft.js",
+        "match": "conditional empty spread",
+        "count": 14,
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      }
+    ],
+    "no-runtime-typeof": [
+      {
+        "file": "app.js",
+        "match": "typeof function",
+        "count": 42,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "app.js",
+        "match": "typeof undefined",
+        "count": 5,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "durable-state.js",
+        "match": "typeof function",
+        "count": 21,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "exercise-catalog.js",
+        "match": "typeof function",
+        "count": 3,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "generation-candidates.js",
+        "match": "typeof function",
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "generation-identity.js",
+        "match": "typeof function",
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "history-ui.js",
+        "match": "typeof function",
+        "count": 26,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "install-transfer-contract.js",
+        "match": "typeof function",
+        "count": 19,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "install-transfer.js",
+        "match": "typeof function",
+        "count": 22,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "landing-ui.js",
+        "match": "typeof undefined",
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "motion-layer.js",
+        "match": "typeof function",
+        "count": 11,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "notify.js",
+        "match": "typeof function",
+        "count": 3,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "posthog-init.js",
+        "match": "typeof function",
+        "count": 3,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "program-compiler.js",
+        "match": "typeof function",
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "program-editor.js",
+        "match": "typeof function",
+        "count": 19,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "program-engine.js",
+        "match": "typeof function",
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "program-engine.js",
+        "match": "typeof undefined",
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "program-entry-adapter.js",
+        "match": "typeof function",
+        "count": 2,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "program-review.js",
+        "match": "typeof function",
+        "count": 7,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "program-transition.js",
+        "match": "typeof function",
+        "count": 3,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "shared-setup.js",
+        "match": "typeof function",
+        "count": 5,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "state-schema.js",
+        "match": "typeof function",
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "sw.js",
+        "match": "typeof function",
+        "count": 2,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "telemetry.js",
+        "match": "typeof function",
+        "count": 9,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      },
+      {
+        "file": "trainer-relay.js",
+        "match": "typeof function",
+        "count": 3,
+        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
+      }
+    ],
+    "max-function-lines": [
+      {
+        "file": "app.js",
+        "match": "function > 80 lines",
+        "count": 19,
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "durable-state.js",
+        "match": "function > 80 lines",
+        "count": 11,
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "generation-candidates.js",
+        "match": "function > 80 lines",
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "history-ui.js",
+        "match": "function > 80 lines",
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "install-transfer-contract.js",
+        "match": "function > 80 lines",
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "install-transfer.js",
+        "match": "function > 80 lines",
+        "count": 2,
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "landing-ui.js",
+        "match": "function > 80 lines",
+        "count": 7,
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "motion-layer.js",
+        "match": "function > 80 lines",
+        "count": 5,
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "program-compiler.js",
+        "match": "function > 80 lines",
+        "count": 5,
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "program-editor.js",
+        "match": "function > 80 lines",
+        "count": 4,
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "program-engine.js",
+        "match": "function > 80 lines",
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "program-entry.js",
+        "match": "function > 80 lines",
+        "count": 2,
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "program-import.js",
+        "match": "function > 80 lines",
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "program-review.js",
+        "match": "function > 80 lines",
+        "count": 3,
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "progress-model.js",
+        "match": "function > 80 lines",
+        "count": 4,
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "progression-engine.js",
+        "match": "function > 80 lines",
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "rest-timer.js",
+        "match": "function > 80 lines",
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "share-cards.js",
+        "match": "function > 80 lines",
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "shared-setup.js",
+        "match": "function > 80 lines",
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "why-sheet.js",
+        "match": "function > 80 lines",
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "workout-draft.js",
+        "match": "function > 80 lines",
+        "count": 5,
+        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      }
+    ],
+    "max-nesting-depth": [
+      {
+        "file": "durable-state.js",
+        "match": "nesting > 5",
+        "reason": "control-flow nesting exceeds 5 levels; use early returns or extract a helper"
+      }
+    ],
+    "max-params": [
+      {
+        "file": "app.js",
+        "match": "params > 6",
+        "count": 2,
+        "reason": "function takes more than 6 parameters; pass a typed options object"
+      },
+      {
+        "file": "durable-state.js",
+        "match": "params > 6",
+        "reason": "function takes more than 6 parameters; pass a typed options object"
+      },
+      {
+        "file": "program-compiler.js",
+        "match": "params > 6",
+        "count": 2,
+        "reason": "function takes more than 6 parameters; pass a typed options object"
+      },
+      {
+        "file": "progression-engine.js",
+        "match": "params > 6",
+        "count": 2,
+        "reason": "function takes more than 6 parameters; pass a typed options object"
+      },
+      {
+        "file": "share-cards.js",
+        "match": "params > 6",
+        "count": 7,
+        "reason": "function takes more than 6 parameters; pass a typed options object"
+      },
+      {
+        "file": "workout-draft.js",
+        "match": "params > 6",
+        "reason": "function takes more than 6 parameters; pass a typed options object"
+      }
+    ],
+    "no-thin-wrapper": [
+      {
+        "file": "app.js",
+        "match": "thin wrapper",
+        "count": 75,
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "durable-state.js",
+        "match": "thin wrapper",
+        "count": 3,
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "exercise-catalog.js",
+        "match": "thin wrapper",
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "history-ui.js",
+        "match": "thin wrapper",
+        "count": 2,
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "install-transfer-contract.js",
+        "match": "thin wrapper",
+        "count": 2,
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "install-transfer.js",
+        "match": "thin wrapper",
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "landing-ui.js",
+        "match": "thin wrapper",
+        "count": 2,
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "motion-layer.js",
+        "match": "thin wrapper",
+        "count": 2,
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "program-compiler.js",
+        "match": "thin wrapper",
+        "count": 2,
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "program-entry.js",
+        "match": "thin wrapper",
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "program-review.js",
+        "match": "thin wrapper",
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "progress-model.js",
+        "match": "thin wrapper",
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "progression-engine.js",
+        "match": "thin wrapper",
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "rest-timer.js",
+        "match": "thin wrapper",
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "shared-setup.js",
+        "match": "thin wrapper",
+        "count": 2,
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "trainer-documents.js",
+        "match": "thin wrapper",
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "trainer-relay.js",
+        "match": "thin wrapper",
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "unsupported-workout-grammar.js",
+        "match": "thin wrapper",
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      },
+      {
+        "file": "workout-draft.js",
+        "match": "thin wrapper",
+        "reason": "pass-through forwarding wrapper; call the target directly"
+      }
     ]
   }
 }
