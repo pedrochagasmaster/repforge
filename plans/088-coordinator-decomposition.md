@@ -106,7 +106,11 @@ The ADR 0027 gates stay in force. For this plan the owner approved Track M on 20
 
 ## 7. Defects found, not fixed here
 
-None yet. A packet that confirms one files an issue and records it here; it does not widen.
+A packet that confirms one files an issue and records it here; it does not widen.
+
+| # | Found by | Status | Defect |
+| --- | --- | --- | --- |
+| D1 | M1 follow-up analysis | Read, not reproduced. No issue filed yet. | **Entry refreshes suggestions before the mirrors are hydrated.** `presentWorkoutEntry` (`app.js` 8388) adopts the stored draft through `startWorkoutDraft` → `initializeWorkoutDraft`, which assigns `activeWorkoutDraft` (2543), then awaits `refreshSuggestions` (8403) and only afterwards calls `hydrateDraftCollections` (8407). In between, `persistUntouchedSuggestions` (6413) reads the mirrors as they were at the previous hydrate: `sessionExercise` (3112, `substituted`), `hasCommittedSets` (6378, `committed`) and, when the refresh wrote nothing (an applied write hydrates), `applyAcknowledgedSuggestions` (6372, `committed` and `warmups`). When the adopted draft was changed by another tab since this tab last hydrated (two tabs open; the other one starts the workout and substitutes the first exercise), the suggestions written into the draft are computed for the programmed movement, not the one being performed. No storage or visibility handler hydrates the draft across tabs. The same holds for the other sites that assign the draft without a synchronous hydrate: the `null` paths of `initializeWorkoutDraft` (2510, 2541, 2546), `createWorkoutDraft` reached from the day change (3014) and the Today action sheet (11690), and `installTransferWriteDraft` (5171). Line numbers are for this packet's head. |
 
 ## 8. Progress log
 
