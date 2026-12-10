@@ -636,7 +636,6 @@
       {
         "file": "program-engine.js",
         "match": "empty catch",
-        "count": 2,
         "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
       },
       {
@@ -728,19 +727,9 @@
         "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
       },
       {
-        "file": "program-compiler.js",
-        "match": "silent catch",
-        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
-      },
-      {
         "file": "program-editor.js",
         "match": "silent catch",
         "count": 10,
-        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
-      },
-      {
-        "file": "program-engine.js",
-        "match": "silent catch",
         "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
       },
       {
@@ -821,12 +810,6 @@
         "reason": "conditional spread with {}; build the object without spreading an empty literal"
       },
       {
-        "file": "generation-layout.js",
-        "match": "conditional empty spread",
-        "count": 2,
-        "reason": "conditional spread with {}; build the object without spreading an empty literal"
-      },
-      {
         "file": "install-policy.js",
         "match": "conditional empty spread",
         "count": 2,
@@ -838,21 +821,9 @@
         "reason": "conditional spread with {}; build the object without spreading an empty literal"
       },
       {
-        "file": "program-compiler.js",
-        "match": "conditional empty spread",
-        "count": 3,
-        "reason": "conditional spread with {}; build the object without spreading an empty literal"
-      },
-      {
         "file": "program-editor.js",
         "match": "conditional empty spread",
         "count": 4,
-        "reason": "conditional spread with {}; build the object without spreading an empty literal"
-      },
-      {
-        "file": "program-engine.js",
-        "match": "conditional empty spread",
-        "count": 2,
         "reason": "conditional spread with {}; build the object without spreading an empty literal"
       },
       {
@@ -986,11 +957,6 @@
         "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
       },
       {
-        "file": "program-compiler.js",
-        "match": "typeof function",
-        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
-      },
-      {
         "file": "program-editor.js",
         "match": "typeof function",
         "count": 19,
@@ -999,11 +965,6 @@
       {
         "file": "program-engine.js",
         "match": "typeof function",
-        "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
-      },
-      {
-        "file": "program-engine.js",
-        "match": "typeof undefined",
         "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
       },
       {
@@ -1062,11 +1023,6 @@
         "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
       },
       {
-        "file": "generation-candidates.js",
-        "match": "function > 80 lines",
-        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
-      },
-      {
         "file": "history-ui.js",
         "match": "function > 80 lines",
         "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
@@ -1090,12 +1046,6 @@
       },
       {
         "file": "motion-layer.js",
-        "match": "function > 80 lines",
-        "count": 5,
-        "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
-      },
-      {
-        "file": "program-compiler.js",
         "match": "function > 80 lines",
         "count": 5,
         "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
@@ -1174,12 +1124,6 @@
         "reason": "function takes more than 6 parameters; pass a typed options object"
       },
       {
-        "file": "program-compiler.js",
-        "match": "params > 6",
-        "count": 2,
-        "reason": "function takes more than 6 parameters; pass a typed options object"
-      },
-      {
         "file": "progression-engine.js",
         "match": "params > 6",
         "count": 2,
@@ -1241,7 +1185,6 @@
       {
         "file": "program-compiler.js",
         "match": "thin wrapper",
-        "count": 2,
         "reason": "pass-through forwarding wrapper; call the target directly"
       },
       {
