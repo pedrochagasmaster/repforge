@@ -233,38 +233,6 @@
       "count": 2
     },
     {
-      "file": "engine-policy.js",
-      "code": "TS2532"
-    },
-    {
-      "file": "engine-policy.js",
-      "code": "TS2731"
-    },
-    {
-      "file": "engine-policy.js",
-      "code": "TS7005",
-      "count": 3
-    },
-    {
-      "file": "engine-policy.js",
-      "code": "TS7006",
-      "count": 17
-    },
-    {
-      "file": "engine-policy.js",
-      "code": "TS7017"
-    },
-    {
-      "file": "engine-policy.js",
-      "code": "TS7034",
-      "count": 2
-    },
-    {
-      "file": "engine-policy.js",
-      "code": "TS7053",
-      "count": 4
-    },
-    {
       "file": "exercise-catalog.js",
       "code": "TS2339",
       "count": 13
@@ -336,72 +304,6 @@
     {
       "file": "exercise-metrics.js",
       "code": "TS7053"
-    },
-    {
-      "file": "generation-candidates.js",
-      "code": "TS7006",
-      "count": 63
-    },
-    {
-      "file": "generation-candidates.js",
-      "code": "TS7017"
-    },
-    {
-      "file": "generation-candidates.js",
-      "code": "TS7053",
-      "count": 17
-    },
-    {
-      "file": "generation-identity.js",
-      "code": "TS2339"
-    },
-    {
-      "file": "generation-identity.js",
-      "code": "TS7006",
-      "count": 18
-    },
-    {
-      "file": "generation-identity.js",
-      "code": "TS7023",
-      "count": 2
-    },
-    {
-      "file": "generation-identity.js",
-      "code": "TS7024",
-      "count": 2
-    },
-    {
-      "file": "generation-layout.js",
-      "code": "TS2339",
-      "count": 2
-    },
-    {
-      "file": "generation-layout.js",
-      "code": "TS2532"
-    },
-    {
-      "file": "generation-layout.js",
-      "code": "TS7005",
-      "count": 2
-    },
-    {
-      "file": "generation-layout.js",
-      "code": "TS7006",
-      "count": 93
-    },
-    {
-      "file": "generation-layout.js",
-      "code": "TS7017",
-      "count": 2
-    },
-    {
-      "file": "generation-layout.js",
-      "code": "TS7034"
-    },
-    {
-      "file": "generation-layout.js",
-      "code": "TS7053",
-      "count": 7
     },
     {
       "file": "guide-registry.js",
@@ -771,46 +673,6 @@
       "count": 6
     },
     {
-      "file": "program-compiler.js",
-      "code": "TS18048",
-      "count": 2
-    },
-    {
-      "file": "program-compiler.js",
-      "code": "TS2339",
-      "count": 8
-    },
-    {
-      "file": "program-compiler.js",
-      "code": "TS7005",
-      "count": 12
-    },
-    {
-      "file": "program-compiler.js",
-      "code": "TS7006",
-      "count": 224
-    },
-    {
-      "file": "program-compiler.js",
-      "code": "TS7017",
-      "count": 6
-    },
-    {
-      "file": "program-compiler.js",
-      "code": "TS7031",
-      "count": 4
-    },
-    {
-      "file": "program-compiler.js",
-      "code": "TS7034",
-      "count": 2
-    },
-    {
-      "file": "program-compiler.js",
-      "code": "TS7053",
-      "count": 7
-    },
-    {
       "file": "program-editor.js",
       "code": "TS18047",
       "count": 8
@@ -881,82 +743,6 @@
       "file": "program-editor.js",
       "code": "TS7053",
       "count": 6
-    },
-    {
-      "file": "program-engine.js",
-      "code": "TS2304",
-      "count": 2
-    },
-    {
-      "file": "program-engine.js",
-      "code": "TS2322"
-    },
-    {
-      "file": "program-engine.js",
-      "code": "TS2339",
-      "count": 22
-    },
-    {
-      "file": "program-engine.js",
-      "code": "TS2554",
-      "count": 4
-    },
-    {
-      "file": "program-engine.js",
-      "code": "TS7005",
-      "count": 32
-    },
-    {
-      "file": "program-engine.js",
-      "code": "TS7006",
-      "count": 19
-    },
-    {
-      "file": "program-engine.js",
-      "code": "TS7022",
-      "count": 3
-    },
-    {
-      "file": "program-engine.js",
-      "code": "TS7023",
-      "count": 2
-    },
-    {
-      "file": "program-engine.js",
-      "code": "TS7034",
-      "count": 7
-    },
-    {
-      "file": "program-entry-adapter.js",
-      "code": "TS2339",
-      "count": 8
-    },
-    {
-      "file": "program-entry-adapter.js",
-      "code": "TS7005"
-    },
-    {
-      "file": "program-entry-adapter.js",
-      "code": "TS7006",
-      "count": 53
-    },
-    {
-      "file": "program-entry-adapter.js",
-      "code": "TS7022"
-    },
-    {
-      "file": "program-entry-adapter.js",
-      "code": "TS7023",
-      "count": 2
-    },
-    {
-      "file": "program-entry-adapter.js",
-      "code": "TS7034"
-    },
-    {
-      "file": "program-entry-adapter.js",
-      "code": "TS7053",
-      "count": 8
     },
     {
       "file": "program-entry.js",
