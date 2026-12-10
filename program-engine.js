@@ -7,13 +7,17 @@
    copied across threads. When a worker cannot run (no Worker, the script or
    the catalog fails to load, the worker dies), the same compiler runs on the
    main thread, so the output never depends on where it ran. */
-(function attachProgramEngine(root) {
+(function attachProgramEngine(scope) {
   "use strict";
 
-  const inWorker = typeof WorkerGlobalScope !== "undefined" && root instanceof WorkerGlobalScope;
+  const root = /** @type {Record<string, any>} */ (scope);
+  const WorkerScope = root.WorkerGlobalScope;
+  const inWorker = Boolean(WorkerScope && root instanceof WorkerScope);
 
   if (inWorker) {
+    /** @type {Promise<unknown> | null} */
     let ready = null;
+    /** @param {string[]} scripts @param {string} catalogSha256 @param {string} catalogIdentity */
     const init = (scripts, catalogSha256, catalogIdentity) => {
       if (!ready) {
         ready = Promise.resolve().then(() => {
@@ -26,6 +30,7 @@
       }
       return ready;
     };
+    /** @param {Record<string, any>} message */
     const run = (message) => {
       if (message.type === "generate") {
         return root.RepForgeProgramCompiler.generateProgram(message.request, root.RepForgeExerciseCatalog.snapshot(), message.generationOptions);
@@ -33,231 +38,252 @@
       // Without a catalogSnapshot the transition domain reads this worker's catalog.
       return root.RepForgeProgramTransition.deriveSuccessor(message.input);
     };
-    root.onmessage = async (event) => {
+    root.onmessage = async (/** @type {{ data?: Record<string, any> }} */ event) => {
       const message = event.data || {};
       if (message.type === "init") {
         try {
           await init(message.scripts, message.catalogSha256, message.catalogIdentity);
           root.postMessage({ type: "ready" });
         } catch (error) {
-          root.postMessage({ type: "failed", message: String(error?.message || error) });
+          const err = /** @type {{ message?: unknown } | null} */ (error);
+          root.postMessage({ type: "failed", message: String(err?.message || error) });
         }
         return;
       }
       try {
         root.postMessage({ id: message.id, ok: true, value: run(message) });
       } catch (error) {
-        root.postMessage({ id: message.id, ok: false, message: String(error?.message || error) });
+        const err = /** @type {{ message?: unknown } | null} */ (error);
+        root.postMessage({ id: message.id, ok: false, message: String(err?.message || error) });
       }
     };
     return;
   }
 
-  const ownUrl = typeof document !== "undefined" && document.currentScript?.src || null;
+  const currentScript = typeof document !== "undefined" ? /** @type {HTMLScriptElement | null} */ (document.currentScript) : null;
+  const ownUrl = currentScript?.src || null;
+  const WORKER_TIMEOUT_MS = 60_000;
 
+  /** @returns {Error} */
   function abortError() {
     return typeof DOMException === "function" ? new DOMException("The generation request was superseded", "AbortError")
       : Object.assign(new Error("The generation request was superseded"), { name: "AbortError" });
   }
 
-  /* options:
-     - compiler, transition: the page's modules, for the main-thread path;
-     - catalog(): the page's verified raw catalog;
-     - allowMainThreadFallback: false rejects work if a worker cannot run;
-     - worker: { url, scripts, catalogSha256 } or null to stay on the main
-       thread. scripts are the absolute URLs the page itself loaded. */
+  /** @returns {Error & { code: string }} */
+  function workerUnavailable() {
+    return Object.assign(new Error("The program worker is unavailable."), {
+      name: "WorkerUnavailableError", code: "worker_unavailable",
+    });
+  }
+
+  /** @param {Record<string, any>} state */
+  function clearWatchdogs(state) {
+    if (state.startupTimer !== null) state.timers.clearTimeout(state.startupTimer);
+    if (state.activeTimer !== null) state.timers.clearTimeout(state.activeTimer);
+    state.startupTimer = null;
+    state.activeTimer = null;
+  }
+
+  /** @param {Record<string, any>} state */
+  function terminateWorker(state) {
+    if (!state.worker) return;
+    try { state.worker.terminate(); }
+    catch { /* A failed worker is discarded even if termination throws. */ }
+    state.worker = null;
+  }
+
+  /** @param {Record<string, any>} job @param {() => unknown} compute */
+  function settleJob(job, compute) {
+    if (job.signal?.aborted) { job.reject(abortError()); return; }
+    try { job.resolve(compute()); } catch (error) { job.reject(error); }
+  }
+
+  /** @param {Record<string, any>} state @param {Record<string, any>} job */
+  function runOnMain(state, job) {
+    state.counts.main++;
+    if (job.type === "generate") return state.opts.compiler.generateProgram(job.request, state.opts.catalog(), job.generationOptions);
+    return state.opts.transition.deriveSuccessor({ ...job.input, catalogSnapshot: state.opts.catalog() });
+  }
+
+  /** @param {Record<string, any>} state */
+  function fallBack(state) {
+    if (state.mode === "disposed") return;
+    clearWatchdogs(state);
+    terminateWorker(state);
+    state.mode = state.opts.allowMainThreadFallback === false ? "failed" : "main";
+    state.settleStart(state.mode);
+    const pending = state.active ? [state.active, ...state.queue] : [...state.queue];
+    state.active = null;
+    state.queue.length = 0;
+    for (const job of pending) {
+      if (state.mode === "failed") job.reject(workerUnavailable());
+      else settleJob(job, () => runOnMain(state, job));
+    }
+  }
+
+  /** @param {Record<string, any>} state */
+  function pumpQueue(state) {
+    if (state.mode === "disposed") return;
+    while (!state.active && state.queue.length) {
+      const job = state.queue.shift();
+      if (job.signal?.aborted) { job.reject(abortError()); continue; }
+      if (state.mode === "main") { settleJob(job, () => runOnMain(state, job)); continue; }
+      state.active = job;
+      const instance = state.worker;
+      state.activeTimer = state.timers.setTimeout(() => {
+        state.activeTimer = null;
+        if (state.mode === "worker" && state.worker === instance && state.active === job) fallBack(state);
+      }, WORKER_TIMEOUT_MS);
+      const { resolve, reject, signal, ...message } = job;
+      try { state.worker.postMessage(message); } catch { fallBack(state); }
+    }
+  }
+
+  /** @param {Record<string, any>} state @returns {Promise<ProgramEngineMode>} */
+  function startEngine(state) {
+    if (state.started) return state.started;
+    if (state.mode === "disposed") return Promise.resolve("disposed");
+    state.started = new Promise((resolve) => { state.settleStart = resolve; });
+    if (state.mode === "main" || state.mode === "failed") { state.settleStart(state.mode); return state.started; }
+    try { state.worker = new root.Worker(state.opts.worker.url); }
+    catch { fallBack(state); return state.started; }
+    const instance = state.worker;
+    instance.onerror = (/** @type {{ preventDefault?: () => void } | null} */ event) => { event?.preventDefault?.(); fallBack(state); };
+    instance.onmessageerror = () => fallBack(state);
+    instance.onmessage = (/** @type {{ data?: Record<string, any> }} */ event) => {
+      if (state.mode === "disposed" || state.mode === "failed" || state.mode === "main") return;
+      const message = event.data || {};
+      if (message.type === "ready") {
+        if (state.mode !== "pending") return;
+        if (state.startupTimer !== null) state.timers.clearTimeout(state.startupTimer);
+        state.startupTimer = null;
+        state.mode = "worker"; state.settleStart("worker"); pumpQueue(state); return;
+      }
+      if (message.type === "failed") { fallBack(state); return; }
+      const job = state.active;
+      if (!job || message.id !== job.id) return;
+      if (state.activeTimer !== null) state.timers.clearTimeout(state.activeTimer);
+      state.activeTimer = null; state.active = null; state.counts.worker++;
+      if (job.signal?.aborted) job.reject(abortError());
+      else if (message.ok) job.resolve(message.value);
+      else job.reject(new Error(message.message));
+      pumpQueue(state);
+    };
+    state.startupTimer = state.timers.setTimeout(() => {
+      state.startupTimer = null;
+      if (state.mode === "pending" && state.worker === instance) fallBack(state);
+    }, WORKER_TIMEOUT_MS);
+    try {
+      instance.postMessage({
+        type: "init", scripts: state.opts.worker.scripts,
+        catalogSha256: state.opts.worker.catalogSha256, catalogIdentity: state.opts.worker.catalogIdentity,
+      });
+    } catch { fallBack(state); }
+    return state.started;
+  }
+
+  /** @param {Record<string, any>} [options] */
   function create(options) {
     const opts = options || {};
-    const counts = { worker: 0, main: 0 };
-    const queue = [];
-    const timers = opts.timers || root;
-    const workerTimeoutMs = 60_000;
-    let mode = opts.worker && typeof root.Worker === "function" ? "pending"
+    /** @type {ProgramEngineMode} */
+    const initialMode = opts.worker && typeof root.Worker === "function" ? "pending"
       : opts.allowMainThreadFallback === false ? "failed" : "main";
-    let worker = null, started = null, active = null;
-    let startupTimer = null, activeTimer = null;
-    let settleStart = () => {};
+    /** @type {Record<string, any>} */
+    const state = {
+      opts, counts: { worker: 0, main: 0 }, queue: [], timers: opts.timers || root,
+      mode: initialMode, worker: null, started: null, active: null,
+      startupTimer: null, activeTimer: null,
+      settleStart: (/** @type {ProgramEngineMode} */ _mode) => {},
+      nextId: 0,
+    };
 
-    function workerUnavailable() {
-      return Object.assign(new Error("The program worker is unavailable."), {
-        name: "WorkerUnavailableError", code: "worker_unavailable",
-      });
-    }
-
-    function runOnMain(job) {
-      counts.main++;
-      if (job.type === "generate") return opts.compiler.generateProgram(job.request, opts.catalog(), job.generationOptions);
-      return opts.transition.deriveSuccessor({ ...job.input, catalogSnapshot: opts.catalog() });
-    }
-
-    // A failed worker either falls back or closes this executor to computation.
-    function fallBack() {
-      if (mode === "disposed") return;
-      if (startupTimer !== null) timers.clearTimeout(startupTimer);
-      if (activeTimer !== null) timers.clearTimeout(activeTimer);
-      startupTimer = null;
-      activeTimer = null;
-      if (worker) { try { worker.terminate(); } catch {} }
-      worker = null;
-      mode = opts.allowMainThreadFallback === false ? "failed" : "main";
-      settleStart(mode);
-      const pending = active ? [active, ...queue] : [...queue];
-      active = null;
-      queue.length = 0;
-      for (const job of pending) {
-        if (mode === "failed") job.reject(workerUnavailable());
-        else settle(job, () => runOnMain(job));
-      }
-    }
-
-    function settle(job, compute) {
-      if (job.signal?.aborted) { job.reject(abortError()); return; }
-      try { job.resolve(compute()); } catch (error) { job.reject(error); }
-    }
-
-    function armStartupWatchdog(instance) {
-      startupTimer = timers.setTimeout(() => {
-        startupTimer = null;
-        if (mode === "pending" && worker === instance) fallBack();
-      }, workerTimeoutMs);
-    }
-
-    function armActiveWatchdog(instance, job) {
-      activeTimer = timers.setTimeout(() => {
-        activeTimer = null;
-        if (mode === "worker" && worker === instance && active === job) fallBack();
-      }, workerTimeoutMs);
-    }
-
-    function start() {
-      if (started) return started;
-      if (mode === "disposed") return Promise.resolve("disposed");
-      started = new Promise((resolve) => { settleStart = resolve; });
-      if (mode === "main" || mode === "failed") { settleStart(mode); return started; }
-      try {
-        worker = new root.Worker(opts.worker.url);
-      } catch {
-        fallBack();
-        return started;
-      }
-      worker.onerror = (event) => { event?.preventDefault?.(); fallBack(); };
-      worker.onmessageerror = () => fallBack();
-      worker.onmessage = (event) => {
-        if (mode === "disposed" || mode === "failed" || mode === "main") return;
-        const message = event.data || {};
-        if (message.type === "ready") {
-          if (mode !== "pending") return;
-          if (startupTimer !== null) timers.clearTimeout(startupTimer);
-          startupTimer = null;
-          mode = "worker"; settleStart("worker"); pump(); return;
-        }
-        if (message.type === "failed") { fallBack(); return; }
-        const job = active;
-        if (!job || message.id !== job.id) return;
-        if (activeTimer !== null) timers.clearTimeout(activeTimer);
-        activeTimer = null;
-        active = null;
-        counts.worker++;
-        if (job.signal?.aborted) job.reject(abortError());
-        else if (message.ok) job.resolve(message.value);
-        else job.reject(new Error(message.message));
-        pump();
-      };
-      armStartupWatchdog(worker);
-      try {
-        worker.postMessage({ type: "init", scripts: opts.worker.scripts, catalogSha256: opts.worker.catalogSha256, catalogIdentity: opts.worker.catalogIdentity });
-      } catch { fallBack(); }
-      return started;
-    }
-
-    // One job at a time is in the worker, so a superseded job still waiting
-    // here is dropped before it costs anything.
-    function pump() {
-      if (mode === "disposed") return;
-      while (!active && queue.length) {
-        const job = queue.shift();
-        if (job.signal?.aborted) { job.reject(abortError()); continue; }
-        if (mode === "main") { settle(job, () => runOnMain(job)); continue; }
-        active = job;
-        armActiveWatchdog(worker, job);
-        const { resolve, reject, signal, ...message } = job;
-        try { worker.postMessage(message); } catch { fallBack(); }
-      }
-    }
-
-    let nextId = 0;
+    /** @param {Record<string, any>} job @param {AbortSignal | undefined} signal */
     function submit(job, signal) {
       return new Promise((resolve, reject) => {
-        if (mode === "disposed") { reject(abortError()); return; }
-        if (signal?.aborted) { reject(abortError()); return; }
-        if (mode === "failed") { reject(workerUnavailable()); return; }
-        const entry = { ...job, id: ++nextId, signal, resolve, reject };
-        // An abort answers at once; a job already in the worker finishes there
-        // and its result is dropped.
+        if (state.mode === "disposed" || signal?.aborted) { reject(abortError()); return; }
+        if (state.mode === "failed") { reject(workerUnavailable()); return; }
+        const entry = { ...job, id: ++state.nextId, signal, resolve, reject };
         signal?.addEventListener?.("abort", () => {
-          const at = queue.indexOf(entry);
-          if (at >= 0) queue.splice(at, 1);
+          const at = state.queue.indexOf(entry);
+          if (at >= 0) state.queue.splice(at, 1);
           reject(abortError());
         }, { once: true });
-        queue.push(entry);
-        if (mode === "pending") start();
-        // A main-thread job runs after the caller's current task, like a worker reply.
-        if (mode === "main") Promise.resolve().then(pump);
-        else if (mode === "worker") pump();
+        state.queue.push(entry);
+        if (state.mode === "pending") startEngine(state);
+        if (state.mode === "main") Promise.resolve().then(() => pumpQueue(state));
+        else if (state.mode === "worker") pumpQueue(state);
       });
     }
 
     function dispose() {
-      if (mode === "disposed") return;
-      if (startupTimer !== null) timers.clearTimeout(startupTimer);
-      if (activeTimer !== null) timers.clearTimeout(activeTimer);
-      startupTimer = null;
-      activeTimer = null;
-      const pending = active ? [active, ...queue] : [...queue];
-      active = null;
-      queue.length = 0;
-      if (worker) { try { worker.terminate(); } catch {} }
-      worker = null;
-      mode = "disposed";
-      settleStart("disposed");
+      if (state.mode === "disposed") return;
+      clearWatchdogs(state);
+      const pending = state.active ? [state.active, ...state.queue] : [...state.queue];
+      state.active = null; state.queue.length = 0;
+      terminateWorker(state);
+      state.mode = "disposed";
+      state.settleStart("disposed");
       const error = abortError();
       for (const job of pending) job.reject(error);
     }
 
     return Object.freeze({
-      /** generateProgram(request, catalog), resolved off the main thread when possible. */
+      /** @param {unknown} request @param {{ signal?: AbortSignal, enginePolicy?: unknown, diagnostics?: string }} [args] */
       generate: (request, { signal, enginePolicy, diagnostics } = {}) => {
-        if (mode === "disposed" || signal?.aborted) return Promise.reject(abortError());
-        if (mode === "failed") return Promise.reject(workerUnavailable());
-        if (diagnostics !== undefined && diagnostics !== "allocation-lineage@1") return Promise.resolve({ ok: false, value: null,
-          conflicts: [{ field: "diagnostics", code: "invalid_diagnostics", message: "Choose allocation-lineage@1 or omit diagnostics." }], explanations: [] });
-        const Policy = root.RepForgeEnginePolicy || (typeof require === "function" ? require("./engine-policy.js") : null);
+        if (state.mode === "disposed" || signal?.aborted) return Promise.reject(abortError());
+        if (state.mode === "failed") return Promise.reject(workerUnavailable());
+        if (diagnostics !== undefined && diagnostics !== "allocation-lineage@1") {
+          return Promise.resolve({
+            ok: false, value: null,
+            conflicts: [{ field: "diagnostics", code: "invalid_diagnostics", message: "Choose allocation-lineage@1 or omit diagnostics." }],
+            explanations: [],
+          });
+        }
+        /** @type {EnginePolicyApi} */
+        const Policy = root.RepForgeEnginePolicy || (typeof require === "function" ? /** @type {EnginePolicyApi} */ (require("./engine-policy.js")) : null);
         const normalized = Policy.normalizeEnginePolicy(enginePolicy);
-        if (!normalized.ok) return Promise.resolve({ ok: false, value: null,
-          conflicts: [{ field: "enginePolicy", code: "invalid_engine_policy", issues: normalized.issues }], explanations: [],
-          ...(diagnostics === "allocation-lineage@1" ? { diagnostics: { kind: "taurifer-generation-diagnostics", schemaVersion: 1,
-            version: diagnostics, terminalStage: "validation", slots: [] } } : {}) });
-        return submit({ type: "generate", request,
-          generationOptions: { enginePolicy: normalized.value, ...(diagnostics === undefined ? {} : { diagnostics }) } }, signal);
+        if (!normalized.ok) {
+          /** @type {Record<string, any>} */
+          const invalid = {
+            ok: false, value: null,
+            conflicts: [{ field: "enginePolicy", code: "invalid_engine_policy", issues: normalized.issues }],
+            explanations: [],
+          };
+          if (diagnostics === "allocation-lineage@1") {
+            invalid.diagnostics = { kind: "taurifer-generation-diagnostics", schemaVersion: 1, version: diagnostics, terminalStage: "validation", slots: [] };
+          }
+          return Promise.resolve(invalid);
+        }
+        /** @type {Record<string, any>} */
+        const generationOptions = { enginePolicy: normalized.value };
+        if (diagnostics !== undefined) generationOptions.diagnostics = diagnostics;
+        return submit({ type: "generate", request, generationOptions }, signal);
       },
-      /** RepForgeProgramTransition.deriveSuccessor(input) against the release catalog; input carries no catalog. */
+      /** @param {Record<string, any>} [input] @param {{ signal?: AbortSignal }} [args] */
       derive: (input, { signal } = {}) => {
         const { catalogSnapshot, ...rest } = input || {};
+        void catalogSnapshot;
         return submit({ type: "derive", input: rest }, signal);
       },
-      /** Starts the worker; resolves "worker", "main", or "failed" (fallback disabled). */
-      ready: () => start(),
-      stats: () => ({ mode, ...counts }),
-      /** Terminates this executor and rejects any active or queued jobs. */
+      ready: () => startEngine(state),
+      stats: () => ({ mode: state.mode, ...state.counts }),
       dispose,
     });
   }
 
-  /** The absolute URL of a script the page loaded, matched by file name. */
+  /** @param {string} src @returns {{ ok: true, pathname: string } | { ok: false, error: unknown }} */
+  function parseScriptPathname(src) {
+    try { return { ok: true, pathname: new URL(src).pathname }; }
+    catch (error) { return { ok: false, error }; }
+  }
+
+  /** @param {string} name @returns {string | null} */
   function pageScript(name) {
     if (typeof document === "undefined") return null;
     const script = [...document.scripts].find((item) => {
-      try { return new URL(item.src).pathname.endsWith(`/${name}`); } catch { return false; }
+      const parsed = parseScriptPathname(item.src);
+      return parsed.ok && parsed.pathname.endsWith(`/${name}`);
     });
     return script ? script.src : null;
   }

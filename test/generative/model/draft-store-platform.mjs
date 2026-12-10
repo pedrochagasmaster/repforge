@@ -195,7 +195,9 @@ export function createPlatform({ epoch = Date.UTC(2026, 8, 12, 10) } = {}) {
         tab.hookHits.push(point);
         return true;
       };
-      loadDurableState(module, local.storage, { locks: locks.forTab(tab.id) }, indexedDB, {
+      const navigator = { locks: locks.forTab(tab.id) };
+      loadDurableState(module, local.storage, navigator, indexedDB, {
+        navigator,
         RepForgeStateSchema: StateSchema,
         RepForgeWorkoutDraft: WorkoutDraft,
         performance: clock,
