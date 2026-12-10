@@ -7,12 +7,12 @@
    copied across threads. When a worker cannot run (no Worker, the script or
    the catalog fails to load, the worker dies), the same compiler runs on the
    main thread, so the output never depends on where it ran. */
-(function attachProgramEngine(root) {
+(function attachProgramEngine(scope) {
   "use strict";
 
-  const globalObj = /** @type {Record<string, any>} */ (root);
-  const WorkerScope = globalObj.WorkerGlobalScope;
-  const inWorker = Boolean(WorkerScope && globalObj instanceof WorkerScope);
+  const root = /** @type {Record<string, any>} */ (scope);
+  const WorkerScope = root.WorkerGlobalScope;
+  const inWorker = Boolean(WorkerScope && root instanceof WorkerScope);
 
   if (inWorker) {
     /** @type {Promise<unknown> | null} */
@@ -23,9 +23,9 @@
         ready = Promise.resolve().then(() => {
           // exercise-catalog.js reads its integrity pin from the search index,
           // which this worker never loads.
-          globalObj.RepForgeExercises = { library: [], catalogSha256, catalogIdentity };
-          globalObj.importScripts(...scripts);
-          return globalObj.RepForgeExerciseCatalog.load();
+          root.RepForgeExercises = { library: [], catalogSha256, catalogIdentity };
+          root.importScripts(...scripts);
+          return root.RepForgeExerciseCatalog.load();
         });
       }
       return ready;
@@ -33,28 +33,28 @@
     /** @param {Record<string, any>} message */
     const run = (message) => {
       if (message.type === "generate") {
-        return globalObj.RepForgeProgramCompiler.generateProgram(message.request, globalObj.RepForgeExerciseCatalog.snapshot(), message.generationOptions);
+        return root.RepForgeProgramCompiler.generateProgram(message.request, root.RepForgeExerciseCatalog.snapshot(), message.generationOptions);
       }
       // Without a catalogSnapshot the transition domain reads this worker's catalog.
-      return globalObj.RepForgeProgramTransition.deriveSuccessor(message.input);
+      return root.RepForgeProgramTransition.deriveSuccessor(message.input);
     };
-    globalObj.onmessage = async (/** @type {{ data?: Record<string, any> }} */ event) => {
+    root.onmessage = async (/** @type {{ data?: Record<string, any> }} */ event) => {
       const message = event.data || {};
       if (message.type === "init") {
         try {
           await init(message.scripts, message.catalogSha256, message.catalogIdentity);
-          globalObj.postMessage({ type: "ready" });
+          root.postMessage({ type: "ready" });
         } catch (error) {
           const err = /** @type {{ message?: unknown } | null} */ (error);
-          globalObj.postMessage({ type: "failed", message: String(err?.message || error) });
+          root.postMessage({ type: "failed", message: String(err?.message || error) });
         }
         return;
       }
       try {
-        globalObj.postMessage({ id: message.id, ok: true, value: run(message) });
+        root.postMessage({ id: message.id, ok: true, value: run(message) });
       } catch (error) {
         const err = /** @type {{ message?: unknown } | null} */ (error);
-        globalObj.postMessage({ id: message.id, ok: false, message: String(err?.message || error) });
+        root.postMessage({ id: message.id, ok: false, message: String(err?.message || error) });
       }
     };
     return;
@@ -146,7 +146,7 @@
     if (state.mode === "disposed") return Promise.resolve("disposed");
     state.started = new Promise((resolve) => { state.settleStart = resolve; });
     if (state.mode === "main" || state.mode === "failed") { state.settleStart(state.mode); return state.started; }
-    try { state.worker = new globalObj.Worker(state.opts.worker.url); }
+    try { state.worker = new root.Worker(state.opts.worker.url); }
     catch { fallBack(state); return state.started; }
     const instance = state.worker;
     instance.onerror = (/** @type {{ preventDefault?: () => void } | null} */ event) => { event?.preventDefault?.(); fallBack(state); };
@@ -187,11 +187,11 @@
   function create(options) {
     const opts = options || {};
     /** @type {ProgramEngineMode} */
-    const initialMode = opts.worker && typeof globalObj.Worker === "function" ? "pending"
+    const initialMode = opts.worker && typeof root.Worker === "function" ? "pending"
       : opts.allowMainThreadFallback === false ? "failed" : "main";
     /** @type {Record<string, any>} */
     const state = {
-      opts, counts: { worker: 0, main: 0 }, queue: [], timers: opts.timers || globalObj,
+      opts, counts: { worker: 0, main: 0 }, queue: [], timers: opts.timers || root,
       mode: initialMode, worker: null, started: null, active: null,
       startupTimer: null, activeTimer: null,
       settleStart: (/** @type {ProgramEngineMode} */ _mode) => {},
@@ -241,7 +241,7 @@
           });
         }
         /** @type {EnginePolicyApi} */
-        const Policy = globalObj.RepForgeEnginePolicy || (typeof require === "function" ? /** @type {EnginePolicyApi} */ (require("./engine-policy.js")) : null);
+        const Policy = root.RepForgeEnginePolicy || (typeof require === "function" ? /** @type {EnginePolicyApi} */ (require("./engine-policy.js")) : null);
         const normalized = Policy.normalizeEnginePolicy(enginePolicy);
         if (!normalized.ok) {
           /** @type {Record<string, any>} */
@@ -290,5 +290,5 @@
 
   const api = Object.freeze({ create, pageScript, url: ownUrl });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else globalObj.RepForgeProgramEngine = api;
+  else root.RepForgeProgramEngine = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
