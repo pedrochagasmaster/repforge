@@ -11,6 +11,8 @@ import { join } from "node:path";
 import { APP_SOURCE_READERS, CONTRACT_CHECKERS, MANUAL_TOOLS, MEMBER_CONTRACT_SKIPPED, RULES, applyBaseline, createModel, moduleMembers, readRepository, recordRule,
   runContractCheckers, scanSource }
   from "../tools/check-architecture.mjs";
+import { applyTypeBaseline, loadTypeScript, pruneTypeBaseline, recordTypeBaseline, runTypeCheck }
+  from "../tools/check-types.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const run = (id, files) => {
@@ -670,4 +672,156 @@ test("module-member-contract: the real modules' exports are read from their sour
   assert.ok(globals.get("RepForgeHistoryUi").members.has("create"), "a literal assigned to the global is read");
   assert.deepEqual(globals.get("RepForgeExercises").files, ["exercises.js", "program-engine.js"], "the worker's catalog stub is a second assigner");
   assert.ok(globals.get("RepForgeExercises").node.has("EXERCISE_LIBRARY") && !globals.get("RepForgeExercises").members.has("EXERCISE_LIBRARY"));
+});
+
+test("no-ts-directives: TypeScript suppression comments are forbidden while strings stay quiet", () => {
+  assert.deepEqual(run("no-ts-directives", {
+    "a.js": 'const msg = "@ts-ignore @ts-expect-error @ts-nocheck";\n// @ts-check is allowed\n',
+  }), []);
+  const fired = run("no-ts-directives", {
+    "a.js": "// @ts-ignore\n/* @ts-expect-error legacy */\n// @ts-nocheck\n",
+  });
+  assert.deepEqual(fired.map((v) => [v.line, v.match]), [[1, "@ts-ignore"], [2, "@ts-expect-error"], [3, "@ts-nocheck"]]);
+});
+
+test("no-useless-catch, no-empty-catch, no-silent-catch: catch anti-patterns fire while explicit handling stays quiet", () => {
+  const clean = {
+    "a.js": [
+      "try { work(); } catch (err) { return { ok: false, kind: 'io_error', err }; }",
+      "try { work(); } catch (err) { throw new Error('wrapped', { cause: err }); }",
+    ].join("\n"),
+  };
+  assert.deepEqual(run("no-useless-catch", clean), []);
+  assert.deepEqual(run("no-empty-catch", clean), []);
+  assert.deepEqual(run("no-silent-catch", clean), []);
+
+  assert.deepEqual(run("no-useless-catch", { "a.js": "try { x(); } catch (err) { throw err; }" }).map((v) => v.match), ["useless catch"]);
+  assert.deepEqual(run("no-empty-catch", { "a.js": "try { x(); } catch (e) { /* ignored */ }\ntry { y(); } catch {}" }).map((v) => v.line), [1, 2]);
+  assert.deepEqual(run("no-silent-catch", {
+    "a.js": "try { a(); } catch { return null; }\ntry { b(); } catch (e) { return []; }\ntry { c(); } catch { return false; }",
+  }).map((v) => v.line), [1, 2, 3]);
+});
+
+test("no-conditional-empty-object-spread: spreading conditional {} fires while explicit branches stay quiet", () => {
+  assert.deepEqual(run("no-conditional-empty-object-spread", {
+    "a.js": "const o = { ...(cond ? { a: 1 } : { b: 2 }), ...(a?.b ? x : y) };",
+  }), []);
+  const fired = run("no-conditional-empty-object-spread", {
+    "a.js": "const a = { ...(flag ? { x: fn(1) } : {}) };\nconst b = { ...(!flag ? {} : { y: 2 }) };",
+  });
+  assert.deepEqual(fired.map((v) => [v.line, v.match]), [[1, "conditional empty spread"], [2, "conditional empty spread"]]);
+});
+
+test("no-runtime-typeof: ad-hoc typeof function/undefined guards fire while environment guards and primitive narrowing stay quiet", () => {
+  assert.deepEqual(run("no-runtime-typeof", {
+    "a.js": [
+      '(function (root) {',
+      '  if (typeof window !== "undefined" && typeof module !== "undefined" && typeof crypto?.subtle === "object") {}',
+      '  function parse(raw) { return typeof raw === "string" || typeof raw === "number" || typeof raw === "boolean"; }',
+      '})(typeof globalThis !== "undefined" ? globalThis : this);',
+    ].join("\n"),
+  }), []);
+  const fired = run("no-runtime-typeof", {
+    "a.js": [
+      'if (typeof opts.onDone === "function") opts.onDone();',
+      'const mod = typeof RepForgeSchedule !== "undefined" ? RepForgeSchedule : null;',
+      'if ("function" === typeof cb) cb();',
+    ].join("\n"),
+  });
+  assert.deepEqual(fired.map((v) => [v.line, v.match]), [[1, "typeof function"], [2, "typeof undefined"], [3, "typeof function"]]);
+});
+
+test("max-function-lines, max-nesting-depth, max-params, no-thin-wrapper: size and bloat rules fire on violations and stay quiet on clean modules", () => {
+  const shortBody = Array.from({ length: 10 }, (_, i) => `  const v${i} = ${i};`).join("\n");
+  const longBody = Array.from({ length: 82 }, (_, i) => `  const v${i} = ${i};`).join("\n");
+  const wrapped = (inner) => `(function (root) {\n${inner}\n})(typeof globalThis !== "undefined" ? globalThis : this);`;
+
+  assert.deepEqual(run("max-function-lines", { "a.js": wrapped(`function ok() {\n${shortBody}\n}`) }), [], "top-level module IIFE is exempt");
+  assert.deepEqual(run("max-function-lines", { "a.js": wrapped(`function huge() {\n${longBody}\n}`) }).map((v) => v.match), ["function > 80 lines"]);
+
+  assert.deepEqual(run("max-params", { "a.js": "function ok(a, b, c, d, e, f) { return a; }" }), []);
+  assert.deepEqual(run("max-params", { "a.js": "function tooMany(a, b, c, d, e, f, g) { return a; }" }).map((v) => v.match), ["params > 6"]);
+
+  const shallow = "function ok(a) { if (a) { if (a > 1) { if (a > 2) { if (a > 3) { if (a > 4) { return 1; } } } } } }";
+  const elseIfChain = "function chain(x) { if (x === 1) { a(); } else if (x === 2) { b(); } else if (x === 3) { c(); } else if (x === 4) { d(); } else if (x === 5) { e(); } else if (x === 6) { f(); } }";
+  const tooDeep = "function deep(a) { if (a) { for (const x of a) { while (x) { try { if (x > 1) { if (x > 2) { return x; } } } catch (e) { log(e); } } } } }";
+  assert.deepEqual(run("max-nesting-depth", { "a.js": `${shallow}\n${elseIfChain}` }), []);
+  assert.deepEqual(run("max-nesting-depth", { "a.js": tooDeep }).map((v) => v.match), ["nesting > 5"]);
+
+  assert.deepEqual(run("no-thin-wrapper", {
+    "a.js": "function transform(a, b) { return target(a, b + 1); }\nfunction reordered(a, b) { return target(b, a); }\nfunction defaulted(a = 1) { return target(a); }",
+  }), []);
+  const wrappers = run("no-thin-wrapper", {
+    "a.js": [
+      "function fwd(a, b) { return Mod.fwd(a, b); }",
+      "const restFwd = (...args) => Mod.restFwd(...args);",
+      "async function asyncFwd(x) { return Mod.asyncFwd(x); }",
+    ].join("\n"),
+  });
+  assert.deepEqual(wrappers.map((v) => [v.line, v.match]), [[1, "thin wrapper"], [2, "thin wrapper"], [3, "thin wrapper"]]);
+});
+
+test("check-types: strict checkJs catches type errors and non-exhaustive unions, and its baseline only shrinks", (t) => {
+  const ts = loadTypeScript(ROOT);
+  if (!ts) {
+    if (process.env.CI) assert.fail("test/node_modules/typescript must be installed in CI");
+    t.skip("test/node_modules/typescript not installed locally");
+    return;
+  }
+  const dir = mkdtempSync(join(tmpdir(), "taurifer-typecheck-"));
+  try {
+    writeFileSync(join(dir, "tsconfig.json"), JSON.stringify({
+      compilerOptions: { allowJs: true, checkJs: true, noEmit: true, strict: true, noResolve: true, target: "ES2022", lib: ["ES2022"], skipLibCheck: true, types: [] },
+      include: ["*.js"],
+    }));
+    writeFileSync(join(dir, "good.js"), [
+      "(function () {",
+      "  /** @typedef {{ kind: 'ok', value: number } | { kind: 'err', reason: string }} Outcome */",
+      "  /** @param {never} x @returns {never} */",
+      "  function assertNever(x) { throw new Error(String(x)); }",
+      "  /** @param {Outcome} outcome @returns {number} */",
+      "  function read(outcome) {",
+      "    switch (outcome.kind) {",
+      "      case 'ok': return outcome.value;",
+      "      case 'err': return outcome.reason.length;",
+      "      default: return assertNever(outcome);",
+      "    }",
+      "  }",
+      "  read({ kind: 'ok', value: 1 });",
+      "})();",
+    ].join("\n"));
+    assert.deepEqual(runTypeCheck({ root: dir, tsconfigPath: "tsconfig.json", ts }), []);
+
+    writeFileSync(join(dir, "bad.js"), [
+      "(function () {",
+      "  /** @typedef {{ kind: 'ok', value: number } | { kind: 'err', reason: string }} Outcome */",
+      "  /** @param {never} x @returns {never} */",
+      "  function assertNever(x) { throw new Error(String(x)); }",
+      "  /** @param {Outcome} outcome @returns {number} */",
+      "  function incomplete(outcome) {",
+      "    switch (outcome.kind) {",
+      "      case 'ok': return outcome.value;",
+      "      default: return assertNever(outcome);",
+      "    }",
+      "  }",
+      "  /** @param {number} n */",
+      "  function take(n) { return n; }",
+      "  function implicitAny(x) { return take(x); }",
+      "  incomplete({ kind: 'ok', value: 1 });",
+      "  implicitAny(1);",
+      "})();",
+    ].join("\n"));
+    const diags = runTypeCheck({ root: dir, tsconfigPath: "tsconfig.json", ts });
+    assert.deepEqual(diags.map((d) => [d.file, d.code]), [["bad.js", "TS2345"], ["bad.js", "TS7006"]]);
+
+    const recorded = recordTypeBaseline(diags);
+    assert.deepEqual(applyTypeBaseline(diags, recorded), { failures: [], stale: [] });
+    assert.throws(() => recordTypeBaseline(diags, recorded), /already has entries/);
+    assert.equal(applyTypeBaseline([...diags, { file: "bad.js", line: 99, column: 1, code: "TS7006", message: "extra" }], recorded).failures.length, 2);
+    assert.equal(applyTypeBaseline([diags[0]], recorded).stale.length, 1);
+    const pruned = pruneTypeBaseline([diags[0]], recorded);
+    assert.deepEqual(pruned.entries, [{ file: "bad.js", code: "TS2345" }]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

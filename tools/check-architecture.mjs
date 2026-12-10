@@ -27,6 +27,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseIndexHtml, parseServiceWorker } from "./release-inventory.mjs";
 import { deadCss, shadowedCss } from "./architecture-css.mjs";
+import {
+  maxFunctionLines, maxNestingDepth, maxParams, noConditionalEmptyObjectSpread,
+  noEmptyCatch, noRuntimeTypeof, noSilentCatch, noThinWrapper, noTsDirectives, noUselessCatch,
+} from "./architecture-lint.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const BASELINE_PATH = "tools/architecture-baseline.json";
@@ -46,6 +50,7 @@ export function scanSource(source) {
   const out = text.split("");
   const strings = [];
   const regexes = [];
+  const comments = [];
   const blank = (from, to) => { for (let k = from; k < to; k++) if (out[k] !== "\n") out[k] = " "; };
   const templateDepth = []; // brace depth at which each open `${` returns to its template
   let depth = 0;
@@ -66,8 +71,8 @@ export function scanSource(source) {
   };
   while (i < text.length) {
     const c = text[i];
-    if (c === "/" && text[i + 1] === "/") { const end = text.indexOf("\n", i); const stop = end < 0 ? text.length : end; blank(i, stop); i = stop; continue; }
-    if (c === "/" && text[i + 1] === "*") { const end = text.indexOf("*/", i + 2); const stop = end < 0 ? text.length : end + 2; blank(i, stop); i = stop; continue; }
+    if (c === "/" && text[i + 1] === "/") { const end = text.indexOf("\n", i); const stop = end < 0 ? text.length : end; comments.push({ value: text.slice(i, stop), index: i }); blank(i, stop); i = stop; continue; }
+    if (c === "/" && text[i + 1] === "*") { const end = text.indexOf("*/", i + 2); const stop = end < 0 ? text.length : end + 2; comments.push({ value: text.slice(i, stop), index: i }); blank(i, stop); i = stop; continue; }
     if (c === '"' || c === "'") {
       let j = i + 1, value = "";
       while (j < text.length && text[j] !== c && text[j] !== "\n") { if (text[j] === "\\") { value += text[j + 1] ?? ""; j += 2; } else value += text[j++]; }
@@ -110,7 +115,7 @@ export function scanSource(source) {
     if (!/\s/.test(c)) { last = c; lastWord = ""; }
     i++;
   }
-  return { code: out.join(""), strings, regexes };
+  return { code: out.join(""), strings, regexes, comments };
 }
 
 const lineStarts = new Map();
@@ -854,6 +859,7 @@ export const CONTRACT_CHECKERS = [
   { file: "tools/check-transition-mapping-negative-controls.mjs", args: [], proves: "the transition mapping oracle accepts the repaired mapping and rejects each isolated corruption" },
   { file: "tools/check-doc-references.mjs", args: ["--all"], proves: "no living markdown document names a repository path that does not exist" },
   { file: "test/asset-revisions.mjs", args: [], proves: "every changed versioned script or stylesheet bumped its ?v= in index.html, matches sw.js ASSETS, and stays within sw.js CACHE" },
+  { file: "tools/check-types.mjs", args: ["--optional-env"], proves: "handwritten root scripts pass strict TypeScript (--checkJs --strict) without growing past tools/typecheck-baseline.json" },
 ];
 
 /** Runs each checker once from the repository root: `{ file, ok, ms, output }` with its stdout and stderr. */
@@ -1543,6 +1549,16 @@ export const RULES = [
   { id: "app-source-scraping", check: inOrder(appSourceScraping), debt: "asserts private app.js source; move the code to a tested module" },
   { id: "ui-primitives", check: inOrder(uiPrimitives) },
   { id: "module-member-contract", check: inOrder(memberContract), debt: "reads a member its module does not export; call an exported member or export this one from the module" },
+  { id: "no-ts-directives", check: inOrder(noTsDirectives) },
+  { id: "no-useless-catch", check: inOrder(noUselessCatch) },
+  { id: "no-empty-catch", check: inOrder(noEmptyCatch), debt: "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate" },
+  { id: "no-silent-catch", check: inOrder(noSilentCatch), debt: "catch silently returns a bare literal; return a tagged result or handle the failure explicitly" },
+  { id: "no-conditional-empty-object-spread", check: inOrder(noConditionalEmptyObjectSpread), debt: "conditional spread with {}; build the object without spreading an empty literal" },
+  { id: "no-runtime-typeof", check: inOrder(noRuntimeTypeof), debt: "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator" },
+  { id: "max-function-lines", check: inOrder(maxFunctionLines), debt: "function exceeds 80 lines; split distinct phases into cohesive helpers" },
+  { id: "max-nesting-depth", check: inOrder(maxNestingDepth), debt: "control-flow nesting exceeds 5 levels; use early returns or extract a helper" },
+  { id: "max-params", check: inOrder(maxParams), debt: "function takes more than 6 parameters; pass a typed options object" },
+  { id: "no-thin-wrapper", check: inOrder(noThinWrapper), debt: "pass-through forwarding wrapper; call the target directly" },
 ];
 
 // ----------------------------------------------------------------------------------------------------- the baseline

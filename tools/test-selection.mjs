@@ -194,9 +194,9 @@ const EXPLICIT_INPUT_RULES = [
     why: "generative property input",
   },
   {
-    match: /^tools\/(?:architecture-baseline|test-seams|css-dynamic-prefixes)\.json$|^tools\/(?:architecture-css|draft-store-owner-rule)\.mjs$/,
+    match: /^tools\/(?:architecture-baseline|test-seams|css-dynamic-prefixes|typecheck-baseline|tsconfig\.checkjs)\.json$|^tools\/(?:architecture-css|architecture-lint|check-types|draft-store-owner-rule)\.mjs$|^tools\/types\/.+\.d\.ts$/,
     suiteFiles: ["tools/check-architecture.mjs", "test/architecture-check.mjs"],
-    why: "architecture rule inputs and the draft-store rewrite whose check the architecture checker owns",
+    why: "architecture, lint, and strict typecheck inputs owned by the architecture checker",
   },
   {
     match: /^tools\/(?:check-canonical-contradictions|check-recovery-invariants|check-canonical-hash-semantics|check-transition-mapping-negative-controls|recovery-policy-contract)\.mjs$/,

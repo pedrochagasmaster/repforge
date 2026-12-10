@@ -1,0 +1,1543 @@
+{
+  "$comment": "Strict TypeScript (--checkJs --strict) baseline for root scripts (tools/check-types.mjs). Each entry allows `count` (default 1) occurrences of `code` in `file`. This list may only shrink: fix errors and run `node tools/check-types.mjs --prune`. Never add or raise an entry.",
+  "entries": [
+    {
+      "file": "app.js",
+      "code": "TS1003"
+    },
+    {
+      "file": "app.js",
+      "code": "TS18046"
+    },
+    {
+      "file": "app.js",
+      "code": "TS18047",
+      "count": 52
+    },
+    {
+      "file": "app.js",
+      "code": "TS18048",
+      "count": 8
+    },
+    {
+      "file": "app.js",
+      "code": "TS2304",
+      "count": 80
+    },
+    {
+      "file": "app.js",
+      "code": "TS2322",
+      "count": 77
+    },
+    {
+      "file": "app.js",
+      "code": "TS2339",
+      "count": 828
+    },
+    {
+      "file": "app.js",
+      "code": "TS2345",
+      "count": 33
+    },
+    {
+      "file": "app.js",
+      "code": "TS2349",
+      "count": 2
+    },
+    {
+      "file": "app.js",
+      "code": "TS2353",
+      "count": 18
+    },
+    {
+      "file": "app.js",
+      "code": "TS2358"
+    },
+    {
+      "file": "app.js",
+      "code": "TS2362",
+      "count": 2
+    },
+    {
+      "file": "app.js",
+      "code": "TS2363",
+      "count": 2
+    },
+    {
+      "file": "app.js",
+      "code": "TS2367",
+      "count": 14
+    },
+    {
+      "file": "app.js",
+      "code": "TS2448"
+    },
+    {
+      "file": "app.js",
+      "code": "TS2488"
+    },
+    {
+      "file": "app.js",
+      "code": "TS2531",
+      "count": 4
+    },
+    {
+      "file": "app.js",
+      "code": "TS2532"
+    },
+    {
+      "file": "app.js",
+      "code": "TS2538",
+      "count": 2
+    },
+    {
+      "file": "app.js",
+      "code": "TS2551",
+      "count": 23
+    },
+    {
+      "file": "app.js",
+      "code": "TS2552",
+      "count": 2
+    },
+    {
+      "file": "app.js",
+      "code": "TS2554",
+      "count": 17
+    },
+    {
+      "file": "app.js",
+      "code": "TS2719"
+    },
+    {
+      "file": "app.js",
+      "code": "TS2783",
+      "count": 2
+    },
+    {
+      "file": "app.js",
+      "code": "TS2810"
+    },
+    {
+      "file": "app.js",
+      "code": "TS7005",
+      "count": 1963
+    },
+    {
+      "file": "app.js",
+      "code": "TS7006",
+      "count": 3546
+    },
+    {
+      "file": "app.js",
+      "code": "TS7017"
+    },
+    {
+      "file": "app.js",
+      "code": "TS7019",
+      "count": 35
+    },
+    {
+      "file": "app.js",
+      "code": "TS7022",
+      "count": 7
+    },
+    {
+      "file": "app.js",
+      "code": "TS7023",
+      "count": 5
+    },
+    {
+      "file": "app.js",
+      "code": "TS7024",
+      "count": 2
+    },
+    {
+      "file": "app.js",
+      "code": "TS7031",
+      "count": 155
+    },
+    {
+      "file": "app.js",
+      "code": "TS7034",
+      "count": 208
+    },
+    {
+      "file": "app.js",
+      "code": "TS7053",
+      "count": 139
+    },
+    {
+      "file": "calibration-gauge.js",
+      "code": "TS18047"
+    },
+    {
+      "file": "calibration-gauge.js",
+      "code": "TS2339",
+      "count": 3
+    },
+    {
+      "file": "calibration-gauge.js",
+      "code": "TS2353"
+    },
+    {
+      "file": "calibration-gauge.js",
+      "code": "TS2532"
+    },
+    {
+      "file": "calibration-gauge.js",
+      "code": "TS7006",
+      "count": 42
+    },
+    {
+      "file": "calibration-gauge.js",
+      "code": "TS7017",
+      "count": 2
+    },
+    {
+      "file": "calibration-gauge.js",
+      "code": "TS7031",
+      "count": 4
+    },
+    {
+      "file": "effort-calibration.js",
+      "code": "TS18047",
+      "count": 6
+    },
+    {
+      "file": "effort-calibration.js",
+      "code": "TS2322",
+      "count": 3
+    },
+    {
+      "file": "effort-calibration.js",
+      "code": "TS2339",
+      "count": 10
+    },
+    {
+      "file": "effort-calibration.js",
+      "code": "TS2531"
+    },
+    {
+      "file": "effort-calibration.js",
+      "code": "TS7006",
+      "count": 9
+    },
+    {
+      "file": "effort-calibration.js",
+      "code": "TS7017"
+    },
+    {
+      "file": "effort-calibration.js",
+      "code": "TS7031",
+      "count": 2
+    },
+    {
+      "file": "exercise-catalog.js",
+      "code": "TS2339",
+      "count": 13
+    },
+    {
+      "file": "exercise-catalog.js",
+      "code": "TS2792"
+    },
+    {
+      "file": "exercise-catalog.js",
+      "code": "TS7005",
+      "count": 4
+    },
+    {
+      "file": "exercise-catalog.js",
+      "code": "TS7006",
+      "count": 25
+    },
+    {
+      "file": "exercise-catalog.js",
+      "code": "TS7016",
+      "count": 3
+    },
+    {
+      "file": "exercise-catalog.js",
+      "code": "TS7022",
+      "count": 2
+    },
+    {
+      "file": "exercise-catalog.js",
+      "code": "TS7023",
+      "count": 2
+    },
+    {
+      "file": "exercise-catalog.js",
+      "code": "TS7034",
+      "count": 3
+    },
+    {
+      "file": "exercise-metrics.js",
+      "code": "TS18047"
+    },
+    {
+      "file": "exercise-metrics.js",
+      "code": "TS18048"
+    },
+    {
+      "file": "exercise-metrics.js",
+      "code": "TS2339",
+      "count": 12
+    },
+    {
+      "file": "exercise-metrics.js",
+      "code": "TS7005"
+    },
+    {
+      "file": "exercise-metrics.js",
+      "code": "TS7006",
+      "count": 23
+    },
+    {
+      "file": "exercise-metrics.js",
+      "code": "TS7017"
+    },
+    {
+      "file": "exercise-metrics.js",
+      "code": "TS7034"
+    },
+    {
+      "file": "exercise-metrics.js",
+      "code": "TS7053"
+    },
+    {
+      "file": "guide-registry.js",
+      "code": "TS2339"
+    },
+    {
+      "file": "guide-registry.js",
+      "code": "TS2345",
+      "count": 3
+    },
+    {
+      "file": "guide-registry.js",
+      "code": "TS7006",
+      "count": 10
+    },
+    {
+      "file": "history-ui.js",
+      "code": "TS18047",
+      "count": 10
+    },
+    {
+      "file": "history-ui.js",
+      "code": "TS18048",
+      "count": 2
+    },
+    {
+      "file": "history-ui.js",
+      "code": "TS2322",
+      "count": 14
+    },
+    {
+      "file": "history-ui.js",
+      "code": "TS2339",
+      "count": 68
+    },
+    {
+      "file": "history-ui.js",
+      "code": "TS2345",
+      "count": 4
+    },
+    {
+      "file": "history-ui.js",
+      "code": "TS2349"
+    },
+    {
+      "file": "history-ui.js",
+      "code": "TS7005",
+      "count": 22
+    },
+    {
+      "file": "history-ui.js",
+      "code": "TS7006",
+      "count": 225
+    },
+    {
+      "file": "history-ui.js",
+      "code": "TS7017",
+      "count": 2
+    },
+    {
+      "file": "history-ui.js",
+      "code": "TS7031",
+      "count": 15
+    },
+    {
+      "file": "history-ui.js",
+      "code": "TS7034",
+      "count": 7
+    },
+    {
+      "file": "history-ui.js",
+      "code": "TS7053",
+      "count": 2
+    },
+    {
+      "file": "install-policy.js",
+      "code": "TS2339"
+    },
+    {
+      "file": "install-policy.js",
+      "code": "TS7006",
+      "count": 8
+    },
+    {
+      "file": "install-policy.js",
+      "code": "TS7031",
+      "count": 4
+    },
+    {
+      "file": "install-transfer-contract.js",
+      "code": "TS18048"
+    },
+    {
+      "file": "install-transfer-contract.js",
+      "code": "TS2322"
+    },
+    {
+      "file": "install-transfer-contract.js",
+      "code": "TS2339",
+      "count": 39
+    },
+    {
+      "file": "install-transfer-contract.js",
+      "code": "TS2345"
+    },
+    {
+      "file": "install-transfer-contract.js",
+      "code": "TS2792"
+    },
+    {
+      "file": "install-transfer-contract.js",
+      "code": "TS7005",
+      "count": 5
+    },
+    {
+      "file": "install-transfer-contract.js",
+      "code": "TS7006",
+      "count": 97
+    },
+    {
+      "file": "install-transfer-contract.js",
+      "code": "TS7022"
+    },
+    {
+      "file": "install-transfer-contract.js",
+      "code": "TS7023",
+      "count": 5
+    },
+    {
+      "file": "install-transfer-contract.js",
+      "code": "TS7034",
+      "count": 4
+    },
+    {
+      "file": "install-transfer-contract.js",
+      "code": "TS7053"
+    },
+    {
+      "file": "install-transfer.js",
+      "code": "TS2322",
+      "count": 13
+    },
+    {
+      "file": "install-transfer.js",
+      "code": "TS2339",
+      "count": 24
+    },
+    {
+      "file": "install-transfer.js",
+      "code": "TS2345"
+    },
+    {
+      "file": "install-transfer.js",
+      "code": "TS2349"
+    },
+    {
+      "file": "install-transfer.js",
+      "code": "TS2353",
+      "count": 3
+    },
+    {
+      "file": "install-transfer.js",
+      "code": "TS2591",
+      "count": 4
+    },
+    {
+      "file": "install-transfer.js",
+      "code": "TS2810",
+      "count": 2
+    },
+    {
+      "file": "install-transfer.js",
+      "code": "TS7005",
+      "count": 4
+    },
+    {
+      "file": "install-transfer.js",
+      "code": "TS7006",
+      "count": 84
+    },
+    {
+      "file": "install-transfer.js",
+      "code": "TS7022",
+      "count": 2
+    },
+    {
+      "file": "install-transfer.js",
+      "code": "TS7023"
+    },
+    {
+      "file": "install-transfer.js",
+      "code": "TS7024"
+    },
+    {
+      "file": "install-transfer.js",
+      "code": "TS7031",
+      "count": 4
+    },
+    {
+      "file": "install-transfer.js",
+      "code": "TS7034",
+      "count": 3
+    },
+    {
+      "file": "install-transfer.js",
+      "code": "TS7053",
+      "count": 3
+    },
+    {
+      "file": "landing-ui.js",
+      "code": "TS18047",
+      "count": 2
+    },
+    {
+      "file": "landing-ui.js",
+      "code": "TS18048",
+      "count": 3
+    },
+    {
+      "file": "landing-ui.js",
+      "code": "TS2304",
+      "count": 5
+    },
+    {
+      "file": "landing-ui.js",
+      "code": "TS2322"
+    },
+    {
+      "file": "landing-ui.js",
+      "code": "TS2339",
+      "count": 10
+    },
+    {
+      "file": "landing-ui.js",
+      "code": "TS2345",
+      "count": 22
+    },
+    {
+      "file": "landing-ui.js",
+      "code": "TS2349",
+      "count": 2
+    },
+    {
+      "file": "landing-ui.js",
+      "code": "TS2363",
+      "count": 3
+    },
+    {
+      "file": "landing-ui.js",
+      "code": "TS2774",
+      "count": 2
+    },
+    {
+      "file": "landing-ui.js",
+      "code": "TS7005",
+      "count": 26
+    },
+    {
+      "file": "landing-ui.js",
+      "code": "TS7006",
+      "count": 241
+    },
+    {
+      "file": "landing-ui.js",
+      "code": "TS7017"
+    },
+    {
+      "file": "landing-ui.js",
+      "code": "TS7031",
+      "count": 22
+    },
+    {
+      "file": "landing-ui.js",
+      "code": "TS7034",
+      "count": 6
+    },
+    {
+      "file": "landing-ui.js",
+      "code": "TS7053",
+      "count": 6
+    },
+    {
+      "file": "motion-layer.js",
+      "code": "TS18047",
+      "count": 6
+    },
+    {
+      "file": "motion-layer.js",
+      "code": "TS2322",
+      "count": 6
+    },
+    {
+      "file": "motion-layer.js",
+      "code": "TS2339",
+      "count": 102
+    },
+    {
+      "file": "motion-layer.js",
+      "code": "TS2345",
+      "count": 2
+    },
+    {
+      "file": "motion-layer.js",
+      "code": "TS2554",
+      "count": 2
+    },
+    {
+      "file": "motion-layer.js",
+      "code": "TS2698"
+    },
+    {
+      "file": "motion-layer.js",
+      "code": "TS2769",
+      "count": 3
+    },
+    {
+      "file": "motion-layer.js",
+      "code": "TS7005",
+      "count": 78
+    },
+    {
+      "file": "motion-layer.js",
+      "code": "TS7006",
+      "count": 174
+    },
+    {
+      "file": "motion-layer.js",
+      "code": "TS7017",
+      "count": 4
+    },
+    {
+      "file": "motion-layer.js",
+      "code": "TS7034",
+      "count": 20
+    },
+    {
+      "file": "notify.js",
+      "code": "TS2339"
+    },
+    {
+      "file": "notify.js",
+      "code": "TS7006",
+      "count": 3
+    },
+    {
+      "file": "notify.js",
+      "code": "TS7017"
+    },
+    {
+      "file": "notify.js",
+      "code": "TS7031",
+      "count": 4
+    },
+    {
+      "file": "posthog-init.js",
+      "code": "TS2339",
+      "count": 2
+    },
+    {
+      "file": "posthog-init.js",
+      "code": "TS7006",
+      "count": 9
+    },
+    {
+      "file": "posthog-init.js",
+      "code": "TS7031",
+      "count": 6
+    },
+    {
+      "file": "program-editor.js",
+      "code": "TS18047",
+      "count": 8
+    },
+    {
+      "file": "program-editor.js",
+      "code": "TS2322",
+      "count": 18
+    },
+    {
+      "file": "program-editor.js",
+      "code": "TS2339",
+      "count": 52
+    },
+    {
+      "file": "program-editor.js",
+      "code": "TS2345",
+      "count": 5
+    },
+    {
+      "file": "program-editor.js",
+      "code": "TS2353",
+      "count": 2
+    },
+    {
+      "file": "program-editor.js",
+      "code": "TS2698",
+      "count": 4
+    },
+    {
+      "file": "program-editor.js",
+      "code": "TS2810"
+    },
+    {
+      "file": "program-editor.js",
+      "code": "TS7005",
+      "count": 59
+    },
+    {
+      "file": "program-editor.js",
+      "code": "TS7006",
+      "count": 604
+    },
+    {
+      "file": "program-editor.js",
+      "code": "TS7017",
+      "count": 5
+    },
+    {
+      "file": "program-editor.js",
+      "code": "TS7023"
+    },
+    {
+      "file": "program-editor.js",
+      "code": "TS7024"
+    },
+    {
+      "file": "program-editor.js",
+      "code": "TS7031",
+      "count": 50
+    },
+    {
+      "file": "program-editor.js",
+      "code": "TS7034",
+      "count": 16
+    },
+    {
+      "file": "program-editor.js",
+      "code": "TS7053",
+      "count": 6
+    },
+    {
+      "file": "program-entry.js",
+      "code": "TS2339",
+      "count": 7
+    },
+    {
+      "file": "program-entry.js",
+      "code": "TS2792"
+    },
+    {
+      "file": "program-entry.js",
+      "code": "TS7005",
+      "count": 7
+    },
+    {
+      "file": "program-entry.js",
+      "code": "TS7006",
+      "count": 221
+    },
+    {
+      "file": "program-entry.js",
+      "code": "TS7022",
+      "count": 4
+    },
+    {
+      "file": "program-entry.js",
+      "code": "TS7023"
+    },
+    {
+      "file": "program-entry.js",
+      "code": "TS7031",
+      "count": 2
+    },
+    {
+      "file": "program-entry.js",
+      "code": "TS7034",
+      "count": 6
+    },
+    {
+      "file": "program-entry.js",
+      "code": "TS7053",
+      "count": 24
+    },
+    {
+      "file": "program-import.js",
+      "code": "TS2339",
+      "count": 11
+    },
+    {
+      "file": "program-import.js",
+      "code": "TS2345"
+    },
+    {
+      "file": "program-import.js",
+      "code": "TS2769"
+    },
+    {
+      "file": "program-import.js",
+      "code": "TS7005"
+    },
+    {
+      "file": "program-import.js",
+      "code": "TS7006",
+      "count": 86
+    },
+    {
+      "file": "program-import.js",
+      "code": "TS7023"
+    },
+    {
+      "file": "program-import.js",
+      "code": "TS7031",
+      "count": 8
+    },
+    {
+      "file": "program-import.js",
+      "code": "TS7034"
+    },
+    {
+      "file": "program-import.js",
+      "code": "TS7053",
+      "count": 3
+    },
+    {
+      "file": "program-review.js",
+      "code": "TS2322",
+      "count": 2
+    },
+    {
+      "file": "program-review.js",
+      "code": "TS2339",
+      "count": 3
+    },
+    {
+      "file": "program-review.js",
+      "code": "TS2538",
+      "count": 3
+    },
+    {
+      "file": "program-review.js",
+      "code": "TS7005",
+      "count": 41
+    },
+    {
+      "file": "program-review.js",
+      "code": "TS7006",
+      "count": 253
+    },
+    {
+      "file": "program-review.js",
+      "code": "TS7017"
+    },
+    {
+      "file": "program-review.js",
+      "code": "TS7031"
+    },
+    {
+      "file": "program-review.js",
+      "code": "TS7034",
+      "count": 8
+    },
+    {
+      "file": "program-review.js",
+      "code": "TS7053",
+      "count": 5
+    },
+    {
+      "file": "program-transition.js",
+      "code": "TS18048",
+      "count": 2
+    },
+    {
+      "file": "program-transition.js",
+      "code": "TS2339",
+      "count": 61
+    },
+    {
+      "file": "program-transition.js",
+      "code": "TS2345"
+    },
+    {
+      "file": "program-transition.js",
+      "code": "TS7005"
+    },
+    {
+      "file": "program-transition.js",
+      "code": "TS7006",
+      "count": 135
+    },
+    {
+      "file": "program-transition.js",
+      "code": "TS7023"
+    },
+    {
+      "file": "program-transition.js",
+      "code": "TS7031",
+      "count": 2
+    },
+    {
+      "file": "program-transition.js",
+      "code": "TS7034"
+    },
+    {
+      "file": "program-transition.js",
+      "code": "TS7053",
+      "count": 3
+    },
+    {
+      "file": "progress-model.js",
+      "code": "TS18047"
+    },
+    {
+      "file": "progress-model.js",
+      "code": "TS2322",
+      "count": 2
+    },
+    {
+      "file": "progress-model.js",
+      "code": "TS2339",
+      "count": 24
+    },
+    {
+      "file": "progress-model.js",
+      "code": "TS2345"
+    },
+    {
+      "file": "progress-model.js",
+      "code": "TS2551",
+      "count": 2
+    },
+    {
+      "file": "progress-model.js",
+      "code": "TS2554"
+    },
+    {
+      "file": "progress-model.js",
+      "code": "TS7005",
+      "count": 5
+    },
+    {
+      "file": "progress-model.js",
+      "code": "TS7006",
+      "count": 140
+    },
+    {
+      "file": "progress-model.js",
+      "code": "TS7022",
+      "count": 2
+    },
+    {
+      "file": "progress-model.js",
+      "code": "TS7023"
+    },
+    {
+      "file": "progress-model.js",
+      "code": "TS7031",
+      "count": 2
+    },
+    {
+      "file": "progress-model.js",
+      "code": "TS7034"
+    },
+    {
+      "file": "progress-model.js",
+      "code": "TS7053",
+      "count": 2
+    },
+    {
+      "file": "progression-engine.js",
+      "code": "TS18047",
+      "count": 2
+    },
+    {
+      "file": "progression-engine.js",
+      "code": "TS18048",
+      "count": 8
+    },
+    {
+      "file": "progression-engine.js",
+      "code": "TS18049",
+      "count": 4
+    },
+    {
+      "file": "progression-engine.js",
+      "code": "TS2322",
+      "count": 2
+    },
+    {
+      "file": "progression-engine.js",
+      "code": "TS2339",
+      "count": 32
+    },
+    {
+      "file": "progression-engine.js",
+      "code": "TS2345"
+    },
+    {
+      "file": "progression-engine.js",
+      "code": "TS2488"
+    },
+    {
+      "file": "progression-engine.js",
+      "code": "TS7006",
+      "count": 141
+    },
+    {
+      "file": "progression-engine.js",
+      "code": "TS7053",
+      "count": 7
+    },
+    {
+      "file": "qr-code.js",
+      "code": "TS18047",
+      "count": 2
+    },
+    {
+      "file": "qr-code.js",
+      "code": "TS2339"
+    },
+    {
+      "file": "qr-code.js",
+      "code": "TS2769"
+    },
+    {
+      "file": "qr-code.js",
+      "code": "TS7005",
+      "count": 2
+    },
+    {
+      "file": "qr-code.js",
+      "code": "TS7006",
+      "count": 39
+    },
+    {
+      "file": "qr-code.js",
+      "code": "TS7034",
+      "count": 2
+    },
+    {
+      "file": "rest-timer.js",
+      "code": "TS2339"
+    },
+    {
+      "file": "rest-timer.js",
+      "code": "TS2345"
+    },
+    {
+      "file": "rest-timer.js",
+      "code": "TS4104"
+    },
+    {
+      "file": "rest-timer.js",
+      "code": "TS7005",
+      "count": 2
+    },
+    {
+      "file": "rest-timer.js",
+      "code": "TS7006",
+      "count": 45
+    },
+    {
+      "file": "rest-timer.js",
+      "code": "TS7031",
+      "count": 8
+    },
+    {
+      "file": "rest-timer.js",
+      "code": "TS7034"
+    },
+    {
+      "file": "schedule.js",
+      "code": "TS2339"
+    },
+    {
+      "file": "schedule.js",
+      "code": "TS7006",
+      "count": 12
+    },
+    {
+      "file": "share-cards.js",
+      "code": "TS18047",
+      "count": 2
+    },
+    {
+      "file": "share-cards.js",
+      "code": "TS2304",
+      "count": 8
+    },
+    {
+      "file": "share-cards.js",
+      "code": "TS2322",
+      "count": 8
+    },
+    {
+      "file": "share-cards.js",
+      "code": "TS2339",
+      "count": 14
+    },
+    {
+      "file": "share-cards.js",
+      "code": "TS2531",
+      "count": 2
+    },
+    {
+      "file": "share-cards.js",
+      "code": "TS7005",
+      "count": 34
+    },
+    {
+      "file": "share-cards.js",
+      "code": "TS7006",
+      "count": 265
+    },
+    {
+      "file": "share-cards.js",
+      "code": "TS7017"
+    },
+    {
+      "file": "share-cards.js",
+      "code": "TS7031",
+      "count": 10
+    },
+    {
+      "file": "share-cards.js",
+      "code": "TS7034",
+      "count": 2
+    },
+    {
+      "file": "share-cards.js",
+      "code": "TS7053",
+      "count": 11
+    },
+    {
+      "file": "shared-setup.js",
+      "code": "TS18048",
+      "count": 3
+    },
+    {
+      "file": "shared-setup.js",
+      "code": "TS2339",
+      "count": 24
+    },
+    {
+      "file": "shared-setup.js",
+      "code": "TS2345",
+      "count": 5
+    },
+    {
+      "file": "shared-setup.js",
+      "code": "TS2469",
+      "count": 3
+    },
+    {
+      "file": "shared-setup.js",
+      "code": "TS2538",
+      "count": 2
+    },
+    {
+      "file": "shared-setup.js",
+      "code": "TS7005",
+      "count": 3
+    },
+    {
+      "file": "shared-setup.js",
+      "code": "TS7006",
+      "count": 110
+    },
+    {
+      "file": "shared-setup.js",
+      "code": "TS7022",
+      "count": 6
+    },
+    {
+      "file": "shared-setup.js",
+      "code": "TS7023",
+      "count": 5
+    },
+    {
+      "file": "shared-setup.js",
+      "code": "TS7024",
+      "count": 3
+    },
+    {
+      "file": "shared-setup.js",
+      "code": "TS7034",
+      "count": 3
+    },
+    {
+      "file": "starting-loads.js",
+      "code": "TS18047",
+      "count": 2
+    },
+    {
+      "file": "starting-loads.js",
+      "code": "TS2339",
+      "count": 12
+    },
+    {
+      "file": "starting-loads.js",
+      "code": "TS2353",
+      "count": 2
+    },
+    {
+      "file": "starting-loads.js",
+      "code": "TS2538"
+    },
+    {
+      "file": "starting-loads.js",
+      "code": "TS2554"
+    },
+    {
+      "file": "starting-loads.js",
+      "code": "TS7006",
+      "count": 14
+    },
+    {
+      "file": "starting-loads.js",
+      "code": "TS7031",
+      "count": 2
+    },
+    {
+      "file": "starting-loads.js",
+      "code": "TS7053"
+    },
+    {
+      "file": "state-schema.js",
+      "code": "TS18047"
+    },
+    {
+      "file": "state-schema.js",
+      "code": "TS2322"
+    },
+    {
+      "file": "state-schema.js",
+      "code": "TS2339",
+      "count": 47
+    },
+    {
+      "file": "state-schema.js",
+      "code": "TS2345",
+      "count": 3
+    },
+    {
+      "file": "state-schema.js",
+      "code": "TS2551"
+    },
+    {
+      "file": "state-schema.js",
+      "code": "TS7005"
+    },
+    {
+      "file": "state-schema.js",
+      "code": "TS7006",
+      "count": 151
+    },
+    {
+      "file": "state-schema.js",
+      "code": "TS7016"
+    },
+    {
+      "file": "state-schema.js",
+      "code": "TS7022",
+      "count": 3
+    },
+    {
+      "file": "state-schema.js",
+      "code": "TS7023",
+      "count": 3
+    },
+    {
+      "file": "state-schema.js",
+      "code": "TS7031",
+      "count": 5
+    },
+    {
+      "file": "state-schema.js",
+      "code": "TS7034"
+    },
+    {
+      "file": "state-schema.js",
+      "code": "TS7053",
+      "count": 7
+    },
+    {
+      "file": "sw.js",
+      "code": "TS18047",
+      "count": 2
+    },
+    {
+      "file": "sw.js",
+      "code": "TS2304",
+      "count": 2
+    },
+    {
+      "file": "sw.js",
+      "code": "TS2339",
+      "count": 36
+    },
+    {
+      "file": "sw.js",
+      "code": "TS7006",
+      "count": 21
+    },
+    {
+      "file": "telemetry.js",
+      "code": "TS2322"
+    },
+    {
+      "file": "telemetry.js",
+      "code": "TS2339",
+      "count": 63
+    },
+    {
+      "file": "telemetry.js",
+      "code": "TS2345",
+      "count": 2
+    },
+    {
+      "file": "telemetry.js",
+      "code": "TS2349"
+    },
+    {
+      "file": "telemetry.js",
+      "code": "TS7005"
+    },
+    {
+      "file": "telemetry.js",
+      "code": "TS7006",
+      "count": 56
+    },
+    {
+      "file": "telemetry.js",
+      "code": "TS7019"
+    },
+    {
+      "file": "telemetry.js",
+      "code": "TS7053",
+      "count": 14
+    },
+    {
+      "file": "trainer-documents.js",
+      "code": "TS2339",
+      "count": 20
+    },
+    {
+      "file": "trainer-documents.js",
+      "code": "TS2353",
+      "count": 14
+    },
+    {
+      "file": "trainer-documents.js",
+      "code": "TS2722",
+      "count": 2
+    },
+    {
+      "file": "trainer-documents.js",
+      "code": "TS7005",
+      "count": 6
+    },
+    {
+      "file": "trainer-documents.js",
+      "code": "TS7006",
+      "count": 55
+    },
+    {
+      "file": "trainer-documents.js",
+      "code": "TS7022",
+      "count": 6
+    },
+    {
+      "file": "trainer-documents.js",
+      "code": "TS7023",
+      "count": 4
+    },
+    {
+      "file": "trainer-documents.js",
+      "code": "TS7034",
+      "count": 2
+    },
+    {
+      "file": "trainer-relay-contract.js",
+      "code": "TS2339",
+      "count": 3
+    },
+    {
+      "file": "trainer-relay-contract.js",
+      "code": "TS7006",
+      "count": 21
+    },
+    {
+      "file": "trainer-relay.js",
+      "code": "TS2339",
+      "count": 6
+    },
+    {
+      "file": "trainer-relay.js",
+      "code": "TS2722"
+    },
+    {
+      "file": "trainer-relay.js",
+      "code": "TS7006",
+      "count": 34
+    },
+    {
+      "file": "trainer-relay.js",
+      "code": "TS7022",
+      "count": 3
+    },
+    {
+      "file": "unsupported-workout-grammar.js",
+      "code": "TS2339"
+    },
+    {
+      "file": "unsupported-workout-grammar.js",
+      "code": "TS7006",
+      "count": 5
+    },
+    {
+      "file": "warmup-suggestions.js",
+      "code": "TS2322",
+      "count": 3
+    },
+    {
+      "file": "warmup-suggestions.js",
+      "code": "TS2339"
+    },
+    {
+      "file": "warmup-suggestions.js",
+      "code": "TS7005",
+      "count": 2
+    },
+    {
+      "file": "warmup-suggestions.js",
+      "code": "TS7006",
+      "count": 111
+    },
+    {
+      "file": "warmup-suggestions.js",
+      "code": "TS7022"
+    },
+    {
+      "file": "warmup-suggestions.js",
+      "code": "TS7031",
+      "count": 21
+    },
+    {
+      "file": "warmup-suggestions.js",
+      "code": "TS7034"
+    },
+    {
+      "file": "why-sheet.js",
+      "code": "TS2339"
+    },
+    {
+      "file": "why-sheet.js",
+      "code": "TS2345",
+      "count": 3
+    },
+    {
+      "file": "why-sheet.js",
+      "code": "TS7005",
+      "count": 3
+    },
+    {
+      "file": "why-sheet.js",
+      "code": "TS7006",
+      "count": 62
+    },
+    {
+      "file": "why-sheet.js",
+      "code": "TS7017"
+    },
+    {
+      "file": "why-sheet.js",
+      "code": "TS7034",
+      "count": 3
+    },
+    {
+      "file": "workout-draft.js",
+      "code": "TS18047",
+      "count": 3
+    },
+    {
+      "file": "workout-draft.js",
+      "code": "TS18048"
+    },
+    {
+      "file": "workout-draft.js",
+      "code": "TS2339",
+      "count": 40
+    },
+    {
+      "file": "workout-draft.js",
+      "code": "TS2345",
+      "count": 5
+    },
+    {
+      "file": "workout-draft.js",
+      "code": "TS2792"
+    },
+    {
+      "file": "workout-draft.js",
+      "code": "TS7005",
+      "count": 14
+    },
+    {
+      "file": "workout-draft.js",
+      "code": "TS7006",
+      "count": 322
+    },
+    {
+      "file": "workout-draft.js",
+      "code": "TS7022",
+      "count": 2
+    },
+    {
+      "file": "workout-draft.js",
+      "code": "TS7023",
+      "count": 3
+    },
+    {
+      "file": "workout-draft.js",
+      "code": "TS7031",
+      "count": 7
+    },
+    {
+      "file": "workout-draft.js",
+      "code": "TS7034",
+      "count": 8
+    },
+    {
+      "file": "workout-draft.js",
+      "code": "TS7053",
+      "count": 7
+    }
+  ]
+}
