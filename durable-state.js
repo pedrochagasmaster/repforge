@@ -106,10 +106,10 @@
   function lsDelIfEqual(key, expectedRaw) {
     const current = lsGet(key);
     if (!current.ok) return false;
-    if (current.raw !== expectedRaw) return true;
+    if (current.raw !== expectedRaw) return current.raw === null;
     if (!lsDel(key)) return false;
     const after = lsGet(key);
-    return after.ok && after.raw !== expectedRaw;
+    return after.ok && after.raw === null;
   }
 
   /** @param {string} raw @returns {{ ok: true, value: unknown } | { ok: false, error: unknown }} */
@@ -2007,6 +2007,21 @@
         if (action.draftConflict) draftConflict = true; continue;
       }
       if (action.kind === "finish-successor") {
+        const repaired = await withDraftWriteLock(() => {
+          const receipt = record.journal.effectOutcome.effect, cp = DraftStore.readV2Checkpoint();
+          const expected = workoutDraft()?.parse(receipt?.expectedRaw ?? null);
+          if (receipt?.kind !== "clear-draft" || expected?.kind !== "valid" || cp.status !== "valid" ||
+            cp.value.kind !== "tombstone" || cp.value.draftId !== expected.draft.draftId ||
+            cp.value.revision !== expected.draft.revision || cp.value.programFingerprint !== expected.draft.program.programFingerprint) return true;
+          const current = DraftStore.readCanonicalStatus();
+          if (current.status !== "ok") return false;
+          if (current.raw == null) return true;
+          retainDraftRecovery(current.raw, "canonical-overwrite-before-state-transaction");
+          const retained = lsGet(DRAFT_RECOVERY), parsed = retained.ok && retained.raw ? parseJson(retained.raw) : null;
+          if (!parsed?.ok || !isPlainStateObject(parsed.value) || parsed.value.raw !== current.raw) return false;
+          return DraftStore.publishCanonical(null);
+        });
+        if (!repaired) return unresolvedBoot("pending-transaction");
         const prepared = preparePendingDraftTransaction(/** @type {DurableSnapshot} */ (head), /** @type {DurableSnapshot} */ (record.journal.rollback), record.journal.effectOutcome, record.journal.id);
         const ex = await executeDraftTransaction({ record, transactionId: record.journal.id, effect: record.journal.effectOutcome, prepared, snapshot: head, io: storageIO, writePrepared: false, preparedResult: { revision: readRevision(head), localOk: true, idbOk: true } });
         if (!terminal(ex)) return unresolvedBoot("pending-transaction");

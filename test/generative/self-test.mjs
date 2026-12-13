@@ -263,6 +263,35 @@ test("a committed program change keeps its removed draft removed across reboots 
   assert.ok(world);
 });
 
+test("a surviving committed journal cannot undo its tombstone when legacy bytes appear (#944)", async () => {
+  const observations = [];
+  const world = await runDraftStoreModel([
+    { type: "start", tab: 0 },
+    { type: "storageFault", method: "remove", target: "journal", mode: "throw" },
+    { type: "programChange", tab: 0 },
+    { type: "legacyWrite" },
+    { type: "reboot" },
+  ], { tabs: 1, knownFailures: [], observe(current, command) {
+    observations.push({ command: command.type, bytes: new Map(current.platform.bytes),
+      replica: structuredClone(current.platform.replica.get("repforge_v1")) });
+  } });
+  const change = observations.find(item => item.command === "programChange");
+  assert.ok([...change.bytes.keys()].some(key => key.startsWith("repforge_pending_v1:")));
+  assert.equal(JSON.parse(change.bytes.get("repforge_draft_v1:v2-checkpoint")).kind, "tombstone");
+  const legacy = observations.find(item => item.command === "legacyWrite").bytes.get("repforge_draft_v1");
+  const boots = observations.filter(item => item.command === "reboot");
+  assert.equal(boots.length, 2);
+  for (const boot of boots) {
+    assert.equal(JSON.parse(boot.bytes.get("repforge_v1")).programMeta.version, 1);
+    assert.equal(boot.replica.programMeta.version, 1);
+    const draft = boot.bytes.get("repforge_draft_v1");
+    assert.notEqual(draft && JSON.parse(draft).draftId, "workout-create-1-0-0");
+    assert.equal(JSON.parse(boot.bytes.get("repforge_draft_v1:v2-checkpoint")).kind, "tombstone");
+    assert.ok(draft === legacy || [...boot.bytes.values()].some(raw => raw.includes(JSON.stringify(legacy).slice(1, -1))));
+  }
+  assert.ok(world.coverage.storage.has("hit:remove:repforge_pending_v1::throw"));
+});
+
 // #888: tab 0 finishes (or destructively changes the program of) the acknowledged draft while tab 1, which
 // sees no draft, starts one. The lock order [1, 3, 0] lets tab 1's create run after the clear landed and
 // before the transaction settled. The create must be refused; the clear then commits on its own.
