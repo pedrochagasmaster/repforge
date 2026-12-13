@@ -195,6 +195,74 @@ test("draft store model lets exactly one of two same-base saves win under either
   }
 });
 
+async function journalReadRace() {
+  const observations = [], outcomes = [];
+  let world, failure;
+  try {
+    await runDraftStoreModel([
+      { type: "race", a: { type: "start", tab: 0 }, b: { type: "start", tab: 1 }, schedule: [0] },
+      { type: "storageFault", method: "get", target: "journal", mode: "corrupt", skip: 1 },
+      { type: "programChange", tab: 0 },
+      { type: "legacyWrite" },
+      { type: "race", a: { type: "stale", tab: 0, variant: "revision" },
+        b: { type: "stale", tab: 1, variant: "revision" }, schedule: [0] },
+      { type: "reboot" },
+    ], { tabs: 2, knownFailures: [],
+      mutate(tab) {
+        const enqueue = tab.api.enqueueStateChange;
+        tab.api.enqueueStateChange = async (...args) => {
+          const result = await enqueue(...args);
+          outcomes.push(result);
+          return result;
+        };
+      },
+      observe(current, command) {
+        world = current;
+        observations.push({ step: current.step, command: command.type,
+          bytes: new Map(current.platform.bytes), replica: structuredClone(current.platform.replica.get("repforge_v1")),
+          trace: structuredClone(current.trace), migrations: structuredClone(current.migrations) });
+      },
+    });
+  } catch (error) { failure = error; }
+  return { observations, outcomes, world, failure };
+}
+
+test("a corrupt journal read cannot report cleanup settled while the committed journal remains (#944)", async () => {
+  const { observations, outcomes, world } = await journalReadRace();
+  const change = observations.find(item => item.command === "programChange");
+  assert.ok(change, "the program change ran");
+  assert.equal(JSON.parse(change.bytes.get("repforge_v1")).programMeta.version, 1);
+  assert.equal(change.replica.programMeta.version, 1);
+  assert.equal(JSON.parse(change.bytes.get("repforge_draft_v1:v2-checkpoint")).kind, "tombstone");
+  assert.equal(change.bytes.has("repforge_draft_v1"), false);
+  assert.ok(world.coverage.storage.has("hit:get:repforge_pending_v1::corrupt"), "the intended journal fault fired");
+  const journalSurvives = [...change.bytes.keys()].some(key => key.startsWith("repforge_pending_v1:"));
+  assert.ok(!journalSurvives || outcomes[0].settled === false,
+    `cleanup reported settled while its journal survives: ${JSON.stringify(outcomes[0])}`);
+});
+
+test("a committed program change keeps its removed draft removed across reboots (#944)", async () => {
+  const { observations, world, failure } = await journalReadRace();
+  const legacy = observations.find(item => item.command === "legacyWrite")?.bytes.get("repforge_draft_v1");
+  assert.ok(legacy, "the legacy writer ran");
+  const race = observations.find(item => item.step === 5);
+  assert.deepEqual(race.trace.filter(item => item.step === 5).map(item => item.status), ["stale", "stale"]);
+  if (failure) throw failure;
+  const boots = observations.filter(item => item.command === "reboot");
+  assert.equal(boots.length, 2);
+  for (const boot of boots) {
+    const draft = boot.bytes.get("repforge_draft_v1");
+    assert.notEqual(draft && JSON.parse(draft).draftId, "workout-create-1-0-0");
+    assert.equal(JSON.parse(boot.bytes.get("repforge_v1")).programMeta.version, 1);
+    assert.equal(boot.replica.programMeta.version, 1);
+    const checkpoint = JSON.parse(boot.bytes.get("repforge_draft_v1:v2-checkpoint"));
+    assert.ok(checkpoint.kind === "tombstone" || boot.migrations.some(pair => pair.from === legacy && pair.to === draft));
+    assert.ok(draft === legacy || [...boot.bytes.values()].some(raw => raw.includes(JSON.stringify(legacy).slice(1, -1))) ||
+      boot.migrations.some(pair => pair.from === legacy && pair.to === draft), "legacy bytes were retained or migrated");
+  }
+  assert.ok(world);
+});
+
 // #888: tab 0 finishes (or destructively changes the program of) the acknowledged draft while tab 1, which
 // sees no draft, starts one. The lock order [1, 3, 0] lets tab 1's create run after the clear landed and
 // before the transaction settled. The create must be refused; the clear then commits on its own.
