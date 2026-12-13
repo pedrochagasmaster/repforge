@@ -23629,22 +23629,7 @@ function playEntryBuild(body){
   items.forEach(el=>{el.addEventListener("animationend",settle,{once:true});el.addEventListener("animationcancel",settle,{once:true})});
   // A block the page never animates (hidden at this width) would never report back.
   setTimeout(()=>{left=1;settle()},55*items.length+1000)}
-function wireEntryDom(){
-  /* While a saved draft is waiting on Resume or Start over, the doors are
-     inert. The markup already carries `inert`; this keeps a synthetic click
-     from reaching a handler that would overwrite the draft. */
-  const doorsWait=()=>entryUiNotice==="resume";
-  wireEntryImportControls($("#onbBody"));
-  $$("[data-entry-hub]").forEach(btn=>btn.onclick=()=>{
-    if(doorsWait())return;
-    entryHubChoice=btn.dataset.entryHub;entryChooseHubRoute()});
-  const equipmentReset=$("#entryEquipmentReset");
-  if(equipmentReset)equipmentReset.onclick=()=>{const env=entryState.answers.environment;if(env?.kind)entryPatchAnswers({environment:{kind:env.kind}})};
-  const deloadSwitch=$("#entryDeloadSwitch");
-  if(deloadSwitch)deloadSwitch.onclick=()=>entryPatchAnswers({deload:deloadSwitch.getAttribute("aria-checked")!=="true"});
-  mountEntryPickers();
-  mountEntryBuilding();
-  $$("[data-entry-rail]").forEach(btn=>btn.onclick=()=>entrySetState({...entryState,step:btn.dataset.entryRail}));
+function wireFreeformSourceControls(){
   /* B's hub enters Import on the file door; the paste door is one switch
      away, and choosing it starts a free-form import as the hub card did. */
   const freeformSwitch=$("#entryFreeformSwitch");
@@ -23666,6 +23651,8 @@ function wireEntryDom(){
     updateManagedImportUI();
     if(managedImportState==="ready")mountManagedImportWidget();
   }
+}
+function wireFreeformHandoffControls(){
   const freeformContinue=$("#entryFreeformContinue");
   if(freeformContinue)freeformContinue.onclick=()=>{
     if(!freeformProgram())return;
@@ -23710,6 +23697,8 @@ function wireEntryDom(){
       renderOnboarding();
     }
   };
+}
+function wireFreeformReviewControls(){
   const freeformTryAnother=$("#entryFreeformTryAnother");
   if(freeformTryAnother)freeformTryAnother.onclick=()=>{
     entryFreeformStage=2;
@@ -23739,6 +23728,26 @@ function wireEntryDom(){
       entryFreeformGapErrors.delete(input.dataset.gapKey);
     };
   });
+}
+function wireEntryDom(){
+  /* While a saved draft is waiting on Resume or Start over, the doors are
+     inert. The markup already carries `inert`; this keeps a synthetic click
+     from reaching a handler that would overwrite the draft. */
+  const doorsWait=()=>entryUiNotice==="resume";
+  wireEntryImportControls($("#onbBody"));
+  $$("[data-entry-hub]").forEach(btn=>btn.onclick=()=>{
+    if(doorsWait())return;
+    entryHubChoice=btn.dataset.entryHub;entryChooseHubRoute()});
+  const equipmentReset=$("#entryEquipmentReset");
+  if(equipmentReset)equipmentReset.onclick=()=>{const env=entryState.answers.environment;if(env?.kind)entryPatchAnswers({environment:{kind:env.kind}})};
+  const deloadSwitch=$("#entryDeloadSwitch");
+  if(deloadSwitch)deloadSwitch.onclick=()=>entryPatchAnswers({deload:deloadSwitch.getAttribute("aria-checked")!=="true"});
+  mountEntryPickers();
+  mountEntryBuilding();
+  $$("[data-entry-rail]").forEach(btn=>btn.onclick=()=>entrySetState({...entryState,step:btn.dataset.entryRail}));
+  wireFreeformSourceControls();
+  wireFreeformHandoffControls();
+  wireFreeformReviewControls();
   const pick=btn=>{
     const key=btn.dataset.entryPick,raw=btn.dataset.entryVal,multi=btn.dataset.entryMulti==="1";
     if(key==="environment"){
