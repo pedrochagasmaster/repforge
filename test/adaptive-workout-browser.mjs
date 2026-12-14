@@ -5,7 +5,7 @@
  * A generated program's weighted movement starts cold (no invented load).
  * After a session at 110 kg × 6 reps with 2 RIR on both sets, and a 5 kg
  * smallest load change set in the program editor, the next session prefills the
- * source checkpoint (7–9 reps at 2 RIR → 100 kg × 9) without
+ * source checkpoint (7–9 reps at 2 RIR → 105 kg × 7) without
  * performing it. A value the lifter types is never overwritten by later
  * recommendations, and completing a set recomputes only untouched sets.
  */
@@ -189,9 +189,10 @@ async function main() {
     await waitForSettledFocusExercise(page, target.slotId);
     const second = await draftSet(page, target.slotId, 2);
     // Independent Epley checkpoint: 110 × (1 + (6 + 2) / 30) = 139.333 kg.
-    // On the 5 kg grid, 100 kg × 9 predicts 30 × (139.333 / 100 - 1) - 9 = 2.8 RIR.
-    check(second?.edited?.metrics?.[WEIGHT] === "100" && second?.edited?.metrics?.[REPS] === "9",
-      "after 110 kg × 6 at 2 RIR, the 7–9 at 2 RIR set is prefilled with 100 kg × 9", second?.edited?.metrics);
+    // On the 5 kg grid, load continuity picks 105 kg × 7 (predicts 30 × (139.333 / 105 - 1) - 7 = 2.81 RIR)
+    // ahead of dropping another step to 100 kg × 9 (2.80 RIR).
+    check(second?.edited?.metrics?.[WEIGHT] === "105" && second?.edited?.metrics?.[REPS] === "7",
+      "after 110 kg × 6 at 2 RIR, the 7–9 at 2 RIR set is prefilled with 105 kg × 7", second?.edited?.metrics);
     check(second?.completion === "pending" && second?.touched?.metrics?.[WEIGHT] === false,
       "the recommendation is prefilled, untouched and not performed");
     const first = await draftSet(page, target.slotId, 1);

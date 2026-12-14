@@ -2,6 +2,7 @@
 // Keep opening-load arithmetic in this existing PR-lane command (the command-count ceiling is unchanged).
 import "./starting-loads.mjs";
 import "./engine-standing.mjs";
+import "./progression-history-regression.mjs";
 // Request policy is a consumer of standing; retain its module proof in the PR engine owner.
 import "./effort-calibration.mjs";
 import "./warmup-suggestions.mjs";
@@ -17,7 +18,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const require = createRequire(import.meta.url);
 const Engine = withRecommendationContract(require(path.join(root, "progression-engine.js")));
 const Metrics = require(path.join(root, "exercise-metrics.js"));
-assert.equal(Engine.ENGINE_VERSION, "078.4");
+assert.equal(Engine.ENGINE_VERSION, "078.5");
 assert.equal(Engine.RIR_CREDIT_CAP, 5);
 assert.equal(Engine.FORMULA_VERSION, "rir-adjusted-epley@067.1");
 
@@ -149,8 +150,8 @@ const weighted = recommend(prescription(), [{
 }]);
 assert.equal(weighted.status, "recommended");
 assert.equal(weighted.formulaVersion, "rir-adjusted-epley@067.1");
-assert.equal(weighted.targets.loadKg, 105);
-assert.equal(weighted.targets.reps, 8);
+assert.equal(weighted.targets.loadKg, 110);
+assert.equal(weighted.targets.reps, 7);
 assert.equal(weighted.targets.rir, 1);
 assert.ok(Math.abs(weighted.historyAnchor.effectiveLoadKg - 110) < 1e-9);
 assert.ok(Math.abs(weighted.historyAnchor.capacityKg - 110 * (1 + (6 + 2) / 30)) < 1e-9);
@@ -187,18 +188,22 @@ const anchorAt = (loadKg, rir) => [{ sessionId: `cal-${loadKg}-${rir}`, complete
   const chest = loadsContext([50, 52.5, 55, 57.5, 60, 62.5, 65, 67.5, 70]);
   const base = recommend(calPrescription, anchorAt(60, 2), [], chest);
   const w2 = recommend(calPrescription, anchorAt(60, 2), [], chest, calibrated(-1));
+  const w2Small = recommend(calPrescription, anchorAt(60, 2), [], chest, calibrated(-0.5));
   assert.ok(Math.abs(base.historyAnchor.capacityKg - 84) < 1e-9 && Math.abs(w2.historyAnchor.capacityKg - 86) < 1e-9,
     "W2: the shift raises the anchor's capacity from 84 to 86");
-  assert.deepEqual(w2.targets, base.targets, "W2: within the range's midpoint the target holds at 60 × 10");
-  assert.equal(w2.calibration.moved, false, "W2: an unmoved target is reported as not moved, so no 'tends to' line shows");
+  assert.deepEqual([base.targets.loadKg, base.targets.reps, w2.targets.loadKg, w2.targets.reps], [60, 10, 60, 11],
+    "W2: a full-rep under-estimation at the same load moves 60 × 10 to 60 × 11");
+  assert.equal(w2.calibration.moved, true, "W2: a moved target reports moved: true");
+  assert.deepEqual(w2Small.targets, base.targets, "W2 small shift: a half-rep shift stays at 60 × 10");
+  assert.equal(w2Small.calibration.moved, false, "W2 small shift: an unmoved target is reported as not moved, so no 'tends to' line shows");
   // W3: an over-estimator (delta 4/3) on a 5 kg stack: 70 × 10 at RIR 3 reads at 1.67, capacity 100.3 → 97.2.
   const stack = loadsContext([50, 55, 60, 65, 70, 75, 80]);
   const base3 = recommend(calPrescription, anchorAt(70, 3), [], stack);
   const w3 = recommend(calPrescription, anchorAt(70, 3), [], stack, calibrated(4 / 3));
   assert.ok(Math.abs(w3.historyAnchor.capacityKg - 70 * (1 + (10 + 5 / 3) / 30)) < 1e-9, "W3: the anchor reads at RIR 1.67");
-  assert.deepEqual([base3.targets.loadKg, base3.targets.reps, w3.targets.loadKg, w3.targets.reps], [70, 10, 70, 9],
-    "W3: 70 × 10 becomes 70 × 9");
-  assert.deepEqual(w3.calibration, { version: "calibration@077.1", delta: 4 / 3, moved: true, baseline: { displayLoadKg: 70, reps: 10 } },
+  assert.deepEqual([base3.targets.loadKg, base3.targets.reps, w3.targets.loadKg, w3.targets.reps], [70, 11, 70, 9],
+    "W3: 70 × 11 becomes 70 × 9");
+  assert.deepEqual(w3.calibration, { version: "calibration@077.1", delta: 4 / 3, moved: true, baseline: { displayLoadKg: 70, reps: 11 } },
     "W3: the recommendation says it moved and from what");
   // Only a known version and a delta in [−1, 2] apply; anything else is the unshifted engine.
   for (const settings of [{ calibration: { version: "calibration@076.9", delta: 1 } }, calibrated(2.5), calibrated(-1.5), calibrated(Number.NaN), { calibration: "x" }]) {
@@ -206,15 +211,15 @@ const anchorAt = (loadKg, rir) => [{ sessionId: `cal-${loadKg}-${rir}`, complete
   }
   // Delta 0 is byte-identical to no calibration at all.
   assert.deepEqual(recommend(calPrescription, anchorAt(70, 3), [], stack, calibrated(0)), base3, "delta 0 leaves the recommendation unchanged");
-  // The load bound: on 0.5 kg steps, a delta of 2 unbounded would take 71.5 kg down to 68 kg; bounded, the load stays
-  // within two steps (70.5 kg) and the reps come down instead.
+  // The load bound: on 0.5 kg steps, a delta of 2 unbounded would take 70 kg down to 68 kg; bounded, the load stays
+  // within two steps (69 kg) and the reps come down instead.
   const fine = loadsContext(Array.from({ length: 81 }, (_, i) => 50 + i * 0.5));
   const fineBase = recommend(calPrescription, anchorAt(70, 3), [], fine);
   const unbounded = recommend(calPrescription, anchorAt(70, 1), [], fine);
   const bounded = recommend(calPrescription, anchorAt(70, 3), [], fine, calibrated(2));
-  assert.equal(fineBase.targets.loadKg, 71.5);
-  assert.ok(unbounded.targets.loadKg < 70.5, `the unbounded reading would go below the floor: ${unbounded.targets.loadKg}`);
-  assert.ok(bounded.targets.loadKg >= 70.5 && bounded.targets.loadKg <= 72, `the shifted load stays within the bound: ${JSON.stringify(bounded.targets)}`);
+  assert.equal(fineBase.targets.loadKg, 70);
+  assert.ok(unbounded.targets.loadKg <= 70, `the unbounded reading stays at or below anchor: ${unbounded.targets.loadKg}`);
+  assert.ok(bounded.targets.loadKg >= 69 && bounded.targets.loadKg <= 70.5, `the shifted load stays within the bound: ${JSON.stringify(bounded.targets)}`);
   // A max set's RIR 0 is measured: no shift reaches it, and the drop into it is not fatigue.
   const withMax = (source) => [{ sessionId: "max", completed: true, sets: [
     performedSet({ loadKg: 70, reps: 10, rir: 2, setIndex: 0 }),
@@ -864,8 +869,8 @@ assert.ok(futureSet.targets.loadKg === 100 || futureSet.targets.loadKg === 102.5
   const first = (id, loadKg, reps, rir = 0) => ({ sessionId: id, completed: true, sets: [performedSet({ loadKg, reps, rir, setIndex: 0 })] });
   const improved = Engine.recommendSets([press(1, 1), press(0, 2)], [first("p1", 60, 6), first("p2", 60, 8)], [], pressLoads);
   assert.equal(improved[0].historyAnchor.capacityKg, 60 * (1 + 8 / 30), "the anchor is not below what the latest first set performed");
-  assert.deepEqual(improved.map((item) => [item.targets.loadKg, item.targets.reps]), [[62.5, 5], [65, 5]],
-    "a session that beat the earlier ones moves the next targets up at once");
+  assert.deepEqual(improved.map((item) => [item.targets.loadKg, item.targets.reps]), [[62.5, 5], [62.5, 6]],
+    "a session that beat the earlier ones moves the next targets up at once while keeping load continuity across sets");
   const lagging = recommend(press(1, 1), [first("p1", 60, 6), first("p2", 60, 6), first("p3", 60, 8)], [], pressLoads);
   assert.equal(lagging.historyAnchor.capacityKg, 60 * (1 + 8 / 30), "two earlier sessions do not hold the anchor below the latest performance");
   // Owner, 2026-11-24: the floor reads reps left as the median does, so a set with reps left is never answered with
@@ -893,11 +898,22 @@ const noMeasuredDrop = recommend(prescription({ setIndex: 2 }), [{
   sets: [performedSet({ loadKg: 100, reps: 6, rir: 2, setIndex: 0 }), performedSet({ loadKg: 110, reps: 6, rir: 2, setIndex: 1 })],
 }]);
 assert.equal(noMeasuredDrop.fatigue.adjacentDrops[0].drop, 0, "capacity increases clamp expected fatigue at zero");
-const cappedDrop = recommend(prescription({ setIndex: 2 }), [{
-  sessionId: "excessive-drop", completed: true,
+const singleSampleCappedDrop = recommend(prescription({ setIndex: 2 }), [{
+  sessionId: "excessive-drop-single", completed: true,
   sets: [performedSet({ loadKg: 100, reps: 6, rir: 2, setIndex: 0 }), performedSet({ loadKg: 1, reps: 6, rir: 2, setIndex: 1 })],
 }]);
-assert.equal(cappedDrop.fatigue.adjacentDrops[0].drop, 0.15, "extreme drops clamp expected fatigue at fifteen percent");
+assert.equal(singleSampleCappedDrop.fatigue.adjacentDrops[0].drop, 0.05, "a single-session fatigue outlier is capped at five percent");
+const cappedDrop = recommend(prescription({ setIndex: 2 }), [
+  {
+    sessionId: "excessive-drop-1", completed: true,
+    sets: [performedSet({ loadKg: 100, reps: 6, rir: 2, setIndex: 0 }), performedSet({ loadKg: 1, reps: 6, rir: 2, setIndex: 1 })],
+  },
+  {
+    sessionId: "excessive-drop-2", completed: true,
+    sets: [performedSet({ loadKg: 100, reps: 6, rir: 2, setIndex: 0 }), performedSet({ loadKg: 1, reps: 6, rir: 2, setIndex: 1 })],
+  },
+]);
+assert.equal(cappedDrop.fatigue.adjacentDrops[0].drop, 0.15, "extreme multi-session drops clamp expected fatigue at fifteen percent");
 
 const positionalFatigueSessions = [
   { sessionId: "position-f1", completed: true, sets: [
@@ -960,6 +976,12 @@ assert.equal(liveThirdSet.fatigue.projectedCapacityKg, liveThirdSet.historyAncho
 {
   const fourSetHistory = [
     { sessionId: "comp-1", completed: true, sets: [
+      performedSet({ loadKg: 100, reps: 6, rir: 2, setIndex: 0 }),
+      performedSet({ loadKg: 90, reps: 6, rir: 2, setIndex: 1 }),
+      performedSet({ loadKg: 85.5, reps: 6, rir: 2, setIndex: 2 }),
+      performedSet({ loadKg: 76.95, reps: 6, rir: 2, setIndex: 3 }),
+    ] },
+    { sessionId: "comp-2", completed: true, sets: [
       performedSet({ loadKg: 100, reps: 6, rir: 2, setIndex: 0 }),
       performedSet({ loadKg: 90, reps: 6, rir: 2, setIndex: 1 }),
       performedSet({ loadKg: 85.5, reps: 6, rir: 2, setIndex: 2 }),

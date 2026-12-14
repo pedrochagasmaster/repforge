@@ -10272,9 +10272,11 @@ function focusCue(ex,n,r,draft,prev,editing){
   // The first target of the day is `recommendation()`'s own load; a later set's
   // is the engine's in-session answer, which the parity check does not compare.
   const parity=sg.src==="base"?` data-parity-target="${esc(ex.id)}"`:"";
-  return{kind:"now",move,loadText,reps,parity,
+  const targetRir=WhyUi.engineSetFacts(r,n)?.rir??r.prescription?.rir;
+  const zeroRir=targetRir===0;
+  return{kind:"now",move,loadText,reps,parity,zeroRir,
     headHtml:esc(sentence).replace("\u0000",`<b class="fx-cue__load"${parity}>${cueLoadHtml(loadText)}</b>`),
-    sub:t("focus.cue.reps",{reps})}}
+    sub:t(zeroRir?"focus.cue.reps_zero":"focus.cue.reps",{reps})}}
 
 /** The cue's figure, set in Mono: its decimal mark takes a narrow cell rather than a full Mono advance, so
  *  "107.5" does not read as "107 . 5". The text is unchanged for copy and assistive technology. */
@@ -10384,8 +10386,10 @@ function focusEvidenceText(ex,n,r,cue){
       rir:plain(fmt(seen.rir)),effort:esc(effortLabel(effortForRir(seen.rir)))};
     const source=facts.anchor.source==="current_session"?"session":"history";
     parts.push(say(`focus.evidence.${source}${effort?"_effort":""}`,vars))}
-  if(facts.reps!=null&&facts.rir!=null)parts.push(say(`focus.evidence.target${facts.fatigued?"_fatigue":""}${effort?"_effort":""}`,
-    {reps:plain(facts.reps),rir:plain(fmt(facts.rir)),effort:esc(effortLabel(effortForRir(facts.rir)))}));
+  if(facts.reps!=null&&facts.rir!=null){
+    const targetKey=`focus.evidence.target${facts.fatigued?"_fatigue":""}${effort?"_effort":facts.rir===0?"_zero":""}`;
+    parts.push(say(targetKey,
+      {reps:plain(facts.reps),rir:plain(fmt(facts.rir)),effort:esc(effortLabel(effortForRir(facts.rir)))}))}
   return parts.join(" ")}
 function targetStanding(rec,n=1){
   // Substitution targets still use the authored slot; its evidence cannot describe the replacement lift.

@@ -48,16 +48,14 @@ assert.equal(standing("three-disagreeing-pairs", "solid", []).pairs, 3);
 assert.equal(standing("four-disagreeing-pairs", "learning", ["disagreement"]).pairs, 4);
 standing("forty-one-day-gap", "solid", []);
 standing("forty-two-day-gap", "learning", ["break"]);
-for (const source of ["rir", "reps_left", "effort", "reps_left_3plus", "reps_left_5plus", "null"]) {
+for (const source of ["rir", "reps_left", "prefilled", "failure", "effort", "reps_left_3plus", "reps_left_5plus", "null"]) {
   const evidence = standing(`quality-${source}`, "solid", []);
-  assert.equal(evidence.sets, ["rir", "reps_left"].includes(source) ? 12 : 6, source);
+  assert.equal(evidence.sets, ["rir", "reps_left", "prefilled", "failure"].includes(source) ? 12 : 6, source);
   assert.equal(evidence.sessions, 4);
   assert.equal(evidence.pairs, 8);
   assert.equal(evidence.agreement, 1);
 }
-for (const name of ["quality-prefilled", "quality-unsure", "quality-failure"]) {
-  assert.deepEqual(standing(name, "learning", ["few_sets", "few_sessions"]), { ...empty, gapDays: 0 });
-}
+assert.deepEqual(standing("quality-unsure", "learning", ["few_sets", "few_sessions"]), { ...empty, gapDays: 0 });
 assert.deepEqual(standing("warmup", "first", ["no_history"]), empty);
 assert.deepEqual(standing("missing-date", "learning", ["few_sets", "few_sessions"]), empty);
 assert.equal(standing("ninety-day-decay", "learning", ["few_sets", "break"]).sets, 3);
@@ -106,7 +104,7 @@ const selectedBatch = withoutStanding(Engine.recommendSets(...faultInput));
 const noEvidence = { unavailable: true, version: "standing@078.1", word: "learning", reasons: ["few_sets", "few_sessions"], evidence: empty };
 const broken = () => { throw new Error("standing failed"); };
 const faults = [undefined, {}, { decay: Gauge.decay },
-  { ...Gauge, decay: broken }, { ...Gauge, rowQuality: broken }, { ...Gauge, pairsFrom: broken }];
+  { ...Gauge, decay: broken }, { ...Gauge, rowQuality: broken }, { ...Gauge, performanceQuality: broken }, { ...Gauge, pairsFrom: broken }];
 for (const [index, fault] of faults.entries()) {
   realm.RepForgeCalibrationGauge = fault;
   // Deserialize inside the realm so real plain-object boundary validation applies.
@@ -118,7 +116,7 @@ for (const [index, fault] of faults.entries()) {
 loadRootScripts(["effort-calibration.js", "calibration-gauge.js"], { context: realm });
 assert.equal(runInContext("RepForgeProgression.recommendSets(...JSON.parse(inputJson))[0].standing.word", realm), "solid",
   "helpers loaded after the engine can supply standing without reloading the engine");
-console.log("PASS standing failure boundary: 6 helper faults preserve complete two-prescription batches");
+console.log(`PASS standing failure boundary: ${faults.length} helper faults preserve complete two-prescription batches`);
 
 for (const source of ["prefilled", "unsure", "failure"]) {
   const input = structuredClone(cases.find(({ name }) => name === "fifty-day-break").input);
@@ -130,10 +128,15 @@ for (const source of ["prefilled", "unsure", "failure"]) {
   input[1].push(recent);
   const after = Engine.recommendSets(...input)[0];
   assert.equal(after.standing.evidence.gapDays, 0, `${source}: the latest comparable session ends the break`);
-  assert.equal(after.standing.word, "solid", `${source}: a comparable zero-quality session does not leave a false break`);
+  assert.equal(after.standing.word, "solid", `${source}: a comparable session ends a break`);
   assert.deepEqual(after.standing.reasons, []);
-  for (const key of ["sets", "sessions", "pairs", "agreement"])
-    assert.equal(after.standing.evidence[key], before.standing.evidence[key], `${source}: no additional standing ${key}`);
+  if (source === "unsure") {
+    for (const key of ["sets", "sessions", "pairs", "agreement"])
+      assert.equal(after.standing.evidence[key], before.standing.evidence[key], `${source}: no additional standing ${key}`);
+  } else {
+    assert.ok(after.standing.evidence.sets > before.standing.evidence.sets, `${source}: counts as performance standing evidence`);
+    assert.equal(after.standing.evidence.sessions, before.standing.evidence.sessions + 1, `${source}: adds a comparable session`);
+  }
   assert.deepEqual(after.targets, before.targets, `${source}: target selection is unchanged`);
   for (const date of [undefined, "not-a-date"]) {
     recent.date = date;
@@ -142,7 +145,7 @@ for (const source of ["prefilled", "unsure", "failure"]) {
     assert.deepEqual(undated.standing.reasons, ["break"]);
   }
 }
-console.log("PASS latest comparable session: prefilled, unsure and failure rows end a break without adding evidence");
+console.log("PASS latest comparable session: prefilled and failure add performance standing; unsure ends a break without adding evidence");
 
 // At 22:30 in Brazil, the next UTC day must not advance the local break boundary.
 const previousTimezone = process.env.TZ;

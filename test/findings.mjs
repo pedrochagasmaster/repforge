@@ -92,13 +92,13 @@ proof('solid uses the engine weighted sets and agreement, released at the first 
 });
 proof('solid distance reaches the exact weighted boundary for words and numeric entries',()=>{
   for(const source of ['effort','rir']) {
-    const log=['01','08','15'].flatMap((d,i)=>session('quality'+i,`2026-10-${d}`,{checks:true,loads:[100,95,90],extra:{effortSource:source}}));
+    const log=['01','08','15'].flatMap((d,i)=>session('quality'+i,`2026-10-${d}`,{checks:true,loads:[100,95],extra:{effortSource:source}}));
     // Keep the last set a genuine test, independently of the working entry mode.
     for(const row of log.filter(r=>r.calibration)){row.effortSource='failure';row.rir=0;}
     const before=build(log,'2026-10-15');
     assert.equal(before.next.id,'first_solid');
     const n=before.next.need.m;
-    const more=count=>session('quality2','2026-10-15',{loads:Array(count).fill(100),extra:{effortSource:source}}).map((r,i)=>({...r,setIndex:i+3,set:i+4}));
+    const more=count=>session('quality2','2026-10-15',{loads:Array(count).fill(100),extra:{effortSource:source}}).map((r,i)=>({...r,setIndex:i+2,set:i+3}));
     assert.equal(found(build([...log,...more(n-1)],'2026-10-15'),'first_solid'),undefined);
     assert.ok(found(build([...log,...more(n)],'2026-10-15'),'first_solid'),`${source}: ${n} promised sets must suffice`);
   }

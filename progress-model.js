@@ -752,7 +752,7 @@
         const saved = read.sessions.find(item => item.sessionId === session.sessionId);
         for (const set of saved?.sets || []) {
           if (!anchor) anchor = { date: session.date, load: set.displayLoadKg, opening: set.startingLoad?.openingKg ?? null };
-          const q = Quality.rowQuality(set);
+          const q = set.effortSource === "failure" ? 0 : Quality.performanceQuality(set);
           if (q > 0) {
             const date = dates.get(session.date) || { rows: 0, weight: 0 };
             dates.set(session.date, { rows: date.rows + 1, weight: date.weight + q });

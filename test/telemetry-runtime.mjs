@@ -155,6 +155,7 @@ const draftSet = (page, exerciseId, ordinal) => page.evaluate(([id, n]) => {
 /** The load the app recommends for a pending set: the adaptive engine's value
  *  prefilled into the untouched weight metric. */
 async function suggestedLoad(page, exerciseId, ordinal) {
+  await page.evaluate(() => window.__repforgeWorkoutDraft?.flush?.());
   const set = await draftSet(page, exerciseId, ordinal);
   if (!set || set.touched?.metrics?.[WEIGHT]) return null;
   const value = set.edited?.metrics?.[WEIGHT];
@@ -192,6 +193,7 @@ async function saveSetByHand(page, exerciseId, ordinal, load, { reps = 8, rir = 
   await fillRir(page, exerciseId, ordinal, rir);
   await page.locator(`#workout .exercise.is-current [data-save="${exerciseId}_${ordinal}"]`).click();
   await setIsDone(page, exerciseId, ordinal);
+  await page.evaluate(() => window.__repforgeWorkoutDraft?.flush?.());
 }
 
 /*

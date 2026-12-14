@@ -80,11 +80,12 @@ function whyHeadline(ex,rec,surface){
     const sg=cue.kind==="now"?setSuggestion(ex,n,rec,draft,prev.find(x=>x.set===n)):null;
     // Until the session moves the target, the base recommendation's cue (every set of a strategy) is the headline.
     if(sg&&sg.src!=="base")
-      return{target:`${t(`focus.cue.${cue.move}`,{load:cue.loadText,unit:u})}, ${t("focus.cue.reps",{reps:cue.reps})}`,
+      return{target:`${t(`focus.cue.${cue.move}`,{load:cue.loadText,unit:u})}, ${t(cue.zeroRir?"focus.cue.reps_zero":"focus.cue.reps",{reps:cue.reps})}`,
         glyph:cue.move,inSession:true,set:{n,load:sg.load,reps:cue.reps}}}
   const cueReps=rec.engineSets?.length?rec.engineSets.map(x=>x.reps).join(", ")
     :rec.load!=null?setSuggestion(ex,1,rec,{},last(ex).find(x=>+x.set===1)).reps??ex.min:null;
-  return{target:rec.load!=null?`${recCueLoad(rec)}, ${t("focus.cue.reps",{reps:cueReps})}`:"",
+  const allZero=rec.targetSets?.length>0&&rec.targetSets.every(/** @param {any} item */(item)=>item.prescription?.rir===0);
+  return{target:rec.load!=null?`${recCueLoad(rec)}, ${t(allZero?"focus.cue.reps_zero":"focus.cue.reps",{reps:cueReps})}`:"",
     glyph:verdict,inSession:false}}
 /** The recommendation's load said with the Focus cue's verb for its move (#278). */
 function recCueLoad(rec){
