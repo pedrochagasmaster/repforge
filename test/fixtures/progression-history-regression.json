@@ -1,0 +1,2709 @@
+{
+  "description": "Anonymized alpha-tester progression history fixture (no user IDs, session UUIDs, timestamps, or personal metadata).",
+  "replayDate": "2026-12-14",
+  "lifts": {
+    "incline-machine-press": {
+      "name": "Seated pin-loaded machine incline press",
+      "slotId": "slot-incline-machine-press",
+      "exerciseId": "1a05c6f170d880088024e8984aed4e6a",
+      "metricIds": [
+        "2555c6f170d8805cafa6d16d3fdddbaa",
+        "2555c6f170d88072bbf6d9ad3f16ea86"
+      ],
+      "metricDefinitions": [
+        {
+          "id": "2555c6f170d8805cafa6d16d3fdddbaa",
+          "sourceName": "Weight",
+          "semantic": "loadKg",
+          "unit": "kg"
+        },
+        {
+          "id": "2555c6f170d88072bbf6d9ad3f16ea86",
+          "sourceName": "Reps",
+          "semantic": "reps",
+          "unit": "reps"
+        }
+      ],
+      "loadingModel": {
+        "bodyweightCoefficient": 0.054,
+        "assistanceDirection": "subtract"
+      },
+      "loadingConvention": "external",
+      "executionMode": "bilateral",
+      "externalLoadMultiplier": 1,
+      "stepKg": 2.5,
+      "prescriptions": [
+        {
+          "setIndex": 1,
+          "targets": {
+            "reps": {
+              "min": 8,
+              "max": 12
+            }
+          },
+          "rir": 2,
+          "status": "ready"
+        },
+        {
+          "setIndex": 2,
+          "targets": {
+            "reps": {
+              "min": 8,
+              "max": 12
+            }
+          },
+          "rir": 2,
+          "status": "ready"
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "incline-machine-press-s1",
+          "date": "2026-11-05",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 145,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 120,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "incline-machine-press-s2",
+          "date": "2026-11-11",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 120,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 110,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 11,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "incline-machine-press-s3",
+          "date": "2026-11-18",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 2,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 117.5,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 11,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "failure",
+              "calibration": {
+                "v": 1,
+                "predictedReps": 12,
+                "predictionEdited": false,
+                "prefillBasis": "reps_rir"
+              },
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 117.5,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 13,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "incline-machine-press-s4",
+          "date": "2026-11-25",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 2,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 120,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 120,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 9,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "incline-machine-press-s5",
+          "date": "2026-12-02",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 2,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 120,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "failure",
+              "calibration": {
+                "v": 1,
+                "predictedReps": 10,
+                "predictionEdited": true,
+                "prefillBasis": "reps_rir"
+              },
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 120,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "ez-bar-preacher-curl": {
+      "name": "EZ bar preacher curl",
+      "slotId": "slot-ez-bar-preacher-curl",
+      "exerciseId": "1a15c6f170d88040bffdd2f6127e6d4c",
+      "metricIds": [
+        "2555c6f170d8805cafa6d16d3fdddbaa",
+        "2555c6f170d88072bbf6d9ad3f16ea86"
+      ],
+      "metricDefinitions": [
+        {
+          "id": "2555c6f170d8805cafa6d16d3fdddbaa",
+          "sourceName": "Weight",
+          "semantic": "loadKg",
+          "unit": "kg"
+        },
+        {
+          "id": "2555c6f170d88072bbf6d9ad3f16ea86",
+          "sourceName": "Reps",
+          "semantic": "reps",
+          "unit": "reps"
+        }
+      ],
+      "loadingModel": {
+        "bodyweightCoefficient": 0.046,
+        "assistanceDirection": "subtract"
+      },
+      "loadingConvention": "external",
+      "executionMode": "bilateral",
+      "externalLoadMultiplier": 1,
+      "stepKg": 2.5,
+      "prescriptions": [
+        {
+          "setIndex": 1,
+          "targets": {
+            "reps": {
+              "min": 6,
+              "max": 10
+            }
+          },
+          "rir": 0,
+          "status": "ready"
+        },
+        {
+          "setIndex": 2,
+          "targets": {
+            "reps": {
+              "min": 6,
+              "max": 10
+            }
+          },
+          "rir": 0,
+          "status": "ready"
+        },
+        {
+          "setIndex": 3,
+          "targets": {
+            "reps": {
+              "min": 6,
+              "max": 10
+            }
+          },
+          "rir": 0,
+          "status": "ready"
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "ez-bar-preacher-curl-s1",
+          "date": "2026-11-05",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 25,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 1,
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 27.5,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 7,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 2,
+              "rir": 0,
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 27.5,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 7,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "ez-bar-preacher-curl-s2",
+          "date": "2026-11-11",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 27.5,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 7,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "rir",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 27.5,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 7,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 2,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 27.5,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 6,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "ez-bar-preacher-curl-s3",
+          "date": "2026-11-18",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 30,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 8,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 30,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 7,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 2,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 30,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 7,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "ez-bar-preacher-curl-s4",
+          "date": "2026-11-25",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 30,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 8,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 30,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 7,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 2,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 30,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 7,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "ez-bar-preacher-curl-s5",
+          "date": "2026-12-02",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 30,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 8,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 30,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 8,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 2,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 30,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 8,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "standing-ez-triceps": {
+      "name": "Standing EZ bar overhead triceps extension",
+      "slotId": "slot-standing-ez-triceps",
+      "exerciseId": "1a15c6f170d88047b7a9c99076376323",
+      "metricIds": [
+        "2555c6f170d8805cafa6d16d3fdddbaa",
+        "2555c6f170d88072bbf6d9ad3f16ea86"
+      ],
+      "metricDefinitions": [
+        {
+          "id": "2555c6f170d8805cafa6d16d3fdddbaa",
+          "sourceName": "Weight",
+          "semantic": "loadKg",
+          "unit": "kg"
+        },
+        {
+          "id": "2555c6f170d88072bbf6d9ad3f16ea86",
+          "sourceName": "Reps",
+          "semantic": "reps",
+          "unit": "reps"
+        }
+      ],
+      "loadingModel": {
+        "bodyweightCoefficient": 0.046,
+        "assistanceDirection": "subtract"
+      },
+      "loadingConvention": "external",
+      "executionMode": "bilateral",
+      "externalLoadMultiplier": 1,
+      "stepKg": 2.5,
+      "prescriptions": [
+        {
+          "setIndex": 1,
+          "targets": {
+            "reps": {
+              "min": 8,
+              "max": 12
+            }
+          },
+          "rir": 1,
+          "status": "ready"
+        },
+        {
+          "setIndex": 2,
+          "targets": {
+            "reps": {
+              "min": 8,
+              "max": 12
+            }
+          },
+          "rir": 1,
+          "status": "ready"
+        },
+        {
+          "setIndex": 3,
+          "targets": {
+            "reps": {
+              "min": 8,
+              "max": 12
+            }
+          },
+          "rir": 1,
+          "status": "ready"
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "standing-ez-triceps-s1",
+          "date": "2026-11-03",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 55,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 8,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 55,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 8,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 2,
+              "rir": 0,
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 55,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 8,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "standing-ez-triceps-s2",
+          "date": "2026-11-09",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "rir",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 50,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 50,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 2,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 50,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "standing-ez-triceps-s3",
+          "date": "2026-11-16",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 50,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 50,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 2,
+              "rir": 0,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 50,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "standing-ez-triceps-s4",
+          "date": "2026-11-23",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 50,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 52.5,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 9,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 2,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 50,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "standing-ez-triceps-s5",
+          "date": "2026-11-30",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 50,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 11,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 52.5,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 9,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 2,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 50,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "standing-ez-triceps-s6",
+          "date": "2026-12-10",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 57.5,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 8,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 55,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 11,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 2,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 55,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 11,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "chest-supported-tbar-row": {
+      "name": "Chest-supported overhand grip T-bar row",
+      "slotId": "slot-chest-supported-tbar-row",
+      "exerciseId": "1a15c6f170d880a2ac20d8a1281d1d37",
+      "metricIds": [
+        "2555c6f170d8805cafa6d16d3fdddbaa",
+        "2555c6f170d88072bbf6d9ad3f16ea86"
+      ],
+      "metricDefinitions": [
+        {
+          "id": "2555c6f170d8805cafa6d16d3fdddbaa",
+          "sourceName": "Weight",
+          "semantic": "loadKg",
+          "unit": "kg"
+        },
+        {
+          "id": "2555c6f170d88072bbf6d9ad3f16ea86",
+          "sourceName": "Reps",
+          "semantic": "reps",
+          "unit": "reps"
+        }
+      ],
+      "loadingModel": {
+        "bodyweightCoefficient": 0.054,
+        "assistanceDirection": "subtract"
+      },
+      "loadingConvention": "external",
+      "executionMode": "bilateral",
+      "externalLoadMultiplier": 1,
+      "stepKg": 2.5,
+      "prescriptions": [
+        {
+          "setIndex": 1,
+          "targets": {
+            "reps": {
+              "min": 8,
+              "max": 12
+            }
+          },
+          "rir": 1,
+          "status": "ready"
+        },
+        {
+          "setIndex": 2,
+          "targets": {
+            "reps": {
+              "min": 8,
+              "max": 12
+            }
+          },
+          "rir": 0,
+          "status": "ready"
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "chest-supported-tbar-row-s1",
+          "date": "2026-11-05",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 40,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 1,
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 40,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 8,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "chest-supported-tbar-row-s2",
+          "date": "2026-11-11",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "rir",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 40,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "rir",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 40,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 9,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "chest-supported-tbar-row-s3",
+          "date": "2026-11-18",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 45,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 45,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "chest-supported-tbar-row-s4",
+          "date": "2026-11-25",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 45,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 45,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 9,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "chest-supported-tbar-row-s5",
+          "date": "2026-12-02",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 50,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 8,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 50,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 8,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "barbell-overhead-press": {
+      "name": "Barbell overhead press",
+      "slotId": "slot-barbell-overhead-press",
+      "exerciseId": "1a05c6f170d880c5ad11c99b302b1bf9",
+      "metricIds": [
+        "2555c6f170d8805cafa6d16d3fdddbaa",
+        "2555c6f170d88072bbf6d9ad3f16ea86"
+      ],
+      "metricDefinitions": [
+        {
+          "id": "2555c6f170d8805cafa6d16d3fdddbaa",
+          "sourceName": "Weight",
+          "semantic": "loadKg",
+          "unit": "kg"
+        },
+        {
+          "id": "2555c6f170d88072bbf6d9ad3f16ea86",
+          "sourceName": "Reps",
+          "semantic": "reps",
+          "unit": "reps"
+        }
+      ],
+      "loadingModel": {
+        "bodyweightCoefficient": 0.076,
+        "assistanceDirection": "subtract"
+      },
+      "loadingConvention": "external",
+      "executionMode": "bilateral",
+      "externalLoadMultiplier": 1,
+      "stepKg": 2.5,
+      "prescriptions": [
+        {
+          "setIndex": 1,
+          "targets": {
+            "reps": {
+              "min": 4,
+              "max": 6
+            }
+          },
+          "rir": 1,
+          "status": "ready"
+        },
+        {
+          "setIndex": 2,
+          "targets": {
+            "reps": {
+              "min": 4,
+              "max": 6
+            }
+          },
+          "rir": 0,
+          "status": "ready"
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "barbell-overhead-press-s1",
+          "date": "2026-11-09",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 60,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "rir",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 60,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 6,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "barbell-overhead-press-s2",
+          "date": "2026-11-16",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 60,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 8,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 65,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "barbell-overhead-press-s3",
+          "date": "2026-11-23",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 60,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 8,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 65,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 7,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "barbell-overhead-press-s4",
+          "date": "2026-11-30",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 65,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 65,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "barbell-overhead-press-s5",
+          "date": "2026-12-10",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 65,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 65,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "conventional-deadlift": {
+      "name": "Conventional deadlift",
+      "slotId": "slot-conventional-deadlift",
+      "exerciseId": "1a35c6f170d880f7a755cd3780a63371",
+      "metricIds": [
+        "2555c6f170d8805cafa6d16d3fdddbaa",
+        "2555c6f170d88072bbf6d9ad3f16ea86"
+      ],
+      "metricDefinitions": [
+        {
+          "id": "2555c6f170d8805cafa6d16d3fdddbaa",
+          "sourceName": "Weight",
+          "semantic": "loadKg",
+          "unit": "kg"
+        },
+        {
+          "id": "2555c6f170d88072bbf6d9ad3f16ea86",
+          "sourceName": "Reps",
+          "semantic": "reps",
+          "unit": "reps"
+        }
+      ],
+      "loadingModel": {
+        "bodyweightCoefficient": 0.626,
+        "assistanceDirection": "subtract"
+      },
+      "loadingConvention": "external",
+      "executionMode": "bilateral",
+      "externalLoadMultiplier": 1,
+      "stepKg": 2.5,
+      "prescriptions": [
+        {
+          "setIndex": 1,
+          "targets": {
+            "reps": {
+              "min": 4,
+              "max": 6
+            }
+          },
+          "rir": 1,
+          "status": "ready"
+        },
+        {
+          "setIndex": 2,
+          "targets": {
+            "reps": {
+              "min": 4,
+              "max": 6
+            }
+          },
+          "rir": 0,
+          "status": "ready"
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "conventional-deadlift-s1",
+          "date": "2026-11-05",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 120,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 7,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 130,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 6,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "conventional-deadlift-s2",
+          "date": "2026-11-11",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 125,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 7,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 135,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 6,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "conventional-deadlift-s3",
+          "date": "2026-11-18",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 125,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 6,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 135,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "conventional-deadlift-s4",
+          "date": "2026-11-25",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 130,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 7,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 145,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "conventional-deadlift-s5",
+          "date": "2026-12-02",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 140,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 145,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "barbell-bench-press": {
+      "name": "Barbell bench press",
+      "slotId": "slot-barbell-bench-press",
+      "exerciseId": "19f5c6f170d8808bb424e98de4472a7e",
+      "metricIds": [
+        "2555c6f170d8805cafa6d16d3fdddbaa",
+        "2555c6f170d88072bbf6d9ad3f16ea86"
+      ],
+      "metricDefinitions": [
+        {
+          "id": "2555c6f170d8805cafa6d16d3fdddbaa",
+          "sourceName": "Weight",
+          "semantic": "loadKg",
+          "unit": "kg"
+        },
+        {
+          "id": "2555c6f170d88072bbf6d9ad3f16ea86",
+          "sourceName": "Reps",
+          "semantic": "reps",
+          "unit": "reps"
+        }
+      ],
+      "loadingModel": {
+        "bodyweightCoefficient": 0.076,
+        "assistanceDirection": "subtract"
+      },
+      "loadingConvention": "external",
+      "executionMode": "bilateral",
+      "externalLoadMultiplier": 1,
+      "stepKg": 2.5,
+      "prescriptions": [
+        {
+          "setIndex": 1,
+          "targets": {
+            "reps": {
+              "min": 3,
+              "max": 6
+            }
+          },
+          "rir": 1,
+          "status": "ready"
+        },
+        {
+          "setIndex": 2,
+          "targets": {
+            "reps": {
+              "min": 3,
+              "max": 6
+            }
+          },
+          "rir": 0,
+          "status": "ready"
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "barbell-bench-press-s1",
+          "date": "2026-10-26",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 120,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 6,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 125,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 4,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "barbell-bench-press-s2",
+          "date": "2026-11-06",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "rir",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 120,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 6,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 1,
+              "effortSource": "rir",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 125,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 4,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "barbell-bench-press-s3",
+          "date": "2026-11-13",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 120,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 125,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "barbell-bench-press-s4",
+          "date": "2026-11-19",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 126,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 130,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "barbell-bench-press-s5",
+          "date": "2026-11-27",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 125,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 127.5,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "barbell-bench-press-s6",
+          "date": "2026-12-09",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 120,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 125,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 5,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "standing-db-lateral-raise": {
+      "name": "Standing dumbbell lateral raise",
+      "slotId": "slot-standing-db-lateral-raise",
+      "exerciseId": "1a05c6f170d880e28b6bfbd0e217fcbc",
+      "metricIds": [
+        "25a5c6f170d880baaa2dc8c7b67d4b65",
+        "25a5c6f170d880e2990fc88146f7de56"
+      ],
+      "metricDefinitions": [
+        {
+          "id": "25a5c6f170d880baaa2dc8c7b67d4b65",
+          "sourceName": "Reps per side",
+          "semantic": "repsPerSide",
+          "unit": "reps"
+        },
+        {
+          "id": "25a5c6f170d880e2990fc88146f7de56",
+          "sourceName": "Weight per side",
+          "semantic": "loadPerSideKg",
+          "unit": "kg"
+        }
+      ],
+      "loadingModel": {
+        "bodyweightCoefficient": 0.053,
+        "assistanceDirection": "subtract"
+      },
+      "loadingConvention": "per_side",
+      "executionMode": "bilateral",
+      "externalLoadMultiplier": 2,
+      "stepKg": 2,
+      "prescriptions": [
+        {
+          "setIndex": 1,
+          "targets": {
+            "repsPerSide": {
+              "min": 8,
+              "max": 10
+            }
+          },
+          "rir": 1,
+          "status": "ready"
+        },
+        {
+          "setIndex": 2,
+          "targets": {
+            "repsPerSide": {
+              "min": 8,
+              "max": 10
+            }
+          },
+          "rir": 0,
+          "status": "ready"
+        },
+        {
+          "setIndex": 3,
+          "targets": {
+            "repsPerSide": {
+              "min": 8,
+              "max": 10
+            }
+          },
+          "rir": 0,
+          "status": "ready"
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "standing-db-lateral-raise-s1",
+          "date": "2026-10-26",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "metricValues": [
+                {
+                  "metricId": "25a5c6f170d880baaa2dc8c7b67d4b65",
+                  "value": 10,
+                  "unit": "reps"
+                },
+                {
+                  "metricId": "25a5c6f170d880e2990fc88146f7de56",
+                  "value": 14,
+                  "unit": "kg"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 1,
+              "metricValues": [
+                {
+                  "metricId": "25a5c6f170d880baaa2dc8c7b67d4b65",
+                  "value": 9,
+                  "unit": "reps"
+                },
+                {
+                  "metricId": "25a5c6f170d880e2990fc88146f7de56",
+                  "value": 14,
+                  "unit": "kg"
+                }
+              ]
+            },
+            {
+              "setIndex": 2,
+              "rir": 0,
+              "metricValues": [
+                {
+                  "metricId": "25a5c6f170d880baaa2dc8c7b67d4b65",
+                  "value": 7,
+                  "unit": "reps"
+                },
+                {
+                  "metricId": "25a5c6f170d880e2990fc88146f7de56",
+                  "value": 14,
+                  "unit": "kg"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "standing-db-lateral-raise-s2",
+          "date": "2026-11-13",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "25a5c6f170d880baaa2dc8c7b67d4b65",
+                  "value": 11,
+                  "unit": "reps"
+                },
+                {
+                  "metricId": "25a5c6f170d880e2990fc88146f7de56",
+                  "value": 14,
+                  "unit": "kg"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "25a5c6f170d880baaa2dc8c7b67d4b65",
+                  "value": 10,
+                  "unit": "reps"
+                },
+                {
+                  "metricId": "25a5c6f170d880e2990fc88146f7de56",
+                  "value": 14,
+                  "unit": "kg"
+                }
+              ]
+            },
+            {
+              "setIndex": 2,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "25a5c6f170d880baaa2dc8c7b67d4b65",
+                  "value": 9,
+                  "unit": "reps"
+                },
+                {
+                  "metricId": "25a5c6f170d880e2990fc88146f7de56",
+                  "value": 14,
+                  "unit": "kg"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "standing-db-lateral-raise-s3",
+          "date": "2026-11-19",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "25a5c6f170d880baaa2dc8c7b67d4b65",
+                  "value": 12,
+                  "unit": "reps"
+                },
+                {
+                  "metricId": "25a5c6f170d880e2990fc88146f7de56",
+                  "value": 14,
+                  "unit": "kg"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "25a5c6f170d880baaa2dc8c7b67d4b65",
+                  "value": 10,
+                  "unit": "reps"
+                },
+                {
+                  "metricId": "25a5c6f170d880e2990fc88146f7de56",
+                  "value": 14,
+                  "unit": "kg"
+                }
+              ]
+            },
+            {
+              "setIndex": 2,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "25a5c6f170d880baaa2dc8c7b67d4b65",
+                  "value": 9,
+                  "unit": "reps"
+                },
+                {
+                  "metricId": "25a5c6f170d880e2990fc88146f7de56",
+                  "value": 14,
+                  "unit": "kg"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "standing-db-lateral-raise-s4",
+          "date": "2026-11-27",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "25a5c6f170d880baaa2dc8c7b67d4b65",
+                  "value": 9,
+                  "unit": "reps"
+                },
+                {
+                  "metricId": "25a5c6f170d880e2990fc88146f7de56",
+                  "value": 16,
+                  "unit": "kg"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "25a5c6f170d880baaa2dc8c7b67d4b65",
+                  "value": 8,
+                  "unit": "reps"
+                },
+                {
+                  "metricId": "25a5c6f170d880e2990fc88146f7de56",
+                  "value": 16,
+                  "unit": "kg"
+                }
+              ]
+            },
+            {
+              "setIndex": 2,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "25a5c6f170d880baaa2dc8c7b67d4b65",
+                  "value": 7,
+                  "unit": "reps"
+                },
+                {
+                  "metricId": "25a5c6f170d880e2990fc88146f7de56",
+                  "value": 16,
+                  "unit": "kg"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "standing-db-lateral-raise-s5",
+          "date": "2026-12-09",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "25a5c6f170d880baaa2dc8c7b67d4b65",
+                  "value": 10,
+                  "unit": "reps"
+                },
+                {
+                  "metricId": "25a5c6f170d880e2990fc88146f7de56",
+                  "value": 16,
+                  "unit": "kg"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "25a5c6f170d880baaa2dc8c7b67d4b65",
+                  "value": 8,
+                  "unit": "reps"
+                },
+                {
+                  "metricId": "25a5c6f170d880e2990fc88146f7de56",
+                  "value": 16,
+                  "unit": "kg"
+                }
+              ]
+            },
+            {
+              "setIndex": 2,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "25a5c6f170d880baaa2dc8c7b67d4b65",
+                  "value": 8,
+                  "unit": "reps"
+                },
+                {
+                  "metricId": "25a5c6f170d880e2990fc88146f7de56",
+                  "value": 16,
+                  "unit": "kg"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    "lying-hamstring-curl": {
+      "name": "Lying hamstring curl",
+      "slotId": "slot-lying-hamstring-curl",
+      "exerciseId": "1a35c6f170d8800bab2dca0110e26c4a",
+      "metricIds": [
+        "2555c6f170d8805cafa6d16d3fdddbaa",
+        "2555c6f170d88072bbf6d9ad3f16ea86"
+      ],
+      "metricDefinitions": [
+        {
+          "id": "2555c6f170d8805cafa6d16d3fdddbaa",
+          "sourceName": "Weight",
+          "semantic": "loadKg",
+          "unit": "kg"
+        },
+        {
+          "id": "2555c6f170d88072bbf6d9ad3f16ea86",
+          "sourceName": "Reps",
+          "semantic": "reps",
+          "unit": "reps"
+        }
+      ],
+      "loadingModel": {
+        "bodyweightCoefficient": 0.129,
+        "assistanceDirection": "subtract"
+      },
+      "loadingConvention": "external",
+      "executionMode": "bilateral",
+      "externalLoadMultiplier": 1,
+      "stepKg": 2.5,
+      "prescriptions": [
+        {
+          "setIndex": 1,
+          "targets": {
+            "reps": {
+              "min": 10,
+              "max": 12
+            }
+          },
+          "rir": 1,
+          "status": "ready"
+        },
+        {
+          "setIndex": 2,
+          "targets": {
+            "reps": {
+              "min": 10,
+              "max": 12
+            }
+          },
+          "rir": 0,
+          "status": "ready"
+        }
+      ],
+      "sessions": [
+        {
+          "sessionId": "lying-hamstring-curl-s1",
+          "date": "2026-10-26",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 87.5,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 6,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 75,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 8,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "lying-hamstring-curl-s2",
+          "date": "2026-11-13",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 75,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 8,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "failure",
+              "calibration": {
+                "v": 1,
+                "predictedReps": 8,
+                "predictionEdited": false,
+                "prefillBasis": "reps_rir"
+              },
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 75,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 9,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "lying-hamstring-curl-s3",
+          "date": "2026-11-19",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 1,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 70,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 12,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 65,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 11,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "sessionId": "lying-hamstring-curl-s4",
+          "date": "2026-12-09",
+          "completed": true,
+          "sets": [
+            {
+              "setIndex": 0,
+              "rir": 0,
+              "effortSource": "reps_left",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 70,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 10,
+                  "unit": "reps"
+                }
+              ]
+            },
+            {
+              "setIndex": 1,
+              "rir": 0,
+              "effortSource": "prefilled",
+              "metricValues": [
+                {
+                  "metricId": "2555c6f170d8805cafa6d16d3fdddbaa",
+                  "value": 60,
+                  "unit": "kg"
+                },
+                {
+                  "metricId": "2555c6f170d88072bbf6d9ad3f16ea86",
+                  "value": 9,
+                  "unit": "reps"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

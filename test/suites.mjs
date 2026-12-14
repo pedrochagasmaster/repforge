@@ -340,6 +340,7 @@ export const SUPPORT = {
   "test/week-review-browser.mjs": "Plan 082 weekly facts journeys executed by test/progress-lifecycle.mjs in the PR lane.",
   "test/week-review.mjs": "Plan 082 weekly-facts assertions executed by test/progress-model.mjs in the PR lane.",
   "test/engine-standing.mjs": "Standing and frozen selection proofs executed by progression-engine-plan067.mjs in the PR lane.",
+  "test/progression-history-regression.mjs": "Anonymized alpha-backup progression history regression proofs executed by progression-engine-plan067.mjs in the PR lane.",
   "test/effort-choice.mjs": "Plan 078 activation/default proof, composed into the PR program-entry-s4 owner.",
   "test/program-import-characterization.mjs": "Program import parsing and matching parity proofs executed by test/program-entry-contracts.mjs in the PR lane.",
   "test/prelude-state.mjs": "Plan 085 durable warm-up map proofs (merge, import, transfer eligibility, delete); every assertion runs from the PR workout-draft-storage owner.",

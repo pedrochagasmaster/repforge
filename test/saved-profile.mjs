@@ -75,10 +75,10 @@ test('one date needs two distinct ordinary rows; failures and repeated imports c
   assert.equal(first([...session(0,{},1),...check(0).slice(-1)]).depthDates.length,0);
   assert.equal(first([...session(0),...session(0),...session(0,{session:'other'})]).depthDates.length,1);
 });
-test('date eligibility uses the standing row-quality weights, including older unknown provenance', () => {
-  for(const source of ['effort','rir','reps_left','reps_left_3plus','reps_left_5plus']) assert.equal(first(session(0,{effortSource:source})).depthDates.length,1);
+test('date eligibility uses performance row-quality weights, including prefilled and older unknown provenance', () => {
+  for(const source of ['effort','rir','reps_left','prefilled','reps_left_3plus','reps_left_5plus']) assert.equal(first(session(0,{effortSource:source})).depthDates.length,1);
   for(const source of [undefined,null]) assert.equal(first(session(0,{effortSource:source})).depthDates.length,1);
-  for(const source of ['prefilled','unsure','failure','unknown']) assert.equal(first(session(0,{effortSource:source})).depthDates.length,0);
+  for(const source of ['unsure','failure','unknown']) assert.equal(first(session(0,{effortSource:source})).depthDates.length,0);
   for(const source of [undefined,null,'effort','reps_left_3plus','reps_left_5plus']){
     assert.equal(first(session(0,{effortSource:source},2)).depthDates.length,1);
     assert.equal(first(session(0,{effortSource:source},2)).depthSteps,0.5);
@@ -113,7 +113,7 @@ test('rest never decays attained evidence; edits, deletion and backup replacemen
   const rows=history(4),copy=structuredClone(rows);
   assert.equal(build(rows,[lift],date(4)).units,build(rows,[lift],'2029-01-01').units);
   assert.equal(first(rows.filter(r=>r.session!=='s0')).depthDates.length,3);
-  assert.equal(first(rows.map(r=>({...r,effortSource:'prefilled'}))).units,0);
+  assert.equal(first(rows.map(r=>({...r,effortSource:'unsure'}))).units,0);
   assert.equal(build([]).units,0); assert.deepEqual(rows,copy);
   assert.deepEqual(build(JSON.parse(JSON.stringify(rows))),build(rows));
 });
@@ -175,7 +175,7 @@ test('scope has no four-lift cap and no-program has no ring budget', () => {
   assert.equal(archived.lifts[0].active,false);
 });
 test('opening-load provenance is descriptive and never grants a date or stage', () => {
-  const row=session(0,{effortSource:'prefilled',startingLoad:{v:1,openingKg:40}});
+  const row=session(0,{effortSource:'unsure',startingLoad:{v:1,openingKg:40}});
   const out=first(row);assert.equal(out.units,0);assert.equal(out.anchor.opening,40);
   assert.equal(first([...row,...session(1)]).stage,'learning');
 });
@@ -208,7 +208,9 @@ test('checks on different equipment cannot combine into an agreeing calibration'
   assert.equal(out.stage,'checked');assert.equal(out.checks.length,2);
 });
 test('a calibrated pattern acquired before Solid can satisfy the later stage after a break', () => {
-  const early=[...check(0),...check(14),...check(28)].map(r=>r.effortSource==='failure'?r:{...r,effortSource:'effort'});
+  const smallCheck = (i) => session(i, { effortSource: 'effort' }, 3).map((r, j) => j === 2
+    ? { ...r, effortSource: 'failure', rir: 0, calibration: { v: 1, predictedReps: 8, predictionEdited: true, prefillBasis: 'reps' } } : r);
+  const early=[...smallCheck(0),...smallCheck(14),...smallCheck(28)];
   assert.equal(first(early).stage,'learning');
   const later=[100,101,102,103].flatMap(i=>session(i));
   const out=first([...early,...later]);

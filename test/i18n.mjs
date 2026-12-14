@@ -339,8 +339,8 @@ const DYNAMIC_FAMILIES = [
     keys("finding.", "weights_found first_target first_check effort_read_under effort_read_over effort_read_calibrated first_solid first_trend month_one")],
   ["app.js", ["focus.evidence.none_${key}"],
     keys("focus.evidence.none_", "history new mismatch unused range manual unsupported setup setup_execution setup_per_side setup_bodyweight")],
-  ["app.js", ["focus.evidence.target${facts.fatigued?\"_fatigue\":\"\"}${effort?\"_effort\":\"\"}"],
-    keys("focus.evidence.target", ["", "_fatigue", "_effort", "_fatigue_effort"])],
+  ["app.js", ["focus.evidence.target${facts.fatigued?\"_fatigue\":\"\"}${effort?\"_effort\":facts.rir===0?\"_zero\":\"\"}"],
+    keys("focus.evidence.target", ["", "_zero", "_fatigue", "_fatigue_zero", "_effort", "_fatigue_effort"])],
   ["landing-ui.js", ["landing.features.${k}.text", "landing.features.${k}.title"],
     variants("landing.features.", ["progress", "program", "library", "share", "gym"], [".title", ".text"])],
   ["app.js", ["split.${choice?.id}"],
@@ -614,7 +614,7 @@ async function main() {
   // Plan 078 D-15: these working surfaces use reps left; RIR belongs in the glossary.
   const workingEffortKeys = enKeys.filter(key => key.startsWith("focus.prev_line") ||
     key.startsWith("focus.exmeta.") || ["focus.evidence.session", "focus.evidence.history",
-      "focus.evidence.target", "focus.evidence.target_fatigue", "focus.evidence.what_rir",
+      "focus.evidence.target", "focus.evidence.target_zero", "focus.evidence.target_fatigue", "focus.evidence.target_fatigue_zero", "focus.evidence.what_rir",
       "focus.shelf.pad_rir", "stats.table.rir", "stats.outcome_short.missing_effort",
       "validation.rir", "exercise.understand", "settings.rir_logging"].includes(key));
   for (const lang of ["en", "pt"]) {

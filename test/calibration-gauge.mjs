@@ -60,6 +60,12 @@ console.log("\nThe supporting components");
     Gauge.rowQuality({}) === 0.5 && Gauge.rowQuality({ effortSource: "prefilled" }) === 0 && Gauge.rowQuality({ effortSource: "unsure" }) === 0 &&
     Gauge.rowQuality({ effortSource: "failure" }) === 0 && Gauge.rowQuality({ effortSource: "rir", warmup: true }) === 0,
   "row quality: numbers 1, words and unknown ½, prefilled, Not sure, failure and warm-ups 0");
+  assert(Gauge.performanceQuality({ effortSource: "rir" }) === 1 && Gauge.performanceQuality({ effortSource: "reps_left" }) === 1 &&
+    Gauge.performanceQuality({ effortSource: "prefilled" }) === 1 && Gauge.performanceQuality({ effortSource: "failure" }) === 1 &&
+    Gauge.performanceQuality({ effortSource: "effort" }) === 0.5 && Gauge.performanceQuality({ effortSource: "reps_left_3plus" }) === 0.5 && Gauge.performanceQuality({ effortSource: "reps_left_5plus" }) === 0.5 &&
+    Gauge.performanceQuality({}) === 0.5 && Gauge.performanceQuality({ effortSource: "unsure" }) === 0 &&
+    Gauge.performanceQuality({ effortSource: "prefilled", warmup: true }) === 0,
+  "performance quality: numbers, prefilled and failure 1, words and unknown ½, Not sure and warm-ups 0");
   const cap = (load, reps, rir) => load * (1 + (reps + Math.min(rir, 5)) / 30);
   const obs = [
     { key: "a", session: "s1", date: daysAgo(1), set: 1, load: 100, reps: 8, rir: 2, q: 1 },

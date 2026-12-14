@@ -1,13 +1,18 @@
 (function (root) {
   "use strict";
 
-  const ENGINE_VERSION = "078.4";
+  const ENGINE_VERSION = "078.5";
   const STANDING_VERSION = "standing@078.1";
   // Reps in reserve are reliable near failure and guesses far from it, so a performed set earns capacity for at most
   // this many (owner, 2026-11-05; Plan 077 OD-23b). Targets keep their own 0–6 bound.
   const RIR_CREDIT_CAP = 5;
   // The most one session can lift the history anchor above the median of the latest three.
   const ANCHOR_JUMP_LIMIT = 0.15;
+  // Fatigue sampling: scan comparable history for up to three eligible transitions; one observation alone is shrunk
+  // toward zero with a 5% ceiling until at least two comparable transitions confirm a larger drop.
+  const FATIGUE_WINDOW = 3;
+  const MIN_FATIGUE_SAMPLES = 2;
+  const SINGLE_SAMPLE_FATIGUE_CAP = 0.05;
   // Effort calibration (Plan 077, OD-18): the caller's per-lift shift, read as `rir − delta` on reported sets. Only this
   // version is understood; any other, or a delta outside [−1, 2], leaves the engine as it was (delta 0).
   const CALIBRATION_VERSION = "calibration@077.1";
@@ -413,27 +418,44 @@
   }
 
   function fatigueFrom(sessions) {
-    const sample = sessions.filter((session) => sessionFirstSet(session)).slice(-3);
-    const lastSetIndex = Math.max(-1, ...sample.flatMap((session) => session.sets.map((set) => set.setIndex)));
+    const eligibleSessions = sessions.filter((session) => sessionFirstSet(session));
+    const recentSessions = eligibleSessions.slice(-FATIGUE_WINDOW);
+    const lastSetIndex = Math.max(-1, ...eligibleSessions.flatMap((session) => session.sets.map((set) => set.setIndex)));
+    const latestSession = eligibleSessions.at(-1) || null;
     const adjacentDrops = [];
     for (let fromSetIndex = 0; fromSetIndex < lastSetIndex; fromSetIndex += 1) {
-      const drops = [];
-      for (const session of sample) {
+      const observations = [];
+      for (const session of eligibleSessions) {
         const previous = session.sets.find((set) => set.setIndex === fromSetIndex);
         const next = session.sets.find((set) => set.setIndex === fromSetIndex + 1);
         // The drop into a max set mixes the lifter's reporting error with fatigue, so it is not fatigue (Plan 077, OD-19).
         if (!previous || !next || previous.capacityKg <= 0 || previous.failure || next.failure) continue;
-        drops.push((previous.capacityKg - next.capacityKg) / previous.capacityKg);
+        observations.push({
+          isLatestSession: session === latestSession,
+          drop: (previous.capacityKg - next.capacityKg) / previous.capacityKg,
+        });
+      }
+      const recentDrops = observations.slice(-FATIGUE_WINDOW);
+      let drop = 0;
+      if (recentDrops.length === 1) {
+        drop = Math.min(clamp(recentDrops[0].drop, 0, 0.15) * 0.5, SINGLE_SAMPLE_FATIGUE_CAP);
+      } else if (recentDrops.length >= MIN_FATIGUE_SAMPLES) {
+        const medianDrop = clamp(median(recentDrops.map((entry) => entry.drop)), 0, 0.15);
+        const latest = recentDrops.at(-1);
+        // Mirror Set 1's recent-improvement protection on subsequent sets: when the latest comparable session itself
+        // recorded a smaller non-outlier drop than the median, do not lag behind that improvement.
+        const improvedLatest = latest.isLatestSession && latest.drop < medianDrop && latest.drop >= -ANCHOR_JUMP_LIMIT;
+        drop = improvedLatest ? clamp(latest.drop, 0, 0.15) : medianDrop;
       }
       adjacentDrops.push({
         fromSetIndex,
         toSetIndex: fromSetIndex + 1,
-        drop: Math.round(clamp(median(drops), 0, 0.15) * 1e12) / 1e12,
+        drop: Math.round(drop * 1e12) / 1e12,
       });
     }
     return {
       adjacentDrops,
-      sampleSessionIds: sample.map((session) => session.sessionId),
+      sampleSessionIds: recentSessions.map((session) => session.sessionId),
     };
   }
 
@@ -512,21 +534,24 @@
     return finite(effectiveLoadKg) && effectiveLoadKg > 0 ? effectiveLoadKg : null;
   }
 
-  function compareCandidates(left, right, midpoint, targetRir, anchor, weightMatch) {
-    if (weightMatch && finite(anchor?.displayLoadKg)) {
-      const leftMatches = Math.abs(left.displayLoadKg - anchor.displayLoadKg) < 1e-9;
-      const rightMatches = Math.abs(right.displayLoadKg - anchor.displayLoadKg) < 1e-9;
-      if (leftMatches !== rightMatches) return leftMatches ? -1 : 1;
+  function compareCandidates(left, right, midpoint, targetRir, anchor) {
+    // Candidates strictly inside [targetRir, targetRir + 1) sit on the prescribed effort; the upper boundary
+    // (predictedRir === targetRir + 1) is a full rep easier than prescribed and remains only as a fallback.
+    const leftOnEffort = left.predictedRir < targetRir + 1 - 1e-9;
+    const rightOnEffort = right.predictedRir < targetRir + 1 - 1e-9;
+    if (leftOnEffort !== rightOnEffort) return leftOnEffort ? -1 : 1;
+    // Prefer load continuity (exact match first, then smallest load change) before chasing rep-range midpoint.
+    if (finite(anchor?.displayLoadKg)) {
+      const leftLoadChange = Math.abs(left.displayLoadKg - anchor.displayLoadKg);
+      const rightLoadChange = Math.abs(right.displayLoadKg - anchor.displayLoadKg);
+      if (Math.abs(leftLoadChange - rightLoadChange) > 1e-9) return leftLoadChange - rightLoadChange;
     }
     const leftDistance = Math.abs(left.reps - midpoint);
     const rightDistance = Math.abs(right.reps - midpoint);
     if (leftDistance !== rightDistance) return leftDistance - rightDistance;
     const leftRirDistance = Math.abs(left.predictedRir - targetRir);
     const rightRirDistance = Math.abs(right.predictedRir - targetRir);
-    if (leftRirDistance !== rightRirDistance) return leftRirDistance - rightRirDistance;
-    const leftLoadChange = finite(anchor?.displayLoadKg) ? Math.abs(left.displayLoadKg - anchor.displayLoadKg) : 0;
-    const rightLoadChange = finite(anchor?.displayLoadKg) ? Math.abs(right.displayLoadKg - anchor.displayLoadKg) : 0;
-    if (leftLoadChange !== rightLoadChange) return leftLoadChange - rightLoadChange;
+    if (Math.abs(leftRirDistance - rightRirDistance) > 1e-9) return leftRirDistance - rightRirDistance;
     const leftLoad = left.displayLoadKg ?? 0;
     const rightLoad = right.displayLoadKg ?? 0;
     return leftLoad - rightLoad || left.reps - right.reps;
@@ -546,7 +571,7 @@
         candidates.push({ displayLoadKg, effectiveLoadKg, reps, predictedRir });
       }
     }
-    return candidates.sort((left, right) => compareCandidates(left, right, midpoint, targetRir, anchor, settings.weightMatch));
+    return candidates.sort((left, right) => compareCandidates(left, right, midpoint, targetRir, anchor));
   }
 
   function targetFields(shape, repSemantic, reps, rir, displayLoadKg) {
@@ -774,9 +799,11 @@
         const date = value.date ?? session.date;
         const at = comparable ? day(date) : NaN;
         if (finite(at)) latestComparableDay = latestComparableDay == null ? at : Math.max(latestComparableDay, at);
+        if (comparable) quality.rowQuality(set);
+        const standingQuality = comparable ? quality.performanceQuality(set) : 0;
         observations.push({ key: prescription.exerciseId, session: session.sessionId, set: value.setIndex, date,
           load: comparable ? set.effectiveLoadKg : null, reps: comparable ? set.reps : null, rir: value.rir,
-          q: comparable && quality.decay(date, now) > 0 ? quality.rowQuality(set) : 0 });
+          q: comparable && quality.decay(date, now) > 0 ? standingQuality : 0 });
       }
     }
     const dated = observations.filter((obs) => obs.q > 0);

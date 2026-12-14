@@ -29,12 +29,24 @@
     return 0.5 ** (Math.max(0, today - at) / HALF_LIFE_DAYS);
   }
 
-  /** A row's quality as evidence: a number (RIR or reps left) 1; a word, "3+" or an unknown source ½; a prefilled
-   *  value, "Not sure", a max set (it feeds T only) and a warm-up 0. */
+  /** A row's quality as RIR-calibration evidence: a number (RIR or reps left) 1; a word, "3+" or an unknown source ½;
+   *  a prefilled value, "Not sure", a max set (it feeds T only) and a warm-up 0. */
   function rowQuality(row) {
     if (!row || row.warmup) return 0;
     switch (row.effortSource) {
       case "rir": case "reps_left": return 1;
+      case "effort": case "reps_left_3plus": case "reps_left_5plus": case undefined: case null: return 0.5;
+      default: return 0;
+    }
+  }
+
+  /** A row's quality as performance-estimation evidence (separate from RIR-calibration quality): explicit numeric
+   *  reports, confirmed prefilled targets and measured failure sets carry full weight (1); coarse labels and legacy
+   *  rows with no source carry ½; "Not sure" and warm-ups carry 0. */
+  function performanceQuality(row) {
+    if (!row || row.warmup) return 0;
+    switch (row.effortSource) {
+      case "rir": case "reps_left": case "prefilled": case "failure": return 1;
       case "effort": case "reps_left_3plus": case "reps_left_5plus": case undefined: case null: return 0.5;
       default: return 0;
     }
@@ -236,7 +248,7 @@
     };
   }
 
-  const api = Object.freeze({ VERSION, decay, rowQuality, maxSetComponent,
+  const api = Object.freeze({ VERSION, decay, rowQuality, performanceQuality, maxSetComponent,
     supporting, pairsFrom, weeksFrom, tapsFrom, historyComponent, hitsFrom, combine, compute });
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.RepForgeCalibrationGauge = api;
