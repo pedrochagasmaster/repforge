@@ -7,10 +7,6 @@
     },
     {
       "file": "app.js",
-      "code": "TS18046"
-    },
-    {
-      "file": "app.js",
       "code": "TS18047",
       "count": 52
     },
@@ -32,7 +28,7 @@
     {
       "file": "app.js",
       "code": "TS2339",
-      "count": 828
+      "count": 820
     },
     {
       "file": "app.js",
@@ -116,17 +112,13 @@
     },
     {
       "file": "app.js",
-      "code": "TS2810"
-    },
-    {
-      "file": "app.js",
       "code": "TS7005",
-      "count": 1963
+      "count": 1930
     },
     {
       "file": "app.js",
       "code": "TS7006",
-      "count": 3546
+      "count": 3521
     },
     {
       "file": "app.js",
@@ -140,7 +132,7 @@
     {
       "file": "app.js",
       "code": "TS7022",
-      "count": 7
+      "count": 6
     },
     {
       "file": "app.js",
@@ -160,12 +152,12 @@
     {
       "file": "app.js",
       "code": "TS7034",
-      "count": 208
+      "count": 194
     },
     {
       "file": "app.js",
       "code": "TS7053",
-      "count": 139
+      "count": 126
     },
     {
       "file": "calibration-gauge.js",
@@ -304,6 +296,11 @@
     {
       "file": "exercise-metrics.js",
       "code": "TS7053"
+    },
+    {
+      "file": "freeform-import-ui.js",
+      "code": "TS18046",
+      "reason": "Existing catch reads error.message unchanged after moving from app.js."
     },
     {
       "file": "guide-registry.js",

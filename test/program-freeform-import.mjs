@@ -1402,6 +1402,9 @@ async function main() {
       "the gap and not-imported notices read as Brazilian Portuguese", JSON.stringify(ptRepair));
 
     // Accented prompts whose encoded URL exceeds FREEFORM_URL_MAX report long_prompt: true in handoff telemetry.
+    await reset(page);
+    await openFreeform(page);
+    await page.fill("#entryFreeformIn", "é".repeat(900));
     const longEvent = await page.evaluate(() => {
       const captured = [];
       localStorage.setItem("repforge_telemetry_enabled_v1", "true");
@@ -1409,7 +1412,6 @@ async function main() {
         adapter: { capture: (name, props) => { if (name === "program_import_handoff") captured.push(props); }, setEnabled() {} },
         storage: localStorage,
       });
-      entryFreeformInput = "é".repeat(900);
       const prompt = freeformPrompt();
       const usesClipboard = freeformAppUrl("chatgpt", prompt) === null;
       openFreeformApp("chatgpt", { preventDefault() {} });
