@@ -84,7 +84,7 @@ function whyHeadline(ex,rec,surface){
         glyph:cue.move,inSession:true,set:{n,load:sg.load,reps:cue.reps}}}
   const cueReps=rec.engineSets?.length?rec.engineSets.map(x=>x.reps).join(", ")
     :rec.load!=null?setSuggestion(ex,1,rec,{},last(ex).find(x=>+x.set===1)).reps??ex.min:null;
-  const allZero=rec.targetSets?.length>0&&rec.targetSets.every(item=>item.prescription?.rir===0);
+  const allZero=rec.targetSets?.length>0&&rec.targetSets.every(/** @param {any} item */(item)=>item.prescription?.rir===0);
   return{target:rec.load!=null?`${recCueLoad(rec)}, ${t(allZero?"focus.cue.reps_zero":"focus.cue.reps",{reps:cueReps})}`:"",
     glyph:verdict,inSession:false}}
 /** The recommendation's load said with the Focus cue's verb for its move (#278). */

@@ -441,7 +441,7 @@
         drop = Math.min(clamp(recentDrops[0].drop, 0, 0.15) * 0.5, SINGLE_SAMPLE_FATIGUE_CAP);
       } else if (recentDrops.length >= MIN_FATIGUE_SAMPLES) {
         const medianDrop = clamp(median(recentDrops.map((entry) => entry.drop)), 0, 0.15);
-        const latest = recentDrops.at(-1);
+        const latest = recentDrops[recentDrops.length - 1];
         // Mirror Set 1's recent-improvement protection on subsequent sets: when the latest comparable session itself
         // recorded a smaller non-outlier drop than the median, do not lag behind that improvement.
         const improvedLatest = latest.isLatestSession && latest.drop < medianDrop && latest.drop >= -ANCHOR_JUMP_LIMIT;

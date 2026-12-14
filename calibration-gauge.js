@@ -42,7 +42,8 @@
 
   /** A row's quality as performance-estimation evidence (separate from RIR-calibration quality): explicit numeric
    *  reports, confirmed prefilled targets and measured failure sets carry full weight (1); coarse labels and legacy
-   *  rows with no source carry ½; "Not sure" and warm-ups carry 0. */
+   *  rows with no source carry ½; "Not sure" and warm-ups carry 0.
+   *  @param {any} row */
   function performanceQuality(row) {
     if (!row || row.warmup) return 0;
     switch (row.effortSource) {
