@@ -1205,6 +1205,7 @@ async function runLateSidecarFailedCompensation(browser) {
         observed.result?.idbOk === false &&
         observed.result?.compensationPending === true &&
         interrupted.draftRaw === observed.stagedRaw &&
+        interrupted.draftPendingEntries.some((entry) => entry.value?.raw === observed.stagedRaw) &&
         interrupted.pendingEntries.length === 1,
       "failed compensation is reported as pending and retains its rollback journal",
       {
@@ -1212,6 +1213,7 @@ async function runLateSidecarFailedCompensation(browser) {
         local: programSummary(interrupted.local),
         idb: programSummary(interrupted.idb),
         draftMatches: interrupted.draftRaw === observed.stagedRaw,
+        sidecars: interrupted.draftPendingEntries,
         pendingCount: interrupted.pendingEntries.length,
         artifacts: interrupted.persistenceArtifacts,
       }
