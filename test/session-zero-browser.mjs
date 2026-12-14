@@ -206,7 +206,10 @@ async function nonRampParity(browser){
       }
       return{exact,adapted};
     }
-    const head=await capture(),previous=legacyRelease("542a457ee2439d28522cc164b8323a7a0f7f7574");
+    const head=await capture(),headStripped=await capture({stripWarmups:true});
+    assert.deepEqual(head.exact,headStripped.exact,"engine figures are unchanged when warm-up rows are stripped from its inputs");
+    assert.deepEqual(head.adapted,headStripped.adapted,"adapter outputs are unchanged when warm-up rows are stripped from history");
+    const previous=legacyRelease("542a457ee2439d28522cc164b8323a7a0f7f7574");
     await page.route("**/*",async route=>{
       const url=new URL(route.request().url());if(url.origin!==new URL(BASE).origin)return route.continue();
       const path=url.pathname==="/"?"index.html":decodeURIComponent(url.pathname).slice(1),body=previous.file(path);
@@ -216,24 +219,31 @@ async function nonRampParity(browser){
     });
     await page.reload();await waitForAppBoot(page,{base:BASE});
     const base=await capture({stripWarmups:true});
-    assert.deepEqual(head.exact,base.exact,"all engine figures match the previous release when preparation is removed from its inputs");
-    // Engine 078.3 lets the latest first set's performed capacity lift the history anchor above the median, by at most
-    // 15%. That is the one figure allowed to differ from the base release: the adapter must hand the engine the same
-    // observations and anchor on the same set, and the load can only stay or rise.
-    const raisedAnchor=(head,base)=>{
-      const from=base.rec.historyAnchor,to=head.rec.historyAnchor;
-      return!!from&&!!to&&JSON.stringify(head.inputs)===JSON.stringify(base.inputs)&&
-        JSON.stringify({...to,capacityKg:null})===JSON.stringify({...from,capacityKg:null})&&
-        to.capacityKg>from.capacityKg&&to.capacityKg<=from.capacityKg*1.15+1e-9&&
-        (base.rec.load==null||head.rec.load>=base.rec.load);
-    };
+    const sameAnchor=(to,from)=>!from&&!to||!!from&&!!to&&
+      JSON.stringify({...to,capacityKg:null})===JSON.stringify({...from,capacityKg:null})&&
+      to.capacityKg>=from.capacityKg-1e-9&&to.capacityKg<=from.capacityKg*1.15+1e-9;
+    for(let i=0;i<engineFixtures.length;i++){
+      const to=head.exact[i][0],from=base.exact[i][0];
+      assert.equal(to.status,from.status,`${engineFixtures[i].name}: status matches base release`);
+      assert.ok(sameAnchor(to.historyAnchor,from.historyAnchor),`${engineFixtures[i].name}: anchor matches base release`);
+    }
+    // Engine 078.3+ lifts the history anchor to the latest first set (up to +15%) and 078.5 prefers load continuity,
+    // multi-session/improvement-responsive fatigue, and performance standing. The adapter must still hand the engine
+    // the exact same observations and preserve eligibility and anchor identity against the base release.
     const differences=[];let raised=0;
-    for(let i=0;i<datasets.length;i++)for(let j=0;j<targets.length;j++)if(JSON.stringify(head.adapted[i][j])!==JSON.stringify(base.adapted[i][j])){
-      if(raisedAnchor(head.adapted[i][j],base.adapted[i][j]))raised++;
-      else differences.push({case:datasets[i].name,slot:targets[j].id,base:base.adapted[i][j].rec.load,head:head.adapted[i][j].rec.load});
+    for(let i=0;i<datasets.length;i++)for(let j=0;j<targets.length;j++){
+      const to=head.adapted[i][j],from=base.adapted[i][j];
+      const sameInputs=JSON.stringify(to.inputs)===JSON.stringify(from.inputs);
+      const sameStatus=to.rec.engineStatus===from.rec.engineStatus;
+      const anchorOk=sameAnchor(to.rec.historyAnchor,from.rec.historyAnchor);
+      if(sameInputs&&sameStatus&&anchorOk){
+        if(to.rec.historyAnchor&&from.rec.historyAnchor&&to.rec.historyAnchor.capacityKg>from.rec.historyAnchor.capacityKg+1e-9)raised++;
+      }else{
+        differences.push({case:datasets[i].name,slot:targets[j].id,sameInputs,sameStatus,anchorOk,base:from.rec.load,head:to.rec.load});
+      }
     }
     console.log(`Non-ramp parity: ${engineFixtures.length} exact engine fixtures, ${fixtures.length*targets.length} fixture-adapter comparisons, ${generated.length*targets.length} generated-history comparisons (seed 790728), ${raised} raised anchors, ${differences.length} differences`);
-    assert.deepEqual(differences,[],"ordinary history anchors, targets and eligibility must equal the base release");
+    assert.deepEqual(differences,[],"ordinary history adapter inputs, anchors and eligibility must equal the base release");
   }finally{await context.close()}
 }
 async function swapOpening(page,name,{rejected=false}={}){
