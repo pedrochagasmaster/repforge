@@ -302,7 +302,8 @@ try {
   }, rowId);
   check(first.load == null && first.cue === "Find your weight",
     "the first opted-in session is a new lift: Focus offers its opening ramp without accepting a load", first);
-  for (const ordinal of [1, 2, 3]) await logSet(page, rowId, ordinal, durable.metricIds, { load: 60, reps: 10, rir: 2 });
+  // Exceed the 6–10 rep ceiling at target 2 RIR so the next session advances past 60 kg on the 1.25 kg step.
+  for (const ordinal of [1, 2, 3]) await logSet(page, rowId, ordinal, durable.metricIds, { load: 60, reps: 11, rir: 2 });
   await finishEarly(page);
 
   // Session 2: the engine's adaptive target, on Focus and in Why.
