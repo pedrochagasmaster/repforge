@@ -732,7 +732,7 @@ function faultKey(target) {
   }[target];
 }
 
-export async function runDraftStoreModel(commands, { tabs = 2, knownFailures, mutate } = {}) {
+export async function runDraftStoreModel(commands, { tabs = 2, knownFailures, mutate, observe } = {}) {
   const world = createWorld({ tabs, ...(knownFailures ? { knownFailures } : {}) });
   world.mutate = mutate;
   await reboot(world);
@@ -773,6 +773,7 @@ export async function runDraftStoreModel(commands, { tabs = 2, knownFailures, mu
       case "race": await runDraftCommands(world, [{ ...command.a, tab: 0 }, { ...command.b, tab: 1 }], command.schedule); break;
       default: await runDraftCommands(world, [command]);
     }
+    observe?.(world, command);
     for (const tab of world.tabs) if (tab.hook) { tab.hook = null; }
     world.platform.disarmStorageFault();
     world.platform.local.quota = 256 * 1024;

@@ -732,8 +732,8 @@
     clearSidecar(entry) { return !isMutationFrozen() && lsDelIfEqual(entry.key, entry.raw); },
     /** @param {string | null} id @param {string | null} [ctx] */
     promote(id, ctx = null) { return withDraftWriteLock(() => this.promoteUnlocked(id, ctx)); },
-    /** @param {string | null} id @param {string | null} [ctx] @returns {DraftCloseResult} */
-    promoteUnlocked(id, ctx = null) {
+    /** @param {string | null} id @param {string | null} [ctx] @param {boolean} [retainWrites] @returns {DraftCloseResult} */
+    promoteUnlocked(id, ctx = null, retainWrites = false) {
       if (isMutationFrozen()) return { settled: false, hadWrites: false, transferFrozen: true, code: "install-transfer-frozen" };
       const pending = this.related(id, ctx);
       if (!pending.entries.length && !pending.invalid.length) return { settled: true, hadWrites: false, raw: undefined };
@@ -758,6 +758,8 @@
           }
         }
       }
+      // A rejected close needs these sidecars as rollback evidence if compensation fails.
+      if (retainWrites) return { settled: true, hadWrites: true, raw: promotedRaw };
       for (const entry of pending.entries) {
         if (!this.clearSidecar(entry)) return { settled: false, hadWrites: true, transferFrozen: true, code: "install-transfer-frozen" };
       }
@@ -1297,7 +1299,7 @@
       let p = pendingDraftRelatedState(effect, transactionId, contextFingerprint);
       for (const e of p.expectedWrites) DraftStore.clearSidecar(e);
       if (pendingDraftRelatedState(effect, transactionId, contextFingerprint).expectedWrites.length) return { settled: false, hadWrites: false, conflict: false };
-      const promoted = DraftStore.promoteUnlocked(transactionId, contextFingerprint);
+      const promoted = DraftStore.promoteUnlocked(transactionId, contextFingerprint, !allowWrites);
       return Object.assign({}, promoted, { conflict: promoted.hadWrites });
     };
     const blocked = (/** @type {DraftCloseResult} */ r) => {
@@ -1429,7 +1431,15 @@
   }
 
   /** @param {RawStorageEntry | PendingJournalRecord | null} record */
-  const clearPendingJournal = (record) => !record || lsDelIfEqual(record.key, record.raw);
+  const clearPendingJournal = (record) => {
+    if (!record) return true;
+    const current = lsGet(record.key);
+    if (!current.ok || (current.raw !== null && current.raw !== record.raw)) return false;
+    if (current.raw === null) return true;
+    if (!lsDel(record.key)) return false;
+    const after = lsGet(record.key);
+    return after.ok && after.raw === null;
+  };
 
   /** @param {PendingJournalRecord | null} record */
   function retainPendingJournal(record) {
@@ -2007,6 +2017,24 @@
         if (action.draftConflict) draftConflict = true; continue;
       }
       if (action.kind === "finish-successor") {
+        const repaired = await withDraftWriteLock(() => {
+          // Related writes witness an interrupted rollback, not a settled successor.
+          const related = pendingDraftRelatedState(record.journal.effectOutcome, record.journal.id, draftContextFingerprint(record.journal.rollback));
+          if (related.entries.length || related.invalid.length) return true;
+          const receipt = record.journal.effectOutcome.effect, cp = DraftStore.readV2Checkpoint();
+          const expected = workoutDraft()?.parse(receipt?.expectedRaw ?? null);
+          if (receipt?.kind !== "clear-draft" || expected?.kind !== "valid" || cp.status !== "valid" ||
+            cp.value.kind !== "tombstone" || cp.value.draftId !== expected.draft.draftId ||
+            cp.value.revision !== expected.draft.revision || cp.value.programFingerprint !== expected.draft.program.programFingerprint) return true;
+          const current = DraftStore.readCanonicalStatus();
+          if (current.status !== "ok") return false;
+          if (current.raw == null) return true;
+          retainDraftRecovery(current.raw, "canonical-overwrite-before-state-transaction");
+          const retained = lsGet(DRAFT_RECOVERY), parsed = retained.ok && retained.raw ? parseJson(retained.raw) : null;
+          if (!parsed?.ok || !isPlainStateObject(parsed.value) || parsed.value.raw !== current.raw) return false;
+          return DraftStore.publishCanonical(null);
+        });
+        if (!repaired) return unresolvedBoot("pending-transaction");
         const prepared = preparePendingDraftTransaction(/** @type {DurableSnapshot} */ (head), /** @type {DurableSnapshot} */ (record.journal.rollback), record.journal.effectOutcome, record.journal.id);
         const ex = await executeDraftTransaction({ record, transactionId: record.journal.id, effect: record.journal.effectOutcome, prepared, snapshot: head, io: storageIO, writePrepared: false, preparedResult: { revision: readRevision(head), localOk: true, idbOk: true } });
         if (!terminal(ex)) return unresolvedBoot("pending-transaction");
