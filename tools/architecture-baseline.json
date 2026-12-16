@@ -125,12 +125,6 @@
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
-        "file": "test/focus-mode.mjs",
-        "match": "fixed sleep",
-        "count": 27,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
         "file": "test/focus-navigation.mjs",
         "match": "fixed sleep",
         "count": 12,
