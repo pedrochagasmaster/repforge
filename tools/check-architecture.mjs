@@ -26,6 +26,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseIndexHtml, parseServiceWorker } from "./release-inventory.mjs";
+import { topLevelState } from "./app-coupling.mjs";
 import { deadCss, shadowedCss } from "./architecture-css.mjs";
 import {
   maxFunctionLines, maxNestingDepth, maxParams, noConditionalEmptyObjectSpread,
@@ -886,7 +887,6 @@ export const MANUAL_TOOLS = new Map([
   ["tools/generate-direction-d-fixture.mjs", { reason: "regenerates tools/ui-screens/direction-d-fixture.generated.mjs from the pinned prototype commit", user: "a catalog author refreshing the Direction D data (that generated file's header, tools/ui-screens/fixtures.mjs)" }],
   ["tools/sample-media-bg.mjs", { reason: "samples each illustration's paper colour into tools/exercise-media-bg.json", user: "the exercise-library owner after the artwork changes (tools/README.md, AGENTS.md)" }],
   ["tools/studio-capture.mjs", { reason: "draws the trainer site's catalog frames in the design's matrix and lays out its contact sheets for side-by-side review", user: "a trainer-site author before a visible change merges (studio/README.md, studio/HANDOFF-slice5.md)" }],
-  ["tools/app-coupling.mjs", { reason: "reports what a section or line range of app.js reads, writes and calls outside itself, to rank extractions and draft a module's host interface", user: "an author preparing a Plan 088 extraction packet (tools/README.md, plans/088-coordinator-decomposition.md)" }],
   ["tools/draft-store-owner-rule.mjs", { reason: "the draft-store-owner rule as a command, for one-off use against another checkout (TAURIFER_DRAFT_STORE_ROOT)", user: "an author editing app.js or durable-state.js who wants only this rule (tools/README.md)" }],
 ]);
 
@@ -1521,6 +1521,13 @@ function memberContract(model) {
   return out;
 }
 
+function appTopLevelState(model) {
+  const file = "app.js", source = model.text(file);
+  if (source == null) return [];
+  return topLevelState(source).lets.map(({ line }) => violation("app-top-level-state", file, line, "top-level let",
+    "app.js declares top-level mutable state; move it behind a module boundary"));
+}
+
 const inOrder = (check) => (model) => check(model).sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line);
 export const RULES = [
   { id: "release-inventory", check: inOrder(releaseInventory) },
@@ -1545,6 +1552,7 @@ export const RULES = [
   { id: "dead-css", check: inOrder(deadCss) },
   { id: "shadowed-css", check: inOrder(shadowedCss) },
   { id: "tool-inventory", check: inOrder(toolInventory), debt: "no known caller: nothing schedules, imports or documents it as a manual tool (Plan 087 T3)" },
+  { id: "app-top-level-state", check: inOrder(appTopLevelState), debt: "top-level mutable state belongs behind a module boundary" },
   { id: "fixed-sleeps", check: inOrder(fixedSleepRule), debt: "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)" },
   { id: "app-source-scraping", check: inOrder(appSourceScraping), debt: "asserts private app.js source; move the code to a tested module" },
   { id: "ui-primitives", check: inOrder(uiPrimitives) },

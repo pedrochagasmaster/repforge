@@ -304,6 +304,16 @@ export function analyze(source) {
   return { tokens, units, decl, refs, shadowed, lines, text };
 }
 
+/** Counts top-level let statements and state names using the same units as the coupling report. */
+export function topLevelState(source) {
+  const { tokens } = tokenize(source);
+  const units = topLevelUnits(tokens);
+  const lets = [...new Set(units.filter((unit) => tokens[unit.from].text === "let").map((unit) => unit.from))]
+    .map((index) => ({ line: tokens[index].line }));
+  const stateNames = new Set(units.filter((unit) => unit.kind === "state").flatMap((unit) => unit.names));
+  return { lets, stateNames: stateNames.size };
+}
+
 /** Coupling of the line range [start, end] against the rest of the file. */
 export function couple(model, start, end) {
   const inside = (line) => line >= start && line <= end;
@@ -369,12 +379,13 @@ function main(argv) {
     } else { console.error(`unknown argument ${argv[i]}`); return 2; }
   }
   const model = analyze(readFileSync(resolve(ROOT, file), "utf8"));
+  const state = topLevelState(model.text);
   const targets = ranges.length ? ranges : sections(model.text);
   const results = targets.map((r) => ({ title: r.title, ...couple(model, r.start, r.end) }));
-  if (json) { console.log(JSON.stringify({ file, lines: model.lines, declared: model.decl.size, shadowed: Object.fromEntries(model.shadowed), results }, null, 1)); return 0; }
+  if (json) { console.log(JSON.stringify({ file, lines: model.lines, declared: model.decl.size, topLevelLetDeclarations: state.lets.length, topLevelStateNames: state.stateNames, shadowed: Object.fromEntries(model.shadowed), results }, null, 1)); return 0; }
   const kinds = [...model.decl.values()].reduce((acc, d) => (acc[d.kind] = (acc[d.kind] ?? 0) + 1, acc), {});
   console.log(`# Coupling report: ${file}\n`);
-  console.log(`${model.lines} lines; ${kinds.function ?? 0} top-level functions, ${kinds.state ?? 0} state names, ${kinds.constant ?? 0} constants. ${model.shadowed.size} top-level names are also bound locally somewhere (${[...model.shadowed.values()].reduce((a, b) => a + b, 0)} occurrences treated as local).\n`);
+  console.log(`${model.lines} lines; ${kinds.function ?? 0} top-level functions, ${state.stateNames} state names, ${state.lets.length} top-level let declarations, ${kinds.constant ?? 0} constants. ${model.shadowed.size} top-level names are also bound locally somewhere (${[...model.shadowed.values()].reduce((a, b) => a + b, 0)} occurrences treated as local).\n`);
   if (ranges.length) for (const r of results) console.log(detail(r.title, r));
   else { console.log(SUMMARY_HEAD); for (const r of results) console.log(summaryRow(r.title, r)); }
   return 0;

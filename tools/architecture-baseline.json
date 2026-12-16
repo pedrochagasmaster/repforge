@@ -1254,6 +1254,14 @@
         "match": "thin wrapper",
         "reason": "pass-through forwarding wrapper; call the target directly"
       }
+    ],
+    "app-top-level-state": [
+      {
+        "file": "app.js",
+        "match": "top-level let",
+        "count": 165,
+        "reason": "top-level mutable state belongs behind a module boundary"
+      }
     ]
   }
 }
