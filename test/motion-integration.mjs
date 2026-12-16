@@ -668,7 +668,7 @@ async function focusMotion(browser, { reducedMotion = "no-preference" } = {}) {
     const start = Number(val().textContent) || 0, step = start - before;
     for (let i = 0; i < 30; i++) {
       document.querySelector(`${card} .shelf__pad[data-dir="1"]`).click();
-      await new Promise((r) => setTimeout(r, 16));
+      await new Promise((r) => requestAnimationFrame(r));
     }
     await new Promise((r) => setTimeout(r, 300));
     return { start, step, end: Number(val().textContent) };
@@ -1170,7 +1170,7 @@ async function progressPage(browser, { reducedMotion = "no-preference" } = {}) {
 async function openProgressChart(page, { wait = true } = {}) {
   await page.evaluate((lift) => openExerciseView(window.__repforgeProgressEvidence.keyForExerciseId(lift), "stats"), PROGRESS_LIFT);
   await page.waitForSelector("#exercise.view.active .exchart__plot", { timeout: 5000 });
-  if (wait) await page.waitForTimeout(550);
+  if (wait) await page.waitForFunction(() => !document.querySelector("#exercise .motion-clip-reveal"));
 }
 
 /** In-page per-frame samples of whatever `read()` returns, starting from the frame `after` runs in. */
@@ -1446,12 +1446,12 @@ async function progressMotion(browser, { reducedMotion = "no-preference" } = {})
     for (let x = 20; x < drag.w - 10; x += 14) {
       await page.mouse.move(drag.l + x, drag.t + drag.h / 2);
       picked.add(await page.evaluate(() => document.querySelector(".exchart__svg .ex-pt--sel").dataset.i));
-      await page.waitForTimeout(14);
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
     }
     const during = await page.evaluate(() => ({ marker: document.querySelectorAll(".exchart__marker").length, readout: document.querySelector(".exchart__readout").textContent,
       sel: document.querySelector(".exchart__svg .ex-pt--sel").dataset.i, row: document.querySelector('.exrow[aria-pressed="true"]').dataset.pt }));
     await page.mouse.up();
-    await page.waitForTimeout(520);
+    await page.waitForFunction(() => !document.querySelector(".exchart__marker,.exchart__scrub"));
     assert(picked.size >= 3 && during.sel === during.row, "dragging across the plot snaps to each session in turn, the table agreeing at every step", JSON.stringify({ picked: [...picked], during }));
     assert((await page.evaluate(() => document.querySelectorAll(".exchart__marker,.exchart__scrub").length)) === 0, "and leaves no marker behind");
   }
