@@ -74,6 +74,16 @@ async function main() {
     const deckBox = await gesturePage.locator("#focusDeck").boundingBox();
     const x = Math.round(deckBox.x + deckBox.width / 2);
     const y = Math.round(deckBox.y + 30);
+    await gesturePage.clock.install();
+    // PointerEvent timestamps normally come from Chromium's real monotonic clock.
+    // Keep them on the installed clock so fastForward models a stationary thumb.
+    await gesturePage.evaluate(() => {
+      const timestamp = Object.getOwnPropertyDescriptor(Event.prototype, "timeStamp").get;
+      Object.defineProperty(Event.prototype, "timeStamp", {
+        configurable: true,
+        get() { return this instanceof PointerEvent ? performance.now() : timestamp.call(this); },
+      });
+    });
     await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
     for (const dx of [20, 40, 60]) {
       await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x - dx, y }] });
@@ -85,8 +95,9 @@ async function main() {
     }));
     assert(dragged.swiping && dragged.x < -20, "the real touch has taken the Focus deck before release", JSON.stringify(dragged));
     // This stationary interval is the behaviour under test: velocity must expire.
-    await gesturePage.waitForTimeout(220);
+    await gesturePage.clock.fastForward(220);
     await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await gesturePage.clock.resume();
     await touch.detach();
     await gesturePage.waitForFunction(() => !document.querySelector("#focusDeck").classList.contains("is-swiping"));
     assert(await gesturePage.evaluate(() => window.__repforgeFocus.at()) === 0,
@@ -192,18 +203,23 @@ async function main() {
     assert(await currentSegment() === "0", "the first segment is current on the first exercise");
     assert(await nextRow.count() === 1, "the Next row is offered when a next exercise exists");
 
+    const deckLanded = (index) => page.waitForFunction((target) => {
+      const deck = document.querySelector("#focusDeck"), track = document.querySelector("#focusTrack");
+      return window.__repforgeFocus.at() === target && !deck.classList.contains("is-swiping") && !track.classList.contains("is-settling");
+    }, index);
+
     // Advance to second exercise
     await nextRow.click();
-    await page.waitForTimeout(350);
+    await deckLanded(1);
 
     const posText = await page.locator("#woProgress .visually-hidden").first().textContent();
     assert(posText.includes("2 of") || posText.includes("2 /") || posText.includes("2 de"), "position indicator reflects exercise 2", posText);
     assert(await currentSegment() === "1", "the second segment is current on exercise 2");
     await segments.nth(0).click();
-    await page.waitForTimeout(350);
+    await deckLanded(0);
     assert(await currentSegment() === "0", "a segment walks back to its exercise");
     await nextRow.click();
-    await page.waitForTimeout(350);
+    await deckLanded(1);
 
     /* ======================================================================
      * 2. Session map direct jump
@@ -216,7 +232,7 @@ async function main() {
     const ex4Row = page.locator("#sessionMap [data-session-map-jump]").nth(4);
     assert(await ex4Row.count() > 0, "session map provides jump targets for exercises");
     await ex4Row.click();
-    await page.waitForTimeout(350);
+    await deckLanded(4);
 
     const atIndex = await page.evaluate(() => window.__repforgeFocus.at());
     assert(atIndex === 4, "jumping via session map lands at exercise index 4", String(atIndex));
@@ -345,10 +361,14 @@ async function main() {
     const keyboardBefore = await page.evaluate(() => window.__repforgeWorkoutDraft.current().revision);
     const grip = page.locator(`#sessionMap [data-session-drag="${lastId}"]`);
     await grip.focus();
+    const rowTop = (await page.locator(`#sessionMap [data-session-map-ex="${lastId}"]`).boundingBox()).y;
     await page.keyboard.press("Space");
-    await page.waitForTimeout(150);
+    await page.waitForSelector(`#sessionMap [data-session-map-ex="${lastId}"][data-dnd-dragging]`);
     await page.keyboard.press("ArrowUp");
-    await page.waitForTimeout(250);
+    await page.waitForFunction(({ id, top }) => {
+      const row = document.querySelector(`#sessionMap [data-session-map-ex="${CSS.escape(id)}"]`);
+      return row && row.getBoundingClientRect().top < top;
+    }, { id: lastId, top: rowTop });
     await page.keyboard.press("Space");
     await page.waitForFunction(({ id, revision, count }) => {
       const draft = window.__repforgeWorkoutDraft.current();
@@ -363,7 +383,7 @@ async function main() {
     await page.mouse.down();
     for (let i = 1; i <= 12; i++) {
       await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2 + (to.y + 4 - from.y - from.height / 2) * i / 12);
-      await page.waitForTimeout(30);
+      await page.evaluate(() => new Promise(requestAnimationFrame));
     }
     await page.mouse.up();
     await page.waitForFunction(({ id, revision }) => {
@@ -374,11 +394,11 @@ async function main() {
 
     // Close session sheet: verify Focus deck reflects the new first exercise
     await page.locator("#sessionSheetClose").click();
-    await page.waitForTimeout(250);
+    await page.waitForSelector("#sessionSheet", { state: "hidden" });
 
     // Jump to index 0: card name must match new first exercise
     await page.evaluate(() => window.__repforgeFocus.to(0));
-    await page.waitForTimeout(250);
+    await deckLanded(0);
 
     const focusCardName = await page.locator("#woDayTitle").textContent();
     const expectedName = await page.evaluate(() => {
@@ -400,7 +420,7 @@ async function main() {
     // Click leave workout button in header
     const leaveBtn = page.locator("#leaveWorkout");
     await leaveBtn.click();
-    await page.waitForTimeout(400);
+    await page.waitForSelector("#workoutShell", { state: "hidden" });
 
     // Verify we navigated safely back to Today
     assert(await page.locator("#workoutShell").isHidden(), "workout shell is hidden after leave");
@@ -437,7 +457,7 @@ async function main() {
 
     // Trigger leave: with in-flight failure, leave must not lose work silently
     await leaveBtn.click();
-    await page.waitForTimeout(400);
+    await page.waitForFunction(() => document.activeElement?.id === "draftRecovery");
 
     // If fault blocked persistence, either recovery UI appears or workout stays active
     const stillActive = !await page.locator("#workoutShell").isHidden();

@@ -102,12 +102,6 @@
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
-        "file": "test/exercise-picker.mjs",
-        "match": "fixed sleep",
-        "count": 8,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
         "file": "test/first-run-shots.mjs",
         "match": "fixed sleep",
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
@@ -116,12 +110,6 @@
         "file": "test/focus-geometry.mjs",
         "match": "fixed sleep",
         "count": 3,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/focus-navigation.mjs",
-        "match": "fixed sleep",
-        "count": 12,
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
@@ -208,12 +196,6 @@
       {
         "file": "test/library-shots.mjs",
         "match": "fixed sleep",
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/minibar.mjs",
-        "match": "fixed sleep",
-        "count": 9,
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
