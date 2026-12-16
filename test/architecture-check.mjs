@@ -12,7 +12,7 @@ import { APP_SOURCE_READERS, CONTRACT_CHECKERS, MANUAL_TOOLS, MEMBER_CONTRACT_SK
   runContractCheckers, scanSource }
   from "../tools/check-architecture.mjs";
 import { topLevelState } from "../tools/app-coupling.mjs";
-import { applyTypeBaseline, loadTypeScript, pruneTypeBaseline, recordTypeBaseline, runTypeCheck }
+import { LEGACY_TYPECHECK_BASELINE_FILES, applyTypeBaseline, checkTypeBaselineFiles, loadTypeScript, pruneTypeBaseline, recordTypeBaseline, runTypeCheck }
   from "../tools/check-types.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
@@ -859,13 +859,26 @@ test("check-types: strict checkJs catches type errors and non-exhaustive unions,
     assert.deepEqual(diags.map((d) => [d.file, d.code]), [["bad.js", "TS2345"], ["bad.js", "TS7006"]]);
 
     const recorded = recordTypeBaseline(diags);
-    assert.deepEqual(applyTypeBaseline(diags, recorded), { failures: [], stale: [] });
+    assert.deepEqual(applyTypeBaseline(diags, recorded, ["bad.js"]), { failures: [], stale: [] });
     assert.throws(() => recordTypeBaseline(diags, recorded), /already has entries/);
-    assert.equal(applyTypeBaseline([...diags, { file: "bad.js", line: 99, column: 1, code: "TS7006", message: "extra" }], recorded).failures.length, 2);
-    assert.equal(applyTypeBaseline([diags[0]], recorded).stale.length, 1);
+    assert.equal(applyTypeBaseline([...diags, { file: "bad.js", line: 99, column: 1, code: "TS7006", message: "extra" }], recorded, ["bad.js"]).failures.length, 2);
+    assert.equal(applyTypeBaseline([diags[0]], recorded, ["bad.js"]).stale.length, 1);
     const pruned = pruneTypeBaseline([diags[0]], recorded);
     assert.deepEqual(pruned.entries, [{ file: "bad.js", code: "TS2345" }]);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test("check-types: baseline file allowlist is closed and has no stale files", () => {
+  const baseline = JSON.parse(readFileSync(join(ROOT, "tools/typecheck-baseline.json"), "utf8"));
+  assert.ok(Object.isFrozen(LEGACY_TYPECHECK_BASELINE_FILES));
+  assert.deepEqual(checkTypeBaselineFiles(baseline), []);
+  const added = { ...baseline, entries: [...baseline.entries, { file: "new-screen-ui.js", code: "TS7006" }] };
+  assert.match(checkTypeBaselineFiles(added).join("\n"), /new-screen-ui\.js.*not a legacy/);
+  assert.throws(() => applyTypeBaseline([], added), /new-screen-ui\.js.*not a legacy/);
+  const removed = LEGACY_TYPECHECK_BASELINE_FILES[0];
+  const pruned = { ...baseline, entries: baseline.entries.filter((entry) => entry.file !== removed) };
+  assert.match(checkTypeBaselineFiles(pruned).join("\n"), /has no typecheck baseline entries.*remove it/);
+  assert.throws(() => applyTypeBaseline([], pruned), /has no typecheck baseline entries/);
 });
