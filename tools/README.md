@@ -5,6 +5,29 @@ part of serving the app — Taurifer stays build-free. These scripts produce
 committed files, the same way `i18n.js` is produced from `i18n-en.json` and
 `i18n-pt.json`.
 
+## measure-boot-cost.mjs
+
+Manually profiles first-visit boot at 4x and 6x Chromium CPU throttling. It
+starts an isolated loopback server for this worktree and uses the Playwright
+installation in `test/node_modules`. Run on a machine suitable for measurement;
+this is not a CI suite. See [the baseline](../docs/measurement/boot-cost-baseline.md).
+
+```bash
+node tools/measure-boot-cost.mjs --runs 3
+node tools/measure-boot-cost.mjs --runs 3 --json > /tmp/boot-cost.json
+```
+
+Each cold sample has a fresh browser context and service workers blocked. Each
+warm sample primes a fresh context, waits for worker readiness, then loads offline;
+the tool requires the navigation to be served by the worker. Both use the
+first-visit landing. The surface is boot completion, document load and splash
+removal with visible content. Resource Timing reports bytes; the CDP trace
+attributes `v8.compile` and `EvaluateScript` durations to URLs. Nested trace
+spans can overlap and are not additive. Long tasks are clipped at the surface;
+blocking time is the sum of each task's duration above 50 ms. Tables give the
+median and range; JSON contains individual samples. Timing varies by machine,
+Chromium version and load, and does not represent a physical phone.
+
 ## build-vendor-runtimes.mjs
 
 Regenerates the two third-party runtimes the app ships from `vendor/`: Motion
