@@ -2182,7 +2182,6 @@ function maybeUnfinishedOnOpen(){
 }
 const skipped=new Set();
 const committed=new Set();
-const warmups=new Set();
 let contextTouched={day:false,date:false,sessionNotes:false,bodyweight:false};
 const draftTabId=uid();
 let activeWorkoutDraft=null,activeWorkoutDraftRaw=null;
@@ -2798,6 +2797,9 @@ function enqueueDraftCommand(type,payload={},ui={}){
 function knownExerciseIds(){return new Set((state.program||[]).map(e=>e.id))}
 function setKeyExerciseId(k){return String(k).replace(/_\d+$/,"")}
 function retainSetKeys(list,known){return (list||[]).filter(k=>known.has(setKeyExerciseId(k)))}
+function isDraftWarmupSet(key){
+  const draft=/** @type {{__warm?:string[]}} */ (workoutDraftProjection());
+  return retainSetKeys(draft.__warm,knownExerciseIds()).includes(key)}
 function contextFlagsFromDraft(d){
   const flags=d?.schemaVersion===2
     ?d.session?.contextTouched
@@ -2811,7 +2813,7 @@ function contextFlagsFromDraft(d){
 function setActiveWorkoutDraft(draft,raw){
   activeWorkoutDraft=draft;activeWorkoutDraftRaw=raw;
   if(draft)deriveDraftCollections(workoutDraftProjection(draft));else clearDraftCollections()}
-function clearDraftCollections(){committed.clear();warmups.clear();skipped.clear()}
+function clearDraftCollections(){committed.clear();skipped.clear()}
 /* What a caller restores from the draft beyond the mirrors: when the session started and, on request, the selection. */
 function restoreDraftSession(d,{restoreSelection=false}={}){
   sessionStartedAt=+d.__startedAt||0;
@@ -2823,7 +2825,6 @@ function hydrateDraftCollections(d,{restoreSelection=false}={}){
 function deriveDraftCollections(d){
   const known=knownExerciseIds();
   committed.clear();retainSetKeys(d.__done,known).forEach(k=>committed.add(k));
-  warmups.clear();retainSetKeys(d.__warm,known).forEach(k=>warmups.add(k));
   skipped.clear();(d.__skipped||[]).forEach(id=>{if(known.has(id))skipped.add(id)})}
 function hydrateWorkoutDraft({restoreDay=false,restoreSelection=restoreDay}={}){
   const d=loadDraft();
@@ -6275,7 +6276,7 @@ function explainRecommendation(ex){
 function applyAcknowledgedSuggestions(ex,draft){
   for(let n=1;n<=sessionSetCount(ex);n++){const key=`${ex.id}_${n}`;
     const stored=activeWorkoutDraft?.exercises?.[ex.id],setId=stored?.setOrder?.find(id=>stored.sets[id]?.ordinal===n),set=setId?stored.sets[setId]:null;
-    if(committed.has(key)||warmups.has(key)||!set||set.completion!=="pending")continue;
+    if(committed.has(key)||isDraftWarmupSet(key)||!set||set.completion!=="pending")continue;
     if(!set.touched.load&&Object.prototype.hasOwnProperty.call(draft,`${key}_load`)){const li=$(`[data-k="${key}_load"]`);if(li)li.value=draft[`${key}_load`]??""}
     if(!set.touched.reps&&Object.prototype.hasOwnProperty.call(draft,`${key}_reps`)){const ri=$(`[data-k="${key}_reps"]`);if(ri)ri.value=draft[`${key}_reps`]??""}}}
 const hasCommittedSets=ex=>{for(let n=1;n<=sessionSetCount(ex);n++)if(committed.has(`${ex.id}_${n}`))return true;return false};
@@ -9421,7 +9422,7 @@ function setFieldVals(ex,n,r,draft,prev){
   const carried=field=>{const item=carry?.fields[field];return item?String(draft[`${ex.id}_${item.ordinal}_${field}`]??item.value):null};
   const kgVal=pending("load")??carried("load")??draft[`${ex.id}_${n}_load`]??(sg.load!=null?fmtLoadPlain(sg.load):(old&&old.load!=null?fmtLoadPlain(old.load):""));
   const repsVal=pending("reps")??carried("reps")??draft[`${ex.id}_${n}_reps`]??(sg.reps!=null?sg.reps:(old&&old.reps!=null?old.reps:r.status==="manual"?"":ex.min));
-  const key=`${ex.id}_${n}`,isW=warmups.has(key);
+  const key=`${ex.id}_${n}`,isW=isDraftWarmupSet(key);
   // A set the lifter entered keeps the vocabulary they entered it in; any other shows the app's stage, its offered
   // value (the set above's, then what was there, then last session's, then about 1 left) put into that stage's words.
   const stage=setStageOf(ex.id,n),words="a";
@@ -12066,7 +12067,7 @@ function bindWorkout(){
     }finally{if(refreshReservation&&!refreshStarted)refreshReservation.cancel()}});
   $w("[data-warm]").forEach(b=>b.onclick=async()=>{const key=b.dataset.warm,target=draftTargetFromKey(key);
     if(!activeWorkoutDraft||!target)return;
-    const result=await WorkoutSession.dispatch(warmups.has(key)?"markWorking":"markWarmup",
+    const result=await WorkoutSession.dispatch(isDraftWarmupSet(key)?"markWorking":"markWarmup",
       {exerciseInstanceId:target.exerciseInstanceId,setId:target.setId});if(result.status!=="applied")return;
     renderWorkout()});
   $w(".stepbtn").forEach(b=>b.onclick=async event=>{if(!b.dataset.step)return;

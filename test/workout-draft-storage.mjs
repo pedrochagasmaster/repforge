@@ -571,6 +571,62 @@ async function main() {
   watch(page);
 
   try {
+    console.log("\nPlan 088 M3: warmup readers follow the draft and filter removed exercises");
+    await reset(page);
+    await enter(page);
+    const warmupReaders = await page.evaluate(async (draftKey) => {
+      const saved = window.__repforgeWorkoutDraft.current(), raw = window.__repforgeWorkoutDraft.raw();
+      const storedRaw = localStorage.getItem(draftKey);
+      const draft = structuredClone(saved), id = draft.exerciseOrder[0], ex = prog.find(id);
+      const exercise = draft.exercises[id], setId = exercise.setOrder[0], set = exercise.sets[setId];
+      const key = `${id}_${set.ordinal}`, removedId = "removed-warmup-slot";
+      const removed = structuredClone(exercise);
+      draft.exerciseOrder.push(removedId);
+      draft.exercises[removedId] = removed;
+      const removedSet = removed.sets[removed.setOrder[0]];
+      set.role = removedSet.role = "warmup";
+      const removedKey = `${removedId}_${removedSet.ordinal}`;
+      const fields = document.createElement("div");
+      fields.innerHTML = `<input data-k="${key}_load" value="before"><input data-k="${removedKey}_load" value="before">`;
+      document.body.prepend(fields);
+      const value = (item, ordinal) => setFieldVals(item, ordinal, recommendation(item), workoutDraftProjection(), []).isW;
+      const clickToggle = async () => {
+        const button = document.createElement("button");
+        button.dataset.warm = key;
+        document.querySelector("#workout").prepend(button);
+        bindWorkout();
+        await button.onclick();
+        button.remove();
+      };
+      try {
+        setActiveWorkoutDraft(draft, raw);
+        const warm = value(ex, set.ordinal);
+        applyAcknowledgedSuggestions(ex, { [`${key}_load`]: "123" });
+        const skippedSuggestion = fields.firstElementChild.value === "before";
+        const removedEx = { ...ex, id: removedId };
+        const unknown = !value(removedEx, removedSet.ordinal);
+        applyAcknowledgedSuggestions(removedEx, { [`${removedKey}_load`]: "456" });
+        const unknownSuggestion = fields.lastElementChild.value === "456";
+        draft.exerciseOrder.pop();
+        delete draft.exercises[removedId];
+        setActiveWorkoutDraft(draft, raw);
+        await clickToggle();
+        const markedWorking = activeWorkoutDraft.exercises[id].sets[setId].role === "working";
+        await clickToggle();
+        const markedWarmup = activeWorkoutDraft.exercises[id].sets[setId].role === "warmup";
+        setActiveWorkoutDraft(null, null);
+        const emptyDraft = !value(ex, set.ordinal);
+        return { warm, skippedSuggestion, unknown, unknownSuggestion, markedWorking, markedWarmup, emptyDraft };
+      } finally {
+        fields.remove();
+        if (storedRaw === null) localStorage.removeItem(draftKey); else localStorage.setItem(draftKey, storedRaw);
+        setActiveWorkoutDraft(saved, raw);
+      }
+    }, DRAFT);
+    for (const [behavior, result] of Object.entries(warmupReaders)) {
+      check(result, `draft warmup: ${behavior}`, warmupReaders);
+    }
+
     console.log("\nPlan 088 M2: draft substitution readers preserve identity and filtering");
     await reset(page);
     await enter(page);
