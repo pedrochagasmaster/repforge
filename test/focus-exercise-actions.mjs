@@ -194,7 +194,10 @@ async function main() {
     assert(!(await repeatBtn.isDisabled()), "repeat-last button is enabled when previous history exists");
 
     await repeatBtn.click();
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => {
+      const ex = window.__repforgeWorkoutDraft.current().exercises["seed-ex-1"];
+      return ex.sets[ex.setOrder[0]].edited.load === "120" && ex.sets[ex.setOrder[0]].edited.reps === "6";
+    });
 
     // Verify DraftV2 state for seed-ex-1: values copied, sets remain pending!
     const ex1Sets = await page.evaluate(() => {
@@ -215,12 +218,12 @@ async function main() {
     // Close actions sheet if open, advance to seed-ex-2 (which has no history)
     if (await page.locator("#exActionsSheet.is-open").count()) {
       await page.locator("#exActionsClose").click();
-      await page.waitForTimeout(200);
+      await page.locator("#exActionsSheet").waitFor({ state: "hidden" });
     }
 
     // Navigate to second exercise
     await page.evaluate(() => window.__repforgeFocus.to(1));
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => window.__repforgeFocus.at() === 1 && !document.querySelector("#focusDeck").classList.contains("is-swiping") && !document.querySelector("#focusTrack").classList.contains("is-settling"));
 
     // Open Exercise actions for seed-ex-2
     await page.locator("#workout [data-ex-actions]").click();
@@ -254,7 +257,11 @@ async function main() {
 
     // Click to mark Set 1 as warmup
     await warmupToggleSet1.click();
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => {
+      const d = window.__repforgeWorkoutDraft.current();
+      const ex = d.exercises[window.__repforgeFocus.list()[window.__repforgeFocus.at()].id];
+      return ex.sets[ex.setOrder[0]].role === "warmup";
+    });
 
     const roleAfterWarmup = await page.evaluate(() => {
       const draft = window.__repforgeWorkoutDraft.current();
@@ -269,7 +276,11 @@ async function main() {
 
     // Re-click to mark back as working
     await warmupToggleSet1.click();
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => {
+      const d = window.__repforgeWorkoutDraft.current();
+      const ex = d.exercises[window.__repforgeFocus.list()[window.__repforgeFocus.at()].id];
+      return ex.sets[ex.setOrder[0]].role === "working";
+    });
 
     const roleAfterWorking = await page.evaluate(() => {
       const draft = window.__repforgeWorkoutDraft.current();
@@ -361,8 +372,10 @@ async function main() {
     // A rejected/stale toggle (set id no longer in the draft) must not invent focus movement.
     await page.locator(SEL).first().focus();
     await page.evaluate((sel) => { document.querySelector(sel).setAttribute("data-warm-toggle-set", "stale-set-id"); }, SEL);
+    await page.clock.install();
     await page.keyboard.press("Enter");
-    await page.waitForTimeout(250);
+    await page.clock.fastForward(250);
+    await page.clock.resume();
     const stale = await page.evaluate((sel) => ({
       staleStillFocused: document.activeElement === document.querySelector(sel) && document.activeElement.getAttribute("data-warm-toggle-set") === "stale-set-id",
     }), SEL);
@@ -413,7 +426,10 @@ async function main() {
     assert(await restoreOrigBtn.isVisible(), "restore original exercise button is visible when substituted");
 
     await restoreOrigBtn.click();
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => {
+      const d = window.__repforgeWorkoutDraft.current();
+      return !d.exercises[window.__repforgeFocus.list()[window.__repforgeFocus.at()].id].substitution;
+    });
 
     const afterRestore = await page.evaluate(() => {
       const draft = window.__repforgeWorkoutDraft.current();
@@ -443,7 +459,12 @@ async function main() {
     await skipBtn.click();
     await page.locator('[data-skip-reason="other"]').click();
     await page.locator("#skipReasonSheet").waitFor({state:"hidden"});
-    await page.waitForTimeout(300);
+    await page.waitForFunction((id) => {
+      const d = window.__repforgeWorkoutDraft.current();
+      return d.exercises[id]?.status === "skipped" && d.session.selectedExerciseId !== id &&
+        !document.querySelector("#focusDeck").classList.contains("is-swiping") &&
+        !document.querySelector("#focusTrack").classList.contains("is-settling");
+    }, skippedExId);
 
     const skipStatus = await page.evaluate((id) => {
       const draft = window.__repforgeWorkoutDraft.current();

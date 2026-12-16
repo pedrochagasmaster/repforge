@@ -113,12 +113,6 @@
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
-        "file": "test/focus-exercise-actions.mjs",
-        "match": "fixed sleep",
-        "count": 8,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
         "file": "test/focus-geometry.mjs",
         "match": "fixed sleep",
         "count": 3,
@@ -134,12 +128,6 @@
         "file": "test/focus-only-parity.mjs",
         "match": "fixed sleep",
         "count": 3,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/focus-pending-field.mjs",
-        "match": "fixed sleep",
-        "count": 10,
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
