@@ -318,13 +318,17 @@ async function edgeSwipe(browser, { reducedMotion = "no-preference" } = {}) {
     // A pull kept short of the commit share (35% of 390px is 136px): after the re-grab below, the page is still
     // under it, so a slow release can only go home. A pull to 140px sat on the share, and whether it committed
     // depended on how far the settle had got (the chronic full-lane flake, 2026-10-23).
-    await edge(() => window.__edge.drag([30, 60, 90], { hold: true }));
-    await page.waitForFunction(() => { const s = window.__edge.state(); return s.x > 0 && !s.swiping && !!s.inline; }, undefined, { timeout: 5000 });
-    const midSettle = await edge(() => window.__edge.state());
-    // Hold until the velocity sample is stale before lifting.
-    const regrab = await edge(() => window.__edge.drag([14, 26], { hold: true }));
+    const { midSettle, regrab } = await edge(async () => {
+      await window.__edge.drag([30, 60, 90], { hold: true });
+      await new Promise(requestAnimationFrame);
+      // The layer keeps is-edge-swiping until the settle hands the page back.
+      const midSettle = window.__edge.state();
+      // The first move takes over the spring before yielding to another frame.
+      const regrab = await window.__edge.drag([14, 26], { hold: true });
+      return { midSettle, regrab };
+    });
     const regrabbed = regrab[regrab.length - 1];
-    assert(midSettle.x > 0 && regrabbed.x >= midSettle.x - 20,
+    assert(midSettle.x > 0 && midSettle.swiping && !!midSettle.inline && regrabbed.x >= midSettle.x - 20,
       "the second grab picks the page up where it is, not at rest", JSON.stringify({ midSettle, regrab }));
     // Back at rest is a state, not a delay.
     await page.waitForFunction(() => { const s = window.__edge.state(); return s.x === 0 && !s.swiping && !s.inline; }, undefined, { timeout: 5000 });
