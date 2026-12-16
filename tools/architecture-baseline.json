@@ -378,12 +378,6 @@
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
-        "file": "test/today-day-picker.mjs",
-        "match": "fixed sleep",
-        "count": 23,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
         "file": "test/today-live-card.mjs",
         "match": "fixed sleep",
         "count": 2,
