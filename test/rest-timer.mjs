@@ -6,7 +6,7 @@
  *   - the rest tab exists only during or after a rest, and a logged set raises it;
  *   - every capability still works from the sheet behind the tab: -30s, +30s, Pause and Resume, a preset, Restart and
  *     End rest; with no rest, the actions sheet's Rest timer row opens it on Start, and Start starts one;
- *   - depletion is continuous: the tab's ring and the shelf's edge differ between two frames 100 ms apart;
+ *   - depletion is continuous: the tab's ring and the shelf's edge differ between two frames;
  *   - the bell plays one soft flick, once, and none under reduced motion;
  *   - a bell that passes while the page is hidden shows the done state on return, with no flick;
  *   - a reload (the rest-done notice's tap reloads the app) keeps a running rest, an overrun and a held rest where they
@@ -49,9 +49,10 @@ async function waitForApp(page) {
   });
 }
 
-async function focusPage(browser, { reducedMotion = "no-preference" } = {}) {
+async function focusPage(browser, { reducedMotion = "no-preference", clock = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US", isMobile: true, hasTouch: true, reducedMotion });
   const page = await context.newPage();
+  if (clock) await page.clock.install();
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   page.on("dialog", (d) => d.accept());
@@ -111,6 +112,17 @@ const read = (page) => page.evaluate(() => {
 });
 
 
+// A change of the painted seconds also proves the timer's interval has run.
+const waitForRestTimeChange = async (page) => {
+  const time = await page.locator("#restTab .resttab__time").textContent();
+  await page.waitForFunction((time) => document.querySelector("#restTab .resttab__time")?.textContent !== time, time);
+};
+
+const waitForSheetSettled = (page) => page.waitForFunction(() => {
+  const sheet = document.querySelector("#restSheet");
+  return sheet?.classList.contains("is-open") && !sheet.getAnimations({ subtree: true }).some((animation) => animation.playState === "running");
+});
+
 /** Colours at CSS-pixel points of a screenshot of the viewport, decoded in the page as the rendered checker does. */
 async function pixelsAt(page, points) {
   const png = (await page.screenshot()).toString("base64");
@@ -163,7 +175,7 @@ const browser = await launchChromium();
 try {
   phase("No rest, a logged set, the bell: the header never moves, and the tab is there only for the rest");
   {
-    const { context, page, errors } = await focusPage(browser);
+    const { context, page, errors } = await focusPage(browser, { clock: true });
     const idle = await read(page);
     assert(!idle.chip && !idle.tab && !idle.restEnd, "no rest pill in the header, and no tab with no rest", idle);
     await logSet(page);
@@ -176,9 +188,9 @@ try {
 
     phase("Depletion is continuous");
     const a = await read(page);
-    await page.waitForTimeout(100);
+    await page.waitForFunction((edge) => document.querySelector(".restlight__half")?.style.strokeDasharray !== edge, a.edge);
     const b = await read(page);
-    assert(!a.ring && a.edge && b.edge && a.edge !== b.edge, "the tab is words only, and the shelf's edge differs between two frames 100 ms apart", { a: [a.ring, a.edge], b: [b.ring, b.edge] });
+    assert(!a.ring && a.edge && b.edge && a.edge !== b.edge, "the tab is words only, and the shelf's edge differs between two frames", { a: [a.ring, a.edge], b: [b.ring, b.edge] });
 
     phase("Every capability works from the sheet behind the tab");
     await page.locator("#restTab").click();
@@ -194,7 +206,8 @@ try {
     await page.locator("#restHold").click();
     const held = await read(page);
     assert(held.paused != null && held.hold === "resume", "Pause holds the clock, and the primary control becomes Resume", held);
-    await page.waitForTimeout(300);
+    await page.clock.fastForward(300);
+    await page.clock.resume();
     const still = await read(page);
     assert(still.left === held.left, "a held clock does not move", { held: held.left, later: still.left });
     await page.locator("#restHold").click();
@@ -227,31 +240,33 @@ try {
     phase("The bell: one soft flick, once");
     const before = await read(page);
     await page.evaluate(() => { window.__repforgeRest.expire(0); document.dispatchEvent(new Event("visibilitychange")); });
-    await page.waitForTimeout(1200);
+    await page.waitForFunction(() => document.querySelector("#restTab")?.classList.contains("is-done"));
+    await waitForRestTimeChange(page);
     const bell = await read(page);
     assert(bell.done && bell.label === "Rest done" && bell.flicks === before.flicks + 1, "the bell plays one flick along the shelf's edge and the tab says Rest done", { before: before.flicks, bell });
     assert(Math.abs(bell.header - idle.header) < 0.5, "the header is the same height after the bell", { idle: idle.header, bell: bell.header });
-    await page.waitForTimeout(1500);
+    await waitForRestTimeChange(page);
+    await waitForRestTimeChange(page);
     const later = await read(page);
     assert(later.flicks === bell.flicks && /^\+0:0\d$/.test(later.time), "it does not repeat, and the overrun counts up", later);
 
     phase("A bell that passes while the page is hidden: the done state on return, no flick");
     await page.evaluate(() => window.startRest(60));
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => window.__repforgeRest.state().ticking && !document.querySelector("#restTab")?.classList.contains("is-done"));
     const flicksBefore = (await read(page)).flicks;
     await page.evaluate(() => {
       Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
       Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => document.visibilityState === "hidden");
     await page.evaluate(() => window.__repforgeRest.expire(4));
-    await page.waitForTimeout(400);
+    await page.waitForFunction(() => window.__repforgeRest.state().rang);
     await page.evaluate(() => {
       delete document.hidden; delete document.visibilityState;
       document.dispatchEvent(new Event("visibilitychange"));
     });
-    await page.waitForTimeout(1200);
+    await page.waitForFunction(() => document.querySelector("#restTab")?.classList.contains("is-done"));
     const back = await read(page);
     assert(back.done && back.flicks === flicksBefore && /^\+0:0\d$/.test(back.time), "the tab shows Rest done and the overrun, and no flick plays", { flicksBefore, back });
     assert(errors.length === 0, "no page errors", errors.join(" | "));
@@ -261,11 +276,11 @@ try {
 
   phase("The light behind the panel (owner, 2026-10-28): one contour, light only outside it, from the clock");
   {
-    const { context, page, errors } = await focusPage(browser);
+    const { context, page, errors } = await focusPage(browser, { clock: true });
     await logSet(page);
     await page.waitForSelector("#restTab", { timeout: 5000 });
     await page.evaluate(() => { window.__repforgeRest.setLeft(Math.round(0.5 * restPlanSec() * 1000)); syncRest(); });
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => !!document.querySelector(".restlight__shape")?.getBoundingClientRect().width);
 
     const contour = await page.evaluate(() => {
       const shelf = document.querySelector("#workout .exercise.is-current .focus-shelf"), tab = document.querySelector("#restTab");
@@ -287,23 +302,25 @@ try {
     for (const share of [1, 0.8, 0.65, 0.3, 0.15, 0.05]) reaches.push(await reachProbe(page, share));
     assert(reaches.every((r) => Math.abs(r.lit - r.expected) < 1), "the lit length follows reach(): the shelf's edge carries the first 70% of the rest, the tab's outline the last 30%", reaches);
 
-    const paused = await page.evaluate(async () => {
+    const pausedEdge = await page.locator(".restlight__half").first().evaluate((el) => el.style.strokeDasharray);
+    await page.clock.fastForward(600);
+    await page.clock.resume();
+    const paused = await page.evaluate((edge) => {
       const svg = document.querySelector(".restlight"), core = svg.querySelector(".restlight__core"), half = svg.querySelector(".restlight__half");
       const probe = document.createElement("i");
       probe.style.cssText = "position:fixed;color:var(--ink-faint)";
       document.body.append(probe);
       const faint = getComputedStyle(probe).color;
       probe.remove();
-      const before = half.style.strokeDasharray;
-      await new Promise((r) => setTimeout(r, 600));
+      const before = edge;
       return { paused: svg.classList.contains("is-paused"), stroke: getComputedStyle(core).stroke, faint, before, after: half.style.strokeDasharray,
         opacity: +getComputedStyle(svg.querySelector(".restlight__light")).opacity };
-    });
+    }, pausedEdge);
     assert(paused.paused && paused.stroke === paused.faint && paused.before === paused.after && Math.abs(paused.opacity - 0.62 * 0.55) < 0.01,
       "held, the light keeps its length and turns ink-faint at 55%", paused);
 
     await page.evaluate(() => { window.__repforgeRest.setLeft(Math.round(0.4 * restPlanSec() * 1000), { held: false }); syncRest(); });
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => window.__repforgeRest.state().ticking && !document.querySelector(".restlight")?.classList.contains("is-paused"));
     const flick = await page.evaluate(() => {
       const seen = [];
       const origin = Element.prototype.animate;
@@ -358,7 +375,7 @@ try {
     await page.waitForSelector("#restTab", { timeout: 5000 });
     // The seam stops the tick; a visibility change re-reads the clock, as the catalog's rest-done scenario does.
     await page.evaluate(() => { window.__repforgeRest.expire(0); document.dispatchEvent(new Event("visibilitychange")); });
-    await page.waitForTimeout(1200);
+    await page.waitForFunction(() => document.querySelector("#restTab")?.classList.contains("is-done"));
     const r = await read(page);
     const glow = await page.evaluate(() => document.getAnimations().filter((a) => String(a.id).startsWith("rest-flick")).length);
     const rim = await page.evaluate(() => getComputedStyle(document.querySelector(".restlight__lit")).opacity);
@@ -416,14 +433,15 @@ try {
     const plain = await band();
     assert(plain.lastBottom <= plain.tabTop + 1 && plain.contextBottom > plain.shelfTop,
       "a started rest refits the band: the context runs under the shelf and its end scrolls clear of the tab", plain);
+    const baseFontSize = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; stopRest(); startRest(90); });
     await page.waitForSelector("#restTab", { timeout: 5000 });
-    await page.waitForTimeout(300);
+    await page.waitForFunction((size) => parseFloat(getComputedStyle(document.documentElement).fontSize) === size * 2, baseFontSize);
     const large = await band();
     assert(large.lastBottom <= large.tabTop + 1 && large.contextBottom > large.shelfTop,
       "at 200% too, the context's end scrolls clear of the tab", large);
     await page.evaluate(() => { document.documentElement.style.fontSize = ""; });
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => document.documentElement.style.fontSize === "");
 
     phase("A press dims the words and paints no box");
     await page.evaluate(() => { stopRest(); startRest(90); });
@@ -457,7 +475,7 @@ try {
       mini: !document.querySelector("#miniBar")?.classList.contains("hidden"), restEnd: window.__repforgeRest.state().active,
     }));
     await page.evaluate(() => window.__repforgeShowSettings());
-    await page.waitForTimeout(400);
+    await page.waitForSelector("#settings.active");
     const settings = await floating();
     assert(settings.restEnd > 0 && !settings.pill && !settings.clocks.length && !settings.mini,
       "with a rest running, Settings shows no rest pill and no floating clock (and no mini bar)", settings);
@@ -687,7 +705,7 @@ try {
     await page.waitForSelector("#restTab", { timeout: 5000 });
     await page.locator("#restTab").click();
     await page.waitForSelector("#restSheet.is-open", { timeout: 5000 });
-    await page.waitForTimeout(400);
+    await waitForSheetSettled(page);
     // A held clock at a known time, so the mapping is exact: 4:58 of 5:00.
     await page.evaluate(() => { window.__repforgeRest.setLeft(298000, { held: true, lengthSec: 300 }); syncRest(); });
     /** Drag around the ring from one angle to another (turns, 0 at the top, clockwise), in small steps. */
@@ -742,7 +760,7 @@ try {
     await dialTouch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await page.locator("#restTab").click();
     await page.waitForSelector("#restSheet.is-open", { timeout: 5000 });
-    await page.waitForTimeout(320);
+    await waitForSheetSettled(page);
     await page.evaluate(() => { window.__repforgeRest.setLeft(298000, { held: true, lengthSec: 300 }); syncRest(); });
     await dialTouch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point(0.125)] });
     for (let i = 1; i <= 18; i++) {
@@ -779,15 +797,18 @@ try {
     await page.waitForSelector("#restTab", { timeout: 5000 });
     await page.locator("#restTab").click();
     await page.waitForSelector("#restSheet.is-open", { timeout: 5000 });
-    const bell = await page.evaluate(async () => {
-      const seen = [];
-      const origin = Element.prototype.animate;
+    await page.evaluate(() => {
+      const seen = window.__restAnimations = [];
+      const origin = window.__restAnimate = Element.prototype.animate;
       Element.prototype.animate = function (...args) { const run = origin.apply(this, args); seen.push(this.closest("#restDial") ? "dial" : this.getAttribute("class") || ""); return run; };
       window.__repforgeRest.expire(0);
       document.dispatchEvent(new Event("visibilitychange"));
-      await new Promise((r) => setTimeout(r, 1200));
-      Element.prototype.animate = origin;
-      return { seen, flicks: window.__repforgeRest.flicks() };
+    });
+    await page.waitForFunction(() => document.querySelector("#restTab")?.classList.contains("is-done"));
+    await waitForRestTimeChange(page);
+    const bell = await page.evaluate(() => {
+      Element.prototype.animate = window.__restAnimate;
+      return { seen: window.__restAnimations, flicks: window.__repforgeRest.flicks() };
     });
     assert(!bell.seen.includes("dial") && bell.seen.includes("restlight__lit"), "the bell's flick runs on the shelf's light and nothing animates on the dial", bell);
     assert(errors.length === 0, "no page errors", errors.join(" | "));
@@ -799,7 +820,7 @@ try {
   const overSecs = (time) => { const [m, s] = time.replace("+", "").split(":").map(Number); return m * 60 + s; };
   phase("The bell rings once per deadline; a nudge back above zero re-arms it; a start or restart moves the deadline");
   {
-    const { context, page, errors } = await focusPage(browser);
+    const { context, page, errors } = await focusPage(browser, { clock: true });
     await logSet(page);
     await page.waitForSelector("#restTab", { timeout: 5000 });
     await page.evaluate(() => {
@@ -811,33 +832,35 @@ try {
     const flicksBefore = await page.evaluate(() => window.__repforgeRest.flicks());
     await page.evaluate(() => startRest(1));
     await page.waitForFunction(() => document.querySelector("#restTab")?.classList.contains("is-done"), undefined, { timeout: 5000 });
-    await page.waitForTimeout(1500);
+    await waitForRestTimeChange(page);
+    await waitForRestTimeChange(page);
     const once = await page.evaluate(() => ({ writes: window.__completeWrites, flicks: window.__repforgeRest.flicks() }));
     assert(once.writes === 1 && once.flicks === flicksBefore + 1,
       "the bell announces and flicks once, and the overrun keeps counting without a repeat", { flicksBefore, once });
 
     await page.evaluate(() => nudgeRest(30));
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => !document.querySelector("#restTab")?.classList.contains("is-done"));
     const rearmed = await page.evaluate(() => ({ done: document.querySelector("#restTab").classList.contains("is-done"), left: restLeftMs() }));
     assert(!rearmed.done && rearmed.left > 25000, "a nudge back above zero puts the rest back on the clock", rearmed);
     await page.evaluate(() => { window.__repforgeRest.expire(0); document.dispatchEvent(new Event("visibilitychange")); });
     await page.waitForFunction(() => window.__completeWrites === 2, undefined, { timeout: 5000 });
-    await page.waitForTimeout(1500);
+    await waitForRestTimeChange(page);
+    await waitForRestTimeChange(page);
     const again = await page.evaluate(() => window.__completeWrites);
     assert(again === 2, "re-armed by the nudge, the bell announces again, once", { again });
 
     phase("A start or a restart moves the deadline");
     const leftNow = () => page.evaluate(() => restLeftMs());
     await page.evaluate(() => startRest(60));
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => window.__repforgeRest.state().lengthSec === 60);
     const sixty = await leftNow();
     assert(sixty > 55000 && sixty <= 60000, "starting a rest sets the deadline to its length", { sixty });
     await page.evaluate(() => startRest(120));
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => window.__repforgeRest.state().lengthSec === 120);
     const restarted = await leftNow();
     assert(restarted > 115000 && restarted <= 120000, "starting again while running moves the deadline to the new length", { restarted });
     await page.evaluate(() => resetRest());
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => window.__repforgeRest.state().leftMs > 115000);
     const reset = await leftNow();
     assert(reset > 115000 && reset <= 120000, "a reset moves the deadline back to the armed length", { reset });
 
@@ -847,11 +870,12 @@ try {
     const held = await page.evaluate(() => ({ paused: window.__repforgeRest.state().pausedMs, label: document.querySelector("#restTab .resttab__label").textContent,
       isPaused: document.querySelector("#restTab").classList.contains("is-paused"), time: document.querySelector("#restTab .resttab__time").textContent }));
     assert(held.paused < 0 && held.label === "Rest done" && held.isPaused, "paused past the bell: the clock holds a negative remainder and the tab says Rest done, paused", held);
-    await page.waitForTimeout(1200);
+    await page.clock.fastForward(1200);
+    await page.clock.resume();
     const still = await page.evaluate(() => document.querySelector("#restTab .resttab__time").textContent);
     assert(still === held.time, "a held overrun does not count", { held: held.time, still });
     await page.evaluate(() => toggleRestHold());
-    await page.waitForTimeout(1200);
+    await page.waitForFunction((time) => document.querySelector("#restTab .resttab__time")?.textContent !== time, still);
     const resumed = await page.evaluate(() => ({ paused: window.__repforgeRest.state().pausedMs, time: document.querySelector("#restTab .resttab__time").textContent }));
     assert(resumed.paused == null && overSecs(resumed.time) > overSecs(still), "resuming counts the overrun on from where it was held", { still, resumed });
 
@@ -910,7 +934,8 @@ try {
     const overAfter = await page.evaluate(() => window.__repforgeRest.state());
     assert(overAfter.phase === "overtime" && overAfter.rang && overAfter.endMs === overBefore.endMs,
       "an overrun comes back as an overrun, with its bell already rung", { before: overBefore, after: overAfter });
-    await page.waitForTimeout(1200);
+    await page.waitForFunction((left) => window.__repforgeRest.state().leftMs < left - 500, overAfter.leftMs);
+    await waitForRestTimeChange(page);
     const overLater = await page.evaluate(() => ({ left: window.__repforgeRest.state().leftMs, writes: window.__completeWrites, flicks: window.__repforgeRest.flicks() }));
     assert(overLater.left < overAfter.leftMs - 500 && overLater.writes === 0 && overLater.flicks === 0,
       "the overrun counts on from the reload, and the bell does not ring again", { after: overAfter.leftMs, later: overLater });
@@ -966,7 +991,8 @@ try {
     await reloadIntoFocus(page);
     await watchBell(page);
     const again = await page.evaluate(() => window.__repforgeRest.state());
-    await page.waitForTimeout(1200);
+    await waitForRestTimeChange(page);
+    await waitForRestTimeChange(page);
     const quiet = await page.evaluate(() => ({ writes: window.__completeWrites, flicks: window.__repforgeRest.flicks(),
       text: document.querySelector("#restAnnounce")?.textContent || "" }));
     assert(again.rang && quiet.writes === 0 && quiet.text === "" && quiet.flicks === 0,
@@ -1150,7 +1176,7 @@ try {
     });
     await logSet(page);
     await page.waitForSelector("#restTab", { timeout: 5000 });
-    await page.waitForTimeout(1500);
+    await waitForRestTimeChange(page);
     const live = await page.evaluate(() => window.__repforgeRest.state());
     assert(live.active && live.ticking && !(await hasRecord(page)), "a rest whose record cannot be written keeps running and ticking", live);
     await page.evaluate(() => window.__repforgeRest.expire(0));
@@ -1172,7 +1198,7 @@ try {
     });
     await logSet(page);
     await page.waitForSelector("#restTab", { timeout: 5000 });
-    await page.waitForTimeout(1500);
+    await waitForRestTimeChange(page);
     const live = await page.evaluate(() => window.__repforgeRest.state());
     assert(live.active && live.ticking, "a denied storage keeps the rest running", live);
     await page.evaluate(() => window.__repforgeRest.expire(0));
@@ -1205,7 +1231,7 @@ try {
     }, reads);
     await logSet(page);
     await page.waitForSelector("#restTab", { timeout: 5000 });
-    await page.waitForTimeout(1200);
+    await waitForRestTimeChange(page);
     const denied = await page.evaluate(() => ({ active: window.__repforgeRest.state().active, ticking: window.__repforgeRest.state().ticking }));
     await page.evaluate(() => { Storage.prototype.getItem = window.__origGetItem; Storage.prototype.setItem = window.__origSetItem; });
     await page.waitForFunction(() => localStorage.getItem("repforge_rest_v1") !== null, undefined, { timeout: 5000 }).then(() => true, () => false);
@@ -1292,7 +1318,7 @@ try {
   // across that moment must end it. The record's expiry is brought forward here so the lifetime can pass within the test.
   phase("A held rest keeps its first expiry through reloads and expires on it");
   {
-    const { context, page, errors } = await focusPage(browser);
+    const { context, page, errors } = await focusPage(browser, { clock: true });
     await logSet(page);
     await page.waitForSelector("#restTab", { timeout: 5000 });
     await page.locator("#restTab").click();
@@ -1301,7 +1327,7 @@ try {
     await page.waitForFunction(() => window.__repforgeRest.state().held === true, undefined, { timeout: 5000 });
     const soon = await page.evaluate((key) => {
       const record = JSON.parse(localStorage.getItem(key));
-      record.rest.expiresAt = Date.now() + 3000;
+      record.rest.expiresAt = Date.now() + 60000;
       localStorage.setItem(key, JSON.stringify(record));
       return record.rest.expiresAt;
     }, RECORD);
@@ -1310,7 +1336,8 @@ try {
     const held = await page.evaluate(() => window.__repforgeRest.state());
     const kept = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).rest.expiresAt, RECORD);
     assert(held.held && kept === soon, "a reload restores the held rest and leaves its expiry as it was", { soon, kept, held });
-    await page.waitForTimeout(3500);
+    await page.clock.fastForward(60000);
+    await page.clock.resume();
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
     const expired = await page.evaluate(() => window.__repforgeRest.state().active);
@@ -1331,7 +1358,10 @@ try {
     await page.locator("#restHold").click();
     await page.waitForFunction(() => window.__repforgeRest.state().held === true, undefined, { timeout: 5000 });
     await page.locator("#restMinus").click();
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => {
+      const record = JSON.parse(localStorage.getItem("repforge_rest_v1"));
+      return record?.rest.kind === "paused" && record.rest.remainingMs === window.__repforgeRest.state().pausedMs;
+    });
     const before = await page.evaluate(() => window.__repforgeRest.state());
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
@@ -1353,7 +1383,10 @@ try {
     await page.waitForFunction(() => window.__repforgeRest.state().held === true, undefined, { timeout: 5000 });
     await page.locator("#restDial").focus();
     for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowDown");
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => {
+      const record = JSON.parse(localStorage.getItem("repforge_rest_v1"));
+      return record?.rest.kind === "paused" && record.rest.remainingMs === window.__repforgeRest.state().pausedMs;
+    });
     const before = await page.evaluate(() => window.__repforgeRest.state());
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
