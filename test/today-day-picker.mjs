@@ -143,10 +143,27 @@ async function clickDayToastUndo(page) {
   await page.click(".daychange-toast .review-toast__undo");
 }
 
+async function waitForSheetMotion(page, selector) {
+  await page.waitForFunction((sel) => {
+    const sheet = document.querySelector(sel);
+    if (!sheet) return false;
+    getComputedStyle(sheet).transform;
+    return sheet.getAnimations().every((animation) => animation.playState !== "running" && animation.playState !== "pending");
+  }, selector, { timeout: 5000 });
+}
+
+async function waitForPickerClosed(page) {
+  await page.waitForFunction(() => document.querySelector("#dayPickSheet")?.hidden, undefined, { timeout: 5000 });
+}
+
+async function nextFrame(page) {
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+}
+
 async function openPicker(page) {
   await page.click("#chooseAnotherDay");
   await page.waitForSelector("#dayPickSheet.is-open", { timeout: 5000 });
-  await page.waitForTimeout(320);
+  await waitForSheetMotion(page, "#dayPickSheet");
 }
 
 async function freshPage(browser) {
@@ -223,7 +240,7 @@ phase("Today offers the picker, and a confirmed day starts");
   // lands immediately, and the sheet stays up for the lifter to see it land
   // before it leaves on its own a couple hundred milliseconds later.
   await page.click(`[data-daypick="${days[2]}"]`);
-  await page.waitForTimeout(100);
+  await page.waitForSelector(`[data-daypick="${days[2]}"].is-selected`, { timeout: 5000 });
   const landing = await view(page);
   assert(
     landing.sheetOpen && !landing.workoutOpen && landing.day === days[0],
@@ -241,7 +258,7 @@ phase("Today offers the picker, and a confirmed day starts");
     JSON.stringify(landing.rows.map((r) => r.chip))
   );
 
-  await page.waitForTimeout(420);
+  await page.waitForSelector(".daychange-toast", { timeout: 5000 });
   const started = await view(page);
   const toast = await dayToastState(page);
   const expectedToast = await page.evaluate(() => window.RepForgeI18n.t("today.day_changed", { n: 3 }));
@@ -270,7 +287,7 @@ phase("Today offers the picker, and a confirmed day starts");
     JSON.stringify(reopened.rows.map((r) => ({ day: r.day, chip: r.chip, armed: r.armed })))
   );
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(420);
+  await waitForPickerClosed(page);
 
   // Undo is the only way back — it runs the same day-change machinery
   // backwards and clears its own toast immediately. Nothing was logged on the
@@ -300,7 +317,7 @@ phase("Today offers the picker, and a confirmed day starts");
     JSON.stringify(afterUndo.rows.map((r) => ({ day: r.day, chip: r.chip, armed: r.armed })))
   );
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(420);
+  await waitForPickerClosed(page);
   await context.close();
 }
 
@@ -315,7 +332,7 @@ phase("dismissing the picker changes nothing it has not already committed");
 
   await openPicker(page);
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(420);
+  await waitForPickerClosed(page);
   const escaped = await view(page);
   assert(!escaped.sheetOpen && !escaped.locked, "Escape closes the sheet", JSON.stringify(escaped));
   assert(
@@ -334,7 +351,7 @@ phase("dismissing the picker changes nothing it has not already committed");
   ], KEY);
   await page.click(`[data-daypick="${days[1]}"]`);
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(420);
+  await page.waitForSelector(".daychange-toast", { timeout: 5000 });
   const early = await view(page);
   const earlyToast = await dayToastState(page);
   assert(
@@ -363,7 +380,7 @@ phase("dismissing the picker changes nothing it has not already committed");
     JSON.stringify(rearmed.rows.map((r) => ({ day: r.day, armed: r.armed })))
   );
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(420);
+  await waitForPickerClosed(page);
 
   // The sheet is a list of buttons, so a swipe that ends over one must dismiss
   // rather than arm the day the thumb happens to be resting on.
@@ -374,10 +391,10 @@ phase("dismissing the picker changes nothing it has not already committed");
   await page.mouse.down();
   for (const dy of [24, 90, 180, 260]) {
     await page.mouse.move(from.x, from.y + dy);
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await page.mouse.up();
-  await page.waitForTimeout(520);
+  await waitForPickerClosed(page);
   const swiped = await view(page);
   assert(
     !swiped.sheetOpen && !swiped.locked && !swiped.workoutOpen && swiped.day === before.day,
@@ -392,7 +409,7 @@ phase("dismissing the picker changes nothing it has not already committed");
     JSON.stringify(afterSwipe.rows.map((r) => ({ day: r.day, armed: r.armed })))
   );
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(420);
+  await waitForPickerClosed(page);
   await context.close();
 }
 
@@ -448,7 +465,7 @@ phase("an in-progress session is protected by the discard question");
   await openPicker(page);
   await page.click(`[data-daypick="${days[1]}"]`);
   await page.waitForSelector("#draftDiscardSheet.is-open", { timeout: 5000 });
-  await page.waitForTimeout(420);
+  await waitForSheetMotion(page, "#draftDiscardSheet");
   const question = await asking();
   assert(question.open && dialogs === 0, "tapping another day with sets logged asks in a sheet before discarding", JSON.stringify({ ...question, dialogs }));
   assert(question.title === question.i18n.title && question.body === question.i18n.body && question.keep === question.i18n.keep && question.drop === question.i18n.title,
@@ -456,7 +473,7 @@ phase("an in-progress session is protected by the discard question");
   assert(question.focus === "draftDiscardKeep" && question.pickerGivenWay, "focus starts on Cancel and the picker gives way to the question", JSON.stringify(question));
   await page.click("#draftDiscardKeep");
   await page.waitForSelector("#dayPickSheet.is-open", { timeout: 5000 });
-  await page.waitForTimeout(420);
+  await waitForSheetMotion(page, "#dayPickSheet");
   const declined = await view(page);
   const draftAfter = await page.evaluate((d) => localStorage.getItem(d), DRAFT);
   assert(declined.sheetOpen, "declining leaves the picker open", JSON.stringify(declined));
@@ -480,41 +497,41 @@ phase("an in-progress session is protected by the discard question");
   await page.waitForSelector("#dayPickSheet.is-open", { timeout: 5000 });
   assert(!(await asking()).open && (await page.evaluate((d) => localStorage.getItem(d), DRAFT)) === draftBefore,
     "Escape on the question keeps the draft and returns to the picker", "");
-  await page.waitForTimeout(420);
+  await waitForSheetMotion(page, "#dayPickSheet");
   // The scrim is Keep as well.
   await page.click(`[data-daypick="${days[1]}"]`);
   await page.waitForSelector("#draftDiscardSheet.is-open", { timeout: 5000 });
-  await page.waitForTimeout(420);
+  await waitForSheetMotion(page, "#draftDiscardSheet");
   await page.locator("#draftDiscardScrim").click({ position: { x: 8, y: 8 } });
   await page.waitForSelector("#dayPickSheet.is-open", { timeout: 5000 });
   assert(!(await asking()).open && (await page.evaluate((d) => localStorage.getItem(d), DRAFT)) === draftBefore,
     "a tap on the scrim keeps the draft and returns to the picker", "");
-  await page.waitForTimeout(420);
+  await waitForSheetMotion(page, "#dayPickSheet");
   // And so is a downward swipe on the sheet.
   await page.click(`[data-daypick="${days[1]}"]`);
   await page.waitForSelector("#draftDiscardSheet.is-open", { timeout: 5000 });
-  await page.waitForTimeout(420);
+  await waitForSheetMotion(page, "#draftDiscardSheet");
   const grip = await page.locator("#draftDiscardTitle").boundingBox();
   await page.mouse.move(grip.x + 20, grip.y + grip.height / 2);
   await page.mouse.down();
   for (let i = 1; i <= 8; i++) {
     await page.mouse.move(grip.x + 20, grip.y + grip.height / 2 + i * 30);
-    await page.waitForTimeout(16);
+    await nextFrame(page);
   }
   await page.mouse.up();
   await page.waitForSelector("#dayPickSheet.is-open", { timeout: 5000 });
   assert(!(await asking()).open && (await page.evaluate((d) => localStorage.getItem(d), DRAFT)) === draftBefore,
     "a downward swipe on the question keeps the draft and returns to the picker", "");
-  await page.waitForTimeout(420);
+  await waitForSheetMotion(page, "#dayPickSheet");
   await page.click(`[data-daypick="${days[1]}"]`);
   await page.waitForSelector("#draftDiscardSheet.is-open", { timeout: 5000 });
-  await page.waitForTimeout(420);
+  await waitForSheetMotion(page, "#draftDiscardSheet");
   await page.click("#draftDiscardDrop");
   // Accepting clears the old draft and creates the new day's before the
   // commit's own 220ms close delay even starts, so wait for the toast itself
   // (the last thing commitPickerDay does) rather than a fixed sleep.
   await page.waitForSelector(".daychange-toast", { timeout: 5000 });
-  await page.waitForTimeout(100);
+  await waitForPickerClosed(page);
   const accepted = await view(page);
   const acceptedToast = await dayToastState(page);
   const freshDraft = await page.evaluate(() => window.__repforgeWorkoutDraft?.current?.());
@@ -613,7 +630,7 @@ phase("named days keep their names");
     JSON.stringify(rows.map((r) => r.n))
   );
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(420);
+  await waitForPickerClosed(page);
   await context.close();
 }
 
@@ -772,7 +789,7 @@ phase("nothing floats over the open sheet");
   assert(!banner.drawn && !banner.dismissed, "the sheet hides the banner without dismissing it", JSON.stringify(banner));
 
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(420);
+  await waitForPickerClosed(page);
   const after = await page.evaluate(() => getComputedStyle(document.querySelector("#installBanner")).display !== "none");
   assert(after, "and it comes back with the page", String(after));
   await context.close();
