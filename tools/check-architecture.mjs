@@ -880,6 +880,7 @@ export function runContractCheckers(root = ROOT, checkers = CONTRACT_CHECKERS) {
  * run by the contract-checker step, imported, spawned or invoked by a workflow, or is a violation.
  */
 export const MANUAL_TOOLS = new Map([
+  ["tools/measure-interaction-cost.mjs", { reason: "profiles interaction costs on a local Chromium preview", user: "an author investigating interaction performance (tools/README.md)" }],
   ["tools/measure-boot-cost.mjs", { reason: "profiles boot costs on a local Chromium preview", user: "an author investigating boot performance (tools/README.md)" }],
   ["tools/build-brand-mark.mjs", { reason: "renders assets/brand/mark.png from icons/icon.svg without its ground", user: "the brand owner after icons/icon.svg changes (tools/README.md, assets/brand/README.md)" }],
   ["tools/build-clone-fixture.mjs", { reason: "regenerates test/fixtures/install-transfer-clone-v1.json through the real generator and storage writer", user: "an install-transfer author after the durable shape changes (tools/README.md, ADR 0013)" }],
