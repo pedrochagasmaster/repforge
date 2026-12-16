@@ -271,15 +271,10 @@ function replicasAgree(bundle) {
 }
 
 async function wipePwaOrigin(page, context) {
+  await waitForAsyncCondition(page, async () => !!(await navigator.serviceWorker.getRegistration()), null, { timeout: 5000 });
   await page.evaluate(async ({ k, d }) => {
-    // Boot registers sw.js; an install still precaching when the wipe runs can
-    // repopulate the cache or leave a half-removed registration whose `ready`
-    // never resolves after reload. Let the first install finish precaching.
-    let boot = await navigator.serviceWorker.getRegistration();
-    for (let i = 0; !boot && i < 100; i++) {
-      await new Promise((res) => setTimeout(res, 50));
-      boot = await navigator.serviceWorker.getRegistration();
-    }
+    // Let the initial install finish before unregistering and clearing its caches.
+    const boot = await navigator.serviceWorker.getRegistration();
     const pending = boot?.installing || null;
     if (pending) {
       await new Promise((res) => {
@@ -456,6 +451,10 @@ async function waitForSetDone(page, exerciseId, ordinal = 1) {
     return !!set && set.completion !== "pending" &&
       !!document.querySelector(`#workout .exercise.is-current [data-editex="${id}"][data-editn="${setOrdinal}"], #workout .exercise.is-current[data-ex="${id}"] [data-ledgermore]`);
   }, { exerciseId, ordinal }, { timeout: 5000 });
+}
+
+async function waitForFocusSettled(page) {
+  await page.waitForFunction(() => !document.querySelector("#focusTrack.is-settling, #focusDeck.is-swiping"), undefined, { timeout: 5000 });
 }
 
 async function readDraftRaw(page) {
@@ -1223,7 +1222,6 @@ async function reviewAndCommitImport(page) {
       return true;
     });
     if (!acted) break;
-    await page.waitForTimeout(60);
   }
   await page.click("#importCommit");
   await page.waitForSelector("#entryActivate", { timeout: 10000 });
@@ -3141,7 +3139,7 @@ async function main() {
   const malformedProgramPath = join(tmpDir, "bad-program-shape.json");
   writeFileSync(malformedProgramPath, JSON.stringify({ ...state, program: { not: "an array" } }));
   await page.setInputFiles("#importJson", malformedProgramPath);
-  await page.waitForTimeout(200);
+  await page.waitForFunction(() => document.querySelector("#importJson")?.value === "");
   const malformedProgramImport = await page.evaluate(() => ({
     toast: document.querySelector("#toast")?.textContent || "",
     chooserOpen: !!document.querySelector("#importChoice")?.open,
@@ -3172,7 +3170,7 @@ async function main() {
   // variants), so rows are chosen by their exact displayed name.
   const pickExact = async (name) => {
     await page.fill("#exPickSearch", name);
-    await page.waitForTimeout(150);
+    await page.waitForFunction(() => document.querySelector("#exPickList")?.getAttribute("aria-busy") === "false");
     const picked = await page.evaluate((n) => {
       const rows = [...document.querySelectorAll("#exPickList .pickrow")];
       const row = rows.find((r) => (r.querySelector(".pickrow__name")?.textContent || "").trim().toLowerCase() === n.toLowerCase());
@@ -3476,7 +3474,6 @@ async function main() {
   // ---- Focus mode: effort takes the third column of the well as a spinner, and
   // ---- a logged set reads back as the word that was tapped.
 
-  await page.waitForTimeout(200);
   const focusEffort = await page.evaluate(() => {
     // Effort is the shelf's third field; selecting it brings its three word chips (Plan 077, OD-4).
     document.querySelector("#workout .exercise.is-current .focus-shelf [data-shelf-field='rir']")?.click();
@@ -3567,11 +3564,9 @@ async function main() {
   }, `${effEx.id}_1`);
   const effStart = await effAt();
   await page.click(`.focus-shelf [data-effchip="${effEx.id}_1"][data-e="easy"]`);
-  await page.waitForTimeout(80);
   const effEasy = await effAt();
   // Land on Hard, so the saved RIR is checkable.
   await page.click(`.focus-shelf [data-effchip="${effEx.id}_1"][data-e="hard"]`);
-  await page.waitForTimeout(80);
   const effHard = await effAt();
   assert(
     effEasy.e === "easy" && effEasy.pressed === "easy" && effHard.e === "hard" && effHard.pressed === "hard" && !!effHard.text,
@@ -3580,7 +3575,7 @@ async function main() {
     "Focus → effort column → Easy, then Hard → the field and the chips follow"
   );
   await page.click("#workout .exercise.is-current .focus-shelf .saveset");
-  await page.waitForTimeout(300);
+  await waitForSetDone(page, effEx.id);
   await openLoggedSets(page);
   const loggedRow = await page.evaluate(() => {
     const row = document.querySelector("#workout .exercise.is-current .ledgerline[data-editn]");
@@ -3621,8 +3616,6 @@ async function main() {
     `row=${JSON.stringify(effortRow)}`,
     "Log → Focus → Hard → Registrar série → Save workout → stored rir is 1"
   );
-
-  await page.waitForTimeout(150);
 
   // Spoken / typed effort works in either language, and only on whole words.
   const parsedMax = await page.evaluate(() => window.__repforgeParseCommand("80 x 8 Max."));
@@ -3761,7 +3754,6 @@ async function main() {
   await nav(page, "log");
   await selectDay(page, "Day 1");
 
-  await page.waitForTimeout(80);
   // The live card is the only active exercise owner; neighbouring peeks stay inert.
   const visible = await page.evaluate(() => ({
     current: document.querySelectorAll("#workout .exercise.is-current:not(.is-peek)").length,
@@ -3948,7 +3940,7 @@ async function main() {
     "Focus → hold a drag halfway → the next card rides in beside the one being pushed"
   );
   await page.mouse.up();
-  await page.waitForTimeout(600);
+  await waitForFocusSettled(page);
   const swipeTo = await page.evaluate(() => document.querySelector("#workout .exercise.is-current")?.dataset.ex);
   assert(
     swipeFrom && swipeTo && swipeFrom !== swipeTo,
@@ -3957,7 +3949,7 @@ async function main() {
     "Focus → drag the card leftwards past the threshold → next exercise"
   );
   await page.locator("#woProgress button[data-focusgo]").first().click();
-  await page.waitForTimeout(450);
+  await waitForFocusSettled(page);
   assert(
     (await page.evaluate(() => document.querySelector("#workout .exercise.is-current")?.dataset.ex)) === swipeFrom,
     "the first progress segment returns to the first exercise",
@@ -3980,7 +3972,7 @@ async function main() {
       await page.evaluate(() => new Promise(requestAnimationFrame));
     }
     await page.mouse.up();
-    await page.waitForTimeout(600);
+    await waitForFocusSettled(page);
     return { before, after: await currentEx() };
   };
   const arc = await dragPath([[-4, 14], [-30, 20], [-90, 26], [-160, 30], [-230, 32]]);
@@ -4023,7 +4015,7 @@ async function main() {
   );
   while ((await page.evaluate(() => window.__repforgeFocus.at())) > 0) {
     await page.evaluate(() => window.__repforgeFocus.go(-1));
-    await page.waitForTimeout(450);
+    await waitForFocusSettled(page);
   }
   assert(
     await page.evaluate(() => window.__repforgeFocus.at() === 0 && !window.__repforgeFocus.go(-1)),
@@ -4048,10 +4040,10 @@ async function main() {
     });
   const sizeFirst = await cardMetrics();
   await page.evaluate(() => window.__repforgeFocus.go(1));
-  await page.waitForTimeout(450);
+  await waitForFocusSettled(page);
   const sizeSecond = await cardMetrics();
   await page.evaluate(() => window.__repforgeFocus.go(-1));
-  await page.waitForTimeout(450);
+  await waitForFocusSettled(page);
   assert(
     sizeFirst.h === sizeSecond.h && sizeFirst.top === sizeSecond.top && sizeFirst.h > 300,
     "the focus card is the same size on every exercise",
@@ -4084,7 +4076,6 @@ async function main() {
     `inline height="${sizeRestored.inlineH}"`,
     "Focus → the deck takes its height from the layout instead of JS arithmetic"
   );
-  await page.waitForTimeout(200);
   assert(
     sizeFirst.wellVisible,
     "the current set stays pinned inside the card",
@@ -4134,9 +4125,9 @@ async function main() {
   // the card behaves like a fresh session.
   await clearDraftFixture(page);
   await page.evaluate(() => window.__repforgeEnterWorkout?.({}));
-  await page.waitForTimeout(260);
   const fitBefore = await fitMetrics();
-  await page.evaluate(() => {
+  const fitButton = await page.locator("#workout .exercise.is-current .focus-shelf .saveset").elementHandle();
+  const fitSet = await page.evaluate(() => {
     const cur = document.querySelector("#workout .exercise.is-current");
     const key = cur.querySelector(".focus-shelf .shelf__field").dataset.set;
     for (const [suffix, val] of [["metric_2555c6f170d8805cafa6d16d3fdddbaa", 90], ["metric_2555c6f170d88072bbf6d9ad3f16ea86", 6], ["rir", 1]]) {
@@ -4146,8 +4137,11 @@ async function main() {
       el.dispatchEvent(new Event("input", { bubbles: true }));
     }
     cur.querySelector(".focus-shelf .saveset").click();
+    const exerciseId = cur.dataset.ex;
+    return { exerciseId, ordinal: Number(key.slice(exerciseId.length + 1)) };
   });
-  await page.waitForTimeout(300);
+  await page.waitForFunction((button) => !button.isConnected, fitButton);
+  await waitForSetDone(page, fitSet.exerciseId, fitSet.ordinal);
   const fitAfter = await fitMetrics();
   assert(
     fitAfter.saveWhole && fitAfter.spill <= 1,
@@ -4188,7 +4182,6 @@ async function main() {
   // An earlier phase left a rest running; the fresh card is read with none, so the clock is not in it yet.
   await page.evaluate(() => window.stopRest?.());
   await page.evaluate(() => window.__repforgeEnterWorkout?.({}));
-  await page.waitForTimeout(300);
   const lastSession = await page.evaluate(() => {
     const card = document.querySelector("#workout .exercise.is-current");
     const past = [...card.querySelectorAll(".ledgerline__prev")];
@@ -4223,7 +4216,7 @@ async function main() {
   await page.locator("#exActionSkipBtn").click();
   await page.locator('[data-skip-reason="other"]').click();
   await page.locator("#skipReasonSheet").waitFor({state:"hidden"});
-  await page.waitForTimeout(320);
+  await waitForFocusSettled(page);
   const afterSkip = await page.evaluate(() => ({
     ex: document.querySelector("#workout .exercise.is-current")?.dataset.ex,
     count: document.querySelectorAll("#woProgress .segbar--ex .segbar__seg").length,
@@ -4236,7 +4229,7 @@ async function main() {
     "Focus → tap skip → the deck moves on and the hidden-exercises bar appears"
   );
   await page.click("#workout .exercise.is-current:not(.is-peek) .skipbar__show");
-  await page.waitForTimeout(320);
+  await waitForFocusSettled(page);
   assert(
     (await page.evaluate(() => document.querySelectorAll("#woProgress .segbar--ex .segbar__seg").length)) === beforeSkip.count,
     "restoring skipped exercises puts them back in the deck",
@@ -4246,7 +4239,7 @@ async function main() {
   await page.evaluate(() => {
     if (window.__repforgeFocus.at() > 0) window.__repforgeFocus.go(-1);
   });
-  await page.waitForTimeout(450);
+  await waitForFocusSettled(page);
 
   const focusMeta = await getExerciseMeta(page, "Day 1");
   await fillExerciseSets(page, focusMeta[0].id, focusMeta[0].sets, 90, 6, 1);
@@ -4288,11 +4281,21 @@ async function main() {
     }
     let acted = false;
     if (await fillCurrentFocusSet()) {
-      acted = await page.evaluate(() => {
-        const b = document.querySelector("#workout .exercise.is-current .focus-shelf .saveset");
-        if (b) { b.click(); return true; }
-        return false;
+      const button = await page.$("#workout .exercise.is-current .focus-shelf .saveset");
+      const set = await page.evaluate(() => {
+        const card = document.querySelector("#workout .exercise.is-current");
+        const b = card?.querySelector(".focus-shelf .saveset");
+        if (!b) return null;
+        const exerciseId = card.dataset.ex;
+        const ordinal = Number(b.dataset.save.slice(exerciseId.length + 1));
+        b.click();
+        return { exerciseId, ordinal };
       });
+      if (set) {
+        await page.waitForFunction((previous) => !previous.isConnected, button);
+        await waitForSetDone(page, set.exerciseId, set.ordinal);
+        acted = true;
+      }
     }
     if (!acted) {
       acted = await page.evaluate(() => {
@@ -4302,7 +4305,8 @@ async function main() {
       });
     }
     if (!acted) break;
-    await page.waitForTimeout(280);
+    await flushDraftWork(page);
+    await waitForFocusSettled(page);
   }
   assert(
     recAfterLog && recAfterLog.logged > 0 && recAfterLog.rec === 0 && !!recAfterLog.cue,
@@ -4311,7 +4315,7 @@ async function main() {
     "Focus → log a set → no duplicate recommendation block and the cue names the next set"
   );
   await page.evaluate(() => document.querySelector("[data-ffinish]")?.click());
-  await page.waitForTimeout(120);
+  await page.waitForSelector("#sessionSummary:not(.hidden)", { timeout: 8000 });
   await dismissSessionSummary(page);
   assert(
     (await getState(page)).log.some((r) => r.exerciseId === focusMeta[0].id && +r.load === 90),
@@ -4354,12 +4358,12 @@ async function main() {
   });
   await page.click("#startWorkout");
   await page.waitForSelector("#workoutShell:not(.hidden)", { timeout: 5000 });
-  await page.waitForTimeout(120);
+  await page.waitForFunction(() => window.__animSeen.enter);
   const ctaMeta = await getExerciseMeta(page, "Day 1");
   await fillExerciseSets(page, ctaMeta[0].id, 1, 80, 6, 1);
   await page.evaluate(() => { window.__animPhase = "leave"; window.__repforgeLeaveWorkout?.(); });
   await page.waitForSelector("#todayDash:not(.hidden)", { timeout: 5000 });
-  await page.waitForTimeout(120);
+  await page.waitForFunction(() => window.__animSeen.leave);
   const ctaResume = (await page.locator("#todayLiveResume").textContent())?.trim();
   assert(
     /resume/i.test(ctaResume || "") && await page.locator("#startWorkout").isHidden(),
@@ -5838,7 +5842,6 @@ async function main() {
   await nav(page, "stats");
   await page.evaluate(() => window.__repforgeStatsNav.setEvidenceView("strength"));
   await page.click('#strengthScopeSeg button[data-scope="all-history"]');
-  await page.waitForTimeout(150);
   const strengthWord = await page.locator(`#strengthDash .evword[data-parity-outcome="${browseEx.id}"]`).first().textContent().catch(() => "");
   assert(
     /Improved|Maintained|Declined|Changed load|Not comparable/.test(strengthWord || ""),
@@ -5849,7 +5852,6 @@ async function main() {
   await nav(page, "log");
   await selectDay(page, browseDay);
   await fillExerciseSets(page, browseEx.id, browseEx.sets, 100, 12, 2);
-  await page.waitForTimeout(100);
   const retiredDelta = await page.evaluate((exId) => {
     const card = document.querySelector(`#workout [data-ex="${exId}"]`);
     return {
@@ -6092,7 +6094,6 @@ async function main() {
   await exerciseAction(page, `${draftExB.id}`, "#exActionSubstBtn");
   await page.waitForSelector("#exPickSheet.is-open", { timeout: 5000 });
   await page.fill("#exPickSearch", customName);
-  await page.waitForTimeout(120);
   await page.click("#exPickCustom");
   await page.waitForSelector("#exCustomSheet.is-open", { timeout: 5000 });
   const customPrefilled = await page.inputValue("#exCustomName");
@@ -6103,7 +6104,6 @@ async function main() {
   });
   await page.click("#exCustomSave");
   await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-  await page.waitForTimeout(250);
   const savedCustom = await page.evaluate(() => window.__repforgeCustomExercises?.() || []);
   assert(
     customPrefilled === customName && savedCustom.some((e) => e.name === customName),
@@ -8890,7 +8890,9 @@ async function main() {
   const openArtDetail = async (page, id) => {
     await page.evaluate((exId) => window.openExerciseView(exId, "log"), id);
     await page.waitForSelector("#exercise.view.active", { timeout: 5000 });
-    await page.waitForTimeout(150);
+    await page.evaluate(async () => {
+      await Promise.all([...document.querySelectorAll("#exDetail img")].map((img) => img.decode().catch(() => {})));
+    });
   };
 
   await clearDraftFixture(page);
@@ -8970,9 +8972,11 @@ async function main() {
   const artFailures = [];
   const onArtFailed = (req) => artFailures.push(req.url());
   page.on("requestfailed", onArtFailed);
+  await page.clock.install();
   await openArtDetail(page, PLAIN_SLOT);
   const artPlain = await readDetailArt(page);
-  await page.waitForTimeout(200);
+  await page.clock.fastForward(200);
+  await page.clock.resume();
   page.off("requestfailed", onArtFailed);
   assert(
     artPlain.wrappers === 0 && artPlain.imgs === 0 && artPlain.emptyTiles === 0,
