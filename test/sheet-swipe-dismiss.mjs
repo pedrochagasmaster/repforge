@@ -39,6 +39,27 @@ const phase = (n) => console.log(`\n${n}`);
  * repeats are installed once, in the page.
  */
 const PROBES = `
+// Track whether the interrupted sheet spring completes or is stopped.
+{
+  let runtime;
+  window.__sheetExit = null;
+  Object.defineProperty(window, "Motion", {
+    configurable: true,
+    get: () => runtime,
+    set(value) {
+      runtime = value && { ...value, animate: (target, to, options) => {
+        const animation = value.animate(target, to, options);
+        if (window.__trackSheetExit && options?.stiffness === 700) {
+          const exit = window.__sheetExit = { done: false };
+          const stop = target.stop.bind(target);
+          target.stop = (...args) => { const result = stop(...args); exit.done = true; return result; };
+          animation.then(() => { exit.done = true; });
+        }
+        return animation;
+      } };
+    },
+  });
+}
 window.__sheet = (sel) => {
   const el = document.querySelector(sel);
   const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
@@ -80,19 +101,23 @@ async function grip(page, sheet) {
   return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
 }
 
-/**
- * Drive a real pointer drag. `pause` is the wait between samples: a short one
- * reads as a flick, a long final one leaves the release velocity at rest, which
- * is how a slow reconsidered drag is told from a throw.
- */
-async function drag(page, from, steps, { pause = 16, settleAt = 0 } = {}) {
+// A frame lets pointer-driven rendering reach the next paint. A held pointer
+// waits until the gesture owner's 100ms stale-velocity window has elapsed.
+const frame = (page) => page.evaluate(() => new Promise(requestAnimationFrame));
+const velocityExpired = (page) => page.evaluate(() => new Promise((resolve) => {
+  const start = performance.now();
+  const check = () => performance.now() - start > 100 ? resolve() : requestAnimationFrame(check);
+  requestAnimationFrame(check);
+}));
+
+async function drag(page, from, steps, { hold = false } = {}) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   for (const [dx, dy] of steps) {
     await page.mouse.move(from.x + dx, from.y + dy);
-    await page.waitForTimeout(pause);
+    await frame(page);
   }
-  if (settleAt) await page.waitForTimeout(settleAt);
+  if (hold) await velocityExpired(page);
   await page.mouse.up();
 }
 
@@ -103,7 +128,7 @@ async function openProgramText(page) {
   await page.waitForSelector("#exportProgramText", { timeout: 10000 });
   await page.click("#exportProgramText");
   await page.waitForSelector("#programTextSheet.is-open", { timeout: 5000 });
-  await page.waitForTimeout(320);
+  await sheetAtRest(page, "#programTextSheet");
 }
 
 /**
@@ -159,15 +184,18 @@ window.__edge = {
   fire(type, clientX, clientY = 400, pointerId = 7) {
     this.page.dispatchEvent(new PointerEvent(type, { pointerId, pointerType: "touch", isPrimary: true, bubbles: true, cancelable: true, clientX, clientY }));
   },
-  async drag(xs, { startX = 4, y = 400, wait = 16, end = "pointerup", hold = 0, ys = null } = {}) {
+  async drag(xs, { startX = 4, y = 400, end = "pointerup", hold = false, ys = null } = {}) {
     this.fire("pointerdown", startX, y);
     const seen = [];
     for (let i = 0; i < xs.length; i++) {
       this.fire("pointermove", xs[i], ys ? ys[i] : y);
-      await new Promise((r) => setTimeout(r, wait));
+      await new Promise(requestAnimationFrame);
       seen.push(this.state());
     }
-    if (hold) await new Promise((r) => setTimeout(r, hold));
+    if (hold) {
+      const start = performance.now();
+      while (performance.now() - start <= 100) await new Promise(requestAnimationFrame);
+    }
     if (end) this.fire(end, xs[xs.length - 1], y);
     return seen;
   },
@@ -190,14 +218,18 @@ async function edgeSwipe(browser, { reducedMotion = "no-preference" } = {}) {
   await settle(page);
   await page.evaluate(() => { window.__edge.mount(); });
   const edge = (fn, arg) => page.evaluate(fn, arg);
-  const still = (ms) => page.waitForTimeout(ms);
+  const edgeRest = () => page.waitForFunction(() => {
+    const s = window.__edge.state();
+    return !s.swiping && !s.inline && !s.hint;
+  }, undefined, { timeout: 5000 });
+  const edgeCommitted = () => page.waitForFunction(() => window.__edge.state().commits > 0, undefined, { timeout: 5000 });
   const reduced = reducedMotion === "reduce";
   const tag = reduced ? " under reduced motion" : "";
 
   phase(`the edge swipe is inert until a page opts in${tag}`);
   await edge(() => { window.__standalone = true; });
-  const before = await edge(() => window.__edge.drag([30, 90, 160, 240], { wait: 16 }));
-  await still(120);
+  const before = await edge(() => window.__edge.drag([30, 90, 160, 240]));
+  await frame(page);
   const beforeEnd = await edge(() => window.__edge.state());
   assert(before.every((s) => !s.inline && s.x === 0) && beforeEnd.commits === 0 && !beforeEnd.inline,
     "an unregistered page does not move", JSON.stringify({ before, beforeEnd }));
@@ -205,28 +237,28 @@ async function edgeSwipe(browser, { reducedMotion = "no-preference" } = {}) {
 
   phase(`it only runs where display-mode: standalone matches${tag}`);
   await edge(() => { window.__standalone = false; });
-  const tab = await edge(() => window.__edge.drag([30, 90, 160, 240], { wait: 16 }));
-  await still(120);
+  const tab = await edge(() => window.__edge.drag([30, 90, 160, 240]));
+  await frame(page);
   assert(tab.every((s) => !s.inline && !s.swiping) && (await edge(() => window.__edge.state())).commits === 0,
     "in a browser tab the left edge is left to the browser", JSON.stringify(tab));
   await edge(() => { window.__standalone = true; });
 
   phase(`a registered page follows the thumb from the left edge${tag}`);
-  const following = await edge(() => window.__edge.drag([6, 20, 60, 120], { wait: 24, hold: 160, end: null }));
+  const following = await edge(() => window.__edge.drag([6, 20, 60, 120], { hold: true, end: null }));
   assert(following[0].x === 0 && !following[0].swiping, "a movement under the lock does not start the gesture", JSON.stringify(following.slice(0, 1)));
   assert(following[2].x > 0 && following[3].x > following[2].x && following.slice(1).every((s) => s.swiping),
     "once past the lock it tracks the thumb", JSON.stringify(following.map((s) => s.x)));
   assert(following[3].x - following[2].x === 60, "and moves exactly as far as the thumb does", JSON.stringify(following.map((s) => s.x)));
   await edge(() => window.__edge.fire("pointerup", 120));
-  await still(reduced ? 80 : 520);
+  await edgeRest();
   const rested = await edge(() => window.__edge.state());
   assert(rested.x === 0 && !rested.inline && !rested.swiping && !rested.hint && rested.commits === 0,
     "a short, slow pull settles home and leaves no inline state", JSON.stringify(rested));
 
   phase(`a long pull commits through navPush, seeded with the release velocity${tag}`);
   await edge(() => window.__edge.reset());
-  await edge(() => window.__edge.drag([40, 120, 220, 310], { wait: 16 }));
-  await still(reduced ? 80 : 700);
+  await edge(() => window.__edge.drag([40, 120, 220, 310]));
+  await edgeCommitted();
   const committed = await edge(() => ({ ...window.__edge.state(), calls: window.__animateCalls }));
   assert(committed.commits === 1 && committed.hidden, "the page's own back path runs exactly once", JSON.stringify(committed));
   assert(!committed.inline && !committed.swiping && !committed.hint, "and the layer hands the page back with no inline state", JSON.stringify(committed));
@@ -240,15 +272,15 @@ async function edgeSwipe(browser, { reducedMotion = "no-preference" } = {}) {
 
   phase(`a flick commits on projected momentum even from a short pull${tag}`);
   await edge(() => window.__edge.reset());
-  await edge(() => window.__edge.drag([30, 62, 100], { wait: 8 }));
-  await still(reduced ? 80 : 700);
+  await edge(() => window.__edge.drag([30, 62, 100]));
+  await edgeCommitted();
   const flicked = await edge(() => window.__edge.state());
   assert(flicked.commits === 1, "a fast short pull is a back swipe", JSON.stringify(flicked));
 
   phase(`pointercancel never commits${tag}`);
   await edge(() => window.__edge.reset());
-  await edge(() => window.__edge.drag([40, 120, 220, 310], { wait: 16, end: "pointercancel" }));
-  await still(reduced ? 80 : 700);
+  await edge(() => window.__edge.drag([40, 120, 220, 310], { end: "pointercancel" }));
+  await edgeRest();
   const cancelled = await edge(() => ({ ...window.__edge.state(), calls: window.__animateCalls }));
   assert(cancelled.commits === 0 && !cancelled.hidden && cancelled.x === 0 && !cancelled.inline && !cancelled.swiping,
     "a pull the browser takes away returns home instead of committing", JSON.stringify(cancelled));
@@ -265,19 +297,19 @@ async function edgeSwipe(browser, { reducedMotion = "no-preference" } = {}) {
     workout.classList.add("is-focus");
     document.body.classList.add("is-focus-wo");
   });
-  const inFocus = await edge(() => window.__edge.drag([30, 90, 160, 240], { wait: 16 }));
-  await still(120);
+  const inFocus = await edge(() => window.__edge.drag([30, 90, 160, 240]));
+  await frame(page);
   assert(inFocus.every((s) => !s.inline && !s.swiping) && (await edge(() => window.__edge.state())).commits === 0,
     "Focus keeps its horizontal axis for the deck", JSON.stringify(inFocus));
   await edge(() => {
     document.getElementById("workout").classList.toggle("is-focus", window.__focusWas.cls);
     document.body.classList.toggle("is-focus-wo", window.__focusWas.body);
   });
-  const inside = await edge(() => window.__edge.drag([80, 140, 220, 300], { startX: 60, wait: 16 }));
+  const inside = await edge(() => window.__edge.drag([80, 140, 220, 300], { startX: 60 }));
   assert(inside.every((s) => !s.inline && !s.swiping), "a touch that starts away from the edge is not a back swipe", JSON.stringify(inside));
-  const vertical = await edge(() => window.__edge.drag([6, 8, 10, 12], { wait: 16, ys: [440, 500, 560, 620] }));
+  const vertical = await edge(() => window.__edge.drag([6, 8, 10, 12], { ys: [440, 500, 560, 620] }));
   assert(vertical.every((s) => !s.inline && !s.swiping), "a vertical drag from the edge is left to the page", JSON.stringify(vertical));
-  await still(80);
+  await frame(page);
   assert((await edge(() => window.__edge.state())).commits === 0, "none of them committed");
 
   if (!reduced) {
@@ -286,11 +318,11 @@ async function edgeSwipe(browser, { reducedMotion = "no-preference" } = {}) {
     // A pull kept short of the commit share (35% of 390px is 136px): after the re-grab below, the page is still
     // under it, so a slow release can only go home. A pull to 140px sat on the share, and whether it committed
     // depended on how far the settle had got (the chronic full-lane flake, 2026-10-23).
-    await edge(() => window.__edge.drag([30, 60, 90], { wait: 30, hold: 200 }));
-    await still(40);
+    await edge(() => window.__edge.drag([30, 60, 90], { hold: true }));
+    await page.waitForFunction(() => { const s = window.__edge.state(); return s.x > 0 && !s.swiping && !!s.inline; }, undefined, { timeout: 5000 });
     const midSettle = await edge(() => window.__edge.state());
-    // Held still for 150ms before the lift, so the release carries no velocity.
-    const regrab = await edge(() => window.__edge.drag([14, 26], { wait: 16, hold: 150 }));
+    // Hold until the velocity sample is stale before lifting.
+    const regrab = await edge(() => window.__edge.drag([14, 26], { hold: true }));
     const regrabbed = regrab[regrab.length - 1];
     assert(midSettle.x > 0 && regrabbed.x >= midSettle.x - 20,
       "the second grab picks the page up where it is, not at rest", JSON.stringify({ midSettle, regrab }));
@@ -317,7 +349,7 @@ async function edgeSwipe(browser, { reducedMotion = "no-preference" } = {}) {
     window.__edge.fire("pointerdown", 4);
     window.__edge.fire("pointermove", 30);
     window.__edge.fire("pointermove", 90);
-    await new Promise((r) => setTimeout(r, 30));
+    await new Promise(requestAnimationFrame);
   });
   const live = await edge(() => window.__edge.state());
   assert(live.swiping && live.x > 0, "a pull is live before the controller is disposed", JSON.stringify(live));
@@ -333,9 +365,9 @@ async function edgeSwipe(browser, { reducedMotion = "no-preference" } = {}) {
   const torn = await edge(() => window.__edge.state());
   assert(!torn.swiping && !torn.inline && !torn.hint && torn.x === 0, "disposal puts the page back and releases the layer hint", JSON.stringify(torn));
   await edge(() => { window.__edge.fire("pointermove", 300); window.__edge.fire("pointerup", 300); });
-  await still(reduced ? 60 : 500);
+  await frame(page);
   assert((await edge(() => window.__edge.state())).commits === 0, "a release after disposal commits nothing");
-  const dead = await edge(() => window.__edge.drag([30, 90, 160, 240], { wait: 16 }));
+  const dead = await edge(() => window.__edge.drag([30, 90, 160, 240]));
   assert(dead.every((s) => !s.inline), "a disposed controller leaves the page inert", JSON.stringify(dead));
   await edge(() => { window.__repforgeGestureHandle = window.RepForgeMotion.mountGestureController(); window.__edge.reset(); });
   const remountState = await edge(() => ({
@@ -344,14 +376,14 @@ async function edgeSwipe(browser, { reducedMotion = "no-preference" } = {}) {
   }));
   assert(remountState.state === "mounted-motion", "re-mounted controller is in mounted-motion state", remountState.state);
   assert(remountState.motionState === "mounted-motion", "RepForgeMotion reports mounted-motion after remount", remountState.motionState);
-  await edge(() => window.__edge.drag([40, 120, 220, 310], { wait: 16 }));
-  await still(reduced ? 80 : 700);
+  await edge(() => window.__edge.drag([40, 120, 220, 310]));
+  await edgeCommitted();
   assert((await edge(() => window.__edge.state())).commits === 1, "a fresh mount brings the owner back");
 
   phase(`the registration can be withdrawn${tag}`);
   await edge(() => { window.__edge.reset(); window.__edge.registration.dispose(); });
-  const withdrawn = await edge(() => window.__edge.drag([30, 90, 160, 240], { wait: 16 }));
-  await still(100);
+  const withdrawn = await edge(() => window.__edge.drag([30, 90, 160, 240]));
+  await frame(page);
   assert(withdrawn.every((s) => !s.inline) && (await edge(() => window.__edge.state())).commits === 0, "a withdrawn page is inert again", JSON.stringify(withdrawn));
   assert(!(await edge(() => window.RepForgeMotion.registerEdgeSwipeBack({ page: null, onCommit() {} }))), "a registration without a page is refused");
 
@@ -363,7 +395,7 @@ async function edgeSwipe(browser, { reducedMotion = "no-preference" } = {}) {
 const sheetAtRest = (page, sel) => page.waitForFunction((s) => {
   const el = document.querySelector(s);
   return el.classList.contains("is-open") && !el.style.transform && !el.classList.contains("is-dragging")
-    && el.getAnimations().length === 0;
+    && el.getAnimations({ subtree: true }).every((animation) => animation.playState !== "running" || animation.effect?.getTiming().iterations === Infinity);
 }, sel, { timeout: 5000 });
 
 async function run() {
@@ -373,6 +405,7 @@ async function run() {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e.message)));
   await page.addInitScript(PROBES);
+  await page.clock.install();
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
   await settle(page);
   await page.evaluate((d) => {
@@ -391,7 +424,7 @@ async function run() {
   await page.mouse.down();
   for (const dy of [40, 110, 200]) {
     await page.mouse.move(rail.x, rail.y + dy);
-    await page.waitForTimeout(16);
+    await frame(page);
     midDrag.push(
       await page.evaluate(() => ({ ...window.__sheet("#programTextSheet"), scrim: window.__scrim("#programTextScrim").opacity }))
     );
@@ -412,7 +445,7 @@ async function run() {
     JSON.stringify(midDrag.map((s) => s.scrim))
   );
   await page.mouse.up();
-  await page.waitForTimeout(520);
+  await page.waitForSelector("#programTextSheet", { state: "hidden" });
   const dismissed = await page.evaluate(() => ({
     ...window.__sheet("#programTextSheet"),
     inert: window.__inert("#program"),
@@ -433,8 +466,8 @@ async function run() {
 
   phase("a short push springs back");
   await openProgramText(page);
-  await drag(page, rail, [[0, 20], [0, 44], [0, 46]], { pause: 40, settleAt: 180 });
-  await page.waitForTimeout(420);
+  await drag(page, rail, [[0, 20], [0, 44], [0, 46]], { hold: true });
+  await sheetAtRest(page, "#programTextSheet");
   const sprung = await page.evaluate(() => ({
     ...window.__sheet("#programTextSheet"),
     scrim: window.__scrim("#programTextScrim").opacity,
@@ -448,8 +481,8 @@ async function run() {
   assert(sprung.scrim > 0.99, "the scrim comes back with it", String(sprung.scrim));
 
   phase("a short flick held still before release settles instead of dismissing");
-  await drag(page, rail, down(55, 3), { pause: 8, settleAt: 220 });
-  await page.waitForTimeout(460);
+  await drag(page, rail, down(55, 3), { hold: true });
+  await sheetAtRest(page, "#programTextSheet");
   const pausedFlick = await page.evaluate(() => window.__sheet("#programTextSheet"));
   assert(pausedFlick.open && !pausedFlick.hidden && !pausedFlick.inline,
     "release velocity expires when the thumb stops before lifting", JSON.stringify(pausedFlick));
@@ -457,8 +490,8 @@ async function run() {
   if (pausedFlick.hidden) await openProgramText(page);
 
   phase("a fast flick counts as a full push");
-  await drag(page, rail, down(72, 3), { pause: 8 });
-  await page.waitForTimeout(520);
+  await drag(page, rail, down(72, 3));
+  await page.waitForSelector("#programTextSheet", { state: "hidden" });
   assert(await page.evaluate(() => window.__sheet("#programTextSheet").hidden), "a short, fast throw dismisses");
 
   phase("a committed sheet throw stays under the finger and can be caught before exit");
@@ -468,7 +501,7 @@ async function run() {
   await page.mouse.down();
   for (const dy of [50, 125, 190]) {
     await page.mouse.move(throwRail.x, throwRail.y + dy);
-    await page.waitForTimeout(35);
+    await frame(page);
   }
   await page.mouse.up();
   const leaving = await page.evaluate(() => window.__sheet("#programTextSheet"));
@@ -479,9 +512,8 @@ async function run() {
   await page.mouse.move(movingRail.x, movingRail.y);
   await page.mouse.down();
   await page.mouse.move(movingRail.x, movingRail.y - 180);
-  await page.waitForTimeout(20);
+  await frame(page);
   await page.mouse.up();
-  await page.waitForTimeout(520);
   await page.waitForFunction(() => {
     const sheet = window.__sheet("#programTextSheet");
     return !sheet.inline && Math.abs(sheet.y) < 1;
@@ -501,12 +533,15 @@ async function run() {
 
   phase("Escape during an exit cannot close a reopened sheet");
   await openProgramText(page);
-  await drag(page, await grip(page, "#programTextSheet"), down(190, 4), { pause: 24 });
+  await page.evaluate(() => { window.__trackSheetExit = true; });
+  await drag(page, await grip(page, "#programTextSheet"), down(190, 4));
+  await page.evaluate(() => { window.__trackSheetExit = false; });
   await page.keyboard.press("Escape");
   await page.waitForSelector("#programTextSheet", { state: "hidden" });
   await openProgramText(page);
-  // Outlast the abandoned exit so its completion cannot close the new modal.
-  await page.waitForTimeout(520);
+  // The abandoned spring must finish or be stopped before checking the new modal.
+  await page.waitForFunction(() => window.__sheetExit?.done === true, undefined, { timeout: 5000 });
+  await sheetAtRest(page, "#programTextSheet");
   const reopenedExit = await page.evaluate(() => ({ ...window.__sheet("#programTextSheet"), modal: window.__repforgeModalState(), inert: window.__inert("#program") }));
   assert(reopenedExit.open && !reopenedExit.hidden && !reopenedExit.inline && reopenedExit.modal === "open" && reopenedExit.inert,
     "an abandoned exit cannot double-close or strand the reopened modal", JSON.stringify(reopenedExit));
@@ -515,7 +550,7 @@ async function run() {
 
   phase("gestures that belong to something else are left alone");
   await openProgramText(page);
-  await drag(page, rail, [[0, -30], [0, -80], [0, -120]], { pause: 24 });
+  await drag(page, rail, [[0, -30], [0, -80], [0, -120]]);
   await sheetAtRest(page, "#programTextSheet");
   const up = await page.evaluate(() => window.__sheet("#programTextSheet"));
   // ADR 0023: a sheet rubber-bands above its highest rest and comes back; it never opens further or closes.
@@ -529,8 +564,8 @@ async function run() {
     return { top: el.scrollTop, x: Math.round(r.x + r.width / 2), y: Math.round(r.y + 40) };
   });
   assert(pre.top > 0, "the program preview scrolls", String(pre.top));
-  await drag(page, { x: pre.x, y: pre.y }, down(200), { pause: 16 });
-  await page.waitForTimeout(420);
+  await drag(page, { x: pre.x, y: pre.y }, down(200));
+  await sheetAtRest(page, "#programTextSheet");
   const held = await page.evaluate(() => window.__sheet("#programTextSheet"));
   assert(!held.hidden && held.open, "a drag inside a scrolled panel scrolls it instead of dismissing", JSON.stringify(held));
   // A sheet closed out from under a live drag must not keep the thumb's offset
@@ -538,9 +573,9 @@ async function run() {
   await page.mouse.move(rail.x, rail.y);
   await page.mouse.down();
   await page.mouse.move(rail.x, rail.y + 90);
-  await page.waitForTimeout(16);
+  await frame(page);
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(420);
+  await page.waitForSelector("#programTextSheet", { state: "hidden" });
   await page.mouse.up();
   await openProgramText(page);
   const reopened = await page.evaluate(() => window.__sheet("#programTextSheet"));
@@ -550,7 +585,7 @@ async function run() {
     JSON.stringify(reopened)
   );
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(420);
+  await page.waitForSelector("#programTextSheet", { state: "hidden" });
 
   // ---- the note sheet: a swipe must not save what Cancel discards -------------
   phase("swiping the note sheet away discards, like Cancel");
@@ -559,11 +594,11 @@ async function run() {
   await page.waitForSelector("#workout.is-focus .exercise.is-current", { state: "attached", timeout: 5000 });
   await page.locator("#workout .is-current [data-fnote]").click();
   await page.waitForSelector("#exNoteSheet.is-open", { timeout: 5000 });
-  await page.waitForTimeout(320);
+  await sheetAtRest(page, "#exNoteSheet");
   await page.fill("#exNoteText", "Seat 4, feet high.");
   const noteRail = await grip(page, "#exNoteSheet");
-  await drag(page, noteRail, down(220), { pause: 16 });
-  await page.waitForTimeout(520);
+  await drag(page, noteRail, down(220));
+  await page.waitForSelector("#exNoteSheet", { state: "hidden" });
   const note = await page.evaluate(
     (d) => ({
       ...window.__sheet("#exNoteSheet"),
@@ -587,13 +622,13 @@ async function run() {
   phase("the note's own text area drags for a thumb, not for a mouse");
   await page.locator("#workout .is-current [data-fnote]").click();
   await page.waitForSelector("#exNoteSheet.is-open", { timeout: 5000 });
-  await page.waitForTimeout(320);
+  await sheetAtRest(page, "#exNoteSheet");
   const field = await page.evaluate(() => {
     const r = document.querySelector("#exNoteText").getBoundingClientRect();
     return { x: Math.round(r.x + r.width / 2), y: Math.round(r.y + 24) };
   });
-  await drag(page, field, down(220), { pause: 16 });
-  await page.waitForTimeout(420);
+  await drag(page, field, down(220));
+  await sheetAtRest(page, "#exNoteSheet");
   const byMouse = await page.evaluate(() => window.__sheet("#exNoteSheet"));
   assert(!byMouse.hidden && byMouse.open && !byMouse.inline, "a mouse drag in the text area leaves the sheet alone", JSON.stringify(byMouse));
 
@@ -606,7 +641,7 @@ async function run() {
     ta.dispatchEvent(new PointerEvent("pointerdown", opts(y0)));
     const seen = [];
     for (const dy of [20, 90, 160, 220]) {
-      await new Promise((r2) => setTimeout(r2, 16));
+      await new Promise(requestAnimationFrame);
       window.dispatchEvent(new PointerEvent("pointermove", opts(y0 + dy)));
       seen.push(window.__sheet("#exNoteSheet").y);
     }
@@ -614,7 +649,7 @@ async function run() {
     return seen;
   });
   assert(byThumb[3] > byThumb[0] && byThumb[0] > 0, "a touch drag in the text area carries the sheet", JSON.stringify(byThumb));
-  await page.waitForTimeout(520);
+  await page.waitForSelector("#exNoteSheet", { state: "hidden" });
   const thumbClosed = await page.evaluate(() => window.__sheet("#exNoteSheet"));
   assert(thumbClosed.hidden && !thumbClosed.locked, "and dismisses it", JSON.stringify(thumbClosed));
 
@@ -624,23 +659,23 @@ async function run() {
   await page.waitForSelector("#restTab", { timeout: 5000 });
   await page.click("#restTab");
   await page.waitForSelector("#restSheet.is-open", { timeout: 5000 });
-  await page.waitForTimeout(320);
+  await sheetAtRest(page, "#restSheet");
   // Buttons are actions, not drag rails: their long presses must not take the sheet.
   const closeButton = await page.locator("#restSheetClose").boundingBox();
   await drag(page, { x: Math.round(closeButton.x + closeButton.width / 2), y: Math.round(closeButton.y + closeButton.height / 2) },
-    down(180, 4), { pause: 25 });
-  await page.waitForTimeout(380);
+    down(180, 4));
+  await sheetAtRest(page, "#restSheet");
   const fromControl = await page.evaluate(() => window.__sheet("#restSheet"));
   assert(fromControl.open && !fromControl.hidden && !fromControl.inline,
     "dragging from a sheet action does not steal the control or dismiss the sheet", JSON.stringify(fromControl));
   if (fromControl.hidden) {
     await page.click("#restTab");
     await page.waitForSelector("#restSheet.is-open");
-    await page.waitForTimeout(320);
+    await sheetAtRest(page, "#restSheet");
   }
   const restRail = await grip(page, "#restSheet");
-  await drag(page, restRail, down(200), { pause: 16 });
-  await page.waitForTimeout(520);
+  await drag(page, restRail, down(200));
+  await page.waitForSelector("#restSheet", { state: "hidden" });
   const rest = await page.evaluate(() => ({
     ...window.__sheet("#restSheet"),
     running: window.__repforgeRest.state().active,
@@ -688,7 +723,7 @@ async function run() {
   assert(reopenImmediate.state === "open" && !reopenImmediate.sheet.hidden && reopenImmediate.inert, "reopen-while-closing transitions back to open immediately", JSON.stringify(reopenImmediate));
 
   // Legitimate timer assertion: must outlast the cancelled 200ms delayHide timer to prove it does not fire and hide the sheet.
-  await page.waitForTimeout(300);
+  await page.clock.fastForward(300);
   const reopenAfterTimeout = await page.evaluate(() => ({
     state: window.__repforgeModalState(),
     sheet: window.__sheet("#programTextSheet"),
@@ -776,7 +811,7 @@ async function run() {
     JSON.stringify(discardImmediate));
 
   // Legitimate timer assertion: must outlast the day picker's cancelled 280ms delayHide timer to prove it does not fire and clear discard sheet state.
-  await page.waitForTimeout(400);
+  await page.clock.fastForward(400);
 
   const discardAfterTimeout = await page.evaluate(() => ({
     state: window.__repforgeModalState(),
