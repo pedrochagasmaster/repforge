@@ -8,9 +8,10 @@ import { test } from "node:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { APP_SOURCE_READERS, CONTRACT_CHECKERS, MANUAL_TOOLS, MEMBER_CONTRACT_SKIPPED, RULES, applyBaseline, createModel, moduleMembers, readRepository, recordRule,
+import { APP_SOURCE_READERS, CONTRACT_CHECKERS, MANUAL_TOOLS, MEMBER_CONTRACT_SKIPPED, RULES, applyBaseline, createModel, moduleMembers, pruneBaseline, readRepository, recordRule,
   runContractCheckers, scanSource }
   from "../tools/check-architecture.mjs";
+import { topLevelState } from "../tools/app-coupling.mjs";
 import { applyTypeBaseline, loadTypeScript, pruneTypeBaseline, recordTypeBaseline, runTypeCheck }
   from "../tools/check-types.mjs";
 
@@ -238,6 +239,49 @@ test("draft-store-owner: durable-state.js owns change rebase without a host call
     "app.js": app,
     "durable-state.js": `${durable}\n// hostFunction("rebaseStateChange")\n`,
   }), []);
+});
+
+test("app-top-level-state: counts declarations without mistaking local or literal text for state", () => {
+  const id = "app-top-level-state";
+  const source = `let a = 1, b = 2;
+    let { x, y: renamed } = value;
+    const bag = {};
+    // let comment = 1;
+    /* let block = 2; */
+    const text = "let quoted = 1;";
+    const template = ` + "`let template = 1;`" + `;
+    function local() { let inner = 0; return inner; }
+    for (let i = 0; i < 2; i++) { let nested = i; }
+  `;
+  assert.deepEqual(topLevelState(source), { lets: [{ line: 1 }, { line: 2 }], stateNames: 5 });
+  assert.deepEqual(run(id, { "app.js": source }).map((v) => v.line), [1, 2]);
+  assert.deepEqual(run(id, { "other.js": "let ignored = 0;" }), []);
+});
+
+test("app-top-level-state: current coordinator passes, growth fails and shrinkage requires pruning", () => {
+  const id = "app-top-level-state";
+  const source = readFileSync(join(ROOT, "app.js"), "utf8");
+  const baseline = JSON.parse(readFileSync(join(ROOT, "tools/architecture-baseline.json"), "utf8"));
+  const entries = { rules: { [id]: baseline.rules[id] } };
+  const check = (text) => run(id, { "app.js": text });
+  const current = check(source);
+  assert.deepEqual(applyBaseline(current, entries), { failures: [], stale: [] });
+  const counts = topLevelState(source);
+  assert.equal(current.length, counts.lets.length);
+  const grown = check(`${source}\nlet additionalState = 0;\n`);
+  assert.ok(applyBaseline(grown, entries).failures.length > 0);
+  const unchanged = check(`${source}\n// let comment;\nconst text = "let string;";\nfunction local() { let binding; }\n`);
+  assert.deepEqual(applyBaseline(unchanged, entries), { failures: [], stale: [] });
+  const firstLine = counts.lets[0].line;
+  const lines = source.split("\n");
+  lines[firstLine - 1] = lines[firstLine - 1].replace(/\blet\b/, "const");
+  const smaller = check(lines.join("\n"));
+  assert.equal(smaller.length, current.length - 1);
+  assert.equal(applyBaseline(smaller, entries).stale.length, 1);
+  const pruned = pruneBaseline(smaller, entries);
+  assert.deepEqual(applyBaseline(smaller, pruned), { failures: [], stale: [] });
+  assert.ok(applyBaseline(current, pruned).failures.length > 0);
+  assert.throws(() => recordRule(id, grown, entries, "reason"), /already has a baseline/);
 });
 
 test("fixed-sleeps: a test file may not wait a fixed time beyond its baseline; observable-state waits and zero-delay yields do not count", () => {

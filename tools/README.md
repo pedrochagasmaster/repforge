@@ -134,6 +134,7 @@ on root and theme selectors. Check browser support for the later value
 before removing an earlier declaration that may act as a fallback.
 
 | `tool-inventory` | Every `tools/*.mjs` and `scripts/*.mjs` is scheduled in `test/suites.mjs`, run by the contract-checker step, imported, spawned or invoked by another tool, test, script, `package.json` or workflow (a `.generated.` file that names its generator is provenance, not a call), or is listed in `MANUAL_TOOLS` with why it is manual and who runs it. A listed tool that gains a caller leaves the table. |
+| `app-top-level-state` | Counts top-level `let` declarations in `app.js` as coordinator debt. New declarations fail; after removing one, run `--prune` to lower the baseline. The coupling report also counts top-level state names. |
 | `fixed-sleeps` | A test file (any `test/` directory; `test/browser.mjs`, which owns the waiting helpers, is exempt) may not wait a fixed time beyond its baseline. It counts `.waitForTimeout(`, a promise whose resolver goes straight to `setTimeout` with a delay other than a literal `0`, and each call of a local helper that wraps one (`const wait = (ms) => new Promise(...)`, a name imported from `node:timers/promises`). It does not count a deadline that rejects, a bare timer, a stubbed `window.setTimeout` or a zero-delay yield. The fix is to wait on an observable state with the helpers in `test/browser.mjs` (hard rule 2). |
 | `app-source-scraping` | A test or tool may read the text of `app.js` (`readFileSync`/`read` of a path ending in `app.js`, a list of files read by the next statement, or `git show <rev>:app.js`) only if `APP_SOURCE_READERS` lists it with a reason: a checker, a syntax gate, the runtime harness, the i18n key scan, selection tooling. Asserting private implementation text is forbidden, so the suites that still do are baselined as debt: move the code to a tested module and test its interface. |
 | `ui-primitives` | In `app.js`, `copyToClipboard` owns the clipboard fallback, `modalShown` owns the modal visibility check, and `openSheet` sets the body marker for the standard sheet sequence. The baseline records sheets with their own opening sequence. |
@@ -180,7 +181,7 @@ node tools/check-architecture.mjs            # check
 node tools/check-architecture.mjs --prune    # drop stale entries and lower counts; never adds one
 node tools/check-architecture.mjs --seams    # rewrite tools/test-seams.json from the hooks the tree assigns
 node tools/check-architecture.mjs --no-contracts   # the rules alone (about 3 s), without the spawned checkers
-node tools/check-architecture.mjs --record <rule> # first baseline of a debt rule (tool-inventory, fixed-sleeps, app-source-scraping, module-member-contract)
+node tools/check-architecture.mjs --record <rule> # first baseline of a debt rule (tool-inventory, fixed-sleeps, app-source-scraping, app-top-level-state, module-member-contract)
 ```
 
 `--record` introduces a ratchet from what the tree has today; it refuses a rule
