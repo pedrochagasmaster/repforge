@@ -198,6 +198,23 @@ const focusAt = (page) => page.evaluate(() => {
 /** The cue slot and the pad row cross over for one 160ms beat; measure them once it has passed. */
 const fadesDone = (page) => page.waitForFunction(() => !document.querySelector("#workout .motion-fade-out"), undefined, { timeout: 3000 });
 
+/** Let the browser apply a queued viewport or pointer update on its next frame. */
+const nextFrame = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+
+/** Wait until a particular surface and its children have finished their CSS motion. */
+async function motionDone(page, selector) {
+  await nextFrame(page);
+  await page.waitForFunction((sel) => {
+    const element = document.querySelector(sel);
+    return !!element && element.getAnimations({ subtree: true }).every((animation) => animation.playState !== "running" && !animation.pending);
+  }, selector, { timeout: 5000 });
+}
+
+/** The focus index changes when the deck has landed and its gesture lock is released. */
+const deckLanded = (page, index) => page.waitForFunction((i) => window.__repforgeFocus.at() === i &&
+  !document.querySelector("#focusTrack")?.classList.contains("is-settling") &&
+  !document.querySelector("#focusDeck")?.classList.contains("is-swiping"), index, { timeout: 5000 });
+
 /** A logged set arms a rest, and the rest takes the cue slot. Read the cue itself once the lifter has ended it. */
 async function endRest(page) {
   await page.evaluate(() => window.stopRest());
@@ -512,7 +529,7 @@ async function main() {
       }
       vv.dispatchEvent(new Event("resize"));
     }, height);
-    await page.waitForTimeout(120);
+    await nextFrame(page);
     return page.evaluate(() => {
       const vv = window.visualViewport, el = document.activeElement;
       const r = el?.getBoundingClientRect?.();
@@ -537,7 +554,7 @@ async function main() {
     await keyboard(null);
     await field.click();
     await openShelfField(page, field);
-    await page.waitForTimeout(120);
+    await page.waitForFunction(() => document.activeElement?.matches(".shelf__input"), undefined, { timeout: 5000 });
     kbFields.push(await keyboard(852 - 336));
   }
   assert(kbFields.length >= 2 && kbFields.every((f) => f.flag === "up" && f.field && f.field[0] >= f.band[0] && f.field[1] <= f.band[1] + 1)
@@ -666,12 +683,12 @@ async function main() {
   assert(updated.text === "Set updated." && updated.role === "status" && updated.live === "polite" && !updated.drawn && updated.ctaUsable,
     "Set updated is announced politely and draws nothing over the shelf (#521)", JSON.stringify(updated));
   await page.evaluate(() => toast("A routine notice."));
-  await page.waitForTimeout(350);
+  await motionDone(page, "#toast");
   const routine = await notice();
   assert(routine.drawn && routine.inView && routine.hits === 0 && routine.ctaUsable && routine.role === "status",
     "a notice Focus shows clears the shelf and the rest tab, and the shelf's action stays usable (#521)", JSON.stringify(routine));
   await page.evaluate(() => announce("Couldn't save. Try again.", { assertive: true }));
-  await page.waitForTimeout(350);
+  await motionDone(page, "#toast");
   const failure = await notice();
   assert(failure.drawn && failure.inView && failure.hits === 0 && failure.role === "alert" && failure.live === "assertive",
     "an error stays visible and assertive, clear of the shelf (#521)", JSON.stringify(failure));
@@ -734,7 +751,8 @@ async function main() {
     JSON.stringify(noNote));
   await page.locator("#workout .is-current [data-fnote]").click();
   await page.waitForSelector("#exNoteSheet:not(.hidden)");
-  await page.waitForTimeout(280);
+  await motionDone(page, "#exNoteSheet");
+  await page.waitForFunction(() => document.activeElement?.id === "exNoteText", undefined, { timeout: 5000 });
   const sheet = await page.evaluate(() => {
     const s = document.querySelector("#exNoteSheet");
     const r = s.getBoundingClientRect();
@@ -818,7 +836,7 @@ async function main() {
     "with a note the icon goes, and the note shows as one quiet line (cut with an ellipsis) named with its words", JSON.stringify(withNote));
   await page.locator("#workout .exercise.is-current .fx-note").click();
   await page.waitForSelector("#exNoteSheet:not(.hidden)");
-  await page.waitForTimeout(280);
+  await motionDone(page, "#exNoteSheet");
   assert(await page.inputValue("#exNoteText") === "Seat 4, feet high.", "tapping the note line opens the editor with its whole text");
   await page.fill("#exNoteText", "Seat 4, feet high, wide grip.");
   await page.click("#exNoteSave");
@@ -827,7 +845,7 @@ async function main() {
   assert(noteUpdated === "Seat 4, feet high, wide grip.", "saving from the line updates it", noteUpdated);
   await page.locator("#workout .is-current [data-fnote]").click();
   await page.waitForSelector("#exNoteSheet:not(.hidden)");
-  await page.waitForTimeout(250);
+  await motionDone(page, "#exNoteSheet");
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => {
     const s = document.querySelector("#exNoteSheet");
@@ -928,7 +946,7 @@ async function main() {
     "the effort shorthand starts closed and clear of the pads", JSON.stringify(popClosed));
   // A first tap selects the field; a second asks what the word means.
   await page.locator(".focus-shelf [data-effspin]").click();
-  await page.waitForTimeout(120);
+  await fadesDone(page);
   const selected = await page.evaluate(() => ({
     pressed: document.querySelector(".focus-shelf [data-effspin]").getAttribute("aria-pressed"),
     open: !!document.querySelector(".focus-shelf .effortpop.is-open"),
@@ -937,7 +955,7 @@ async function main() {
   assert(selected.pressed === "true" && !selected.open && selected.pads.join() === "Easy,Hard,Max",
     "a first tap selects the effort field and its chips offer the three words (Plan 077, OD-4)", JSON.stringify(selected));
   await page.locator(".focus-shelf [data-effspin]").click();
-  await page.waitForTimeout(420);
+  await motionDone(page, ".focus-shelf .effortpop");
   const popOpen = await page.evaluate(() => {
     const pop = document.querySelector(".focus-shelf .effortpop");
     const spin = document.querySelector(".focus-shelf [data-effspin]");
@@ -959,7 +977,7 @@ async function main() {
     "tapping the selected effort field pops its shorthand open just above it", JSON.stringify(popOpen));
   // Choosing another word under an open pill rewrites the pill rather than closing it.
   await page.locator(".exercise.is-current .focus-shelf [data-effchip][data-e='max']").click();
-  await page.waitForTimeout(300);
+  await motionDone(page, ".focus-shelf .effortpop");
   const popStepped = await page.evaluate(() => {
     const pop = document.querySelector(".focus-shelf .effortpop");
     return { open: pop.classList.contains("is-open"),
@@ -972,7 +990,7 @@ async function main() {
   assert(popStepped.soft === false && popStepped.pressed.join() === "Max",
     "a chip confirms the word, and only the chosen chip is pressed", JSON.stringify(popStepped));
   await page.locator(".exercise.is-current .focus-ex__meta").click();
-  await page.waitForTimeout(400);
+  await motionDone(page, ".focus-shelf .effortpop");
   const popDismissed = await page.evaluate(() => {
     const pop = document.querySelector(".focus-shelf .effortpop");
     return { open: pop.classList.contains("is-open"), opacity: +getComputedStyle(pop).opacity };
@@ -983,13 +1001,13 @@ async function main() {
   await page.focus("#workout .exercise.is-current .focus-shelf [data-effspin]");
   const effBefore = await page.evaluate(() => document.querySelector("#workout .exercise.is-current .focus-shelf [data-effspin]").dataset.e);
   await page.keyboard.press("ArrowDown");
-  await page.waitForTimeout(120);
+  await page.waitForFunction((before) => document.querySelector("#workout .exercise.is-current .focus-shelf [data-effspin]")?.dataset.e !== before, effBefore, { timeout: 5000 });
   const effAfter = await page.evaluate(() => document.querySelector("#workout .exercise.is-current .focus-shelf [data-effspin]").dataset.e);
   assert(effBefore !== effAfter, "arrow keys move the effort word", `${effBefore} -> ${effAfter}`);
   // Correcting a logged set in effort mode reopens the word it was logged with.
   await openLoggedSets(page);
   await page.locator(".ledgerline[data-editn]").first().click();
-  await page.waitForTimeout(200);
+  await page.waitForFunction(() => document.querySelector(".ledgerline--open[aria-current]"), undefined, { timeout: 5000 });
   const editEffort = await page.evaluate(() => ({
     spin: document.querySelector("#workout .exercise.is-current .focus-shelf [data-effspin]")?.dataset.e,
     row: [...document.querySelector(".ledgerline--open").querySelectorAll(".ledgerline__vals > .fx-col")][2]?.textContent?.trim(),
@@ -1002,7 +1020,7 @@ async function main() {
   await page.click("#workout .exercise.is-current .focus-shelf [data-shelf-field='rir']");
   await page.click(`#workout .exercise.is-current .focus-shelf [data-effchip]:not([data-e="${editEffort.spin}"])`);
   await page.locator("#workout .exercise.is-current .focus-shelf .saveset").click();
-  await page.waitForTimeout(250);
+  await page.waitForFunction(() => window.__repforgeFocus.editing() === null, undefined, { timeout: 5000 });
   await openLoggedSets(page);
   const savedEffort = await page.evaluate(() => {
     const draft = window.__repforgeWorkoutDraft.current();
@@ -1057,7 +1075,7 @@ async function main() {
   const atBefore = await page.evaluate(() => window.__repforgeFocus.at());
   await page.click("[data-fnext]");
   // Tapping through runs the same transition a swipe does, rather than cutting.
-  await page.waitForTimeout(60);
+  await page.waitForFunction(() => document.querySelector("#focusTrack")?.classList.contains("is-settling") && document.querySelector("#focusDeck")?.classList.contains("is-swiping"), undefined, { timeout: 5000 });
   const tapSlide = await page.evaluate(() => {
     const track = document.querySelector("#focusTrack");
     const peek = document.querySelector(".deck__slot--next");
@@ -1073,7 +1091,7 @@ async function main() {
     tapSlide.peekVisible === true && tapSlide.at === atBefore,
     "Next exercise slides the deck across instead of cutting to it",
     JSON.stringify(tapSlide));
-  await page.waitForTimeout(400);
+  await deckLanded(page, atBefore + 1);
   assert((await page.evaluate(() => window.__repforgeFocus.at())) === atBefore + 1,
     "the next-exercise action advances the deck");
 
@@ -1126,7 +1144,7 @@ async function main() {
   await page.mouse.down();
   for (const step of [-40, -110, -190]) {
     await page.mouse.move(x + step, y);
-    await page.waitForTimeout(20);
+    await nextFrame(page);
   }
   // Whatever the peek shows mid-swipe is what the card must show once it lands:
   // a control that appears — or a box that changes height — on arrival is a card
@@ -1185,7 +1203,7 @@ async function main() {
     "the peek holds no hooks or tab stops and the page never scrolls sideways",
     JSON.stringify(midState));
   await page.mouse.up();
-  await page.waitForTimeout(450);
+  await deckLanded(page, 1);
   assert((await page.evaluate(() => window.__repforgeFocus.at())) === 1,
     "a swipe past the threshold advances the deck");
   const landed = await page.evaluate(`(${shape})(document.querySelector("#workout .exercise.is-current"))`);
@@ -1216,34 +1234,34 @@ async function main() {
     await page.mouse.down();
     for (const step of [-40, -110, -200, -250]) {
       await page.mouse.move(gx + step, gy);
-      await page.waitForTimeout(16);
+      await nextFrame(page);
     }
     await page.mouse.up();
-    await page.waitForTimeout(450);
+    await deckLanded(page, at + 1);
     const moved = (await page.evaluate(() => window.__repforgeFocus.at())) === at + 1;
     assert(moved, `a swipe started over the ${where} advances the deck`, `at ${at} -> ${await page.evaluate(() => window.__repforgeFocus.at())}`);
     if (moved) {
       await page.click("#woProgress [data-focusgo='0']");
-      await page.waitForTimeout(300);
+      await deckLanded(page, 0);
     }
   }
   // Swiping is never the only way through, and every way runs the same slide.
   await page.click("#woProgress [data-focusgo='1']");
-  await page.waitForTimeout(450);
+  await deckLanded(page, 1);
   await page.click("#woProgress [data-focusgo='0']");
-  await page.waitForTimeout(60);
+  await page.waitForFunction(() => document.querySelector("#focusTrack")?.classList.contains("is-settling") && document.querySelector("#focusDeck")?.classList.contains("is-swiping"), undefined, { timeout: 5000 });
   const chevSlide = await page.evaluate(() => ({
     settling: document.querySelector("#focusTrack").classList.contains("is-settling"),
     swiping: document.querySelector("#focusDeck").classList.contains("is-swiping"),
   }));
   assert(chevSlide.settling && chevSlide.swiping,
     "the exercise bar slides the deck too", JSON.stringify(chevSlide));
-  await page.waitForTimeout(400);
+  await deckLanded(page, 0);
   assert((await page.evaluate(() => window.__repforgeFocus.at())) === 0,
     "a segment of the exercise bar walks back to its exercise");
   await page.evaluate(() => document.body.focus());
   await page.keyboard.press("ArrowRight");
-  await page.waitForTimeout(400);
+  await deckLanded(page, 1);
   assert((await page.evaluate(() => window.__repforgeFocus.at())) === 1,
     "the arrow keys move between exercises");
 
@@ -1395,7 +1413,7 @@ async function main() {
       await restPage.waitForSelector("#restTab");
       await restPage.click("#restTab");
       await restPage.waitForSelector("#restSheet:not([hidden]).is-open");
-      await restPage.waitForTimeout(400);
+      await motionDone(restPage, "#restSheet");
       const big = await probe();
       const ids = big.controls.map((control) => control.id);
       assert(["restHold", "restMinus", "restPlus", "restReset", "restStop"].every((id) => ids.includes(id)),
@@ -1411,7 +1429,7 @@ async function main() {
       await restPage.evaluate(() => { document.documentElement.style.fontSize = ""; });
       await restPage.click("#restTab");
       await restPage.waitForSelector("#restSheet:not([hidden]).is-open");
-      await restPage.waitForTimeout(400);
+      await motionDone(restPage, "#restSheet");
       const usual = await probe();
       const row = usual.controls.filter((control) => ["restMinus", "restHold", "restPlus"].includes(control.id));
       const centre = (control) => control.top;
