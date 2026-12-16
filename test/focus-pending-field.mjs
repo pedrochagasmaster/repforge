@@ -132,7 +132,7 @@ const pad = (dir) => `${SHELF} .shelf__pad[data-dir="${dir}"]`;
 async function releaseWriteLock(page) {
   await releaseLock(page, LOCK);
   await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
-  await page.waitForTimeout(80);
+  await page.evaluate(() => window.__repforgeStorage.flush());
 }
 
 /** What the lifter sees for one field of the active set, and what the acknowledged draft holds. */
@@ -308,7 +308,7 @@ async function main() {
     } else {
       await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
     }
-    await page.waitForTimeout(300);
+    await page.evaluate(() => window.__repforgeStorage.flush());
     corrected[rebuild] = await page.evaluate(() => {
       const draft = window.__repforgeWorkoutDraft.current();
       const ex = draft.exercises["seed-ex-1"];
@@ -462,7 +462,7 @@ async function main() {
   // The banner owns the way out: reloading the latest draft redraws every surface from what was saved.
   await page.locator(staleBanner.reload ? "#draftRecoveryReload" : "#draftRecoveryRetry").click();
   await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
-  await page.waitForTimeout(150);
+  await page.waitForFunction(() => document.querySelector("#draftRecovery")?.classList.contains("hidden"));
   const reloaded = await readField(page, "load");
   assert(num(reloaded.input) === num(reloaded.label) && num(reloaded.label) === num(reloaded.ledger) && num(reloaded.ledger) === num(reloaded.draft),
     "RT-03: stale — after the banner's action, input, label, ledger and draft agree", reloaded);
@@ -477,7 +477,7 @@ async function main() {
     await p.locator(".focus-shelf .saveset").first().click();
     await p.evaluate(() => window.__repforgeWorkoutDraft.flush());
     await p.waitForSelector("#restTab", { timeout: 5000 });
-    await p.waitForTimeout(200);
+    await p.waitForFunction(() => !document.querySelector("#workout .motion-fade-out"));
   }
   async function sheetHold(p) {
     await p.locator("#restTab").click();
@@ -489,6 +489,7 @@ async function main() {
     await p.waitForSelector("#restSheet", { state: "hidden", timeout: 5000 });
   }
 
+  await page.clock.install();
   phase("RT-04: Pause/Resume is in the sheet behind the tab, and the shelf keeps its field pads");
   await boot(page, { restSec: 90 });
   await startRestByLogging(page);
@@ -501,17 +502,20 @@ async function main() {
   assert(/resume/i.test(await holdLabel(page)), "RT-04: it reads Resume while the clock is held", await holdLabel(page));
   await closeSheet(page);
   await page.locator(field("reps")).click(); // another field: the load is already selected, and a second tap opens its wheel
-  await page.waitForTimeout(1300);
+  await page.clock.fastForward(1300);
+  await page.clock.resume();
   assert(secs(await clock(page)) === heldAt, "RT-04: the held clock did not move, a field tap and all", { heldAt, now: await clock(page) });
   hold = await sheetHold(page);
   await hold.click();
   assert(/pause/i.test(await holdLabel(page)), "RT-04: after Resume the control offers Pause");
-  await page.waitForTimeout(1300);
+  await page.clock.fastForward(1300);
+  await page.clock.resume();
   const resumedAt = secs(await clock(page));
   assert(resumedAt <= heldAt && resumedAt >= heldAt - 3, "RT-04: Resume continues from the remaining time that was held", { heldAt, resumedAt });
   await hold.click();
   const reheld = secs(await clock(page));
-  await page.waitForTimeout(1200);
+  await page.clock.fastForward(1200);
+  await page.clock.resume();
   assert(secs(await clock(page)) === reheld, "RT-04: the sheet can pause again", { reheld });
   await page.locator("#restStop").click();
   await page.waitForFunction(() => !document.querySelector("#restTab"), undefined, { timeout: 5000 });
@@ -539,11 +543,13 @@ async function main() {
   await page.waitForFunction(() => !document.querySelector("#workout .motion-fade-out"), undefined, { timeout: 3000 });
   await page.locator(pad(1)).click();
   await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
-  await page.waitForTimeout(1200);
+  await page.clock.fastForward(1200);
+  await page.clock.resume();
   assert(secs(await clock(page)) === largeHeld, "RT-04: editing a field does not move the held clock", { largeHeld, now: await clock(page) });
   hold = await sheetHold(page);
   await hold.click();
-  await page.waitForTimeout(1300);
+  await page.clock.fastForward(1300);
+  await page.clock.resume();
   const largeResumed = secs(await clock(page));
   assert(largeResumed <= largeHeld && largeResumed >= largeHeld - 3, "RT-04: Resume continues from the held remaining time at 200%", { largeHeld, largeResumed });
   await closeSheet(page);
@@ -563,7 +569,8 @@ async function main() {
   hold = await sheetHold(page);
   assert(/resume/i.test(await holdLabel(page)), "RT-04: the sheet still shows the held clock while a set is corrected", await holdLabel(page));
   await hold.click();
-  await page.waitForTimeout(1300);
+  await page.clock.fastForward(1300);
+  await page.clock.resume();
   const correctResumed = secs(await clock(page));
   assert(correctResumed <= correctHeld && correctResumed >= correctHeld - 3, "RT-04: Resume continues from the held remaining time", { correctHeld, correctResumed });
 
