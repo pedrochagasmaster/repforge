@@ -231,7 +231,7 @@
       {
         "file": "test/motion-integration.mjs",
         "match": "fixed sleep",
-        "count": 89,
+        "count": 80,
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {

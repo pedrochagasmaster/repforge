@@ -57,6 +57,15 @@ async function openSettings(page) {
   await page.waitForTimeout(200);
 }
 
+async function disclosureSettled(page, selector, open) {
+  await page.waitForFunction(({ selector, open }) => {
+    const panel = document.querySelector(selector);
+    return panel && panel.classList.contains("is-open") === open &&
+      !panel.style.height && !panel.style.overflow && !panel.style.willChange &&
+      (getComputedStyle(panel).display !== "none") === open;
+  }, { selector, open });
+}
+
 /** Read a disclosure's whole visible state in one go. */
 const DISCLOSURE = `
 window.__disc = (rowSel, panelSel) => {
@@ -830,7 +839,6 @@ async function retryBannerMotion(browser, { reducedMotion = "no-preference" } = 
   await holdWrites(page);
   await page.click("#draftRecoveryRetry");
   await page.waitForSelector("#draftRecovery.is-pending", { timeout: 3000 }).catch(() => {});
-  await page.waitForTimeout(250);
   const flight = await page.evaluate(() => window.__banner());
   assert(flight.pending && flight.hairline && !flight.hidden, "a retry in flight marks the banner pending", JSON.stringify(flight));
   assert(flight.buttons.length > 0 && flight.buttons.every((b) => !b.disabled), "no control on the banner is disabled while it is pending", JSON.stringify(flight.buttons));
@@ -2552,7 +2560,7 @@ async function run() {
     opening.height <= opening.full - 1,
     "the panel measures itself open rather than appearing at full height",
     JSON.stringify(opening));
-  await page.waitForTimeout(350);
+  await disclosureSettled(page, "#restSecPanel", true);
   const opened = await page.evaluate(() => window.__disc("#restSecRow", "#restSecPanel"));
   assert(opened.open && opened.height > 40 && !opened.inlineHeight && !opened.inlineOverflow && !opened.willChange,
     "settled open, it carries no inline height, overflow or layer hint",
@@ -2563,7 +2571,7 @@ async function run() {
   await page.click("#restSecRow");
   await page.waitForTimeout(30);
   await page.click("#restSecRow");
-  await page.waitForTimeout(400);
+  await disclosureSettled(page, "#restSecPanel", true);
   const flapped = await page.evaluate(() => window.__disc("#restSecRow", "#restSecPanel"));
   assert(flapped.expanded === "true" && flapped.open && flapped.height > 40,
     "close-then-reopen inside one animation ends open",
@@ -2576,7 +2584,7 @@ async function run() {
   // count from open has to end shut, however many animations were cut short.
   const beforeTaps = await page.evaluate(() => window.__disc("#restSecRow", "#restSecPanel"));
   for (let i = 0; i < 7; i++) { await page.click("#restSecRow"); await page.waitForTimeout(25); }
-  await page.waitForTimeout(450);
+  await disclosureSettled(page, "#restSecPanel", !beforeTaps.open);
   const hammered = await page.evaluate(() => window.__disc("#restSecRow", "#restSecPanel"));
   assert(hammered.open === !beforeTaps.open && hammered.expanded === String(!beforeTaps.open) &&
     hammered.display === (beforeTaps.open ? "none" : "block"),
@@ -2592,10 +2600,16 @@ async function run() {
       if (document.querySelector(panel).classList.contains("is-open")) document.querySelector(row).click();
     }
   });
-  await page.waitForTimeout(300);
+  await Promise.all([
+    disclosureSettled(page, "#restSecPanel", false),
+    disclosureSettled(page, "#progressionDetails", false),
+  ]);
   await page.click("#restSecRow");
   await page.click("#progressionRow");
-  await page.waitForTimeout(400);
+  await Promise.all([
+    disclosureSettled(page, "#restSecPanel", true),
+    disclosureSettled(page, "#progressionDetails", true),
+  ]);
   const both = await page.evaluate(() => [
     window.__disc("#restSecRow", "#restSecPanel"),
     window.__disc("#progressionRow", "#progressionDetails"),
