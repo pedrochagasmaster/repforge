@@ -336,12 +336,6 @@
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
-        "file": "test/rest-timer.mjs",
-        "match": "fixed sleep",
-        "count": 34,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
         "file": "test/session-summary.mjs",
         "match": "fixed sleep",
         "count": 10,
