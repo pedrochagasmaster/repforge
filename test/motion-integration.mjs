@@ -124,7 +124,13 @@ async function vocabularyHelpers(browser, { reducedMotion = "no-preference" } = 
     const done = window.RepForgeMotion.animateIndicator(el, from);
     const first = window.__vocab.rect("#vocabInd");
     const inline = el.style.transform;
-    await new Promise((r) => setTimeout(r, 45));
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      while (true) {
+        await window.__vocab.frames(1);
+        const box = window.__vocab.rect("#vocabInd");
+        if (box.left > from.left + 2 && box.width > from.width) break;
+      }
+    }
     const mid = window.__vocab.rect("#vocabInd");
     // Interrupt: the next job moves it back to 40px. The caller measures where it is now.
     const live = window.__vocab.rect("#vocabInd");
@@ -196,14 +202,16 @@ async function vocabularyHelpers(browser, { reducedMotion = "no-preference" } = 
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const mid = Math.round(el.getBoundingClientRect().height);
     const inlineMid = { overflow: el.style.overflow, hint: el.style.willChange };
-    await new Promise((r) => setTimeout(r, 60));
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      while (el.getBoundingClientRect().height <= 40) await window.__vocab.frames(1);
+    }
     const live = Math.round(el.getBoundingClientRect().height);
     const back = window.RepForgeMotion.animateSlot(el, () => { calls++; body.style.height = "40px"; });
     // The run's first frame is painted by the next animation frame, not by the call.
     await new Promise((r) => requestAnimationFrame(r));
     const restart = Math.round(el.getBoundingClientRect().height);
     await grown; await back;
-    await new Promise((r) => setTimeout(r, 40));
+    await window.__vocab.frames();
     return { mid, inlineMid, live, restart, calls, end: Math.round(el.getBoundingClientRect().height), inline: el.style.height,
       overflow: el.style.overflow, hint: el.style.willChange };
   });
