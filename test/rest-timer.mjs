@@ -49,9 +49,10 @@ async function waitForApp(page) {
   });
 }
 
-async function focusPage(browser, { reducedMotion = "no-preference" } = {}) {
+async function focusPage(browser, { reducedMotion = "no-preference", clock = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US", isMobile: true, hasTouch: true, reducedMotion });
   const page = await context.newPage();
+  if (clock) await page.clock.install();
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   page.on("dialog", (d) => d.accept());
@@ -110,12 +111,6 @@ const read = (page) => page.evaluate(() => {
   };
 });
 
-
-// Observe an advancing clock while checking a held value stays fixed.
-const waitForClockAdvance = async (page, milliseconds) => {
-  const start = await page.evaluate(() => Date.now());
-  await page.waitForFunction(({ start, milliseconds }) => Date.now() >= start + milliseconds, { start, milliseconds });
-};
 
 // A change of the painted seconds also proves the timer's interval has run.
 const waitForRestTimeChange = async (page) => {
@@ -180,7 +175,7 @@ const browser = await launchChromium();
 try {
   phase("No rest, a logged set, the bell: the header never moves, and the tab is there only for the rest");
   {
-    const { context, page, errors } = await focusPage(browser);
+    const { context, page, errors } = await focusPage(browser, { clock: true });
     const idle = await read(page);
     assert(!idle.chip && !idle.tab && !idle.restEnd, "no rest pill in the header, and no tab with no rest", idle);
     await logSet(page);
@@ -211,7 +206,8 @@ try {
     await page.locator("#restHold").click();
     const held = await read(page);
     assert(held.paused != null && held.hold === "resume", "Pause holds the clock, and the primary control becomes Resume", held);
-    await waitForClockAdvance(page, 300);
+    await page.clock.fastForward(300);
+    await page.clock.resume();
     const still = await read(page);
     assert(still.left === held.left, "a held clock does not move", { held: held.left, later: still.left });
     await page.locator("#restHold").click();
@@ -280,7 +276,7 @@ try {
 
   phase("The light behind the panel (owner, 2026-10-28): one contour, light only outside it, from the clock");
   {
-    const { context, page, errors } = await focusPage(browser);
+    const { context, page, errors } = await focusPage(browser, { clock: true });
     await logSet(page);
     await page.waitForSelector("#restTab", { timeout: 5000 });
     await page.evaluate(() => { window.__repforgeRest.setLeft(Math.round(0.5 * restPlanSec() * 1000)); syncRest(); });
@@ -307,7 +303,8 @@ try {
     assert(reaches.every((r) => Math.abs(r.lit - r.expected) < 1), "the lit length follows reach(): the shelf's edge carries the first 70% of the rest, the tab's outline the last 30%", reaches);
 
     const pausedEdge = await page.locator(".restlight__half").first().evaluate((el) => el.style.strokeDasharray);
-    await waitForClockAdvance(page, 600);
+    await page.clock.fastForward(600);
+    await page.clock.resume();
     const paused = await page.evaluate((edge) => {
       const svg = document.querySelector(".restlight"), core = svg.querySelector(".restlight__core"), half = svg.querySelector(".restlight__half");
       const probe = document.createElement("i");
@@ -823,7 +820,7 @@ try {
   const overSecs = (time) => { const [m, s] = time.replace("+", "").split(":").map(Number); return m * 60 + s; };
   phase("The bell rings once per deadline; a nudge back above zero re-arms it; a start or restart moves the deadline");
   {
-    const { context, page, errors } = await focusPage(browser);
+    const { context, page, errors } = await focusPage(browser, { clock: true });
     await logSet(page);
     await page.waitForSelector("#restTab", { timeout: 5000 });
     await page.evaluate(() => {
@@ -873,7 +870,8 @@ try {
     const held = await page.evaluate(() => ({ paused: window.__repforgeRest.state().pausedMs, label: document.querySelector("#restTab .resttab__label").textContent,
       isPaused: document.querySelector("#restTab").classList.contains("is-paused"), time: document.querySelector("#restTab .resttab__time").textContent }));
     assert(held.paused < 0 && held.label === "Rest done" && held.isPaused, "paused past the bell: the clock holds a negative remainder and the tab says Rest done, paused", held);
-    await waitForClockAdvance(page, 1200);
+    await page.clock.fastForward(1200);
+    await page.clock.resume();
     const still = await page.evaluate(() => document.querySelector("#restTab .resttab__time").textContent);
     assert(still === held.time, "a held overrun does not count", { held: held.time, still });
     await page.evaluate(() => toggleRestHold());
@@ -1320,7 +1318,7 @@ try {
   // across that moment must end it. The record's expiry is brought forward here so the lifetime can pass within the test.
   phase("A held rest keeps its first expiry through reloads and expires on it");
   {
-    const { context, page, errors } = await focusPage(browser);
+    const { context, page, errors } = await focusPage(browser, { clock: true });
     await logSet(page);
     await page.waitForSelector("#restTab", { timeout: 5000 });
     await page.locator("#restTab").click();
@@ -1329,7 +1327,7 @@ try {
     await page.waitForFunction(() => window.__repforgeRest.state().held === true, undefined, { timeout: 5000 });
     const soon = await page.evaluate((key) => {
       const record = JSON.parse(localStorage.getItem(key));
-      record.rest.expiresAt = Date.now() + 3000;
+      record.rest.expiresAt = Date.now() + 60000;
       localStorage.setItem(key, JSON.stringify(record));
       return record.rest.expiresAt;
     }, RECORD);
@@ -1338,7 +1336,8 @@ try {
     const held = await page.evaluate(() => window.__repforgeRest.state());
     const kept = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).rest.expiresAt, RECORD);
     assert(held.held && kept === soon, "a reload restores the held rest and leaves its expiry as it was", { soon, kept, held });
-    await page.waitForFunction((expiry) => Date.now() >= expiry, soon);
+    await page.clock.fastForward(60000);
+    await page.clock.resume();
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
     const expired = await page.evaluate(() => window.__repforgeRest.state().active);
