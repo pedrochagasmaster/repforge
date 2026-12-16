@@ -17,6 +17,46 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const TSCONFIG_PATH = "tools/tsconfig.checkjs.json";
 export const TYPE_BASELINE_PATH = "tools/typecheck-baseline.json";
+export const LEGACY_TYPECHECK_BASELINE_FILES = Object.freeze([
+  "app.js",
+  "calibration-gauge.js",
+  "effort-calibration.js",
+  "exercise-catalog.js",
+  "exercise-metrics.js",
+  "freeform-import-ui.js",
+  "guide-registry.js",
+  "history-ui.js",
+  "install-policy.js",
+  "install-transfer-contract.js",
+  "install-transfer.js",
+  "landing-ui.js",
+  "motion-layer.js",
+  "notify.js",
+  "posthog-init.js",
+  "program-editor.js",
+  "program-entry.js",
+  "program-import.js",
+  "program-review.js",
+  "program-transition.js",
+  "progress-model.js",
+  "progression-engine.js",
+  "qr-code.js",
+  "rest-timer.js",
+  "schedule.js",
+  "share-cards.js",
+  "shared-setup.js",
+  "starting-loads.js",
+  "state-schema.js",
+  "sw.js",
+  "telemetry.js",
+  "trainer-documents.js",
+  "trainer-relay-contract.js",
+  "trainer-relay.js",
+  "unsupported-workout-grammar.js",
+  "warmup-suggestions.js",
+  "why-sheet.js",
+  "workout-draft.js",
+]);
 const BASELINE_COMMENT =
   "Strict TypeScript (--checkJs --strict) baseline for root scripts (tools/check-types.mjs). " +
   "Each entry allows `count` (default 1) occurrences of `code` in `file`. This list may only shrink: " +
@@ -66,8 +106,24 @@ export function runTypeCheck({ root = ROOT, tsconfigPath = TSCONFIG_PATH, files 
   return diagnostics.sort((a, b) => a.file.localeCompare(b.file) || a.line - b.line || a.column - b.column || a.code.localeCompare(b.code));
 }
 
+/** Reject baseline files outside the closed legacy list and legacy files with no remaining entries. */
+export function checkTypeBaselineFiles(baseline, legacyFiles = LEGACY_TYPECHECK_BASELINE_FILES) {
+  const files = new Set((baseline?.entries ?? []).map((entry) => entry.file));
+  const legacy = new Set(legacyFiles);
+  const errors = [];
+  for (const file of files) {
+    if (!legacy.has(file)) errors.push(`${file} is not a legacy typecheck baseline file; remove its baseline entries and fix its type errors`);
+  }
+  for (const file of legacy) {
+    if (!files.has(file)) errors.push(`${file} has no typecheck baseline entries; remove it from LEGACY_TYPECHECK_BASELINE_FILES in tools/check-types.mjs`);
+  }
+  return errors;
+}
+
 /** Compare diagnostics against baseline `{ entries: [{ file, code, count = 1 }] }`. Baseline may only shrink. */
-export function applyTypeBaseline(diagnostics, baseline) {
+export function applyTypeBaseline(diagnostics, baseline, legacyFiles = LEGACY_TYPECHECK_BASELINE_FILES) {
+  const contractErrors = checkTypeBaselineFiles(baseline, legacyFiles);
+  if (contractErrors.length) throw new Error(contractErrors.join("\n"));
   const entries = baseline?.entries ?? [];
   const groups = new Map();
   for (const diag of diagnostics) {
@@ -138,6 +194,13 @@ const formatDiag = (d) => `${d.file}:${d.line}  ${d.code}  ${d.message}`;
 
 function main(argv) {
   const started = Date.now();
+  const baselineFile = resolve(ROOT, TYPE_BASELINE_PATH);
+  const baseline = existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, "utf8")) : { entries: [] };
+  const contractErrors = checkTypeBaselineFiles(baseline);
+  if (contractErrors.length) {
+    for (const error of contractErrors) console.error(`typecheck: ${error}`);
+    return 1;
+  }
   const ts = loadTypeScript(ROOT);
   if (!ts) {
     if (argv.includes("--optional-env") && !process.env.CI) {
@@ -158,13 +221,13 @@ function main(argv) {
     return diags.length ? 1 : 0;
   }
 
-  const baselineFile = resolve(ROOT, TYPE_BASELINE_PATH);
-  const baseline = existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, "utf8")) : { entries: [] };
   const diagnostics = runTypeCheck({ root: ROOT, ts });
 
   if (argv.includes("--record")) {
     try {
       const next = recordTypeBaseline(diagnostics, baseline);
+      const errors = checkTypeBaselineFiles(next);
+      if (errors.length) throw new Error(errors.join("\n"));
       writeFileSync(baselineFile, `${JSON.stringify(next, null, 2)}\n`);
       console.log(`typecheck: recorded ${next.entries.length} entries (${diagnostics.length} diagnostics) in ${Date.now() - started} ms`);
       return 0;
@@ -179,7 +242,9 @@ function main(argv) {
     const next = pruneTypeBaseline(diagnostics, baseline);
     writeFileSync(baselineFile, `${JSON.stringify(next, null, 2)}\n`);
     console.log(`typecheck: pruned ${stale.length} stale entr${stale.length === 1 ? "y" : "ies"} (${diagnostics.length} diagnostics remain)`);
-    return 0;
+    const errors = checkTypeBaselineFiles(next);
+    for (const error of errors) console.error(`typecheck: ${error}`);
+    return errors.length ? 1 : 0;
   }
 
   for (const item of [...failures, ...stale]) console.error(formatDiag(item));
