@@ -505,6 +505,49 @@ function installReplicaHarness(base) {
   };
 }
 
+// F0a recovery transitions use the same public boot and checkpoint interfaces as production.
+{
+  const absent = { status: "absent" };
+  const a = { status: "valid", parsed: minimalState(1) };
+  const b = { status: "valid", parsed: minimalState(2) };
+  assert.equal(DurableState.chooseSnapshot(absent, absent).kind, "first-run");
+  assert.equal(DurableState.chooseSnapshot(a, b).source, "idb");
+  assert.equal(DurableState.chooseSnapshot(a, { status: "invalid" }).kind, "unresolved");
+  assert.equal(DurableState.chooseSnapshot(a, { status: "valid", parsed: { ...minimalState(1), log: [{ session: "other" }] } }).reason, "divergent");
+}
+{
+  const replica = installReplicaHarness(null);
+  try {
+    mockLocalStorage.clear();
+    const raw = freezeDraftRaw();
+    assert.equal((await DurableState.reconcileV2Checkpoint({ status: "ok", raw }, "Day 1")).status, "checkpoint-missing");
+    const draft = WorkoutDraft.parse(raw).draft;
+    mockLocalStorage.setItem(DurableState.DRAFT, raw);
+    const checkpoint = { version: 1, kind: "pending-removal", draftId: draft.draftId, revision: draft.revision,
+      operationId: "remove-test", programFingerprint: draft.program.programFingerprint, raw, baseRaw: raw };
+    DurableState.DraftStore.writeV2Checkpoint(checkpoint);
+    assert.equal((await DurableState.reconcileV2Checkpoint({ status: "ok", raw }, "Day 1")).status, "ok");
+    assert.equal(DurableState.DraftStore.readV2Checkpoint().value.kind, "committed");
+    DurableState.DraftStore.writeV2Checkpoint(checkpoint);
+    mockLocalStorage.removeItem(DurableState.DRAFT);
+    assert.equal((await DurableState.reconcileV2Checkpoint({ status: "ok", raw: null }, "Day 1")).status, "ok");
+    assert.equal(DurableState.DraftStore.readV2Checkpoint().value.kind, "tombstone");
+  } finally { mockLocalStorage.clear(); replica.restore(); }
+}
+{
+  const replica = installReplicaHarness(null);
+  const originalRemove = mockLocalStorage.removeItem;
+  try {
+    mockLocalStorage.clear();
+    mockLocalStorage.setItem(DurableState.PENDING, "invalid journal");
+    mockLocalStorage.removeItem = (key) => { if (key === DurableState.PENDING) throw new Error("cleanup failed"); originalRemove(key); };
+    const decision = await DurableState.resolveBootReplicas();
+    assert.equal(decision.kind, "first-run", "F0a DR4 gap: boot continues despite invalid journal cleanup failure");
+    assert.equal(mockLocalStorage.getItem(DurableState.PENDING), "invalid journal", "F0a DR4 gap: invalid journal remains");
+  } finally { mockLocalStorage.removeItem = originalRemove; mockLocalStorage.clear(); replica.restore(); }
+}
+// F0a journal classification is internal; boot resolution drives it through journal records.
+
 {
   const replica = installReplicaHarness(null);
   try {
