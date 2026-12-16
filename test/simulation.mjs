@@ -550,7 +550,7 @@ async function answerDiscardQuestion(page,answer){
   try{
     await page.waitForSelector("#draftDiscardSheet.is-open",{timeout:5000});
     await page.locator(answer==="keep"?"#draftDiscardKeep":"#draftDiscardDrop").click();
-    if(answer==="keep")await page.waitForTimeout(350);
+    if(answer==="keep")await page.locator("#draftDiscardSheet").waitFor({state:"hidden"});
   }finally{page.__manualDiscard=false}
 }
 
@@ -2501,7 +2501,7 @@ async function main() {
     await page.setInputFiles("#importJson", jsonPath);
     await page.waitForSelector("#importChoice[open]");
     await page.click("#importReplace");
-    await page.waitForTimeout(200);
+    await page.locator("#importChoice").waitFor({ state: "hidden" });
 
     state = await getState(page);
     assert(
@@ -2530,7 +2530,7 @@ async function main() {
     await page.setInputFiles("#importJson", join(tmpDir, "merge.json"));
     await page.waitForSelector("#importChoice[open]");
     await page.click("#importMerge");
-    await page.waitForTimeout(200);
+    await page.locator("#importChoice").waitFor({ state: "hidden" });
     const afterMerge = await getState(page);
     assert(
       afterMerge.log.length === beforeMerge + donor.length &&
@@ -2551,7 +2551,7 @@ async function main() {
     await page.setInputFiles("#importJson", noSettingsPath);
     await page.waitForSelector("#importChoice[open]");
     await page.click("#importReplace");
-    await page.waitForTimeout(200);
+    await page.locator("#importChoice").waitFor({ state: "hidden" });
     state = await getState(page);
     assert(
       state.settings.jumpPct === 2.5 && state.settings.minJump === 2.5 && state.settings.rirHigh === 2,
@@ -4109,7 +4109,7 @@ async function main() {
   // A short screen must not cost the card its commit button: the set entry is
   // the last thing to give, and the first logged set must not push it out.
   await page.setViewportSize({ width: 360, height: 640 });
-  await page.waitForTimeout(260);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
   const fitMetrics = () =>
     page.evaluate(() => {
       const card = document.querySelector("#workout .exercise.is-current");
@@ -4170,7 +4170,7 @@ async function main() {
   // A window short enough that the set entry cannot fit at full size still has
   // to hand over a whole commit button.
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.waitForTimeout(300);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
   const fitCramped = await fitMetrics();
   assert(
     fitCramped.saveWhole && fitCramped.spill <= 1,
@@ -4179,7 +4179,7 @@ async function main() {
     "320×568 → Focus → the card sheds ornament and the commit button stays whole inside it"
   );
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForTimeout(260);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
 
   // Focus carries the per-exercise controls: last session's numbers and skip.
   // A fresh card for an exercise with history: last session is what it leads on.
@@ -4427,7 +4427,6 @@ async function main() {
   assert(["strength", "volume", "prs", "review", "profile"].every(p => destinations.includes(p)),
     "Summary exposes all Progress destinations", JSON.stringify(destinations));
   await openProgressPage(page, "strength");
-  await page.waitForTimeout(80);
   const strengthVisible = await page.evaluate(() => {
     const s = document.querySelector("#segStrength");
     const o = document.querySelector("#segOverview");
@@ -4440,7 +4439,6 @@ async function main() {
     "Stats → click Strength → #segStrength active, #segOverview not"
   );
   await openProgressPage(page, "overview");
-  await page.waitForTimeout(80);
   const overviewRestored = await page.evaluate(() => {
     const s = document.querySelector("#segOverview");
     const str = document.querySelector("#segStrength");
@@ -4496,7 +4494,6 @@ async function main() {
   beginPhase("Phase: this week (P11)");
   await nav(page, "stats");
   await openProgressPage(page, "overview");
-  await page.waitForTimeout(80);
   assert(await page.locator("#progressHero").isVisible(), "Summary displays the block card");
   const snap = await page.evaluate(() => window.__repforgeWeeklySnapshot());
   const validStatuses = [
@@ -4997,7 +4994,6 @@ async function main() {
     );
     await nav(page, "stats");
     await openProgressPage(page, "review");
-    await page.waitForTimeout(80);
     const reviewText = await page.locator("#reviewPanel").textContent();
     const summary = await page.evaluate(() => window.__repforgeBuildPlainSummary(window.__repforgeBlockSnapshot(state.programMeta, state.log)));
     assert(
@@ -5095,7 +5091,6 @@ async function main() {
     const reviewDoneSummary = await page.evaluate(() => window.__repforgeBuildPlainSummary(window.__repforgeBlockSnapshot(state.programMeta, state.log)));
     await nav(page, "stats");
     await openProgressPage(page, "review");
-    await page.waitForTimeout(80);
     const reviewDone = await page.locator("#reviewPanel").textContent();
     assert(
       /Block complete/i.test(todayDone) && !overrunText(todayDone) && !/Week 8 of 6/.test(todayDone),
@@ -5636,7 +5631,6 @@ async function main() {
   state = await getState(page);
   await nav(page, "stats");
   await openProgressPage(page, "review");
-  await page.waitForTimeout(80);
   const reviewSegActive = await page.evaluate(() => {
     const seg = document.querySelector("#segReview");
     const btn = document.querySelector("#statsTitle");
@@ -5704,7 +5698,6 @@ async function main() {
   await reloadApp(page);
   await nav(page, "stats");
   await openProgressPage(page, "strength");
-  await page.waitForTimeout(80);
   assert(
     (await page.locator("#strengthDash .evrow").count()) > 0,
     "Strength evidence renders summary rows",
@@ -5750,7 +5743,6 @@ async function main() {
   beginPhase("Phase: volume dashboard (P13)");
   await nav(page, "stats");
   await openProgressPage(page, "volume");
-  await page.waitForTimeout(80);
   const volSegActive = await page.evaluate(() => document.querySelector("#segVolume")?.classList.contains("active"));
   assert(
     volSegActive,
@@ -5791,7 +5783,6 @@ async function main() {
 
   beginPhase("Phase: PR timeline (P14)");
   await openProgressPage(page, "prs");
-  await page.waitForTimeout(80);
   const prSegActive = await page.evaluate(() => document.querySelector("#segPRs")?.classList.contains("active"));
   assert(
     prSegActive,
@@ -6683,7 +6674,6 @@ async function main() {
   }, "");
   const histBeforeBlank = JSON.stringify(await histSnap());
   await page.evaluate(() => window.__repforgeSaveSessionEdit(document.querySelector("[data-edsave]").dataset.edsave));
-  await page.waitForTimeout(80);
   assert(
     JSON.stringify(await histSnap()) === histBeforeBlank,
     "History Save rejects a blank date",
@@ -6698,7 +6688,6 @@ async function main() {
     el.value = v;
   }, "2024-02-30");
   await page.evaluate(() => window.__repforgeSaveSessionEdit(document.querySelector("[data-edsave]").dataset.edsave));
-  await page.waitForTimeout(80);
   assert(
     JSON.stringify(await histSnap()) === histBeforeBlank,
     "History Save rejects an impossible date",
@@ -6713,7 +6702,6 @@ async function main() {
     el.value = v;
   }, "2023-02-29");
   await page.evaluate(() => window.__repforgeSaveSessionEdit(document.querySelector("[data-edsave]").dataset.edsave));
-  await page.waitForTimeout(80);
   assert(
     JSON.stringify(await histSnap()) === histBeforeBlank,
     "History Save rejects an invalid leap-day",
@@ -6726,7 +6714,6 @@ async function main() {
   await historyLoad.fill("-3");
   const histInvalid = JSON.stringify(await histSnap());
   await page.evaluate(() => window.__repforgeSaveSessionEdit(document.querySelector("[data-edsave]").dataset.edsave));
-  await page.waitForTimeout(80);
   assert(
     JSON.stringify(await histSnap()) === histInvalid,
     "History invalid load leaves the session unchanged",
@@ -6803,7 +6790,6 @@ async function main() {
   await page.fill('.session--edit [data-ek="metric|0|2555c6f170d8805cafa6d16d3fdddbaa"]', "nope");
   await page.click('[data-edrm="1"]');
   await page.evaluate(() => window.__repforgeSaveSessionEdit(document.querySelector("[data-edsave]").dataset.edsave));
-  await page.waitForTimeout(80);
   assert(
     JSON.stringify(await sibSnap()) === sibBefore,
     "History invalid sibling + remove commits nothing",
