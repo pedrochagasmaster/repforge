@@ -348,12 +348,6 @@
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
-        "file": "test/sheet-swipe-dismiss.mjs",
-        "match": "fixed sleep",
-        "count": 30,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
         "file": "test/simulation.mjs",
         "match": "fixed sleep",
         "count": 83,
