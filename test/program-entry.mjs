@@ -1080,3 +1080,27 @@ test("a saved Recommend draft without its required answers resumes on the first 
   assert.equal(resume({ ...partial, daysPerWeek: 3 }, "environment").step, "environment");
   assert.equal(resume({ basics }, "desired_result").step, "desired_result");
 });
+
+// F0b entry gaps: the public state interface checks route membership, not transition history.
+test("F0b gap: direct valid step and result injection are accepted before required answers", () => {
+  const selected = Entry.selectRoute(fresh(), "recommend");
+  const jumped = { ...selected, step: "result" };
+  assert.deepEqual(Entry.validationIssues({ ...selected, step: "session_length" }), []);
+  assert.deepEqual(Entry.validationIssues({ ...selected, step: "equipment" }), []);
+  for (const step of Entry.ROUTE_STEPS.recommend) {
+    const injected = Entry.setResult({ ...selected, step }, { fingerprint: "injected" });
+    assert.equal(injected.step, step, `F0b gap: setResult accepts ${step}`);
+    assert.equal(injected.result.route, "recommend");
+  }
+  const staged = Entry.setResult(jumped, resultFixture("recommend"));
+  assert.equal(staged.step, "result");
+  assert.equal(staged.result.route, "recommend");
+  const resumed = Entry.resumeSetupDraft(JSON.stringify(staged), { currentVersions: VERSIONS, liveActiveProgramRevision: 12 });
+  assert.equal(resumed.ok, true, JSON.stringify(resumed.issues));
+  assert.equal(resumed.value.state.step, "result");
+  assert.equal(resumed.value.savedPreviewPreserved, true);
+  assert.ok(Entry.validationIssues({ ...resumed.value.state, step: "desired_result" }).length);
+  assert.equal(Entry.activationReadiness(staged, { liveActiveProgramRevision: 12, currentVersions: VERSIONS }).ok, true);
+});
+
+// F0b app.js generation jobs, persistence and presentation transitions require browser coordinator coverage.

@@ -519,11 +519,21 @@ assert(same(draft.exerciseOrder, ["slot-curl", "slot-squat"]) && setOrderBeforeR
 const finishStep = command(draft, "beginFinish");
 const finishing = finishStep.result;
 assert(finishing.session.status === "finishing", "beginFinish creates a revisioned finish snapshot");
+assert(Draft.validateForSave(draft).some((issue) => issue.code === "finish-required") &&
+  !Draft.validateForSave(finishing).some((issue) => issue.code === "finish-required"),
+  "F0a transition: save validation requires beginFinish before cancellation returns to active");
 assert(Draft.reduce(finishing, finishStep.input) === finishing, "replaying the latest operation is idempotent");
 const stale = Draft.reduce(finishing, { ...finishStep.input, operationId: "stale-operation", expectedRevision: finishing.revision - 1 });
 assert(stale.code === "stale-revision", "a command against an old revision fails closed");
 const editWhileFinishing = command(finishing, "setSessionNotes", { value: "must not land" }).result;
 assert(editWhileFinishing.code === "finish-in-progress", "ordinary edits cannot mutate an open finish snapshot");
+// F0a WF7: replay takes precedence over both revision and finishing-status guards.
+assert(Draft.reduce(finishing, { ...finishStep.input, type: "setSessionNotes", expectedRevision: 0, value: "ignored" }) === finishing,
+  "F0a WF7 gap: repeated operation id bypasses stale revision and finishing status");
+const redundantCancel = apply(fresh(), "cancelFinish");
+assert(redundantCancel.session.status === "active" && redundantCancel.revision === fresh().revision + 1,
+  "F0a WF7 gap: cancelFinish on active draft increments revision");
+// F0a WF1–WF6 and DR1–DR3/DR5 involve the browser coordinator and are outside this module interface.
 const activeAgain = apply(finishing, "cancelFinish");
 assert(activeAgain.session.status === "active", "cancelFinish reopens the same draft without losing values");
 assert(command(activeAgain, "unknownCommand").result.code === "unknown-command", "the reducer rejects commands outside its closed set");

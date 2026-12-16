@@ -732,7 +732,7 @@ async function main() {
     check(!document.cookie.includes("repforge_transfer_v1="), "lost create wrote a transfer cookie without a bearer");
   });
 
-  await test("successful create stores only sealed credentials and writes the dedicated cookie", async () => {
+  await test("F0b gap: ready permits mutatedAfterCreation and stores sealed credentials", async () => {
     const token = tokenFixture("B");
     const transport = transportSequence([response(201, { token, expiresAt: "2026-09-08T20:00:00.000Z" })]);
     const outbound = markerStore();
@@ -741,6 +741,7 @@ async function main() {
     const source = makeSource();
     const result = await client.create({ sections: source, source: sourceDescriptor(source), consent: { enabled: true }, hasMeaningfulData: true });
     check(result.ok && result.state === "ready" && result.expiresAt === "2026-09-08T20:00:00.000Z", "successful create did not become ready");
+    assert.deepEqual(outbound.writes.map((entry) => entry?.phase), ["creating", "awaiting-claim", "awaiting-claim"], "F0b outbound create marker transitions");
     check(result.stale === true && outbound.peek()?.mutatedAfterCreation === true, "missing source observer was treated as proof of a fresh source");
     check(client.recoveryState() === "awaitingClaimOutcome", "ready create did not retain an awaiting-claim recovery state");
     check(!Object.hasOwn(result, "token"), "create result exposed the bearer");
@@ -808,7 +809,7 @@ async function main() {
     check(hashOutbound.peek()?.phase === "creating", "hash failure lost idempotency identity");
   });
 
-  await test("service-unavailable create responses preserve the creating marker", async () => {
+  await test("F0b gap: terminal refusal preserves the creating marker", async () => {
     const outbound = markerStore();
     const transport = transportSequence([response(503, { state: "unavailable" })]);
     const source = makeSource();
@@ -1583,6 +1584,7 @@ async function main() {
     check(transport.requests[0].body.token === token && transport.requests[1].body.token === token, "claim body lost the bearer required by the service");
     check(transport.requests[0].maxResponseBytes === FAULT_EXPECTATIONS.responseBounds.claimResponseBytes, "claim response used the small endpoint cap");
     check(inbound.peek()?.phase === "claimed", "claim marker did not advance after the bound response");
+    assert.deepEqual(inbound.writes.map((entry) => entry?.phase), ["staged", "claiming", "claimed"], "F0b inbound retry marker transitions");
     check(!document.cookie.includes("repforge_transfer_v1="), "installed claim did not consume the transfer cookie");
 
     const claimedTransport = transportSequence([response(200, { envelope: built.value, expiresAt: "2026-09-08T20:30:00.000Z" })]);
@@ -1824,6 +1826,20 @@ async function main() {
     check(transport.requests.length === 1, "commit cleanup retry repeated remote deletion");
   });
 
+  await test("F0b gap: divergence succeeds despite credential and cookie cleanup failures", async () => {
+    const sealed = await vault.seal("browser-outbound", { token: tokenFixture("D") });
+    const outbound = markerStore({ version: 1, phase: "unknown-outcome", sealedCredentials: sealed });
+    const document = cookieDocument("repforge_transfer_v1=still-present", { silent: true });
+    const credentials = { forget: async () => { throw new Error("delete-failed"); } };
+    const client = makeClient({ outbound, document, credentials, vault: credentials, transport: transportSequence([]) });
+    const result = await client.confirmDivergence();
+    check(result.ok && result.state === "resumedDiverged", "cleanup failure blocked divergence");
+    check(outbound.peek()?.phase === "resumedDiverged", "divergence marker was not written");
+    check(document.cookie.includes("repforge_transfer_v1="), "fixture did not retain cookie after failed cleanup");
+    await vault.unseal("browser-outbound", sealed);
+  });
+
+  // F0b app.js screen, local-import journal and coordinator gaps are outside this client interface.
   await test("lost browser outbound credentials stay indeterminate", async () => {
     const lostStore = memoryKeyStore();
     const lostVault = Transfer.createCredentialVault({ crypto: webcrypto, keyStore: lostStore });
