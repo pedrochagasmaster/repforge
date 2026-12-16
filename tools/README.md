@@ -5,6 +5,28 @@ part of serving the app — Taurifer stays build-free. These scripts produce
 committed files, the same way `i18n.js` is produced from `i18n-en.json` and
 `i18n-pt.json`.
 
+## measure-interaction-cost.mjs
+
+Manually profiles logging a set, opening Progress with a long history, and
+opening the exercise picker on a local loopback server. It uses Playwright from
+`test/node_modules`; it is not a CI suite. The 390 × 844 Chromium viewport uses
+4x and 6x CPU throttling. Each sample has fresh storage and service workers
+blocked. The Progress fixture uses canonical saved-set rows and the shared seed
+program. See [the baseline](../docs/measurement/interaction-cost-baseline.md).
+
+```bash
+node tools/measure-interaction-cost.mjs --runs 3
+node tools/measure-interaction-cost.mjs --runs 3 --json > /tmp/interaction-cost.json
+```
+
+The click listener starts timing before the app handler. Render is the first
+animation frame with the path-specific result present; settled is three frames
+without child-list or text mutations in the target surface thereafter. Frame
+deltas, Long Task count, total, maximum,
+and blocking time are reported for that interval. These are approximations, not
+field INP or a substitute for real-device measurements. Tables show median and
+range; JSON includes individual samples.
+
 ## measure-boot-cost.mjs
 
 Manually profiles first-visit boot at 4x and 6x Chromium CPU throttling. It
