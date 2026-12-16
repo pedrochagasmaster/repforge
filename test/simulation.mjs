@@ -3109,7 +3109,7 @@ async function main() {
   await nav(page, "settings");
   const logLenBeforeReset = (await getState(page)).log.length;
   await page.click("#reset");
-  await page.waitForTimeout(150);
+  await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key) || "{}").log?.length === 0, KEY);
   state = await getState(page);
   assert(
     state.log.length === 0 && logLenBeforeReset > 0,
@@ -3130,7 +3130,7 @@ async function main() {
   const badJsonPath = join(tmpDir, "bad.json");
   writeFileSync(badJsonPath, '{"not": "a backup"}');
   await page.setInputFiles("#importJson", badJsonPath);
-  await page.waitForTimeout(200);
+  await page.waitForFunction(() => /valid|backup/.test(document.querySelector("#toast")?.textContent || ""));
   const badToast = await page.locator("#toast").textContent();
   assert(
     badToast.includes("valid") || badToast.includes("backup"),
@@ -3235,7 +3235,7 @@ async function main() {
   await nav(page, "stats");
   await page.evaluate(() => window.__repforgeStatsNav.setEvidenceView("strength"));
   const performedLiftKey = subRow?.performedLibraryId ? `library:${subRow.performedLibraryId}` : null;
-  await page.waitForTimeout(80);
+  await page.waitForFunction((key) => !!document.querySelector(`#strengthDash [data-evkey="${key}"]`), performedLiftKey);
   const chartRows = await page.evaluate((expected) => {
     const log = JSON.parse(localStorage.getItem("repforge_v1")).log.filter((r) => !r.warmup);
     const series = window.__repforgeProgressEvidence.strength(expected);
@@ -3258,10 +3258,10 @@ async function main() {
   await editSimField(page, `${unitEx}_1_load`, "100");
   await editSimField(page, `${unitEx}_1_reps`, "6");
   await editSimField(page, `${unitEx}_1_rir`, "1");
-  await page.waitForTimeout(80);
+  await flushDraftWork(page);
   await nav(page, "settings");
   await page.locator('#unitSegments [data-value="lb"]').click();
-  await page.waitForTimeout(120);
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   await nav(page, "log");
   await selectDay(page, "Day 1");
   // The draft keeps the canonical kg; the field shows it in the lifter's unit.
@@ -3285,17 +3285,17 @@ async function main() {
 
   await nav(page, "settings");
   await page.locator('#unitSegments [data-value="kg"]').click();
-  await page.waitForTimeout(80);
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   await nav(page, "log");
   await selectDay(page, "Day 1");
   await editSimField(page, `${unitEx}_1_load`, "100");
-  await page.waitForTimeout(60);
+  await flushDraftWork(page);
   await nav(page, "settings");
   await page.locator('#unitSegments [data-value="lb"]').click();
-  await page.waitForTimeout(80);
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   await nav(page, "settings");
   await page.locator('#unitSegments [data-value="kg"]').click();
-  await page.waitForTimeout(80);
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   await nav(page, "log");
   await selectDay(page, "Day 1");
   assert(
@@ -3307,7 +3307,7 @@ async function main() {
 
   await nav(page, "settings");
   await page.locator('#unitSegments [data-value="lb"]').click();
-  await page.waitForTimeout(80);
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   await nav(page, "log");
   await selectDay(page, "Day 1");
   await editSimField(page, `${unitEx}_1_load`, "225");
@@ -3330,11 +3330,11 @@ async function main() {
   );
   await nav(page, "settings");
   await page.locator('#unitSegments [data-value="kg"]').click();
-  await page.waitForTimeout(80);
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
 
   await nav(page, "settings");
   await page.locator('#unitSegments [data-value="kg"]').click();
-  await page.waitForTimeout(80);
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
 
   beginPhase("Phase: effort RIR mode");
   // Changing the mode is a draft-schema boundary. Start this fixture with no
@@ -3361,7 +3361,7 @@ async function main() {
     "Settings effort mode → Log → Effort column header is a term"
   );
   await page.click('#workout .term[data-term="Effort"]');
-  await page.waitForTimeout(80);
+  await page.waitForSelector("#glossary:not(.hidden)");
   const effortGlossaryBody = await page.locator("#glossary .glossary__body").textContent();
   assert(
     !(await page.locator("#glossary").getAttribute("class")).includes("hidden") &&
@@ -3790,7 +3790,8 @@ async function main() {
   await page.waitForSelector("#restSheet.is-open", { timeout: 5000 });
   await page.click("#restHold");
   await page.click("#restSheetClose");
-  await page.waitForTimeout(400);
+  await page.waitForSelector("#restSheet", { state: "hidden" });
+  await page.evaluate(() => Promise.all(document.querySelector("#restTab")?.getAnimations({ subtree: true }).map((animation) => animation.finished) || []));
   const restSurfaces = await page.evaluate(() => {
     const tab = document.querySelector("#restTab");
     const bar = document.querySelector("#restBar");
@@ -3817,7 +3818,7 @@ async function main() {
     "Log → Focus → ⋯ → Rest timer → Start → the tab rises out of the shelf"
   );
   await page.click("#restTab");
-  await page.waitForTimeout(350);
+  await page.waitForSelector("#restSheet.is-open");
   const restTabTap = await page.evaluate(() => ({ sheet: !document.querySelector("#restSheet").hidden, running: window.__repforgeRest.state().active }));
   assert(
     restTabTap.sheet && restTabTap.running,
@@ -3826,7 +3827,7 @@ async function main() {
     "Focus → tap the rest tab → the rest sheet opens"
   );
   await page.click("#restStop");
-  await page.waitForTimeout(350);
+  await page.waitForFunction(() => !window.__repforgeRest.state().active && !document.querySelector("#restTab"));
   assert(
     await page.evaluate(() => !window.__repforgeRest.state().active && !document.querySelector("#restTab")),
     "End rest in the sheet ends the rest and takes the tab away",
@@ -3926,7 +3927,7 @@ async function main() {
   await page.mouse.down();
   for (const step of [-40, -110, -200, -260]) {
     await page.mouse.move(swipeX + step, swipeY);
-    await page.waitForTimeout(20);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
   }
   const lifted = await page.evaluate(() => {
     const card = document.querySelector("#workout .exercise.is-current");
@@ -3976,7 +3977,7 @@ async function main() {
     await page.mouse.down();
     for (const [dx, dy] of path) {
       await page.mouse.move(ox + dx, oy + dy);
-      await page.waitForTimeout(16);
+      await page.evaluate(() => new Promise(requestAnimationFrame));
     }
     await page.mouse.up();
     await page.waitForTimeout(600);
@@ -5174,7 +5175,8 @@ async function main() {
     "Final week → #programBlockBanner with Review block and dismiss"
   );
   await page.click("#programBlockBanner .blockprompt__dismiss");
-  await page.waitForTimeout(120);
+  await page.waitForSelector("#programBlockBanner.hidden");
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   const afterDismiss = await page.evaluate(() => {
     const el = document.querySelector("#programBlockBanner");
     const st = JSON.parse(localStorage.getItem("repforge_v1") || "{}");
@@ -5548,7 +5550,6 @@ async function main() {
   assert(cmdEx0, "spoken set: first exercise present", "no .exercise on Log tab", "Open Log with program loaded");
   const applyCmd = (t) => page.evaluate((x) => window.__repforgeApplyCommandText(x), t);
   const applied1 = await applyCmd("80 x 8 @1");
-  await page.waitForTimeout(120);
   assert(
     applied1 === true &&
       (await readSimField(page, `${cmdEx0}_1_load`)) === "80" &&
@@ -5559,7 +5560,6 @@ async function main() {
     "Log → say 80 x 8 @1 → set 1 inputs updated"
   );
   await applyCmd("set 2 60 x 10");
-  await page.waitForTimeout(120);
   assert(
     (await readSimField(page, `${cmdEx0}_2_load`)) === "60" &&
       (await readSimField(page, `${cmdEx0}_2_reps`)) === "10",
@@ -5568,7 +5568,6 @@ async function main() {
     "Log → say set 2 60 x 10 → set 2 inputs updated"
   );
   const appliedBad = await applyCmd("not a set");
-  await page.waitForTimeout(120);
   const cmdBadToast = await page.locator("#toast").textContent();
   assert(
     appliedBad === false && cmdBadToast.includes("Could not read"),
@@ -5612,7 +5611,6 @@ async function main() {
   await nav(page, "log");
   await selectDay(page, "Day 1");
   await page.evaluate((x) => window.__repforgeApplyCommandText(x), "75 x 7 @1");
-  await page.waitForTimeout(120);
   assert(
     (await readSimField(page, `${cmdEx0}_1_load`)) === "75" &&
       (await readSimField(page, `${cmdEx0}_1_reps`)) === "7",
@@ -5798,7 +5796,7 @@ async function main() {
     "Stats → PRs → #prTimeline has .prtl__row entries"
   );
   await page.click('#prFilterSeg button[data-prf="load"]');
-  await page.waitForTimeout(80);
+  await page.waitForSelector('#prFilterSeg button[data-prf="load"].active');
   const loadFilterUi = await page.evaluate(() => {
     const rows = [...document.querySelectorAll("#prTimeline .prtl__row")];
     const active = document.querySelector('#prFilterSeg button[data-prf="load"]')?.classList.contains("active");
@@ -6116,7 +6114,6 @@ async function main() {
   // The new movement has no composition of its own, so it records what the
   // slot records and takes the same values.
   await fillExerciseSets(page, draftExB.id, 1, 40, 8, 1);
-  await page.waitForTimeout(80);
   await flushDraftWork(page);
   await page.evaluate(() => window.__repforgeLeaveWorkout?.());
   await reloadApp(page);
@@ -6466,7 +6463,7 @@ async function main() {
   await fillExerciseSets(page, draftExA.id, 1, 60, 5, 1);
   await nav(page, "settings");
   await page.locator('#unitSegments [data-value="lb"]').click();
-  await page.waitForTimeout(80);
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   await reloadApp(page);
   await page.evaluate(() => window.__repforgeEnterWorkout?.({}));
   const bwDisp = await page.evaluate(() => document.querySelector("#sessionBodyweight")?.value);
@@ -6594,7 +6591,6 @@ async function main() {
   const restHiddenBefore = await page.evaluate(() => !window.__repforgeRest.state().active);
   const doneBefore = (await draftSetState(page,valKey)).done;
   await clickSaveSet(page, valKey);
-  await page.waitForTimeout(80);
   const restHiddenAfter = await page.evaluate(() => !window.__repforgeRest.state().active);
   const doneAfter = (await draftSetState(page,valKey)).done;
   const draftForDone = await readDraft(page);
@@ -6804,7 +6800,7 @@ async function main() {
     el.value = "90.5";
     el.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  await page.waitForTimeout(80);
+  await page.waitForFunction(() => document.querySelector("#restSec")?.getAttribute("aria-invalid") === "true");
   const restUser = await getState(page);
   const restInvalid = await page.evaluate(() => document.querySelector("#restSec")?.getAttribute("aria-invalid") === "true");
   assert(
@@ -7362,7 +7358,7 @@ async function main() {
   const progLen = stateBeforeDelete.program.length;
   const settingsUnit = stateBeforeDelete.settings.unit;
   await page.click("#reset");
-  await page.waitForTimeout(100);
+  await page.waitForFunction(({ key, draft }) => JSON.parse(localStorage.getItem(key) || "{}").log?.length === 0 && !localStorage.getItem(draft), { key: KEY, draft: DRAFT });
   const afterDelete = await getState(page);
   const draftGone = await page.evaluate((d) => localStorage.getItem(d), DRAFT);
   assert(
