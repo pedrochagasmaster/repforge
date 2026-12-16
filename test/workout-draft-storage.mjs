@@ -571,6 +571,58 @@ async function main() {
   watch(page);
 
   try {
+    console.log("\nPlan 088 M2: draft substitution readers preserve identity and filtering");
+    await reset(page);
+    await enter(page);
+    const substitutions = await page.evaluate(() => {
+      const saved = window.__repforgeWorkoutDraft.current(), raw = window.__repforgeWorkoutDraft.raw();
+      const previousCustom = state.customExercises;
+      const draft = structuredClone(saved), id = draft.exerciseOrder[0], base = prog.find(id);
+      const entry = pickableExercises().find(item => item.name && libraryEntry(item.id));
+      const unique = { id: "custom:projection-unique", name: "Projection unique movement" };
+      const duplicates = ["a", "b"].map(suffix => ({ id: `custom:projection-${suffix}`, name: "Projection ambiguous movement" }));
+      state.customExercises = [...(previousCustom || []), unique, ...duplicates];
+      const set = (name, ref, slot = id) => {
+        const target = slot === id ? draft.exercises[id] : (draft.exercises[slot] = structuredClone(draft.exercises[id]));
+        if (slot !== id && !draft.exerciseOrder.includes(slot)) draft.exerciseOrder.push(slot);
+        target.substitution = { replacement: { displayName: name, libraryId: ref } };
+        setActiveWorkoutDraft(draft, raw);
+      };
+      try {
+        set(null, null);
+        const noName = sessionExercise(base) === base;
+        set("   ", null);
+        const whitespace = sessionExercise(base) === base;
+        const longName = `  ${"A".repeat(90)}  `;
+        set(longName, `  ${entry.id}  `);
+        const linked = window.__repforgeProgression.programSlot(id);
+        const fields = exerciseFieldsFromLibrary(entry);
+        const valid = Object.entries(fields).every(([key, value]) => key === "name" || JSON.stringify(linked[key]) === JSON.stringify(value)) &&
+          linked.name === "A".repeat(80) && linked.libraryId === entry.id;
+        set("  Personal movement  ", "missing-ref");
+        const adhoc = window.__repforgeProgression.programSlot(id);
+        const nameOnly = adhoc.name === "Personal movement" && adhoc.libraryId === undefined &&
+          adhoc.movementId === `adhoc:${movementToken("Personal movement")}`;
+        set(`  ${unique.name}  `, null);
+        const recovered = window.__repforgeProgression.programSlot(id).libraryId === unique.id;
+        set(duplicates[0].name, null);
+        const ambiguous = window.__repforgeProgression.programSlot(id);
+        const noRecovery = ambiguous.libraryId === undefined && ambiguous.movementId === `adhoc:${movementToken(duplicates[0].name)}`;
+        set("Removed movement", null, "removed-slot");
+        const removed = { ...base, id: "removed-slot" };
+        const unknown = sessionExercise(removed) === removed;
+        setActiveWorkoutDraft(null, null);
+        const emptyDraft = sessionExercise(base) === base;
+        return { noName, whitespace, valid, nameOnly, recovered, noRecovery, unknown, emptyDraft };
+      } finally {
+        state.customExercises = previousCustom;
+        setActiveWorkoutDraft(saved, raw);
+      }
+    });
+    for (const [behavior, result] of Object.entries(substitutions)) {
+      check(result, `draft substitution: ${behavior}`, substitutions);
+    }
+
     console.log("\nPound values stay in display units through a held write, recovery, retry, and Finish");
     await reset(page, { lang: "pt", unit: "lb" });
     await enter(page);

@@ -2181,12 +2181,6 @@ function maybeUnfinishedOnOpen(){
   else armUnfinishedWatch(UNFINISHED_MS-elapsed);
 }
 const skipped=new Set();
-const substituted=new Map();
-/* Which library definition a swap pointed at, when it came from the picker.
-   The name alone cannot say what was trained: swapping a hack squat slot to a
-   lat pulldown has to move the volume too. Kept beside `substituted` rather
-   than folded into it so old drafts (name-only) still hydrate. */
-const substitutedRef=new Map();
 const committed=new Set();
 const warmups=new Set();
 let contextTouched={day:false,date:false,sessionNotes:false,bodyweight:false};
@@ -2817,7 +2811,7 @@ function contextFlagsFromDraft(d){
 function setActiveWorkoutDraft(draft,raw){
   activeWorkoutDraft=draft;activeWorkoutDraftRaw=raw;
   if(draft)deriveDraftCollections(workoutDraftProjection(draft));else clearDraftCollections()}
-function clearDraftCollections(){committed.clear();warmups.clear();skipped.clear();substituted.clear();substitutedRef.clear()}
+function clearDraftCollections(){committed.clear();warmups.clear();skipped.clear()}
 /* What a caller restores from the draft beyond the mirrors: when the session started and, on request, the selection. */
 function restoreDraftSession(d,{restoreSelection=false}={}){
   sessionStartedAt=+d.__startedAt||0;
@@ -2830,28 +2824,7 @@ function deriveDraftCollections(d){
   const known=knownExerciseIds();
   committed.clear();retainSetKeys(d.__done,known).forEach(k=>committed.add(k));
   warmups.clear();retainSetKeys(d.__warm,known).forEach(k=>warmups.add(k));
-  skipped.clear();(d.__skipped||[]).forEach(id=>{if(known.has(id))skipped.add(id)});
-  substituted.clear();substitutedRef.clear();
-  const subs=d.__substituted&&typeof d.__substituted==="object"?d.__substituted:{};
-  const refs=d.__substitutedRef&&typeof d.__substitutedRef==="object"?d.__substitutedRef:{};
-  for(const [id,name] of Object.entries(subs)){
-    if(!known.has(id))continue;
-    const n=String(name||"").trim().slice(0,80);
-    if(n)substituted.set(id,n)}
-  for(const [id,libId] of Object.entries(refs)){
-    if(!substituted.has(id))continue;
-    const ref=String(libId||"").trim();
-    if(ref&&libraryEntry(ref))substitutedRef.set(id,ref)}
-  // Drafts written before substitution references existed saved only a label.
-  // Recover an unambiguous library identity so resuming cannot credit the slot.
-  const byName=new Map();
-  for(const entry of pickableExercises()){
-    for(const label of [entry.name,entry.namePt,libraryName(entry)]){
-      const key=movementToken(label);if(!key)continue;
-      if(!byName.has(key))byName.set(key,entry.id);else if(byName.get(key)!==entry.id)byName.set(key,null)}}
-  for(const [id,name] of substituted){
-    if(substitutedRef.has(id))continue;
-    const ref=byName.get(movementToken(name));if(ref)substitutedRef.set(id,ref)}}
+  skipped.clear();(d.__skipped||[]).forEach(id=>{if(known.has(id))skipped.add(id)})}
 function hydrateWorkoutDraft({restoreDay=false,restoreSelection=restoreDay}={}){
   const d=loadDraft();
   hydrateDraftCollections(d,{restoreSelection});
@@ -3092,9 +3065,26 @@ function showSwapClearToast(type,payload,ui,draftId){
       if(cleared.status==="applied"){if(workoutActive)renderWorkout();else renderToday()}
       else if(cleared.status==="domain-error"&&cleared.error?.code==="substitution-touched-pending-set")toast(text)}})}
 function sessionSetCount(ex){return activeWorkoutDraft?.exercises?.[ex.id]?.setOrder.length??ex.sets}
+/** @param {string} id */
+function draftSubstitution(id){
+  if(!knownExerciseIds().has(id))return null;
+  const draft=/** @type {{__substituted?:Object<string,any>,__substitutedRef?:Object<string,any>}} */ (workoutDraftProjection());
+  const subs=draft.__substituted,refs=draft.__substitutedRef;
+  const name=String(subs&&Object.prototype.hasOwnProperty.call(subs,id)?subs[id]||"":"").trim().slice(0,80);
+  if(!name)return null;
+  let ref=String(refs&&Object.prototype.hasOwnProperty.call(refs,id)?refs[id]||"":"").trim();
+  if(!ref||!libraryEntry(ref)){
+    ref="";
+    const key=movementToken(name);
+    for(const entry of pickableExercises()){
+      if(!key||![entry.name,entry.namePt,libraryName(entry)].some(label=>movementToken(label)===key))continue;
+      if(ref&&ref!==entry.id){ref="";break}
+      ref=entry.id}}
+  return {name,entry:ref?libraryEntry(ref):null}}
 function sessionExercise(ex){
-  if(!ex||!substituted.has(ex.id))return ex;
-  const name=substituted.get(ex.id),ref=substitutedRef.get(ex.id),entry=ref?libraryEntry(ref):null;
+  if(!ex)return ex;
+  const substitution=draftSubstitution(ex.id);if(!substitution)return ex;
+  const {name,entry}=substitution;
   if(!entry)return Object.assign({},ex,{name,libraryId:undefined,movementId:`adhoc:${movementToken(name)}`});
   return Object.assign({},ex,exerciseFieldsFromLibrary(entry),{name,libraryId:entry.id})}
 function earlierPainOnMovement(exercise,movementId){
