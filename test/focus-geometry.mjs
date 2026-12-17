@@ -651,7 +651,15 @@ async function main() {
       // Enter Focus workout
       await page.locator("#startWorkout").click();
       await page.waitForSelector("#workoutShell:not(.hidden)", { timeout: 5000 });
-      await page.waitForTimeout(350);
+      await page.waitForSelector("#workout .exercise.is-current", { timeout: 5000 });
+      await page.waitForFunction(() => !document.body.classList.contains("is-pushing"), undefined, { timeout: 5000 });
+      await page.evaluate(async () => {
+        await document.fonts?.ready;
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const animations = document.documentElement.getAnimations({ subtree: true })
+          .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+        await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+      });
 
       // Measure title bounding box when timer is idle
       const titleEl = page.locator(".wo-head__title");
@@ -774,6 +782,7 @@ async function main() {
       const context=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:"block",reducedMotion:reduced?"reduce":"no-preference"});
       const page=await context.newPage();
       page.setDefaultTimeout(10000);
+      await page.clock.install();
       if(runtime!=="motion")await page.route("**/vendor/motion/motion.js",route=>route.abort());
       if(runtime==="no-layer")await page.route("**/motion-layer.js*",route=>route.abort());
       await page.goto(BASE_URL);
@@ -781,28 +790,34 @@ async function main() {
       await installSeedProgram(page,{waitFor:p=>p.waitForFunction(()=>window.__repforgeBooted)});
       await page.locator("#startWorkout").click();
       await page.locator("#workout .exercise.is-current").waitFor({state:"visible"});
-      const cancel=await page.evaluate(async()=>{
+      const cancelStart=await page.evaluate(()=>{
         const start=window.__repforgeFocus.at();
         const card=document.querySelector(".exercise.is-current");
         card.dispatchEvent(new PointerEvent("pointerdown",{bubbles:true,pointerId:19,pointerType:"touch",clientX:280,clientY:250}));
         window.dispatchEvent(new PointerEvent("pointermove",{pointerId:19,pointerType:"touch",clientX:80,clientY:250}));
         window.dispatchEvent(new PointerEvent("pointercancel",{pointerId:19,pointerType:"touch",clientX:80,clientY:250}));
-        await new Promise(resolve=>setTimeout(resolve,400));
-        return {start,end:window.__repforgeFocus.at()};
+        return start;
       });
-      assert(cancel.start===cancel.end,`${runtime} reduced=${reduced}: pointercancel never navigates`);
+      await page.clock.fastForward(400);
+      await page.clock.resume();
+      const cancelEnd=await page.evaluate(()=>window.__repforgeFocus.at());
+      assert(cancelStart===cancelEnd,`${runtime} reduced=${reduced}: pointercancel never navigates`);
       await page.locator("#workout .exercise.is-current [data-fnextrow]").click();
       await page.waitForFunction(()=>window.__repforgeFocus.at()===1);
-      const disposal=await page.evaluate(async()=>{
+      const disposalAt=await page.evaluate(()=>{
         const handle=window.__repforgeGestureHandle;
         if(!matchMedia("(prefers-reduced-motion: reduce)").matches)handle.navigate(1);
         const at=window.__repforgeFocus.at();
         handle.dispose();handle.dispose();
-        await new Promise(resolve=>setTimeout(resolve,450));
+        return at;
+      });
+      await page.clock.fastForward(450);
+      await page.clock.resume();
+      const disposal=await page.evaluate((at)=>{
         const after=window.__repforgeFocus.at();
         window.__repforgeGestureHandle=window.RepForgeMotion?.mountGestureController()||window.mountFallbackGestures();
         return {at,after,clean:!document.querySelector("#focusDeck.is-swiping, .exercise.is-dragging")};
-      });
+      }, disposalAt);
       assert(disposal.at===disposal.after && disposal.clean,`${runtime} reduced=${reduced}: disposal cancels pending navigation and gesture state`);
       await page.locator("#workout .exercise.is-current [data-fnextrow]").click();
       await page.waitForFunction(()=>window.__repforgeFocus.at()===2);

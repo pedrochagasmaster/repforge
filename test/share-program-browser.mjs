@@ -283,10 +283,19 @@ async function largeTextSheetProof(browser, errors) {
           const fire = (type, dy) => target.dispatchEvent(new PointerEvent(type, { pointerId: 41, pointerType: "touch", isPrimary: true,
             clientX: x, clientY: y + dy, bubbles: true, cancelable: true, composed: true }));
           fire("pointerdown", 0);
-          for (let step = 1; step <= 10; step++) { fire("pointermove", step * 30); await new Promise((r) => setTimeout(r, 16)); }
+          for (let step = 1; step <= 10; step++) {
+            fire("pointermove", step * 30);
+            await new Promise((resolve) => requestAnimationFrame(resolve));
+          }
           fire("pointerup", 300);
         }, point);
-        await page.waitForTimeout(450);
+        await page.evaluate(async () => {
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+          const sheet = document.querySelector("#shareSetupSheet");
+          const animations = (sheet ? sheet.getAnimations({ subtree: true }) : [])
+            .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+          await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+        });
         const held = await page.evaluate(() => { const s = document.querySelector("#shareSetupSheet"); return { open: s.classList.contains("is-open") && !s.hidden }; });
         check(held.open, `${label}: a drag in the scrolled sheet does not dismiss it`, held);
       }
@@ -588,16 +597,21 @@ async function main() {
           return Promise.reject(new DOMException("stub", mode));
         } });
       }, mode);
-      const shareFileOnce = async () => {
+      const shareFileOnce = async (expectDownload = false) => {
         await edited.page.locator("#shareSetupFile").click();
-        await edited.page.waitForTimeout(300);
+        await edited.page.waitForFunction(
+          (wantDownload) => window.__fileShareProbe?.shares === 1 && (!wantDownload || window.__fileShareProbe?.downloads === 1),
+          expectDownload,
+          { timeout: 5000 }
+        );
+        await edited.page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         return edited.page.evaluate(() => ({ ...window.__fileShareProbe }));
       };
       await stubShare("AbortError");
-      let fileProbe = await shareFileOnce();
+      let fileProbe = await shareFileOnce(false);
       check(fileProbe.shares === 1 && fileProbe.downloads === 0, "a closed share sheet downloads no program file", fileProbe);
       await stubShare("NotAllowedError");
-      fileProbe = await shareFileOnce();
+      fileProbe = await shareFileOnce(true);
       check(fileProbe.shares === 1 && fileProbe.downloads === 1, "a share the browser refuses falls back to downloading the program file", fileProbe);
     }
     await edited.context.close();

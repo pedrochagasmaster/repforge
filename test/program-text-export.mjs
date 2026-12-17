@@ -176,8 +176,16 @@ async function run() {
   const trapped = await page.evaluate(programBranchInert);
   assert(trapped, "the page behind the sheet is inert while it is open");
 
+  const copiedExpected = await page.evaluate(() => window.RepForgeI18n.t("toast.program_text_copied"));
   await page.click("#programTextCopy");
-  await page.waitForTimeout(200);
+  await page.waitForFunction(
+    (expected) => {
+      const toast = document.querySelector("#toast");
+      return !!toast && !toast.classList.contains("hidden") && toast.textContent === expected;
+    },
+    copiedExpected,
+    { timeout: 5000 }
+  );
   const clip = await page.evaluate(() => navigator.clipboard.readText().catch(() => ""));
   assert(clip === text, "Copy puts the exact export on the clipboard");
 
@@ -249,20 +257,25 @@ async function run() {
       return Promise.reject(new DOMException("stub", mode));
     } });
   }, mode);
-  const shareTextOnce = async () => {
+  const shareTextOnce = async (expectDownload = false) => {
     await page.click("#programTextShare");
-    await page.waitForTimeout(300);
+    await page.waitForFunction(
+      (wantDownload) => window.__textShareProbe?.shares === 1 && (!wantDownload || window.__textShareProbe?.downloads === 1),
+      expectDownload,
+      { timeout: 5000 }
+    );
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     return page.evaluate(() => ({ ...window.__textShareProbe }));
   };
   await stubShare("AbortError");
-  let shareProbe = await shareTextOnce();
+  let shareProbe = await shareTextOnce(false);
   assert(shareProbe.shares === 1 && shareProbe.downloads === 0, "a closed share sheet downloads nothing", JSON.stringify(shareProbe));
   await stubShare("NotAllowedError");
-  shareProbe = await shareTextOnce();
+  shareProbe = await shareTextOnce(true);
   assert(shareProbe.shares === 1 && shareProbe.downloads === 1, "a share the browser refuses falls back to a download", JSON.stringify(shareProbe));
 
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => document.querySelector("#programTextSheet")?.hidden === true, undefined, { timeout: 5000 });
   const closed = await page.evaluate(() => ({
     hidden: document.querySelector("#programTextSheet")?.hidden === true,
     focus: document.activeElement?.id,

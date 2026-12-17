@@ -506,7 +506,7 @@ console.log("\nAccessible interactions (UX-07 / UX-16 / A11Y-02)");
         throw new Error("fail idb");
       },
     });
-    await new Promise((r) => setTimeout(r, 80));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     mo.disconnect();
     const operable = [...host.querySelectorAll("a[href],button,input,select,textarea,[tabindex]:not([tabindex='-1'])")].filter(
       (el) => getComputedStyle(el).display !== "none"
@@ -2562,13 +2562,31 @@ async function runMobilePlatformChecks(browser) {
         return { bg: s.backgroundColor, transform: s.transform, select: s.userSelect, tap: s.webkitTapHighlightColor,
           hovered: el.matches(":hover"), active: el.matches(":active"), fine: matchMedia("(hover: hover) and (pointer: fine)").matches };
       });
+      const settleElement = (locator) => locator.evaluate(async (el) => {
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const animations = el.getAnimations({ subtree: true })
+          .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+        await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+      });
       await page.mouse.move(0, 0);
       const rest = await style();
-      await tab.hover(); await page.waitForTimeout(180);
+      await tab.hover();
+      if (!touch) {
+        await page.waitForFunction((bg) => {
+          const el = document.querySelector("#libTabs .picktab:not(.is-active)");
+          return !!el && getComputedStyle(el).backgroundColor !== bg;
+        }, rest.bg, { timeout: 3000 }).catch(() => {});
+      }
+      await settleElement(tab);
       const hover = await style();
       assert(touch ? hover.bg === rest.bg : hover.bg !== rest.bg,
         `${touch ? "coarse" : "fine"} pointer gets the intended hover treatment`, JSON.stringify({ rest, hover }));
-      await page.mouse.down(); await page.waitForTimeout(180);
+      await page.mouse.down();
+      await page.waitForFunction(() => {
+        const el = document.querySelector("#libTabs .picktab:not(.is-active)");
+        return !!el && getComputedStyle(el).transform !== "none";
+      }, undefined, { timeout: 3000 }).catch(() => {});
+      await settleElement(tab);
       const press = await style();
       assert(press.transform !== "none", "press feedback is immediate on either pointer", JSON.stringify(press));
       assert(press.select === "none" && press.tap === "rgba(0, 0, 0, 0)", "control labels suppress selection and the browser tap flash", JSON.stringify(press));
@@ -2620,7 +2638,14 @@ async function runMobilePlatformChecks(browser) {
       const body = page.locator("#sessionSheet .session-sheet__body"), bodyBox = await body.boundingBox();
       const beforeBoundary = await page.evaluate(() => ({ page: scrollY, context: document.querySelector(".exercise.is-current .fcard__context").scrollTop }));
       await page.mouse.move(bodyBox.x + bodyBox.width / 2, bodyBox.y + bodyBox.height / 2);
-      await page.mouse.wheel(0, 600); await page.waitForTimeout(150);
+      await page.evaluate(() => {
+        window.__wheelSettled = false;
+        const target = document.querySelector("#sessionSheet .session-sheet__body");
+        if (!target) { window.__wheelSettled = true; return; }
+        target.addEventListener("wheel", () => requestAnimationFrame(() => requestAnimationFrame(() => { window.__wheelSettled = true; })), { once: true });
+      });
+      await page.mouse.wheel(0, 600);
+      await page.waitForFunction(() => window.__wheelSettled === true, undefined, { timeout: 3000 });
       const afterBoundary = await page.evaluate(() => ({ page: scrollY, context: document.querySelector(".exercise.is-current .fcard__context").scrollTop }));
       assert(JSON.stringify(beforeBoundary) === JSON.stringify(afterBoundary), "scrolling beyond the sheet end does not move the page behind it", JSON.stringify({ beforeBoundary, afterBoundary }));
       await page.evaluate(() => window.__mobileViewport({ height: 160, scale: 2, offsetTop: 100 }));
