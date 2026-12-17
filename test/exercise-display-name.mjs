@@ -486,7 +486,7 @@ async function visitProgress(page, { pt, label }) {
   const prs = await joined(page, "#prTimeline .recrow__name");
   expectNames(`${label} Progress records`, prs, { shown: [name("sq"), name("pr"), customShown(pt)], gone: pt ? [LIB.sq.en, LIB.pr.en, ...customGone(pt)] : [] });
   await openProgressPage(page, "review");
-  await page.waitForTimeout(300);
+  await page.waitForSelector(".review__outcomes");
   const review = await joined(page, ".review__outcomes");
   expectNames(`${label} Progress block review outcomes`, review, { shown: [name("sq")], gone: pt ? [LIB.sq.en] : [] });
   await openProgressPage(page, "overview");
@@ -614,7 +614,10 @@ async function run() {
       const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);
       assert(stored.log.every((row) => row.performedName === row.name && (!row.performedLibraryId || LINKED.map((id) => LIB[id].en).concat([RENAMED.stored, CUSTOM.stored]).includes(row.name))),
         "the stored log holds English names (and the lifter's own)");
-      await page.waitForTimeout(500);
+      await page.evaluate(async () => {
+        await window.__repforgeStorage.flush();
+        await window.__repforgeWorkoutDraft.flush();
+      });
       const before = await durableBytes(page);
 
       await visitToday(page, { pt: true, label: "PT" });
@@ -669,7 +672,7 @@ async function run() {
       }, LIB);
       const held = await page.evaluate((sq) => state.program.filter((e) => e.libraryId === sq).map((e) => e.name), LIB.sq.id);
       assert(held[0] === LIB.sq.en, "the program holds the English stored name", JSON.stringify(held));
-      await page.waitForTimeout(300);
+      await page.waitForSelector("#todayExList .rxrow__name");
       await visitToday(page, { pt: true, label: "PT (English stored)" });
       await visitProgram(page, { pt: true, label: "PT (English stored)" });
       await goto(page, "log");
@@ -680,7 +683,10 @@ async function run() {
     phase("English: the stored names are what the lifter reads");
     {
       const { context, page, pageErrors } = await openApp(browser, "en");
-      await page.waitForTimeout(500);
+      await page.evaluate(async () => {
+        await window.__repforgeStorage.flush();
+        await window.__repforgeWorkoutDraft.flush();
+      });
       const before = await durableBytes(page);
       await visitToday(page, { pt: false, label: "EN" });
       await visitExercisePage(page, { pt: false, label: "EN" });
@@ -703,7 +709,10 @@ async function run() {
       quiet = true;
       for (const lang of ["pt", "en"]) {
         const { context, page } = await openApp(browser, lang);
-        await page.waitForTimeout(500);
+        await page.evaluate(async () => {
+          await window.__repforgeStorage.flush();
+          await window.__repforgeWorkoutDraft.flush();
+        });
         const linkBefore = await shareLink(page);
         const before = await durableBytes(page);
         await visitToday(page, { pt: lang === "pt", label: `${lang.toUpperCase()} (link)` });
