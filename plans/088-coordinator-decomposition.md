@@ -1,6 +1,6 @@
 # Plan 088: Coordinator decomposition
 
-Status: **paused by the owner after X3** (2026-12-09; started 2026-12-09). The next packet on resume is X4a (section 5). Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md), which this plan continues; no new ADR. Predecessor: [Plan 087](./087-architecture-entropy-reduction.md). This file is the packet list, the approval register and the progress log.
+Status: **in progress (Track M complete; Track X: X1–X3, X4a.1, X5, X8 complete; next: X4b/X4c, X6, X7)** (updated 2026-12-17 at `243113dfb`; started 2026-12-09). Owner-gated items (X4a.2 backup restore, Track F behaviour changes, splitting `styles.css`, and RC cut timing) remain explicitly owner-gated. Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md), which this plan continues; no new ADR. Predecessor: [Plan 087](./087-architecture-entropy-reduction.md). This file is the packet list, the approval register and the progress log.
 
 ## 1. Outcome
 
@@ -89,7 +89,7 @@ After the last one, `hydrateDraftCollections` keeps only what is not a mirror (`
 | X5 | Exercise library and custom editor | new layer 3 module | The picker is also opened from the workout path; its entry points become exports. |
 | X6 | Installed-editor host and weekly volume | `program-editor.js` | Writes 17 outside state names: split first. |
 | X7 | Progress | new layer 3 module, in slices | Highest outward coupling; after X1–X5 have moved the helpers it shares. |
-| X8 | Guides, device preferences, install helpers | to be ranged | Needs the report on sub-ranges first. Includes "First-run setup: install, then choose a program", whose four renderers the landing calls through its host (X3), and the iOS install sheet and Privacy sheet ("iOS install instructions" marker, `app.js` 26691–26814 at `3b28a8a`), left out of X2. |
+| X8 | Guides, device preferences, install helpers | `device-guides-ui.js`, `settings-ui.js`, `device-prefs-ui.js` (X8a–X8c) | Split into three slices (X8a iOS install, Privacy, guides and SW banner; X8b Settings panel; X8c device prefs, theme and install helpers including first-run install). Completed in #975, #978, and #983. |
 
 X4 measured on `3b377c5` ("Free-form program import" marker, `app.js` 19297–24428: 5,132 lines, 392 functions, 101 state names, 89 private, 6 load-time statements). As one module the host would need 113 functions, 15 outside state names and 20 constants. It writes 8 outside names: `onboardingOrigin`, `setupEditorOpen`, `programEditMode`, `pendingBlockTransition`, `programFileRead`, `day`, `onboardingProgramEditor`, `pendingImportIo`. It would export 47 functions and 12 state names the rest of the file reads (`entryState`, `entryUiNotice`, `entryDraftHandle`, `setupDraftWriteQueue`, …). Line-range slices (State: total/private; In: called from outside, functions/state):
 
@@ -105,7 +105,7 @@ X4 measured on `3b377c5` ("Free-form program import" marker, `app.js` 19297–24
 
 Range slices break rule 4. The entry state is declared in the second slice and written from every later one. The free-form import's own state (`entryFreeformStage`, `…Input`, `…Reply`, `…Status`, `…CopiedApps`, `…GapResult`, `…GapErrors`, …) is written from `wireEntryDom` and `wireFreeformAppControls`. The split (coordinator, 2026-12-09):
 
-- **X4a free-form import:** the first slice plus `wireFreeformAppControls`, `wireEntryImportControls` and the free-form block of `wireEntryDom`. One pull request, two commits. First, a prep commit in `app.js` only: extract that block into one named function called from the same spot, listing everything it captured from `wireEntryDom`'s scope. That commit is an explicit, bounded exception to verbatim-only. Second, the verbatim move. Re-measure after the prep; stop if the host needs more than about ten commands or shares state in both directions.
+- **X4a free-form import:** split into **X4a.1** (free-form import and its controls into `freeform-import-ui.js`, merged in #943) and **X4a.2** (backup restore, kept in `app.js` and explicitly owner-gated).
 - **X4b entry-core prep:** route the 8 outside writes through named setters in `app.js`, plus an assignment-point rule if cheap.
 - **X4c entry-ui.js:** the rest, with `entryState` as module state, re-measured after X4b. The order of X4b and X4c against X5–X8 is decided after X4a's numbers.
 
@@ -127,7 +127,7 @@ C1, then C2 and C3 in parallel with everything. Track M and X1–X3 start togeth
 
 ## 6. Gates
 
-The ADR 0027 gates stay in force. For this plan the owner approved Track M on 2026-12-09. Still needing the owner each time: every Track F change, any packet that touches a file bundled into the install-transfer Workers (one batch, one redeploy), any visible change, and splitting `styles.css`.
+The ADR 0027 gates stay in force. For this plan the owner approved Track M on 2026-12-09 (now complete). Still explicitly owner-gated: **X4a.2 backup restore**, every **Track F** behaviour change, any packet that touches a file bundled into the install-transfer Workers (one batch, one redeploy), any visible change, **splitting `styles.css`**, and **RC cut timing** ([Plan 059](./059-public-launch-ui-validation.md)).
 
 ## 7. Defects found, not fixed here
 
@@ -209,41 +209,60 @@ Unverified, for a later check: `install-transfer-contract.js` `validateCanonical
 | 2026-12-09 | X2 Why this weight | #936 | `TauriferWhySheet.create(host)` in a new layer 3 `why-sheet.js` holds the Why sheet and the engine-fact readers it shares (`engineSetFacts`, `engineWhyRows`, `setsTargetLine`, `recCueLoad`, `whyList`), 244 lines (app.js 26447–26690 on `3b28a8a`) moved unchanged except three outside-state reads (`prog`, `committed`, `state`) that became host readers. Measured: reads only, 0 outside writes, 0 load-time statements, 0 private state; host 4 commands, 4 state readers, 33 pure helpers, 3 constants. The iOS install sheet that §3's row bundled (26691–26814: three private state names, writes `activeModal.onEscape`) stays in `app.js` for X8. Four browser tests that called moved functions as page globals now call `WhyUi.*`. `tools/check-production-syntax.mjs` read telemetry producers from `app.js` and `history-ui.js` only, so the moved `recommendation_explained` producer looked orphaned; producers now come from `MODULE_LAYERS` (layer 3 and 4). Selection: the region was `global`, so `why-sheet.js` maps to `global` and to the app shell's lanes. `app.js` 28,762 to 28,533 lines. Revision 855. |
 | 2026-12-09 | C3 domain shape contracts | this branch | `test/lib/shape.mjs`: closed-object shape specs with abstract coverage paths and a mutation control. Four contracts, each executed by the module's existing fast owner (no new command): `progression-engine-shape.mjs` (recommendSets, every status) in `progression-engine-plan067.mjs`; `program-compiler-shape.mjs` (generateProgram on 55 of the 180 corpus requests, prescriptionsForCycle, and the compiler-to-engine boundary: 16,296 compiled prescriptions, none refused by the engine) in `program-compiler-plan067.mjs`; `workout-draft-shape.mjs` (toHistoryRows rows and session events) in `workout-draft.mjs`; `state-schema-shape.mjs` (normalizeLoaded) via `state-schema.mjs` in `durable-outcome-contract.mjs`. Each owner wraps its module, so every result its existing fixtures produce is checked, and fails if a declared field is reached by no fixture (reasoned exemptions listed per contract). Negative control: each contract rejects a list of mutations, and each owner command was shown to fail on a one-field producer change (reverted). Tests only. No shipped file and no Workers redeploy. Mismatches C3-a to C3-k are in section 7. `app.js`'s `workoutDraftProjection` is layer 4 and is not covered; its contract is owed by the Track W packet that moves it. Consumer side: a one-off manual audit of the readers, in the pull request body, not an automated scan of `app.js`. |
 | 2026-12-09 | X3 Landing | #938 | `TauriferLandingUi.create(host)` in a new layer 3 `landing-ui.js` holds the landing page, the proof, the feature tabs and the first-run gate: `app.js` 25014–26444 at `3b377c5` (1,431 lines, 44 functions, 13 private state names), plus `renderLandingSavedSetup` (6 lines from the entry region; the landing was its only caller). Measured as the plan said: two outside writes (`firstRunActive`, `installPresentedDecision`), now the host commands `setFirstRunActive` and `clearInstallPresentedDecision`; the five load-time statements (three test hooks, `window.openFirstRun`/`closeFirstRun`) are `mount()`, called where they ran. Host: 9 commands, 13 state readers (`landingSavedSetup` among them), 25 pure helpers, 7 constants. Bodies unchanged except eight outside-state reads and writes. `test/landing-features.mjs` and `test/landing-variants.mjs` read `landing-ui.js` (their `app-source-scraping` entries pruned); `test/landing-demo-copy.mjs` reads both; the `landing-reshown` seed in `test/journeys-out.mjs` calls `LandingUi.*`. i18n families and five CSS dynamic prefixes name `landing-ui.js`. Selection: `entry`, `install`; lanes fast, state, entry, privacy. `app.js` 28,533 to 27,114 lines. Revision 856. |
+| 2026-12-14 | X4a.1 free-form import | #943 (`b87189a9e`) | `TauriferFreeformImportUi.create(host)` in a new layer 3 `freeform-import-ui.js` (853 lines) with strict checkJs types in `tools/types/freeform-import-ui.d.ts`. Moves free-form program import and its controls behind `create(host)`; backup restoration stays in `app.js` as owner-gated X4a.2. Stale `app.js` architecture and typecheck baseline entries pruned. Selection: `entry`; lanes fast, state, entry, privacy. `app.js` 27,114 to 26,341 lines. Revision 862. |
+| 2026-12-16 | M2 `substituted` and `substitutedRef` mirrors | #949 (`4b688684b`) | Deletes top-level `substituted` and `substitutedRef` Maps and their hydration/clear lines. `sessionExercise` reads the DraftV2 projection on demand through `draftSubstitution(id)` with the same known-exercise filter, 80-character name trim, and unambiguous library-name fallback. Characterization tests added in `test/workout-draft-storage.mjs`. `app.js` 26,345 to 26,335 lines. Revision 864. |
+| 2026-12-16 | M3 `warmups` mirror | #961 (`99296ffc1`) | Deletes top-level `warmups` Set and its hydration/clear lines. Readers query `isDraftWarmupSet(key)` on the DraftV2 projection (`__warm`) filtered by `knownExerciseIds()`. Characterization tests added in `test/workout-draft-storage.mjs`. `app.js` 26,335 to 26,336 lines. Revision 865. |
+| 2026-12-16 | M4 `skipped` mirror | #963 (`bc4657cb5`) | Deletes top-level `skipped` Set and `clearDraftCollections`. Readers query `draftSkippedExerciseIds()` on the DraftV2 projection (`__skipped`) filtered by `knownExerciseIds()`. Characterization tests added in `test/workout-draft-storage.mjs`. `app.js` 26,336 to 26,337 lines. Revision 866. |
+| 2026-12-17 | M5 `committed` mirror and guard rule | #969 (`74d37c1a1`) | Deletes top-level `committed` Set (the last draft mirror), `deriveDraftCollections`, and `restoreDraftSession`. Readers query `draftCommittedSetKeys()` on the DraftV2 projection (`__done`) filtered by `knownExerciseIds()`, and `hydrateDraftCollections` restores only `sessionStartedAt` and optional selection. Adds checker rule `no-draft-mirror-collections` in `tools/check-architecture.mjs` with negative controls in `test/architecture-check.mjs`, plus characterization tests in `test/workout-draft-storage.mjs`. Completes Track M. `app.js` 26,337 to 26,333 lines. Revision 867. |
+| 2026-12-17 | X5 Exercise library and custom editor | #972 (`aaa757de9`) | `TauriferExerciseLibraryUi.create(host)` in a new layer 3 `exercise-library-ui.js` (1,441 lines) with strict checkJs types in `tools/types/exercise-library-ui.d.ts`. Holds the exercise picker, custom exercise editor, full exercise library and preview; picker entry points become exports for the workout path. `test/i18n.mjs`, `test/ci.mjs`, and architecture/typecheck baselines updated. Selection: `library`, `program`, `entry`, `workout`; lanes fast, state, entry, workout. `app.js` 26,333 to 25,110 lines. Revision 868. |
+| 2026-12-17 | X8a Device guides, iOS install, Privacy and SW banner | #975 (`ec06ea0e6`) | `TauriferDeviceGuidesUi.create(host)` in a new layer 3 `device-guides-ui.js` (363 lines) with strict checkJs types in `tools/types/device-guides-ui.d.ts`. Moves the iOS install sheet (left out of X2), Privacy sheet, contextual guides, build release info and service-worker update banner out of `app.js`. Selection: `install`, `settings`, `entry`, `workout`; lanes fast, state, entry, workout, privacy. `app.js` 25,110 to 24,847 lines. Revision 869. |
+| 2026-12-17 | X8b Settings panel | #978 (`de1fc4a8a`) | `TauriferSettingsUi.create(host)` in a new layer 3 `settings-ui.js` (530 lines) with strict checkJs types in `tools/types/settings-ui.d.ts`. Moves the Settings panel, notifications, profile, guide replay, storage note and CSV/JSON export UI out of `app.js`. Selection: `settings`, `today`, `workout`, `history`; lanes fast, state, entry, workout, privacy. `app.js` 24,847 to 24,475 lines. Revision 870. |
+| 2026-12-17 | X8c Device prefs, theme and install UI | #983 (`243113dfb`) | `TauriferDevicePrefsUi.create(host)` in a new layer 3 `device-prefs-ui.js` (556 lines) with strict checkJs types in `tools/types/device-prefs-ui.d.ts`. Moves device UI preferences (repair/stamp/sync), appearance/theme, and install policy/banner/prompt/first-run-install helpers out of `app.js`, keeping `repforge_ui_v1` `localStorage` ownership in `app.js` via `readUiPrefsRaw`/`writeUiPrefsRaw`. Completes Track X8. Selection: `global`; lanes fast, state, entry, workout, privacy. `app.js` 24,475 to 24,104 lines. Revision 871. |
 
-## 9. Resume here (handoff, 2026-12-09)
+## 9. Current state and handoff (2026-12-17)
 
-The owner paused the plan after X3. Nothing is in flight: no open pull request, no running session.
+Plan 088 is **in progress**: Track C, Track M, and Track X packets X1–X3, X4a.1, X5, and X8 (X8a–X8c) are complete on `main`.
 
-### State of main (`a5fdd3c`)
+### State of main (`243113dfb`)
 
-- `app.js` is 27,114 lines (29,367 at the baseline). Revision 856, `CACHE` `repforge-v856`; Studio `REVISION` 20.
-- Out of `app.js`, each as `create(host)` in a layer 3 module: Share (`share-cards.js`), Why this weight (`why-sheet.js`), Landing (`landing-ui.js`).
-- New checker rules: `module-member-contract` (baseline empty) and `draft-assignment-point`. Checks that find UI code take their files from `MODULE_LAYERS`.
+- Measured with `node tools/app-coupling.mjs` on `243113dfb` (versus the `2904b21d4` baseline in section 3):
+  - `app.js` lines: **24,104** (`wc -l`; `app-coupling.mjs` reports 24,105 lines including trailing newline), down from **29,367** (−5,263 lines, −17.9%).
+  - Top-level functions: **1,873**, down from **2,186** (−313, −14.3%).
+  - Top-level state names: **315**, down from **419** (−104, −24.8%).
+  - Top-level `let` declarations: **147** (ratchet added in #948).
+  - Top-level constants: **268** (206 at baseline).
+- Revision 871, `CACHE` `repforge-v871`; Studio `REVISION` 21.
+- Out of `app.js`, each as `create(host)` in a layer 3 module: Share (`share-cards.js`), Why this weight (`why-sheet.js`), Landing (`landing-ui.js`), Free-form import (`freeform-import-ui.js`), Exercise library and custom editor (`exercise-library-ui.js`), Device guides and iOS install/Privacy/SW banner (`device-guides-ui.js`), Settings (`settings-ui.js`), and Device prefs/theme/install (`device-prefs-ui.js`).
+- Checker rules enforcing Plan 088 invariants: `module-member-contract` (baseline empty), `draft-assignment-point`, and `no-draft-mirror-collections` (plus the coordinator top-level mutable-state ratchet in #948). Checks that find UI code take their files from `MODULE_LAYERS`.
 - Shape contracts run inside the existing fast owners for the progression recommendation, the compiled program, draft-to-History rows and the normalized state.
-- Draft mirrors left in `app.js`: `committed`, `warmups`, `skipped`, `substituted`, `substitutedRef`. They are derived in `setActiveWorkoutDraft` and nowhere else assigns the draft.
+- Draft mirrors in `app.js`: **none remaining** (Track M complete). All workout readers query the DraftV2 projection through `draftSubstitution`, `isDraftWarmupSet`, `draftSkippedExerciseIds`, and `draftCommittedSetKeys`.
 
 ### Done and remaining
 
 | Track | Done | Remaining |
 | --- | --- | --- |
 | C | C1, C2, C3, C4 | none |
-| M | M0, M1 (`touched`) | `substituted` with `substitutedRef`, `warmups`, `skipped`, `committed` |
-| X | X1, X2, X3 | X4a, X4b, X4c, X5, X6, X7, X8 |
+| M | M0, M1 (`touched`), M2 (`substituted`/`substitutedRef`), M3 (`warmups`), M4 (`skipped`), M5 (`committed` + `no-draft-mirror-collections`) | none |
+| X | X1, X2, X3, X4a.1, X5, X8 (X8a, X8b, X8c) | X4a.2 (backup restore, owner-gated), X4b, X4c, X6, X7 |
 | W, F, K | none | all; W and F are defined after a fresh report |
 | Cleanup | R2 | the dead reads C3-a to C3-k in section 7 |
 
-### Next packets, in the order recommended
+### Next packets
 
-1. **X4a free-form import**, as defined in section 5: one pull request, a prep commit then the verbatim move, re-measured between the two.
-2. **Triage of C3-a to C3-k.** Verify each against the code first. Delete what is plainly dead (C3-b to C3-f, C3-h, C3-j) in one `app.js` pull request. C3-a (clamped-jump Why row), C3-g (entry conflict job list) and C3-i (review job label) look like features that never show: each needs the owner to choose between deleting the dead path and making it work, which is a visible change.
-3. **X5 to X8 before X4b and X4c**, unless X4a's numbers say otherwise: the smaller screens remove shared helpers the entry core also uses.
-4. **Track M**, one collection per pull request. It edits the same file as Track X, so it takes its turn in the same queue.
+1. **X4b / X4c (entry core):** route the 8 outside writes through named setters in `app.js` (X4b), then extract the remaining entry flow into `entry-ui.js` (X4c).
+2. **X6 (installed-editor host and weekly volume):** split writes and move into `program-editor.js`.
+3. **X7 (Progress):** extract in slices after the smaller shared-helper extractions.
+4. **Triage of C3-a to C3-k.** Verify each against the code first. Delete what is plainly dead (C3-b to C3-f, C3-h, C3-j) in one `app.js` pull request. C3-a (clamped-jump Why row), C3-g (entry conflict job list) and C3-i (review job label) look like features that never show: each needs the owner to choose between deleting the dead path and making it work, which is a visible change.
+5. **Track W (workout path):** re-run `tools/app-coupling.mjs` after remaining Track X packets to define each packet's measured interface.
 
-### Waiting on the owner
+### Waiting on the owner (owner-gated)
 
-- The three choices in item 2.
+- **X4a.2 backup restore** (left in `app.js` when X4a.1 extracted `freeform-import-ui.js`).
+- **Track F behaviour changes** (and any install-transfer Worker changes, including D-M0b).
+- **Splitting `styles.css`** (Track K).
+- **RC cut timing:** whether [Plan 059](./059-public-launch-ui-validation.md) starts after Track X, or waits for Track W and Track F.
+- The three visible choices in item 4 (C3-a, C3-g, C3-i).
 - The boot lockout for a stored recovery record (D1). The owner confirmed on 2026-12-09 that nobody else ran a build from before 2026-10-07, so it is low priority. A fix still needs approval and a failing test first.
-- Whether Plan 059 starts after Tracks M and X, with W and F after the alpha.
 
 ### How the work was run
 
