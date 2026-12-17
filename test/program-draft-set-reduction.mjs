@@ -229,32 +229,44 @@ async function fillSet(page, set, load, reps, rir, { beforeRir } = {}) {
 }
 
 async function waitForDraftValue(page, loadKey, expected, timeout = 5000) {
-  const deadline = Date.now() + timeout;
-  let observed=[];
-  while (Date.now() < deadline) {
+  const ordinal = Number(loadKey.match(/_(\d+)_load$/)?.[1]);
+  try {
+    await page.waitForFunction(({ draftKey, exerciseId, loadKey, ordinal, expected }) => {
+      const raws = [localStorage.getItem(draftKey)];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key?.startsWith("repforge_draft_v1:pending:")) continue;
+        try { raws.push(JSON.parse(localStorage.getItem(key) || "null")?.raw ?? null); } catch {}
+      }
+      return raws.some((raw) => {
+        try {
+          const draft = JSON.parse(raw || "null");
+          if (!draft) return false;
+          if (draft.schemaVersion !== 2) return draft[loadKey] === expected;
+          const exercise = draft.exercises?.[exerciseId];
+          const setId = exercise?.setOrder?.find((id) => exercise.sets?.[id]?.ordinal === ordinal);
+          return setId ? exercise.sets[setId]?.edited?.load === expected : false;
+        } catch {
+          return false;
+        }
+      });
+    }, { draftKey: DRAFT, exerciseId: EXERCISE_ID, loadKey, ordinal, expected }, { timeout });
+  } catch (error) {
     const [canonicalRaw, artifacts] = await Promise.all([
       page.evaluate((draftKey) => localStorage.getItem(draftKey), DRAFT),
       inventoryPersistenceArtifacts(page),
     ]);
-    const raws = [
-      canonicalRaw,
-      ...artifacts.draftSidecarEntries.map((entry) => entry.value?.raw ?? null),
-    ];
-    observed=raws.map((raw)=>{try{const draft=JSON.parse(raw||"null");return{schemaVersion:draft?.schemaVersion,
-      value:draftSet(draft,Number(loadKey.match(/_(\d+)_load$/)?.[1])).load}}catch{return{invalid:true}}});
-    const found = raws.some((raw) => {
+    const raws = [canonicalRaw, ...artifacts.draftSidecarEntries.map((entry) => entry.value?.raw ?? null)];
+    const observed = raws.map((raw) => {
       try {
         const draft = JSON.parse(raw || "null");
-        const ordinal = Number(loadKey.match(/_(\d+)_load$/)?.[1]);
-        return draftSet(draft, ordinal).load === expected;
+        return { schemaVersion: draft?.schemaVersion, value: draftSet(draft, ordinal).load };
       } catch {
-        return false;
+        return { invalid: true };
       }
     });
-    if (found) return;
-    await page.waitForTimeout(25);
+    throw new Error(`timed out waiting for draft value ${loadKey}=${expected}; observed=${JSON.stringify(observed)}`, { cause: error });
   }
-  throw new Error(`timed out waiting for draft value ${loadKey}=${expected}; observed=${JSON.stringify(observed)}`);
 }
 
 async function openProgramEditor(page) {
@@ -724,7 +736,9 @@ async function main() {
       await waitForDraftValue(workout, `${EXERCISE_ID}_2_load`, "97.5");
 
       await releaseStorageLock(locker);
-      await page.waitForTimeout(500);
+      await page.waitForFunction(() => Object.keys(localStorage).every((key) =>
+        !key.startsWith("repforge_pending_v1:") && !key.startsWith("repforge_draft_v1:pending:") && !key.startsWith("repforge_draft_v1:closing:")
+      ), undefined, { timeout: 10000 });
       await page.evaluate(() => window.__repforgeStorage.flush());
       const raced = await readRuntime(page);
       await reloadApp(page);

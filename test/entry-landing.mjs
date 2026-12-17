@@ -1344,7 +1344,10 @@ try {
         }, { k: UIKEY, d: SETUP_DRAFT, seen });
         await page.reload({ waitUntil: "domcontentloaded" });
         await waitForAppBoot(page, { base: BASE });
-        await page.waitForTimeout(400);
+        await page.evaluate(async () => {
+          await window.__repforgeStorage?.flush?.();
+          await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        });
         const snap = await page.evaluate(landingSnapshot);
         assert(!snap.open,
           `${label}${seen ? ", landing seen, draft saved" : ""}: the landing is not the boot surface`, JSON.stringify(snap));
@@ -1405,7 +1408,11 @@ try {
       if (seen) await page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ entryLandingSeen: true })), UIKEY);
       await page.reload({ waitUntil: "domcontentloaded" });
       await waitForAppBoot(page, { base: BASE });
-      await page.waitForTimeout(400);
+      await page.waitForSelector("#log.active", { timeout: 5000 }).catch(() => {});
+      await page.evaluate(async () => {
+        await window.__repforgeStorage?.flush?.();
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      });
       const snap = await page.evaluate(landingSnapshot);
       const today = await page.evaluate(() => ({
         active: document.querySelector("#log")?.classList.contains("active") ?? false,

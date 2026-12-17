@@ -530,32 +530,40 @@ async function waitForPendingRenameJournal(page, oldDay, nextDay) {
 
 async function waitForRaceDraft(page, load, timeout = 10000) {
   const expectedLoad = String(load);
-  const deadline = Date.now() + timeout;
-  while (Date.now() < deadline) {
-    const [canonicalRaw, artifacts] = await Promise.all([
-      page.evaluate((draftKey) => localStorage.getItem(draftKey), DRAFT),
-      inventoryPersistenceArtifacts(page),
-    ]);
-    const raws = [
-      canonicalRaw,
-      ...artifacts.draftSidecarEntries.map((entry) => entry.value?.raw ?? null),
-    ];
-    const found = raws.some((raw) => {
-      try {
-        const candidate = JSON.parse(raw || "null");
-        return (
-          draftDayValue(candidate) === "Day 1" &&
-          draftSetValue(candidate, EXERCISE_ID, 1, "load") === expectedLoad &&
-          draftSetTouched(candidate, EXERCISE_ID, 1, "load")
-        );
-      } catch {
-        return false;
+  try {
+    await page.waitForFunction(({ draftKey, exerciseId, weightMetric, expectedLoad }) => {
+      const raws = [localStorage.getItem(draftKey)];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key?.startsWith("repforge_draft_v1:pending:")) continue;
+        try { raws.push(JSON.parse(localStorage.getItem(key) || "null")?.raw ?? null); } catch {}
       }
-    });
-    if (found) return;
-    await page.waitForTimeout(25);
+      return raws.some((raw) => {
+        try {
+          const candidate = JSON.parse(raw || "null");
+          if (!candidate) return false;
+          const day = candidate.schemaVersion === 2 ? candidate.program?.dayLabel : candidate.__day;
+          if (day !== "Day 1") return false;
+          if (candidate.schemaVersion !== 2) {
+            return candidate[`${exerciseId}_1_load`] === expectedLoad
+              && (candidate.__touched?.includes(`${exerciseId}_1`) || false);
+          }
+          const exercise = candidate.exercises?.[exerciseId];
+          const setId = exercise?.setOrder?.find((id) => exercise.sets?.[id]?.ordinal === 1);
+          const set = setId ? exercise.sets[setId] : null;
+          if (!set) return false;
+          const usesMetric = set.programmed?.metrics?.some((metric) => metric.id === weightMetric);
+          const value = usesMetric ? set.edited?.metrics?.[weightMetric] : set.edited?.load;
+          const touched = usesMetric ? !!set.touched?.metrics?.[weightMetric] : !!set.touched?.load;
+          return value === expectedLoad && touched;
+        } catch {
+          return false;
+        }
+      });
+    }, { draftKey: DRAFT, exerciseId: EXERCISE_ID, weightMetric: WEIGHT_METRIC, expectedLoad }, { timeout });
+  } catch (error) {
+    throw new Error(`timed out waiting for race draft load ${expectedLoad}`, { cause: error });
   }
-  throw new Error(`timed out waiting for race draft load ${expectedLoad}`);
 }
 
 async function shelfInput(page, dataKey, shelfField) {

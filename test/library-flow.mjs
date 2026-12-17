@@ -48,7 +48,16 @@ async function waitForApp(page) {
 }
 
 const getState = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "{}"), KEY);
-const settle = (page, ms = 300) => page.waitForTimeout(ms);
+async function settleMotion(page) {
+  await page.waitForFunction(() => !document.body.classList.contains("is-pushing"), undefined, { timeout: 5000 }).catch(() => {});
+  await page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const animations = document.documentElement.getAnimations({ subtree: true })
+      .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
 const flow = (page) => page.evaluate(() => window.__repforgeLibraryFlow());
 
 async function reset(page) {
@@ -68,7 +77,7 @@ async function reset(page) {
 
 async function openEditor(page) {
   await page.evaluate(() => document.querySelector('nav button[data-view="program"]')?.click());
-  await settle(page, 200);
+  await page.waitForSelector("#program.active", { timeout: 5000 });
   if (await page.locator("#programEditorWrap.is-hidden").count()) await openInstalledEditor(page);
   await page.waitForSelector('#programEditor [data-role="exercise-row"]', { timeout: 5000 });
 }
@@ -162,9 +171,14 @@ async function checkExerciseAnimation(page) {
     "an animated exercise page plays its 180px animation, drawn no larger than 270px", JSON.stringify(figure));
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.evaluate(() => document.querySelector("#exBack").click());
+  await page.waitForFunction(() => !document.querySelector("#exercise")?.classList.contains("active"), undefined, { timeout: 5000 });
   await page.evaluate(id => window.openExerciseView(id, "log"), animated.slot);
   await art.waitFor();
-  await page.waitForTimeout(600);
+  await page.waitForFunction(() => {
+    const img = document.querySelector("#exDetail .exdet-art__img");
+    return !!img && img.complete;
+  }, undefined, { timeout: 5000 });
+  await settleMotion(page);
   assert(await art.getAttribute("src") === animated.still, "reduced motion keeps the still", String(await art.getAttribute("src")));
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.evaluate(() => document.querySelector("#exBack").click());
@@ -224,7 +238,7 @@ async function main() {
     // ---- route into the full library ----
     await page.click("#exPickFull");
     await page.waitForSelector("#library.active", { timeout: 5000 });
-    await settle(page);
+    await settleMotion(page);
     assert(
       await page.evaluate(() => getComputedStyle(document.querySelector("nav")).display === "none"),
       "the full library takes the screen instead of adding a nav tab"
@@ -233,7 +247,7 @@ async function main() {
     // ---- Back from the library, reached through the picker (R7 J-19) ----
     await page.click("#libBack");
     await page.waitForFunction(() => !document.querySelector("#library")?.classList.contains("active"), undefined, { timeout: 5000 });
-    await settle(page);
+    await settleMotion(page);
     const backFocus = await page.evaluate((d) => {
       const el = document.activeElement;
       return {
@@ -248,7 +262,7 @@ async function main() {
     await page.waitForSelector("#exPickSheet.is-open .pickrow", { timeout: 5000 });
     await page.click("#exPickFull");
     await page.waitForSelector("#library.active", { timeout: 5000 });
-    await settle(page);
+    await settleMotion(page);
 
     // ---- artwork contract ----
     // The catalog's 1,345 rows arrive in chunks after the first screenfuls.
@@ -270,7 +284,13 @@ async function main() {
       "missing library artwork leaves an empty tile with no icon, image or text");
     assert(media.emptyIsHidden, "the empty tile is hidden from screen readers");
     assert(media.lazy, "artwork decodes lazily in a long list");
-    await settle(page, 800);
+    await page.waitForFunction(() => [...document.querySelectorAll("#libList img.exthumb")]
+      .filter((img) => {
+        const rect = img.getBoundingClientRect();
+        return rect.bottom > 0 && rect.top < window.innerHeight;
+      })
+      .every((img) => img.complete), undefined, { timeout: 10000 });
+    await settleMotion(page);
     assert(
       badRequests.length === 0,
       "no request is issued for missing artwork",
@@ -310,9 +330,9 @@ async function main() {
     // A similar animation names what it shows differently under the picture.
     await page.click("#previewBack");
     await page.waitForSelector("#library.active", { timeout: 5000 });
-    await settle(page);
+    await settleMotion(page);
     await page.fill("#libSearch", "Axle strict press");
-    await settle(page);
+    await page.waitForSelector('#libList [data-lib-preview="3a05c6f170d880acb429cc22116f4479"]', { timeout: 5000 });
     await page.locator('#libList [data-lib-preview="3a05c6f170d880acb429cc22116f4479"]').click();
     await page.waitForSelector("#exercisePreview.active", { timeout: 5000 });
     const shown = await page.evaluate(() => document.querySelector(".preview .exart-shown")?.textContent.trim());
@@ -320,15 +340,15 @@ async function main() {
       "a similar animation's preview names its differences under the picture", String(shown));
     await page.click("#previewBack");
     await page.waitForSelector("#library.active", { timeout: 5000 });
-    await settle(page);
+    await settleMotion(page);
     await page.fill("#libSearch", "");
-    await settle(page);
+    await page.waitForSelector(`#libList [data-lib-preview="${CHIN_UP}"]`, { timeout: 5000 });
     await page.locator(`#libList [data-lib-preview="${CHIN_UP}"]`).click();
     await page.waitForSelector("#exercisePreview.active", { timeout: 5000 });
     assert(preview.add?.includes(day), "preview offers to add to the day being built", preview.add);
     await page.click("#previewAdd");
     await page.waitForSelector("#library.active", { timeout: 5000 });
-    await settle(page);
+    await settleMotion(page);
     const previewFocus = await page.evaluate(() => document.activeElement?.getAttribute("data-lib-preview"));
     assert(previewFocus === CHIN_UP, "closing a preview returns focus to its library row", String(previewFocus));
     let model = await flow(page);
@@ -340,7 +360,7 @@ async function main() {
 
     // ---- multi-select and batch configuration ----
     assert(await toggleRow(page, "Barbell bench press"), "selected a second exercise");
-    await settle(page);
+    await page.waitForFunction(() => document.querySelector("#libBarCount")?.textContent?.trim() === "2 selected", undefined, { timeout: 5000 });
     const barText = await page.evaluate(() => ({
       count: document.querySelector("#libBarCount")?.textContent?.trim(),
       cta: document.querySelector("#libPrimary")?.textContent?.trim(),
@@ -349,7 +369,8 @@ async function main() {
       "the action bar counts the selection", JSON.stringify(barText));
 
     await page.click("#libPrimary");
-    await settle(page, 400);
+    await page.waitForFunction(() => window.__repforgeLibraryFlow?.()?.step === "configure"
+      && document.querySelectorAll("#libConfigureRows .libcfg").length === 2, undefined, { timeout: 5000 });
     model = await flow(page);
     assert(model.step === "configure", "adding several moves to configuration, not straight into the day");
     const cfgRows = await page.evaluate(() => document.querySelectorAll("#libConfigureRows .libcfg").length);
@@ -362,9 +383,10 @@ async function main() {
       };
       set(0, "sets", 4); set(0, "min", 8); set(0, "max", 12);
     });
-    await settle(page, 200);
     await page.click("#libPrimary");
-    await settle(page, 800);
+    await page.waitForSelector("#program.active", { timeout: 5000 });
+    await page.evaluate(() => window.__repforgeStorage.flush());
+    await settleMotion(page);
 
     const state = await getState(page);
     const added = state.program.filter((e) => e.day === day && [CHIN_UP, BARBELL_BENCH].includes(e.libraryId));
@@ -390,14 +412,15 @@ async function main() {
     await page.evaluate(() =>
       [...document.querySelectorAll("#libFilters .pchip")].find((b) => b.textContent.trim() === "Legs")?.click());
     await page.fill("#libSearch", "Belt squat");
-    await settle(page);
+    await page.waitForFunction(() => window.__repforgeLibraryFlow?.()?.query === "Belt squat", undefined, { timeout: 5000 });
     await page.click("#libCustom");
     await page.waitForSelector("#exCustomSheet.is-open", { timeout: 5000 });
     assert((await page.inputValue("#exCustomName")) === "Belt squat",
       "the typed search names the new definition");
     await page.click("#exCustomCancel");
+    await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
     await page.waitForSelector("#library.active", { timeout: 5000 });
-    await settle(page);
+    await settleMotion(page);
     let resumed = await flow(page);
     assert(resumed.query === "Belt squat" && resumed.muscle === "legs",
       "cancelling a custom detour restores full-library search and filters", JSON.stringify(resumed));
@@ -410,7 +433,7 @@ async function main() {
 
     // Required fields are actually required.
     await page.click("#exCustomSave");
-    await settle(page, 200);
+    await settleMotion(page);
     assert(
       await page.evaluate(() => document.querySelector("#exCustomSheet")?.classList.contains("is-open")),
       "saving without equipment is refused"
@@ -418,7 +441,7 @@ async function main() {
     await page.evaluate(() =>
       [...document.querySelectorAll("#exCustomEquip .pchip")].find((b) => b.textContent.trim() === "Machine")?.click());
     await page.click("#exCustomSave");
-    await settle(page, 200);
+    await settleMotion(page);
     assert(
       await page.evaluate(() => document.querySelector("#exCustomSheet")?.classList.contains("is-open")),
       "saving without a primary muscle is refused"
@@ -427,7 +450,8 @@ async function main() {
       [...document.querySelectorAll("#exCustomPrimary .pchip")].find((b) => b.textContent.trim() === "Quads")?.click());
     await page.click("#exCustomSave");
     await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-    await settle(page, 500);
+    await page.evaluate(() => window.__repforgeStorage.flush());
+    await settleMotion(page);
 
     model = await flow(page);
     const custom = (await getState(page)).customExercises[0];
@@ -444,7 +468,8 @@ async function main() {
     await page.evaluate(() => {
       [...document.querySelectorAll("#libTabs .picktab")].find((b) => b.textContent.trim() === "Yours")?.click();
     });
-    await settle(page);
+    await page.waitForFunction(() => window.__repforgeLibraryFlow?.()?.tab === "yours"
+      && document.querySelectorAll("#libList .librow__edit").length >= 1, undefined, { timeout: 5000 });
     const editable = await page.evaluate(() => document.querySelectorAll("#libList .librow__edit").length);
     assert(editable >= 1, "custom exercises carry an edit affordance in Yours", `${editable} found`);
     await page.click("#libList .librow__edit");
@@ -456,7 +481,8 @@ async function main() {
     await page.fill("#exCustomName", "Belt squat (blue)");
     await page.click("#exCustomSave");
     await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-    await settle(page, 500);
+    await page.evaluate(() => window.__repforgeStorage.flush());
+    await settleMotion(page);
     const editedList = (await getState(page)).customExercises;
     assert(
       editedList.length === 1 && editedList[0].name === "Belt squat (blue)",
@@ -470,7 +496,7 @@ async function main() {
     // A name that already exists offers the existing one.
     await page.waitForSelector("#library.active", { timeout: 5000 });
     await page.fill("#libSearch", "Chin-up");
-    await settle(page);
+    await page.waitForFunction(() => window.__repforgeLibraryFlow?.()?.query === "Chin-up", undefined, { timeout: 5000 });
     await page.click("#libCustom");
     await page.waitForSelector("#exCustomSheet.is-open", { timeout: 5000 });
     await page.evaluate(() => {
@@ -478,7 +504,9 @@ async function main() {
       [...document.querySelectorAll("#exCustomPrimary .pchip")].find((b) => b.textContent.trim() === "Lats")?.click();
     });
     await page.click("#exCustomSave");
-    await settle(page, 600);
+    await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
+    await page.evaluate(() => window.__repforgeStorage.flush());
+    await settleMotion(page);
     const afterDup = (await getState(page)).customExercises;
     assert(
       afterDup.length === 1,
@@ -609,7 +637,8 @@ async function main() {
       "an in-flight custom delete announces deletion and disables every competing action", JSON.stringify(deleting));
     await page.evaluate(() => window.__releaseCustomDeleteWrite());
     await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-    await settle(page);
+    await page.evaluate(() => window.__repforgeStorage.flush());
+    await settleMotion(page);
     const remains = (await getState(page)).customExercises.some((e) => e.id === editedList[0].id);
     assert(!remains, "the visible Delete action removes an unused definition");
 

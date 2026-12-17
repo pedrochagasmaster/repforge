@@ -69,10 +69,19 @@ const ANDROID_UA =
 const INSTALL_EVENT = `
   window.__promptCalls = 0;
   window.__choice = "accepted";
+  window.__choiceResolved = false;
   window.__fireInstall = () => {
+    window.__choiceResolved = false;
+    let resolveChoice;
     const evt = new Event("beforeinstallprompt");
-    evt.prompt = () => { window.__promptCalls++; };
-    evt.userChoice = new Promise((res) => setTimeout(() => res({ outcome: window.__choice }), 10));
+    evt.userChoice = new Promise((res) => { resolveChoice = res; });
+    evt.prompt = () => {
+      window.__promptCalls++;
+      Promise.resolve().then(() => {
+        window.__choiceResolved = true;
+        resolveChoice({ outcome: window.__choice });
+      });
+    };
     window.dispatchEvent(evt);
   };
 `;
@@ -561,7 +570,8 @@ async function run() {
         document.querySelector("#openSettings")?.click();
         document.querySelector("#installApp")?.click();
       });
-      await page.waitForTimeout(50);
+      await page.waitForFunction(() => window.__promptCalls > 0 && window.__choiceResolved === true, undefined, { timeout: 5000 });
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const prefs = await page.evaluate(() => JSON.parse(localStorage.getItem("repforge_ui_v1") || "{}"));
       assert(
         prefs.installDismissedMilestone === null && prefs.installDismissedAt === null,

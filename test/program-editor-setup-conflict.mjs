@@ -83,23 +83,6 @@ async function releaseStorageLockGate(page) {
   await page.evaluate(() => { window.__repforgeReleaseGatedLock(); window.__repforgeReleaseGatedLock = null; });
 }
 
-/** Every navigator.locks.request acquisition is slow, uniformly, with no
- * selective gating and nothing foreign touching storage. */
-async function installUniformLockDelay(page, delayMs) {
-  await page.addInitScript((delay) => {
-    if (!navigator.locks || !navigator.locks.request) return;
-    const original = navigator.locks.request.bind(navigator.locks);
-    window.__repforgeLockRequestCount = 0;
-    navigator.locks.request = (name, optionsOrCallback, maybeCallback) => {
-      window.__repforgeLockRequestCount += 1;
-      const isCallbackArg = typeof optionsOrCallback === "function";
-      const callback = isCallbackArg ? optionsOrCallback : maybeCallback;
-      const wrapped = (...args) => new Promise((resolve) => setTimeout(resolve, delay)).then(() => callback(...args));
-      return isCallbackArg ? original(name, wrapped) : original(name, optionsOrCallback, wrapped);
-    };
-  }, delayMs);
-}
-
 async function waitForApp(page) {
   await waitForAppBoot(page, { base: BASE });
 }
@@ -136,46 +119,36 @@ function cycle1Of(entryState, exerciseId) {
   return slot?.prescriptionsByCycle?.find((c) => c.cycleIndex === 1) || null;
 }
 
-/** Proof 1: no foreign writer. Every lock acquisition is uniformly slow and
- * the editor's own edits queue up fast behind one another; none of them may
- * ever see a stale handle, because every write to the setup draft (this
- * tab's own queue plus the real exclusive lock) is strictly ordered. */
+/** Proof 1: no foreign writer. The first durable write holds the real exclusive
+ * lock while the editor's own follow-up edits queue up fast behind it; none of
+ * them may ever see a stale handle, because every write to the setup draft
+ * (this tab's own queue plus the real exclusive lock) is strictly ordered. */
 async function proveNoSelfConflict(browser) {
-  console.log("\nProof 1: a fast sequence of the editor's own edits under uniformly delayed locks, no foreign writer");
+  console.log("\nProof 1: a fast sequence of the editor's own edits under a held lock, no foreign writer");
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
   const page = await context.newPage();
-  await installUniformLockDelay(page, 400);
+  await installStorageLockGate(page);
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
   await waitForApp(page);
   const row = await reachEditorWithOneExercise(page);
-  // reachEditorWithOneExercise only waits for the app-level entryState (which
-  // advances synchronously, ahead of the durable write) to see the
-  // newly-added exercise's canonical slot. The mounted editor's own
-  // client-side document (program-editor.js's local copy, which the DOM
-  // actually renders from) only adopts that same canonical slot once the
-  // "add exercise" commit's own promise resolves — under this test's
-  // uniform lock delay that is a real, if short, extra wait. Firing a
-  // structural edit before then would fall through setExerciseField's
-  // legacy, slot-less path (no canonical slot to mutate yet), which the
-  // next successful commit's full-document sync then quietly overwrites —
-  // a distinct race from the one this proof is about. Waiting here is a
-  // genuine prerequisite, not padding.
-  await page.waitForFunction((exerciseId) => {
+  // Wait for both the mounted editor's client document and the stored draft to
+  // settle the newly-added exercise before gating the burst of rapid edits.
+  await page.waitForFunction((params) => {
     const doc = window.__repforgeOnboardingEditorDocument?.();
-    return doc?.programMeta?.programDefinition?.days?.flatMap((d) => d.slots || []).some((s) => s.exerciseId === exerciseId);
-  }, EXERCISE_ID, { timeout: 10000 });
+    const inDoc = doc?.programMeta?.programDefinition?.days?.flatMap((d) => d.slots || []).some((s) => s.exerciseId === params.exerciseId);
+    if (!inDoc) return false;
+    let envelope;
+    try { envelope = JSON.parse(localStorage.getItem(params.key) || ""); } catch { return false; }
+    return envelope?.state?.result?.preview?.programDefinition?.days?.flatMap((d) => d.slots || []).some((s) => s.exerciseId === params.exerciseId);
+  }, { key: SETUP_DRAFT_KEY, exerciseId: EXERCISE_ID }, { timeout: 10000 });
 
   const plus = row.locator('[data-role="adjust"][data-field="sets"][data-delta="1"]');
   const setsValue = row.locator('[data-role="sets-value"]');
   const startingSets = Number((await setsValue.textContent()).trim());
   check(Number.isFinite(startingSets), "the exercise starts with a readable sets count", startingSets);
-  // Fire several structural edits back to back. Each click's own optimistic
-  // DOM update is local and near-instant (stage() applies it synchronously,
-  // before ever calling the adapter), so waiting for it between clicks does
-  // not wait for that click's underlying write to settle — the point is that
-  // every one of those writes, each delayed ~400ms by the uniform lock
-  // latency installed above, is still genuinely pending/queued when the next
-  // edit fires.
+  // Gate the first write so every follow-up edit in the burst queues behind a
+  // genuinely pending lock acquisition with zero foreign writer.
+  await armStorageLockGate(page, 1);
   for (let i = 1; i <= 3; i++) {
     await plus.click();
     await page.waitForFunction((expected) => {
@@ -195,14 +168,21 @@ async function proveNoSelfConflict(browser) {
   const rirSelector = '[data-role="prescription-field"][data-cycle-index="1"][data-set-index="1"][data-field="rir"]';
   await page.fill(rirSelector, "2");
   await page.locator(rirSelector).press("Tab");
+  await releaseStorageLockGate(page);
 
-  // Let every queued write (each delayed ~400ms) drain.
+  // Let every queued durable write drain through the real lock queue.
   await page.waitForFunction((expected) => {
     const slot = window.__repforgeEntryState?.()?.result?.preview?.programDefinition?.days
       ?.flatMap((day) => day.slots || []).find((candidate) => candidate.exerciseId === expected.exerciseId);
     const c1 = slot?.prescriptionsByCycle?.find((c) => c.cycleIndex === 1);
-    return c1?.sets?.length === expected.sets && c1.sets[0]?.targets?.loadKg === 65 && c1.sets[0]?.rir === 2;
-  }, { exerciseId: EXERCISE_ID, sets: startingSets + 3 }, { timeout: 15000 });
+    if (!(c1?.sets?.length === expected.sets && c1.sets[0]?.targets?.loadKg === 65 && c1.sets[0]?.rir === 2)) return false;
+    let envelope;
+    try { envelope = JSON.parse(localStorage.getItem(expected.key) || ""); } catch { return false; }
+    const storedSlot = envelope?.state?.result?.preview?.programDefinition?.days
+      ?.flatMap((day) => day.slots || []).find((candidate) => candidate.exerciseId === expected.exerciseId);
+    const storedC1 = storedSlot?.prescriptionsByCycle?.find((c) => c.cycleIndex === 1);
+    return storedC1?.sets?.length === expected.sets && storedC1.sets[0]?.targets?.loadKg === 65 && storedC1.sets[0]?.rir === 2;
+  }, { key: SETUP_DRAFT_KEY, exerciseId: EXERCISE_ID, sets: startingSets + 3 }, { timeout: 15000 });
 
   const diagnostic = await page.evaluate(() => window.__repforgeEntryPersistenceDiagnostic?.());
   const notice = await page.evaluate(() => document.querySelector('#onbBody .entry__notice[role="alert"]')?.textContent?.trim() || null);

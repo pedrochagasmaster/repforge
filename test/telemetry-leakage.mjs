@@ -18,8 +18,10 @@ const TOKEN = "phc_browser_privacy_fixture";
 
 const FAKE_SDK = `(() => {
   const queue = [];
+  const pending = [];
   const posthog = window.posthog = {
     _requestQueue: { clear() { queue.length = 0; } },
+    __flush() { return Promise.all(pending.splice(0)); },
     capture(name, properties) {
       if (this.__out) return;
       const envelope = this.__config.before_send({
@@ -37,7 +39,7 @@ const FAKE_SDK = `(() => {
       });
       if (!envelope) return;
       queue.push(envelope);
-      fetch("/e/", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(envelope) }).catch(() => {});
+      pending.push(fetch("/e/", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(envelope) }).catch(() => {}));
     },
     has_opted_out_capturing() { return !!this.__out; },
     opt_in_capturing() { this.__out = false; },
@@ -104,7 +106,7 @@ try {
     await page.waitForFunction(() => window.__fakePosthogReady === true, undefined, { timeout: 10000 });
 
     await page.evaluate(() => window.RepForgeTelemetry.capture("program_path_selected", { route: "import" }));
-    await page.evaluate(() => {
+    await page.evaluate(async () => {
       const config = window.posthog.__config;
       const common = {
         distinct_id: config.bootstrap.distinctID,
@@ -112,6 +114,7 @@ try {
         $window_id: "window_browser_1234",
         $process_person_profile: config.person_profiles !== "never",
       };
+      const pending = [];
       const auto = config.before_send({
         event: "$autocapture",
         properties: {
@@ -130,7 +133,7 @@ try {
           $referrer: "v2.TAURIFER_SENTINEL_SETUP_7ab0",
         },
       });
-      if (auto) fetch("/e/", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(auto) });
+      if (auto) pending.push(fetch("/e/", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(auto) }));
 
       const safeReplay = config.before_send({
         event: "$snapshot",
@@ -140,7 +143,7 @@ try {
           $current_url: location.href,
         },
       });
-      if (safeReplay) fetch("/s/replay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(safeReplay) });
+      if (safeReplay) pending.push(fetch("/s/replay", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(safeReplay) }));
 
       window.__hostileReplayResults = [
         "TAURIFER_SENTINEL_FREE_TEXT_7ab0",
@@ -154,8 +157,8 @@ try {
         event: "$snapshot",
         properties: { ...common, $snapshot_data: { data: { text } } },
       }));
+      await Promise.all([window.posthog.__flush(), ...pending]);
     });
-    await page.waitForTimeout(250);
 
     ok((await page.evaluate(() => window.__hostileReplayResults.every(value => value === null))) === true,
       "every hostile replay payload is rejected before a request");
@@ -187,7 +190,10 @@ try {
     const beforeOptOut = requests.length;
     await page.evaluate(() => window.RepForgeTelemetry.setEnabled(false));
     await page.evaluate(() => window.RepForgeTelemetry.capture("first_set_logged", {}));
-    await page.waitForTimeout(100);
+    await page.evaluate(async () => {
+      await window.posthog.__flush();
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
     ok(requests.length === beforeOptOut, "opt-out stops future requests immediately");
     ok((await page.evaluate(() => window.posthog.__recording)) === false, "opt-out stops the active recording");
     await context.close();

@@ -42,10 +42,10 @@ async function waitForApp(page) {
 }
 
 const getState = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "{}"), KEY);
-const settle = (page, ms = 300) => page.waitForTimeout(ms);
 async function pickExact(page, name) {
   await page.fill("#exPickSearch", name);
-  await settle(page, 200);
+  await page.waitForFunction((n) => [...document.querySelectorAll("#exPickList .pickrow")]
+    .some((r) => (r.querySelector(".pickrow__name")?.textContent || "").trim().toLowerCase() === n.toLowerCase()), name, { timeout: 5000 }).catch(() => {});
   const picked = await page.evaluate((n) => {
     const row = [...document.querySelectorAll("#exPickList .pickrow")]
       .find((r) => (r.querySelector(".pickrow__name")?.textContent || "").trim().toLowerCase() === n.toLowerCase());
@@ -106,11 +106,10 @@ async function main() {
     await waitForApp(page);
 
     await page.evaluate(() => document.querySelector('nav button[data-view="log"]')?.click());
-    await settle(page);
+    await page.waitForSelector("#log.active", { timeout: 5000 });
     // The seeded history trains this day, so boot defaults to the next one (#528); the proof is about this slot's day.
     await page.evaluate((day) => window.__repforgeEnterWorkout?.({ day }), slot.day);
-    await page.waitForSelector("#workout .exercise", { timeout: 5000 });
-    await settle(page, 150);
+    await page.waitForSelector(`.exercise[data-ex="${slot.id}"] .ledgerline__prev`, { timeout: 5000 });
     const beforeSwap = await page.evaluate((id) => ({
       prev: [...document.querySelectorAll(`.exercise[data-ex="${id}"] .ledgerline__prev`)].map((line) => line.textContent).join(" "),
       name: document.querySelector(`.exercise[data-ex="${id}"] .fcard__context`)?.getAttribute("aria-label") || "",
@@ -122,7 +121,8 @@ async function main() {
     await page.waitForSelector("#exPickSheet.is-open .pickrow", { timeout: 5000 });
     const swapped = await pickExact(page, LAT.name);
     await page.waitForSelector("#exPickSheet", { state: "hidden", timeout: 5000 });
-    await settle(page);
+    await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert(swapped, "swapped the quad slot to a lat pulldown");
     const swappedUi = await page.evaluate((id) => ({
       prev: [...document.querySelectorAll(`.exercise[data-ex="${id}"] .ledgerline__prev`)].map((line) => line.textContent).join(" "),
@@ -225,7 +225,7 @@ async function main() {
     // A permanent replacement reuses the structural slot too, but starts a new
     // movement history and leaves the old labels untouched.
     await page.evaluate(() => document.querySelector('nav button[data-view="program"]')?.click());
-    await settle(page);
+    await page.waitForSelector("#program.active", { timeout: 5000 });
     if (await page.locator("#programEditorWrap.is-hidden").count()) await openInstalledEditor(page);
     await openExerciseSheet(page, slot.id);
     await page.click('#reviewSheet [data-role="swap-open"]');

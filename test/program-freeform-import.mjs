@@ -120,7 +120,7 @@ async function openFreeform(page) {
   return doors;
 }
 
-const settle = (page, ms = 350) => page.waitForTimeout(ms);
+const nextFrames = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 
 const linkState = (page) => page.evaluate(() => {
   const link = (app) => document.querySelector(`[data-freeform-app="${app}"]`);
@@ -306,7 +306,8 @@ async function main() {
     await page.waitForSelector("#entryFreeformOut", { timeout: 20000 });
     await page.fill("#entryFreeformOut", "I can't help with that, but here are some general tips!");
     await page.click("#entryFreeformReview");
-    await page.waitForTimeout(400);
+    await page.waitForFunction(() => !!document.querySelector(".entry__notice--warn")
+      && /program/i.test(document.querySelector("#toast")?.textContent || ""), undefined, { timeout: 10000 });
     const refused = await page.evaluate(() => ({
       toast: document.querySelector("#toast")?.textContent || "",
       reviewing: !!document.querySelector("#importReview.active"),
@@ -342,7 +343,7 @@ async function main() {
     dialogAction = "dismiss";
     lastDialog = null;
     await page.click("#entryFreeformFile");
-    await settle(page);
+    await nextFrames(page);
     const dismissedSwitch = await page.evaluate(() => ({
       mode: JSON.parse(localStorage.getItem("repforge_ui_v1") || "{}").importSourceMode,
       route: document.querySelector("#onbBody")?.classList.contains("entry-route--import"),
@@ -1008,7 +1009,7 @@ async function main() {
     assert(await clipReads(page) === 0, "rendering stage 3 never reads the clipboard");
 
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    await settle(page, 120);
+    await nextFrames(page);
     assert(await clipReads(page) === 0, "returning to the tab never reads the clipboard");
 
     // A complete reply travels the ordinary route into the shared review.
@@ -1032,6 +1033,7 @@ async function main() {
     // The value the stacked PR reads at activation is written when review
     // commits, so drive the rows through and check it there.
     for (let guard = 0; guard < 12; guard++) {
+      const openBefore = await page.locator("#importRows .improw.is-open").count();
       const acted = await page.evaluate(() => {
         const row = [...document.querySelectorAll("#importRows .improw")].find((r) => r.classList.contains("is-open"));
         if (!row) return false;
@@ -1040,10 +1042,12 @@ async function main() {
         return true;
       });
       if (!acted) break;
-      await settle(page, 120);
+      await page.waitForFunction((prev) => document.querySelectorAll("#importRows .improw.is-open").length !== prev
+        || document.querySelector("#importCommit")?.disabled === false, openBefore, { timeout: 5000 }).catch(() => {});
+      await nextFrames(page);
     }
     await page.click("#importCommit");
-    await settle(page, 400);
+    await page.waitForSelector("#onboarding.active #entryActivate", { timeout: 20000 });
     const stagedSource = await page.evaluate(() => sessionStorage.getItem("repforge_import_source_v1"));
     assert(stagedSource === "freeform",
       "the staged import source the stacked PR reads stays freeform", String(stagedSource));
@@ -1094,7 +1098,7 @@ async function main() {
     await toStage3(page);
     await setClip(page, "text", "sorry, I cannot help with that");
     await page.click("#entryFreeformClipboard");
-    await settle(page, 300);
+    await page.waitForSelector("#entryFreeformCopyRepair", { timeout: 10000 });
     const unreadable = await page.evaluate(() => ({
       recovery: !!document.querySelector("#entryFreeformCopyRepair"),
       stillStage3: !!document.querySelector("#entryFreeformOut"),
@@ -1127,7 +1131,7 @@ async function main() {
     await page.fill("#entryFreeformOut", "half typed reply");
     await setClip(page, "text", "   \n  ");
     await page.click("#entryFreeformClipboard");
-    await settle(page, 300);
+    await page.waitForFunction(() => document.querySelector("#entryFreeformClipNote")?.hidden === false, undefined, { timeout: 10000 });
     const clipEmpty = await page.evaluate(() => ({
       reply: document.querySelector("#entryFreeformOut")?.value || "",
       note: document.querySelector("#entryFreeformClipNote")?.hidden === false,
@@ -1142,7 +1146,11 @@ async function main() {
     await page.fill("#entryFreeformOut", "typed before the denial");
     await setClip(page, "reject");
     await page.click("#entryFreeformClipboard");
-    await settle(page, 300);
+    await page.waitForFunction(() => {
+      const note = document.querySelector("#entryFreeformClipNote");
+      const btn = document.querySelector("#entryFreeformClipboard");
+      return note && !note.hidden && (note.textContent || "").length > 0 && btn?.getAttribute("aria-busy") === "false";
+    }, undefined, { timeout: 10000 });
     const denied = await page.evaluate(() => ({
       reply: document.querySelector("#entryFreeformOut")?.value || "",
       note: document.querySelector("#entryFreeformClipNote")?.textContent || "",
@@ -1170,7 +1178,7 @@ async function main() {
     await page.click("#entryFreeformCopy");
     await page.waitForSelector("#entryFreeformOut", { timeout: 20000 });
     await page.click("#entryFreeformClipboard");
-    await settle(page, 200);
+    await page.waitForFunction(() => document.querySelector("#entryFreeformClipNote")?.hidden === false, undefined, { timeout: 10000 });
     const missing = await page.evaluate(() => ({
       note: document.querySelector("#entryFreeformClipNote")?.hidden === false,
       textarea: !!document.querySelector("#entryFreeformOut"),
@@ -1190,7 +1198,8 @@ async function main() {
     await setClip(page, "hang");
     await page.click("#entryFreeformClipboard");
     await page.evaluate(() => document.querySelector("#entryFreeformClipboard")?.click());
-    await settle(page, 120);
+    await page.waitForFunction(() => window.__clipReads >= 1
+      && document.querySelector("#entryFreeformClipboard")?.getAttribute("aria-busy") === "true", undefined, { timeout: 10000 });
     const busy = await page.evaluate(() => ({
       reads: window.__clipReads,
       disabled: document.querySelector("#entryFreeformClipboard")?.disabled,
@@ -1207,14 +1216,16 @@ async function main() {
     await toStage3(page);
     await setClip(page, "hang");
     await page.click("#entryFreeformClipboard");
-    await settle(page, 80);
+    await page.waitForFunction(() => typeof window.__clipRelease === "function"
+      && document.querySelector("#entryFreeformClipboard")?.getAttribute("aria-busy") === "true", undefined, { timeout: 10000 });
     await page.evaluate(() => {
       const out = document.querySelector("#entryFreeformOut");
       out.value = "typed after the read began";
       out.dispatchEvent(new Event("input", { bubbles: true }));
     });
     await page.evaluate((v) => window.__clipRelease(v), COMPLETE);
-    await settle(page, 300);
+    await page.waitForFunction(() => document.querySelector("#entryFreeformClipboard")?.getAttribute("aria-busy") === "false", undefined, { timeout: 10000 });
+    await nextFrames(page);
     const stale = await page.evaluate(() => ({
       reply: document.querySelector("#entryFreeformOut")?.value || "",
       review: !!document.querySelector("#importReview.active"),
@@ -1226,11 +1237,11 @@ async function main() {
     await toStage3(page);
     await setClip(page, "hang");
     await page.click("#entryFreeformClipboard");
-    await settle(page, 80);
+    await page.waitForFunction(() => typeof window.__clipRelease === "function", undefined, { timeout: 10000 });
     await page.click("#entryFreeformStartOver");
-    await settle(page, 150);
+    await page.waitForSelector("#entryFreeformIn", { timeout: 10000 });
     await page.evaluate((v) => window.__clipRelease(v), COMPLETE);
-    await settle(page, 300);
+    await nextFrames(page);
     const afterStartOver = await page.evaluate(() => ({
       review: !!document.querySelector("#importReview.active"),
       onStage1: !!document.querySelector("#entryFreeformIn"),
@@ -1242,11 +1253,11 @@ async function main() {
     await toStage3(page);
     await setClip(page, "hang");
     await page.click("#entryFreeformClipboard");
-    await settle(page, 80);
+    await page.waitForFunction(() => typeof window.__clipRelease === "function", undefined, { timeout: 10000 });
     await page.click("#entryFreeformFile");
-    await settle(page, 150);
+    await page.waitForSelector("#entryFreeformSwitch", { timeout: 10000 });
     await page.evaluate((v) => window.__clipRelease(v), COMPLETE);
-    await settle(page, 300);
+    await nextFrames(page);
     const afterDoor = await page.evaluate(() => ({
       review: !!document.querySelector("#importReview.active"),
       onFileDoor: !!document.querySelector("#entryFreeformSwitch"),
@@ -1279,7 +1290,7 @@ async function main() {
     // keeps the paste door and the pasted text exactly as they were.
     dialogAction = "dismiss"; lastDialog = null;
     await page.click("#entryWriteOwn");
-    await settle(page, 200);
+    await nextFrames(page);
     const kept = await page.evaluate(() => ({
       session: sessionStorage.getItem("repforge_freeform_session_v1"),
       step: window.__repforgeEntryState?.()?.step || null,
@@ -1291,7 +1302,7 @@ async function main() {
       "declining keeps the pasted text and the paste door", JSON.stringify(kept).slice(0, 120));
     dialogAction = "accept";
     await page.click("#entryWriteOwn");
-    await settle(page, 300);
+    await page.waitForSelector("#entryProgramName", { timeout: 10000 });
     page.off("request", onRequest);
     const scratch = await page.evaluate(() => ({
       session: sessionStorage.getItem("repforge_freeform_session_v1"),
@@ -1308,7 +1319,7 @@ async function main() {
     assert(outbound.length === 0 && (await clipReads(page)) === readsBefore,
       "the exit makes no request and reads no clipboard", JSON.stringify({ outbound, reads: (await clipReads(page)) - readsBefore }));
     await page.click("#onbBack");
-    await settle(page, 200);
+    await page.waitForSelector('#entryOtherWays, [data-entry-hub="import"]', { timeout: 10000 });
     await selectEntryRoute(page, "import");
     await page.waitForSelector("#entryImportPick", { timeout: 20000 });
     await page.click("#entryFreeformSwitch");
@@ -1340,7 +1351,7 @@ async function main() {
       await page.waitForSelector("#entryWriteOwn", { timeout: 20000 });
       dialogAction = "dismiss"; lastDialog = null;
       await page.click("#entryWriteOwn");
-      await settle(page, 200);
+      await nextFrames(page);
       const declined = await page.evaluate((k) => ({
         session: sessionStorage.getItem(k),
         step: window.__repforgeEntryState?.()?.step || null,
@@ -1353,9 +1364,10 @@ async function main() {
           `SPEC-02: cancelling the ${label} confirmation keeps the text and the paste door (${len})`, JSON.stringify(declined));
         dialogAction = "accept"; lastDialog = null;
         await page.click("#entryWriteOwn");
-        await settle(page, 300);
+        await page.waitForSelector("#entryProgramName", { timeout: 10000 });
         assert(lastDialog?.type === "confirm", `SPEC-02: confirming the ${label} prompt is a real confirm (${len})`, JSON.stringify(lastDialog));
       } else {
+        await page.waitForSelector("#entryProgramName", { timeout: 10000 });
         assert(lastDialog === null, `SPEC-02: nothing pasted leaves without asking (${label}, ${len})`, JSON.stringify(lastDialog));
       }
       dialogAction = "accept";

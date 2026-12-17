@@ -249,8 +249,15 @@ try {
       await page.focus("#shareRail"); await page.keyboard.press("Home");
       await page.waitForFunction(() => window.__repforgeShareSheet.state().template === "hero");
       await page.click("#shareCardEdit");
-      await page.waitForFunction(() => document.querySelector("#shareEditor.is-open"));
-      await page.waitForTimeout(400);
+      await page.waitForFunction(() => document.querySelector("#shareEditor.is-open")
+        && document.querySelector("#shareEditFrame canvas")
+        && !!document.activeElement?.closest("#shareEditor"), undefined, { timeout: 5000 });
+      await page.evaluate(async () => {
+        await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+        const animations = document.documentElement.getAnimations({ subtree: true })
+          .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+        await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+      });
       const visited = [];
       for (let i = 0; i < 8; i++) { await page.keyboard.press("Tab"); visited.push(await page.evaluate(() => document.activeElement?.closest("#shareEditor") ? document.activeElement.id || document.activeElement.tagName : `OUT:${document.activeElement?.id || document.activeElement?.tagName}`)); }
       check(visited.every((id) => !id.startsWith("OUT")) && new Set(visited).size === 3, "Tab cycles through the editor's controls only", visited);
@@ -426,7 +433,11 @@ try {
           size.dispatchEvent(new Event("change", { bubbles: true }));
         }, failure);
         await page.waitForFunction(() => window.__failedPaint);
-        await page.waitForTimeout(300);
+        await page.waitForFunction(() => {
+          const st = window.__repforgeShareSheet?.state?.();
+          return !!st && st.shareDisabled && st.saveDisabled;
+        }, undefined, { timeout: 5000 }).catch(() => {});
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         s = await state(page);
         check(s.shareDisabled && s.saveDisabled, `N13: after ${failure}, Share and Save wait rather than hand over a different card`, { disabled: s.shareDisabled, file: s.file });
         await page.evaluate(() => window.__restorePaint());

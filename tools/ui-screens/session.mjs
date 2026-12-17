@@ -22,13 +22,45 @@ export const CAPTURE_NOW = process.env.CAPTURE_NOW || "2026-08-31T12:00:00.000Z"
    each guide has its own state that replays it over its real surface (the `*-guide` states and settings/guides-replay). */
 export { launchChromium };
 
-export const sleep = (page, ms = 300) => page.waitForTimeout(ms);
+function motionAtRest() {
+  if (document.body.classList.contains("is-pushing")) return false;
+  if (document.querySelector(".is-collapsing, .is-settling, .is-swiping, .is-edge-swiping, .is-push-over, .is-push-under, .motion-fade-out, .motion-clip-reveal, .is-ring-travel, .is-marker-travel")) return false;
+  for (const el of document.querySelectorAll('[style*="will-change"]')) {
+    if (el.style.willChange && el.style.willChange !== "auto") return false;
+  }
+  for (const panel of document.querySelectorAll('[id$="Panel"]')) {
+    if (panel.style.height || panel.style.overflow === "hidden") return false;
+  }
+  return true;
+}
+
+export async function settled(page) {
+  await page.waitForFunction(motionAtRest, undefined, { timeout: 5000 }).catch(() => {});
+  await page.evaluate(async () => {
+    const deadline = (promise, ms) => {
+      let timer;
+      return Promise.race([
+        promise,
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("deadline")), ms); }),
+      ]).catch(() => {}).finally(() => clearTimeout(timer));
+    };
+    await deadline(document.fonts?.ready?.catch(() => {}), 5000);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const animations = document.documentElement.getAnimations({ subtree: true })
+      .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+  });
+  await page.waitForFunction(motionAtRest, undefined, { timeout: 5000 }).catch(() => {});
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+export const sleep = (page) => settled(page);
 
 /** A guide state: Settings → Replay for one guide, which opens its dialog over the surface already on screen. */
 export async function replayGuide(page, id) {
   await page.evaluate((guide) => window.__repforgeUi.replayGuide(guide), id);
   await page.waitForFunction((guide) => !!document.querySelector(`dialog#guideDialog[open][data-guide="${guide}"]`), id, { timeout: 20000 });
-  await sleep(page, 300);
+  await settled(page);
 }
 
 export function waitForApp(page) {
@@ -209,7 +241,7 @@ export async function openPage(browser, manifest, capture, state, options = {}) 
     localStorage.setItem(uiKey, JSON.stringify({ ...JSON.parse(localStorage.getItem(uiKey) || "{}"), theme }));
     window.__repforgeUi.setTheme(theme);
   }, { theme: capture.theme, uiKey: UI_KEY });
-  await sleep(page, 180);
+  await settled(page);
   return { context, page };
 }
 
@@ -276,10 +308,13 @@ export async function settle(page) {
     // an unbounded wait hangs the whole run rather than failing one frame.
     // The library deliberately ships 174 movements with no artwork, so this is
     // the normal case, not a pathological one.
-    const deadline = (promise, ms) => Promise.race([
-      promise,
-      new Promise((resolve) => setTimeout(resolve, ms)),
-    ]);
+    const deadline = (promise, ms) => {
+      let timer;
+      return Promise.race([
+        promise,
+        new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("deadline")), ms); }),
+      ]).catch(() => {}).finally(() => clearTimeout(timer));
+    };
     await deadline(document.fonts.ready.catch(() => {}), 5000);
     // Only rendered images can change a frame. A lazy image inside a hidden
     // surface (the closed landing keeps its walkthrough images in the DOM)
@@ -297,7 +332,7 @@ export async function settle(page) {
     }
   });
   // One frame for the finished fonts and animations to actually paint.
-  await sleep(page, 150);
+  await settled(page);
 }
 
 export async function dismissChrome(page) {

@@ -258,7 +258,15 @@ async function finishEarly(page) {
   await page.evaluate(() => window.__repforgeStorage?.flush?.());
 }
 
-const settle = (page, ms = 300) => page.evaluate((n) => new Promise((res) => setTimeout(res, n)), ms);
+async function settleMotion(page) {
+  await page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const animations = document.documentElement.getAnimations({ subtree: true })
+      .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
 
 // The card re-renders as a logged set settles; read the cue in the same tick
 // that finds it rendered, so a re-render between a wait and a read cannot
@@ -288,7 +296,14 @@ async function openWhy(page, { todayExerciseId = null } = {}) {
     await page.locator("#workout .exercise.is-current [data-why]").first().click();
   }
   await page.locator("#whySheet.is-open").waitFor();
-  await settle(page, 200);
+  await page.waitForFunction(() => {
+    const sheet = document.querySelector("#whySheet");
+    return Boolean(sheet?.classList.contains("is-open") && !sheet.hidden &&
+      ((document.querySelector("#whyTarget")?.textContent || "").trim().length > 0 ||
+        document.querySelectorAll("#whyBody .whysheet__block").length > 0 ||
+        (document.querySelector("#whyTitle")?.textContent || "").trim().length > 0));
+  }, undefined, { timeout: 5000 });
+  await settleMotion(page);
   return page.evaluate(() => ({
     target: document.querySelector("#whyTarget")?.textContent?.trim() || "",
     mark: [...document.querySelectorAll("#whyTarget .verdictmark")].map((el) => el.className.replace(/.*verdictmark--/, "")),
@@ -662,7 +677,8 @@ try {
   await page.waitForFunction(() =>
     (document.querySelector("#workout .exercise.is-current .fx-cue__l1")?.textContent || "").trim().length > 0,
     undefined, { timeout: 8000 });
-  await settle(page, 300);
+  await page.evaluate(() => window.__repforgeWorkoutDraft?.flush?.());
+  await settleMotion(page);
   const cueAfter = await focusCue(page);
   const inSession = await recommendationSurfaces(page, target.slotId, "adaptive-in-session");
   assert(/^session-/.test(inSession.suggestions[1]?.src || ""),

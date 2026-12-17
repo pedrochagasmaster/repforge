@@ -677,7 +677,8 @@ try {
 
     for (const [width, expectedStage] of [[390, 24], [340, 20], [320, 20]]) {
       await opened.page.setViewportSize({ width, height: 844 });
-      await opened.page.waitForTimeout(250);
+      await opened.page.waitForFunction((w) => window.innerWidth === w, width, { timeout: 5000 });
+      await opened.page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const radii = await opened.page.evaluate(() => ({
         // The proof's plate is the camera's frame (polish brief, 2026-10-30): the phone inside it is drawn at its own size.
         stages: [...document.querySelectorAll(".firstrun-proof__device")].map((stage) => getComputedStyle(stage).borderTopLeftRadius),
@@ -687,7 +688,8 @@ try {
         `${theme} phone plate keeps ${expectedStage}px at ${width}px: ${JSON.stringify(radii)}`);
     }
     await opened.page.setViewportSize({ width: 390, height: 844 });
-    await opened.page.waitForTimeout(250);
+    await opened.page.waitForFunction(() => window.innerWidth === 390, undefined, { timeout: 5000 });
+    await opened.page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const typography = await opened.page.evaluate(() => ({
       prose: getComputedStyle(document.querySelector(".firstrun-chapter__text")).fontFamily,
       data: getComputedStyle(document.querySelector(".firstrun-fx__hd1")).fontFamily,

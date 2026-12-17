@@ -19,6 +19,7 @@ import { holdLock, releaseLock, waitForNoPendingLocks, waitForPendingLocks } fro
 async function reviewAndStageImport(page) {
   await page.waitForSelector("#importReview.active", { timeout: 5000 });
   for (let guard = 0; guard < 40; guard++) {
+    const openBefore = await page.evaluate(() => [...document.querySelectorAll("#importRows .improw.is-open")].map((r) => r.dataset.impRow).join(","));
     const acted = await page.evaluate(() => {
       const row = [...document.querySelectorAll("#importRows .improw")].find((r) => r.classList.contains("is-open"));
       if (!row) return false;
@@ -26,7 +27,10 @@ async function reviewAndStageImport(page) {
       return true;
     });
     if (!acted) break;
-    await page.waitForTimeout(50);
+    await page.waitForFunction((prev) =>
+      [...document.querySelectorAll("#importRows .improw.is-open")].map((r) => r.dataset.impRow).join(",") !== prev
+      || document.querySelector("#importCommit")?.disabled === false,
+    openBefore, { timeout: 5000 }).catch(() => {});
   }
   await page.click("#importCommit");
   await page.waitForSelector("#entryActivate", { timeout: 10000 });
