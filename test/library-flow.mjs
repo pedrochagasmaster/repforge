@@ -184,6 +184,169 @@ async function checkExerciseAnimation(page) {
   await page.evaluate(() => document.querySelector("#exBack").click());
 }
 
+async function checkExerciseMediaFallback(browser) {
+  // Offline / uncached exercise media fallback: a failed thumbnail still degrades
+  // to a blank .exthumb--empty tile, a failed exercise-detail still hides .exdet-art,
+  // and a failed animation GIF leaves the loaded still intact with no page errors.
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+  const page = await context.newPage();
+  const pageErrors = [];
+  page.on("pageerror", (err) => pageErrors.push(err.message));
+  try {
+    await page.goto(BASE, { waitUntil: "domcontentloaded" });
+    await waitForApp(page);
+    await installSeedProgram(page, { key: KEY, waitFor: waitForApp });
+
+    const targets = await page.evaluate((chinUpId) => {
+      const program = JSON.parse(localStorage.getItem("repforge_v1")).program;
+      const animated = [];
+      for (const row of program) {
+        const media = window.__repforgeLibraryEntry(row.libraryId)?.media || "";
+        if (/^assets\/exercise-stills\/\d{4}\.webp$/.test(media) && !animated.some((item) => item.still === media)) {
+          animated.push({
+            slot: row.id,
+            name: row.name,
+            still: media,
+            gif: media.replace("exercise-stills", "exercise-gifs").replace(".webp", ".gif"),
+          });
+        }
+      }
+      const chinUp = window.__repforgeLibraryEntry(chinUpId);
+      return {
+        thumb: chinUp && /^assets\/exercise-stills\/\d{4}\.webp$/.test(chinUp.media || "")
+          ? { id: chinUpId, name: chinUp.name, still: chinUp.media }
+          : null,
+        detailStill: animated[0] || null,
+        detailGif: animated[1] || animated[0] || null,
+      };
+    }, CHIN_UP);
+    if (!targets.thumb || !targets.detailStill || !targets.detailGif) {
+      throw new Error(`Media fallback fixture missing animated exercises: ${JSON.stringify(targets)}`);
+    }
+
+    // 1) Failed library thumbnail still -> blank decorative .exthumb--empty tile.
+    let thumbAborted = false;
+    await page.route(`**/${targets.thumb.still}`, (route) => {
+      thumbAborted = true;
+      return route.abort();
+    });
+    await page.evaluate(() => window.__repforgeOpenLibrary({}));
+    await page.waitForSelector("#library.active", { timeout: 5000 });
+    await page.fill("#libSearch", targets.thumb.name);
+    const thumbSelector = `#libList .librow:has([data-lib-preview="${targets.thumb.id}"]) .exthumb`;
+    await page.waitForSelector(thumbSelector, { timeout: 5000 });
+    await page.waitForFunction((sel) => {
+      const el = document.querySelector(sel);
+      return !!el && el.classList.contains("exthumb--empty") && !el.hasAttribute("src");
+    }, thumbSelector, { timeout: 5000 });
+    const thumbFallback = await page.locator(thumbSelector).first().evaluate((node) => {
+      const style = getComputedStyle(node), box = node.getBoundingClientRect();
+      return {
+        tag: node.tagName,
+        emptyClass: node.classList.contains("exthumb--empty"),
+        hasSrc: node.hasAttribute("src"),
+        alt: node.getAttribute("alt"),
+        ariaHidden: node.getAttribute("aria-hidden"),
+        naturalWidth: node.naturalWidth,
+        width: box.width,
+        height: box.height,
+        display: style.display,
+      };
+    });
+    assert(
+      thumbAborted && thumbFallback.tag === "IMG" && thumbFallback.emptyClass && !thumbFallback.hasSrc &&
+        thumbFallback.alt === "" && thumbFallback.ariaHidden === "true" && thumbFallback.naturalWidth === 0 &&
+        thumbFallback.width > 0 && thumbFallback.height > 0 && thumbFallback.display !== "none",
+      "offline/failed thumbnail still degrades to a blank decorative .exthumb--empty tile",
+      JSON.stringify({ thumbAborted, thumbFallback })
+    );
+    await assertBlankArtwork(page, thumbSelector, "failed library thumbnail");
+    await page.click("#libBack");
+    await page.waitForFunction(() => !document.querySelector("#library")?.classList.contains("active"), undefined, { timeout: 5000 });
+    await page.unroute(`**/${targets.thumb.still}`);
+
+    // 2) Failed exercise-detail still (offline, uncached) -> hides .exdet-art container cleanly.
+    let detailStillAborted = false;
+    await page.route(`**/${targets.detailStill.still}`, (route) => {
+      detailStillAborted = true;
+      return route.abort();
+    });
+    await page.route(`**/${targets.detailStill.gif}`, (route) => route.abort());
+    await page.evaluate((id) => window.openExerciseView(id, "log"), targets.detailStill.slot);
+    await page.locator("#exercise.active #exDetail").waitFor();
+    await page.waitForFunction(() => {
+      const art = document.querySelector("#exDetail .exdet-art");
+      const img = document.querySelector("#exDetail .exdet-art__img");
+      return !!art && art.hidden === true && !!img && !img.hasAttribute("src");
+    }, undefined, { timeout: 5000 });
+    const detailStillFallback = await page.evaluate(() => {
+      const art = document.querySelector("#exDetail .exdet-art");
+      const img = document.querySelector("#exDetail .exdet-art__img");
+      return {
+        artHidden: art?.hidden === true,
+        hasSrc: img?.hasAttribute("src") ?? null,
+        alt: img?.getAttribute("alt"),
+        ariaHidden: img?.getAttribute("aria-hidden"),
+        title: document.querySelector("#exDetail .exdet__name")?.textContent?.trim(),
+      };
+    });
+    assert(
+      detailStillAborted && detailStillFallback.artHidden && detailStillFallback.hasSrc === false &&
+        detailStillFallback.alt === "" && detailStillFallback.ariaHidden === "true" &&
+        detailStillFallback.title === targets.detailStill.name,
+      "offline/failed exercise-detail still hides the artwork container and keeps the exercise view intact",
+      JSON.stringify({ detailStillAborted, detailStillFallback })
+    );
+    await page.evaluate(() => document.querySelector("#exBack").click());
+    await page.waitForFunction(() => !document.querySelector("#exercise")?.classList.contains("active"), undefined, { timeout: 5000 });
+    await page.unroute(`**/${targets.detailStill.still}`);
+    await page.unroute(`**/${targets.detailStill.gif}`);
+
+    // 3) Failed animation GIF while still loads -> keeps the loaded still visible and throws no errors.
+    let gifAborted = false;
+    await page.route(`**/${targets.detailGif.gif}`, (route) => {
+      gifAborted = true;
+      return route.abort();
+    });
+    const gifFailed = page.waitForEvent("requestfailed", {
+      predicate: (req) => new URL(req.url()).pathname.endsWith(`/${targets.detailGif.gif}`),
+      timeout: 5000,
+    });
+    await page.evaluate((id) => window.openExerciseView(id, "log"), targets.detailGif.slot);
+    await page.locator("#exercise.active #exDetail .exdet-art__img").waitFor();
+    await Promise.all([
+      gifFailed,
+      page.waitForFunction((still) => {
+        const img = document.querySelector("#exDetail .exdet-art__img");
+        return !!img && img.getAttribute("src") === still && img.complete && img.naturalWidth === 180;
+      }, targets.detailGif.still, { timeout: 5000 }),
+    ]);
+    await settleMotion(page);
+    await page.unroute(`**/${targets.detailGif.gif}`);
+    const detailGifFallback = await page.evaluate(() => {
+      const art = document.querySelector("#exDetail .exdet-art");
+      const img = document.querySelector("#exDetail .exdet-art__img");
+      return {
+        src: img?.getAttribute("src"),
+        naturalWidth: img?.naturalWidth,
+        artHidden: art?.hidden === true,
+        imgHidden: img?.hidden === true,
+        title: document.querySelector("#exDetail .exdet__name")?.textContent?.trim(),
+      };
+    });
+    assert(
+      gifAborted && detailGifFallback.src === targets.detailGif.still && detailGifFallback.naturalWidth === 180 &&
+        !detailGifFallback.artHidden && !detailGifFallback.imgHidden &&
+        detailGifFallback.title === targets.detailGif.name,
+      "a failed animation GIF keeps the loaded still in place without breaking the exercise view",
+      JSON.stringify({ gifAborted, detailGifFallback })
+    );
+    assert(pageErrors.length === 0, "failed exercise media causes no uncaught page errors", JSON.stringify(pageErrors));
+  } finally {
+    await context.close();
+  }
+}
+
 async function main() {
   const browser = await launchChromium();
   const context = await browser.newContext({ viewport: { width: 390, height: 844 } });
@@ -678,6 +841,7 @@ async function main() {
       if (window.__libraryWriteIdb) io.writeIdb = window.__libraryWriteIdb;
     });
     await checkFocusAndExerciseArtwork(browser);
+    await checkExerciseMediaFallback(browser);
   } finally {
     await context.close();
     await browser.close();

@@ -181,12 +181,6 @@ assert(EXERCISE_LIBRARY.every(exercise => exercise.media || exercise.mediaBg == 
   const worker = readFileSync(join(ROOT, "sw.js"), "utf8");
   assert(!/exercise-gifs|exercise-stills/.test(worker),
     "neither stills nor animations are precached; each is cached the first time it is shown");
-  assert(/addEventListener\("error",exerciseMediaFailed,true\)/.test(readFileSync(join(ROOT, "app.js"), "utf8")),
-    "a still or animation that cannot load (offline, never cached) falls back to the empty tile");
-  const app = readFileSync(join(ROOT, "app.js"), "utf8");
-  assert(/const EXERCISE_STILL=\/\^assets\\\/exercise-stills\\\/\(\\d\{4\}\)\\\.webp\$\//.test(app) &&
-    app.includes("`assets/exercise-gifs/${m[1]}.gif`") && /function playExerciseAnimations\(root\)\{[^}]*?if\(reducedMotion\(\)\|\|/.test(app),
-    "the app plays an animation from its still's dataset id, and not under reduced motion");
   const shell = readFileSync(join(ROOT, "index.html"), "utf8");
   const creditRow = shell.match(/id="settingsMediaCredit"[\s\S]*?<\/div>/)?.[0] || "";
   assert(creditRow.includes(ATTRIBUTION) && creditRow.includes('data-i18n="settings.media_credit"'),
