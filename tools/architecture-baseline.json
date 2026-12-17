@@ -63,12 +63,6 @@
     ],
     "app-source-scraping": [
       {
-        "file": "test/exercise-library.mjs",
-        "match": "app.js source",
-        "count": 2,
-        "reason": "asserts private app.js source; move the code to a tested module"
-      },
-      {
         "file": "test/landing-demo-copy.mjs",
         "match": "app.js source",
         "reason": "asserts private app.js source; move the code to a tested module"
