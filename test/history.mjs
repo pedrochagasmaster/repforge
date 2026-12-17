@@ -514,7 +514,7 @@ export async function runHistoryOperabilityChecks(page, check = assert) {
   check(!!searchAria && searchAria.trim().length > 0, "Search input has a translated accessible name", searchAria);
 
   await page.fill("#historySearch", day1.day);
-  await page.waitForTimeout(50);
+  await page.waitForFunction(() => document.querySelectorAll("#sessions article.session, #sessions .session[data-sess]").length < 3, undefined, { timeout: 3000 }).catch(() => {});
   const byDay = await page.locator("#sessions article.session, #sessions .session[data-sess]").count();
   check(byDay >= 1 && byDay < 3, "Search by day filters sessions", `visible=${byDay}`);
   const searchFocus = await page.evaluate(() => {
@@ -532,7 +532,8 @@ export async function runHistoryOperabilityChecks(page, check = assert) {
   );
 
   await page.fill("#historySearch", "Unique Lift Zeta");
-  await page.waitForTimeout(50);
+  await page.waitForFunction(() => document.querySelectorAll('#sessions [data-sess="ui-c"]').length === 1
+    && document.querySelectorAll("#sessions article.session, #sessions .session[data-sess]").length === 1, undefined, { timeout: 3000 }).catch(() => {});
   const byName = await page.evaluate(() =>
     [...document.querySelectorAll("#sessions article.session, #sessions .session[data-sess]")].map((el) =>
       el.getAttribute("data-sess")
@@ -541,7 +542,7 @@ export async function runHistoryOperabilityChecks(page, check = assert) {
   check(byName.length === 1 && byName[0] === "ui-c", "Search by exercise name keeps the matching session", JSON.stringify(byName));
 
   await page.fill("#historySearch", "zzzz-no-session");
-  await page.waitForTimeout(50);
+  await page.waitForSelector('[data-hist-empty="nomatch"]', { timeout: 3000 });
   const noMatch = await page.locator('[data-hist-empty="nomatch"]').textContent();
   const emptyFirst = await page.evaluate(() => window.RepForgeI18n?.t?.("history.empty.title"));
   const emptyNone = await page.evaluate(() => window.RepForgeI18n?.t?.("history.empty.no_match"));
@@ -558,7 +559,8 @@ export async function runHistoryOperabilityChecks(page, check = assert) {
   const clearVisible = await page.locator("#historySearchClear").isVisible();
   check(clearVisible, "Clear search action is visible", `visible=${clearVisible}`);
   await page.click("#historySearchClear");
-  await page.waitForTimeout(50);
+  await page.waitForFunction(() => document.querySelector("#historySearch")?.value === ""
+    && document.querySelectorAll("#sessions article.session, #sessions .session[data-sess]").length === 3, undefined, { timeout: 3000 }).catch(() => {});
   const afterClear = await page.locator("#sessions article.session, #sessions .session[data-sess]").count();
   const queryEmpty = await page.locator("#historySearch").inputValue();
   check(afterClear === 3 && queryEmpty === "", "Clear empties the query and rerenders all sessions", `count=${afterClear} q=${queryEmpty}`);
@@ -675,7 +677,13 @@ async function runHistoryHeadAtLargeText(browser) {
     await waitForApp(page);
     await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; document.querySelector('nav [data-view="history"]').click(); });
     await page.waitForSelector("#history.active .page-title");
-    await page.waitForTimeout(300);
+    await page.evaluate(async () => {
+      await document.fonts?.ready;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const animations = document.documentElement.getAnimations({ subtree: true })
+        .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+      await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+    });
     const m = await page.evaluate(() => {
       const title = document.querySelector("#history .page-title"), range = document.createRange();
       range.selectNodeContents(title);
@@ -833,7 +841,8 @@ async function runEverySetChecks(browser) {
         window.RepForgeI18n.setLang(lang);
         document.documentElement.style.fontSize = scale === 1 ? "" : `${scale * 100}%`;
         document.querySelector('nav [data-view="history"]').click();
-        await new Promise((r) => setTimeout(r, 200));
+        await document.fonts?.ready;
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
         window.__repforgeHistory.renderWithSource(rows);
         const details = document.querySelector("#historyTable").closest("details");
         details.open = true;

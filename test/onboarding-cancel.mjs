@@ -155,7 +155,7 @@ phase("Phase: cancelling out of the entry hub");
 phase("Phase: the Program tab tells the same story");
 {
   await page.evaluate(() => document.querySelector('nav [data-view="program"]')?.click());
-  await page.waitForTimeout(400);
+  await page.waitForSelector("#program.view.active");
   const prog = await page.evaluate(() => {
     const shown = (sel) => {
       const el = document.querySelector(sel);
@@ -173,7 +173,7 @@ phase("Phase: the Program tab tells the same story");
     "not an empty summary with an Edit affordance", JSON.stringify(prog));
   assert(!/Untitled program/i.test(prog.text), "and never names an untitled program", prog.text.slice(0, 160));
   await page.evaluate(() => document.querySelector('nav [data-view="log"]')?.click());
-  await page.waitForTimeout(300);
+  await page.waitForSelector("#log.view.active");
 }
 
 phase("Phase: the empty state is a door, not a dead end");
@@ -190,7 +190,8 @@ phase("Phase: a reload still has nothing loaded");
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForAppBoot(page, { base: BASE });
   await page.evaluate(() => window.closeFirstRun?.());
-  await page.waitForTimeout(300);
+  await page.waitForSelector("#firstRun", { state: "hidden" });
+  await page.waitForSelector("#log.view.active");
   const view = await todayView(page);
   assert(view.empty && !view.start, "Today is still empty after a reload", JSON.stringify(view));
 }
@@ -200,19 +201,21 @@ phase("Phase: finishing setup fills Today back in");
   await page.evaluate(() => window.startOnboarding("first-run", { userInitiated: true }));
   await page.waitForSelector("#onboarding.active", { timeout: 15000 });
   await completeOnboarding(page);
-  await page.waitForTimeout(600);
+  await page.waitForFunction(() => window.__repforgeWorkoutDraft?.state()?.programMeta?.onboarded === true);
+  await page.evaluate(() => window.__repforgeStorage.flush());
   await page.evaluate(() => {
     document.querySelector('nav [data-view="log"]')?.click();
     if (document.body.classList.contains("is-settings")) document.querySelector("#settingsBack")?.click();
   });
-  await page.waitForTimeout(500);
+  await page.waitForFunction(() => document.querySelector("#log")?.classList.contains("active")
+    && !document.body.classList.contains("is-settings"));
   const view = await todayView(page);
   assert(!view.empty, "the no-program state is gone", JSON.stringify(view));
   assert(view.start && !!view.sessionName, "Today offers the activated program's session", JSON.stringify(view));
   assert(view.dayTabs > 0, "and the program has training days", String(view.dayTabs));
 
   await page.evaluate(() => document.querySelector('nav [data-view="program"]')?.click());
-  await page.waitForTimeout(400);
+  await page.waitForSelector("#program.view.active");
   const progEmpty = await page.evaluate(
     () => !document.querySelector("#programNoProgram")?.classList.contains("hidden")
   );

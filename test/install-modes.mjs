@@ -169,6 +169,16 @@ const BANNER_PROGRAM = JSON.stringify({
   ],
 });
 
+const settled = (page) => page.evaluate(async () => {
+  await document.fonts?.ready;
+  await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  const animations = document.documentElement.getAnimations({ subtree: true })
+    .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+  await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+});
+
+const nextPaint = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+
 async function bannerPage(browser, { ua, locale = "en-US", width = 393, native = false, choice = "accepted" } = {}) {
   const { context, page, errors } = await firstRunPage(browser, { ua, locale, width });
   await page.setInputFiles("#importProgram", {
@@ -207,8 +217,7 @@ async function bannerPage(browser, { ua, locale = "en-US", width = 393, native =
   }
   await page.waitForSelector("#installBanner:not(.hidden)", { timeout: 8000 });
   // The copy is measured in characters of a web font.
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(150);
+  await settled(page);
   return { context, page, errors };
 }
 
@@ -458,7 +467,7 @@ async function run() {
     assert(shown.continueLabel === "Continue in Safari", "the escape hatch says Safari", shown.continueLabel);
 
     await page.click("#firstRunInstallAction");
-    await page.waitForTimeout(450);
+    await page.waitForSelector("#iosInstallSheet.is-open:not([hidden])", { timeout: 5000 });
     const sheet = await page.evaluate(() => ({
       open: document.querySelector("#iosInstallSheet").classList.contains("is-open"),
       host: document.querySelector("#iosInstallHost")?.textContent,
@@ -482,7 +491,7 @@ async function run() {
       "View More comes before Add to Home Screen", JSON.stringify(sheet.steps));
 
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(400);
+    await page.waitForFunction(() => document.querySelector("#iosInstallSheet")?.hidden === true, undefined, { timeout: 5000 });
     assert(
       await page.evaluate(() => document.querySelector("#iosInstallSheet").hidden),
       "Escape closes the sheet"
@@ -632,7 +641,8 @@ async function run() {
 
     await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 15000 });
-    await page.waitForTimeout(300);
+    await page.evaluate(() => window.__repforgeStorage.flush());
+    await page.waitForSelector("#log.view.active", { timeout: 8000 });
     assert(
       await page.evaluate(() => document.querySelector("#firstRun").classList.contains("hidden")),
       "the gate does not come back once a program exists"
@@ -688,8 +698,7 @@ async function run() {
       for (const locale of ["en-US", "pt-BR"]) {
         const { context, page, errors } = await firstRunPage(browser, { ua: IOS_UA, locale, width });
         // Measure only after the production fonts are ready.
-        await page.evaluate(() => document.fonts.ready);
-        await page.waitForTimeout(150);
+        await settled(page);
         const shape = await page.evaluate(landingShape);
         const at = `${width}px ${locale}`;
         assert(shape.sectionsInOrder, `${at}: hero, proof, ways, features, data, questions, close and footer follow in order`, JSON.stringify(shape));
@@ -747,7 +756,7 @@ async function run() {
         });
         const before = await sizes();
         await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-        await page.waitForTimeout(50);
+        await nextPaint(page);
         const after = await sizes();
         const shape = await page.evaluate(landingShape);
         const at = `${width}px ${locale}`;
@@ -840,7 +849,7 @@ async function run() {
       await page.waitForSelector("#firstRun:not(.hidden)");
       if (scale !== 1) {
         await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
-        await page.waitForTimeout(60);
+        await nextPaint(page);
       }
       const at = `${locale} x${scale}`;
       // R7 C-08: the ethos line meets 4.5:1 against its rendered background again. b83c3b8 dropped `.firstrun-ethos p`
@@ -1095,7 +1104,7 @@ async function run() {
       assert(gate.lede === SHARED_COPY.en.lede, "shared iOS Safari: no-history/no-change disclosure", gate.lede);
       assert(shown.create, "shared iOS Safari: Create still exists in the document", JSON.stringify(shown));
       await page.click("#firstRunContinue");
-      await page.waitForTimeout(200);
+      await page.waitForSelector("#firstRunContinue", { state: "hidden", timeout: 5000 });
       const after = await page.evaluate(sharedGateSnapshot);
       assert(after.startVisible && !after.install && !after.continueShown, "shared iOS Safari: Continue removes only the install offer", JSON.stringify(after));
       await context.close();

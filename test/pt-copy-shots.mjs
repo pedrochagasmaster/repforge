@@ -30,8 +30,18 @@ const dismissOverlays = () => {
   if (tour && !tour.classList.contains("hidden")) window.closeTour?.();
 };
 
+async function settled(page) {
+  await page.evaluate(async () => {
+    await document.fonts?.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const animations = document.documentElement.getAnimations({ subtree: true })
+      .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+  });
+}
+
 async function shot(page, name) {
-  await page.waitForTimeout(500);
+  await settled(page);
   await page.screenshot({ path: join(OUT, `${name}.png`) });
   console.log(`  ${name}.png`);
 }
@@ -87,7 +97,7 @@ async function main() {
 
   // Log a session end to end, so the saved-workout copy is the real one.
   await page.evaluate(() => window.__repforgeEnterWorkout({}));
-  await page.waitForTimeout(400);
+  await page.waitForSelector("#workoutShell:not(.hidden) #workout .exercise.is-current .focus-shelf");
   const loads = page.locator("#workout .exercise.is-current .focus-shelf input[data-k$='_load']");
   const reps = page.locator("#workout .exercise.is-current .focus-shelf input[data-k$='_reps']");
   const rirs = page.locator("#workout .exercise.is-current .focus-shelf input[data-k$='_rir']");
@@ -99,17 +109,18 @@ async function main() {
   }
   await shot(page, "02_treino_preenchido");
   await page.evaluate(() => window.__repforgeSaveWorkout?.());
-  await page.waitForTimeout(1200);
+  await page.waitForSelector("#sessionSummary:not(.hidden)");
   await shot(page, "03_resumo_da_sessao");
   await page.evaluate(() => document.querySelector("#sumDone")?.click());
-  await page.waitForTimeout(800);
+  await page.waitForSelector("#sessionSummary", { state: "hidden" });
 
   const go = async (view) => {
     await page.evaluate((v) => {
       document.body.classList.remove("is-settings", "is-exercise", "is-onboarding", "is-workout");
       document.querySelector(`nav button[data-view="${v}"]`)?.click();
     }, view);
-    await page.waitForTimeout(600);
+    await page.waitForSelector(`#${view}.view.active`);
+    await page.waitForFunction(() => !document.body.classList.contains("is-pushing"));
   };
 
   await go("stats");
@@ -121,21 +132,21 @@ async function main() {
   await go("program");
   await shot(page, "07_programa");
   await page.evaluate(() => document.querySelector("#programEditToggle")?.click());
-  await page.waitForTimeout(500);
+  await page.waitForSelector("#program.program-editor-installed #programEditorWrap:not(.is-hidden)");
   await page.evaluate(() => document.querySelector("#endBlock")?.scrollIntoView({ block: "center" }));
   await shot(page, "08_programa_editor");
 
   await page.evaluate(() => window.__repforgeShowSettings?.());
-  await page.waitForTimeout(600);
+  await page.waitForSelector("#settings.view.active");
   await shot(page, "09_ajustes");
   await page.evaluate(() => document.querySelector("#rirModeRow")?.click());
-  await page.waitForTimeout(400);
+  await page.waitForSelector("dialog#nativeContextMenu[open]");
   await shot(page, "10_ajustes_rir");
   await page.evaluate(() => {
     document.querySelector("#dataBackupRow")?.click();
     document.querySelector("#dataBackupRow")?.scrollIntoView({ block: "center" });
   });
-  await page.waitForTimeout(400);
+  await page.waitForSelector("#dataBackupPanel.is-open");
   await shot(page, "11_ajustes_backup");
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await shot(page, "12_ajustes_dados");
