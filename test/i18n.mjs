@@ -224,7 +224,7 @@ const DYNAMIC_FAMILIES = [
     keys("exercise.chart.per_side.", "both load reps")],
   ["app.js", ["focus.evidence.${source}${effort?\"_effort\":\"\"}"],
     keys("focus.evidence.", "session session_effort history history_effort")],
-  ["app.js", ["guide.${guide.id}.body", "guide.${guide.id}.title", "guide.${id}.body", "guide.${id}.title"],
+  [["app.js", "device-guides-ui.js"], ["guide.${guide.id}.body", "guide.${guide.id}.title", "guide.${id}.body", "guide.${id}.title"],
     GUIDE_DEFINITIONS.flatMap(({ id }) => [`guide.${id}.title`, `guide.${id}.body`])],
   ["app.js", ["entry.environment.${kind}"],
     ["entry.environment.other"]],
