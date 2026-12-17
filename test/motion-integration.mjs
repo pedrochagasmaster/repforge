@@ -51,10 +51,58 @@ async function settle(page) {
   });
 }
 
+const nextFrame = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+const frames = (page, count = 2) => page.evaluate((n) => new Promise((resolve) => {
+  const step = (k) => (k ? requestAnimationFrame(() => step(k - 1)) : resolve());
+  step(n);
+}), count);
+/** Wait until finite animations and transient motion classes settle inside `selector` (or document). */
+const motionDone = (page, selector = null, { timeout = 5000 } = {}) => page.waitForFunction((sel) => {
+  const root = sel ? document.querySelector(sel) : document;
+  if (!root) return true;
+  const busy = ".is-settling,.is-swiping,.is-edge-swiping,.is-push-over,.is-push-under,.motion-fade-out,.motion-clip-reveal,.is-ring-travel,.is-marker-travel";
+  if (root.matches?.(busy) || root.querySelector(busy) || document.body.classList.contains("is-pushing")) return false;
+  const animations = typeof root.getAnimations === "function" ? root.getAnimations({ subtree: true }) : document.getAnimations();
+  return animations.every((a) => a.playState !== "running" || !Number.isFinite(a.effect?.getComputedTiming().endTime));
+}, selector, { timeout });
+/** Wait until the Focus deck has landed on `index` with no active swipe or settle class. */
+const deckLanded = (page, index, { timeout = 5000 } = {}) => page.waitForFunction((target) => {
+  return window.__repforgeFocus?.at?.() === target
+    && !document.querySelector("#focusDeck.is-swiping, #workout .is-settling, #workout .is-swiping");
+}, index, { timeout });
+/** Wait until a bottom sheet is open at rest with no inline transform or finite animation running. */
+const sheetAtRest = (page, selector, { timeout = 5000 } = {}) => page.waitForFunction((sel) => {
+  const el = document.querySelector(sel);
+  return !!el && el.classList.contains("is-open") && !el.hidden && !el.style.transform && !el.classList.contains("is-dragging")
+    && el.getAnimations({ subtree: true }).every((a) => a.playState !== "running" || !Number.isFinite(a.effect?.getComputedTiming().endTime));
+}, selector, { timeout });
+/** Wait until a bottom sheet is completely hidden and page scroll lock is cleared. */
+const sheetClosed = (page, selector, { timeout = 5000 } = {}) => page.waitForFunction((sel) => {
+  const el = document.querySelector(sel);
+  return !!el && el.hidden === true && !el.classList.contains("is-open") && !el.style.transform && !el.style.willChange
+    && !document.body.classList.contains("is-sheet-open");
+}, selector, { timeout });
+/** Wait until the gesture owner's 100ms stale-velocity window has elapsed for a held pointer. */
+const velocityExpired = (page, ms = 110) => page.evaluate((minMs) => new Promise((resolve) => {
+  const start = performance.now();
+  const check = () => (performance.now() - start > minMs ? resolve() : requestAnimationFrame(check));
+  requestAnimationFrame(check);
+}), ms);
+/** Wait until the exercise chart has finished scope/metric/marker/clip transitions. */
+const chartSettled = (page, expectedXs = null, { timeout = 5000 } = {}) => page.waitForFunction((xs) => {
+  const plot = document.querySelector(".exchart__plot");
+  if (!plot) return false;
+  if (document.querySelector(".exchart__ghost, .exchart__marker, .exchart__scrub, .motion-clip-reveal, .motion-fade-in, .motion-fade-out")) return false;
+  const pts = [...document.querySelectorAll(".exchart__svg .ex-pt")];
+  if (pts.some((p) => p.getAttribute("opacity") != null)) return false;
+  if (xs && (pts.length !== xs.length || pts.some((p, i) => Math.abs(+p.getAttribute("cx") - xs[i]) >= 0.06))) return false;
+  return plot.getAnimations({ subtree: true }).every((a) => a.playState !== "running" || !Number.isFinite(a.effect?.getComputedTiming().endTime));
+}, expectedXs, { timeout });
+
 async function openSettings(page) {
   await page.click("#openSettings");
   await page.waitForSelector("#restSecRow", { timeout: 10000 });
-  await page.waitForTimeout(200);
+  await motionDone(page, "#settings");
 }
 
 async function disclosureSettled(page, selector, open) {
@@ -389,7 +437,8 @@ async function focusPage(browser, { reducedMotion = "no-preference", sets = 4, p
     window.__repforgeFocus.to(0);
   }, { weight: WEIGHT, reps: REPS, prefill });
   await page.waitForSelector("#workout.is-focus .exercise.is-current .focus-shelf", { state: "attached", timeout: 5000 });
-  await page.waitForTimeout(160);
+  await deckLanded(page, 0);
+  await motionDone(page, "#workout");
   await page.evaluate(SAMPLER);
   return { context, page, errors };
 }
@@ -474,18 +523,29 @@ async function focusMotion(browser, { reducedMotion = "no-preference" } = {}) {
 
     const mid = await page.evaluate(async (card) => {
       const select = (id) => document.querySelector(`${card} [data-shelf-field="${window.__fm.shelf[id]}"]`).click();
+      const ringDone = async () => {
+        const deadline = performance.now() + 3000;
+        while (document.querySelector(`${card} .shelf__ring, ${card} .is-ring-travel`) && performance.now() < deadline) {
+          await new Promise(requestAnimationFrame);
+        }
+      };
       select("reps");
-      await new Promise((r) => setTimeout(r, 450));
+      await ringDone();
+      const repsLeft = window.__fm.rect(document.querySelector(`${card} [data-shelf-field="${window.__fm.shelf.reps}"]`)?.closest(".shelf__field")).left;
       select("rir");
-      await new Promise((r) => setTimeout(r, 45));
-      const live = window.__fm.rect(document.querySelector(`${card} .shelf__ring`));
+      const midDeadline = performance.now() + 2000;
+      let live = window.__fm.rect(document.querySelector(`${card} .shelf__ring`));
+      while (live && Math.abs(live.left - repsLeft) <= 2 && performance.now() < midDeadline) {
+        await new Promise(requestAnimationFrame);
+        live = window.__fm.rect(document.querySelector(`${card} .shelf__ring`));
+      }
       select("load");
       const restart = window.__fm.rect(document.querySelector(`${card} .shelf__ring`));
       const action = document.querySelector(`${card} .saveset`);
       const c = action.getBoundingClientRect();
       const hit = document.elementFromPoint(c.left + c.width / 2, c.top + c.height / 2);
       const state = { live, restart, actionDisabled: action.disabled, actionHit: action.contains(hit) };
-      await new Promise((r) => setTimeout(r, 450));
+      await ringDone();
       return state;
     }, CARD);
     assert(mid.live && mid.restart && Math.abs(mid.restart.left - mid.live.left) < 3,
@@ -524,7 +584,12 @@ async function focusMotion(browser, { reducedMotion = "no-preference" } = {}) {
   // The first set of an install brings up its own guide and re-flows the card, which would move
   // the rows under the measurement; log it first so the travels below are the only thing moving.
   await logOne();
-  await page.waitForTimeout(700);
+  await page.waitForFunction((card) => {
+    const rows = document.querySelector(`${card} .ledger__rows`);
+    return !document.querySelector(`${card} .ledgerline__ring, ${card} .is-ring-travel`) && (!rows || !rows.style.height);
+  }, CARD, { timeout: 5000 });
+  await motionDone(page, CARD);
+  await frames(page, 2);
   const adv = await logOne();
   assert(adv.committedAfter === adv.committedBefore + 1, "logging a set commits it", JSON.stringify({ before: adv.committedBefore, after: adv.committedAfter }));
   if (reduced) {
@@ -609,14 +674,17 @@ async function focusMotion(browser, { reducedMotion = "no-preference" } = {}) {
     assert(!corr.samples.some((s) => s.rect) && corr.ringAfter === 0, "under reduced motion the correction row is open with no travel", JSON.stringify(corr.samples.filter((s) => s.rect).slice(0, 2)));
   }
   await page.evaluate(() => document.querySelector("#workout .exercise.is-current [data-fcancel]")?.click());
-  await page.waitForTimeout(600);
+  await page.waitForFunction((card) => {
+    const open = document.querySelector(`${card} .ledgerline--open`);
+    return open && open.dataset.lrow !== "1" && !document.querySelector(`${card} .ledgerline__ring, ${card} .is-ring-travel`);
+  }, CARD, { timeout: 5000 });
 
   // ---- M1: the shelf value on a pad tap ------------------------------------------
   phase(`M1: the shelf value moves with the pad tap${tag}`);
   await page.evaluate(() => window.__repforgeFocus.to(1));
-  await page.waitForTimeout(300);
+  await deckLanded(page, 1);
   await page.evaluate(() => window.__repforgeFocus.to(0));
-  await page.waitForTimeout(300);
+  await deckLanded(page, 0);
   // The sets logged above armed a rest; end it so the tab's frames do not run under M1's samples.
   await page.evaluate(() => window.stopRest());
   await page.waitForFunction((card) => !document.querySelector("#restTab") && document.querySelector(`${card} .shelf__pads .shelf__pad`) &&
@@ -664,13 +732,22 @@ async function focusMotion(browser, { reducedMotion = "no-preference" } = {}) {
     // The selected field's own step (2.5 kg on a weight, one rep on reps).
     const before = Number(val().textContent) || 0;
     document.querySelector(`${card} .shelf__pad[data-dir="1"]`).click();
-    await new Promise((r) => setTimeout(r, 300));
+    const waitBeatDone = async (pred = () => true) => {
+      const deadline = performance.now() + 3000;
+      while (performance.now() < deadline) {
+        const el = val();
+        if (pred(el) && !/motion-value/.test(el.className) && el.getAnimations().every((a) => a.playState !== "running")) break;
+        await new Promise(requestAnimationFrame);
+      }
+    };
+    await waitBeatDone((el) => (Number(el.textContent) || 0) !== before);
     const start = Number(val().textContent) || 0, step = start - before;
     for (let i = 0; i < 30; i++) {
       document.querySelector(`${card} .shelf__pad[data-dir="1"]`).click();
       await new Promise((r) => requestAnimationFrame(r));
     }
-    await new Promise((r) => setTimeout(r, 300));
+    await window.__repforgeWorkoutDraft?.flush?.();
+    await waitBeatDone();
     return { start, step, end: Number(val().textContent) };
   }, CARD);
   assert(chain.step > 0 && Math.abs(chain.end - (chain.start + 30 * chain.step)) < 1e-9,
@@ -684,7 +761,12 @@ async function focusMotion(browser, { reducedMotion = "no-preference" } = {}) {
   const done = await focusPage(browser, { reducedMotion, sets: 2 });
   await fillSet(done.page);
   await done.page.locator(`${CARD} .focus-shelf .saveset`).first().click();
-  await done.page.waitForTimeout(260);
+  await done.page.waitForFunction((card) => {
+    const id = document.querySelector(card)?.dataset.ex;
+    const ex = window.__repforgeWorkoutDraft.current()?.exercises?.[id];
+    const logged = ex ? ex.setOrder.filter((sid) => ex.sets[sid].completion !== "pending").length : 0;
+    return logged === 1 && !document.querySelector(`${card} .ledgerline__ring`);
+  }, CARD, { timeout: 5000 });
   await fillSet(done.page);
   const fin = await done.page.evaluate(async (card) => {
     document.querySelector(`${card} .saveset`).click();
@@ -703,7 +785,13 @@ async function focusMotion(browser, { reducedMotion = "no-preference" } = {}) {
     Object.assign(out, { rise: rise.length, names: rise.map((el) => getComputedStyle(el).animationName), dur: rise.map((el) => getComputedStyle(el).animationDuration),
       ctaDisabled: cta.disabled, ctaHit: cta.contains(hit), ctaPointer: getComputedStyle(cta).pointerEvents });
     cta.click();
-    await new Promise((r) => setTimeout(r, 700));
+    const deadline = performance.now() + 5000;
+    while (performance.now() < deadline) {
+      const cur = document.querySelector("#workout .exercise.is-current")?.dataset.ex;
+      const busy = document.querySelector("#focusDeck.is-swiping, #workout .is-settling, #workout .is-swiping");
+      if (cur && cur !== "seed-ex-1" && !busy) break;
+      await new Promise(requestAnimationFrame);
+    }
     out.moved = document.querySelector("#workout .exercise.is-current")?.dataset.ex;
     return out;
   }, CARD);
@@ -717,7 +805,8 @@ async function focusMotion(browser, { reducedMotion = "no-preference" } = {}) {
   }
   assert(fin.moved && fin.moved !== "seed-ex-1", "a tap during the rise goes to the next exercise", JSON.stringify(fin));
   await done.page.evaluate(() => window.__repforgeFocus.to(0));
-  await done.page.waitForTimeout(200);
+  await deckLanded(done.page, 0);
+  await nextFrame(done.page);
   const rest = await done.page.evaluate((card) => document.querySelectorAll(`${card} .focus-shelf.is-done .motion-rise`).length, CARD);
   assert(rest === 0, "a later render draws the finished exercise at rest", String(rest));
   assert(done.errors.length === 0, `no page errors in the exercise-complete run${tag}`, done.errors.join(" | "));
@@ -770,12 +859,26 @@ async function restMotion(browser, { reducedMotion = "no-preference" } = {}) {
 
   phase(`R2: the bell plays one soft flick${tag}`);
   const bell = await page.evaluate(async () => {
-    const seen = [];
+    const seen = [], runs = [];
     const origin = Element.prototype.animate;
-    Element.prototype.animate = function (...args) { const run = origin.apply(this, args); queueMicrotask(() => { if (run.id === "rest-flick") seen.push({ duration: run.effect.getTiming().duration, on: this.getAttribute("class") || "" }); }); return run; };
+    Element.prototype.animate = function (...args) {
+      const run = origin.apply(this, args);
+      queueMicrotask(() => {
+        if (run.id === "rest-flick") {
+          seen.push({ duration: run.effect.getTiming().duration, on: this.getAttribute("class") || "" });
+          runs.push(run);
+        }
+      });
+      return run;
+    };
     window.__repforgeRest.expire(0);
     document.dispatchEvent(new Event("visibilitychange"));
-    await new Promise((r) => setTimeout(r, 1400));
+    const deadline = performance.now() + 5000;
+    while (!document.querySelector("#restTab")?.classList.contains("is-done") && performance.now() < deadline) {
+      await new Promise(requestAnimationFrame);
+    }
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    await Promise.allSettled(runs.map((r) => r.finished));
     Element.prototype.animate = origin;
     return { seen, done: document.querySelector("#restTab")?.classList.contains("is-done"), cta: document.querySelector("#workout .exercise.is-current .saveset")?.disabled };
   });
@@ -897,7 +1000,8 @@ async function landingProofMotion(browser, { reducedMotion = "no-preference" } =
   await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 15000 });
   await page.waitForSelector("#firstRun:not(.hidden)", { timeout: 8000 });
   await page.evaluate(() => { const root = document.querySelector("#firstRun"); root.scrollTop += document.querySelector(".firstrun-proof__device").getBoundingClientRect().top - 16; });
-  await page.waitForTimeout(400);
+  if (reduced) await frames(page, 2);
+  else await page.waitForFunction(() => window.__repforgeLandingProof()?.playing === true, undefined, { timeout: 5000 });
   // Every style the phone writes while it plays, by property, across two seconds that cross a chapter.
   const written = await page.evaluate(async () => {
     const screen = document.querySelector("#firstRunDemo"), props = new Set();
@@ -913,7 +1017,14 @@ async function landingProofMotion(browser, { reducedMotion = "no-preference" } =
     observer.observe(screen, { subtree: true, attributes: true, attributeFilter: ["style"] });
     window.__repforgeLandingSeek(3.2);
     window.__repforgeLandingSeek(null);
-    await new Promise((resolve) => setTimeout(resolve, 2200));
+    if (window.__repforgeLandingProof().playing) {
+      const deadline = performance.now() + 8000;
+      while (window.__repforgeLandingProof().time < 5.4 && performance.now() < deadline) {
+        await new Promise(requestAnimationFrame);
+      }
+    } else {
+      for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame);
+    }
     observer.disconnect();
     return { props: [...props].sort(), proof: window.__repforgeLandingProof() };
   });
@@ -1162,7 +1273,7 @@ async function progressPage(browser, { reducedMotion = "no-preference" } = {}) {
   await settle(page);
   await page.evaluate(() => document.querySelector('nav button[data-view="stats"]')?.click());
   await page.waitForSelector("#stats.view.active", { timeout: 5000 });
-  await page.waitForTimeout(250);
+  await motionDone(page);
   return { context, page, errors };
 }
 
@@ -1226,14 +1337,23 @@ async function progressMotion(browser, { reducedMotion = "no-preference" } = {})
   }
   const again = await page.evaluate(async () => {
     window.render();
-    await new Promise((r) => setTimeout(r, 40));
-    return { reveal: document.querySelectorAll(".motion-clip-reveal").length, ghost: document.querySelectorAll(".exchart__ghost").length };
+    let reveal = 0, ghost = 0;
+    for (let i = 0; i < 3; i++) {
+      await new Promise(requestAnimationFrame);
+      reveal = Math.max(reveal, document.querySelectorAll(".motion-clip-reveal").length);
+      ghost = Math.max(ghost, document.querySelectorAll(".exchart__ghost").length);
+    }
+    return { reveal, ghost };
   });
   assert(again.reveal === 0 && again.ghost === 0, "a re-render of the unchanged chart plays nothing", JSON.stringify(again));
   const pick = await page.evaluate(async () => {
     document.querySelector('.exrow[data-pt="0"]').click();
-    await new Promise((r) => setTimeout(r, 30));
-    return document.querySelectorAll(".motion-clip-reveal").length;
+    let reveal = 0;
+    for (let i = 0; i < 3; i++) {
+      await new Promise(requestAnimationFrame);
+      reveal = Math.max(reveal, document.querySelectorAll(".motion-clip-reveal").length);
+    }
+    return reveal;
   });
   assert(pick === 0, "choosing a session does not replay the line", String(pick));
   await page.evaluate(() => document.querySelector('.exrow[data-pt="2"]').click());
@@ -1263,7 +1383,15 @@ async function progressMotion(browser, { reducedMotion = "no-preference" } = {})
     assert(ext.frames.at(-1).v.every((g) => !g.reveal), "and is at rest afterwards", JSON.stringify(ext.frames.at(-1).v));
   }
   // A comparison control: the same repaint with nothing added plays nothing.
-  const quiet = await page.evaluate(async () => { window.render(); await new Promise((r) => setTimeout(r, 40)); return document.querySelectorAll(".motion-clip-reveal").length; });
+  const quiet = await page.evaluate(async () => {
+    window.render();
+    let reveal = 0;
+    for (let i = 0; i < 3; i++) {
+      await new Promise(requestAnimationFrame);
+      reveal = Math.max(reveal, document.querySelectorAll(".motion-clip-reveal").length);
+    }
+    return reveal;
+  });
   assert(quiet === 0, "a repaint after the extension plays nothing", String(quiet));
 
   // ---- C2: a scope change carries the shared sessions; a metric change crossfades --
@@ -1277,7 +1405,7 @@ async function progressMotion(browser, { reducedMotion = "no-preference" } = {})
     }
     return out;
   });
-  await page.waitForTimeout(500);
+  await chartSettled(page, geometry["current-block"]);
   const shared = geometry["current-block"].length;
   const offset = geometry["all-history"].length - shared;
   const toAll = await page.evaluate(async () => {
@@ -1329,23 +1457,34 @@ async function progressMotion(browser, { reducedMotion = "no-preference" } = {})
       "the sessions that leave fade out in place", JSON.stringify(leaving.filter((_, i) => i % 4 === 0)));
     assert(toBlock.end.pts.length === shared && toBlock.end.pts.every((p) => p.i != null && !p.op) && toBlock.end.lines === 1,
       "and only the block's sessions are left, drawn at rest", JSON.stringify(toBlock.end));
-    const mid = await page.evaluate(async () => {
-      const x = () => +document.querySelector('.exchart__svg .ex-pt[data-i="0"]')?.getAttribute("cx");
+    const mid = await page.evaluate(async ({ startX, offsetIndex }) => {
+      const xAt = (idx) => +document.querySelector(`.exchart__svg .ex-pt[data-i="${idx}"]`)?.getAttribute("cx");
       document.querySelector('#exDetail [data-scope="all-history"]').click();
-      await new Promise((r) => setTimeout(r, 60));
+      const midDeadline = performance.now() + 2000;
+      while (!(xAt(offsetIndex) > startX + 10) && performance.now() < midDeadline) {
+        await new Promise(requestAnimationFrame);
+      }
       document.querySelector('#exDetail [data-scope="current-block"]').click();
       // The block's first session is drawn where it was in the air, not snapped to where it will rest.
-      const restart = x();
-      await new Promise((r) => setTimeout(r, 560));
-      return { restart, end: x() };
-    });
+      const restart = xAt(0);
+      const settleDeadline = performance.now() + 5000;
+      while (performance.now() < settleDeadline) {
+        const pts = [...document.querySelectorAll(".exchart__svg .ex-pt")];
+        const settled = Math.abs(xAt(0) - startX) < 0.06
+          && !document.querySelector(".exchart__ghost, .motion-fade-in, .motion-fade-out")
+          && pts.every((p) => p.getAttribute("opacity") == null);
+        if (settled) break;
+        await new Promise(requestAnimationFrame);
+      }
+      return { restart, end: xAt(0) };
+    }, { startX: geometry["current-block"][0], offsetIndex: offset });
     assert(mid.restart > geometry["current-block"][0] + 5 && Math.abs(mid.end - geometry["current-block"][0]) < 0.06,
       "a second change mid-flight carries on from where the sessions are drawn and ends at rest", JSON.stringify(mid));
   }
 
   phase(`C2: a metric change crossfades and never travels${tag}`);
   await page.evaluate(() => document.querySelector('#exDetail [data-scope="current-block"]').click());
-  await page.waitForTimeout(560);
+  await chartSettled(page, geometry["current-block"]);
   const metric = await page.evaluate(async () => {
     const read = () => {
       const svg = document.querySelector(".exchart__svg"), ghost = document.querySelector(".exchart__ghost");
@@ -1389,7 +1528,7 @@ async function progressMotion(browser, { reducedMotion = "no-preference" } = {})
   // ---- D4: the marker snaps to the nearest session and travels --------------------
   phase(`D4: the chart marker snaps to a session and travels there${tag}`);
   await page.evaluate(() => document.querySelector('#exDetail [data-metric="top"]').click());
-  await page.waitForTimeout(560);
+  await chartSettled(page, geometry["current-block"]);
   const d4 = await page.evaluate(async () => {
     const selRect = () => window.__pm.rect(document.querySelector(".exchart__svg .ex-pt--sel"));
     const start = selRect();
@@ -1427,13 +1566,21 @@ async function progressMotion(browser, { reducedMotion = "no-preference" } = {})
 
     const scrub = await page.evaluate(async () => {
       const read = (el) => (el ? +el.getBoundingClientRect().left.toFixed(1) : null);
+      const origin = read(document.querySelector('.exchart__svg .ex-pt[data-i="0"]'));
       document.querySelector('.exrow[data-pt="2"]').click();
-      await new Promise((r) => setTimeout(r, 50));
-      const live = read(document.querySelector(".exchart__marker"));
+      const midDeadline = performance.now() + 2000;
+      let live = read(document.querySelector(".exchart__marker"));
+      while (live != null && Math.abs(live - origin) <= 5 && performance.now() < midDeadline) {
+        await new Promise(requestAnimationFrame);
+        live = read(document.querySelector(".exchart__marker"));
+      }
       document.querySelector('.exrow[data-pt="1"]').click();
       const restart = read(document.querySelector(".exchart__marker"));
       const one = document.querySelectorAll(".exchart__marker").length;
-      await new Promise((r) => setTimeout(r, 520));
+      const settleDeadline = performance.now() + 5000;
+      while (document.querySelector(".exchart__marker, .exchart__scrub") && performance.now() < settleDeadline) {
+        await new Promise(requestAnimationFrame);
+      }
       return { live, restart, one, left: document.querySelectorAll(".exchart__marker").length, sel: document.querySelector(".exchart__svg .ex-pt--sel").dataset.i };
     });
     assert(scrub.live != null && Math.abs(scrub.restart - scrub.live) < 3 && scrub.one === 1 && scrub.left === 0 && scrub.sel === "1",
@@ -1503,7 +1650,7 @@ async function resumeBandMotion(browser, { reducedMotion = "no-preference" } = {
 
   phase(`S2: Today has no card while the draft holds nothing${tag}`);
   await leave();
-  await page.waitForTimeout(450);
+  await motionDone(page);
   const none = await page.evaluate(() => window.__resume());
   assert(!none.band && none.h === 0 && none.cta === "Start workout",
     "no logged or filled set: no card, no height, and the CTA still says Start workout", JSON.stringify(none));
@@ -1542,12 +1689,24 @@ async function resumeBandMotion(browser, { reducedMotion = "no-preference" } = {
 
   phase(`S2: a render that finds the card there keeps it${tag}`);
   const kept = await page.evaluate(async () => {
+    const settled = async (viewId) => {
+      const deadline = performance.now() + 5000;
+      while (performance.now() < deadline) {
+        const view = document.getElementById(viewId);
+        const nav = document.querySelector("nav");
+        const active = view?.classList.contains("active");
+        const idle = nav?.dataset.lens !== "travel" && !document.body.classList.contains("is-pushing")
+          && document.getAnimations().every((a) => a.playState !== "running" || !Number.isFinite(a.effect?.getComputedTiming().endTime));
+        if (active && idle) break;
+        await new Promise(requestAnimationFrame);
+      }
+    };
     const band = document.querySelector("#todayLive .today-live");
     band.__mark = true; // a property, not an attribute: the card is kept and only its words are rewritten
     document.querySelector('nav button[data-view="stats"]').click();
-    await new Promise((resolve) => setTimeout(resolve, 120));
+    await settled("stats");
     document.querySelector('nav button[data-view="log"]').click();
-    await new Promise((resolve) => setTimeout(resolve, 120));
+    await settled("log");
     return { ...window.__resume(), marked: document.querySelector("#todayLive .today-live")?.__mark === true };
   });
   assert(kept.band && kept.marked && kept.inlineH === "", "coming back to Today leaves the same card, drawn at rest", JSON.stringify(kept));
@@ -1818,7 +1977,7 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
   }, seedLogRows());
   await installSeedProgram(page, { waitFor: settle });
   await page.waitForSelector("#todayExList [data-exopen], #startWorkout", { timeout: 10000 });
-  await page.waitForTimeout(300);
+  await motionDone(page);
 
   phase(`N4: a Today row pushes the exercise page in from the right${tag}`);
   const opened = pushRun(await page.evaluate(() => window.__push.run("#exercise", () => document.querySelector("#todayExList [data-exopen]").click())));
@@ -1873,7 +2032,8 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
 
   phase(`N4: Program pushes the library, and the library its exercise preview${tag}`);
   await page.click('nav button[data-view="program"]');
-  await page.waitForTimeout(250);
+  await page.waitForSelector("#program.view.active", { timeout: 5000 });
+  await motionDone(page);
   const lib = pushRun(await page.evaluate(() => window.__push.run("#library", () => window.__repforgeOpenLibrary({}))));
   const libState = await page.evaluate(() => ({ views: [...document.querySelectorAll(".view.active")].map((v) => v.id), focus: document.activeElement?.id }));
   assert(libState.views.join() === "library" && libState.focus === "libSearch", "the library is the active view with its search focused", JSON.stringify(libState));
@@ -1904,7 +2064,7 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
   phase(`N4: a History session pushes in over the list, and Back carries it out${tag}`);
   await page.click('nav button[data-view="history"]');
   await page.waitForSelector("#sessions [data-edit]", { timeout: 5000 });
-  await page.waitForTimeout(250);
+  await motionDone(page);
   const read = pushRun(await page.evaluate(() => window.__push.run("#history", () => document.querySelector("#sessions [data-edit]").click())));
   const readState = await page.evaluate(() => ({ page: document.querySelector("#history").classList.contains("is-session-page"),
     ghosts: document.querySelectorAll("#history").length, focus: document.activeElement?.hasAttribute("data-history-selection-heading") || document.activeElement?.className || "" }));
@@ -1923,7 +2083,7 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
   phase(`N5: Today pushes Focus in like a drill-down, and Back keeps the draft${tag}`);
   await page.click('nav button[data-view="log"]');
   await page.waitForSelector("#startWorkout", { state: "visible", timeout: 5000 });
-  await page.waitForTimeout(250);
+  await motionDone(page);
   const enter = pushRun(await page.evaluate(() => window.__push.run("#workoutShell", () => document.querySelector("#startWorkout").click(), 1000)));
   const inFocus = await page.evaluate(() => ({ focus: document.activeElement?.id, draft: !!window.__repforgeWorkoutDraft.current(),
     dash: document.querySelector("#todayDash").classList.contains("hidden"), transform: document.querySelector("#workoutShell").style.transform,
@@ -1963,19 +2123,22 @@ window.__edge2 = {
     this.lastHit = hit ? (hit.id ? "#" + hit.id : hit.tagName.toLowerCase()) : "none";
     hit?.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: "touch", isPrimary: true, bubbles: true, cancelable: true, clientX: x, clientY: y }));
   },
-  async drag(sel, xs, { start = 4, wait = 16, end = "pointerup", hold = 0, real = false } = {}) {
+  async drag(sel, xs, { start = 4, end = "pointerup", hold = 0, real = false } = {}) {
     if (real) this.fireAtPoint("pointerdown", start);
     else this.fire(sel, "pointerdown", start);
     const seen = [];
     for (const x of xs) {
       this.fire(sel, "pointermove", x);
-      await new Promise((r) => setTimeout(r, wait));
+      await new Promise(requestAnimationFrame);
       const el = document.querySelector(sel);
       seen.push({ x: window.__push.x(sel), swiping: el.classList.contains("is-edge-swiping"), inline: el.style.transform,
         under: [...document.querySelectorAll(".is-push-under")].map((e) => e.id), underShown: [...document.querySelectorAll(".is-push-under")].every((e) => getComputedStyle(e).display !== "none"),
         underInert: [...document.querySelectorAll(".is-push-under")].every((e) => e.inert) });
     }
-    if (hold) await new Promise((r) => setTimeout(r, hold));
+    if (hold) {
+      const t0 = performance.now();
+      while (performance.now() - t0 <= hold) await new Promise(requestAnimationFrame);
+    }
     if (end) this.fire(sel, end, xs[xs.length - 1]);
     return seen;
   },
@@ -2015,24 +2178,28 @@ async function edgeBack(browser, { reducedMotion = "no-preference" } = {}) {
 
   phase(`edge swipe: in a browser tab the left edge is left to the browser${tag}`);
   const tab = await page.evaluate(() => window.__edge2.drag("#exercise", [30, 90, 160, 240]));
-  await page.waitForTimeout(120);
+  await frames(page, 2);
+  await motionDone(page);
   assert(tab.every((s) => !s.inline && !s.swiping) && (await state()).views.join() === "exercise", "nothing follows the thumb and the page stays", JSON.stringify(tab));
 
   await page.evaluate(() => { window.__standalone = true; });
   phase(`edge swipe: standalone, the page follows the thumb with Today mounted beneath it${tag}`);
-  const pull = await page.evaluate(() => window.__edge2.drag("#exercise", [6, 20, 60, 120], { wait: 24, hold: 120, end: null }));
+  const pull = await page.evaluate(() => window.__edge2.drag("#exercise", [6, 20, 60, 120], { hold: 120, end: null }));
   assert(pull[0].x === 0 && !pull[0].swiping, "a movement under the lock does not start it", JSON.stringify(pull[0]));
   assert(pull[2].x > 0 && pull[3].x - pull[2].x === 60 && pull.slice(1).every((s) => s.swiping), "once past the lock it moves exactly as far as the thumb", JSON.stringify(pull.map((s) => s.x)));
   assert(pull.slice(1).every((s) => s.under.includes("log") && s.underShown && s.underInert),
     "and the page it will return to is mounted, shown and inert beneath it", JSON.stringify(pull.slice(1).map((s) => [s.under, s.underShown, s.underInert])));
   await page.evaluate(() => window.__edge2.fire("#exercise", "pointerup", 120));
-  await page.waitForTimeout(reduced ? 80 : 560);
+  await page.waitForFunction(() => {
+    const el = document.querySelector("#exercise");
+    return !el.style.transform && !el.style.willChange && !document.querySelector(".is-edge-swiping,.is-push-over,.is-push-under");
+  }, undefined, { timeout: 5000 });
   const homed = await state();
   assert(homed.views.join() === "exercise" && !homed.inline && !homed.swiping && homed.layers === 0 && !homed.hint,
     "a short, slow pull settles home and leaves no layer, transform or hint", JSON.stringify(homed));
 
   phase(`edge swipe: a long pull runs the visible Back control's path once, with no second push${tag}`);
-  const samples = await page.evaluate(() => window.__push.run("#exercise", () => { window.__edge2.drag("#exercise", [40, 120, 220, 310], { wait: 16 }); }, 1100));
+  const samples = await page.evaluate(() => window.__push.run("#exercise", () => { window.__edge2.drag("#exercise", [40, 120, 220, 310]); }, 1100));
   const done = await state();
   assert(done.views.join() === "log" && !done.inline && done.layers === 0 && !done.swiping, "Today is back, with nothing transformed or layered", JSON.stringify(done));
   const afterCommit = samples.slice(samples.findIndex((s) => s.views.join() === "log"));
@@ -2047,9 +2214,13 @@ async function edgeBack(browser, { reducedMotion = "no-preference" } = {}) {
   await page.waitForSelector("#sessions [data-edit]", { timeout: 5000 });
   await page.evaluate(() => document.querySelector("#sessions [data-edit]").click());
   await page.waitForFunction(() => document.querySelector("#history").classList.contains("is-session-page") && !document.body.classList.contains("is-pushing"), undefined, { timeout: 5000 });
-  await page.waitForTimeout(120);
-  await page.evaluate(() => window.__edge2.drag("#history", [40, 120, 220, 310], { wait: 16 }));
-  await page.waitForTimeout(reduced ? 120 : 900);
+  await frames(page, 2);
+  await motionDone(page);
+  await page.evaluate(() => window.__edge2.drag("#history", [40, 120, 220, 310]));
+  await page.waitForFunction(() => !document.querySelector("#history").classList.contains("is-session-page")
+    && !document.querySelector("#history").style.transform
+    && !document.querySelector(".is-edge-swiping,.is-push-over,.is-push-under")
+    && !document.body.classList.contains("is-pushing"), undefined, { timeout: 5000 });
   const listBack = await page.evaluate(() => ({ session: document.querySelector("#history").classList.contains("is-session-page"),
     inline: document.querySelector("#history").style.transform, swiping: !!document.querySelector(".is-edge-swiping") }));
   assert(!listBack.session && !listBack.inline && !listBack.swiping, "a long pull returns to the History list", JSON.stringify(listBack));
@@ -2061,10 +2232,16 @@ async function edgeBack(browser, { reducedMotion = "no-preference" } = {}) {
     // The app registers the shown page for the gesture on the next animation frame after the route changes
     // (syncEdgeSwipe is rAF-scheduled). Under reduced motion there is no is-pushing phase to wait out, so wait
     // two frames: the registration frame has then run, and the swipe cannot reach the page before it is armed.
-    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
-    const seen = await page.evaluate(() => window.__edge2.drag("#" + document.querySelector(".view.active").id, [40, 120, 220, 310], { wait: 16, real: true }));
+    await frames(page, 2);
+    const seen = await page.evaluate(() => window.__edge2.drag("#" + document.querySelector(".view.active").id, [40, 120, 220, 310], { real: true }));
     const hit = await page.evaluate(() => window.__edge2.lastHit);
-    await page.waitForTimeout(reduced ? 150 : 900);
+    await page.waitForFunction(() => {
+      const active = document.querySelector(".view.active");
+      return !document.querySelector(".is-edge-swiping,.is-push-over,.is-push-under")
+        && !document.body.classList.contains("is-pushing")
+        && (!active || !active.style.transform);
+    }, undefined, { timeout: 5000 });
+    await frames(page, 2);
     const after = await page.evaluate(() => ({ views: [...document.querySelectorAll(".view.active")].map((v) => v.id),
       session: document.querySelector("#history").classList.contains("is-session-page"), swiping: !!document.querySelector(".is-edge-swiping"),
       layers: document.querySelectorAll(".is-push-over,.is-push-under").length }));
@@ -2075,21 +2252,24 @@ async function edgeBack(browser, { reducedMotion = "no-preference" } = {}) {
   await openExercise();
   await swipeFromEdge("exercise page", (a) => a.views.join() === "log");
   await page.click('nav button[data-view="program"]');
-  await page.waitForTimeout(250);
+  await page.waitForSelector("#program.view.active", { timeout: 5000 });
+  await motionDone(page);
   await page.evaluate(() => window.__repforgeOpenLibrary({}));
   await page.waitForFunction(() => document.querySelector("#library").classList.contains("active") && !document.body.classList.contains("is-pushing"), undefined, { timeout: 5000 });
   await page.waitForSelector("#libList [data-lib-preview]", { timeout: 5000 });
   await page.evaluate(() => document.querySelector("#libList [data-lib-preview]").click());
   await page.waitForFunction(() => document.querySelector("#exercisePreview").classList.contains("active") && !document.body.classList.contains("is-pushing"), undefined, { timeout: 5000 });
-  await page.waitForTimeout(150);
+  await frames(page, 2);
+  await motionDone(page);
   await swipeFromEdge("exercise preview", (a) => a.views.join() === "library");
-  await page.waitForTimeout(150);
+  await motionDone(page);
   await swipeFromEdge("library", (a) => a.views.join() === "program");
   await page.click('nav button[data-view="history"]');
   await page.waitForSelector("#sessions [data-edit]", { timeout: 5000 });
   await page.evaluate(() => document.querySelector("#sessions [data-edit]").click());
   await page.waitForFunction(() => document.querySelector("#history").classList.contains("is-session-page") && !document.body.classList.contains("is-pushing"), undefined, { timeout: 5000 });
-  await page.waitForTimeout(150);
+  await frames(page, 2);
+  await motionDone(page);
   await swipeFromEdge("History session page", (a) => !a.session && a.views.join() === "history");
 
   phase(`edge swipe: never in Focus${tag}`);
@@ -2097,9 +2277,11 @@ async function edgeBack(browser, { reducedMotion = "no-preference" } = {}) {
   await page.waitForSelector("#startWorkout", { state: "visible", timeout: 5000 });
   await page.evaluate(() => document.querySelector("#startWorkout").click());
   await page.waitForFunction(() => !document.querySelector("#workoutShell").classList.contains("hidden") && !document.body.classList.contains("is-pushing"), undefined, { timeout: 8000 });
-  await page.waitForTimeout(150);
-  const inFocus = await page.evaluate(() => window.__edge2.drag("#workoutShell", [30, 90, 160, 240], { wait: 16 }));
-  await page.waitForTimeout(120);
+  await frames(page, 2);
+  await motionDone(page);
+  const inFocus = await page.evaluate(() => window.__edge2.drag("#workoutShell", [30, 90, 160, 240]));
+  await frames(page, 2);
+  await motionDone(page);
   assert(inFocus.every((s) => !s.swiping && !s.inline) && !(await page.evaluate(() => !!document.querySelector(".is-edge-swiping"))),
     "Focus keeps its horizontal axis for the deck: no edge pull starts", JSON.stringify(inFocus));
   assert(await page.evaluate(() => !document.querySelector("#workoutShell").classList.contains("hidden")), "and Focus is still open");
@@ -2157,7 +2339,6 @@ window.__dock = {
 `;
 /** The lens sits on the active button, to a subpixel. */
 const onButton = (s, tol = 0.5) => !!s.lens && !!s.active && ["left", "top", "width", "height"].every((k) => Math.abs(s.lens[k] - s.active[k]) < tol);
-const wait = (page, ms) => page.waitForTimeout(ms);
 
 async function dockMotion(browser, { reducedMotion = "no-preference" } = {}) {
   const reduced = reducedMotion === "reduce";
@@ -2176,7 +2357,8 @@ async function dockMotion(browser, { reducedMotion = "no-preference" } = {}) {
   }, seedLogRows());
   await installSeedProgram(page, { waitFor: settle });
   await page.waitForSelector("#todayExList [data-exopen], #startWorkout", { timeout: 10000 });
-  await wait(page, 350);
+  await page.waitForFunction(() => window.__dock.settled(), undefined, { timeout: 5000 });
+  await motionDone(page);
   // REPFORGE_MOTION_CPU_THROTTLE=<rate> runs the dock section on a slowed CPU, as a slow phone would (#404).
   const throttle = Number(process.env.REPFORGE_MOTION_CPU_THROTTLE || 1);
   if (throttle > 1) await (await context.newCDPSession(page)).send("Emulation.setCPUThrottlingRate", { rate: throttle });
@@ -2240,18 +2422,23 @@ async function dockMotion(browser, { reducedMotion = "no-preference" } = {}) {
     assert(go.every((f) => Math.abs(f.lens.height - before.log.height) < 1.5 && Math.abs(f.lens.top - before.log.top) < 1.5), "it stays the height of a tab the whole way", JSON.stringify(go.slice(2, 5).map((f) => f.lens)));
 
     phase("N1: a tab chosen mid-flight sends the lens on from where it is");
-    await page.evaluate(() => window.__dock.click("stats"));
-    await wait(page, 70);
-    const mid = await page.evaluate(() => {
-      const live = window.__dock.read();
+    const stats = await rectOf("stats"), program = await rectOf("program");
+    const history = await rectOf("history");
+    const mid = await page.evaluate(async ({ statsLeft, historyLeft }) => {
+      window.__dock.click("stats");
+      const deadline = performance.now() + 2000;
+      let live = window.__dock.read();
+      while (performance.now() < deadline) {
+        await new Promise(requestAnimationFrame);
+        live = window.__dock.read();
+        if (live.lens && live.lens.left > statsLeft + 3 && live.lens.left < historyLeft - 3) break;
+      }
       window.__dock.click("program");
       const restart = window.__dock.read();
       return { live, restart };
-    });
+    }, { statsLeft: stats.left, historyLeft: history.left });
     await page.waitForFunction(() => window.__dock.settled());
     const end = await page.evaluate(() => window.__dock.read());
-    const stats = await rectOf("stats"), program = await rectOf("program");
-    const history = await rectOf("history");
     assert(mid.live.lens.left > stats.left + 3 && mid.live.lens.left < history.left - 3, "the first flight was in the air", JSON.stringify({ live: mid.live.lens, stats }));
     assert(Math.abs(mid.restart.lens.left - mid.live.lens.left) < 3 && mid.restart.count === 1,
       "the second choice starts from the live position, not a jump to either end, still one lens", JSON.stringify({ live: mid.live.lens.left, restart: mid.restart.lens.left, n: mid.restart.count }));
@@ -2277,7 +2464,8 @@ async function dockMotion(browser, { reducedMotion = "no-preference" } = {}) {
   phase(`N1: Settings and back: the lens is in place when the dock returns, with no travel${tag}`);
   await page.evaluate(() => document.querySelector("#openSettings").click());
   await page.waitForSelector("#restSecRow", { timeout: 10000 });
-  await wait(page, 300);
+  await page.waitForFunction(() => !window.__dock.read().shown, undefined, { timeout: 5000 });
+  await motionDone(page);
   const inSettings = await page.evaluate(() => window.__dock.read());
   assert(!inSettings.shown, "the dock is hidden in Settings", JSON.stringify(inSettings.shown));
   const back = await page.evaluate(() => window.__dock.frames(560, () => document.querySelector("#settingsBack").click()));
@@ -2286,10 +2474,15 @@ async function dockMotion(browser, { reducedMotion = "no-preference" } = {}) {
 
   phase(`N1: a tab changed while the dock is hidden does not animate${tag}`);
   const hiddenChange = await page.evaluate(async () => {
+    const twoFrames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     document.body.classList.add("is-focus-wo");
-    await new Promise((r) => setTimeout(r, 250));
+    const hideDeadline = performance.now() + 2000;
+    while (window.__dock.read().shown && performance.now() < hideDeadline) await new Promise(requestAnimationFrame);
+    await twoFrames();
     window.returnToTab("stats");
-    await new Promise((r) => setTimeout(r, 250));
+    const tabDeadline = performance.now() + 2000;
+    while (window.__dock.read().view !== "stats" && performance.now() < tabDeadline) await new Promise(requestAnimationFrame);
+    await twoFrames();
     return window.__dock.frames(560, () => document.body.classList.remove("is-focus-wo"));
   });
   assert(hiddenChange[0].shown && hiddenChange.every((f) => f.view === "stats" && onButton(f) && f.transform === ""),
@@ -2297,11 +2490,12 @@ async function dockMotion(browser, { reducedMotion = "no-preference" } = {}) {
 
   phase(`N1: Focus and back leaves the lens in place${tag}`);
   await page.evaluate(() => window.__dock.click("log"));
-  await wait(page, 600);
+  await page.waitForFunction(() => window.__dock.settled() && window.__dock.read().view === "log", undefined, { timeout: 5000 });
   await page.waitForSelector("#startWorkout", { state: "visible", timeout: 5000 });
   await page.evaluate(() => document.querySelector("#startWorkout").click());
   await page.waitForFunction(() => !document.querySelector("#workoutShell").classList.contains("hidden") && !document.body.classList.contains("is-pushing"), undefined, { timeout: 8000 });
-  await wait(page, 200);
+  await page.waitForFunction(() => !window.__dock.read().shown, undefined, { timeout: 5000 });
+  await motionDone(page);
   assert(!(await page.evaluate(() => window.__dock.read().shown)), "the dock is hidden in Focus");
   const outOfFocus = await page.evaluate(() => window.__dock.frames(900, () => document.querySelector("#leaveWorkout").click()));
   const settled = outOfFocus.filter((f) => f.shown);
@@ -2311,7 +2505,8 @@ async function dockMotion(browser, { reducedMotion = "no-preference" } = {}) {
   const key = await page.evaluate(() => document.querySelector("#todayExList [data-exopen]")?.dataset.exopen);
   await page.evaluate((k) => window.openExerciseView(k, "stats"), key);
   await page.waitForSelector("#exercise.view.active", { timeout: 5000 });
-  await wait(page, 500);
+  await page.waitForFunction(() => !window.__dock.read().shown && !document.body.classList.contains("is-pushing"), undefined, { timeout: 5000 });
+  await motionDone(page);
   assert(!(await page.evaluate(() => window.__dock.read().shown)), "the dock is hidden on the pushed page");
   const outOfPage = await page.evaluate(() => window.__dock.frames(900, () => document.querySelector("#exBack").click()));
   const shownFrames = outOfPage.filter((f) => f.shown);
@@ -2424,7 +2619,7 @@ async function programmaticScroll(browser, { reducedMotion = "no-preference" } =
     Element.prototype.scrollIntoView = function (options) { calls.push(options && options.behavior ? options.behavior : "default"); return real.call(this, options); };
     const id = document.querySelector("#workout .exercise.is-current")?.dataset.ex;
     await window.__repforgeGoToLogExercise(id);
-    await new Promise((resolve) => setTimeout(resolve, 200));
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     Element.prototype.scrollIntoView = real;
     return { id, calls, matches: matchMedia("(prefers-reduced-motion: reduce)").matches, layer: window.RepForgeMotion?.reducedMotion?.() };
   });
@@ -2568,9 +2763,12 @@ async function run() {
 
   // Open → immediately close. The close must reverse from the height the panel
   // has now, and the open animation's clean-up must not wipe it on the way out.
-  await page.click("#restSecRow");
-  await page.waitForTimeout(30);
-  await page.click("#restSecRow");
+  await page.evaluate(async () => {
+    const row = document.querySelector("#restSecRow");
+    row.click();
+    await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    row.click();
+  });
   await disclosureSettled(page, "#restSecPanel", true);
   const flapped = await page.evaluate(() => window.__disc("#restSecRow", "#restSecPanel"));
   assert(flapped.expanded === "true" && flapped.open && flapped.height > 40,
@@ -2583,7 +2781,13 @@ async function run() {
   // a toggle, so the only correct answer is the one the taps add up to — an odd
   // count from open has to end shut, however many animations were cut short.
   const beforeTaps = await page.evaluate(() => window.__disc("#restSecRow", "#restSecPanel"));
-  for (let i = 0; i < 7; i++) { await page.click("#restSecRow"); await page.waitForTimeout(25); }
+  await page.evaluate(async () => {
+    const row = document.querySelector("#restSecRow");
+    for (let i = 0; i < 7; i++) {
+      row.click();
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }
+  });
   await disclosureSettled(page, "#restSecPanel", !beforeTaps.open);
   const hammered = await page.evaluate(() => window.__disc("#restSecRow", "#restSecPanel"));
   assert(hammered.open === !beforeTaps.open && hammered.expanded === String(!beforeTaps.open) &&
@@ -2625,18 +2829,19 @@ async function run() {
   await page.waitForSelector("#exportProgramText", { timeout: 10000 });
   await page.click("#exportProgramText");
   await page.waitForSelector("#programTextSheet.is-open", { timeout: 5000 });
-  await page.waitForTimeout(320);
+  await sheetAtRest(page, "#programTextSheet");
   const rail = await page.locator("#programTextSheet .sheetband").boundingBox();
   const gx = Math.round(rail.x + rail.width / 2), gy = Math.round(rail.y + rail.height / 2);
   await page.mouse.move(gx, gy);
   await page.mouse.down();
-  for (const dy of [30, 70, 110]) { await page.mouse.move(gx, gy + dy); await page.waitForTimeout(16); }
+  for (const dy of [30, 70, 110]) { await page.mouse.move(gx, gy + dy); await nextFrame(page); }
   // Escape while the thumb is still down: the sheet closes, and the animation
   // that was following the thumb has to be stopped rather than left running.
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(400);
+  await sheetClosed(page, "#programTextSheet");
   await page.mouse.up();
-  await page.waitForTimeout(200);
+  await frames(page, 2);
+  await motionDone(page);
   const torn = await page.evaluate(() => {
     const el = document.querySelector("#programTextSheet");
     return { hidden: el.hidden === true, inline: el.style.transform, willChange: el.style.willChange,
@@ -2650,23 +2855,25 @@ async function run() {
   // the loser finished.
   await page.click("#exportProgramText");
   await page.waitForSelector("#programTextSheet.is-open", { timeout: 5000 });
-  await page.waitForTimeout(340);
+  await sheetAtRest(page, "#programTextSheet");
   {
     const rail2 = await page.locator("#programTextSheet .sheetband").boundingBox();
     const x2 = Math.round(rail2.x + rail2.width / 2), y2 = Math.round(rail2.y + rail2.height / 2);
     // A short push, released — the sheet starts springing home.
     await page.mouse.move(x2, y2);
     await page.mouse.down();
-    for (const dy of [20, 44, 50]) { await page.mouse.move(x2, y2 + dy); await page.waitForTimeout(40); }
-    await page.waitForTimeout(140);
+    for (const dy of [20, 44, 50]) { await page.mouse.move(x2, y2 + dy); await nextFrame(page); }
+    await velocityExpired(page);
     await page.mouse.up();
-    // Re-grab 40ms in, while that spring is mid-flight, and push it out.
-    await page.waitForTimeout(40);
-    await page.mouse.move(x2, y2);
+    // Re-grab while that spring is mid-flight, and push it out.
+    await frames(page, 2);
+    const liveRail = await page.locator("#programTextSheet .sheetband").boundingBox();
+    const gx2 = Math.round(liveRail.x + liveRail.width / 2), gy2 = Math.round(liveRail.y + liveRail.height / 2);
+    await page.mouse.move(gx2, gy2);
     await page.mouse.down();
-    for (const dy of [30, 90, 170, 240]) { await page.mouse.move(x2, y2 + dy); await page.waitForTimeout(24); }
+    for (const dy of [30, 90, 170, 240]) { await page.mouse.move(gx2, gy2 + dy); await nextFrame(page); }
     await page.mouse.up();
-    await page.waitForTimeout(700);
+    await sheetClosed(page, "#programTextSheet");
   }
   const regrabbed = await page.evaluate(() => {
     const el = document.querySelector("#programTextSheet");
@@ -2679,7 +2886,7 @@ async function run() {
   // …and reopening it starts from rest, not from where the thumb was.
   await page.click("#exportProgramText");
   await page.waitForSelector("#programTextSheet.is-open", { timeout: 5000 });
-  await page.waitForTimeout(380);
+  await sheetAtRest(page, "#programTextSheet");
   const reopened = await page.evaluate(() => {
     const el = document.querySelector("#programTextSheet");
     return { y: Math.round(new DOMMatrixReadOnly(getComputedStyle(el).transform).m42), inline: el.style.transform };
@@ -2687,7 +2894,7 @@ async function run() {
   assert(Math.abs(reopened.y) < 2 && !reopened.inline,
     "it reopens fully up rather than part-way down", JSON.stringify(reopened));
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(320);
+  await sheetClosed(page, "#programTextSheet");
 
   // ---- the gesture handoff ------------------------------------------------------
   // The layer takes the sheet and focus-deck gestures over from app.js at boot by
@@ -2716,7 +2923,7 @@ async function run() {
   });
   await page.click("#exportProgramText");
   await page.waitForSelector("#programTextSheet.is-open", { timeout: 5000 });
-  await page.waitForTimeout(340);
+  await sheetAtRest(page, "#programTextSheet");
   {
     const rail3 = await page.locator("#programTextSheet .sheetband").boundingBox();
     const x3 = Math.round(rail3.x + rail3.width / 2), y3 = Math.round(rail3.y + rail3.height / 2);
@@ -2732,9 +2939,10 @@ async function run() {
     // nobody asked for. Leaving the gesture at this length keeps that covered.
     await page.mouse.move(x3, y3);
     await page.mouse.down();
-    for (const dy of [20, 40, 52, 40, 40, 40]) { await page.mouse.move(x3, y3 + dy); await page.waitForTimeout(40); }
+    for (const dy of [20, 40, 52, 40, 40, 40]) { await page.mouse.move(x3, y3 + dy); await frames(page, 2); }
+    await velocityExpired(page);
     await page.mouse.up();
-    await page.waitForTimeout(500);
+    await sheetAtRest(page, "#programTextSheet");
   }
   const doubled = await page.evaluate(() => window.__appTrackCalls);
   assert(doubled === 0,
@@ -2747,7 +2955,7 @@ async function run() {
   assert(stillOpen.open && !stillOpen.hidden,
     "and that short push left the sheet open", JSON.stringify(stillOpen));
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(320);
+  await sheetClosed(page, "#programTextSheet");
 
   // A gesture the browser takes away is not a gesture the lifter finished. When
   // a native pan claims the pointer mid-swipe, `pointercancel` arrives instead
@@ -2757,7 +2965,7 @@ async function run() {
   phase("a cancelled pointer abandons the swipe rather than committing it");
   await page.click("#exportProgramText");
   await page.waitForSelector("#programTextSheet.is-open", { timeout: 5000 });
-  await page.waitForTimeout(340);
+  await sheetAtRest(page, "#programTextSheet");
   {
     const rail4 = await page.locator("#programTextSheet .sheetband").boundingBox();
     const x4 = Math.round(rail4.x + rail4.width / 2), y4 = Math.round(rail4.y + rail4.height / 2);
@@ -2770,10 +2978,10 @@ async function run() {
     await page.mouse.move(x4, y4);
     await page.mouse.down();
     // Fast and far enough that a release here would unambiguously dismiss.
-    for (const dy of [20, 70, 130]) { await page.mouse.move(x4, y4 + dy); await page.waitForTimeout(16); }
+    for (const dy of [20, 70, 130]) { await page.mouse.move(x4, y4 + dy); await nextFrame(page); }
     await page.evaluate(() =>
       window.dispatchEvent(new PointerEvent("pointercancel", { pointerId: window.__pid ?? 1, bubbles: true })));
-    await page.waitForTimeout(500);
+    await sheetAtRest(page, "#programTextSheet");
     await page.mouse.up();
   }
   const cancelled = await page.evaluate(() => {
@@ -2786,7 +2994,7 @@ async function run() {
     "and it comes back to rest rather than staying where the thumb was",
     JSON.stringify(cancelled));
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(320);
+  await sheetClosed(page, "#programTextSheet");
 
   assert(errors.length === 0, "no page errors in the animated run", errors.join(" | "));
   await context.close();
@@ -2815,18 +3023,18 @@ async function run() {
   await reduced.page.waitForSelector("#exportProgramText", { timeout: 10000 });
   await reduced.page.click("#exportProgramText");
   await reduced.page.waitForSelector("#programTextSheet.is-open", { timeout: 5000 });
-  await reduced.page.waitForTimeout(120);
+  await sheetAtRest(reduced.page, "#programTextSheet");
   const rrail = await reduced.page.locator("#programTextSheet .sheetband").boundingBox();
   const rx = Math.round(rrail.x + rrail.width / 2), ry = Math.round(rrail.y + rrail.height / 2);
   await reduced.page.mouse.move(rx, ry);
   await reduced.page.mouse.down();
-  for (const dy of [20, 40, 46]) { await reduced.page.mouse.move(rx, ry + dy); await reduced.page.waitForTimeout(40); }
+  for (const dy of [20, 40, 46]) { await reduced.page.mouse.move(rx, ry + dy); await nextFrame(reduced.page); }
   // A pause before lifting is what tells a reconsidered push from a throw.
-  await reduced.page.waitForTimeout(180);
+  await velocityExpired(reduced.page);
   await reduced.page.mouse.up();
   // A short push is still a change of mind, and the sheet is still open — it
   // just gets there without a spring.
-  await reduced.page.waitForTimeout(60);
+  await sheetAtRest(reduced.page, "#programTextSheet");
   const rSettled = await reduced.page.evaluate(() => {
     const el = document.querySelector("#programTextSheet");
     return { open: el.classList.contains("is-open"), hidden: el.hidden === true, inline: el.style.transform };
