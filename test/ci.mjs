@@ -861,7 +861,7 @@ test("reviewed source spans select impacted flows while neighboring foundations 
     ["app.js", "async function continueScheduleDiagnosis("],
     ["app.js", "function init()"],
     ["app.js", "const exerciseMediaBg="],
-    ["app.js", "function renderPickerList()"],
+    ["app.js", "const ExerciseLibraryUi="],
     ["styles.css", "nav{"],
     ["styles.css", ".radio-card.is-disabled,.radio-card:disabled{"],
     ["styles.css", ".exview-head{"],
@@ -1155,7 +1155,7 @@ const AREA_CASES = [
   ["Settings", "app.js", "function renderSettings(", ["settings"], ["today", "workout", "progress", "onboarding-start"]],
   ["Settings", "styles.css", "/* ---- Cards (rare", ["settings"], ["today", "workout", "progress", "onboarding-start"]],
   ["Summary", "app.js", "function renderSessionSummary(", ["session", "today"], ["progress", "settings", "onboarding-start"]],
-  ["Library", "app.js", "function renderLibrary(", ["library", "program"], ["today", "progress", "settings"]],
+  ["Library", "app.js", "function openLibrary(", ["library", "program"], ["today", "progress", "settings"]],
 ];
 
 test("each annotated app.js and styles.css area narrows the full lane to its own flows", () => {
@@ -1398,6 +1398,10 @@ test("affected selection is narrow when proven and fail-safe when it is not", ()
   assert.equal(landing.mode, "selected");
   assert.deepEqual([...new Set(landing.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "privacy", "state"]);
   assert.equal(selectFullLane(["landing-ui.js"], { patches: {} }).mode, "selected", "landing-ui.js maps to entry and install");
+  const library = selectAffected(["exercise-library-ui.js"]);
+  assert.equal(library.mode, "selected");
+  assert.deepEqual([...new Set(library.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "state", "workout"]);
+  assert.equal(selectFullLane(["exercise-library-ui.js"], { patches: {} }).mode, "selected", "exercise-library-ui.js maps to library, program, entry and workout");
   const direct = selectAffected(["test/focus-pending-field.mjs"]);
   assert.equal(direct.mode, "selected");
   assert.ok(direct.entries.some(({ suite }) => suite.file === "test/focus-pending-field.mjs"));

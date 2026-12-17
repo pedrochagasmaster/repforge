@@ -21,6 +21,7 @@ const MAPPING = [
   // The Why sheet left a `global` region of app.js: it opens from Focus, the exercise page and Today.
   [/^why-sheet\.js$/, ["global"]],
   [/^freeform-import-ui\.js$/, ["entry"]],
+  [/^exercise-library-ui\.js$/, ["library", "program", "entry", "workout"]],
   [/^landing-ui\.js$/, ["entry", "install"]],
   [/^effort-calibration\.js$/, ["workout", "settings"]],
   [/^guide-registry\.js$/, ["entry", "settings", "progress", "workout", "today"]],
