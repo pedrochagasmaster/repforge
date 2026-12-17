@@ -3819,7 +3819,8 @@ async function main() {
     "Focus → tap the rest tab → the rest sheet opens"
   );
   await page.click("#restStop");
-  await page.waitForFunction(() => !window.__repforgeRest.state().active && !document.querySelector("#restTab"));
+  await page.waitForSelector("#restSheet", { state: "hidden", timeout: 5000 });
+  await page.waitForFunction(() => !window.__repforgeRest.state().active && !document.querySelector("#restTab"), undefined, { timeout: 5000 });
   assert(
     await page.evaluate(() => !window.__repforgeRest.state().active && !document.querySelector("#restTab")),
     "End rest in the sheet ends the rest and takes the tab away",
@@ -4229,6 +4230,8 @@ async function main() {
     "Focus → tap skip → the deck moves on and the hidden-exercises bar appears"
   );
   await page.click("#workout .exercise.is-current:not(.is-peek) .skipbar__show");
+  await page.waitForFunction(() => !document.querySelector("#workout .exercise.is-current:not(.is-peek) .skipbar"), undefined, { timeout: 5000 });
+  await flushDraftWork(page);
   await waitForFocusSettled(page);
   assert(
     (await page.evaluate(() => document.querySelectorAll("#woProgress .segbar--ex .segbar__seg").length)) === beforeSkip.count,
@@ -5179,7 +5182,7 @@ async function main() {
     "Final week → #programBlockBanner with Review block and dismiss"
   );
   await page.click("#programBlockBanner .blockprompt__dismiss");
-  await page.waitForSelector("#programBlockBanner.hidden");
+  await page.waitForFunction(() => document.querySelector("#programBlockBanner")?.classList.contains("hidden"), undefined, { timeout: 5000 });
   await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   const afterDismiss = await page.evaluate(() => {
     const el = document.querySelector("#programBlockBanner");
@@ -6113,6 +6116,11 @@ async function main() {
   );
   // The new movement has no composition of its own, so it records what the
   // slot records and takes the same values.
+  await page.waitForFunction(
+    ({ id, name }) => window.__repforgeWorkoutDraft?.current?.()?.exercises?.[id]?.substitution?.replacement?.displayName === name,
+    { id: draftExB.id, name: customName },
+    { timeout: 5000 }
+  );
   await fillExerciseSets(page, draftExB.id, 1, 40, 8, 1);
   await flushDraftWork(page);
   await page.evaluate(() => window.__repforgeLeaveWorkout?.());
@@ -6801,6 +6809,7 @@ async function main() {
     el.dispatchEvent(new Event("change", { bubbles: true }));
   });
   await page.waitForFunction(() => document.querySelector("#restSec")?.getAttribute("aria-invalid") === "true");
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   const restUser = await getState(page);
   const restInvalid = await page.evaluate(() => document.querySelector("#restSec")?.getAttribute("aria-invalid") === "true");
   assert(
@@ -8890,6 +8899,7 @@ async function main() {
   const openArtDetail = async (page, id) => {
     await page.evaluate((exId) => window.openExerciseView(exId, "log"), id);
     await page.waitForSelector("#exercise.view.active", { timeout: 5000 });
+    await page.waitForFunction(() => !document.querySelector(".is-push-over, .is-push-under"), undefined, { timeout: 5000 });
     await page.evaluate(async () => {
       await Promise.all([...document.querySelectorAll("#exDetail img")].map((img) => img.decode().catch(() => {})));
     });
@@ -8972,11 +8982,9 @@ async function main() {
   const artFailures = [];
   const onArtFailed = (req) => artFailures.push(req.url());
   page.on("requestfailed", onArtFailed);
-  await page.clock.install();
   await openArtDetail(page, PLAIN_SLOT);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const artPlain = await readDetailArt(page);
-  await page.clock.fastForward(200);
-  await page.clock.resume();
   page.off("requestfailed", onArtFailed);
   assert(
     artPlain.wrappers === 0 && artPlain.imgs === 0 && artPlain.emptyTiles === 0,
