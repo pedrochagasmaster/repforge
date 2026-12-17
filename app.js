@@ -3177,7 +3177,6 @@ let installedProgramEditor=null,onboardingProgramEditor=null,installedEditorSess
    is currently presented, the still copy of the Program view pushed back
    beneath it, and the control Done/Cancel/the guarded dismiss return focus to. */
 let programEditorSheetOpen=false,programEditorPushBack=null,programEditorFocusReturn=null;
-let settingsEditRevision=0;
 // Today's session lists its first few exercises; the rest sit behind a "+N" row.
 // Two-level Progress navigation (Plan 056): Overview/Review are the primary
 // tasks; Strength/Volume/PRs are a labelled Evidence group. Old one-level seg
@@ -5334,7 +5333,7 @@ window.__repforgeStorage={
   rebaseForTest(base,proposal,target,opts){return rebaseStateChange(base,proposal,target,opts)},
   replaceImport(incoming,io,opts){requireAdapter(io,"replaceImport");return replaceImportedState(incoming,io,opts)},
   mergeImport(incoming,io){requireAdapter(io,"mergeImport");return mergeImportedLog(incoming,io)},
-  backupExportSettled:()=>backupExportPending}
+  backupExportSettled:()=>SettingsUi.pendingBackupExport()}
 function days(){
   const fromEx=[...new Set((state.program||[]).map(x=>x.day))];
   const fromStruct=structureDayLabels(state.programMeta);
@@ -14490,7 +14489,7 @@ const HistoryUi=window.RepForgeHistoryUi.create({
   parseLoadDisplay, parseRepsValue, parseRirValue, clearFieldInvalid,
   toast, formatLongDate, fmtLoad, sum, kfmt, fmt, toDisplay, unitLabel,
   metricLabel, metricDisplayValue:metricTextValue, metricDisplayUnit, parseHistoryMetricInput,
-  weekdayLetters, table, today, uid, readRevision,
+  weekdayLetters, table:(rows,cellHtml)=>SettingsUi.table(rows,cellHtml), today, uid, readRevision,
   commitProposedState:(proposal,opts)=>commitProposedState(proposal,storageIO,opts),
   readDurableState:()=>DurableState.readDurableState(),
   settleHistoryAlreadyCommitted:opts=>DurableState.settleHistoryAlreadyCommitted(opts),
@@ -16780,352 +16779,38 @@ async function saveProgram(){try{const parsed=JSON.parse($("#programJson").value
   return result}
   catch{toast(t("toast.program_json_invalid"))}}
 
-// @ci-domain settings,today
-let notifyIntentGen=0,notifyWanted=false,notifyPending=false,notifyRequestInFlight=null;
-function notifyPermission(){return window.RepForgeNotify?RepForgeNotify.permission():"unsupported"}
-function notifyEffective(){return!!state.settings.notify?.enabled&&notifyPermission()==="granted"}
-function persistNotifyEnabled(enabled){
-  const proposal=cloneSnapshot(state);
-  if(!proposal.settings.notify)proposal.settings.notify=normalizeNotify();
-  proposal.settings.notify=normalizeNotify({...proposal.settings.notify,enabled:!!enabled});
-  return commitProposedState(proposal)}
-function notifyStatusText(){
-  const perm=notifyPermission();
-  if(notifyPending)return t("settings.notifications.status.pending");
-  if(perm==="unsupported")return t("settings.notifications.next.unsupported");
-  if(perm==="denied")return t("settings.notifications.next.denied");
-  if(perm==="default")return t("settings.notifications.next.prompt");
-  if(perm==="granted")return t("settings.notifications.permission",{status:t("settings.notifications.status.granted")});
-  return t("settings.notifications.permission",{status:perm})}
-function paintNotifyControls(){
-  const n=state.settings.notify||normalizeNotify();
-  const effective=notifyEffective();
-  const ne=$("#notifyEnabled");if(ne)ne.checked=effective||notifyPending;
-  const ntog=$("#notifyToggle");
-  if(ntog){
-    ntog.classList.toggle("is-on",effective||notifyPending);
-    ntog.setAttribute("aria-pressed",effective?"true":"false");
-    ntog.setAttribute("aria-busy",notifyPending?"true":"false");
-    const name=t("settings.notifications.toggle_aria");
-    if(name)ntog.setAttribute("aria-label",name)}
-  const nt=$("#notifyTimer");if(nt)nt.checked=n.timer!==false;
-  const ns=$("#notifySession");if(ns)ns.checked=n.session!==false;
-  const nu=$("#notifyUnfinished");if(nu)nu.checked=n.unfinished!==false;
-  const nm=$("#notifyMissed");if(nm)nm.checked=n.missed!==false;
-  $$("#notifyTypes input").forEach(i=>{i.disabled=!effective});
-  const ps=$("#notifyPermStatus");if(ps)ps.textContent=notifyStatusText()}
-function reconcileNotifyPermission(){
-  const perm=notifyPermission();
-  if(perm==="granted"){
-    if(state.settings.notify?.enabled)notifyWanted=true;
-    return}
-  const wasEnabled=!!state.settings.notify?.enabled;
-  if(wasEnabled){
-    notifyIntentGen++;
-    notifyWanted=false;
-    notifyPending=false;
-    void persistNotifyEnabled(false);
-    return}
-  if(notifyPending&&(perm==="denied"||perm==="unsupported")){
-    notifyIntentGen++;
-    notifyWanted=false;
-    notifyPending=false}}
-async function setNotificationsEnabled(wanted){
-  wanted=!!wanted;
-  notifyWanted=wanted;
-  if(!wanted){
-    notifyIntentGen++;
-    notifyPending=false;
-    await persistNotifyEnabled(false);
-    paintNotifyControls();
-    return}
-  if(notifyPending&&notifyRequestInFlight)return notifyRequestInFlight;
-  const gen=notifyIntentGen;
-  notifyPending=true;
-  paintNotifyControls();
-  const request=notifyRequestInFlight||(async()=>{
-    let result="unsupported";
-    try{result=window.RepForgeNotify?await RepForgeNotify.request():"unsupported"}
-    catch{result=notifyPermission()}
-    return result})();
-  notifyRequestInFlight=request;
-  try{
-    const result=await request;
-    if(gen!==notifyIntentGen||!notifyWanted)return;
-    const perm=notifyPermission();
-    const granted=result==="granted"&&perm==="granted";
-    notifyPending=false;
-    await persistNotifyEnabled(granted);
-    if(!granted)notifyWanted=false;
-    paintNotifyControls()}
-  finally{if(notifyRequestInFlight===request)notifyRequestInFlight=null}}
-
-function renderGuideReplayList(){
-  const list=$("#guideReplayList");
-  if(!list||!GuideRegistry?.GUIDE_DEFINITIONS)return;
-  list.innerHTML=GuideRegistry.GUIDE_DEFINITIONS.map(guide=>
-    `<button type="button" class="btn btn--steel guide-replay__item" data-guide-replay="${esc(guide.id)}">`+
-      `<span class="guide-replay__title">${esc(t(`guide.${guide.id}.title`))}</span>`+
-      `<span class="guide-replay__body">${esc(t(`guide.${guide.id}.body`))}</span>`+
-    `</button>`).join("");
-  $$("#guideReplayList [data-guide-replay]").forEach(button=>{
-    button.onclick=()=>replayContextualGuide(button.dataset.guideReplay)
-  })}
-// The browser's own answer, appended to the backup line. A stale answer from an
-// earlier render must not overwrite a newer one, and a browser without the API
-// reads the same as one that will not promise.
 // @ci-domain settings
-// Each render paints the last answer at once and corrects it if the browser's has changed: painting the line alone
-// first made the note shrink and grow back on every save, which jolted everything below it.
-let storageNoteGen=0,storagePersisted=null;
-function paintStorageNote(backupLine){
-  const sn=$("#storageNote");if(!sn)return;
-  const line=kept=>kept==null?backupLine:`${backupLine} ${t(kept?"settings.storage.persisted":"settings.storage.not_persisted")}`;
-  sn.textContent=line(storagePersisted);
-  const gen=++storageNoteGen;
-  (async()=>{let kept=false;try{kept=(await navigator.storage?.persisted?.())===true}catch{}
-    storagePersisted=kept;
-    if(gen!==storageNoteGen)return;
-    const text=line(kept);if(sn.textContent!==text)sn.textContent=text})()}
-
-/* Activation keeps the Basics on this device as the lifter's profile
-   (OD-4): answered fields replace their old values, skipped ones leave them.
-   The weight unit becomes the app's unit when no workout draft would need
-   converting. Never part of a link, a state proposal's context or telemetry. */
+/* Settings panel UI lives in settings-ui.js (Plan 088 X8b). */
+const SettingsUi=window.TauriferSettingsUi.create({
+  // state readers
+  getState:()=>state,getRestClock:()=>restClock,
+  getNotify:()=>window.RepForgeNotify,getTelemetry:()=>window.RepForgeTelemetry,
+  getMotion:()=>window.RepForgeMotion,getRestTimer:()=>window.RepForgeRestTimer,
+  // commands
+  setStateSettings:settings=>{state.settings=settings},
+  commitProposedState,reloadDraftAfterEffect,applyRest,syncWakeLock,
+  render:()=>render(),toast,captureEvent,updateVoiceBtn,setDisclosure,download,shareFile,
+  replayContextualGuide:id=>replayContextualGuide(id),
+  maybeShowContextualGuides:ids=>maybeShowContextualGuides(ids),
+  openRowContextMenu,unlockRestAudio,setTheme,
+  // pure helpers
+  $,$$,t,esc,fmt,fmtPlain,fmtClock,today,parseDec,cloneSnapshot,
+  normalizeNotify,normalizeSettings,normalizeRestSec,normHardRir,
+  readDraftRaw,draftRirModeEffect,draftUnitConversionEffect,readRevision,
+  isPt,toDisplay,toDisplayUnit,fromDisplayUnit,unitLabel,entryCardioSub,
+  currentTheme:()=>currentTheme(),effortStage,stageSettings,stageForPick,installPolicyDecision,installMode,
+  readLogRow,exerciseLabel,isWork,e1rm,rowMuscles,isMeasuredHardRir,partialCount,exportableState,
+  // constants & services
+  KEY,DEFAULTS,DRAFT_EFFECT_INVALID,STAGE_PICK,STAGE_LABEL,PER_SIDE_LOAD_SEMANTICS,
+  I18N,GuideRegistry,ProgramEntry:window.RepForgeProgramEntry,DurableState,storageIO,
+});
+const {
+  reconcileNotifyPermission,paintNotifyControls,
+  applyBasicsToProposal,interpretedProfile,
+  renderSettings,reportSettingsChanged,commitSettings,
+  table,csvCell,exportCsv,exportJson,
+}=SettingsUi;
 // @ci-domain global
-function applyBasicsToProposal(proposal,basics){
-  if(!basics||typeof basics!=="object")return;
-  const {weightUnit,...answered}=basics;
-  if(Object.keys(answered).length){
-    const merged=ProgramEntry.normalizeProfile({...(proposal.profile||{}),...answered});
-    if(merged.ok)proposal.profile=merged.value}
-  if((weightUnit==="kg"||weightUnit==="lb")&&weightUnit!==proposal.settings?.unit&&!readDraftRaw())
-    proposal.settings={...normalizeSettings(proposal.settings),unit:weightUnit}}
-const PROFILE_VALUE_KEYS=["sex","birthDate","heightCm","heightUnit","weightKg","cardioExperience"];
-function interpretedProfile(profile){
-  if(!profile||typeof profile!=="object"||Array.isArray(profile))return{};
-  const interpreted={};
-  for(const key of PROFILE_VALUE_KEYS){
-    if(!Object.prototype.hasOwnProperty.call(profile,key))continue;
-    const result=ProgramEntry?.normalizeProfile?.({[key]:profile[key]});
-    if(result?.ok&&Object.prototype.hasOwnProperty.call(result.value,key))interpreted[key]=result.value[key]}
-  return interpreted}
-// @ci-domain settings
-function profileRows(profile){
-  const rows=[];
-  profile=interpretedProfile(profile);
-  if(profile.sex)rows.push([t("entry.section_profile.sex"),t(`entry.sex.${profile.sex}`)]);
-  if(profile.birthDate){
-    const [y,m,d]=profile.birthDate.split("-").map(Number);
-    rows.push([t("entry.section_profile.birth_date"),new Date(Date.UTC(y,m-1,d)).toLocaleDateString(isPt()?"pt-BR":"en",{timeZone:"UTC",day:"numeric",month:"long",year:"numeric"})])}
-  if(profile.heightCm){
-    const total=Math.round(profile.heightCm/2.54);
-    rows.push([t("entry.section_profile.height"),profile.heightUnit==="ftin"?`${Math.floor(total/12)}′ ${total%12}″`:`${Math.round(profile.heightCm)} cm`])}
-  if(profile.weightKg)rows.push([t("entry.section_profile.weight"),`${fmt(toDisplay(profile.weightKg))} ${unitLabel()}`]);
-  if(profile.cardioExperience)rows.push([t("entry.section_profile.cardio"),[t(`entry.cardio.${profile.cardioExperience}`),entryCardioSub(profile.cardioExperience)].filter(Boolean).join(" · ")]);
-  return rows}
-function renderProfileSettings(){
-  const row=$("#profileRow"),panel=$("#profilePanel"),list=$("#profileList");
-  if(!row||!panel||!list)return;
-  const profile=state.profile||{};
-  const rows=profileRows(profile);
-  const hasProfileRecord=Object.prototype.hasOwnProperty.call(state,"profile");
-  row.hidden=!rows.length&&!hasProfileRecord;
-  if(!rows.length)setDisclosure(row,panel,false);
-  list.innerHTML=rows.map(([label,value])=>`<div class="settings-profile__row"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join("")}
-async function clearProfile(){
-  if(!Object.prototype.hasOwnProperty.call(state,"profile")||!confirm(t("settings.profile.clear_confirm")))return;
-  const proposal=cloneSnapshot(state);delete proposal.profile;
-  const result=await commitProposedState(proposal);
-  if(result.localOk||result.idbOk){renderProfileSettings();toast(t("settings.profile.cleared"))}}
-function displayMinJumpForUnit(minJumpKg,unit){
-  const kg=Number.isFinite(+minJumpKg)&&+minJumpKg>0?+minJumpKg:DEFAULTS.minJump;
-  if(unit!=="lb")return kg;
-  return Math.max(0.5,Math.round(toDisplayUnit(kg,"lb")*2)/2)}
-function storedMinJumpFromDisplay(rawVal,unit){
-  const n=parseDec(rawVal);
-  if(!(Number.isFinite(n)&&n>0))return DEFAULTS.minJump;
-  if(unit!=="lb")return n;
-  return Math.max(0.05,Math.round(fromDisplayUnit(n,"lb")*1000)/1000)}
-function paintSettingsToggle(toggleSel,inputSel,on){
-  const inp=$(inputSel);if(inp)inp.checked=!!on;
-  const tog=$(toggleSel);if(tog){tog.classList.toggle("is-on",!!on);tog.setAttribute("aria-pressed",on?"true":"false")}}
-function renderSettings(){
-  renderProfileSettings();
-  renderGuideReplayList();
-  const unitNow=state.settings.unit==="lb"?"lb":"kg";
-  const jp=$("#jumpPct"),mj=$("#minJump"),rh=$("#rirHigh"),hr=$("#hardRir"),rs=$("#restSec"),un=$("#unit");
-  const shownJump=displayMinJumpForUnit(state.settings.minJump,unitNow);
-  if(jp)jp.value=state.settings.jumpPct;
-  if(mj){
-    mj.value=shownJump;
-    mj.dataset.stepSize=unitNow==="lb"?"2.5":"0.5";
-    mj.dataset.stepMin=unitNow==="lb"?"1":"0.5";
-    mj.dataset.stepMax=unitNow==="lb"?"25":"10"}
-  const jumpUnit=$("#minJumpUnit");if(jumpUnit)jumpUnit.textContent=unitNow;
-  if(rh)rh.value=state.settings.rirHigh;if(hr)hr.value=state.settings.hardRir;
-  if(rs)rs.value=state.settings.restSec;if(un)un.value=unitNow;
-  const langSel=$("#lang");if(langSel){langSel.value=state.settings.lang;[...langSel.options].forEach(o=>{o.textContent=t("settings.lang."+o.value)})}
-  const themeSel=$("#theme");if(themeSel){themeSel.value=currentTheme();[...themeSel.options].forEach(o=>{o.textContent=t("settings.appearance."+o.value)})}
-  $$('input[name="rirMode"]').forEach(r=>{r.checked=r.value===STAGE_PICK[effortStage()]});
-  paintSettingsToggle("#voiceToggle","#voiceInputEnabled",!!state.settings.voiceInputEnabled);
-  paintSettingsToggle("#maxSetToggle","#maxSetPrompts",state.settings.maxSetPrompts!==false);
-  paintSettingsToggle("#slowRepToggle","#slowRepTaps",state.settings.slowRepTaps!==false);
-  paintSettingsToggle("#warmupSuggestionsToggle","#warmupSuggestions",state.settings.warmupSuggestions!==false);
-  paintSettingsToggle("#expandRepRangeToggle","#expandRepRange",state.settings.expandRepRange!==false);
-  paintSettingsToggle("#weightMatchToggle","#weightMatch",state.settings.weightMatch===true);
-  paintSettingsToggle("#restAutoStartToggle","#restAutoStart",state.settings.restAutoStart!==false);
-  paintSettingsToggle("#restChimeToggle","#restChime",state.settings.restChime!==false);
-  paintSettingsToggle("#keepAwakeToggle","#keepAwake",state.settings.keepAwake!==false);
-  const telemetryEnabled=window.RepForgeTelemetry?.isEnabled?.()!==false;
-  const tt=$("#telemetryToggle");if(tt){tt.classList.toggle("is-on",telemetryEnabled);tt.setAttribute("aria-pressed",telemetryEnabled?"true":"false")}
-  reconcileNotifyPermission();
-  paintNotifyControls();
-  updateVoiceBtn();
-  // Rule 5: the row is there only when tapping it leads somewhere — Chrome's
-  // prompt, the Safari sheet, or the explanation another iOS browser needs.
-  const manualInstall=installPolicyDecision("manual-settings");
-  const ia=$("#installApp");if(ia)ia.classList.toggle("hidden",!manualInstall.eligible&&installMode()!=="safari");
-  const sec=normalizeRestSec(state.settings.restSec),disp=$("#restSecDisplay");
-  if(disp)disp.textContent=sec?fmtClock(sec):t("settings.rest_off");
-  const jumpDisp=$("#minJumpDisplay");if(jumpDisp)jumpDisp.textContent=fmt(shownJump);
-  const rirDisp=$("#rirModeDisplay");if(rirDisp)rirDisp.textContent=t(STAGE_LABEL[effortStage()]);
-  // A word or chip stage's explanation stands under its row while that is the stage (it was the panel's lede).
-  const effortLede=$("#rirEffortLede");
-  if(effortLede){effortLede.hidden=effortStage()==="c";effortLede.textContent=t("settings.effort_lede")}
-  const langDisp=$("#langDisplay");if(langDisp)langDisp.textContent=t("settings.lang."+(I18N?.normalizeLang(state.settings.lang)||"en"));
-  const le=state.settings.lastExport,ago=le?t("settings.storage.last_backup",{lastBackup:le.slice(0,10)}):t("settings.storage.last_backup_never");
-  paintStorageNote(ago);
-  // The warning carries its remedy while there is no backup (refinement audit A2, 2026-11-01).
-  const backupNow=$("#storageBackupNow");if(backupNow)backupNow.hidden=!!le;
-  if(window.RepForgeMotion?.syncNativeControls)window.RepForgeMotion.syncNativeControls($("#settings"));
-  else{
-    $$("#settings [data-segment-input]").forEach(group=>{
-      const input=document.getElementById(group.dataset.segmentInput);
-      group.classList.add("hidden");input.hidden=false;input.tabIndex=0;
-      input.removeAttribute("aria-hidden");input.setAttribute("aria-labelledby",group.getAttribute("aria-labelledby"));
-      input.classList.add("select-flat");
-    });
-    $$("#settings .native-stepper__buttons").forEach(buttons=>buttons.classList.add("hidden"));
-  }
-  const deg=$("#storageDegraded");
-  if(deg){const on=!!DurableState.getStorageHealth().degraded;deg.textContent=on?t("settings.storage.degraded"):"";deg.classList.toggle("hidden",!on);deg.hidden=!on}
-  const sz=$("#storageSize");if(sz){try{const bytes=new Blob([localStorage.getItem(KEY)||""]).size;sz.textContent=bytes>1048576?`${fmt(+(bytes/1048576).toFixed(1))} MB`:`${Math.max(1,Math.round(bytes/1024))} KB`}catch{sz.textContent="—"}}
-}
-
-/* Which settings a save changed (Plan 071 §5.5): names only, never values. */
-const SETTINGS_TELEMETRY=Object.freeze([["lang","language"],["unit","unit"],["rirMode","rir_mode"],["restSec","rest_timer"],
-  ["restAutoStart","rest_timer"],["restChime","rest_timer"],
-  ["voiceInputEnabled","voice"],["notify","notifications"],["jumpPct","progression"],["minJump","progression"],
-  ["rirHigh","progression"],["hardRir","progression"],["expandRepRange","progression"],["weightMatch","progression"]]);
-function reportSettingsChanged(before,after){
-  const changed=new Set(SETTINGS_TELEMETRY.filter(([key])=>JSON.stringify(before?.[key])!==JSON.stringify(after?.[key])).map(([,name])=>name));
-  for(const setting of changed)captureEvent("settings_changed",{setting})}
-async function commitSettings(silent){const editRevision=settingsEditRevision;const settingsBefore=cloneSnapshot(state.settings);
-  const num=(sel,def,min)=>{const n=parseDec($(sel).value);return Number.isFinite(n)&&n>=min?n:def};
-  const oldUnit=state.settings.unit,newUnit=$("#unit").value==="lb"?"lb":"kg",oldLang=state.settings.lang,newLang=I18N?.normalizeLang($("#lang")?.value)||oldLang;
-  const stagePick=stageSettings(stageForPick($('input[name="rirMode"]:checked')?.value));
-  // A unit change commits on its own; the stage holds still under it.
-  const{rirMode:newRirMode}=oldUnit===newUnit?stagePick:{rirMode:state.settings.rirMode};
-  // No wait for draft writes here: Settings commits synchronously up to its enqueue, like every other setting. A draft
-  // write still in flight changes the raw, and the effect's abort-if-changed precondition refuses the commit for a retry.
-  const modeEffect=newRirMode===state.settings.rirMode?null:draftRirModeEffect(readDraftRaw(),newRirMode);
-  if(modeEffect?.status===DRAFT_EFFECT_INVALID){
-    $$('input[name="rirMode"]').forEach(r=>{r.checked=r.value===STAGE_PICK[effortStage()]});
-    toast(t("toast.rir_locked_draft"));
-    return{revision:readRevision(state),localOk:false,idbOk:false,cancelled:true}}
-  const rsEl=$("#restSec");let restSec;
-  const restN=parseDec(rsEl?.value);
-  if(Number.isFinite(restN)&&restN>=0&&!Number.isInteger(restN)){
-    if(rsEl){rsEl.value=String(state.settings.restSec);rsEl.setAttribute("aria-invalid","true");try{rsEl.focus()}catch{}}
-    toast(t("validation.rest_frac"));restSec=state.settings.restSec}
-  else{rsEl?.removeAttribute("aria-invalid");restSec=rsEl?num("#restSec",120,0):state.settings.restSec}
-  const oldRestSec=state.settings.restSec;
-  const originalDraftRaw=oldUnit===newUnit?null:readDraftRaw();
-  const unitEffect=draftUnitConversionEffect(originalDraftRaw,oldUnit,newUnit);
-  const proposal=cloneSnapshot(state);
-  const minJumpInput=$("#minJump")?.value;
-  const nextMinJump=oldUnit!==newUnit||parseDec(minJumpInput)===displayMinJumpForUnit(state.settings.minJump,oldUnit)
-    ?state.settings.minJump
-    :storedMinJumpFromDisplay(minJumpInput,oldUnit);
-  proposal.settings=normalizeSettings({
-    jumpPct:num("#jumpPct",2.5,0),minJump:nextMinJump,rirHigh:num("#rirHigh",2,0),hardRir:num("#hardRir",4,0),restSec,
-    lastExport:state.settings.lastExport,unit:newUnit,lang:newLang,rirMode:newRirMode,
-    voiceInputEnabled:!!$("#voiceInputEnabled")?.checked,
-    maxSetPrompts:$("#maxSetPrompts")?$("#maxSetPrompts").checked:state.settings.maxSetPrompts!==false,
-    slowRepTaps:$("#slowRepTaps")?$("#slowRepTaps").checked:state.settings.slowRepTaps!==false,
-    warmupSuggestions:$("#warmupSuggestions")?$("#warmupSuggestions").checked:state.settings.warmupSuggestions!==false,
-    expandRepRange:$("#expandRepRange")?$("#expandRepRange").checked:state.settings.expandRepRange!==false,
-    weightMatch:$("#weightMatch")?$("#weightMatch").checked:state.settings.weightMatch===true,
-    restAutoStart:$("#restAutoStart")?$("#restAutoStart").checked:state.settings.restAutoStart!==false,
-    restChime:$("#restChime")?$("#restChime").checked:state.settings.restChime!==false,
-    keepAwake:$("#keepAwake")?$("#keepAwake").checked:state.settings.keepAwake!==false,
-    notify:normalizeNotify({enabled:!!state.settings.notify?.enabled,timer:!!$("#notifyTimer")?.checked,session:!!$("#notifySession")?.checked,unfinished:!!$("#notifyUnfinished")?.checked,missed:!!$("#notifyMissed")?.checked})});
-  const result=await commitProposedState(proposal,storageIO,{effect:unitEffect||modeEffect});
-  if(!(result.localOk||result.idbOk)){if(editRevision===settingsEditRevision)renderSettings();return result}
-  // Overlapping held steps can retain an earlier completion in live state.
-  // Once the latest edit commits, the durable owner supplies the settings to paint.
-  if(editRevision===settingsEditRevision)state.settings=DurableState.getPersistHead().settings;
-  syncWakeLock();
-  reportSettingsChanged(settingsBefore,state.settings);
-  if(modeEffect)await reloadDraftAfterEffect();
-  // A length picked in the timer sheet holds for the session, but a new default
-  // in Settings is the lifter saying it plainly — it wins.
-  if(oldRestSec!==state.settings.restSec)applyRest(RepForgeRestTimer.setLength(restClock,0));
-  if(oldUnit!==newUnit){
-    const bw=$("#sessionBodyweight");if(bw&&bw.value!==""){const n=parseDec(bw.value);if(Number.isFinite(n))bw.value=fmtPlain(toDisplayUnit(fromDisplayUnit(n,oldUnit),newUnit))}}
-  if(oldLang!==state.settings.lang&&I18N)I18N.setLang(state.settings.lang);
-  if(editRevision===settingsEditRevision)render();
-  if(!silent)toast(t("toast.settings_saved"));
-  return result}
-
-// @ci-domain global
-function table(rows,cellHtml=(row,key)=>esc(row[key])){if(!rows.length)return`<div class="empty">${esc(t("stats.table.no_data"))}</div>`;const h=Object.keys(rows[0]);
-  return`<table><thead><tr>${h.map(x=>`<th>${esc(x)}</th>`).join("")}</tr></thead><tbody>${rows.map((r,i)=>`<tr>${h.map(x=>`<td>${cellHtml(r,x,i)}</td>`).join("")}</tr>`).join("")}</tbody></table>`}
-
-function csvCell(value){
-  if(typeof value==="number"&&Number.isFinite(value))return `"${value}"`;
-  const text=String(value??"");
-  const safe=/^\s*[=+\-@\t\r]/.test(text)?`'${text}`:text;
-  return `"${safe.replaceAll('"','""')}"`}
-function exportCsv(){
-  const hr=normHardRir(state.settings.hardRir);
-  const reading=row=>readLogRow(row);
-  const hasPerSideMetric=row=>(row?.metricDefinitions||[]).some(metric=>
-    PER_SIDE_LOAD_SEMANTICS.has(metric?.semantic)||metric?.semantic==="repsPerSide");
-  const cols=[
-    ["session",r=>r.session],["date",r=>r.date],["day",r=>r.day],
-    ["name",r=>exerciseLabel(r)],["performed_name",r=>r.performedName||""],["exercise_id",r=>r.exerciseId||""],
-    ["set",r=>r.origin==="suggested-warmup"?`W${r.warmupOrdinal}`:r.set],["load",r=>reading(r).totalLoad??""],["reps",r=>reading(r).totalReps??""],
-    ["load_per_side",r=>reading(r).loadPerSide??""],["reps_per_side",r=>reading(r).repsPerSide??""],["rir",r=>r.rir],
-    ["e1rm",r=>{if(!isWork(r))return "";const value=reading(r);return value.strengthComparable?+value.e1rm.toFixed(2):hasPerSideMetric(r)?"":+e1rm(+r.load,+r.reps).toFixed(2)}],
-    ["tonnage",r=>{if(!isWork(r))return "";const value=reading(r);return Number.isFinite(value.tonnage)?+value.tonnage.toFixed(2):hasPerSideMetric(r)?"":+((+r.load||0)*(+r.reps||0)).toFixed(2)}],
-    ["primary",r=>rowMuscles(r).primary],["secondary",r=>rowMuscles(r).secondary],
-    ["is_hard_set",r=>(isWork(r)&&+reading(r).load>0&&+reading(r).reps>0&&isMeasuredHardRir(r,hr))?1:0],
-    ["is_warmup",r=>r.warmup?1:0],
-    ["bodyweight",r=>r.bodyweight??""],
-    ["notes",r=>r.notes],["exercise_note",r=>r.exNote||""],["created",r=>r.created],["partial_reps",partialCount],
-  ];
-  const csv=[cols.map(c=>c[0]).join(","),
-    ...state.log.map(r=>cols.map(c=>csvCell(c[1](r))).join(","))].join("\n");
-  download(csv,`taurifer_log_${today()}.csv`,"text/csv");
-}
-/* Settings → Export backup JSON and the finish screen's backup cue (#817). The file is built and handed to the share
-   sheet before anything is awaited, so the share stays inside the tap's user activation (iOS refuses a share that
-   comes after the durable commit's lock and IndexedDB round trip). The backup time is committed only afterwards, and
-   only when the file left the app: a completed share or a started download. A closed sheet records nothing. */
-let backupExportPending=Promise.resolve();
-function exportJson(){
-  const at=new Date().toISOString(),snapshot=cloneSnapshot(state);snapshot.settings.lastExport=at;
-  const text=JSON.stringify(exportableState(snapshot)),name=`taurifer_backup_${today()}.json`;
-  const run=shareFile(text,name,"application/json","Taurifer backup").then(async outcome=>{
-    if(outcome==="cancelled")return{outcome,cancelled:true,localOk:false,idbOk:false};
-    const proposal=cloneSnapshot(state);proposal.settings.lastExport=at;
-    const result=await commitProposedState(proposal);
-    renderSettings();
-    return{...result,outcome}});
-  backupExportPending=run.catch(()=>{});
-  return run}
 const fileSlug=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-+|-+$/g,"").slice(0,40);
 /* A program-only export carries its own custom definitions. Without them a
    template arriving on another device points at a "custom:…" id that device has
@@ -23618,55 +23303,7 @@ function init(){
   const histSearch=$("#historySearch");if(histSearch)histSearch.oninput=()=>HistoryUi.setQuery(histSearch.value);
   const histSearchClear=$("#historySearchClear");if(histSearchClear)histSearchClear.onclick=()=>HistoryUi.clearSearch();
   const histExport=$("#historyExportBtn");if(histExport)histExport.onclick=exportCsv;
-  const restRow=$("#restSecRow");if(restRow)restRow.onclick=()=>setDisclosure(restRow,$("#restSecPanel"),!$("#restSecPanel")?.classList.contains("is-open"));
-  const jumpRow=$("#minJumpRow");if(jumpRow)jumpRow.onclick=()=>setDisclosure(jumpRow,$("#minJumpPanel"),!$("#minJumpPanel")?.classList.contains("is-open"));
-  // Choice rows open a native pull-down anchored to the row (the prototype, owner 2026-10-28): the current option is
-  // checked, a choice applies through the row's own input and the settings commit (so its confirm path is unchanged),
-  // then the rows are redrawn from what was stored; Esc or a tap outside dismisses it with focus back on the row.
-  const pullDown=async(row,options,current,apply)=>{
-    const value=await openRowContextMenu({anchor:row,items:options.map(([v,label])=>({label,value:v,checked:v===current()}))});
-    if(value!=null&&value!==current())apply(value)};
-  const rirRow=$("#rirModeRow");if(rirRow)rirRow.onclick=()=>pullDown(rirRow,
-    ["a","c"].map(stage=>[STAGE_PICK[stage],t(STAGE_LABEL[stage])]),
-    ()=>$('input[name="rirMode"]:checked')?.value||"numeric",
-    value=>{const radio=$(`input[name="rirMode"][value="${value}"]`);if(radio){radio.checked=true;commitChangedSettings().then(renderSettings)}});
-  const langRow=$("#langRow");if(langRow)langRow.onclick=()=>pullDown(langRow,
-    [["en",t("settings.lang.en")],["pt",t("settings.lang.pt")]],
-    ()=>$("#lang")?.value||"en",
-    value=>{const sel=$("#lang");if(sel){sel.value=value;commitChangedSettings().then(renderSettings)}});
-  const progRow=$("#progressionRow");if(progRow)progRow.onclick=()=>setDisclosure(progRow,$("#progressionDetails"),!$("#progressionDetails")?.classList.contains("is-open"));
-  const notifyCfg=$("#notifyConfigRow");if(notifyCfg)notifyCfg.onclick=()=>setDisclosure(notifyCfg,$("#notifyTypes"),!$("#notifyTypes")?.classList.contains("is-open"));
-  const dataBackup=$("#dataBackupRow");if(dataBackup)dataBackup.onclick=()=>{
-    const open=!$("#dataBackupPanel")?.classList.contains("is-open");
-    setDisclosure(dataBackup,$("#dataBackupPanel"),open);
-    if(open)requestAnimationFrame(()=>maybeShowContextualGuides(["backup"]));
-  };
-  // "Back up now" opens the same Backup & export the row does, brings it into view and puts focus on the backup.
-  const backupNow=$("#storageBackupNow");if(backupNow)backupNow.onclick=()=>{
-    const panel=$("#dataBackupPanel");if(!panel)return;
-    if(!panel.classList.contains("is-open"))dataBackup?.onclick?.();
-    requestAnimationFrame(()=>{
-      panel.scrollIntoView({block:"center",behavior:window.RepForgeMotion?.reducedMotion?.()?"auto":"smooth"});
-      $("#exportJson")?.focus({preventScroll:true})})};
-  const profileRow=$("#profileRow");if(profileRow)profileRow.onclick=()=>setDisclosure(profileRow,$("#profilePanel"),!$("#profilePanel")?.classList.contains("is-open"));
-  const profileClear=$("#profileClear");if(profileClear)profileClear.onclick=()=>clearProfile();
-  const dataImport=$("#dataImportRow");if(dataImport)dataImport.onclick=()=>setDisclosure(dataImport,$("#dataImportPanel"),!$("#dataImportPanel")?.classList.contains("is-open"));
-  [["#restSecRow","#restSecPanel"],["#minJumpRow","#minJumpPanel"],["#progressionRow","#progressionDetails"],["#notifyConfigRow","#notifyTypes"],["#dataBackupRow","#dataBackupPanel"],["#profileRow","#profilePanel"],["#dataImportRow","#dataImportPanel"]].forEach(([b,p])=>setDisclosure($(b),$(p),false));
-  setDisclosure($("#guideReplayToggle"),$("#guideReplayPanel"),false);
-  const commitChangedSettings=()=>{settingsEditRevision++;return commitSettings(true)};
-  $("#settings").addEventListener("input",()=>{settingsEditRevision++});
-  const voiceTog=$("#voiceToggle");if(voiceTog)voiceTog.onclick=()=>{const c=$("#voiceInputEnabled");if(c){c.checked=!c.checked;commitChangedSettings()}};
-  const maxTog=$("#maxSetToggle");if(maxTog)maxTog.onclick=()=>{const c=$("#maxSetPrompts");if(c){c.checked=!c.checked;commitChangedSettings()}};
-  const slowTog=$("#slowRepToggle");if(slowTog)slowTog.onclick=()=>{const c=$("#slowRepTaps");if(c){c.checked=!c.checked;commitChangedSettings()}};
-  [["#warmupSuggestionsToggle","#warmupSuggestions"],["#expandRepRangeToggle","#expandRepRange"],["#weightMatchToggle","#weightMatch"],
-    ["#restAutoStartToggle","#restAutoStart"],["#restChimeToggle","#restChime"],["#keepAwakeToggle","#keepAwake"]].forEach(([togSel,chkSel])=>{
-    const tog=$(togSel);if(tog)tog.onclick=()=>{const c=$(chkSel);if(c){c.checked=!c.checked;if(chkSel==="#restChime"&&c.checked)unlockRestAudio();commitChangedSettings()}}});
-  const telemetryTog=$("#telemetryToggle");if(telemetryTog)telemetryTog.onclick=()=>{
-    try{window.RepForgeTelemetry?.setEnabled(!(window.RepForgeTelemetry?.isEnabled?.()!==false))}catch{}
-    renderSettings()};
-  const notifyTog=$("#notifyToggle");if(notifyTog)notifyTog.onclick=()=>{
-    const on=notifyPending||notifyEffective();
-    setNotificationsEnabled(!on)};
+  SettingsUi.bindEvents();
   const onbCancel=$("#onbCancel");if(onbCancel)onbCancel.onclick=()=>requestEntryCancel();
   window.addEventListener("popstate",onEntryPopState);
   document.addEventListener("visibilitychange",onAppVisible);
@@ -23711,22 +23348,13 @@ function init(){
     }finally{
       addDayBusy=false;addDayBtn.disabled=false;addDayBtn.removeAttribute("aria-busy")}};
   $("#endBlock").onclick=promptEndBlock;
-  $("#saveSettings").onclick=()=>commitSettings(false);
   $("#createProgram").onclick=()=>startOnboarding("settings");
   $("#onbBack").onclick=()=>entryBack();
   $("#onbNext").onclick=()=>entryAdvance();
   $("#onbBuild").onclick=()=>entryAdvance({build:true});
-  ["#jumpPct","#minJump","#rirHigh","#hardRir","#restSec","#unit","#lang"].forEach(sel=>$(sel).onchange=commitChangedSettings);
-  // Appearance lives in UI prefs, so it never joins a state proposal.
-  const themeSel=$("#theme");if(themeSel)themeSel.onchange=()=>setTheme(themeSel.value);
-  $$('input[name="rirMode"]').forEach(r=>r.onchange=commitChangedSettings);
-  const vi=$("#voiceInputEnabled");if(vi)vi.onchange=commitChangedSettings;
-  const ne=$("#notifyEnabled");
-  if(ne)ne.onchange=()=>setNotificationsEnabled(!!ne.checked);
-  ["#notifyTimer","#notifySession","#notifyUnfinished","#notifyMissed"].forEach(sel=>{const el=$(sel);if(el)el.onchange=commitChangedSettings});
   wireStatsTabs();
   const lc=$("#logContext");if(lc)lc.onclick=()=>{navTo("stats");setStatsSeg("review")};
-  $("#exportCsv").onclick=exportCsv;$("#exportJson").onclick=exportJson;$("#importJson").onchange=importJson;
+  $("#importJson").onchange=importJson;
   $("#reset").onclick=async()=>{
     const discardDraftRaw=readDraftRaw();
     if(confirm(t("confirm.delete_log")))await deleteTrainingLog(storageIO,{discardDraftRaw})};

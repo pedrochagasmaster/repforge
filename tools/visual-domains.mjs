@@ -23,6 +23,7 @@ const MAPPING = [
   [/^freeform-import-ui\.js$/, ["entry"]],
   [/^exercise-library-ui\.js$/, ["library", "program", "entry", "workout"]],
   [/^device-guides-ui\.js$/, ["install", "settings", "entry", "workout"]],
+  [/^settings-ui\.js$/, ["settings", "today", "workout", "history"]],
   [/^landing-ui\.js$/, ["entry", "install"]],
   [/^effort-calibration\.js$/, ["workout", "settings"]],
   [/^guide-registry\.js$/, ["entry", "settings", "progress", "workout", "today"]],
