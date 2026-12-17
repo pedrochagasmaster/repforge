@@ -571,6 +571,119 @@ async function main() {
   watch(page);
 
   try {
+    console.log("\nPlan 088 M5: committed readers follow the draft and filter removed exercises");
+    await reset(page);
+    await enter(page);
+    const committedReaders = await page.evaluate(async ({ draftKey, checkpointKey, weight, reps }) => {
+      const saved = window.__repforgeWorkoutDraft.current(), raw = window.__repforgeWorkoutDraft.raw();
+      const storedRaw = localStorage.getItem(draftKey), checkpoint = localStorage.getItem(checkpointKey);
+      const previousLog = state.log, previousMeta = state.programMeta;
+      const previousFocusEdit = focusEdit, previousFocusIndex = focusIndex;
+      const defSlots = (state.programMeta?.programDefinition?.days || []).flatMap((item) => item.slots || []);
+      const id = saved.exerciseOrder.find((eid) => {
+        const entry = saved.exercises[eid], first = entry?.sets?.[entry.setOrder?.[0]];
+        const slot = defSlots.find((s) => s.id === eid);
+        return entry?.setOrder?.length >= 2 && Array.isArray(first?.programmed?.metrics) &&
+          first.programmed.metrics.some((m) => m.id === weight) && first.programmed.metrics.some((m) => m.id === reps) &&
+          !(slot?.loadingModel?.bodyweightCoefficient > 0);
+      }) || saved.exerciseOrder[0];
+      const ex = prog.find(id), exercise = saved.exercises[id];
+      const [set1Id, set2Id] = exercise.setOrder;
+      const set1 = exercise.sets[set1Id], set2 = exercise.sets[set2Id];
+      const key1 = `${id}_${set1.ordinal}`, key2 = `${id}_${set2.ordinal}`;
+      const removedId = "removed-committed-slot";
+      const fields = document.createElement("div");
+      fields.innerHTML = `<input data-k="${key1}_load" value="before"><input data-k="${key2}_load" value="before">`;
+      document.body.prepend(fields);
+      try {
+        await WorkoutSession.dispatch("editMetricValue", { exerciseInstanceId: id, setId: set1Id, metricId: weight, value: "80" });
+        await WorkoutSession.dispatch("editMetricValue", { exerciseInstanceId: id, setId: set1Id, metricId: reps, value: "8" });
+        await WorkoutSession.dispatch("editSetField", { exerciseInstanceId: id, setId: set1Id, field: "rir", value: "2" });
+        const completed = await WorkoutSession.dispatch("completeSet", {
+          exerciseInstanceId: id, setId: set1Id, completedAt: new Date().toISOString(),
+        });
+        focusEdit = null;
+        focusIndex = Math.max(0, focusList().findIndex((item) => item.id === id));
+
+        const knownCommitted = completed.status === "applied" &&
+          hasCommittedSets(ex) &&
+          draftCommittedSetKeys().has(key1) &&
+          !draftCommittedSetKeys().has(key2);
+        const focusKnown = JSON.stringify(focusDoneSets(ex)) === JSON.stringify([set1.ordinal]) &&
+          focusActiveSet(ex) === set2.ordinal &&
+          focusLoggedCount(ex) === 1;
+        const ledgerKnown = focusLedgerRowsHtml(ex, recommendation(ex), workoutDraftProjection(), [], {}).includes("fx-check");
+        updateSaveMeta();
+        const saveMetaKnown = document.querySelector("#saveMeta").textContent ===
+          t("log.save_meta.done", { day: dayLabel(day), done: 1, planned: sum(exercises().map(sessionSetCount)) });
+
+        applyAcknowledgedSuggestions(ex, { [`${key1}_load`]: "123", [`${key2}_load`]: "124" });
+        const suggestionsSkipCommitted = fields.firstElementChild.value === "before" && fields.lastElementChild.value === "124";
+
+        const adaptiveMeta = structuredClone(previousMeta);
+        const slot = (adaptiveMeta?.programDefinition?.days || []).flatMap((item) => item.slots || []).find((s) => s.id === id);
+        if (slot) {
+          for (const cycle of slot.prescriptionsByCycle || []) {
+            for (const item of cycle.sets || []) { item.status = "ready"; item.rir = 2; }
+          }
+        }
+        state.programMeta = adaptiveMeta;
+        const priorDate = new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10);
+        const priorRows = WorkoutDraft.toHistoryRows(
+          { ...activeWorkoutDraft, program: { ...activeWorkoutDraft.program, scheduleDate: priorDate },
+            session: { ...activeWorkoutDraft.session, status: "finishing" } },
+          `${priorDate}T10:00:00.000Z`,
+        );
+        const prior = Array.isArray(priorRows) ? priorRows.map((row) => ({ ...row, session: "prior-m5-session" })) : [];
+        state.log = [...previousLog, ...prior];
+        const whyCommitted = WhyUi.whySheetModel(ex, "focus").blocks.find((b) => b.leadKey === "engine-target")?.lead ===
+          t("why.lead.set2", { n: set2.ordinal });
+
+        const picked = await applyParsedCommand({ load: 85, reps: 9 }, { day });
+        const commandSkipsCommitted = picked?.ex?.id === id && picked?.set === set2.ordinal &&
+          activeWorkoutDraft.exercises[id].sets[set1Id].edited.metrics[weight] === "80";
+
+        const draft = structuredClone(activeWorkoutDraft);
+        draft.exerciseOrder.push(removedId);
+        draft.exercises[removedId] = structuredClone(draft.exercises[id]);
+        const removedEx = { ...ex, id: removedId }, removedKey1 = `${removedId}_${set1.ordinal}`;
+        setActiveWorkoutDraft(draft, window.__repforgeWorkoutDraft.raw());
+        const filteredUnknown = !draftCommittedSetKeys().has(removedKey1) &&
+          draftCommittedSetKeys().has(key1) &&
+          !hasCommittedSets(removedEx) &&
+          focusDoneSets(removedEx).length === 0 &&
+          focusActiveSet(removedEx) === 1 &&
+          focusLoggedCount(removedEx) === 0;
+
+        setActiveWorkoutDraft(null, null);
+        const emptyDraft = draftCommittedSetKeys().size === 0 &&
+          !hasCommittedSets(ex) &&
+          focusDoneSets(ex).length === 0 &&
+          focusActiveSet(ex) === 1 &&
+          focusLoggedCount(ex) === 0 &&
+          WhyUi.whySheetModel(ex, "focus").blocks.find((b) => b.leadKey === "engine-target")?.lead ===
+            t("why.lead.engine_target", { n: 1 });
+
+        return {
+          knownCommitted, focusKnown, ledgerKnown, saveMetaKnown,
+          suggestionsSkipCommitted, whyCommitted, commandSkipsCommitted, filteredUnknown, emptyDraft,
+        };
+      } finally {
+        fields.remove();
+        state.log = previousLog;
+        state.programMeta = previousMeta;
+        focusEdit = previousFocusEdit;
+        focusIndex = previousFocusIndex;
+        if (storedRaw === null) localStorage.removeItem(draftKey); else localStorage.setItem(draftKey, storedRaw);
+        if (checkpoint === null) localStorage.removeItem(checkpointKey); else localStorage.setItem(checkpointKey, checkpoint);
+        setActiveWorkoutDraft(saved, raw);
+        renderWorkout();
+      }
+    }, { draftKey: DRAFT, checkpointKey: CHECKPOINT, weight: WEIGHT, reps: REPS });
+    for (const [behavior, result] of Object.entries(committedReaders)) {
+      check(result, `draft committed: ${behavior}`, committedReaders);
+    }
+
     console.log("\nPlan 088 M4: skipped readers follow the draft and filter removed exercises");
     await reset(page);
     await enter(page);

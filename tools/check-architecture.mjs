@@ -26,7 +26,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseIndexHtml, parseServiceWorker } from "./release-inventory.mjs";
-import { topLevelState } from "./app-coupling.mjs";
+import { localBindings as tokenLocalBindings, tokenize, topLevelState, topLevelUnits } from "./app-coupling.mjs";
 import { deadCss, shadowedCss } from "./architecture-css.mjs";
 import {
   maxFunctionLines, maxNestingDepth, maxParams, noConditionalEmptyObjectSpread,
@@ -818,9 +818,8 @@ function draftStoreOwner(model) {
 }
 
 /**
- * Plan 088 M0: app.js assigns the active workout draft only through setActiveWorkoutDraft, which brings the in-memory
- * draft mirrors in line in the same step. Any other assignment of `activeWorkoutDraft` or `activeWorkoutDraftRaw`
- * (besides their one `let` declaration) could leave the mirrors describing another draft.
+ * Plan 088 M0/M5: app.js assigns the active workout draft only through setActiveWorkoutDraft so
+ * `activeWorkoutDraft` and `activeWorkoutDraftRaw` stay paired.
  */
 function draftAssignmentPoint(model) {
   const text = model.text("app.js");
@@ -839,7 +838,77 @@ function draftAssignmentPoint(model) {
   const out = [];
   for (const m of code.matchAll(/(?<![\w$.])(activeWorkoutDraft(?:Raw)?)\s*(?:\|\||&&|\?\?)?=(?!=)/g)) {
     if ((m.index > head && m.index < end) || declared(m.index)) continue;
-    out.push(fail(m.index, m[1], `app.js assigns ${m[1]} outside setActiveWorkoutDraft; route it through that function so the draft mirrors follow`));
+    out.push(fail(m.index, m[1], `app.js assigns ${m[1]} outside setActiveWorkoutDraft; route it through that function so the active draft and raw snapshot stay paired`));
+  }
+  return out;
+}
+
+const RETIRED_DRAFT_MIRROR_NAMES = new Set(["committed", "warmups", "skipped", "substituted", "substitutedRef", "touched"]);
+const DRAFT_MIRROR_FIELDS = new Set(["__done", "__warm", "__skipped", "__substituted", "__substitutedRef", "__touched"]);
+const DRAFT_MIRROR_HOOKS = new Set(["hydrateDraftCollections", "deriveDraftCollections", "setActiveWorkoutDraft"]);
+
+/**
+ * Plan 088 Track M: app.js reads workout draft collections from the DraftV2 projection on demand rather than
+ * maintaining top-level collections that mirror draft fields. Forbids re-declaring the retired mirror collections
+ * and forbids any top-level Set/Map populated from draft projection fields or inside the draft lifecycle hooks.
+ */
+function noDraftMirrorCollections(model) {
+  const text = model.text("app.js");
+  if (text == null) return [];
+  const { tokens } = tokenize(text);
+  const units = topLevelUnits(tokens);
+  const topCollections = new Map();
+  const out = [];
+  const reported = new Set();
+  const report = (line, name, message) => {
+    if (reported.has(name)) return;
+    reported.add(name);
+    out.push(violation("no-draft-mirror-collections", "app.js", line, name, message));
+  };
+  for (const unit of units) {
+    if (unit.kind !== "state" || unit.declAt == null) continue;
+    let k = unit.declAt;
+    while (k < unit.to && !(tokens[k].depth === 0 && (tokens[k].text === "," || tokens[k].text === ";"))) {
+      if (tokens[k].text === "=") {
+        const next = tokens[k + 1]?.text, ctor = tokens[k + 2]?.text;
+        const kind = next === "new" && (ctor === "Set" || ctor === "Map") ? ctor : (next === "{" ? "Object" : next === "[" ? "Array" : null);
+        for (const name of unit.names) {
+          const line = tokens[unit.declAt].line;
+          if (kind === "Set" || kind === "Map") topCollections.set(name, { line, kind });
+          if (kind && RETIRED_DRAFT_MIRROR_NAMES.has(name)) {
+            report(line, name, `app.js declares top-level ${kind} "${name}", a retired draft mirror; read the DraftV2 projection on demand instead`);
+          }
+        }
+        break;
+      }
+      if (tokens[k].pair > k && tokens[k].depth === 0) k = tokens[k].pair;
+      k++;
+    }
+  }
+  if (!topCollections.size) return out;
+  const isLocalAt = (locals, name, index) => locals.get(name)?.some(([start, end]) => index >= start && index < end) ?? false;
+  for (const unit of units) {
+    let readsDraft = unit.names.some((name) => DRAFT_MIRROR_HOOKS.has(name));
+    for (let k = unit.from; k < unit.to && !readsDraft; k++) {
+      const t = tokens[k], prev = tokens[k - 1];
+      if ((prev?.text === "." || prev?.text === "?.") && DRAFT_MIRROR_FIELDS.has(t.text)) readsDraft = true;
+      else if (t.text === "workoutDraftProjection" && tokens[k + 1]?.text === "(" && prev?.text !== "function") readsDraft = true;
+    }
+    if (!readsDraft) continue;
+    const locals = tokenLocalBindings(tokens, unit.from, unit.to);
+    for (let k = unit.from; k < unit.to; k++) {
+      const t = tokens[k];
+      if (!topCollections.has(t.text) || reported.has(t.text)) continue;
+      const prev = tokens[k - 1]?.text;
+      if (prev === "." || prev === "?." || isLocalAt(locals, t.text, k)) continue;
+      const mutates = tokens[k + 1]?.text === "." && (tokens[k + 2]?.text === "add" || tokens[k + 2]?.text === "set") && tokens[k + 3]?.text === "(";
+      const reassigns = tokens[k + 1]?.text === "=" && tokens[k + 2]?.text === "new" && (tokens[k + 3]?.text === "Set" || tokens[k + 3]?.text === "Map");
+      if (mutates || reassigns) {
+        const entry = topCollections.get(t.text);
+        report(entry.line, t.text,
+          `app.js populates top-level ${entry.kind} "${t.text}" from draft projection fields (line ${t.line}); read the DraftV2 projection on demand instead`);
+      }
+    }
   }
   return out;
 }
@@ -1545,6 +1614,7 @@ export const RULES = [
   { id: "agent-prose-budget", check: inOrder(agentProseBudget) },
   { id: "draft-store-owner", check: inOrder(draftStoreOwner) },
   { id: "draft-assignment-point", check: inOrder(draftAssignmentPoint) },
+  { id: "no-draft-mirror-collections", check: inOrder(noDraftMirrorCollections) },
   { id: "no-root-deps", check: inOrder(noRootDeps) },
   { id: "no-committed-posthog-config", check: inOrder(noCommittedPosthogConfig) },
   { id: "frozen-repforge-identifiers", check: inOrder(frozenRepforgeIdentifiers) },

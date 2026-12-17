@@ -196,7 +196,7 @@ function expressionEnd(tokens, from) {
  * Local bindings inside [from, to): name -> list of token spans [start, end) in which the name is that local.
  * A let/const/var is scoped to its enclosing braces (or its `for` statement), a parameter to its function.
  */
-function localBindings(tokens, from, to) {
+export function localBindings(tokens, from, to) {
   const spans = new Map();
   const bind = (names, start, end) => { for (const name of names) { if (!spans.has(name)) spans.set(name, []); spans.get(name).push([start, end]); } };
   const blockOf = (k) => {
