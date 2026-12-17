@@ -175,12 +175,6 @@
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
-        "file": "test/motion-integration.mjs",
-        "match": "fixed sleep",
-        "count": 89,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
         "file": "test/performed-attribution.mjs",
         "match": "fixed sleep",
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
