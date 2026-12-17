@@ -879,7 +879,11 @@ async function openExerciseCanvas(page) {
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
   for (const [width, height] of [[390, 844], [320, 568]]) {
     await page.setViewportSize({ width, height });
-    await page.waitForTimeout(250);
+    await page.waitForFunction(({ w, h }) => window.innerWidth === w && window.innerHeight === h, { w: width, h: height }, { timeout: 5000 });
+    await page.evaluate(async () => {
+      await document.fonts?.ready;
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    });
     const m = await page.evaluate(() => {
       const cells = [...document.querySelectorAll(".exchart__figs > div")];
       const boxes = cells.map((cell) => cell.getBoundingClientRect());

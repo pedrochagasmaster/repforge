@@ -188,7 +188,8 @@ async function openRecorded(browser, { context, url = BASE, standalone = false, 
   await page.goto(url, { waitUntil: "commit" });
   await waitForAppBoot(page, { base: BASE, timeout: 30000 });
   await page.waitForFunction(() => !document.getElementById("bootSplash"), undefined, { timeout: 10000 });
-  await page.waitForTimeout(250);
+  const framesAfterSplash = await page.evaluate(() => window.__bootFrames.length);
+  await page.waitForFunction((n) => window.__bootFrames.length >= n + 12, framesAfterSplash, { timeout: 10000 });
   const frames = await page.evaluate(() => window.__bootFrames.slice());
   if (cdp && FRAMES_DIR) await cdp.send("Page.stopScreencast").catch(() => {});
   return { ctx, page, frames, shots };

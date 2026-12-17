@@ -131,6 +131,7 @@ function noteCrash(page, label) {
   });
 }
 async function failureState(page) {
+  let timer;
   const state = await Promise.race([
     page.evaluate(() => {
       const visible = (node) => !!node && !node.classList.contains("hidden") && node.getClientRects().length > 0 &&
@@ -152,8 +153,8 @@ async function failureState(page) {
         finish: window.__repforgeLastWorkoutFinish === undefined ? "unset" : window.__repforgeLastWorkoutFinish === null ? "null" : "pending-or-settled",
       };
     }),
-    new Promise((resolve) => setTimeout(resolve, 5000, "page state unavailable within 5000ms")),
-  ]).catch((error) => `page state unavailable: ${error.message}`);
+    new Promise((_, reject) => { timer = setTimeout(() => reject(new Error("within 5000ms")), 5000); }),
+  ]).catch((error) => `page state unavailable: ${error.message}`).finally(() => clearTimeout(timer));
   const dir = process.env.REPFORGE_ARTIFACT_DIR;
   if (dir) await page.screenshot({ path: `${dir}/failure.png`, timeout: 5000 }).catch(() => {});
   return state;

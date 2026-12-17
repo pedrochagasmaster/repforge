@@ -25,7 +25,17 @@ async function shot(page, name) {
   }, { timeout: 6000 }).catch(() => {});
   await page.screenshot({ path: join(OUT, `${name}.png`) });
 }
-const settle = (page, ms = 350) => page.waitForTimeout(ms);
+async function settle(page) {
+  await page.waitForFunction(() => !document.body.classList.contains("is-pushing"), undefined, { timeout: 5000 }).catch(() => {});
+  await page.evaluate(async () => {
+    await document.fonts?.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const animations = document.documentElement.getAnimations({ subtree: true })
+      .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
 
 async function waitForApp(page) {
   await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 15000 });
@@ -41,7 +51,7 @@ async function waitForApp(page) {
 
 async function openEditor(page) {
   await page.evaluate(() => document.querySelector('nav button[data-view="program"]')?.click());
-  await settle(page, 200);
+  await page.waitForSelector("#program.active", { timeout: 5000 });
   await page.evaluate(() => {
     if (document.querySelector("#programEditorWrap")?.classList.contains("is-hidden"))
       document.querySelector("#programEditToggle")?.click();
@@ -51,7 +61,8 @@ async function openEditor(page) {
 
 async function pickExact(page, name) {
   await page.fill("#exPickSearch", name);
-  await settle(page, 200);
+  await page.waitForFunction((n) => [...document.querySelectorAll("#exPickList .pickrow")]
+    .some((r) => (r.querySelector(".pickrow__name")?.textContent || "").trim().toLowerCase() === n.toLowerCase()), name, { timeout: 5000 }).catch(() => {});
   const picked = await page.evaluate((n) => {
     const row = [...document.querySelectorAll("#exPickList .pickrow")]
       .find((r) => (r.querySelector(".pickrow__name")?.textContent || "").trim().toLowerCase() === n.toLowerCase());
@@ -104,7 +115,8 @@ await shot(page, "02-quick-add");
 // 3 — the full library: mixed artwork and empty tiles, multi-selection
 await page.click("#exPickFull");
 await page.waitForSelector("#library.active", { timeout: 5000 });
-await settle(page, 500);
+await page.waitForFunction(() => document.querySelectorAll("#libList .librow").length >= 1345, undefined, { timeout: 15000 });
+await settle(page);
 await page.evaluate(() => {
   const want = ["Hack squat machine", "Leg press", "Barbell hip thrust"];
   for (const name of want) {
@@ -113,13 +125,13 @@ await page.evaluate(() => {
     row?.querySelector("[data-lib-toggle]")?.click();
   }
 });
-await settle(page, 400);
+await settle(page);
 await page.evaluate(() => {
   const row = [...document.querySelectorAll("#libList .librow")]
     .find((r) => (r.querySelector(".librow__name")?.textContent || "").trim() === "Hack squat machine");
   row?.scrollIntoView({ block: "center" });
 });
-await settle(page, 600);
+await settle(page);
 await shot(page, "03-full-library");
 
 // 4 — the definition behind a row
@@ -129,25 +141,28 @@ await page.evaluate(() => {
   row?.querySelector("[data-lib-preview]")?.click();
 });
 await page.waitForSelector("#exercisePreview.active", { timeout: 5000 });
-await settle(page, 600);
+await settle(page);
 await shot(page, "04-exercise-preview");
 await page.click("#previewBack");
 await page.waitForSelector("#library.active", { timeout: 5000 });
-await settle(page, 300);
+await settle(page);
 
 // 5 — sets and rep ranges, before the day is written
 await page.click("#libPrimary");
-await settle(page, 500);
+await page.waitForFunction(() => window.__repforgeLibraryFlow?.()?.step === "configure", undefined, { timeout: 5000 });
+await settle(page);
 await shot(page, "05-batch-configuration");
 await page.click("#libPrimary");
-await settle(page, 800);
+await page.waitForSelector("#program.active", { timeout: 5000 });
+await page.evaluate(() => window.__repforgeStorage.flush());
+await settle(page);
 
 // 6 — a custom definition
 await openEditor(page);
 await page.evaluate((d) => window.__repforgeOpenLibrary({ day: d }), day);
 await page.waitForSelector("#library.active", { timeout: 5000 });
 await page.fill("#libSearch", "Hammer Strength row");
-await settle(page, 300);
+await page.waitForFunction(() => window.__repforgeLibraryFlow?.()?.query === "Hammer Strength row", undefined, { timeout: 5000 });
 await page.click("#libCustom");
 await page.waitForSelector("#exCustomSheet.is-open", { timeout: 5000 });
 await page.evaluate(() => {
@@ -155,17 +170,19 @@ await page.evaluate(() => {
   [...document.querySelectorAll("#exCustomPrimary .pchip")].find((b) => b.textContent.trim() === "Mid/upper back")?.click();
   [...document.querySelectorAll("#exCustomSecondary .pchip")].find((b) => b.textContent.trim() === "Biceps")?.click();
 });
-await settle(page, 400);
+await settle(page);
 await shot(page, "06-custom-exercise");
 await page.click("#exCustomCancel");
-await settle(page, 400);
+await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
+await settle(page);
 await page.click("#libClose");
-await settle(page, 400);
+await page.waitForFunction(() => !document.querySelector("#library")?.classList.contains("active"), undefined, { timeout: 5000 });
+await settle(page);
 
 // 7 — importing: reviewed before anything is written
 await openEditor(page);
 await page.evaluate(() => document.querySelector("#advanced")?.setAttribute("open", ""));
-await settle(page, 200);
+await settle(page);
 const imported = JSON.stringify({
   version: 3,
   meta: { name: "Upper / lower" },
@@ -182,14 +199,16 @@ await page.setInputFiles("#importProgram", {
   name: "upper-lower.json", mimeType: "application/json", buffer: Buffer.from(imported),
 });
 await page.waitForSelector("#importReview.active", { timeout: 5000 });
-await settle(page, 500);
+await settle(page);
 await shot(page, "07-import-review");
 
 // 8 — the workout swap, and what it records
 await page.click("#importReviewCancel");
-await settle(page, 400);
+await page.waitForFunction(() => !document.querySelector("#importReview")?.classList.contains("active"), undefined, { timeout: 5000 });
+await settle(page);
 await page.evaluate(() => document.querySelector('nav button[data-view="log"]')?.click());
-await settle(page, 300);
+await page.waitForSelector("#log.active", { timeout: 5000 });
+await settle(page);
 await page.evaluate(() => window.__repforgeEnterWorkout?.({}));
 await page.waitForSelector("#workout .exercise", { timeout: 5000 });
 await page.evaluate((id) => {
@@ -199,11 +218,11 @@ await page.evaluate((id) => {
 await settle(page);
 await exerciseAction(page, slot.id, "#exActionSubstBtn");
 await page.waitForSelector("#exPickSheet.is-open .pickrow", { timeout: 5000 });
-await settle(page, 400);
+await settle(page);
 await shot(page, "08-workout-swap");
 await pickExact(page, "Lat pulldown");
 await page.waitForSelector("#exPickSheet", { state: "hidden", timeout: 5000 });
-await settle(page, 500);
+await settle(page);
 await page.evaluate((id) => document.querySelector(`.exercise[data-ex="${id}"]`)?.scrollIntoView({ block: "center" }), slot.id);
 await settle(page);
 await shot(page, "09-workout-swapped");

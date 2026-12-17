@@ -837,31 +837,36 @@ async function main() {
     await openEdit("a02-old");
     const beforeReason = await readReplicas(page);
     await editor("a02-old").locator('input[data-ek="load|0"]').fill("x");
-    await page.locator('[data-edsave="a02-old"]').click();
-    await page.waitForSelector(".session--edit [data-histedit-error]", { timeout: 5000 });
-    const reason = await page.evaluate(() => {
-      document.getAnimations().forEach((animation) => animation.finish());
-      const input = document.querySelector('.session--edit input[data-ek="load|0"]');
-      const row = input.closest(".edrow"), note = document.querySelector("[data-histedit-error]");
-      const probe = document.createElement("i");
-      probe.style.color = "var(--control-error-boundary)";
-      document.body.append(probe);
-      const errorColor = getComputedStyle(probe).color;
-      probe.remove();
-      const toast = document.querySelector("#toast");
-      return {
-        underRow: row.nextElementSibling === note, text: note.textContent.trim(), role: note.getAttribute("role"),
-        invalid: input.getAttribute("aria-invalid"), describedBy: input.getAttribute("aria-describedby") === note.id && note.id.length > 0,
-        focused: document.activeElement === input,
-        border: getComputedStyle(input).borderTopColor === errorColor, noteInk: getComputedStyle(note).color === errorColor,
-        toastShowsReason: !!toast && !toast.classList.contains("hidden") && toast.textContent.trim() === note.textContent.trim(),
-      };
-    });
-    assert(reason.underRow && reason.text.length > 0 && reason.role === "alert" && reason.invalid === "true" && reason.describedBy && reason.focused,
-      "R3j2: an invalid value is flagged on its field and its reason sits under that row as an alert", JSON.stringify(reason));
-    assert(reason.border && reason.noteInk, "R3j2: the invalid field takes the error boundary and the reason reads in the same colour", JSON.stringify(reason));
-    assert(!reason.toastShowsReason, "R3j2: the reason is not left to a toast", JSON.stringify(reason));
-    await page.waitForTimeout(3200);
+    await page.clock.install();
+    try {
+      await page.locator('[data-edsave="a02-old"]').click();
+      await page.waitForSelector(".session--edit [data-histedit-error]", { timeout: 5000 });
+      const reason = await page.evaluate(() => {
+        document.getAnimations().forEach((animation) => animation.finish());
+        const input = document.querySelector('.session--edit input[data-ek="load|0"]');
+        const row = input.closest(".edrow"), note = document.querySelector("[data-histedit-error]");
+        const probe = document.createElement("i");
+        probe.style.color = "var(--control-error-boundary)";
+        document.body.append(probe);
+        const errorColor = getComputedStyle(probe).color;
+        probe.remove();
+        const toast = document.querySelector("#toast");
+        return {
+          underRow: row.nextElementSibling === note, text: note.textContent.trim(), role: note.getAttribute("role"),
+          invalid: input.getAttribute("aria-invalid"), describedBy: input.getAttribute("aria-describedby") === note.id && note.id.length > 0,
+          focused: document.activeElement === input,
+          border: getComputedStyle(input).borderTopColor === errorColor, noteInk: getComputedStyle(note).color === errorColor,
+          toastShowsReason: !!toast && !toast.classList.contains("hidden") && toast.textContent.trim() === note.textContent.trim(),
+        };
+      });
+      assert(reason.underRow && reason.text.length > 0 && reason.role === "alert" && reason.invalid === "true" && reason.describedBy && reason.focused,
+        "R3j2: an invalid value is flagged on its field and its reason sits under that row as an alert", JSON.stringify(reason));
+      assert(reason.border && reason.noteInk, "R3j2: the invalid field takes the error boundary and the reason reads in the same colour", JSON.stringify(reason));
+      assert(!reason.toastShowsReason, "R3j2: the reason is not left to a toast", JSON.stringify(reason));
+      await page.clock.fastForward(3200);
+    } finally {
+      await page.clock.resume();
+    }
     assert(await page.locator(".session--edit [data-histedit-error]").count() === 1 &&
       await editor("a02-old").locator('input[data-ek="load|0"][aria-invalid="true"]').count() === 1,
     "R3j2: the reason is still on the page after the time a toast would have lasted");

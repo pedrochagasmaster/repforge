@@ -62,7 +62,7 @@ async function waitForApp(page) {
 }
 
 const getState = (page) => page.evaluate((k) => JSON.parse(localStorage.getItem(k) || "{}"), KEY);
-const settle = (page, ms = 350) => page.waitForTimeout(ms);
+const nextFrames = (page) => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 const draftModel = (page) => page.evaluate(() => window.__repforgeImportDraft());
 
 async function reset(page) {
@@ -100,7 +100,7 @@ async function openEditor(page) {
       window.closeTour?.();
     document.querySelector('nav button[data-view="program"]')?.click();
   });
-  await settle(page, 200);
+  await page.waitForSelector("#program.active", { timeout: 5000 });
   const hidden = await page.locator("#programEditorWrap").evaluate((element) =>
     element.classList.contains("is-hidden")
   );
@@ -160,6 +160,7 @@ async function holdFileReads(page, name) {
  *  click re-renders the list, so a captured NodeList goes stale after the first. */
 async function acceptFirstProposals(page) {
   for (let guard = 0; guard < 24; guard++) {
+    const openBefore = await page.evaluate(() => [...document.querySelectorAll("#importRows .improw.is-open")].map((r) => r.dataset.impRow).join(","));
     const acted = await page.evaluate(() => {
       const row = document.querySelector("#importRows .improw.is-open");
       const action = row && (row.querySelector('[data-imp-act="pick"][data-imp-idx="0"]') ||
@@ -169,14 +170,17 @@ async function acceptFirstProposals(page) {
       return true;
     });
     if (!acted) break;
-    await settle(page, 150);
+    await page.waitForFunction((prev) =>
+      [...document.querySelectorAll("#importRows .improw.is-open")].map((r) => r.dataset.impRow).join(",") !== prev
+      || document.querySelector("#importCommit")?.disabled === false,
+    openBefore, { timeout: 5000 }).catch(() => {});
   }
 }
 
 async function stageReviewedImport(page) {
   await page.click("#importCommit");
   await page.waitForSelector("#entryActivate", { timeout: 10000 });
-  await settle(page, 200);
+  await nextFrames(page);
 }
 
 async function activateStagedImport(page) {
@@ -197,7 +201,8 @@ async function activateStagedImport(page) {
     }));
     throw new Error(`Import activation did not change active state: ${JSON.stringify(diagnostic)}`, { cause: error });
   }
-  await settle(page, 350);
+  await page.evaluate(() => window.__repforgeStorage.flush());
+  await nextFrames(page);
 }
 
 async function reviewAndActivateImport(page) {
@@ -408,7 +413,7 @@ async function main() {
     await page.fill("#exPickSearch", "Overhand grip cable lat pulldown");
     await page.locator(`#exPickList [data-pick="${PULLDOWN_OVERHAND}"]`).click();
     await page.waitForSelector("#exPickSheet.is-open", { state: "detached", timeout: 5000 });
-    await settle(page, 200);
+    await nextFrames(page);
     const refolded = await page.evaluate(() => {
       const row = [...document.querySelectorAll("#importRows .improw")]
         .find((r) => r.querySelector(".improw__from")?.textContent?.trim() === "Puxada frontal na máquina pegada neutra");
@@ -425,7 +430,8 @@ async function main() {
 
     // ---- cancelling writes nothing ----
     await page.click("#importReviewCancel");
-    await settle(page);
+    await page.waitForFunction(() => !document.body.classList.contains("is-import"), undefined, { timeout: 5000 });
+    await page.evaluate(() => window.__repforgeStorage.flush());
     after = await getState(page);
     assert(
       JSON.stringify(after.program) === JSON.stringify(before.program),
@@ -445,7 +451,7 @@ async function main() {
           row.querySelector('[data-imp-act="pick"][data-imp-idx="0"], [data-imp-act="link"]')?.click();
       }
     });
-    await settle(page, 200);
+    await nextFrames(page);
     // The name the catalog does not know is resolved by choosing the movement
     // it means from the library.
     await page.evaluate(() => {
@@ -457,7 +463,7 @@ async function main() {
     await page.fill("#exPickSearch", "Bent-over barbell row");
     await page.locator(`#exPickList [data-pick="${BENT_OVER_ROW}"]`).click();
     await page.waitForSelector("#exPickSheet.is-open", { state: "detached", timeout: 5000 }).catch(() => {});
-    await settle(page, 200);
+    await nextFrames(page);
     model = await draftModel(page);
     assert(model.rows.find((r) => r.name === "Zerbulator 9000")?.match === BENT_OVER_ROW &&
       model.rows.find((r) => r.name === "Zerbulator 9000")?.decision === "link",
@@ -617,7 +623,7 @@ async function main() {
       return r.entry?.id || null;
     });
     assert(!!localId, "seeded a local custom definition", String(localId));
-    await settle(page, 700);
+    await page.evaluate(() => window.__repforgeStorage.flush());
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
     await page.evaluate(() => window.__repforgeStorage.flush());
@@ -664,7 +670,7 @@ async function main() {
     const seedCustom = async (definition) => {
       await reset(page);
       const id = await page.evaluate(async (definition) => (await window.__repforgeSaveCustomExercise(definition)).entry?.id || null, definition);
-      await settle(page, 700);
+      await page.evaluate(() => window.__repforgeStorage.flush());
       await page.reload({ waitUntil: "domcontentloaded" });
       await waitForApp(page);
       await page.evaluate(() => window.__repforgeStorage.flush());
@@ -940,7 +946,12 @@ async function main() {
     if (!(await orphanRow.locator('[data-role="remove-exercise"]').isVisible()))
       await orphanRow.locator('[data-role="toggle-exercise"]').click();
     await orphanRow.locator('[data-role="remove-exercise"]').click();
-    await settle(page, 500);
+    await page.waitForFunction((prevFingerprint) => {
+      const result = window.__repforgeOnboarding?.entry?.()?.result;
+      return !!result && result.fingerprint !== prevFingerprint
+        && result.preview.program.every((exercise) => exercise.libraryId !== "custom:orphan");
+    }, editableBefore.fingerprint, { timeout: 5000 }).catch(() => {});
+    await nextFrames(page);
     const editableAfter = await page.evaluate((key) => ({
       active: localStorage.getItem(key),
       result: window.__repforgeOnboarding.entry().result,
@@ -1003,7 +1014,9 @@ async function main() {
 
     // Replace restores the whole install, log included.
     await page.evaluate(() => document.querySelector("#importReplace").click());
-    await settle(page, 900);
+    await page.waitForFunction(() => !document.querySelector("#importChoice")?.open, undefined, { timeout: 5000 });
+    await page.evaluate(() => window.__repforgeStorage.flush());
+    await page.waitForFunction((key) => (JSON.parse(localStorage.getItem(key) || "{}").log || []).length === 3, KEY, { timeout: 5000 }).catch(() => {});
     let restored = await getState(page);
     assert(new Set((restored.log || []).map((r) => r.session)).size === 2 && restored.log.length === 3,
       "restoring brings the recorded sessions with it",
@@ -1019,7 +1032,9 @@ async function main() {
     await openEditor(page);
     await importFile(page, "backup.json", backup, "restore");
     await page.evaluate(() => document.querySelector("#importMerge").click());
-    await settle(page, 900);
+    await page.waitForFunction(() => !document.querySelector("#importChoice")?.open, undefined, { timeout: 5000 });
+    await page.evaluate(() => window.__repforgeStorage.flush());
+    await page.waitForFunction((key) => new Set((JSON.parse(localStorage.getItem(key) || "{}").log || []).map((r) => r.session)).size === 2, KEY, { timeout: 5000 }).catch(() => {});
     restored = await getState(page);
     assert(new Set((restored.log || []).map((r) => r.session)).size === 2,
       "merging from this door brings the sessions", JSON.stringify(restored.log?.length));
@@ -1094,7 +1109,9 @@ async function main() {
       "the choice states what the file holds instead of counting sessions it has none of or falling back to a raw key", choice.body);
 
     await page.evaluate(() => document.querySelector("#importReplace").click());
-    await settle(page, 900);
+    await page.waitForFunction(() => !document.querySelector("#importChoice")?.open, undefined, { timeout: 5000 });
+    await page.evaluate(() => window.__repforgeStorage.flush());
+    await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key) || "{}").programMeta?.id === "fresh-meta", KEY, { timeout: 5000 }).catch(() => {});
     restored = await getState(page);
     assert(restored.settings?.lang === "pt" && restored.settings?.restSec === 180 &&
       restored.settings?.rirMode === "effort" && restored.settings?.unit === "lb" &&
@@ -1130,7 +1147,10 @@ async function main() {
     assert(choice.open && !choice.reviewing,
       "the setup gate's import offers the restore for a session-less backup", JSON.stringify(choice));
     await page.evaluate(() => document.querySelector("#importReplace").click());
-    await settle(page, 900);
+    await page.waitForFunction(() => !document.querySelector("#importChoice")?.open
+      && !document.querySelector("#onboarding")?.classList.contains("active"), undefined, { timeout: 5000 }).catch(() => {});
+    await page.evaluate(() => window.__repforgeStorage.flush());
+    await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key) || "{}").programMeta?.name === "Projeto novo", KEY, { timeout: 5000 }).catch(() => {});
     restored = await getState(page);
     const gates = await page.evaluate(() => ({
       firstRun: !document.querySelector("#firstRun")?.classList.contains("hidden"),
@@ -1182,7 +1202,8 @@ async function main() {
     assert(!choice.open && choice.reviewing,
       "a legacy backup through the program door goes to review, not to a restore", JSON.stringify(choice));
     await page.click("#importReviewCancel");
-    await settle(page);
+    await page.waitForFunction(() => !document.body.classList.contains("is-import"), undefined, { timeout: 5000 });
+    await nextFrames(page);
     const expectedLegacyToast = await page.evaluate(() => window.RepForgeI18n.t("toast.backup_legacy"));
     await page.setInputFiles("#importJson", { name: "legacy-backup.json", mimeType: "application/json", buffer: Buffer.from(legacyBackup) });
     await page.waitForFunction((text) => document.querySelector("#toast")?.textContent?.includes(text), expectedLegacyToast, { timeout: 5000 });

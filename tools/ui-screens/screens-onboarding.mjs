@@ -1285,7 +1285,7 @@ export const ONBOARDING_SCENARIOS = {
     }, first);
     if (!name) throw new Error("result-avoided: the program's first exercise has no library name");
     await search.fill(name);
-    await page.waitForTimeout(150);
+    await page.waitForSelector(`[data-entry-avoid-add="${first}"]`, { timeout: 10000 });
     await page.locator(`[data-entry-avoid-add="${first}"]`).click();
     await page.click(`[data-entry-pick="avoidReason"][data-entry-val="${first}|dislike"]`);
     await page.click("#entryChipApply");

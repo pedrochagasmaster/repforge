@@ -719,6 +719,15 @@ async function openFreshContext(browser, { guides } = {}) {
   return { context, page };
 }
 
+const P3_EVENT_WAITERS = new WeakMap();
+
+function pushP3Event(events, entry) {
+  events.push(entry);
+  const waiters = P3_EVENT_WAITERS.get(events);
+  if (!waiters) return;
+  for (const notify of [...waiters]) notify();
+}
+
 async function interceptP3Endpoints(page, envelope, events, { commitFailures = 0, claimGate = null, onClaim = null } = {}) {
   const expiresAt = "2099-01-01T00:00:00.000Z";
   let remainingCommitFailures = commitFailures;
@@ -728,7 +737,7 @@ async function interceptP3Endpoints(page, envelope, events, { commitFailures = 0
     let body = null;
     try { body = request.postDataJSON(); } catch {}
     if (request.method() === "POST" && pathname === "/v1/transfers/claims") {
-      events.push({ kind: "claim", body });
+      pushP3Event(events, { kind: "claim", body });
       if (onClaim) onClaim();
       if (claimGate) await claimGate;
       await route.fulfill({
@@ -752,7 +761,7 @@ async function interceptP3Endpoints(page, envelope, events, { commitFailures = 0
       } catch {}
       const status = remainingCommitFailures > 0 ? 503 : 200;
       if (remainingCommitFailures > 0) remainingCommitFailures -= 1;
-      events.push({ kind: "commit", body, markerAtRequest: marker, inboundAtRequest: inboundMarker, status });
+      pushP3Event(events, { kind: "commit", body, markerAtRequest: marker, inboundAtRequest: inboundMarker, status });
       await route.fulfill({
         status,
         contentType: "application/json",
@@ -817,11 +826,28 @@ async function openStandaloneTransferPage(browser, envelope, events, options = {
 }
 
 async function waitForP3Events(events, predicate, timeoutMs = 5000) {
-  const deadline = Date.now() + timeoutMs;
-  while (!predicate(events) && Date.now() < deadline) {
-    await new Promise((resolve) => setTimeout(resolve, 25));
+  if (predicate(events)) return true;
+  let waiters = P3_EVENT_WAITERS.get(events);
+  if (!waiters) {
+    waiters = new Set();
+    P3_EVENT_WAITERS.set(events, waiters);
   }
-  return predicate(events);
+  return new Promise((resolve) => {
+    let done = false;
+    const finish = (matched) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      waiters.delete(onEvent);
+      resolve(matched);
+    };
+    const onEvent = () => {
+      if (predicate(events)) finish(true);
+    };
+    const timer = setTimeout(() => finish(predicate(events)), timeoutMs);
+    waiters.add(onEvent);
+    onEvent();
+  });
 }
 
 async function readSealedInboundClaim(page) {
@@ -1890,8 +1916,15 @@ async function runP4cSlowClaimBoot(browser, envelope, { failAfterImport }) {
     check(during.sheetState === "claiming" && during.panel === false,
       "P4c-G: a claim running past the stall deadline shows no failure panel, and the claiming sheet is the surface", during);
     releaseClaim();
-    await page.waitForFunction(() => window.__repforgeBooted === true || window.__draftFault === true, undefined, { timeout: 30000 }).catch(() => {});
-    await page.waitForTimeout(500);
+    if (failAfterImport) {
+      await page.waitForFunction(() => window.__draftFault === true
+        && document.documentElement.classList.contains("is-boot-failed")
+        && (document.getElementById("bootReload")?.getBoundingClientRect().width || 0) > 0, undefined, { timeout: 30000 }).catch(() => {});
+    } else {
+      await page.waitForFunction(() => window.__repforgeBooted === true
+        && !document.getElementById("bootSplash")
+        && ["success", "cleanup"].includes(document.getElementById("iosInstallSheet")?.dataset.transferState ?? ""), undefined, { timeout: 30000 }).catch(() => {});
+    }
     if (failAfterImport) {
       const outcome = await page.evaluate(() => {
         const reload = document.getElementById("bootReload");

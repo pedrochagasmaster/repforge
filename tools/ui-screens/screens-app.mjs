@@ -2329,7 +2329,7 @@ async function clickWhy(page, selector) {
   // the link is placed again, and a link that holds no spot fails here with what covered it.
   let spot = await place(), held = null;
   for (let attempt = 0; attempt < 6 && spot; attempt++) {
-    await page.waitForTimeout(160);
+    await sleep(page);
     held = await page.evaluate(({ sel, p }) => {
       const link = document.querySelector(sel), r = link?.getBoundingClientRect();
       const hit = document.elementFromPoint(p.x, p.y);

@@ -96,7 +96,11 @@ try {
       await page.click(route === "build" ? "#entryEditorActivate" : "#entryActivate");
       // Replacing the active program asks first; the dialog names what is archived.
       await page.click("#entryReplaceConfirm");
-      await page.waitForTimeout(500);
+      await page.waitForFunction(({ key, prev }) => {
+        const onboarding = document.querySelector("#onboarding");
+        return !onboarding?.classList.contains("active") && localStorage.getItem(key) !== prev;
+      }, { key: KEY, prev: before }, { timeout: 10000 });
+      await page.evaluate(() => window.__repforgeStorage?.flush?.());
       const after = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)), KEY);
       assert.notEqual(JSON.stringify(after), before, `${route}: explicit activation commits a durable replacement`);
       const old = JSON.parse(before);
@@ -141,7 +145,13 @@ try {
         assert.ok(open.result && open.step === "result", "an open editor leaves the committed result in place");
         await page.click("#entryChipApply").catch(() => {});
         await page.waitForSelector("#entryEditor", { state: "detached" });
-        await page.waitForTimeout(250);
+        await page.waitForFunction(() => {
+          const state = window.__repforgeEntryState?.();
+          if (!state || state.step !== "result" || !state.result) return false;
+          const stored = JSON.parse(localStorage.getItem("repforge_program_setup_draft_v1") || "{}").state || {};
+          return !!stored.result && JSON.stringify(stored.answers) === JSON.stringify(state.answers);
+        }, undefined, { timeout: 10000 });
+        await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
         const settled = await page.evaluate(() => {
           const state = window.__repforgeEntryState();
           const stored = JSON.parse(localStorage.getItem("repforge_program_setup_draft_v1") || "{}").state || {};

@@ -59,8 +59,14 @@ for (const [width, height] of VIEWPORTS) {
   });
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForSelector("#firstRun:not(.hidden)", { timeout: 15000 });
-  await page.evaluate(() => document.fonts.ready);
-  await page.waitForTimeout(150);
+  await page.evaluate(async () => {
+    await document.fonts?.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const animations = document.documentElement.getAnimations({ subtree: true })
+      .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
 
   measurements[`${width}x${height}`] = await page.evaluate(() => {
     const box = (selector) => document.querySelector(selector).getBoundingClientRect();

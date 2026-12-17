@@ -33,12 +33,13 @@ test("a failure shrinks and the recorded path replays the minimized counterexamp
   assert.deepEqual(replay.counterexample, result.counterexample);
   assert.equal(replay.numShrinks, 0);
 });
-test("bounded interruptions are failures, not silently successful sampling", async () => {
+test("bounded interruptions are failures, not silently successful sampling", async (t) => {
+  t.mock.timers.enable({ apis: ["Date"] });
   const params = parameters({ numRuns: 100, budgetMs: 5 }, 42);
   assert.equal(params.endOnFailure, false);
   assert.equal(params.markInterruptAsFailure, true);
   const result = await fc.check(fc.asyncProperty(fc.integer(), async () => {
-    await new Promise((resolve) => setTimeout(resolve, 30));
+    t.mock.timers.tick(30);
     return true;
   }), params);
   assert.ok(result.failed || result.interrupted);

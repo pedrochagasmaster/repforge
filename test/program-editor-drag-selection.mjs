@@ -149,7 +149,11 @@ async function main() {
     if (!handleBox || !secondBox) throw new Error("drag controls have no browser geometry");
     await page.mouse.move(handleBox.x + handleBox.width / 2, handleBox.y + handleBox.height / 2);
     await page.mouse.down();
-    await page.waitForTimeout(120);
+    await page.waitForFunction(
+      () => document.querySelector('#programEditor [data-role="reorder-row"][data-id="drag-selection-row-1"] [data-role="drag-handle"]')?.getAttribute("aria-pressed") === "true",
+      undefined,
+      { timeout: 5000 }
+    );
     await page.mouse.move(handleBox.x + handleBox.width / 2, secondBox.y + secondBox.height - 4, { steps: 5 });
     await page.mouse.up();
     await page.waitForFunction(() =>

@@ -181,48 +181,52 @@ async function main() {
     );
 
     // A running rest belongs to the session: discarding the session must end it.
-    await page.evaluate(() => window.startRest());
-    await page.waitForFunction(() => window.__repforgeRest.state().active && !!document.querySelector("#restTab"), undefined, { timeout: 5000 });
+    let restAfterDiscard;
+    await page.clock.install();
+    try {
+      await page.evaluate(() => window.startRest());
+      await page.waitForFunction(() => window.__repforgeRest.state().active && !!document.querySelector("#restTab"), undefined, { timeout: 5000 });
 
-    await page.locator("#leaveWorkout").click();
-    await page.locator("#chooseAnotherDay").click();
-    // Plan 075 phase 2: tapping a row commits it directly — there is no
-    // separate Confirm to tap after arming it.
-    await page.locator('[data-daypick="Day 2"]').click();
-    await page.waitForSelector("#draftDiscardSheet.is-open", { timeout: 5000 });
-    await page.locator("#draftDiscardKeep").click();
-    await page.waitForSelector("#dayPickSheet.is-open", { timeout: 5000 });
-    const afterCancel = await contextSnapshot(page);
-    check(
-      afterCancel.activeDay === "Day 1" &&
-        afterCancel.draftRaw === beforeSwitch.draftRaw &&
-        afterCancel.date === beforeSwitch.date &&
-        afterCancel.notes === beforeSwitch.notes &&
-        afterCancel.bodyweight === beforeSwitch.bodyweight,
-      "Cancel preserves the exact raw draft, active day, and DOM context",
-      { beforeSwitch, afterCancel }
-    );
-    check(dialogs.length === 0, "The day-change question never opens the browser's confirm", { dialogs });
+      await page.locator("#leaveWorkout").click();
+      await page.locator("#chooseAnotherDay").click();
+      // Plan 075 phase 2: tapping a row commits it directly — there is no
+      // separate Confirm to tap after arming it.
+      await page.locator('[data-daypick="Day 2"]').click();
+      await page.waitForSelector("#draftDiscardSheet.is-open", { timeout: 5000 });
+      await page.locator("#draftDiscardKeep").click();
+      await page.waitForSelector("#dayPickSheet.is-open", { timeout: 5000 });
+      const afterCancel = await contextSnapshot(page);
+      check(
+        afterCancel.activeDay === "Day 1" &&
+          afterCancel.draftRaw === beforeSwitch.draftRaw &&
+          afterCancel.date === beforeSwitch.date &&
+          afterCancel.notes === beforeSwitch.notes &&
+          afterCancel.bodyweight === beforeSwitch.bodyweight,
+        "Cancel preserves the exact raw draft, active day, and DOM context",
+        { beforeSwitch, afterCancel }
+      );
+      check(dialogs.length === 0, "The day-change question never opens the browser's confirm", { dialogs });
 
-    // Retrying after a decline is re-tapping the still-armed row, not a
-    // separate Confirm.
-    await page.locator('[data-daypick="Day 2"]').click();
-    await page.waitForSelector("#draftDiscardSheet.is-open", { timeout: 5000 });
-    await page.locator("#draftDiscardDrop").click();
-    // Plan 075 phase 2: accepting takes Today to the picked day without
-    // opening Focus, so the day lands on #woDayTitle, not on a day tab.
-    await page.waitForFunction(
-      () => document.querySelector("#woDayTitle")?.textContent?.trim() === "Day 2",
-      { timeout: 5000 }
-    );
-    const restAfterDiscard = await page.evaluate(async () => {
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      return {
+      // Retrying after a decline is re-tapping the still-armed row, not a
+      // separate Confirm.
+      await page.locator('[data-daypick="Day 2"]').click();
+      await page.waitForSelector("#draftDiscardSheet.is-open", { timeout: 5000 });
+      await page.locator("#draftDiscardDrop").click();
+      // Plan 075 phase 2: accepting takes Today to the picked day without
+      // opening Focus, so the day lands on #woDayTitle, not on a day tab.
+      await page.waitForFunction(
+        () => document.querySelector("#woDayTitle")?.textContent?.trim() === "Day 2",
+        { timeout: 5000 }
+      );
+      await page.clock.fastForward(600);
+      restAfterDiscard = await page.evaluate(() => ({
         running: window.__repforgeRest.state().active || !!document.querySelector("#restTab"),
         bar: !!document.querySelector("#restBar") || !document.querySelector("#miniBar")?.classList.contains("hidden") && /Rest/.test(document.querySelector("#miniBar")?.textContent || ""),
         said: (document.querySelector("#restAnnounce")?.textContent || "").trim(),
-      };
-    });
+      }));
+    } finally {
+      await page.clock.resume();
+    }
     check(!restAfterDiscard.running && !restAfterDiscard.bar && !restAfterDiscard.said,
       "Discarding the session ends its running rest (no clock, no bar, nothing announced)", restAfterDiscard);
     // The day change itself does not open Focus; entering it now continues

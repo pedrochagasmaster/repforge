@@ -254,16 +254,43 @@ function latestDraftPendingRaw(runtime) {
 }
 
 async function waitForDraftPendingValue(page, loadKey, expected, timeout = 10000) {
-  const deadline = Date.now() + timeout;
-  while (Date.now() < deadline) {
-    const artifacts = await inventoryPersistenceArtifacts(page);
-    const found = artifacts.draftSidecarEntries.some((entry) => {
-      return loadKey === LOAD_INPUT_KEY && rawDraftLoad(entry.value?.raw) === expected;
-    });
-    if (found) return;
-    await page.waitForTimeout(25);
+  try {
+    await page.waitForFunction(({ loadKey, expectedLoadKey, setKey, exerciseId, weightMetric, expected }) => {
+      if (loadKey !== expectedLoadKey) return false;
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (!key?.startsWith("repforge_draft_v1:pending:")) continue;
+        try {
+          const entry = JSON.parse(localStorage.getItem(key) || "null");
+          const draft = JSON.parse(entry?.raw || "null");
+          if (!draft) continue;
+          let load = null;
+          if (Object.prototype.hasOwnProperty.call(draft, `${setKey}_load`)) load = draft[`${setKey}_load`];
+          else if (draft.schemaVersion === 2) {
+            const exercise = draft.exercises?.[exerciseId];
+            const setId = exercise?.setOrder?.find((id) => exercise.sets?.[id]?.ordinal === 1);
+            const set = setId ? exercise.sets[setId] : null;
+            if (set) {
+              load = set.programmed?.metrics?.some((metric) => metric.id === weightMetric)
+                ? (set.edited?.metrics?.[weightMetric] ?? null)
+                : (set.edited?.load ?? null);
+            }
+          }
+          if (load === expected) return true;
+        } catch {}
+      }
+      return false;
+    }, {
+      loadKey,
+      expectedLoadKey: LOAD_INPUT_KEY,
+      setKey: SET_KEY,
+      exerciseId: EXERCISE_ID,
+      weightMetric: WEIGHT_METRIC,
+      expected,
+    }, { timeout });
+  } catch (error) {
+    throw new Error(`timed out waiting for draft sidecar ${loadKey}=${expected}`, { cause: error });
   }
-  throw new Error(`timed out waiting for draft sidecar ${loadKey}=${expected}`);
 }
 
 /* The Focus shelf's Weight metric field for set 1 of the current exercise. */

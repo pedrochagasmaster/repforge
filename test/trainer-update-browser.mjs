@@ -140,7 +140,8 @@ async function logWorkout(page, dayIndex, { save }) {
   }, { dayIndex, save });
   if (save) {
     await page.evaluate(() => window.__repforgeSessionSummary?.close?.());
-    await page.waitForTimeout(400);
+    await page.waitForSelector("#sessionSummary", { state: "hidden", timeout: 5000 });
+    await page.evaluate(() => window.__repforgeStorage?.flush?.());
   }
   return result;
 }

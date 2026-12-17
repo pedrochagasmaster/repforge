@@ -107,7 +107,14 @@ async function shapeSession(page) {
   });
   await page.evaluate(() => window.__repforgeLeaveWorkout?.());
   await page.waitForSelector("#todayDash:not(.hidden)", { timeout: 5000 });
-  await page.waitForTimeout(450);
+  await page.waitForSelector("#todayLive .today-live", { timeout: 5000 });
+  await page.evaluate(async () => {
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const animations = document.documentElement.getAnimations({ subtree: true })
+      .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
   return order;
 }
 
@@ -277,7 +284,13 @@ try {
     phase("A tap on the card opens it too");
     await page.evaluate(() => window.__repforgeLeaveWorkout?.());
     await page.waitForSelector("#todayDash:not(.hidden)", { timeout: 5000 });
-    await page.waitForTimeout(450);
+    await page.waitForSelector("#todayLive .today-live__name", { timeout: 5000 });
+    await page.evaluate(async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      const animations = document.documentElement.getAnimations({ subtree: true })
+        .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+      await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+    });
     await page.locator("#todayLive .today-live__name").click();
     await page.waitForSelector("#workoutShell:not(.hidden)", { timeout: 5000 });
     const tapped = await page.evaluate(() => window.__repforgeWorkoutDraft.current().session.selectedExerciseId);
