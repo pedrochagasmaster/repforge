@@ -3138,8 +3138,10 @@ async function main() {
   );
   const malformedProgramPath = join(tmpDir, "bad-program-shape.json");
   writeFileSync(malformedProgramPath, JSON.stringify({ ...state, program: { not: "an array" } }));
+  await hideToast(page);
   await page.setInputFiles("#importJson", malformedProgramPath);
   await page.waitForFunction(() => document.querySelector("#importJson")?.value === "");
+  await page.waitForFunction(() => /valid|backup/i.test(document.querySelector("#toast")?.textContent || "") || !!document.querySelector("#importChoice")?.open, undefined, { timeout: 3000 }).catch(() => {});
   const malformedProgramImport = await page.evaluate(() => ({
     toast: document.querySelector("#toast")?.textContent || "",
     chooserOpen: !!document.querySelector("#importChoice")?.open,
