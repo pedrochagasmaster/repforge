@@ -13,7 +13,7 @@ import { join } from "node:path";
 import { buildProgramLab } from "../build-programlab.mjs";
 import { maybeStartLocalPreview } from "../local-preview.mjs";
 import { catalogState, directionDState, emptyEntryState, lifterExerciseNote, localeState, pastZeroState, portugueseLifterState } from "./fixtures.mjs";
-import { CAPTURE_NOW, dismissChrome, LOG_DRAFT, replayGuide, seed, settle, sleep } from "./session.mjs";
+import { CAPTURE_NOW, dismissChrome, LOG_DRAFT, replayGuide, seed, settle, settled, sleep } from "./session.mjs";
 import { definitionSlot, installGeneratedProgram, isWeightRepsSlot, metricLogRow } from "../../test/fixtures/history-metric-rows.mjs";
 import { finishEarly } from "../../test/fixtures/focus-workout.mjs";
 import { fakeRelay, sealHandoff } from "../../test/fixtures/relay-handoff.mjs";
@@ -1698,9 +1698,17 @@ async function confirmRecovery(page) {
 
 /** A Settings disclosure animates its height; the frame is placed once it has its final size. */
 async function disclosureSettled(page) {
-  await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
-  // The height runs 200 ms through Motion, which may not surface as a document animation.
-  await sleep(page, 400);
+  await page.waitForFunction(() => {
+    if (document.querySelector(".is-collapsing")) return false;
+    for (const el of document.querySelectorAll('[style*="will-change"]')) {
+      if (el.style.willChange && el.style.willChange !== "auto") return false;
+    }
+    for (const panel of document.querySelectorAll('[id$="Panel"]')) {
+      if (panel.style.height || panel.style.overflow === "hidden") return false;
+    }
+    return true;
+  }, undefined, { timeout: 5000 }).catch(() => {});
+  await settled(page);
 }
 
 async function openSettings(page, anchor) {

@@ -22,8 +22,20 @@ export const CAPTURE_NOW = process.env.CAPTURE_NOW || "2026-08-31T12:00:00.000Z"
    each guide has its own state that replays it over its real surface (the `*-guide` states and settings/guides-replay). */
 export { launchChromium };
 
+function motionAtRest() {
+  if (document.body.classList.contains("is-pushing")) return false;
+  if (document.querySelector(".is-collapsing, .is-settling, .is-swiping, .is-edge-swiping, .is-push-over, .is-push-under, .motion-fade-out, .motion-clip-reveal, .is-ring-travel, .is-marker-travel")) return false;
+  for (const el of document.querySelectorAll('[style*="will-change"]')) {
+    if (el.style.willChange && el.style.willChange !== "auto") return false;
+  }
+  for (const panel of document.querySelectorAll('[id$="Panel"]')) {
+    if (panel.style.height || panel.style.overflow === "hidden") return false;
+  }
+  return true;
+}
+
 export async function settled(page) {
-  await page.waitForFunction(() => !document.body.classList.contains("is-pushing"), undefined, { timeout: 5000 }).catch(() => {});
+  await page.waitForFunction(motionAtRest, undefined, { timeout: 5000 }).catch(() => {});
   await page.evaluate(async () => {
     const deadline = (promise, ms) => {
       let timer;
@@ -37,8 +49,9 @@ export async function settled(page) {
     const animations = document.documentElement.getAnimations({ subtree: true })
       .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
     await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
-    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
+  await page.waitForFunction(motionAtRest, undefined, { timeout: 5000 }).catch(() => {});
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
 export const sleep = (page) => settled(page);
