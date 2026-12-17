@@ -1103,6 +1103,75 @@ function appSourceScraping(model) {
 /** The files the UI-primitive helpers govern: the coordinator and every layer 3 UI module, so code that moves out of
  *  app.js into a UI module stays under the rule. */
 export const UI_PRIMITIVE_FILES = [...MODULE_LAYERS].filter(([, layer]) => layer >= 3).map(([file]) => file);
+/** Layer-3 UI modules and the coordinator, excluding motion-layer.js (the sole owner of Motion and spring physics). */
+const MOTION_CALLER_FILES = UI_PRIMITIVE_FILES.filter((file) => file !== "motion-layer.js");
+/** Handwritten root scripts in the layer map (excludes generated data files i18n.js and exercises.js). */
+const HANDWRITTEN_LAYER_FILES = [...MODULE_LAYERS.keys()].filter((file) => !GENERATED_DATA_MODULES.has(file));
+
+function noDirectSmoothScroll(model) {
+  const id = "no-direct-smooth-scroll", out = [];
+  const checkJs = (file, code, strings, text, baseOffset = 0) => {
+    const literals = new Map(strings.filter((literal) => literal.kind === "string").map((literal) => [literal.index, literal.value]));
+    for (const match of code.matchAll(/(?<![\w$.])behavior\s*:\s*(?=["'])/g)) {
+      if (literals.get(match.index + match[0].length) !== "smooth") continue;
+      out.push(violation(id, file, lineOf(text, baseOffset + match.index), 'behavior: "smooth"',
+        `${file} writes behavior: "smooth" directly; route smooth scrolling through scrollBehavior() (or check reducedMotion()) so prefers-reduced-motion scrolls instantly`));
+    }
+  };
+  for (const file of HANDWRITTEN_LAYER_FILES) {
+    if (!model.has(file)) continue;
+    const { code, strings } = model.scan(file);
+    checkJs(file, code, strings, code);
+  }
+  if (model.has("index.html")) {
+    const html = model.text("index.html") ?? "";
+    const withoutComments = html.replace(/<!--[\s\S]*?-->/g, (m) => m.replace(/[^\n]/g, " "));
+    const outsideScripts = withoutComments.replace(/(<script\b[^>]*>)([\s\S]*?)(<\/script>)/gi, (full, open, body, _close, offset) => {
+      const { code, strings } = scanSource(body);
+      checkJs("index.html", code, strings, html, offset + open.length);
+      return full.replace(/[^\n]/g, " ");
+    });
+    for (const match of outsideScripts.matchAll(/(?<![\w$.])behavior\s*:\s*["']smooth["']/g)) {
+      out.push(violation(id, "index.html", lineOf(html, match.index), 'behavior: "smooth"',
+        'index.html writes behavior: "smooth" directly; route smooth scrolling through scrollBehavior() (or check reducedMotion()) so prefers-reduced-motion scrolls instantly'));
+    }
+  }
+  return out;
+}
+
+function noSpringLiterals(model) {
+  const id = "no-spring-literals", out = [];
+  for (const file of MOTION_CALLER_FILES) {
+    if (!model.has(file)) continue;
+    const { code, strings } = model.scan(file);
+    for (const match of code.matchAll(/\bstiffness\b/g)) {
+      out.push(violation(id, file, lineOf(code, match.index), "stiffness",
+        `${file} declares a spring parameter (stiffness); keep all spring physics in motion-layer.js VOCABULARY and call RepForgeMotion instead`));
+    }
+    const literals = new Map(strings.filter((literal) => literal.kind === "string").map((literal) => [literal.index, literal.value]));
+    for (const match of code.matchAll(/(?<![\w$.])type\s*:\s*(?=["'])/g)) {
+      if (literals.get(match.index + match[0].length) !== "spring") continue;
+      out.push(violation(id, file, lineOf(code, match.index), 'type: "spring"',
+        `${file} declares an inline spring (type: "spring"); keep all spring physics in motion-layer.js VOCABULARY and call RepForgeMotion instead`));
+    }
+  }
+  return out;
+}
+
+function noDirectMotionRuntime(model) {
+  const id = "no-direct-motion-runtime", out = [];
+  const pattern = /\b(?:window|root)\s*\??\.\s*Motion\b|(?<![\w$.])Motion\s*\??\.\s*animate\b/g;
+  for (const file of MOTION_CALLER_FILES) {
+    if (!model.has(file)) continue;
+    const { code } = model.scan(file);
+    for (const match of code.matchAll(pattern)) {
+      const token = match[0].replace(/\s+/g, "");
+      out.push(violation(id, file, lineOf(code, match.index), token,
+        `${file} bypasses motion-layer.js via ${token}; call RepForgeMotion instead of reaching the Motion runtime directly`));
+    }
+  }
+  return out;
+}
 
 function uiPrimitives(model) {
   return UI_PRIMITIVE_FILES.filter((file) => model.has(file)).flatMap((file) => uiPrimitivesIn(model, file));
@@ -1628,6 +1697,9 @@ export const RULES = [
   { id: "fixed-sleeps", check: inOrder(fixedSleepRule), debt: "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)" },
   { id: "app-source-scraping", check: inOrder(appSourceScraping), debt: "asserts private app.js source; move the code to a tested module" },
   { id: "ui-primitives", check: inOrder(uiPrimitives) },
+  { id: "no-direct-smooth-scroll", check: inOrder(noDirectSmoothScroll) },
+  { id: "no-spring-literals", check: inOrder(noSpringLiterals) },
+  { id: "no-direct-motion-runtime", check: inOrder(noDirectMotionRuntime) },
   { id: "module-member-contract", check: inOrder(memberContract), debt: "reads a member its module does not export; call an exported member or export this one from the module" },
   { id: "no-ts-directives", check: inOrder(noTsDirectives) },
   { id: "no-useless-catch", check: inOrder(noUselessCatch) },
