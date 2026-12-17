@@ -84,9 +84,10 @@ const SHOTS = (() => {
   return match ? new Function(`return ${match[1]}`)() : [];
 })();
 
-async function landing(browser, { lang = "en", reducedMotion = "no-preference", hostileClock = false, width = 390, height = 844 } = {}) {
+async function landing(browser, { lang = "en", reducedMotion = "no-preference", hostileClock = false, clock = false, width = 390, height = 844 } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, locale: lang === "pt" ? "pt-BR" : "en-US", reducedMotion });
   const page = await context.newPage();
+  if (clock) await page.clock.install();
   const errors = [];
   page.on("pageerror", (error) => errors.push(String(error)));
   if (hostileClock) await page.addInitScript(() => {
@@ -248,9 +249,9 @@ try {
   await check("with no usable platform clock the tabs still play, on their own frame deltas, with finite text", async () => {
     const { context, page, errors } = await landing(browser, { hostileClock: true });
     await scrollToPanel(page);
-    await page.waitForTimeout(400);
+    await page.waitForFunction(() => window.__repforgeLandingProof().featurePlaying === true, undefined, { timeout: 5000 }).catch(() => {});
     const first = await page.evaluate(() => window.__repforgeLandingProof());
-    await page.waitForTimeout(1500);
+    await page.waitForFunction((prev) => window.__repforgeLandingProof().featureTime > prev, first.featureTime, { timeout: 5000 }).catch(() => {});
     const later = await page.evaluate(() => window.__repforgeLandingProof());
     const read = await page.evaluate(readBad);
     await context.close();
@@ -261,13 +262,15 @@ try {
   });
   await check("the player runs only on screen, and a tab tap jumps to its scene", async () => {
     const { context, page } = await landing(browser);
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => window.__repforgeLandingProof().observers > 0, undefined, { timeout: 5000 });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     const offscreen = await page.evaluate(() => window.__repforgeLandingProof());
     await scrollToPanel(page);
-    await page.waitForTimeout(600);
+    await page.waitForFunction(() => window.__repforgeLandingProof().featurePlaying === true, undefined, { timeout: 5000 }).catch(() => {});
     const onscreen = await page.evaluate(() => window.__repforgeLandingProof());
     await pickFeature(page, 3);
-    await page.waitForTimeout(200);
+    await page.waitForFunction(() => window.__repforgeLandingProof().feature === 3
+      && document.querySelector('#firstRunFeatTab3')?.getAttribute('aria-selected') === 'true', undefined, { timeout: 5000 }).catch(() => {});
     const jumped = await page.evaluate(() => ({ live: window.__repforgeLandingProof(),
       selected: document.querySelector('[data-feature][aria-selected="true"]')?.id, panel: document.querySelector("#firstRunFeatPanel").getAttribute("aria-labelledby"),
       current: [...document.querySelectorAll(".firstrun-feat__win")].findIndex((win) => win.classList.contains("is-current")) }));
@@ -278,16 +281,21 @@ try {
     assert.deepEqual([jumped.selected, jumped.panel, jumped.current], ["firstRunFeatTab3", "firstRunFeatTab3", 3]);
   });
   await check("under reduced motion nothing plays and each tab is a still", async () => {
-    const { context, page } = await landing(browser, { reducedMotion: "reduce" });
+    const { context, page } = await landing(browser, { reducedMotion: "reduce", clock: true });
     await scrollToPanel(page);
-    await page.waitForTimeout(600);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+    await page.clock.fastForward(600);
+    await page.clock.resume();
     const live = await page.evaluate(() => window.__repforgeLandingProof());
     await pickFeature(page, 1);
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => window.__repforgeLandingProof().feature === 1, undefined, { timeout: 5000 }).catch(() => {});
+    await page.evaluate(() => Promise.all((document.querySelector(".firstrun-feat__win.is-current")?.getAnimations() || [])
+      .map((animation) => animation.finished.catch(() => {}))));
     const still = await page.evaluate(() => ({ live: window.__repforgeLandingProof(),
       progress: document.querySelector("#firstRunFeatTab1").style.getPropertyValue("--feature-progress"),
       swapped: getComputedStyle(document.querySelector('[data-feature-screen="1"] .firstrun-fx__swapb')).opacity }));
-    await page.waitForTimeout(800);
+    await page.clock.fastForward(800);
+    await page.clock.resume();
     const after = await page.evaluate(() => window.__repforgeLandingProof());
     await context.close();
     assert(!live.featurePlaying && !after.featurePlaying, "no clock runs");

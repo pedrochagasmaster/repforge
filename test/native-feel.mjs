@@ -178,14 +178,25 @@ async function grip(page, sheet) {
 
 /** A real pointer drag; `pause` between samples sets the release velocity. */
 async function drag(page, from, steps, { pause = 16, settleAt = 0 } = {}) {
-  await page.mouse.move(from.x, from.y);
-  await page.mouse.down();
-  for (const [dx, dy] of steps) {
-    await page.mouse.move(from.x + dx, from.y + dy);
-    await page.waitForTimeout(pause);
+  const cdp = await page.context().newCDPSession(page);
+  let timestamp = Date.now() / 1000;
+  let lastX = from.x;
+  let lastY = from.y;
+  try {
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", button: "none", buttons: 0, x: from.x, y: from.y, force: 0, timestamp });
+    await cdp.send("Input.dispatchMouseEvent", { type: "mousePressed", button: "left", buttons: 1, clickCount: 1, x: from.x, y: from.y, force: 0.5, timestamp });
+    for (const [dx, dy] of steps) {
+      timestamp += pause / 1000;
+      lastX = from.x + dx;
+      lastY = from.y + dy;
+      await cdp.send("Input.dispatchMouseEvent", { type: "mouseMoved", button: "left", buttons: 1, x: lastX, y: lastY, force: 0.5, timestamp });
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+    }
+    timestamp += (settleAt || pause) / 1000;
+    await cdp.send("Input.dispatchMouseEvent", { type: "mouseReleased", button: "left", buttons: 0, clickCount: 1, x: lastX, y: lastY, timestamp });
+  } finally {
+    await cdp.detach();
   }
-  if (settleAt) await page.waitForTimeout(settleAt);
-  await page.mouse.up();
 }
 
 /**
@@ -249,7 +260,7 @@ async function detents(browser) {
   const top = await grip(page, SHEET);
   await page.mouse.move(top.x, top.y);
   await page.mouse.down();
-  for (const dy of [-30, -90, -150]) { await page.mouse.move(top.x, top.y + dy); await page.waitForTimeout(16); }
+  for (const dy of [-30, -90, -150]) { await page.mouse.move(top.x, top.y + dy); await page.evaluate(() => new Promise(requestAnimationFrame)); }
   const pulled = await place();
   await page.mouse.up();
   await sheetAtRest(page, SHEET);
@@ -1861,19 +1872,30 @@ async function autoSwipe(browser) {
   assert(still, "the library stays put");
 
   phase("a push whose animation never reports arriving still ends");
-  const stalled = await page.evaluate(async () => {
-    window.closeLibrary?.();
-    await new Promise((r) => setTimeout(r, 600));
-    const motion = window.RepForgeMotion, real = motion.animatePush;
-    motion.animatePush = () => new Promise(() => {});
-    try {
-      window.openLibrary();
-      const t0 = performance.now();
-      while (document.body.classList.contains("is-pushing") && performance.now() - t0 < 3000) await new Promise((r) => setTimeout(r, 50));
-      return { pushing: document.body.classList.contains("is-pushing"), library: document.body.classList.contains("is-library"),
-        underInert: !!document.querySelector(".is-push-under"), ms: Math.round(performance.now() - t0) };
-    } finally { motion.animatePush = real; }
+  await page.evaluate(() => window.closeLibrary?.());
+  await page.waitForFunction(() => !document.body.classList.contains("is-library") && !document.body.classList.contains("is-pushing"), undefined, { timeout: 5000 });
+  await page.evaluate(() => {
+    window.__realAnimatePush = window.RepForgeMotion.animatePush;
+    window.RepForgeMotion.animatePush = () => new Promise(() => {});
+    window.__stalledPushStart = performance.now();
+    window.openLibrary();
   });
+  let stalled;
+  try {
+    await page.waitForFunction(() => !document.body.classList.contains("is-pushing"), undefined, { timeout: 3000 }).catch(() => {});
+    stalled = await page.evaluate(() => ({
+      pushing: document.body.classList.contains("is-pushing"),
+      library: document.body.classList.contains("is-library"),
+      underInert: !!document.querySelector(".is-push-under"),
+      ms: Math.round(performance.now() - window.__stalledPushStart),
+    }));
+  } finally {
+    await page.evaluate(() => {
+      if (window.__realAnimatePush) window.RepForgeMotion.animatePush = window.__realAnimatePush;
+      delete window.__realAnimatePush;
+      delete window.__stalledPushStart;
+    });
+  }
   assert(!stalled.pushing && stalled.library && !stalled.underInert && stalled.ms <= 2000,
     "a stalled push animation is ended by the route's deadline: the page arrives and nothing beneath stays inert", JSON.stringify(stalled));
   await context.close();
@@ -1904,18 +1926,22 @@ async function standaloneSwipe(browser) {
   });
   /** Drag from `from` through `xs`, a frame apart; `hold` ms still before lifting. Returns whether the page popped. */
   const swipe = async (page, touch, from, xs, { hold = 0, sampleMs = 0 } = {}) => {
-    const y = 520, cdp = sampleMs ? await page.context().newCDPSession(page) : null;
+    const y = 520, cdp = sampleMs || hold ? await page.context().newCDPSession(page) : null;
+    const stepMs = sampleMs || 16;
     let timestamp = Date.now() / 1000;
     const input = cdp ? (type, points = []) => {
       const dispatched = cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points, timestamp });
-      timestamp += sampleMs / 1000;
+      timestamp += stepMs / 1000;
       return dispatched;
     } : touch;
-    await input("touchStart", [{ x: from, y }]);
-    for (const x of xs) { await input("touchMove", [{ x, y }]); await frame(page); }
-    if (hold) await page.evaluate((ms) => new Promise((resolve) => setTimeout(resolve, ms)), hold);
-    await input("touchEnd");
-    await cdp?.detach();
+    try {
+      await input("touchStart", [{ x: from, y }]);
+      for (const x of xs) { await input("touchMove", [{ x, y }]); await frame(page); }
+      if (hold) timestamp += hold / 1000;
+      await input("touchEnd");
+    } finally {
+      await cdp?.detach();
+    }
     return page.waitForFunction(() => !document.body.classList.contains("is-exercise"), undefined, { timeout: 1500 }).then(() => true, () => false);
   };
   const steps = (from, to, n) => Array.from({ length: n }, (_, i) => Math.round(from + ((to - from) * (i + 1)) / n));
@@ -2538,12 +2564,15 @@ async function largeTextDock(browser) {
   const shows = (text) => page.waitForFunction((t) => document.querySelector(".dock-viewer .dock-viewer__label")?.textContent.trim() === t, text, { timeout: 3000 }).then(() => true, () => false);
 
   // At the usual size the labels are whole, so a hold shows nothing and a tap switches as always.
+  await page.clock.install();
   const p0 = await centre("stats");
   await touch("touchStart", [p0]);
   // A hold is a duration: well past the viewer's delay, with nothing to wait for if it is right.
-  await page.waitForTimeout(700);
+  await page.clock.fastForward(700);
+  await page.clock.resume();
   const none = await viewer();
   await touch("touchEnd");
+  await page.waitForFunction(() => document.querySelector('nav button[aria-current="page"]')?.dataset.view === "stats", undefined, { timeout: 3000 }).catch(() => {});
   assert(none === null, "at the usual size a hold shows no viewer", JSON.stringify(none));
   assert((await active()).tab === "stats", "and lifting is a tap on the tab", JSON.stringify(await active()));
   await page.click('nav button[data-view="log"]');

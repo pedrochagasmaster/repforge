@@ -96,12 +96,6 @@
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
-        "file": "test/exercise-display-name.mjs",
-        "match": "fixed sleep",
-        "count": 5,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
         "file": "test/first-run-shots.mjs",
         "match": "fixed sleep",
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
@@ -152,27 +146,9 @@
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
-        "file": "test/history.mjs",
-        "match": "fixed sleep",
-        "count": 6,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/install-modes.mjs",
-        "match": "fixed sleep",
-        "count": 8,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
         "file": "test/install-transfer-import.mjs",
         "match": "fixed sleep",
         "count": 2,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/landing-features.mjs",
-        "match": "fixed sleep",
-        "count": 8,
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
@@ -190,18 +166,6 @@
         "file": "test/motion-integration.mjs",
         "match": "fixed sleep",
         "count": 89,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/native-feel.mjs",
-        "match": "fixed sleep",
-        "count": 7,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/onboarding-cancel.mjs",
-        "match": "fixed sleep",
-        "count": 6,
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
@@ -276,12 +240,6 @@
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
-        "file": "test/pt-copy-shots.mjs",
-        "match": "fixed sleep",
-        "count": 9,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
         "file": "test/session-summary.mjs",
         "match": "fixed sleep",
         "count": 10,
@@ -347,12 +305,6 @@
       {
         "file": "test/workout-draft-storage.mjs",
         "match": "fixed sleep",
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/workout-finish-boundary.mjs",
-        "match": "fixed sleep",
-        "count": 9,
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {

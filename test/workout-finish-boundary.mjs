@@ -17,15 +17,21 @@ async function waitForApp(page) {
   await page.waitForFunction(() => window.__repforgeBooted === true, null, { timeout: 15000 });
 }
 
-async function freshWorkout(browser, settings) {
+async function freshWorkout(browser, settings, { clock = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block", warmups: "live" });
   const page = await context.newPage();
+  if (clock) await page.clock.install();
   await page.goto(base, { waitUntil: "domcontentloaded" });
   await waitForApp(page);
   await installSeedProgram(page, { key: stateKey, waitFor: waitForApp, settings });
   await page.locator("#startWorkout").click();
   await page.waitForSelector("#workoutShell:not(.hidden)");
   return { context, page };
+}
+
+async function advanceClock(page, ms) {
+  await page.clock.fastForward(ms);
+  await page.clock.resume();
 }
 
 async function completeSet(page, exerciseInstanceId, setId) {
@@ -192,7 +198,7 @@ async function softly(name, guard) {
 async function restOverrunOffer(browser) {
   // Offered at the live cap: the question opens with its reason line, the rest is ended, nothing saved.
   await softly("Offered at the live cap: the question opens with its reason line, the rest is ended, nothing saved", async () => {
-    const { context, page } = await freshWorkout(browser);
+    const { context, page } = await freshWorkout(browser, undefined, { clock: true });
     await logOneSet(page);
     assert.equal(await runRestToCap(page), true, "a rest reaching the one-hour cap ends");
     await page.waitForSelector("#sessionEarlyPrompt:not(.hidden)", { timeout: 3000 }).catch(() => {});
@@ -202,7 +208,7 @@ async function restOverrunOffer(browser) {
     assert.equal(await promptOpen(page), true, "the rest that passed the cap offers the finish question");
     assert.equal(await page.evaluate(() => window.__repforgeLastWorkoutFinish == null && !!window.__repforgeWorkoutDraft.current()), true,
       "offering the question saves nothing: the draft is still open and no finish has run");
-    await page.waitForTimeout(1500);
+    await advanceClock(page, 1500);
     assert.equal(await promptOpen(page) && await page.evaluate(() => window.__repforgeLastWorkoutFinish == null), true,
       "nothing saves without the confirm tap, however long the question stays open");
     await context.close();
@@ -210,13 +216,13 @@ async function restOverrunOffer(browser) {
 
   // Dismissal leaves the workout open, and the same rest offers nothing again.
   await softly("Dismissal leaves the workout open, and the same rest offers nothing again", async () => {
-    const { context, page } = await freshWorkout(browser);
+    const { context, page } = await freshWorkout(browser, undefined, { clock: true });
     await logOneSet(page);
     assert.equal(await runRestToCap(page), true, "a rest reaching the one-hour cap ends");
     await page.waitForSelector("#sessionEarlyPrompt:not(.hidden)", { timeout: 3000 });
     await page.locator("#sessionEarlyCancel").click();
     await page.waitForSelector("#sessionEarlyPrompt.hidden", { state: "attached", timeout: 3000 });
-    await page.waitForTimeout(2500);
+    await advanceClock(page, 2500);
     assert.equal(await promptOpen(page), false, "dismissing the question does not offer it again");
     assert.equal(await page.locator("#sessionEarlyFinish").isVisible(), true,
       "dismissing the question returns the sheet to its own Early finish control");
@@ -243,9 +249,9 @@ async function restOverrunOffer(browser) {
 
   // Nothing logged: the rest just ends, no question.
   await softly("Nothing logged: the rest just ends, no question", async () => {
-    const { context, page } = await freshWorkout(browser);
+    const { context, page } = await freshWorkout(browser, undefined, { clock: true });
     assert.equal(await runRestToCap(page), true, "with nothing logged, a rest reaching the cap still ends");
-    await page.waitForTimeout(1500);
+    await advanceClock(page, 1500);
     assert.equal(await promptOpen(page), false, "with nothing logged, a rest past the cap offers no finish question");
     assert.equal(await page.evaluate(() => !!window.__repforgeWorkoutDraft.current()), true, "with nothing logged the workout stays open");
     await context.close();
@@ -253,14 +259,14 @@ async function restOverrunOffer(browser) {
 
   // Another modal open: the rest ends, the question does not open over it.
   await softly("Another modal open: the rest ends, the question does not open over it", async () => {
-    const { context, page } = await freshWorkout(browser);
+    const { context, page } = await freshWorkout(browser, undefined, { clock: true });
     await logOneSet(page);
     await page.locator("#sessionSheetBtn").click();
     await page.waitForFunction(() => !!activeModal, null, { timeout: 3000 });
     await page.evaluate(() => startRest(120));
     await page.evaluate(() => window.__repforgeRest.setLeft(-3599 * 1000));
     assert.equal(await endedAtCap(page), true, "a rest reaching the cap ends under another modal");
-    await page.waitForTimeout(1200);
+    await advanceClock(page, 1200);
     assert.equal(await promptOpen(page), false, "a rest past the cap does not open the question over another modal");
     assert.equal(await page.evaluate(() => !!activeModal), true, "the modal the lifter had open stays open");
     await context.close();
@@ -268,7 +274,7 @@ async function restOverrunOffer(browser) {
 
   // A recovery panel showing: the rest ends, the question does not stack on the panel.
   await softly("A recovery panel showing: the rest ends, the question does not stack on the panel", async () => {
-    const { context, page } = await freshWorkout(browser);
+    const { context, page } = await freshWorkout(browser, undefined, { clock: true });
     await logOneSet(page);
     await page.evaluate(() => startRest(120));
     await failSaveBeforePersistence(page);
@@ -278,7 +284,7 @@ async function restOverrunOffer(browser) {
     await page.waitForSelector("#sessionEarlyPrompt.hidden", { state: "attached", timeout: 3000 });
     await page.evaluate(() => { window.__repforgeRest.setLeft(-3599 * 1000); });
     assert.equal(await endedAtCap(page), true, "a rest reaching the cap ends with a recovery panel showing");
-    await page.waitForTimeout(1200);
+    await advanceClock(page, 1200);
     assert.equal(await promptOpen(page), false, "a recovery panel showing means the rest passing the cap offers no question");
     assert.equal(await page.locator("#draftRecovery").isVisible(), true, "the recovery panel stays as it was");
     await context.close();
@@ -286,25 +292,25 @@ async function restOverrunOffer(browser) {
 
   // A record that is malformed, or whose deadline and expiry disagree, opens no question and is dropped without a word.
   await softly("A record that is malformed, or whose deadline and expiry disagree, opens no question and is dropped without a word", async () => {
-    const { context, page } = await freshWorkout(browser);
+    const { context, page } = await freshWorkout(browser, undefined, { clock: true });
     await logOneSet(page);
     await plantRest(page, { kind: "running", expiresAt: 1 });
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
-    await page.waitForTimeout(1500);
+    await advanceClock(page, 1500);
     assert.equal(await promptOpen(page), false, "a malformed record opens no finish question");
     assert.deepEqual(await page.evaluate(() => ({ active: window.__repforgeRest.state().active, record: localStorage.getItem("repforge_rest_v1") })),
       { active: false, record: null }, "a malformed record restores no rest and is dropped");
     await context.close();
   });
   await softly("A deadline still ahead with an expiry past opens no finish question", async () => {
-    const { context, page } = await freshWorkout(browser);
+    const { context, page } = await freshWorkout(browser, undefined, { clock: true });
     await logOneSet(page);
     const now = await page.evaluate(() => Date.now());
     await plantRest(page, { kind: "running", deadlineMs: now + 120000, lengthSec: 120, exerciseId: null, rang: false, expiresAt: now - 1000 });
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
-    await page.waitForTimeout(1500);
+    await advanceClock(page, 1500);
     assert.equal(await promptOpen(page), false, "a deadline still ahead with an expiry past opens no finish question");
     assert.equal(await page.evaluate(() => window.__repforgeRest.state().active), false, "and restores no rest");
     await context.close();
@@ -325,12 +331,12 @@ async function restOverrunOffer(browser) {
 
   // Another route (the Program tab): the rest ends and the offer is dropped.
   await softly("Another route (the Program tab): the rest ends and the offer is dropped", async () => {
-    const { context, page } = await freshWorkout(browser);
+    const { context, page } = await freshWorkout(browser, undefined, { clock: true });
     await logOneSet(page);
     await page.evaluate(() => { startRest(120); navTo("program"); });
     await page.evaluate(() => window.__repforgeRest.setLeft(-3599 * 1000));
     assert.equal(await endedAtCap(page), true, "a rest reaching the cap ends on another route");
-    await page.waitForTimeout(1200);
+    await advanceClock(page, 1200);
     assert.equal(await promptOpen(page), false, "on another route a rest past the cap offers no finish question");
     await context.close();
   });
@@ -339,11 +345,11 @@ async function restOverrunOffer(browser) {
   // stored record is written as the app leaves it: a running rest whose deadline is an hour and ten minutes past, its expiry
   // one hour after that deadline.
   await softly("Restore: a stored, consistent rest past the cap opens the question after a reload, once", async () => {
-    const { context, page } = await freshWorkout(browser);
+    const { context, page } = await freshWorkout(browser, undefined, { clock: true });
     await logOneSet(page);
     // One clock reading: the app accepts a running record only when its expiry is exactly the deadline plus the cap, so two
     // Date.now() calls a millisecond apart planted an inconsistent record that was (rightly) dropped without a question.
-    const deadlineMs = Date.now() - 4200000;
+    const deadlineMs = (await page.evaluate(() => Date.now())) - 4200000;
     await plantRest(page, { kind: "running", deadlineMs, lengthSec: 120, exerciseId: null, rang: false,
       expiresAt: deadlineMs + 3600000 });
     await page.reload({ waitUntil: "domcontentloaded" });
@@ -355,7 +361,7 @@ async function restOverrunOffer(browser) {
     assert.equal(await page.evaluate(() => !window.__repforgeRest.state().active), true, "the restored rest is ended");
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForApp(page);
-    await page.waitForTimeout(1200);
+    await advanceClock(page, 1200);
     assert.equal(await promptOpen(page), false, "a second reload offers nothing: the rest was offered once");
     await context.close();
   });

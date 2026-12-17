@@ -2180,7 +2180,6 @@ function maybeUnfinishedOnOpen(){
   if(elapsed>=UNFINISHED_MS) showUnfinishedPrompt();
   else armUnfinishedWatch(UNFINISHED_MS-elapsed);
 }
-const committed=new Set();
 let contextTouched={day:false,date:false,sessionNotes:false,bodyweight:false};
 const draftTabId=uid();
 let activeWorkoutDraft=null,activeWorkoutDraftRaw=null;
@@ -2625,7 +2624,7 @@ function copyDraftRecoveryValue(){const value=draftRecoveryCopyValue(draftUiReco
 async function applyDraftRetryResult(result,recovery){
   if(result.status==="applied"){setActiveWorkoutDraft(result.draft,result.raw);
     if(recovery.telemetry)captureDraftCommandTelemetry(recovery.telemetry.command,recovery.telemetry.before,result.draft,recovery.telemetry.ui);
-    restoreDraftSession(WorkoutSession.projection());clearDraftUiRecovery();renderWorkout();restoreDraftFocus(recovery.focus);return result}
+    hydrateDraftCollections(WorkoutSession.projection());clearDraftUiRecovery();renderWorkout();restoreDraftFocus(recovery.focus);return result}
   showDraftCommandRecovery(result.status,recovery.attempt,recovery);return result}
 function retryDraftRecovery(){
   const recovery=draftUiRecovery;if(!recovery)return Promise.resolve({status:"missing"});
@@ -2787,7 +2786,7 @@ function enqueueDraftCommand(type,payload={},ui={}){
     const written=await DraftStore.compareAndSwapV2(attempt);
     if(written.status==="applied"){setActiveWorkoutDraft(written.draft,written.raw);
       captureDraftCommandTelemetry(command,before,written.draft,ui);
-      restoreDraftSession(WorkoutSession.projection());clearDraftUiRecovery()}
+      hydrateDraftCollections(WorkoutSession.projection());clearDraftUiRecovery()}
     else showDraftCommandRecovery(written.status,attempt,{pendingValue,pendingField:ui.pendingField,recoveryField,focus,telemetry:{command,before,ui}});
     return written});
   const settled=task.then(()=>undefined,()=>undefined);
@@ -2799,6 +2798,9 @@ function draftSkippedExerciseIds(){
   return new Set((draft.__skipped||[]).filter(id=>known.has(id)))}
 function setKeyExerciseId(k){return String(k).replace(/_\d+$/,"")}
 function retainSetKeys(list,known){return (list||[]).filter(k=>known.has(setKeyExerciseId(k)))}
+function draftCommittedSetKeys(){
+  const draft=/** @type {{__done?:string[]}} */ (workoutDraftProjection());
+  return new Set(retainSetKeys(draft.__done,knownExerciseIds()))}
 function isDraftWarmupSet(key){
   const draft=/** @type {{__warm?:string[]}} */ (workoutDraftProjection());
   return retainSetKeys(draft.__warm,knownExerciseIds()).includes(key)}
@@ -2808,24 +2810,15 @@ function contextFlagsFromDraft(d){
     :d&&typeof d.__contextTouched==="object"&&d.__contextTouched?d.__contextTouched:{};
   const safe=flags&&typeof flags==="object"?flags:{};
   return {day:!!safe.day,date:!!safe.date,sessionNotes:!!safe.sessionNotes,bodyweight:!!safe.bodyweight}}
-/* The one assignment point for the active draft (Plan 088 M0). The in-memory mirrors below are derived from the
-   draft in the same synchronous step, and cleared with it, so no caller can read a draft and mirrors that disagree.
-   The mirrors also depend on the program and the exercise library; callers that change those still re-derive
-   through hydrateDraftCollections. */
+/* The one assignment point for the active draft (Plan 088 M0). All workout draft collections are read from the
+   projection on demand rather than mirrored in top-level Sets or Maps. */
 function setActiveWorkoutDraft(draft,raw){
-  activeWorkoutDraft=draft;activeWorkoutDraftRaw=raw;
-  if(draft)deriveDraftCollections(workoutDraftProjection(draft));else committed.clear()}
-/* What a caller restores from the draft beyond the mirrors: when the session started and, on request, the selection. */
-function restoreDraftSession(d,{restoreSelection=false}={}){
+  activeWorkoutDraft=draft;activeWorkoutDraftRaw=raw}
+/* What a caller restores from the draft: when the session started and, on request, the selection. */
+function hydrateDraftCollections(d,{restoreSelection=false}={}){
   sessionStartedAt=+d.__startedAt||0;
   if(restoreSelection){const selectedIndex=focusList().findIndex(ex=>ex.id===d.__selectedExerciseId);
     focusIndex=selectedIndex>=0?selectedIndex:0}}
-function hydrateDraftCollections(d,{restoreSelection=false}={}){
-  deriveDraftCollections(d);
-  restoreDraftSession(d,{restoreSelection})}
-function deriveDraftCollections(d){
-  const known=knownExerciseIds();
-  committed.clear();retainSetKeys(d.__done,known).forEach(k=>committed.add(k))}
 function hydrateWorkoutDraft({restoreDay=false,restoreSelection=restoreDay}={}){
   const d=loadDraft();
   hydrateDraftCollections(d,{restoreSelection});
@@ -6275,12 +6268,13 @@ function explainRecommendation(ex){
   if(rec.status==="manual")return rows;
   return rec.status==="new"?rows:WhyUi.engineWhyRows(ex,rec)}
 function applyAcknowledgedSuggestions(ex,draft){
+  const committedSets=draftCommittedSetKeys();
   for(let n=1;n<=sessionSetCount(ex);n++){const key=`${ex.id}_${n}`;
     const stored=activeWorkoutDraft?.exercises?.[ex.id],setId=stored?.setOrder?.find(id=>stored.sets[id]?.ordinal===n),set=setId?stored.sets[setId]:null;
-    if(committed.has(key)||isDraftWarmupSet(key)||!set||set.completion!=="pending")continue;
+    if(committedSets.has(key)||isDraftWarmupSet(key)||!set||set.completion!=="pending")continue;
     if(!set.touched.load&&Object.prototype.hasOwnProperty.call(draft,`${key}_load`)){const li=$(`[data-k="${key}_load"]`);if(li)li.value=draft[`${key}_load`]??""}
     if(!set.touched.reps&&Object.prototype.hasOwnProperty.call(draft,`${key}_reps`)){const ri=$(`[data-k="${key}_reps"]`);if(ri)ri.value=draft[`${key}_reps`]??""}}}
-const hasCommittedSets=ex=>{for(let n=1;n<=sessionSetCount(ex);n++)if(committed.has(`${ex.id}_${n}`))return true;return false};
+const hasCommittedSets=ex=>{const committedSets=draftCommittedSetKeys();for(let n=1;n<=sessionSetCount(ex);n++)if(committedSets.has(`${ex.id}_${n}`))return true;return false};
 /* Recommended metric values fill only pending sets the lifter has not touched. */
 function metricSuggestionUpdates(stored,rec){
   const updates=[];
@@ -9437,7 +9431,7 @@ function setFieldVals(ex,n,r,draft,prev){
   const rirVal=pending("rir")??(legacy!=null?String(legacy):null)??carriedRir??draft[`${key}_rir`]
     ??(carried("effort")!=null?String(EFFORT_RIR[carried("effort")]??1):null)
     ??(numericTarget!=null?String(numericTarget):old&&old.rir!=null?fmtPlain(old.rir):1);
-  const numericEffort=repsLeftView(rirVal,committed.has(key)||hasPendingField(`${key}_rir`)||!!shelfTouched(ex.id,n).effort);
+  const numericEffort=repsLeftView(rirVal,draftCommittedSetKeys().has(key)||hasPendingField(`${key}_rir`)||!!shelfTouched(ex.id,n).effort);
   return{key,isW,kgVal,repsVal,rirVal,numericEffort,effortVal,stage,unsure:own==="unsure"}}
 /** The stage a set is drawn in (Plan 077, OD-5): the vocabulary the lifter entered its effort in, else the app's.
  *  "Not sure" belongs to no stage, so a set marked so is drawn in the app's. */
@@ -10133,15 +10127,16 @@ function warmupObservationsForSave(draft,rows,finishedAt){
  *  handlers in bindWorkout from ever seeing a neighbour's id. */
 const dead=()=>` tabindex="-1"`;
 /** Set numbers already committed on this exercise, in order. */
-function focusDoneSets(ex){const out=[];
-  for(let n=1;n<=sessionSetCount(ex);n++)if(committed.has(`${ex.id}_${n}`))out.push(n);
+function focusDoneSets(ex){const out=[],committedSets=draftCommittedSetKeys();
+  for(let n=1;n<=sessionSetCount(ex);n++)if(committedSets.has(`${ex.id}_${n}`))out.push(n);
   if(focusEdit?.exId===ex.id&&!out.includes(focusEdit.n))out.push(focusEdit.n);
   out.sort((a,b)=>a-b);
   return out}
 /** The set the shelf is working on: the one being edited, else the first unlogged. */
 function focusActiveSet(ex){
   if(focusEdit&&focusEdit.exId===ex.id&&focusEdit.n>=1&&focusEdit.n<=sessionSetCount(ex))return focusEdit.n;
-  for(let n=1;n<=sessionSetCount(ex);n++)if(!committed.has(`${ex.id}_${n}`))return n;
+  const committedSets=draftCommittedSetKeys();
+  for(let n=1;n<=sessionSetCount(ex);n++)if(!committedSets.has(`${ex.id}_${n}`))return n;
   return 0}
 /* Only recorded working observations can seed a new movement. A swap first checks
    its original movement; a new slot checks other recorded movements in recency order. */
@@ -10510,8 +10505,8 @@ function focusLedgerExpanded(ex,peek){
   return !peek&&(focusLedgerOpen===ex.id||!!(focusEdit&&focusEdit.exId===ex.id))}
 /** The sets the lifter has logged on this exercise, the one being corrected included. */
 function focusLoggedCount(ex){
-  const editN=focusEdit&&focusEdit.exId===ex.id?focusEdit.n:0;
-  let count=0;for(let n=1;n<=sessionSetCount(ex);n++)if(committed.has(`${ex.id}_${n}`)||n===editN)count++;
+  const editN=focusEdit&&focusEdit.exId===ex.id?focusEdit.n:0,committedSets=draftCommittedSetKeys();
+  let count=0;for(let n=1;n<=sessionSetCount(ex);n++)if(committedSets.has(`${ex.id}_${n}`)||n===editN)count++;
   return count}
 /** The oldest logged rows the table folds: none while it is open, else what the last measurement left out. */
 function focusLedgerFoldCount(ex,peek){
@@ -10550,10 +10545,10 @@ function focusLedgerRowsHtml(ex,r,draft,prev,{peek=false}){
   const freshN=focusIsFresh(ex,peek)?focusLogged.n:0;
   const expanded=focusLedgerExpanded(ex,peek);
   let folded=focusLedgerFoldCount(ex,peek);
-  const rows=[];
+  const rows=[],committedSets=draftCommittedSetKeys();
   for(let n=1;n<=sessionSetCount(ex);n++){
     const key=`${ex.id}_${n}`;
-    const done=committed.has(key)&&n!==editN;
+    const done=committedSets.has(key)&&n!==editN;
     // Every set still to come is listed (owner, 2026-11-22): showing only the next one left an unexplained gap above
     // Next whenever a later set was hidden. Logged sets still fold behind the disclosure; what passes the window scrolls.
     const fold=!expanded&&done&&folded-->0;
@@ -11181,8 +11176,8 @@ function refreshShelf({focus=null}={}){
   const card=focusCard();if(!card||!activeWorkoutDraft)return false;
   const base=prog.find(card.dataset.ex);if(!base)return false;
   const ex=sessionExercise(base),draft=hydrateWorkoutDraft(),fl=focusList();
-  const at=Math.max(0,fl.findIndex(e=>e.id===ex.id));
-  const allDone=fl.every(e=>{for(let n=1;n<=sessionSetCount(e);n++)if(!committed.has(`${e.id}_${n}`))return false;return true});
+  const at=Math.max(0,fl.findIndex(e=>e.id===ex.id)),committedSets=draftCommittedSetKeys();
+  const allDone=fl.every(e=>{for(let n=1;n<=sessionSetCount(e);n++)if(!committedSets.has(`${e.id}_${n}`))return false;return true});
   const old=card.querySelector(".focus-shelf");if(!old)return false;
   // T1: where the selection outline is drawn now — or, if one is still in
   // flight, where it is on screen — so the next travel starts from there.
@@ -11381,7 +11376,8 @@ function focusCardHtml(ex,r,draft,prev,opts){
  *  screen in its own slot. Dragging — or tapping through — moves all three
  *  together, the way a paged view does. */
 function focusDeckHtml(ex,r,draft,prev,{fl,at}){
-  const allDone=fl.every(e=>{for(let n=1;n<=sessionSetCount(e);n++)if(!committed.has(`${e.id}_${n}`))return false;return true});
+  const committedSets=draftCommittedSetKeys();
+  const allDone=fl.every(e=>{for(let n=1;n<=sessionSetCount(e);n++)if(!committedSets.has(`${e.id}_${n}`))return false;return true});
   const slot=(inner,side)=>`<div class="deck__slot${side?` deck__slot--${side}`:""}"${side?' aria-hidden="true"':""}>${inner}</div>`;
   const nameAt=i=>fl[i]?exerciseDisplayName(sessionExercise(fl[i])):"";
   // A neighbour is rendered exactly as it will be once it lands: same ledger,
@@ -11845,7 +11841,7 @@ function wholeLineScroll(context,target,dir,limit=Infinity){
   return at}
 
 async function refreshAfterCommittedEdit(row){
-  if(!row?.dataset.set||!committed.has(row.dataset.set))return{status:"unchanged"};
+  if(!row?.dataset.set||!draftCommittedSetKeys().has(row.dataset.set))return{status:"unchanged"};
   const exId=row.closest(".exercise")?.dataset.ex;
   return exId?refreshSuggestions(exId):{status:"unchanged"}}
 
@@ -12431,7 +12427,7 @@ function buildSessionSummary({rows,prevLog,session,date,day:sessDay,startedAt}){
     next:next?{day:next,exercises:exercises(next).length}:null}}
 
 function updateSaveMeta(){const exs=exercises(),planned=sum(exs.map(sessionSetCount));
-  const done=[...committed].length;
+  const done=draftCommittedSetKeys().size;
   const entered=activeWorkoutDraft?activeWorkoutDraft.exerciseOrder.reduce((count,exId)=>{
     const exercise=activeWorkoutDraft.exercises[exId];return count+exercise.setOrder.filter(setId=>{
       const set=exercise.sets[setId],value=set.edited.load;
@@ -13906,7 +13902,7 @@ async function applyParsedCommand(parsed,context){
   const current=context?.current??(()=>true);
   const dispatch=(type,payload)=>current()?WorkoutSession.dispatch(type,payload):{status:"stale"};
   if(!ex)return;
-  const pick=n=>{if(n<1||n>sessionSetCount(ex))return null;const k=`${ex.id}_${n}`;return committed.has(k)?null:n};
+  const committedSets=draftCommittedSetKeys(),pick=n=>{if(n<1||n>sessionSetCount(ex))return null;const k=`${ex.id}_${n}`;return committedSets.has(k)?null:n};
   let setN=null;
   if(parsed.set!=null){for(let n=parsed.set;n<=sessionSetCount(ex);n++){setN=pick(n);if(setN)break}}
   else{for(let n=1;n<=sessionSetCount(ex);n++){setN=pick(n);if(setN)break}}
@@ -24253,7 +24249,7 @@ const WhyUi=window.TauriferWhySheet.create({
   // commands
   openSheet, closeModal, captureEvent, sizeFocusCard,
   // state readers
-  getState:()=>state, prog:()=>prog, committed:()=>committed, loadDraft,
+  getState:()=>state, prog:()=>prog, committed:()=>draftCommittedSetKeys(), loadDraft,
   // pure helpers
   $, t, tp, esc, fmt, fmtLoad, unitLabel, shortDate, last, sameLoad, whyRow, targetStanding, partialMarkup, partialCount,
   setSuggestion, performedRepsMarked, rxVerdict, sessionExercise, isWordMode, effortLabel, effortForRir, focusCue,
