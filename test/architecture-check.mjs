@@ -197,6 +197,41 @@ test("draft-assignment-point: app.js assigns the active draft only inside setAct
   assert.deepEqual(missing.map((v) => v.match), ["setActiveWorkoutDraft"]);
 });
 
+test("no-draft-mirror-collections: app.js forbids top-level collections mirroring draft fields", () => {
+  const app = readFileSync(`${ROOT}app.js`, "utf8");
+  assert.deepEqual(run("no-draft-mirror-collections", { "app.js": app }), []);
+  const retired = run("no-draft-mirror-collections", {
+    "app.js": "const committed = new Set();\nconst skipped = new Set();\nconst substituted = new Map();\n",
+  });
+  assert.deepEqual(retired.map((v) => v.match), ["committed", "skipped", "substituted"]);
+  const renamed = run("no-draft-mirror-collections", {
+    "app.js": [
+      "const doneMirror = new Set();",
+      "const warmMirror = new Set();",
+      "const subMirror = new Map();",
+      "function syncDraft(d) { doneMirror.clear(); (d.__done || []).forEach(k => doneMirror.add(k)); }",
+      "function syncProjection() { const p = workoutDraftProjection(); warmMirror.add(p.__warm[0]); }",
+      "function hydrateDraftCollections(d) { subMirror.set('a', 'b'); }",
+    ].join("\n"),
+  });
+  assert.deepEqual(renamed.map((v) => v.match), ["doneMirror", "warmMirror", "subMirror"]);
+  const quiet = run("no-draft-mirror-collections", {
+    "app.js": [
+      "// const committed = new Set();",
+      'const s = "const skipped = new Set();";',
+      "const uiCache = new Map();",
+      "function localOnly(d) {",
+      "  const committed = new Set(d.__done || []);",
+      "  const uiCache = new Map();",
+      "  uiCache.set('k', d.__done);",
+      "  return committed;",
+      "}",
+      "function rememberUi(id, v) { uiCache.set(id, v); }",
+    ].join("\n"),
+  });
+  assert.deepEqual(quiet, [], "comments, strings, local shadows, and non-draft UI caches stay quiet");
+});
+
 test("draft-store-owner: app.js may not mutate the DraftV2 checkpoint or recovery key, and durable-state.js may not call bare workoutDraftFault", () => {
   const app = readFileSync(`${ROOT}app.js`, "utf8"), durable = readFileSync(`${ROOT}durable-state.js`, "utf8");
   assert.deepEqual(run("draft-store-owner", { "app.js": app, "durable-state.js": durable }), []);
