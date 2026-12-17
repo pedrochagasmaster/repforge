@@ -335,7 +335,8 @@ async function submitManagedImport(){
     startFreeformReview();
   }catch(error){
     if(managedImportCurrent(epoch,source)){
-      managedImportError=controller.signal.aborted?"provider_unavailable":error.message;
+      const message=error instanceof Error?error.message:(error&&typeof error==="object"&&"message" in error&&typeof error.message==="string"?error.message:null);
+      managedImportError=controller.signal.aborted?"provider_unavailable":message;
     }
   }finally{
     clearTimeout(timeout);

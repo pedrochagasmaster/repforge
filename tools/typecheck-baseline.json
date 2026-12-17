@@ -289,25 +289,6 @@
       "code": "TS7053"
     },
     {
-      "file": "freeform-import-ui.js",
-      "code": "TS18046",
-      "reason": "Existing catch reads error.message unchanged after moving from app.js."
-    },
-    {
-      "file": "guide-registry.js",
-      "code": "TS2339"
-    },
-    {
-      "file": "guide-registry.js",
-      "code": "TS2345",
-      "count": 3
-    },
-    {
-      "file": "guide-registry.js",
-      "code": "TS7006",
-      "count": 10
-    },
-    {
       "file": "history-ui.js",
       "code": "TS18047",
       "count": 10
@@ -365,20 +346,6 @@
       "file": "history-ui.js",
       "code": "TS7053",
       "count": 2
-    },
-    {
-      "file": "install-policy.js",
-      "code": "TS2339"
-    },
-    {
-      "file": "install-policy.js",
-      "code": "TS7006",
-      "count": 8
-    },
-    {
-      "file": "install-policy.js",
-      "code": "TS7031",
-      "count": 4
     },
     {
       "file": "install-transfer-contract.js",
@@ -626,39 +593,6 @@
       "file": "motion-layer.js",
       "code": "TS7034",
       "count": 20
-    },
-    {
-      "file": "notify.js",
-      "code": "TS2339"
-    },
-    {
-      "file": "notify.js",
-      "code": "TS7006",
-      "count": 3
-    },
-    {
-      "file": "notify.js",
-      "code": "TS7017"
-    },
-    {
-      "file": "notify.js",
-      "code": "TS7031",
-      "count": 4
-    },
-    {
-      "file": "posthog-init.js",
-      "code": "TS2339",
-      "count": 2
-    },
-    {
-      "file": "posthog-init.js",
-      "code": "TS7006",
-      "count": 9
-    },
-    {
-      "file": "posthog-init.js",
-      "code": "TS7031",
-      "count": 6
     },
     {
       "file": "program-editor.js",
@@ -1062,15 +996,6 @@
       "code": "TS7034"
     },
     {
-      "file": "schedule.js",
-      "code": "TS2339"
-    },
-    {
-      "file": "schedule.js",
-      "code": "TS7006",
-      "count": 12
-    },
-    {
       "file": "share-cards.js",
       "code": "TS18047",
       "count": 2
@@ -1372,16 +1297,6 @@
       "count": 2
     },
     {
-      "file": "trainer-relay-contract.js",
-      "code": "TS2339",
-      "count": 3
-    },
-    {
-      "file": "trainer-relay-contract.js",
-      "code": "TS7006",
-      "count": 21
-    },
-    {
       "file": "trainer-relay.js",
       "code": "TS2339",
       "count": 6
@@ -1399,15 +1314,6 @@
       "file": "trainer-relay.js",
       "code": "TS7022",
       "count": 3
-    },
-    {
-      "file": "unsupported-workout-grammar.js",
-      "code": "TS2339"
-    },
-    {
-      "file": "unsupported-workout-grammar.js",
-      "code": "TS7006",
-      "count": 5
     },
     {
       "file": "warmup-suggestions.js",

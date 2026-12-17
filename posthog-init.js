@@ -1,18 +1,82 @@
 (function (root, factory) {
   const api = factory();
   if (typeof module === "object" && module.exports) module.exports = api;
-  if (root && root.document) root.RepForgePostHog = api;
+  const target = /** @type {{ document?: unknown; RepForgePostHog?: typeof api } | null | undefined} */ (/** @type {unknown} */ (root));
+  if (target && target.document) target.RepForgePostHog = api;
 })(typeof globalThis !== "undefined" ? globalThis : this, function () {
   "use strict";
 
   const SDK_VERSION = "1.400.0";
+  /**
+   * @typedef {{
+   *   capture: (eventName: string, properties?: Record<string, unknown>, options?: Record<string, unknown>) => unknown;
+   *   has_opted_out_capturing?: () => boolean;
+   *   opt_in_capturing: () => unknown;
+   *   opt_out_capturing: () => unknown;
+   *   startSessionRecording?: () => unknown;
+   *   stopSessionRecording?: () => unknown;
+   *   _requestQueue?: { clear?: () => unknown };
+   *   init?: (token: string, config: Record<string, unknown>) => unknown;
+   * }} PostHogSdkClient
+   * @typedef {{
+   *   properties?: Record<string, unknown> | null;
+   *   [key: string]: unknown;
+   * }} PostHogEnvelope
+   * @typedef {{
+   *   host: string;
+   *   installationId: string;
+   *   enabled: boolean;
+   *   safeLocation: { origin: string; pathname: string };
+   *   beforeSend: (envelope: PostHogEnvelope | null | undefined) => PostHogEnvelope | null | undefined;
+   *   token: string;
+   * }} PostHogCreateConfigInput
+   * @typedef {{
+   *   appVersion?: string;
+   *   projectToken?: string;
+   *   host?: string;
+   *   releaseChannel?: string;
+   *   sdkVersion?: string;
+   * }} PostHogRuntimeConfig
+   * @typedef {{
+   *   installationId?: string;
+   *   enabled: boolean;
+   *   safeLocation: { origin: string; pathname: string };
+   *   beforeSend: (envelope: PostHogEnvelope | null | undefined) => PostHogEnvelope | null | undefined;
+   * }} PostHogTelemetryStatus
+   * @typedef {{
+   *   boot: (options: Record<string, unknown>) => PostHogTelemetryStatus | null | undefined;
+   * }} PostHogTelemetryApi
+   * @typedef {{
+   *   __POSTHOG_CONFIG__?: PostHogRuntimeConfig;
+   *   RepForgeTelemetry?: PostHogTelemetryApi;
+   *   crypto?: Crypto;
+   *   location?: Location;
+   *   navigator?: Navigator;
+   *   localStorage?: Storage;
+   *   posthog?: PostHogSdkClient;
+   *   addEventListener?: (type: string, listener: () => void, options?: { once?: boolean }) => void;
+   *   document?: {
+   *     createElement?: (tagName: "script") => HTMLScriptElement;
+   *     head?: { appendChild?: (node: Node) => Node };
+   *   };
+   * }} PostHogBrowser
+   */
+
+  /** @type {WeakMap<object, { state: "offline" | "loading" | "loaded" | "failed" }>} */
   const runtimeByBrowser = new WeakMap();
 
+  /** @param {PostHogSdkClient} posthog */
   function createAdapter(posthog) {
     return Object.freeze({
+      /**
+       * @param {string} eventName
+       * @param {Record<string, unknown>} [properties]
+       * @param {Record<string, unknown>} [options]
+       */
       capture(eventName, properties, options) {
         try { posthog.capture(eventName, properties, options); } catch {}
       },
+      /** @param {boolean} enabled */
       setEnabled(enabled) {
         try {
           if (enabled) {
@@ -29,8 +93,9 @@
     });
   }
 
+  /** @param {PostHogCreateConfigInput} input */
   function createConfig({ host, installationId, enabled, safeLocation, beforeSend, token }) {
-    const guardedBeforeSend = (envelope) => {
+    const guardedBeforeSend = (/** @type {PostHogEnvelope | null | undefined} */ envelope) => {
       const filtered = beforeSend(envelope);
       if (!filtered || !filtered.properties || typeof filtered.properties !== "object") return filtered;
       // `token` is a reserved PostHog transport property. The pinned SDK
@@ -66,7 +131,7 @@
       disable_session_recording: false,
       disable_surveys: true,
       get_current_url: () => `${safeLocation.origin}${safeLocation.pathname}`,
-      loaded(posthog) {
+      loaded(/** @type {PostHogSdkClient} */ posthog) {
         try {
           if (!enabled) posthog.opt_out_capturing();
         } catch {}
@@ -89,7 +154,7 @@
         recordHeaders: false,
         recordBody: false,
         streamNetworkBody: false,
-        maskCapturedNetworkRequestFn(request) {
+        maskCapturedNetworkRequestFn(/** @type {Record<string, unknown> | null | undefined} */ request) {
           if (!request || typeof request !== "object") return null;
           return {
             ...request,
@@ -107,6 +172,7 @@
     };
   }
 
+  /** @param {PostHogBrowser | null | undefined} browser @returns {boolean} */
   function start(browser) {
     if (!browser || (typeof browser !== "object" && typeof browser !== "function")) return false;
     const config = browser.__POSTHOG_CONFIG__ || {};
@@ -127,6 +193,7 @@
       });
     } catch { return false; }
     if (!status?.installationId) return false;
+    const bootStatus = status, installationId = status.installationId;
     // The core identity exists even in an unconfigured development build. SDK
     // validation and loading are optional after that durable boot succeeds.
     if (!token || !host || config.sdkVersion !== SDK_VERSION) return true;
@@ -167,7 +234,7 @@
         try {
           const posthog = browser.posthog;
           if (!posthog?.init) throw new Error("posthog-sdk-unavailable");
-          posthog.init(token, createConfig({ ...status, host, token }));
+          posthog.init(token, createConfig({ ...bootStatus, installationId, host, token }));
           telemetry.boot({ adapter: createAdapter(posthog) });
           runtimeByBrowser.set(browser, { state: "loaded" });
         } catch {

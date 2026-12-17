@@ -1,8 +1,28 @@
-(function (root) {
+(/** @param {{ RepForgeNotify?: unknown }} root */ function (root) {
   const TYPES = ["timer", "session", "unfinished", "missed"];
 
+  /**
+   * @typedef {{
+   *   canUse?: () => boolean;
+   *   permission?: () => NotificationPermission | "unsupported" | string;
+   *   request?: () => Promise<NotificationPermission | "unsupported" | string> | NotificationPermission | "unsupported" | string;
+   * }} NotifyAdapter
+   * @typedef {{
+   *   enabled?: boolean;
+   *   timer?: boolean;
+   *   session?: boolean;
+   *   unfinished?: boolean;
+   *   missed?: boolean;
+   *   [key: string]: unknown;
+   * }} NotifySettings
+   */
+
+  /** @returns {NotifyAdapter | null} */
   function adapter() {
-    try { return (typeof globalThis !== "undefined" && globalThis.__repforgeNotifyAdapter) || null; }
+    try {
+      return (typeof globalThis !== "undefined" &&
+        /** @type {{ __repforgeNotifyAdapter?: NotifyAdapter | null }} */ (/** @type {unknown} */ (globalThis)).__repforgeNotifyAdapter) || null;
+    }
     catch { return null; }
   }
 
@@ -33,6 +53,11 @@
     catch { return permission(); }
   }
 
+  /**
+   * @param {{ notify?: NotifySettings | null } | null | undefined} settings
+   * @param {string} type
+   * @returns {boolean}
+   */
   function enabledFor(settings, type) {
     const n = settings && settings.notify;
     if (!n || !n.enabled) return false;
@@ -51,6 +76,10 @@
     } catch { return null; }
   }
 
+  /**
+   * @param {{ title?: string; body?: string; tag?: string; url?: string }} options
+   * @returns {Promise<boolean>}
+   */
   async function fireOS({ title, body, tag, url }) {
     if (!canUse() || Notification.permission !== "granted") return false;
     const opts = {
@@ -77,6 +106,10 @@
     }
   }
 
+  /**
+   * @param {string} tag
+   * @returns {Promise<void>}
+   */
   async function closeTag(tag) {
     try {
       const reg = await swRegistration();
@@ -89,4 +122,4 @@
   const api = { canUse, permission, request, enabledFor, fireOS, closeTag };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RepForgeNotify = api;
-})(typeof globalThis !== "undefined" ? globalThis : this);
+})(/** @type {{ RepForgeNotify?: unknown }} */ (/** @type {unknown} */ (typeof globalThis !== "undefined" ? globalThis : this)));
