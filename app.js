@@ -16789,7 +16789,7 @@ const SettingsUi=window.TauriferSettingsUi.create({
   // commands
   setStateSettings:settings=>{state.settings=settings},
   commitProposedState,reloadDraftAfterEffect,applyRest,syncWakeLock,
-  render,toast,captureEvent,updateVoiceBtn,setDisclosure,download,shareFile,
+  render:()=>render(),toast,captureEvent,updateVoiceBtn,setDisclosure,download,shareFile,
   replayContextualGuide:id=>replayContextualGuide(id),
   maybeShowContextualGuides:ids=>maybeShowContextualGuides(ids),
   openRowContextMenu,unlockRestAudio,setTheme,
