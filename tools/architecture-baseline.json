@@ -407,9 +407,9 @@
         "reason": "Starts an asynchronous link build after scheduling the open frame and can refocus the repair control."
       },
       {
-        "file": "app.js",
+        "file": "exercise-library-ui.js",
         "match": "is-sheet-open in openCustomExerciseSheet",
-        "reason": "Can take over from the picker using an earlier focus capture."
+        "reason": "Moved unchanged from app.js in Plan 088 X5; can take over from the picker using an earlier focus capture."
       },
       {
         "file": "app.js",
@@ -475,7 +475,7 @@
       {
         "file": "app.js",
         "match": "empty catch",
-        "count": 118,
+        "count": 115,
         "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
       },
       {
@@ -581,6 +581,12 @@
         "match": "empty catch",
         "count": 15,
         "reason": "Moved unchanged from app.js in Plan 088 X4a; existing occurrence retained to preserve import behavior."
+      },
+      {
+        "file": "exercise-library-ui.js",
+        "match": "empty catch",
+        "count": 3,
+        "reason": "Moved unchanged from app.js in Plan 088 X5; existing occurrences retained to preserve focus and recovery behavior."
       }
     ],
     "no-silent-catch": [
@@ -793,7 +799,7 @@
       {
         "file": "app.js",
         "match": "typeof function",
-        "count": 41,
+        "count": 39,
         "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
       },
       {
@@ -921,6 +927,12 @@
         "file": "freeform-import-ui.js",
         "match": "typeof function",
         "reason": "Moved unchanged from app.js in Plan 088 X4a; existing occurrence retained to preserve import behavior."
+      },
+      {
+        "file": "exercise-library-ui.js",
+        "match": "typeof function",
+        "count": 2,
+        "reason": "Moved unchanged from app.js in Plan 088 X5; existing occurrences retained to preserve cancel-callback behavior."
       }
     ],
     "max-function-lines": [
@@ -1151,7 +1163,7 @@
       {
         "file": "app.js",
         "match": "top-level let",
-        "count": 165,
+        "count": 159,
         "reason": "top-level mutable state belongs behind a module boundary"
       }
     ]
