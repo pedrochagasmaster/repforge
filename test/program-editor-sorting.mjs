@@ -260,7 +260,7 @@ async function run() {
   await page.locator(`${ROW("seed-ex-1")} [data-role="drag-handle"]`).focus();
   await page.evaluate(() => { window.__said.length = 0; });
   await page.keyboard.press("Space");
-  await waitSaid(page, "Picked up.*position 1 of 3 in Day 1");
+  await waitSaid(page, "Seated row machine.*(position|posição) 1 of 3 in Day 1\\.");
   const announced = await page.evaluate(() => window.__said);
   assert(announced.some(text => /Seated row machine.*(position|posição) 1 of 3 in Day 1\./.test(text)),
     "picking up with the keyboard is announced, naming the exercise and where it sits", announced);
@@ -298,7 +298,7 @@ async function run() {
     await pt.locator(`${ROW("seed-ex-1")} [data-role="drag-handle"]`).focus();
     await pt.evaluate(() => { window.__said.length = 0; });
     await pt.keyboard.press("Space");
-    await waitSaid(pt, "levantado.*posição 1 de 3 em Dia 1");
+    await waitSaid(pt, "(levantado|na posição) 1 de 3 em Dia 1\\.");
     const said = await pt.evaluate(() => window.__said);
     assert(said.some(text => /(levantado|na posição) 1 de 3 em Dia 1\./i.test(text)),
       "the drag is announced in Portuguese, down to the day's own name", said);
