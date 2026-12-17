@@ -1151,7 +1151,7 @@ const AREA_CASES = [
   ["Editor", "app.js", "function enterProgramEditorSheet(", ["program", "onboarding-build"], ["today", "workout", "progress", "settings"]],
   ["Onboarding", "app.js", "function renderOnboarding(", ["onboarding-start", "onboarding-recommend", "program"], ["today", "workout", "progress", "settings"]],
   ["Onboarding", "styles.css", "/* ---- Plan 064 R4b: Recommend", ["onboarding-recommend"], ["today", "workout", "progress", "settings"]],
-  ["Landing", "app.js", "function renderFirstRunInstall(", ["onboarding-start", "install"], ["today", "workout", "progress"]],
+  ["Landing", "app.js", "function setFirstRunOffer(", ["onboarding-start", "install"], ["today", "workout", "progress"]],
   ["Settings", "app.js", "const SettingsUi=", ["settings"], ["today", "workout", "progress", "onboarding-start"]],
   ["Settings", "styles.css", "/* ---- Cards (rare", ["settings"], ["today", "workout", "progress", "onboarding-start"]],
   ["Summary", "app.js", "function renderSessionSummary(", ["session", "today"], ["progress", "settings", "onboarding-start"]],
@@ -1410,6 +1410,10 @@ test("affected selection is narrow when proven and fail-safe when it is not", ()
   assert.equal(settingsUi.mode, "selected");
   assert.deepEqual([...new Set(settingsUi.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "privacy", "state", "workout"]);
   assert.equal(selectFullLane(["settings-ui.js"], { patches: {} }).mode, "selected", "settings-ui.js maps to settings, today, workout and history");
+  const devicePrefsUi = selectAffected(["device-prefs-ui.js"]);
+  assert.equal(devicePrefsUi.mode, "selected");
+  assert.deepEqual([...new Set(devicePrefsUi.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "privacy", "state", "workout"]);
+  assert.equal(selectFullLane(["device-prefs-ui.js"], { patches: {} }).mode, "all", "device-prefs-ui.js owns global theme and device prefs, so it widens the full lane");
   const direct = selectAffected(["test/focus-pending-field.mjs"]);
   assert.equal(direct.mode, "selected");
   assert.ok(direct.entries.some(({ suite }) => suite.file === "test/focus-pending-field.mjs"));
