@@ -2096,6 +2096,7 @@ function liftDisplayName(name,key){
   const k=String(key??"");
   return k.startsWith("library:")?localizedMovementName(name,k.slice(8)):String(name??"")}
 let state,prog,day;
+function resetDayToFirst(){day=days()[0]||"Day 1"}
 // The rest clock is one state value: rest-timer.js decides every transition (idle, running, paused, with overtime and the
 // cap read from the deadline). This file reads the wall clock, keeps the one interval the clock asks for, and carries out
 // the effects each transition names.
@@ -3173,6 +3174,11 @@ let workoutActive=false,workoutLeft=false,programEditMode=false,setupEditorOpen=
 /* The editor module owns the draft document. Hosts retain only its lifecycle
    and adapter session so the installed editor can stay private until Done. */
 let installedProgramEditor=null,onboardingProgramEditor=null,installedEditorSession=null,pendingEditorNavigation=null;
+/** @param {boolean} value */
+function setSetupEditorOpen(value){setupEditorOpen=Boolean(value)}
+/** @param {boolean} value */
+function setProgramEditMode(value){programEditMode=Boolean(value)}
+function disposeOnboardingProgramEditor(){onboardingProgramEditor?.dispose?.();onboardingProgramEditor=null}
 /* The installed editor's page sheet (Plan 075 phase 2B, ADR 0023): whether it
    is currently presented, the still copy of the Program view pushed back
    beneath it, and the control Done/Cancel/the guarded dismiss return focus to. */
@@ -3965,7 +3971,7 @@ function renderReviewFlow(el){
       `<button type="button" class="btn btn--steel" data-flow-cancel>${esc(t("review.diagnosis.cancel"))}</button></div>`;
     const open=$("[data-flow-editor]",el);if(open)open.onclick=()=>{
       reviewFlow=null;startOnboarding("settings",{userInitiated:true});
-      if(entryState?.step==="editor"&&entryState?.result?.preview){entryUiNotice=null;openEntryDraftEditor()}};
+      if(entryState?.step==="editor"&&entryState?.result?.preview){clearEntryUiNotice();openEntryDraftEditor()}};
     bindFlowCancel(el);return}
   if(flow.stage==="error"){
     const stale=flow.stale===true||String(flow.code||"").includes("stale")||String(flow.code||"").includes("mismatch");
@@ -4150,6 +4156,9 @@ async function submitReviewProposal(flow,button){
 let pendingBlockTransition=null;
 let onboardingOrigin=null;
 let blockCommitInFlight=null;
+function clearPendingBlockTransition(){pendingBlockTransition=null}
+/** @param {string | null} value */
+function setOnboardingOrigin(value){onboardingOrigin=value}
 function capturePendingBlock(strategy,review){
   // Deferred onboarding captures only intent/concurrency pins plus the review
   // snapshot. The predecessor is still live here, so archive-time history must
@@ -5104,7 +5113,7 @@ function installTransferWriteCandidate(logical){
   return queueSetupDraftWrite(()=>withStorageLock(storageIO,()=>{
     if(readSetupDraftRaw()!==observedRaw)return{ok:false,conflict:true};
     try{localStorage.setItem(SETUP_DRAFT_KEY,raw)}catch{return{ok:false,writeFailed:true}}
-    entryState=cloneSnapshot(normalized.value);entryDraftHandle={raw,envelope};syncSetupDraftBaseline();
+    adoptImportedEntryDraft(normalized.value,raw,envelope);
     return{ok:true,envelope}}))}
 function installTransferWriteDeviceSections(envelope){
   try{
@@ -5157,12 +5166,12 @@ function installTransferRestoreCandidate(previousRaw,allowedLogicals=[]){
     if(previousRaw===null){
       const removed=removeObservedSetupDraft({raw:current,envelope:null});
       if(!removed.ok)return{ok:false,...removed};
-      entryState=null;entryDraftHandle=null;syncSetupDraftBaseline();
+      restoreEntryDraftRollback(null);
       return{ok:true}}
     if(!previousLogical)return{ok:false,code:"candidate-rollback-invalid"};
     try{localStorage.setItem(SETUP_DRAFT_KEY,previousRaw)}catch{return{ok:false,code:"candidate-rollback-write-failed"}}
     const envelope=JSON.parse(previousRaw);
-    entryState=cloneSnapshot(previousLogical);entryDraftHandle={raw:previousRaw,envelope};syncSetupDraftBaseline();
+    restoreEntryDraftRollback(previousLogical,previousRaw,envelope);
     return{ok:true}}))}
 async function installTransferRestoreDurable(previous,current){
   const currentRevision=readRevision(current?.snapshot);
@@ -15994,7 +16003,8 @@ function exitProgramEditorSheet(){
   fallback=setTimeout(onEnd,reducedMotion()?SHEET_FADE_MS:260);
   view?.addEventListener("transitionend",onEnd);
 }
-let installedLeaveMode=null;
+const INSTALLED_EDITOR_HISTORY_STATE_KEY="tauriferProgramEditor";
+let installedLeaveMode=null,installedEditorHistoryArmed=false,installedEditorHistoryRelease=false;
 function installedEditorHistoryState(){
   const current=history.state&&typeof history.state==="object"?history.state:{};
   return{...current,[INSTALLED_EDITOR_HISTORY_STATE_KEY]:{active:true}}}
@@ -16023,6 +16033,32 @@ function disarmInstalledEditorHistory({historyAlreadyPopped=false}={}){
   }
   installedEditorHistoryRelease=true;
   try{history.back()}catch{installedEditorHistoryRelease=false}
+}
+function handleInstalledEditorPopState(){
+  // Explicit editor exits release the same sentinel with history.back(). Its
+  // popstate is expected and must not reopen the leave surface.
+  if(installedEditorHistoryRelease){installedEditorHistoryRelease=false;return true}
+  if(!programEditMode||!installedProgramEditor)return false;
+  // Back has already consumed the editor sentinel. Dirty work is restored to
+  // the top of the stack before asking the existing three-way decision, so a
+  // second Back cannot unload the document while the decision is open.
+  installedEditorHistoryArmed=false;
+  if(installedProgramEditor.isDirty()){
+    try{
+      history.pushState(installedEditorHistoryState(),"",location.href);
+      installedEditorHistoryArmed=true;
+    }catch{}
+    // An Apply in flight already owns the decision (#658): Back keeps the editor and asks nothing.
+    if(installedProgramEditor.isCommitting?.())return true;
+    // A name still typed in the editor's rename sheet is held while the sheet steps aside (#445),
+    // then the decision opens over the editor.
+    const held=installedProgramEditor.holdPendingRename?.();
+    if(held)held.then(()=>afterModalSettles(()=>{if(programEditMode&&!$("#programEditorLeave")?.open)openInstalledLeaveDialog()}));
+    else if(!$("#programEditorLeave")?.open)openInstalledLeaveDialog();
+    return true;
+  }
+  finishInstalledEditor({historyAlreadyPopped:true});
+  return true;
 }
 // A refused editor commit lists each problem in plain words; "Go to" resolves
 // with that problem's index once the dialog has closed, Keep editing with null.
@@ -16176,12 +16212,12 @@ async function commitProgramEditorProposal(proposal,io=storageIO,opts={}){
     return commitProposedState(proposal,io,opts);
   }
   if(!entryState?.result?.preview){
-    entryPersistenceDiagnostic={operation:"editor-commit",ok:false,code:"editor-preview-missing",issues:[]};
+    recordEntryDiagnostic({operation:"editor-commit",ok:false,code:"editor-preview-missing",issues:[]});
     return{localOk:false,idbOk:false,setupDraftInvalid:true,code:"editor-preview-missing"}}
   const definition=canonicalProgramDefinition(proposal.programMeta?.programDefinition,
     proposal.customExercises||[]);
   if(!definition){
-    entryPersistenceDiagnostic={operation:"editor-commit",ok:false,code:"program_definition_required",issues:[]};
+    recordEntryDiagnostic({operation:"editor-commit",ok:false,code:"program_definition_required",issues:[]});
     return{localOk:false,idbOk:false,setupDraftInvalid:true,code:"program_definition_required"}}
   proposal.programMeta={...(proposal.programMeta||{}),programDefinition:definition};
   // ProgramDefinition owns slot identity and prescriptions. The legacy Program
@@ -16199,7 +16235,7 @@ async function commitProgramEditorProposal(proposal,io=storageIO,opts={}){
   if(!Array.isArray(proposal.customExercises)||
     !proposal.customExercises.every(isSafeCustomExercise)||
     !isValidMuscleDomainTree({program:canonicalProgram,customExercises:proposal.customExercises})){
-    entryPersistenceDiagnostic={operation:"editor-commit",ok:false,code:"invalid-muscle-domain",issues:[]};
+    recordEntryDiagnostic({operation:"editor-commit",ok:false,code:"invalid-muscle-domain",issues:[]});
     return invalidMuscleDomainCommit(proposal)}
   const structure=proposal.programMeta?.programStructure?cloneSnapshot(proposal.programMeta.programStructure):null;
   const structureDays=structure?.days||[];
@@ -16234,50 +16270,19 @@ async function commitProgramEditorProposal(proposal,io=storageIO,opts={}){
   const nextName=proposal.programMeta?.name||entryState.result.name;
   if(nextName){result.name=nextName;delete result.namePt}else delete result.name;
   result.fingerprint=entryCandidateFingerprint(entryState.route,result.name,preview);
-  entryPinnedVersionsExecutable=false;
-  entryState=ProgramEntry.setResult(entryState,result);
-  // persistSetupDraft advances the module-level entryState synchronously
-  // (ahead of its own durable round trip), so a second commit started while
-  // this write is still pending already sees — and builds on — this call's
-  // result. Capture that synchronous outcome so a later failure can tell
-  // whether anything has superseded it.
-  const persisted=persistSetupDraft(entryState);
-  const attemptedEntryState=entryState;
+  const {persisted,attemptedEntryState}=stageEntryEditorResult(result);
   const saved=await persisted;
-  entryPersistenceDiagnostic={operation:"editor-commit",ok:!!saved?.ok,
+  recordEntryDiagnostic({operation:"editor-commit",ok:!!saved?.ok,
     code:saved?.code||(saved?.conflict?"setup-draft-conflict":saved?.writeFailed?"setup-draft-write-failed":saved?.invalid?"setup-draft-invalid":null),
-    issues:(saved?.issues||[]).slice(0,12).map(issue=>String(issue).slice(0,240))};
-  if(!saved?.ok){
-    if(saved?.conflict&&lastPersistedEntryState){
-      // A real conflict means persistSetupDraft's handle/raw check found
-      // another writer's bytes under the setup-draft key: this candidate has
-      // permanently diverged from what is durably saved (every future write
-      // from this tab will see the same foreign raw and fail the same way),
-      // exactly what entry.save_conflict.body already tells the lifter
-      // ("reload to continue from the newer saved draft"). previousEntryState
-      // is only one step back and, once several edits have queued behind a
-      // failing write, can itself still carry other unpersisted changes —
-      // rebasing those onto each other one failure at a time is how memory
-      // ends up torn from storage. Rebase onto lastPersistedEntryState
-      // instead: the one candidate known to match what is actually on disk.
-      entryState=cloneSnapshot(lastPersistedEntryState);
-      // The editor's own document (program-editor.js's local copy, which is
-      // what the DOM actually renders from) is not touched by a failing
-      // commit's return value — stage() only adopts a returned document on
-      // success. Force it back in sync with the rebased candidate now,
-      // the same way the "Discard changes" control already does, rather
-      // than leave it showing edits that just became durably impossible.
-      onboardingProgramEditor?.discard?.();
-    // Otherwise, only unwind this call's own change. If entryState still is
-    // exactly what this call set it to, nothing landed afterward and a full
-    // revert back to the pre-commit snapshot is safe (the historical
-    // behavior). If a later commit has already advanced entryState past that
-    // point, that state carries real work this call never owned; stomping it
-    // back to previousEntryState would discard it. Leaving entryState alone
-    // here is safe for the editor document too: a later commit always
-    // resolves with a document rebuilt from whatever entryState currently
-    // holds, so no commit ever renders this one's stale snapshot.
-    }else if(entryState===attemptedEntryState){entryState=previousEntryState;onboardingProgramEditor?.discard?.()}
+    issues:(saved?.issues||[]).slice(0,12).map(issue=>String(issue).slice(0,240))});
+  if(!saved?.ok&&rollbackFailedEntryEditorCommit({conflict:!!saved?.conflict,attemptedEntryState,previousEntryState})){
+    // The editor's own document (program-editor.js's local copy, which is
+    // what the DOM actually renders from) is not touched by a failing
+    // commit's return value — stage() only adopts a returned document on
+    // success. Force it back in sync with the rebased/reverted candidate now,
+    // the same way the "Discard changes" control already does, rather
+    // than leave it showing edits that just failed to land.
+    onboardingProgramEditor?.discard?.();
   }
   if(saved?.ok&&progressionData.incompatibilities.length){
     entryEditorStatusFocusPending=true;
@@ -16357,6 +16362,7 @@ function renderProgram(){
   // is closing. Focus after the editor DOM has been rebuilt, rather than racing
   // the picker animation's one-shot focus attempt.
   if(setupEditorOpen)focusEntryEditorStatus()}
+let entryEditorStatusFocusPending=false,entryEditorStatusFocusTimer=null;
 function focusEntryEditorStatus(){
   // A picker owns focus until its close transition has restored the editor.
   // Leave the pending request intact so the post-close call can focus the new
@@ -17765,11 +17771,11 @@ async function commitImportReviewNow(){
   // Keep the in-memory state in lockstep with the staged draft. Every import,
   // including an unversioned first-run program file, remains a candidate until
   // the common preview's explicit activation action is chosen.
-  entryState=next;
+  stageImportedEntryCandidate(next);
   const saved=await persistSetupDraft(next,storageIO,{importedRepRanges});
   if(!saved?.ok){toast(t("toast.program_import_failed"));return saved}
   closeImportReview({toProgram:false});
-  entryUiNotice=null;
+  clearEntryUiNotice();
   showOnboardingView();renderOnboarding();
   // The original unversioned program-file door now converges with versioned
   // onboarding imports: both leave the active state untouched until the
@@ -17791,7 +17797,10 @@ function parseBackupFile(text){
 /* The latest program-file pick, and the flow it was picked in. A read from slow
    storage can still be arriving after another pick, a Cancel or a change of
    flow; only the read that is still current may open a review. */
+/** @type {{ flow: any } | null} */
 let programFileRead=null;
+/** @param {{ flow: any } | null} value */
+function setProgramFileRead(value){programFileRead=value}
 /* Reading a file no longer changes anything: it opens the review screen. The
    old path linked names and wrote the program behind one confirm(), which meant
    a wrong file had already replaced the program by the time you saw it. */
@@ -17831,7 +17840,7 @@ async function importProgramFile(e,io){const f=e.target.files?.[0];if(!f)return;
   e.target.value=""}
 let pendingImportIo=null;
 // @ci-domain entry
-const FreeformUi=window.TauriferFreeformImportUi.create({t,$,$$,esc,renderOnboarding,captureEvent,toast,locTag,tp,programImportParseDeps,copyToClipboard,refreshFreeformControls,isPt,setUiPref:(k,v)=>setUiPref(k,v),buildImportDraft,openImportReview,parseProgramSource,entryHeading,entrySelectRoute,FREEFORM_SESSION_KEY,IMPORT_SOURCE_KEY,ProgramImport,parseSetsInput,parseRepsInput,firstRunOpen:()=>firstRunOpen(),importDraft:()=>importDraft,uiPrefs:()=>getUiPrefs(),setProgramFileRead:value=>{programFileRead=value},setPendingImportIo:value=>{pendingImportIo=value}});
+const FreeformUi=window.TauriferFreeformImportUi.create({t,$,$$,esc,renderOnboarding,captureEvent,toast,locTag,tp,programImportParseDeps,copyToClipboard,refreshFreeformControls,isPt,setUiPref:(k,v)=>setUiPref(k,v),buildImportDraft,openImportReview,parseProgramSource,entryHeading,entrySelectRoute,FREEFORM_SESSION_KEY,IMPORT_SOURCE_KEY,ProgramImport,parseSetsInput,parseRepsInput,firstRunOpen:()=>firstRunOpen(),importDraft:()=>importDraft,uiPrefs:()=>getUiPrefs(),setProgramFileRead,setPendingImportIo:value=>{pendingImportIo=value}});
 const {openFreeformApp,freeformProgram,setImportSourceMode,freeformPrompt,freeformCountLabel,parseFreeformProgramReply,readFreeformGapEnvelope,assembleFreeformProgramDocument,setStagedImportSource,resetFreeformImport,importSourceMode,freeformAppUrl,renderFreeformGapsStep,freeformClipboardNoteText,wireFreeformAppControls,updateManagedImportUI,saveFreeformSession,wireEntryImportControls,wireFreeformSourceControls,wireFreeformHandoffControls,wireFreeformReviewControls,stagedImportSource,clearFreeformSession,clearStagedImportSource}=FreeformUi;
 FreeformUi.mount();
 /* What the restore choice needs to state the trade honestly: what this device
@@ -17986,7 +17995,7 @@ const ENTRY_MUSCLES=ProgramEntry?.ENTRY_MUSCLES||[];
 const ENTRY_MOVEMENTS=ProgramEntry?.ENTRY_MOVEMENTS||[];
 const ENTRY_ENVIRONMENTS=ProgramEntry?.ENTRY_ENVIRONMENTS||[];
 const ENTRY_AVOID_REASONS=ProgramEntry?.CONSTRAINT_REASONS||[];
-let entryState=null,entryEngaged=false,entryUiNotice=null,entryCompileError=null,entryAvoidQuery="",entryMustQuery="",entryExerciseQuery="",entryPendingAvoid=null,entryValidationNotice=false,entryEditorStatusFocusPending=false,entryEditorStatusFocusTimer=null,entryPinnedVersionsExecutable=false,entryDurableConflictNeedsReload=false,entryVisibleScreenKey=null;
+let entryState=null,entryEngaged=false,entryUiNotice=null,entryCompileError=null,entryAvoidQuery="",entryMustQuery="",entryExerciseQuery="",entryPendingAvoid=null,entryValidationNotice=false,entryPinnedVersionsExecutable=false,entryDurableConflictNeedsReload=false,entryVisibleScreenKey=null;
 let entryMotionRun=null,entryMotionCleanup=null,entryEdgeSwipe=null,entryEdgeUnder=null,entrySwipeCommitting=false;
 let entryPersistenceDiagnostic=null;
 /* Entry presentation state: the confirm dialog on screen ("restart", "replace";
@@ -17999,8 +18008,6 @@ let entryDialog=null,entryChange=null,entryGoalFromHub=false,entryPickerInput=nu
    change statement when the same walk comes back to a result. */
 let entryGoalOpen=false,entryEditor=null,entryEditorSwap=false,entryEditorRerender=false,entryLastPreview=null,entryReviewError=null;
 const ENTRY_HISTORY_STATE_KEY="tauriferProgramEntry";
-const INSTALLED_EDITOR_HISTORY_STATE_KEY="tauriferProgramEditor";
-let installedEditorHistoryArmed=false,installedEditorHistoryRelease=false;
 const setupDraftOwnerId=uid();
 let entryDraftHandle=null;
 let setupDraftWriteQueue=Promise.resolve();
@@ -18023,6 +18030,83 @@ let lastPersistedEntryState=null;
 // A successful write or adoption that re-syncs entryDraftHandle with storage
 // clears any earlier conflict and makes the adopted state the durable baseline.
 function syncSetupDraftBaseline(){setupDraftConflicted=false;lastPersistedEntryState=entryState?cloneSnapshot(entryState):null}
+function clearEntryUiNotice(){entryUiNotice=null}
+/** @param {any} diagnostic */
+function recordEntryDiagnostic(diagnostic){entryPersistenceDiagnostic=diagnostic}
+/** @param {any} next */
+function stageImportedEntryCandidate(next){entryState=next}
+/**
+ * @param {any} nextState
+ * @param {string} raw
+ * @param {any} envelope
+ */
+function adoptImportedEntryDraft(nextState,raw,envelope){
+  entryState=cloneSnapshot(nextState);
+  entryDraftHandle={raw,envelope};
+  syncSetupDraftBaseline()}
+/**
+ * @param {any} previousLogical
+ * @param {string | null} [previousRaw]
+ * @param {any} [envelope]
+ */
+function restoreEntryDraftRollback(previousLogical,previousRaw=null,envelope=null){
+  if(previousLogical==null){
+    entryState=null;
+    entryDraftHandle=null;
+  }else{
+    entryState=cloneSnapshot(previousLogical);
+    entryDraftHandle={raw:previousRaw,envelope};
+  }
+  syncSetupDraftBaseline()}
+/** @param {any} result */
+function stageEntryEditorResult(result){
+  entryPinnedVersionsExecutable=false;
+  entryState=ProgramEntry.setResult(entryState,result);
+  // persistSetupDraft advances the module-level entryState synchronously
+  // (ahead of its own durable round trip), so a second commit started while
+  // this write is still pending already sees — and builds on — this call's
+  // result. Capture that synchronous outcome so a later failure can tell
+  // whether anything has superseded it.
+  const persisted=persistSetupDraft(entryState);
+  return{persisted,attemptedEntryState:entryState}}
+/** @param {{conflict: boolean, attemptedEntryState: any, previousEntryState: any}} options */
+function rollbackFailedEntryEditorCommit({conflict,attemptedEntryState,previousEntryState}){
+  if(conflict&&lastPersistedEntryState){
+    // A real conflict means persistSetupDraft's handle/raw check found
+    // another writer's bytes under the setup-draft key: this candidate has
+    // permanently diverged from what is durably saved (every future write
+    // from this tab will see the same foreign raw and fail the same way),
+    // exactly what entry.save_conflict.body already tells the lifter
+    // ("reload to continue from the newer saved draft"). previousEntryState
+    // is only one step back and, once several edits have queued behind a
+    // failing write, can itself still carry other unpersisted changes —
+    // rebasing those onto each other one failure at a time is how memory
+    // ends up torn from storage. Rebase onto lastPersistedEntryState
+    // instead: the one candidate known to match what is actually on disk.
+    entryState=cloneSnapshot(lastPersistedEntryState);
+    return true}
+  // Otherwise, only unwind this call's own change. If entryState still is
+  // exactly what this call set it to, nothing landed afterward and a full
+  // revert back to the pre-commit snapshot is safe (the historical
+  // behavior). If a later commit has already advanced entryState past that
+  // point, that state carries real work this call never owned; stomping it
+  // back to previousEntryState would discard it. Leaving entryState alone
+  // here is safe for the editor document too: a later commit always
+  // resolves with a document rebuilt from whatever entryState currently
+  // holds, so no commit ever renders this one's stale snapshot.
+  if(entryState===attemptedEntryState){
+    entryState=previousEntryState;
+    return true}
+  return false}
+/** @param {any} next */
+function applySharedSetupEntryState(next){
+  entryState=next;
+  // The first-run Start control opens the in-memory review. The received
+  // definition stays out of the resumable setup-draft store until activation.
+  entryDraftHandle=null;
+  lastPersistedEntryState=cloneSnapshot(next)}
+function clearSharedEntryState(){
+  if(entryState?.route==="shared"){clearEntryAdjust();entryState=null}}
 function entryServices(){
   if(typeof window!=="undefined"&&window.__repforgeProgramEntryServicesOverride)return window.__repforgeProgramEntryServicesOverride;
   if(!ProgramEntryAdapter||!ProgramCompiler||!rawExerciseCatalog)return null;
@@ -18095,8 +18179,8 @@ function setupActivationAlreadyCommittedToLive(raw){
 async function finishAlreadyCommittedSetup(handle){
   const cleanup=await removeSetupDraftIfCurrent(handle);
   if(cleanup?.ok){
-    entryState=null;entryDraftHandle=null;onboardingOrigin=null;setupEditorOpen=false;
-    programEditMode=false;document.body.classList.remove("is-entry-editor");closeOnboarding();
+    entryState=null;entryDraftHandle=null;setOnboardingOrigin(null);setSetupEditorOpen(false);
+    setProgramEditMode(false);document.body.classList.remove("is-entry-editor");closeOnboarding();
   }else{
     entryUiNotice=cleanup?.conflict?"save_conflict":"save_failed";
     renderOnboarding();
@@ -18261,10 +18345,10 @@ function closeOnboarding(){
   // The pasted program and the reply belong to the flow that asked for them.
   resetFreeformImport();
   // So does a program file still being read: a Cancel must not reopen its review.
-  programFileRead=null;
+  setProgramFileRead(null);
   cancelEntryGeneration();
   entryPickerInput=null;entryDialog=null;entryReplaceResolve?.(false);entryReplaceResolve=null;closeEntryDialog();
-  onboardingProgramEditor?.dispose?.();onboardingProgramEditor=null;setupEditorOpen=false;
+  disposeOnboardingProgramEditor();setSetupEditorOpen(false);
   entryAdjustMount?.dispose();entryAdjustMount=null;
   $("#onboarding")?.classList.remove("program-editor-onboarding");
   $("#onboarding").classList.remove("active");$("#onboarding").classList.add("hidden");document.body.classList.remove("is-onboarding","is-entry-editor","is-settings");
@@ -18337,7 +18421,7 @@ function startOnboarding(origin,opts={}){
   captureEntryReturn();
   cancelEntryGeneration();
   entryPickerInput=null;
-  onboardingOrigin=origin||(!state.programMeta?.onboarded&&!state.log.length?"first-run":"settings");
+  setOnboardingOrigin(origin||(!state.programMeta?.onboarded&&!state.log.length?"first-run":"settings"));
   entryEngaged=false;entryHubChoice=null;entryDialog=null;entryChange=null;entryGoalFromHub=false;entryReplaceResolve=null;entryCompileError=null;entryUiNotice=null;entryValidationNotice=false;entryAvoidQuery="";entryMustQuery="";entryExerciseQuery="";entryPendingAvoid=null;entryPinnedVersionsExecutable=false;entryDurableConflictNeedsReload=false;
   const record=readSetupDraftRecord();
   entryDraftHandle=record.raw!==null?{raw:record.raw,envelope:record.envelope}:null;
@@ -18420,8 +18504,8 @@ function maybeShowOnboarding(){
   }
 }
 function cancelOnboarding(){
-  if(onboardingOrigin==="block")pendingBlockTransition=null;
-  onboardingOrigin=null;
+  if(onboardingOrigin==="block")clearPendingBlockTransition();
+  setOnboardingOrigin(null);
   const back=entryReturnTo;entryReturnTo=null;
   closeOnboarding();returnFromEntry(back)}
 function requestEntryCancel(){
@@ -21852,35 +21936,9 @@ function entryBack(){
     previous={...previous,step:"exercise_preferences"};
   if(previous.route==="recommend"&&previous.step==="split"&&!entrySplitStepShown(previous.answers))previous=ProgramEntry.back(previous);
   entrySetState(previous)}
-function onInstalledEditorPopState(){
-  // Explicit editor exits release the same sentinel with history.back(). Its
-  // popstate is expected and must not reopen the leave surface.
-  if(installedEditorHistoryRelease){installedEditorHistoryRelease=false;return true}
-  if(!programEditMode||!installedProgramEditor)return false;
-  // Back has already consumed the editor sentinel. Dirty work is restored to
-  // the top of the stack before asking the existing three-way decision, so a
-  // second Back cannot unload the document while the decision is open.
-  installedEditorHistoryArmed=false;
-  if(installedProgramEditor.isDirty()){
-    try{
-      history.pushState(installedEditorHistoryState(),"",location.href);
-      installedEditorHistoryArmed=true;
-    }catch{}
-    // An Apply in flight already owns the decision (#658): Back keeps the editor and asks nothing.
-    if(installedProgramEditor.isCommitting?.())return true;
-    // A name still typed in the editor's rename sheet is held while the sheet steps aside (#445),
-    // then the decision opens over the editor.
-    const held=installedProgramEditor.holdPendingRename?.();
-    if(held)held.then(()=>afterModalSettles(()=>{if(programEditMode&&!$("#programEditorLeave")?.open)openInstalledLeaveDialog()}));
-    else if(!$("#programEditorLeave")?.open)openInstalledLeaveDialog();
-    return true;
-  }
-  finishInstalledEditor({historyAlreadyPopped:true});
-  return true;
-}
 function onEntryPopState(){
   if(onRoutePopState())return;
-  if(onInstalledEditorPopState())return;
+  if(handleInstalledEditorPopState())return;
   if(!$("#onboarding")?.classList.contains("active")||!entryState)return;
   try{history.pushState(entryHistoryState(true),"",location.href)}catch{}
   if(effortChoiceCancel){effortChoiceCancel();return}
@@ -22167,12 +22225,12 @@ async function finalizeProgramSetup({exercises,name,answers,destination,origin,i
   if(telemetryRoute==="shared")SharedSetup?.clearHandoffCookie?.();
   if(telemetryRoute==="shared")syncLang();
   resetDraftSessionState();
-  setupEditorOpen=false;
+  setSetupEditorOpen(false);
   document.body.classList.remove("is-entry-editor");
-  if(originEff==="block")pendingBlockTransition=null;
-  onboardingOrigin=null;day=days()[0]||"Day 1";LandingUi.closeFirstRun();closeOnboarding();
+  if(originEff==="block")clearPendingBlockTransition();
+  setOnboardingOrigin(null);resetDayToFirst();LandingUi.closeFirstRun();closeOnboarding();
   if(destination==="program-edit"){
-    programEditMode=true;
+    setProgramEditMode(true);
     $$("nav button").forEach(x=>{const on=x.dataset.view==="program";x.classList.toggle("active",on);x.setAttribute("aria-current",on?"page":"false")});
     $$(".view").forEach(v=>v.classList.toggle("active",v.id==="program"));
     document.body.classList.remove("is-settings","is-workout","is-exercise","is-onboarding","is-library","is-preview","is-import");
@@ -22363,11 +22421,7 @@ async function commitSharedSetup(io=storageIO){
     next=ProgramEntry.setAnswers(next,{sharedReady:true});
     next=ProgramEntry.setResult(next,{fingerprint:entryServices()?.fingerprint?.({route:"shared",name:shared.name,preview})||"shared",selected:{id:"shared",source:"shared"},name:shared.name,preview,telemetry:{family:"shared_v1"}});
     next={...next,step:"preview"};
-    entryState=next;
-    // The first-run Start control opens the in-memory review. The received
-    // definition stays out of the resumable setup-draft store until activation.
-    entryDraftHandle=null;
-    lastPersistedEntryState=cloneSnapshot(next);
+    applySharedSetupEntryState(next);
     LandingUi.suspendFirstRun();
     showOnboardingView();
     renderOnboarding();
@@ -23218,7 +23272,7 @@ function discardSharedSetup(){
   cancelSharedSetupDecode();
   try{SharedSetup?.clearHandoffCookie?.()}catch{}
   try{if(SharedSetup?.readSetupFragment?.()!=null)history.replaceState({},"",SharedSetup.removeSetupFragment())}catch{}
-  if(entryState?.route==="shared"){clearEntryAdjust();entryState=null}
+  clearSharedEntryState();
   sharedSetupDraft={status:"none",source:null,encoded:null,payload:null,error:null,previousLang:null};
   syncLang()}
 function relayLocatorFrom(hash){
