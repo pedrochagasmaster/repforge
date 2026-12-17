@@ -129,19 +129,47 @@ async function enterReorderMode(page) {
 const ROW = id => `#programEditor [data-role="reorder-row"][data-id="${id}"]`;
 
 /** A pointer drag paced like a thumb: samples a frame apart, not one jump. */
-async function dragHandle(page, id, toY, { hold = 140, steps = 8, release = true } = {}) {
-  const handle = await page.locator(`${ROW(id)} [data-role="drag-handle"]`).boundingBox();
+const frame = page => page.evaluate(() => new Promise(requestAnimationFrame));
+const animationsDone = page => page.evaluate(async () => {
+  const root = document.querySelector("#programEditor");
+  if (!root) return;
+  const animations = root.getAnimations({ subtree: true }).filter(animation =>
+    Number.isFinite(animation.effect?.getComputedTiming().endTime));
+  await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
+});
+const waitSaid = (page, pattern) => page.waitForFunction(source => window.__said.some(text => new RegExp(source, "i").test(text)), pattern);
+const waitDragEnded = async (page) => {
+  await page.waitForFunction(() =>
+    !document.querySelector('#programEditor [data-role="drag-handle"][aria-pressed="true"]') &&
+    !document.querySelector("[data-dnd-dragging], [data-dnd-dropping]"));
+  await settled(page);
+  await frame(page);
+  await animationsDone(page);
+};
+
+async function dragHandle(page, id, toY, { steps = 8, release = true } = {}) {
+  const handleSelector = `${ROW(id)} [data-role="drag-handle"]`;
+  const handle = await page.locator(handleSelector).boundingBox();
   if (!handle) throw new Error(`no drag handle for ${id}`);
   const x = Math.round(handle.x + handle.width / 2);
   const fromY = Math.round(handle.y + handle.height / 2);
+  await page.evaluate(() => { if (window.__said) window.__said.length = 0; });
   await page.mouse.move(x, fromY);
   await page.mouse.down();
-  await page.waitForTimeout(hold);
+  await page.waitForFunction(
+    selector => document.querySelector(selector)?.getAttribute("aria-pressed") === "true",
+    handleSelector,
+    { timeout: 5000 }
+  );
   for (let i = 1; i <= steps; i++) {
     await page.mouse.move(x, Math.round(fromY + (toY - fromY) * (i / steps)));
-    await page.waitForTimeout(24);
+    await frame(page);
   }
-  if (release) { await page.mouse.up(); await page.waitForTimeout(600); await settled(page); }
+  await frame(page);
+  if (release) {
+    await page.mouse.up();
+    await waitDragEnded(page);
+  }
 }
 
 async function run() {
@@ -207,9 +235,8 @@ async function run() {
     const handle = await page.locator(`${ROW("seed-ex-1")} [data-role="drag-handle"]`).boundingBox();
     await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2);
     await page.mouse.down();
-    await page.waitForTimeout(40);
     await page.mouse.up();
-    await page.waitForTimeout(400);
+    await waitDragEnded(page);
   }
   assert((await order(page))[0].rows.join() === "seed-ex-1,seed-ex-2,seed-ex-3",
     "a tap on the handle inside the pickup delay is still a tap", await order(page));
@@ -219,9 +246,9 @@ async function run() {
     const third = await page.locator(ROW("seed-ex-3")).boundingBox();
     await dragHandle(page, "seed-ex-1", Math.round(third.y + third.height - 6), { release: false });
     await page.keyboard.press("Escape");
-    await page.waitForTimeout(400);
+    await waitSaid(page, "Reordering cancel");
     await page.mouse.up();
-    await page.waitForTimeout(500);
+    await waitDragEnded(page);
   }
   assert((await order(page))[0].rows.join() === "seed-ex-1,seed-ex-2,seed-ex-3",
     "Escape mid-drag cancels the move rather than committing it", await order(page));
@@ -233,17 +260,16 @@ async function run() {
   await page.locator(`${ROW("seed-ex-1")} [data-role="drag-handle"]`).focus();
   await page.evaluate(() => { window.__said.length = 0; });
   await page.keyboard.press("Space");
-  await page.waitForTimeout(300);
+  await waitSaid(page, "Seated row machine.*(position|posição) 1 of 3 in Day 1\\.");
   const announced = await page.evaluate(() => window.__said);
   assert(announced.some(text => /Seated row machine.*(position|posição) 1 of 3 in Day 1\./.test(text)),
     "picking up with the keyboard is announced, naming the exercise and where it sits", announced);
   assert(!announced.some(text => /Draggable item|Sortable item/i.test(text)),
     "in Taurifer's own words, not the library's generic ones", announced);
   await page.keyboard.press("ArrowDown");
-  await page.waitForTimeout(300);
+  await waitSaid(page, "now at position 2");
   await page.keyboard.press("Space");
-  await page.waitForTimeout(700);
-  await settled(page);
+  await waitDragEnded(page);
   const byKeyboard = await order(page);
   assert(byKeyboard[0].rows[0] === "seed-ex-2" && byKeyboard[0].rows[1] === "seed-ex-1",
     "and the exercise moves down one place", byKeyboard);
@@ -272,14 +298,14 @@ async function run() {
     await pt.locator(`${ROW("seed-ex-1")} [data-role="drag-handle"]`).focus();
     await pt.evaluate(() => { window.__said.length = 0; });
     await pt.keyboard.press("Space");
-    await pt.waitForTimeout(300);
+    await waitSaid(pt, "(levantado|na posição) 1 de 3 em Dia 1\\.");
     const said = await pt.evaluate(() => window.__said);
     assert(said.some(text => /(levantado|na posição) 1 de 3 em Dia 1\./i.test(text)),
       "the drag is announced in Portuguese, down to the day's own name", said);
     assert(!said.some(text => /Picked up|Draggable item/i.test(text)),
       "and none of the library's English defaults reach the live region", said);
     await pt.keyboard.press("Escape");
-    await pt.waitForTimeout(300);
+    await waitSaid(pt, "Reordenação cancelada");
     await ptContext.close();
   }
 
@@ -295,17 +321,7 @@ async function run() {
     await openEditor(rm);
     await enterReorderMode(rm);
     const third = await rm.locator(ROW("seed-ex-3")).boundingBox();
-    const handle = await rm.locator(`${ROW("seed-ex-1")} [data-role="drag-handle"]`).boundingBox();
-    const x = Math.round(handle.x + handle.width / 2);
-    const fromY = Math.round(handle.y + handle.height / 2);
-    const toY = Math.round(third.y + third.height - 6);
-    await rm.mouse.move(x, fromY);
-    await rm.mouse.down();
-    await rm.waitForTimeout(140);
-    for (let i = 1; i <= 8; i++) { await rm.mouse.move(x, Math.round(fromY + (toY - fromY) * i / 8)); await rm.waitForTimeout(24); }
-    await rm.mouse.up();
-    // No animation wait: with the animations off the drop commits at once.
-    await rm.waitForTimeout(120);
+    await dragHandle(rm, "seed-ex-1", Math.round(third.y + third.height - 6));
     await settled(rm);
     const rmOrder = await order(rm);
     assert(rmOrder[0].rows[0] !== "seed-ex-1" && [...rmOrder[0].rows].sort().join() === "seed-ex-1,seed-ex-2,seed-ex-3",
@@ -339,19 +355,22 @@ async function run() {
     assert(before > 40, "the reorder list scrolls on a short phone", String(before));
     await sp.locator('#programEditor [data-role="reorder-move"][data-id="seed-ex-3"][data-delta="-1"]').click();
     await settled(sp);
-    await sp.waitForTimeout(250);
+    await frame(sp);
+    await animationsDone(sp);
     const afterArrow = await where("seed-ex-3");
     assert(Math.abs(afterArrow.top - before) <= 2 && afterArrow.visible, "Move up keeps the scroll position, and the moved row stays in view",
       JSON.stringify({ before, after: afterArrow }));
     await sp.locator('#programEditor [data-role="reorder-move"][data-id="seed-ex-3"][data-delta="-1"]').click();
     await settled(sp);
-    await sp.waitForTimeout(250);
+    await frame(sp);
+    await animationsDone(sp);
     const again = await where("seed-ex-3");
     assert(Math.abs(again.top - before) <= 2, "a second move in a row keeps it too", JSON.stringify({ before, after: again }));
     const beforeDrag = await scrollToEnd();
     const target = await sp.locator(ROW("seed-ex-2")).boundingBox();
     await dragHandle(sp, "seed-ex-1", Math.round(target.y + target.height * 0.8));
-    await sp.waitForTimeout(250);
+    await frame(sp);
+    await animationsDone(sp);
     const afterDrag = await sp.evaluate(() => document.querySelector("#programEditorWrap").scrollTop);
     assert(Math.abs(afterDrag - beforeDrag) <= 2, "a drag-and-drop does not jump the editor back to its top", JSON.stringify({ beforeDrag, afterDrag }));
     assert(spErrors.length === 0, "no page errors while reordering on a short phone", spErrors.join(" | "));

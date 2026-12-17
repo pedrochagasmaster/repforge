@@ -271,15 +271,10 @@ function replicasAgree(bundle) {
 }
 
 async function wipePwaOrigin(page, context) {
+  await waitForAsyncCondition(page, async () => !!(await navigator.serviceWorker.getRegistration()), null, { timeout: 5000 });
   await page.evaluate(async ({ k, d }) => {
-    // Boot registers sw.js; an install still precaching when the wipe runs can
-    // repopulate the cache or leave a half-removed registration whose `ready`
-    // never resolves after reload. Let the first install finish precaching.
-    let boot = await navigator.serviceWorker.getRegistration();
-    for (let i = 0; !boot && i < 100; i++) {
-      await new Promise((res) => setTimeout(res, 50));
-      boot = await navigator.serviceWorker.getRegistration();
-    }
+    // Let the initial install finish before unregistering and clearing its caches.
+    const boot = await navigator.serviceWorker.getRegistration();
     const pending = boot?.installing || null;
     if (pending) {
       await new Promise((res) => {
@@ -458,6 +453,10 @@ async function waitForSetDone(page, exerciseId, ordinal = 1) {
   }, { exerciseId, ordinal }, { timeout: 5000 });
 }
 
+async function waitForFocusSettled(page) {
+  await page.waitForFunction(() => !document.querySelector("#focusTrack.is-settling, #focusDeck.is-swiping"), undefined, { timeout: 5000 });
+}
+
 async function readDraftRaw(page) {
   await flushDraftWork(page);
   return page.evaluate(() => window.__repforgeWorkoutDraft?.read?.().raw ?? null);
@@ -550,7 +549,7 @@ async function answerDiscardQuestion(page,answer){
   try{
     await page.waitForSelector("#draftDiscardSheet.is-open",{timeout:5000});
     await page.locator(answer==="keep"?"#draftDiscardKeep":"#draftDiscardDrop").click();
-    if(answer==="keep")await page.waitForTimeout(350);
+    if(answer==="keep")await page.locator("#draftDiscardSheet").waitFor({state:"hidden"});
   }finally{page.__manualDiscard=false}
 }
 
@@ -1223,7 +1222,6 @@ async function reviewAndCommitImport(page) {
       return true;
     });
     if (!acted) break;
-    await page.waitForTimeout(60);
   }
   await page.click("#importCommit");
   await page.waitForSelector("#entryActivate", { timeout: 10000 });
@@ -2501,7 +2499,7 @@ async function main() {
     await page.setInputFiles("#importJson", jsonPath);
     await page.waitForSelector("#importChoice[open]");
     await page.click("#importReplace");
-    await page.waitForTimeout(200);
+    await page.locator("#importChoice").waitFor({ state: "hidden" });
 
     state = await getState(page);
     assert(
@@ -2530,7 +2528,7 @@ async function main() {
     await page.setInputFiles("#importJson", join(tmpDir, "merge.json"));
     await page.waitForSelector("#importChoice[open]");
     await page.click("#importMerge");
-    await page.waitForTimeout(200);
+    await page.locator("#importChoice").waitFor({ state: "hidden" });
     const afterMerge = await getState(page);
     assert(
       afterMerge.log.length === beforeMerge + donor.length &&
@@ -2551,7 +2549,7 @@ async function main() {
     await page.setInputFiles("#importJson", noSettingsPath);
     await page.waitForSelector("#importChoice[open]");
     await page.click("#importReplace");
-    await page.waitForTimeout(200);
+    await page.locator("#importChoice").waitFor({ state: "hidden" });
     state = await getState(page);
     assert(
       state.settings.jumpPct === 2.5 && state.settings.minJump === 2.5 && state.settings.rirHigh === 2,
@@ -3109,7 +3107,7 @@ async function main() {
   await nav(page, "settings");
   const logLenBeforeReset = (await getState(page)).log.length;
   await page.click("#reset");
-  await page.waitForTimeout(150);
+  await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key) || "{}").log?.length === 0, KEY);
   state = await getState(page);
   assert(
     state.log.length === 0 && logLenBeforeReset > 0,
@@ -3130,7 +3128,7 @@ async function main() {
   const badJsonPath = join(tmpDir, "bad.json");
   writeFileSync(badJsonPath, '{"not": "a backup"}');
   await page.setInputFiles("#importJson", badJsonPath);
-  await page.waitForTimeout(200);
+  await page.waitForFunction(() => /valid|backup/.test(document.querySelector("#toast")?.textContent || ""));
   const badToast = await page.locator("#toast").textContent();
   assert(
     badToast.includes("valid") || badToast.includes("backup"),
@@ -3140,8 +3138,10 @@ async function main() {
   );
   const malformedProgramPath = join(tmpDir, "bad-program-shape.json");
   writeFileSync(malformedProgramPath, JSON.stringify({ ...state, program: { not: "an array" } }));
+  await hideToast(page);
   await page.setInputFiles("#importJson", malformedProgramPath);
-  await page.waitForTimeout(200);
+  await page.waitForFunction(() => document.querySelector("#importJson")?.value === "");
+  await page.waitForFunction(() => /valid|backup/i.test(document.querySelector("#toast")?.textContent || "") || !!document.querySelector("#importChoice")?.open, undefined, { timeout: 3000 }).catch(() => {});
   const malformedProgramImport = await page.evaluate(() => ({
     toast: document.querySelector("#toast")?.textContent || "",
     chooserOpen: !!document.querySelector("#importChoice")?.open,
@@ -3172,7 +3172,7 @@ async function main() {
   // variants), so rows are chosen by their exact displayed name.
   const pickExact = async (name) => {
     await page.fill("#exPickSearch", name);
-    await page.waitForTimeout(150);
+    await page.waitForFunction(() => document.querySelector("#exPickList")?.getAttribute("aria-busy") === "false");
     const picked = await page.evaluate((n) => {
       const rows = [...document.querySelectorAll("#exPickList .pickrow")];
       const row = rows.find((r) => (r.querySelector(".pickrow__name")?.textContent || "").trim().toLowerCase() === n.toLowerCase());
@@ -3235,7 +3235,7 @@ async function main() {
   await nav(page, "stats");
   await page.evaluate(() => window.__repforgeStatsNav.setEvidenceView("strength"));
   const performedLiftKey = subRow?.performedLibraryId ? `library:${subRow.performedLibraryId}` : null;
-  await page.waitForTimeout(80);
+  await page.waitForFunction((key) => !!document.querySelector(`#strengthDash [data-evkey="${key}"]`), performedLiftKey);
   const chartRows = await page.evaluate((expected) => {
     const log = JSON.parse(localStorage.getItem("repforge_v1")).log.filter((r) => !r.warmup);
     const series = window.__repforgeProgressEvidence.strength(expected);
@@ -3258,10 +3258,10 @@ async function main() {
   await editSimField(page, `${unitEx}_1_load`, "100");
   await editSimField(page, `${unitEx}_1_reps`, "6");
   await editSimField(page, `${unitEx}_1_rir`, "1");
-  await page.waitForTimeout(80);
+  await flushDraftWork(page);
   await nav(page, "settings");
   await page.locator('#unitSegments [data-value="lb"]').click();
-  await page.waitForTimeout(120);
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   await nav(page, "log");
   await selectDay(page, "Day 1");
   // The draft keeps the canonical kg; the field shows it in the lifter's unit.
@@ -3285,17 +3285,17 @@ async function main() {
 
   await nav(page, "settings");
   await page.locator('#unitSegments [data-value="kg"]').click();
-  await page.waitForTimeout(80);
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   await nav(page, "log");
   await selectDay(page, "Day 1");
   await editSimField(page, `${unitEx}_1_load`, "100");
-  await page.waitForTimeout(60);
+  await flushDraftWork(page);
   await nav(page, "settings");
   await page.locator('#unitSegments [data-value="lb"]').click();
-  await page.waitForTimeout(80);
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   await nav(page, "settings");
   await page.locator('#unitSegments [data-value="kg"]').click();
-  await page.waitForTimeout(80);
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   await nav(page, "log");
   await selectDay(page, "Day 1");
   assert(
@@ -3307,7 +3307,7 @@ async function main() {
 
   await nav(page, "settings");
   await page.locator('#unitSegments [data-value="lb"]').click();
-  await page.waitForTimeout(80);
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   await nav(page, "log");
   await selectDay(page, "Day 1");
   await editSimField(page, `${unitEx}_1_load`, "225");
@@ -3330,11 +3330,11 @@ async function main() {
   );
   await nav(page, "settings");
   await page.locator('#unitSegments [data-value="kg"]').click();
-  await page.waitForTimeout(80);
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
 
   await nav(page, "settings");
   await page.locator('#unitSegments [data-value="kg"]').click();
-  await page.waitForTimeout(80);
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
 
   beginPhase("Phase: effort RIR mode");
   // Changing the mode is a draft-schema boundary. Start this fixture with no
@@ -3361,7 +3361,7 @@ async function main() {
     "Settings effort mode → Log → Effort column header is a term"
   );
   await page.click('#workout .term[data-term="Effort"]');
-  await page.waitForTimeout(80);
+  await page.waitForSelector("#glossary:not(.hidden)");
   const effortGlossaryBody = await page.locator("#glossary .glossary__body").textContent();
   assert(
     !(await page.locator("#glossary").getAttribute("class")).includes("hidden") &&
@@ -3476,7 +3476,6 @@ async function main() {
   // ---- Focus mode: effort takes the third column of the well as a spinner, and
   // ---- a logged set reads back as the word that was tapped.
 
-  await page.waitForTimeout(200);
   const focusEffort = await page.evaluate(() => {
     // Effort is the shelf's third field; selecting it brings its three word chips (Plan 077, OD-4).
     document.querySelector("#workout .exercise.is-current .focus-shelf [data-shelf-field='rir']")?.click();
@@ -3567,11 +3566,9 @@ async function main() {
   }, `${effEx.id}_1`);
   const effStart = await effAt();
   await page.click(`.focus-shelf [data-effchip="${effEx.id}_1"][data-e="easy"]`);
-  await page.waitForTimeout(80);
   const effEasy = await effAt();
   // Land on Hard, so the saved RIR is checkable.
   await page.click(`.focus-shelf [data-effchip="${effEx.id}_1"][data-e="hard"]`);
-  await page.waitForTimeout(80);
   const effHard = await effAt();
   assert(
     effEasy.e === "easy" && effEasy.pressed === "easy" && effHard.e === "hard" && effHard.pressed === "hard" && !!effHard.text,
@@ -3580,7 +3577,7 @@ async function main() {
     "Focus → effort column → Easy, then Hard → the field and the chips follow"
   );
   await page.click("#workout .exercise.is-current .focus-shelf .saveset");
-  await page.waitForTimeout(300);
+  await waitForSetDone(page, effEx.id);
   await openLoggedSets(page);
   const loggedRow = await page.evaluate(() => {
     const row = document.querySelector("#workout .exercise.is-current .ledgerline[data-editn]");
@@ -3621,8 +3618,6 @@ async function main() {
     `row=${JSON.stringify(effortRow)}`,
     "Log → Focus → Hard → Registrar série → Save workout → stored rir is 1"
   );
-
-  await page.waitForTimeout(150);
 
   // Spoken / typed effort works in either language, and only on whole words.
   const parsedMax = await page.evaluate(() => window.__repforgeParseCommand("80 x 8 Max."));
@@ -3761,7 +3756,6 @@ async function main() {
   await nav(page, "log");
   await selectDay(page, "Day 1");
 
-  await page.waitForTimeout(80);
   // The live card is the only active exercise owner; neighbouring peeks stay inert.
   const visible = await page.evaluate(() => ({
     current: document.querySelectorAll("#workout .exercise.is-current:not(.is-peek)").length,
@@ -3790,7 +3784,8 @@ async function main() {
   await page.waitForSelector("#restSheet.is-open", { timeout: 5000 });
   await page.click("#restHold");
   await page.click("#restSheetClose");
-  await page.waitForTimeout(400);
+  await page.waitForSelector("#restSheet", { state: "hidden" });
+  await page.evaluate(() => Promise.all(document.querySelector("#restTab")?.getAnimations({ subtree: true }).map((animation) => animation.finished) || []));
   const restSurfaces = await page.evaluate(() => {
     const tab = document.querySelector("#restTab");
     const bar = document.querySelector("#restBar");
@@ -3817,7 +3812,7 @@ async function main() {
     "Log → Focus → ⋯ → Rest timer → Start → the tab rises out of the shelf"
   );
   await page.click("#restTab");
-  await page.waitForTimeout(350);
+  await page.waitForSelector("#restSheet.is-open");
   const restTabTap = await page.evaluate(() => ({ sheet: !document.querySelector("#restSheet").hidden, running: window.__repforgeRest.state().active }));
   assert(
     restTabTap.sheet && restTabTap.running,
@@ -3826,7 +3821,8 @@ async function main() {
     "Focus → tap the rest tab → the rest sheet opens"
   );
   await page.click("#restStop");
-  await page.waitForTimeout(350);
+  await page.waitForSelector("#restSheet", { state: "hidden", timeout: 5000 });
+  await page.waitForFunction(() => !window.__repforgeRest.state().active && !document.querySelector("#restTab"), undefined, { timeout: 5000 });
   assert(
     await page.evaluate(() => !window.__repforgeRest.state().active && !document.querySelector("#restTab")),
     "End rest in the sheet ends the rest and takes the tab away",
@@ -3926,7 +3922,7 @@ async function main() {
   await page.mouse.down();
   for (const step of [-40, -110, -200, -260]) {
     await page.mouse.move(swipeX + step, swipeY);
-    await page.waitForTimeout(20);
+    await page.evaluate(() => new Promise(requestAnimationFrame));
   }
   const lifted = await page.evaluate(() => {
     const card = document.querySelector("#workout .exercise.is-current");
@@ -3947,7 +3943,7 @@ async function main() {
     "Focus → hold a drag halfway → the next card rides in beside the one being pushed"
   );
   await page.mouse.up();
-  await page.waitForTimeout(600);
+  await waitForFocusSettled(page);
   const swipeTo = await page.evaluate(() => document.querySelector("#workout .exercise.is-current")?.dataset.ex);
   assert(
     swipeFrom && swipeTo && swipeFrom !== swipeTo,
@@ -3956,7 +3952,7 @@ async function main() {
     "Focus → drag the card leftwards past the threshold → next exercise"
   );
   await page.locator("#woProgress button[data-focusgo]").first().click();
-  await page.waitForTimeout(450);
+  await waitForFocusSettled(page);
   assert(
     (await page.evaluate(() => document.querySelector("#workout .exercise.is-current")?.dataset.ex)) === swipeFrom,
     "the first progress segment returns to the first exercise",
@@ -3976,10 +3972,10 @@ async function main() {
     await page.mouse.down();
     for (const [dx, dy] of path) {
       await page.mouse.move(ox + dx, oy + dy);
-      await page.waitForTimeout(16);
+      await page.evaluate(() => new Promise(requestAnimationFrame));
     }
     await page.mouse.up();
-    await page.waitForTimeout(600);
+    await waitForFocusSettled(page);
     return { before, after: await currentEx() };
   };
   const arc = await dragPath([[-4, 14], [-30, 20], [-90, 26], [-160, 30], [-230, 32]]);
@@ -4022,7 +4018,7 @@ async function main() {
   );
   while ((await page.evaluate(() => window.__repforgeFocus.at())) > 0) {
     await page.evaluate(() => window.__repforgeFocus.go(-1));
-    await page.waitForTimeout(450);
+    await waitForFocusSettled(page);
   }
   assert(
     await page.evaluate(() => window.__repforgeFocus.at() === 0 && !window.__repforgeFocus.go(-1)),
@@ -4047,10 +4043,10 @@ async function main() {
     });
   const sizeFirst = await cardMetrics();
   await page.evaluate(() => window.__repforgeFocus.go(1));
-  await page.waitForTimeout(450);
+  await waitForFocusSettled(page);
   const sizeSecond = await cardMetrics();
   await page.evaluate(() => window.__repforgeFocus.go(-1));
-  await page.waitForTimeout(450);
+  await waitForFocusSettled(page);
   assert(
     sizeFirst.h === sizeSecond.h && sizeFirst.top === sizeSecond.top && sizeFirst.h > 300,
     "the focus card is the same size on every exercise",
@@ -4083,7 +4079,6 @@ async function main() {
     `inline height="${sizeRestored.inlineH}"`,
     "Focus → the deck takes its height from the layout instead of JS arithmetic"
   );
-  await page.waitForTimeout(200);
   assert(
     sizeFirst.wellVisible,
     "the current set stays pinned inside the card",
@@ -4109,7 +4104,7 @@ async function main() {
   // A short screen must not cost the card its commit button: the set entry is
   // the last thing to give, and the first logged set must not push it out.
   await page.setViewportSize({ width: 360, height: 640 });
-  await page.waitForTimeout(260);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
   const fitMetrics = () =>
     page.evaluate(() => {
       const card = document.querySelector("#workout .exercise.is-current");
@@ -4133,9 +4128,9 @@ async function main() {
   // the card behaves like a fresh session.
   await clearDraftFixture(page);
   await page.evaluate(() => window.__repforgeEnterWorkout?.({}));
-  await page.waitForTimeout(260);
   const fitBefore = await fitMetrics();
-  await page.evaluate(() => {
+  const fitButton = await page.locator("#workout .exercise.is-current .focus-shelf .saveset").elementHandle();
+  const fitSet = await page.evaluate(() => {
     const cur = document.querySelector("#workout .exercise.is-current");
     const key = cur.querySelector(".focus-shelf .shelf__field").dataset.set;
     for (const [suffix, val] of [["metric_2555c6f170d8805cafa6d16d3fdddbaa", 90], ["metric_2555c6f170d88072bbf6d9ad3f16ea86", 6], ["rir", 1]]) {
@@ -4145,8 +4140,11 @@ async function main() {
       el.dispatchEvent(new Event("input", { bubbles: true }));
     }
     cur.querySelector(".focus-shelf .saveset").click();
+    const exerciseId = cur.dataset.ex;
+    return { exerciseId, ordinal: Number(key.slice(exerciseId.length + 1)) };
   });
-  await page.waitForTimeout(300);
+  await page.waitForFunction((button) => !button.isConnected, fitButton);
+  await waitForSetDone(page, fitSet.exerciseId, fitSet.ordinal);
   const fitAfter = await fitMetrics();
   assert(
     fitAfter.saveWhole && fitAfter.spill <= 1,
@@ -4170,7 +4168,7 @@ async function main() {
   // A window short enough that the set entry cannot fit at full size still has
   // to hand over a whole commit button.
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.waitForTimeout(300);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
   const fitCramped = await fitMetrics();
   assert(
     fitCramped.saveWhole && fitCramped.spill <= 1,
@@ -4179,7 +4177,7 @@ async function main() {
     "320×568 → Focus → the card sheds ornament and the commit button stays whole inside it"
   );
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.waitForTimeout(260);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
 
   // Focus carries the per-exercise controls: last session's numbers and skip.
   // A fresh card for an exercise with history: last session is what it leads on.
@@ -4187,7 +4185,6 @@ async function main() {
   // An earlier phase left a rest running; the fresh card is read with none, so the clock is not in it yet.
   await page.evaluate(() => window.stopRest?.());
   await page.evaluate(() => window.__repforgeEnterWorkout?.({}));
-  await page.waitForTimeout(300);
   const lastSession = await page.evaluate(() => {
     const card = document.querySelector("#workout .exercise.is-current");
     const past = [...card.querySelectorAll(".ledgerline__prev")];
@@ -4222,7 +4219,7 @@ async function main() {
   await page.locator("#exActionSkipBtn").click();
   await page.locator('[data-skip-reason="other"]').click();
   await page.locator("#skipReasonSheet").waitFor({state:"hidden"});
-  await page.waitForTimeout(320);
+  await waitForFocusSettled(page);
   const afterSkip = await page.evaluate(() => ({
     ex: document.querySelector("#workout .exercise.is-current")?.dataset.ex,
     count: document.querySelectorAll("#woProgress .segbar--ex .segbar__seg").length,
@@ -4235,7 +4232,9 @@ async function main() {
     "Focus → tap skip → the deck moves on and the hidden-exercises bar appears"
   );
   await page.click("#workout .exercise.is-current:not(.is-peek) .skipbar__show");
-  await page.waitForTimeout(320);
+  await page.waitForFunction(() => !document.querySelector("#workout .exercise.is-current:not(.is-peek) .skipbar"), undefined, { timeout: 5000 });
+  await flushDraftWork(page);
+  await waitForFocusSettled(page);
   assert(
     (await page.evaluate(() => document.querySelectorAll("#woProgress .segbar--ex .segbar__seg").length)) === beforeSkip.count,
     "restoring skipped exercises puts them back in the deck",
@@ -4245,7 +4244,7 @@ async function main() {
   await page.evaluate(() => {
     if (window.__repforgeFocus.at() > 0) window.__repforgeFocus.go(-1);
   });
-  await page.waitForTimeout(450);
+  await waitForFocusSettled(page);
 
   const focusMeta = await getExerciseMeta(page, "Day 1");
   await fillExerciseSets(page, focusMeta[0].id, focusMeta[0].sets, 90, 6, 1);
@@ -4287,11 +4286,21 @@ async function main() {
     }
     let acted = false;
     if (await fillCurrentFocusSet()) {
-      acted = await page.evaluate(() => {
-        const b = document.querySelector("#workout .exercise.is-current .focus-shelf .saveset");
-        if (b) { b.click(); return true; }
-        return false;
+      const button = await page.$("#workout .exercise.is-current .focus-shelf .saveset");
+      const set = await page.evaluate(() => {
+        const card = document.querySelector("#workout .exercise.is-current");
+        const b = card?.querySelector(".focus-shelf .saveset");
+        if (!b) return null;
+        const exerciseId = card.dataset.ex;
+        const ordinal = Number(b.dataset.save.slice(exerciseId.length + 1));
+        b.click();
+        return { exerciseId, ordinal };
       });
+      if (set) {
+        await page.waitForFunction((previous) => !previous.isConnected, button);
+        await waitForSetDone(page, set.exerciseId, set.ordinal);
+        acted = true;
+      }
     }
     if (!acted) {
       acted = await page.evaluate(() => {
@@ -4301,7 +4310,8 @@ async function main() {
       });
     }
     if (!acted) break;
-    await page.waitForTimeout(280);
+    await flushDraftWork(page);
+    await waitForFocusSettled(page);
   }
   assert(
     recAfterLog && recAfterLog.logged > 0 && recAfterLog.rec === 0 && !!recAfterLog.cue,
@@ -4310,7 +4320,7 @@ async function main() {
     "Focus → log a set → no duplicate recommendation block and the cue names the next set"
   );
   await page.evaluate(() => document.querySelector("[data-ffinish]")?.click());
-  await page.waitForTimeout(120);
+  await page.waitForSelector("#sessionSummary:not(.hidden)", { timeout: 8000 });
   await dismissSessionSummary(page);
   assert(
     (await getState(page)).log.some((r) => r.exerciseId === focusMeta[0].id && +r.load === 90),
@@ -4353,12 +4363,12 @@ async function main() {
   });
   await page.click("#startWorkout");
   await page.waitForSelector("#workoutShell:not(.hidden)", { timeout: 5000 });
-  await page.waitForTimeout(120);
+  await page.waitForFunction(() => window.__animSeen.enter);
   const ctaMeta = await getExerciseMeta(page, "Day 1");
   await fillExerciseSets(page, ctaMeta[0].id, 1, 80, 6, 1);
   await page.evaluate(() => { window.__animPhase = "leave"; window.__repforgeLeaveWorkout?.(); });
   await page.waitForSelector("#todayDash:not(.hidden)", { timeout: 5000 });
-  await page.waitForTimeout(120);
+  await page.waitForFunction(() => window.__animSeen.leave);
   const ctaResume = (await page.locator("#todayLiveResume").textContent())?.trim();
   assert(
     /resume/i.test(ctaResume || "") && await page.locator("#startWorkout").isHidden(),
@@ -4427,7 +4437,6 @@ async function main() {
   assert(["strength", "volume", "prs", "review", "profile"].every(p => destinations.includes(p)),
     "Summary exposes all Progress destinations", JSON.stringify(destinations));
   await openProgressPage(page, "strength");
-  await page.waitForTimeout(80);
   const strengthVisible = await page.evaluate(() => {
     const s = document.querySelector("#segStrength");
     const o = document.querySelector("#segOverview");
@@ -4440,7 +4449,6 @@ async function main() {
     "Stats → click Strength → #segStrength active, #segOverview not"
   );
   await openProgressPage(page, "overview");
-  await page.waitForTimeout(80);
   const overviewRestored = await page.evaluate(() => {
     const s = document.querySelector("#segOverview");
     const str = document.querySelector("#segStrength");
@@ -4496,7 +4504,6 @@ async function main() {
   beginPhase("Phase: this week (P11)");
   await nav(page, "stats");
   await openProgressPage(page, "overview");
-  await page.waitForTimeout(80);
   assert(await page.locator("#progressHero").isVisible(), "Summary displays the block card");
   const snap = await page.evaluate(() => window.__repforgeWeeklySnapshot());
   const validStatuses = [
@@ -4997,7 +5004,6 @@ async function main() {
     );
     await nav(page, "stats");
     await openProgressPage(page, "review");
-    await page.waitForTimeout(80);
     const reviewText = await page.locator("#reviewPanel").textContent();
     const summary = await page.evaluate(() => window.__repforgeBuildPlainSummary(window.__repforgeBlockSnapshot(state.programMeta, state.log)));
     assert(
@@ -5095,7 +5101,6 @@ async function main() {
     const reviewDoneSummary = await page.evaluate(() => window.__repforgeBuildPlainSummary(window.__repforgeBlockSnapshot(state.programMeta, state.log)));
     await nav(page, "stats");
     await openProgressPage(page, "review");
-    await page.waitForTimeout(80);
     const reviewDone = await page.locator("#reviewPanel").textContent();
     assert(
       /Block complete/i.test(todayDone) && !overrunText(todayDone) && !/Week 8 of 6/.test(todayDone),
@@ -5179,7 +5184,8 @@ async function main() {
     "Final week → #programBlockBanner with Review block and dismiss"
   );
   await page.click("#programBlockBanner .blockprompt__dismiss");
-  await page.waitForTimeout(120);
+  await page.waitForFunction(() => document.querySelector("#programBlockBanner")?.classList.contains("hidden"), undefined, { timeout: 5000 });
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   const afterDismiss = await page.evaluate(() => {
     const el = document.querySelector("#programBlockBanner");
     const st = JSON.parse(localStorage.getItem("repforge_v1") || "{}");
@@ -5553,7 +5559,6 @@ async function main() {
   assert(cmdEx0, "spoken set: first exercise present", "no .exercise on Log tab", "Open Log with program loaded");
   const applyCmd = (t) => page.evaluate((x) => window.__repforgeApplyCommandText(x), t);
   const applied1 = await applyCmd("80 x 8 @1");
-  await page.waitForTimeout(120);
   assert(
     applied1 === true &&
       (await readSimField(page, `${cmdEx0}_1_load`)) === "80" &&
@@ -5564,7 +5569,6 @@ async function main() {
     "Log → say 80 x 8 @1 → set 1 inputs updated"
   );
   await applyCmd("set 2 60 x 10");
-  await page.waitForTimeout(120);
   assert(
     (await readSimField(page, `${cmdEx0}_2_load`)) === "60" &&
       (await readSimField(page, `${cmdEx0}_2_reps`)) === "10",
@@ -5573,7 +5577,6 @@ async function main() {
     "Log → say set 2 60 x 10 → set 2 inputs updated"
   );
   const appliedBad = await applyCmd("not a set");
-  await page.waitForTimeout(120);
   const cmdBadToast = await page.locator("#toast").textContent();
   assert(
     appliedBad === false && cmdBadToast.includes("Could not read"),
@@ -5617,7 +5620,6 @@ async function main() {
   await nav(page, "log");
   await selectDay(page, "Day 1");
   await page.evaluate((x) => window.__repforgeApplyCommandText(x), "75 x 7 @1");
-  await page.waitForTimeout(120);
   assert(
     (await readSimField(page, `${cmdEx0}_1_load`)) === "75" &&
       (await readSimField(page, `${cmdEx0}_1_reps`)) === "7",
@@ -5636,7 +5638,6 @@ async function main() {
   state = await getState(page);
   await nav(page, "stats");
   await openProgressPage(page, "review");
-  await page.waitForTimeout(80);
   const reviewSegActive = await page.evaluate(() => {
     const seg = document.querySelector("#segReview");
     const btn = document.querySelector("#statsTitle");
@@ -5704,7 +5705,6 @@ async function main() {
   await reloadApp(page);
   await nav(page, "stats");
   await openProgressPage(page, "strength");
-  await page.waitForTimeout(80);
   assert(
     (await page.locator("#strengthDash .evrow").count()) > 0,
     "Strength evidence renders summary rows",
@@ -5750,7 +5750,6 @@ async function main() {
   beginPhase("Phase: volume dashboard (P13)");
   await nav(page, "stats");
   await openProgressPage(page, "volume");
-  await page.waitForTimeout(80);
   const volSegActive = await page.evaluate(() => document.querySelector("#segVolume")?.classList.contains("active"));
   assert(
     volSegActive,
@@ -5791,7 +5790,6 @@ async function main() {
 
   beginPhase("Phase: PR timeline (P14)");
   await openProgressPage(page, "prs");
-  await page.waitForTimeout(80);
   const prSegActive = await page.evaluate(() => document.querySelector("#segPRs")?.classList.contains("active"));
   assert(
     prSegActive,
@@ -5807,7 +5805,7 @@ async function main() {
     "Stats → PRs → #prTimeline has .prtl__row entries"
   );
   await page.click('#prFilterSeg button[data-prf="load"]');
-  await page.waitForTimeout(80);
+  await page.waitForSelector('#prFilterSeg button[data-prf="load"].active');
   const loadFilterUi = await page.evaluate(() => {
     const rows = [...document.querySelectorAll("#prTimeline .prtl__row")];
     const active = document.querySelector('#prFilterSeg button[data-prf="load"]')?.classList.contains("active");
@@ -5849,7 +5847,6 @@ async function main() {
   await nav(page, "stats");
   await page.evaluate(() => window.__repforgeStatsNav.setEvidenceView("strength"));
   await page.click('#strengthScopeSeg button[data-scope="all-history"]');
-  await page.waitForTimeout(150);
   const strengthWord = await page.locator(`#strengthDash .evword[data-parity-outcome="${browseEx.id}"]`).first().textContent().catch(() => "");
   assert(
     /Improved|Maintained|Declined|Changed load|Not comparable/.test(strengthWord || ""),
@@ -5860,7 +5857,6 @@ async function main() {
   await nav(page, "log");
   await selectDay(page, browseDay);
   await fillExerciseSets(page, browseEx.id, browseEx.sets, 100, 12, 2);
-  await page.waitForTimeout(100);
   const retiredDelta = await page.evaluate((exId) => {
     const card = document.querySelector(`#workout [data-ex="${exId}"]`);
     return {
@@ -6103,7 +6099,6 @@ async function main() {
   await exerciseAction(page, `${draftExB.id}`, "#exActionSubstBtn");
   await page.waitForSelector("#exPickSheet.is-open", { timeout: 5000 });
   await page.fill("#exPickSearch", customName);
-  await page.waitForTimeout(120);
   await page.click("#exPickCustom");
   await page.waitForSelector("#exCustomSheet.is-open", { timeout: 5000 });
   const customPrefilled = await page.inputValue("#exCustomName");
@@ -6114,7 +6109,6 @@ async function main() {
   });
   await page.click("#exCustomSave");
   await page.waitForSelector("#exCustomSheet", { state: "hidden", timeout: 5000 });
-  await page.waitForTimeout(250);
   const savedCustom = await page.evaluate(() => window.__repforgeCustomExercises?.() || []);
   assert(
     customPrefilled === customName && savedCustom.some((e) => e.name === customName),
@@ -6124,8 +6118,12 @@ async function main() {
   );
   // The new movement has no composition of its own, so it records what the
   // slot records and takes the same values.
+  await page.waitForFunction(
+    ({ id, name }) => window.__repforgeWorkoutDraft?.current?.()?.exercises?.[id]?.substitution?.replacement?.displayName === name,
+    { id: draftExB.id, name: customName },
+    { timeout: 5000 }
+  );
   await fillExerciseSets(page, draftExB.id, 1, 40, 8, 1);
-  await page.waitForTimeout(80);
   await flushDraftWork(page);
   await page.evaluate(() => window.__repforgeLeaveWorkout?.());
   await reloadApp(page);
@@ -6475,7 +6473,7 @@ async function main() {
   await fillExerciseSets(page, draftExA.id, 1, 60, 5, 1);
   await nav(page, "settings");
   await page.locator('#unitSegments [data-value="lb"]').click();
-  await page.waitForTimeout(80);
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   await reloadApp(page);
   await page.evaluate(() => window.__repforgeEnterWorkout?.({}));
   const bwDisp = await page.evaluate(() => document.querySelector("#sessionBodyweight")?.value);
@@ -6603,7 +6601,6 @@ async function main() {
   const restHiddenBefore = await page.evaluate(() => !window.__repforgeRest.state().active);
   const doneBefore = (await draftSetState(page,valKey)).done;
   await clickSaveSet(page, valKey);
-  await page.waitForTimeout(80);
   const restHiddenAfter = await page.evaluate(() => !window.__repforgeRest.state().active);
   const doneAfter = (await draftSetState(page,valKey)).done;
   const draftForDone = await readDraft(page);
@@ -6683,7 +6680,6 @@ async function main() {
   }, "");
   const histBeforeBlank = JSON.stringify(await histSnap());
   await page.evaluate(() => window.__repforgeSaveSessionEdit(document.querySelector("[data-edsave]").dataset.edsave));
-  await page.waitForTimeout(80);
   assert(
     JSON.stringify(await histSnap()) === histBeforeBlank,
     "History Save rejects a blank date",
@@ -6698,7 +6694,6 @@ async function main() {
     el.value = v;
   }, "2024-02-30");
   await page.evaluate(() => window.__repforgeSaveSessionEdit(document.querySelector("[data-edsave]").dataset.edsave));
-  await page.waitForTimeout(80);
   assert(
     JSON.stringify(await histSnap()) === histBeforeBlank,
     "History Save rejects an impossible date",
@@ -6713,7 +6708,6 @@ async function main() {
     el.value = v;
   }, "2023-02-29");
   await page.evaluate(() => window.__repforgeSaveSessionEdit(document.querySelector("[data-edsave]").dataset.edsave));
-  await page.waitForTimeout(80);
   assert(
     JSON.stringify(await histSnap()) === histBeforeBlank,
     "History Save rejects an invalid leap-day",
@@ -6726,7 +6720,6 @@ async function main() {
   await historyLoad.fill("-3");
   const histInvalid = JSON.stringify(await histSnap());
   await page.evaluate(() => window.__repforgeSaveSessionEdit(document.querySelector("[data-edsave]").dataset.edsave));
-  await page.waitForTimeout(80);
   assert(
     JSON.stringify(await histSnap()) === histInvalid,
     "History invalid load leaves the session unchanged",
@@ -6803,7 +6796,6 @@ async function main() {
   await page.fill('.session--edit [data-ek="metric|0|2555c6f170d8805cafa6d16d3fdddbaa"]', "nope");
   await page.click('[data-edrm="1"]');
   await page.evaluate(() => window.__repforgeSaveSessionEdit(document.querySelector("[data-edsave]").dataset.edsave));
-  await page.waitForTimeout(80);
   assert(
     JSON.stringify(await sibSnap()) === sibBefore,
     "History invalid sibling + remove commits nothing",
@@ -6818,7 +6810,8 @@ async function main() {
     el.value = "90.5";
     el.dispatchEvent(new Event("change", { bubbles: true }));
   });
-  await page.waitForTimeout(80);
+  await page.waitForFunction(() => document.querySelector("#restSec")?.getAttribute("aria-invalid") === "true");
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); });
   const restUser = await getState(page);
   const restInvalid = await page.evaluate(() => document.querySelector("#restSec")?.getAttribute("aria-invalid") === "true");
   assert(
@@ -7376,7 +7369,7 @@ async function main() {
   const progLen = stateBeforeDelete.program.length;
   const settingsUnit = stateBeforeDelete.settings.unit;
   await page.click("#reset");
-  await page.waitForTimeout(100);
+  await page.waitForFunction(({ key, draft }) => JSON.parse(localStorage.getItem(key) || "{}").log?.length === 0 && !localStorage.getItem(draft), { key: KEY, draft: DRAFT });
   const afterDelete = await getState(page);
   const draftGone = await page.evaluate((d) => localStorage.getItem(d), DRAFT);
   assert(
@@ -8908,7 +8901,10 @@ async function main() {
   const openArtDetail = async (page, id) => {
     await page.evaluate((exId) => window.openExerciseView(exId, "log"), id);
     await page.waitForSelector("#exercise.view.active", { timeout: 5000 });
-    await page.waitForTimeout(150);
+    await page.waitForFunction(() => !document.querySelector(".is-push-over, .is-push-under"), undefined, { timeout: 5000 });
+    await page.evaluate(async () => {
+      await Promise.all([...document.querySelectorAll("#exDetail img")].map((img) => img.decode().catch(() => {})));
+    });
   };
 
   await clearDraftFixture(page);
@@ -8989,8 +8985,8 @@ async function main() {
   const onArtFailed = (req) => artFailures.push(req.url());
   page.on("requestfailed", onArtFailed);
   await openArtDetail(page, PLAIN_SLOT);
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const artPlain = await readDetailArt(page);
-  await page.waitForTimeout(200);
   page.off("requestfailed", onArtFailed);
   assert(
     artPlain.wrappers === 0 && artPlain.imgs === 0 && artPlain.emptyTiles === 0,
