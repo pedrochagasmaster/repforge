@@ -656,6 +656,8 @@ async function run() {
   await page.waitForSelector("#exNoteSheet", { state: "hidden" });
   const thumbClosed = await page.evaluate(() => window.__sheet("#exNoteSheet"));
   assert(thumbClosed.hidden && !thumbClosed.locked, "and dismisses it", JSON.stringify(thumbClosed));
+  // Synthetic PointerEvents emit no trailing browser click to discharge swallowNextClick().
+  await page.evaluate(() => window.releaseSwallowedClick?.());
 
   // ---- the rest sheet: closing it was never ending the rest -------------------
   phase("swiping the rest timer away leaves the rest running");

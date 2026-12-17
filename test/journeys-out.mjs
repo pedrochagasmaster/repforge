@@ -91,9 +91,9 @@ const SEEDS = {
   },
   "cadence-written": {
     family: "cadence",
-    anchor: 'function closeIosInstallSheet(){\n  const sheet=$("#iosInstallSheet");',
+    anchor: '  $("#iosInstallClose").onclick=closeIosInstallSheet;\n  $("#iosInstallScrim").onclick=closeIosInstallSheet;',
     replace:
-      'function closeIosInstallSheet(){\n  const sheet=$("#iosInstallSheet");try{recordInstallPolicyDismissal({milestone:0})}catch{}',
+      '  const closeIosWithCadence=()=>{try{recordInstallPolicyDismissal({milestone:0})}catch{}return closeIosInstallSheet()};\n  $("#iosInstallClose").onclick=closeIosWithCadence;\n  $("#iosInstallScrim").onclick=closeIosWithCadence;',
   },
 };
 
