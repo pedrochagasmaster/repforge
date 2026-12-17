@@ -868,6 +868,28 @@ async function openExerciseCanvas(page) {
   await context.close();
 }
 
+async function waitForExerciseViewSettled(page) {
+  await page.waitForFunction(() => {
+    const view = document.querySelector("#exercise");
+    if (!view || !view.classList.contains("active")) return false;
+    if (document.body.classList.contains("is-pushing")) return false;
+    if (document.querySelector(".is-push-over, .is-push-under, .is-entering, .is-leaving")) return false;
+    if ([...document.querySelectorAll("*")].some((el) => el.style.willChange)) return false;
+    const transform = getComputedStyle(view).transform;
+    if (transform && transform !== "none" && transform !== "matrix(1, 0, 0, 1, 0, 0)") return false;
+    const running = document.getAnimations().some((animation) => {
+      if (animation.playState !== "running") return false;
+      const timing = animation.effect?.getComputedTiming?.();
+      return timing && Number.isFinite(timing.endTime);
+    });
+    return !running;
+  }, undefined, { timeout: 5000 });
+  await page.evaluate(async () => {
+    await document.fonts?.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+}
+
 // R7 V-09: the lift's chart page at double-size text, Portuguese and pounds (the widest labels and figures). At 390 and
 // at 320 the page does not scroll sideways, the three figures neither overprint nor spill, every axis label stays
 // inside the drawing's viewBox, and no column of the table (the change column included) is cut or leaves the screen.
@@ -876,14 +898,13 @@ async function openExerciseCanvas(page) {
   const key = await page.evaluate(() => window.__repforgeProgressEvidence.keyForExerciseId("seed-ex-3"));
   await page.evaluate((k) => openExerciseView(k, "stats"), key);
   await page.waitForSelector(".exchart__plot", { timeout: 5000 });
+  await waitForExerciseViewSettled(page);
   await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; });
+  await waitForExerciseViewSettled(page);
   for (const [width, height] of [[390, 844], [320, 568]]) {
     await page.setViewportSize({ width, height });
     await page.waitForFunction(({ w, h }) => window.innerWidth === w && window.innerHeight === h, { w: width, h: height }, { timeout: 5000 });
-    await page.evaluate(async () => {
-      await document.fonts?.ready;
-      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
-    });
+    await waitForExerciseViewSettled(page);
     const m = await page.evaluate(() => {
       const cells = [...document.querySelectorAll(".exchart__figs > div")];
       const boxes = cells.map((cell) => cell.getBoundingClientRect());

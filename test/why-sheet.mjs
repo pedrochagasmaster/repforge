@@ -296,7 +296,13 @@ async function openWhy(page, { todayExerciseId = null } = {}) {
     await page.locator("#workout .exercise.is-current [data-why]").first().click();
   }
   await page.locator("#whySheet.is-open").waitFor();
-  await page.waitForFunction(() => (document.querySelector("#whyTarget")?.textContent || "").trim().length > 0, undefined, { timeout: 5000 });
+  await page.waitForFunction(() => {
+    const sheet = document.querySelector("#whySheet");
+    return Boolean(sheet?.classList.contains("is-open") && !sheet.hidden &&
+      ((document.querySelector("#whyTarget")?.textContent || "").trim().length > 0 ||
+        document.querySelectorAll("#whyBody .whysheet__block").length > 0 ||
+        (document.querySelector("#whyTitle")?.textContent || "").trim().length > 0));
+  }, undefined, { timeout: 5000 });
   await settleMotion(page);
   return page.evaluate(() => ({
     target: document.querySelector("#whyTarget")?.textContent?.trim() || "",
