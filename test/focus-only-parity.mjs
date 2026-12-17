@@ -294,8 +294,15 @@ async function main() {
       "the visible load pad nudges the live field and the unit is named", JSON.stringify(loadStep));
     const invalid = await (async () => {
       await liveField(page, "_reps", "abc");
+      await page.evaluate(() => {
+        const toast = document.querySelector("#toast");
+        if (toast) toast.textContent = "";
+      });
       await (await liveWellButton(page, "saveset")).click();
-      await page.waitForTimeout(200);
+      await page.waitForFunction(() => (
+        document.querySelectorAll("#workout .exercise.is-current [aria-invalid='true']").length > 0 ||
+        (!!document.querySelector("#toast:not(.hidden)") && !!document.querySelector("#toast")?.textContent?.trim())
+      ), undefined, { timeout: 5000 }).catch(() => {});
       return page.evaluate(() => ({
         toast: document.querySelector("#toast")?.textContent?.trim(),
         invalid: document.querySelectorAll("#workout .exercise.is-current [aria-invalid='true']").length,
@@ -471,7 +478,12 @@ async function main() {
     assert(afterSave.draft === null && afterSave.log > 0 && afterSave.summary,
       "saving clears the draft, appends history, and opens the centered summary", JSON.stringify(afterSave));
     await page.locator("#sumDone").click();
-    await page.waitForTimeout(200);
+    await page.waitForFunction(
+      () => document.querySelector("#sessionSummary")?.classList.contains("hidden") &&
+        !document.querySelector("#todayDash")?.classList.contains("hidden"),
+      undefined,
+      { timeout: 5000 }
+    );
 
     /* ---- Leave and resume (partial: full persistence-fault proof is P5) ---- */
     phase("Leave and resume: draft preserved, Today safe, value restored");
@@ -479,7 +491,8 @@ async function main() {
     await liveField(page, "_load", 47.5);
     await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
     await page.locator("#leaveWorkout").click();
-    await page.waitForTimeout(200);
+    await page.waitForSelector("#todayDash:not(.hidden)", { timeout: 5000 });
+    await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
     const left = await page.evaluate((key) => ({
       draft: localStorage.getItem("repforge_draft_v1"),
       log: JSON.parse(localStorage.getItem(key)).log.length,

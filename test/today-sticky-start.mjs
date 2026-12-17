@@ -100,9 +100,20 @@ const geometry = (page) => page.evaluate(() => {
   };
 });
 
+const settled = (page) =>
+  page.evaluate(async () => {
+    await document.fonts?.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const animations = document.documentElement.getAnimations({ subtree: true })
+      .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+  });
+
 const scrollTo = async (page, y) => {
-  await page.evaluate((v) => window.scrollTo(0, v === "end" ? document.documentElement.scrollHeight : v), y);
-  await page.waitForTimeout(80);
+  await page.evaluate(async (v) => {
+    window.scrollTo(0, v === "end" ? document.documentElement.scrollHeight : v);
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  }, y);
 };
 
 /** Floating: on screen, clear of the dock by the reservation's gap, in front of the prescription. */
@@ -207,16 +218,17 @@ phase("Dock glass");
     document.body.append(el);
   }, { on, dock });
   await behind(false);
-  await page.waitForTimeout(100);
+  await settled(page);
   const paper = await luminance();
   await behind(true);
-  await page.waitForTimeout(100);
+  await settled(page);
   const dark = await luminance();
   assert(paper - dark >= 40, "a dark block under the dock shows through its glass instead of a paper plate", JSON.stringify({ paper, dark }));
   // Reduced transparency keeps the opaque dock: the same block no longer reads through.
   const cdp = await context.newCDPSession(page);
   await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
-  await page.waitForTimeout(100);
+  await page.waitForFunction(() => window.matchMedia("(prefers-reduced-transparency: reduce)").matches, undefined, { timeout: 3000 });
+  await settled(page);
   const reduced = await luminance();
   assert(reduced >= paper - 12, "with reduced transparency the dock is opaque and the block stays hidden", JSON.stringify({ paper, reduced }));
   await context.close();

@@ -219,7 +219,8 @@ async function runFollowsSystemLive(browser) {
   try {
     assert(await themeOf(page) === "light", "Starts light by default");
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.waitForTimeout(100);
+    await page.waitForFunction(() => window.matchMedia("(prefers-color-scheme: dark)").matches, undefined, { timeout: 3000 });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert(await themeOf(page) === "light", "A dark device alone does not repaint the default", await themeOf(page));
 
     await page.evaluate(() => window.__repforgeUi.setTheme("system"));
@@ -231,7 +232,8 @@ async function runFollowsSystemLive(browser) {
     await page.evaluate(() => window.__repforgeUi.setTheme("light"));
     await page.emulateMedia({ colorScheme: "light" });
     await page.emulateMedia({ colorScheme: "dark" });
-    await page.waitForTimeout(100);
+    await page.waitForFunction(() => window.matchMedia("(prefers-color-scheme: dark)").matches, undefined, { timeout: 3000 });
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
     assert(await themeOf(page) === "light", "An explicit Light ignores a dark device", await themeOf(page));
   } finally {
     await context.close();
@@ -294,7 +296,9 @@ async function runSettingsRow(browser) {
     await checkContrast(page, "Light");
 
     await page.locator('#themeSegments [data-value="system"]').click();
-    await page.waitForTimeout(100);
+    await page.waitForFunction((ui) => {
+      try { return JSON.parse(localStorage.getItem(ui))?.theme === "system"; } catch { return false; }
+    }, UIKEY, { timeout: 3000 });
     assert(await storedTheme(page) === "system", "System is stored explicitly", await storedTheme(page));
     assert(await themeOf(page) === "light", "System resolves against the light device", await themeOf(page));
   } finally {

@@ -319,10 +319,16 @@ async function snapshotRevs(page) {
   };
 }
 
-async function writeWithFake(page, snapshot, { localOk = true, idbOk = true, localDelay = 0, idbDelay = 0 } = {}) {
+async function writeWithFake(page, snapshot, { localOk = true, idbOk = true, gate = null, queuedFlag = null } = {}) {
   return page.evaluate(
-    async ({ snapshot, localOk, idbOk, localDelay, idbDelay, key, dbName, storeName }) => {
-      const delay = (ms) => new Promise((r) => setTimeout(r, ms));
+    async ({ snapshot, localOk, idbOk, gate, queuedFlag, key, dbName, storeName }) => {
+      const waitGate = async () => {
+        if (!gate) return;
+        const g = window.__writeGates?.[gate];
+        if (!g) return;
+        g.entered = true;
+        await g.promise;
+      };
       const realIdb = async (data) => {
         const db = await new Promise((res, rej) => {
           const r = indexedDB.open(dbName, 1);
@@ -340,19 +346,24 @@ async function writeWithFake(page, snapshot, { localOk = true, idbOk = true, loc
       };
       const io = {
         async writeLocal(data) {
-          await delay(localDelay);
+          await waitGate();
           if (!localOk) throw new Error("ls fail");
           localStorage.setItem(key, JSON.stringify(data));
         },
         async writeIdb(data) {
-          await delay(idbDelay);
+          await waitGate();
           if (!idbOk) throw new Error("idb fail");
           await realIdb(data);
         },
       };
-      return window.__repforgeStorage.writeWithAdapter(snapshot, io);
+      const pending = window.__repforgeStorage.writeWithAdapter(snapshot, io);
+      if (queuedFlag) {
+        window.__writeGates = window.__writeGates || {};
+        window.__writeGates[queuedFlag] = true;
+      }
+      return pending;
     },
-    { snapshot, localOk, idbOk, localDelay, idbDelay, key: KEY, dbName: DB, storeName: STORE }
+    { snapshot, localOk, idbOk, gate, queuedFlag, key: KEY, dbName: DB, storeName: STORE }
   );
 }
 
@@ -884,8 +895,17 @@ try {
     await waitForApp(page);
     const low = sampleState({ name: "LowRev", revision: 20 });
     const high = sampleState({ name: "HighRev", revision: 21 });
-    const slow = writeWithFake(page, low, { localOk: true, idbOk: true, idbDelay: 80, localDelay: 80 });
-    const fast = writeWithFake(page, high, { localOk: true, idbOk: true, idbDelay: 5, localDelay: 5 });
+    await page.evaluate(() => {
+      window.__writeGates = {};
+      let release;
+      const promise = new Promise((resolve) => { release = resolve; });
+      window.__writeGates.low = { entered: false, promise, release };
+    });
+    const slow = writeWithFake(page, low, { localOk: true, idbOk: true, gate: "low" });
+    await page.waitForFunction(() => window.__writeGates?.low?.entered === true, undefined, { timeout: 5000 });
+    const fast = writeWithFake(page, high, { localOk: true, idbOk: true, queuedFlag: "highQueued" });
+    await page.waitForFunction(() => window.__writeGates?.highQueued === true, undefined, { timeout: 5000 });
+    await page.evaluate(() => window.__writeGates.low.release());
     await Promise.all([slow, fast]);
     await page.evaluate(() => window.__repforgeStorage.flush());
     const both = await readBoth(page);

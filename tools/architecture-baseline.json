@@ -63,20 +63,8 @@
     ],
     "fixed-sleeps": [
       {
-        "file": "test/accessibility.mjs",
-        "match": "fixed sleep",
-        "count": 4,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
         "file": "test/adversarial-draft-transactions.mjs",
         "match": "fixed sleep",
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/appearance.mjs",
-        "match": "fixed sleep",
-        "count": 3,
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
@@ -98,30 +86,6 @@
       {
         "file": "test/first-run-shots.mjs",
         "match": "fixed sleep",
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/focus-geometry.mjs",
-        "match": "fixed sleep",
-        "count": 3,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/focus-only-parity.mjs",
-        "match": "fixed sleep",
-        "count": 3,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/focus-session-sheet.mjs",
-        "match": "fixed sleep",
-        "count": 3,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/focus-shots.mjs",
-        "match": "fixed sleep",
-        "count": 4,
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
@@ -186,12 +150,6 @@
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
-        "file": "test/persistence.mjs",
-        "match": "fixed sleep",
-        "count": 3,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
         "file": "test/program-draft-conflicts.mjs",
         "match": "fixed sleep",
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
@@ -205,12 +163,6 @@
         "file": "test/program-draft-set-reduction.mjs",
         "match": "fixed sleep",
         "count": 2,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/program-editor-a.mjs",
-        "match": "fixed sleep",
-        "count": 5,
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
@@ -230,12 +182,6 @@
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
-        "file": "test/program-editor-text-fields.mjs",
-        "match": "fixed sleep",
-        "count": 3,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
         "file": "test/program-freeform-import.mjs",
         "match": "fixed sleep",
         "count": 2,
@@ -247,32 +193,14 @@
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
-        "file": "test/program-text-export.mjs",
-        "match": "fixed sleep",
-        "count": 3,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
         "file": "test/progress-evidence.mjs",
         "match": "fixed sleep",
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/session-summary.mjs",
-        "match": "fixed sleep",
-        "count": 10,
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
         "file": "test/share-card.mjs",
         "match": "fixed sleep",
         "count": 2,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/share-program-browser.mjs",
-        "match": "fixed sleep",
-        "count": 3,
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
@@ -291,12 +219,6 @@
         "file": "test/today-live-card.mjs",
         "match": "fixed sleep",
         "count": 2,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/today-sticky-start.mjs",
-        "match": "fixed sleep",
-        "count": 4,
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {

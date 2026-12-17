@@ -413,16 +413,14 @@ async function sheetGrip(page) {
   const box = await page.locator("#programEditGrab").boundingBox();
   return { x: Math.round(box.x + box.width / 2), y: Math.round(box.y + box.height / 2) };
 }
-/** A real pointer drag (test/sheet-swipe-dismiss.mjs's technique): a short pause between
- *  samples reads as a flick, a long final one leaves the release velocity at rest. */
-async function sheetDrag(page, from, steps, { pause = 16, settleAt = 0 } = {}) {
+/** A real pointer drag (test/sheet-swipe-dismiss.mjs's technique), paced one animation frame per step. */
+async function sheetDrag(page, from, steps) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
   for (const [dx, dy] of steps) {
     await page.mouse.move(from.x + dx, from.y + dy);
-    await page.waitForTimeout(pause);
+    await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
   }
-  if (settleAt) await page.waitForTimeout(settleAt);
   await page.mouse.up();
 }
 const sheetDown = (to, n = 6) => Array.from({ length: n }, (_, i) => [0, Math.round((to * (i + 1)) / n)]);
@@ -446,7 +444,7 @@ async function sheetJourney(page) {
   await openEditor(page);
   await waitForPushBackSettled(page);
   const cleanRail = await sheetGrip(page);
-  await sheetDrag(page, cleanRail, sheetDown(500), { settleAt: 360 });
+  await sheetDrag(page, cleanRail, sheetDown(500));
   await page.waitForFunction(() => document.querySelector("#programEditorWrap")?.classList.contains("is-hidden"), undefined, { timeout: 10000 });
   await waitForSheetGone(page);
   check(!(await page.locator("#programEditorLeave[open]").count()), "a clean swipe down dismisses it without asking");
@@ -459,7 +457,7 @@ async function sheetJourney(page) {
   await sheetTap(page, '[data-role="sets-step"][data-delta="1"]');
   await closeSheet(page);
   const dirtyRail = await sheetGrip(page);
-  await sheetDrag(page, dirtyRail, sheetDown(500), { settleAt: 360 });
+  await sheetDrag(page, dirtyRail, sheetDown(500));
   await page.waitForSelector("#programEditorLeave[open]", { timeout: 5000 });
   const afterGuardedDrag = await page.evaluate(() => ({
     sheetOpen: document.querySelector("#program")?.classList.contains("is-open"),
@@ -615,7 +613,10 @@ async function restPillJourney(browser) {
   const before = await clock();
   await page.click('nav button[data-view="program"]');
   await page.waitForSelector("#program.view.active");
-  await page.waitForTimeout(300);
+  await page.waitForFunction(() => {
+    const mini = document.querySelector("#miniBar");
+    return !!mini && mini.classList.contains("is-rest") && mini.getClientRects().length > 0 && getComputedStyle(mini).visibility !== "hidden";
+  }, undefined, { timeout: 5000 });
   const program = await shown();
   check(program.mini && program.miniRest && !program.pill, "on Program, before editing, the mini bar carries the rest", program);
   await openEditor(page);
@@ -623,7 +624,10 @@ async function restPillJourney(browser) {
   check(!running.pill && !running.mini, "with a rest running, neither the legacy pill nor the mini bar shows over the editor", running);
   await page.evaluate(() => { window.__repforgeRest.expire(30); syncRest(); });
   const overEnd = (await clock()).end;
-  await page.waitForTimeout(400);
+  await page.evaluate(async () => {
+    window.tickRest?.();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
   const over = await shown();
   check(!over.pill && !over.mini, "in overrun, the legacy pill still does not show over the editor", over);
   const covered = await page.evaluate((selector) => {
@@ -636,7 +640,11 @@ async function restPillJourney(browser) {
   check(covered.reachable && !covered.pillHit, "the editor's last exercise row scrolls clear and takes its own tap", covered);
   await page.click("#programEditCancel");
   await page.waitForFunction(() => document.querySelector("#programEditorWrap")?.classList.contains("is-hidden"), undefined, { timeout: 10000 });
-  await page.waitForTimeout(300);
+  await waitForSheetGone(page);
+  await page.waitForFunction(() => {
+    const mini = document.querySelector("#miniBar");
+    return !!mini && mini.getClientRects().length > 0 && getComputedStyle(mini).visibility !== "hidden";
+  }, undefined, { timeout: 5000 });
   const after = await clock(), back = await shown();
   check(after.end === overEnd && after.paused === before.paused && after.length === before.length && before.end > 0,
     "opening and closing the editor leave the rest's end, hold and length as they were", { before, overEnd, after });
