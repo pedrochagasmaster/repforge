@@ -342,7 +342,7 @@ try {
   await openProgram(page);
   const started = [];
   for (const lang of ["en", "pt"]) {
-    await page.evaluate(async (lang) => { document.querySelector("#lang").value = lang; settingsEditRevision++; await commitSettings(true); renderProgram(); }, lang);
+    await page.evaluate(async (lang) => { document.querySelector("#lang").value = lang; await SettingsUi.commitChangedSettings(); renderProgram(); }, lang);
     for (const width of [320, 390, 430]) for (const scale of [1, 2]) {
       await page.setViewportSize({ width, height: 844 });
       await page.evaluate((scale) => { document.documentElement.style.fontSize = scale === 1 ? "" : `${scale * 100}%`; renderProgram(); }, scale);
@@ -362,7 +362,7 @@ try {
       }, { lang, width, scale }));
     }
   }
-  await page.evaluate(async () => { document.documentElement.style.fontSize = ""; document.querySelector("#lang").value = "en"; settingsEditRevision++; await commitSettings(true); });
+  await page.evaluate(async () => { document.documentElement.style.fontSize = ""; document.querySelector("#lang").value = "en"; await SettingsUi.commitChangedSettings(); });
   await page.setViewportSize({ width: 390, height: 844 });
   const near = (a, b) => Math.abs(a - b) <= 0.5;
   const placed = (r) => (near(r.top, r.nameTop) && r.left >= r.nameRight && near(r.right, r.vw - 16)) ||

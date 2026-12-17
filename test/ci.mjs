@@ -1152,7 +1152,7 @@ const AREA_CASES = [
   ["Onboarding", "app.js", "function renderOnboarding(", ["onboarding-start", "onboarding-recommend", "program"], ["today", "workout", "progress", "settings"]],
   ["Onboarding", "styles.css", "/* ---- Plan 064 R4b: Recommend", ["onboarding-recommend"], ["today", "workout", "progress", "settings"]],
   ["Landing", "app.js", "function renderFirstRunInstall(", ["onboarding-start", "install"], ["today", "workout", "progress"]],
-  ["Settings", "app.js", "function renderSettings(", ["settings"], ["today", "workout", "progress", "onboarding-start"]],
+  ["Settings", "app.js", "const SettingsUi=", ["settings"], ["today", "workout", "progress", "onboarding-start"]],
   ["Settings", "styles.css", "/* ---- Cards (rare", ["settings"], ["today", "workout", "progress", "onboarding-start"]],
   ["Summary", "app.js", "function renderSessionSummary(", ["session", "today"], ["progress", "settings", "onboarding-start"]],
   ["Library", "app.js", "function openLibrary(", ["library", "program"], ["today", "progress", "settings"]],
@@ -1172,7 +1172,7 @@ test("each annotated app.js and styles.css area narrows the full lane to its own
 
 test("shared, durable and core app.js lines between the areas still run the complete lane", () => {
   for (const startsWith of ["function render(){", "async function commitProgramEditorProposal(", "const SETUP_DRAFT_KEY", "function detectPRs(",
-    "async function activateEntryPreview(", "async function commitSharedSetup(", "function summaries(", "function setFieldVals(", "function interpretedProfile(",
+    "async function activateEntryPreview(", "async function commitSharedSetup(", "function summaries(", "function setFieldVals(", "function referencedCustomExercises(",
     "async function commitImportReview(", "const sameDefinition="]) {
     assert.equal(selectFullLane(["app.js"], { patches: { "app.js": hunkAt(realLine("app.js", startsWith)) } }).mode, "all", startsWith);
   }
@@ -1406,6 +1406,10 @@ test("affected selection is narrow when proven and fail-safe when it is not", ()
   assert.equal(deviceGuides.mode, "selected");
   assert.deepEqual([...new Set(deviceGuides.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "privacy", "state", "workout"]);
   assert.equal(selectFullLane(["device-guides-ui.js"], { patches: {} }).mode, "selected", "device-guides-ui.js maps to install, settings, entry and workout");
+  const settingsUi = selectAffected(["settings-ui.js"]);
+  assert.equal(settingsUi.mode, "selected");
+  assert.deepEqual([...new Set(settingsUi.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "privacy", "state", "workout"]);
+  assert.equal(selectFullLane(["settings-ui.js"], { patches: {} }).mode, "selected", "settings-ui.js maps to settings, today, workout and history");
   const direct = selectAffected(["test/focus-pending-field.mjs"]);
   assert.equal(direct.mode, "selected");
   assert.ok(direct.entries.some(({ suite }) => suite.file === "test/focus-pending-field.mjs"));

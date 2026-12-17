@@ -373,7 +373,7 @@
       {
         "file": "app.js",
         "match": "empty catch",
-        "count": 111,
+        "count": 108,
         "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
       },
       {
@@ -975,7 +975,7 @@
       {
         "file": "app.js",
         "match": "thin wrapper",
-        "count": 75,
+        "count": 74,
         "reason": "pass-through forwarding wrapper; call the target directly"
       },
       {
@@ -1073,7 +1073,7 @@
       {
         "file": "app.js",
         "match": "top-level let",
-        "count": 154,
+        "count": 150,
         "reason": "top-level mutable state belongs behind a module boundary"
       }
     ]
