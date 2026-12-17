@@ -152,18 +152,6 @@
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
-        "file": "test/journeys-out.mjs",
-        "match": "fixed sleep",
-        "count": 18,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/landing-variants.mjs",
-        "match": "fixed sleep",
-        "count": 18,
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
         "file": "test/library-flow.mjs",
         "match": "fixed sleep",
         "count": 2,
@@ -215,12 +203,6 @@
       {
         "file": "test/program-editor-setup-conflict.mjs",
         "match": "fixed sleep",
-        "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
-      },
-      {
-        "file": "test/program-editor-sorting.mjs",
-        "match": "fixed sleep",
-        "count": 18,
         "reason": "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)"
       },
       {
