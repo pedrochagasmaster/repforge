@@ -215,6 +215,14 @@ ratchet against `tools/typecheck-baseline.json`, always enforced in CI and
 locally when `test/node_modules` is installed). Add a checker to the list; do
 not schedule it as a separate pull-request command (the lane is capped at 106).
 
+The typecheck baseline may contain entries only for the frozen
+`LEGACY_TYPECHECK_BASELINE_FILES` list in `tools/check-types.mjs`. New root
+scripts must pass strict typechecking with zero baseline entries. When the last
+entry for a legacy script is pruned, remove its name from that list in the same
+change; it cannot return to the baseline. The file-list contract is checked even
+when TypeScript dependencies are unavailable locally. `--prune` reports any
+names that must be removed after it writes the reduced baseline.
+
 `tools/architecture-baseline.json` lists today's violations, one entry per
 rule, file and `match` (a global, key, token or seam name; never a line number),
 with a `count` and the reason or the Plan 087 packet that removes it. The

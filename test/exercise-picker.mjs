@@ -102,7 +102,7 @@ async function clickAdd(page, day) {
 /** Search narrows loosely, so rows are chosen by their exact displayed name. */
 async function pickExact(page, name) {
   await page.fill("#exPickSearch", name);
-  await page.waitForTimeout(150);
+  await pickerRendered(page);
   const ok = await page.evaluate((n) => {
     const rows = [...document.querySelectorAll("#exPickList .pickrow")];
     const row = rows.find((r) => (r.querySelector(".pickrow__name")?.textContent || "").trim().toLowerCase() === n.toLowerCase());
@@ -113,7 +113,13 @@ async function pickExact(page, name) {
   return ok;
 }
 
-const settle = (page) => page.waitForTimeout(280);
+const pickerRendered = (page) => page.waitForFunction(() => document.querySelector("#exPickList")?.getAttribute("aria-busy") === "false");
+const settle = (page) => page.evaluate(async () => {
+  await new Promise(requestAnimationFrame);
+  const animations = document.documentElement.getAnimations({ subtree: true })
+    .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+  await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+});
 
 /** R7 J-08: what the lifter's focus and the live region say after an editor commit: the app's
     toast, or the editor's own toast with Undo (Plan 074), which stands in for it. */
@@ -163,13 +169,13 @@ async function main() {
     assert(sections.includes("Suggested for this day"), "the quick sheet opens on suggestions",
       JSON.stringify(sections));
     await page.fill("#exPickSearch", "press");
-    await page.waitForTimeout(200);
+    await pickerRendered(page);
     const searched = await page.evaluate(() =>
       [...document.querySelectorAll("#exPickList .pick__section")].map((s) => s.textContent.trim()));
     assert(searched.includes("Matches for \"press\""), "typing searches the whole library from the quick sheet",
       JSON.stringify(searched));
     await page.fill("#exPickSearch", "");
-    await page.waitForTimeout(150);
+    await pickerRendered(page);
 
     // Both languages are searchable whichever one the UI is in, because gyms
     // label machines in either.
@@ -187,7 +193,7 @@ async function main() {
     await page.evaluate(() =>
       [...document.querySelectorAll("#exPickFilters .pchip")].find((b) => b.textContent.trim() === "Barbell")?.click()
     );
-    await page.waitForTimeout(200);
+    await pickerRendered(page);
     const barbellTags = await page.evaluate(() =>
       [...document.querySelectorAll("#exPickList .pickrow__eq")].map((e) => e.textContent.trim())
     );
@@ -197,7 +203,7 @@ async function main() {
     await page.evaluate(() =>
       [...document.querySelectorAll("#exPickFilters .pchip")].find((b) => b.textContent.trim() === "All")?.click()
     );
-    await page.waitForTimeout(150);
+    await pickerRendered(page);
 
     await watchAnnouncements(page);
     const picked = await pickExact(page, "Pec deck fly");
@@ -285,7 +291,7 @@ async function main() {
     await page.evaluate(() =>
       [...document.querySelectorAll("#exPickFilters .pchip")].find((b) => b.textContent.trim() === "Machine")?.click());
     await page.fill("#exPickSearch", "Belt squat");
-    await page.waitForTimeout(200);
+    await pickerRendered(page);
     const emptyCopy = await page.evaluate(() => document.querySelector("#exPickList .pick__empty")?.textContent || "");
     assert(emptyCopy.includes("Belt squat"), "a search with no hits offers to create it", emptyCopy);
 
@@ -401,7 +407,7 @@ async function main() {
     await page.waitForSelector("#exPickSheet.is-open .pickrow", { timeout: 5000 });
     await page.evaluate(() =>
       [...document.querySelectorAll("#exPickTabs .picktab")].find((b) => b.textContent.trim() === "Yours")?.click());
-    await page.waitForTimeout(200);
+    await pickerRendered(page);
     const yourSection = await page.evaluate(() =>
       [...document.querySelectorAll("#exPickList .pickrow__name")].map((n) => n.textContent.trim()));
     assert(

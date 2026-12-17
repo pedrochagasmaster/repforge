@@ -97,14 +97,21 @@ async function shapeSession(page) {
   });
   await page.evaluate(() => window.__repforgeLeaveWorkout?.());
   await page.waitForSelector("#todayDash:not(.hidden)", { timeout: 5000 });
-  await page.waitForTimeout(300);
+  await settle(page);
   return shape;
 }
+
+const settle = (page) => page.evaluate(async () => {
+  await new Promise(requestAnimationFrame);
+  const animations = document.documentElement.getAnimations({ subtree: true })
+    .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+  await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+});
 
 const tab = async (page, view) => {
   await page.click(`nav button[data-view="${view}"]`);
   await page.waitForFunction((v) => document.querySelector(`#${v}`)?.classList.contains("active"), view, { timeout: 5000 });
-  await page.waitForTimeout(250);
+  await settle(page);
 };
 
 /** Everything floating above the dock, and the bar's words. */
@@ -172,7 +179,7 @@ try {
       await tab(page, view);
       const clear = await page.evaluate(async (v) => {
         window.scrollTo(0, document.documentElement.scrollHeight);
-        await new Promise((r) => setTimeout(r, 200));
+        await new Promise(requestAnimationFrame);
         const bar = document.querySelector("#miniBar").getBoundingClientRect();
         const leaves = [...document.querySelectorAll(`#${v} *`)].filter((el) => el.children.length === 0 && el.getClientRects().length
           && el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility !== "hidden"
@@ -209,7 +216,7 @@ try {
 
     phase("A rest: the bar is the rest timer, and no pill floats");
     await page.evaluate(() => window.startRest(120));
-    await page.waitForTimeout(400);
+    await settle(page);
     const onToday = await above(page);
     assert(!onToday.restBar && /^Rest \d:\d\d$/.test(onToday.tag) && !onToday.bar,
       "Today: the live card's tag reads the rest, and no rest pill floats", onToday);
@@ -236,23 +243,23 @@ try {
 
     phase("The rest ends: Rest done, then the session again");
     await page.evaluate(() => { window.__repforgeRest.expire(2); window.syncRest(); });
-    await page.waitForTimeout(300);
+    await settle(page);
     const done = await above(page);
     assert(/^Rest done \+\d:\d\d$/.test(done.title) && /^Set \d+ · .+/.test(done.sub) && !done.plus && !done.restBar, "just after the bell the bar says Rest done and counts the overrun", done);
     await page.evaluate(() => { window.__repforgeRest.expire(20); window.syncRest(); });
-    await page.waitForTimeout(300);
+    await settle(page);
     const back = await above(page);
     assert(back.title === "Day 1" && /^Exercise /.test(back.sub) && !back.restBar, "a moment later it is the session's bar again", back);
     await page.evaluate(() => window.stopRest());
 
     phase("Pushed pages and Settings hide the bar");
     await page.evaluate(() => window.showSettings());
-    await page.waitForTimeout(300);
+    await settle(page);
     assert(!(await above(page)).bar, "Settings hides the bar");
     // Settings is pushed over the dock; leaving it for a root tab brings the bar back.
     await page.evaluate(() => window.navTo("program"));
     await page.waitForFunction(() => document.querySelector("#program")?.classList.contains("active") && !document.body.classList.contains("is-settings"), undefined, { timeout: 5000 });
-    await page.waitForTimeout(250);
+    await settle(page);
     assert((await above(page)).bar, "back on a root tab, the bar returns");
     assert(errors.length === 0, "no page errors", errors.join(" | "));
     await context.close();
@@ -288,7 +295,7 @@ try {
         while (scroller && !(scroller.scrollHeight > scroller.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
         (scroller || document.scrollingElement).scrollTop = 1e7;
         window.scrollTo(0, 1e7);
-        await new Promise((resolve) => setTimeout(resolve, 250));
+        await new Promise(requestAnimationFrame);
         const top = bar.getBoundingClientRect().top;
         // What is drawn: not hidden, not clipped out of sight by a box that hides its overflow (a pane off to the side), and
         // not inside a closed disclosure (still measured, never shown).

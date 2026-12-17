@@ -571,6 +571,60 @@ async function main() {
   watch(page);
 
   try {
+    console.log("\nPlan 088 M4: skipped readers follow the draft and filter removed exercises");
+    await reset(page);
+    await enter(page);
+    const skippedReaders = await page.evaluate(async ({ draftKey, checkpointKey }) => {
+      const saved = window.__repforgeWorkoutDraft.current(), raw = window.__repforgeWorkoutDraft.raw();
+      const storedRaw = localStorage.getItem(draftKey), checkpoint = localStorage.getItem(checkpointKey);
+      const previousFlagged = window.fatigueFlagged;
+      const [id, other] = saved.exerciseOrder, originalFocusIndex = focusIndex;
+      try {
+        const skipped = await WorkoutSession.dispatch("skipExercise", { exerciseInstanceId: id });
+        const excluded = skipped.status === "applied" && !focusList().some(ex => ex.id === id);
+        const hidden = focusSkipbarHtml(false).includes(esc(t("log.skipbar", { n: 1 })));
+        const ex = prog.find(id);
+        const command = { exerciseName: ex.name, load: 10, reps: 8 };
+        const commandExcluded = !await applyParsedCommand(command, { day });
+        const text = `${ex.name} 10 x 8`, parsed = parseSetCommand(text);
+        const textExcluded = parsed.ok && parsed.exerciseName && !await applyCommandText(text);
+        const draft = structuredClone(activeWorkoutDraft), removedId = "removed-skipped-slot";
+        draft.exerciseOrder.push(removedId);
+        draft.exercises[removedId] = structuredClone(draft.exercises[id]);
+        setActiveWorkoutDraft(draft, window.__repforgeWorkoutDraft.raw());
+        const filtered = !draftSkippedExerciseIds().has(removedId) && draftSkippedExerciseIds().has(id);
+        draft.exerciseOrder.pop();
+        delete draft.exercises[removedId];
+        setActiveWorkoutDraft(draft, window.__repforgeWorkoutDraft.raw());
+        await WorkoutSession.dispatch("skipExercise", { exerciseInstanceId: other });
+        const restored = await applyShowAll() && [id, other].every(slot => focusList().some(item => item.id === slot)) && !focusSkipbarHtml(false);
+        await WorkoutSession.dispatch("skipExercise", { exerciseInstanceId: id });
+        window.fatigueFlagged = () => exercises().filter(item => [id, other].includes(item.id));
+        await applyFatigueTrim();
+        const trimmed = activeWorkoutDraft.exercises[id].skipReason !== "trim" && activeWorkoutDraft.exercises[other].skipReason === "trim";
+        renderFatigue();
+        const actedOn = document.querySelector("#fatigue").classList.contains("hidden");
+        await undoFatigueTrim([other, other], [other, other], activeWorkoutDraft.draftId);
+        const rehidden = activeWorkoutDraft.exercises[other].status === "skipped";
+        await undoFatigueTrim([other, other], [], activeWorkoutDraft.draftId);
+        const undone = rehidden && activeWorkoutDraft.exercises[other].status !== "skipped" && activeWorkoutDraft.exercises[id].status === "skipped";
+        setActiveWorkoutDraft(null, null);
+        const empty = draftSkippedExerciseIds().size === 0 && focusList().some(item => item.id === id);
+        return { excluded, hidden, commandExcluded, textExcluded, filtered, restored, trimmed, actedOn, undone, empty };
+      } finally {
+        hideUndoToast(trimToast);
+        window.fatigueFlagged = previousFlagged;
+        focusIndex = originalFocusIndex;
+        if (storedRaw === null) localStorage.removeItem(draftKey); else localStorage.setItem(draftKey, storedRaw);
+        if (checkpoint === null) localStorage.removeItem(checkpointKey); else localStorage.setItem(checkpointKey, checkpoint);
+        setActiveWorkoutDraft(saved, raw);
+        renderWorkout();
+      }
+    }, { draftKey: DRAFT, checkpointKey: CHECKPOINT });
+    for (const [behavior, result] of Object.entries(skippedReaders)) {
+      check(result, `draft skipped: ${behavior}`, skippedReaders);
+    }
+
     console.log("\nPlan 088 M3: warmup readers follow the draft and filter removed exercises");
     await reset(page);
     await enter(page);

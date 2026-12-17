@@ -2180,7 +2180,6 @@ function maybeUnfinishedOnOpen(){
   if(elapsed>=UNFINISHED_MS) showUnfinishedPrompt();
   else armUnfinishedWatch(UNFINISHED_MS-elapsed);
 }
-const skipped=new Set();
 const committed=new Set();
 let contextTouched={day:false,date:false,sessionNotes:false,bodyweight:false};
 const draftTabId=uid();
@@ -2795,6 +2794,9 @@ function enqueueDraftCommand(type,payload={},ui={}){
   draftWriteTail=settled;
   return task}
 function knownExerciseIds(){return new Set((state.program||[]).map(e=>e.id))}
+function draftSkippedExerciseIds(){
+  const draft=/** @type {{__skipped?:string[]}} */ (workoutDraftProjection()),known=knownExerciseIds();
+  return new Set((draft.__skipped||[]).filter(id=>known.has(id)))}
 function setKeyExerciseId(k){return String(k).replace(/_\d+$/,"")}
 function retainSetKeys(list,known){return (list||[]).filter(k=>known.has(setKeyExerciseId(k)))}
 function isDraftWarmupSet(key){
@@ -2812,8 +2814,7 @@ function contextFlagsFromDraft(d){
    through hydrateDraftCollections. */
 function setActiveWorkoutDraft(draft,raw){
   activeWorkoutDraft=draft;activeWorkoutDraftRaw=raw;
-  if(draft)deriveDraftCollections(workoutDraftProjection(draft));else clearDraftCollections()}
-function clearDraftCollections(){committed.clear();skipped.clear()}
+  if(draft)deriveDraftCollections(workoutDraftProjection(draft));else committed.clear()}
 /* What a caller restores from the draft beyond the mirrors: when the session started and, on request, the selection. */
 function restoreDraftSession(d,{restoreSelection=false}={}){
   sessionStartedAt=+d.__startedAt||0;
@@ -2824,8 +2825,7 @@ function hydrateDraftCollections(d,{restoreSelection=false}={}){
   restoreDraftSession(d,{restoreSelection})}
 function deriveDraftCollections(d){
   const known=knownExerciseIds();
-  committed.clear();retainSetKeys(d.__done,known).forEach(k=>committed.add(k));
-  skipped.clear();(d.__skipped||[]).forEach(id=>{if(known.has(id))skipped.add(id)})}
+  committed.clear();retainSetKeys(d.__done,known).forEach(k=>committed.add(k))}
 function hydrateWorkoutDraft({restoreDay=false,restoreSelection=restoreDay}={}){
   const d=loadDraft();
   hydrateDraftCollections(d,{restoreSelection});
@@ -3019,7 +3019,7 @@ async function commitEffortStage(stage){
   render();return true}
 async function applyShowAll(){
   if(!activeWorkoutDraft)return false;
-  for(const id of [...skipped]){const result=await WorkoutSession.dispatch("restoreExercise",{exerciseInstanceId:id});if(result.status!=="applied")return false}
+  for(const id of [...draftSkippedExerciseIds()]){const result=await WorkoutSession.dispatch("restoreExercise",{exerciseInstanceId:id});if(result.status!=="applied")return false}
   renderWorkout();return true}
 function replacementSnapshot(id,name,libraryRef){
   const entry=libraryRef?libraryEntry(libraryRef):null,token=movementToken(name),original=activeWorkoutDraft?.exercises?.[id],slot=prog.find(id);
@@ -3135,7 +3135,7 @@ async function applyFatigueTrim(){
   // What this Trim changes, so its toast names the lifts and Undo puts back exactly that (owner, 2026-11-04).
   // Lifts skipped by hand stay skipped; Trim only hides newly flagged ones.
   const restored=[],trimmed=[];
-  for(const id of flagged)if(!skipped.has(id)){const result=await WorkoutSession.dispatch("skipExercise",{exerciseInstanceId:id,reason:"trim"},{bulk:true});if(result.status!=="applied")return;trimmed.push(id)}
+  for(const id of flagged)if(!draftSkippedExerciseIds().has(id)){const result=await WorkoutSession.dispatch("skipExercise",{exerciseInstanceId:id,reason:"trim"},{bulk:true});if(result.status!=="applied")return;trimmed.push(id)}
   renderWorkout();
   if(trimmed.length)showTrimToast(trimmed,restored,draftId)}
 /** The lifts a Trim hid, by name: two, then how many more. */
@@ -3157,8 +3157,8 @@ function showTrimToast(trimmed,restored,draftId){
 async function undoFatigueTrim(trimmed,restored,draftId){
   const sameSession=()=>activeWorkoutDraft?.draftId===draftId;
   if(!sameSession())return;
-  for(const id of trimmed)if(skipped.has(id)){if(!sameSession())return;const result=await WorkoutSession.dispatch("restoreExercise",{exerciseInstanceId:id});if(result.status!=="applied")return}
-  for(const id of restored)if(!skipped.has(id)){if(!sameSession())return;const result=await WorkoutSession.dispatch("skipExercise",{exerciseInstanceId:id},{bulk:true});if(result.status!=="applied")return}
+  for(const id of trimmed)if(draftSkippedExerciseIds().has(id)){if(!sameSession())return;const result=await WorkoutSession.dispatch("restoreExercise",{exerciseInstanceId:id});if(result.status!=="applied")return}
+  for(const id of restored)if(!draftSkippedExerciseIds().has(id)){if(!sameSession())return;const result=await WorkoutSession.dispatch("skipExercise",{exerciseInstanceId:id},{bulk:true});if(result.status!=="applied")return}
   renderWorkout()}
 let focusIndex=0,statsSeg="overview",evidenceView=null,prFilter="all";
 let strengthScope="current-block",volumeScope="this-week",volumeDrillMuscle=null;
@@ -5666,17 +5666,18 @@ function updateBodyweightField(){const el=$("#sessionBodyweight");if(!el)return;
   if(lbl)lbl.textContent=t("session.sheet.bodyweight");
   syncSessionBodyweightUnit()}
 function focusList(){
+  const skippedIds=draftSkippedExerciseIds();
   if(activeWorkoutDraft&&Array.isArray(activeWorkoutDraft.exerciseOrder)){
     const byId=new Map(exercises().map(e=>[e.id,e]));
     const list=[];
     for(const id of activeWorkoutDraft.exerciseOrder){
       const e=byId.get(id);
-      if(e&&!skipped.has(e.id))list.push(e);
+      if(e&&!skippedIds.has(e.id))list.push(e);
     }
     return list;
   }
   const exs=exercises();
-  return exs.filter(e=>!skipped.has(e.id))}
+  return exs.filter(e=>!skippedIds.has(e.id))}
 async function goToLogExercise(exId){
   const ex=prog.find(exId);if(!ex)return;
   if(!await requestWorkoutDay(ex.day))return;
@@ -11331,7 +11332,7 @@ function shelfReveal(input){
 const SKIPBAR_TRIMMED_KEYS=["log.skipbar.trimmed.one","log.skipbar.trimmed.other"];
 const SKIPBAR_MIXED_KEYS=["log.skipbar.mixed.one","log.skipbar.mixed.other"];
 function focusSkipbarHtml(peek){
-  const hidden=exercises().filter(e=>skipped.has(e.id)),hiddenCount=hidden.length;
+  const skippedIds=draftSkippedExerciseIds(),hidden=exercises().filter(e=>skippedIds.has(e.id)),hiddenCount=hidden.length;
   // The lifts Trim set aside say so, apart from the ones hidden by hand (owner, 2026-11-04).
   const trimmedCount=hidden.filter(e=>activeWorkoutDraft?.exercises?.[e.id]?.skipReason==="trim").length;
   const label=!trimmedCount?t("log.skipbar",{n:hiddenCount})
@@ -12223,7 +12224,7 @@ function updateGauge(){const exs=exercises();const hot=exs.filter(e=>{const s=re
 }
 
 function renderFatigue(){const el=$("#fatigue");if(!el)return;const exs=exercises();
-  const flagged=fatigueFlagged(),actedOn=flagged.length>0&&flagged.every(e=>skipped.has(e.id));
+  const skippedIds=draftSkippedExerciseIds(),flagged=fatigueFlagged(),actedOn=flagged.length>0&&flagged.every(e=>skippedIds.has(e.id));
   if(exs.length>=3&&flagged.length>=2&&!actedOn&&uiPrefs.fatigueDismissedOn!==today()){el.className="fatigue";el.innerHTML=`<b>${esc(t("log.fatigue.title"))}</b> ${esc(t("log.fatigue.body",{n:flagged.length}))} `+
     `<button type="button" class="fatigue__trim">${esc(t("log.fatigue.trim"))}</button>`+
     `<button type="button" class="fatigue__dismiss" aria-label="${esc(t("log.fatigue.dismiss_aria"))}"><span class="icon-mask icon-mask--sm icon-mask--close" aria-hidden="true"></span></button>`;
@@ -13901,7 +13902,7 @@ function resolveExerciseFromCommand(parsed,currentExercises){
   {const fl=focusList();return fl[Math.min(focusIndex,Math.max(0,fl.length-1))]||null}
 }
 async function applyParsedCommand(parsed,context){
-  const d=context?.day??day,exs=exercises(d).filter(e=>!skipped.has(e.id)),ex=resolveExerciseFromCommand(parsed,exs);
+  const skippedIds=draftSkippedExerciseIds(),d=context?.day??day,exs=exercises(d).filter(e=>!skippedIds.has(e.id)),ex=resolveExerciseFromCommand(parsed,exs);
   const current=context?.current??(()=>true);
   const dispatch=(type,payload)=>current()?WorkoutSession.dispatch(type,payload):{status:"stale"};
   if(!ex)return;
@@ -13939,7 +13940,7 @@ async function applyCommandText(text,{current=()=>true}={}){
   const v=String(text||"").trim();if(!v||!current())return false;
   const parsed=parseSetCommand(v);
   if(!parsed.ok){toast(parsed.error);return false}
-  const exs=exercises().filter(e=>!skipped.has(e.id)),ex=resolveExerciseFromCommand(parsed,exs);
+  const skippedIds=draftSkippedExerciseIds(),exs=exercises().filter(e=>!skippedIds.has(e.id)),ex=resolveExerciseFromCommand(parsed,exs);
   if(!ex){toast(t("command.error.no_exercise_match"));return false}
   const r=await applyParsedCommand(parsed,{day,current});
   if(!r)return false;
