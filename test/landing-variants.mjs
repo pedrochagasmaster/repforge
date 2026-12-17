@@ -210,12 +210,13 @@ async function clearSite(page) {
 }
 
 /** A clean, empty device showing the generic landing (or the gate the UA implies). */
-async function landingPage(browser, { ua = ANDROID_UA, lang = "en", standalone = false, width = 390, height = 844, reducedMotion = false, theme = null, colorScheme = null } = {}) {
+async function landingPage(browser, { ua = ANDROID_UA, lang = "en", standalone = false, width = 390, height = 844, reducedMotion = false, theme = null, colorScheme = null, fakeClock = false } = {}) {
   const { context, page, errors } = await openAppPage(browser, { ua, locale: LOCALE[lang], standalone, width, height });
   if (reducedMotion) await page.emulateMedia({ reducedMotion: "reduce" });
   if (colorScheme) await page.emulateMedia({ colorScheme });
   await clearSite(page);
   if (theme) await page.evaluate(({ key, value }) => localStorage.setItem(key, JSON.stringify({ theme: value })), { key: UIKEY, value: theme });
+  if (fakeClock) await page.clock.install();
   await page.reload({ waitUntil: "domcontentloaded" });
   await waitForAppBoot(page, { base: BASE });
   await waitForFirstRun(page);
@@ -392,7 +393,7 @@ async function characterize(browser) {
     assert(writes.length >= 1 && writes.every((w) => w.visible && w.route === "generic"), "every entryLandingSeen write happens after the generic landing is visible", JSON.stringify(writes));
     await page.reload({ waitUntil: "domcontentloaded" });
     await waitForAppBoot(page, { base: BASE });
-    await page.waitForTimeout(300);
+    await waitForFirstRun(page);
     // Owner decision on #295 (landing until onboarding), and 2026-10-31 (the
     // landing never changes): a second empty visit shows the same landing again,
     // with Today's no-program state behind it and no chooser opened by itself.
@@ -416,7 +417,7 @@ async function characterize(browser) {
   ]) {
     const { context, page } = await landingPage(browser, opts);
     if (fire) await page.evaluate(() => window.__fireInstall?.());
-    await page.waitForTimeout(250);
+    await page.evaluate(() => window.__repforgeStorage.flush());
     const s = await page.evaluate(readLanding);
     assert(!s.install && !s.installLink && s.installAction === null && !s.continueShown, `${label}: no install section, header link, action or escape hatch`, JSON.stringify(s));
     assert(s.create.shown && s.import.shown, `${label}: Build and Track stay available`, JSON.stringify(s));
@@ -498,7 +499,7 @@ async function characterize(browser) {
     await page.goto(`${APP_INDEX}?landing-variants=${lang}#setup=${encoded.value}`, { waitUntil: "domcontentloaded" });
     await waitForFirstRun(page);
     await page.waitForSelector("#firstRunSharedProgram:not(.hidden)", { timeout: 10000 });
-    await page.waitForTimeout(400);
+    await page.evaluate(() => window.__repforgeStorage.flush());
 
     const s = await page.evaluate(readLanding);
     const gate = await page.evaluate(sharedGateSnapshot);
@@ -740,12 +741,32 @@ async function pickChapter(page, to) {
   throw new Error(`the phone's pager did not reach chapter ${to}`);
 }
 
+// A fresh intersection observation runs after layout and the landing's existing observers.
+const landingLayout = async () => {
+  const root = document.querySelector("#firstRun");
+  const stage = root?.querySelector("[data-landing-stage]");
+  if (stage) {
+    await new Promise(resolve => {
+      const observer = new IntersectionObserver(() => { observer.disconnect(); resolve(); }, { root });
+      observer.observe(stage);
+    });
+  }
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  const dock = document.querySelector("#firstRunDock");
+  if (dock) {
+    const animations = dock.getAnimations({ subtree: true }).filter(animation =>
+      Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
+  }
+};
+
 async function scrollLanding(page, selector, block = "start") {
   await page.evaluate(({ selector, block }) => {
     const node = document.querySelector(selector);
     if (node) node.scrollIntoView({ block, behavior: "instant" });
   }, { selector, block });
-  await page.waitForTimeout(700);
+  await page.evaluate(landingLayout);
 }
 
 /** Scroll the landing so the proof's phone sits near the top of the viewport. */
@@ -754,7 +775,7 @@ async function scrollToDevice(page, top = 16) {
     const root = document.querySelector("#firstRun"), device = document.querySelector(".firstrun-proof__device");
     root.scrollTo({ top: root.scrollTop + device.getBoundingClientRect().top - top, behavior: "instant" });
   }, top);
-  await page.waitForTimeout(400);
+  await page.evaluate(landingLayout);
 }
 
 async function accessibleProofResult(browser) {
@@ -990,7 +1011,7 @@ async function finalPage(browser) {
   // The proof's player: plays on screen, pauses off it and when hidden, jumps by chapter, and leaves nothing behind.
   phase("Proof player: plays only on screen and visible, jumps by chapter, and a clean exit");
   {
-    const { context, page, errors } = await landingPage(browser, { lang: "en" });
+    const { context, page, errors } = await landingPage(browser, { lang: "en", fakeClock: true });
     const open = await page.evaluate(proofState);
     // observers: the dock's four (the hero, the close, the stages' band and the page's height), the status-bar band's
     // one, the player's resize and visibility watchers, the feature tabs' two, and the two phone title lines' (one per
@@ -1002,7 +1023,7 @@ async function finalPage(browser) {
       "one phone with Focus's screen, five chapters, the first current with its caption", JSON.stringify(at));
     await scrollToDevice(page);
     const t0 = (await page.evaluate(proofState)).time;
-    await page.waitForTimeout(900);
+    await page.waitForFunction(start => window.__repforgeLandingProof()?.time > start + .5, t0);
     const playing = await page.evaluate(proofState);
     assert(playing.playing && playing.time > t0 + .5, "on screen the phone plays its timeline", JSON.stringify({ t0, playing }));
     // a chapter jumps the timeline to its start and becomes the one current chapter
@@ -1020,8 +1041,9 @@ async function finalPage(browser) {
     // a hidden page stops the clock; visible again, it runs
     await page.evaluate(() => { Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange")); });
     const hidden = await page.evaluate(proofState);
-    await page.waitForTimeout(400);
+    await page.clock.fastForward(400);
     const stillHidden = await page.evaluate(proofState);
+    await page.clock.resume();
     assert(!hidden.playing && stillHidden.time === hidden.time && stillHidden.frames === 0, "a hidden page stops the clock and holds no frame", JSON.stringify({ hidden, stillHidden }));
     await page.evaluate(() => { delete document.hidden; document.dispatchEvent(new Event("visibilitychange")); });
     assert((await page.evaluate(proofState)).playing, "visible again, the phone plays on");
@@ -1037,12 +1059,13 @@ async function finalPage(browser) {
       "closing the landing leaves no listener, observer, frame or scale behind", JSON.stringify(closed));
     // And scrolling a hidden landing starts nothing.
     await page.evaluate(() => { const r = document.querySelector("#firstRun"); r.scrollTop = 50; r.dispatchEvent(new Event("scroll")); window.dispatchEvent(new Event("resize")); });
-    await page.waitForTimeout(150);
+    await page.clock.fastForward(150);
     const still = await page.evaluate(() => window.__repforgeLandingProof());
+    await page.clock.resume();
     assert(still.frames === 0 && still.listeners === 0, "scroll and resize on a closed landing start nothing", JSON.stringify(still));
     // Reopening on the same device mounts a fresh controller for the same full page.
     await page.evaluate(() => window.openFirstRun());
-    await page.waitForTimeout(300);
+    await page.waitForFunction(() => window.__repforgeLandingProof()?.open && window.__repforgeLandingProof()?.listeners > 0);
     const again = await page.evaluate(proofState);
     assert(again?.open && again.listeners > 0, "reopening mounts a fresh controller", JSON.stringify(again));
     await page.evaluate(() => window.closeFirstRun());
@@ -1120,7 +1143,7 @@ async function finalPage(browser) {
     // The clock itself wraps the loop into chapter 1 with set 1 open again.
     await page.evaluate(() => window.__repforgeLandingSeek(23.8));
     await page.evaluate(() => window.__repforgeLandingSeek(null));
-    await page.waitForTimeout(700);
+    await page.waitForFunction(() => window.__repforgeLandingProof()?.time < 1.5);
     const wrapped = await page.evaluate(read);
     assert(inStep(wrapped, 0) && wrapped.time < 1.5 && wrapped.checked === 0 && wrapped.turned === 0 && !wrapped.next,
       "the loop wraps into chapter 1 with set 1 unchecked and the chip back on chapter 1", JSON.stringify(wrapped));
@@ -1237,11 +1260,21 @@ async function finalPage(browser) {
     const sweep = await page.evaluate(async () => {
       const root = document.querySelector("#firstRun"), dock = document.querySelector("#firstRunDock");
       const stages = [...root.querySelectorAll("[data-landing-stage]")];
-      const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+      const layout = async () => {
+        await new Promise(resolve => {
+          const observer = new IntersectionObserver(() => { observer.disconnect(); resolve(); }, { root });
+          observer.observe(stages[0]);
+        });
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        const animations = dock.getAnimations({ subtree: true }).filter(animation =>
+          Number.isFinite(animation.effect?.getComputedTiming().endTime));
+        await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
+      };
       const hits = [], shown = [];
       for (let top = 0; top <= root.scrollHeight - root.clientHeight; top += Math.round(root.clientHeight / 5)) {
         root.scrollTo({ top, behavior: "instant" });
-        await wait(320);
+        await layout();
         if (!dock.classList.contains("is-on")) continue;
         const d = dock.getBoundingClientRect();
         shown.push(top);
@@ -1260,15 +1293,17 @@ async function finalPage(browser) {
   // Reduced motion: no clock, a still per chapter, and the chapters switch it.
   phase("Proof player: stills under reduced motion");
   {
-    const { context, page } = await landingPage(browser, { lang: "pt", reducedMotion: true });
+    const { context, page } = await landingPage(browser, { lang: "pt", reducedMotion: true, fakeClock: true });
     await scrollToDevice(page);
-    await page.waitForTimeout(500);
+    await page.clock.fastForward(500);
     const first = await page.evaluate(proofState);
+    await page.clock.resume();
     assert(first.open && !first.playing && first.frames === 0 && first.chapter === 0, "reduced motion: on screen, nothing plays", JSON.stringify(first));
     await pickChapter(page, 2);
-    await page.waitForTimeout(300);
+    await page.clock.fastForward(300);
     const third = await page.evaluate(chapterState);
     const ctl = await page.evaluate(proofState);
+    await page.clock.resume();
     assert(ctl.chapter === 2 && !ctl.playing && third.current[0] === 2 && third.captions === 1 && third.tab === tr("pt", "rest.inline.done"),
       "reduced motion: a chapter switches the still (Rest at a glance shows the app's Descanso concluído)", JSON.stringify({ ctl, third }));
     assert(!third.overflowX, "reduced motion: no horizontal scroll", JSON.stringify(third));
@@ -1327,7 +1362,7 @@ async function finalPage(browser) {
     const { context, page } = await landingPage(browser, { lang: "en" });
     await scrollLanding(page, '#firstRun [data-landing-section="footer"]');
     await page.click("#firstRunFooterPrivacy");
-    await page.waitForTimeout(900);
+    await page.waitForFunction(() => document.activeElement?.id === "firstRunData");
     const result = await page.evaluate(() => ({
       sheet: !document.querySelector("#privacySheet")?.hidden,
       focus: document.activeElement?.id || null,
@@ -1440,7 +1475,15 @@ const readDockRing = async (selector) => {
   if (!root || !dock || !cta || !band) return { skipped: "missing", selector };
   // Put the band's top 48px above the dock so the ring's whole neighbourhood is on this band.
   root.scrollTop += band.getBoundingClientRect().top - (dock.getBoundingClientRect().top - 48);
-  await new Promise((resolve) => setTimeout(resolve, 600));
+  await new Promise(resolve => {
+    const observer = new IntersectionObserver(() => { observer.disconnect(); resolve(); }, { root });
+    observer.observe(root.querySelector("[data-landing-stage]"));
+  });
+  await new Promise(requestAnimationFrame);
+  await new Promise(requestAnimationFrame);
+  const animations = dock.getAnimations({ subtree: true }).filter(animation =>
+    Number.isFinite(animation.effect?.getComputedTiming().endTime));
+  await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
   const bandBox = band.getBoundingClientRect(), box = cta.getBoundingClientRect();
   if (!dock.classList.contains("is-on")) return { skipped: "dock hidden", selector };
   if (bandBox.top > box.top - 8 || bandBox.bottom < box.bottom + 8) return { skipped: "band does not cover the dock", selector };
@@ -1512,7 +1555,15 @@ async function dockGroundAfterAnswer(browser) {
       // The dock may still be off screen here, so its resting top is read from its fixed position, not its box.
       const restingTop = innerHeight - parseFloat(getComputedStyle(dock).bottom) - dock.offsetHeight;
       root.scrollTop += band.getBoundingClientRect().top - (restingTop - 24);
-      await new Promise((resolve) => setTimeout(resolve, 600));
+      await new Promise(resolve => {
+        const observer = new IntersectionObserver(() => { observer.disconnect(); resolve(); }, { root });
+        observer.observe(root.querySelector("[data-landing-stage]"));
+      });
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const animations = dock.getAnimations({ subtree: true }).filter(animation =>
+        Number.isFinite(animation.effect?.getComputedTiming().endTime));
+      await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
       return { on: dock.classList.contains("is-on"), ground: dock.dataset.ground || null };
     });
     // The closing band carries the same action, so the dock steps aside as soon as the band reaches it.
@@ -1523,9 +1574,15 @@ async function dockGroundAfterAnswer(browser) {
       const scrollTop = root.scrollTop;
       const items = document.querySelectorAll('[data-landing-section="faq"] details.firstrun-qa');
       items[items.length - 1].open = true;
-      // Two frames for the toggle and any frame the app schedules, then a margin for a slow runner.
-      for (let i = 0; i < 2; i++) await new Promise((resolve) => requestAnimationFrame(resolve));
-      await new Promise((resolve) => setTimeout(resolve, 200));
+      await new Promise(resolve => {
+        const observer = new ResizeObserver(() => { observer.disconnect(); resolve(); });
+        observer.observe(root.querySelector(".firstrun__inner"));
+      });
+      await new Promise(requestAnimationFrame);
+      await new Promise(requestAnimationFrame);
+      const animations = dock.getAnimations({ subtree: true }).filter(animation =>
+        Number.isFinite(animation.effect?.getComputedTiming().endTime));
+      await Promise.all(animations.map(animation => animation.finished.catch(() => {})));
       const box = cta.getBoundingClientRect(), band = document.querySelector('[data-landing-section="close"]').getBoundingClientRect();
       cta.focus({ focusVisible: true });
       let behind = null;

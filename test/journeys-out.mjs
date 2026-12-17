@@ -332,13 +332,27 @@ const DISMISS = {
   scrim: async (page) => page.mouse.click(8, 8),
 };
 
+// Let scheduled layout and finite sheet transitions finish before sampling the hand-off.
+async function settleRendering(page, selector = null) {
+  await page.evaluate(async (selector) => {
+    await new Promise(requestAnimationFrame);
+    await new Promise(requestAnimationFrame);
+    const root = selector ? document.querySelector(selector) : null;
+    if (root) {
+      const animations = root.getAnimations({ subtree: true }).filter((animation) =>
+        Number.isFinite(animation.effect?.getComputedTiming().endTime));
+      await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+    }
+  }, selector);
+}
+
 /** Scroll the opener into view (and so the screen off its top), then read the world. */
 async function prepareOpener(page, opener) {
   await page.evaluate((selector) => {
     const node = document.querySelector(selector);
-    node.scrollIntoView({ block: "center" });
+    node.scrollIntoView({ block: "center", behavior: "instant" });
   }, opener);
-  await page.waitForTimeout(120);
+  await settleRendering(page);
 }
 
 /**
@@ -369,7 +383,7 @@ async function handoff(page, spec) {
     const node = document.querySelector(selector);
     return node && !node.hidden && node.classList.contains("is-open");
   }, spec.sheet, { timeout: 8000 });
-  await page.waitForTimeout(spec.motion ? 400 : 60);
+  await settleRendering(page, spec.sheet);
 
   // ---- opens
   const open = await page.evaluate(
@@ -403,7 +417,7 @@ async function handoff(page, spec) {
   // ---- way back
   await DISMISS[spec.dismiss](page, spec);
   await page.waitForFunction((selector) => document.querySelector(selector).hidden === true, spec.sheet, { timeout: 8000 });
-  await page.waitForTimeout(spec.motion ? 100 : 40);
+  await settleRendering(page);
 
   const after = await page.evaluate(readWorld);
   const watched = await page.evaluate(stopWatching);
@@ -492,7 +506,7 @@ async function sharedGateJourney(browser) {
 const openSettings = async (page) => {
   await page.click("#openSettings");
   await page.waitForSelector("#settings.active", { timeout: 8000 });
-  await page.waitForTimeout(150);
+  await settleRendering(page);
 };
 
 /** Settings: Install and Privacy, with the nested Privacy hand-off from inside the transfer sheet. */
@@ -514,7 +528,7 @@ async function settingsJourney(browser, { motion = false } = {}) {
   for (const trip of trips) await handoff(page, { ...trip, surface: "app", motion, scrolled: true });
   await page.click("#settingsBack");
   await page.waitForSelector("#log.active", { timeout: 8000 });
-  await page.waitForTimeout(150);
+  await settleRendering(page);
   const back = await page.evaluate(() => ({ focus: document.activeElement?.id || document.activeElement?.tagName }));
   check("focus-return", back.focus === "openSettings", `${tag}: Back from Settings returns focus to the control that opened it`, back);
   check("landing", errors.length === 0, `${tag}: no page errors`, errors);
@@ -537,12 +551,12 @@ async function nestedJourney(browser, { from, openerSelector, prepare, label }) 
     await page.evaluate(startWatching);
     await page.click(openerSelector);
     await page.waitForSelector("#iosInstallSheet.is-open", { timeout: 8000 });
-    await page.waitForTimeout(60);
+    await settleRendering(page);
     check("initial-focus", (await page.evaluate(() => document.activeElement?.id)) === "installTransferStart", `${tag} (${way}): the transfer sheet opens on its primary action`);
 
     await page.click("#installTransferPrivacy");
     await page.waitForSelector("#privacySheet.is-open", { timeout: 8000 });
-    await page.waitForTimeout(60);
+    await settleRendering(page);
     check("initial-focus", (await page.evaluate(() => document.activeElement?.id)) === "privacyClose", `${tag} (${way}): Privacy opens on its close button`);
     const hidden = await page.evaluate(() => document.querySelector("#iosInstallSheet").hidden);
     check("modal", hidden, `${tag} (${way}): only one dialog is open at a time`);
@@ -552,7 +566,7 @@ async function nestedJourney(browser, { from, openerSelector, prepare, label }) 
     if (way === "escape") await page.keyboard.press("Escape");
     else await page.click("#privacyClose");
     await page.waitForSelector("#iosInstallSheet.is-open", { timeout: 8000 });
-    await page.waitForTimeout(60);
+    await settleRendering(page);
     const back = await page.evaluate(() => ({
       active: document.activeElement?.id,
       privacyHidden: document.querySelector("#privacySheet").hidden,
@@ -565,7 +579,7 @@ async function nestedJourney(browser, { from, openerSelector, prepare, label }) 
 
     await page.keyboard.press("Escape");
     await page.waitForFunction(() => document.querySelector("#iosInstallSheet").hidden === true, undefined, { timeout: 8000 });
-    await page.waitForTimeout(60);
+    await settleRendering(page);
     const after = await page.evaluate(readWorld);
     const watched = await page.evaluate(stopWatching);
     check("focus-return", after.activeId === openerId, `${tag} (${way}): closing the transfer sheet returns focus to #${openerId}`, `focus is on ${after.activeId}`);
@@ -604,12 +618,14 @@ async function bannerJourney(browser) {
 async function transferJourney(browser) {
   const tag = "transfer";
   let created = 0;
+  let releaseTransfer;
+  const transferGate = new Promise((resolve) => { releaseTransfer = resolve; });
   const { context, page, errors } = await establishedPage(browser, {
     workouts: 3,
     routes: async (ctx) => {
       await ctx.route("**/v1/transfers", async (route) => {
         created++;
-        await new Promise((resolve) => setTimeout(resolve, 250));
+        await transferGate;
         await route.fulfill({
           status: 201, contentType: "application/json", headers: { "cache-control": "no-store" },
           body: JSON.stringify({ token: TOKEN, expiresAt: EXPIRES_AT }),
@@ -629,10 +645,10 @@ async function transferJourney(browser) {
   await page.evaluate(startWatching);
   await page.click("#installBannerAction");
   await page.waitForSelector("#iosInstallSheet.is-open");
-  await page.waitForTimeout(60);
+  await settleRendering(page);
   await page.click("#installTransferContinue");
   await page.waitForFunction(() => document.querySelector("#iosInstallSheet").dataset.transferState === "manual");
-  await page.waitForTimeout(60);
+  await settleRendering(page);
   // Plan 075 phase 2 retired the instructions' Done — × is the one way out.
   let active = await page.evaluate(() => document.activeElement?.id);
   check("initial-focus", active === "iosInstallTitle", `${tag}: declining moves focus to the instructions' title, not to nothing`, `focus is on ${active}`);
@@ -642,7 +658,7 @@ async function transferJourney(browser) {
   await page.evaluate(() => document.getElementById("iosInstallClose").focus({ preventScroll: true }));
   await page.click("#iosInstallClose");
   await page.waitForFunction(() => document.querySelector("#iosInstallSheet").hidden === true);
-  await page.waitForTimeout(40);
+  await settleRendering(page);
   let after = await page.evaluate(readWorld);
   let watched = await page.evaluate(stopWatching);
   check("focus-return", after.activeId === "installBannerAction", `${tag}: the close button returns focus to the banner action`, `focus is on ${after.activeId}`);
@@ -656,12 +672,12 @@ async function transferJourney(browser) {
   await page.evaluate(startWatching);
   await page.click("#installBannerAction");
   await page.waitForSelector("#iosInstallSheet.is-open");
-  await page.waitForTimeout(60);
+  await settleRendering(page);
   const state = await page.evaluate(() => document.querySelector("#iosInstallSheet").dataset.transferState);
   check("initial-focus", state === "eligible", `${tag}: reopening the offer shows the explanation again`, state);
   await page.click("#installTransferStart");
   await page.waitForFunction(() => document.querySelector("#iosInstallSheet").dataset.transferState === "creating", undefined, { timeout: 4000 });
-  await page.waitForTimeout(30);
+  await settleRendering(page);
   const busy = await page.evaluate(() => ({
     inside: document.querySelector("#iosInstallSheet").contains(document.activeElement),
     active: document.activeElement?.id || document.activeElement?.tagName,
@@ -669,8 +685,9 @@ async function transferJourney(browser) {
   check("focus-return", busy.inside, `${tag}: while the transfer is being made, focus stays inside the sheet`, busy);
   await page.keyboard.press("Escape");
   check("modal", await page.evaluate(() => !document.querySelector("#iosInstallSheet").hidden), `${tag}: Escape does not abandon a transfer being made`);
+  releaseTransfer();
   await page.waitForFunction(() => document.querySelector("#iosInstallSheet").dataset.transferState === "ready", undefined, { timeout: 8000 });
-  await page.waitForTimeout(60);
+  await settleRendering(page);
   active = await page.evaluate(() => document.activeElement?.id);
   check("initial-focus", active === "iosInstallTitle", `${tag}: a ready transfer moves focus to its heading`, `focus is on ${active}`);
   const leaksReady = await page.evaluate(backgroundLeaks, { sheet: "iosInstallSheet", scrim: "iosInstallScrim" });
@@ -678,7 +695,7 @@ async function transferJourney(browser) {
   await checkContained(page, "trap", `${tag}: ready`, "#iosInstallSheet");
   await page.keyboard.press("Escape");
   await page.waitForFunction(() => document.querySelector("#iosInstallSheet").hidden === true);
-  await page.waitForTimeout(40);
+  await settleRendering(page);
   after = await page.evaluate(readWorld);
   watched = await page.evaluate(stopWatching);
   check("focus-return", after.activeId === "installBannerAction", `${tag}: Escape from a ready transfer returns focus to the banner action`, `focus is on ${after.activeId}`);
@@ -712,7 +729,7 @@ async function nativeJourney(browser) {
     window.__fireInstall = () => {
       const event = new Event("beforeinstallprompt");
       event.prompt = () => { window.__promptCalls++; };
-      event.userChoice = new Promise((resolve) => setTimeout(() => resolve({ outcome: "accepted" }), 10));
+      event.userChoice = Promise.resolve({ outcome: "accepted" });
       window.dispatchEvent(event);
     };
   });
@@ -724,7 +741,8 @@ async function nativeJourney(browser) {
   await page.evaluate(startWatching);
   await page.click("#installBannerAction");
   await page.waitForFunction(() => window.__promptCalls === 1, undefined, { timeout: 8000 });
-  await page.waitForTimeout(300);
+  await page.waitForSelector("#installBanner.hidden", { state: "attached", timeout: 8000 });
+  await settleRendering(page);
   const after = await page.evaluate(readWorld);
   const watched = await page.evaluate(stopWatching);
   check("announce", watched.writes.filter((write) => /Installing/.test(write)).length === 1, `${tag}: an accepted install is announced exactly once`, watched.writes);
