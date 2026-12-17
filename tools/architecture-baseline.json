@@ -74,16 +74,6 @@
         "reason": "asserts private app.js source; move the code to a tested module"
       },
       {
-        "file": "test/motion-integration.mjs",
-        "match": "app.js source",
-        "reason": "asserts private app.js source; move the code to a tested module"
-      },
-      {
-        "file": "test/motion-vocabulary.mjs",
-        "match": "app.js source",
-        "reason": "asserts private app.js source; move the code to a tested module"
-      },
-      {
         "file": "test/vendor-runtimes.mjs",
         "match": "app.js source",
         "reason": "asserts private app.js source; move the code to a tested module"

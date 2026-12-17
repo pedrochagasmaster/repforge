@@ -474,6 +474,100 @@ test("ui-primitives: clipboard, modal visibility and sheet body markers belong t
   }), []);
 });
 
+test("no-direct-smooth-scroll: rejects behavior: smooth in handwritten modules and index.html while allowing reduced-motion decisions and comments", () => {
+  const clean = {
+    "app.js": [
+      'const scrollBehavior = () => (window.RepForgeMotion?.reducedMotion?.() ? "auto" : "smooth");',
+      'el.scrollIntoView({ behavior: scrollBehavior(), block: "center" });',
+      'window.scrollTo({ top: 0, behavior: "auto" });',
+      '// el.scrollIntoView({ behavior: "smooth" });',
+      "/* window.scrollTo({ behavior: 'smooth' }); */",
+      'const doc = "behavior: \\"smooth\\"";',
+    ].join("\n"),
+    "program-editor.js": 'row.scrollIntoView({ behavior: reduced() ? "auto" : "smooth" });',
+    "motion-layer.js": readFileSync(`${ROOT}motion-layer.js`, "utf8"),
+    "i18n.js": 'const EN = { tip: "behavior: \\"smooth\\"" }; const x = { behavior: "smooth" };',
+    "exercises.js": 'const x = { behavior: "smooth" };',
+    "index.html": '<!-- behavior: "smooth" --><script>// behavior: "smooth"\nwindow.scrollTo({ top: 0, behavior: "auto" });</script>',
+  };
+  assert.deepEqual(run("no-direct-smooth-scroll", clean), []);
+
+  const fired = run("no-direct-smooth-scroll", {
+    "app.js": 'el.scrollIntoView({ block: "center", behavior: "smooth" });',
+    "program-editor.js": "row.scrollTo({ top: 0, behavior: 'smooth' });",
+    "history-ui.js": 'panel.scrollIntoView({ behavior: /* ok */ "smooth" });',
+    "program-review.js": 'bar.scrollTo({ behavior: "smooth" });',
+    "index.html": '<button onclick="this.scrollIntoView({ behavior: \'smooth\' })"></button>\n<script>\nwindow.scrollTo({ behavior: "smooth" });\n</script>',
+  });
+  assert.deepEqual(fired.map((v) => [v.file, v.line, v.match]), [
+    ["app.js", 1, 'behavior: "smooth"'],
+    ["history-ui.js", 1, 'behavior: "smooth"'],
+    ["index.html", 1, 'behavior: "smooth"'],
+    ["index.html", 3, 'behavior: "smooth"'],
+    ["program-editor.js", 1, 'behavior: "smooth"'],
+    ["program-review.js", 1, 'behavior: "smooth"'],
+  ]);
+});
+
+test("no-spring-literals: rejects inline spring parameters in app.js and layer-3 UI modules while allowing motion-layer.js and comments", () => {
+  const clean = {
+    "app.js": [
+      'window.RepForgeMotion?.animateSlot(rows, apply);',
+      'const opts = { type: "tween", duration: 0.2 };',
+      '// { type: "spring", stiffness: 600 }',
+      'const note = \'type: "spring" stiffness\';',
+    ].join("\n"),
+    "program-editor.js": 'root.RepForgeMotion?.animateExerciseReorder(rows, rects);',
+    "motion-layer.js": 'const VOCABULARY = { gestureSettle: { type: "spring", stiffness: 600, damping: 40 } };',
+    "schedule.js": 'const s = { type: "spring", stiffness: 500 };',
+  };
+  assert.deepEqual(run("no-spring-literals", clean), []);
+
+  const fired = run("no-spring-literals", {
+    "app.js": 'const s = { type: "spring", stiffness: 600 };',
+    "program-editor.js": "const cfg = { type: 'spring' };",
+    "history-ui.js": "const k = opts.stiffness;",
+    "device-guides-ui.js": 'animate(el, { y: 0 }, { type: /* inline */ "spring", stiffness: 450 });',
+  });
+  assert.deepEqual(fired.map((v) => [v.file, v.line, v.match]), [
+    ["app.js", 1, "stiffness"],
+    ["app.js", 1, 'type: "spring"'],
+    ["device-guides-ui.js", 1, "stiffness"],
+    ["device-guides-ui.js", 1, 'type: "spring"'],
+    ["history-ui.js", 1, "stiffness"],
+    ["program-editor.js", 1, 'type: "spring"'],
+  ]);
+});
+
+test("no-direct-motion-runtime: rejects direct Motion access in app.js and layer-3 UI modules while allowing motion-layer.js, RepForgeMotion, and comments", () => {
+  const clean = {
+    "app.js": [
+      'window.RepForgeMotion?.animatePush(el, { direction: 1 });',
+      'RepForgeMotion.animateSlot(rows, apply);',
+      '// window.Motion.animate(el, { opacity: 1 });',
+      'const s = "window.Motion root.Motion Motion.animate";',
+    ].join("\n"),
+    "program-editor.js": 'root.RepForgeMotion?.animateExerciseReorder(rows, before);',
+    "motion-layer.js": 'const m = window.Motion || root.Motion; Motion.animate(el, { opacity: 1 });',
+    "schedule.js": 'window.Motion?.animate(el, { opacity: 1 });',
+  };
+  assert.deepEqual(run("no-direct-motion-runtime", clean), []);
+
+  const fired = run("no-direct-motion-runtime", {
+    "app.js": "const m = window.Motion;\nMotion.animate(el, { opacity: 1 });",
+    "program-editor.js": "const m = root.Motion;",
+    "history-ui.js": "window.Motion.animate(el, { y: 0 });",
+    "device-guides-ui.js": "Motion.animate(panel, { opacity: 1 });",
+  });
+  assert.deepEqual(fired.map((v) => [v.file, v.line, v.match]), [
+    ["app.js", 1, "window.Motion"],
+    ["app.js", 2, "Motion.animate"],
+    ["device-guides-ui.js", 1, "Motion.animate"],
+    ["history-ui.js", 1, "window.Motion"],
+    ["program-editor.js", 1, "root.Motion"],
+  ]);
+});
+
 test("baseline: known violations pass, a stale entry fails, and a grown count fails", () => {
   const violation = (line) => ({ rule: "load-order", file: "a.js", line, match: "RepForgeB", message: "m" });
   const entry = (count) => ({ file: "a.js", match: "RepForgeB", count, reason: "r" });

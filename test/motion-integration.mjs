@@ -25,7 +25,6 @@
  * Requires a static server on REPFORGE_URL (default http://localhost:8000/).
  */
 import { launchChromium, answerRecommend } from "./browser.mjs";
-import { MODULE_LAYERS } from "../tools/check-architecture.mjs";
 import { installSeedProgram, seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { metricLogRow } from "./fixtures/history-metric-rows.mjs";
 import { DRAFT_KEY as FOCUS_DRAFT, STATE_WRITE_LOCK as STATE_LOCK, STATE_KEY as PROGRESS_KEY } from "./lib/storage-names.mjs";
@@ -2631,17 +2630,6 @@ async function programmaticScroll(browser, { reducedMotion = "no-preference" } =
   await context.close();
 }
 
-/** Every `behavior` a production script passes is the helper's, never the smooth literal. */
-async function scrollLiteralSweep() {
-  phase("No production script writes behavior: smooth directly");
-  const { readFileSync } = await import("node:fs");
-  // Every handwritten root module in the layer map, so code that moves between modules stays covered. app.js is named
-  // so the app-source-scraping baseline keeps seeing this read.
-  const files = ["app.js", ...[...MODULE_LAYERS.keys()].filter((file) => !/^(?:app|i18n|exercises)\.js$/.test(file)), "index.html"];
-  const offenders = files.filter((file) => /behavior\s*:\s*["']smooth["']/.test(readFileSync(new URL(`../${file}`, import.meta.url), "utf8")));
-  assert(offenders.length === 0, "smooth scrolling is asked for only through scrollBehavior() (the motion layer's reduced-motion decision)", offenders.join(", "));
-}
-
 async function run() {
   const browser = await launchChromium();
 
@@ -3104,7 +3092,6 @@ async function run() {
   await pseudoElementMotion(browser, { reducedMotion: "reduce" });
   await programmaticScroll(browser);
   await programmaticScroll(browser, { reducedMotion: "reduce" });
-  await scrollLiteralSweep();
 
   await browser.close();
   console.log(`\nmotion integration:${results.passed} passed, ${results.failed} failed`);

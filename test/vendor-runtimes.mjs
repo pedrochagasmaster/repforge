@@ -114,9 +114,6 @@ assert(notice.includes("Motion animation runtime") && notice.includes("Copyright
   assert(runtimeAt > 0 && runtimeAt < layerAt && layerAt < editorAt && layerAt < appAt, "runtime precedes layer, which precedes its callers");
 }
 {
-  const leaks = Object.entries({ "app.js": app, "program-editor.js": editor })
-    .filter(([, source]) => /\bwindow\.Motion\b|\broot\.Motion\b|(?<![\w.])Motion\.animate\b/.test(source)).map(([file]) => file);
-  assert(leaks.length === 0, "application modules do not bypass the Motion layer", leaks.join(", "));
   assert(/RepForgeMotion/.test(app) && /RepForgeMotion/.test(editor), "callers use RepForgeMotion");
 }
 {
