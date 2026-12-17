@@ -94,16 +94,32 @@ async function setSetCount(page, i, sets) {
   await page.waitForFunction(() => typeof window.closeOnboarding === "function");
 }
 
+async function settled(page) {
+  await page.evaluate(async () => {
+    await document.fonts?.ready;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const animations = document.documentElement.getAnimations({ subtree: true })
+      .filter((animation) => animation.playState === "running" && Number.isFinite(animation.effect?.getComputedTiming().endTime));
+    await Promise.all(animations.map((animation) => animation.finished.catch(() => {})));
+  });
+}
+
 /** Commit `n` sets on the focused exercise through the real UI path. */
 async function logSets(page, n, { load = 100, reps = 4 } = {}) {
   for (let i = 0; i < n; i++) {
     const loadInput = page.locator("#workout .exercise.is-current .focus-shelf .shelf__input[data-k$='_load']");
     if (!(await loadInput.count())) break;
+    const key = await loadInput.first().getAttribute("data-k");
     await loadInput.first().fill(String(load));
     const repsInput = page.locator("#workout .exercise.is-current .focus-shelf .shelf__input[data-k$='_reps']");
     if (await repsInput.count()) await repsInput.first().fill(String(reps));
     await page.locator("#workout .exercise.is-current .focus-shelf .saveset").first().click();
-    await page.waitForTimeout(140);
+    await page.waitForFunction(
+      (prev) => document.querySelector("#workout .exercise.is-current .focus-shelf .shelf__input[data-k$='_load']")?.getAttribute("data-k") !== prev,
+      key,
+      { timeout: 5000 }
+    );
+    await page.evaluate(() => window.__repforgeWorkoutDraft?.flush?.());
   }
 }
 
@@ -155,7 +171,7 @@ async function checkFit(page, name) {
 
 async function shot(page, name) {
   mkdirSync(OUT, { recursive: true });
-  await page.waitForTimeout(180);
+  await settled(page);
   await checkFit(page, name);
   await page.screenshot({ path: join(OUT, `${name}.png`) });
   console.log(`  → ${name}.png`);
@@ -219,10 +235,14 @@ async function main() {
   await shot(page, "04-effort-mode");
   // 04b — the effort explainer, popped open off the word it explains
   await page.locator(".exercise.is-current .focus-shelf [data-effspin]").click();
-  await page.waitForTimeout(420);
+  await page.waitForSelector(".exercise.is-current .focus-shelf [data-effpop].is-open", { timeout: 5000 }).catch(() => {});
   await shot(page, "04b-effort-explainer");
   await page.locator(".exercise.is-current .focus-ex__muscle").click();
-  await page.waitForTimeout(300);
+  await page.waitForFunction(
+    () => !document.querySelector(".exercise.is-current .focus-shelf [data-effpop].is-open, .exercise.is-current .focus-shelf [data-effpop].is-closing"),
+    undefined,
+    { timeout: 5000 }
+  ).catch(() => {});
 
   // 05 — high-volume exercise with folded history
   await boot(page, { rirMode: "effort" });

@@ -197,6 +197,7 @@ async function recordRamp(page) {
     });
     observer.observe(body, { subtree: true, childList: true, characterData: true });
     window.__sumRamp = { series, stop: () => observer.disconnect() };
+    window.__sumRampSettle = { len: -1, quiet: 0 };
   });
 }
 
@@ -234,10 +235,24 @@ async function assertCountRamp(page, { reduced }) {
   if (reduced) {
     assert(first.figures.every((v) => /[1-9]/.test(v)), "reduced motion shows the final figures on the first read", JSON.stringify(first.figures));
   }
-  // Wait out the ramp (600 ms) with margin, then read twice: the figures have landed and do not move.
-  await page.waitForTimeout(1300);
+  // Wait for the count-up ramp (600 ms) to finish painting, then confirm the figures stay put across subsequent frames.
+  await page.waitForFunction(() => {
+    const els = [...document.querySelectorAll("#sessionSummary .sum-stats [data-ramp]")];
+    if (!els.length || !els.every((n) => /[1-9]/.test(n.textContent))) return false;
+    const len = window.__sumRamp?.series?.length ?? 0;
+    const state = (window.__sumRampSettle ||= { len: -1, quiet: 0 });
+    if (len !== state.len) {
+      state.len = len;
+      state.quiet = 0;
+      return false;
+    }
+    state.quiet += 1;
+    return state.quiet >= 3;
+  }, undefined, { polling: "raf", timeout: 5000 });
   const landed = await probe();
-  await page.waitForTimeout(400);
+  await page.evaluate(
+    () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+  );
   const later = await probe();
   assert(landed.figures.join("|") === later.figures.join("|") && landed.figures.every((v) => /[1-9]/.test(v)),
     "the totals land on their final figures and stay put", JSON.stringify({ landed: landed.figures, later: later.figures }));
@@ -532,9 +547,11 @@ async function run() {
     "Tab from Done wraps to the profile while the underlying app remains inert");
 
   // ---- 3 — Escape ends the session ---------------------------------------------
+  const waitForSummaryClosed = () =>
+    page.waitForFunction(() => document.querySelector("#sessionSummary")?.classList.contains("hidden"), undefined, { timeout: 5000 });
   phase("Leaving the summary ends the session");
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(200);
+  await waitForSummaryClosed();
   const afterEsc = await page.evaluate(() => {
     const shown = (sel) => {
       const el = document.querySelector(sel);
@@ -568,7 +585,7 @@ async function run() {
   await logSet(page, "ex2", 1, 12.5, 10, 1);
   await finish(page, { reduced: true });
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(200);
+  await waitForSummaryClosed();
   await page.emulateMedia({ reducedMotion: "no-preference" });
 
   // ---- 4 — a first session has no records to claim -----------------------------
@@ -599,17 +616,28 @@ async function run() {
 
   // A second completed session must not ask again.
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(200);
+  await waitForSummaryClosed();
   await enterLog(page);
   await logSet(page, "ex2", 1, 12.5, 10, 1);
   await finish(page);
-  await page.waitForTimeout(300);
+  await page.evaluate(async () => {
+    await window.__repforgeStorage.flush();
+    await navigator.storage?.persisted?.().catch(() => {});
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
   assert((await persistCalls(page)) === 1, "a second completed session does not ask again", String(await persistCalls(page)));
 
   // ---- 5 — where the actions land ----------------------------------------------
   phase("See the session lands on the session");
   await page.click("#sumSee");
-  await page.waitForTimeout(250);
+  await page.waitForFunction(
+    () =>
+      document.querySelector("#sessionSummary")?.classList.contains("hidden") &&
+      document.querySelector(".view.active")?.id === "history" &&
+      document.querySelectorAll(".session--read").length > 0,
+    undefined,
+    { timeout: 5000 }
+  );
   const hist = await page.evaluate(() => ({
     view: document.querySelector(".view.active")?.id,
     reading: [...document.querySelectorAll(".session--read")].map((el) => el.dataset.reading),
@@ -648,7 +676,7 @@ async function run() {
     JSON.stringify(s.prOver)
   );
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(200);
+  await waitForSummaryClosed();
 
   // ---- 6b — no gain, no record, a missed week ----------------------------------
   phase("A lighter top set claims no gain");
@@ -673,7 +701,7 @@ async function run() {
   assert(!s.recordTiles.length && /^Highlight: (Getting started|Showing up), /.test(s.cards[0].label),
     "with no record and nothing improved the Highlight leads with the workouts done", JSON.stringify(s.cards));
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(200);
+  await waitForSummaryClosed();
 
   // ---- 6c — better than last time, short of the best ----------------------------
   phase("With no record, the card row opens on the most-improved lift");
@@ -696,7 +724,7 @@ async function run() {
   assert(s.cards.length === 2 && /^Highlight: Getting started, /.test(s.cards[0].label),
     "starting out, an improvement that is not a record leaves the Highlight on the workouts done", JSON.stringify(s.cards));
   await page.keyboard.press("Escape");
-  await page.waitForTimeout(200);
+  await waitForSummaryClosed();
 
   // ---- 7 — the toast still covers a save the screen cannot ----------------------
   phase("A save that cannot open the screen still reports itself");

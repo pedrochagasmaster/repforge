@@ -202,7 +202,12 @@ async function sessionHubChecks(browser) {
       assert(m.kids.length === 3 && m.endingsPinned, `${label}: the head, the scrolling body and one pinned footer holding both endings`, JSON.stringify(m.kids));
       assert(/Pull-up/.test(m.note), `${label}: a lift that counts bodyweight is named beside the bodyweight field`, m.note);
       await page.locator("#sessionSheetBody").evaluate((b) => { b.scrollTop = b.scrollHeight; });
-      await page.waitForTimeout(150);
+      await page.waitForFunction(
+        () => document.querySelector("#sessionSheet .sheetband")?.classList.contains("is-scrolled"),
+        undefined,
+        { timeout: 3000 }
+      ).catch(() => {});
+      await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
       const end = await page.evaluate(() => {
         const col = { top: document.querySelector("#sessionSheetBody").getBoundingClientRect().bottom, bottom: innerHeight };
         const look = (id) => { const el = document.querySelector(id), r = el.getBoundingClientRect(), cs = getComputedStyle(el);
@@ -623,7 +628,14 @@ async function main() {
     phase("Commit work and test Early finish");
     // Enter focus on first exercise and commit a set
     await page.evaluate(() => window.__repforgeFocus.to(0));
-    await page.waitForTimeout(150);
+    await page.waitForFunction(
+      (prevId) => {
+        const card = document.querySelector("#workout .exercise.is-current:not(.is-peek)");
+        return window.__repforgeFocus?.at?.() === 0 && !!card && card.dataset.ex !== prevId && !document.querySelector("#focusDeck.is-swiping");
+      },
+      secondExId,
+      { timeout: 5000 }
+    );
     await fillShelf(page, "load", 60);
     await fillShelf(page, "reps", 10);
     await fillShelf(page, "rir", 2);
@@ -673,7 +685,7 @@ async function main() {
 
     // Attempt to confirm on the stale revision
     await page.locator("#sessionEarlyConfirm").click();
-    await page.waitForTimeout(200);
+    await page.waitForSelector("#sessionEarlyMsg.is-error", { timeout: 5000 });
 
     // Assert that the early finish was REJECTED: summary did not open, draft still exists
     const staleCheck = await page.evaluate(() => {

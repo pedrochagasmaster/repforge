@@ -115,8 +115,12 @@ const BUILD = "#onbProgramEditor";
 const BENCH = { id: "19f5c6f170d8808bb424e98de4472a7e", name: "Barbell bench press" };
 let buildRowId = null;
 
+function fieldSelector(field) {
+  return `${BUILD} [data-role="exercise-field"][data-id="${buildRowId}"][data-field="${field}"]`;
+}
+
 function fieldInput(page, field) {
-  return page.locator(`${BUILD} [data-role="exercise-field"][data-id="${buildRowId}"][data-field="${field}"]`);
+  return page.locator(fieldSelector(field));
 }
 
 /** The setup draft's copy of the row the editor last committed. */
@@ -166,14 +170,14 @@ async function backspace(page, times) {
 
 // Blur handlers commit before they repaint the box, so a read taken the instant
 // blur() returns races them.
-async function waitForValue(page, locator, expected, timeout = 5000) {
-  const deadline = Date.now() + timeout;
-  let value = await locator.inputValue();
-  while (value !== expected && Date.now() < deadline) {
-    await page.waitForTimeout(25);
-    value = await locator.inputValue();
-  }
-  return value;
+async function waitForValue(page, field, expected, timeout = 5000) {
+  const selector = fieldSelector(field);
+  await page.waitForFunction(
+    ({ sel, want }) => document.querySelector(sel)?.value === want,
+    { sel: selector, want: expected },
+    { timeout }
+  ).catch(() => {});
+  return fieldInput(page, field).inputValue();
 }
 
 async function buildPart(browser) {
@@ -223,7 +227,7 @@ async function buildPart(browser) {
     await page.keyboard.press("End");
     await backspace(page, "Seated row".length);
     await name.blur();
-    const restored = await waitForValue(page, name, "Seated row");
+    const restored = await waitForValue(page, "name", "Seated row");
     check(restored === "Seated row" && (await stagedExercise(page))?.name === "Seated row",
       "blurring an empty name box restores the name it had on focus", { value: restored, stored: (await stagedExercise(page))?.name });
 
@@ -238,7 +242,7 @@ async function buildPart(browser) {
     check((await notes.inputValue()) === "Seat on 4 ", "a trailing space is left alone while the notes box is focused",
       { value: await notes.inputValue() });
     await notes.blur();
-    check((await waitForValue(page, notes, "Seat on 4")) === "Seat on 4" && (await stagedExercise(page))?.notes === "Seat on 4",
+    check((await waitForValue(page, "notes", "Seat on 4")) === "Seat on 4" && (await stagedExercise(page))?.notes === "Seat on 4",
       "blur trims the notes box to the stored value", { value: await notes.inputValue(), stored: (await stagedExercise(page))?.notes });
 
     // 7. #317: alternates are chosen movements, never a free-text box of names.
@@ -510,8 +514,12 @@ async function historyStackInterleavings(browser) {
     await page2.locator("#exPickFull").click();
     await page2.waitForFunction(() => document.body.classList.contains("is-library"), undefined, { timeout: 5000 });
     await page2.locator("#libBack").click();
-    await page2.waitForFunction(() => !document.body.classList.contains("is-library"), undefined, { timeout: 5000 });
-    await page2.waitForTimeout(200);
+    await page2.waitForFunction(
+      () => !document.body.classList.contains("is-library") && !document.body.classList.contains("is-pushing") && !history.state?.tauriferRoute,
+      undefined,
+      { timeout: 5000 }
+    );
+    await page2.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
     const cleanEditorState = await page2.evaluate(() => ({
       editorOpen: !!document.querySelector("#programEditor [data-role='editor']"),
       leaveDialogOpen: !!document.querySelector("#programEditorLeave")?.open,
@@ -579,8 +587,12 @@ async function historyStackInterleavings(browser) {
     await page3.locator("#exPickFull").click();
     await page3.waitForFunction(() => document.body.classList.contains("is-library"), undefined, { timeout: 5000 });
     await page3.locator("#libBack").click();
-    await page3.waitForFunction(() => !document.body.classList.contains("is-library"), undefined, { timeout: 5000 });
-    await page3.waitForTimeout(200);
+    await page3.waitForFunction(
+      () => !document.body.classList.contains("is-library") && !document.body.classList.contains("is-pushing") && !history.state?.tauriferRoute,
+      undefined,
+      { timeout: 5000 }
+    );
+    await page3.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
     const dirtyEditorState = await page3.evaluate(() => ({
       editorOpen: !!document.querySelector("#programEditor [data-role='editor']"),
       leaveDialogOpen: !!document.querySelector("#programEditorLeave")?.open,
