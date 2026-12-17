@@ -393,9 +393,9 @@
         "reason": "Sets the marker only after the modal accepts the request and passes a fixed 280 ms delay."
       },
       {
-        "file": "app.js",
+        "file": "device-guides-ui.js",
         "match": "is-sheet-open in openIosInstallSheet",
-        "reason": "Chooses the initial control and Escape policy after setting the body marker."
+        "reason": "Moved unchanged from app.js in Plan 088 X8a; chooses the initial control and Escape policy after setting the body marker."
       },
       {
         "file": "app.js",
@@ -451,7 +451,7 @@
       {
         "file": "app.js",
         "match": "empty catch",
-        "count": 115,
+        "count": 111,
         "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
       },
       {
@@ -563,6 +563,12 @@
         "match": "empty catch",
         "count": 3,
         "reason": "Moved unchanged from app.js in Plan 088 X5; existing occurrences retained to preserve focus and recovery behavior."
+      },
+      {
+        "file": "device-guides-ui.js",
+        "match": "empty catch",
+        "count": 4,
+        "reason": "Moved unchanged from app.js in Plan 088 X8a; existing occurrences retained to preserve focus, storage cleanup, and dialog close behavior."
       }
     ],
     "no-silent-catch": [
@@ -775,7 +781,7 @@
       {
         "file": "app.js",
         "match": "typeof function",
-        "count": 39,
+        "count": 36,
         "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
       },
       {
@@ -909,6 +915,12 @@
         "match": "typeof function",
         "count": 2,
         "reason": "Moved unchanged from app.js in Plan 088 X5; existing occurrences retained to preserve cancel-callback behavior."
+      },
+      {
+        "file": "device-guides-ui.js",
+        "match": "typeof function",
+        "count": 3,
+        "reason": "Moved unchanged from app.js in Plan 088 X8a; existing occurrences retained to preserve guide returnFocus and after-callback behavior."
       }
     ],
     "max-function-lines": [
@@ -1139,7 +1151,7 @@
       {
         "file": "app.js",
         "match": "top-level let",
-        "count": 159,
+        "count": 154,
         "reason": "top-level mutable state belongs behind a module boundary"
       }
     ]

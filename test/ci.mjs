@@ -1402,6 +1402,10 @@ test("affected selection is narrow when proven and fail-safe when it is not", ()
   assert.equal(library.mode, "selected");
   assert.deepEqual([...new Set(library.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "state", "workout"]);
   assert.equal(selectFullLane(["exercise-library-ui.js"], { patches: {} }).mode, "selected", "exercise-library-ui.js maps to library, program, entry and workout");
+  const deviceGuides = selectAffected(["device-guides-ui.js"]);
+  assert.equal(deviceGuides.mode, "selected");
+  assert.deepEqual([...new Set(deviceGuides.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "privacy", "state", "workout"]);
+  assert.equal(selectFullLane(["device-guides-ui.js"], { patches: {} }).mode, "selected", "device-guides-ui.js maps to install, settings, entry and workout");
   const direct = selectAffected(["test/focus-pending-field.mjs"]);
   assert.equal(direct.mode, "selected");
   assert.ok(direct.entries.some(({ suite }) => suite.file === "test/focus-pending-field.mjs"));

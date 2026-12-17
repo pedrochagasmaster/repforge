@@ -265,6 +265,7 @@ const DOMAIN_RULES = [
   { match: /^share-cards\.js$/, lanes: ["fast", "workout"], why: "Share cards and the share sheet on the finish screen" },
   { match: /^freeform-import-ui\.js$/, lanes: ["fast", "state", "entry", "privacy"], why: "free-form program import" },
   { match: /^exercise-library-ui\.js$/, lanes: ["fast", "state", "entry", "workout"], why: "exercise picker, custom exercise editor, full exercise library and preview" },
+  { match: /^device-guides-ui\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "iOS install sheet, Privacy sheet, contextual guides, build release and service-worker update banner" },
   { match: /^landing-ui\.js$/, lanes: ["fast", "state", "entry", "privacy"], why: "the landing page, its proof and feature tabs, and the first-run gate (entry and install; it reports landing telemetry)" },
   { match: /^why-sheet\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "Why this weight sheet and engine-fact readers; left a global app.js region, so the app shell's lanes" },
   { match: /^progress-model\.js$/, lanes: ["fast", "workout"], why: "Progress projections and History consumers" },
