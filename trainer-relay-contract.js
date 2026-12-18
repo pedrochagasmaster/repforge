@@ -52,27 +52,34 @@
   const AAD_LABEL = "taurifer/trainer-relay/v1";
   const BASE64URL_RE = /^[A-Za-z0-9_-]*$/;
 
+  /** @param {unknown} value @returns {value is Record<string, unknown>} */
   function isPlainObject(value) {
     if (value === null || typeof value !== "object" || Array.isArray(value)) return false;
     const proto = Object.getPrototypeOf(value);
     return proto === Object.prototype || proto === null;
   }
 
+  /** @param {unknown} value @param {readonly string[]} keys @returns {value is Record<string, unknown>} */
   function exactKeys(value, keys) {
     if (!isPlainObject(value)) return false;
     const own = Object.keys(value);
     return own.length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
   }
 
+  /** @param {Uint8Array} bytes @returns {string} */
   function base64UrlEncode(bytes) {
     let binary = "";
     for (let offset = 0; offset < bytes.length; offset += 0x8000) {
-      binary += String.fromCharCode.apply(null, bytes.subarray(offset, Math.min(bytes.length, offset + 0x8000)));
+      binary += String.fromCharCode(...bytes.subarray(offset, Math.min(bytes.length, offset + 0x8000)));
     }
     return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/u, "");
   }
 
-  /** Strict unpadded base64url: refuses padding, foreign characters and non-canonical trailing bits. */
+  /**
+   * Strict unpadded base64url: refuses padding, foreign characters and non-canonical trailing bits.
+   * @param {unknown} text
+   * @returns {Uint8Array | null}
+   */
   function base64UrlDecode(text) {
     if (typeof text !== "string" || !BASE64URL_RE.test(text) || text.length % 4 === 1) return null;
     const padded = text.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((text.length + 3) % 4);
@@ -84,20 +91,27 @@
     return bytes;
   }
 
+  /** @param {number} byteLength @returns {number} */
   function encodedLength(byteLength) {
     return Math.ceil((byteLength * 4) / 3);
   }
 
+  /** @param {unknown} text @param {number} byteLength @returns {Uint8Array | null} */
   function decodeExact(text, byteLength) {
     const bytes = base64UrlDecode(text);
     return bytes && bytes.length === byteLength ? bytes : null;
   }
 
+  /** @template {string} Code @param {Code} code @returns {{ ok: false; code: Code }} */
   function fail(code) {
     return { ok: false, code };
   }
 
-  /** The create request: exactly { v, nonce, ciphertext }. */
+  /**
+   * The create request: exactly { v, nonce, ciphertext }.
+   * @param {unknown} value
+   * @returns {{ ok: true; value: { v: 1; nonce: Uint8Array; ciphertext: Uint8Array } } | { ok: false; code: string }}
+   */
   function validateCreateRequest(value) {
     if (!exactKeys(value, ["v", "nonce", "ciphertext"])) return fail("invalid-request");
     if (value.v !== PROTOCOL_VERSION) return fail("unsupported-version");
@@ -112,11 +126,16 @@
     return { ok: true, value: { v: PROTOCOL_VERSION, nonce, ciphertext } };
   }
 
+  /** @param {unknown} value @returns {value is string} */
   function isRecordId(value) {
     return typeof value === "string" && value.length === LIMITS.recordIdChars && Boolean(decodeExact(value, LIMITS.recordIdBytes));
   }
 
-  /** The read request: exactly { v, id }. The id travels in the body so it never appears in a URL or access log. */
+  /**
+   * The read request: exactly { v, id }. The id travels in the body so it never appears in a URL or access log.
+   * @param {unknown} value
+   * @returns {{ ok: true; value: { v: 1; id: string } } | { ok: false; code: string }}
+   */
   function validateReadRequest(value) {
     if (!exactKeys(value, ["v", "id"])) return fail("invalid-request");
     if (value.v !== PROTOCOL_VERSION) return fail("unsupported-version");
@@ -124,19 +143,28 @@
     return { ok: true, value: { v: PROTOCOL_VERSION, id: value.id } };
   }
 
+  /** @param {unknown} value @returns {value is string} */
   function validIso(value) {
     if (typeof value !== "string") return false;
     const time = Date.parse(value);
     return Number.isFinite(time) && new Date(time).toISOString() === value;
   }
 
-  /** The create response: exactly { id, expiresAt }. */
+  /**
+   * The create response: exactly { id, expiresAt }.
+   * @param {unknown} value
+   * @returns {{ ok: true; value: { id: string; expiresAt: string } } | { ok: false; code: string }}
+   */
   function validateCreateResponse(value) {
     if (!exactKeys(value, ["id", "expiresAt"]) || !isRecordId(value.id) || !validIso(value.expiresAt)) return fail("invalid-response");
     return { ok: true, value: { id: value.id, expiresAt: value.expiresAt } };
   }
 
-  /** The read response: exactly { v, nonce, ciphertext, expiresAt }. */
+  /**
+   * The read response: exactly { v, nonce, ciphertext, expiresAt }.
+   * @param {unknown} value
+   * @returns {{ ok: true; value: { v: 1; nonce: Uint8Array; ciphertext: Uint8Array; expiresAt: string } } | { ok: false; code: string }}
+   */
   function validateReadResponse(value) {
     if (!exactKeys(value, ["v", "nonce", "ciphertext", "expiresAt"]) || !validIso(value.expiresAt)) return fail("invalid-response");
     const checked = validateCreateRequest({ v: value.v, nonce: value.nonce, ciphertext: value.ciphertext });
@@ -144,7 +172,13 @@
     return { ok: true, value: { ...checked.value, expiresAt: value.expiresAt } };
   }
 
-  /** `<base>#r=<id>.<key>`. The base is a page URL without a fragment. */
+  /**
+   * `<base>#r=<id>.<key>`. The base is a page URL without a fragment.
+   * @param {string | URL} base
+   * @param {string} id
+   * @param {string} key
+   * @returns {string}
+   */
   function formatLink(base, id, key) {
     if (!isRecordId(id) || typeof key !== "string" || !decodeExact(key, LIMITS.keyBytes)) throw new TypeError("invalid relay locator");
     const url = new URL(base);
@@ -152,7 +186,11 @@
     return url.href + "#" + FRAGMENT_KEY + "=" + id + "." + key;
   }
 
-  /** Reads `r=<id>.<key>` from a fragment or a whole link. Anything else is null. */
+  /**
+   * Reads `r=<id>.<key>` from a fragment or a whole link. Anything else is null.
+   * @param {unknown} input
+   * @returns {{ id: string; key: string } | null}
+   */
   function parseLocator(input) {
     if (typeof input !== "string") return null;
     const hashIndex = input.indexOf("#");
@@ -164,6 +202,7 @@
     return { id, key };
   }
 
+  /** @param {string} text @returns {Uint8Array} */
   function utf8Bytes(text) {
     return new TextEncoder().encode(text);
   }
@@ -187,5 +226,5 @@
   });
 
   if (typeof module !== "undefined" && module.exports) module.exports = api;
-  else root.RepForgeTrainerRelayContract = api;
+  else /** @type {{ RepForgeTrainerRelayContract?: typeof api }} */ (/** @type {unknown} */ (root)).RepForgeTrainerRelayContract = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
