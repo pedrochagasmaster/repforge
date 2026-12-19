@@ -1048,11 +1048,13 @@ function fixedSleepRule(model) {
 }
 
 const SOURCE_READER_SCOPE = /^(?:test|tools|scripts|studio|services|programlab)\/.+\.m?js$/;
-const SOURCE_READ_CALL = /\b(?:readFileSync|readFile|readText|readSource|read)\s*\(/;
+const SOURCE_READ_CALL = /\b(?:readFileSync|readFile|readText|readSource|read)\s*\(/g;
+const ARRAY_CALLBACK = /^\s*\.\s*(?:map|flatMap|filter|forEach|some|every|find|findIndex|reduce|reduceRight)\s*\(/;
+const PROTECTED_SOURCE_FILES = new Set([...MODULE_LAYERS]
+  .filter(([, layer]) => layer === 3 || layer === 4).map(([file]) => file));
 
 /**
- * Tests and tools that read the text of app.js for a reason that is not asserting its private implementation, each with
- * the reason. test/AGENTS.md forbids the other kind; the suites that still do it are baselined as debt.
+ * Tests and tools that read coordinator text to evaluate it or check an architecture boundary.
  */
 export const APP_SOURCE_READERS = new Map([
   ["test/architecture-check.mjs", "the negative control of the draft-store-owner rule feeds the real app.js to the rule it proves"],
@@ -1063,22 +1065,51 @@ export const APP_SOURCE_READERS = new Map([
   ["tools/measure-ci-selection.mjs", "builds the selector matrix from the real app.js and its diffs: selection tooling"],
 ]);
 
-/** Reads of app.js text in code-only text: `{ index }`. A string that names app.js (a path, or `rev:app.js` for git show)
- *  counts when its statement calls a read function, or it is in a list that the next statement reads; a bare URL path "/app.js" is not a file. */
+const UI_SOURCE_READERS = new Map([
+  ["test/architecture-check.mjs", new Map([["motion-layer.js", "checks the real integration layer against the smooth-scroll architecture rule"]])],
+]);
+
+/** A read names a protected file in a read call, in a list consumed by a read, or as a Git revision path. */
 export function appSourceReads(code, strings) {
+  const calls = [...code.matchAll(SOURCE_READ_CALL)].map((match) => {
+    const start = match.index + match[0].length;
+    let depth = 1, end = start;
+    while (end < code.length && depth) {
+      if (code[end] === "(") depth++;
+      if (code[end] === ")") depth--;
+      end++;
+    }
+    return { start, end };
+  });
   const reads = [];
   for (const literal of strings) {
     const value = literal.value.trim();
-    if (value === "/app.js" || !/(?:^|[\/:])app\.js$/.test(value)) continue;
+    const target = value.split(/[/:]/).at(-1);
+    if (!PROTECTED_SOURCE_FILES.has(target)) continue;
+    let read = value.endsWith(`:${target}`) || calls.some(({ start, end }) => start <= literal.index && literal.index < end);
     const from = Math.max(0, code.lastIndexOf(";", literal.index), literal.index - 300);
-    const end = code.indexOf(";", literal.index), own = code.slice(from, end < 0 ? code.length : end);
-    let read = /:app\.js$/.test(value) || SOURCE_READ_CALL.test(own);
-    const list = /(?:const|let|var)\s+([\w$]+)\s*=\s*\[/.exec(own)?.[1]; // a list of files read by the next statement
-    if (!read && list && end >= 0) {
-      const next = code.slice(end, Math.min(code.indexOf(";", end + 1) < 0 ? code.length : code.indexOf(";", end + 1), end + 500));
-      read = SOURCE_READ_CALL.test(next) && new RegExp(`(?<![\\w$.])${list.replace(/\$/g, "\\$")}(?![\\w$])`).test(next);
+    const end = code.indexOf(";", literal.index);
+    const list = /(?:const|let|var)\s+([\w$]+)\s*=\s*\[[^\]]*$/.exec(code.slice(from, literal.index))?.[1];
+    if (!read && calls.length) {
+      const { enclosing, close } = structureOf(code);
+      const arrayEnd = close.get(enclosing(literal.index, "["));
+      const continuation = arrayEnd == null ? null : ARRAY_CALLBACK.exec(code.slice(arrayEnd + 1));
+      if (continuation) {
+        const callbackStart = arrayEnd + continuation[0].length;
+        const callbackEnd = close.get(callbackStart);
+        read = calls.some(({ start }) => callbackStart < start && start < callbackEnd);
+      }
     }
-    if (read) reads.push({ index: literal.index });
+    if (!read && list) {
+      // A list read by its own statement or by the next statement.
+      const ownEnd = end < 0 ? code.length : end;
+      const nextEnd = end < 0 ? ownEnd : code.indexOf(";", end + 1);
+      const next = code.slice(ownEnd, Math.min(nextEnd < 0 ? code.length : nextEnd, ownEnd + 500));
+      const used = new RegExp(`(?<![\\w$.])${list.replace(/\$/g, "\\$")}(?![\\w$])`);
+      read = calls.some(({ start }) => start > literal.index && start < ownEnd) ||
+        (calls.some(({ start }) => ownEnd <= start && start < ownEnd + next.length) && used.test(next));
+    }
+    if (read) reads.push({ index: literal.index, target });
   }
   return reads;
 }
@@ -1089,12 +1120,16 @@ function appSourceScraping(model) {
     if (!SOURCE_READER_SCOPE.test(file)) continue;
     const { code, strings } = model.scan(file);
     const reads = appSourceReads(code, strings);
-    const allowed = APP_SOURCE_READERS.has(file);
-    if (allowed && !reads.length) out.push(violation(id, "tools/check-architecture.mjs", 1, file, `APP_SOURCE_READERS lists ${file}, which no longer reads the text of app.js; remove the entry`));
-    if (allowed) continue;
+    const allowed = new Set(UI_SOURCE_READERS.get(file)?.keys());
+    if (APP_SOURCE_READERS.has(file)) allowed.add("app.js");
+    for (const target of allowed) {
+      if (!reads.some((read) => read.target === target)) out.push(violation(id, "tools/check-architecture.mjs", 1, file,
+        `The source reader list includes ${file} for ${target}, which it no longer reads; remove the entry`));
+    }
     for (const read of reads) {
-      out.push(violation(id, file, lineOf(code, read.index), "app.js source",
-        `${file} reads the text of app.js; test/AGENTS.md forbids asserting private implementation text: move the code under test to a tested module and test its interface, or, for a checker or tool with a real need, list it with a reason in APP_SOURCE_READERS in tools/check-architecture.mjs`));
+      if (allowed.has(read.target)) continue;
+      out.push(violation(id, file, lineOf(code, read.index), `${read.target} source`,
+        `${file} reads the text of ${read.target}; test behavior through a tested module's interface, or use the architecture checker for a structural contract`));
     }
   }
   return out;
@@ -1103,6 +1138,24 @@ function appSourceScraping(model) {
 /** The files the UI-primitive helpers govern: the coordinator and every layer 3 UI module, so code that moves out of
  *  app.js into a UI module stays under the rule. */
 export const UI_PRIMITIVE_FILES = [...MODULE_LAYERS].filter(([, layer]) => layer >= 3).map(([file]) => file);
+
+/** Catalog references in the app shell and UI scripts, excluding copies inside a named surface.
+ * This includes keys routed through helpers and branches, as well as dynamic translation families. */
+export function uiCatalogReaders(keys, { excluding, model = readRepository() } = {}) {
+  const literals = new Set(), families = new Set();
+  for (const file of UI_PRIMITIVE_FILES) {
+    if (file === excluding || !model.has(file)) continue;
+    const { code, strings } = model.scan(file);
+    for (const { value, kind, index } of strings) {
+      literals.add(value);
+      if (kind === "template" && code.slice(index + value.length).startsWith("${")) families.add(value);
+    }
+  }
+  const markup = (model.text("index.html") ?? "").replace(/<!--[\s\S]*?-->/g, "");
+  for (const match of markup.matchAll(/\bdata-i18n(?:-aria|-title|-alt|-placeholder)?\s*=\s*["']([\w.-]+)["']/g))
+    literals.add(match[1]);
+  return keys.filter(key => literals.has(key) || [...families].some(prefix => prefix && key.startsWith(prefix)));
+}
 /** Layer-3 UI modules and the coordinator, excluding motion-layer.js (the sole owner of Motion and spring physics). */
 const MOTION_CALLER_FILES = UI_PRIMITIVE_FILES.filter((file) => file !== "motion-layer.js");
 /** Handwritten root scripts in the layer map (excludes generated data files i18n.js and exercises.js). */
@@ -1168,6 +1221,67 @@ function noDirectMotionRuntime(model) {
       const token = match[0].replace(/\s+/g, "");
       out.push(violation(id, file, lineOf(code, match.index), token,
         `${file} bypasses motion-layer.js via ${token}; call RepForgeMotion instead of reaching the Motion runtime directly`));
+    }
+  }
+  return out;
+}
+
+function motionLayerContract(model) {
+  const id = "motion-layer-contract", file = "motion-layer.js";
+  if (!model.has(file)) return [];
+  const { code, strings } = model.scan(file);
+  const out = [];
+  const report = (index, match, message) => out.push(violation(id, file, lineOf(code, index), match, message));
+  const vocabularyStart = /\b(?:const|let|var)\s+VOCABULARY\s*=\s*\{/.exec(code);
+  const start = vocabularyStart && (vocabularyStart.index + vocabularyStart[0].length - 1);
+  const vocabulary = start == null ? null : { start, end: structureOf(code).close.get(start) };
+  const wheelSpring = namedFunctionBody(code, "wheelSpring");
+  const springReaders = [namedFunctionBody(code, "pressReleaseCurve"), wheelSpring];
+  const inside = (range, index) => range && range.start <= index && index < range.end;
+  for (const match of code.matchAll(/\b(?:stiffness|damping|restDelta|restSpeed)\b/g)) {
+    if (inside(vocabulary, match.index)) continue;
+    if (springReaders.some(range => inside(range, match.index)) && !/^\s*:/.test(code.slice(match.index + match[0].length))) continue;
+    report(match.index, "spring parameter", "Define spring parameters in the Motion vocabulary and pass the named spring to callers");
+  }
+  for (const { value, index } of strings) {
+    if (value === "spring" && /\btype\s*:\s*["'`]?$/.test(code.slice(Math.max(0, index - 20), index)) && !inside(vocabulary, index))
+      report(index, "inline spring", "Only the Motion vocabulary defines springs");
+    if (/^ease-?in$/i.test(value) ||
+        [...value.matchAll(/\bscale\(\s*([+-]?(?:\d*\.)?\d+)(?:\s*,\s*([+-]?(?:\d*\.)?\d+))?\s*\)/g)]
+          .some(([, x, y]) => Number(x) < 0.9 || Number(y) < 0.9))
+      report(index, "entry motion", "Motion entries and exits avoid ease-in and entry scales below 0.9");
+    if (/\.(?:view|toast)\b|effortpop/.test(value))
+      report(index, "CSS-owned surface", "CSS owns navigation, toasts and effort explanations");
+  }
+  for (const match of code.matchAll(/\b(?:fetch|import)\s*\(|\b(?:animateSetCompletion|animateLedger)\b|\banimate\([^\n]*ledger/gi))
+    report(match.index, "integration boundary", "Motion is local and set completion is a CSS acknowledgement");
+  if (!wheelSpring) report(0, "wheelSpring", "wheelSpring reads the named spring parameters for the wheel");
+  for (const name of ["pressReleaseCurve", "animateIndicator", "animateCoordinates", "animateSlot", "animatePush", "trackEdgeSwipe", "mountWheel"]) {
+    const body = namedFunctionBody(code, name);
+    const reference = name === "pressReleaseCurve" ? /\bVOCABULARY\s*\.\s*pressRelease\b/ : /\bVOCABULARY\s*\./;
+    if (!body || !reference.test(code.slice(body.start, body.end)))
+      report(body?.start ?? 0, name, `${name} takes timing from the Motion vocabulary`);
+  }
+  return out;
+}
+
+function motionCallerContracts(model) {
+  const id = "motion-caller-contract";
+  const out = [];
+  for (const file of ["app.js", "program-editor.js"]) {
+    if (!model.has(file)) continue;
+    const { code, strings } = model.scan(file);
+    const report = (index, match, message) => out.push(violation(id, file, lineOf(code, index), match, message));
+    if (!/\bRepForgeMotion\b/.test(code)) report(0, "Motion caller", "Use the RepForgeMotion integration boundary");
+    if (file === "app.js") {
+      for (const { value, index } of strings) {
+        if (/\bis-played\b/.test(value) || value === "--i" && /\.setProperty\s*\(\s*$/.test(code.slice(index - 32, index)))
+          report(index, "summary staging", "Finish counts animate their figure text without staged blocks or row stagger");
+      }
+    } else {
+      // The Days sheet has its own day-order swipe and uses optional pointer capture.
+      for (const match of code.matchAll(/\.\s*setPointerCapture\s*\(|\.\s*elementFromPoint\s*\?\.\s*\(|\bfunction\s+beginDrag\s*\(/g))
+        report(match.index, "manual exercise drag", "The editor delegates exercise drag and collision detection to the drag library");
     }
   }
   return out;
@@ -1695,11 +1809,13 @@ export const RULES = [
   { id: "tool-inventory", check: inOrder(toolInventory), debt: "no known caller: nothing schedules, imports or documents it as a manual tool (Plan 087 T3)" },
   { id: "app-top-level-state", check: inOrder(appTopLevelState), debt: "top-level mutable state belongs behind a module boundary" },
   { id: "fixed-sleeps", check: inOrder(fixedSleepRule), debt: "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)" },
-  { id: "app-source-scraping", check: inOrder(appSourceScraping), debt: "asserts private app.js source; move the code to a tested module" },
+  { id: "app-source-scraping", check: inOrder(appSourceScraping) },
   { id: "ui-primitives", check: inOrder(uiPrimitives) },
   { id: "no-direct-smooth-scroll", check: inOrder(noDirectSmoothScroll) },
   { id: "no-spring-literals", check: inOrder(noSpringLiterals) },
   { id: "no-direct-motion-runtime", check: inOrder(noDirectMotionRuntime) },
+  { id: "motion-layer-contract", check: inOrder(motionLayerContract) },
+  { id: "motion-caller-contract", check: inOrder(motionCallerContracts) },
   { id: "module-member-contract", check: inOrder(memberContract), debt: "reads a member its module does not export; call an exported member or export this one from the module" },
   { id: "no-ts-directives", check: inOrder(noTsDirectives) },
   { id: "no-useless-catch", check: inOrder(noUselessCatch) },

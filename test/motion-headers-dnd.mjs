@@ -13,6 +13,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
+import { loadRootScripts } from "./lib/load-root.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file) => readFileSync(join(ROOT, file), "utf8");
@@ -146,7 +147,7 @@ test("Finding #22: syncNativeControls handles re-rendered [role=radio] nodes for
       motionValue: (initial) => ({ get: () => initial, set() {}, stop() {}, on: () => () => {} }),
     },
   };
-  vm.runInNewContext(read("motion-layer.js"), sandbox, { filename: "motion-layer.js", timeout: 1000 });
+  loadRootScripts(["motion-layer.js"], { globals: sandbox, timeout: 1000 });
 
   const initialButtons = [
     dom.makeRadio("60", 4, 50, dom.group),

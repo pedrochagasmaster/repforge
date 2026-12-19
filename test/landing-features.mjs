@@ -2,10 +2,9 @@
 /**
  * The landing's feature tabs (owner, 2026-10-30): five scenes built from the app's own strings and markup.
  *
- * Part 1, Node only (landing-ui.js and the two catalogs):
- *   1. every key in LANDING_FEATURE_KEYS exists, non-empty, in both catalogs;
- *   2. every literal key the scenes' code passes to t() is on that list, and every data-i18n key the section's markup
- *      names is too (the list is complete);
+ * Part 1, translation contracts and the rendered scenes:
+ *   1. every expected feature key exists, non-empty, in both catalogs;
+ *   2. every key the rendered scenes and section markup use is on that list;
  *   3. the library tab states the library's real size: its copy is a {count} template and carries no typed number.
  * Part 2, browser (REPFORGE_URL):
  *   4. across sampled frames of every scene, in EN and PT, no text in the section reads NaN, undefined, null,
@@ -20,10 +19,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { readLandingCopy } from "./lib/landing-copy.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const app = readFileSync(new URL("../landing-ui.js", import.meta.url), "utf8");
-const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const catalogs = Object.fromEntries(["en", "pt"].map((lang) =>
   [lang, JSON.parse(readFileSync(new URL(`../i18n-${lang}.json`, import.meta.url), "utf8"))]));
 const { EXERCISE_LIBRARY } = await import(new URL("../exercises.js", import.meta.url)).then((m) => m.default || m);
@@ -31,58 +29,65 @@ let failed = 0;
 async function check(name, fn) {
   try { await fn(); console.log(`  ✓ ${name}`); } catch (error) { failed++; console.error(`  ✗ ${name}\n    ${error.message}`); }
 }
-const between = (from, to) => {
-  const start = app.indexOf(from), end = app.indexOf(to, start);
-  return start >= 0 && end > start ? app.slice(start, end) : "";
-};
+const MUSCLES=["Chest","Lats","Front delts","Triceps","Rear delts","Glutes","Quads","Hamstrings","Biceps"];
+const DAYS=["strength_4_d1","strength_4_d2","strength_4_d3","strength_4_d4"];
+const KEYS=["landing.features.title","landing.features.sub",
+  ...["progress","program","library","share","gym"].flatMap(k=>[`landing.features.${k}.title`,`landing.features.${k}.text`]),
+  "landing.features.gym.note1","landing.features.gym.note2","landing.features.gym.note3","landing.features.gym.note4",
+  "landing.features.chat.name","landing.features.chat.online","landing.features.chat.reply","landing.features.chat.forward","landing.features.chat.copy",
+  ...["calendar","clock","notes","maps","reminders","files","stocks","home","fitness","settings"].map(k=>`landing.features.home.${k}`),
+  "nav.stats","stats.hero.eyebrow","stats.hero.up","stats.hero.records","stats.hero.sessions","stats.hero.this_week","review.week_of",
+  "stats.hero.review_last","stats.hero.last_week","stats.overview.strength","stats.overview.see_strength","stats.row.since",
+  "nav.program","program.day.strength_4_d2","program.day.count","entry.catalogue.sets_exact","dialog.cancel","program.editor.title",
+  "dialog.done","entry.review.sheet.swap","picker.search_placeholder",
+  "library.back","library.title","dialog.close","library.step","library.search_placeholder","picker.tab.search","picker.tab.browse",
+  "picker.tab.yours","picker.filter_all","picker.group.chest","picker.group.back","picker.group.shoulders","picker.group.arms",
+  "picker.equipment.barbell","picker.equipment.dumbbell","picker.equipment.machine","picker.equipment.cable","picker.equipment.smith",
+  "program.volume_audit.title","program.effective_sets","program.see_audit","program.export_text","program.export_text.sub",
+  "program.share_setup","program.share_setup_sub","program.share_setup_title","program.share_setup_body","program.share_setup_building",
+  "program.share_setup_copy","program.share_setup_share","toast.setup_link_copied","history.session.edit",
+  "landing.ways.paste.time","landing.ways.paste.message","import.heading","import.count_linked",
+  "import.count_review","import.count_custom","import.status.exact","import.status.probable",
+  "history.title","history.month_title","history.month_summary","count.sessions","count.sets","history.week",
+  "history.sets.one","history.prs","history.prs_many","rest.inline.label","minibar.next","rest.sheet.plus","minibar.resume",
+  "nav.log","nav.history","month.9",...[0,1,2,3,4,5,6].map(d=>`weekday.${d}`),
+  ...MUSCLES.map(m=>`muscle.${m}`),...DAYS.map(d=>`program.day.${d}`)];
 
-// ---- Part 1 ----------------------------------------------------------------
-const listSource = between("const LANDING_FEATURE_MUSCLES=", "/** The scene at `time` seconds");
-const KEYS = listSource ? new Function(`${listSource};return LANDING_FEATURE_KEYS;`)() : [];
-const sceneCode = between("function landingFeatureCopy(root){", "/** Where a node's centre is");
-const section = (() => {
-  const start = index.indexOf('data-landing-section="features"'), end = index.indexOf("</section>", start);
-  return start >= 0 && end > start ? index.slice(start, end) : "";
-})();
-
-await check("the key list and the scenes' code are found", () => {
-  assert(KEYS.length > 60, `LANDING_FEATURE_KEYS has ${KEYS.length} keys`);
-  assert(sceneCode.includes("function landingFeatureScreens()"), "the scene builder is in landing-ui.js");
-  assert(section.includes("data-feature-screen"), "the features section is in index.html");
-});
 await check("every listed key exists, non-empty, in both catalogs", () => {
+  assert(KEYS.length > 60, `expected more than 60 feature keys, found ${KEYS.length}`);
   for (const lang of ["en", "pt"]) {
     const missing = KEYS.filter((key) => typeof catalogs[lang][key] !== "string" || !catalogs[lang][key].trim());
     assert.deepEqual(missing, [], `[${lang}] missing or empty`);
   }
-});
-await check("every literal key the scenes say, and every key the section's markup names, is on the list", () => {
-  const said = [...sceneCode.matchAll(/\bt\("([\w.\- ]+)"/g)].map((m) => m[1]);
-  const marked = [...section.matchAll(/data-(?:i18n|feature-fill)="([\w.\- ]+)"/g)].map((m) => m[1]);
-  assert(said.length > 30 && marked.length >= 16, `found ${said.length} said and ${marked.length} marked`);
-  // A key built from a prefix (`picker.tab.${tab}`) is covered when the list holds keys under that prefix.
-  const missing = [...new Set([...said, ...marked])].filter((key) => key.endsWith(".") ? !KEYS.some((listed) => listed.startsWith(key)) : !KEYS.includes(key));
-  assert.deepEqual(missing, []);
 });
 await check("the library tab states the library's real size through {count}, never a typed number", () => {
   for (const lang of ["en", "pt"]) for (const key of ["landing.features.library.title", "landing.features.library.text"]) {
     const copy = catalogs[lang][key];
     assert(copy.includes("{count}") && !/\d/.test(copy.replace("{count}", "")), `[${lang}] ${key}: ${copy}`);
   }
-  assert(/landingFeatureCount=\(\)=>Math\.floor\(EXERCISE_LIBRARY\.length\/100\)\*100/.test(app), "the count is the library's length, floored to the hundred");
   assert(EXERCISE_LIBRARY.length >= 1300, `the library holds ${EXERCISE_LIBRARY.length}`);
 });
 
 // ---- Part 2 ----------------------------------------------------------------
-const SCENES = (() => {
-  const match = /scenes:(\[\{len:[^\]]+\])/.exec(app);
-  return match ? new Function(`return ${match[1]}`)() : [];
-})();
-/** Each scene's camera shots, as landing-ui.js lists them. */
-const SHOTS = (() => {
-  const match = /shots:(\[\s*\[\{at:[\s\S]*?\][,\s]*\])\[i\]/.exec(app);
-  return match ? new Function(`return ${match[1]}`)() : [];
-})();
+// Camera beats to sample, in seconds from each scene's start.
+const SHOTS = [[0, 0.35, 3.2], [0, 0.35, 1.25, 2.05, 4.55], [0, 0.3, 1.35],
+  [0, 0.7, 3.55, 6.3], [0, 1.35, 2.65, 4.75]];
+
+async function sceneLengths(page) {
+  const starts = await page.evaluate(() => {
+    const hosts = [...document.querySelectorAll('[data-landing-section="features"] [data-feature-screen]')];
+    // Seeking the index past the last screen gives the end of the loop.
+    return Array.from({ length: hosts.length + 1 }, (_, i) => {
+      window.__repforgeLandingFeatureSeek(i, 0);
+      const { feature, featureTime } = window.__repforgeLandingProof();
+      return { feature, featureTime };
+    });
+  });
+  assert.deepEqual(starts.map(start => start.feature), [0, 1, 2, 3, 4, 0], "the timeline visits all five rendered scenes and loops");
+  const lengths = starts.slice(1).map(({ featureTime }, i) => (Math.round(featureTime * 1000) - Math.round(starts[i].featureTime * 1000)) / 1000);
+  assert(lengths.every((len, i) => len > SHOTS[i].at(-1) + 0.6), "each scene reaches its last held shot");
+  return lengths;
+}
 
 async function landing(browser, { lang = "en", reducedMotion = "no-preference", hostileClock = false, clock = false, width = 390, height = 844 } = {}) {
   const context = await browser.newContext({ viewport: { width, height }, locale: lang === "pt" ? "pt-BR" : "en-US", reducedMotion });
@@ -139,31 +144,38 @@ try {
   for (const lang of ["en", "pt"]) {
     await check(`[${lang}] sampled frames of all five scenes show only finite numbers and filled text`, async () => {
       const { context, page, errors } = await landing(browser, { lang });
+      const { rendered, marked } = await readLandingCopy(page, '[data-landing-section="features"]');
+      assert(rendered.length > 30 && marked.length >= 16, `found ${rendered.length} rendered keys and ${marked.length} markup keys`);
+      const missingKeys = [...new Set([...rendered, ...marked])].filter(key => !KEYS.includes(key));
+      assert.deepEqual(missingKeys, [], "the UI and translations agree on the scene keys");
       await scrollToPanel(page);
+      const lengths = await sceneLengths(page);
       const bad = [];
-      for (let i = 0; i < SCENES.length; i++) {
-        for (let u = 0; u <= SCENES[i].len; u += 0.2) {
+      for (let i = 0; i < lengths.length; i++) {
+        for (let u = 0; u <= lengths[i]; u += 0.2) {
           await page.evaluate(([scene, at]) => window.__repforgeLandingFeatureSeek(scene, at), [i, u]);
           const read = await page.evaluate(readBad);
           if (read.badText.length || read.badStyle.length) bad.push({ scene: i, at: Math.round(u * 10) / 10, ...read });
         }
       }
-      const library = await page.evaluate(() => document.querySelector("#firstRunFeatTab2 .firstrun-feat__title").textContent);
+      const library = await page.locator('[data-feature-fill^="landing.features.library."]').allTextContents();
       await context.close();
       assert.deepEqual(errors, []);
       assert.deepEqual(bad.slice(0, 3), []);
       const shown = (Math.floor(EXERCISE_LIBRARY.length / 100) * 100).toLocaleString(lang === "pt" ? "pt-BR" : "en-US");
-      assert(library.includes(shown), `the library tab reads ${library}, expected ${shown}`);
+      assert.deepEqual(library, ["title", "text", "text"].map(part =>
+        catalogs[lang][`landing.features.library.${part}`].replace("{count}", shown)));
     });
   }
   await check("at 390 the camera keeps the app's body text at 13 px or more once each establishing shot has passed", async () => {
     const { context, page } = await landing(browser);
     await scrollToPanel(page);
+    const lengths = await sceneLengths(page);
     const low = [];
-    for (let i = 0; i < SCENES.length; i++) {
+    for (let i = 0; i < lengths.length; i++) {
       // The establishing shot (the whole screen) and the move off it take the first two shots' time.
-      const from = SHOTS[i][1].at + 0.6;
-      for (let u = from; u <= SCENES[i].len; u += 0.25) {
+      const from = SHOTS[i][1] + 0.6;
+      for (let u = from; u <= lengths[i]; u += 0.25) {
         await page.evaluate(([scene, at]) => window.__repforgeLandingFeatureSeek(scene, at), [i, u]);
         const zoom = await page.evaluate(() => window.__repforgeLandingProof().featureZoom);
         if (!(zoom * 16 >= 13)) low.push({ scene: i, at: Math.round(u * 100) / 100, zoom });
@@ -176,9 +188,10 @@ try {
     await check(`[${width} ${lang}] no frame edge cuts a text line or a control while a shot holds`, async () => {
       const { context, page } = await landing(browser, { lang, width, height });
       await scrollToPanel(page);
+      const lengths = await sceneLengths(page);
       const cuts = [];
-      for (let i = 0; i < SCENES.length; i++) for (let k = 1; k < SHOTS[i].length; k++) {
-        const rest = SHOTS[i][k].at + 0.6, end = k + 1 < SHOTS[i].length ? SHOTS[i][k + 1].at : SCENES[i].len;
+      for (let i = 0; i < lengths.length; i++) for (let k = 1; k < SHOTS[i].length; k++) {
+        const rest = SHOTS[i][k] + 0.6, end = SHOTS[i][k + 1] ?? lengths[i];
         for (const u of [(rest + end) / 2, end - 0.05]) {
           if (u < rest) continue;
           await page.evaluate(([scene, at]) => window.__repforgeLandingFeatureSeek(scene, at), [i, u]);

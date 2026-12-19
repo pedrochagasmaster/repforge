@@ -7,18 +7,12 @@
  * no runtime), `animateCoordinates` (the chart's coordinate travel: painted from
  * the start layout, supersession, reduced motion), `animateSlot` (the swap runs once on every path, grow and shrink
  * pick the right tween, an interrupted run reverses from the live height),
- * `navPush` (critically damped, no overshoot, seedable) and the rule that no
- * spring literal exists at a call site. The browser-side proofs of the same
+ * `navPush` (critically damped, no overshoot, seedable) and its published timing. The architecture checker
+ * guards ownership of the spring vocabulary. The browser-side proofs of the same
  * helpers are in `test/motion-integration.mjs`; the edge-swipe owner is proved
  * in `test/sheet-swipe-dismiss.mjs`. No browser, network or dependency. */
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { loadRootScripts } from "./lib/load-root.mjs";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const read = file => readFileSync(join(ROOT, file), "utf8");
-const layer = read("motion-layer.js");
 let passed = 0, failed = 0;
 function assert(condition, name, detail = "") {
   if (condition) { passed++; console.log(`  ✓ ${name}`); }
@@ -377,28 +371,6 @@ await section(async () => {
   const firstPeak = points.indexOf(peak);
   assert(points.slice(0, firstPeak + 1).every((v, i, a) => i === 0 || v >= a[i - 1]), "it rises without a dip to its one peak");
   assert(ms >= 250 && ms <= 500, "it comes to rest between 250 and 500ms", String(ms));
-});
-
-console.log("\nno spring literal at a call site");
-await section(async () => {
-  const vocab = layer.slice(layer.indexOf("const VOCABULARY"), layer.indexOf("};", layer.indexOf("const VOCABULARY")));
-  // The press release curve samples its spring from the vocabulary, so it names the parameters it reads.
-  const curveStart = layer.indexOf("function pressReleaseCurve(");
-  const curve = layer.slice(curveStart, layer.indexOf("\n  }\n", curveStart));
-  assert(curveStart > 0 && /const spring = VOCABULARY\.pressRelease;/.test(curve) && !/(stiffness|damping|restDelta|restSpeed)\s*:/.test(curve),
-    "the press release curve reads its spring from the vocabulary and declares none");
-  // The wheel integrates vocabulary springs in closed form, so it too reads their parameters, in one place.
-  const wheelStart = layer.indexOf("function wheelSpring(");
-  const wheelReader = layer.slice(wheelStart, layer.indexOf("\n  }\n", wheelStart));
-  assert(wheelStart > 0 && !/(stiffness|damping|restDelta|restSpeed)\s*:\s*[\d.]/.test(wheelReader),
-    "the wheel reads its springs from the vocabulary and declares none");
-  const outside = layer.replace(vocab, "").replace(curve, "").replace(wheelReader, "");
-  assert(!/stiffness|damping|restDelta|restSpeed/.test(outside), "no spring parameter appears in the layer outside the vocabulary");
-  for (const name of ["animateIndicator", "animateCoordinates", "animateSlot", "animatePush", "trackEdgeSwipe", "mountWheel"]) {
-    const start = layer.indexOf(`function ${name}(`);
-    const body = layer.slice(start, layer.indexOf("\n  }\n", start));
-    assert(start > 0 && /VOCABULARY\.\w+/.test(body), `${name} takes its timing from the named vocabulary`);
-  }
 });
 
 console.log(`\n${passed} passed, ${failed} failed`);
