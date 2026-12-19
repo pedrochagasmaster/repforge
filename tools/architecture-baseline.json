@@ -508,7 +508,7 @@
       {
         "file": "app.js",
         "match": "typeof undefined",
-        "count": 5,
+        "count": 4,
         "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
       },
       {
