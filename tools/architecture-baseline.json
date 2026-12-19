@@ -61,18 +61,6 @@
         "reason": "no known caller: nothing schedules, imports or documents it as a manual tool (Plan 087 T3)"
       }
     ],
-    "app-source-scraping": [
-      {
-        "file": "test/landing-demo-copy.mjs",
-        "match": "app.js source",
-        "reason": "asserts private app.js source; move the code to a tested module"
-      },
-      {
-        "file": "test/vendor-runtimes.mjs",
-        "match": "app.js source",
-        "reason": "asserts private app.js source; move the code to a tested module"
-      }
-    ],
     "ui-primitives": [
       {
         "file": "app.js",

@@ -604,7 +604,7 @@ const RETIRED_KEYS = [
   "landing.chart.alt", "landing.chart.caption",
 ];
 /** What the captured import-review screen shows for the sample message: the counts differ by language. */
-const PASTE_COUNTS = { en: { linked: 2, review: 2 }, pt: { linked: 0, review: 4 } };
+const PASTE_PROOF = JSON.parse(readFileSync(new URL("../assets/brand/landing-proof-spots.json", import.meta.url), "utf8"));
 const DEFAULT_WEEKS = defaultProgramMeta([], {
   uid: () => "landing-proof",
   now: () => "2026-01-01T00:00:00.000Z",
@@ -634,26 +634,8 @@ function copyPins() {
     }
     for (const key of RETIRED_KEYS) assert(!(key in CATALOG[lang]), `[${lang}] retired key ${key} is gone`);
   }
-  // The import-review counts are measured from the live app by tools/capture-landing-proof.mjs
-  // into assets/brand/landing-proof-spots.json; the page's own table must be those numbers, so
-  // a recapture that moves a count fails here instead of shipping an alt that miscounts.
-  const APP_SOURCE = readFileSync(new URL("../landing-ui.js", import.meta.url), "latin1");
-  const literal = (name) => {
-    const match = new RegExp(`const ${name}=(\\{[\\s\\S]*?\\});\\n`).exec(APP_SOURCE);
-    return match ? new Function(`"use strict";return (${match[1]});`)() : null;
-  };
-  const pagePaste = literal("LANDING_PASTE_SHOT");
-  assert(!!pagePaste && !/const LANDING_SPOTS=/.test(APP_SOURCE), "landing-ui.js carries the import-review figures and no retired lens spots");
-  let stored = null;
-  try { stored = JSON.parse(readFileSync(new URL("../assets/brand/landing-proof-spots.json", import.meta.url), "utf8")); } catch {}
-  if (stored && pagePaste) {
-    assert(!("scenes" in stored), "the measured file keeps no retired lens spots", JSON.stringify(Object.keys(stored)));
-    const counts = Object.fromEntries(Object.entries(stored.pasteReview).map(([lang, c]) => [lang, { linked: c.linked, review: c.review }]));
-    assert(isDeepStrictEqual(counts, pagePaste.counts), "the import-review counts in landing-ui.js are each language's own measured counts", JSON.stringify({ stored: counts, page: pagePaste.counts }));
-    assert(stored.frame.width === 390, "the import review was measured on the 390-wide frame its capture is", JSON.stringify(stored.frame));
-  } else {
-    console.log("  (assets/brand/landing-proof-spots.json is not written yet: the counts are not compared)");
-  }
+  assert(!("scenes" in PASTE_PROOF), "the measured file keeps no retired lens spots", JSON.stringify(Object.keys(PASTE_PROOF)));
+  assert(PASTE_PROOF.frame.width === 390, "the import review was measured on the 390-wide frame", JSON.stringify(PASTE_PROOF.frame));
 }
 
 // ===========================================================================
@@ -836,6 +818,8 @@ async function finalPage(browser) {
     const { context, page, errors } = await landingPage(browser, { lang });
     const f = await page.evaluate(readFinal, SECTIONS);
     await page.locator("#firstRunDemo .ledgerline__head").first().waitFor({ state: "attached" });
+    assert(await page.locator("#firstRun .firstrun-proof__lens").count() === 0,
+      `[${lang}] the playing proof keeps the retired lens out of the landing`);
     const effortLabels = await page.locator("#firstRunDemo").evaluate(root => ({
       columns: [...root.querySelectorAll(".ledgerline__head .fx-col:last-child")].map(node => node.textContent.trim()),
       shelf: [...root.querySelectorAll(".firstrun-demo__shelf .shelf__field")].at(-1)?.querySelector(".shelf__lab")?.textContent.trim(),
@@ -945,10 +929,11 @@ async function finalPage(browser) {
     assert(f.rirAnswer === tr(lang, "glossary.RIR"), `[${lang}] the RIR answer is the app's own definition (glossary.RIR)`, f.rirAnswer);
     assert(f.footerPrivacyTargetsData, `[${lang}] the footer Privacy link goes to the data section, not the sheet`);
     const pasteAlt = await page.evaluate(() => document.querySelector('[data-shot="paste-review"]')?.getAttribute("alt") || "");
-    const pasteTemplate = tr(lang, "landing.ways.paste.alt", { screen: tr(lang, "import.heading"), ...PASTE_COUNTS[lang], status: tr(lang, "import.status.probable") });
+    const { linked, review } = PASTE_PROOF.pasteReview[lang];
+    const pasteTemplate = tr(lang, "landing.ways.paste.alt", { screen: tr(lang, "import.heading"), linked, review, status: tr(lang, "import.status.probable") });
     const pasteRe = new RegExp(`^${escapeRe(pasteTemplate).replace(/\\\{\w+\\\}/g, ".+")}$`);
     assert(!/ as ,| como ,/.test(pasteAlt) && !/\{exercise\}/.test(pasteAlt), `[${lang}] the import-review alt names the suggested movement`, pasteAlt);
-    assert(pasteRe.test(pasteAlt), `[${lang}] the import-review alt states this language's own counts (${PASTE_COUNTS[lang].linked} linked, ${PASTE_COUNTS[lang].review} to review)`, pasteAlt);
+    assert(pasteRe.test(pasteAlt), `[${lang}] the import-review alt states this language's own counts (${linked} linked, ${review} to review)`, pasteAlt);
     const pasteSize = await page.evaluate(() => { const img = document.querySelector('[data-shot="paste-review"]'); return `${img.getAttribute("width")}x${img.getAttribute("height")}`; });
     // The reserved box is the committed capture's own size, read from the file, so a regenerated capture cannot drift from it.
     const pasteFile = webpSize(readFileSync(new URL(`../assets/brand/paste-review-${lang}-light.webp`, import.meta.url)));

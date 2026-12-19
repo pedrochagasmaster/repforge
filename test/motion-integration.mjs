@@ -402,8 +402,10 @@ function seedWithFirstSlotSets(sets) {
 }
 
 /** A fresh Focus workout on the seed program, with the first exercise at `sets` sets. */
-async function focusPage(browser, { reducedMotion = "no-preference", sets = 4, prefill = true } = {}) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion });
+async function focusPage(browser, { reducedMotion = "no-preference", sets = 4, prefill = true, withoutMotion = false } = {}) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, reducedMotion,
+    ...(withoutMotion ? { serviceWorkers: "block" } : {}) });
+  if (withoutMotion) await context.route("**/vendor/motion/motion.js", route => route.abort());
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e.message)));
@@ -2986,6 +2988,33 @@ async function run() {
 
   assert(errors.length === 0, "no page errors in the animated run", errors.join(" | "));
   await context.close();
+
+  phase("Focus carries the deck with its CSS transition when the optional runtime is absent");
+  const fallback = await focusPage(browser, { withoutMotion: true, prefill: false });
+  try {
+    const carry = await fallback.page.evaluate(() => {
+      const deadlines = [];
+      const schedule = window.setTimeout;
+      window.setTimeout = (callback, delay, ...args) => {
+        deadlines.push(delay);
+        return schedule(callback, delay, ...args);
+      };
+      try {
+        const moved = window.focusAnimateTo(1);
+        const track = document.querySelector("#focusTrack");
+        return { moved, available: window.RepForgeMotion.available(), deadlines,
+          settling: track.classList.contains("is-settling"), transform: track.style.transform };
+      } finally {
+        window.setTimeout = schedule;
+      }
+    });
+    assert(carry.moved && !carry.available && carry.settling && carry.deadlines.includes(210) && carry.transform.includes("translate3d("),
+      "the gesture owner starts the tracked 210ms CSS carry", JSON.stringify(carry));
+    await deckLanded(fallback.page, 1);
+    assert(fallback.errors.length === 0, "the CSS carry lands on the next exercise without a page error", fallback.errors.join(" | "));
+  } finally {
+    await fallback.context.close();
+  }
 
   // ---- reduced motion ----------------------------------------------------------
   phase("under prefers-reduced-motion the state changes without the movement");
