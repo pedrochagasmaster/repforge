@@ -164,11 +164,12 @@ assert(notice.includes("Motion animation runtime") && notice.includes("Copyright
     getBoundingClientRect: () => ({ left: 20, top: 20, width: 50, height: classes.has("is-open") ? 100 : 40 }),
   };
   const other = { left: 5, top: 5, width: 40, height: 30 };
+  const beforeReorder = new Map([[el.dataset.id, other]]);
   for (const [name, run] of [
     ["settle", () => motion.api.trackSheetGesture(el, null).settle()],
     ["dismiss", () => motion.api.trackSheetGesture(el, null).dismiss()],
     ["settleFocusDeck", () => motion.api.settleFocusDeck(el, { from: 20 })],
-    ["animateExerciseReorder", () => motion.api.animateExerciseReorder([el], new Map([["row", other]]))],
+    ["animateExerciseReorder", () => motion.api.animateExerciseReorder([el], beforeReorder)],
     ["animateIndicator", () => motion.api.animateIndicator(el, other)],
     ["animateCoordinates", () => motion.api.animateCoordinates(el, [0], [20], () => { throw new Error("unexpected intermediate paint"); })],
     ["animateDisclosure", () => motion.api.animateDisclosure(el, true, () => classes.add("is-open"))],
@@ -198,6 +199,12 @@ assert(notice.includes("Motion animation runtime") && notice.includes("Copyright
   await opening;
   assert(!classes.has("is-collapsing") && !el.style.height && !el.style.overflow && !el.style.willChange,
     "the final disclosure releases its geometry and layer hint");
+
+  const moved = motion.api.animateExerciseReorder([el], beforeReorder);
+  const [reorder] = motion.runs;
+  assert(moved && motion.runs.length === 1 && reorder.target.get() === -15 && reorder.keyframes === 0 &&
+    reorder.options === motion.api.vocabulary.layoutShift, "normal motion animates the same row delta with the layout spring");
+  motion.runs.splice(0).forEach(run => run.finish());
 }
 // R7 C-03: the set-landing beat belongs to the live ledger row (`.ledgerline.is-fresh`, which app.js marks); the old
 // `.ledger__row.is-fresh` rules named markup that no longer exists and are gone from motion-polish.css.

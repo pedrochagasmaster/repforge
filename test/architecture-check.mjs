@@ -357,6 +357,10 @@ test("app-source-scraping: coordinator and layer 3 source reads require a listed
   assert.equal(reads("const app = read('app.js');").length, 1, "a local read helper counts");
   assert.equal(reads("const old = execFileSync('git', ['show', `${base}:app.js`]);").length, 1, "git show of a revision counts");
   assert.equal(reads("const files = ['app.js', 'styles.css'].map((f) => readFileSync(join(ROOT, f), 'utf8'));").length, 1, "a list of files read in one statement counts");
+  assert.deepEqual(reads('["app.js"].map(file => readFileSync(file, "utf8"));').map(v => v.match), ["app.js source"],
+    "an inline file list read by its callback counts");
+  assert.deepEqual(reads('["app.js"].map(file => scriptName(file)); readFileSync("index.html");'), [],
+    "an unrelated read after an inline file list does not count");
   assert.equal(reads("const files = ['app.js', 'index.html'];\nconst offenders = files.filter((f) => readFileSync(f, 'utf8').includes('x'));").length, 1, "a list read by the next statement counts");
   assert.deepEqual(reads("if (pathname === '/app.js') response.end(readFileSync(old));"), [], "a URL path is not a file read");
   assert.deepEqual(reads("const loaded = ['app.js', 'sw.js'];\nassert.ok(loaded.includes('app.js'));\nconst text = readFileSync(join(ROOT, 'index.html'));"), [],
@@ -375,7 +379,7 @@ test("app-source-scraping: coordinator and layer 3 source reads require a listed
   assert.deepEqual(reads('loadRootScripts(["motion-layer.js"]); const fixture = readFileSync("motion-layer.fixture.js");'), []);
   assert.deepEqual(reads('evalModule(read("fixture.js"), { filename: "motion-layer.js" });'), []);
   assert.deepEqual(reads('const ui = read("landing-ui.js");', "tools/app-runtime-harness.mjs")
-    .map(v => v.match), ["tools/app-runtime-harness.mjs", "landing-ui.js source"]);
+    .map(v => v.match).sort(), ["landing-ui.js source", "tools/app-runtime-harness.mjs"]);
   assert.deepEqual(reads('const src = read("app.js") + read("motion-layer.js");', "test/architecture-check.mjs"), []);
   const missingUiRead = reads('const src = read("app.js");', "test/architecture-check.mjs");
   assert.equal(missingUiRead.length, 1);
@@ -399,11 +403,23 @@ test("UI catalog readers follow literal and dynamic keys across modules and excl
 
 test("motion layer owns named local springs and leaves acknowledgement and navigation to CSS", () => {
   const enforce = source => run("motion-layer-contract", { "motion-layer.js": source }).map(v => v.match);
+  const wheel = "function wheelSpring(spring) { return spring.stiffness; }";
+  const callers = ["animateIndicator", "animateCoordinates", "animatePush", "trackEdgeSwipe", "mountWheel"]
+    .map(name => `function ${name}() { return VOCABULARY.rise; }`);
+  const readers = ["function pressReleaseCurve() { return VOCABULARY.pressRelease; }", ...callers].join("\n");
   for (const declaration of ['const VOCABULARY = { rise: { type: "spring", stiffness: 600 } };',
     'let VOCABULARY\n = { rise: { type: "spring", stiffness: 600 } };']) {
-    assert.deepEqual(enforce(`${declaration}\nfunction animateSlot() { return VOCABULARY.rise; }\n// fetch("runtime");`), []);
+    const clean = `${declaration}\n${readers}\nfunction animateSlot() { return VOCABULARY.rise; }\n// fetch("runtime");`;
+    assert.deepEqual(enforce(`${clean}\n${wheel}\nconst intro = "scale(0.9, 1)";`), []);
+    assert.deepEqual(enforce(clean), ["wheelSpring"], "the wheel must have a spring reader");
+    for (const scale of ["0.8, 0.8", "1, .8"]) {
+      assert.deepEqual(enforce(`${clean}\n${wheel}\nconst intro = "scale(${scale})";`), ["entry motion"],
+        "the entry scale must meet the minimum on both axes");
+    }
   }
   assert.deepEqual(enforce([
+    readers,
+    wheel,
     'fetch("https://example.com/motion.js");',
     'animateLedger();',
     'const extra = { type: "spring" };',

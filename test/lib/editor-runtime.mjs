@@ -4,7 +4,7 @@ import { loadRootScripts } from "./load-root.mjs";
 export async function testEditorRuntime(assert) {
   const managers = [], sortables = [], timers = new Map(), frames = [], transactions = [];
   const translations = [];
-  let serial = 0, reduced = false, resolveRuntime, runtimeLoads = 0, onMoveSettled;
+  let serial = 0, reduced = false, resolveRuntime, runtimeLoads = 0;
   const runtimeReady = new Promise(resolve => { resolveRuntime = resolve; });
   class Manager {
     constructor(config) {
@@ -33,15 +33,16 @@ export async function testEditorRuntime(assert) {
     },
     setTimeout(callback, delay) {
       timers.set(++serial, { callback, delay });
-      if (delay === 220) onMoveSettled?.();
       return serial;
     },
     clearTimeout: id => timers.delete(id),
     requestAnimationFrame: callback => frames.push(callback),
   } });
   const move = async (action) => {
-    await new Promise(resolve => { onMoveSettled = resolve; action(); });
-    onMoveSettled = null;
+    action();
+    // The synchronous adapter's commit resolves, then the move queues its FLIP frame.
+    await Promise.resolve();
+    await Promise.resolve();
   };
   const row = id => {
     const handle = {};
@@ -80,6 +81,13 @@ export async function testEditorRuntime(assert) {
     commit: edit => { transactions.push(edit); return { ok: true }; },
     reducedMotion: () => reduced,
     t(key) { translations.push(key); return `translated:${key}`; },
+  };
+  const movedDown = (editor, start) => {
+    const { intent, nextDocument } = transactions[start] ?? {};
+    return transactions.length === start + 1 && intent?.kind === "exercise_move" && intent.targetId === "row-a" &&
+      intent.sourceDay === "Day1" && intent.sourceIndex === 0 && intent.targetDay === "Day1" && intent.targetIndex === 1 &&
+      nextDocument.program.find(item => item.id === "row-a")?.order === 2 &&
+      editor.getDocument().program.find(item => item.id === "row-a")?.order === 2;
   };
   const disposedEarly = realm.mountProgramEditor(host, adapter);
   assert(host.dataset.editorMounted === "true" && runtimeLoads === 1, "the editor mounts and asks for the optional drag runtime when it is missing");
@@ -122,9 +130,8 @@ export async function testEditorRuntime(assert) {
   if (scheduled) { timers.delete(scheduled[0]); scheduled[1].callback(); }
   assert(classes.has("is-drag-target-expanded"), "the deadline expands the targeted day");
   await move(() => manager.events.get("dragend")({ operation }));
-  assert(transactions.length === 1 && transactions[0].intent.kind === "exercise_move" &&
-    editor.getDocument().program.find(item => item.id === "row-a").order === 2 &&
-    !frames.length && !classes.has("is-drag-target-expanded"), "drop stages one move and clears the target without replaying a FLIP animation");
+  assert(movedDown(editor, 0), "drop stages exactly one move to the new position");
+  assert(!frames.length && !classes.has("is-drag-target-expanded"), "drop clears the target without replaying a FLIP animation");
 
   editor.dispose();
   assert(managers.every(manager => manager.disposed) && sortables.every(sortable => sortable.disposed), "redraw and disposal release all drag resources");
@@ -144,21 +151,24 @@ export async function testEditorRuntime(assert) {
   const start = transactions.length;
   await move(() => { eventHandlers.get("click")(); rows[0].y = 40; });
   frames.splice(0).forEach(fn => fn());
-  assert(transactions.length === start + 1 && transactions.at(-1).intent.kind === "exercise_move" &&
-    rows[0].style["--program-editor-flip-y"] === "-40px", "with no drag or motion runtime, an explicit move stages the same transaction and retains CSS FLIP");
+  assert(movedDown(cssEditor, start), "an explicit move without either runtime stages the same transaction as a drop");
+  assert(rows[0].style["--program-editor-flip-y"] === "-40px", "an explicit move without either runtime retains CSS FLIP");
   cssEditor.dispose();
 
   let animated = 0;
   realm.RepForgeMotion = {
     animateExerciseReorder(movedRows, before) {
-      if (movedRows.length === 2 && before.size === 2) animated++;
+      if (movedRows.length === 2 && before.size === 2 && before.get("row-a")?.top === 40 && movedRows[0].getBoundingClientRect().top === 0)
+        animated++;
       return true;
     },
   };
   delete rows[0].style["--program-editor-flip-y"];
   const motionEditor = realm.mountProgramEditor(host, adapter);
+  const motionStart = transactions.length;
   await move(() => { eventHandlers.get("click")(); rows[0].y = 0; });
   frames.splice(0).forEach(fn => fn());
+  assert(movedDown(motionEditor, motionStart), "an animated explicit move stages the same transaction as a drop");
   assert(animated === 1 && !rows[0].style["--program-editor-flip-y"], "an explicit move uses the motion layer when it can animate");
   motionEditor.dispose();
 }

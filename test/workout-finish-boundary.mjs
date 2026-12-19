@@ -581,22 +581,23 @@ async function pastZero(browser) {
     await waitForApp(page);
     await page.locator("[data-fcancel]").click();
     assert.match(await loggedRow.innerText(), /6\+3/, "cancelling after reload restores the acknowledged partials");
-    await beginEarlyFinishPrompt(page);
     await page.evaluate(() => {
       window.__finishRampWrites = [];
       new MutationObserver(records => {
-        for (const { target } of records) {
+        for (const { target, addedNodes } of records) {
           if (target.matches?.("[data-ramp]"))
-            window.__finishRampWrites.push({ text: target.textContent, tile: !!target.closest(".sum-stats .sum-tile__val") });
+            window.__finishRampWrites.push({ text: [...addedNodes].map(node => node.textContent).join(""),
+              total: target.dataset.ramp, tile: !!target.closest(".sum-stats .sum-tile__val") });
         }
       }).observe(document.querySelector("#sessionSummaryBody"), { childList: true, subtree: true });
     });
+    await beginEarlyFinishPrompt(page);
     assert.equal(await page.evaluate(() => window.__finishRampWrites.length), 0, "the finish confirmation does not start the summary count");
     await page.locator("#sessionEarlyConfirm").click();
     await page.locator("#sessionSummary:not(.hidden)").waitFor();
-    await page.waitForFunction(() => window.__finishRampWrites.some(write => write.text === "630"));
+    await page.waitForFunction(() => window.__finishRampWrites.some(write => write.total === "630" && write.text === "630"));
     const rampWrites = await page.evaluate(() => window.__finishRampWrites);
-    assert.ok(rampWrites.some(write => write.text === "0") && rampWrites.every(write => write.tile),
+    assert.ok(rampWrites.find(write => write.total === "630")?.text === "0" && rampWrites.every(write => write.tile),
       "opening the saved summary ramps only the finish tiles, from zero to their final totals");
     const saved = await page.evaluate(() => window.__repforgeWorkoutDraft.state().log.filter(row => row.session !== "past-zero-previous"));
     assert.deepEqual(saved.map(({ load, reps, rir, partialReps }) => ({ load, reps, rir, partialReps })),

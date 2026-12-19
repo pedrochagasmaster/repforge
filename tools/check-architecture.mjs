@@ -1049,6 +1049,7 @@ function fixedSleepRule(model) {
 
 const SOURCE_READER_SCOPE = /^(?:test|tools|scripts|studio|services|programlab)\/.+\.m?js$/;
 const SOURCE_READ_CALL = /\b(?:readFileSync|readFile|readText|readSource|read)\s*\(/g;
+const ARRAY_CALLBACK = /^\s*\.\s*(?:map|flatMap|filter|forEach|some|every|find|findIndex|reduce|reduceRight)\s*\(/;
 const PROTECTED_SOURCE_FILES = new Set([...MODULE_LAYERS]
   .filter(([, layer]) => layer === 3 || layer === 4).map(([file]) => file));
 
@@ -1089,6 +1090,16 @@ export function appSourceReads(code, strings) {
     const from = Math.max(0, code.lastIndexOf(";", literal.index), literal.index - 300);
     const end = code.indexOf(";", literal.index);
     const list = /(?:const|let|var)\s+([\w$]+)\s*=\s*\[[^\]]*$/.exec(code.slice(from, literal.index))?.[1];
+    if (!read && calls.length) {
+      const { enclosing, close } = structureOf(code);
+      const arrayEnd = close.get(enclosing(literal.index, "["));
+      const continuation = arrayEnd == null ? null : ARRAY_CALLBACK.exec(code.slice(arrayEnd + 1));
+      if (continuation) {
+        const callbackStart = arrayEnd + continuation[0].length;
+        const callbackEnd = close.get(callbackStart);
+        read = calls.some(({ start }) => callbackStart < start && start < callbackEnd);
+      }
+    }
     if (!read && list) {
       // A list read by its own statement or by the next statement.
       const ownEnd = end < 0 ? code.length : end;
@@ -1224,7 +1235,8 @@ function motionLayerContract(model) {
   const vocabularyStart = /\b(?:const|let|var)\s+VOCABULARY\s*=\s*\{/.exec(code);
   const start = vocabularyStart && (vocabularyStart.index + vocabularyStart[0].length - 1);
   const vocabulary = start == null ? null : { start, end: structureOf(code).close.get(start) };
-  const springReaders = ["pressReleaseCurve", "wheelSpring"].map(name => namedFunctionBody(code, name)).filter(Boolean);
+  const wheelSpring = namedFunctionBody(code, "wheelSpring");
+  const springReaders = [namedFunctionBody(code, "pressReleaseCurve"), wheelSpring];
   const inside = (range, index) => range && range.start <= index && index < range.end;
   for (const match of code.matchAll(/\b(?:stiffness|damping|restDelta|restSpeed)\b/g)) {
     if (inside(vocabulary, match.index)) continue;
@@ -1235,18 +1247,20 @@ function motionLayerContract(model) {
     if (value === "spring" && /\btype\s*:\s*["'`]?$/.test(code.slice(Math.max(0, index - 20), index)) && !inside(vocabulary, index))
       report(index, "inline spring", "Only the Motion vocabulary defines springs");
     if (/^ease-?in$/i.test(value) ||
-        [...value.matchAll(/scale\(\s*(0?\.\d+)\s*\)/g)].some(match => Number(match[1]) < 0.9))
+        [...value.matchAll(/\bscale\(\s*([+-]?(?:\d*\.)?\d+)(?:\s*,\s*([+-]?(?:\d*\.)?\d+))?\s*\)/g)]
+          .some(([, x, y]) => Number(x) < 0.9 || Number(y) < 0.9))
       report(index, "entry motion", "Motion entries and exits avoid ease-in and entry scales below 0.9");
     if (/\.(?:view|toast)\b|effortpop/.test(value))
       report(index, "CSS-owned surface", "CSS owns navigation, toasts and effort explanations");
   }
   for (const match of code.matchAll(/\b(?:fetch|import)\s*\(|\b(?:animateSetCompletion|animateLedger)\b|\banimate\([^\n]*ledger/gi))
     report(match.index, "integration boundary", "Motion is local and set completion is a CSS acknowledgement");
+  if (!wheelSpring) report(0, "wheelSpring", "wheelSpring reads the named spring parameters for the wheel");
   for (const name of ["pressReleaseCurve", "animateIndicator", "animateCoordinates", "animateSlot", "animatePush", "trackEdgeSwipe", "mountWheel"]) {
     const body = namedFunctionBody(code, name);
     const reference = name === "pressReleaseCurve" ? /\bVOCABULARY\s*\.\s*pressRelease\b/ : /\bVOCABULARY\s*\./;
-    if (body && !reference.test(code.slice(body.start, body.end)))
-      report(body.start, name, `${name} takes timing from the Motion vocabulary`);
+    if (!body || !reference.test(code.slice(body.start, body.end)))
+      report(body?.start ?? 0, name, `${name} takes timing from the Motion vocabulary`);
   }
   return out;
 }
