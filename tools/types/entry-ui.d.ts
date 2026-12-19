@@ -146,7 +146,7 @@ type EntryProgramDefinitionSlot = {
   executionMode?: string;
   alternates?: string[];
   prescriptionsByCycle?: Array<{
-    sets?: Array<{ status?: string; restSeconds?: number; [key: string]: unknown }>;
+    sets?: Array<{ status?: string; restSeconds?: number | null; [key: string]: unknown }>;
     [key: string]: unknown;
   }>;
   [key: string]: unknown;
@@ -850,7 +850,7 @@ type EntryOnboardingEditor = {
   checkSuggestLoads?: () => { ok: true } | { ok: false; invalid: true; suggestLoads: EntrySuggestLoadsIssue };
 };
 type EntrySuggestLoadsApi = {
-  confirm: <DocumentType extends object>(document: DocumentType, policy: typeof editorSuggestLoadsPolicy) =>
-    | { ok: true; document: DocumentType; confirmed: string[] }
+  confirm: <Meta extends { suggestLoadsPending?: string[] }>(document: { program: unknown[]; programMeta: Meta }, policy: typeof editorSuggestLoadsPolicy) =>
+    | { ok: true; document: { program: unknown[]; programMeta: Omit<Meta, "suggestLoadsPending"> & { suggestLoadsPending?: string[] } }; confirmed: string[] }
     | { ok: false; issues: EntrySuggestLoadsIssue[] };
 };
