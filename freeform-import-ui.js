@@ -3,7 +3,7 @@
   root.TauriferFreeformImportUi=Object.freeze({create});
 })(typeof window!=="undefined"?window:globalThis,/** @param {FreeformImportHost} host */ function create(host){
   "use strict";
-    const {t,$,$$,esc,renderOnboarding,captureEvent,toast,locTag,tp,programImportParseDeps,copyToClipboard,refreshFreeformControls,isPt,setUiPref,buildImportDraft,openImportReview,parseProgramSource,entryHeading,entrySelectRoute,FREEFORM_SESSION_KEY,IMPORT_SOURCE_KEY,ProgramImport,parseSetsInput,parseRepsInput}=host;
+    const {t,$,$$,esc,renderOnboarding,captureEvent,toast,locTag,tp,programImportParseDeps,copyToClipboard,refreshFreeformControls,isPt,setUiPref,buildImportDraft,openImportReview,parseProgramSource,entryHeading,entryGroupLab,hasActiveProgram,entrySelectRoute,FREEFORM_SESSION_KEY,IMPORT_SOURCE_KEY,ProgramImport,parseSetsInput,parseRepsInput}=host;
 /* ---- Free-form program import ----
  * A program a lifter already owns often exists only as a coach's message, a
  * spreadsheet dump or a note to self. Retyping it into the editor is where
@@ -677,6 +677,126 @@ function submitFreeformGaps(){
   loadFreeformProgram(parsed);
 }
 
+/* One route, two doors. A Taurifer file is one shape of "I already have a
+   program"; a coach's message pasted as text is the other, and the lifter
+   arriving with the second should not have to recognise the first. */
+function renderImportSourceStep(){
+  return importSourceMode()==="freeform"?renderFreeformSourceStep():renderImportFileStep()}
+function renderImportFileStep(){
+  return entryHeading(t("entry.import_source.title"))+`<p class="onb__explain">${esc(t("entry.import_source.lede"))}</p>`+
+    (hasActiveProgram()?`<p class="entry__active" role="status">${esc(t("entry.active_notice"))}</p>`:"")+
+    `<div class="onb__opts entry__import-doors">`+
+      entryImportDoor("entryImportPick","download","entry.import_source.pick","entry.import_source.pick_cap")+
+      entryImportDoor("entryFreeformSwitch","clipboard","entry.import_source.to_freeform","entry.import_source.to_freeform_cap")+`</div>`+
+    `<div class="entry__switch entry__switch--doors">`+entryWriteOwnLink()+`</div>`}
+/* Plan 072 §7's two choices. Each one acts on tap, as the doors always have:
+   a navigation button, not a selection that waits for Continue. */
+/** @param {string} id @param {string} icon @param {string} key @param {string} capKey */
+function entryImportDoor(id,icon,key,capKey){
+  return `<button type="button" class="radio-card entry__import-door" id="${id}">`+
+    `<span class="radio-card__icon icon-mask icon-mask--${icon}" aria-hidden="true"></span>`+
+    `<span class="radio-card__body"><span class="radio-card__title">${esc(t(key))}</span>`+
+    `<span class="radio-card__cap">${esc(t(capKey))}</span></span></button>`}
+/* The quiet way out of the import route. A lifter who has a program in their
+   head rather than in a file or a message can write it themselves in Build.
+   It is a route change, not a request: nothing is sent and nothing is read. */
+function entryWriteOwnLink(){
+  return `<button type="button" class="btn btn--ghost entry__write-own" id="entryWriteOwn">${esc(t("entry.import_source.write_own"))}</button>`}
+/* The import route's own controls (Plan 064 R4c). wireEntryDom makes one call
+   to this, so the shared handler list stays R4a's and R4b's. */
+/** @param {string} app */
+function freeformAppLink(app){
+  const program=freeformProgram();
+  const spec=FREEFORM_APPS[app];
+  if(!spec)return"";
+  if(!program){
+    return `<a class="btn btn--steel entry__freeform-app is-disabled" data-freeform-app="${esc(app)}"`+
+      ` href="${esc(spec.base)}" target="_blank" rel="noopener noreferrer"`+
+      ` aria-disabled="true" aria-describedby="entryFreeformNeeds"`+
+      `>${esc(t(spec.label))}</a>`}
+  const prompt=freeformPrompt(program);
+  const directUrl=freeformAppUrl(app,prompt);
+  if(directUrl){
+    return `<a class="btn btn--steel entry__freeform-app" data-freeform-app="${esc(app)}"`+
+      ` href="${esc(directUrl)}" target="_blank" rel="noopener noreferrer"`+
+      `>${esc(t(spec.label))}</a>`}
+  if(entryFreeformCopiedApps.has(app)){
+    return `<a class="btn btn--steel entry__freeform-app" data-freeform-app="${esc(app)}" data-freeform-copied="true"`+
+      ` href="${esc(spec.base)}" target="_blank" rel="noopener noreferrer"`+
+      `>${esc(t(spec.copiedLabel))}</a>`}
+  return `<button type="button" class="btn btn--steel entry__freeform-app" data-freeform-app="${esc(app)}" data-freeform-long="true"`+
+    `>${esc(t(spec.copyLabel))}</button>`}
+function renderFreeformSourceStep(){
+  if(entryFreeformGapResult)return renderFreeformGapsStep();
+  const program=freeformProgram();
+  const lineCount=entryFreeformInput?entryFreeformInput.split(/\r?\n/).filter(Boolean).length:0;
+
+  const summaryHtml=entryFreeformStage>1
+    ?`<div class="entry__freeform-summary"><span>${esc(t("entry.freeform.source_summary",{lines:lineCount}))}</span><button type="button" class="btn btn--steel btn--sm" id="entryFreeformEditSource">${esc(t("entry.freeform.edit_source"))}</button></div>`
+    :"";
+
+  let bodyHtml="";
+  if(entryFreeformStage===1){
+    bodyHtml=
+      `<label class="entry__field entry__field--area"><span>${esc(t("entry.freeform.input_label"))}</span>`+
+      `<textarea id="entryFreeformIn" rows="7" maxlength="${FREEFORM_MAX_CHARS}" spellcheck="false" autocapitalize="off" placeholder="${esc(t("entry.freeform.input_placeholder"))}">${esc(entryFreeformInput)}</textarea></label>`+
+      `<p class="entry__hint" id="entryFreeformCount">${esc(freeformCountLabel())}</p>`+
+      `<p class="entry__hint" id="entryFreeformNeeds"${program?" hidden":""}>${esc(t("entry.freeform.needs_input"))}</p>`+
+      `<p class="entry__explain" id="entryFreeformPrivacy" role="note"${managedImportState==="ready"?" hidden":""}>${esc(t("entry.freeform.privacy"))}</p>`+
+      `<div class="entry__managed" id="entryManagedPanel" hidden>`+
+        `<p class="entry__explain entry__managed-disclosure" role="note">${esc(t("entry.freeform.managed_privacy"))}</p>`+
+        `<div class="entry__managed-widget" id="entryManagedWidget" aria-label="${esc(t("entry.freeform.managed_verify"))}"></div>`+
+        `<button type="button" class="btn btn--cta" id="entryManagedConvert" disabled>${esc(t("entry.freeform.managed_submit"))}</button>`+
+        `<p class="entry__notice entry__notice--warn" id="entryManagedStatus" role="status" hidden></p>`+
+        `<button type="button" class="btn btn--steel hidden" id="entryManagedRepair" hidden>${esc(t("entry.freeform.managed_repair"))}</button>`+
+      `</div>`+
+      `<button type="button" class="btn btn--cta entry__managed-fallback" id="entryFreeformContinue"${program?"":" disabled"}>${esc(t("entry.freeform.continue"))}</button>`;
+  }else if(entryFreeformStage===2){
+    bodyHtml=
+      entryGroupLab(t("entry.freeform.stage2_title"),"wand")+
+      `<p class="entry__hint">${esc(t("entry.freeform.stage2_hint"))}</p>`+
+      `<div class="entry__freeform-apps">${freeformAppLink("chatgpt")}${freeformAppLink("claude")}</div>`+
+      `<details class="entry__freeform-preview"><summary>${esc(t("entry.freeform.preview_prompt"))}</summary><pre class="entry__freeform-prompt-preview">${esc(freeformPrompt(program))}</pre></details>`+
+      `<p class="entry__switch"><button type="button" class="btn btn--ghost" id="entryFreeformCopy">${esc(t("entry.freeform.copy"))}</button></p>`;
+  }else if(entryFreeformStage===3){
+    let unreadableNotice="";
+    if(entryFreeformStatus==="unreadable"){
+      unreadableNotice=
+        `<div class="entry__notice entry__notice--warn" role="alert"><strong>${esc(t("entry.freeform.unreadable_title"))}</strong>`+
+        `<p>${esc(t(entryFreeformFailReason==="invalid_json"
+          ?"entry.freeform.unreadable_invalid_json_body":"entry.freeform.unreadable_body"))}</p>`+
+        `<div class="btnrow"><button type="button" class="btn btn--steel" id="entryFreeformCopyRepair">${esc(t("entry.freeform.copy_repair_prompt"))}</button>`+
+        `<button type="button" class="btn btn--ghost" id="entryFreeformTryAnother">${esc(t("entry.freeform.try_another"))}</button></div></div>`;
+    }
+    const invalidatedNotice=entryFreeformReplyInvalidated
+      ?`<p class="entry__notice entry__notice--info" role="status">${esc(t("entry.freeform.edit_source_warning"))}</p>`
+      :"";
+    bodyHtml=
+      invalidatedNotice+
+      unreadableNotice+
+      entryGroupLab(t("entry.freeform.stage3_title"),"clipboard")+
+      `<p class="entry__hint">${esc(t("entry.freeform.stage3_hint"))}</p>`+
+      // The fastest way back from the assistant, and the first thing under the
+      // heading. Manual paste stays exactly where it was, one divider below.
+      `<button type="button" class="btn btn--cta" id="entryFreeformClipboard">${esc(t("entry.freeform.clipboard_import"))}</button>`+
+      `<p class="entry__notice entry__notice--warn" id="entryFreeformClipNote" role="alert"${entryFreeformClipboardNote?"":" hidden"}>`+
+        `${esc(freeformClipboardNoteText(entryFreeformClipboardNote))}</p>`+
+      `<p class="entry__divider">${esc(t("entry.freeform.clipboard_or"))}</p>`+
+      `<label class="entry__field entry__field--area"><span class="visually-hidden">${esc(t("entry.freeform.stage3_title"))}</span>`+
+      `<textarea id="entryFreeformOut" rows="7" spellcheck="false" autocapitalize="off" placeholder="${esc(t("entry.freeform.output_placeholder"))}">${esc(entryFreeformReply)}</textarea></label>`+
+      `<button type="button" class="btn btn--cta" id="entryFreeformReview">${esc(t("entry.freeform.review"))}</button>`+
+      `<div class="btnrow"><button type="button" class="btn btn--steel" id="entryFreeformTryAnother">${esc(t("entry.freeform.try_another"))}</button>`+
+      `<button type="button" class="btn btn--ghost btn--destructive" id="entryFreeformStartOver">${esc(t("entry.freeform.start_over"))}</button></div>`;
+  }
+
+  return entryHeading(t("entry.freeform.title"))+`<p class="onb__explain">${esc(t("entry.freeform.paste_intro"))}</p>`+
+    `<details class="entry-disclosure"><summary>${esc(t("entry.freeform.how"))}</summary><p>${esc(t("entry.freeform.lede"))}</p></details>`+`<p class="onb__explain" id="entryManagedLede" hidden>${esc(t(entryFreeformStage===1&&managedImportState==="ready"?"entry.freeform.managed_lede":"entry.freeform.lede"))}</p>`+
+    (hasActiveProgram()?`<p class="entry__active" role="status">${esc(t("entry.active_notice"))}</p>`:"")+
+    summaryHtml+
+    `<div class="entry__freeform ph-no-capture">${bodyHtml}</div>`+
+    `<div class="entry__switch entry__switch--doors"><button type="button" class="btn btn--ghost" id="entryFreeformFile">${esc(t("entry.freeform.to_file"))}</button>`+
+    entryWriteOwnLink()+`</div>`}
+
 function renderFreeformGapsStep(){
   // The sole caller checks that the gap result exists before rendering this step.
   const gaps=(/** @type {FreeformGapResult} */ (entryFreeformGapResult)).gaps||[];
@@ -850,5 +970,5 @@ function wireFreeformReviewControls(){
     };
   });
 }
-    return {openFreeformApp,freeformProgram,setImportSourceMode,freeformPrompt,freeformCountLabel,parseFreeformProgramReply,readFreeformGapEnvelope,assembleFreeformProgramDocument,setStagedImportSource,resetFreeformImport,importSourceMode,freeformAppUrl,renderFreeformGapsStep,freeformClipboardNoteText,wireFreeformAppControls,updateManagedImportUI,saveFreeformSession,wireEntryImportControls,wireFreeformSourceControls,wireFreeformHandoffControls,wireFreeformReviewControls,stagedImportSource,clearFreeformSession,clearStagedImportSource,mount,entryFreeformStage:()=>entryFreeformStage,entryFreeformInput:()=>entryFreeformInput,FREEFORM_NOT_IMPORTED_KEYS:()=>FREEFORM_NOT_IMPORTED_KEYS,FREEFORM_APPS:()=>FREEFORM_APPS,managedImportState:()=>managedImportState,entryFreeformClipboardNote:()=>entryFreeformClipboardNote,entryFreeformCopiedApps:()=>entryFreeformCopiedApps,entryFreeformGapResult:()=>entryFreeformGapResult,entryFreeformStatus:()=>entryFreeformStatus,entryFreeformFailReason:()=>entryFreeformFailReason,entryFreeformReplyInvalidated:()=>entryFreeformReplyInvalidated,entryFreeformReply:()=>entryFreeformReply,FREEFORM_MAX_CHARS:()=>FREEFORM_MAX_CHARS};
+    return {openFreeformApp,freeformProgram,setImportSourceMode,freeformPrompt,freeformCountLabel,parseFreeformProgramReply,readFreeformGapEnvelope,assembleFreeformProgramDocument,setStagedImportSource,resetFreeformImport,importSourceMode,freeformAppUrl,renderImportSourceStep,freeformAppLink,wireFreeformAppControls,updateManagedImportUI,saveFreeformSession,wireEntryImportControls,wireFreeformSourceControls,wireFreeformHandoffControls,wireFreeformReviewControls,stagedImportSource,clearFreeformSession,clearStagedImportSource,mount,entryFreeformStage:()=>entryFreeformStage,FREEFORM_NOT_IMPORTED_KEYS:()=>FREEFORM_NOT_IMPORTED_KEYS,FREEFORM_APPS:()=>FREEFORM_APPS};
 });

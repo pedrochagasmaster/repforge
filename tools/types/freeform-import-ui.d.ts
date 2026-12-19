@@ -6,7 +6,8 @@ type FreeformImportHost = {
   refreshFreeformControls: typeof refreshFreeformControls; isPt: typeof isPt;
   setUiPref: typeof setUiPref; buildImportDraft: typeof buildImportDraft;
   openImportReview: typeof openImportReview; parseProgramSource: typeof parseProgramSource;
-  entryHeading: typeof entryHeading; entrySelectRoute: typeof entrySelectRoute;
+  entryHeading: typeof entryHeading; entryGroupLab: typeof entryGroupLab;
+  hasActiveProgram: typeof hasActiveProgram; entrySelectRoute: typeof entrySelectRoute;
   FREEFORM_SESSION_KEY: typeof FREEFORM_SESSION_KEY; IMPORT_SOURCE_KEY: typeof IMPORT_SOURCE_KEY;
   ProgramImport: typeof ProgramImport; parseSetsInput: typeof parseSetsInput; parseRepsInput: typeof parseRepsInput;
   firstRunOpen: typeof firstRunOpen; importDraft: () => typeof importDraft;
