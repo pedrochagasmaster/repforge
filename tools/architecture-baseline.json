@@ -296,7 +296,7 @@
       {
         "file": "app.js",
         "match": "silent catch",
-        "count": 37,
+        "count": 35,
         "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
       },
       {
@@ -412,13 +412,19 @@
         "file": "freeform-import-ui.js",
         "match": "silent catch",
         "reason": "Moved unchanged from app.js in Plan 088 X4a; existing occurrence retained to preserve import behavior."
+      },
+      {
+        "file": "entry-ui.js",
+        "match": "silent catch",
+        "count": 2,
+        "reason": "Moved from app.js in Plan 088 X4c. Preserve the null and false fallbacks in previewDayMinutes and entryNeedsMetricConfiguration."
       }
     ],
     "no-conditional-empty-object-spread": [
       {
         "file": "app.js",
         "match": "conditional empty spread",
-        "count": 64,
+        "count": 60,
         "reason": "conditional spread with {}; build the object without spreading an empty literal"
       },
       {
@@ -496,13 +502,19 @@
         "match": "conditional empty spread",
         "count": 14,
         "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "entry-ui.js",
+        "match": "conditional empty spread",
+        "count": 4,
+        "reason": "Moved from app.js in Plan 088 X4c. Preserve sharedPreviewDays omitting absent displayNameKey and nameOverride fields in both projections."
       }
     ],
     "no-runtime-typeof": [
       {
         "file": "app.js",
         "match": "typeof function",
-        "count": 35,
+        "count": 34,
         "reason": "ad-hoc runtime typeof guard; rely on strict JSDoc types and a single boundary validator"
       },
       {
@@ -642,6 +654,11 @@
         "match": "typeof function",
         "count": 3,
         "reason": "Moved unchanged from app.js in Plan 088 X8a; existing occurrences retained to preserve guide returnFocus and after-callback behavior."
+      },
+      {
+        "file": "entry-ui.js",
+        "match": "typeof function",
+        "reason": "Moved from app.js in Plan 088 X4c. Preserve the previewDayMinutes fallback when estimateDaySeconds is unavailable."
       }
     ],
     "max-function-lines": [

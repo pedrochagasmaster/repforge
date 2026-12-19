@@ -264,6 +264,7 @@ const DOMAIN_RULES = [
   { match: /^program-editor\.js$/, lanes: ["entry", "workout"], why: "program editor UI" },
   { match: /^share-cards\.js$/, lanes: ["fast", "workout"], why: "Share cards and the share sheet on the finish screen" },
   { match: /^freeform-import-ui\.js$/, lanes: ["fast", "state", "entry", "privacy"], why: "program import route, free-form handoff and privacy" },
+  { match: /^entry-ui\.js$/, lanes: ["fast", "state", "entry", "workout"], why: "program entry preview and shared setup review" },
   { match: /^exercise-library-ui\.js$/, lanes: ["fast", "state", "entry", "workout"], why: "exercise picker, custom exercise editor, full exercise library and preview" },
   { match: /^device-guides-ui\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "iOS install sheet, Privacy sheet, contextual guides, build release and service-worker update banner" },
   { match: /^settings-ui\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "Settings panel, notifications, profile, guide replay, storage note and CSV/JSON export" },
