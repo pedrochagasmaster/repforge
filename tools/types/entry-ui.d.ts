@@ -1,5 +1,5 @@
 // Strict domain types and state shapes for entry-core (onboarding / program entry UI).
-// Shared between app.js entry-core (X4c.1 / X4c.2) and the upcoming entry-ui.js extraction (X4c.3).
+// Shared by app.js entry core and entry-ui.js.
 
 type EntryUiNotice =
   | "resume"
@@ -590,6 +590,7 @@ type EntryReview = {
 };
 
 interface Window {
+  TauriferEntryUi: { create: (host: EntryPreviewHost) => EntryPreviewUiApi };
   RepForgeExerciseCatalog: {
     load(): Promise<RawCatalogSnapshot>;
     snapshot(): RawCatalogSnapshot | null;
@@ -853,4 +854,72 @@ type EntrySuggestLoadsApi = {
   confirm: <Meta extends { suggestLoadsPending?: string[] }>(document: { program: unknown[]; programMeta: Meta }, policy: typeof editorSuggestLoadsPolicy) =>
     | { ok: true; document: { program: unknown[]; programMeta: Omit<Meta, "suggestLoadsPending"> & { suggestLoadsPending?: string[] } }; confirmed: string[] }
     | { ok: false; issues: EntrySuggestLoadsIssue[] };
+};
+
+type EntryPreviewHost = {
+  t: typeof t;
+  tp: typeof tp;
+  tOr: typeof tOr;
+  esc: typeof esc;
+  monoNums: typeof monoNums;
+  sum: typeof sum;
+  cloneSnapshot: typeof cloneSnapshot;
+  libraryEntry: typeof libraryEntry;
+  libraryName: typeof libraryName;
+  entryMuscleStateLabel: typeof entryMuscleStateLabel;
+  activeEntryDraft: typeof activeEntryDraft;
+  hasActiveProgram: typeof hasActiveProgram;
+  entryChangeKey: typeof entryChangeKey;
+  entryHeading: typeof entryHeading;
+  entryResultName: typeof entryResultName;
+  entryAdjustIssue: typeof entryAdjustIssue;
+  previewDayLabel: typeof previewDayLabel;
+  programPrescriptionSummary: typeof programPrescriptionSummary;
+  exerciseDisplayName: typeof exerciseDisplayName;
+  entryAnswerRebuildPending: typeof entryAnswerRebuildPending;
+  ProgramEntry: typeof ProgramEntry;
+  ProgramCompiler: typeof ProgramCompiler;
+  ENTRY_ENVIRONMENTS: readonly string[];
+  readonly entryState: EntryState | null;
+  readonly rawExerciseCatalog: RawCatalogSnapshot | null;
+  readonly entryUiNotice: EntryUiNotice | null;
+  readonly entryChange: EntryChangeStatement | null;
+};
+
+type EntryPreviewMountHooks = (
+  exerciseCountLabel: NonNullable<Window["__repforgeEntryExerciseCountLabel"]>,
+  codeCopy: NonNullable<Window["__repforgeEntryCodeCopy"]>,
+) => void;
+
+type EntryPreviewUiApi = {
+  mount(installHooks: EntryPreviewMountHooks): void;
+  sharedPreviewDays(program: EntryProgramRow[] | null | undefined, structure: EntryProgramStructure | null | undefined,
+    settings: { restSec?: number | string } | null | undefined): EntryPreviewDay[];
+  previewDayMinutes(preview: EntryPreview | null | undefined, day: EntryPreviewDay | null | undefined): number | null;
+  entryPreviewFacts(preview: EntryPreview | null | undefined): {
+    exercises: number;
+    sets: number;
+    minMinutes: number | null;
+    maxMinutes: number | null;
+  };
+  entryEnvironmentLabel(answers?: EntryAnswers): string;
+  entryEnvironmentKindLabel(kind: string | null | undefined): string;
+  entryPreviewAnswers(preview: EntryPreview | null | undefined): EntryAnswers;
+  entryPriorityLabel(answers?: EntryAnswers): string;
+  entryExercisePreferenceLabel(answers?: EntryAnswers): string;
+  entrySourceLabel(route?: string | null): string;
+  entryDurationLabel(preview: EntryPreview | null | undefined): string;
+  entryRangeLabel(min: number, max: number, rangeKey: string, exactKey: string): string;
+  entryProgressionSentence(preview: EntryPreview | null | undefined): string;
+  entryPreviewProgressionCopy(preview: EntryPreview | null | undefined, progressionIssue: unknown): string;
+  entryExerciseCountLabel(n: number): string;
+  entryCodeText(kind: string, code: unknown): string;
+  entryFailureText(failure: EntryCompileError | null | undefined): string;
+  entryPreviewHasProgressionIssue(preview?: EntryPreview | null): boolean;
+  renderEntryChangeStatement(change: EntryChangeStatement | null): string;
+  renderPreviewStep(options?: { merged?: boolean }): string;
+  renderSharedReviewStep(): string;
+  renderEntryMore(options?: { edit?: boolean }): string;
+  entryNeedsMetricConfiguration(): boolean;
+  renderEntryPinned(options?: { progressionIssue?: boolean; configurationIssue?: boolean; reviewIssue?: string | null }): string;
 };
