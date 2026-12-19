@@ -92,6 +92,10 @@ type EntryProgramRow = {
   libraryId?: string;
   name?: string;
   sets?: number;
+  min?: number;
+  max?: number;
+  hasRepTarget?: boolean;
+  progressionIncompatibility?: unknown;
   progression?: {
     strategy?: {
       id?: string;
@@ -139,8 +143,10 @@ type EntryProgramStructure = {
 type EntryProgramDefinitionSlot = {
   id: string;
   exerciseId: string;
+  executionMode?: string;
+  alternates?: string[];
   prescriptionsByCycle?: Array<{
-    sets?: Array<{ status?: string; [key: string]: unknown }>;
+    sets?: Array<{ status?: string; restSeconds?: number; [key: string]: unknown }>;
     [key: string]: unknown;
   }>;
   [key: string]: unknown;
@@ -293,6 +299,8 @@ type EntryFailureConflict = {
   code?: string;
   field?: string;
   message?: string;
+  purposeId?: string;
+  exerciseId?: string;
   [key: string]: unknown;
 };
 
@@ -426,6 +434,14 @@ type EntryBrowseCard = {
   familyId?: string;
   daysPerWeek?: number;
   preview?: EntryPreview;
+  purpose?: string;
+  familyName?: string;
+  familyNamePt?: string;
+  minutes?: number[];
+  structureFacts?: Array<{ exerciseCount: number; setCount: number }>;
+  progressionStrategies?: string[];
+  equipmentAssumptions?: string[];
+  mismatch?: string | null;
   telemetryFamily?: string;
   [key: string]: unknown;
 };
@@ -500,7 +516,7 @@ type EntryChangeStatement = {
 
 type EntryEditorState = {
   chip: string;
-  kind: string;
+  kind: EntryEditorKind | undefined;
   draftId: string;
   draft: EntryState;
   error: string | null;
@@ -561,7 +577,7 @@ type EntryCodeCopyTable = Readonly<Record<EntryCodeCopyKind, Readonly<Record<str
 type EntryReviewMount = {
   dispose(): void;
   refresh(): void;
-  present(options: unknown): void;
+  present(options?: EntryReviewPresentation): void;
 };
 
 type EntryReview = {
@@ -570,7 +586,7 @@ type EntryReview = {
   answers?: string;
   baseline: EntryResult;
   edits: unknown[];
-  view: { tab: string | null; reorder: object | null };
+  view: { tab: number | null; reorder: number | null };
 };
 
 interface Window {
@@ -599,3 +615,242 @@ interface Window {
   };
   RepForgeTelemetry?: EntryTelemetryWindowApi;
 }
+
+type EntryEditorKind = "desired_result" | "background" | "schedule" | "environment"
+  | "priorities" | "exercise_preferences" | "custom_shape";
+
+type EntryChangeLabels = { lead?: string; beforeLabel?: string; afterLabel?: string };
+type EntryAnswerEditOutcome =
+  | { ok: true; failure?: undefined }
+  | { ok: false; superseded?: boolean; failure?: EntryFailure | null };
+
+type EntryReviewLog = { draftId: string; fingerprint?: string; edits: unknown[] };
+type EntryReviewLoad = {
+  draftId: string | undefined;
+  answers: string | undefined;
+  promise: Promise<EntryReview | null>;
+};
+
+type EntryReviewCommit = {
+  definition: EntryProgramDefinition;
+  edits: unknown[];
+  name: string | null;
+};
+
+type EntryReviewPick = {
+  mode: "add" | "replace";
+  day: EntryProgramDefinitionDay;
+  exercise?: EntryProgramDefinitionSlot | null;
+  accept: (id: string) => boolean;
+};
+
+type EntryReviewConfirmation = { title: string; body: string; go: string; keep: string };
+type EntryReviewContext = {
+  compiler: typeof ProgramCompiler;
+  catalog: RawCatalogSnapshot | null;
+  metrics: typeof ExerciseMetrics;
+  customDefinitions: Record<string, unknown>[];
+  dayName: (day: EntryProgramDefinitionDay, definition: EntryProgramDefinition) => string;
+};
+type EntryReviewOutcome = { ok: boolean; message?: string; stale?: boolean; cancelled?: boolean };
+type EntryReviewPresentation = {
+  before?: Map<string, DOMRect> | null;
+  focus?: string | null;
+  toast?: string | null;
+  announcement?: string | null;
+  clearToast?: boolean;
+  clearReorder?: boolean;
+  prescriptionSlotId?: string | null;
+};
+
+type EntryReviewAdapter = {
+  view: EntryReview["view"];
+  queueKey: () => EntryReview;
+  candidate: () => object | null | undefined;
+  present: (options: EntryReviewPresentation) => void;
+  read: () => {
+    baseline: EntryProgramDefinition | undefined;
+    definition: EntryProgramDefinition | undefined;
+    edits: unknown[];
+    name: string;
+    answers: EntryAnswers;
+    offers: EntryConfirmationOffer[];
+    sessionMinutes: number | null;
+    ctx: EntryReviewContext;
+  };
+  commit: (change: EntryReviewCommit) => Promise<{ ok: boolean; current?: boolean }>;
+  confirmOffer: (offer: EntryConfirmationOffer) => Promise<EntryReviewOutcome>;
+  undoConfirmation: (id: string) => Promise<EntryReviewOutcome>;
+  changeBlock?: (patch: EntryAnswers) => Promise<EntryReviewOutcome>;
+  observe: (report: { action: string; kind?: string }) => void;
+  t: (key: string, vars?: Record<string, unknown>) => string;
+  esc: (value: unknown) => string;
+  exerciseName: (id: string) => string;
+  tile: (id: string, size: "sm" | "md" | "lg") => string;
+  defaultRestSeconds: () => number;
+  muscleName: (id: string) => string;
+  dayName: EntryReviewContext["dayName"];
+  nums: (text: string) => string;
+  exerciseWord: (n: number) => string;
+  exerciseCount: (n: number) => string;
+  sheet: () => { el: HTMLElement | null; title: HTMLElement | null; body: HTMLElement | null; foot: HTMLElement | null };
+  openSheet: (options?: { onClose?: () => void }) => void;
+  closeSheet: () => Promise<boolean>;
+  pickExercise: (options: EntryReviewPick) => Promise<string | null>;
+  confirm: (options: EntryReviewConfirmation) => Promise<boolean>;
+  announce: (message: string) => void;
+  swallowClick: () => void;
+  reducedMotion: () => boolean;
+  motion: EntryMotionApi | null;
+  changed: () => void;
+};
+
+type EntryProgramReviewApi = {
+  JOB_KEYS: readonly string[];
+  replay: (baseline: EntryProgramDefinition | undefined, edits: unknown[], ctx: EntryReviewContext) =>
+    | { ok: true; definition: EntryProgramDefinition | undefined }
+    | { ok: false; failedAt: number; code: string; definition: EntryProgramDefinition | undefined };
+  changes: (baseline: EntryProgramDefinition | undefined, definition: EntryProgramDefinition | undefined) => {
+    slots: Record<string, "added" | "edited">; removed: number; renamed: number; reordered: number; count: number;
+  };
+  blockers: (definition: EntryProgramDefinition | undefined) => string[];
+  mountProgramReview: (host: HTMLElement, adapter: EntryReviewAdapter) => EntryReviewMount;
+  whenIdle: (candidate: object | null) => Promise<void>;
+};
+
+type EntryCarryArgs = {
+  predecessor: EntryProgramDefinition;
+  successor: EntryProgramDefinition;
+  baseline: EntryProgramDefinition | null;
+  catalogSnapshot: RawCatalogSnapshot | null;
+  compiler: typeof ProgramCompiler;
+  customExerciseDefinitions: unknown[];
+};
+
+type EntryProgramTransitionApi = {
+  carryDraftEdits: (input: EntryCarryArgs) => { ok: true; value: EntryProgramDefinition } | { ok: false; code: string };
+  carryEdits: (
+    predecessor: EntryProgramDefinition, successor: EntryProgramDefinition, catalog: RawCatalogSnapshot | null,
+    compiler: typeof ProgramCompiler, baseline: EntryProgramDefinition | null,
+  ) => { value: EntryProgramDefinition };
+  carryAlternates: (predecessor: EntryProgramDefinition, successor: EntryProgramDefinition) => EntryProgramDefinition;
+};
+
+type EntryFocusToken =
+  | { kind: "id" | "hub" | "catalogue"; value: string }
+  | { kind: "pick"; key: string; val: string | undefined };
+type EntryMotionPageOptions = { hub?: boolean };
+type EntryPageTransition = { direction: "in" | "out" | null; outgoing: HTMLElement | null };
+
+type EntryMotionRun = Promise<boolean> & { cancel?: () => void };
+type EntrySheetMotion = {
+  follow(dy: number): void;
+  current(): number;
+  takeover(): number;
+  settle(options?: {velocity?: number; to?: number}): Promise<boolean>;
+  dismiss(options?: {velocity?: number}): Promise<boolean>;
+  release(): void;
+  cancel(options?: {preserve?: boolean}): void;
+};
+
+type EntryMotionApi = {
+  available?: () => boolean;
+  reducedMotion?: () => boolean;
+  animatePush?: (page: HTMLElement, options?: {direction?: "in" | "out" | null; velocity?: number}) => EntryMotionRun;
+  registerEdgeSwipeBack?: (options: {page: HTMLElement; onCommit: () => void}) => {dispose: () => void} | null;
+};
+
+type EntryUiWindowApis = {
+  RepForgeProgramReview?: EntryProgramReviewApi;
+  RepForgeMotion?: EntryMotionApi;
+  ProgramEditorSuggestLoads?: EntrySuggestLoadsApi;
+  __repforgeBooted?: boolean;
+};
+
+type EntryModalRecord = {
+  el: HTMLElement & Partial<Pick<HTMLDialogElement, "open" | "showModal">>;
+  scrim: HTMLElement | null;
+  returnFocus: string | Element | (() => Element | null) | null;
+  onEscape?: () => void;
+  delayHide: number;
+  prevInert: ReturnType<typeof snapshotBodyInert>;
+  state: "open" | "closing" | "closed";
+  onKey?: (event: KeyboardEvent) => void;
+  onPointer?: (event: PointerEvent) => void;
+  fastClose?: ((opts?: {keepSheetLock?: boolean}) => void) | null;
+  cancelClose?: (() => void) | null;
+  motion?: EntrySheetMotion | null;
+};
+
+type EntryCanonicalDefinition = EntryProgramDefinition & {
+  cycles: number;
+  request: { goal?: string; experience?: string; split?: string };
+};
+
+type EntryProgramMetaAnswers = {
+  goal?: string | null;
+  experience?: string | null;
+  daysPerWeek?: number | null;
+  splitType?: string | null;
+  equipment?: string[];
+  priorityMuscles?: string[];
+  sessionLength?: number | null;
+  mesocycleLengthWeeks?: number | null;
+};
+
+type EntrySource = { route: string; fingerprint: string | undefined };
+type EntryActivationMeta = Omit<ReturnType<typeof buildProgramMeta>,
+  "progressionRelations" | "progressionModifiers" | "progressionIncompatibilities"> & {
+  progressionRelations: unknown[];
+  progressionModifiers: unknown[];
+  progressionIncompatibilities: unknown[];
+  blockId?: string;
+  programDefinition?: EntryCanonicalDefinition;
+  programStructure?: EntryProgramStructure | null;
+  loadingConfiguration?: {byExerciseId: Record<string, {loadStepKg: number}>};
+  compilerContext?: object;
+  trainer?: {displayName: string; registration?: string};
+};
+
+type EntryFinalizeOptions = {
+  exercises?: EntryProgramRow[];
+  name?: string;
+  answers?: EntryProgramMetaAnswers;
+  destination?: string;
+  origin?: string;
+  io?: StorageAdapter;
+  draftConfirmed?: boolean;
+  discardDraftRaw?: string | null;
+  baseProposal?: DurableSnapshot | null;
+  telemetryRoute?: string;
+  entryTelemetry?: EntryResultTelemetry | null;
+  entrySource?: EntrySource | null;
+  programStructure?: EntryProgramStructure | null;
+  programDefinition?: EntryProgramDefinition | null;
+  expectedSetupDraftRaw?: string | null;
+  replace?: boolean;
+  expectedFirstRunEmpty?: boolean;
+  compilerContext?: unknown;
+  reviewChanges?: number | null;
+  trainer?: unknown;
+};
+
+type EntryActivationTelemetry = {
+  route: string;
+  version_category: string;
+  source?: "file" | "freeform";
+  review_changes?: string;
+};
+
+type EntrySuggestLoadsIssue = { slotId: string; field: string };
+type EntryOnboardingEditor = {
+  dispose(): void;
+  discard(): DurableSnapshot;
+  getDocument(): DurableSnapshot;
+  checkSuggestLoads?: () => { ok: true } | { ok: false; invalid: true; suggestLoads: EntrySuggestLoadsIssue };
+};
+type EntrySuggestLoadsApi = {
+  confirm: <DocumentType extends object>(document: DocumentType, policy: typeof editorSuggestLoadsPolicy) =>
+    | { ok: true; document: DocumentType; confirmed: string[] }
+    | { ok: false; issues: EntrySuggestLoadsIssue[] };
+};

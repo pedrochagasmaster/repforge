@@ -635,7 +635,8 @@ let customCreatedToastAt=-Infinity;
 function announceEditorChange(message,opts){
   if(opts?.change&&performance.now()-customCreatedToastAt<4000)return;
   toast(message)}
-let activeModal=null,modalSettleQueue=[];
+let /** @type {EntryModalRecord | null} */ activeModal=null,
+  /** @type {(() => void)[]} */ modalSettleQueue=[];
 function modalShown(el){return !!el&&(!el.hidden||activeModal?.el===el)}
 function openSheet(sheet,{scrim,...options}){
   document.body.classList.add("is-sheet-open");
@@ -1008,6 +1009,7 @@ function openModal(el,opts={}){
   }
   // Under reduced motion a sheet cross-fades out in place (ADR 0023), so its hide waits for the fade.
   const sheet=el.classList.contains("sheet");
+  /** @type {EntryModalRecord} */
   const rec={
     el,scrim:opts.scrim||null,returnFocus:opts.returnFocus||document.activeElement,
     onEscape:opts.onEscape,delayHide:sheet&&reducedMotion()?Math.max(opts.delayHide||0,SHEET_FADE_MS):opts.delayHide||0,
@@ -3173,7 +3175,9 @@ let chartView={scope:"current-block",metric:"top",pt:null},chartLive=null;
 let workoutActive=false,workoutLeft=false,programEditMode=false,setupEditorOpen=false;
 /* The editor module owns the draft document. Hosts retain only its lifecycle
    and adapter session so the installed editor can stay private until Done. */
-let installedProgramEditor=null,onboardingProgramEditor=null,installedEditorSession=null,pendingEditorNavigation=null;
+let installedProgramEditor=null,
+  /** @type {EntryOnboardingEditor | null} */ onboardingProgramEditor=null,
+  installedEditorSession=null,pendingEditorNavigation=null;
 /** @param {boolean} value */
 function setSetupEditorOpen(value){setupEditorOpen=Boolean(value)}
 /** @param {boolean} value */
@@ -4153,6 +4157,7 @@ async function submitReviewProposal(flow,button){
     reviewFlow={...flow,stage:"error",code:persisted?.code,applied:(persisted?.applied??flow.applied)===true,
       stale:persisted?.duplicate===true||!!persisted?.stale||!!persisted?.staleRevision};
     render()}}
+/** @type {ReturnType<typeof capturePendingBlock>} */
 let pendingBlockTransition=null;
 /** @type {string | null} */
 let onboardingOrigin=null;
@@ -4203,7 +4208,7 @@ function archiveCapturedProgram(proposal,cap){
   history.push(entry);
   proposal.programHistory=history;return proposal}
 async function commitProgramReplacement(proposal,io=storageIO,{capture=captureProgramReplacement(state),
-  effect=null,expectedSetupDraftRaw=undefined,replace=false,expectedFirstRunEmpty=false,preflight=null,
+  effect=null,expectedSetupDraftRaw=/** @type {string | null | undefined} */ (undefined),replace=false,expectedFirstRunEmpty=false,preflight=null,
   expectedProgramId=undefined,expectedProgramFingerprint=undefined,expectedBlockId=undefined,
   expectedStorageRevision=undefined}={}){
   requireAdapter(io,"commitProgramReplacement");
@@ -12708,7 +12713,7 @@ async function focusSaveRecovery(){
   while(sheet&&activeModal?.el===sheet){
     const closed=await closeSessionSheet();
     if(closed||activeModal?.el!==sheet)continue;
-    if(activeModal.state==="open")continue;
+    if(activeModal?.state==="open")continue;
     await new Promise(resolve=>requestAnimationFrame(resolve))}
   renderDraftRecovery();focusDraftRecovery();return true}
 
@@ -20625,14 +20630,23 @@ function entryShowChange(){
     scroller.scrollTop=target}
   try{statement.focus({preventScroll:true})}catch{}}
 /* The answers behind the review, each one a control that opens its own editor. */
+/** @type {Window & EntryUiWindowApis} */
+const entryUiWindow=window;
+/** @type {Readonly<Record<string, EntryEditorKind | undefined>>} */
 const ENTRY_CHIP_KIND={goal:"desired_result",exp:"background",cons:"background",days:"schedule",minutes:"schedule",rest:"schedule",
   env:"environment",prio:"priorities",avoid:"priorities",emph:"priorities",prefs:"exercise_preferences",shape:"custom_shape"};
+/** @type {Readonly<Record<string, string | undefined>>} */
 const ENTRY_EDITOR_TITLE={desired_result:"goal",background:"background",schedule:"schedule",environment:"environment",
   priorities:"priorities",exercise_preferences:"exercises",custom_shape:"shape"};
+/** @param {readonly string[]} ids */
 function entryNames(ids){return ids.map(id=>{const entry=libraryEntry(id);return entry?libraryName(entry):id}).join(", ")}
+/** @param {readonly string[] | null | undefined} left @param {readonly string[] | null | undefined} right */
 function entrySameSet(left,right){return JSON.stringify([...(left||[])].sort())===JSON.stringify([...(right||[])].sort())}
 function entryChipList(){
-  const current=activeEntryDraft(),a=current.answers||{},custom=current.route==="custom",out=[];
+  const current=activeEntryDraft(),a=current.answers||{},custom=current.route==="custom";
+  /** @type {{chip: string, text: string, what: string}[]} */
+  const out=[];
+  /** @param {string} chip @param {string} text */
   const add=(chip,text)=>out.push({chip,text,what:t(`entry.chip.what.${chip}`)});
   if(a.desiredResult)add("goal",tOr(`entry.chip.goal.${a.desiredResult}`,""));
   if(a.structuredExperience)add("exp",t(`entry.lifting.${a.structuredExperience}`));
@@ -20653,12 +20667,14 @@ function entryChipList(){
     const choice=splits.choices.length>=2?splits.choices.find(item=>item.id===a.splitPreference):null;
     if(choice)add("shape",t("entry.chip.shape",{name:t("entry.custom_shape.choice",{name:splitDisplayName(choice),days:choice.frequency})}))}
   return out}
+/** @param {EntryEditorKind | undefined} kind */
 function entryEditorTitleText(kind){
   const custom=activeEntryDraft().route==="custom";
-  const which=kind==="priorities"&&custom?"emphasis":ENTRY_EDITOR_TITLE[kind];
+  const which=kind==="priorities"&&custom?"emphasis":ENTRY_EDITOR_TITLE[String(kind)];
   return t(`entry.chip.fact.${which}`)}
 /* The editor draws the very controls the question screens do, from its own copy
    of the answers; the committed answers are put back before anything else runs. */
+/** @param {EntryEditorKind | undefined} kind */
 function entryEditorBody(kind){
   switch(kind){
     case "desired_result":return entryGoalGroup();
@@ -20692,6 +20708,7 @@ function renderEntryChips(){
       `<span class="entry-chip__text">${esc(chip.text)}</span><span class="entry-chip__edit icon-mask icon-mask--pencil icon-mask--sm" aria-hidden="true"></span></button>`).join("")+
     `</div>${entryEditor?renderEntryEditor():""}</section>`}
 function entryResetEditorFields(){entryPendingAvoid=null;entryAvoidQuery="";entryMustQuery="";entryExerciseQuery=""}
+/** @param {string} chip */
 function openEntryEditor(chip){
   if(!entryState?.result)return;
   if(entryEditor?.chip===chip){closeEntryEditor();return}
@@ -20715,6 +20732,13 @@ function closeEntryEditor({refocus=true}={}){
   if(refocus&&chip)try{$(`[data-entry-chip="${chip}"]`)?.focus({preventScroll:true})}catch{}}
 /* Run a handler the question screens already own against the editor's copy of
    the answers. The committed state is back in place before anything renders. */
+/**
+ * @template {unknown[]} Args
+ * @template Context, Result
+ * @param {(this: Context, ...args: Args) => Result} handler
+ * @param {Context} context
+ * @param {Args} args
+ */
 function entryEditorRun(handler,context,args){
   if(!entryEditor)return handler.apply(context,args);
   const committed=entryState;
@@ -20724,9 +20748,10 @@ function entryEditorRun(handler,context,args){
     entryEditor.draft=entryState;entryState=committed;entryEditorSwap=false;
     entryEditor.error=null;
     if(entryEditorRerender){entryEditorRerender=false;renderOnboarding()}}}
+/** @param {unknown} value @returns {string | undefined} */
 function entryCanon(value){
   if(Array.isArray(value))return`[${value.map(entryCanon).join(",")}]`;
-  if(value&&typeof value==="object")return`{${Object.keys(value).sort().map(key=>`${JSON.stringify(key)}:${entryCanon(value[key])}`).join(",")}}`;
+  if(value&&typeof value==="object")return`{${Object.keys(value).sort().map(key=>`${JSON.stringify(key)}:${entryCanon(/** @type {Record<string, unknown>} */ (value)[key])}`).join(",")}}`;
   return JSON.stringify(value===undefined?null:value)}
 /* ONE transition. The patched answers, the program they compile to and the
    result stamped for those answers become the next state together, and the
@@ -20734,9 +20759,15 @@ function entryCanon(value){
    have no result, so nothing between the two is ever persisted or resumed.
    An answer changed while an earlier change is still generating builds on
    that change and supersedes it: the last answer wins and none is lost. */
+/**
+ * @param {EntryProgramDefinition | null | undefined} editedDef
+ * @param {EntryProgramDefinition | null | undefined} baselineDef
+ * @param {EntryProgramDefinition} freshDef
+ */
 function carryOnboardingReviewEdits(editedDef,baselineDef,freshDef){
   if(!editedDef||!freshDef||!Array.isArray(editedDef.days)||!Array.isArray(freshDef.days))return freshDef;
-  const Transition=typeof RepForgeProgramTransition!=="undefined"?RepForgeProgramTransition:window.RepForgeProgramTransition;
+  /** @type {EntryProgramTransitionApi | null | undefined} */
+  const Transition=transitionDomain();
   if(typeof Transition?.carryDraftEdits==="function"){
     try{
       const carried=Transition.carryDraftEdits({
@@ -20756,14 +20787,16 @@ function carryOnboardingReviewEdits(editedDef,baselineDef,freshDef){
       if(carried?.value)next=carried.value;
     }catch{}}
   else if(baselineDef&&Array.isArray(baselineDef.days)){
+    /** @param {EntryProgramDefinition} def */
     const slotsOf=def=>def.days.filter(d=>d.kind==="training").flatMap(d=>d.slots||[]);
     const baseById=new Map(slotsOf(baselineDef).map(s=>[s.id,s]));
     const editedSlots=slotsOf(editedDef);
+    /** @type {Map<string, EntryProgramDefinitionSlot[]>} */
     const freshByEx=new Map();
     for(const slot of slotsOf(next)){
       const k=slot.exerciseId;
       if(!freshByEx.has(k))freshByEx.set(k,[]);
-      freshByEx.get(k).push(slot)}
+      freshByEx.get(k)?.push(slot)}
     for(const src of editedSlots){
       const base=baseById.get(src.id);
       if(!base||JSON.stringify(src.prescriptionsByCycle)===JSON.stringify(base.prescriptionsByCycle)&&src.executionMode===base.executionMode)continue;
@@ -20776,7 +20809,7 @@ function carryOnboardingReviewEdits(editedDef,baselineDef,freshDef){
           if(!Array.isArray(cyc.sets)||!cyc.sets.length)continue;
           const desiredLen=srcFirst.length;
           if(desiredLen>0&&desiredLen!==baseFirst.length){
-            while(cyc.sets.length<desiredLen)cyc.sets.push(cloneSnapshot(cyc.sets.at(-1)));
+            while(cyc.sets.length<desiredLen)cyc.sets.push(cloneSnapshot(cyc.sets[cyc.sets.length-1]));
             if(cyc.sets.length>desiredLen)cyc.sets.length=desiredLen}
           const srcRest=srcFirst[0]?.restSeconds,baseRest=baseFirst[0]?.restSeconds;
           if(srcRest!==baseRest){
@@ -20784,12 +20817,14 @@ function carryOnboardingReviewEdits(editedDef,baselineDef,freshDef){
   if(typeof Transition?.carryAlternates==="function"){
     try{next=Transition.carryAlternates(editedDef,next)||next}catch{}}
   else{
+    /** @param {EntryProgramDefinition} def */
     const slotsOf=def=>def.days.filter(d=>d.kind==="training").flatMap(d=>d.slots||[]);
+    /** @type {Map<string, EntryProgramDefinitionSlot[]>} */
     const freshByEx=new Map();
     for(const slot of slotsOf(next)){
       const k=slot.exerciseId;
       if(!freshByEx.has(k))freshByEx.set(k,[]);
-      freshByEx.get(k).push(slot)}
+      freshByEx.get(k)?.push(slot)}
     for(const src of slotsOf(editedDef)){
       if(!Array.isArray(src.alternates)||!src.alternates.length)continue;
       const target=freshByEx.get(src.exerciseId)?.shift();
@@ -20798,6 +20833,7 @@ function carryOnboardingReviewEdits(editedDef,baselineDef,freshDef){
         if(kept.length)target.alternates=[...kept]}}}
   const checked=ProgramCompiler?.validateProgramDefinition?.(next,rawExerciseCatalog);
   return checked?.ok?next:freshDef}
+/** @param {EntryAnswers} patch @param {EntryChangeLabels} [labels] @returns {Promise<EntryAnswerEditOutcome>} */
 async function applyEntryAnswerEdit(patch,{lead,beforeLabel,afterLabel}={}){
   if(!ProgramEntry||!entryState?.result?.preview)return{ok:false};
   const route=entryState.route;
@@ -20847,6 +20883,7 @@ async function applyEntryAnswerEdit(patch,{lead,beforeLabel,afterLabel}={}){
   startEntryOfferVerification(entryState,outcome);
   entryShowChange();
   return{ok:true}}
+/** @param {EntryConfirmationOffer} offer */
 async function confirmEntryMovementOffer(offer){
   const key=entryOfferKey(entryState,entryOfferBaseline(entryState));
   if(entryState?.route!=="recommend"||entryState?.step!=="result"||entryOfferState.key!==key||
@@ -20855,11 +20892,12 @@ async function confirmEntryMovementOffer(offer){
   const confirmations=cloneSnapshot(entryState.answers?.movementConfirmations||{});
   confirmations[offer.offeredExerciseId]=[...offer.prerequisiteIds];
   const outcome=await guardEntryRebuild(()=>applyEntryAnswerEdit({movementConfirmations:confirmations},{lead:t("entry.change.lead.answer")}));
-  if(outcome?.ok){
-    [...document.querySelectorAll("[data-review-confirmation-undo]")]
+  if(outcome&&outcome.ok){
+    /** @type {HTMLButtonElement[]} */ ([...document.querySelectorAll("[data-review-confirmation-undo]")])
       .find(button=>button.dataset.reviewConfirmationUndo===offer.offeredExerciseId)?.focus({preventScroll:true});
     return outcome}
   return outcome===false?{ok:false,cancelled:true}:{...outcome,message:entryFailureText(outcome?.failure)||t("entry.issue.compile")}}
+/** @param {string} exerciseId */
 async function undoEntryMovementConfirmation(exerciseId){
   if(!entryState?.answers?.movementConfirmations?.[exerciseId])return{ok:false,stale:true};
   const confirmations=cloneSnapshot(entryState.answers.movementConfirmations);
@@ -20880,7 +20918,9 @@ function entryAskedAnswers(){
 async function applyEntryEditor(){
   const editor=entryEditor;
   if(!editor||entryPendingAvoid)return;
-  const base=entryAskedAnswers(),draft=editor.draft.answers,patch={};
+  const base=entryAskedAnswers(),draft=editor.draft.answers;
+  /** @type {EntryAnswers} */
+  const patch={};
   for(const key of Object.keys(draft))if(entryCanon(base[key])!==entryCanon(draft[key]))patch[key]=draft[key];
   if(!Object.keys(patch).length){closeEntryEditor();return}
   const outcome=await applyEntryAnswerEdit(patch,{lead:t("entry.change.lead.answer")});
@@ -20888,6 +20928,7 @@ async function applyEntryEditor(){
   editor.error=entryFailureText(outcome.failure)||t("entry.issue.compile");
   renderOnboarding();
   try{$("#entryEditorTitle")?.focus({preventScroll:true})}catch{}}
+/** @param {string} exerciseId */
 async function restoreEntryConstraint(exerciseId){
   const kept=(activeEntryDraft().answers.exerciseConstraints||[]).filter(item=>item.exerciseId!==exerciseId);
   const outcome=await applyEntryAnswerEdit({exerciseConstraints:kept},{lead:t("entry.change.lead.restore")});
@@ -20898,6 +20939,7 @@ async function restoreEntryConstraint(exerciseId){
 /* The first result of a walk says something only when it is true and meaningful:
    the answers changed the program the lifter just left, or constraints reshaped
    it (stated against the program without them). */
+/** @param {EntryResult} result @param {EntryResult | null | undefined} without */
 function entryNoteFirstResult(result,without){
   const left=entryLastPreview&&entryLastPreview.draftId===activeEntryDraft().draftId?entryLastPreview.preview:null;
   entryLastPreview=null;
@@ -20928,6 +20970,7 @@ function renderEntryConstraints(){
   return `<section class="entry__constraints" aria-labelledby="entryConstraintsLab"><h2 class="entry__section-head" id="entryConstraintsLab">${esc(t("entry.constraints.title"))}</h2>`+
     (entryReviewError?`<div class="entry__notice entry__notice--error" id="entryReviewError" role="alert" tabindex="-1"><p>${esc(entryReviewError)}</p></div>`:"")+
     `<ul class="entry__rows">${rows.join("")}</ul></section>`}
+/** @param {EntryPreview} preview */
 function renderEntryAdjusted(preview){
   const rows=[];
   for(const item of preview.limitations||[])rows.push(entryCodeText("limitation",item.code));
@@ -20941,9 +20984,11 @@ function renderEntryAdjusted(preview){
 /* B's conflict (Plan 072 §4.3): a job nothing in the catalog can fill names
    the jobs and returns to the equipment, with the adjustment kept; any other
    conflict says so plainly and returns to the screen that set it. */
+/** @param {string | null | undefined} purposeId */
 function entryJobName(purposeId){
-  const key=(window.RepForgeProgramReview?.JOB_KEYS||[]).find(item=>String(purposeId||"").endsWith(item));
+  const key=(entryUiWindow.RepForgeProgramReview?.JOB_KEYS||[]).find(item=>String(purposeId||"").endsWith(item));
   return key?t(`entry.review.job.${key}`):""}
+/** @param {EntryFailure | null} failure */
 function renderBConflict(failure){
   const conflicts=Array.isArray(failure?.conflicts)?failure.conflicts:[];
   const equipment=conflicts.filter(item=>item?.code==="no_eligible_exercise"||item?.code==="insufficient_candidates");
@@ -20995,7 +21040,7 @@ function renderResultStep(){
     limitations.length?{icon:"scale",text:t("entry.result.why_compromises",{n:limitations.length})}:null,
     explanation.recentConsistency==="about_half"&&preview.programStructure?.weekPrescriptions?.length
       ?{icon:"clock",text:t("entry.result.why_interrupted")}:null,
-  ].filter(Boolean);
+  ].filter(row=>row!==null);
   const alternative=result.alternative?.fingerprint&&result.alternative?.preview&&result.alternative?.reason?result.alternative:null;
   const alternativeBlock=!alternative?"":`<section class="entry__alternative" aria-labelledby="entryAlternativeLab"><h2 class="entry__section-head" id="entryAlternativeLab">${esc(t("entry.result.alternative"))}</h2>`+
     `<button type="button" class="btn btn--steel" data-entry-select-alternative>`+
@@ -21031,13 +21076,16 @@ function renderResultStep(){
 const ENTRY_ADJUST_KEY="repforge_entry_review_v1";
 let /** @type {EntryReview | null} */ entryAdjust=null,
   /** @type {EntryReviewMount | null} */ entryAdjustMount=null,
-  entryAdjustSheetClose=null,entryAdjustDialog=null;
+  /** @type {(() => void) | null} */ entryAdjustSheetClose=null,
+  /** @type {(EntryReviewConfirmation & {resolve: (confirmed: boolean) => void}) | null} */ entryAdjustDialog=null;
 const entryAdjustRoute=()=>entryState?.route==="recommend"||entryState?.route==="custom"||entryState?.route==="shared";
 const entryGeneratorReviewRoute=()=>entryState?.route==="recommend"||entryState?.route==="custom";
 function entryAdjustCtx(){
   return{compiler:ProgramCompiler,catalog:rawExerciseCatalog,metrics:ExerciseMetrics,
     customDefinitions:entryState?.route==="shared"?(entryState.result?.preview?.customExercises||[]):[],dayName:entryAdjustDayName}}
+/** @returns {unknown} */
 function readEntryAdjustLog(){try{return JSON.parse(sessionStorage.getItem(ENTRY_ADJUST_KEY)||"null")}catch{return null}}
+/** @param {EntryReviewLog | null} value */
 function writeEntryAdjustLog(value){
   try{if(value?.edits?.length)sessionStorage.setItem(ENTRY_ADJUST_KEY,JSON.stringify(value));else sessionStorage.removeItem(ENTRY_ADJUST_KEY)}catch{}}
 // A rebuild wins from its start, even if generation later fails or is cancelled.
@@ -21046,34 +21094,39 @@ function clearEntryAdjust(){
   entryAdjustMount?.dispose();entryAdjustMount=null;entryAdjust=null;
   try{sessionStorage.removeItem(ENTRY_ADJUST_KEY)}catch{}}
 // @ci-domain global
+/** @param {unknown} a @param {unknown} b */
 const sameDefinition=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // @ci-domain entry,program
 function ensureEntryAdjust(){
-  const Review=window.RepForgeProgramReview,current=entryState,result=current?.result;
+  const Review=entryUiWindow.RepForgeProgramReview,current=entryState,result=current?.result;
   if(!current||!Review||!entryAdjustRoute()||!result?.preview?.programDefinition||!rawExerciseCatalog)return null;
   if(entryGeneratorReviewRoute()&&result.preview.programDefinition.generatorVersion!==ProgramCompiler.GENERATOR_VERSION)return null;
   if(entryAdjust&&entryAdjust.draftId===current.draftId&&entryAdjust.answers===result.answersFingerprint)return entryAdjust;
   const baseline=current.route==="shared"?cloneSnapshot(result):entryGeneratedPeek(current);
   if(!baseline){loadEntryAdjustBaseline();return null}
   return adoptEntryAdjust(baseline)}
+/** @param {EntryResult} baseline */
 function adoptEntryAdjust(baseline){
-  const Review=window.RepForgeProgramReview,current=activeEntryDraft(),result=requireEntryValue(current.result);
+  const Review=entryUiWindow.RepForgeProgramReview,current=activeEntryDraft(),result=requireEntryValue(current.result);
   const shared=current.route==="shared";
   const stored=requireEntryValue(result.preview).programDefinition,saved=shared?null:readEntryAdjustLog();
+  /** @type {unknown[]} */
   let edits=[];
-  if(!shared&&saved?.draftId===current.draftId&&saved?.fingerprint===baseline.fingerprint&&Array.isArray(saved.edits)){
-    const replayed=Review.replay(baseline.preview.programDefinition,saved.edits,entryAdjustCtx());
+  if(!shared&&saved&&typeof saved==="object"&&"draftId" in saved&&saved.draftId===current.draftId&&
+    ("fingerprint" in saved?saved.fingerprint:undefined)===baseline.fingerprint&&"edits" in saved&&Array.isArray(saved.edits)){
+    const replayed=requireEntryValue(Review).replay(requireEntryValue(baseline.preview).programDefinition,saved.edits,entryAdjustCtx());
     if(replayed.ok&&sameDefinition(replayed.definition,stored))edits=saved.edits}
   entryAdjust={identity:{},draftId:current.draftId,answers:result.answersFingerprint,baseline,edits,view:{tab:null,reorder:null}};
   if(!shared)writeEntryAdjustLog({draftId:current.draftId,fingerprint:baseline.fingerprint,edits});
   return entryAdjust}
 /* After a reload the recommendation is not at hand: generate it, then mount
    the review it belongs to if that result is still on screen. */
+/** @type {EntryReviewLoad | null} */
 let entryAdjustLoading=null;
 function loadEntryAdjustBaseline(){
   if(!entryGeneratorReviewRoute()||entryState?.result?.preview?.programDefinition?.generatorVersion!==ProgramCompiler.GENERATOR_VERSION)return Promise.resolve(null);
   const from=entryState,answers=from?.result?.answersFingerprint;
-  if(entryAdjustLoading?.draftId===from?.draftId&&entryAdjustLoading?.answers===answers)return entryAdjustLoading.promise;
+  if(entryAdjustLoading&&entryAdjustLoading.draftId===from?.draftId&&entryAdjustLoading.answers===answers)return entryAdjustLoading.promise;
   const promise=generateEntryCandidate(from).catch(
     /** @returns {{ ok: false }} */ ()=>({ok:false})).then(outcome=>{
     if(entryAdjustLoading?.promise===promise)entryAdjustLoading=null;
@@ -21090,16 +21143,17 @@ async function entryAdjustReady(){return ensureEntryAdjust()||(entryAdjustRoute(
 /* What still keeps Activate disabled on the review: an emptied training day. */
 function entryAdjustIssue(){
   if(!entryAdjustRoute())return null;
-  const blockers=window.RepForgeProgramReview?.blockers(entryState?.result?.preview?.programDefinition)||[];
+  const blockers=entryUiWindow.RepForgeProgramReview?.blockers(entryState?.result?.preview?.programDefinition)||[];
   return blockers.length?"entry.review.blocked_empty":null}
 /* How far the activated program sits from the recommendation, in the review's
    own change count (Plan 071 §5.3). Only the generated routes have one. */
 function entryReviewChanges(){
-  const Review=window.RepForgeProgramReview;
+  const Review=entryUiWindow.RepForgeProgramReview;
   if(!Review?.changes||!entryGeneratorReviewRoute())return null;
   const review=ensureEntryAdjust();
   if(!review)return null;
   try{return Review.changes(requireEntryValue(review.baseline.preview).programDefinition,activeEntryPreview().programDefinition).count}catch{return null}}
+/** @param {string} reason */
 function reportActivationFailed(reason){
   const route=entryState?.route;
   if(route&&["recommend","custom","build","import","shared"].includes(route))captureEvent("program_activation_failed",{route,reason})}
@@ -21109,15 +21163,17 @@ async function entryAdjusted(){
   if(!review)return false;
   return !sameDefinition(requireEntryValue(review.baseline.preview).programDefinition,activeEntryPreview().programDefinition)||
     entryResultName()!==entryResultName(review.baseline)}
+/** @param {EntryReviewCommit} change */
 async function commitEntryAdjust({definition,edits,name}){
   const review=entryAdjust;
   if(!review||!entryState?.result)return{ok:false};
   const base=review.baseline;
   const shared=entryState.route==="shared";
   const preview=shared?(()=>{
-    const current=cloneSnapshot(entryState.result.preview),customs=current.customExercises||[];
+    const current=cloneSnapshot(requireEntryValue(entryState.result.preview)),customs=current.customExercises||[];
     const program=flatProgramFromDefinition(definition,customs,1);
     const dayById=new Map((definition.days||[]).map(day=>[day.id,day]));
+    /** @type {EntryProgramStructure} */
     const structure=cloneSnapshot(current.programStructure||{schemaVersion:1,days:[],provenance:{source:"shared"}});
     structure.days=(structure.days||[]).map(item=>{
       const day=dayById.get(item.dayId);
@@ -21156,6 +21212,7 @@ function syncEntryAdjustFooter(){
 function entryAdjustSheet(){
   const el=$("#reviewSheet");
   return{el,title:$("#reviewSheetTitle"),body:$("#reviewSheetBody"),foot:$("#reviewSheetFoot")}}
+/** @param {{onClose?: () => void}} [options] */
 function openEntryAdjustSheet({onClose}={}){
   const sheet=$("#reviewSheet"),scrim=$("#reviewSheetScrim");
   if(!sheet)return;
@@ -21170,16 +21227,21 @@ function closeEntryAdjustSheet(){
   onClose?.();
   if(!modalShown(sheet))return Promise.resolve(false);
   return closeModal(sheet)}
+/** @param {EntryReviewPick} options @returns {Promise<string | null>} */
 function pickEntryAdjustExercise({mode,day,exercise,accept}){
   return new Promise(resolve=>{
-    let settled=false;const finish=id=>{if(settled)return;settled=true;resolve(id)};
+    let settled=false;
+    /** @param {string | null} id */
+    const finish=id=>{if(settled)return;settled=true;resolve(id)};
     const exclude=pickableExercises().filter(entry=>!accept(entry.id)).map(entry=>entry.id);
     openExercisePicker({
       title:mode==="replace"?t("picker.title_change"):t("picker.add_to",{day:entryAdjustDayName(day,activeEntryPreview().programDefinition)}),
       subtitle:exercise?libraryName(libraryEntry(exercise.exerciseId)):"",exclude,catalogOnly:true,
-      onPick:entry=>finish(entry?.id||null),onCancel:()=>finish(null)})})}
+      onPick:/** @param {ExerciseLibraryEntry | null} entry */ entry=>finish(entry?.id||null),onCancel:()=>finish(null)})})}
+/** @param {EntryProgramDefinitionDay | null | undefined} day @param {EntryProgramDefinition | undefined} definition */
 function entryAdjustDayName(day,definition){
   return localizedDayName({label:day?.name},day?.name,definition)}
+/** @param {EntryReviewConfirmation} options @returns {Promise<boolean>} */
 function confirmEntryAdjust({title,body,go,keep}){
   return new Promise(resolve=>{
     entryAdjustDialog?.resolve(false);
@@ -21187,18 +21249,20 @@ function confirmEntryAdjust({title,body,go,keep}){
     // Only the dialog opens: re-rendering the screen behind it would remount
     // the review that is waiting on the answer.
     entryAdjustDialog={title,body,go,keep,resolve};entryDialog="review";syncEntryDialog()})}
+/** @param {boolean} confirmed */
 function resolveEntryAdjustDialog(confirmed){
   const pending=entryAdjustDialog;entryAdjustDialog=null;entryDialog=null;
   closeEntryDialog();
   pending?.resolve(confirmed)}
 /* A change that rebuilds the program (an answer, the alternative split) asks
    first when a successful rebuild would discard the lifter's adjustments. */
+/** @template Result @param {() => Result} rebuild */
 async function guardEntryRebuild(rebuild){
   // A rebuild of this same result is already generating: its guard has dealt
   // with the adjustments, and the next answer builds on that rebuild.
   const rebuilding=entryGeneration.status===ENTRY_GENERATION_STATUS.REBUILDING_ANSWER&&entryGeneration.committed===entryState;
   if(!rebuilding&&await entryAdjusted()){
-    const count=window.RepForgeProgramReview.changes(requireEntryValue(requireEntryValue(entryAdjust).baseline.preview).programDefinition,
+    const count=requireEntryValue(entryUiWindow.RepForgeProgramReview).changes(requireEntryValue(requireEntryValue(entryAdjust).baseline.preview).programDefinition,
       activeEntryPreview().programDefinition).count||1;
     const confirmed=await confirmEntryAdjust({title:t("entry.review.rebuild_title"),
       body:t(count===1?"entry.review.rebuild_body_one":"entry.review.rebuild_body",{n:count}),
@@ -21210,7 +21274,7 @@ async function guardEntryRebuild(rebuild){
   return rebuild()}
 function mountEntryAdjust(){
   entryAdjustMount?.dispose();entryAdjustMount=null;
-  const host=$("#entryReview"),Review=window.RepForgeProgramReview;
+  const host=$("#entryReview"),Review=entryUiWindow.RepForgeProgramReview;
   const review=ensureEntryAdjust();
   if(!host||!Review||!review)return;
   entryAdjustMount=Review.mountProgramReview(host,{
@@ -21250,16 +21314,18 @@ function mountEntryAdjust(){
     announce:message=>toast(message),
     swallowClick:()=>swallowNextClick(),
     reducedMotion:()=>reducedMotion(),
-    motion:window.RepForgeMotion||null,
+    motion:entryUiWindow.RepForgeMotion||null,
     changed:()=>syncEntryAdjustFooter(),
   })}
 function renderCatalogueStep(){
   const cards=entryServices()?.browseCatalogue?.(activeEntryDraft().answers)||[];
+  /** @type {Readonly<Record<string, string | undefined>>} */
   const purposeLabels={
     build_muscle:t("entry.catalogue.purpose.build_muscle"),
     muscle_strength:t("entry.catalogue.purpose.muscle_strength"),
     strength_priority:t("entry.catalogue.purpose.strength_priority"),
     train_anywhere:t("entry.catalogue.purpose.train_anywhere")};
+  /** @type {Readonly<Record<string, string | undefined>>} */
   const progressionLabels={
     range:t("program.progression.strategy.range"),rep_goal:t("program.progression.strategy.rep_goal"),
     effort_target:t("program.progression.strategy.effort_target"),anchor_backoff:t("program.progression.strategy.anchor_backoff")};
@@ -21267,6 +21333,7 @@ function renderCatalogueStep(){
     {kind:"data",text:activeEntryDraft().answers.daysPerWeek?t("entry.catalogue.context_days",{days:activeEntryDraft().answers.daysPerWeek}):""},
     {kind:"data",text:activeEntryDraft().answers.sessionMinutes?t("entry.catalogue.context_minutes",{minutes:activeEntryDraft().answers.sessionMinutes}):""},
     {kind:"language",text:entryEnvironmentLabel()}].filter(fact=>fact.text);
+  /** @param {EntryBrowseCard} card */
   function renderCard(card){
     const familyName=isPt()?card.familyNamePt||card.familyName:card.familyName;
     const name=isPt()?card.namePt||card.name:card.name;
@@ -21291,7 +21358,7 @@ function renderCatalogueStep(){
       `<span class="entry-prog__head"><span class="entry-prog__name">${esc(familyName)}</span>`+
       `<span class="entry-prog__days">${esc(t("entry.catalogue.days_badge",{days:card.daysPerWeek}))}</span>`+
       `<span class="entry-prog__go chevron" aria-hidden="true"></span></span>`+
-      (purposeLabels[card.purpose]?`<span class="entry-prog__purpose">${esc(purposeLabels[card.purpose])}</span>`:"")+
+      (purposeLabels[String(card.purpose)]?`<span class="entry-prog__purpose">${esc(purposeLabels[String(card.purpose)])}</span>`:"")+
       `<span class="entry-prog__facts">${minutes?`<span>${monoNums(minutes)}</span>`:""}${structure?`<span>${monoNums(structure)}</span>`:""}</span>`+
       (progression?`<span class="entry-prog__meta">${esc(t("entry.catalogue.progression",{progression}))}</span>`:"")+
       (equipment?`<span class="entry-prog__meta">${esc(t("entry.catalogue.equipment",{equipment}))}</span>`:"")+
@@ -21307,6 +21374,7 @@ function renderCatalogueStep(){
        the rest, which is the comparison the reader is actually making. */
     (()=>{const answered=activeEntryDraft().answers.daysPerWeek;
       const fits=cards.filter(card=>!card.mismatch),others=cards.filter(card=>card.mismatch);
+      /** @param {string} label @param {EntryBrowseCard[]} list */
       const section=(label,list)=>!list.length?"":
         (label?`<p class="entry__group-lab">${esc(label)}</p>`:"")+
         `<div class="entry__progs">`+list.map(renderCard).join("")+`</div>`;
@@ -21336,6 +21404,7 @@ function renderImportFileStep(){
     `<div class="entry__switch entry__switch--doors">`+entryWriteOwnLink()+`</div>`}
 /* Plan 072 §7's two choices. Each one acts on tap, as the doors always have:
    a navigation button, not a selection that waits for Continue. */
+/** @param {string} id @param {string} icon @param {string} key @param {string} capKey */
 function entryImportDoor(id,icon,key,capKey){
   return `<button type="button" class="radio-card entry__import-door" id="${id}">`+
     `<span class="radio-card__icon icon-mask icon-mask--${icon}" aria-hidden="true"></span>`+
@@ -21348,6 +21417,7 @@ function entryWriteOwnLink(){
   return `<button type="button" class="btn btn--ghost entry__write-own" id="entryWriteOwn">${esc(t("entry.import_source.write_own"))}</button>`}
 /* The import route's own controls (Plan 064 R4c). wireEntryDom makes one call
    to this, so the shared handler list stays R4a's and R4b's. */
+/** @param {string} app */
 function freeformAppLink(app){
   const program=freeformProgram();
   const spec=FreeformUi.FREEFORM_APPS()[app];
@@ -21472,6 +21542,7 @@ function entryPreviewHasProgressionIssue(preview=entryState?.result?.preview){
 /* The facts strip: four Mono values, each with its unit beneath (days, minutes
    a session, exercises, working sets). The sentence the catalog always read is
    kept as the strip's accessible text, so meaning is unchanged. */
+/** @param {EntryPreview} preview */
 function renderEntryFactsStrip(preview){
   const facts=entryPreviewFacts(preview),duration=entryDurationLabel(preview);
   const days=(preview.days||[]).length;
@@ -21479,18 +21550,19 @@ function renderEntryFactsStrip(preview){
     [String(days),t(days===1?"entry.facts.day_one":"entry.facts.days")],
     facts.minMinutes?[facts.minMinutes===facts.maxMinutes?String(facts.minMinutes):`${facts.minMinutes}–${facts.maxMinutes}`,t("entry.facts.minutes")]:null,
     [String(facts.exercises),tp(facts.exercises,"exercise")],
-    [String(facts.sets),t("entry.facts.sets")]].filter(Boolean);
+    [String(facts.sets),t("entry.facts.sets")]].filter(cell=>cell!==null);
   return `<p class="visually-hidden">${esc([entryExerciseCountLabel(facts.exercises),t("entry.preview.sets",{n:facts.sets}),duration].filter(Boolean).join(" · "))}</p>`+
     `<div class="entry__strip" aria-hidden="true">${cells.map(([value,unit])=>
       `<div class="entry__strip-cell"><span class="entry__strip-value">${esc(value)}</span><span class="entry__strip-unit">${esc(unit)}</span></div>`).join("")}</div>`}
 /* What a change did to the program, in one sentence and a Before / Now pair.
    Every review has the slot; the Recommend and Custom reviews fill it when an
    answer changes. `change` is `{lead, before, after, changed, total}`. */
+/** @param {EntryChangeStatement | null} change */
 function renderEntryChangeStatement(change){
   if(!change||!change.key||change.key!==entryChangeKey())return"";
   const sentence=!change.changed?t("entry.change.none"):change.changed===1
     ?t("entry.change.one",{total:change.total}):t("entry.change.many",{n:change.changed,total:change.total});
-  const extraNames=change.changedNames?.length>1
+  const extraNames=change.changedNames&&change.changedNames.length>1
     ?`<p class="entry__change-extra">${esc(t("review.confirm.also_changes",{exercises:change.changedNames.join(", ")}))}</p>`:"";
   return `<div class="entry__change" id="entryChange" tabindex="-1" role="status" aria-live="polite" data-change-statement data-changed="${change.changed}" data-total="${change.total}">`+
     `<p class="entry__change-line">${esc([change.lead,sentence].filter(Boolean).join(" "))}${change.changedNames?.length?` <span class="visually-hidden">${esc(change.changedNames.join(", "))}</span>`:""}</p>`+
@@ -21537,9 +21609,10 @@ function renderSharedReviewStep(){
     `</section>`}
 /* The week is a stack of hairline bands. The first day is open, so the first
    exercise is on the first screen (K-32); the others fold away. */
+/** @param {EntryPreview} preview */
 function renderEntryWeek(preview){
   return (preview.days||[]).map((day,index)=>{
-    const exercises=day.exercises||[],sets=sum(exercises.map(exercise=>+exercise.sets||0)),minutes=previewDayMinutes(preview,day);
+    const exercises=day.exercises||[],sets=sum(exercises.map(exercise=>Number(exercise.sets)||0)),minutes=previewDayMinutes(preview,day);
     const dayName=previewDayLabel(day,index,preview);
     return `<details class="onb__day"${index===0?" open":""}><summary class="onb__dayname"><span class="onb__daynum" aria-hidden="true">${index+1}</span>${esc(dayName)}`+
     `<span>${monoNums(`${entryExerciseCountLabel(exercises.length)} · ${t("entry.preview.sets",{n:sets})}${minutes?` · ${t("entry.preview.minutes",{n:minutes})}`:""}`)}</span></summary>`+
@@ -21556,8 +21629,13 @@ function renderEntryMore({edit=true}={}){
 /* A custom movement arrives without a metric composition until the lifter
    chooses what it records; the program cannot start before that. */
 function entryNeedsMetricConfiguration(){
-  try{return !!entryState&&ProgramEntry.candidateActivationIssues(entryState).some(issue=>issue.startsWith("metric_configuration_required:"))}
+  try{
+    if(!entryState)return false;
+    /** @type {string[]} */
+    const issues=ProgramEntry.candidateActivationIssues(entryState);
+    return issues.some(issue=>issue.startsWith("metric_configuration_required:"))}
   catch{return false}}
+/** @param {{progressionIssue?: boolean, configurationIssue?: boolean, reviewIssue?: string | null}} [options] */
 function renderEntryPinned({progressionIssue=false,configurationIssue=false,reviewIssue=null}={}){
   const activateLabel=hasActiveProgram()?t("entry.preview.activate_replace"):t("entry.preview.activate_first");
   const blocked=progressionIssue||configurationIssue||!!reviewIssue;
@@ -21593,9 +21671,11 @@ function renderEntryNotice(){
    native <dialog>: Escape dismisses it, Tab stays inside it, and focus returns
    to the control that opened it (K-26). It is built at body level on first use
    because `openModal` makes every other body child inert. */
-let /** @type {((confirmed: boolean) => void) | null} */ entryReplaceResolve=null,entryDialogOpener=null;
+let /** @type {((confirmed: boolean) => void) | null} */ entryReplaceResolve=null,
+  /** @type {EntryFocusToken | null} */ entryDialogOpener=null;
 function entryDialogKind(){return entryUiNotice==="cancel"?"cancel":entryDialog}
 function entryDialogElement(){
+  /** @type {HTMLDialogElement | null} */
   let el=$("#entryDialog");
   if(el)return el;
   el=document.createElement("dialog");
@@ -21606,15 +21686,16 @@ function entryDialogElement(){
   // runs; the cancel event routes that to the same dismissal.
   el.addEventListener("cancel",event=>{event.preventDefault();dismissEntryDialog()});
   return el}
+/** @param {EntryDialogKind} kind */
 function entryDialogSpec(kind){
   if(kind==="picker")return{titleId:"entryPickerTitle",title:entryPickerInput?.label||"",body:"",actions:[
     {id:"entryPickerDone",cls:"btn btn--cta btn--noarrow",label:t("dialog.done"),run:entryCommitPickerInput},
     {id:"entryPickerCancel",cls:"btn btn--steel",label:t("dialog.cancel"),run:()=>dismissEntryDialog()}]};
   if(kind==="review"){
-    const dialog=entryAdjustDialog||{};
-    return{titleId:"reviewConfirmTitle",title:dialog.title||"",body:dialog.body||"",actions:[
-      {id:"reviewConfirmGo",cls:"btn btn--cta btn--noarrow",label:dialog.go||"",run:()=>resolveEntryAdjustDialog(true)},
-      {id:"reviewConfirmKeep",cls:"btn btn--steel",label:dialog.keep||"",run:()=>resolveEntryAdjustDialog(false)}]}}
+    const dialog=entryAdjustDialog;
+    return{titleId:"reviewConfirmTitle",title:dialog?.title||"",body:dialog?.body||"",actions:[
+      {id:"reviewConfirmGo",cls:"btn btn--cta btn--noarrow",label:dialog?.go||"",run:()=>resolveEntryAdjustDialog(true)},
+      {id:"reviewConfirmKeep",cls:"btn btn--steel",label:dialog?.keep||"",run:()=>resolveEntryAdjustDialog(false)}]}}
   if(kind==="cancel")return{titleId:"entryCancelTitle",title:t("entry.cancel_confirm.title"),body:t("entry.cancel_confirm.body"),actions:[
     {id:"entryCancelKeep",cls:"btn btn--cta btn--noarrow",label:t("entry.cancel_confirm.keep"),run:()=>keepEntryDraftAndCancel()},
     {id:"entryCancelDiscard",cls:"btn btn--steel",label:t("entry.cancel_confirm.discard"),run:()=>discardEntryDraftAndCancel()},
@@ -21635,6 +21716,7 @@ function entryDialogSpec(kind){
     {id:"entryRestartCancel",cls:"btn btn--steel",label:t(resuming?"entry.resume.discard_cancel":"entry.restart_confirm.cancel"),run:()=>dismissEntryDialog()}]}}
 /* Where focus returns: the control that was focused when the dialog opened,
    found again after any re-render, else the heading of whatever is showing. */
+/** @returns {EntryFocusToken | null} */
 function entryOpenerToken(){
   const el=document.activeElement;
   if(!el||el===document.body||el.closest?.("#entryDialog"))return null;
@@ -21644,7 +21726,7 @@ function entryOpenerElement(){
   const token=entryDialogOpener;
   let el=null;
   if(token?.kind==="id")el=$("#"+CSS.escape(token.value));
-  else if(token?.kind==="pick")el=$(`[data-entry-pick="${CSS.escape(token.key)}"][data-entry-val="${CSS.escape(token.val)}"]`);
+  else if(token?.kind==="pick")el=$(`[data-entry-pick="${CSS.escape(token.key)}"][data-entry-val="${CSS.escape(String(token.val))}"]`);
   else if(token?.kind==="hub")el=$(`[data-entry-hub="${CSS.escape(token.value)}"]`);
   else if(token?.kind==="catalogue")el=$(`[data-entry-catalogue="${CSS.escape(token.value)}"]`);
   return el&&!el.disabled?el:($("#entryHeading")||$("#onbCancel"))}
@@ -21652,28 +21734,32 @@ function entryOpenerElement(){
    every render so the markup behind it and the dialog never disagree. */
 function syncEntryDialog(){
   const kind=entryDialogKind();
+  /** @type {HTMLDialogElement | null} */
   const el=$("#entryDialog");
   if(!kind){if(el?.open)closeModal(el);return}
   const dialog=el||entryDialogElement();
   if(dialog.open&&dialog.dataset.kind===kind)return;
   const spec=entryDialogSpec(kind);
   dialog.dataset.kind=kind;
-  const title=dialog.querySelector(".entry-dialog__title");
+  const title=/** @type {HTMLHeadingElement} */ (dialog.querySelector(".entry-dialog__title"));
   title.id=spec.titleId;title.textContent=spec.title;
   dialog.setAttribute("aria-labelledby",spec.titleId);
-  const body=dialog.querySelector(".entry-dialog__body");
+  const body=/** @type {HTMLParagraphElement} */ (dialog.querySelector(".entry-dialog__body"));
   body.textContent=spec.body;body.hidden=kind==="picker";
-  const field=dialog.querySelector(".entry-dialog__field");
+  const field=/** @type {HTMLDivElement} */ (dialog.querySelector(".entry-dialog__field"));
   field.hidden=kind!=="picker";
   field.innerHTML=kind==="picker"&&entryPickerInput
     ?`<label class="entry__field"><span>${esc(entryPickerInput.label)}</span><input id="entryPickerInput" class="entry__field-input" type="text" inputmode="${entryPickerInput.inputMode}" value="${esc(entryPickerInput.value)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="entryPickerError"></label><p id="entryPickerError" class="entry-dialog__error" role="status" aria-live="polite" hidden></p>`
     :"";
-  const typedInput=field.querySelector("#entryPickerInput");
+  const typedInput=/** @type {HTMLInputElement | null} */ (field.querySelector("#entryPickerInput"));
   typedInput?.addEventListener("keydown",event=>{
     if(event.key==="Enter"){event.preventDefault();entryCommitPickerInput()}});
-  const actions=dialog.querySelector(".entry-dialog__actions");
+  const actions=/** @type {HTMLDivElement} */ (dialog.querySelector(".entry-dialog__actions"));
   actions.innerHTML=spec.actions.map(action=>`<button type="button" id="${action.id}" class="${action.cls}">${esc(action.label)}</button>`).join("");
-  for(const action of spec.actions)actions.querySelector("#"+action.id).onclick=action.run;
+  for(const action of spec.actions){
+    const button=/** @type {HTMLButtonElement} */ (actions.querySelector("#"+action.id));
+    button.onclick=action.run;
+  }
   // The opener was noted before the render that replaced it; a dialog reached
   // some other way (browser Back) falls back to the heading.
   const opened=openModal(dialog,{returnFocus:()=>entryOpenerElement(),initialFocus:typedInput||title,onEscape:()=>dismissEntryDialog()});
@@ -21693,6 +21779,7 @@ function dismissEntryDialog(){
   closeEntryDialog();
   if(resolve)resolve(false);
   renderOnboarding()}
+/** @param {boolean} confirmed */
 function resolveEntryReplace(confirmed){
   const resolve=entryReplaceResolve;
   entryReplaceResolve=null;entryDialog=null;
@@ -21701,6 +21788,7 @@ function resolveEntryReplace(confirmed){
   if(!confirmed)renderOnboarding();
   resolve?.(confirmed)}
 /* Replacing the active program asks first and says what happens to it. */
+/** @returns {Promise<boolean>} */
 function entryConfirmReplaceIfNeeded(){
   if(!hasActiveProgram())return Promise.resolve(true);
   return new Promise(resolve=>{
@@ -21717,13 +21805,14 @@ function confirmEntryStartOver(){
    Keep a small semantic token for the control that caused the update and restore
    that control after the HTML is replaced; a step transition intentionally moves
    focus to its heading instead. */
+/** @returns {EntryFocusToken | null} */
 function entryFocusToken(){
   const el=document.activeElement;
   if(!el||!el.closest("#onbBody"))return null;
   if(el.id)return{kind:"id",value:el.id};
-  if(el.dataset.entryPick)return{kind:"pick",key:el.dataset.entryPick,val:el.dataset.entryVal};
-  if(el.dataset.entryHub)return{kind:"hub",value:el.dataset.entryHub};
-  if(el.dataset.entryCatalogue)return{kind:"catalogue",value:el.dataset.entryCatalogue};
+  if(el instanceof HTMLElement&&el.dataset.entryPick)return{kind:"pick",key:el.dataset.entryPick,val:el.dataset.entryVal};
+  if(el instanceof HTMLElement&&el.dataset.entryHub)return{kind:"hub",value:el.dataset.entryHub};
+  if(el instanceof HTMLElement&&el.dataset.entryCatalogue)return{kind:"catalogue",value:el.dataset.entryCatalogue};
   return null;
 }
 function entryScreenKey(){
@@ -21731,11 +21820,12 @@ function entryScreenKey(){
   const notice=(entryUiNotice==="cancel"?null:entryUiNotice)||
     (entryValidationNotice?"validation":entryCompileError?(typeof entryCompileError==="object"&&entryCompileError.code||"compile-error"):"");
   return [notice,entryState?.route||"",entryState?.step||""].join("|")}
+/** @param {EntryFocusToken | null} token */
 function restoreEntryFocus(token){
   if(!token)return false;
   let el=null;
   if(token.kind==="id")el=$("#"+CSS.escape(token.value));
-  else if(token.kind==="pick")el=$(`[data-entry-pick="${CSS.escape(token.key)}"][data-entry-val="${CSS.escape(token.val)}"]`);
+  else if(token.kind==="pick")el=$(`[data-entry-pick="${CSS.escape(token.key)}"][data-entry-val="${CSS.escape(String(token.val))}"]`);
   else if(token.kind==="hub")el=$(`[data-entry-hub="${CSS.escape(token.value)}"]`);
   else if(token.kind==="catalogue")el=$(`[data-entry-catalogue="${CSS.escape(token.value)}"]`);
   if(!el||el.disabled)return false;
@@ -21747,7 +21837,7 @@ function setupEntryRovingFocus(){
   // from Tab would make keyboard users miss most available choices.
   const groups=$$("#onbBody [role='radiogroup']");
   for(const group of groups){
-    const options=[...group.querySelectorAll("[role='radio']")].filter(el=>!el.disabled);
+    const options=/** @type {HTMLButtonElement[]} */ ([...group.querySelectorAll("[role='radio']")]).filter(el=>!el.disabled);
     if(!options.length)continue;
     const selected=options.find(el=>el.getAttribute("aria-checked")==="true");
     options.forEach((el,index)=>{el.tabIndex=el===selected||(!selected&&index===0)?0:-1});
@@ -21771,12 +21861,14 @@ function entryHubMode(){
    screens only: on a review a changed answer must recompile, which is not a
    jump, so the review has no rail. Browse's two questions need none. */
 /* The about screen carries its goal as a band with Change, so it has no rail of its own. */
+/** @type {Readonly<Record<string, (() => string) | undefined>>} */
 const ENTRY_B_RENDERERS=Object.freeze({sex:()=>renderSexStep(),birth_date:()=>renderBirthDateStep(),
   height:()=>renderHeightStep(),weight:()=>renderWeightStep(),background:()=>renderLiftingStep(),cardio_experience:()=>renderCardioStep(),
   environment:()=>renderGymStep(),equipment:()=>renderEquipmentStep(),desired_result:()=>renderGoalStep(),days_per_week:()=>renderDaysStep(),
   session_length:()=>renderSessionLengthStep(),muscle_priorities:()=>renderMusclePrioritiesStep(),deload:()=>renderDeloadStep(),
   abilities:()=>renderAbilitiesStep({b:true}),building:()=>renderBuildingStep(),split:()=>renderSplitStep(),
   exercise_preferences:()=>renderExercisePreferencesB()});
+/** @param {EntryState | null} state */
 function entryMotionRank(state){
   if(!state)return null;
   if(state.route==="recommend"){
@@ -21784,22 +21876,24 @@ function entryMotionRank(state){
     const index=ProgramEntry.ROUTE_STEPS.recommend.indexOf(state.step);
     return index>=0?index:null}
   return !state.route&&state.step==="entry"?-1:null}
+/** @param {EntryState | null} from @param {EntryState | null} to */
 function entryMotionDirection(from,to){
   if(setupEditorOpen||entryDialog||entryUiNotice==="resume")return null;
   const a=entryMotionRank(from),b=entryMotionRank(to);
   if(a==null||b==null||a===b)return null;
   return b>a?"in":"out"}
 function entryMotionAvailable(){
-  const motion=window.RepForgeMotion;
-  return window.__repforgeBooted===true&&!!motion?.animatePush&&motion.available?.()===true&&motion.reducedMotion?.()!==true}
+  const motion=entryUiWindow.RepForgeMotion;
+  return entryUiWindow.__repforgeBooted===true&&!!motion?.animatePush&&motion.available?.()===true&&motion.reducedMotion?.()!==true}
 function entryStandaloneDisplay(){
   try{return window.matchMedia?.("(display-mode: standalone)")?.matches===true}catch{return false}}
 function entryMotionLivePage(){
   const body=$("#onbBody");
-  return body?.querySelector(":scope > .entry-motion-page:not([aria-hidden='true'])")||null}
+  return /** @type {HTMLElement | null} */ (body?.querySelector(":scope > .entry-motion-page:not([aria-hidden='true'])")||null)}
+/** @param {HTMLElement | null} page */
 function cloneEntryMotionPage(page){
   if(!page)return null;
-  const copy=page.cloneNode(true);
+  const copy=/** @type {HTMLElement} */ (page.cloneNode(true));
   copy.id="onbBody";copy.classList.add("onb__body");
   copy.classList.remove("is-push-over","is-push-under","is-edge-swiping");
   copy.style.removeProperty("transform");
@@ -21822,13 +21916,16 @@ function clearEntryMotion(){
   const cleanup=entryMotionCleanup;entryMotionCleanup=null;
   cleanup?.();
   const body=$("#onbBody");
-  body?.querySelectorAll(":scope > .entry-motion-page").forEach(page=>{
+  /** @type {NodeListOf<HTMLElement> | undefined} */ (body?.querySelectorAll(":scope > .entry-motion-page"))?.forEach(page=>{
     page.classList.remove("is-push-over","is-push-under","is-edge-swiping");
     if(page.dataset.entryMotionCopy==="true")page.remove()});
   body?.classList.remove("entry-motion-active")}
+/** @param {EntryState | null} state @param {EntryMotionPageOptions} [options] */
 function entryMotionPageClasses(state,{hub=!state?.route||state.step==="entry"}={}){
-  const step=hub?"entry":state.step;
-  return `entry-body entry-body--${step}${hub?" entry-route--hub":` entry-route--${state.route}`} entry-motion-page`}
+  if(hub)return "entry-body entry-body--entry entry-route--hub entry-motion-page";
+  const pageState=requireEntryValue(state);
+  return `entry-body entry-body--${pageState.step} entry-route--${pageState.route} entry-motion-page`}
+/** @param {EntryState | null} state @param {string} html @param {EntryMotionPageOptions} [options] */
 function entryMotionPage(state,html,options){
   const page=document.createElement("div");
   page.id="onbBody";
@@ -21837,6 +21934,7 @@ function entryMotionPage(state,html,options){
   page.innerHTML=html;
   page.inert=true;page.setAttribute("aria-hidden","true");page.dataset.entryMotionCopy="true";
   return page}
+/** @param {EntryState | null} state */
 function renderEntryMotionPage(state){
   const previousState=entryState,previousNotice=entryUiNotice,previousChoice=entryHubChoice;
   try{
@@ -21844,8 +21942,8 @@ function renderEntryMotionPage(state){
     if(!state?.route||state.step==="entry"){
       entryHubChoice=state?.route==="recommend"?"recommend":null;
       return entryMotionPage(state,renderEntryHub())}
-    if(state.route==="recommend"&&ENTRY_B_RENDERERS[state.step])
-      return entryMotionPage(state,ENTRY_B_RENDERERS[state.step]());
+    const renderer=state.route==="recommend"&&ENTRY_B_RENDERERS[state.step];
+    if(renderer)return entryMotionPage(state,renderer());
     if(state.route==="recommend"&&state.step==="result")
       return entryMotionPage(state,renderResultStep());
     return null
@@ -21854,6 +21952,7 @@ function entryMotionPreviousState(){
   if(!entryState||entryHubMode()||!entryIsB())return null;
   const previous=ProgramEntry.back(entryState);
   return entryMotionRank(previous)==null?null:previous}
+/** @param {HTMLElement} page */
 function mountEntryEdgeUnder(page){
   if(entryEdgeUnder)return;
   const body=$("#onbBody"),previous=entryMotionPreviousState();
@@ -21863,14 +21962,14 @@ function mountEntryEdgeUnder(page){
   body.classList.add("entry-motion-active");body.append(under);
   entryEdgeUnder=under}
 function syncEntryEdgeSwipe(){
-  const page=entryMotionLivePage(),motion=window.RepForgeMotion;
+  const page=entryMotionLivePage(),motion=entryUiWindow.RepForgeMotion;
   const eligible=page&&entryIsB()&&!entryHubMode()&&!entryMotionRun&&
-    entryMotionRank(entryState)>-1&&motion?.registerEdgeSwipeBack&&motion.available?.()===true;
+    (entryMotionRank(entryState)??0)>-1&&motion?.registerEdgeSwipeBack&&motion.available?.()===true;
   const onboarding=$("#onboarding");
   onboarding?.classList.toggle("entry-edge-swipe-active",!!eligible&&entryStandaloneDisplay());
   if(entryEdgeSwipe?.page===page&&eligible)return;
   disposeEntryEdgeSwipe();
-  if(!eligible)return;
+  if(!eligible||!motion.registerEdgeSwipeBack)return;
   const registration=motion.registerEdgeSwipeBack({page,onCommit:()=>{
     entrySwipeCommitting=true;
     try{releaseSwallowedClick();$("#onbBack")?.click()}finally{entrySwipeCommitting=false}}});
@@ -21880,9 +21979,10 @@ function syncEntryEdgeSwipe(){
     else removeEntryMotionUnder()});
   watch.observe(page,{attributes:true,attributeFilter:["class"]});
   entryEdgeSwipe={page,registration,watch}}
+/** @param {EntryPageTransition} transition */
 function startEntryPageTransition({direction,outgoing}){
-  const body=$("#onbBody"),live=entryMotionLivePage(),motion=window.RepForgeMotion;
-  if(!body||!live||!outgoing||!entryMotionAvailable()){
+  const body=$("#onbBody"),live=entryMotionLivePage(),motion=entryUiWindow.RepForgeMotion;
+  if(!body||!live||!outgoing||!motion?.animatePush||!entryMotionAvailable()){
     outgoing?.remove();syncEntryEdgeSwipe();return}
   disposeEntryEdgeSwipe();
   const pushed=direction==="in"?live:outgoing;
@@ -21913,7 +22013,9 @@ function renderEntryRail(){
   const steps=ProgramEntry.ROUTE_STEPS[route]||[];
   const index=steps.indexOf(stepId);
   const a=current.answers||{};
+  /** @type {string[]} */
   const chips=[];
+  /** @param {string} target @param {string} what @param {string} text */
   const add=(target,what,text)=>{
     if(!text||steps.indexOf(target)<0||steps.indexOf(target)>=index)return;
     chips.push(`<button type="button" class="entry-rail__chip" data-entry-rail="${target}" aria-label="${esc(t("entry.rail.edit",{what}))}: ${esc(text)}">`+
@@ -21926,11 +22028,12 @@ function renderEntryRail(){
   return chips.length?`<div class="entry-rail" role="group" aria-label="${esc(t("entry.rail.label"))}">${chips.join("")}</div>`:""}
 /* The rail sits under the screen's title and lede, never above it: the title keeps its place at every
    width and text size, and the rail is the answers-so-far line that leads into the question. */
+/** @param {string} stepHtml @param {string} rail */
 function entryRailAfterTitle(stepHtml,rail){
   if(!rail)return stepHtml;
   const head=stepHtml.match(/^<h[12][^>]*>[\s\S]*?<\/h[12]>(?:<p class="onb__explain">[\s\S]*?<\/p>)?/);
   return head?head[0]+rail+stepHtml.slice(head[0].length):rail+stepHtml}
-/** @param {{ pageTransition?: { direction: string | null, outgoing: Node } | null }} [options] */
+/** @param {{pageTransition?: EntryPageTransition | null}} [options] */
 function renderOnboarding({pageTransition=null}={}){
   if(entryEditorSwap){entryEditorRerender=true;return}
   if(!pageTransition)clearEntryMotion();
@@ -21999,7 +22102,7 @@ function renderOnboarding({pageTransition=null}={}){
     next.textContent=stepId==="build_setup"?t("entry.build_setup.open"):
       stepId==="custom_shape"?t("entry.custom_shape.generate"):t("entry.next");
     const pendingReason=stepId==="exercise_preferences"&&entryPendingAvoid;
-    const needsChoice=!hideNext&&!isEditor&&entryNeedsChoice(stepId);
+    const needsChoice=!hideNext&&!isEditor&&entryNeedsChoice();
     const blocked=!hideNext&&!isEditor&&(needsChoice||!hub&&ProgramEntry.validationIssues(entryState).length>0);
     next.disabled=!!pendingReason||blocked;
     /* A blocked primary says why, in text above it, and drops its arrow. */
@@ -22035,7 +22138,7 @@ function renderOnboarding({pageTransition=null}={}){
   else if(isEditor)html+=`<div id="onbProgramEditor" class="program-editor-host ph-no-capture" data-role="onboarding-editor-host"></div>`+
     `<div class="program-editor-onboarding-actions">`+
       `<button type="button" class="btn btn--steel program-editor__save" id="entryEditorSave">${esc(t("entry.editor.save"))}</button>`+
-      `<button type="button" class="btn btn--cta program-editor__activate" id="entryEditorActivate">${esc(t("entry.editor.use",undefined,"Use this program"))}</button>`+
+      `<button type="button" class="btn btn--cta program-editor__activate" id="entryEditorActivate">${esc(t("entry.editor.use",undefined))}</button>`+
     `</div>`;
   else if(stepId==="preview"&&route==="shared")html+=renderSharedReviewStep();
   else if(stepId==="preview"||stepId==="activation_conflict")html+=renderPreviewStep();
@@ -22087,6 +22190,7 @@ function renderOnboarding({pageTransition=null}={}){
  *  out of it, so nothing a lifter can press is held back or disabled. The
  *  classes come off when the last block lands, and a render that follows draws
  *  the program at rest. Reduced motion draws it all at once with no classes. */
+/** @param {HTMLElement} body */
 function playEntryBuild(body){
   const armed=entryBuildArmed;entryBuildArmed=null;
   const result=entryState?.result;
@@ -22095,9 +22199,10 @@ function playEntryBuild(body){
   if(!review||!panel)return;
   // Nothing a lifter can press is part of the build (the title is a rename
   // control, the day head holds the day's actions): only the blocks they read.
+  /** @param {Element} el */
   const still=el=>!el.matches(".visually-hidden,button,[role=tablist]")&&!el.querySelector("button");
-  const lead=[...review.children].filter(el=>el!==panel&&still(el));
-  const items=[...lead,...[...panel.children].filter(still)];
+  const lead=/** @type {HTMLElement[]} */ ([...review.children]).filter(el=>el!==panel&&still(el));
+  const items=[...lead,.../** @type {HTMLElement[]} */ ([...panel.children]).filter(still)];
   items.forEach((el,i)=>{el.classList.add("motion-build-item");el.style.setProperty("--build-i",String(i))});
   const hosts=[review,panel].filter(el=>el.querySelector(":scope > .motion-build-item"));
   hosts.forEach(el=>el.classList.add("motion-build"));
@@ -22127,6 +22232,7 @@ function wireEntryDom(){
   wireFreeformSourceControls();
   wireFreeformHandoffControls();
   wireFreeformReviewControls();
+  /** @param {HTMLButtonElement & {dataset: {entryPick: string, entryVal: string}}} btn */
   const pick=btn=>{
     const key=btn.dataset.entryPick,raw=btn.dataset.entryVal,multi=btn.dataset.entryMulti==="1";
     if(key==="environment"){
@@ -22166,7 +22272,9 @@ function wireEntryDom(){
     if(key==="preferredRestSeconds"){entryPatchAnswers({preferredRestSeconds:raw==="auto"?null:+raw});return}
     if(key==="daysPerWeek"||key==="sessionMinutes"){
       // A split chosen for another day count is not carried over: it resets to what fits, never to an invalid choice.
-      const next={...activeEntryDraft().answers,[key]:+raw},patch={[key]:+raw};
+      const next={...activeEntryDraft().answers,[key]:+raw};
+      /** @type {EntryAnswers} */
+      const patch={[key]:+raw};
       if(next.splitPreference&&next.splitPreference!=="auto"&&!entrySplitChoices(next).some(choice=>choice.id===next.splitPreference))
         patch.splitPreference=entrySplitFor({...next,splitPreference:undefined})||"auto";
       entryPatchAnswers(patch);return}
@@ -22229,6 +22337,7 @@ function wireEntryDom(){
     const alternative=entryState?.result?.alternative;
     if(!alternative)return;
     clearEntryAdjust();
+    /** @type {EntrySelectedCandidate} */
     const selected={};
     for(const key of ["id","family","familyId","name","namePt","daysPerWeek","blueprintId","split","complexity","reentry","source"]){
       if(Object.prototype.hasOwnProperty.call(alternative,key))selected[key]=alternative[key]}
@@ -22326,11 +22435,13 @@ function wireEntryAnswerControls(){
   const editor=$("#entryEditor");
   if(editor&&entryEditor){
     // The editor's controls are the question screens' own; they act on the editor's copy.
-    editor.querySelectorAll("*").forEach(el=>{
-      for(const prop of ["onclick","oninput","onchange"]){
+    /** @type {NodeListOf<HTMLElement | SVGElement | MathMLElement>} */ (editor.querySelectorAll("*")).forEach(el=>{
+      const click=el.onclick;
+      if(click)el.onclick=function(...args){return entryEditorRun(click,this,args)};
+      for(const prop of /** @type {const} */ (["oninput","onchange"])){
         const handler=el[prop];
         if(typeof handler==="function")el[prop]=function(...args){return entryEditorRun(handler,this,args)}}});
-    editor.onkeydown=event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();closeEntryEditor()}};
+    editor.onkeydown=/** @param {KeyboardEvent} event */ event=>{if(event.key==="Escape"){event.preventDefault();event.stopPropagation();closeEntryEditor()}};
     if(apply)apply.onclick=()=>guardEntryRebuild(()=>applyEntryEditor());
     if(keep)keep.onclick=()=>closeEntryEditor()}
   const goalChange=$("#entryGoalChange");
@@ -22433,11 +22544,13 @@ function entryAdvance({build=false}={}){
   if(nextState.step==="building"){guardEntryRebuild(()=>entrySetState(nextState));return}
   entrySetState(nextState)}
 /* The split Generate shows, or "auto" when there is no choice to make. */
+/** @param {EntryState} state */
 function entrySplitDefault(state){
   const split=entrySplitStepShown(state.answers)?entrySplitFor(state.answers):"auto";
   return split===state.answers.splitPreference?state:ProgramEntry.setAnswers(state,{splitPreference:split})}
 /* Before the program is built, every question the lifter did not reach keeps
    the default its screen would have shown, as if they had continued past it. */
+/** @param {EntryState} state */
 function entryBuildDefaults(state){
   const steps=ProgramEntry.ROUTE_STEPS.recommend;
   let built=state;
@@ -22486,11 +22599,14 @@ function onEntryPopState(){
   if(entryActivationPending)return;
   entryBack()}
 // @ci-domain entry
-let effortChoiceAsk=null,effortChoiceCancel=null,entryActivationPending=false;
+let /** @type {Promise<string | null | undefined> | null} */ effortChoiceAsk=null,
+  /** @type {(() => Promise<void>) | null} */ effortChoiceCancel=null,entryActivationPending=false;
+/** @param {string | null | undefined} mode */
 async function chooseActivationEffort(mode){
   if(effortChoiceAsk)return null;
   const sheet=$("#effortChoiceSheet"),scrim=$("#effortChoiceScrim");
-  const choices=Array.from(sheet.querySelectorAll("[data-effort-choice]"));
+  const choices=/** @type {HTMLButtonElement[]} */ (Array.from(sheet.querySelectorAll("[data-effort-choice]")));
+  /** @type {string | undefined} */
   let selected=mode==="numeric"?"numeric":"effort";
   const paint=()=>choices.forEach(button=>{
     const on=button.dataset.effortChoice===selected;
@@ -22499,6 +22615,7 @@ async function chooseActivationEffort(mode){
   paint();
   effortChoiceAsk=new Promise(resolve=>{
     let settled=false;
+    /** @param {string | null | undefined} value */
     const finish=async value=>{
       if(settled)return;settled=true;
       await closeModal(sheet);resolve(value)};
@@ -22524,7 +22641,7 @@ async function activateEntryPreview({destination="log",manualBuild=false,skipRep
   try{
   if(!ProgramEntry||!entryState||entryAnswerRebuildPending())return;
   const review=entryAdjust,identity=review?.identity;
-  await window.RepForgeProgramReview?.whenIdle(review);
+  await entryUiWindow.RepForgeProgramReview?.whenIdle(review);
   await setupDraftWriteQueue;
   if(!entryState||entryAnswerRebuildPending()||review&&(entryAdjust!==review||review.identity!==identity))return;
   const activationDraftHandle=entryDraftHandle;
@@ -22565,6 +22682,7 @@ async function activateEntryPreview({destination="log",manualBuild=false,skipRep
   const programStructure=entryState.result?.preview?.programStructure||preview?.programStructure||null;
   const name=entryResultName()||entryState.answers.programName||"";
   const route=entryState.route||"custom";
+  /** @type {EntryProgramMetaAnswers} */
   const answersForMeta={
     goal:entryState.answers.desiredResult==="muscle_growth"?"hypertrophy":
       entryState.answers.desiredResult==="strength"?"strength_hypertrophy":
@@ -22602,27 +22720,29 @@ async function activateEntryPreview({destination="log",manualBuild=false,skipRep
     const names=Array.isArray(programStructure?.days)?programStructure.days.map(item=>item?.label||item?.name).filter(Boolean):
       (preview?.days||[]).map(item=>item?.name||item?.label).filter(Boolean);
     programDefinition=manualProgramDefinitionFromRows(exercises,names,baseProposal.customExercises||[])}
-  programDefinition=canonicalProgramDefinition(programDefinition,baseProposal.customExercises||[]);
-  if(!programDefinition){
+  /** @type {EntryCanonicalDefinition | null} */
+  let checkedDefinition=canonicalProgramDefinition(programDefinition,baseProposal.customExercises||[]);
+  if(!checkedDefinition){
     reportActivationFailed("definition_invalid");
     toast(t("entry.issue.compile"),{assertive:true});
     renderOnboarding();
     return{invalid:true,code:"program-definition-required"}}
   if(route==="build"){
-    const confirmed=window.ProgramEditorSuggestLoads?.confirm({program:[],
-      programMeta:{programDefinition,suggestLoadsPending:cloneSnapshot(preview?.suggestLoadsPending||[])}},editorSuggestLoadsPolicy);
+    const confirmed=entryUiWindow.ProgramEditorSuggestLoads?.confirm({program:[],
+      programMeta:{programDefinition:checkedDefinition,suggestLoadsPending:cloneSnapshot(preview?.suggestLoadsPending||[])}},editorSuggestLoadsPolicy);
+    /** @type {EntryCanonicalDefinition | null} */
     const checked=confirmed?.ok?canonicalProgramDefinition(confirmed.document.programMeta.programDefinition,baseProposal.customExercises||[]):null;
     if(!checked){
       reportActivationFailed("definition_invalid");
       renderOnboarding();
       return{invalid:true,code:"suggest-loads-incomplete"}}
-    programDefinition=checked}
-  exercises=flatProgramFromDefinition(programDefinition,baseProposal.customExercises||[]);
-  answersForMeta.daysPerWeek=programDefinition.days.filter(item=>item.kind==="training").length;
-  answersForMeta.goal=programDefinition.request.goal||answersForMeta.goal;
-  answersForMeta.experience=programDefinition.request.experience||answersForMeta.experience;
-  answersForMeta.splitType=programDefinition.request.split||answersForMeta.splitType;
-  answersForMeta.mesocycleLengthWeeks=programDefinition.cycles;
+    checkedDefinition=checked}
+  exercises=flatProgramFromDefinition(checkedDefinition,baseProposal.customExercises||[]);
+  answersForMeta.daysPerWeek=checkedDefinition.days.filter(item=>item.kind==="training").length;
+  answersForMeta.goal=checkedDefinition.request.goal||answersForMeta.goal;
+  answersForMeta.experience=checkedDefinition.request.experience||answersForMeta.experience;
+  answersForMeta.splitType=checkedDefinition.request.split||answersForMeta.splitType;
+  answersForMeta.mesocycleLengthWeeks=checkedDefinition.cycles;
   if(context?.ok)baseProposal.programmingContext=context.value;
   if(route==="recommend")applyBasicsToProposal(baseProposal,entryState.answers.basics);
   baseProposal.programMeta=baseProposal.programMeta||defaultProgramMeta(baseProposal.log);
@@ -22651,7 +22771,7 @@ async function activateEntryPreview({destination="log",manualBuild=false,skipRep
     entryTelemetry:entryState.result?.telemetry||null,
     entrySource:{route,fingerprint:entryState.result?.fingerprint},
     programStructure,
-    programDefinition,
+    programDefinition:checkedDefinition,
     compilerContext,
     expectedSetupDraftRaw:activationDraftHandle?.raw??null,
     replace:route==="shared",
@@ -22675,14 +22795,17 @@ async function activateEntryPreview({destination="log",manualBuild=false,skipRep
     return result}
   return result
   }finally{entryActivationPending=false}}
+/** @param {string | null | undefined} goal */
 function telemetryGeneratedProgram(goal){
   if(goal==="beginner_consistency")return{goal:"muscle_growth",family:"foundation"};
   if(goal==="strength_hypertrophy")return{goal:"balanced",family:"legacy"};
   if(goal==="hypertrophy")return{goal:"muscle_growth",family:"legacy"};
   return null}
+/** @param {EntryFinalizeOptions} [options] */
 async function finalizeProgramSetup({exercises,name,answers,destination,origin,io,draftConfirmed=false,discardDraftRaw,baseProposal=null,telemetryRoute="custom",entryTelemetry=null,entrySource=null,programStructure=null,programDefinition=null,expectedSetupDraftRaw=undefined,replace=false,expectedFirstRunEmpty=false,compilerContext=null,reviewChanges=null,trainer=null}={}){
   const adapter=requireAdapter(io||storageIO,"finalizeProgramSetup");
   const originEff=origin||onboardingOrigin||"first-run";
+  /** @type {ReturnType<typeof capturePendingBlock>} */
   const blockCap=originEff==="block"?pendingBlockTransition:null;
   let replacementCapture=null;
   if(originEff==="block"){
@@ -22699,11 +22822,13 @@ async function finalizeProgramSetup({exercises,name,answers,destination,origin,i
     return{revision:readRevision(state),localOk:false,idbOk:false,cancelled:true};
   const proposal=cloneSnapshot(baseProposal||state);
   const routeEff=entrySource?.route||telemetryRoute;
+  /** @type {EntryCanonicalDefinition | null} */
   const checkedDefinition=canonicalProgramDefinition(programDefinition,proposal.customExercises||[]);
   if(!checkedDefinition)return{revision:readRevision(state),localOk:false,idbOk:false,invalid:true,code:"program-definition-required"};
   if(originEff==="block"){
     if(!blockCap)return blockTransitionResult("failed");
     if(proposal.programMeta?.id!==blockCap.oldProgramId)return blockTransitionResult("duplicate")}
+  /** @type {EntryActivationMeta} */
   const meta=buildProgramMeta({name,answers:answers||{},entrySource});
   // This is the durable activation boundary. Staged program/import/shared
   // values remain blockless; the candidate is captured once in this proposal
@@ -22752,6 +22877,7 @@ async function finalizeProgramSetup({exercises,name,answers,destination,origin,i
     telemetryRoute==="build"?"manual_v1":
     telemetryRoute==="browse"||telemetryRoute==="recommend"||telemetryRoute==="custom"?"taurifer_v1":"legacy_v1";
   if(!result.alreadyCommitted){
+    /** @type {EntryActivationTelemetry} */
     const payload={route:telemetryRoute,version_category:versionCategory};
     if(telemetryRoute==="import")payload.source=stagedImportSource();
     const changes=window.RepForgeTelemetry?.bucketChanges?.(reviewChanges);
@@ -23034,6 +23160,7 @@ const DeviceGuidesUi=window.TauriferDeviceGuidesUi.create({
   getActiveModal:()=>activeModal,getUiPrefs:()=>getUiPrefs(),getState:()=>state,isWorkoutActive:()=>workoutActive,
   // commands
   openModal,closeModal,
+  /** @type {DeviceGuidesHost["setActiveModalOnEscape"]} */
   setActiveModalOnEscape:(el,fn)=>{if(activeModal?.el===el)activeModal.onEscape=fn},
   updateUiPrefs,installTransferCreateFromSafari,showInstallBanner,
   showInstallTransferDivergenceDialog,installTransferConfirmDivergence,
