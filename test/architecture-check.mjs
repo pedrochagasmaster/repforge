@@ -9,7 +9,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { APP_SOURCE_READERS, CONTRACT_CHECKERS, MANUAL_TOOLS, MEMBER_CONTRACT_SKIPPED, RULES, applyBaseline, createModel, moduleMembers, pruneBaseline, readRepository, recordRule,
-  runContractCheckers, scanSource }
+  runContractCheckers, scanSource, uiCatalogReaders }
   from "../tools/check-architecture.mjs";
 import { topLevelState } from "../tools/app-coupling.mjs";
 import { LEGACY_TYPECHECK_BASELINE_FILES, applyTypeBaseline, checkTypeBaselineFiles, loadTypeScript, pruneTypeBaseline, recordTypeBaseline, runTypeCheck }
@@ -349,12 +349,11 @@ test("fixed-sleeps: a test file may not wait a fixed time beyond its baseline; o
   assert.equal(applyBaseline(found.slice(0, 1), entry(2)).stale.length, 1);
 });
 
-test("app-source-scraping: a test or tool may read the text of app.js only if listed", () => {
+test("app-source-scraping: coordinator and layer 3 source reads require a listed reason", () => {
   const reads = (body, file = "test/x.mjs") => run("app-source-scraping", { ...SHELL, [file]: body });
   const fired = reads('const app = readFileSync(join(ROOT, "app.js"), "utf8");\nconst again = readFileSync(new URL("../app.js", import.meta.url), "utf8");');
   assert.deepEqual(fired.map((v) => [v.file, v.line, v.match]), [["test/x.mjs", 1, "app.js source"], ["test/x.mjs", 2, "app.js source"]]);
-  assert.match(fired[0].message, /test\/AGENTS\.md/, "the message cites the rule");
-  assert.match(fired[0].message, /tested module/);
+  assert.match(fired[0].message, /test behavior through a tested module's interface/);
   assert.equal(reads("const app = read('app.js');").length, 1, "a local read helper counts");
   assert.equal(reads("const old = execFileSync('git', ['show', `${base}:app.js`]);").length, 1, "git show of a revision counts");
   assert.equal(reads("const files = ['app.js', 'styles.css'].map((f) => readFileSync(join(ROOT, f), 'utf8'));").length, 1, "a list of files read in one statement counts");
@@ -365,10 +364,68 @@ test("app-source-scraping: a test or tool may read the text of app.js only if li
   assert.deepEqual(reads("// readFileSync('app.js')\nconst s = \"readFileSync('app.js')\";"), [], "comments and strings do not count");
   assert.deepEqual(reads('const app = readFileSync("app.js");', "tools/app-runtime-harness.mjs"), [], "a listed reader may read");
   assert.deepEqual(reads('const app = readFileSync("app.js");', "README.md"), [], "only test and tool code is in scope");
+  assert.deepEqual(reads([
+    'const landing = readFileSync(new URL("../landing-ui.js", import.meta.url), "utf8");',
+    'const modules = ["history-ui.js", "progress-model.js"].map(file => readSource(file));',
+    'const list = ["freeform-import-ui.js"];',
+    'const ui = list.map(file => readFileSync(file));',
+    'const old = execFileSync("git", ["show", `${base}:program-editor.js`]);',
+  ].join("\n"))
+    .map(v => [v.line, v.match]), [[1, "landing-ui.js source"], [2, "history-ui.js source"], [3, "freeform-import-ui.js source"], [5, "program-editor.js source"]]);
+  assert.deepEqual(reads('loadRootScripts(["motion-layer.js"]); const fixture = readFileSync("motion-layer.fixture.js");'), []);
+  assert.deepEqual(reads('evalModule(read("fixture.js"), { filename: "motion-layer.js" });'), []);
+  assert.deepEqual(reads('const ui = read("landing-ui.js");', "tools/app-runtime-harness.mjs")
+    .map(v => v.match), ["tools/app-runtime-harness.mjs", "landing-ui.js source"]);
+  assert.deepEqual(reads('const src = read("app.js") + read("motion-layer.js");', "test/architecture-check.mjs"), []);
+  const missingUiRead = reads('const src = read("app.js");', "test/architecture-check.mjs");
+  assert.equal(missingUiRead.length, 1);
+  assert.match(missingUiRead[0].message, /motion-layer\.js.*remove the entry/);
   const gone = run("app-source-scraping", { ...SHELL, "tools/app-runtime-harness.mjs": "export const x = 1;" });
   assert.deepEqual(gone.map((v) => [v.file, v.match]), [["tools/check-architecture.mjs", "tools/app-runtime-harness.mjs"]], "an allowed-table row whose file no longer reads app.js is stale");
   assert.match(gone[0].message, /remove the entry/);
   assert.ok([...APP_SOURCE_READERS.values()].every((reason) => reason.length > 20), "every allowed reader has a reason");
+});
+
+test("UI catalog readers follow literal and dynamic keys across modules and exclude the proof's own references", () => {
+  const model = createModel({
+    "app.js": 't("focus.literal"); t(`focus.cue.${move}`); // t("focus.comment")',
+    "history-ui.js": 't(`focus.evidence.target${kind}`);',
+    "landing-ui.js": 't("focus.retired");',
+    "index.html": '<!-- <p data-i18n="focus.comment"> --><p data-i18n="focus.markup">',
+  });
+  const keys = ["focus.literal", "focus.cue.up", "focus.evidence.target", "focus.markup", "focus.retired", "focus.comment"];
+  assert.deepEqual(uiCatalogReaders(keys, { excluding: "landing-ui.js", model }), keys.slice(0, 4));
+});
+
+test("motion layer owns named local springs and leaves acknowledgement and navigation to CSS", () => {
+  const enforce = source => run("motion-layer-contract", { "motion-layer.js": source }).map(v => v.match);
+  for (const declaration of ['const VOCABULARY = { rise: { type: "spring", stiffness: 600 } };',
+    'let VOCABULARY\n = { rise: { type: "spring", stiffness: 600 } };']) {
+    assert.deepEqual(enforce(`${declaration}\nfunction animateSlot() { return VOCABULARY.rise; }\n// fetch("runtime");`), []);
+  }
+  assert.deepEqual(enforce([
+    'fetch("https://example.com/motion.js");',
+    'animateLedger();',
+    'const extra = { type: "spring" };',
+    'const spring = { damping: 20 };',
+    'const options = { ease: "easeIn" };',
+    'const intro = "scale(0.8)";',
+    'const surface = ".toast";',
+    'function animateSlot() { return { duration: 1 }; }',
+  ].join("\n")), ["integration boundary", "integration boundary", "inline spring", "spring parameter",
+    "entry motion", "entry motion", "CSS-owned surface", "animateSlot"]);
+});
+
+test("motion callers preserve CSS finish timing and the editor's drag boundary", () => {
+  const files = {
+    "app.js": 'window.RepForgeMotion.reducedMotion(); // element.style.setProperty("--i", 1);',
+    "program-editor.js": 'root.RepForgeMotion?.animateExerciseReorder(rows, before);',
+  };
+  assert.deepEqual(run("motion-caller-contract", files), []);
+  assert.deepEqual(run("motion-caller-contract", {
+    "app.js": files["app.js"] + '\nfigure.style.setProperty("--i", 1);',
+    "program-editor.js": 'element.setPointerCapture(id);',
+  }).map(v => v.match), ["summary staging", "Motion caller", "manual exercise drag"]);
 });
 
 test("tool-inventory: a tools/ or scripts/ module is scheduled, called, or a listed manual tool", () => {

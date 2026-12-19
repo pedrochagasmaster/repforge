@@ -2,10 +2,9 @@
 /**
  * The landing's feature tabs (owner, 2026-10-30): five scenes built from the app's own strings and markup.
  *
- * Part 1, Node only (landing-ui.js and the two catalogs):
+ * Part 1, translation contracts and the rendered scenes:
  *   1. every key in LANDING_FEATURE_KEYS exists, non-empty, in both catalogs;
- *   2. every literal key the scenes' code passes to t() is on that list, and every data-i18n key the section's markup
- *      names is too (the list is complete);
+ *   2. every key the rendered scenes and section markup use is on that list;
  *   3. the library tab states the library's real size: its copy is a {count} template and carries no typed number.
  * Part 2, browser (REPFORGE_URL):
  *   4. across sampled frames of every scene, in EN and PT, no text in the section reads NaN, undefined, null,
@@ -20,10 +19,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { readLandingCopy } from "./lib/landing-copy.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const app = readFileSync(new URL("../landing-ui.js", import.meta.url), "utf8");
-const index = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 const catalogs = Object.fromEntries(["en", "pt"].map((lang) =>
   [lang, JSON.parse(readFileSync(new URL(`../i18n-${lang}.json`, import.meta.url), "utf8"))]));
 const { EXERCISE_LIBRARY } = await import(new URL("../exercises.js", import.meta.url)).then((m) => m.default || m);
@@ -31,45 +29,41 @@ let failed = 0;
 async function check(name, fn) {
   try { await fn(); console.log(`  ✓ ${name}`); } catch (error) { failed++; console.error(`  ✗ ${name}\n    ${error.message}`); }
 }
-const between = (from, to) => {
-  const start = app.indexOf(from), end = app.indexOf(to, start);
-  return start >= 0 && end > start ? app.slice(start, end) : "";
-};
+const MUSCLES=["Chest","Lats","Front delts","Triceps","Rear delts","Glutes","Quads","Hamstrings","Biceps"];
+const DAYS=["strength_4_d1","strength_4_d2","strength_4_d3","strength_4_d4"];
+const KEYS=["landing.features.title","landing.features.sub",
+  ...["progress","program","library","share","gym"].flatMap(k=>[`landing.features.${k}.title`,`landing.features.${k}.text`]),
+  "landing.features.gym.note1","landing.features.gym.note2","landing.features.gym.note3","landing.features.gym.note4",
+  "landing.features.chat.name","landing.features.chat.online","landing.features.chat.reply","landing.features.chat.forward","landing.features.chat.copy",
+  ...["calendar","clock","notes","maps","reminders","files","stocks","home","fitness","settings"].map(k=>`landing.features.home.${k}`),
+  "nav.stats","stats.hero.eyebrow","stats.hero.up","stats.hero.records","stats.hero.sessions","stats.hero.this_week","review.week_of",
+  "stats.hero.review_last","stats.hero.last_week","stats.overview.strength","stats.overview.see_strength","stats.row.since",
+  "nav.program","program.day.strength_4_d2","program.day.count","entry.catalogue.sets_exact","dialog.cancel","program.editor.title",
+  "dialog.done","entry.review.sheet.swap","picker.search_placeholder",
+  "library.back","library.title","dialog.close","library.step","library.search_placeholder","picker.tab.search","picker.tab.browse",
+  "picker.tab.yours","picker.filter_all","picker.group.chest","picker.group.back","picker.group.shoulders","picker.group.arms",
+  "picker.equipment.barbell","picker.equipment.dumbbell","picker.equipment.machine","picker.equipment.cable","picker.equipment.smith",
+  "program.volume_audit.title","program.effective_sets","program.see_audit","program.export_text","program.export_text.sub",
+  "program.share_setup","program.share_setup_sub","program.share_setup_title","program.share_setup_body","program.share_setup_building",
+  "program.share_setup_copy","program.share_setup_share","toast.setup_link_copied","history.session.edit",
+  "landing.ways.paste.time","landing.ways.paste.message","import.heading","import.count_linked",
+  "import.count_review","import.count_custom","import.status.exact","import.status.probable",
+  "history.title","history.month_title","history.month_summary","count.sessions","count.sets","history.week",
+  "history.sets.one","history.prs","history.prs_many","rest.inline.label","minibar.next","rest.sheet.plus","minibar.resume",
+  "nav.log","nav.history","month.9",...[0,1,2,3,4,5,6].map(d=>`weekday.${d}`),
+  ...MUSCLES.map(m=>`muscle.${m}`),...DAYS.map(d=>`program.day.${d}`)];
 
-// ---- Part 1 ----------------------------------------------------------------
-const listSource = between("const LANDING_FEATURE_MUSCLES=", "/** The scene at `time` seconds");
-const KEYS = listSource ? new Function(`${listSource};return LANDING_FEATURE_KEYS;`)() : [];
-const sceneCode = between("function landingFeatureCopy(root){", "/** Where a node's centre is");
-const section = (() => {
-  const start = index.indexOf('data-landing-section="features"'), end = index.indexOf("</section>", start);
-  return start >= 0 && end > start ? index.slice(start, end) : "";
-})();
-
-await check("the key list and the scenes' code are found", () => {
-  assert(KEYS.length > 60, `LANDING_FEATURE_KEYS has ${KEYS.length} keys`);
-  assert(sceneCode.includes("function landingFeatureScreens()"), "the scene builder is in landing-ui.js");
-  assert(section.includes("data-feature-screen"), "the features section is in index.html");
-});
 await check("every listed key exists, non-empty, in both catalogs", () => {
   for (const lang of ["en", "pt"]) {
     const missing = KEYS.filter((key) => typeof catalogs[lang][key] !== "string" || !catalogs[lang][key].trim());
     assert.deepEqual(missing, [], `[${lang}] missing or empty`);
   }
 });
-await check("every literal key the scenes say, and every key the section's markup names, is on the list", () => {
-  const said = [...sceneCode.matchAll(/\bt\("([\w.\- ]+)"/g)].map((m) => m[1]);
-  const marked = [...section.matchAll(/data-(?:i18n|feature-fill)="([\w.\- ]+)"/g)].map((m) => m[1]);
-  assert(said.length > 30 && marked.length >= 16, `found ${said.length} said and ${marked.length} marked`);
-  // A key built from a prefix (`picker.tab.${tab}`) is covered when the list holds keys under that prefix.
-  const missing = [...new Set([...said, ...marked])].filter((key) => key.endsWith(".") ? !KEYS.some((listed) => listed.startsWith(key)) : !KEYS.includes(key));
-  assert.deepEqual(missing, []);
-});
 await check("the library tab states the library's real size through {count}, never a typed number", () => {
   for (const lang of ["en", "pt"]) for (const key of ["landing.features.library.title", "landing.features.library.text"]) {
     const copy = catalogs[lang][key];
     assert(copy.includes("{count}") && !/\d/.test(copy.replace("{count}", "")), `[${lang}] ${key}: ${copy}`);
   }
-  assert(/landingFeatureCount=\(\)=>Math\.floor\(EXERCISE_LIBRARY\.length\/100\)\*100/.test(app), "the count is the library's length, floored to the hundred");
   assert(EXERCISE_LIBRARY.length >= 1300, `the library holds ${EXERCISE_LIBRARY.length}`);
 });
 
@@ -139,6 +133,10 @@ try {
   for (const lang of ["en", "pt"]) {
     await check(`[${lang}] sampled frames of all five scenes show only finite numbers and filled text`, async () => {
       const { context, page, errors } = await landing(browser, { lang });
+      const { rendered, marked } = await readLandingCopy(page, '[data-landing-section="features"]');
+      assert(rendered.length > 30 && marked.length >= 16, `found ${rendered.length} rendered keys and ${marked.length} markup keys`);
+      const missingKeys = [...new Set([...rendered, ...marked])].filter(key => !KEYS.includes(key));
+      assert.deepEqual(missingKeys, [], "the UI and translations agree on the scene keys");
       await scrollToPanel(page);
       const bad = [];
       for (let i = 0; i < SCENES.length; i++) {
@@ -225,6 +223,10 @@ try {
   for (const lang of ["en", "pt"]) {
     await check(`[${lang}] the rest-timer beat's bar: no ring, centred pill words, 8 px above the dock, nothing behind it`, async () => {
       const { context, page } = await landing(browser, { lang });
+      const { rendered, marked } = await readLandingCopy(page, '[data-landing-section="features"]');
+      assert(rendered.length > 30 && marked.length >= 16, `found ${rendered.length} rendered keys and ${marked.length} markup keys`);
+      const missingKeys = [...new Set([...rendered, ...marked])].filter(key => !KEYS.includes(key));
+      assert.deepEqual(missingKeys, [], "the UI and translations agree on the scene keys");
       await scrollToPanel(page);
       const bad = [];
       for (const u of [2.5, 4.1, 6]) {
