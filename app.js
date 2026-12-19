@@ -19740,7 +19740,7 @@ function renderExercisePreferencesStep(){
 /* The optional section is empty while nothing in it has been chosen: no muscle,
    no movement, no avoided exercise (and no half-made avoidance). */
 function entryPrioritiesEmpty(){
-  const a=activeEntryDraft().answers||{};
+  const a=entryState?.answers||{};
   return !(a.primaryMuscles||[]).length&&!(a.priorityMovements||[]).length&&!(a.exerciseConstraints||[]).length&&!entryPendingAvoid}
 function entryPrioritiesBody(){
   const a=activeEntryDraft().answers||{},custom=activeEntryDraft().route==="custom";
@@ -21254,7 +21254,7 @@ function mountEntryAdjust(){
     changed:()=>syncEntryAdjustFooter(),
   })}
 function renderCatalogueStep(){
-  const cards=entryServices()?.browseCatalogue(activeEntryDraft().answers)||[];
+  const cards=entryServices()?.browseCatalogue?.(activeEntryDraft().answers)||[];
   const purposeLabels={
     build_muscle:t("entry.catalogue.purpose.build_muscle"),
     muscle_strength:t("entry.catalogue.purpose.muscle_strength"),
@@ -22244,7 +22244,7 @@ function wireEntryDom(){
       preview:alternative.preview}))});
   $$("[data-entry-catalogue]").forEach(btn=>btn.onclick=()=>{
     const id=btn.dataset.entryCatalogue;
-    const card=(entryServices()?.browseCatalogue(activeEntryDraft().answers)||[]).find(item=>item.id===id);
+    const card=(entryServices()?.browseCatalogue?.(activeEntryDraft().answers)||[]).find(item=>item.id===id);
     if(!card)return;
     if(!activeEntryDraft().answers.catalogueSelection)captureEvent("template_selected",{family:card.telemetryFamily});
     let next=ProgramEntry.setAnswers(entryState,{catalogueSelection:id});

@@ -161,12 +161,13 @@ type EntryProgramDefinition = {
 };
 
 type EntryPreviewDay = {
-  dayId: string;
-  label: string | undefined;
+  id?: string | null;
+  dayId?: string | null;
+  label?: string | null;
   order?: number;
   displayNameKey?: string;
-  nameOverride?: string;
-  exercises: EntryProgramRow[];
+  nameOverride?: string | null;
+  exercises?: EntryProgramRow[];
   estimateMinutes?: number;
   [key: string]: unknown;
 };
@@ -527,7 +528,7 @@ type EntryServicesApi = {
   generateProgram: (input: { request: Record<string, unknown> }) => EntryGeneratedProgram | Promise<EntryGeneratedProgram>;
   buildEmptyProgram: (answers: EntryAnswers) => { ok: true; fingerprint: string; name: string; preview: EntryPreview } | { ok: false; code?: string };
   splitChoices: (answers: EntryAnswers) => EntrySplitChoicesResult;
-  browseCatalogue: (answers: EntryAnswers) => EntryBrowseCard[];
+  browseCatalogue?: (answers: EntryAnswers) => EntryBrowseCard[];
   fingerprint?: (input: { route: string | null; name: string; preview: EntryPreview }) => string;
   identityDiff?: (before: EntryPreview | null | undefined, after: EntryPreview | null | undefined) => { n: number; total: number };
   [key: string]: unknown;
