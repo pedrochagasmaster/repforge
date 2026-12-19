@@ -56,7 +56,7 @@ const NOTIFY_META="repforge_notify_v1";
 const WorkoutDraft=window.RepForgeWorkoutDraft;
 const ExerciseCatalog=window.RepForgeExerciseCatalog;
 const ExerciseMetrics=window.RepForgeExerciseMetrics;
-let rawExerciseCatalog=null,exerciseCatalogError=null;
+let /** @type {RawCatalogSnapshot | null} */ rawExerciseCatalog=null,exerciseCatalogError=null;
 function rawCatalogObject(id){return ExerciseCatalog?.getObject?.(String(id??""))||null}
 function rawExercise(id){return ExerciseCatalog?.getExercise?.(String(id??""))||null}
 function rawMetricDefinitions(id){
@@ -1765,7 +1765,7 @@ function manualProgramDefinitionFromRows(rows,dayNames=[],customDefinitions=cust
         ...(row.displayName?{displayName:String(row.displayName)}:{}),
         setupNotes:String(row.notes||""),
         ...(!raw?manualAttributionFor(row):{}),
-        loadingModel:{bodyweightCoefficient:Number.isFinite(raw?.bodyweight)?raw.bodyweight:null,
+        loadingModel:{bodyweightCoefficient:Number.isFinite(raw?.bodyweight)?raw?.bodyweight:null,
           assistanceDirection:"subtract"},
         prescriptionsByCycle};});
     if(slots.some(slot=>!slot))return null;
@@ -2095,7 +2095,7 @@ function exerciseDisplayName(item){
 function liftDisplayName(name,key){
   const k=String(key??"");
   return k.startsWith("library:")?localizedMovementName(name,k.slice(8)):String(name??"")}
-let state,prog,day;
+let /** @type {DurableSnapshot} */ state,prog,day;
 function resetDayToFirst(){day=days()[0]||"Day 1"}
 // The rest clock is one state value: rest-timer.js decides every transition (idle, running, paused, with overtime and the
 // cap read from the deadline). This file reads the wall clock, keeps the one interval the clock asks for, and carries out
@@ -3093,7 +3093,7 @@ function painAlternateOrder(ids,movementId){
     const equipment=(rawExercise(id)?.resistanceEquipmentGroupIds||[]).flatMap(id=>{
       const item=rawCatalogObject(id);
       return item?.type==="equipment"?[item]:(item?.equipment||[]).map(rawCatalogObject).filter(Boolean)});
-    return new Set(equipment.filter(item=>!/^(weight|bumper) plates?$/i.test(item.name))
+    return new Set(equipment.filter(item=>item!==null).filter(item=>!/^(weight|bumper) plates?$/i.test(String(item.name)))
       .map(item=>item.category).filter(Boolean))};
   const current=classes(movementId);
   const different=id=>{const next=classes(id);return current.size>0&&next.size>0&&![...next].some(value=>current.has(value))};
@@ -4154,9 +4154,11 @@ async function submitReviewProposal(flow,button){
       stale:persisted?.duplicate===true||!!persisted?.stale||!!persisted?.staleRevision};
     render()}}
 let pendingBlockTransition=null;
+/** @type {string | null} */
 let onboardingOrigin=null;
 let blockCommitInFlight=null;
 function clearPendingBlockTransition(){pendingBlockTransition=null}
+/** @param {string | null} value */
 /** @param {string | null} value */
 function setOnboardingOrigin(value){onboardingOrigin=value}
 function capturePendingBlock(strategy,review){
@@ -9540,7 +9542,7 @@ function warmupEquipment(lift){
     .map(entry=>entry?.name).filter(Boolean);
   const index=window.RepForgeStartingLoads.equipmentIndex({exercise,lookup:rawCatalogObject,equipmentName:chosen?.name||null});
   const equipmentKind=index===0||index===1?"barbell":index===2?"dumbbell":index===3?"machine":null;
-  const standardBar=index===0&&names.length>0&&names.every(name=>/^Barbell( and weight plates)?$/.test(name));
+  const standardBar=index===0&&names.length>0&&names.every(name=>/^Barbell( and weight plates)?$/.test(String(name)));
   return{equipmentKind,barKg:standardBar&&!isLb()&&lift.programmed.loadingConvention==="external"?20:null}}
 /** Whether manual preparation or Find your weight already owns this exercise: Prelude gives way to it. */
 function warmupPreempted(ex,de){
@@ -10148,6 +10150,7 @@ function focusActiveSet(ex){
   return 0}
 /* Only recorded working observations can seed a new movement. A swap first checks
    its original movement; a new slot checks other recorded movements in recency order. */
+/** @returns {{ loadKg: number | null, basis: "floor" | "prior" | "ratio", anchorName?: string }} */
 function focusOpeningLoad(options,de,loadMetric){
   const loads=window.RepForgeStartingLoads,plain=loads.openingLoad(options);
   const originalId=de.substitution?.original?.libraryId;
@@ -10184,7 +10187,7 @@ function focusRamp(ex,n,r){
     ?focusOpeningLoad({exercise,lookup:rawCatalogObject,equipmentName,convention,bodyweightKg:sessionBodyweightKg(),
       experience:state.programMeta?.experience||"beginner",grid},de,loadMetric):null;
   const opening=recorded?{loadKg:recorded.openingKg,basis:recorded.basis,anchorName:computedOpening?.anchorName||""}:computedOpening;
-  if(opening.loadKg==null)return null;
+  if(opening?.loadKg==null)return null;
   const load=Number(set.edited?.metrics?.[loadMetric.id]);
   return{set,de,loadMetric,repsMetric,grid,loadKg:load>0?load:opening.loadKg,anchorName:opening.anchorName||"",
     record:recorded||{v:1,openingKg:opening.loadKg,basis:opening.basis,
@@ -15270,7 +15273,7 @@ function editorSlotForRow(row,document,slotId,order,existing=null){
     executionMode:existing?.exerciseId===exerciseId?existing.executionMode??null:catalogExecutionMode(exerciseId),
     ...(row.displayName?{displayName:String(row.displayName)}:{}),setupNotes:String(row.notes||""),
     ...(!raw?manualAttributionFor(row):{}),
-    loadingModel:{bodyweightCoefficient:Number.isFinite(raw?.bodyweight)?raw.bodyweight:null,assistanceDirection:"subtract"},
+    loadingModel:{bodyweightCoefficient:Number.isFinite(raw?.bodyweight)?raw?.bodyweight:null,assistanceDirection:"subtract"},
     prescriptionsByCycle}}
 function syncEditorRowFromCanonical(document,slot,cycleIndex=1){
   const row=(document?.program||[]).find(candidate=>(candidate.slotId||candidate.id)===slot?.id);
@@ -15842,7 +15845,7 @@ function onboardingEditorStatus(){
   const progression=issues.some(issue=>issue.startsWith("progression_incompatible:"));
   /* Named the way the day rows name them (dayLabel), never as the stored "Day N". */
   const emptyDays=issues.filter(issue=>issue.startsWith("day_empty:")).map(issue=>dayLabel(
-    entryState.result?.preview?.programStructure?.days
+    entryState?.result?.preview?.programStructure?.days
       ?.find(day=>day.dayId===issue.slice("day_empty:".length))?.label
       ||issue.slice("day_empty:".length)));
   const message=progression?editorAdapterTranslate("entry.editor.progression_invalid",undefined,"This program has an unsupported progression pairing."):
@@ -16463,7 +16466,7 @@ function renderProgramHeader(){
       entryUiNotice==="save_failed"?t("entry.save_failed.body"):null;
     const progressionError=issues.some(issue=>issue.startsWith("progression_incompatible:"));
     const emptyDays=issues.filter(issue=>issue.startsWith("day_empty:"))
-      .map(issue=>dayLabel(entryState.result?.preview?.programStructure?.days
+      .map(issue=>dayLabel(entryState?.result?.preview?.programStructure?.days
         ?.find(item=>item.dayId===issue.slice("day_empty:".length))?.label||issue.slice("day_empty:".length)));
     const issueStatus=issues.some(issue=>issue.startsWith("progression_incompatible:"))
       ?t("entry.editor.progression_invalid")
@@ -17967,6 +17970,7 @@ function readImportedRepRanges(candidate){
     }
     return ranges;
   }catch{return{}}}
+/** @param {string | undefined} draftId */
 function clearImportedRepRanges(draftId){
   try{
     if(JSON.parse(localStorage.getItem(IMPORT_RANGES_KEY))?.draftId===draftId)
@@ -17987,29 +17991,51 @@ const ProgramEntry=typeof window!=="undefined"?window.RepForgeProgramEntry:null;
 const ProgramEntryAdapter=typeof window!=="undefined"?window.RepForgeProgramEntryAdapter:null;
 /* Generate (owner, 2026-11-28): six required questions, then ten optional ones
    that each offer Build my program. A single-choice question moves on when tapped. */
+/** @type {readonly string[]} */
 const ENTRY_REQUIRED_QUESTIONS=ProgramEntry?.RECOMMEND_REQUIRED_STEPS||[];
-const ENTRY_OPTIONAL_QUESTIONS=(ProgramEntry?.ROUTE_STEPS?.recommend||[]).filter(step=>
+const ENTRY_OPTIONAL_QUESTIONS=(ProgramEntry?.ROUTE_STEPS?.recommend||[]).filter(/** @param {string} step */ step=>
   !ENTRY_REQUIRED_QUESTIONS.includes(step)&&step!=="building"&&step!=="result");
 const ENTRY_SINGLE_CHOICE_QUESTIONS=new Set(["desired_result","background","days_per_week","session_length","environment","split","sex","cardio_experience"]);
 const ENTRY_MUSCLES=ProgramEntry?.ENTRY_MUSCLES||[];
 const ENTRY_MOVEMENTS=ProgramEntry?.ENTRY_MOVEMENTS||[];
 const ENTRY_ENVIRONMENTS=ProgramEntry?.ENTRY_ENVIRONMENTS||[];
 const ENTRY_AVOID_REASONS=ProgramEntry?.CONSTRAINT_REASONS||[];
-let entryState=null,entryEngaged=false,entryUiNotice=null,entryCompileError=null,entryAvoidQuery="",entryMustQuery="",entryExerciseQuery="",entryPendingAvoid=null,entryValidationNotice=false,entryPinnedVersionsExecutable=false,entryDurableConflictNeedsReload=false,entryVisibleScreenKey=null;
-let entryMotionRun=null,entryMotionCleanup=null,entryEdgeSwipe=null,entryEdgeUnder=null,entrySwipeCommitting=false;
+let /** @type {EntryState | null} */ entryState=null,
+  entryEngaged=false,
+  /** @type {EntryUiNotice | null} */ entryUiNotice=null,
+  /** @type {EntryCompileError | null} */ entryCompileError=null,
+  entryAvoidQuery="",entryMustQuery="",entryExerciseQuery="",
+  /** @type {string | null} */ entryPendingAvoid=null,
+  entryValidationNotice=false,entryPinnedVersionsExecutable=false,entryDurableConflictNeedsReload=false,
+  /** @type {string | null} */ entryVisibleScreenKey=null;
+let /** @type {(PromiseLike<unknown> & { cancel?: () => void }) | null} */ entryMotionRun=null,
+  /** @type {(() => void) | null} */ entryMotionCleanup=null,
+  /** @type {EntryEdgeSwipeState | null} */ entryEdgeSwipe=null,
+  /** @type {Element | null} */ entryEdgeUnder=null,
+  entrySwipeCommitting=false;
+/** @type {EntryPersistenceDiagnostic | null} */
 let entryPersistenceDiagnostic=null;
 /* Entry presentation state: the confirm dialog on screen ("restart", "replace";
    "cancel" is `entryUiNotice` because other flows already ask for it), and the
    route-help panel on the hub. None of it is part of the draft. */
-let entryDialog=null,entryChange=null,entryGoalFromHub=false,entryPickerInput=null;
+let /** @type {EntryDialogKind | null} */ entryDialog=null,
+  /** @type {EntryChangeStatement | null} */ entryChange=null,
+  entryGoalFromHub=false,
+  /** @type {EntryPickerInput | null} */ entryPickerInput=null;
 /* Review-time UI that is never part of the draft: whether the "about" screen's
    goal question is open, the answer editor open under its chip (with a private
    copy of the answers it edits), and the program the lifter just left, for the
    change statement when the same walk comes back to a result. */
-let entryGoalOpen=false,entryEditor=null,entryEditorSwap=false,entryEditorRerender=false,entryLastPreview=null,entryReviewError=null;
+let entryGoalOpen=false,
+  /** @type {EntryEditorState | null} */ entryEditor=null,
+  entryEditorSwap=false,entryEditorRerender=false,
+  /** @type {EntryLastPreview | null} */ entryLastPreview=null,
+  /** @type {string | null} */ entryReviewError=null;
 const ENTRY_HISTORY_STATE_KEY="tauriferProgramEntry";
 const setupDraftOwnerId=uid();
+/** @type {EntryDraftHandle | null} */
 let entryDraftHandle=null;
+/** @type {Promise<unknown>} */
 let setupDraftWriteQueue=Promise.resolve();
 // Issue #331: a genuine save_conflict means persistSetupDraft's handle/raw
 // check found another writer's raw bytes under SETUP_DRAFT_KEY — this tab's
@@ -18026,28 +18052,35 @@ let setupDraftWriteQueue=Promise.resolve();
 // conflicted commit can safely rebase onto without tearing memory away from
 // storage.
 let setupDraftConflicted=false;
-let lastPersistedEntryState=null;
+let lastPersistedEntryState=/** @type {EntryState | null} */(null);
 // A successful write or adoption that re-syncs entryDraftHandle with storage
 // clears any earlier conflict and makes the adopted state the durable baseline.
 function syncSetupDraftBaseline(){setupDraftConflicted=false;lastPersistedEntryState=entryState?cloneSnapshot(entryState):null}
+/** @template T @param {T | null | undefined} value @returns {T} */
+function requireEntryValue(value){
+  if(value==null)throw new TypeError("Missing active program-entry value");
+  return value}
+function activeEntryDraft(){return requireEntryValue(entryState)}
+function activeEntryResult(){return requireEntryValue(activeEntryDraft().result)}
+function activeEntryPreview(){return requireEntryValue(activeEntryResult().preview)}
 function clearEntryUiNotice(){entryUiNotice=null}
-/** @param {any} diagnostic */
+/** @param {EntryPersistenceDiagnostic | null} diagnostic */
 function recordEntryDiagnostic(diagnostic){entryPersistenceDiagnostic=diagnostic}
-/** @param {any} next */
+/** @param {EntryState | null} next */
 function stageImportedEntryCandidate(next){entryState=next}
 /**
- * @param {any} nextState
+ * @param {EntryState} nextState
  * @param {string} raw
- * @param {any} envelope
+ * @param {EntrySetupDraftEnvelope | null} envelope
  */
 function adoptImportedEntryDraft(nextState,raw,envelope){
   entryState=cloneSnapshot(nextState);
   entryDraftHandle={raw,envelope};
   syncSetupDraftBaseline()}
 /**
- * @param {any} previousLogical
+ * @param {EntryState | null} previousLogical
  * @param {string | null} [previousRaw]
- * @param {any} [envelope]
+ * @param {EntrySetupDraftEnvelope | null} [envelope]
  */
 function restoreEntryDraftRollback(previousLogical,previousRaw=null,envelope=null){
   if(previousLogical==null){
@@ -18058,7 +18091,7 @@ function restoreEntryDraftRollback(previousLogical,previousRaw=null,envelope=nul
     entryDraftHandle={raw:previousRaw,envelope};
   }
   syncSetupDraftBaseline()}
-/** @param {any} result */
+/** @param {EntryResult} result */
 function stageEntryEditorResult(result){
   entryPinnedVersionsExecutable=false;
   entryState=ProgramEntry.setResult(entryState,result);
@@ -18069,7 +18102,7 @@ function stageEntryEditorResult(result){
   // whether anything has superseded it.
   const persisted=persistSetupDraft(entryState);
   return{persisted,attemptedEntryState:entryState}}
-/** @param {{conflict: boolean, attemptedEntryState: any, previousEntryState: any}} options */
+/** @param {{conflict: boolean, attemptedEntryState: EntryState | null, previousEntryState: EntryState | null}} options */
 function rollbackFailedEntryEditorCommit({conflict,attemptedEntryState,previousEntryState}){
   if(conflict&&lastPersistedEntryState){
     // A real conflict means persistSetupDraft's handle/raw check found
@@ -18098,7 +18131,7 @@ function rollbackFailedEntryEditorCommit({conflict,attemptedEntryState,previousE
     entryState=previousEntryState;
     return true}
   return false}
-/** @param {any} next */
+/** @param {EntryState} next */
 function applySharedSetupEntryState(next){
   entryState=next;
   // The first-run Start control opens the in-memory review. The received
@@ -18107,20 +18140,30 @@ function applySharedSetupEntryState(next){
   lastPersistedEntryState=cloneSnapshot(next)}
 function clearSharedEntryState(){
   if(entryState?.route==="shared"){clearEntryAdjust();entryState=null}}
+/** @returns {EntryServicesApi | null} */
 function entryServices(){
   if(typeof window!=="undefined"&&window.__repforgeProgramEntryServicesOverride)return window.__repforgeProgramEntryServicesOverride;
   if(!ProgramEntryAdapter||!ProgramCompiler||!rawExerciseCatalog)return null;
   return ProgramEntryAdapter.createProductionServices({Compiler:ProgramCompiler,catalog:rawExerciseCatalog})}
+/**
+ * @param {string | null | undefined} route
+ * @param {string | null | undefined} name
+ * @param {EntryPreview | null | undefined} preview
+ * @returns {string}
+ */
 function entryCandidateFingerprint(route,name,preview){
+  /** @type {EntryPreview} */
   const semanticPreview=cloneSnapshot(preview||{});
   if(Array.isArray(semanticPreview.customExercises)){
     semanticPreview.customExercises=semanticPreview.customExercises.map(entry=>{
       const normalized={...entry};delete normalized.created;return normalized})}
   return entryServices()?.fingerprint?.({route:route||null,name:name||"",preview:semanticPreview})||"candidate"}
+/** @param {EntryResult | null | undefined} [result] */
 function entryResultName(result=entryState?.result){
   if(!result)return"";
   return String(isPt()?(result.namePt||result.name||""):(result.name||result.namePt||"")).trim()}
 function entryNow(){return new Date().toISOString()}
+/** @returns {EntryVersions} */
 function entryVersions(){return entryServices()?.currentVersions?.()||{
   compiler:"1",family:"1",blueprint:"1",catalogue:"1",rules:"1",context:"1",progression:"range-1",
   recentConsistency:"1",simpleStart:"1"}}
@@ -18133,27 +18176,45 @@ function hasActiveProgram(){return !!(state?.programMeta?.onboarded&&((state.pro
    for whether the entry hub is replacing something. */
 function hasProgramContent(){return !!((state?.program||[]).length||structureDayLabels(state?.programMeta))}
 function readSetupDraftRaw(){try{return localStorage.getItem(SETUP_DRAFT_KEY)}catch{return null}}
+/** @returns {EntrySetupDraftRecord} */
 function readSetupDraftRecord(){
   const raw=readSetupDraftRaw();
   if(raw===null)return{raw:null,envelope:null,migrated:false,ok:true};
   const normalized=ProgramEntry?.normalizeSetupDraftEnvelope(raw);
   if(!normalized?.ok)return{raw,envelope:null,migrated:false,ok:false,issues:normalized?.issues||[]};
   return{raw,envelope:normalized.value.envelope,migrated:normalized.value.migrated,ok:true}}
+/**
+ * @param {EntryState} next
+ * @returns {EntrySetupDraftEnvelope}
+ */
 function freshSetupDraftEnvelope(next){return{
   schemaVersion:ProgramEntry.SCHEMA_VERSION,
   draftId:next.draftId,
   revision:0,
   ownerId:null,
   state:next}}
+/**
+ * @template T
+ * @param {() => T | Promise<T>} operation
+ * @returns {Promise<T>}
+ */
 function queueSetupDraftWrite(operation){
   const pending=setupDraftWriteQueue.then(operation,operation);
   setupDraftWriteQueue=pending.catch(()=>{});
   return pending}
+/**
+ * @param {EntryUiNotice} kind
+ * @param {unknown} [error]
+ */
 function reportSetupDraftWriteFailure(kind,error){
   entryUiNotice=kind;
   if(error)console.warn("setup draft save failed",error);
   if(setupEditorOpen)renderOnboarding();
   else if(document.body.classList.contains("is-onboarding"))renderOnboarding()}
+/**
+ * @param {EntryDraftHandle | null | undefined} handle
+ * @returns {EntryDraftWriteResult}
+ */
 function removeObservedSetupDraft(handle){
   if(!handle)return{ok:true,absent:true};
   const currentRaw=readSetupDraftRaw();
@@ -18162,20 +18223,27 @@ function removeObservedSetupDraft(handle){
     reportSetupDraftWriteFailure("save_failed",error);
     return{ok:false,writeFailed:true}}
   // Recovery can hold only the captured raw envelope, without its parsed handle.
-  try{clearImportedRepRanges(handle.envelope?.draftId||JSON.parse(handle.raw)?.draftId)}catch{}
+  try{clearImportedRepRanges(handle.envelope?.draftId||JSON.parse(handle.raw??"null")?.draftId)}catch{}
   if(entryDraftHandle?.raw===handle.raw){entryDraftHandle=null;setupDraftConflicted=false;lastPersistedEntryState=null}
   return{ok:true}}
+/**
+ * @param {EntryDraftHandle | null} [handle]
+ * @returns {Promise<EntryDraftWriteResult>}
+ */
 function removeSetupDraftIfCurrent(handle=entryDraftHandle){
   if(!handle)return Promise.resolve({ok:true,absent:true});
   return queueSetupDraftWrite(()=>withStorageLock(storageIO,()=>removeObservedSetupDraft(handle)))}
+/** @returns {Promise<EntryDraftWriteResult>} */
 function clearSetupDraft(){
   clearEntryAdjust();
   return queueSetupDraftWrite(()=>withStorageLock(storageIO,()=>removeObservedSetupDraft(entryDraftHandle)))}
+/** @param {string | null | undefined} raw */
 function setupActivationAlreadyCommittedToLive(raw){
   const marker=state?.[STORAGE_SETUP_TXN];
   return typeof raw==="string"&&isValidSetupActivationMarker(marker)&&
     marker.revision===readRevision(state)&&setupActivationMatches(marker,raw,state?.programMeta?.id);
 }
+/** @param {EntryDraftHandle | null} handle */
 async function finishAlreadyCommittedSetup(handle){
   const cleanup=await removeSetupDraftIfCurrent(handle);
   if(cleanup?.ok){
@@ -18202,8 +18270,13 @@ async function recoverCommittedSetupDraft(){
   if(raw!==marker.raw)return{ok:true,conflict:true};
   return withStorageLock(storageIO,()=>removeObservedSetupDraft({raw,envelope:null}));
 }
+/**
+ * @param {EntryState} value
+ * @returns {EntryState}
+ */
 function setupDraftPersistenceProjection(value){
   const projected=cloneSnapshot(value);
+  /** @param {EntryProgramStructure | null | undefined} structure */
   const projectStructure=structure=>{
     if(!structure||typeof structure!=="object"||!Array.isArray(structure.weekPrescriptions))return;
     structure.weekPrescriptions=structure.weekPrescriptions.map(entry=>({...entry,
@@ -18216,6 +18289,12 @@ function setupDraftPersistenceProjection(value){
   projectStructure(projected.result?.alternative?.preview?.programStructure);
   return projected;
 }
+/**
+ * @param {EntryState | null} next
+ * @param {{ writeSetupDraft?: (raw: string) => unknown }} [io]
+ * @param {{ importedRepRanges?: unknown }} [options]
+ * @returns {Promise<EntryDraftWriteResult>}
+ */
 function persistSetupDraft(next,io=storageIO,{importedRepRanges}={}){
   // A received definition is a transient proposal until the recipient presses
   // Use this program. Keep the shared review editable in memory, but never put
@@ -18238,7 +18317,7 @@ function persistSetupDraft(next,io=storageIO,{importedRepRanges}={}){
   const normalized=ProgramEntry.normalizeSetupDraft(draftProjection);
   if(!normalized.ok){
     entryPersistenceDiagnostic={operation:"normalize",ok:false,code:normalized.code||"setup-draft-invalid",
-      issues:(normalized.issues||[]).slice(0,12).map(issue=>String(issue).slice(0,240))};
+      issues:(normalized.issues||[]).slice(0,12).map(/** @param {unknown} issue */ issue=>String(issue).slice(0,240))};
     return Promise.resolve({ok:false,invalid:true,code:normalized.code||"setup-draft-invalid",
       issues:(normalized.issues||[]).slice(0,12)})}
   const queuedState=normalized.value;
@@ -18268,7 +18347,7 @@ function persistSetupDraft(next,io=storageIO,{importedRepRanges}={}){
     // concurrency contract around the draft record.
     const writeSetupDraft=typeof io?.writeSetupDraft==="function"
       ?io.writeSetupDraft.bind(io)
-      :value=>localStorage.setItem(SETUP_DRAFT_KEY,value);
+      :(/** @param {string} value */ value=>localStorage.setItem(SETUP_DRAFT_KEY,value));
     try{await writeSetupDraft(raw)}catch(error){
       reportSetupDraftWriteFailure("save_failed",error);
       return{ok:false,writeFailed:true}}
@@ -18282,6 +18361,10 @@ function persistSetupDraft(next,io=storageIO,{importedRepRanges}={}){
     lastPersistedEntryState={...queuedState,result:cloneSnapshot(stamped.result)};
     if(entryUiNotice==="save_failed"||entryUiNotice==="save_conflict")entryUiNotice=null;
     return{ok:true,envelope}}))}
+/**
+ * @param {{ draftId?: string, activeProgramRevisionAtStart?: number, now?: string, versions?: EntryVersions }} [extra]
+ * @returns {EntryState}
+ */
 function createEntryState(extra={}){
   return ProgramEntry.createState({
     draftId:uid(),
@@ -18289,6 +18372,10 @@ function createEntryState(extra={}){
     now:entryNow(),
     versions:entryVersions(),
     ...extra})}
+/**
+ * @param {EntryState} stateIn
+ * @returns {EntryState}
+ */
 function applyLegacyHints(stateIn){
   if(!ProgramEntry)return stateIn;
   const legacy=state?.programMeta;
@@ -18302,6 +18389,7 @@ function applyLegacyHints(stateIn){
   let next=ProgramEntry.setAnswers(stateIn,migrated.value.answers);
   next={...next,legacyHints:migrated.value.legacyHints};
   return next}
+/** @param {EntryAnswers | null | undefined} answers */
 function programmingContextFromAnswers(answers){
   if(!ProgramEntry||!answers?.desiredResult||!answers?.structuredExperience||!answers?.recentConsistency)return null;
   if(!answers.daysPerWeek||!answers.sessionMinutes||!answers.environment)return null;
@@ -18361,25 +18449,36 @@ function closeOnboarding(){
    screen it actually shows; telemetry.js turns two consecutive screens into
    viewed/completed/back by the route's own step order. An entry the app
    opened by itself stays quiet until the lifter picks a route. */
-let entryFunnelView=null,entryFunnelArmed=false;
+let entryFunnelView=/** @type {EntryFunnelView | null} */(null),entryFunnelArmed=false;
+/**
+ * @param {string | null} route
+ * @param {string} step
+ */
 function observeEntryStep(route,step){
   const view={route,step,at:Date.now(),answers:entryState?.answers||{}};
-  let events=[];
+  /** @type {Array<[string, Record<string, unknown>]>} */ let events=[];
   try{events=window.RepForgeTelemetry?.entryFunnelEvents?.(entryFunnelView,view,ProgramEntry?.ROUTE_STEPS)||[]}catch{}
   if(!events.length)return;
   entryFunnelView=view;
   if(entryFunnelArmed)for(const [name,properties] of events)captureEvent(name,properties)}
+/** @param {string} action */
 function reportEntryExit(action){
   const view=entryFunnelView;entryFunnelView=null;
   if(!view||!entryFunnelArmed)return;
   captureEvent("onboarding_exit",{action,route:view.step==="entry"?"none":view.route,step:view.step})}
+/** @param {boolean} automatic */
 function reportEntryStart(automatic){
   entryFunnelView=null;entryFunnelArmed=!automatic;
   if(automatic)return;
-  const origin={"first-run":"first_run",settings:"settings",block:"block"}[onboardingOrigin];
-  const offered={resume:"resumable",conflict:"activation_conflict",rules_changed:"rules_changed",corrupt:"corrupt"}[entryUiNotice];
+  /** @type {Record<string, string | undefined>} */
+  const origins={"first-run":"first_run",settings:"settings",block:"block"};
+  /** @type {Partial<Record<EntryUiNotice, string>>} */
+  const offers={resume:"resumable",conflict:"activation_conflict",rules_changed:"rules_changed",corrupt:"corrupt"};
+  const origin=onboardingOrigin===null?undefined:origins[onboardingOrigin];
+  const offered=entryUiNotice===null?undefined:offers[entryUiNotice];
   if(origin)captureEvent("onboarding_started",{origin,resumed:offered!==undefined&&offered!=="corrupt"});
   if(offered)captureEvent("onboarding_resume_offered",{status:offered})}
+/** @param {string} route */
 function reportEntryRoute(route){
   entryFunnelArmed=true;
   if(entryEngaged)return;
@@ -18391,11 +18490,12 @@ function reportEntryRoute(route){
    cannot be returned to: it is the boot surface, closed for good once the lifter
    leaves it, so cancelling lands on Today's no-program state. Activation always
    ends on Today. */
-let entryReturnTo=null;
+let entryReturnTo=/** @type {EntryReturnTarget | null} */(null);
 function captureEntryReturn(){
   if($("#onboarding")?.classList.contains("active"))return;
   const view=currentViewId();
   entryReturnTo={view:["stats","history","program","settings"].includes(view)?view:"log",control:routeInvokerControl()}}
+/** @param {EntryReturnTarget | null} back */
 function returnFromEntry(back){
   const view=back?.view||"log";
   if(view==="settings")showSettings();
@@ -18404,7 +18504,7 @@ function returnFromEntry(back){
 /** Resume card's Continue: go on from the saved step. The landing's Resume setup uses it too. */
 function continueEntryResume(){
   entryUiNotice=null;
-  if(entryState.step==="editor")openEntryDraftEditor();else renderOnboarding()}
+  if(activeEntryDraft().step==="editor")openEntryDraftEditor();else renderOnboarding()}
 /** The saved setup the landing can offer to resume, or null: a readable draft with a
  *  route, no active program, and not the guided repair draft boot resumes by itself. */
 function landingSavedSetup(){
@@ -18416,6 +18516,10 @@ function landingSavedSetup(){
   const when=updated&&!Number.isNaN(updated.valueOf())?updated.toLocaleDateString(locTag(),{month:"short",day:"numeric"}):"";
   const where=[entryRouteLabel(saved.route),saved.step?t(entryStepTitleKey(saved.step)):""].filter(Boolean).join(" · ");
   return{route:saved.route,step:saved.step||null,where,when}}
+/**
+ * @param {string | null} [origin]
+ * @param {{ forceFresh?: boolean, resume?: boolean, userInitiated?: boolean }} [opts]
+ */
 function startOnboarding(origin,opts={}){
   if(!ProgramEntry){console.warn("program entry unavailable");return}
   captureEntryReturn();
@@ -18432,7 +18536,7 @@ function startOnboarding(origin,opts={}){
   if(opts.forceFresh||opts.resume===false){
     clearSetupDraft();
     entryState=createEntryState();
-  }else if(record.raw&&opts.resume!==false&&record.ok){
+  }else if(record.raw&&record.ok){
     const resumed=ProgramEntry.resumeSetupDraft(record.envelope.state,{
       currentVersions:entryVersions(),
       liveActiveProgramRevision:liveProgramRevision(),
@@ -18472,6 +18576,7 @@ function startOnboarding(origin,opts={}){
 // token alone, or a missing / non-integer / out-of-range target, does not
 // qualify: ordinary saved setup drafts on an onboarded device are left
 // untouched, and first-run behavior is unchanged.
+/** @param {EntrySetupDraftEnvelope | null | undefined} envelope */
 function isGuidedRepairSetupDraft(envelope){
   const st=envelope?.state;
   if(!st||st.route!=="build"||st.step!=="editor")return false;
@@ -18482,12 +18587,12 @@ function isGuidedRepairSetupDraft(envelope){
   const diagnostics=result.diagnostics;
   const main=diagnostics?.mainConstraint;
   if(main==="fewer_days"){
-    const days=diagnostics.daysPerWeek;
-    return Number.isInteger(days)&&days>=1&&days<=7;
+    const days=diagnostics?.daysPerWeek;
+    return typeof days==="number"&&Number.isInteger(days)&&days>=1&&days<=7;
   }
   if(main==="sessions_too_long"){
-    const minutes=diagnostics.sessionMinutes;
-    return Number.isInteger(minutes)&&minutes>0;
+    const minutes=diagnostics?.sessionMinutes;
+    return typeof minutes==="number"&&Number.isInteger(minutes)&&minutes>0;
   }
   return false;
 }
@@ -18526,6 +18631,10 @@ async function discardEntryDraftAndCancel(){
   if(!removed.ok)return renderOnboarding();
   reportEntryExit("discard_draft");
   cancelOnboarding()}
+/**
+ * @param {EntryState | null} next
+ * @param {{ persist?: boolean, motion?: boolean }} [options]
+ */
 function entrySetState(next,{persist=true,motion=true}={}){
   // Anything that moves the flow on supersedes a program still generating for it.
   supersedeEntryGeneration();
@@ -18546,8 +18655,13 @@ function entrySetState(next,{persist=true,motion=true}={}){
   syncEntryHistory();
   if(persist)persistSetupDraft(entryState);
   renderOnboarding({pageTransition:outgoing?{direction,outgoing}:null})}
+/**
+ * @param {EntryAnswers} [answers]
+ * @returns {EntrySplitChoicesResult}
+ */
 function entryCustomSplitChoices(answers=entryState?.answers||{}){
   try{return entryServices()?.splitChoices?.(answers)||{choices:[]}}catch(error){console.warn("custom split choices failed",error);return{choices:[]}}}
+/** @param {EntryAnswers} [answers] */
 function entryCustomShapeRequired(answers=entryState?.answers||{}){
   return entryCustomSplitChoices(answers).choices.length>=2}
 function collapseSingleCustomShape(){
@@ -18561,6 +18675,10 @@ function collapseSingleCustomShape(){
   entryState=advanced.state;
   persistSetupDraft(entryState);
   return true}
+/**
+ * @param {string} route
+ * @param {{ goal?: string | null, motion?: boolean }} [options]
+ */
 function entrySelectRoute(route,{goal=null,motion=true}={}){
   if(!ProgramEntry||!entryState)return;
   reportEntryRoute(route);
@@ -18584,6 +18702,7 @@ function entrySelectRoute(route,{goal=null,motion=true}={}){
   // Back from the first screen after a goal tap returns to the hub the goal was
   // asked on, not to a second goal screen.
   entryGoalFromHub=route==="recommend"&&!!goal&&selected.step==="background"}
+/** @param {Partial<EntryAnswers>} patch */
 function entryPatchAnswers(patch){
   if(!ProgramEntry||!entryState)return;
   // An open answer editor edits its own copy: nothing is persisted or rendered until Update program.
@@ -18595,26 +18714,43 @@ function entryPatchAnswers(patch){
    may group closely related questions on one screen. Browse's list is the
    result of its two questions, not a third. Generate counts its questions
    instead (renderOnboarding). */
+/**
+ * @param {string | null | undefined} route
+ * @returns {string[][]}
+ */
 function entrySections(route){
-  const sections={
+  /** @type {Record<string, string[][]>} */
+  const map={
     custom:[["desired_result","background"],["schedule"],["environment"],["abilities"],["priorities"],["exercise_preferences"],["custom_shape"]],
-    browse:[["schedule"],["environment"]]}[route]||[];
+    browse:[["schedule"],["environment"]]};
+  const sections=(route&&map[route])||[];
   return route==="custom"&&!entryCustomShapeRequired()?sections.filter(group=>group[0]!=="custom_shape"):sections}
+/** @param {string | null | undefined} route */
 function entryProgressSections(route){
   if(!route)return{n:0,total:1,show:false};
   const sections=entrySections(route);
-  const index=sections.findIndex(group=>group.includes(entryState.step));
+  const index=sections.findIndex(group=>group.includes(activeEntryDraft().step));
   /* A meter is only informative while the user is moving through questions and
      there is more than one of them. On a review, a result or a single-question
      route it either lies (pinned full) or says nothing ("1 of 1"). */
   return{n:index>=0?index+1:sections.length,total:Math.max(sections.length,1),show:sections.length>1&&index>=0}}
+/** @param {string | null | undefined} route */
 function entryRouteLabel(route){
+  /** @type {Record<string, string>} */
   const labels={recommend:t("entry.route.recommend"),custom:t("entry.route.custom"),browse:t("entry.route.browse"),
     build:t("entry.route.build"),import:t("entry.route.import"),shared:t("entry.route.shared")};
-  return labels[route]||t("entry.eyebrow")}
+  return (route&&labels[route])||t("entry.eyebrow")}
+/**
+ * @param {string} key
+ * @param {string | number} val
+ * @param {string} label
+ * @param {string} sub
+ * @param {{ multi?: boolean, selected?: boolean | null, disabled?: boolean, role?: string, icon?: string }} [options]
+ */
 function entryOpt(key,val,label,sub,{multi=false,selected=null,disabled=false,role="radio",icon=""}={}){
   const current=entryState?.answers||{};
-  const isSelected=selected!=null?selected:multi?(current[key]||[]).includes(val):current[key]===val;
+  const value=current[key];
+  const isSelected=selected!=null?selected:multi?Array.isArray(value)&&value.includes(val):value===val;
   const checked=isSelected?"true":"false";
   const disabledCopy=disabled?` aria-label="${esc(`${label}. ${t("entry.choice.disabled")}`)}" aria-describedby="entryChoiceDisabledNote"`:
     "";
@@ -18624,8 +18760,14 @@ function entryOpt(key,val,label,sub,{multi=false,selected=null,disabled=false,ro
     `<span class="radio-card__mark" aria-hidden="true"></span></button>`}
 /* A question, set as a sentence in ink. The glyph argument is kept so callers
    read the same, but a question is not a column head and carries no icon. */
+/**
+ * @param {string} text
+ * @param {string} [_icon]
+ * @param {string} [attrs]
+ */
 function entryGroupLab(text,_icon,attrs=""){
   return `<p class="entry__group-lab entry__question"${attrs}><span>${esc(text)}</span></p>`}
+/** @param {string} title */
 function entryHeading(title){
   return `<h2 class="onb__q" id="entryHeading" tabindex="-1">${esc(title)}</h2>`}
 function entryLegacyBanner(){
@@ -18635,7 +18777,9 @@ function entryLegacyBanner(){
    lifter chooses Resume or Start over: any door tap would otherwise overwrite
    the saved draft on its next persist. */
 /* A step whose title is another step's approved string, rather than a copy of it. */
+/** @type {Readonly<Record<string, string>>} */
 const ENTRY_STEP_TITLE_KEYS=Object.freeze({split:"entry.custom_shape.title"});
+/** @param {string} step */
 const entryStepTitleKey=step=>ENTRY_STEP_TITLE_KEYS[step]||`entry.${step}.title`;
 function renderEntryResumeCard(){
   const updated=entryState?.updatedAt?new Date(entryState.updatedAt):null;
@@ -18651,7 +18795,7 @@ function renderEntryResumeCard(){
     `<div class="btnrow btnrow--primary-first"><button type="button" class="btn btn--cta" id="entryResumeContinue">${esc(t("entry.resume.continue"))}</button>`+
     `<button type="button" class="btn btn--steel btn--destructive" id="entryResumeRestart" aria-haspopup="dialog">${esc(t("entry.resume.restart"))}</button></div></section>`}
 /* Onboarding B (ADR 0020, Plan 072): the hub chooses a way in, then Continue. */
-let entryHubChoice=null;
+let entryHubChoice=/** @type {string | null} */(null);
 const ENTRY_HUB_CHOICES=Object.freeze([["recommend","wand"],["build","pencil"],["import","download"]]);
 function renderEntryHub(){
   // Keep the semantic body heading for focus and assistive technology. The
@@ -18681,13 +18825,24 @@ function entryChooseHubRoute(){
     captureEvent("program_import_started",{source:"file"})}
   entrySelectRoute(route)}
 const entryIsB=()=>entryState?.route==="recommend";
+/** @returns {EntryBasics} */
 function entryBasics(){return entryState?.answers?.basics||{}}
+/** @param {Partial<EntryBasics>} patch */
 function entryPatchBasics(patch){
+  /** @type {EntryBasics} */
   const next={...entryBasics(),...patch};
   for(const key of Object.keys(next))if(next[key]==null)delete next[key];
   entryPatchAnswers({basics:next})}
 function entryBNote(weight=false){
   return `<p class="entry-b__note"><span class="icon-mask icon-mask--shield icon-mask--sm" aria-hidden="true"></span><span>${esc(t(weight?"entry.basics.weight_note":"entry.basics.note"))}</span></p>`}
+/**
+ * @param {string} key
+ * @param {string | number} value
+ * @param {string} label
+ * @param {string} sub
+ * @param {boolean} selected
+ * @param {{ icon?: string, tag?: string, cap?: boolean }} [options]
+ */
 function entryBChoice(key,value,label,sub,selected,{icon="",tag="",cap=false}={}){
   return `<button type="button" class="radio-card${selected?" is-selected":""}" role="radio" aria-checked="${selected?"true":"false"}" data-entry-pick="${esc(key)}" data-entry-val="${esc(String(value))}">`+
     (icon?`<span class="radio-card__icon icon-mask icon-mask--${esc(icon)}" aria-hidden="true"></span>`:"")+
@@ -18695,6 +18850,10 @@ function entryBChoice(key,value,label,sub,selected,{icon="",tag="",cap=false}={}
     `<span class="radio-card__body"><span class="radio-card__title">${esc(label)}</span>${sub||cap?`<span class="radio-card__cap"${sub?"":" hidden"}>${esc(sub)}</span>`:""}`+
     `${tag?`<span class="entry-b__tag">${esc(tag)}</span>`:""}</span>`+
     `<span class="radio-card__mark" aria-hidden="true"></span></button>`}
+/**
+ * @param {string} inner
+ * @param {{ compact?: boolean }} [options]
+ */
 function entryBGroup(inner,{compact=false}={}){
   return `<div class="onb__opts${compact?" onb__num entry-b__compact":""}" role="radiogroup" aria-labelledby="entryHeading">${inner}</div>`}
 function renderSexStep(){
@@ -18702,7 +18861,7 @@ function renderSexStep(){
   return entryHeading(t("entry.sex.title"))+entryBGroup(["female","male","undisclosed"].map(value=>
     entryBChoice("basicsSex",value,t(`entry.sex.${value}`),"",current===value)).join(""))+entryBNote()}
 function renderLiftingStep(){
-  const current=entryState.answers.structuredExperience;
+  const current=activeEntryDraft().answers.structuredExperience;
   return entryHeading(t("entry.lifting.title"))+entryBGroup(["first","under_6m","6_to_24m","over_24m"].map(value=>
     entryBChoice("structuredExperience",value,t(`entry.lifting.${value}`),t(`entry.lifting.${value}.sub`),current===value)).join(""))}
 function renderCardioStep(){
@@ -18710,35 +18869,50 @@ function renderCardioStep(){
   return entryHeading(t("entry.cardio_experience.title"))+entryBGroup(["none","under_1y","1_to_4y","over_4y"].map(value=>
     entryBChoice("basicsCardio",value,t(`entry.cardio.${value}`),entryCardioSub(value),current===value)).join(""))+entryBNote()}
 /* "None" answers what the lifter does now, so it has no level. */
+/** @param {string} value */
 function entryCardioSub(value){return value==="none"?"":t(`entry.cardio.${value}.sub`)}
 function renderGymStep(){
-  const current=entryState.answers.environment?.kind;
+  const current=activeEntryDraft().answers.environment?.kind;
   return entryHeading(t("entry.gym.title"))+`<p class="onb__explain">${esc(t("entry.gym.lede"))}</p>`+
-    entryBGroup(ENTRY_ENVIRONMENTS.map(value=>entryBChoice("environment",value,t(`entry.gym.${value}`),t(`entry.gym_caption.${value}`),
+    entryBGroup(ENTRY_ENVIRONMENTS.map(/** @param {string} value */ value=>entryBChoice("environment",value,t(`entry.gym.${value}`),t(`entry.gym_caption.${value}`),
       current===value,{icon:ENTRY_ENV_ICONS[value]||"dumbbell"})).join(""))}
 function renderGoalStep(){
-  const current=entryState.answers.desiredResult;
+  const current=activeEntryDraft().answers.desiredResult;
   return entryHeading(t("entry.goal.title"))+entryBGroup(["muscle_growth","strength","balanced"].map(value=>
     entryBChoice("desiredResult",value,t(`entry.goal.${value}`),t(`entry.goal.${value}.sub`),current===value,{icon:ENTRY_DESIRED_ICONS[value]})).join(""))}
 /** The day-count tiles: onboarding's days per week, and the schedule diagnosis's "How many days can you train?"
  *  (owner, 2026-10-25), one tile per count, a tap picks it. `attrs(n)` names the tile for its owner's handler. */
 const DAY_COUNT_CHOICES=Object.freeze([2,3,4,5,6]);
+/**
+ * @param {number | null | undefined} current
+ * @param {(n: number) => string} attrs
+ * @param {string} labelledby
+ */
 function dayCountTilesHtml(current,attrs,labelledby){
   return `<div class="onb__opts onb__num entry-b__compact" role="radiogroup" aria-labelledby="${esc(labelledby)}">`+DAY_COUNT_CHOICES.map(n=>
     `<button type="button" class="radio-card${current===n?" is-selected":""}" role="radio" aria-checked="${current===n?"true":"false"}" ${attrs(n)}>`+
     `<span class="radio-card__body"><span class="radio-card__title">${esc(t("entry.days_per_week.value",{n}))}</span></span>`+
     `<span class="radio-card__mark" aria-hidden="true"></span></button>`).join("")+`</div>`}
 function renderDaysStep(){
-  const current=entryState.answers.daysPerWeek;
+  const current=activeEntryDraft().answers.daysPerWeek;
   // The week's structure is the split step's to say: a fixed sentence per day count could contradict the lifter's choice.
   return entryHeading(t("entry.days_per_week.title"))+dayCountTilesHtml(current,n=>`data-entry-pick="daysPerWeek" data-entry-val="${n}"`,"entryHeading")}
 /* The split step (owner, 2026-10-23): the generator's authored weekly structures for the chosen day count, the one
    Taurifer would pick preselected and marked, so Continue keeps the program it would have made. Shown only when there
    are two or more to choose from (entrySplitStepShown). */
+/**
+ * @param {EntryAnswers} [answers]
+ * @returns {EntrySplitChoice[]}
+ */
 function entrySplitChoices(answers=entryState?.answers||{}){
   try{return entryServices()?.splitChoices?.(answers)?.choices||[]}catch(error){console.warn("split choices failed",error);return[]}}
+/** @param {EntryAnswers} [answers] */
 function entrySplitStepShown(answers=entryState?.answers||{}){return entrySplitChoices(answers).length>=2}
-/** The split answer that fits these answers: the one chosen if it is still offered, else the default. */
+/**
+ * The split answer that fits these answers: the one chosen if it is still offered, else the default.
+ * @param {EntryAnswers} answers
+ * @returns {string | undefined}
+ */
 function entrySplitFor(answers){
   const choices=entrySplitChoices(answers);
   if(choices.length<2)return undefined;
@@ -18746,18 +18920,31 @@ function entrySplitFor(answers){
 /* What a session of each split costs for these answers: each one is generated in the program engine (its worker)
    and its training days estimated, one after another, while the cards are already on screen; a card's line fills in
    as its split comes back. A change of answers or step abandons the run. */
-let entrySplitEstimates=null;
+let entrySplitEstimates=/** @type {EntrySplitEstimatesRun | null} */(null);
+/**
+ * @param {EntrySplitChoice} choice
+ * @param {EntrySplitEstimatesRun | null | undefined} run
+ */
 function entrySplitEstimateText(choice,run){
   const estimate=run?.byId?.[choice.id];
   return estimate?t("entry.custom_shape.summary",{days:choice.frequency,min:estimate.min,max:estimate.max}):""}
+/** @param {unknown} error */
+function entryGenerationAborted(error){
+  return error!=null&&Reflect.get(Object(error),"name")==="AbortError"}
+/**
+ * @param {EntrySplitChoice[]} choices
+ * @returns {EntrySplitEstimatesRun | null}
+ */
 function ensureEntrySplitEstimates(choices){
-  const base=entryGeneratorRequest({answers:{...entryState.answers,splitPreference:"auto"}});
+  const base=entryGeneratorRequest({answers:{...activeEntryDraft().answers,splitPreference:"auto"}});
   if(!base.ok)return null;
   const key=JSON.stringify(base.request);
   // A finished run for the same answers is kept; one abandoned part-way is started again.
   if(entrySplitEstimates?.key===key&&(entrySplitEstimates.done||!entrySplitEstimates.controller.signal.aborted))return entrySplitEstimates;
   entrySplitEstimates?.controller.abort();
-  const run={key,byId:{},controller:new AbortController()},answers={...entryState.answers};
+  /** @type {EntrySplitEstimatesRun} */
+  const run={key,byId:{},controller:new AbortController()};
+  const answers={...activeEntryDraft().answers};
   entrySplitEstimates=run;
   (async()=>{
     for(const choice of choices){
@@ -18770,9 +18957,9 @@ function ensureEntrySplitEstimates(choices){
       let generated=null;
       try{generated=engine?await engine.generate(mapped.request,{signal:run.controller.signal})
         :ProgramCompiler.generateProgram(mapped.request,rawExerciseCatalog)}
-      catch(error){if(error?.name==="AbortError")return;console.warn("split estimate failed",error)}
+      catch(error){if(entryGenerationAborted(error))return;console.warn("split estimate failed",error)}
       if(run.controller.signal.aborted)return;
-      const minutes=(generated?.ok?generated.value.days:[]).filter(day=>day.kind==="training").map(day=>{
+      const minutes=(generated?.ok?generated.value.days:[]).filter(/** @param {EntryProgramDefinitionDay} day */ day=>day.kind==="training").map(/** @param {EntryProgramDefinitionDay} day */ day=>{
         try{const seconds=ProgramCompiler.estimateDaySeconds(day,undefined,rawExerciseCatalog);return seconds>0?Math.ceil(seconds/60):null}catch{return null}})
         .filter(Number.isFinite);
       if(minutes.length)run.byId[choice.id]={min:Math.min(...minutes),max:Math.max(...minutes)};
@@ -18784,22 +18971,24 @@ function ensureEntrySplitEstimates(choices){
 /* Leaving the step stops its estimates, so the program's own generation never waits behind them. */
 function stopEntrySplitEstimates(){if(entrySplitEstimates&&!entrySplitEstimates.done)entrySplitEstimates.controller.abort()}
 function renderSplitStep(){
-  const choices=entrySplitChoices(),current=entrySplitFor(entryState.answers),run=ensureEntrySplitEstimates(choices);
+  const choices=entrySplitChoices(),current=entrySplitFor(activeEntryDraft().answers),run=ensureEntrySplitEstimates(choices);
   return entryHeading(t("entry.split.question"))+`<p class="onb__explain">${esc(t("entry.custom_shape.lede"))}</p>`+
     entryBGroup(choices.map(choice=>entryBChoice("splitPreference",choice.id,splitDisplayName(choice),
       entrySplitEstimateText(choice,run),current===choice.id,{tag:choice.default?t("aria.recommended"):"",cap:true})).join(""))}
 function renderSessionLengthStep(){
-  const current=entryState.answers.sessionMinutes??60;
+  const current=activeEntryDraft().answers.sessionMinutes??60;
   return entryHeading(t("entry.session_length.title"))+`<p class="onb__explain">${esc(t("entry.session_length.lede"))}</p>`+
     entryBGroup([20,40,60,90,120,150].map(n=>entryBChoice("sessionMinutes",n,t("entry.session_length.value",{n}),"",current===n)).join(""),{compact:true})}
+/** @type {Record<string, string>} */
 const ENTRY_DESIRED_ICONS={muscle_growth:"flex",balanced:"scale",strength:"dumbbell"};
+/** @type {Record<string, string>} */
 const ENTRY_ENV_ICONS={everything:"building",commercial_gym:"building",warehouse_gym:"rack",basic_gym:"house",limited_home:"kettlebell",full_home:"rack",other:"dumbbell"};
 function renderEquipmentStep(){
-  const kind=entryState.answers.environment?.kind;
-  const adjust=entryState.answers.environment?.adjust||{add:[],remove:[]};
+  const kind=activeEntryDraft().answers.environment?.kind;
+  const adjust=activeEntryDraft().answers.environment?.adjust||{add:[],remove:[]};
   const preset=new Set(entryPresetGroups(kind));
-  const rows=(ProgramEntry.EQUIPMENT_GROUPS||[]).map(group=>{
-    const on=adjust.add?.includes(group)||(preset.has(group)&&!adjust.remove?.includes(group));
+  const rows=(ProgramEntry.EQUIPMENT_GROUPS||[]).map(/** @param {string} group */ group=>{
+    const on=!!(adjust.add?.includes(group)||(preset.has(group)&&!adjust.remove?.includes(group)));
     return `<button type="button" class="radio-card entry-b__equip${on?" is-selected":""}" role="checkbox" aria-checked="${on?"true":"false"}" data-entry-pick="equipmentGroup" data-entry-val="${esc(group)}">`+
       `<span class="radio-card__body"><span class="radio-card__title">${esc(t(`entry.equipment.group.${group}`))}</span></span><span class="radio-card__mark" aria-hidden="true"></span></button>`}).join("");
   const changed=(adjust.add?.length||0)+(adjust.remove?.length||0)>0;
@@ -18808,10 +18997,15 @@ function renderEquipmentStep(){
     `<div class="onb__opts entry-b__equipment" role="group" aria-labelledby="entryHeading">${rows}</div>`+
     `<button type="button" class="btn btn--ghost entry-b__reset" id="entryEquipmentReset"${changed?"":" disabled"}>${esc(t("entry.equipment.reset"))}</button>`}
 /* Which groups start ticked: any member in the preset (Plan 068 slice A). */
+/**
+ * @param {string | undefined} kind
+ * @returns {string[]}
+ */
 function entryPresetGroups(kind){
   try{return ProgramEntryAdapter?.presetEquipmentGroups?.(kind,window.RepForgeExerciseCatalog?.snapshot?.())||[]}catch{return[]}}
+/** @param {string} group */
 function entryToggleEquipmentGroup(group){
-  const env=entryState.answers.environment;
+  const env=activeEntryDraft().answers.environment;
   if(!env?.kind||!(ProgramEntry.EQUIPMENT_GROUPS||[]).includes(group))return;
   const preset=entryPresetGroups(env.kind).includes(group);
   const add=new Set(env.adjust?.add||[]),remove=new Set(env.adjust?.remove||[]);
@@ -18822,9 +19016,9 @@ function entryToggleEquipmentGroup(group){
   entryPatchAnswers({environment:{kind:env.kind,adjust:{add:[...add],remove:[...remove]}}})}
 let entryPriorityLimitShown=false;
 function renderMusclePrioritiesStep(){
-  const a=entryState.answers;
+  const a=activeEntryDraft().answers||{};
   const primary=new Set(a.primaryMuscles||[]),reduced=new Set(a.deEmphasizedMuscles||[]),skipped=new Set(a.ignoredMuscles||[]);
-  const rows=ENTRY_B_MUSCLES.map(muscle=>{
+  const rows=ENTRY_B_MUSCLES.map(/** @param {string} muscle */ muscle=>{
     const state=primary.has(muscle)?"prioritize":reduced.has(muscle)?"reduce":skipped.has(muscle)?"skip":"normal";
     const labelId=`entryPriority-${muscle}`;
     // Skip gives the muscle no direct work (owner, 2026-10-23): the generator's excludedMuscleIds.
@@ -18835,9 +19029,13 @@ function renderMusclePrioritiesStep(){
     `<div class="entry-b__priorities">${rows}</div>`+
     `<p class="entry__hint entry__limit" id="entryPriorityLimit" role="status"${entryPriorityLimitShown?"":" hidden"}>${esc(t("entry.muscle_priorities.limit"))}</p>`}
 const ENTRY_B_MUSCLES=ProgramEntry?.ENTRY_MUSCLES||[];
+/**
+ * @param {string} muscle
+ * @param {string} status
+ */
 function entrySetMusclePriority(muscle,status){
   if(!ENTRY_B_MUSCLES.includes(muscle)||!["skip","reduce","normal","prioritize"].includes(status))return;
-  const a=entryState.answers;
+  const a=activeEntryDraft().answers||{};
   const primary=(a.primaryMuscles||[]).filter(item=>item!==muscle);
   const reduced=(a.deEmphasizedMuscles||[]).filter(item=>item!==muscle);
   const skipped=(a.ignoredMuscles||[]).filter(item=>item!==muscle);
@@ -18849,7 +19047,7 @@ function entrySetMusclePriority(muscle,status){
   if(entryPriorityLimitShown){renderOnboarding();return}
   entryPatchAnswers({primaryMuscles:primary,deEmphasizedMuscles:reduced,ignoredMuscles:skipped})}
 function renderDeloadStep(){
-  const on=entryState.answers.deload!==false;
+  const on=activeEntryDraft().answers.deload!==false;
   return entryHeading(t("entry.deload.title"))+
     `<div class="entry-b__deload"><div class="entry-b__deload-head"><strong id="entryDeloadLabel">${esc(t("entry.deload.card"))}</strong>`+
     `<button type="button" class="toggle" id="entryDeloadSwitch" role="switch" aria-checked="${on?"true":"false"}" aria-labelledby="entryDeloadLabel" aria-describedby="entryDeloadBody"></button></div>`+
@@ -18858,22 +19056,33 @@ function renderDeloadStep(){
     (on?`<p class="entry__group-lab" id="entryDeloadWhen">${esc(t("entry.deload.when"))}</p>`+
       `<div class="onb__opts" role="radiogroup" aria-labelledby="entryDeloadWhen">`+["end","start"].map(value=>
         entryBChoice("deloadPosition",value,t(`entry.deload.${value}`),t(`entry.deload.${value}.sub`),
-          (entryState.answers.deloadPosition==="start"?"start":"end")===value)).join("")+`</div>`:"")}
+          (activeEntryDraft().answers.deloadPosition==="start"?"start":"end")===value)).join("")+`</div>`:"")}
 /* Basics pickers. Continue accepts the value currently shown, including the
    neutral starting value. Skip is the separate path that leaves it unset. */
-let entryPickerDraft={};
+let entryPickerDraft=/** @type {EntryPickerDraft} */({});
 const ENTRY_WHEEL_ROW=44;
 const ENTRY_BIRTH_DEFAULT=Object.freeze({y:1993,m:5,d:14});
 const ENTRY_HEIGHT_DEFAULT=174,ENTRY_WEIGHT_DEFAULT=80.5;
 const {KG_PER_LB}=window.RepForgeStartingLoads;
+/**
+ * @param {number} month
+ * @param {number} year
+ */
 function entryDaysIn(month,year){return new Date(Date.UTC(year,month,0)).getUTCDate()}
 function entryMonthNames(){
   const locale=isPt()?"pt-BR":"en";
   return Array.from({length:12},(_,index)=>new Date(Date.UTC(2000,index,15)).toLocaleString(locale,{month:"long",timeZone:"UTC"}))}
+/**
+ * @param {string} id
+ * @param {string} label
+ * @param {string[]} items
+ * @param {number} index
+ */
 function entryWheel(id,label,items,index){
   const safe=Math.max(0,Math.min(items.length-1,index));
   return `<div class="entry-wheel" id="${id}" role="spinbutton" tabindex="0" aria-label="${esc(label)}" aria-haspopup="dialog" aria-valuemin="0" aria-valuemax="${items.length-1}" aria-valuenow="${safe}" aria-valuetext="${esc(items[safe])}" data-index="${safe}">`+
     `<div class="entry-wheel__pad" aria-hidden="true"></div>${items.map((text,i)=>`<div class="entry-wheel__item" data-i="${i}" aria-hidden="true">${esc(text)}</div>`).join("")}<div class="entry-wheel__pad" aria-hidden="true"></div></div>`}
+/** @returns {EntryBirthParts} */
 function entryBirthValue(){
   if(entryPickerDraft.birth)return entryPickerDraft.birth;
   const saved=entryBasics().birthDate;
@@ -18887,6 +19096,12 @@ function renderBirthDateStep(){
     `<div class="entry-wheels" data-picker="birth">${entryWheel("entryWheelDay",t("entry.birth_date.day"),days,b.d-1)}`+
     `${entryWheel("entryWheelMonth",t("entry.birth_date.month"),entryMonthNames(),b.m-1)}`+
     `${entryWheel("entryWheelYear",t("entry.birth_date.year"),ENTRY_BIRTH_YEARS.map(String),ENTRY_BIRTH_YEARS.indexOf(b.y))}<div class="entry-wheels__band" aria-hidden="true"></div></div>`+entryBNote()}
+/**
+ * @param {string} key
+ * @param {Array<[string, string]>} options
+ * @param {string} current
+ * @param {string} label
+ */
 function entryUnitSeg(key,options,current,label){
   return `<div class="entry-seg entry-seg--unit" role="radiogroup" aria-label="${esc(label)}">`+options.map(([value,text])=>
     `<button type="button" class="entry-seg__option${current===value?" is-selected":""}" role="radio" aria-checked="${current===value?"true":"false"}" data-entry-pick="${key}" data-entry-val="${value}">${esc(text)}</button>`).join("")+`</div>`}
@@ -18906,6 +19121,7 @@ function renderHeightStep(){
   return entryHeading(t("entry.height.title"))+
     entryUnitSeg("basicsHeightUnit",[["cm",t("entry.height.cm")],["ftin",t("entry.height.ftin")]],unit,t("entry.height.unit_label"))+
     `<div class="entry-wheels" data-picker="height">${wheels}<div class="entry-wheels__band" aria-hidden="true"></div></div>`+entryBNote()}
+/** @param {string} unit */
 function entryWeightRange(unit){return unit==="lb"?{min:66,max:440,step:0.2}:{min:30,max:200,step:0.1}}
 function entryWeightValue(){return entryPickerDraft.weightKg??entryBasics().weightKg??ENTRY_WEIGHT_DEFAULT}
 function entryWeightDisplayedValue(unit=entryWeightUnit()){
@@ -18934,15 +19150,30 @@ function renderWeightStep(){
     `<div class="entry-ruler__scroll" id="entryWeightRuler" role="slider" tabindex="0" aria-orientation="horizontal" aria-label="${esc(t("entry.weight.ruler",{unit}))}" `+
     `aria-valuemin="${range.min}" aria-valuemax="${range.max}" aria-valuenow="${Number(value).toFixed(1)}" aria-valuetext="${esc(text)}" data-min="${range.min}" data-step="${range.step}" data-steps="${steps}" data-unit="${unit}">`+
     `<div class="entry-ruler__track" style="width:${steps*8}px">${labels.join("")}</div></div><span class="entry-ruler__needle" aria-hidden="true"></span></div>`+entryBNote(true)}
+/**
+ * @param {number} value
+ * @param {string | undefined} unit
+ */
 function entryWeightText(value,unit){return `${entryDecimal(value,1)} ${unit}`}
+/**
+ * @param {number} value
+ * @param {number} digits
+ */
 function entryDecimal(value,digits){
   const text=Number(value).toFixed(digits);
   return isPt()?text.replace(".",","):text}
+/**
+ * @param {unknown} raw
+ * @param {number} min
+ * @param {number} max
+ * @returns {number | null}
+ */
 function entryStrictInteger(raw,min,max){
   const text=String(raw??"").trim();
   if(!/^\d+$/.test(text))return null;
   const value=Number(text);
   return Number.isSafeInteger(value)&&value>=min&&value<=max?value:null}
+/** @param {EntryPickerInputOptions} options */
 function entryOpenPickerInput({label,value,inputMode="numeric",errorKey,parse,apply}){
   entryDialogOpener=entryOpenerToken();
   entryPickerInput={label,value:String(value),inputMode,errorKey,parse,apply};
@@ -18959,10 +19190,19 @@ function entryCommitPickerInput(){
   entryPickerInput=null;entryDialog=null;closeEntryDialog();renderOnboarding()}
 /* A wheel is a spinbutton: arrows, Page keys, Home and End set it, a flick
    snaps it, and tapping its selected value opens the typed-value fallback. */
+/**
+ * @param {HTMLElement | null} el
+ * @param {(index: number) => void} onChange
+ * @param {((ctx: EntryWheelTypeContext) => void)} [onType]
+ */
 function mountEntryWheel(el,onChange,onType){
   if(!el)return;
   const items=[...el.querySelectorAll(".entry-wheel__item")];
   const count=items.length;
+  /**
+   * @param {number} index
+   * @param {{ scroll?: boolean }} [options]
+   */
   const set=(index,{scroll=true}={})=>{
     const next=Math.max(0,Math.min(count-1,index));
     if(scroll)el.scrollTop=next*ENTRY_WHEEL_ROW;
@@ -18970,7 +19210,7 @@ function mountEntryWheel(el,onChange,onType){
     if(Number(el.dataset.index)===next)return;
     el.dataset.index=String(next);
     el.setAttribute("aria-valuenow",String(next));
-    el.setAttribute("aria-valuetext",items[next].textContent);
+    el.setAttribute("aria-valuetext",items[next].textContent||"");
     onChange(next)};
   el.scrollTop=Number(el.dataset.index)*ENTRY_WHEEL_ROW;
   items.forEach((item,i)=>item.classList.toggle("is-current",i===Number(el.dataset.index)));
@@ -18980,28 +19220,42 @@ function mountEntryWheel(el,onChange,onType){
   el.addEventListener("scroll",()=>{clearTimeout(settle);settle=setTimeout(()=>{if(el.isConnected)set(Math.round(el.scrollTop/ENTRY_WHEEL_ROW),{scroll:false})},90)},{passive:true});
   el.addEventListener("keydown",event=>{
     const current=Number(el.dataset.index);
-    const target={ArrowUp:current-1,ArrowDown:current+1,PageUp:current-5,PageDown:current+5,Home:0,End:count-1}[event.key];
+    /** @type {Record<string, number>} */
+    const keyMap={ArrowUp:current-1,ArrowDown:current+1,PageUp:current-5,PageDown:current+5,Home:0,End:count-1};
+    const target=keyMap[event.key];
     if(target===undefined)return;
     event.preventDefault();set(target)});
   el.addEventListener("click",event=>{
-    if(!event.target.closest?.(".entry-wheel__item")&&typeof onType==="function")onType({index:Number(el.dataset.index),set})});
+    const target=event.target;
+    if(!(target instanceof Element&&target.closest(".entry-wheel__item"))&&typeof onType==="function")onType({index:Number(el.dataset.index),set})});
   items.forEach((item,i)=>item.addEventListener("click",()=>{
     if(i===Number(el.dataset.index)&&typeof onType==="function")onType({index:i,set});
     else set(i)}))}
+/**
+ * @param {HTMLElement | null} el
+ * @param {(value: number) => void} onChange
+ * @param {((ctx: EntryRulerTypeContext) => void)} [onType]
+ */
 function mountEntryRuler(el,onChange,onType){
   if(!el)return;
   const min=Number(el.dataset.min),step=Number(el.dataset.step),steps=Number(el.dataset.steps),unit=el.dataset.unit;
-  const track=el.querySelector(".entry-ruler__track"),readout=el.parentElement.querySelector(".entry-ruler__value b");
+  const track=el.querySelector(".entry-ruler__track"),readout=el.parentElement?.querySelector(".entry-ruler__value b");
   const pad=el.clientWidth/2;
-  if(track)track.style.margin=`0 ${pad}px`;
+  if(track instanceof HTMLElement)track.style.margin=`0 ${pad}px`;
+  /** @param {number} index */
   const valueAt=index=>Math.round((min+index*step)*10)/10;
   let index=Math.round((Number(el.getAttribute("aria-valuenow"))-min)/step);
   el.scrollLeft=index*8;
+  /** @param {number} next */
   const show=next=>{
     const value=valueAt(next);
     if(readout)readout.textContent=entryDecimal(value,1);
     el.setAttribute("aria-valuenow",value.toFixed(1));
     el.setAttribute("aria-valuetext",entryWeightText(value,unit))};
+  /**
+   * @param {number} next
+   * @param {{ scroll?: boolean }} [options]
+   */
   const set=(next,{scroll=true}={})=>{
     next=Math.max(0,Math.min(steps,next));
     if(scroll)el.scrollLeft=next*8;
@@ -19012,10 +19266,12 @@ function mountEntryRuler(el,onChange,onType){
   el.addEventListener("scroll",()=>{show(Math.max(0,Math.min(steps,Math.round(el.scrollLeft/8))));
     clearTimeout(settle);settle=setTimeout(()=>{if(el.isConnected)set(Math.round(el.scrollLeft/8),{scroll:false})},110)},{passive:true});
   el.addEventListener("keydown",event=>{
-    const target={ArrowLeft:index-1,ArrowDown:index-1,ArrowRight:index+1,ArrowUp:index+1,PageDown:index-10,PageUp:index+10,Home:0,End:steps}[event.key];
+    /** @type {Record<string, number>} */
+    const keyMap={ArrowLeft:index-1,ArrowDown:index-1,ArrowRight:index+1,ArrowUp:index+1,PageDown:index-10,PageUp:index+10,Home:0,End:steps};
+    const target=keyMap[event.key];
     if(target===undefined)return;
     event.preventDefault();set(target)});
-  const typeButton=el.parentElement.querySelector("#entryWeightType");
+  const typeButton=el.parentElement?.querySelector("#entryWeightType");
   typeButton?.addEventListener("click",()=>onType?.({index,value:valueAt(index),set}))}
 function mountEntryPickers(){
   const stepId=entryState?.step;
@@ -19039,7 +19295,7 @@ function mountEntryPickers(){
       parse:raw=>entryStrictInteger(raw,1,12),apply:value=>type.set(value-1)}));
     mountEntryWheel($("#entryWheelYear"),i=>{draft.y=ENTRY_BIRTH_YEARS[i];sync()},type=>entryOpenPickerInput({
       label:t("entry.birth_date.year"),value:String(ENTRY_BIRTH_YEARS[type.index]),errorKey:"validation.date",
-      parse:raw=>entryStrictInteger(raw,ENTRY_BIRTH_YEARS[0],ENTRY_BIRTH_YEARS.at(-1)),
+      parse:raw=>entryStrictInteger(raw,ENTRY_BIRTH_YEARS[0],ENTRY_BIRTH_YEARS[ENTRY_BIRTH_YEARS.length-1]),
       apply:value=>type.set(ENTRY_BIRTH_YEARS.indexOf(value))}))}
   if(stepId==="height"){
     if(entryHeightUnit()==="cm")mountEntryWheel($("#entryWheelCm"),i=>{entryPickerDraft={...entryPickerDraft,heightCm:120+i,heightTouched:true}},type=>entryOpenPickerInput({
@@ -19067,9 +19323,12 @@ function mountEntryPickers(){
           const index=(value-range.min)/range.step;
           return Math.abs(index-Math.round(index))<1e-7?Math.round(index):null},
         apply:index=>type.set(index)})})}}
+/** @type {Readonly<Record<string, "birthTouched" | "heightTouched" | "weightTouched">>} */
 const ENTRY_PICKER_TOUCHED=Object.freeze({birth_date:"birthTouched",height:"heightTouched",weight:"weightTouched"});
-function entryPickerTouched(stepId){return !!entryPickerDraft[ENTRY_PICKER_TOUCHED[stepId]]}
+/** @param {string} stepId */
+function entryPickerTouched(stepId){const key=ENTRY_PICKER_TOUCHED[stepId];return !!(key&&entryPickerDraft[key])}
 /* What Continue stores from a picker step. */
+/** @param {string} stepId */
 function entryCommitPicker(stepId){
   if(stepId==="birth_date"){
     const b=entryBirthValue();
@@ -19083,10 +19342,11 @@ function entryCommitPicker(stepId){
 function entryNeedsChoice(){
   return entryHubMode()&&!entryHubChoice}
 /* Steps whose screen shows a default the lifter may accept with Continue. */
+/** @param {string} stepId */
 function entryApplyShownDefaults(stepId){
-  if(stepId==="split"){const split=entrySplitFor(entryState.answers);if(split&&split!==entryState.answers.splitPreference)entryState=ProgramEntry.setAnswers(entryState,{splitPreference:split})}
-  if(stepId==="session_length"&&entryState.answers.sessionMinutes==null)entryState=ProgramEntry.setAnswers(entryState,{sessionMinutes:60});
-  if(stepId==="deload"&&entryState.answers.deload==null)entryState=ProgramEntry.setAnswers(entryState,{deload:true})}
+  if(stepId==="split"){const current=activeEntryDraft(),split=entrySplitFor(current.answers);if(split&&split!==current.answers.splitPreference)entryState=ProgramEntry.setAnswers(current,{splitPreference:split})}
+  if(stepId==="session_length"&&activeEntryDraft().answers.sessionMinutes==null)entryState=ProgramEntry.setAnswers(entryState,{sessionMinutes:60});
+  if(stepId==="deload"&&activeEntryDraft().answers.deload==null)entryState=ProgramEntry.setAnswers(entryState,{deload:true})}
 
 /* Each question's controls are a body of their own, so the step screen and the
    review's answer editor draw the same thing from the same answers. */
@@ -19101,7 +19361,7 @@ function entryBackgroundGroups(){
 /* The "about" screen: the goal the hub already asked is carried as a band with
    a Change control; with no goal yet, or after Change, the question is open. */
 function entryAboutGoal(){
-  const goal=entryState.answers.desiredResult;
+  const goal=activeEntryDraft().answers.desiredResult;
   if(goal&&!entryGoalOpen)
     return `<div class="entry__carried"><div class="entry__carried-text"><span class="entry__carried-k">${esc(t("entry.about.goal"))}</span>`+
       `<span class="entry__carried-v">${esc(tOr(`entry.goal.${goal}`,""))}</span></div>`+
@@ -19119,28 +19379,39 @@ function entryScheduleGroups({browse=false}={}){
     [20,40,60,90,120,150].map(n=>entryOpt("sessionMinutes",n,String(n),t("entry.schedule.minutes.at_most"))).join("")+`</div>`}
 function renderScheduleStep(){
   return entryHeading(t("entry.schedule.title"))+`<p class="onb__explain">${esc(t("entry.schedule.lede"))}</p>${entryLegacyBanner()}`+
-    entryScheduleGroups({browse:entryState.route==="browse"})}
+    entryScheduleGroups({browse:activeEntryDraft().route==="browse"})}
 function entryEnvironmentBody(){
   return `<div class="onb__opts onb__list" role="radiogroup" aria-label="${esc(t("entry.environment.title"))}">`+
-    ENTRY_ENVIRONMENTS.map(v=>entryOpt("environment",v,t(`entry.gym.${v}`),t(`entry.gym.${v}.sub`),{selected:entryState.answers.environment?.kind===v,icon:ENTRY_ENV_ICONS[v]||"dumbbell"})).join("")+`</div>`}
+    ENTRY_ENVIRONMENTS.map(/** @param {string} v */ v=>entryOpt("environment",v,t(`entry.gym.${v}`),t(`entry.gym.${v}.sub`),{selected:activeEntryDraft().answers.environment?.kind===v,icon:ENTRY_ENV_ICONS[v]||"dumbbell"})).join("")+`</div>`}
 function renderEnvironmentStep(){
   return entryHeading(t("entry.environment.title"))+`<p class="onb__explain">${esc(t("entry.environment.lede"))}</p>${entryLegacyBanner()}`+entryEnvironmentBody()}
 /* Movement abilities: a yes/no/unsure row per competency the compiler checks
    before it leans on a gated exercise (PRECONDITION_COMPETENCIES). Unsure is
    the default (null), so skipping the whole step changes nothing (#323). */
+/** @type {readonly EntryAbilityChoice[]} */
 const ENTRY_ABILITY_CHOICES=["yes","no","unsure"];
+/** @returns {string[]} */
 function entryAbilityKeys(){return ProgramEntry?.COMPETENCY_ANSWERS||[]}
+/**
+ * @param {string} key
+ * @returns {EntryAbilityChoice}
+ */
 function entryAbilityAnswer(key){
   const value=entryState?.answers?.competencyAnswers?.[key];
   if(value===true)return"yes";
   if(value===false)return"no";
   return"unsure"}
+/**
+ * @param {string} key
+ * @param {string} choice
+ */
 function entryAbilityOption(key,choice){
   const current=entryAbilityAnswer(key);
   const selected=current===choice;
   const label=t(`entry.abilities.choice.${choice}`);
   return `<button type="button" class="radio-card${selected?" is-selected":""}" data-entry-pick="competencyAnswer" data-entry-val="${esc(`${key}|${choice}`)}" role="radio" aria-checked="${selected?"true":"false"}">`+
     `<span class="radio-card__body"><span class="radio-card__title">${esc(label)}</span></span><span class="radio-card__mark" aria-hidden="true"></span></button>`}
+/** @param {string} key */
 function entryAbilityRow(key){
   const labelId=`entryAbility-${esc(key)}`;
   return `<div class="entry__ability-row">`+
@@ -19155,6 +19426,10 @@ function renderAbilitiesStep({b=false}={}){
   const skip=`<button type="button" class="btn btn--steel entry__skip" id="entryAbilitiesSkip">${esc(t("entry.skip_optional"))}</button>`;
   return entryHeading(t("entry.abilities.title"))+`<p class="entry__optional">${esc(t("entry.optional"))}</p>`+
     `<p class="onb__explain">${esc(t("entry.abilities.lede"))}</p>`+skip+entryAbilitiesBody()}
+/**
+ * @param {string} key
+ * @param {string} muscle
+ */
 function entryMuscleBlocked(key,muscle){
   const a=entryState?.answers||{};
   const primary=new Set(a.primaryMuscles||[]);
@@ -19164,19 +19439,29 @@ function entryMuscleBlocked(key,muscle){
   if(key==="deEmphasizedMuscles")return primary.has(muscle)||ignored.has(muscle);
   if(key==="ignoredMuscles")return primary.has(muscle)||deemph.has(muscle);
   return false}
+/** @type {readonly EntryMuscleState[]} */
 const ENTRY_MUSCLE_STATES=["normal","prioritize","deemphasize","ignore"];
+/** @param {string} status */
 function entryMuscleStateLabel(status){
   switch(status){
     case "prioritize":return t("entry.priorities.state.prioritize");
     case "deemphasize":return t("entry.priorities.state.deemphasize");
     case "ignore":return t("entry.priorities.state.ignore");
     default:return t("entry.priorities.state.normal")}}
+/**
+ * @param {string} muscle
+ * @returns {EntryMuscleState}
+ */
 function entryMuscleStatus(muscle){
   const a=entryState?.answers||{};
   if((a.primaryMuscles||[]).includes(muscle))return"prioritize";
   if((a.deEmphasizedMuscles||[]).includes(muscle))return"deemphasize";
   if((a.ignoredMuscles||[]).includes(muscle))return"ignore";
   return"normal"}
+/**
+ * @param {string} muscle
+ * @param {string} status
+ */
 function entryMuscleStatusDisabled(muscle,status){
   if(status==="prioritize"){
     const primary=entryState?.answers?.primaryMuscles||[];
@@ -19188,6 +19473,10 @@ function entryMuscleStatusDisabled(muscle,status){
     const selected=entryState?.answers?.ignoredMuscles||[];
     return selected.length>=(ProgramEntry?.MAX_MUSCLE_CONTROLS||22)&&!selected.includes(muscle)}
   return false}
+/**
+ * @param {string} muscle
+ * @param {EntryMuscleState} status
+ */
 function entryMuscleStatusOption(muscle,status){
   const selected=entryMuscleStatus(muscle)===status;
   const disabled=entryMuscleStatusDisabled(muscle,status);
@@ -19198,12 +19487,16 @@ function renderCustomMusclePriorities(){
   return `<p class="entry__group-lab" id="entryMuscleStatesLab">${esc(t("entry.priorities.states"))}</p>`+
     `<p class="entry__hint entry__muscle-state-hint">${esc(t("entry.priorities.state_hint"))}</p>`+
     `<div class="entry__muscle-list" role="group" aria-labelledby="entryMuscleStatesLab">`+
-    ENTRY_MUSCLES.map(muscle=>{
+    ENTRY_MUSCLES.map(/** @param {string} muscle */ muscle=>{
       const label=tOr(`entry.muscle.${muscle}`,muscle);
       const current=entryMuscleStateLabel(entryMuscleStatus(muscle));
       return `<div class="entry__muscle-row"><div class="entry__muscle-name" id="entryMuscleLabel-${esc(muscle)}"><span>${esc(label)}</span><span class="entry__muscle-current">${esc(current)}</span></div>`+
         `<div class="entry__muscle-states" role="radiogroup" aria-labelledby="entryMuscleLabel-${esc(muscle)}">`+
         ENTRY_MUSCLE_STATES.map(status=>entryMuscleStatusOption(muscle,status)).join("")+`</div></div>`}).join("")+`</div>`}
+/**
+ * @param {string} query
+ * @returns {ExerciseLibraryEntry[]}
+ */
 function entryAvoidMatches(query){
   const q=foldSearch(query||"");
   const taken=new Set((entryState?.answers?.exerciseConstraints||[]).map(item=>item.exerciseId));
@@ -19211,6 +19504,10 @@ function entryAvoidMatches(query){
   const pool=pickableExercises().filter(entry=>!taken.has(entry.id)&&!mustHave.has(entry.id)&&entry.id!==entryPendingAvoid);
   if(!q)return[];
   return pool.filter(entry=>foldSearch(libraryName(entry)).includes(q)||foldSearch(entry.id).includes(q)).slice(0,8)}
+/**
+ * @param {string} query
+ * @returns {ExerciseLibraryEntry[]}
+ */
 function entryMustMatches(query){
   const q=foldSearch(query||"");
   const taken=new Set(entryState?.answers?.mustHaveExercises||[]);
@@ -19219,11 +19516,20 @@ function entryMustMatches(query){
   if(!q)return pool.slice(0,8);
   return pool.filter(entry=>foldSearch(libraryName(entry)).includes(q)||foldSearch(entry.id).includes(q)).slice(0,8)}
 /* One search result: a compact card whose attribute names what tapping it does. */
+/**
+ * @param {ExerciseLibraryEntry[]} matches
+ * @param {string} addAttr
+ */
 function entrySearchOptionsHtml(matches,addAttr){
   return matches.map(entry=>`<button type="button" class="entry-card entry-card--compact" ${addAttr}="${esc(entry.id)}" role="option"><span class="entry-card__title">${esc(libraryName(entry))}</span></button>`).join("")}
 /* A query that finds nothing says so, beside the list rather than inside it (a listbox holds options only). */
+/**
+ * @param {string} query
+ * @param {number} count
+ */
 function entrySearchEmptyHtml(query,count){
   return String(query||"").trim()&&!count?`<p class="entry__hint entry__search-empty" role="status">${esc(t("import.status.unmatched"))}</p>`:""}
+/** @param {ExerciseLibraryEntry[]} matches */
 function entryExerciseResultRowsHtml(matches){
   return matches.map(entry=>{const exercise=libraryName(entry);
     const includeLabel=`${t("entry.exercise_preferences.include")} ${exercise}`;
@@ -19232,45 +19538,65 @@ function entryExerciseResultRowsHtml(matches){
     `<button type="button" class="entry__exercise-action" aria-label="${esc(includeLabel)}" data-entry-exercise-add="${esc(entry.id)}" data-entry-exercise-status="include">${esc(t("entry.exercise_preferences.include"))}</button>`+
     `<button type="button" class="entry__exercise-action" aria-label="${esc(avoidLabel)}" data-entry-exercise-add="${esc(entry.id)}" data-entry-exercise-status="avoid">${esc(t("entry.exercise_preferences.avoid"))}</button></span></div>`}).join("")}
 /* The taps on search results, bound on the whole step after a render and on one search's results after a patch. */
+/** @param {ParentNode} root */
 function bindEntrySearchResults(root){
-  root.querySelectorAll('[data-entry-must-add]').forEach(btn=>btn.onclick=()=>{
-    const exerciseId=btn.dataset.entryMustAdd;
-    const selected=[...(entryState.answers.mustHaveExercises||[])];
-    if(!selected.includes(exerciseId)&&selected.length<32)selected.push(exerciseId);
-    entryMustQuery="";
-    entryPatchAnswers({mustHaveExercises:selected})});
-  root.querySelectorAll('[data-entry-exercise-add]').forEach(btn=>btn.onclick=()=>{
-    const exerciseId=btn.dataset.entryExerciseAdd,status=btn.dataset.entryExerciseStatus;
-    const included=[...(entryState.answers.mustHaveExercises||[])];
-    const constraints=[...(entryState.answers.exerciseConstraints||[])];
-    if(included.includes(exerciseId)||constraints.some(item=>item.exerciseId===exerciseId))return;
-    if(status==="include"){
-      if(included.length>=32)return;
-      included.push(exerciseId);entryExerciseQuery="";entryPatchAnswers({mustHaveExercises:included});
-      return}
-    if(status==="avoid"){
-      if(constraints.length>=32)return;
-      entryPendingAvoid=exerciseId;entryExerciseQuery="";renderOnboarding()}
+  root.querySelectorAll("[data-entry-must-add]").forEach(btn=>{
+    if(!(btn instanceof HTMLButtonElement))return;
+    btn.onclick=()=>{
+      const exerciseId=btn.dataset.entryMustAdd;
+      if(exerciseId===undefined)return;
+      const selected=[...(activeEntryDraft().answers.mustHaveExercises||[])];
+      if(!selected.includes(exerciseId)&&selected.length<32)selected.push(exerciseId);
+      entryMustQuery="";
+      entryPatchAnswers({mustHaveExercises:selected})};
+  });
+  root.querySelectorAll("[data-entry-exercise-add]").forEach(btn=>{
+    if(!(btn instanceof HTMLButtonElement))return;
+    btn.onclick=()=>{
+      const exerciseId=btn.dataset.entryExerciseAdd;
+      if(exerciseId===undefined)return;
+      const status=btn.dataset.entryExerciseStatus;
+      const included=[...(activeEntryDraft().answers.mustHaveExercises||[])];
+      const constraints=[...(activeEntryDraft().answers.exerciseConstraints||[])];
+      if(included.includes(exerciseId)||constraints.some(item=>item.exerciseId===exerciseId))return;
+      if(status==="include"){
+        if(included.length>=32)return;
+        included.push(exerciseId);entryExerciseQuery="";entryPatchAnswers({mustHaveExercises:included});
+        return}
+      if(status==="avoid"){
+        if(constraints.length>=32)return;
+        entryPendingAvoid=exerciseId;entryExerciseQuery="";renderOnboarding()}
+    };
   });
   // B leaves an exercise out at once: no reason to choose, so the shape's reason is "other".
-  root.querySelectorAll("[data-entry-leave-out]").forEach(btn=>btn.onclick=()=>{
-    const exerciseId=btn.dataset.entryLeaveOut,constraints=[...(entryState.answers.exerciseConstraints||[])];
-    if(constraints.some(item=>item.exerciseId===exerciseId)||constraints.length>=32)return;
-    constraints.push({exerciseId,reason:"other"});
-    entryAvoidQuery="";
-    entryPatchAnswers({exerciseConstraints:constraints})});
-  root.querySelectorAll("[data-entry-avoid-add]").forEach(btn=>btn.onclick=()=>{
-    const exerciseId=btn.dataset.entryAvoidAdd;
-    const constraints=[...(entryState.answers.exerciseConstraints||[])];
-    if(constraints.some(item=>item.exerciseId===exerciseId))return;
-    if(constraints.length>=32)return;
-    entryPendingAvoid=exerciseId;
-    entryAvoidQuery="";
-    renderOnboarding()})}
+  root.querySelectorAll("[data-entry-leave-out]").forEach(btn=>{
+    if(!(btn instanceof HTMLButtonElement))return;
+    btn.onclick=()=>{
+      const exerciseId=btn.dataset.entryLeaveOut;
+      if(exerciseId===undefined)return;
+      const constraints=[...(activeEntryDraft().answers.exerciseConstraints||[])];
+      if(constraints.some(item=>item.exerciseId===exerciseId)||constraints.length>=32)return;
+      constraints.push({exerciseId,reason:"other"});
+      entryAvoidQuery="";
+      entryPatchAnswers({exerciseConstraints:constraints})};
+  });
+  root.querySelectorAll("[data-entry-avoid-add]").forEach(btn=>{
+    if(!(btn instanceof HTMLButtonElement))return;
+    btn.onclick=()=>{
+      const exerciseId=btn.dataset.entryAvoidAdd;
+      if(exerciseId===undefined)return;
+      const constraints=[...(activeEntryDraft().answers.exerciseConstraints||[])];
+      if(constraints.some(item=>item.exerciseId===exerciseId))return;
+      if(constraints.length>=32)return;
+      entryPendingAvoid=exerciseId;
+      entryAvoidQuery="";
+      renderOnboarding()};
+  })}
 /* Replace the results (and the no-match note) that follow one search field, leaving the field and its caret alone. */
+/** @param {HTMLInputElement | null} input */
 function patchEntrySearchResults(input){
   const label=input?.closest?.("label"),host=label?.parentNode;
-  if(!host){renderOnboarding();return}
+  if(!input||!label||!host){renderOnboarding();return}
   const query=input.value;
   let list="",count=0;
   if(input.id==="entryExerciseSearch"){
@@ -19317,15 +19643,19 @@ function renderAvoidanceSection(){
       const reasonLab=t("entry.priorities.avoid_reason",{exercise});
       return `<div class="entry__avoid-item entry__avoid-pending" role="group" aria-label="${esc(reasonLab)}"><strong>${esc(exercise)}</strong>`+
       `<p class="entry__group-lab">${esc(reasonLab)}</p><div class="onb__opts onb__opts--reasons" role="radiogroup">`+
-      ENTRY_AVOID_REASONS.map(reason=>entryOpt("avoidReason",`${entryPendingAvoid}|${reason}`,t(`entry.priorities.reason.${reason}`),"",{selected:false})).join("")+`</div><p class="entry__hint" id="entryPendingAvoidNote">${esc(t("entry.priorities.reason_required"))}</p></div>`})():"")+
+      ENTRY_AVOID_REASONS.map(/** @param {string} reason */ reason=>entryOpt("avoidReason",`${entryPendingAvoid}|${reason}`,t(`entry.priorities.reason.${reason}`),"",{selected:false})).join("")+`</div><p class="entry__hint" id="entryPendingAvoidNote">${esc(t("entry.priorities.reason_required"))}</p></div>`})():"")+
     (constraints.length?`<ul class="entry__avoid-list">`+constraints.map(item=>{
       const entry=libraryEntry(item.exerciseId);
       return `<li class="entry__avoid-item"><div class="entry__avoid-head"><strong>${esc(entry?libraryName(entry):item.exerciseId)}</strong>`+
         `<button type="button" class="entry__remove" data-entry-avoid-remove="${esc(item.exerciseId)}">${esc(t("entry.priorities.avoid_remove"))}</button></div>`+
         `<p class="entry__group-lab">${esc(t("entry.priorities.avoid_reason",{exercise:entry?libraryName(entry):item.exerciseId}))}</p><div class="onb__opts onb__opts--reasons" role="radiogroup">`+
-        ENTRY_AVOID_REASONS.map(reason=>entryOpt("avoidReason",`${item.exerciseId}|${reason}`,t(`entry.priorities.reason.${reason}`),"",{selected:item.reason===reason})).join("")+
+        ENTRY_AVOID_REASONS.map(/** @param {string} reason */ reason=>entryOpt("avoidReason",`${item.exerciseId}|${reason}`,t(`entry.priorities.reason.${reason}`),"",{selected:item.reason===reason})).join("")+
         `</div></li>`}).join("")+`</ul>`:"")+
     (hasPain?`<p class="entry__pain" role="note"><span class="entry__pain-ico icon-mask icon-mask--shield" aria-hidden="true"></span><span>${esc(t("entry.priorities.pain_note"))}</span></p>`:"")}
+/**
+ * @param {string} query
+ * @returns {ExerciseLibraryEntry[]}
+ */
 function entryExerciseMatches(query){
   const q=foldSearch(query||"");
   const included=new Set(entryState?.answers?.mustHaveExercises||[]);
@@ -19343,7 +19673,7 @@ function entryExercisePreferencesBody(){
     const reasonLab=t("entry.exercise_preferences.avoid_reason",{exercise});
     return `<div class="entry__avoid-item entry__avoid-pending" role="group" aria-label="${esc(reasonLab)}"><strong>${esc(exercise)}</strong>`+
       `<p class="entry__group-lab">${esc(reasonLab)}</p><div class="onb__opts onb__opts--reasons" role="radiogroup">`+
-      ENTRY_AVOID_REASONS.map(reason=>entryOpt("avoidReason",`${entryPendingAvoid}|${reason}`,t(`entry.priorities.reason.${reason}`),"",{selected:false})).join("")+`</div>`+
+      ENTRY_AVOID_REASONS.map(/** @param {string} reason */ reason=>entryOpt("avoidReason",`${entryPendingAvoid}|${reason}`,t(`entry.priorities.reason.${reason}`),"",{selected:false})).join("")+`</div>`+
       `<p class="entry__hint" id="entryPendingAvoidNote">${esc(t("entry.exercise_preferences.reason_required"))}</p></div>`})():"";
   const includeList=included.length?`<ul class="entry__exercise-selected-list">`+included.map(exerciseId=>{
     const entry=libraryEntry(exerciseId);
@@ -19354,7 +19684,7 @@ function entryExercisePreferencesBody(){
     return `<li class="entry__avoid-item"><div class="entry__avoid-head"><strong>${esc(exercise)}</strong>`+
       `<button type="button" class="entry__remove" data-entry-exercise-remove="${esc(item.exerciseId)}">${esc(t("entry.exercise_preferences.remove"))}</button></div>`+
       `<p class="entry__group-lab">${esc(t("entry.exercise_preferences.avoid_reason",{exercise}))}</p><div class="onb__opts onb__opts--reasons" role="radiogroup">`+
-      ENTRY_AVOID_REASONS.map(reason=>entryOpt("avoidReason",`${item.exerciseId}|${reason}`,t(`entry.priorities.reason.${reason}`),"",{selected:item.reason===reason})).join("")+`</div></li>`}).join("")+`</ul>`:
+      ENTRY_AVOID_REASONS.map(/** @param {string} reason */ reason=>entryOpt("avoidReason",`${item.exerciseId}|${reason}`,t(`entry.priorities.reason.${reason}`),"",{selected:item.reason===reason})).join("")+`</div></li>`}).join("")+`</ul>`:
     `<p class="entry__hint entry__exercise-empty">${esc(t("entry.exercise_preferences.avoid_none"))}</p>`;
   const hasPain=constraints.some(item=>item.reason==="pain");
   return `<label class="entry__field entry__field--search"><span>${esc(t("entry.exercise_preferences.search"))}</span>`+
@@ -19368,11 +19698,25 @@ function entryExercisePreferencesBody(){
 /* B's exercise preferences (owner, 2026-10-23): what to leave out and what to keep in, each a search and the
    chosen exercises as chips. Optional and skippable. An exercise left out carries no reason here (the shape asks
    for one, so it is "other"); B has no pain path. */
+/**
+ * @param {string[]} ids
+ * @param {string} removeAttr
+ */
 function entryExerciseChips(ids,removeAttr){
   return ids.length?`<ul class="entry-b__chips">`+ids.map(exerciseId=>{
     const entry=libraryEntry(exerciseId),name=entry?libraryName(entry):exerciseId;
     return `<li><button type="button" class="entry-b__chip" ${removeAttr}="${esc(exerciseId)}" aria-label="${esc(`${t("entry.exercise_preferences.remove")} ${name}`)}">`+
       `<span>${esc(name)}</span><span class="icon-mask icon-mask--close icon-mask--sm" aria-hidden="true"></span></button></li>`}).join("")+`</ul>`:""}
+/**
+ * @param {string} id
+ * @param {string} labelKey
+ * @param {string} queryValue
+ * @param {ExerciseLibraryEntry[]} matches
+ * @param {string} addAttr
+ * @param {string} heading
+ * @param {string} hint
+ * @param {string} chips
+ */
 function entryExerciseSearchSection(id,labelKey,queryValue,matches,addAttr,heading,hint,chips){
   return `<section class="entry-b__prefs" aria-labelledby="${id}Label"><h2 class="entry-b__prefs-title" id="${id}Label">${esc(heading)}</h2>`+
     (hint?`<p class="entry__hint">${esc(hint)}</p>`:"")+chips+
@@ -19383,7 +19727,7 @@ function entryExerciseSearchSection(id,labelKey,queryValue,matches,addAttr,headi
       entrySearchOptionsHtml(matches,addAttr)+`</div>`:"")+entrySearchEmptyHtml(queryValue,matches.length)+
     `</section>`}
 function renderExercisePreferencesB(){
-  const a=entryState.answers||{};
+  const a=entryState?.answers||{};
   const leftOut=(a.exerciseConstraints||[]).map(item=>item.exerciseId),kept=a.mustHaveExercises||[];
   return entryHeading(t("entry.exercise_preferences.question"))+`<p class="onb__explain">${esc(t("entry.exercise_preferences.lede_b"))}</p>`+
     entryExerciseSearchSection("entryAvoidSearch","entry.priorities.avoid_search",entryAvoidQuery,entryAvoidMatches(entryAvoidQuery),
@@ -19396,45 +19740,47 @@ function renderExercisePreferencesStep(){
 /* The optional section is empty while nothing in it has been chosen: no muscle,
    no movement, no avoided exercise (and no half-made avoidance). */
 function entryPrioritiesEmpty(){
-  const a=entryState?.answers||{};
+  const a=activeEntryDraft().answers||{};
   return !(a.primaryMuscles||[]).length&&!(a.priorityMovements||[]).length&&!(a.exerciseConstraints||[]).length&&!entryPendingAvoid}
 function entryPrioritiesBody(){
-  const a=entryState.answers||{},custom=entryState.route==="custom";
+  const a=activeEntryDraft().answers||{},custom=activeEntryDraft().route==="custom";
   if(custom){
     return renderCustomMusclePriorities()+
       `<p class="entry__group-lab">${esc(t("entry.priorities.movements"))}</p><div class="onb__opts onb__grid onb__grid--balanced" role="group">`+
-      ENTRY_MOVEMENTS.map(m=>entryOpt("priorityMovements",m,tOr(`entry.movement.${m}`,m),"",{multi:true,role:"checkbox"})).join("")+`</div>`}
+      ENTRY_MOVEMENTS.map(/** @param {string} m */ m=>entryOpt("priorityMovements",m,tOr(`entry.movement.${m}`,m),"",{multi:true,role:"checkbox"})).join("")+`</div>`}
   const primary=a.primaryMuscles||[];
   return `<div class="onb__opts entry__none" role="radiogroup" aria-label="${esc(t("entry.priorities.primary"))}"><button type="button" class="radio-card${primary.length===0?" is-selected":""}" data-entry-action="clear-priorities" role="radio" aria-checked="${primary.length===0?"true":"false"}"><span class="radio-card__body"><span class="radio-card__title">${esc(t("entry.priorities.none"))}</span></span><span class="radio-card__mark" aria-hidden="true"></span></button></div>`+
     `<p class="entry__group-lab">${esc(t("entry.priorities.primary"))}</p><div class="onb__opts onb__grid onb__grid--balanced" role="group">`+
-    ENTRY_MUSCLES.map(m=>entryOpt("primaryMuscles",m,tOr(`entry.muscle.${m}`,m),"",{multi:true,disabled:entryMuscleBlocked("primaryMuscles",m),role:"checkbox"})).join("")+`</div>`+
+    ENTRY_MUSCLES.map(/** @param {string} m */ m=>entryOpt("primaryMuscles",m,tOr(`entry.muscle.${m}`,m),"",{multi:true,disabled:entryMuscleBlocked("primaryMuscles",m),role:"checkbox"})).join("")+`</div>`+
     (primary.length>=ProgramEntry.MAX_PRIORITY_MUSCLES?`<p class="entry__hint entry__limit" id="entryPrimaryLimit">${esc(t("entry.priorities.limit"))}</p>`:"")+
     `<p class="entry__group-lab">${esc(t("entry.priorities.movements"))}</p><div class="onb__opts onb__grid onb__grid--balanced" role="group">`+
-    ENTRY_MOVEMENTS.map(m=>entryOpt("priorityMovements",m,tOr(`entry.movement.${m}`,m),"",{multi:true,role:"checkbox"})).join("")+`</div>`+
+    ENTRY_MOVEMENTS.map(/** @param {string} m */ m=>entryOpt("priorityMovements",m,tOr(`entry.movement.${m}`,m),"",{multi:true,role:"checkbox"})).join("")+`</div>`+
     renderAvoidanceSection()}
 function renderPrioritiesStep(){
-  const custom=entryState.route==="custom";
+  const custom=activeEntryDraft().route==="custom";
   /* Recommend's optional section can be skipped while it is empty, so Skip never
      discards a constraint the lifter chose. */
   const skip=!custom&&entryPrioritiesEmpty()?`<button type="button" class="btn btn--steel entry__skip" id="entrySkip">${esc(t("entry.priorities.skip"))}</button>`:"";
   return entryHeading(t(custom?"entry.priorities.custom_title":"entry.priorities.title"))+`<p class="entry__optional">${esc(t("entry.optional"))}</p>`+
     `<p class="onb__explain">${esc(t(custom?"entry.priorities.custom_lede":"entry.priorities.lede_optional"))}</p>`+skip+entryPrioritiesBody()}
 /* The generator's authored splits are named by their id. */
+/** @param {EntrySplitChoice | null | undefined} choice */
 function splitDisplayName(choice){
   const key=`split.${choice?.id}`,text=t(key);
   return text===key?String(choice?.id||"").replace(/_/g," "):text}
+/** @param {EntrySplitChoicesResult} splits */
 function entryCustomShapeBody(splits){
   const sole=splits.choices.length===1;
   return `<p class="entry__group-lab">${esc(t(sole?"entry.custom_shape.split_sole":"entry.custom_shape.split"))}</p><div class="onb__opts" role="radiogroup">`+
     splits.choices.map(choice=>{
       const label=t("entry.custom_shape.choice",{name:splitDisplayName(choice),days:choice.frequency});
-      const estimates=(choice.days||[]).map(day=>day.estimateMinutes).filter(Number.isFinite);
+      const estimates=(choice.days||[]).map(day=>day.estimateMinutes).filter(/** @param {number | undefined} n @returns {n is number} */ n=>Number.isFinite(n));
       const summary=estimates.length?t("entry.custom_shape.summary",{
         days:choice.frequency,min:Math.min(...estimates),max:Math.max(...estimates)}):"";
       const reason=choice.default?t("entry.custom_shape.default_reason"):t("entry.custom_shape.compatible_reason");
       return entryOpt("splitPreference",choice.id,label,`${reason}${summary?` ${summary}`:""}`)}).join("")+`</div>`}
 function renderCustomShapeStep(){
-  const splits=entryServices()?.splitChoices(entryState.answers)||{choices:[]};
+  const splits=entryServices()?.splitChoices(activeEntryDraft().answers||{})||{choices:[]};
   if(!splits.choices.length)return entryHeading(t("entry.custom_shape.title"))+`<div class="entry__notice" role="alert"><strong>${esc(t("entry.custom_shape.none_title"))}</strong><p>${esc(t("entry.custom_shape.none_body"))}</p>`+
     `<button type="button" class="btn btn--cta" data-entry-action="change-schedule">${esc(t("entry.custom_shape.change_schedule"))}</button></div>`;
   const sole=splits.choices.length===1;
@@ -19445,13 +19791,23 @@ function renderCustomShapeStep(){
    canonical request identifies selection, so equal requests regenerate the same program. */
 /* A generated candidate's preview is a pure projection of its definition, so
    the review editor rebuilds it the same way after every adjustment. */
+/**
+ * @param {EntryProgramDefinition} definition
+ * @param {string | null | undefined} route
+ * @returns {EntryPreview & { days: EntryPreviewDay[] }}
+ */
 function generatedPreview(definition,route){
+  /** @type {EntryProgramRow[]} */
   const program=flatProgramFromDefinition(definition,[],1);
   const days=definition.days.filter(day=>day.kind==="training").map((day,index)=>({dayId:day.id,label:day.name,order:index+1,
     exercises:program.filter(row=>row.dayId===day.id).map(cloneSnapshot)}));
   return{source:route,frequency:days.length,program,programDefinition:definition,
     programStructure:{schemaVersion:1,days:days.map(({dayId,label,order})=>({dayId,label,order})),provenance:{source:"generated"}},
     days,customExercises:[],primaryMuscles:[]}}
+/**
+ * @param {{ answers?: EntryAnswers }} from
+ * @returns {EntryGeneratorRequestResult}
+ */
 function entryGeneratorRequest(from){
   const answers=from.answers||{};
   const mapped=answers.programRequest?{ok:true,value:cloneSnapshot(answers.programRequest)}
@@ -19460,6 +19816,13 @@ function entryGeneratorRequest(from){
   const canonical=ProgramCompiler.canonicalizeRequest(mapped.value,rawExerciseCatalog);
   return canonical.ok?{ok:true,request:canonical.value}
     :{ok:false,failure:{code:"rules_changed",conflicts:canonical.issues}}}
+/**
+ * @param {EntryState} from
+ * @param {EntryServicesApi | null} services
+ * @param {Record<string, unknown>} request
+ * @param {EntryProgramDefinition} definition
+ * @returns {EntryResult}
+ */
 function entryCandidate(from,services,request,definition){
   const answers=from.answers||{},preview=generatedPreview(definition,from.route);
   const days=preview.days;
@@ -19483,7 +19846,15 @@ function entryCandidate(from,services,request,definition){
    editor's baseline rebuild are not. */
 let generationRequest=0;
 const generationClock=()=>typeof performance!=="undefined"&&performance.now?performance.now():Date.now();
+/**
+ * @param {string | null} route
+ * @returns {EntryGenerationToken}
+ */
 function beginGeneration(route){return{id:++generationRequest,route,at:generationClock()}}
+/**
+ * @param {EntryGenerationToken | null | undefined} token
+ * @param {string} outcome
+ */
 function settleGeneration(token,outcome){
   if(!token||token.id!==generationRequest||(token.route!=="recommend"&&token.route!=="custom"))return;
   let duration=null;
@@ -19493,10 +19864,17 @@ function settleGeneration(token,outcome){
    and four-output cache keep their independent lifetimes. */
 const ENTRY_GENERATION_STATUS=Object.freeze({IDLE:"idle",GENERATING_RESULT:"generating-result",
   REBUILDING_ANSWER:"rebuilding-answer"});
+/** @type {EntryGenerationIdle} */
 const ENTRY_GENERATION_IDLE=Object.freeze({status:ENTRY_GENERATION_STATUS.IDLE});
-let entryGeneration=ENTRY_GENERATION_IDLE;
+let entryGeneration=/** @type {EntryGenerationState} */(ENTRY_GENERATION_IDLE);
+/** @type {Map<string, Extract<EntryGeneratedProgram, { ok: true }>>} */
 const entryGenerated=new Map();
+/**
+ * @param {Record<string, unknown>} request
+ * @returns {string}
+ */
 const entryGeneratedKey=request=>ProgramCompiler.generationIdentity(request,rawExerciseCatalog);
+/** @param {EntryBuildingChecklist | null | undefined} checklist */
 function releaseEntryBuilding(checklist){
   if(!checklist)return;
   checklist.timers.forEach(clearTimeout);checklist.timers.length=0}
@@ -19506,32 +19884,57 @@ function supersedeEntryGeneration(){
     current.controller?.abort();releaseEntryBuilding(current.checklist);
     entryGeneration=ENTRY_GENERATION_IDLE}
   syncEntryBusy()}
+/**
+ * @param {EntryState | null} from
+ * @returns {EntryResult | null}
+ */
 function entryGeneratedPeek(from){
   if(!from||window.__repforgeProgramEntryServicesOverride||!ProgramEntryAdapter?.programRequestFromAnswers)return null;
   const services=entryServices(),mapped=entryGeneratorRequest(from);
-  const generated=services&&mapped.ok?entryGenerated.get(entryGeneratedKey(mapped.request)):null;
+  if(!services||!mapped.ok)return null;
+  const generated=entryGenerated.get(entryGeneratedKey(mapped.request));
   if(!generated?.ok)return null;
   const result=entryCandidate(from,services,mapped.request,cloneSnapshot(generated.value));
   startEntryOfferVerification(from,{confirmationOffers:generated.confirmationOffers,request:mapped.request,
     definition:generated.value,result});
   return result}
-let entryOfferJob=null,entryOfferState={key:"",offers:[]};
+let entryOfferJob=/** @type {EntryOfferJob | null} */(null),entryOfferState=/** @type {EntryOfferState} */({key:"",offers:[]});
+/**
+ * @param {EntryState | null | undefined} state
+ * @returns {EntryResult | null | undefined}
+ */
 function entryOfferBaseline(state){
   const result=state?.result;
-  return entryAdjust?.draftId===state?.draftId&&entryAdjust.answers===result?.answersFingerprint&&entryAdjust.baseline?.fingerprint
+  return entryAdjust&&entryAdjust.draftId===state?.draftId&&entryAdjust.answers===result?.answersFingerprint&&entryAdjust.baseline?.fingerprint
     ?entryAdjust.baseline:result}
+/**
+ * @param {EntryState | null | undefined} state
+ * @param {EntryResult | null | undefined} [result]
+ */
 function entryOfferKey(state,result=entryOfferBaseline(state)){
   return state&&result?[state.draftId,state.route,result.answersFingerprint||"",result.fingerprint||""].join("|"):""}
+/**
+ * @param {EntryState | null | undefined} state
+ * @param {EntryConfirmationOffer | null | undefined} offer
+ */
 function entryOfferSlotEligible(state,offer){
   const baseline=entryOfferBaseline(state),baselineSlots=baseline?.preview?.programDefinition?.days?.flatMap(day=>day.slots||[])||[];
   const currentSlots=state?.result?.preview?.programDefinition?.days?.flatMap(day=>day.slots||[])||[];
   const source=baselineSlots.find(slot=>slot.id===offer?.slotId),current=currentSlots.find(slot=>slot.id===offer?.slotId);
-  return!!source&&!!current&&current.exerciseId===source.exerciseId&&
+  return!!source&&!!current&&!!offer&&current.exerciseId===source.exerciseId&&
     (!offer.currentExerciseId||offer.currentExerciseId===source.exerciseId)&&current.exerciseId!==offer.offeredExerciseId&&
     !currentSlots.some(slot=>slot.id!==offer.slotId&&slot.exerciseId===offer.offeredExerciseId)}
+/**
+ * @param {EntryState | null} [state]
+ * @returns {EntryConfirmationOffer[]}
+ */
 function entryCurrentVerifiedOffers(state=entryState){
   const key=entryOfferKey(state,entryOfferBaseline(state));
   return key&&entryOfferState.key===key?entryOfferState.offers.filter(offer=>entryOfferSlotEligible(state,offer)):[]}
+/**
+ * @param {EntryState | null} state
+ * @param {{ confirmationOffers?: EntryConfirmationOffer[], request?: Record<string, unknown>, definition?: EntryProgramDefinition, result?: EntryResult | null, ok?: boolean }} [options]
+ */
 function startEntryOfferVerification(state,{confirmationOffers=[],request,definition,result=entryOfferBaseline(state)}={}){
   const key=entryOfferKey(state,result);
   if(!key||state?.step!=="result"||state?.route!=="recommend")return;
@@ -19545,25 +19948,31 @@ function startEntryOfferVerification(state,{confirmationOffers=[],request,defini
     entryOfferState={key,offers:[]};
     if(entryOfferKey(entryState,entryOfferBaseline(entryState))===key)entryAdjustMount?.refresh?.();
     return}
-  const controller=new AbortController(),job={key,controller};
+  const controller=new AbortController();
+  /** @type {EntryOfferJob} */
+  const job={key,controller};
   entryOfferJob=job;
   const engine=window.__repforgeProgramEntryServicesOverride?null:createProgramEngineInstance();
   job.engine=engine;
+  /**
+   * @param {Record<string, unknown>} nextRequest
+   * @param {{ signal?: AbortSignal }} [opts]
+   */
   const generate=(nextRequest,{signal}={})=>engine
     ?engine.generate(nextRequest,{signal})
     :entryServices()?.generateProgram({request:nextRequest});
   ProgramEntryAdapter.verifyConfirmationOffers({
     generate,request,signal:controller.signal,
     result:{ok:true,value:definition,confirmationOffers},
-  }).then(offers=>{
+  }).then(/** @param {EntryConfirmationOffer[]} offers */ offers=>{
     if(entryOfferJob!==job||controller.signal.aborted||entryState?.step!=="result"||
       entryOfferKey(entryState,entryOfferBaseline(entryState))!==key)return;
     entryOfferJob=null;entryOfferState={key,offers};
     entryAdjustMount?.refresh?.();
-  }).catch(error=>{
+  }).catch(/** @param {unknown} error */ error=>{
     if(entryOfferJob!==job)return;
     entryOfferJob=null;
-    if(controller.signal.aborted||error?.name==="AbortError")return;
+    if(controller.signal.aborted||entryGenerationAborted(error))return;
     if(entryState?.step!=="result"||entryOfferKey(entryState,entryOfferBaseline(entryState))!==key)return;
     entryOfferState={key,offers:[]};entryAdjustMount?.refresh?.();
   }).finally(()=>job.engine?.dispose?.())}
@@ -19573,30 +19982,46 @@ function startEntryOfferVerification(state,{confirmationOffers=[],request,defini
    the result screen explains. Rejects only when `signal` aborts it, and an
    aborted request is never reported. `timed` marks a generation the lifter
    asked for (Plan 071's generation_settled). */
+/**
+ * @param {EntryState | null} [from]
+ * @param {{ signal?: AbortSignal, timed?: boolean }} [options]
+ * @returns {Promise<EntryGenerationOutcome>}
+ */
 async function generateEntryCandidate(from=entryState,{signal,timed=false}={}){
   const services=entryServices();
   if(!services||!from||!ProgramEntryAdapter?.programRequestFromAnswers)return{ok:false,failure:null};
   const token=timed?beginGeneration(from.route):null;
   const outcome=await runEntryGeneration(from,services,signal);
-  if(token&&(outcome.ok||outcome.failure?.code))settleGeneration(token,outcome.ok?"success":outcome.failure.code);
+  const code=outcome.ok?"success":outcome.failure?.code;
+  if(token&&code)settleGeneration(token,code);
   return outcome}
+/**
+ * @param {EntryState} from
+ * @param {EntryServicesApi} services
+ * @param {AbortSignal | undefined} signal
+ * @returns {Promise<EntryGenerationOutcome>}
+ */
 async function runEntryGeneration(from,services,signal){
   const mapped=entryGeneratorRequest(from);
   if(!mapped.ok)return mapped;
   const override=window.__repforgeProgramEntryServicesOverride,engine=override?null:programEngine();
   const key=entryGeneratedKey(mapped.request);
+  /** @type {EntryGeneratedProgram | undefined} */
   let generated;
   try{
     generated=override?await services.generateProgram({request:mapped.request})
       :engine?await engine.generate(mapped.request,{signal})
       :services.generateProgram({request:mapped.request})}
   catch(error){
-    if(error?.name==="AbortError")throw error;
+    if(entryGenerationAborted(error))throw error;
     console.warn("program generation failed",error);return{ok:false,failure:{code:"rebuild_failed"}}}
   if(signal?.aborted)throw new DOMException("The generation request was superseded","AbortError");
   if(!generated?.ok)return{ok:false,failure:{code:"generation_conflict",conflicts:generated?.conflicts||[]}};
   if(!override){entryGenerated.delete(key);entryGenerated.set(key,generated);
-    while(entryGenerated.size>4)entryGenerated.delete(entryGenerated.keys().next().value)}
+    while(entryGenerated.size>4){
+      const oldest=entryGenerated.keys().next();
+      if(oldest.done)break;
+      entryGenerated.delete(oldest.value)}}
   const definition=cloneSnapshot(generated.value);
   return{ok:true,result:entryCandidate(from,services,mapped.request,definition),
     confirmationOffers:Array.isArray(generated.confirmationOffers)?cloneSnapshot(generated.confirmationOffers):[],
@@ -19605,7 +20030,7 @@ async function runEntryGeneration(from,services,signal){
  *  arms it (a saved draft that is reopened, and every later render of a result
  *  that already exists, never do), and the first render of that result takes it,
  *  so the build plays once per generation. In memory only. */
-let entryBuildArmed=null;
+let entryBuildArmed=/** @type {EntryBuildArmed | null} */(null);
 /* The generation that will produce the result screen's program: started by
    Continue on the last question, or by a result screen that has none (a
    resumed draft). Until it lands the lifter stays where they were, so the
@@ -19637,8 +20062,8 @@ function syncEntryBusy(){
    it again, and Back returns to the abilities with the job aborted. */
 const ENTRY_BUILDING_LINE_MS=260;
 function renderBuildingStep(){
-  const minutes=entryState.answers.sessionMinutes||60;
-  const deload=entryState.answers.deload!==false;
+  const minutes=entryState?.answers?.sessionMinutes||60;
+  const deload=entryState?.answers?.deload!==false;
   const lines=[t("entry.building.equipment"),t("entry.building.minutes",{m:minutes}),t("entry.building.reps"),
     t(deload?"entry.building.deload":"entry.building.block")];
   return `<div class="entry-building" id="entryBuilding">`+
@@ -19654,6 +20079,7 @@ function mountEntryBuilding(){
   const root=$("#entryBuilding");if(!root)return;
   // One checklist per arrival on the step; a re-render keeps its progress.
   if(entryGeneration.status!==ENTRY_GENERATION_STATUS.GENERATING_RESULT||!entryGeneration.checklist){
+    /** @type {EntryBuildingChecklist} */
     const checklist={done:false,timers:[]};
     const target=ProgramEntry.advance(entryState);
     if(target.ok)startEntryResult(target.state,{checklist})}
@@ -19674,18 +20100,25 @@ function mountEntryBuilding(){
   run.timers.push(setTimeout(finish,items.length*ENTRY_BUILDING_LINE_MS))}
 /* The program has landed but the checklist is still showing, or the reverse:
    the hairline appears only while the checklist is done and the job is not. */
+/** @param {boolean} settled */
 function entryBuildingPending(settled){
   const wait=$("#entryBuildingWait");if(!wait)return;
   const pending=!settled&&!!entryGeneration.checklist?.done;
   wait.hidden=!pending;
   wait.classList.toggle("is-pending",pending)}
+/**
+ * @param {EntryState} target
+ * @param {{ checklist?: EntryBuildingChecklist | null }} [options]
+ */
 async function startEntryResult(target,{checklist=null}={}){
   invalidateEntryAdjustWork();
   supersedeEntryGeneration();
+  /** @type {EntryGenerationResultJob} */
   const job={status:ENTRY_GENERATION_STATUS.GENERATING_RESULT,from:entryState,target,controller:new AbortController(),checklist};
   entryGeneration=job;entryCompileError=null;
   syncEntryBusy();
-  let outcome,without=null;
+  /** @type {EntryGenerationOutcome} */ let outcome;
+  /** @type {EntryResult | null} */ let without=null;
   try{
     outcome=await generateEntryCandidate(target,{signal:job.controller.signal,timed:true});
     // Constraints that reshaped the program are stated against it without them.
@@ -19708,15 +20141,19 @@ async function startEntryResult(target,{checklist=null}={}){
     return}
   // Back keeps its candidate on the draft; compiling the same request again
   // must not re-arm the reveal for that already shown result.
-  const sameGeneratedResult=job.from.draftId===target.draftId&&job.from.route===target.route&&
-    job.from.result?.fingerprint===outcome.result.fingerprint;
-  entryState=ProgramEntry.setResult(target,outcome.result);
-  entryBuildArmed=sameGeneratedResult?null:{draftId:entryState.draftId,fingerprint:outcome.result.fingerprint};
+  const from=requireEntryValue(job.from);
+  const sameGeneratedResult=from.draftId===target.draftId&&from.route===target.route&&
+    from.result?.fingerprint===outcome.result.fingerprint;
+  /** @type {EntryState} */
+  const nextState=ProgramEntry.setResult(target,outcome.result);
+  entryState=nextState;
+  entryBuildArmed=sameGeneratedResult?null:{draftId:nextState.draftId,fingerprint:outcome.result.fingerprint};
   entryNoteFirstResult(outcome.result,without);
   // The program that just landed is the review's recommendation.
   if(entryAdjustRoute())adoptEntryAdjust(cloneSnapshot(outcome.result));
   entrySetState(entryState);
   startEntryOfferVerification(entryState,outcome)}
+/** @param {EntryResult | null | undefined} result */
 function reportGeneratorCompleted(result){
   if(!entryState||!result||!(entryState.route==="recommend"||entryState.route==="custom"))return;
   const telemetry=result.telemetry;
@@ -19734,6 +20171,11 @@ function reportGeneratorCompleted(result){
 function entryPinnedPreviewCanActivate(){
   if(!entryState?.result?.preview)return false;
   try{return ProgramEntry.candidateActivationIssues(entryState).length===0}catch{return false}}
+/**
+ * @param {EntryState} next
+ * @param {EntryState | null} [previous]
+ * @returns {Promise<EntryDraftWriteResult>}
+ */
 async function persistEntryRulesState(next,previous=entryState){
   // persistSetupDraft advances the in-memory state synchronously, ahead of
   // its own durable round trip, so a second call started while this write is
@@ -19749,6 +20191,10 @@ async function persistEntryRulesState(next,previous=entryState){
     else if(entryState===attemptedEntryState)entryState=previous;
   }
   return saved}
+/**
+ * @param {EntryBrowseCard} card
+ * @returns {EntryResult}
+ */
 function browseResultFromCard(card){
   return{
     fingerprint:card.fingerprint,
@@ -19758,6 +20204,7 @@ function browseResultFromCard(card){
     preview:card.preview,
     telemetry:{family:card.telemetryFamily}}
 }
+/** @returns {Promise<EntryDraftWriteResult>} */
 async function rebuildEntryForCurrentRules(){
   if(!ProgramEntry||!entryState)return{ok:false};
   const route=entryState.route;
@@ -19772,7 +20219,7 @@ async function rebuildEntryForCurrentRules(){
     return{ok:true,pinned:true}}
   if(route==="browse"){
     const services=entryServices();
-    let cards=[];
+    /** @type {EntryBrowseCard[]} */ let cards=[];
     try{cards=services?.browseCatalogue?.(entryState.answers)||[]}catch(error){console.warn("browse catalogue rebuild failed",error)}
     const selectedId=entryState.answers.catalogueSelection||entryState.result?.selected?.id;
     const card=cards.find(item=>item.id===selectedId);
@@ -19833,7 +20280,7 @@ async function rebuildEntryForCurrentRules(){
       renderOnboarding();
       return saved}
     const previous=entryState;
-    let outcome;
+    /** @type {EntryGenerationOutcome} */ let outcome;
     try{outcome=await generateEntryCandidate(previous,{timed:true})}catch{return{ok:false,superseded:true}}
     if(entryState!==previous)return{ok:false,superseded:true};
     if(!outcome.ok){
@@ -19850,7 +20297,7 @@ async function rebuildEntryForCurrentRules(){
       return saved}
     entryCompileError=null;
     entryUiNotice=null;
-    reportGeneratorCompleted(entryState.result);
+    reportGeneratorCompleted(entryState?.result);
     renderOnboarding();
     startEntryOfferVerification(entryState,outcome);
     return saved}
@@ -19862,6 +20309,11 @@ async function rebuildEntryForCurrentRules(){
    time represented by those payload facts; the UI labels it "about" and leaves
    the value absent when the inputs cannot support even that bounded estimate.
    This keeps Import and older shared drafts on their existing paths. */
+/**
+ * @param {EntryProgramRow[] | null | undefined} exercises
+ * @param {{ restSec?: number | string } | null | undefined} settings
+ * @returns {number | null}
+ */
 function sharedPreviewDayMinutes(exercises,settings){
   const rows=Array.isArray(exercises)?exercises:[],time=ProgramCompiler?.RULES?.time;
   const rest=Number(settings?.restSec),working=Number(time?.workingSetSeconds),minimum=Number(time?.bufferMinimumSeconds),percent=Number(time?.bufferPercent);
@@ -19874,15 +20326,24 @@ function sharedPreviewDayMinutes(exercises,settings){
   }
   return Math.ceil((subtotal+Math.max(minimum,Math.ceil(subtotal*percent/100)))/60);
 }
+/**
+ * @param {EntryProgramRow[] | null | undefined} program
+ * @param {EntryProgramStructure | null | undefined} structure
+ * @param {{ restSec?: number | string } | null | undefined} settings
+ * @returns {EntryPreviewDay[]}
+ */
 function sharedPreviewDays(program,structure,settings){
-  const rows=Array.isArray(program)?program:[],sourceDays=Array.isArray(structure?.days)&&structure.days.length
+  const rows=Array.isArray(program)?program:[];
+  /** @type {Array<EntryProgramStructureDay & { label: string }>} */
+  const sourceDays=Array.isArray(structure?.days)&&structure.days.length
     ?structure.days.map(item=>({dayId:item.dayId,label:item.label||item.dayId,
       ...(item.displayNameKey?{displayNameKey:item.displayNameKey}:{}),
       ...(item.nameOverride?{nameOverride:item.nameOverride}:{})}))
-    :[...new Set(rows.map(exercise=>exercise?.day).filter(Boolean))].map(label=>({dayId:label,label}));
+    :[...new Set(rows.map(exercise=>exercise?.day).filter(/** @param {string | undefined} v @returns {v is string} */ v=>Boolean(v)))].map(label=>({dayId:label,label}));
   return sourceDays.filter(day=>day.dayId||day.label).map(day=>{
     const exercises=rows.filter(exercise=>exercise?.dayId?exercise.dayId===day.dayId:exercise.day===day.label).map(cloneSnapshot);
     const estimateMinutes=sharedPreviewDayMinutes(exercises,settings);
+    /** @type {EntryPreviewDay} */
     const out={dayId:day.dayId||day.label,label:day.label||day.dayId,
       ...(day.displayNameKey?{displayNameKey:day.displayNameKey}:{}),
       ...(day.nameOverride?{nameOverride:day.nameOverride}:{}),exercises};
@@ -19892,28 +20353,42 @@ function sharedPreviewDays(program,structure,settings){
 }
 /* A canonical preview's day length is the generator's own estimate of that
    day's prescription; a flat preview may carry its own estimate instead. */
+/**
+ * @param {EntryPreview | null | undefined} preview
+ * @param {EntryPreviewDay | null | undefined} day
+ * @returns {number | null}
+ */
 function previewDayMinutes(preview,day){
-  if(+day?.estimateMinutes>0)return +day.estimateMinutes;
+  const estimate=Number(day?.estimateMinutes);
+  if(estimate>0)return estimate;
   const canonical=preview?.programDefinition?.days?.find?.(item=>item.id===day?.dayId||item.name===day?.label);
   if(!canonical||typeof ProgramCompiler?.estimateDaySeconds!=="function")return null;
   try{const seconds=ProgramCompiler.estimateDaySeconds(canonical,undefined,rawExerciseCatalog);return seconds>0?Math.ceil(seconds/60):null}
   catch{return null}}
+/** @param {EntryPreview | null | undefined} preview */
 function entryPreviewFacts(preview){
   const program=Array.isArray(preview?.program)?preview.program:[];
   const estimates=(preview?.days||[]).map(day=>previewDayMinutes(preview,day)||0).filter(Boolean);
   return{
     exercises:program.length,
-    sets:sum(program.map(exercise=>+exercise.sets||0)),
+    sets:sum(program.map(exercise=>Number(exercise.sets)||0)),
     minMinutes:estimates.length?Math.min(...estimates):null,
     maxMinutes:estimates.length?Math.max(...estimates):null}}
+/** @param {EntryAnswers} [answers] */
 function entryEnvironmentLabel(answers=entryState?.answers||{}){
   return entryEnvironmentKindLabel(answers.environment?.kind)}
+/** @param {string | null | undefined} kind */
 function entryEnvironmentKindLabel(kind){
   if(!kind)return"";
   return ENTRY_ENVIRONMENTS.includes(kind)?t(`entry.gym.${kind}`):t(`entry.environment.${kind}`)}
+/**
+ * @param {EntryPreview | null | undefined} preview
+ * @returns {EntryAnswers}
+ */
 function entryPreviewAnswers(preview){
   const answers=entryState?.answers||{},meta=preview?.sharedMeta;
   if(entryState?.route!=="shared"||!meta||typeof meta!=="object")return answers;
+  /** @type {EntryEnvironmentAnswer} */
   const environment={...(answers.environment||{})};
   // A setup draft stored before Plan 067 may still carry shared equipment and
   // muscles; they show as stored, trimmed (no module maps them since then).
@@ -19922,6 +20397,7 @@ function entryPreviewAnswers(preview){
     ?meta.priorityMuscles.map(value=>String(value).trim()).filter(Boolean):answers.primaryMuscles;
   return{...answers,environment,primaryMuscles};
 }
+/** @param {EntryAnswers} [answers] */
 function entryPriorityLabel(answers=entryState?.answers||{}){
   const facts=[];
   const custom=entryState?.route==="custom";
@@ -19931,8 +20407,10 @@ function entryPriorityLabel(answers=entryState?.answers||{}){
     return label===`entry.muscle.${key}`?key:label;
   }).join(", "));
   if(custom){
-    for(const [key,stateKey] of [["deEmphasizedMuscles","deemphasize"],["ignoredMuscles","ignore"]]){
-      const list=answers[key]||[];
+    /** @type {Array<[string[] | undefined, EntryMuscleState]>} */
+    const groups=[[answers.deEmphasizedMuscles,"deemphasize"],[answers.ignoredMuscles,"ignore"]];
+    for(const [muscles,stateKey] of groups){
+      const list=muscles||[];
       if(list.length)facts.push(`${entryMuscleStateLabel(stateKey)}: ${list.map(muscle=>{
         const label=t(`entry.muscle.${muscle}`);return label===`entry.muscle.${muscle}`?muscle:label;
       }).join(", ")}`)}}
@@ -19942,6 +20420,7 @@ function entryPriorityLabel(answers=entryState?.answers||{}){
     const mustHave=(answers.mustHaveExercises||[]).map(exerciseId=>libraryEntry(exerciseId)).filter(Boolean);
     if(mustHave.length)facts.push(t("entry.preview.must_have",{exercises:mustHave.map(libraryName).join(", ")}))}
   return facts.join(" · ")||t("entry.preview.priorities_none")}
+/** @param {EntryAnswers} [answers] */
 function entryExercisePreferenceLabel(answers=entryState?.answers||{}){
   const facts=[];
   const included=(answers.mustHaveExercises||[]).map(exerciseId=>libraryEntry(exerciseId)).filter(Boolean);
@@ -19949,33 +20428,49 @@ function entryExercisePreferenceLabel(answers=entryState?.answers||{}){
   if(included.length)facts.push(t("entry.preview.include",{exercises:included.map(libraryName).join(", ")}));
   if(avoided.length)facts.push(t("entry.preview.avoid",{exercises:avoided.map(libraryName).join(", ")}));
   return facts.join(" · ")||t("entry.preview.exercise_preferences_none")}
+/** @param {string | null | undefined} [route] */
 function entrySourceLabel(route=entryState?.route){
+  /** @type {Record<string, string>} */
   const labels={
     recommend:t("entry.preview.source.recommend"),custom:t("entry.preview.source.custom"),
     browse:t("entry.preview.source.browse"),build:t("entry.preview.source.build"),
     import:t("entry.preview.source.import"),shared:t("entry.preview.source.shared")};
-  return labels[route]||labels.import}
+  return (route&&labels[route])||labels.import}
+/** @param {EntryPreview | null | undefined} preview */
 function entryDurationLabel(preview){
   const facts=entryPreviewFacts(preview);
   if(!facts.minMinutes)return"";
   if(facts.minMinutes===facts.maxMinutes)return t("entry.preview.minutes",{n:facts.minMinutes});
   return t("entry.result.duration",{min:facts.minMinutes,max:facts.maxMinutes})}
 /* Collapse a min/max pair to the exact form when both ends agree. */
+/**
+ * @param {number} min
+ * @param {number} max
+ * @param {string} rangeKey
+ * @param {string} exactKey
+ */
 function entryRangeLabel(min,max,rangeKey,exactKey){
   return min===max?t(exactKey,{n:min}):t(rangeKey,{min,max})}
 /* A canonical preview adapts where the generator wrote ready prescriptions;
    otherwise the lifter sets the numbers. */
+/** @param {EntryPreview | null | undefined} preview */
 function entryProgressionSentence(preview){
   const definition=preview?.programDefinition;
   if(definition&&Array.isArray(definition.days)){
     const statuses=definition.days.flatMap(day=>day.slots||[]).flatMap(slot=>(slot.prescriptionsByCycle?.[0]?.sets||[]).map(set=>set.status));
     return t(statuses.includes("ready")?"entry.result.why_progression_adaptive":"entry.result.why_progression_manual")}
   return t("entry.result.why_progression",{progression:entryProgressionLabel(preview)})}
+/** @param {EntryPreview | null | undefined} preview */
 function entryProgressionLabel(preview){
-  const ids=[...new Set((preview?.program||[]).map(exercise=>exercise.progression?.strategy?.id).filter(Boolean))];
+  const ids=[...new Set((preview?.program||[]).map(exercise=>exercise.progression?.strategy?.id).filter(/** @param {string | undefined} v @returns {v is string} */ v=>Boolean(v)))];
+  /** @type {Record<string, string>} */
   const labels={range:t("program.progression.strategy.range"),rep_goal:t("program.progression.strategy.rep_goal"),
     effort_target:t("program.progression.strategy.effort_target"),anchor_backoff:t("program.progression.strategy.anchor_backoff")};
   return ids.map(id=>labels[id]||id).filter(Boolean).join(" · ")||t("entry.result.progression_default")}
+/**
+ * @param {EntryPreview | null | undefined} preview
+ * @param {unknown} progressionIssue
+ */
 function entryPreviewProgressionCopy(preview, progressionIssue){
   if(progressionIssue)return"entry.preview.progression_incompatible";
   const rows=Array.isArray(preview?.program)?preview.program:[];
@@ -19993,6 +20488,7 @@ function entryPreviewProgressionCopy(preview, progressionIssue){
   if(unsupported)return"entry.preview.progression_manual_unsupported";
   if(manual)return"entry.preview.progression_manual";
   return"entry.preview.progression_body"}
+/** @param {number} n */
 function entryExerciseCountLabel(n){return t("entry.preview.exercises",{n,exercise:tp(n,"exercise")})}
 window.__repforgeEntryExerciseCountLabel=entryExerciseCountLabel;
 /* Copy for every code the compiler, the entry model and the app can hand the
@@ -20000,6 +20496,7 @@ window.__repforgeEntryExerciseCountLabel=entryExerciseCountLabel;
    never a raw string on screen: it logs loudly and shows the generic sentence.
    test/program-entry-browser.mjs reads the compiler and entry sources and fails
    when one of them emits a code this table does not know. */
+/** @type {EntryCodeCopyTable} */
 const ENTRY_CODE_COPY=Object.freeze({
   limitation:Object.freeze({
     "home.pull_capability_unavailable":"entry.adjusted.limit.home_pull",
@@ -20047,9 +20544,21 @@ const ENTRY_CODE_COPY=Object.freeze({
     rules_changed_rebuild_required:"entry.rules_changed.body_rebuild",
     progression_incompatible:"entry.preview.activation_blocked",program_exercises_required:"entry.editor.incomplete",
     program_days_required:"entry.editor.incomplete",exercise_invalid:"entry.editor.exercise_invalid",day_empty:"entry.editor.incomplete"})});
+/**
+ * @param {string} kind
+ * @param {unknown} code
+ * @returns {string | null}
+ */
 function entryCodeKey(kind,code){
-  const table=ENTRY_CODE_COPY[kind]||{},text=String(code??"");
+  /** @type {Readonly<Record<string, Readonly<Record<string, string>> | undefined>>} */
+  const tables=ENTRY_CODE_COPY;
+  const table=tables[kind]||{},text=String(code??"");
   return table[text]||table[text.split(":")[0]]||null}
+/**
+ * @param {string} kind
+ * @param {unknown} code
+ * @returns {string}
+ */
 function entryCodeText(kind,code){
   const key=entryCodeKey(kind,code);
   if(!key){console.error(`program entry: no copy for ${kind} code "${code}"`);return t("entry.issue.generic")}
@@ -20057,30 +20566,48 @@ function entryCodeText(kind,code){
 window.__repforgeEntryCodeCopy={table:ENTRY_CODE_COPY,key:entryCodeKey,text:entryCodeText};
 /* A compile failure as sentences: each conflict the compiler named, else the
    failure's own code. Never the code itself. */
+/** @param {EntryCompileError | null | undefined} failure */
 function entryFailureText(failure){
   const codes=[];
-  const conflicts=Array.isArray(failure?.conflicts)?failure.conflicts:[];
-  if(failure?.code==="must_have_unavailable"||failure?.code==="exercise_preference_conflict"||!conflicts.length)codes.push(failure?.code||failure);
+  const obj=failure&&typeof failure==="object"?failure:null;
+  const conflicts=Array.isArray(obj?.conflicts)?obj.conflicts:[];
+  if(obj?.code==="must_have_unavailable"||obj?.code==="exercise_preference_conflict"||!conflicts.length)codes.push(obj?.code||failure);
   else for(const conflict of conflicts)codes.push(conflict?.code);
   return[...new Set(codes.map(code=>entryCodeText("failure",code)))].join(" ")}
 /* What the last edit did, as the review states it. `labels` renames the
    Before / Now pair when the comparison is not before and after (for example
    the program without and with an avoided exercise). */
+/** @param {EntryState | null} [state] */
 function entryChangeKey(state=entryState){
   const result=state?.result;
-  return result?[state.draftId,state.route,result.answersFingerprint||"",result.fingerprint||""].join("|"):""}
+  return state&&result?[state.draftId,state.route,result.answersFingerprint||"",result.fingerprint||""].join("|"):""}
+/** @param {EntryPreview | null | undefined} preview */
 function entryFactsText(preview){
   const facts=entryPreviewFacts(preview);
   return t("entry.change.facts",{ex:entryExerciseCountLabel(facts.exercises),sets:t("entry.preview.sets",{n:facts.sets})})}
+/**
+ * @param {EntryPreview | null | undefined} beforePreview
+ * @param {EntryPreview | null | undefined} afterPreview
+ * @param {EntryState | null} state
+ * @param {{ lead?: string, beforeLabel?: string, afterLabel?: string }} [options]
+ * @returns {EntryChangeStatement}
+ */
 function entryBuildChange(beforePreview,afterPreview,state,{lead,beforeLabel="",afterLabel=""}={}){
   const diff=ProgramEntryAdapter?.identityDiff?.(beforePreview,afterPreview)||{n:0,total:(afterPreview?.program||[]).length};
   return{key:entryChangeKey(state),lead,beforeLabel,afterLabel,before:entryFactsText(beforePreview),after:entryFactsText(afterPreview),
     changed:diff.n,total:diff.total}}
+/**
+ * @param {EntryPreview | null | undefined} beforePreview
+ * @param {EntryPreview | null | undefined} afterPreview
+ * @returns {string[]}
+ */
 function entryChangedExerciseNames(beforePreview,afterPreview){
   const before=beforePreview?.programDefinition?.days||[];
   const changed=new Set((afterPreview?.programDefinition?.days||[]).flatMap((day,dayIndex)=>
     day.slots.filter((slot,slotIndex)=>before[dayIndex]?.slots[slotIndex]?.exerciseId!==slot.exerciseId).map(slot=>slot.id)));
-  return(afterPreview?.program||[]).filter(row=>changed.has(row.slotId||row.id))
+  return(afterPreview?.program||[]).filter(row=>{
+    const id=row.slotId||row.id;
+    return id!==undefined&&changed.has(id)})
     .map(row=>libraryName(libraryEntry(row.libraryId))||row.name).filter(Boolean)}
 /* After a change the statement is the first thing the lifter should see: the top
    of the review when name, facts and statement fit above the pinned region,
@@ -20105,7 +20632,7 @@ const ENTRY_EDITOR_TITLE={desired_result:"goal",background:"background",schedule
 function entryNames(ids){return ids.map(id=>{const entry=libraryEntry(id);return entry?libraryName(entry):id}).join(", ")}
 function entrySameSet(left,right){return JSON.stringify([...(left||[])].sort())===JSON.stringify([...(right||[])].sort())}
 function entryChipList(){
-  const a=entryState.answers||{},custom=entryState.route==="custom",out=[];
+  const current=activeEntryDraft(),a=current.answers||{},custom=current.route==="custom",out=[];
   const add=(chip,text)=>out.push({chip,text,what:t(`entry.chip.what.${chip}`)});
   if(a.desiredResult)add("goal",tOr(`entry.chip.goal.${a.desiredResult}`,""));
   if(a.structuredExperience)add("exp",t(`entry.lifting.${a.structuredExperience}`));
@@ -20127,7 +20654,7 @@ function entryChipList(){
     if(choice)add("shape",t("entry.chip.shape",{name:t("entry.custom_shape.choice",{name:splitDisplayName(choice),days:choice.frequency})}))}
   return out}
 function entryEditorTitleText(kind){
-  const custom=entryState.route==="custom";
+  const custom=activeEntryDraft().route==="custom";
   const which=kind==="priorities"&&custom?"emphasis":ENTRY_EDITOR_TITLE[kind];
   return t(`entry.chip.fact.${which}`)}
 /* The editor draws the very controls the question screens do, from its own copy
@@ -20141,11 +20668,11 @@ function entryEditorBody(kind){
     case "priorities":return entryPrioritiesBody();
     case "exercise_preferences":return entryExercisePreferencesBody();
     case "custom_shape":{
-      const splits=entryCustomSplitChoices(entryState.answers);
+      const splits=entryCustomSplitChoices(activeEntryDraft().answers);
       return splits.choices.length?entryCustomShapeBody(splits):`<p class="entry__hint">${esc(t("entry.custom_shape.none_body"))}</p>`}
     default:return""}}
 function renderEntryEditor(){
-  const editor=entryEditor,committed=entryState;
+  const editor=requireEntryValue(entryEditor),committed=entryState;
   let body="";
   entryState=editor.draft;
   try{body=entryEditorBody(editor.kind)}finally{entryState=committed}
@@ -20275,14 +20802,15 @@ async function applyEntryAnswerEdit(patch,{lead,beforeLabel,afterLabel}={}){
   if(!ProgramEntry||!entryState?.result?.preview)return{ok:false};
   const route=entryState.route;
   if(route!=="recommend"&&route!=="custom")return{ok:false};
-  const committed=entryState,before=committed.result;
+  const committed=entryState,before=entryState.result;
+  const beforePreview=requireEntryValue(before.preview);
   const previousBaselineDef=entryAdjust?.baseline?.preview?.programDefinition||null;
   const previousEditedDef=before?.preview?.programDefinition||null;
   const hadReviewEdits=!!(previousBaselineDef&&previousEditedDef&&
     JSON.stringify(previousBaselineDef)!==JSON.stringify(previousEditedDef));
   const current=entryGeneration;
   const next=ProgramEntry.setAnswers(current.status===ENTRY_GENERATION_STATUS.REBUILDING_ANSWER&&current.committed===committed?current.next:committed,patch);
-  if(before.preview.programDefinition?.provenance?.source==="recovered_generation_rules"){
+  if(beforePreview.programDefinition?.provenance?.source==="recovered_generation_rules"){
     const mapped=entryGeneratorRequest(next);
     if(!mapped.ok)return{ok:false,failure:{code:"generation_conflict",conflicts:mapped.failure?.conflicts||[]}};
     if(!ProgramCompiler.availableSplits(mapped.request).includes(mapped.request.split))return{ok:false,failure:{code:"generation_conflict",
@@ -20347,7 +20875,8 @@ function entryAnswerRebuildPending(){
 /* The answers the lifter has asked for: a rebuild still building on the
    committed state owns the newest ones, so a change is judged against those. */
 function entryAskedAnswers(){
-  return entryAnswerRebuildPending()?entryGeneration.next.answers:entryState.answers}
+  const current=entryGeneration;
+  return current.status===ENTRY_GENERATION_STATUS.REBUILDING_ANSWER&&current.committed===entryState?current.next.answers:activeEntryDraft().answers}
 async function applyEntryEditor(){
   const editor=entryEditor;
   if(!editor||entryPendingAvoid)return;
@@ -20360,7 +20889,7 @@ async function applyEntryEditor(){
   renderOnboarding();
   try{$("#entryEditorTitle")?.focus({preventScroll:true})}catch{}}
 async function restoreEntryConstraint(exerciseId){
-  const kept=(entryState.answers.exerciseConstraints||[]).filter(item=>item.exerciseId!==exerciseId);
+  const kept=(activeEntryDraft().answers.exerciseConstraints||[]).filter(item=>item.exerciseId!==exerciseId);
   const outcome=await applyEntryAnswerEdit({exerciseConstraints:kept},{lead:t("entry.change.lead.restore")});
   if(outcome.ok||outcome.superseded)return;
   entryReviewError=entryFailureText(outcome.failure)||t("entry.issue.compile");
@@ -20370,13 +20899,13 @@ async function restoreEntryConstraint(exerciseId){
    the answers changed the program the lifter just left, or constraints reshaped
    it (stated against the program without them). */
 function entryNoteFirstResult(result,without){
-  const left=entryLastPreview&&entryLastPreview.draftId===entryState.draftId?entryLastPreview.preview:null;
+  const left=entryLastPreview&&entryLastPreview.draftId===activeEntryDraft().draftId?entryLastPreview.preview:null;
   entryLastPreview=null;
   const key=entryChangeKey();
   if(left){
     const change=entryBuildChange(left,result.preview,entryState,{lead:t("entry.change.lead.answers")});
     if(change.changed>0){entryChange=change;return}}
-  const constraints=entryState.answers.exerciseConstraints||[];
+  const constraints=activeEntryDraft().answers.exerciseConstraints||[];
   if(constraints.length){
     if(without){
       entryChange=entryBuildChange(without.preview,result.preview,entryState,{lead:t("entry.change.lead.constraints"),
@@ -20384,7 +20913,7 @@ function entryNoteFirstResult(result,without){
       return}}
   if(entryChange&&entryChange.key!==key)entryChange=null}
 function renderEntryConstraints(){
-  const a=entryState.answers||{},rows=[];
+  const a=activeEntryDraft().answers||{},rows=[];
   for(const id of a.mustHaveExercises||[]){
     const entry=libraryEntry(id);
     if(entry)rows.push(`<li class="entry__row entry__constraint"><span class="entry__row-ico icon-mask icon-mask--check" aria-hidden="true"></span><span class="entry__row-body">${esc(t("entry.constraints.include",{exercise:libraryName(entry)}))}</span></li>`)}
@@ -20430,11 +20959,12 @@ function renderBConflict(failure){
 function renderResultStep(){
   const custom=entryState?.route==="custom";
   const resultTitle=custom?t("entry.result.custom_title"):t("entry.result.title");
-  if(entryEditor&&entryEditor.draftId!==entryState.draftId)entryEditor=null;
-  const result=entryState.result?.preview?entryState.result:null;
+  const current=activeEntryDraft();
+  if(entryEditor&&entryEditor.draftId!==current.draftId)entryEditor=null;
+  const result=current.result?.preview?current.result:null;
   if(!result&&!entryCompileError){
     // A resumed draft can stand on the result step without its program.
-    if(entryGeneration.status!==ENTRY_GENERATION_STATUS.GENERATING_RESULT)startEntryResult(entryState);
+    if(entryGeneration.status!==ENTRY_GENERATION_STATUS.GENERATING_RESULT)startEntryResult(current);
     return entryHeading(resultTitle)+`<p class="visually-hidden" role="status">${esc(t("entry.result.building"))}</p>`}
   if(!result){
     const failure=entryCompileError&&typeof entryCompileError==="object"?entryCompileError:null;
@@ -20448,6 +20978,7 @@ function renderResultStep(){
     return entryHeading(t("entry.result.error_title"))+`<div class="entry__notice entry__notice--error" role="alert"><p>${esc(entryFailureText(failure||entryCompileError)||t("entry.issue.compile"))}</p></div>`}
   reportGeneratorCompleted(result);
   const preview=result.preview||{},explanation=result.explanation||{};
+  const reductions=preview.reductions||[],limitations=preview.limitations||[];
   const goal=explanation.desiredResult?tOr(`entry.goal.${explanation.desiredResult}`,""):"";
   const days=explanation.daysPerWeek||preview.frequency||"";
   const minutes=explanation.sessionMinutes||"";
@@ -20460,8 +20991,8 @@ function renderResultStep(){
     (entryPriorityLabel()!==t("entry.preview.priorities_none"))?{icon:"target",text:t("entry.result.why_priorities",{priorities:entryPriorityLabel()})}:null,
     custom&&exercisePreferences!==t("entry.preview.exercise_preferences_none")?{icon:"dumbbell",text:t("entry.result.why_exercise_preferences",{preferences:exercisePreferences})}:null,
     {icon:"trend",text:entryProgressionSentence(preview)},
-    (preview.reductions||[]).length?{icon:"scale",text:t("entry.result.why_reductions",{n:preview.reductions.length})}:null,
-    (preview.limitations||[]).length?{icon:"scale",text:t("entry.result.why_compromises",{n:preview.limitations.length})}:null,
+    reductions.length?{icon:"scale",text:t("entry.result.why_reductions",{n:reductions.length})}:null,
+    limitations.length?{icon:"scale",text:t("entry.result.why_compromises",{n:limitations.length})}:null,
     explanation.recentConsistency==="about_half"&&preview.programStructure?.weekPrescriptions?.length
       ?{icon:"clock",text:t("entry.result.why_interrupted")}:null,
   ].filter(Boolean);
@@ -20498,7 +21029,9 @@ function renderResultStep(){
    draft id, the recommendation's fingerprint and the edits, and is kept after
    a reload only if replaying it rebuilds the saved definition. */
 const ENTRY_ADJUST_KEY="repforge_entry_review_v1";
-let entryAdjust=null,entryAdjustMount=null,entryAdjustSheetClose=null,entryAdjustDialog=null;
+let /** @type {EntryReview | null} */ entryAdjust=null,
+  /** @type {EntryReviewMount | null} */ entryAdjustMount=null,
+  entryAdjustSheetClose=null,entryAdjustDialog=null;
 const entryAdjustRoute=()=>entryState?.route==="recommend"||entryState?.route==="custom"||entryState?.route==="shared";
 const entryGeneratorReviewRoute=()=>entryState?.route==="recommend"||entryState?.route==="custom";
 function entryAdjustCtx(){
@@ -20516,23 +21049,23 @@ function clearEntryAdjust(){
 const sameDefinition=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 // @ci-domain entry,program
 function ensureEntryAdjust(){
-  const Review=window.RepForgeProgramReview,result=entryState?.result;
-  if(!Review||!entryAdjustRoute()||!result?.preview?.programDefinition||!rawExerciseCatalog)return null;
+  const Review=window.RepForgeProgramReview,current=entryState,result=current?.result;
+  if(!current||!Review||!entryAdjustRoute()||!result?.preview?.programDefinition||!rawExerciseCatalog)return null;
   if(entryGeneratorReviewRoute()&&result.preview.programDefinition.generatorVersion!==ProgramCompiler.GENERATOR_VERSION)return null;
-  if(entryAdjust&&entryAdjust.draftId===entryState.draftId&&entryAdjust.answers===result.answersFingerprint)return entryAdjust;
-  const baseline=entryState.route==="shared"?cloneSnapshot(result):entryGeneratedPeek(entryState);
+  if(entryAdjust&&entryAdjust.draftId===current.draftId&&entryAdjust.answers===result.answersFingerprint)return entryAdjust;
+  const baseline=current.route==="shared"?cloneSnapshot(result):entryGeneratedPeek(current);
   if(!baseline){loadEntryAdjustBaseline();return null}
   return adoptEntryAdjust(baseline)}
 function adoptEntryAdjust(baseline){
-  const Review=window.RepForgeProgramReview,result=entryState.result;
-  const shared=entryState.route==="shared";
-  const stored=result.preview.programDefinition,saved=shared?null:readEntryAdjustLog();
+  const Review=window.RepForgeProgramReview,current=activeEntryDraft(),result=requireEntryValue(current.result);
+  const shared=current.route==="shared";
+  const stored=requireEntryValue(result.preview).programDefinition,saved=shared?null:readEntryAdjustLog();
   let edits=[];
-  if(!shared&&saved?.draftId===entryState.draftId&&saved?.fingerprint===baseline.fingerprint&&Array.isArray(saved.edits)){
+  if(!shared&&saved?.draftId===current.draftId&&saved?.fingerprint===baseline.fingerprint&&Array.isArray(saved.edits)){
     const replayed=Review.replay(baseline.preview.programDefinition,saved.edits,entryAdjustCtx());
     if(replayed.ok&&sameDefinition(replayed.definition,stored))edits=saved.edits}
-  entryAdjust={identity:{},draftId:entryState.draftId,answers:result.answersFingerprint,baseline,edits,view:{tab:null,reorder:null}};
-  if(!shared)writeEntryAdjustLog({draftId:entryState.draftId,fingerprint:baseline.fingerprint,edits});
+  entryAdjust={identity:{},draftId:current.draftId,answers:result.answersFingerprint,baseline,edits,view:{tab:null,reorder:null}};
+  if(!shared)writeEntryAdjustLog({draftId:current.draftId,fingerprint:baseline.fingerprint,edits});
   return entryAdjust}
 /* After a reload the recommendation is not at hand: generate it, then mount
    the review it belongs to if that result is still on screen. */
@@ -20541,9 +21074,10 @@ function loadEntryAdjustBaseline(){
   if(!entryGeneratorReviewRoute()||entryState?.result?.preview?.programDefinition?.generatorVersion!==ProgramCompiler.GENERATOR_VERSION)return Promise.resolve(null);
   const from=entryState,answers=from?.result?.answersFingerprint;
   if(entryAdjustLoading?.draftId===from?.draftId&&entryAdjustLoading?.answers===answers)return entryAdjustLoading.promise;
-  const promise=generateEntryCandidate(from).catch(()=>({ok:false})).then(outcome=>{
+  const promise=generateEntryCandidate(from).catch(
+    /** @returns {{ ok: false }} */ ()=>({ok:false})).then(outcome=>{
     if(entryAdjustLoading?.promise===promise)entryAdjustLoading=null;
-    if(!outcome.ok||!entryAdjustRoute()||entryState?.draftId!==from.draftId||entryState.result?.answersFingerprint!==answers||
+    if(!outcome.ok||!entryAdjustRoute()||!from||entryState?.draftId!==from.draftId||entryState.result?.answersFingerprint!==answers||
       !entryState.result?.preview?.programDefinition)return null;
     if(entryAdjust&&entryAdjust.draftId===from.draftId&&entryAdjust.answers===answers)return entryAdjust;
     startEntryOfferVerification(entryState,outcome);
@@ -20565,15 +21099,15 @@ function entryReviewChanges(){
   if(!Review?.changes||!entryGeneratorReviewRoute())return null;
   const review=ensureEntryAdjust();
   if(!review)return null;
-  try{return Review.changes(review.baseline.preview.programDefinition,entryState.result.preview.programDefinition).count}catch{return null}}
+  try{return Review.changes(requireEntryValue(review.baseline.preview).programDefinition,activeEntryPreview().programDefinition).count}catch{return null}}
 function reportActivationFailed(reason){
   const route=entryState?.route;
-  if(["recommend","custom","build","import","shared"].includes(route))captureEvent("program_activation_failed",{route,reason})}
+  if(route&&["recommend","custom","build","import","shared"].includes(route))captureEvent("program_activation_failed",{route,reason})}
 /* Does the result carry the lifter's adjustments (a rebuild would discard them)? */
 async function entryAdjusted(){
   const review=await entryAdjustReady();
   if(!review)return false;
-  return !sameDefinition(review.baseline.preview.programDefinition,entryState.result.preview.programDefinition)||
+  return !sameDefinition(requireEntryValue(review.baseline.preview).programDefinition,activeEntryPreview().programDefinition)||
     entryResultName()!==entryResultName(review.baseline)}
 async function commitEntryAdjust({definition,edits,name}){
   const review=entryAdjust;
@@ -20593,7 +21127,7 @@ async function commitEntryAdjust({definition,edits,name}){
   })():{...cloneSnapshot(entryState.result.preview),...generatedPreview(definition,entryState.route)};
   const result={...cloneSnapshot(entryState.result),preview};
   result.name=name==null?base.name:name;delete result.namePt;
-  result.fingerprint=sameDefinition(definition,base.preview.programDefinition)&&result.name===base.name
+  result.fingerprint=sameDefinition(definition,requireEntryValue(base.preview).programDefinition)&&result.name===base.name
     ?base.fingerprint:entryCandidateFingerprint(entryState.route,result.name,result.preview);
   entryPinnedVersionsExecutable=false;
   const next=ProgramEntry.setResult(entryState,result);
@@ -20607,7 +21141,7 @@ async function commitEntryAdjust({definition,edits,name}){
   // edit log belongs to nobody and must not be written over the replacement's.
   const current=entryAdjust===review&&!!entryState?.result;
   if(current){
-    review.answers=entryState.result.answersFingerprint;
+    review.answers=activeEntryResult().answersFingerprint;
     review.edits=edits.slice();
     if(!shared)writeEntryAdjustLog({draftId:review.draftId,fingerprint:base.fingerprint,edits:review.edits});
     syncEntryAdjustFooter()}
@@ -20616,7 +21150,7 @@ async function commitEntryAdjust({definition,edits,name}){
 function syncEntryAdjustFooter(){
   const pinned=$("#entryCandidateReview .entry__pinned");
   if(!pinned)return;
-  pinned.outerHTML=renderEntryPinned({progressionIssue:entryPreviewHasProgressionIssue(entryState.result.preview),
+  pinned.outerHTML=renderEntryPinned({progressionIssue:entryPreviewHasProgressionIssue(activeEntryResult().preview),
     configurationIssue:entryNeedsMetricConfiguration(),reviewIssue:entryAdjustIssue()});
   const activate=$("#entryActivate");if(activate)activate.onclick=()=>activateEntryPreview()}
 function entryAdjustSheet(){
@@ -20641,7 +21175,7 @@ function pickEntryAdjustExercise({mode,day,exercise,accept}){
     let settled=false;const finish=id=>{if(settled)return;settled=true;resolve(id)};
     const exclude=pickableExercises().filter(entry=>!accept(entry.id)).map(entry=>entry.id);
     openExercisePicker({
-      title:mode==="replace"?t("picker.title_change"):t("picker.add_to",{day:entryAdjustDayName(day,entryState.result.preview.programDefinition)}),
+      title:mode==="replace"?t("picker.title_change"):t("picker.add_to",{day:entryAdjustDayName(day,activeEntryPreview().programDefinition)}),
       subtitle:exercise?libraryName(libraryEntry(exercise.exerciseId)):"",exclude,catalogOnly:true,
       onPick:entry=>finish(entry?.id||null),onCancel:()=>finish(null)})})}
 function entryAdjustDayName(day,definition){
@@ -20664,8 +21198,8 @@ async function guardEntryRebuild(rebuild){
   // with the adjustments, and the next answer builds on that rebuild.
   const rebuilding=entryGeneration.status===ENTRY_GENERATION_STATUS.REBUILDING_ANSWER&&entryGeneration.committed===entryState;
   if(!rebuilding&&await entryAdjusted()){
-    const count=window.RepForgeProgramReview.changes(entryAdjust.baseline.preview.programDefinition,
-      entryState.result.preview.programDefinition).count||1;
+    const count=window.RepForgeProgramReview.changes(requireEntryValue(requireEntryValue(entryAdjust).baseline.preview).programDefinition,
+      activeEntryPreview().programDefinition).count||1;
     const confirmed=await confirmEntryAdjust({title:t("entry.review.rebuild_title"),
       body:t(count===1?"entry.review.rebuild_body_one":"entry.review.rebuild_body",{n:count}),
       go:t("entry.review.rebuild_go"),keep:t("entry.review.keep")});
@@ -20685,10 +21219,12 @@ function mountEntryAdjust(){
     candidate:()=>entryState?.result&&!entryAnswerRebuildPending()&&
       (entryGeneration.status!==ENTRY_GENERATION_STATUS.GENERATING_RESULT||entryGeneration.from!==entryState)?entryAdjust?.identity:null,
     present:options=>{if(entryAdjust===review)entryAdjustMount?.present(options)},
-    read:()=>({baseline:entryAdjust.baseline.preview.programDefinition,definition:entryState.result.preview.programDefinition,
-      edits:entryAdjust.edits,name:entryResultName()||t("untitled_program"),
-      answers:entryState.answers,offers:entryCurrentVerifiedOffers(entryState),
-      sessionMinutes:Number(entryState.answers?.sessionMinutes)||null,ctx:entryAdjustCtx()}),
+    read:()=>{
+      const review=requireEntryValue(entryAdjust),current=activeEntryDraft();
+      return{baseline:requireEntryValue(review.baseline.preview).programDefinition,definition:activeEntryPreview().programDefinition,
+        edits:review.edits,name:entryResultName()||t("untitled_program"),
+        answers:current.answers,offers:entryCurrentVerifiedOffers(current),
+        sessionMinutes:Number(current.answers?.sessionMinutes)||null,ctx:entryAdjustCtx()}},
     commit:commitEntryAdjust,
     confirmOffer:confirmEntryMovementOffer,
     undoConfirmation:undoEntryMovementConfirmation,
@@ -20718,7 +21254,7 @@ function mountEntryAdjust(){
     changed:()=>syncEntryAdjustFooter(),
   })}
 function renderCatalogueStep(){
-  const cards=entryServices()?.browseCatalogue(entryState.answers)||[];
+  const cards=entryServices()?.browseCatalogue(activeEntryDraft().answers)||[];
   const purposeLabels={
     build_muscle:t("entry.catalogue.purpose.build_muscle"),
     muscle_strength:t("entry.catalogue.purpose.muscle_strength"),
@@ -20728,8 +21264,8 @@ function renderCatalogueStep(){
     range:t("program.progression.strategy.range"),rep_goal:t("program.progression.strategy.rep_goal"),
     effort_target:t("program.progression.strategy.effort_target"),anchor_backoff:t("program.progression.strategy.anchor_backoff")};
   const contextFacts=[
-    {kind:"data",text:entryState.answers.daysPerWeek?t("entry.catalogue.context_days",{days:entryState.answers.daysPerWeek}):""},
-    {kind:"data",text:entryState.answers.sessionMinutes?t("entry.catalogue.context_minutes",{minutes:entryState.answers.sessionMinutes}):""},
+    {kind:"data",text:activeEntryDraft().answers.daysPerWeek?t("entry.catalogue.context_days",{days:activeEntryDraft().answers.daysPerWeek}):""},
+    {kind:"data",text:activeEntryDraft().answers.sessionMinutes?t("entry.catalogue.context_minutes",{minutes:activeEntryDraft().answers.sessionMinutes}):""},
     {kind:"language",text:entryEnvironmentLabel()}].filter(fact=>fact.text);
   function renderCard(card){
     const familyName=isPt()?card.familyNamePt||card.familyName:card.familyName;
@@ -20747,7 +21283,7 @@ function renderCatalogueStep(){
     const equipment=(card.equipmentAssumptions||[]).map(token=>{
       const key=`entry.equip.${token}`,label=t(key);return label===key?"":label}).filter(Boolean).join(", ");
     const mismatch=card.mismatch==="frequency"?t("entry.catalogue.mismatch_frequency",{
-      requested:entryState.answers.daysPerWeek,actual:card.daysPerWeek}):"";
+      requested:activeEntryDraft().answers.daysPerWeek,actual:card.daysPerWeek}):"";
     /* One flat button per program, laid out as a column: identity first, then
        the facts a reader compares across programs, then the assumptions. The
        hub's `.entry-card` is a row of three and cannot carry this shape. */
@@ -20769,7 +21305,7 @@ function renderCatalogueStep(){
     /* Every family is released at every frequency, so a flat list is twenty
        near-identical rows. Split the ones that match the answered schedule from
        the rest, which is the comparison the reader is actually making. */
-    (()=>{const answered=entryState.answers.daysPerWeek;
+    (()=>{const answered=activeEntryDraft().answers.daysPerWeek;
       const fits=cards.filter(card=>!card.mismatch),others=cards.filter(card=>card.mismatch);
       const section=(label,list)=>!list.length?"":
         (label?`<p class="entry__group-lab">${esc(label)}</p>`:"")+
@@ -20779,7 +21315,7 @@ function renderCatalogueStep(){
         section(t("entry.catalogue.group_other"),others)})()}
 
 function renderBuildSetupStep(){
-  const name=entryState.answers.programName||"";
+  const name=activeEntryDraft().answers.programName||"";
   return entryHeading(t("entry.build_setup.title"))+`<p class="onb__explain">${esc(t("entry.build_setup.lede"))}</p>`+
     (hasActiveProgram()?`<p class="entry__active" role="status">${esc(t("entry.active_notice"))}</p>`:"")+
     `<label class="entry__field"><span>${esc(t("entry.build_setup.name"))}</span>`+
@@ -20963,7 +21499,7 @@ function renderEntryChangeStatement(change){
       `<dl class="entry__change-grid"><dt>${esc(change.beforeLabel||t("entry.change.before"))}</dt><dd>${monoNums(change.before)}</dd><dt>${esc(change.afterLabel||t("entry.change.after"))}</dt><dd>${monoNums(change.after)}</dd></dl>`:"")+
     `</div>`}
 function renderPreviewStep({merged=false}={}){
-  const preview=entryState.result?.preview;
+  const preview=activeEntryDraft().result?.preview;
   if(!preview)return `<p class="lede" role="alert">${esc(t("entry.error.summary"))}</p>`;
   const previewAnswers=entryPreviewAnswers(preview);
   const days=renderEntryWeek(preview);
@@ -20981,7 +21517,7 @@ function renderPreviewStep({merged=false}={}){
   return (merged?`<h2 id="entryCandidateReviewTitle" class="entry__group-lab entry__section-head">${esc(t("entry.preview.title"))}</h2>`:entryHeading(t("entry.preview.title")))+`<p class="onb__explain">${esc(t("entry.preview.lede"))}</p>`+
     (hasActiveProgram()&&!entryUiNotice&&entryState?.step!=="activation_conflict"
       ?`<p class="entry__active" role="status">${esc(t("entry.active_notice"))}</p>`:"")+
-    `<div class="entry__decision"><div class="entry__ident--boxed"><h3>${esc(entryResultName()||entryState.answers.programName||t("untitled_program"))}</h3>`+
+    `<div class="entry__decision"><div class="entry__ident--boxed"><h3>${esc(entryResultName()||activeEntryDraft().answers.programName||t("untitled_program"))}</h3>`+
     `<p class="entry__source"><span>${esc(t("entry.preview.source"))}</span> ${esc(entrySourceLabel())}</p></div>`+
     renderEntryFactsStrip(preview)+
     renderEntryChangeStatement(entryChange)+
@@ -21057,7 +21593,7 @@ function renderEntryNotice(){
    native <dialog>: Escape dismisses it, Tab stays inside it, and focus returns
    to the control that opened it (K-26). It is built at body level on first use
    because `openModal` makes every other body child inert. */
-let entryReplaceResolve=null,entryDialogOpener=null;
+let /** @type {((confirmed: boolean) => void) | null} */ entryReplaceResolve=null,entryDialogOpener=null;
 function entryDialogKind(){return entryUiNotice==="cancel"?"cancel":entryDialog}
 function entryDialogElement(){
   let el=$("#entryDialog");
@@ -21193,7 +21729,7 @@ function entryFocusToken(){
 function entryScreenKey(){
   // The cancel dialog sits over the screen it interrupts; it is not a screen.
   const notice=(entryUiNotice==="cancel"?null:entryUiNotice)||
-    (entryValidationNotice?"validation":entryCompileError?(entryCompileError.code||"compile-error"):"");
+    (entryValidationNotice?"validation":entryCompileError?(typeof entryCompileError==="object"&&entryCompileError.code||"compile-error"):"");
   return [notice,entryState?.route||"",entryState?.step||""].join("|")}
 function restoreEntryFocus(token){
   if(!token)return false;
@@ -21371,11 +21907,12 @@ function startEntryEdgeSwipeSync(){
   syncEntryEdgeSwipe()}
 const ENTRY_RAIL_STEPS=["desired_result","schedule","environment","priorities","exercise_preferences","custom_shape"];
 function renderEntryRail(){
-  const route=entryState?.route,stepId=entryState?.step;
+  const current=entryState;if(!current)return"";
+  const route=current.route,stepId=current.step;
   if(!route||route==="browse"||route==="recommend"||!ENTRY_RAIL_STEPS.includes(stepId))return"";
   const steps=ProgramEntry.ROUTE_STEPS[route]||[];
   const index=steps.indexOf(stepId);
-  const a=entryState.answers||{};
+  const a=current.answers||{};
   const chips=[];
   const add=(target,what,text)=>{
     if(!text||steps.indexOf(target)<0||steps.indexOf(target)>=index)return;
@@ -21393,6 +21930,7 @@ function entryRailAfterTitle(stepHtml,rail){
   if(!rail)return stepHtml;
   const head=stepHtml.match(/^<h[12][^>]*>[\s\S]*?<\/h[12]>(?:<p class="onb__explain">[\s\S]*?<\/p>)?/);
   return head?head[0]+rail+stepHtml.slice(head[0].length):rail+stepHtml}
+/** @param {{ pageTransition?: { direction: string | null, outgoing: Node } | null }} [options] */
 function renderOnboarding({pageTransition=null}={}){
   if(entryEditorSwap){entryEditorRerender=true;return}
   if(!pageTransition)clearEntryMotion();
@@ -21449,9 +21987,11 @@ function renderOnboarding({pageTransition=null}={}){
   if(back){back.classList.toggle("hidden",hub||isEditor);back.textContent=t("entry.back");back.setAttribute("aria-label",t("entry.back"))}
   const build=$("#onbBuild");
   if(build){build.hidden=!optionalQuestion;build.textContent=t("entry.build_now")}
-  const answerKey={desired_result:"desiredResult",background:"structuredExperience",days_per_week:"daysPerWeek",session_length:"sessionMinutes",environment:"environment"}[stepId];
+  /** @type {Record<string, keyof EntryAnswers | undefined>} */
+  const answerKeys={desired_result:"desiredResult",background:"structuredExperience",days_per_week:"daysPerWeek",session_length:"sessionMinutes",environment:"environment"};
+  const answerKey=answerKeys[stepId];
   // A required single choice has no Continue until it is answered: the tap is the way on.
-  const unansweredSingle=requiredQuestion&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(stepId)&&!entryEditor&&!entryState.answers[answerKey];
+  const unansweredSingle=requiredQuestion&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(stepId)&&!entryEditor&&!(answerKey&&entryState.answers[answerKey]);
   const reason=$("#onbNextReason");
   if(next){
     next.classList.toggle("btn--cta",!optionalQuestion);next.classList.toggle("btn--steel",optionalQuestion);
@@ -21520,7 +22060,7 @@ function renderOnboarding({pageTransition=null}={}){
     if(anchor&&anchor.parentNode)anchor.parentNode.insertBefore(validation,anchor.nextSibling);
   }
   wireEntryDom();
-  const otherWays=$("#entryOtherWays");if(otherWays)otherWays.onclick=()=>entrySetState({...entryState,step:"entry"});
+  const otherWays=$("#entryOtherWays");if(otherWays)otherWays.onclick=()=>entrySetState({...activeEntryDraft(),step:"entry"});
   if(isEditor){
     mountOnboardingProgramEditor();
     updateOnboardingEditorActions();
@@ -21550,7 +22090,7 @@ function renderOnboarding({pageTransition=null}={}){
 function playEntryBuild(body){
   const armed=entryBuildArmed;entryBuildArmed=null;
   const result=entryState?.result;
-  if(!armed||!result?.fingerprint||armed.draftId!==entryState.draftId||armed.fingerprint!==result.fingerprint||!beatsOn())return;
+  if(!armed||!result?.fingerprint||armed.draftId!==entryState?.draftId||armed.fingerprint!==result.fingerprint||!beatsOn())return;
   const review=body.querySelector("#entryReview .review"),panel=review?.querySelector(":scope > .review__panel");
   if(!review||!panel)return;
   // Nothing a lifter can press is part of the build (the title is a rename
@@ -21578,12 +22118,12 @@ function wireEntryDom(){
     if(doorsWait())return;
     entryHubChoice=btn.dataset.entryHub;entryChooseHubRoute()});
   const equipmentReset=$("#entryEquipmentReset");
-  if(equipmentReset)equipmentReset.onclick=()=>{const env=entryState.answers.environment;if(env?.kind)entryPatchAnswers({environment:{kind:env.kind}})};
+  if(equipmentReset)equipmentReset.onclick=()=>{const env=activeEntryDraft().answers.environment;if(env?.kind)entryPatchAnswers({environment:{kind:env.kind}})};
   const deloadSwitch=$("#entryDeloadSwitch");
   if(deloadSwitch)deloadSwitch.onclick=()=>entryPatchAnswers({deload:deloadSwitch.getAttribute("aria-checked")!=="true"});
   mountEntryPickers();
   mountEntryBuilding();
-  $$("[data-entry-rail]").forEach(btn=>btn.onclick=()=>entrySetState({...entryState,step:btn.dataset.entryRail}));
+  $$("[data-entry-rail]").forEach(btn=>btn.onclick=()=>entrySetState({...activeEntryDraft(),step:btn.dataset.entryRail}));
   wireFreeformSourceControls();
   wireFreeformHandoffControls();
   wireFreeformReviewControls();
@@ -21594,10 +22134,10 @@ function wireEntryDom(){
       return}
     if(key==="musclePriority"){
       const [muscle,status]=String(raw).split("|");
-      if(!ENTRY_MUSCLES.includes(muscle)||!ENTRY_MUSCLE_STATES.includes(status))return;
-      const primary=[...(entryState.answers.primaryMuscles||[])].filter(item=>item!==muscle);
-      const deemphasized=[...(entryState.answers.deEmphasizedMuscles||[])].filter(item=>item!==muscle);
-      const ignored=[...(entryState.answers.ignoredMuscles||[])].filter(item=>item!==muscle);
+      if(!ENTRY_MUSCLES.includes(muscle)||!ENTRY_MUSCLE_STATES.some(value=>value===status))return;
+      const primary=[...(activeEntryDraft().answers.primaryMuscles||[])].filter(item=>item!==muscle);
+      const deemphasized=[...(activeEntryDraft().answers.deEmphasizedMuscles||[])].filter(item=>item!==muscle);
+      const ignored=[...(activeEntryDraft().answers.ignoredMuscles||[])].filter(item=>item!==muscle);
       if(status==="prioritize"){
         if(primary.length>=ProgramEntry.MAX_PRIORITY_MUSCLES)return;
         primary.push(muscle);
@@ -21607,8 +22147,8 @@ function wireEntryDom(){
       return}
     if(key==="competencyAnswer"){
       const [competency,choice]=String(raw).split("|");
-      if(!entryAbilityKeys().includes(competency)||!ENTRY_ABILITY_CHOICES.includes(choice))return;
-      const current={...(entryState.answers.competencyAnswers||{})};
+      if(!entryAbilityKeys().includes(competency)||!ENTRY_ABILITY_CHOICES.some(value=>value===choice))return;
+      const current={...(activeEntryDraft().answers.competencyAnswers||{})};
       current[competency]=choice==="yes"?true:choice==="no"?false:null;
       // Ten strict pull-ups is also five, and without five there is no ten.
       if(competency==="pullups10"&&current.pullups10===true)current.pullups5=true;
@@ -21617,7 +22157,7 @@ function wireEntryDom(){
       return}
     if(key==="avoidReason"){
       const [exerciseId,reason]=String(raw).split("|");
-      const constraints=[...(entryState.answers.exerciseConstraints||[])];
+      const constraints=[...(activeEntryDraft().answers.exerciseConstraints||[])];
       const index=constraints.findIndex(item=>item.exerciseId===exerciseId);
       if(index>=0)constraints[index]={exerciseId,reason};else constraints.push({exerciseId,reason});
       entryPendingAvoid=null;
@@ -21626,7 +22166,7 @@ function wireEntryDom(){
     if(key==="preferredRestSeconds"){entryPatchAnswers({preferredRestSeconds:raw==="auto"?null:+raw});return}
     if(key==="daysPerWeek"||key==="sessionMinutes"){
       // A split chosen for another day count is not carried over: it resets to what fits, never to an invalid choice.
-      const next={...entryState.answers,[key]:+raw},patch={[key]:+raw};
+      const next={...activeEntryDraft().answers,[key]:+raw},patch={[key]:+raw};
       if(next.splitPreference&&next.splitPreference!=="auto"&&!entrySplitChoices(next).some(choice=>choice.id===next.splitPreference))
         patch.splitPreference=entrySplitFor({...next,splitPreference:undefined})||"auto";
       entryPatchAnswers(patch);return}
@@ -21637,7 +22177,8 @@ function wireEntryDom(){
     if(key==="equipmentGroup"){entryToggleEquipmentGroup(raw);return}
     if(key==="musclePriorityB"){const [muscle,status]=String(raw).split("|");entrySetMusclePriority(muscle,status);return}
     if(multi){
-      const current=[...(entryState.answers[key]||[])];
+      const answer=activeEntryDraft().answers[key];
+      const current=Array.isArray(answer)?[...answer]:[];
       const idx=current.indexOf(raw);
       if(idx>=0)current.splice(idx,1);
       else if(key==="primaryMuscles"||key==="priorityMovements"){if(current.length<(key==="primaryMuscles"?ProgramEntry.MAX_PRIORITY_MUSCLES:2)&&!entryMuscleBlocked(key,raw))current.push(raw)}
@@ -21648,7 +22189,7 @@ function wireEntryDom(){
       return}
     entryPatchAnswers({[key]:raw})};
   $$("[data-entry-pick]").forEach(btn=>btn.onclick=()=>{
-    const advance=entryIsB()&&!entryEditor&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(entryState.step);
+    const advance=entryIsB()&&!entryEditor&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(activeEntryDraft().step);
     pick(btn);
     if(advance)entryAdvance()});
   const clear=$("[data-entry-action='clear-priorities']");if(clear)clear.onclick=()=>entryPatchAnswers({primaryMuscles:[]});
@@ -21662,28 +22203,28 @@ function wireEntryDom(){
   bindEntrySearchResults(document);
   $$('[data-entry-must-remove]').forEach(btn=>btn.onclick=()=>{
     const exerciseId=btn.dataset.entryMustRemove;
-    entryPatchAnswers({mustHaveExercises:(entryState.answers.mustHaveExercises||[]).filter(id=>id!==exerciseId)})});
+    entryPatchAnswers({mustHaveExercises:(activeEntryDraft().answers.mustHaveExercises||[]).filter(id=>id!==exerciseId)})});
   const exerciseSearch=$("#entryExerciseSearch");
   if(exerciseSearch){
     exerciseSearch.oninput=()=>{entryExerciseQuery=exerciseSearch.value;patchEntrySearchResults(exerciseSearch)}}
   $$('[data-entry-exercise-remove]').forEach(btn=>btn.onclick=()=>{
     const exerciseId=btn.dataset.entryExerciseRemove;
     entryPatchAnswers({
-      mustHaveExercises:(entryState.answers.mustHaveExercises||[]).filter(id=>id!==exerciseId),
-      exerciseConstraints:(entryState.answers.exerciseConstraints||[]).filter(item=>item.exerciseId!==exerciseId),
+      mustHaveExercises:(activeEntryDraft().answers.mustHaveExercises||[]).filter(id=>id!==exerciseId),
+      exerciseConstraints:(activeEntryDraft().answers.exerciseConstraints||[]).filter(item=>item.exerciseId!==exerciseId),
     })});
   $$("[data-entry-avoid-remove]").forEach(btn=>btn.onclick=()=>{
     const exerciseId=btn.dataset.entryAvoidRemove;
-    entryPatchAnswers({exerciseConstraints:(entryState.answers.exerciseConstraints||[]).filter(item=>item.exerciseId!==exerciseId)})});
+    entryPatchAnswers({exerciseConstraints:(activeEntryDraft().answers.exerciseConstraints||[]).filter(item=>item.exerciseId!==exerciseId)})});
   const changePriorities=$("[data-entry-action='change-priorities']");if(changePriorities)changePriorities.onclick=()=>{
-    entryCompileError=null;entrySetState({...entryState,step:"priorities",result:null})};
+    entryCompileError=null;entrySetState({...activeEntryDraft(),step:"priorities",result:null})};
   const changeExercisePreferences=$("[data-entry-action='change-exercise-preferences']");if(changeExercisePreferences)changeExercisePreferences.onclick=()=>{
-    entryCompileError=null;entrySetState({...entryState,step:"exercise_preferences",result:null})};
+    entryCompileError=null;entrySetState({...activeEntryDraft(),step:"exercise_preferences",result:null})};
   const conflictBack=$("[data-entry-action='conflict-back']");if(conflictBack)conflictBack.onclick=()=>{
-    entryCompileError=null;entrySetState({...entryState,step:conflictBack.dataset.entryStep,result:null})};
+    entryCompileError=null;entrySetState({...activeEntryDraft(),step:conflictBack.dataset.entryStep,result:null})};
   const changeSchedule=$("[data-entry-action='change-schedule']");if(changeSchedule)changeSchedule.onclick=()=>{
-    const answers={...entryState.answers};delete answers.splitPreference;
-    entryCompileError=null;entrySetState({...entryState,step:"schedule",result:null,answers})};
+    const answers={...activeEntryDraft().answers};delete answers.splitPreference;
+    entryCompileError=null;entrySetState({...activeEntryDraft(),step:"schedule",result:null,answers})};
   const chooseAlternative=$("[data-entry-select-alternative]");if(chooseAlternative)chooseAlternative.onclick=()=>guardEntryRebuild(()=>{
     const alternative=entryState?.result?.alternative;
     if(!alternative)return;
@@ -21693,7 +22234,7 @@ function wireEntryDom(){
       if(Object.prototype.hasOwnProperty.call(alternative,key))selected[key]=alternative[key]}
     entryPinnedVersionsExecutable=false;
     entrySetState(ProgramEntry.setResult(entryState,{
-      ...entryState.result,
+      ...activeEntryDraft().result,
       fingerprint:alternative.fingerprint,
       name:alternative.name,
       namePt:alternative.namePt,
@@ -21703,9 +22244,9 @@ function wireEntryDom(){
       preview:alternative.preview}))});
   $$("[data-entry-catalogue]").forEach(btn=>btn.onclick=()=>{
     const id=btn.dataset.entryCatalogue;
-    const card=(entryServices()?.browseCatalogue(entryState.answers)||[]).find(item=>item.id===id);
+    const card=(entryServices()?.browseCatalogue(activeEntryDraft().answers)||[]).find(item=>item.id===id);
     if(!card)return;
-    if(!entryState.answers.catalogueSelection)captureEvent("template_selected",{family:card.telemetryFamily});
+    if(!activeEntryDraft().answers.catalogueSelection)captureEvent("template_selected",{family:card.telemetryFamily});
     let next=ProgramEntry.setAnswers(entryState,{catalogueSelection:id});
     next={...next,versions:entryVersions()};
     next=ProgramEntry.setResult(next,{
@@ -21722,8 +22263,8 @@ function wireEntryDom(){
       const value=nameInput.value.trim();
       if(value)entryState=ProgramEntry.setAnswers(entryState,{programName:value});
       else{
-        const answers={...entryState.answers};delete answers.programName;
-        entryState={...entryState,answers,result:null}}
+        const answers={...activeEntryDraft().answers};delete answers.programName;
+        entryState={...activeEntryDraft(),answers,result:null}}
       persistSetupDraft(entryState);
       const next=$("#onbNext");if(next)next.disabled=ProgramEntry.validationIssues(entryState).length>0};
     nameInput.oninput=sync;nameInput.onchange=sync;nameInput.onblur=sync}
@@ -21757,13 +22298,13 @@ function wireEntryDom(){
   entryUiNotice=null;
     entryPinnedVersionsExecutable=false;
     entryDurableConflictNeedsReload=false;
-    entrySetState({...entryState,step:ProgramEntry.reviewStep(entryState.route),activeProgramRevisionAtStart:liveProgramRevision()})};
+    entrySetState({...activeEntryDraft(),step:ProgramEntry.reviewStep(activeEntryDraft().route),activeProgramRevisionAtStart:liveProgramRevision()})};
   const durableConflict=$("#entryDurableConflictReview");if(durableConflict)durableConflict.onclick=async()=>{
     durableConflict.disabled=true;
     if(entryDurableConflictNeedsReload){window.location.reload();return}
     if(entryState?.step==="activation_conflict"){
       entryUiNotice=null;
-      entrySetState({...entryState,step:ProgramEntry.reviewStep(entryState.route),activeProgramRevisionAtStart:liveProgramRevision()});
+      entrySetState({...activeEntryDraft(),step:ProgramEntry.reviewStep(entryState.route),activeProgramRevisionAtStart:liveProgramRevision()});
       return;
     }
     const recovered=await recoverEntryDurableConflict();
@@ -21852,13 +22393,13 @@ function entryAdvance({build=false}={}){
     const nameInput=$("#entryProgramName");
     if(nameInput)entryState=ProgramEntry.setAnswers(entryState,{programName:nameInput.value.trim()});
   }
-  if(entryState.step==="priorities"||entryState.step==="custom_shape"){
+  if(activeEntryDraft().step==="priorities"||activeEntryDraft().step==="custom_shape"){
     // optional fields already stored
   }
   const issues=ProgramEntry.validationIssues(entryState);
   if(issues.length){entryValidationNotice=true;renderOnboarding();return}
-  if(entryState.step==="build_setup"){
-    const built=entryServices()?.buildEmptyProgram(entryState.answers);
+  if(activeEntryDraft().step==="build_setup"){
+    const built=entryServices()?.buildEmptyProgram(activeEntryDraft().answers);
     if(!built?.ok){entryCompileError=built?.code||"build_failed";renderOnboarding();return}
     let buildNext=ProgramEntry.setResult(entryState,{
       fingerprint:built.fingerprint,
@@ -21990,7 +22531,7 @@ async function activateEntryPreview({destination="log",manualBuild=false,skipRep
   // A previous attempt may already have committed the exact draft and then
   // failed only while consuming this separate setup record. Treat that receipt
   // as success and retry only the CAS cleanup; never mint a second program.
-  if(setupActivationAlreadyCommittedToLive(activationDraftHandle?.raw)){
+  if(activationDraftHandle&&setupActivationAlreadyCommittedToLive(activationDraftHandle.raw)){
     const settled=await DurableState.settleCommittedSetupActivation(activationDraftHandle.raw);
     if(settled?.committed===true&&settled?.settled===true)
       return finishAlreadyCommittedSetup(activationDraftHandle);
@@ -22017,7 +22558,7 @@ async function activateEntryPreview({destination="log",manualBuild=false,skipRep
     const optIn=onboardingProgramEditor?.checkSuggestLoads?.();
     if(optIn&&!optIn.ok)return optIn}
   if(!skipReplaceConfirm&&!(await entryConfirmReplaceIfNeeded()))return{cancelled:true};
-  const preview=entryState.result?.preview;
+  const preview=activeEntryDraft().result?.preview;
   let exercises=manualBuild||entryState.route==="build"
     ?(entryState.result?.preview?.program||[])
     :(preview?.program||[]);
