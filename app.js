@@ -18013,11 +18013,6 @@ let /** @type {EntryState | null} */ entryState=null,
   /** @type {string | null} */ entryPendingAvoid=null,
   entryValidationNotice=false,entryPinnedVersionsExecutable=false,entryDurableConflictNeedsReload=false,
   /** @type {string | null} */ entryVisibleScreenKey=null;
-let /** @type {(PromiseLike<unknown> & { cancel?: () => void }) | null} */ entryMotionRun=null,
-  /** @type {(() => void) | null} */ entryMotionCleanup=null,
-  /** @type {EntryEdgeSwipeState | null} */ entryEdgeSwipe=null,
-  /** @type {Element | null} */ entryEdgeUnder=null,
-  entrySwipeCommitting=false;
 /** @type {EntryPersistenceDiagnostic | null} */
 let entryPersistenceDiagnostic=null;
 /* Entry presentation state: the confirm dialog on screen ("restart", "replace";
@@ -18647,7 +18642,7 @@ function entrySetState(next,{persist=true,motion=true}={}){
   if(entryOfferJob&&(next?.step!=="result"||offerKey!==entryOfferJob.key)){
     entryOfferJob.controller.abort();entryOfferJob=null}
   if(next?.step!=="result"||entryOfferState.key!==offerKey)entryOfferState={key:offerKey,offers:[]};
-  const direction=entrySwipeCommitting||!motion?null:entryMotionDirection(entryState,next);
+  const direction=isEntrySwipeCommitting()||!motion?null:entryMotionDirection(entryState,next);
   clearEntryMotion();
   const outgoing=direction&&entryMotionAvailable()?cloneEntryMotionPage(entryMotionLivePage()):null;
   if(next?.step!==entryState?.step||next?.route!==entryState?.route){
@@ -20310,6 +20305,7 @@ async function rebuildEntryForCurrentRules(){
   renderOnboarding();
   return{ok:false,unsupportedRoute:true}}
 const EntryUi=window.TauriferEntryUi.create({
+  $,requireEntryValue,entryHubMode,entryIsB,renderEntryMotionPage,releaseSwallowedClick,
   t,tp,tOr,esc,monoNums,sum,cloneSnapshot,libraryEntry,libraryName,entryMuscleStateLabel,
   activeEntryDraft,hasActiveProgram,entryChangeKey,entryHeading,entryResultName,entryAdjustIssue,
   previewDayLabel,programPrescriptionSummary,exerciseDisplayName,entryAnswerRebuildPending,
@@ -20317,14 +20313,19 @@ const EntryUi=window.TauriferEntryUi.create({
   get entryState(){return entryState},
   get rawExerciseCatalog(){return rawExerciseCatalog},
   get entryUiNotice(){return entryUiNotice},
-  get entryChange(){return entryChange}
+  get entryChange(){return entryChange},
+  get setupEditorOpen(){return setupEditorOpen},
+  get entryDialog(){return entryDialog},
+  get entryUiWindow(){return entryUiWindow}
 });
 const {
   sharedPreviewDays,previewDayMinutes,entryPreviewFacts,entryEnvironmentLabel,entryEnvironmentKindLabel,
   entryPreviewAnswers,entryPriorityLabel,entryExercisePreferenceLabel,entrySourceLabel,entryDurationLabel,
   entryRangeLabel,entryProgressionSentence,entryPreviewProgressionCopy,entryExerciseCountLabel,entryCodeText,
   entryFailureText,entryPreviewHasProgressionIssue,renderEntryChangeStatement,renderPreviewStep,
-  renderSharedReviewStep,renderEntryMore,entryNeedsMetricConfiguration,renderEntryPinned
+  renderSharedReviewStep,renderEntryMore,entryNeedsMetricConfiguration,renderEntryPinned,
+  entryMotionDirection,entryMotionAvailable,entryMotionLivePage,cloneEntryMotionPage,clearEntryMotion,
+  entryMotionPageClasses,entryMotionPage,startEntryPageTransition,startEntryEdgeSwipeSync,isEntrySwipeCommitting
 }=EntryUi;
 EntryUi.mount((exerciseCountLabel,codeCopy)=>{
   window.__repforgeEntryExerciseCountLabel=exerciseCountLabel;
@@ -21393,72 +21394,6 @@ const ENTRY_B_RENDERERS=Object.freeze({sex:()=>renderSexStep(),birth_date:()=>re
   abilities:()=>renderAbilitiesStep({b:true}),building:()=>renderBuildingStep(),split:()=>renderSplitStep(),
   exercise_preferences:()=>renderExercisePreferencesB()});
 /** @param {EntryState | null} state */
-function entryMotionRank(state){
-  if(!state)return null;
-  if(state.route==="recommend"){
-    if(state.step==="entry")return-1;
-    const index=ProgramEntry.ROUTE_STEPS.recommend.indexOf(state.step);
-    return index>=0?index:null}
-  return !state.route&&state.step==="entry"?-1:null}
-/** @param {EntryState | null} from @param {EntryState | null} to */
-function entryMotionDirection(from,to){
-  if(setupEditorOpen||entryDialog||entryUiNotice==="resume")return null;
-  const a=entryMotionRank(from),b=entryMotionRank(to);
-  if(a==null||b==null||a===b)return null;
-  return b>a?"in":"out"}
-function entryMotionAvailable(){
-  const motion=entryUiWindow.RepForgeMotion;
-  return entryUiWindow.__repforgeBooted===true&&!!motion?.animatePush&&motion.available?.()===true&&motion.reducedMotion?.()!==true}
-function entryStandaloneDisplay(){
-  try{return window.matchMedia?.("(display-mode: standalone)")?.matches===true}catch{return false}}
-function entryMotionLivePage(){
-  const body=$("#onbBody");
-  return /** @type {HTMLElement | null} */ (body?.querySelector(":scope > .entry-motion-page:not([aria-hidden='true'])")||null)}
-/** @param {HTMLElement | null} page */
-function cloneEntryMotionPage(page){
-  if(!page)return null;
-  const copy=/** @type {HTMLElement} */ (page.cloneNode(true));
-  copy.id="onbBody";copy.classList.add("onb__body");
-  copy.classList.remove("is-push-over","is-push-under","is-edge-swiping");
-  copy.style.removeProperty("transform");
-  copy.inert=true;copy.setAttribute("aria-hidden","true");copy.dataset.entryMotionCopy="true";
-  return copy}
-function removeEntryMotionUnder(){
-  entryEdgeUnder?.remove();entryEdgeUnder=null;
-  const body=$("#onbBody");
-  if(!entryMotionRun&&!body?.querySelector(":scope > .entry-motion-page.is-push-over, :scope > .entry-motion-page.is-push-under"))
-    body?.classList.remove("entry-motion-active")}
-function disposeEntryEdgeSwipe(){
-  const edge=entryEdgeSwipe;entryEdgeSwipe=null;
-  if(!edge)return;
-  edge.watch.disconnect();edge.registration.dispose();
-  removeEntryMotionUnder()}
-function clearEntryMotion(){
-  disposeEntryEdgeSwipe();
-  const run=entryMotionRun;entryMotionRun=null;
-  run?.cancel?.();
-  const cleanup=entryMotionCleanup;entryMotionCleanup=null;
-  cleanup?.();
-  const body=$("#onbBody");
-  /** @type {NodeListOf<HTMLElement> | undefined} */ (body?.querySelectorAll(":scope > .entry-motion-page"))?.forEach(page=>{
-    page.classList.remove("is-push-over","is-push-under","is-edge-swiping");
-    if(page.dataset.entryMotionCopy==="true")page.remove()});
-  body?.classList.remove("entry-motion-active")}
-/** @param {EntryState | null} state @param {EntryMotionPageOptions} [options] */
-function entryMotionPageClasses(state,{hub=!state?.route||state.step==="entry"}={}){
-  if(hub)return "entry-body entry-body--entry entry-route--hub entry-motion-page";
-  const pageState=requireEntryValue(state);
-  return `entry-body entry-body--${pageState.step} entry-route--${pageState.route} entry-motion-page`}
-/** @param {EntryState | null} state @param {string} html @param {EntryMotionPageOptions} [options] */
-function entryMotionPage(state,html,options){
-  const page=document.createElement("div");
-  page.id="onbBody";
-  page.className=entryMotionPageClasses(state,options);
-  page.classList.add("onb__body");
-  page.innerHTML=html;
-  page.inert=true;page.setAttribute("aria-hidden","true");page.dataset.entryMotionCopy="true";
-  return page}
-/** @param {EntryState | null} state */
 function renderEntryMotionPage(state){
   const previousState=entryState,previousNotice=entryUiNotice,previousChoice=entryHubChoice;
   try{
@@ -21472,63 +21407,6 @@ function renderEntryMotionPage(state){
       return entryMotionPage(state,renderResultStep());
     return null
   }finally{entryState=previousState;entryUiNotice=previousNotice;entryHubChoice=previousChoice}}
-function entryMotionPreviousState(){
-  if(!entryState||entryHubMode()||!entryIsB())return null;
-  const previous=ProgramEntry.back(entryState);
-  return entryMotionRank(previous)==null?null:previous}
-/** @param {HTMLElement} page */
-function mountEntryEdgeUnder(page){
-  if(entryEdgeUnder)return;
-  const body=$("#onbBody"),previous=entryMotionPreviousState();
-  const under=previous&&renderEntryMotionPage(previous);
-  if(!body||!under)return;
-  under.classList.add("is-push-under");
-  body.classList.add("entry-motion-active");body.append(under);
-  entryEdgeUnder=under}
-function syncEntryEdgeSwipe(){
-  const page=entryMotionLivePage(),motion=entryUiWindow.RepForgeMotion;
-  const eligible=page&&entryIsB()&&!entryHubMode()&&!entryMotionRun&&
-    (entryMotionRank(entryState)??0)>-1&&motion?.registerEdgeSwipeBack&&motion.available?.()===true;
-  const onboarding=$("#onboarding");
-  onboarding?.classList.toggle("entry-edge-swipe-active",!!eligible&&entryStandaloneDisplay());
-  if(entryEdgeSwipe?.page===page&&eligible)return;
-  disposeEntryEdgeSwipe();
-  if(!eligible||!motion.registerEdgeSwipeBack)return;
-  const registration=motion.registerEdgeSwipeBack({page,onCommit:()=>{
-    entrySwipeCommitting=true;
-    try{releaseSwallowedClick();$("#onbBack")?.click()}finally{entrySwipeCommitting=false}}});
-  if(!registration)return;
-  const watch=new MutationObserver(()=>{
-    if(page.classList.contains("is-edge-swiping"))mountEntryEdgeUnder(page);
-    else removeEntryMotionUnder()});
-  watch.observe(page,{attributes:true,attributeFilter:["class"]});
-  entryEdgeSwipe={page,registration,watch}}
-/** @param {EntryPageTransition} transition */
-function startEntryPageTransition({direction,outgoing}){
-  const body=$("#onbBody"),live=entryMotionLivePage(),motion=entryUiWindow.RepForgeMotion;
-  if(!body||!live||!outgoing||!motion?.animatePush||!entryMotionAvailable()){
-    outgoing?.remove();syncEntryEdgeSwipe();return}
-  disposeEntryEdgeSwipe();
-  const pushed=direction==="in"?live:outgoing;
-  const under=direction==="in"?outgoing:live;
-  body.classList.add("entry-motion-active");
-  under.classList.add("is-push-under");
-  pushed.classList.add("is-push-over");
-  if(direction==="in")body.append(outgoing);else body.append(outgoing);
-  let run;
-  const cleanup=()=>{
-    outgoing.remove();live.classList.remove("is-push-under","is-push-over");
-    body.classList.remove("entry-motion-active");
-    if(entryMotionCleanup===cleanup)entryMotionCleanup=null};
-  entryMotionCleanup=cleanup;
-  run=motion.animatePush(pushed,{direction});
-  entryMotionRun=run;
-  Promise.resolve(run).then(()=>{
-    if(entryMotionRun!==run)return;
-    entryMotionRun=null;cleanup();syncEntryEdgeSwipe()})}
-function startEntryEdgeSwipeSync(){
-  if(entryMotionRun)return;
-  syncEntryEdgeSwipe()}
 const ENTRY_RAIL_STEPS=["desired_result","schedule","environment","priorities","exercise_preferences","custom_shape"];
 function renderEntryRail(){
   const current=entryState;if(!current)return"";
