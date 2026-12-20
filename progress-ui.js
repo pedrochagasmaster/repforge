@@ -1,4 +1,4 @@
-/* Progress record timeline and Overview card (Plan 088 X7). */
+/* Progress record timeline and Overview cards (Plan 088 X7). */
 (function (root) {
   "use strict";
   /** @param {ProgressUiHost} host */
@@ -24,6 +24,46 @@ function recordRowBody(group,withDate){
     `<span class="recrow__set">${esc(`${fmtLoad(ev.load)} ${unitLabel()} × `)}${performedRepsHtml(ev.reps,partialCount(ev))}</span></span>`+
     `<span class="recrow__l2"><span class="recrow__recs">${kinds}</span>${withDate?`<span class="recrow__date">${esc(prDateText(ev.date))}</span>`:""}</span></span>`}
     return { prKindLabel, prDeltaText, recordRowBody };
+  }
+
+  /** @param {ProgressUiHost} host */
+  function createOverviewMarkup(host) {
+    const {
+      $, $$, t, esc, fmt, openExerciseView, exerciseLiftKey, compareLogChronology,
+      liftDisplayName, summaryHead, strengthProjection, liftRowBody, overviewVolumeProjection, muscleLabel,
+    } = host;
+const SUMMARY_LIFTS=4,SUMMARY_MUSCLES=4;
+/** Strength on the Summary: the lifts trained most recently this block, each opening its chart; the Strength page
+ *  holds them all. A lift with one session is a row with no line and nothing behind it. */
+function renderOverviewStrength(){const el=$("#overviewStrength");if(!el)return;
+  const projection=strengthProjection("current-block");
+  /** @param {string} k */
+  const latestOf=k=>projection.sessions.filter(x=>x.liftKey===k).at(-1);
+  /** @param {string} k */
+  const seriesFor=k=>/** @type {ProgressOverviewSeries} */ (projection.series.get(k));
+  const keys=[...projection.series.keys()].filter(k=>seriesFor(k).evidenceCount>0)
+    .sort((a,b)=>compareLogChronology(latestOf(b)||{},latestOf(a)||{}));
+  if(!keys.length){el.innerHTML="";return}
+  /** @param {string} k */
+  const nameOf=k=>projection.dashboard.find(r=>r.key===k)?.exercise||host.getProgramExercises().find(ex=>(exerciseLiftKey(ex)||`slot:${ex.id}`)===k)?.name||k;
+  el.innerHTML=summaryHead(t("stats.overview.strength"),"strength","stats.overview.see_strength")+`<div class="sumcard">`+
+    keys.slice(0,SUMMARY_LIFTS).map(k=>{
+      const series=seriesFor(k),body=liftRowBody(liftDisplayName(nameOf(k),k),series,latestOf(k));
+      return series.evidenceCount>1
+        ?`<button type="button" class="liftrow" data-ovkey="${esc(k)}">${body}<span class="chevron" aria-hidden="true"></span></button>`
+        :`<div class="liftrow liftrow--snap" data-ovkey="${esc(k)}">${body}</div>`}).join("")+`</div>`;
+  $$("#overviewStrength button[data-ovkey]").forEach(b=>b.onclick=()=>openExerciseView(b.dataset.ovkey,"stats"))}
+
+/** Sets per muscle on the Summary: the muscles furthest from this week's plan, as bars toward it. */
+function renderOverviewVolume(){const el=$("#overviewVolume");if(!el)return;
+  const rows=overviewVolumeProjection().filter(row=>row.planned>0).slice(0,SUMMARY_MUSCLES);
+  if(!rows.length){el.innerHTML="";return}
+  el.innerHTML=summaryHead(t("stats.overview.volume"),"volume","stats.overview.see_volume")+
+    `<div class="sumcard">${rows.map(row=>`<div class="musrow"><span class="musrow__l"><span class="musrow__name">${esc(muscleLabel(row.muscle))}</span>`+
+      `<span class="musrow__n">${esc(t("stats.overview.sets_of",{done:fmt(row.completed7),planned:fmt(row.planned)}))}</span></span>`+
+      `<span class="musrow__bar" data-progress-dimension="week" data-progress-scope="current-week-muscle-sets" aria-hidden="true"><i class="musrow__fill" style="--fill:${Math.min(100,row.pct)}%"></i></span></div>`).join("")}</div>`}
+
+    return { renderOverviewStrength, renderOverviewVolume };
   }
 
   /** @param {ProgressUiHost} host */
@@ -95,7 +135,7 @@ function renderOverviewRecords(){const el=$("#overviewRecords");if(!el)return;
     function mount() {
       root.__repforgePrTimeline=prTimeline;
     }
-    return Object.freeze({ mount, renderPRTimeline, renderOverviewRecords });
+    return Object.freeze({ mount, renderPRTimeline, renderOverviewRecords, ...createOverviewMarkup(host) });
   }
   root.TauriferProgressUi = Object.freeze({ create });
 })(window);
