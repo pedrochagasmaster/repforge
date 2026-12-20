@@ -885,6 +885,8 @@ type EntryPreviewHost = {
   entryAnswerRebuildPending: typeof entryAnswerRebuildPending;
   ProgramEntry: typeof ProgramEntry;
   ProgramCompiler: typeof ProgramCompiler;
+  ProgramEntryAdapter: typeof ProgramEntryAdapter;
+  flatProgramFromDefinition: typeof flatProgramFromDefinition;
   ENTRY_ENVIRONMENTS: readonly string[];
   readonly entryState: EntryState | null;
   readonly rawExerciseCatalog: RawCatalogSnapshot | null;
@@ -912,6 +914,10 @@ type EntryPreviewUiApi = {
   startEntryPageTransition(transition: EntryPageTransition): void;
   startEntryEdgeSwipeSync(): void;
   isEntrySwipeCommitting(): boolean;
+  generatedPreview(definition: EntryProgramDefinition, route: string | null | undefined): EntryPreview & { days: EntryPreviewDay[] };
+  entryGeneratorRequest(from: { answers?: EntryAnswers }): EntryGeneratorRequestResult;
+  entryCandidate(from: EntryState, services: EntryServicesApi | null, request: Record<string, unknown>,
+    definition: EntryProgramDefinition): EntryResult;
   sharedPreviewDays(program: EntryProgramRow[] | null | undefined, structure: EntryProgramStructure | null | undefined,
     settings: { restSec?: number | string } | null | undefined): EntryPreviewDay[];
   previewDayMinutes(preview: EntryPreview | null | undefined, day: EntryPreviewDay | null | undefined): number | null;
