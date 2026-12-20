@@ -261,7 +261,7 @@ const DOMAIN_RULES = [
   { match: /^(state-schema|durable-state)\.js$/, lanes: ["fast", "state", "workout"], why: "durable state schema and persistence engine" },
   { match: /^workout-draft\.js$/, lanes: ["fast", "state", "workout"], why: "durable workout draft" },
   { match: /^(program-entry(?:-adapter)?\.js|program-compiler\.js)$/, lanes: ["fast", "state", "entry", "workout"], why: "program entry/compiler contract" },
-  { match: /^program-editor\.js$/, lanes: ["entry", "workout"], why: "program editor UI" },
+  { match: /^program-editor\.js$/, lanes: ["fast", "entry", "workout"], why: "program editor UI and the installed program weekly volume audit" },
   { match: /^share-cards\.js$/, lanes: ["fast", "workout"], why: "Share cards and the share sheet on the finish screen" },
   { match: /^freeform-import-ui\.js$/, lanes: ["fast", "state", "entry", "privacy"], why: "program import route, free-form handoff and privacy" },
   { match: /^entry-ui\.js$/, lanes: ["fast", "state", "entry", "workout"], why: "program entry preview and shared setup review" },
