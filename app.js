@@ -10586,32 +10586,10 @@ function focusShelfHtml(ex,r,draft,prev,{allDone,hasNext,peek=false}){
  * `<input>` the typed path uses (its own `oninput`), so the draft, the shelf
  * and logging are identical either way — and the sheet's keyboard button hands
  * off to that same typed path, exactly the old second tap. */
-const WHEEL_ITEM_H=45;
-const WHEEL_LOAD_MAX_KG=1000;
-const WHEEL_REPS_MAX=30;
-let wheelUi=null;
-/** The display-unit rail for Load: 0 up to the draft's ceiling (1000kg, floored
- *  to the pad step), with the field's current value included even off the grid. */
-function wheelLoadValues(step,current){
-  const max=Math.floor((toDisplay(WHEEL_LOAD_MAX_KG)+1e-6)/step)*step;
-  const count=Math.max(0,Math.round(max/step));
-  const out=[];
-  for(let i=0;i<=count;i++)out.push(Math.round(i*step*100)/100);
-  if(Number.isFinite(current)&&current>=0&&!out.some(v=>Math.abs(v-current)<1e-6)){
-    out.push(Math.round(current*100)/100);out.sort((a,b)=>a-b)}
-  return out}
-/** A dumbbell ladder's rungs, with the field's current value included when it sits between them. */
-function ladderWheelValues(ladderKg,current){
-  const out=ladderRungs(ladderKg);
-  if(Number.isFinite(current)&&current>=0&&!out.some(v=>Math.abs(v-current)<1e-6)){
-    out.push(Math.round(current*100)/100);out.sort((a,b)=>a-b)}
-  return out}
-/** 1–30, with the field's current value included even outside that range. */
-function wheelRepsValues(current){
-  const out=[];for(let v=1;v<=WHEEL_REPS_MAX;v++)out.push(v);
-  if(Number.isFinite(current)&&(current<1||current>WHEEL_REPS_MAX)&&!out.includes(Math.round(current))){
-    out.push(Math.round(current));out.sort((a,b)=>a-b)}
-  return out}
+const {WHEEL_ITEM_H}=window.TauriferFocusMotionUi;
+const FocusWheel=window.TauriferFocusMotionUi.createWheel({$,fmt,esc,toDisplay,ladderRungs});
+FocusWheel.mount();
+
 /** The prescription's rep range for the wheel's target band, from the same data the shelf already shows. */
 function wheelRepsRange(target){
   if(!target)return null;
@@ -10624,79 +10602,6 @@ function wheelRepsRange(target){
     return null}
   const base=prog.find(target.exerciseInstanceId),ex=base?sessionExercise(base):null;
   return ex&&Number.isFinite(ex.min)&&Number.isFinite(ex.max)?{min:ex.min,max:ex.max}:null}
-const wheelDraftText=(v,kind)=>kind==="load"?fmt(v):String(v);
-const wheelItemText=(v,kind,unit)=>kind==="load"?`${fmt(v)}${unit?` ${unit}`:""}`:fmt(v);
-function wheelNearestIndex(values,v){
-  let best=0,bestDiff=Infinity;
-  values.forEach((val,i)=>{const d=Math.abs(val-v);if(d<bestDiff){bestDiff=d;best=i}});
-  return best}
-/* The wheel itself is the motion layer's (`RepForgeMotion.mountWheel`): Pointer Events, projection, notches,
- * rubber band and the drum, all from one position. Here it reports the centred value as it moves (the spinbutton's
- * aria) and commits the value once it is still. Without the layer the rows are placed statically, and the keys and
- * the keyboard button still set the value. */
-let wheelDrum=null;
-function wheelStaticDrum(col,{count,index,onRest}){
-  const items=[...col.querySelectorAll(".wheel__item")];let at=index,lo=0,hi=-1;
-  const paint=()=>{
-    for(let i=lo;i<=hi;i++)items[i].style.visibility="";
-    lo=Math.max(0,at-2);hi=Math.min(count-1,at+2);
-    for(let i=lo;i<=hi;i++){const far=Math.abs(i-at);
-      items[i].style.transform=`translateY(${(i-at)*WHEEL_ITEM_H}px) scale(${1-far*0.07})`;
-      items[i].style.opacity=String(Math.max(0.2,1-far*0.22));items[i].style.visibility="visible"}};
-  paint();
-  return{step(to){at=Math.max(0,Math.min(count-1,to));paint();onRest(at)},halt(){},destroy(){},
-    state:()=>({pos:at*WHEEL_ITEM_H,index:at,itemH:WHEEL_ITEM_H,count,moving:false,now:performance.now(),release:null,drawn:[]})}}
-function wheelHalt(){wheelDrum?.halt()}
-window.__repforgeWheel={state(){
-  const s=wheelDrum?.state();
-  return s?{...s,values:wheelUi?wheelUi.values.slice():[]}:null}};
-function wheelSyncAria(index){
-  const ui=wheelUi,col=$("#wheelCol");if(!ui||!col)return;
-  const v=ui.values[index];
-  // A light detent as the band crosses each value, as the rest dial has (where the hardware has one).
-  if(ui.index!=null&&ui.index!==index)navigator.vibrate?.(4);
-  ui.index=index;
-  col.setAttribute("aria-valuenow",String(v));
-  col.setAttribute("aria-valuetext",wheelItemText(v,ui.kind,ui.unit));
-  ui.items??=[...col.querySelectorAll(".wheel__item")];
-  ui.centerEl?.classList.remove("is-center");
-  ui.centerEl=ui.items[index]||null;
-  ui.centerEl?.classList.add("is-center")}
-/** The value applies through the field's own input, exactly as typing it would:
- *  the same dispatch, the same draft, the same shelf and ledger sync. */
-async function wheelCommit(index){
-  const ui=wheelUi;if(!ui)return;
-  const v=ui.values[index];
-  if(ui.lastCommitted===v)return;
-  ui.lastCommitted=v;
-  ui.input.value=wheelDraftText(v,ui.kind);
-  await ui.input.oninput?.()}
-/** The wheel is still: the value on the band is the value. Placing the wheel on its opening value is not a choice,
- *  so only a move off it writes (Done applies it either way). */
-function wheelSettled(index){
-  wheelSyncAria(index);
-  if(wheelUi&&wheelUi.lastCommitted==null&&index===wheelUi.openedIndex)return;
-  wheelCommit(index)}
-/** ArrowUp/Down step one item, PageUp/Down ten, Home/End the ends — and each
- *  commits at once, the way Done and the keyboard button do.
- *  Keeps WAI-ARIA role="spinbutton" polarity: ArrowUp increases aria-valuenow
- *  (ui.index + 1) and ArrowDown decreases it (ui.index - 1). */
-function wheelKeydown(e){
-  const ui=wheelUi;if(!ui)return;
-  let next=ui.index;
-  if(e.key==="ArrowUp")next=ui.index+1;
-  else if(e.key==="ArrowDown")next=ui.index-1;
-  else if(e.key==="PageUp")next=ui.index+10;
-  else if(e.key==="PageDown")next=ui.index-10;
-  else if(e.key==="Home")next=0;
-  else if(e.key==="End")next=ui.values.length-1;
-  else return;
-  e.preventDefault();
-  next=Math.max(0,Math.min(ui.values.length-1,next));
-  if(next===ui.index)return;
-  wheelSyncAria(next);
-  wheelCommit(next);
-  wheelDrum?.step(next)}
 /** Opened by a second tap on the selected Load or Reps shelf field. */
 /** Where the wheel opens on an empty field (the carried load and the suggestion already fill it): the programmed
  *  target, then what the lift last logged in this set's place, then the bottom of the target range. Only with none
@@ -10733,56 +10638,30 @@ function openWheelSheet(key,id,kind,warm=null){
   const current=Number.isFinite(typed)?typed:wheelOpeningValue(target,kind,range);
   // A dumbbell lift's wheel offers its ladder (owner rule, 2026-11-13); any other load steps by the lifter's jump.
   const ladder=kind==="load"?(warm?warm.ladder:setLoadLadderKg(`${key}_${id}`)):null;
-  const values=kind==="load"?(ladder?ladderWheelValues(ladder,current):wheelLoadValues(step,current)):wheelRepsValues(current);
-  const index=wheelNearestIndex(values,Number.isFinite(current)?current:values[0]);
-  // An empty field's suggestion is what the wheel shows, so Done applies it; a typed value is already in the draft.
-  wheelUi={key,id,kind,input,unit,label,values,range,index,lastCommitted:Number.isFinite(typed)?values[index]:null,openedIndex:index};
-  $("#wheelSheetTitle").textContent=label;
-  col.innerHTML=`<div class="wheel__drum">${values.map((v,i)=>{
-    const inRange=kind==="reps"&&range&&v>=range.min&&v<=range.max;
-    // The rows show bare numbers (the unit is in the title, as the prototype draws it); the spinbutton speaks the unit.
-    return `<div class="wheel__item${inRange?" is-target":""}${i===index?" is-center":""}" data-wheel-i="${i}" data-wheel-v="${esc(String(v))}" aria-hidden="true">${esc(fmt(v))}</div>`}).join("")}</div>`;
-  // The column is a spinbutton only while the wheel is open; closed, it is empty and hidden and names nothing.
-  col.setAttribute("role","spinbutton");
-  col.setAttribute("aria-label",label);
-  col.setAttribute("aria-valuemin",String(values[0]));
-  col.setAttribute("aria-valuemax",String(values[values.length-1]));
-  col.setAttribute("aria-valuenow",String(values[index]));
-  col.setAttribute("aria-valuetext",wheelItemText(values[index],kind,unit));
-  col.onkeydown=wheelKeydown;
+  FocusWheel.render(col,{kind,unit,label,range,typed,current,ladder,step,applyText:text=>{
+    input.value=text;
+    return input.oninput?.()}});
   const kbBtn=$("#wheelKeyboard");
-  if(kbBtn)kbBtn.onclick=()=>{
-    const live=wheelUi;if(!live)return;
-    // iOS raises the keyboard only for a focus made inside the tap itself (owner, iPhone, 2026-10-23): write the
-    // wheel's value, give the page back its focus, and open the field's typed input now, in this handler. The sheet
-    // then leaves without taking focus back to the field's button.
-    wheelHalt();
-    wheelCommit(live.index??0);
+  if(kbBtn)kbBtn.onclick=()=>FocusWheel.keyboard(()=>{
     const rec=activeModal&&activeModal.el===$("#wheelSheet")?activeModal:null;
     if(rec){restoreBodyInert(rec.prevInert);rec.returnFocus=null}
     if(warm?.onKeyboard)warm.onKeyboard();
-    else{shelfSelect(live.key,live.id,true);
-      refreshShelf({focus:live.id})}
-    closeWheelSheet()};
+    else{shelfSelect(key,id,true);
+      refreshShelf({focus:id})}
+    closeWheelSheet()});
   const doneBtn=$("#wheelDone");
   if(doneBtn)doneBtn.onclick=()=>{closeWheelSheet()};
   document.body.classList.add("is-sheet-open");
   openModal(sheet,{initialFocus:col,returnFocus:btn,onEscape:closeWheelSheet,scrim,delayHide:reducedMotion()?0:280});
-  wheelDrum?.destroy();
-  const mount=window.RepForgeMotion?.mountWheel||wheelStaticDrum;
-  wheelDrum=mount(col,{count:values.length,index,itemH:WHEEL_ITEM_H,onCentre:wheelSyncAria,onRest:wheelSettled});
-  wheelSyncAria(index);
+  FocusWheel.mountDrum(col);
   requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
 function closeWheelSheet(){
   const sheet=$("#wheelSheet");
   if(!modalShown(sheet))return Promise.resolve(false);
-  wheelDrum?.destroy();
-  const ui=wheelUi;
-  const commit=ui?wheelCommit(ui.index??0):Promise.resolve();
-  wheelUi=null;wheelDrum=null;
+  const commit=FocusWheel.settle();
   return commit.then(()=>closeModal(sheet)).then(closed=>{
     const col=$("#wheelCol");
-    if(col&&!wheelUi)for(const name of["role","aria-label","aria-valuemin","aria-valuemax","aria-valuenow","aria-valuetext"])col.removeAttribute(name);
+    FocusWheel.clearAria(col);
     return closed})}
 
 /** Rebuild the live card's shelf after the selection, an edit or an effort step
