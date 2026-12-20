@@ -61,10 +61,6 @@
     },
     {
       "file": "app.js",
-      "code": "TS2532"
-    },
-    {
-      "file": "app.js",
       "code": "TS2538",
       "count": 2
     },

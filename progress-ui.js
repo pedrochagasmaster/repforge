@@ -121,7 +121,27 @@
         seg("data-scope",t("stats.scope_aria"),[["current-block",t("stats.scope.current_block"),scope==="current-block"],["all-history",t("stats.scope.all_history"),scope==="all-history"]])+
         seg("data-metric",t("stats.metric.top_load"),[["top",t("stats.metric.top_load"),metric==="top"],["e1rm",t("stats.metric.best_e1rm"),metric==="e1rm"]]," segpill--tabs")+`</div>`}
 
-    return { chartNum, chartReadout, chartRowHtml, chartPerSideHtml, chartTogglesHtml };
+    /** @param {string} name @param {ProgressChartModel} model @param {{svg: string, xs: readonly number[]}} [plot] */
+    function chartDetailHtml(name,model,plot){
+      const {scope,metric}=model;
+      const head=`<h2 class="exdet__name exchart__title">${esc(name)}</h2>`;
+      if(!plot)return head+chartTogglesHtml(scope,metric)+`<div class="empty">${esc(t("exercise.empty.no_sets"))}</div>`;
+      const vals=model.vals,change=(/** @type {number} */ (vals.at(-1)))-vals[0];
+      // The plot's accessible name keeps the convention, so it travels with the chart for assistive technology.
+      const cue=model.pts.every(point=>point.perSideLoad)?` · ${t("focus.metric.load_per_side_kg")}`:"";
+      // Each load figure carries its unit once, small, after it; the caption names the figure (#621's stat treatment).
+      const figs=[[chartNum(Math.max(...vals),metric),t(metric==="top"?"exercise.chart.cap.top":"exercise.chart.cap.e1rm"),unitLabel()],
+        [`${change<0?"−":"+"}${chartNum(Math.abs(change),metric)}`,t("exercise.chart.cap.change"),unitLabel()],
+        [String(vals.length),t(vals.length===1?"plural.session.one":"plural.session.other")]];
+      const metricLabel=`${metric==="top"?t("stats.metric.top_load"):t("stats.metric.best_e1rm")}${cue}`;
+      return head+chartTogglesHtml(scope,metric)+`<div class="sumcard exchart__card">`+
+        `<div class="exchart__figs">${figs.map(([v,l,unit])=>`<div><b>${esc(v)}${unit?`<small>${esc(unit)}</small>`:""}</b><span>${esc(l)}</span></div>`).join("")}</div>`+
+        `<div class="exchart__plot" role="img" aria-label="${esc(t("exercise.chart.aria",{metric:metricLabel,name}))}" data-xs="${plot.xs.map(v=>v.toFixed(1)).join(",")}" data-w="${CHART_W}">${plot.svg}</div>`+
+        `<p class="exchart__readout" aria-live="polite">${chartReadout(model)}</p>${chartPerSideHtml(model)}</div>`+
+        `<div class="sumcard exchart__ledger"><div class="exchart__cols"><span>${esc(t("stats.table.date"))}</span><span>${esc(t("ledger.col.top_set"))}</span><span>${esc(t("stats.table.e1rm"))}</span><span>${esc(t("exercise.chart.col.delta"))}</span></div>`+
+        model.pts.map((_,i)=>i).reverse().map(i=>chartRowHtml(model,i)).join("")+`</div>`}
+
+    return { chartReadout, chartDetailHtml };
   }
 
   /** @param {ProgressUiHost} host */
