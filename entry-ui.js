@@ -6,8 +6,58 @@
   const {t,tp,tOr,esc,monoNums,sum,cloneSnapshot,libraryEntry,libraryName,entryMuscleStateLabel,
     activeEntryDraft,hasActiveProgram,entryChangeKey,entryHeading,entryResultName,entryAdjustIssue,
     previewDayLabel,programPrescriptionSummary,exerciseDisplayName,entryAnswerRebuildPending,
-    ProgramEntry,ProgramCompiler,ENTRY_ENVIRONMENTS,
+    ProgramEntry,ProgramCompiler,ProgramEntryAdapter,flatProgramFromDefinition,ENTRY_ENVIRONMENTS,
     $,requireEntryValue,entryHubMode,entryIsB,renderEntryMotionPage,releaseSwallowedClick}=host;
+
+  /* A generated candidate's preview is a pure projection of its definition, so
+     the review editor rebuilds it the same way after every adjustment. */
+  /**
+   * @param {EntryProgramDefinition} definition
+   * @param {string | null | undefined} route
+   * @returns {EntryPreview & { days: EntryPreviewDay[] }}
+   */
+  function generatedPreview(definition,route){
+    /** @type {EntryProgramRow[]} */
+    const program=flatProgramFromDefinition(definition,[],1);
+    const days=definition.days.filter(day=>day.kind==="training").map((day,index)=>({dayId:day.id,label:day.name,order:index+1,
+      exercises:program.filter(row=>row.dayId===day.id).map(cloneSnapshot)}));
+    return{source:route,frequency:days.length,program,programDefinition:definition,
+      programStructure:{schemaVersion:1,days:days.map(({dayId,label,order})=>({dayId,label,order})),provenance:{source:"generated"}},
+      days,customExercises:[],primaryMuscles:[]}}
+  /**
+   * @param {{ answers?: EntryAnswers }} from
+   * @returns {EntryGeneratorRequestResult}
+   */
+  function entryGeneratorRequest(from){
+    const answers=from.answers||{};
+    const mapped=answers.programRequest?{ok:true,value:cloneSnapshot(answers.programRequest)}
+      :ProgramEntryAdapter.programRequestFromAnswers(answers,host.rawExerciseCatalog);
+    if(!mapped.ok)return{ok:false,failure:{code:"rules_changed",conflicts:mapped.conflicts}};
+    const canonical=ProgramCompiler.canonicalizeRequest(mapped.value,host.rawExerciseCatalog);
+    return canonical.ok?{ok:true,request:canonical.value}
+      :{ok:false,failure:{code:"rules_changed",conflicts:canonical.issues}}}
+  /**
+   * @param {EntryState} from
+   * @param {EntryServicesApi | null} services
+   * @param {Record<string, unknown>} request
+   * @param {EntryProgramDefinition} definition
+   * @returns {EntryResult}
+   */
+  function entryCandidate(from,services,request,definition){
+    const answers=from.answers||{},preview=generatedPreview(definition,from.route);
+    const days=preview.days;
+    const name=t("entry.result.generated_name",{days:days.length});
+    return{
+      fingerprint:ProgramCompiler.generationIdentity(request,host.rawExerciseCatalog),
+      name,
+      selected:{id:"generated",source:"generator",daysPerWeek:days.length},
+      candidates:[],
+      alternative:null,
+      preview,
+      telemetry:{goal:answers.desiredResult,frequency:String(days.length),family:"generated"},
+      explanation:Object.fromEntries(Object.entries({desiredResult:answers.desiredResult,
+        structuredExperience:answers.structuredExperience,daysPerWeek:days.length,
+        sessionMinutes:answers.sessionMinutes,mainConstraint:answers.environment?.kind}).filter(([,value])=>value!==undefined))}}
 
   /* Shared links carry working sets and the released rest setting, but not the
      compiler's exercise-class warmups or station transitions. Estimate only the
@@ -522,7 +572,7 @@
     installHooks(entryExerciseCountLabel,{table:ENTRY_CODE_COPY,key:entryCodeKey,text:entryCodeText});
   }
 
-  return {mount,
+  return {mount,generatedPreview,entryGeneratorRequest,entryCandidate,
     sharedPreviewDays,previewDayMinutes,entryPreviewFacts,entryEnvironmentLabel,entryEnvironmentKindLabel,
     entryPreviewAnswers,entryPriorityLabel,entryExercisePreferenceLabel,entrySourceLabel,entryDurationLabel,
     entryRangeLabel,entryProgressionSentence,entryPreviewProgressionCopy,entryExerciseCountLabel,entryCodeText,

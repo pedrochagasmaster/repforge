@@ -18936,7 +18936,7 @@ function entryGenerationAborted(error){
  * @returns {EntrySplitEstimatesRun | null}
  */
 function ensureEntrySplitEstimates(choices){
-  const base=entryGeneratorRequest({answers:{...activeEntryDraft().answers,splitPreference:"auto"}});
+  const base=EntryUi.entryGeneratorRequest({answers:{...activeEntryDraft().answers,splitPreference:"auto"}});
   if(!base.ok)return null;
   const key=JSON.stringify(base.request);
   // A finished run for the same answers is kept; one abandoned part-way is started again.
@@ -18949,7 +18949,7 @@ function ensureEntrySplitEstimates(choices){
   (async()=>{
     for(const choice of choices){
       if(run.controller.signal.aborted)return;
-      const mapped=entryGeneratorRequest({answers:{...answers,splitPreference:choice.id}});
+      const mapped=EntryUi.entryGeneratorRequest({answers:{...answers,splitPreference:choice.id}});
       if(!mapped.ok)continue;
       // Estimates are not the program: they always go to the engine (or this thread without one), never through a
       // services override that stands in for the program's own generation.
@@ -19789,55 +19789,6 @@ function renderCustomShapeStep(){
 /* Generate maps the answers to a canonical request, runs the one generator, and
    previews its ProgramDefinition through the same flat projection as Build. The
    canonical request identifies selection, so equal requests regenerate the same program. */
-/* A generated candidate's preview is a pure projection of its definition, so
-   the review editor rebuilds it the same way after every adjustment. */
-/**
- * @param {EntryProgramDefinition} definition
- * @param {string | null | undefined} route
- * @returns {EntryPreview & { days: EntryPreviewDay[] }}
- */
-function generatedPreview(definition,route){
-  /** @type {EntryProgramRow[]} */
-  const program=flatProgramFromDefinition(definition,[],1);
-  const days=definition.days.filter(day=>day.kind==="training").map((day,index)=>({dayId:day.id,label:day.name,order:index+1,
-    exercises:program.filter(row=>row.dayId===day.id).map(cloneSnapshot)}));
-  return{source:route,frequency:days.length,program,programDefinition:definition,
-    programStructure:{schemaVersion:1,days:days.map(({dayId,label,order})=>({dayId,label,order})),provenance:{source:"generated"}},
-    days,customExercises:[],primaryMuscles:[]}}
-/**
- * @param {{ answers?: EntryAnswers }} from
- * @returns {EntryGeneratorRequestResult}
- */
-function entryGeneratorRequest(from){
-  const answers=from.answers||{};
-  const mapped=answers.programRequest?{ok:true,value:cloneSnapshot(answers.programRequest)}
-    :ProgramEntryAdapter.programRequestFromAnswers(answers,rawExerciseCatalog);
-  if(!mapped.ok)return{ok:false,failure:{code:"rules_changed",conflicts:mapped.conflicts}};
-  const canonical=ProgramCompiler.canonicalizeRequest(mapped.value,rawExerciseCatalog);
-  return canonical.ok?{ok:true,request:canonical.value}
-    :{ok:false,failure:{code:"rules_changed",conflicts:canonical.issues}}}
-/**
- * @param {EntryState} from
- * @param {EntryServicesApi | null} services
- * @param {Record<string, unknown>} request
- * @param {EntryProgramDefinition} definition
- * @returns {EntryResult}
- */
-function entryCandidate(from,services,request,definition){
-  const answers=from.answers||{},preview=generatedPreview(definition,from.route);
-  const days=preview.days;
-  const name=t("entry.result.generated_name",{days:days.length});
-  return{
-    fingerprint:ProgramCompiler.generationIdentity(request,rawExerciseCatalog),
-    name,
-    selected:{id:"generated",source:"generator",daysPerWeek:days.length},
-    candidates:[],
-    alternative:null,
-    preview,
-    telemetry:{goal:answers.desiredResult,frequency:String(days.length),family:"generated"},
-    explanation:Object.fromEntries(Object.entries({desiredResult:answers.desiredResult,
-      structuredExperience:answers.structuredExperience,daysPerWeek:days.length,
-      sessionMinutes:answers.sessionMinutes,mainConstraint:answers.environment?.kind}).filter(([,value])=>value!==undefined))}}
 /* Generation timing (Plan 071 §5.3). A request is stamped when it leaves and
    reported when its answer arrives, so the same pair serves a synchronous
    compile and a Worker round trip (#353): begin before posting, settle in the
@@ -19890,11 +19841,11 @@ function supersedeEntryGeneration(){
  */
 function entryGeneratedPeek(from){
   if(!from||window.__repforgeProgramEntryServicesOverride||!ProgramEntryAdapter?.programRequestFromAnswers)return null;
-  const services=entryServices(),mapped=entryGeneratorRequest(from);
+  const services=entryServices(),mapped=EntryUi.entryGeneratorRequest(from);
   if(!services||!mapped.ok)return null;
   const generated=entryGenerated.get(entryGeneratedKey(mapped.request));
   if(!generated?.ok)return null;
-  const result=entryCandidate(from,services,mapped.request,cloneSnapshot(generated.value));
+  const result=EntryUi.entryCandidate(from,services,mapped.request,cloneSnapshot(generated.value));
   startEntryOfferVerification(from,{confirmationOffers:generated.confirmationOffers,request:mapped.request,
     definition:generated.value,result});
   return result}
@@ -20002,7 +19953,7 @@ async function generateEntryCandidate(from=entryState,{signal,timed=false}={}){
  * @returns {Promise<EntryGenerationOutcome>}
  */
 async function runEntryGeneration(from,services,signal){
-  const mapped=entryGeneratorRequest(from);
+  const mapped=EntryUi.entryGeneratorRequest(from);
   if(!mapped.ok)return mapped;
   const override=window.__repforgeProgramEntryServicesOverride,engine=override?null:programEngine();
   const key=entryGeneratedKey(mapped.request);
@@ -20023,7 +19974,7 @@ async function runEntryGeneration(from,services,signal){
       if(oldest.done)break;
       entryGenerated.delete(oldest.value)}}
   const definition=cloneSnapshot(generated.value);
-  return{ok:true,result:entryCandidate(from,services,mapped.request,definition),
+  return{ok:true,result:EntryUi.entryCandidate(from,services,mapped.request,definition),
     confirmationOffers:Array.isArray(generated.confirmationOffers)?cloneSnapshot(generated.confirmationOffers):[],
     request:cloneSnapshot(mapped.request),definition}}
 /** O3: the generation whose program has not been drawn yet. Only a compile
@@ -20309,7 +20260,7 @@ const EntryUi=window.TauriferEntryUi.create({
   t,tp,tOr,esc,monoNums,sum,cloneSnapshot,libraryEntry,libraryName,entryMuscleStateLabel,
   activeEntryDraft,hasActiveProgram,entryChangeKey,entryHeading,entryResultName,entryAdjustIssue,
   previewDayLabel,programPrescriptionSummary,exerciseDisplayName,entryAnswerRebuildPending,
-  ProgramEntry,ProgramCompiler,ENTRY_ENVIRONMENTS,
+  ProgramEntry,ProgramCompiler,ProgramEntryAdapter,flatProgramFromDefinition,ENTRY_ENVIRONMENTS,
   get entryState(){return entryState},
   get rawExerciseCatalog(){return rawExerciseCatalog},
   get entryUiNotice(){return entryUiNotice},
@@ -20599,7 +20550,7 @@ async function applyEntryAnswerEdit(patch,{lead,beforeLabel,afterLabel}={}){
   const current=entryGeneration;
   const next=ProgramEntry.setAnswers(current.status===ENTRY_GENERATION_STATUS.REBUILDING_ANSWER&&current.committed===committed?current.next:committed,patch);
   if(beforePreview.programDefinition?.provenance?.source==="recovered_generation_rules"){
-    const mapped=entryGeneratorRequest(next);
+    const mapped=EntryUi.entryGeneratorRequest(next);
     if(!mapped.ok)return{ok:false,failure:{code:"generation_conflict",conflicts:mapped.failure?.conflicts||[]}};
     if(!ProgramCompiler.availableSplits(mapped.request).includes(mapped.request.split))return{ok:false,failure:{code:"generation_conflict",
       conflicts:[{code:"unsupported_generation_domain"}]}}}
@@ -20620,7 +20571,7 @@ async function applyEntryAnswerEdit(patch,{lead,beforeLabel,afterLabel}={}){
   if(hadReviewEdits&&compiled.preview?.programDefinition){
     const carriedDef=carryOnboardingReviewEdits(previousEditedDef,previousBaselineDef,compiled.preview.programDefinition);
     if(carriedDef!==compiled.preview.programDefinition){
-      compiled.preview=generatedPreview(carriedDef,route)}}
+      compiled.preview=EntryUi.generatedPreview(carriedDef,route)}}
   // The completion event belongs to the walk, not to each rebuild.
   if(before.telemetry?.completed===true&&compiled.telemetry)compiled.telemetry={...compiled.telemetry,completed:true};
   const final=ProgramEntry.setResult(next,compiled);
@@ -20932,7 +20883,7 @@ async function commitEntryAdjust({definition,edits,name}){
       return day?{...item,label:day.name}:item});
     return{...current,program,programDefinition:cloneSnapshot(definition),programStructure:structure,
       days:sharedPreviewDays(program,structure,current.sharedSettings)}
-  })():{...cloneSnapshot(entryState.result.preview),...generatedPreview(definition,entryState.route)};
+  })():{...cloneSnapshot(entryState.result.preview),...EntryUi.generatedPreview(definition,entryState.route)};
   const result={...cloneSnapshot(entryState.result),preview};
   result.name=name==null?base.name:name;delete result.namePt;
   result.fingerprint=sameDefinition(definition,requireEntryValue(base.preview).programDefinition)&&result.name===base.name
