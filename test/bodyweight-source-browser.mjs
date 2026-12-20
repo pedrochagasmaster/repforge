@@ -79,6 +79,8 @@ try {
   check(second.cue === "now" && Number(second.load) > 0, "the cue gives set 2 a load", second);
 
   console.log("\n1b. Bodyweight is not a material share of this lift (owner rule, 2026-11-05)");
+  await page.locator("#sessionSheetBtn").click();
+  await page.waitForSelector("#sessionSheet.is-open");
   const material = await page.evaluate((id) => {
     const ex = sessionExercise(prog.find(id)), rec = recommendation(ex);
     const rows = WhyUi.engineWhyRows(ex, rec, 2) || [];
@@ -86,7 +88,7 @@ try {
       whyBodyweight: rows.filter((row) => row.kind === "bodyweight" || row.kind === "per_side_bodyweight").map((row) => row.text),
       whyText: rows.map((row) => row.text).join(" "),
       contribution: rec.targetSets.find((t) => t.prescription?.setIndex === 2)?.result?.loadingAssumptions?.bodyweightContributionKg ?? null,
-      noteLifts: sessionBodyweightLifts(activeWorkoutDraft),
+      note: document.querySelector("#sessionBodyweightNote").textContent,
       name: exerciseDisplayName(ex),
       kept: typeof materialBodyweightCoefficient === "function"
         ? [materialBodyweightCoefficient(0.626, "external"), materialBodyweightCoefficient(1, "bodyweight"), materialBodyweightCoefficient(0.046, "external")] : null,
@@ -95,19 +97,23 @@ try {
   check(material.contribution === 0, "the engine counts none of the 80 kg on file toward the EZ-bar extension's load", material);
   check(!material.whyBodyweight.length && !/of your bodyweight/.test(material.whyText),
     "the Why sheet no longer says it counts kilograms of your bodyweight for it", material);
-  check(!material.noteLifts.includes(material.name), "Session details does not list it among the lifts that count bodyweight", material);
+  check(!material.note.includes(material.name), "Session details does not list it among the lifts that count bodyweight", material);
   // The same lift at a material share (as a squat's 0.626) is listed: the note names the lifts that do count bodyweight.
   const listed = await page.evaluate((id) => {
     const slot = state.programMeta.programDefinition.days.flatMap((d) => d.slots).find((s) => s.id === id), was = slot.loadingModel.bodyweightCoefficient;
     slot.loadingModel.bodyweightCoefficient = 0.626;
     try {
       window.__repforgeSessionSheet.render();
-      return { names: sessionBodyweightLifts(activeWorkoutDraft), note: document.querySelector("#sessionBodyweightNote").textContent };
+      const note = document.querySelector("#sessionBodyweightNote");
+      return { text: note.textContent, visible: !note.classList.contains("hidden"), childElements: note.childElementCount };
     } finally { slot.loadingModel.bodyweightCoefficient = was; window.__repforgeSessionSheet.render(); }
   }, target.id);
-  check(listed.names.includes(material.name), "at a material share the same lift is listed, so the note prompts only where bodyweight counts", listed);
-  check(listed.note === `Your bodyweight counts in the load for ${material.name}.`, "the note reads as words, never as markup", listed.note);
+  check(listed.visible && listed.text.includes(material.name), "at a material share the same lift is listed, so the note prompts only where bodyweight counts", listed);
+  check(listed.text === `Your bodyweight counts in the load for ${material.name}.` && listed.childElements === 0, "the note reads as words, never as markup", listed);
   check(JSON.stringify(material.kept) === JSON.stringify([0.626, 1, 0]), "a squat and a pull-up keep their share; the extension reads as none", material.kept);
+
+  await page.locator("#sessionSheetClose").click();
+  await page.waitForSelector("#sessionSheet", { state: "hidden" });
 
   console.log("\n2. The session saved that way anchors the next one, and its rows keep their shape");
   await logSet(2, 55, 8, 0);
