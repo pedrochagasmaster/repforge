@@ -268,6 +268,7 @@ const DOMAIN_RULES = [
   { match: /^exercise-library-ui\.js$/, lanes: ["fast", "state", "entry", "workout"], why: "exercise picker, custom exercise editor, full exercise library and preview" },
   { match: /^device-guides-ui\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "iOS install sheet, Privacy sheet, contextual guides, build release and service-worker update banner" },
   { match: /^settings-ui\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "Settings panel, notifications, profile, guide replay, storage note and CSV/JSON export" },
+  { match: /^session-summary-ui\.js$/, lanes: ["fast", "workout"], why: "completed-session summary and Today lift markup" },
   { match: /^rest-dial-ui\.js$/, lanes: ["fast", "workout"], why: "rest hand-dial and sheet controls" },
   { match: /^session-sheet-ui\.js$/, lanes: ["fast", "workout"], why: "session sheet rendering and exercise reorder" },
   { match: /^device-prefs-ui\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "device UI prefs, appearance/theme, and install policy, banner and first-run install surfaces" },
