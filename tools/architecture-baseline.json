@@ -889,7 +889,7 @@
       {
         "file": "app.js",
         "match": "top-level let",
-        "count": 143,
+        "count": 142,
         "reason": "top-level mutable state belongs behind a module boundary"
       }
     ]

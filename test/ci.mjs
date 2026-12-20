@@ -1145,6 +1145,7 @@ const AREA_CASES = [
   ["History", "app.js", "function historySessionOutcome(", ["history"], ["today", "workout", "settings", "onboarding-start"]],
   ["History", "styles.css", "/* ---- History session page", ["history"], ["today", "progress", "settings"]],
   ["Progress", "app.js", "function renderStrengthDash(", ["progress"], ["today", "workout", "history", "settings"]],
+  ["Progress records", "progress-ui.js", "function renderPRTimeline(", ["progress"], ["today", "workout", "history", "settings"]],
   ["Progress", "styles.css", "/* ---- Progress: the exercise chart", ["progress"], ["today", "workout", "history", "settings"]],
   ["Program", "app.js", "function renderProgramHeader(", ["program"], ["today", "workout", "progress", "onboarding-start"]],
   ["Program", "styles.css", "/* ---- Program overview as a ledger", ["program"], ["today", "workout", "progress", "settings"]],
@@ -1403,6 +1404,9 @@ test("affected selection is narrow when proven and fail-safe when it is not", ()
   assert.equal(library.mode, "selected");
   assert.deepEqual([...new Set(library.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "state", "workout"]);
   assert.equal(selectFullLane(["exercise-library-ui.js"], { patches: {} }).mode, "selected", "exercise-library-ui.js maps to library, program, entry and workout");
+  const progress = selectAffected(["progress-ui.js"]);
+  assert.equal(progress.mode, "selected");
+  assert.deepEqual([...new Set(progress.entries.map(({ lane }) => lane))].sort(), ["fast", "workout"]);
   const deviceGuides = selectAffected(["device-guides-ui.js"]);
   assert.equal(deviceGuides.mode, "selected");
   assert.deepEqual([...new Set(deviceGuides.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "privacy", "state", "workout"]);

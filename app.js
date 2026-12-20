@@ -3156,7 +3156,7 @@ async function undoFatigueTrim(trimmed,restored,draftId){
   for(const id of trimmed)if(draftSkippedExerciseIds().has(id)){if(!sameSession())return;const result=await WorkoutSession.dispatch("restoreExercise",{exerciseInstanceId:id});if(result.status!=="applied")return}
   for(const id of restored)if(!draftSkippedExerciseIds().has(id)){if(!sameSession())return;const result=await WorkoutSession.dispatch("skipExercise",{exerciseInstanceId:id},{bulk:true});if(result.status!=="applied")return}
   renderWorkout()}
-let focusIndex=0,statsSeg="overview",evidenceView=null,prFilter="all";
+let focusIndex=0,statsSeg="overview",evidenceView=null;
 let strengthScope="current-block",volumeScope="this-week",volumeDrillMuscle=null;
 let focusDrag=null,focusFlinging=false;
 /** Focus mode — the set being re-opened for edit: {exId,n,snap}. `snap` is the
@@ -5700,7 +5700,7 @@ async function goToLogExercise(exId){
   renderWorkout();
   const art=$(`#workout [data-ex="${exId}"]`);if(art){art.scrollIntoView({behavior:scrollBehavior(),block:"center"})}}
 function evidenceRenderers(){
-  return{strength:renderStrengthDash,volume:renderVolumeDash,prs:renderPRTimeline}}
+  return{strength:renderStrengthDash,volume:renderVolumeDash,prs:ProgressUi.renderPRTimeline}}
 function renderEvidenceView(){
   if(!evidenceView)return;
   const fn=evidenceRenderers()[evidenceView];
@@ -13223,7 +13223,7 @@ function liftLastSessionHtml(outcome){
 function liftChangeHtml(series){
   const text=strengthChangeText(series);
   return text?`<span class="liftrow__delta${series.comparison.absolute>0?" is-up":""}">${esc(text)}</span>`:liftDeltaHtml(series)}
-const SUMMARY_LIFTS=4,SUMMARY_RECORDS=3,SUMMARY_MUSCLES=4;
+const SUMMARY_LIFTS=4,SUMMARY_MUSCLES=4;
 const summaryHead=(title,page,linkKey)=>`<div class="sumhead"><h3 class="sumhead__title">${esc(title)}</h3>`+
   (page?`<button type="button" class="sumhead__link" data-open-page="${page}">${esc(t(linkKey))}<span class="chevron" aria-hidden="true"></span></button>`:"")+`</div>`;
 /** Strength on the Summary: the lifts trained most recently this block, each opening its chart; the Strength page
@@ -13278,12 +13278,6 @@ function renderProgressHero(){const el=$("#progressHero");if(!el)return;
   el.innerHTML=`<section class="sumcard phero" aria-labelledby="progressHeroTitle"><p class="phero__eyebrow">${esc(t("stats.hero.eyebrow"))}</p>`+
     `<h3 class="phero__headline" id="progressHeroTitle">${headline}</h3>`+
     (stats.length?`<div class="phero__stats">${stats.join("")}</div>`:"")+track+review+`</section>`}
-/** Recent records on the Summary: the last few sets that set one, each with the gain it set. */
-function renderOverviewRecords(){const el=$("#overviewRecords");if(!el)return;
-  const sets=prRecordSets(prTimeline("all")).slice(0,SUMMARY_RECORDS);
-  if(!sets.length){el.innerHTML="";return}
-  el.innerHTML=summaryHead(t("stats.overview.records"),"prs","stats.overview.see_records")+
-    `<div class="sumcard">${sets.map(group=>`<button type="button" class="recrow" data-open-page="prs">${recordRowBody(group,true)}<span class="chevron" aria-hidden="true"></span></button>`).join("")}</div>`}
 /** Sets per muscle on the Summary: the muscles furthest from this week's plan, as bars toward it. */
 function renderOverviewVolume(){const el=$("#overviewVolume");if(!el)return;
   const rows=overviewVolumeProjection().filter(row=>row.planned>0).slice(0,SUMMARY_MUSCLES);
@@ -13342,7 +13336,7 @@ function renderStats(){
     for(const sel of["#progressHero","#attention","#overviewStrength","#overviewRecords","#overviewVolume"]){const el=$(sel);if(el)el.classList.toggle("hidden",!hasLog)}
   }
   paintStatsTabs();
-  renderProgressHero();renderAttention();renderOverviewStrength();renderOverviewRecords();renderOverviewVolume();
+  renderProgressHero();renderAttention();renderOverviewStrength();ProgressUi.renderOverviewRecords();renderOverviewVolume();
   renderOverviewProfileLink();renderOverviewProfile();renderReview();
   if(statsSeg==="review")renderReview();
   renderEvidenceView();
@@ -13989,64 +13983,15 @@ window.__repforgeBlockSnapshot=blockSnapshot;
 window.__repforgeBuildPlainSummary=buildPlainSummary;
 
 // @ci-domain progress
-function prTimeline(filter){
-  const all=detectPRs(state.log);let events=all;
-  if(filter==="load"||filter==="reps"||filter==="e1rm")events=all.filter(e=>e.kind===filter);
-  else if(filter==="program"){const ids=new Set(prog.exercises.map(exerciseLiftKey));
-    events=all.filter(e=>ids.has(e.liftKey))}
-  return events.sort((a,b)=>compareLogChronology(b,a))}
-window.__repforgePrTimeline=prTimeline;
-
-/** Records grouped one row per set (refinement audit A7): a set that raised more than one record carries each kind and
- *  its gain, in the same order, rather than repeating the set once per record. */
-function prRecordSets(events){
-  const sets=new Map();
-  for(const ev of events){const key=[ev.liftKey,ev.date,ev.session??"",ev.load,ev.reps].join("|");
-    if(!sets.has(key))sets.set(key,[]);sets.get(key).push(ev)}
-  return[...sets.values()]}
-const prKindLabel=k=>k==="load"?t("stats.pr.load"):k==="reps"?t("stats.pr.reps"):t("stats.pr.e1rm");
-function prDeltaText(ev){
-  return ev.kind==="load"?(ev.deltaLoad!=null?`+${fmtLoad(ev.deltaLoad)} ${unitLabel()}`:"")
-    :ev.kind==="reps"?(ev.deltaReps!=null?`+${ev.deltaReps}`:"")
-    :(ev.deltaE1rm!=null?`+${fmt(Math.round(toDisplay(ev.deltaE1rm)))} ${unitLabel()}`:"")}
-const prDateText=d=>{const p=String(d||"").split("-");return p.length===3?`${t("month."+(+p[1]-1))} ${+p[2]}`:String(d||"")};
-/** A record set: the lift and the set, then its first record's gain in green and any others beside it. */
-function recordRowBody(group,withDate){
-  const ev=group[0];
-  const kinds=group.map((item,i)=>{const d=prDeltaText(item);
-    return `<span class="recrow__rec" data-kind="${item.kind}"${i?"":` data-first="true"`}>`+(d?`<b class="recrow__gain">${esc(d)}</b> `:"")+
-      `<span class="recrow__kind">${esc(prKindLabel(item.kind))}</span></span>`}).join(`<span class="recrow__sep" aria-hidden="true"> · </span>`);
-  return `<span class="recrow__body"><span class="recrow__l1"><b class="recrow__name">${esc(liftDisplayName(ev.exerciseName,ev.liftKey))}</b>`+
-    `<span class="recrow__set">${esc(`${fmtLoad(ev.load)} ${unitLabel()} × `)}${performedRepsHtml(ev.reps,partialCount(ev))}</span></span>`+
-    `<span class="recrow__l2"><span class="recrow__recs">${kinds}</span>${withDate?`<span class="recrow__date">${esc(prDateText(ev.date))}</span>`:""}</span></span>`}
-let prSearchQuery="";
-function renderPRTimeline(){const el=$("#prTimeline");if(!el)return;
-  $$("#prFilterSeg button").forEach(b=>{const on=b.dataset.prf===prFilter;b.classList.toggle("active",on);b.setAttribute("aria-pressed",on?"true":"false");
-    b.onclick=()=>{prFilter=b.dataset.prf;renderPRTimeline()}});
-  const search=$("#prSearch"),clear=$("#prSearchClear");
-  if(search){
-    if(search.value!==prSearchQuery)search.value=prSearchQuery;
-    search.oninput=()=>{prSearchQuery=search.value;renderPRTimeline()}}
-  if(clear){
-    clear.hidden=!prSearchQuery.trim();
-    clear.onclick=()=>{prSearchQuery="";if(search)search.value="";renderPRTimeline();search?.focus({preventScroll:true})}}
-  const q=movementToken(prSearchQuery);
-  const events=prTimeline(prFilter).filter(ev=>!q||movementToken(liftDisplayName(ev.exerciseName,ev.liftKey)).includes(q));
-  if(!events.length){el.innerHTML=`<div class="empty">${esc(t("stats.empty.no_pr_filter"))}</div>`;return}
-  // Records by day, newest first: the day is the group's heading, each set expands its breakdown with a link to its exercise detail.
-  const days=new Map();
-  prRecordSets(events).forEach((group,i)=>{const d=group[0].date;if(!days.has(d))days.set(d,[]);days.get(d).push([group,i])});
-  el.innerHTML=[...days].map(([date,list])=>`<h3 class="recday">${esc(longDate(date))}</h3><div class="sumcard">`+list.map(([group,i])=>{
-    const ev=group[0],targetKey=currentExerciseForLiftKey(ev.liftKey)?.id||ev.liftKey;
-    return `<button type="button" class="recrow prtl__row" data-prrow="${i}" aria-expanded="false">${recordRowBody(group,false)}<span class="chevron is-down" aria-hidden="true"></span></button>`+
-      `<div class="evrow__detail recrow__detail" data-prdetail="${i}" hidden><p class="lede">${esc(longDate(ev.date))}</p>`+
-      group.map(item=>{const d=prDeltaText(item);return `<p class="lede">${esc(`${prKindLabel(item.kind)} · ${fmtLoad(item.load)} ${unitLabel()} × `)}${performedRepsHtml(item.reps,partialCount(item))}${d?` · ${esc(d)}`:""}</p>`}).join("")+
-      `<button type="button" class="text-link" data-pr-open="${esc(targetKey)}">${esc(t("stats.prs.open_exercise"))}</button></div>`}).join("")+`</div>`).join("");
-  $$("#prTimeline [data-prrow]").forEach(b=>b.onclick=()=>{
-    const detail=$(`[data-prdetail="${b.dataset.prrow}"]`);if(!detail)return;
-    const open=detail.hidden;detail.hidden=!open;b.setAttribute("aria-expanded",open?"true":"false");
-    const chev=b.querySelector(".chevron");if(chev){chev.classList.toggle("is-down",!open);chev.classList.toggle("is-up",open)}});
-  $$("#prTimeline [data-pr-open]").forEach(b=>b.onclick=()=>openExerciseView(b.dataset.prOpen,"stats"))}
+const ProgressUi=window.TauriferProgressUi.create({
+  getLog:()=>state.log,getProgramExercises:()=>prog.exercises,
+  openExerciseView,
+  $:/** @type {ProgressUiHost["$"]} */ ($), $$:/** @type {ProgressUiHost["$$"]} */ ($$),
+  t, esc, fmt, fmtLoad, unitLabel, toDisplay, longDate, liftDisplayName,
+  performedRepsHtml, partialCount, detectPRs, exerciseLiftKey, compareLogChronology,
+  currentExerciseForLiftKey, movementToken, summaryHead,
+});
+ProgressUi.mount();
 
 // Needs action is derived only from canonical sufficient evidence records.
 function attentionGroups(){

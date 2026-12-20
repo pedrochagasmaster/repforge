@@ -531,7 +531,7 @@ async function assertCanonicalOutcomeLabels(page, outcomes) {
 // PRs: drill-in rows with a long locale date and link to the exercise chart.
 {
   const { context, page } = await freshPage();
-  await page.evaluate(() => window.__repforgeStatsNav.setEvidenceView("prs"));
+  await page.locator('#overviewRecords .recrow[data-open-page="prs"]').first().click();
   await page.waitForSelector("#segPRs.active", { timeout: 5000 });
   const prRows = page.locator("#prTimeline .prtl__row");
   assert.ok(await prRows.count() > 0, "PR timeline renders entries");
