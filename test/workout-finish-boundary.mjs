@@ -819,7 +819,7 @@ async function prelude(browser) {
     await page.locator(".resttab__label", { hasText: "Warm-up rest" }).waitFor({ timeout: 5000 });
     assert.match(await page.locator("#restTab").getAttribute("aria-label"), /^Warm-up rest, 0?[01]:\d\d$/, "the spoken label names the warm-up rest");
     assert.equal(await page.evaluate(() => RepForgeRestTimer.view(restClock, Date.now()).lengthSec), 60, "a warm-up rest runs a minute");
-    assert.equal(await page.evaluate(() => { resetRest(); return RepForgeRestTimer.view(restClock, Date.now()).restKind; }), "warmup", "restarting a warm-up rest keeps it a warm-up rest");
+    assert.equal(await page.evaluate(() => { RestDialUi.resetRest(); return RepForgeRestTimer.view(restClock, Date.now()).restKind; }), "warmup", "restarting a warm-up rest keeps it a warm-up rest");
     const afterFirst = await page.evaluate(() => {
       const exercise = window.__repforgeWorkoutDraft.current().exercises["seed-ex-2"];
       return { sets: exercise.setOrder.length, done: exercise.warmupPrelude.steps.filter((step) => step.completion !== "pending").length,
