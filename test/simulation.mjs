@@ -4168,7 +4168,14 @@ async function main() {
   // A window short enough that the set entry cannot fit at full size still has
   // to hand over a whole commit button.
   await page.setViewportSize({ width: 320, height: 568 });
-  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+  // The resize observers schedule fit work on a later frame. Wait for the
+  // ledger's published shelf overlap to match the shelf at the new size.
+  await page.waitForFunction(() => {
+    const card = document.querySelector("#workout .exercise.is-current");
+    const shelfHeight = card?.querySelector(".focus-shelf")?.getBoundingClientRect().height;
+    return shelfHeight > 0 &&
+      card.style.getPropertyValue("--focus-shelf-under") === `${Math.ceil(shelfHeight)}px`;
+  }, undefined, { timeout: 5000 });
   const fitCramped = await fitMetrics();
   assert(
     fitCramped.saveWhole && fitCramped.spill <= 1,
