@@ -13223,25 +13223,8 @@ function liftLastSessionHtml(outcome){
 function liftChangeHtml(series){
   const text=strengthChangeText(series);
   return text?`<span class="liftrow__delta${series.comparison.absolute>0?" is-up":""}">${esc(text)}</span>`:liftDeltaHtml(series)}
-const SUMMARY_LIFTS=4,SUMMARY_MUSCLES=4;
 const summaryHead=(title,page,linkKey)=>`<div class="sumhead"><h3 class="sumhead__title">${esc(title)}</h3>`+
   (page?`<button type="button" class="sumhead__link" data-open-page="${page}">${esc(t(linkKey))}<span class="chevron" aria-hidden="true"></span></button>`:"")+`</div>`;
-/** Strength on the Summary: the lifts trained most recently this block, each opening its chart; the Strength page
- *  holds them all. A lift with one session is a row with no line and nothing behind it. */
-function renderOverviewStrength(){const el=$("#overviewStrength");if(!el)return;
-  const projection=strengthProjection("current-block");
-  const latestOf=k=>projection.sessions.filter(x=>x.liftKey===k).at(-1);
-  const keys=[...projection.series.keys()].filter(k=>projection.series.get(k).evidenceCount>0)
-    .sort((a,b)=>compareLogChronology(latestOf(b)||{},latestOf(a)||{}));
-  if(!keys.length){el.innerHTML="";return}
-  const nameOf=k=>projection.dashboard.find(r=>r.key===k)?.exercise||prog.exercises.find(ex=>(exerciseLiftKey(ex)||`slot:${ex.id}`)===k)?.name||k;
-  el.innerHTML=summaryHead(t("stats.overview.strength"),"strength","stats.overview.see_strength")+`<div class="sumcard">`+
-    keys.slice(0,SUMMARY_LIFTS).map(k=>{
-      const series=projection.series.get(k),body=liftRowBody(liftDisplayName(nameOf(k),k),series,latestOf(k));
-      return series.evidenceCount>1
-        ?`<button type="button" class="liftrow" data-ovkey="${esc(k)}">${body}<span class="chevron" aria-hidden="true"></span></button>`
-        :`<div class="liftrow liftrow--snap" data-ovkey="${esc(k)}">${body}</div>`}).join("")+`</div>`;
-  $$("#overviewStrength button[data-ovkey]").forEach(b=>b.onclick=()=>openExerciseView(b.dataset.ovkey,"stats"))}
 /** The block at a glance, first on the Summary: how many lifts went up, the block's records, sessions and this week,
  *  the week track, and the way into Review. A lifter with no comparison yet reads what they have logged, never a zero. */
 function renderProgressHero(){const el=$("#progressHero");if(!el)return;
@@ -13278,14 +13261,6 @@ function renderProgressHero(){const el=$("#progressHero");if(!el)return;
   el.innerHTML=`<section class="sumcard phero" aria-labelledby="progressHeroTitle"><p class="phero__eyebrow">${esc(t("stats.hero.eyebrow"))}</p>`+
     `<h3 class="phero__headline" id="progressHeroTitle">${headline}</h3>`+
     (stats.length?`<div class="phero__stats">${stats.join("")}</div>`:"")+track+review+`</section>`}
-/** Sets per muscle on the Summary: the muscles furthest from this week's plan, as bars toward it. */
-function renderOverviewVolume(){const el=$("#overviewVolume");if(!el)return;
-  const rows=overviewVolumeProjection().filter(row=>row.planned>0).slice(0,SUMMARY_MUSCLES);
-  if(!rows.length){el.innerHTML="";return}
-  el.innerHTML=summaryHead(t("stats.overview.volume"),"volume","stats.overview.see_volume")+
-    `<div class="sumcard">${rows.map(row=>`<div class="musrow"><span class="musrow__l"><span class="musrow__name">${esc(muscleLabel(row.muscle))}</span>`+
-      `<span class="musrow__n">${esc(t("stats.overview.sets_of",{done:fmt(row.completed7),planned:fmt(row.planned)}))}</span></span>`+
-      `<span class="musrow__bar" data-progress-dimension="week" data-progress-scope="current-week-muscle-sets" aria-hidden="true"><i class="musrow__fill" style="--fill:${Math.min(100,row.pct)}%"></i></span></div>`).join("")}</div>`}
 /** The way into the profile, last on the Summary: its ring and what it needs next. */
 function renderOverviewProfileLink(){const el=$("#overviewProfileLink");if(!el)return;
   if(!hasProgramContent()){el.innerHTML="";return}
@@ -13336,7 +13311,7 @@ function renderStats(){
     for(const sel of["#progressHero","#attention","#overviewStrength","#overviewRecords","#overviewVolume"]){const el=$(sel);if(el)el.classList.toggle("hidden",!hasLog)}
   }
   paintStatsTabs();
-  renderProgressHero();renderAttention();renderOverviewStrength();ProgressUi.renderOverviewRecords();renderOverviewVolume();
+  renderProgressHero();renderAttention();ProgressUi.renderOverviewStrength();ProgressUi.renderOverviewRecords();ProgressUi.renderOverviewVolume();
   renderOverviewProfileLink();renderOverviewProfile();renderReview();
   if(statsSeg==="review")renderReview();
   renderEvidenceView();
@@ -13990,6 +13965,7 @@ const ProgressUi=window.TauriferProgressUi.create({
   t, esc, fmt, fmtLoad, unitLabel, toDisplay, longDate, liftDisplayName,
   performedRepsHtml, partialCount, detectPRs, exerciseLiftKey, compareLogChronology,
   currentExerciseForLiftKey, movementToken, summaryHead,
+  strengthProjection, liftRowBody, overviewVolumeProjection, muscleLabel,
 });
 ProgressUi.mount();
 
