@@ -271,7 +271,7 @@
     },
     {
       "name": "__repforgePrTimeline",
-      "file": "app.js"
+      "file": "progress-ui.js"
     },
     {
       "name": "__repforgeRecommendation",

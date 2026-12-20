@@ -13,6 +13,7 @@ const ANNOTATIONS = {
 };
 const MAPPING = [
   // The installed overview and weekly volume audit inherit the Program domain. The editor also mounts in entry.
+  [/^progress-ui\.js$/, ["progress"]],
   [/^program-editor\.js$/, ["program", "entry"]],
   [/^program-entry(?:-adapter)?\.js$/, ["entry"]],
   [/^progress-model\.js$/, ["progress", "history"]],

@@ -303,7 +303,7 @@ const DYNAMIC_FAMILIES = [
     keys("settings.appearance.", "system light dark")],
   [["app.js", "history-ui.js"], ["\"month_short.\"+"],
     keys("month_short.", range(0, 11))],
-  [["app.js", "history-ui.js", "landing-ui.js"], ["\"month.\"+"],
+  [["history-ui.js", "landing-ui.js", "progress-ui.js"], ["\"month.\"+"],
     keys("month.", range(0, 11))],
   [["history-ui.js", "landing-ui.js"], ["\"weekday.\"+", "weekday.${d}"],
     keys("weekday.", range(0, 6))],
