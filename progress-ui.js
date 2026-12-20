@@ -145,6 +145,21 @@
   }
 
   /** @param {ProgressUiHost} host */
+  function createExerciseRecordsMarkup(host) {
+    const { esc, t, fmt, fmtLoad, unitLabel, performedRepsHtml, partialCount, shortDate, toDisplay, e1rm } = host;
+
+    /** @param {ProgressRecordEvent | undefined} loadPr @param {ProgressRecordEvent | undefined} e1Pr */
+    function exerciseRecordsHtml(loadPr,e1Pr){
+      return `<p class="section-label">${esc(t("exercise.records"))}</p>`+
+        (loadPr?`<div class="listrow listrow--static"><div class="listrow__main"><div class="listrow__title">${esc(t("stats.pr.load"))}</div><div class="listrow__sub">${fmtLoad(loadPr.load)} ${unitLabel()} × ${performedRepsHtml(loadPr.reps,partialCount(loadPr))}</div></div><span class="listrow__meta">${esc(shortDate(loadPr.date))}</span></div>`:"")+
+        (e1Pr?`<div class="listrow listrow--static"><div class="listrow__main"><div class="listrow__title">${esc(t("stats.pr.e1rm"))}</div><div class="listrow__sub">${fmt(Math.round(toDisplay(e1rm(e1Pr.load,e1Pr.reps))))} ${unitLabel()}</div></div><span class="listrow__meta">${esc(shortDate(e1Pr.date))}</span></div>`:"")+
+        // With no record yet the heading says so instead of standing over a gap.
+        (!loadPr&&!e1Pr?`<p class="lede">${esc(t("exdetail.no_records"))}</p>`:"")+
+        `<button type="button" class="link-row-cta" id="exSeePrs"><span>${esc(t("exercise.see_all_prs"))}</span><span class="chevron" aria-hidden="true"></span></button>`}
+    return exerciseRecordsHtml;
+  }
+
+  /** @param {ProgressUiHost} host */
   function createStrengthMarkup(host) {
     const { $, $$, getProgramExercises, exerciseLiftKey, liftDisplayName, locTag, t, esc,
       liftRowBody, strengthOutcomeWord, unitLabel, longDate, shortDate, fmtLoad, fmt, toDisplay,
@@ -536,7 +551,7 @@ function renderOverviewRecords(){const el=$("#overviewRecords");if(!el)return;
     function mount() {
       root.__repforgePrTimeline=prTimeline;
     }
-    return Object.freeze({ mount, renderPRTimeline, renderOverviewRecords, renderAttention: createAttentionMarkup(host), ...createOverviewMarkup(host), renderStrengthRows: createStrengthMarkup(host), ...createVolumeMarkup(host), ...createReviewMarkup(host), ...createChartPlot(host), ...createChartLabels(host) });
+    return Object.freeze({ mount, renderPRTimeline, renderOverviewRecords, renderAttention: createAttentionMarkup(host), ...createOverviewMarkup(host), renderStrengthRows: createStrengthMarkup(host), ...createVolumeMarkup(host), ...createReviewMarkup(host), ...createChartPlot(host), ...createChartLabels(host), exerciseRecordsHtml: createExerciseRecordsMarkup(host) });
   }
   root.TauriferProgressUi = Object.freeze({ create });
 })(window);

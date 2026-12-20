@@ -13853,7 +13853,7 @@ const ProgressUi=window.TauriferProgressUi.create({
   getLog:()=>state.log,getProgramExercises:()=>prog.exercises,
   openExerciseView,
   $:/** @type {ProgressUiHost["$"]} */ ($), $$:/** @type {ProgressUiHost["$$"]} */ ($$),
-  t, esc, fmt, fmtLoad, unitLabel, toDisplay, longDate, liftDisplayName,
+  t, esc, fmt, fmtLoad, unitLabel, toDisplay, e1rm, longDate, liftDisplayName,
   performedRepsHtml, partialCount, detectPRs, exerciseLiftKey, compareLogChronology,
   currentExerciseForLiftKey, movementToken, summaryHead,
   strengthProjection, liftRowBody, overviewVolumeProjection, muscleLabel,
@@ -14389,12 +14389,7 @@ function renderExerciseView(){const el=$("#exDetail");if(!el||!exView)return;
     (sums.length>=2?`<p class="lede">${esc(t("stats.e1rm_caption"))}</p>`+
       `<div class="chart-wrap"><canvas id="exChart" height="240" aria-label="${esc(t("exercise.chart_aria",{name}))}"></canvas></div>`
       :`<p class="lede exdet__trend-wait">${esc(t(sums.length?"exercise.chart_needs_two":"stats.chart.empty"))}</p>`)+
-    `<p class="section-label">${esc(t("exercise.records"))}</p>`+
-    (loadPr?`<div class="listrow listrow--static"><div class="listrow__main"><div class="listrow__title">${esc(t("stats.pr.load"))}</div><div class="listrow__sub">${fmtLoad(loadPr.load)} ${unitLabel()} × ${performedRepsHtml(loadPr.reps,partialCount(loadPr))}</div></div><span class="listrow__meta">${esc(shortDate(loadPr.date))}</span></div>`:"")+
-    (e1Pr?`<div class="listrow listrow--static"><div class="listrow__main"><div class="listrow__title">${esc(t("stats.pr.e1rm"))}</div><div class="listrow__sub">${fmt(Math.round(toDisplay(e1rm(e1Pr.load,e1Pr.reps))))} ${unitLabel()}</div></div><span class="listrow__meta">${esc(shortDate(e1Pr.date))}</span></div>`:"")+
-    // With no record yet the heading says so instead of standing over a gap.
-    (!loadPr&&!e1Pr?`<p class="lede">${esc(t("exdetail.no_records"))}</p>`:"")+
-    `<button type="button" class="link-row-cta" id="exSeePrs"><span>${esc(t("exercise.see_all_prs"))}</span><span class="chevron" aria-hidden="true"></span></button>`+
+    ProgressUi.exerciseRecordsHtml(loadPr,e1Pr)+
     `<p class="section-label">${esc(t("exercise.recent_sessions"))}</p><div class="exsessions">${historyHtml}</div>`+
     // The list stops at eight sessions; the rest are a tap away in History, searched for this lift.
     (sessions.length>8?`<button type="button" class="text-link exsess__all" id="exSeeHistory">${esc(t("exdetail.see_all_history",{n:sessions.length}))}</button>`:"");

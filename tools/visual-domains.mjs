@@ -12,8 +12,9 @@ const ANNOTATIONS = {
   css: /^\s*\/\* @ci-domain (\S+) \*\/\s*$/,
 };
 const MAPPING = [
+  // Non-chart exercise detail is covered by the library catalog.
+  [/^progress-ui\.js$/, ["progress", "library"]],
   // The installed overview and weekly volume audit inherit the Program domain. The editor also mounts in entry.
-  [/^progress-ui\.js$/, ["progress"]],
   [/^program-editor\.js$/, ["program", "entry"]],
   [/^program-entry(?:-adapter)?\.js$/, ["entry"]],
   [/^progress-model\.js$/, ["progress", "history"]],

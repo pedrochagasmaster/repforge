@@ -153,6 +153,7 @@ type ProgressUiHost = {
   fmtLoad: (kg: number) => string;
   unitLabel: () => string;
   toDisplay: (kg: number) => number;
+  e1rm: (load: number, reps: number) => number;
   longDate: (date: string) => string;
   liftDisplayName: (name: string, key: string) => string;
   performedRepsHtml: (reps: number, partial: number) => string;
@@ -200,6 +201,7 @@ interface Window {
       };
       chartReadout(model: ProgressChartModel): string;
       chartDetailHtml(name: string, model: ProgressChartModel, plot?: { svg: string; xs: readonly number[] }): string;
+      exerciseRecordsHtml(loadPr: ProgressRecordEvent | undefined, e1Pr: ProgressRecordEvent | undefined): string;
       weekReviewHtml(date: string, period: "last" | "current"): string;
       reviewOutcomesHtml(outcomes: readonly ProgressReviewOutcome[], uncompared: number, nameOf: (key: string) => string): string;
       renderPRTimeline(): void;
