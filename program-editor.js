@@ -3551,7 +3551,95 @@
     };
   }
 
-  /** @param {InstalledVolumeAuditHost} host */
+  /** A program's goal as the lifter chose it: the engine's goals (hypertrophy, strength, hybrid) read with the entry's
+   *  approved labels, and the retired onboarding's goals stored on older programs with theirs. Any other value has no
+   *  label, so it is left out: t() answers a missing key with the key itself, and that once reached the Program tab
+   *  as "onb.goal.hybrid.label". */
+  const PROGRAM_GOAL_LABEL_KEYS=Object.freeze({hypertrophy:"entry.goal.muscle_growth",strength:"entry.goal.strength",hybrid:"entry.goal.balanced",
+    strength_hypertrophy:"onb.goal.strength_hypertrophy.label",beginner_consistency:"onb.goal.beginner_consistency.label"});
+  /** @param {InstalledProgramRendererHost["t"]} t @param {string | null | undefined} goal */
+  function programGoalLabel(t,goal){
+    const key=Object.prototype.hasOwnProperty.call(PROGRAM_GOAL_LABEL_KEYS,/** @type {string} */(goal))?PROGRAM_GOAL_LABEL_KEYS[/** @type {keyof typeof PROGRAM_GOAL_LABEL_KEYS} */(goal)]:null;
+    const label=key?t(key):"";
+    return label&&label!==key?label:""}
+
+  /**
+   * @param {InstalledProgramRendererHost} host
+   * @param {() => void} openVolumeAuditSheet
+   */
+  function createProgramOverview(host, openVolumeAuditSheet) {
+    /** The strategy that sets an exercise's next load, as the lifter names it.
+     * @param {ProgramOverviewExercise} ex */
+    function programStrategyName(ex){
+      const id=host.strategyIdFor(ex);
+      const names={range:host.t("program.progression.strategy.range"),rep_goal:host.t("program.progression.strategy.rep_goal"),
+        effort_target:host.t("program.progression.strategy.effort_target"),anchor_backoff:host.t("program.progression.strategy.anchor_backoff"),
+        manual:host.t("program.progression.strategy.manual")};
+      return names[/** @type {keyof typeof names} */(id)]||host.t("program.progression.strategy.unsupported")}
+    /** Names as a spoken list: each name keeps its own element and the separators are decoration.
+     * @param {string[]} items */
+    function programNameList(items){
+      return items.map((value,i)=>(i?`<span aria-hidden="true"> · </span>`:"")+`<span>${host.esc(value)}</span>`).join("")}
+    /** One ledger row of the Program overview: the exercise and its strategy, sets x range, and the load
+     *  `recommendation()` says comes next with the verdict mark. A manual row, or one with no history, has no
+     *  load to show: the program carries no authored load yet.
+     * @param {ProgramOverviewExercise} e @param {string | null} common */
+    function programRowHtml(e,common=null){
+      const rec=host.recommendation(e),move=rec.status==="add"?"up":rec.status==="reduce"?"down":"",
+        showLoad=rec.status!=="manual"&&rec.load!=null&&Number.isFinite(+rec.load);
+      const mark=move?`<span class="rxrow__mark" aria-hidden="true"><span class="verdictmark verdictmark--${move}"><span class="verdictmark__glyph"></span></span></span>`:"";
+      const word=move==="up"?host.t("rec.add.label"):move==="down"?host.t("rec.reduce.label"):"";
+      return `<button type="button" class="rxrow" data-exopen="${host.esc(e.id)}" data-action-role="navigation">`+
+        // The method is named under a lift only where it differs from the program's usual one (refinement audit A8).
+        `<span class="rxrow__name">${host.esc(host.exerciseDisplayName(e))}${programStrategyName(e)===common?"":`<span class="rxrow__sub">${host.esc(programStrategyName(e))}</span>`}</span>`+
+        `<span class="rxrow__target">${host.esc(e.hasRepTarget===false?host.programPrescriptionSummary(e):e.min===e.max?`${e.sets} × ${e.min}`:`${e.sets} × ${e.min}–${e.max}`)}</span>`+
+        `<span class="rxrow__load"${showLoad?` data-parity-target="${host.esc(e.id)}"`:""}>${showLoad?mark+(word?`<span class="visually-hidden">${host.esc(word)} </span>`:"")+host.esc(host.fmtLoad(/** @type {number} */(rec.load))):`<span class="rxrow__none" aria-hidden="true">—</span>`}</span><span class="chevron rxrow__go" aria-hidden="true"></span></button>`}
+    function renderProgramOverview(){const el=host.$("#programOverview");if(!el)return;
+      const meta=host.getProgramMeta(),mc=host.mesocycleWeek(),ad=host.programAdherence();
+      const ds=host.getProgram().days(),goal=programGoalLabel(host.t,meta.goal);
+      const segs=mc.total||6,cur=mc.current||0;
+      const plainWeek=!mc.isComplete&&!mc.isFinalWeek&&mc.current!=null;
+      // The progression method most lifts use is said once, under the first day's legend; a lift that differs names its own.
+      const methods=ds.flatMap(d=>host.getProgram().forDay(d)).map(programStrategyName),counts=new Map();
+      methods.forEach(name=>counts.set(name,(counts.get(name)||0)+1));
+      const common=[...counts].sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
+      const methodLine=common?host.t(counts.size===1?"program.overview.progression_all":"program.overview.progression_common",{name:common}):"";
+      let daysHtml="";
+      ds.forEach((d,i)=>{const exs=host.getProgram().forDay(d),sets=host.sum(exs.map(e=>e.sets)),mus=host.dayMuscles(d).map(host.muscleLabel);
+        daysHtml+=`<section class="prog-day" aria-labelledby="progDay${i}"><div class="prog-day__head"><h4 class="prog-day__title" id="progDay${i}">${host.esc(host.dayLabel(d))}</h4>`+
+          `<p class="prog-day__meta">${mus.length?programNameList(mus)+`<span aria-hidden="true"> · </span>`:""}<span>${host.esc(sets===1?host.t("history.sets.one",{n:sets}):host.t("entry.catalogue.sets_exact",{n:sets}))}</span></p></div>`+
+          `<div class="prog-cols" aria-hidden="true"><span>${host.esc(host.t("stats.exercise"))}</span><span>${host.esc(host.t("ledger.col.next",{unit:host.unitLabel()}))}</span><span></span></div>`+
+          exs.map(e=>programRowHtml(e,common)).join("")+`</section>`});
+      const planned=host.getProgram().volume();let plannedTotal=0;for(const[,v] of planned)plannedTotal+=v.d+v.p;
+      const weekLabel=mc.current!=null||mc.isComplete?(plainWeek?host.t("program.week_chip",{n:mc.current,total:mc.total}):host.mesocycleWeekCopy(mc)):"";
+      const vol=host.programVolumeCompliance();
+      el.innerHTML=`<h3 class="prog-overview__name">${host.esc(meta.name||host.t("untitled_program"))}</h3>`+
+        `<p class="prog-overview__meta">${programNameList([goal,host.tOne("program.days_per_week",ds.length)].filter(Boolean))}</p>`+
+        `<div class="prog-week">${weekLabel?`<p class="prog-week__head"><span class="prog-week__label">${host.esc(weekLabel)}</span></p>`:""}`+
+          (weekLabel?`<div class="segbar" aria-hidden="true" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i+1<Math.min(cur,segs)||mc.isComplete?" is-done":i+1===cur?" is-current":""}"></span>`).join("")}</div>`:"")+
+          `<p class="prog-overview__status">${[host.t("program.days_last_7",{done:ad.logged,planned:ad.total}),vol?host.t("program.volume_chip",{pct:Math.round(vol.ratio*100)}):""].filter(Boolean).map(x=>`<span>${host.esc(x)}</span>`).join(`<span class="prog-sep" aria-hidden="true">·</span>`)}</p></div>`+
+        `<p class="prog-key"><span>${host.esc(host.t("program.overview.legend"))}</span>${methodLine?`<span class="prog-key__method">${host.esc(methodLine)}</span>`:""}</p>`+
+        `<div class="prog-days">${daysHtml}</div>`+
+        `<p class="section-label">${host.esc(host.t("program.planned_volume_label"))}</p>`+
+        `<button type="button" class="listrow" id="seeVolumeAudit" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${host.esc(host.t("program.effective_sets",{n:host.fmt(plannedTotal)}))}</div></div>`+
+        `<span class="listrow__meta">${host.esc(host.t("program.see_audit"))}<span class="chevron" aria-hidden="true"></span></span></button>`+
+        // Nothing to read out when the program has no days left, so the row waits for one.
+        (ds.length?`<button type="button" class="listrow" id="exportProgramText" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${host.esc(host.t("program.export_text"))}</div>`+
+          `<div class="listrow__sub">${host.esc(host.t("program.export_text.sub"))}</div></div><span class="chevron" aria-hidden="true"></span></button>`:"")+
+        (ds.length?host.relaySendRowHtml():"")+
+        (ds.length?`<button type="button" class="listrow" id="shareProgramSetup" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${host.esc(host.t("program.share_setup"))}</div>`+
+          `<div class="listrow__sub">${host.esc(host.t("program.share_setup_sub"))}</div></div><span class="chevron" aria-hidden="true"></span></button>`:"")+
+        `<button type="button" class="listrow" id="reviewBlockLink" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${host.esc(host.t("program.review_block"))}</div></div><span class="chevron" aria-hidden="true"></span></button>`;
+      host.$$("#programOverview [data-exopen]").forEach(b=>b.onclick=()=>{if(b.dataset.exopen)host.openExerciseView(b.dataset.exopen,"program")});
+      const audit=host.$("#seeVolumeAudit");if(audit)audit.onclick=openVolumeAuditSheet;
+      const asText=host.$("#exportProgramText");if(asText)asText.onclick=host.openProgramTextSheet;
+      const shareSetup=host.$("#shareProgramSetup");if(shareSetup)shareSetup.onclick=host.openShareSetupSheet;
+      const sendSessions=host.$("#sendProgramSessions");if(sendSessions)sendSessions.onclick=host.openRelaySend;
+      const rev=host.$("#reviewBlockLink");if(rev)rev.onclick=host.promptEndBlock}
+    return renderProgramOverview;
+  }
+
+  /** @param {InstalledProgramRendererHost} host */
   function create(host) {
     /* ---- Planned weekly volume (#525) ----
        "See audit" explains the Program overview's planned weekly total, read-only. Every figure comes from the same
@@ -3601,7 +3689,9 @@
       if(!host.modalShown(sheet))return Promise.resolve(false);
       volumeAuditReturn=null;
       return host.closeModal(sheet)}
-    return { openVolumeAuditSheet, closeVolumeAuditSheet };
+
+    const renderProgramOverview = createProgramOverview(host, openVolumeAuditSheet);
+    return { renderProgramOverview, openVolumeAuditSheet, closeVolumeAuditSheet };
   }
 
   return { create, mountProgramEditor, confirmSuggestLoads, setSuggestLoads, setSlotRir, reorderTrainingDays, dayOrderConflict };

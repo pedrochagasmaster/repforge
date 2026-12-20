@@ -213,14 +213,29 @@ try {
   // method only where it differs.
   const methods = await page.evaluate(() => {
     const rows = [...document.querySelectorAll("#programOverview .rxrow")];
-    const names = [...prog.days()].flatMap((day) => prog.forDay(day)).map(programStrategyName);
-    const counts = new Map(); names.forEach((name) => counts.set(name, (counts.get(name) || 0) + 1));
+    const { t } = window.RepForgeI18n;
+    const namesById = new Map([...prog.days()].flatMap((day) => prog.forDay(day)).map((exercise) => {
+      const key = `program.progression.strategy.${strategyIdFor(exercise)}`;
+      const label = t(key);
+      return [exercise.id, label === key ? t("program.progression.strategy.unsupported") : label];
+    }));
+    const counts = new Map();
+    for (const name of namesById.values()) counts.set(name, (counts.get(name) || 0) + 1);
     const common = [...counts].sort((a, b) => b[1] - a[1])[0]?.[0];
-    return { common, lines: [...document.querySelectorAll("#programOverview .prog-key__method")].map((el) => el.textContent.trim()),
-      subs: rows.map((row) => row.querySelector(".rxrow__sub")?.textContent.trim() || "") };
+    const legendKey = counts.size === 1 ? "program.overview.progression_all" : "program.overview.progression_common";
+    return {
+      expectedLine: t(legendKey, { name: common }),
+      lines: [...document.querySelectorAll("#programOverview .prog-key__method")].map((el) => el.textContent.trim()),
+      expectedRows: Object.fromEntries([...namesById].map(([id, name]) => [id, name === common ? null : name])),
+      rows: rows.map((row) => [row.dataset.exopen, row.querySelector(".rxrow__sub")?.textContent.trim() ?? null]),
+    };
   });
-  check(methods.lines.length === 1 && methods.lines[0].includes(methods.common) && methods.subs.every((sub) => sub !== methods.common),
-    "the usual progression method is named once, and rows name only a method that differs", methods);
+  check(methods.lines.length === 1 && methods.lines[0] === methods.expectedLine,
+    "the overview names the usual progression method once", methods);
+  check(methods.rows.length === Object.keys(methods.expectedRows).length &&
+    new Set(methods.rows.map(([id]) => id)).size === methods.rows.length &&
+    methods.rows.every(([id, label]) => label === methods.expectedRows[id]),
+    "each exercise row names its progression method only when it differs from the usual one", methods);
   // #525: "See audit" opens a read-only explanation of the planned weekly total, never the editor.
   const storedBefore = await page.evaluate((key) => localStorage.getItem(key), KEY);
   const scrollBefore = await page.evaluate(() => { document.querySelector("#seeVolumeAudit").scrollIntoView({ block: "center" }); return scrollY; });

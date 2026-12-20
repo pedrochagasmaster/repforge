@@ -16384,82 +16384,6 @@ function focusEntryEditorStatus(){
   entryEditorStatusFocusPending=false;
   try{status.focus({preventScroll:true})}catch{try{status.focus()}catch{return false}}
   return true}
-/** The strategy that sets an exercise's next load, as the lifter names it. */
-function programStrategyName(ex){
-  const id=strategyIdFor(ex);
-  const names={range:t("program.progression.strategy.range"),rep_goal:t("program.progression.strategy.rep_goal"),
-    effort_target:t("program.progression.strategy.effort_target"),anchor_backoff:t("program.progression.strategy.anchor_backoff"),
-    manual:t("program.progression.strategy.manual")};
-  return names[id]||t("program.progression.strategy.unsupported")}
-/** Names as a spoken list: each name keeps its own element and the separators are decoration. */
-function programNameList(items){
-  return items.map((value,i)=>(i?`<span aria-hidden="true"> · </span>`:"")+`<span>${esc(value)}</span>`).join("")}
-/** One ledger row of the Program overview: the exercise and its strategy, sets x range, and the load
- *  `recommendation()` says comes next with the verdict mark. A manual row, or one with no history, has no
- *  load to show: the program carries no authored load yet. */
-function programRowHtml(e,common=null){
-  const rec=recommendation(e),move=rec.status==="add"?"up":rec.status==="reduce"?"down":"",
-    showLoad=rec.status!=="manual"&&rec.load!=null&&Number.isFinite(+rec.load);
-  const mark=move?`<span class="rxrow__mark" aria-hidden="true"><span class="verdictmark verdictmark--${move}"><span class="verdictmark__glyph"></span></span></span>`:"";
-  const word=move==="up"?t("rec.add.label"):move==="down"?t("rec.reduce.label"):"";
-  return `<button type="button" class="rxrow" data-exopen="${esc(e.id)}" data-action-role="navigation">`+
-    // The method is named under a lift only where it differs from the program's usual one (refinement audit A8).
-    `<span class="rxrow__name">${esc(exerciseDisplayName(e))}${programStrategyName(e)===common?"":`<span class="rxrow__sub">${esc(programStrategyName(e))}</span>`}</span>`+
-    `<span class="rxrow__target">${esc(e.hasRepTarget===false?programPrescriptionSummary(e):e.min===e.max?`${e.sets} × ${e.min}`:`${e.sets} × ${e.min}–${e.max}`)}</span>`+
-    `<span class="rxrow__load"${showLoad?` data-parity-target="${esc(e.id)}"`:""}>${showLoad?mark+(word?`<span class="visually-hidden">${esc(word)} </span>`:"")+esc(fmtLoad(rec.load)):`<span class="rxrow__none" aria-hidden="true">—</span>`}</span><span class="chevron rxrow__go" aria-hidden="true"></span></button>`}
-/** A program's goal as the lifter chose it: the engine's goals (hypertrophy, strength, hybrid) read with the entry's
- *  approved labels, and the retired onboarding's goals stored on older programs with theirs. Any other value has no
- *  label, so it is left out: t() answers a missing key with the key itself, and that once reached the Program tab
- *  as "onb.goal.hybrid.label". */
-const PROGRAM_GOAL_LABEL_KEYS=Object.freeze({hypertrophy:"entry.goal.muscle_growth",strength:"entry.goal.strength",hybrid:"entry.goal.balanced",
-  strength_hypertrophy:"onb.goal.strength_hypertrophy.label",beginner_consistency:"onb.goal.beginner_consistency.label"});
-function programGoalLabel(goal){
-  const key=Object.prototype.hasOwnProperty.call(PROGRAM_GOAL_LABEL_KEYS,goal)?PROGRAM_GOAL_LABEL_KEYS[goal]:null;
-  const label=key?t(key):"";
-  return label&&label!==key?label:""}
-function renderProgramOverview(){const el=$("#programOverview");if(!el)return;
-  const meta=state.programMeta||defaultProgramMeta(state.log),mc=mesocycleWeek(),ad=programAdherence();
-  const ds=prog.days(),goal=programGoalLabel(meta.goal);
-  const segs=mc.total||6,cur=mc.current||0;
-  const plainWeek=!mc.isComplete&&!mc.isFinalWeek&&mc.current!=null;
-  // The progression method most lifts use is said once, under the first day's legend; a lift that differs names its own.
-  const methods=ds.flatMap(d=>prog.forDay(d)).map(programStrategyName),counts=new Map();
-  methods.forEach(name=>counts.set(name,(counts.get(name)||0)+1));
-  const common=[...counts].sort((a,b)=>b[1]-a[1])[0]?.[0]||null;
-  const methodLine=common?t(counts.size===1?"program.overview.progression_all":"program.overview.progression_common",{name:common}):"";
-  let daysHtml="";
-  ds.forEach((d,i)=>{const exs=prog.forDay(d),sets=sum(exs.map(e=>e.sets)),mus=dayMuscles(d).map(muscleLabel);
-    daysHtml+=`<section class="prog-day" aria-labelledby="progDay${i}"><div class="prog-day__head"><h4 class="prog-day__title" id="progDay${i}">${esc(dayLabel(d))}</h4>`+
-      `<p class="prog-day__meta">${mus.length?programNameList(mus)+`<span aria-hidden="true"> · </span>`:""}<span>${esc(sets===1?t("history.sets.one",{n:sets}):t("entry.catalogue.sets_exact",{n:sets}))}</span></p></div>`+
-      `<div class="prog-cols" aria-hidden="true"><span>${esc(t("stats.exercise"))}</span><span>${esc(t("ledger.col.next",{unit:unitLabel()}))}</span><span></span></div>`+
-      exs.map(e=>programRowHtml(e,common)).join("")+`</section>`});
-  const planned=prog.volume();let plannedTotal=0;for(const[,v] of planned)plannedTotal+=v.d+v.p;
-  const weekLabel=mc.current!=null||mc.isComplete?(plainWeek?t("program.week_chip",{n:mc.current,total:mc.total}):mesocycleWeekCopy(mc)):"";
-  const vol=programVolumeCompliance();
-  el.innerHTML=`<h3 class="prog-overview__name">${esc(meta.name||t("untitled_program"))}</h3>`+
-    `<p class="prog-overview__meta">${programNameList([goal,tOne("program.days_per_week",ds.length)].filter(Boolean))}</p>`+
-    `<div class="prog-week">${weekLabel?`<p class="prog-week__head"><span class="prog-week__label">${esc(weekLabel)}</span></p>`:""}`+
-      (weekLabel?`<div class="segbar" aria-hidden="true" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i+1<Math.min(cur,segs)||mc.isComplete?" is-done":i+1===cur?" is-current":""}"></span>`).join("")}</div>`:"")+
-      `<p class="prog-overview__status">${[t("program.days_last_7",{done:ad.logged,planned:ad.total}),vol?t("program.volume_chip",{pct:Math.round(vol.ratio*100)}):""].filter(Boolean).map(x=>`<span>${esc(x)}</span>`).join(`<span class="prog-sep" aria-hidden="true">·</span>`)}</p></div>`+
-    `<p class="prog-key"><span>${esc(t("program.overview.legend"))}</span>${methodLine?`<span class="prog-key__method">${esc(methodLine)}</span>`:""}</p>`+
-    `<div class="prog-days">${daysHtml}</div>`+
-    `<p class="section-label">${esc(t("program.planned_volume_label"))}</p>`+
-    `<button type="button" class="listrow" id="seeVolumeAudit" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.effective_sets",{n:fmt(plannedTotal)}))}</div></div>`+
-    `<span class="listrow__meta">${esc(t("program.see_audit"))}<span class="chevron" aria-hidden="true"></span></span></button>`+
-    // Nothing to read out when the program has no days left, so the row waits for one.
-    (ds.length?`<button type="button" class="listrow" id="exportProgramText" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.export_text"))}</div>`+
-      `<div class="listrow__sub">${esc(t("program.export_text.sub"))}</div></div><span class="chevron" aria-hidden="true"></span></button>`:"")+
-    (ds.length?relaySendRowHtml():"")+
-    (ds.length?`<button type="button" class="listrow" id="shareProgramSetup" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.share_setup"))}</div>`+
-      `<div class="listrow__sub">${esc(t("program.share_setup_sub"))}</div></div><span class="chevron" aria-hidden="true"></span></button>`:"")+
-    `<button type="button" class="listrow" id="reviewBlockLink" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${esc(t("program.review_block"))}</div></div><span class="chevron" aria-hidden="true"></span></button>`;
-  $$("#programOverview [data-exopen]").forEach(b=>b.onclick=()=>{if(b.dataset.exopen)openExerciseView(b.dataset.exopen,"program")});
-  const audit=$("#seeVolumeAudit");if(audit)audit.onclick=openVolumeAuditSheet;
-  const asText=$("#exportProgramText");if(asText)asText.onclick=openProgramTextSheet;
-  const shareSetup=$("#shareProgramSetup");if(shareSetup)shareSetup.onclick=openShareSetupSheet;
-  const sendSessions=$("#sendProgramSessions");if(sendSessions)sendSessions.onclick=openRelaySend;
-  const rev=$("#reviewBlockLink");if(rev)rev.onclick=promptEndBlock}
-
 function renderProgramHeader(){
   const el=$("#programMeta");if(!el)return;
   setProgramMetadataHidden(false);
@@ -16923,11 +16847,15 @@ function programText(){
 const programTextName=()=>{const slug=fileSlug(state.programMeta?.name);
   return `taurifer_program_${slug?`${slug}_`:""}${today()}.txt`};
 let programTextReturn=null;
-const {openVolumeAuditSheet,closeVolumeAuditSheet}=window.TauriferProgramEditor.create({
+const {renderProgramOverview,openVolumeAuditSheet,closeVolumeAuditSheet}=window.TauriferProgramEditor.create({
   getProgram:()=>prog,
   getProgramName:()=>state.programMeta?.name,
   $,t,esc,fmt,muscles,muscleLabel,exerciseDisplayName,dayLabel,
   openSheet,modalShown,closeModal,
+  getProgramMeta:()=>state.programMeta||defaultProgramMeta(state.log),
+  $$,strategyIdFor,recommendation,programPrescriptionSummary,fmtLoad,mesocycleWeek,
+  programAdherence,sum,dayMuscles,unitLabel,mesocycleWeekCopy,programVolumeCompliance,tOne,
+  relaySendRowHtml,openExerciseView,openProgramTextSheet,openShareSetupSheet,openRelaySend,promptEndBlock,
 });
 function openProgramTextSheet(){
   const sheet=$("#programTextSheet"),scrim=$("#programTextScrim"),out=$("#programTextOut");

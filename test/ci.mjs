@@ -825,7 +825,7 @@ test("deletions at an annotation boundary retain the deleted region's tests", ()
 
 test("app.js hunks after the reviewed History block never inherit History", () => {
   const source = readFileSync(join(process.cwd(), "app.js"), "utf8");
-  for (const [marker, expected] of [["function exerciseSessionsDetail", ["global"]], ["function renderProgramOverview", ["program"]],
+  for (const [marker, expected] of [["function exerciseSessionsDetail", ["global"]], ["function renderProgramHeader", ["program"]],
     ["function renderCatalogueStep", ["entry", "program"]], ["function init()", ["global"]]]) {
     const line = source.split("\n").findIndex((value) => value.startsWith(marker)) + 1;
     assert.ok(line > 0, `production app contains ${marker}`);
@@ -1146,7 +1146,7 @@ const AREA_CASES = [
   ["History", "styles.css", "/* ---- History session page", ["history"], ["today", "progress", "settings"]],
   ["Progress", "app.js", "function renderStrengthDash(", ["progress"], ["today", "workout", "history", "settings"]],
   ["Progress", "styles.css", "/* ---- Progress: the exercise chart", ["progress"], ["today", "workout", "history", "settings"]],
-  ["Program", "app.js", "function renderProgramOverview(", ["program"], ["today", "workout", "progress", "onboarding-start"]],
+  ["Program", "app.js", "function renderProgramHeader(", ["program"], ["today", "workout", "progress", "onboarding-start"]],
   ["Program", "styles.css", "/* ---- Program overview as a ledger", ["program"], ["today", "workout", "progress", "settings"]],
   ["Editor", "app.js", "function enterProgramEditorSheet(", ["program", "onboarding-build"], ["today", "workout", "progress", "settings"]],
   ["Onboarding", "app.js", "function renderOnboarding(", ["onboarding-start", "onboarding-recommend", "program"], ["today", "workout", "progress", "settings"]],
