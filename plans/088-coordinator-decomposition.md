@@ -143,6 +143,19 @@ Re-run the report after Track M and Track X; the numbers in section 3 will have 
 - Keep target resolution, the opening value and target range, sheet lifecycle and synchronous keyboard handoff in `app.js`. The coordinator calls the presentation in the same order around modal open and close. Mount the existing wheel fixture at its original load point. Keep the item-height constant available to Landing.
 - The extracted region serves the workout and session visual domains. The existing module mapping already selects global visual coverage. The fast and workout lanes cover the shell and wheel flows.
 
+**W6. Focus shelf markup.** Measured on `3f39de231552907bc5ca3d88d706344183797d80`. The former 10247–10941 shelf window now reports 46 functions and one state name reached from outside (`shelfUi`). Including the complete prescription header (10241–10941) gives 701 lines and 48 functions. Concept cuts:
+
+| Slice | Base range | Lines | Functions |
+| --- | --- | ---: | ---: |
+| Prescription and field context, parsing, and shelf selection | 10241–10384 | 144 | 21 |
+| Shelf fields, pads, and action markup | 10385–10581 | 197 | 7 |
+| Wheel lifecycle, refresh, input handoff, and field synchronization | 10583–10817 | 235 | 15 |
+| Skip bar, Focus card and peek deck | 10818–10889 | 72 | 3 |
+| Open-row geometry and workout rendering | 10890–10941 | 52 | 2 |
+
+- Move 10385–10581 to the layer 3 owner `focus-shelf-ui.js`. The base report measures 41 callable readers, two callable constants, three outside state reads, one private label table, two outward rendering functions, zero commands, zero shared writes, and zero load-time statements. Preserve the DOM read for ladder pad text and the call order for draft, pending input and warm-up reads. The warm-up view reader retains its coordinator memoization.
+- Keep the ledger disclosure state and mutations, field selection and edits, refresh and bindings, wheel lifecycle, draft changes and storage in the coordinator. The shelf exposes markup for the full and partial Focus render, the prelude field, and the Landing demo. Select Workout, Session and Landing visuals and the fast and workout lanes.
+
 ### Track F: explicit workflow states (changes behaviour; each needs the owner)
 
 For each workflow: write down the states and transitions the code has today, show the owner where today's code allows a transition the table does not, and change only what is approved, with a failing test first. Candidates, in order: workout session lifecycle (start, edit, finish, settle, recover), draft recovery, program entry generation, install transfer. The first two already carry partial state (`WorkoutSession`, `ENTRY_GENERATION_STATUS`) and are consolidated rather than invented.

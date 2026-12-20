@@ -1,0 +1,118 @@
+interface Window {
+  TauriferFocusShelfUi: {
+    create(host: FocusShelfHost): {
+      focusShelfHtml: FocusShelfHtml;
+      shelfFaceHtml: FocusShelfFaceHtml;
+    };
+  };
+}
+
+interface FocusShelfExercise {
+  id: string;
+  libraryId?: string | null;
+}
+
+interface FocusShelfMetric {
+  id: string;
+  semantic: string;
+}
+
+interface FocusShelfSet {
+  ordinal: number;
+  calibration?: unknown;
+  edited: { metrics?: Record<string, unknown> };
+  programmed: { targets?: Record<string, unknown> };
+}
+
+interface FocusShelfDraft {
+  exercises: Record<string, { setOrder: string[]; sets: Record<string, FocusShelfSet> }>;
+}
+
+interface FocusShelfSelection {
+  field: string;
+  editing: boolean;
+  partialEntrance?: boolean;
+}
+
+interface FocusShelfTouched {
+  load?: boolean;
+  reps?: boolean;
+  effort?: boolean;
+  metrics?: Record<string, boolean>;
+}
+
+interface FocusShelfFieldOptions {
+  ui: FocusShelfSelection;
+  touched: FocusShelfTouched;
+  peek: boolean;
+}
+
+interface FocusShelfCarry {
+  metrics: Record<string, { value: string }>;
+}
+
+interface FocusShelfValues {
+  key: string;
+  stage: string;
+  kgVal: unknown;
+  repsVal: unknown;
+  rirVal: unknown;
+  effortVal: string;
+  numericEffort: { text: string; chip?: string | null };
+  unsure: boolean;
+}
+
+type FocusShelfFaceHtml = (short: string, label: string, shown: string, unit: string,
+  count?: number, options?: { effort?: boolean }) => string;
+
+type FocusShelfHtml = (ex: FocusShelfExercise, recommendation: unknown, draft: unknown, previous: unknown,
+  options: { allDone: boolean; hasNext: boolean; peek?: boolean }) => string;
+
+interface FocusShelfHost {
+  readonly activeWorkoutDraft: FocusShelfDraft | null;
+  readonly focusEdit: { exId: string } | null;
+  readonly METRIC_FIELD_SEMANTICS: { load: readonly string[]; reps: readonly string[] };
+  esc(value: unknown): string;
+  t(key: string, values?: Record<string, unknown>): string;
+  dead(): string;
+  fmt(value: number): string;
+  draftSetAt(exId: string, n: number): FocusShelfSet | null | undefined;
+  metricLabel(metric: FocusShelfMetric): string;
+  partialOptionLabel(count: number): string;
+  unitLabel(): string;
+  effortLabel(token: string): string;
+  partialCount(set: FocusShelfSet | null | undefined): number;
+  pendingFieldValue(key: string): string | null | undefined;
+  metricTextValue(value: unknown, metric: FocusShelfMetric): string;
+  shelfText(value: unknown): string;
+  metricTargetText(target: unknown): string;
+  metricDisplayUnit(metric: FocusShelfMetric): string;
+  shelfTouched(exId: string, n: number): FocusShelfTouched;
+  focusMetricDefinitions(exId: string, n: number): FocusShelfMetric[];
+  setLoadExerciseId(key: string): string | null | undefined;
+  shelfLoadStep(exerciseId: string | null): string;
+  focusList(): readonly unknown[];
+  tp(count: number, noun: string): string;
+  hasPendingField(key: string): boolean;
+  metricWheelKind(metric: FocusShelfMetric): "load" | "reps" | null;
+  performedRepsHtml(full: string, count: number): string;
+  effortPopHtml(key: string, effort: string): string;
+  stageTokens(stage: string): readonly string[] | null | undefined;
+  setLoadLadderKg(key: string): readonly number[] | null | undefined;
+  ladderPad(ladderKg: readonly number[], value: number, dir: number, unit: string): { text: string; off: boolean };
+  partialPage(ui: FocusShelfSelection, set: FocusShelfSet | null | undefined): boolean;
+  focusActiveSet(ex: FocusShelfExercise): number;
+  preludeView(ex: FocusShelfExercise): { stage: string } | null | undefined;
+  preludeShelfHtml(prelude: { stage: string }, options: { peek: boolean }): string;
+  focusDoneSets(ex: FocusShelfExercise): readonly number[];
+  focusIsFresh(ex: FocusShelfExercise, peek: boolean): boolean;
+  normalFinishIssues(draft: FocusShelfDraft): readonly unknown[];
+  focusCanAddSet(exId: string): boolean;
+  shelfFor(key: string, firstField: string): FocusShelfSelection;
+  setFieldVals(ex: FocusShelfExercise, n: number, recommendation: unknown, draft: unknown, previous: unknown): FocusShelfValues;
+  lastSetCarry(exId: string, n: number, recommendation: unknown): FocusShelfCarry | null;
+  partialsSpoken(full: unknown, count: number): string;
+  partialSuffixHtml(count: number): string;
+  parseDec(value: unknown): number;
+  beatsOn(): boolean;
+}

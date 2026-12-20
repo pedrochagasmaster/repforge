@@ -28,6 +28,8 @@ const MAPPING = [
   [/^exercise-library-ui\.js$/, ["library", "program", "entry", "workout"]],
   [/^device-guides-ui\.js$/, ["install", "settings", "entry", "workout"]],
   [/^settings-ui\.js$/, ["settings", "today", "workout", "history"]],
+  // Landing and install previews reuse the shelf field face.
+  [/^focus-shelf-ui\.js$/, ["workout", "session", "entry", "install"]],
   // Focus motion includes shared helpers (global) and the workout/session wheel.
   [/^focus-motion-ui\.js$/, ["global"]],
   [/^session-summary-ui\.js$/, ["session", "today"]],
