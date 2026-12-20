@@ -30,8 +30,25 @@ type ProgramOverviewWeek = {
   isFinalWeek: boolean;
 };
 
+type ProgramTextMeta = {
+  name?: string;
+  progressionRelations?: unknown;
+  progressionModifiers?: unknown;
+  progressionIncompatibilities?: unknown;
+};
+
+type ProgramTextExercise = {
+  id: string;
+  day: string;
+  order: number;
+  movementId?: string | null;
+  progression?: unknown;
+  progressionIncompatibility?: unknown;
+};
+
 type InstalledProgramRendererHost = {
   getProgram: () => {
+    toJSON: () => ProgramTextExercise[];
     days: () => readonly string[];
     forDay: (day: string) => readonly ProgramOverviewExercise[];
     volume: () => ReadonlyMap<string, { d: number; p: number }>;
@@ -48,7 +65,7 @@ type InstalledProgramRendererHost = {
   t: (key: string, vars?: Record<string, string | number | null>) => string;
   esc: (value: unknown) => string;
   fmt: (value: number) => string;
-  getProgramMeta: () => { name?: string; goal?: string | null };
+  getProgramMeta: () => ProgramTextMeta & { goal?: string | null };
   strategyIdFor: (exercise: ProgramOverviewExercise) => string;
   recommendation: (exercise: ProgramOverviewExercise) => { status: string; load?: number | null };
   programPrescriptionSummary: (exercise: ProgramOverviewExercise) => string;
@@ -63,7 +80,16 @@ type InstalledProgramRendererHost = {
   tOne: (key: string, count: number) => string;
   relaySendRowHtml: () => string;
   openExerciseView: (id: string, from: "program") => void;
-  openProgramTextSheet: () => void;
+  normalizeProgressionRelations: (relations: unknown, program: ProgramTextExercise[]) =>
+    readonly { members: readonly { exerciseId: string }[] }[];
+  normalizeProgressionModifiers: (modifiers: unknown) => readonly unknown[];
+  cloneSnapshot: <T>(value: T) => T;
+  locTag: () => string;
+  fileSlug: (name: string | undefined) => string;
+  today: () => string;
+  getProgramTextDataMarker: () => string;
+  copyToClipboard: (text: string, okKey: string, failKey: string) => Promise<boolean>;
+  shareOrDownload: (text: string, name: string, type: string) => Promise<unknown>;
   openShareSetupSheet: () => void;
   openRelaySend: () => void;
   promptEndBlock: () => void;
@@ -87,5 +113,8 @@ declare var TauriferProgramEditor: {
     renderProgramOverview: () => void;
     openVolumeAuditSheet: () => void;
     closeVolumeAuditSheet: () => Promise<boolean>;
+    closeProgramTextSheet: () => Promise<boolean>;
+    copyProgramText: () => Promise<boolean>;
+    shareProgramText: () => Promise<unknown>;
   };
 };

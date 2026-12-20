@@ -424,7 +424,7 @@
       {
         "file": "app.js",
         "match": "conditional empty spread",
-        "count": 60,
+        "count": 58,
         "reason": "conditional spread with {}; build the object without spreading an empty literal"
       },
       {
@@ -441,8 +441,8 @@
       {
         "file": "program-editor.js",
         "match": "conditional empty spread",
-        "count": 4,
-        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+        "count": 6,
+        "reason": "Four existing sites plus two moved from app.js in Plan 088 X6 to preserve omission of absent progression fields in the text export appendix."
       },
       {
         "file": "program-entry.js",
@@ -889,7 +889,7 @@
       {
         "file": "app.js",
         "match": "top-level let",
-        "count": 145,
+        "count": 144,
         "reason": "top-level mutable state belongs behind a module boundary"
       }
     ]
