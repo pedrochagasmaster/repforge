@@ -13936,6 +13936,8 @@ const ProgressUi=window.TauriferProgressUi.create({
   getLifecycle:()=>mesocycleLifecycle(state.programMeta||{}),
   progressEvidenceMeta, readLogRows, today, shiftDate, weekStart,
   progressModel:RepForgeProgressModel,
+  locTag, volEff, rowMuscles, muscles, liftKey, mergeLogChronology, shortDate,
+  table:rows=>table(rows),
 });
 ProgressUi.mount();
 
@@ -14121,40 +14123,13 @@ function renderVolumeDash(){const el=$("#volumeDash");if(!el)return;
   const evidenceMeta=progressEvidenceMeta();
   const ev=Model.buildVolumeEvidence(volumeScope==="this-week"?"this-week":"block-to-date",prog.toJSON(),
     evidenceMeta,readLogRows(),today());
-  if(periodEl)periodEl.textContent=ev.period.start
-    ?t("stats.volume.period_text",{start:longDate(ev.period.start),end:longDate(ev.period.end||today())})
-    :t("stats.volume.no_period");
+  ProgressUi.renderVolumePeriod(periodEl,ev);
   const plannedMap=volumePlannedMuscleMap(ev,evidenceMeta.weekPrescriptions);
   const completed=volumeMapFromRows(ev.completedRows,state.program);
-  const names=new Set([...plannedMap.keys(),...completed.keys()]);
-  if(!names.size){el.innerHTML=`<div class="empty">${esc(t("stats.empty.no_hard_sets",{n:7}))}</div>`;return}
-  const progressDimension=volumeScope==="this-week"?"week":"block";
-  const progressScope=volumeScope==="this-week"?"current-week-muscle-sets":"block-to-date-muscle-sets";
-  const rows=[...names].sort((a,b)=>muscleLabel(a).localeCompare(muscleLabel(b),locTag())).map(m=>{
-    const planned=volEff(plannedMap,m),done=volEff(completed,m);
-    const inProgress=ev.periodStatus!=="complete"&&ev.period.end&&String(ev.period.end)>=today();
-    // The count is the numeral and the bar (refinement audit A5): a sentence restating it is left out. A period that
-    // ended short still says so, which the numeral cannot.
-    const caption=planned&&!inProgress&&done<planned?t("stats.volume.partial_period"):"";
-    const detail=volumeDetailTable(m,ev);
-    return `<button type="button" class="vrow evrow" data-volume-muscle="${esc(m)}" aria-expanded="false"><span class="vrow__name">${esc(muscleLabel(m))}</span>`+
-      `<span class="vrow__bar" data-progress-dimension="${progressDimension}" data-progress-scope="${progressScope}" aria-hidden="true"><span class="vrow__fill${done>=planned&&planned?" is-on":""}" style="width:${planned?Math.min(100,Math.round(done/planned*100)):0}%"></span></span>`+
-      `<span class="vrow__num">${fmt(done)} / ${fmt(planned)}</span>`+
-      `<span class="vrow__status${inProgress?"":""}">${esc(caption)}</span><span class="chevron" aria-hidden="true"></span></button>`+
-      `<div class="evrow__detail" data-volume-detail="${esc(m)}" hidden>${detail}</div>`}).join("");
-  el.innerHTML=`<div class="evrows sumcard">${rows}</div>`;
+  if(!ProgressUi.renderVolumeRows(el,volumeScope,ev,plannedMap,completed))return;
   $$("#volumeDash [data-volume-muscle]").forEach(button=>button.onclick=()=>{const detail=$(`[data-volume-detail="${CSS.escape(button.dataset.volumeMuscle)}"]`);
     const open=detail?.hidden;if(detail)detail.hidden=!open;button.setAttribute("aria-expanded",open?"true":"false");volumeDrillMuscle=open?button.dataset.volumeMuscle:null});
   if(volumeDrillMuscle){const button=$(`#volumeDash [data-volume-muscle="${CSS.escape(volumeDrillMuscle)}"]`);button?.click()}}
-function volumeDetailTable(muscle,ev){
-  const groups=new Map();
-  for(const row of ev.completedRows||[]){
-    const ms=rowMuscles(row);let weight=0;
-    if(muscles(ms.primary).includes(muscle))weight=1;else if(muscles(ms.secondary).includes(muscle))weight=.5;
-    if(!weight)continue;const key=`${row.session}|${liftKey(row)}`,current=groups.get(key)||{session:row.session,date:row.date,created:row.created,name:exerciseDisplayName(row)};mergeLogChronology(current,row);current.sets=(current.sets||0)+weight;groups.set(key,current)}
-  const rows=[...groups.values()].sort((a,b)=>compareLogChronology(b,a));
-  return rows.length?table(rows.map(row=>({[t("stats.table.date")]:shortDate(row.date),[t("stats.table.exercise")]:row.name,[t("stats.table.sets")]:fmt(row.sets)})))
-    :`<p class="lede">${esc(t("stats.evidence.reason.untested"))}</p>`}
 // Planned per-muscle denominators for the rendered scope. Elapsed weeks come
 // from the compact durable aggregate; only uncovered current/future schedule
 // projections are read from the authored program or sparse receipts.
