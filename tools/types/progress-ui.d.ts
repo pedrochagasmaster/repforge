@@ -82,7 +82,27 @@ type ProgressVolumeEvidence = {
 };
 type ProgressVolumeMap = ReadonlyMap<string, { d: number; p: number }>;
 
+type ProgressReviewVerdict = "improved" | "maintained" | "declined";
+type ProgressReviewOutcome = { exerciseId: string; outcome: ProgressReviewVerdict };
+type ProgressReviewWeek = {
+  programExisted: boolean;
+  completedSessions: number;
+  plannedSessions: number | null;
+  missedDays: string[];
+  pain: { kind: string; swapped?: boolean; name: string }[];
+  skips: { reason?: string; name: string }[];
+  trimUsed: boolean;
+  outcomes: ProgressReviewOutcome[];
+  stalled: string[];
+  fatigue: string[];
+};
+
 type ProgressUiHost = {
+  EVIDENCE_OUTCOME_KEYS: Readonly<Record<ProgressReviewVerdict, string>>;
+  weekFactName: (key: string) => string;
+  weekSessionSentence: (facts: ProgressReviewWeek) => string;
+  dayLabel: (day: string) => string;
+  weekReviewFacts: (date: string) => ProgressReviewWeek;
   hasProgramContent: () => boolean;
   hasWorkLog: () => boolean;
   getProgram: () => unknown;
@@ -150,6 +170,8 @@ interface Window {
   TauriferProgressUi: {
     create(host: ProgressUiHost): {
       mount(): void;
+      weekReviewHtml(date: string, period: "last" | "current"): string;
+      reviewOutcomesHtml(outcomes: readonly ProgressReviewOutcome[], uncompared: number, nameOf: (key: string) => string): string;
       renderPRTimeline(): void;
       renderProgressHero(): void;
       renderAttention(): void;
