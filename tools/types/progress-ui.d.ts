@@ -40,6 +40,25 @@ type ProgressAttentionGroup = {
 };
 type ProgressSessionCounts = { plannedSessions: number; completedSessions: number };
 
+type ProgressVolumeRow = {
+  session?: string | number;
+  date?: string;
+  created?: string | number;
+  name?: string;
+  performedName?: string;
+  performedLibraryId?: string;
+};
+type ProgressVolumeDetailGroup = Pick<ProgressVolumeRow, "session" | "date" | "created"> & {
+  name: string;
+  sets?: number;
+};
+type ProgressVolumeEvidence = {
+  period: { start: string | null; end: string | null };
+  periodStatus: string;
+  completedRows?: readonly ProgressVolumeRow[];
+};
+type ProgressVolumeMap = ReadonlyMap<string, { d: number; p: number }>;
+
 type ProgressUiHost = {
   hasProgramContent: () => boolean;
   hasWorkLog: () => boolean;
@@ -79,7 +98,7 @@ type ProgressUiHost = {
   attentionGroups: () => ProgressAttentionGroup[];
   recommendation: (exercise: ProgressAttentionExercise) => ProgressAttentionRecommendation;
   sameLoad: (a: number, b: number) => boolean;
-  exerciseDisplayName: (exercise: ProgressAttentionExercise) => string;
+  exerciseDisplayName: (exercise: ProgressAttentionExercise | ProgressVolumeRow) => string;
   strengthKindText: (series: ProgressOverviewSeries) => string;
   movementToken: (value: string) => string;
   strengthProjection: (scope: "current-block") => {
@@ -90,6 +109,14 @@ type ProgressUiHost = {
   liftRowBody: (name: string, series: ProgressOverviewSeries, latest: ProgressOverviewSession | undefined) => string;
   overviewVolumeProjection: () => { muscle: string; planned: number; completed7: number; pct: number }[];
   muscleLabel: (muscle: string) => string;
+  locTag: () => string;
+  volEff: (map: ProgressVolumeMap, muscle: string) => number;
+  rowMuscles: (row: ProgressVolumeRow) => { primary: unknown; secondary: unknown };
+  muscles: (value: unknown) => string[];
+  liftKey: (row: ProgressVolumeRow) => string;
+  mergeLogChronology: (target: ProgressVolumeDetailGroup, row: ProgressVolumeRow) => void;
+  shortDate: (date: string | undefined) => string;
+  table: (rows: Record<string, string>[]) => string;
   summaryHead: (title: string, page?: string, linkKey?: string) => string;
 };
 
@@ -103,6 +130,9 @@ interface Window {
       renderOverviewRecords(): void;
       renderOverviewStrength(): void;
       renderOverviewVolume(): void;
+      renderVolumePeriod(element: HTMLElement | null, evidence: ProgressVolumeEvidence): void;
+      renderVolumeRows(element: HTMLElement, scope: string | undefined, evidence: ProgressVolumeEvidence,
+        planned: ProgressVolumeMap, completed: ProgressVolumeMap): boolean;
     };
   };
   __repforgePrTimeline: (filter: string | undefined) => ProgressRecordEvent[];
