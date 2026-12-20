@@ -3640,6 +3640,62 @@
   }
 
   /** @param {InstalledProgramRendererHost} host */
+  function createLegacyDayCard(host) {
+    const { programEditorProgram, sum, collapsedProgramDays, esc, t, dayLabel,
+      countText, libraryEntry, exerciseDisplayName, libraryName } = host;
+
+    /** @param {string} d */
+    function dayCard(d){
+      const exs=programEditorProgram().forDay(d),sets=sum(exs.map(e=>e.sets));
+      const isCollapsed=collapsedProgramDays().includes(d);
+      const body=exs.length
+        ?exs.map((e,i)=>exCard(e,i,exs.length)).join("")
+        :`<p class="pday__empty">${esc(t("program.empty.exercises"))}</p>`;
+      return `<div class="pday${isCollapsed?" is-collapsed":""}" data-day="${esc(d)}">`+
+        `<div class="pday__head">`+
+          `<input class="pday__name" data-act="renameDay" data-day="${esc(d)}" value="${esc(dayLabel(d))}" aria-label="${esc(t("program.day.name_aria"))}">`+
+          `<span class="pday__count">${esc(t("program.day.count",{n:exs.length,sets:countText("sets",sets)}))}</span>`+
+          `<button class="iconbtn iconbtn--del" type="button" data-act="delDay" data-day="${esc(d)}" title="${esc(t("program.day.delete_title"))}" aria-label="${esc(t("program.day.delete_aria",{day:dayLabel(d)}))}"><span class="icon-mask icon-mask--sm icon-mask--close" aria-hidden="true"></span></button>`+
+          `<button class="iconbtn pday__caret" type="button" data-act="toggleDay" data-day="${esc(d)}" aria-expanded="${isCollapsed?"false":"true"}" title="${esc(t(isCollapsed?"program.day.expand":"program.day.collapse",{day:dayLabel(d)}))}" aria-label="${esc(t(isCollapsed?"program.day.expand":"program.day.collapse",{day:dayLabel(d)}))}"><span class="icon-mask icon-mask--sm icon-mask--chev-down" aria-hidden="true"></span></button>`+
+        `</div>`+
+        `<div class="pexlist">${body}</div>`+
+        `<button class="btn btn--steel pday__add" type="button" data-act="addEx" data-day="${esc(d)}">${esc(t("program.day.add_exercise"))}</button>`+
+      `</div>`;
+    }
+
+    /** @param {LegacyProgramExercise} e @param {number} i @param {number} n */
+    function exCard(e,i,n){
+      const progressionOwnsShape=!!e.progression&&/** @type {(string | undefined)[]} */ (["range","rep_goal","effort_target","anchor_backoff"]).includes(e.progression.strategy?.id);
+      /** @param {"sets" | "min" | "max"} f @param {string} label */
+      const num=(f,label)=>`<label class="pex__num">${label}<input type="number" inputmode="numeric" min="1" step="1" data-id="${e.id}" data-field="${f}" value="${esc(e[f])}"${progressionOwnsShape?" disabled":""}></label>`;
+      // The name stays an editable field — a slot can be renamed to what the plate
+      // on the machine says — with the library one tap away beside it.
+      const linked=e.libraryId?libraryEntry(e.libraryId):null;
+      return `<div class="pex" data-id="${esc(e.id)}">`+
+        `<div class="pex__head">`+
+          `<input class="pex__name" data-id="${esc(e.id)}" data-field="name" value="${esc(e.name)}" placeholder="${esc(t("program.exercise.name_placeholder"))}" aria-label="${esc(t(linked?"program.exercise.alias_aria":"program.exercise.name_aria"))}">`+
+          `<button class="iconbtn pex__swap${linked?"":" is-unlinked"}" type="button" data-act="changeEx" data-id="${esc(e.id)}" title="${esc(t("program.exercise.change_title"))}" aria-label="${esc(t("program.exercise.change_aria",{name:exerciseDisplayName(e)}))}"><span class="icon-mask icon-mask--sm icon-mask--search" aria-hidden="true"></span></button>`+
+          `<div class="pex__move">`+
+            `<button class="iconbtn" type="button" data-act="up" data-id="${esc(e.id)}"${i===0?" disabled":""} aria-label="${esc(t("program.exercise.move_up"))}">▲</button>`+
+            `<button class="iconbtn" type="button" data-act="down" data-id="${esc(e.id)}"${i===n-1?" disabled":""} aria-label="${esc(t("program.exercise.move_down"))}">▼</button>`+
+            `<button class="iconbtn iconbtn--del" type="button" data-act="delEx" data-id="${esc(e.id)}" aria-label="${esc(t("program.exercise.delete_aria"))}"><span class="icon-mask icon-mask--sm icon-mask--close" aria-hidden="true"></span></button>`+
+          `</div>`+
+        `</div>`+
+        `<div class="pex__nums">${num("sets",esc(t("program.exercise.sets")))}${num("min",esc(t("program.exercise.min_reps")))}${num("max",esc(t("program.exercise.max_reps")))}</div>`+
+        // Muscles belong to the definition while a slot is linked. Showing them
+        // read-only with a way out beats letting an edit silently contradict the id.
+        `<label class="pex__mus">${esc(t("program.exercise.primary"))}<input data-id="${esc(e.id)}" data-field="primary" value="${esc(e.primary)}" placeholder="${esc(t("program.exercise.primary_placeholder"))}"${linked?" readonly":""}></label>`+
+        `<label class="pex__mus">${esc(t("program.exercise.secondary"))}<input data-id="${esc(e.id)}" data-field="secondary" value="${esc(e.secondary)}" placeholder="${esc(t("program.exercise.secondary_placeholder"))}"${linked?" readonly":""}></label>`+
+        (linked?`<p class="pex__linked">${esc(t("program.exercise.linked",{name:libraryName(linked)}))} `+
+          `<button type="button" class="pex__detach" data-act="detachEx" data-id="${esc(e.id)}">${esc(t("program.exercise.detach"))}</button></p>`:"")+
+        `<label class="pex__mus">${esc(t("program.exercise.setup_notes"))}<input data-id="${esc(e.id)}" data-field="notes" value="${esc(e.notes)}" placeholder="${esc(t("program.exercise.setup_notes_placeholder"))}"></label>`+
+      `</div>`;
+    }
+
+    return dayCard;
+  }
+
+  /** @param {InstalledProgramRendererHost} host */
   function create(host) {
     /* ---- Planned weekly volume (#525) ----
        "See audit" explains the Program overview's planned weekly total, read-only. Every figure comes from the same
@@ -3690,8 +3746,9 @@
       volumeAuditReturn=null;
       return host.closeModal(sheet)}
 
+    const dayCard = createLegacyDayCard(host);
     const renderProgramOverview = createProgramOverview(host, openVolumeAuditSheet);
-    return { renderProgramOverview, openVolumeAuditSheet, closeVolumeAuditSheet };
+    return { renderProgramOverview, openVolumeAuditSheet, closeVolumeAuditSheet, dayCard };
   }
 
   return { create, mountProgramEditor, confirmSuggestLoads, setSuggestLoads, setSlotRir, reorderTrainingDays, dayOrderConflict };

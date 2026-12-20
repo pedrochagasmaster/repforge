@@ -14,6 +14,15 @@ type ProgramOverviewExercise = VolumeAuditExercise & {
   hasRepTarget?: boolean;
 };
 
+type LegacyProgramExercise = ProgramOverviewExercise & {
+  name: string;
+  notes?: string;
+  libraryId?: string | null;
+  progression?: { strategy?: { id?: string } } | null;
+};
+
+type ProgramRendererLibraryEntry = { name: string; namePt?: string };
+
 type ProgramOverviewWeek = {
   current: number | null;
   total: number;
@@ -28,11 +37,16 @@ type InstalledProgramRendererHost = {
     volume: () => ReadonlyMap<string, { d: number; p: number }>;
     exercises: readonly VolumeAuditExercise[];
   };
+  programEditorProgram: () => { forDay: (day: string) => readonly LegacyProgramExercise[] };
+  collapsedProgramDays: () => readonly string[];
+  countText: (kind: "sets", count: number) => string;
+  libraryEntry: (id: string) => ProgramRendererLibraryEntry | null;
+  libraryName: (entry: ProgramRendererLibraryEntry) => string;
   getProgramName: () => string | undefined;
   $: (selector: string) => HTMLElement | null;
   $$: (selector: string) => HTMLElement[];
   t: (key: string, vars?: Record<string, string | number | null>) => string;
-  esc: (value: string) => string;
+  esc: (value: unknown) => string;
   fmt: (value: number) => string;
   getProgramMeta: () => { name?: string; goal?: string | null };
   strategyIdFor: (exercise: ProgramOverviewExercise) => string;
@@ -69,6 +83,7 @@ type InstalledProgramRendererHost = {
 
 declare var TauriferProgramEditor: {
   create: (host: InstalledProgramRendererHost) => {
+    dayCard: (day: string) => string;
     renderProgramOverview: () => void;
     openVolumeAuditSheet: () => void;
     closeVolumeAuditSheet: () => Promise<boolean>;
