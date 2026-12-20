@@ -153,11 +153,14 @@ async function sessionHubChecks(browser) {
     try {
       const page = opened.page;
       // A skipped lift, and a lift that counts bodyweight, so both say so.
-      await page.evaluate(async () => {
+      const materialLift = await page.evaluate(async () => {
         const draft = window.__repforgeWorkoutDraft.current(), skip = draft.exerciseOrder[2];
         await WorkoutSession.dispatch("skipExercise", { exerciseInstanceId: skip });
-        window.sessionBodyweightLifts = () => ["Pull-up"];
-        renderSessionSheet();
+        const id = draft.exerciseOrder[0];
+        const slot = canonicalPrescriptionSlot(prog.find(id)).slot;
+        slot.loadingModel = { ...slot.loadingModel, bodyweightCoefficient: 0.626 };
+        window.__repforgeSessionSheet.render();
+        return exerciseDisplayName(draft.exercises[id]);
       });
       const m = await page.evaluate(() => {
         const sheet = document.querySelector("#sessionSheet"), body = document.querySelector("#sessionSheetBody"), col = body.getBoundingClientRect();
@@ -200,7 +203,7 @@ async function sessionHubChecks(browser) {
         return out; }));
       assert(broken.length === 0, `${label}: exercise names wrap between words, or hyphenate only inside a long word`, JSON.stringify(broken));
       assert(m.kids.length === 3 && m.endingsPinned, `${label}: the head, the scrolling body and one pinned footer holding both endings`, JSON.stringify(m.kids));
-      assert(/Pull-up/.test(m.note), `${label}: a lift that counts bodyweight is named beside the bodyweight field`, m.note);
+      assert(materialLift && m.note.includes(materialLift), `${label}: a lift that counts bodyweight is named beside the bodyweight field`, m.note);
       await page.locator("#sessionSheetBody").evaluate((b) => { b.scrollTop = b.scrollHeight; });
       await page.waitForFunction(
         () => document.querySelector("#sessionSheet .sheetband")?.classList.contains("is-scrolled"),

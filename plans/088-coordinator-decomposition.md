@@ -113,6 +113,12 @@ Range slices break rule 4. The entry state is declared in the second slice and w
 
 Re-run the report after Track M and Track X; the numbers in section 3 will have changed. Expected packets: rest and shelf, Focus and gestures, session and exercise sheets, finish and summary, the program model. Each is defined here with its measured interface before it starts. The packet that moves `workoutDraftProjection` out of `app.js` owes its C3 shape contract (in the existing owner of its new module), which C3 could not write while the function is layer 4.
 
+**W1. Session sheet rendering and exercise reorder.** Measured on `721a91ab3ffd54ca7c1059714fc6d556be70783c` with `node tools/app-coupling.mjs --range session=8790-9019`: 230 lines, eight functions, one private state value (`sessionSorting`), zero load-time statements and zero direct outside writes.
+
+- Host state reads are `activeWorkoutDraft`, `state` and `prog`. Read helpers are `t`, `$`, `$$`, `esc`, `exerciseDisplayName`, `unitLabel`, `canonicalPrescriptionSlot`, `materialBodyweightCoefficient`, `slotLoadingProjection`, `today`, `displayDraftText` and `dayLabel`, plus `WorkoutSession.projection`, `WhyUi.whyList` and Focus `list`.
+- The 11 application commands (including navigation) are `WorkoutSession.dispatch`, `hydrateDraftCollections`, `renderWorkout`, `quietFocus`, `announce`, `openRowContextMenu`, `closeSessionSheet`, `openExActionsSheet`, Focus `to`, `WorkoutSession.cancelEarlyFinish` and `closeAbandonPrompt`. The module owns the lazy DnD runtime calls, sorting lifecycle and DOM effects.
+- `session-sheet-ui.js` exports `renderSessionSheet`, `syncSessionBodyweightUnit`, `fitSessionNotes`, `teardownSessionSorting` and `sessionRowContext`. Modal lifecycle, the public sheet hook and input/finish bindings stay in `app.js`.
+
 ### Track F: explicit workflow states (changes behaviour; each needs the owner)
 
 For each workflow: write down the states and transitions the code has today, show the owner where today's code allows a transition the table does not, and change only what is approved, with a failing test first. Candidates, in order: workout session lifecycle (start, edit, finish, settle, recover), draft recovery, program entry generation, install transfer. The first two already carry partial state (`WorkoutSession`, `ENTRY_GENERATION_STATUS`) and are consolidated rather than invented.

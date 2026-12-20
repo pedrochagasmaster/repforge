@@ -172,7 +172,7 @@
       {
         "file": "app.js",
         "match": "empty catch",
-        "count": 105,
+        "count": 103,
         "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
       },
       {
@@ -290,6 +290,12 @@
         "match": "empty catch",
         "count": 4,
         "reason": "Moved unchanged from app.js in Plan 088 X8a; existing occurrences retained to preserve focus, storage cleanup, and dialog close behavior."
+      },
+      {
+        "file": "session-sheet-ui.js",
+        "match": "empty catch",
+        "count": 2,
+        "reason": "Moved from app.js in Plan 088 W1. Keep teardown best-effort when a sortable or its manager has already been destroyed."
       }
     ],
     "no-silent-catch": [
@@ -665,7 +671,7 @@
       {
         "file": "app.js",
         "match": "function > 80 lines",
-        "count": 18,
+        "count": 17,
         "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
       },
       {
@@ -760,6 +766,11 @@
         "match": "function > 80 lines",
         "count": 5,
         "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
+      },
+      {
+        "file": "session-sheet-ui.js",
+        "match": "function > 80 lines",
+        "reason": "Moved from app.js in Plan 088 W1. Keep renderSessionSheet and its sequence of redraw effects intact."
       }
     ],
     "max-params": [
@@ -889,7 +900,7 @@
       {
         "file": "app.js",
         "match": "top-level let",
-        "count": 142,
+        "count": 141,
         "reason": "top-level mutable state belongs behind a module boundary"
       }
     ]

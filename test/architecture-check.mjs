@@ -119,8 +119,9 @@ test("runtime-doors: Motion, the analytics SDK and @dnd-kit are reached only thr
   assert.deepEqual(run("runtime-doors", { ...SHELL, "a.js": "// window.Motion\nconst s = 'window.posthog';\nconst x = { owner: 'RepForgeDndRuntime' };" }), []);
   assert.deepEqual(run("runtime-doors", { ...SHELL, "telemetry.js": "window.posthog.capture('x');" }).map((v) => v.match), ["posthog"]);
   assert.deepEqual(run("runtime-doors", { ...SHELL, "posthog-init.js": "browser.posthog.init();" }), []);
-  const dnd = (body) => run("runtime-doors", { ...SHELL, "app.js": body });
+  const dnd = (body) => run("runtime-doors", { ...SHELL, "session-sheet-ui.js": body });
   assert.deepEqual(dnd("function mountSessionSorting(list) {\n  const D = window.DndKit || window.RepForgeDndRuntime;\n}\nfunction teardownSessionSorting() { window.DndKit = null; }"), []);
+  assert.equal(run("runtime-doors", { ...SHELL, "app.js": "function mountSessionSorting() { return window.DndKit; }" }).length, 1);
   assert.deepEqual(dnd("function other() {\n  return window.DndKit;\n}").map((v) => [v.line, v.match]), [[2, "DndKit"]]);
   assert.deepEqual(run("runtime-doors", { ...SHELL, "program-editor.js": "const D = window.DndKit;" }), []);
   assert.equal(run("runtime-doors", { ...SHELL, "history-ui.js": "const D = root.RepForgeDndRuntime;" }).length, 1);
