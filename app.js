@@ -13865,6 +13865,10 @@ const ProgressUi=window.TauriferProgressUi.create({
   progressModel:RepForgeProgressModel,
   locTag, volEff, rowMuscles, muscles, liftKey, mergeLogChronology, shortDate,
   isWork, bestSetTie, compareExerciseSession,
+  exerciseMedia:entry=>exerciseMedia(entry), exerciseMediaBg:entry=>exerciseMediaBg(entry),
+  exerciseAnimation:entry=>exerciseAnimation(entry), exerciseFigure, exerciseShownNote,
+  standingLine, muscleListLabel, programPrescriptionSummary,
+  getRirHigh:()=>state.settings.rirHigh,
   table:(rows,cellHtml)=>table(rows,cellHtml), strengthOutcomeWord,
   weekFactName, weekSessionSentence, dayLabel, weekReviewFacts, EVIDENCE_OUTCOME_KEYS,
 });
@@ -14324,17 +14328,7 @@ function renderExerciseView(){const el=$("#exDetail");if(!el||!exView)return;
   $("#exercise")?.classList.toggle("exview--chart",exView.from==="stats");
   if(exView.from==="stats")return renderExerciseChart(el,key,sessions,tmpl);
 
-  /* Unlike a list thumbnail this drawing is the only place the lifter can see
-     how the movement is set up, so it gets a describing alt and no lazy hint —
-     it is above the fold. Movements without licensed artwork render nothing at
-     all; a placeholder tile would only promise something that never arrives. */
-  const artEntry=exerciseRefEntry(exRef),artSrc=exerciseMedia(artEntry);
-  const artBg=artSrc?exerciseMediaBg(artEntry):null;
-  const artAnimated=!!exerciseAnimation(artEntry);
-  const artHtml=artSrc?`<div class="exdet-art${artAnimated?" exdet-art--animation":""}"`+
-    (artBg?` style="--exercise-art-bg:${esc(artBg)}"`:"")+`><div class="exdet-art__figure">`+
-    exerciseFigure(artEntry,{cls:"exdet-art__img",alt:t(artAnimated?"preview.animation_alt":"preview.art_alt",{name})})+
-    `</div>${exerciseShownNote(artEntry)}</div>`:"";
+  const artHtml=ProgressUi.exerciseArtworkHtml(exerciseRefEntry(exRef),name);
 
   const rec=tmpl?recommendation(tmpl,{savedHistoryOnly:true}):null;
   // With no weight to suggest (a Manual lift, one that needs setup, one with no usable history) the block says what
@@ -14348,43 +14342,22 @@ function renderExerciseView(){const el=$("#exDetail");if(!el||!exView)return;
     const key=focusNoSuggestionKey(tmpl,rec,1,kind);
     const body=t(`focus.evidence.none_${key}`,{what:t(isWordMode()?"focus.evidence.what_effort":"focus.evidence.what_rir"),min:tmpl.min,max:tmpl.max});
     return{head,body}})():null;
-  const recHtml=rec?`<div class="recblock is-${rec.status}"><div class="recblock__row"><div><div class="recblock__lab">${esc(t("today.recommendation"))}</div>`+
-    `<div class="recblock__head">${esc(recWords.head)}</div>`+standingLine(rec,1,"recblock__standing")+
-    (recWords.body?`<p class="recblock__body">${esc(recWords.body)}</p>`:"")+`</div>`+
-    `<button type="button" class="link-accent" data-term="RIR">${esc(t("exercise.understand"))}</button>`+
-    // "Why this weight?" explains a weight, so it shows only when there is one; "Understand RIR" stays either way.
-    (rec.load!=null?`<button type="button" class="text-link recblock__why" data-why="${esc(tmpl.id)}" aria-label="${esc(t("why.open_aria",{name}))}">${esc(t("why.open"))}</button>`:"")+
-    `</div></div>`:"";
+  const recHtml=rec&&recWords&&tmpl?ProgressUi.exerciseRecommendationHtml(rec,recWords,tmpl,name):"";
 
   const work=state.log.filter(r=>liftKey(r)===key&&isWork(r));
   const topLoad=Math.max(0,...work.map(r=>+r.load||0));
   const bestE=work.length?Math.max(...work.map(r=>e1rm(+r.load,+r.reps))):0;
   const prCount=detectPRs(state.log).filter(ev=>ev.liftKey===key).length;
-  const lcFirst=s=>s?s.charAt(0).toLowerCase()+s.slice(1):s;
-  const tiles=[
-    {label:lcFirst(t("stats.metric.sessions")),val:sessions.length},
-    {label:t("exercise.top_load"),val:topLoad?`${esc(fmtLoad(topLoad))}<small>${esc(unitLabel())}</small>`:"—"},
-    {label:lcFirst(t("stats.metric.best_e1rm")),val:bestE?`${esc(fmt(Math.round(toDisplay(bestE))))}<small>${esc(unitLabel())}</small>`:"—"},
-    {label:t("stats.metric.prs"),val:prCount},
-  ];
+  const tiles=ProgressUi.exerciseStatTiles(sessions.length,topLoad,bestE,prCount);
   const sums=summaries().filter(x=>x.liftKey===key);
   const prEvents=detectPRs(state.log).filter(ev=>ev.liftKey===key).reverse();
   const loadPr=prEvents.find(e=>e.kind==="load"),e1Pr=prEvents.find(e=>e.kind==="e1rm");
   const historyHtml=ProgressUi.exerciseSessionRowsHtml(sessions,exRef);
 
-  el.innerHTML=`<p class="exdet__muscle">${esc(muscleListLabel(tmpl?.primary||""))}</p><h2 class="exdet__name">${esc(name)}</h2>`+
-    `<p class="exdet__meta">${tmpl?`${esc(dayLabel(tmpl.day))} · ${esc(tmpl.hasRepTarget===false?programPrescriptionSummary(tmpl):`${tmpl.sets} × ${tmpl.min}–${tmpl.max} ${t("log.reps")}`)}${tmpl.hasRepTarget===false?"":` · ${esc(t("stats.table.rir"))} 0–${fmt(state.settings.rirHigh)}`}`:esc(t("exercise.not_in_program"))}</p>`+
-    artHtml+
-    recHtml+
-    (tmpl?`<section class="exercise-profile" aria-label="${esc(t("profile.title"))}"><h3 class="section-label">${esc(t("profile.title"))}</h3><ul class="profile-lifts">${profileLiftHtml(tmpl,rec)}</ul></section>`:"")+
-    `<div class="exdet__stats-wrap"><div class="statrow statrow--4 exdet__stats">${tiles.map(tile=>`<div class="statrow__cell"><div class="statrow__val">${tile.val}</div><div class="statrow__cap">${tile.label}</div></div>`).join("")}</div></div>`+
-    `<p class="section-label section-label--row"><span>${esc(t("exercise.progression"))}</span><span class="range-static">${esc(t("exercise.range_12w"))}</span></p>`+
-    // A trend needs two sessions: one is a statement (it is in the records below), not an axis stepped to fit it.
-    (sums.length>=2?`<p class="lede">${esc(t("stats.e1rm_caption"))}</p>`+
-      `<div class="chart-wrap"><canvas id="exChart" height="240" aria-label="${esc(t("exercise.chart_aria",{name}))}"></canvas></div>`
-      :`<p class="lede exdet__trend-wait">${esc(t(sums.length?"exercise.chart_needs_two":"stats.chart.empty"))}</p>`)+
-    ProgressUi.exerciseRecordsHtml(loadPr,e1Pr)+
-    ProgressUi.exerciseRecentSessionsHtml(historyHtml,sessions.length);
+  el.innerHTML=ProgressUi.exerciseDetailHtml({
+    tmpl,name,artHtml,recHtml,tiles,trendCount:sums.length,loadPr,e1Pr,historyHtml,sessionCount:sessions.length,
+    profileHtml:()=>profileLiftHtml(tmpl,rec),
+  });
   draw(sums,"#exChart");
   playExerciseAnimations(el);
   $$("#exDetail [data-term]").forEach(b=>b.onclick=e=>{e.stopPropagation();glossaryPopover(b.dataset.term,b)});
