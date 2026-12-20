@@ -271,7 +271,7 @@ const DOMAIN_RULES = [
   { match: /^device-prefs-ui\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "device UI prefs, appearance/theme, and install policy, banner and first-run install surfaces" },
   { match: /^landing-ui\.js$/, lanes: ["fast", "state", "entry", "privacy"], why: "the landing page, its proof and feature tabs, and the first-run gate (entry and install; it reports landing telemetry)" },
   { match: /^why-sheet\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "Why this weight sheet and engine-fact readers; left a global app.js region, so the app shell's lanes" },
-  { match: /^progress-ui\.js$/, lanes: ["fast", "workout"], why: "Progress record timeline and Overview cards" },
+  { match: /^progress-ui\.js$/, lanes: ["fast", "workout"], why: "Progress record timeline, Overview cards, and Strength and Volume dashboards" },
   { match: /^progress-model\.js$/, lanes: ["fast", "workout"], why: "Progress projections and History consumers" },
   { match: /^progression-engine\.js$/, lanes: ["fast", "state", "workout"], why: "progression domain and offline behavior" },
   { match: /^shared-setup\.js$/, lanes: ["fast", "state", "entry", "workout"], why: "shared setup contract" },
