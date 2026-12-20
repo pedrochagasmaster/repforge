@@ -31,7 +31,48 @@ function recordRowBody(group,withDate){
     const {
       $, $$, t, esc, fmt, openExerciseView, exerciseLiftKey, compareLogChronology,
       liftDisplayName, summaryHead, strengthProjection, liftRowBody, overviewVolumeProjection, muscleLabel,
+      hasProgramContent, progressEvidenceMeta, readLogRows, today, shiftDate, weekStart,
     } = host;
+/** The block at a glance, first on the Summary: how many lifts went up, the block's records, sessions and this week,
+ *  the week track, and the way into Review. A lifter with no comparison yet reads what they have logged, never a zero. */
+function renderProgressHero(){const el=$("#progressHero");if(!el)return;
+  const Model=host.progressModel;
+  if(!hasProgramContent()||!host.hasWorkLog()){el.innerHTML="";return}
+  const meta=progressEvidenceMeta(),program=host.getProgram(),rows=readLogRows(),now=today();
+  const projection=strengthProjection("current-block"),all=[...projection.series.values()].filter(s=>s.points.length);
+  const compared=all.filter(s=>s.points.length>1),up=compared.filter(s=>/** @type {ProgressHeroPoint} */ (s.points.at(-1)).value>s.points[0].value).length;
+  // Green is a gain everywhere on Progress: only the count of lifts that went up takes it.
+  /** @param {number} n @param {boolean} up */
+  const big=(n,up)=>`<b class="phero__n${up?" is-up":""}">${esc(fmt(n))}</b>`;
+  /** @param {string} key @param {number} n @param {Record<string, unknown>} [vars] */
+  const withBig=(key,n,vars,up=false)=>esc(t(key,{...vars,n:"\u0000"})).replace("\u0000",big(n,up));
+  const headline=compared.length===1&&up===1?esc(t("stats.hero.up_single"))
+    :up>0?withBig(up===1?"stats.hero.up_one":"stats.hero.up",up,{total:compared.length},true)
+    :compared.length?withBig(compared.length===1?"stats.hero.held_one":"stats.hero.held",compared.length)
+    :withBig(all.length===1?"stats.hero.first_one":"stats.hero.first",all.length);
+  const started=host.getProgramStarted();
+  const records=started?host.detectPRs(host.getLog()).filter(ev=>String(ev.date||"")>=started).length:0;
+  const volume=Model.buildVolumeEvidence("block-to-date",program,meta,rows,now);
+  const week=Model.buildWeekStatus(program,meta,rows,now),life=host.getLifecycle();
+  const planned=volume.period?.plannedSessions||volume.plannedSessions;
+  /** @param {number} value @param {number} of @param {string} caption */
+  const stat=(value,of,caption)=>`<div class="phero__stat"><b class="phero__val">${esc(fmt(value))}${of?`<i class="phero__of">/${esc(fmt(of))}</i>`:""}</b><span class="phero__cap">${esc(caption)}</span></div>`;
+  const stats=[records>0?stat(records,0,t(records===1?"stats.hero.records_one":"stats.hero.records")):"",
+    planned>0?stat(volume.completedSessions,planned,t("stats.hero.sessions")):"",
+    week.plannedSessions>0?stat(week.completedSessions,week.plannedSessions,t("stats.hero.this_week")):""].filter(Boolean);
+  const track=life.current!=null?`<div class="phero__week"><span class="phero__weeklabel">${esc(t("review.week_of",{n:life.current,total:life.total}))}</span>`+
+    `<span class="phero__track" data-progress-dimension="block" data-progress-scope="active-program-week" aria-hidden="true">${Array.from({length:life.total},(_,i)=>`<i class="phero__seg${i</** @type {number} */ (life.current)-1?" is-done":i===/** @type {number} */ (life.current)-1?" is-current":""}"></i>`).join("")}</span></div>`:"";
+  const last=/** @type {number} */ (life.current)>1?Model.buildWeekStatus(program,meta,rows,shiftDate(weekStart(now),-7)):null;
+  const reviewTitle=life.isComplete||life.isFinalWeek?t("stats.hero.review_block"):last?t("stats.hero.review_last"):t("stats.hero.review_open");
+  const reviewSub=last&&last.plannedSessions>0&&!life.isComplete?t("stats.hero.last_week",{done:last.completedSessions,planned:last.plannedSessions})
+    :life.current!=null?t("review.week_of",{n:life.current,total:life.total}):"";
+  // Review is always reachable from the Summary, as its tab was: before a block starts it says so itself.
+  const review=hasProgramContent()?`<button type="button" class="phero__review" data-open-page="review"><span class="phero__reviewtext">`+
+    `<b>${esc(reviewTitle)}</b>${reviewSub?`<span>${esc(reviewSub)}</span>`:""}</span><span class="chevron" aria-hidden="true"></span></button>`:"";
+  el.innerHTML=`<section class="sumcard phero" aria-labelledby="progressHeroTitle"><p class="phero__eyebrow">${esc(t("stats.hero.eyebrow"))}</p>`+
+    `<h3 class="phero__headline" id="progressHeroTitle">${headline}</h3>`+
+    (stats.length?`<div class="phero__stats">${stats.join("")}</div>`:"")+track+review+`</section>`}
+
 const SUMMARY_LIFTS=4,SUMMARY_MUSCLES=4;
 /** Strength on the Summary: the lifts trained most recently this block, each opening its chart; the Strength page
  *  holds them all. A lift with one session is a row with no line and nothing behind it. */
@@ -63,7 +104,7 @@ function renderOverviewVolume(){const el=$("#overviewVolume");if(!el)return;
       `<span class="musrow__n">${esc(t("stats.overview.sets_of",{done:fmt(row.completed7),planned:fmt(row.planned)}))}</span></span>`+
       `<span class="musrow__bar" data-progress-dimension="week" data-progress-scope="current-week-muscle-sets" aria-hidden="true"><i class="musrow__fill" style="--fill:${Math.min(100,row.pct)}%"></i></span></div>`).join("")}</div>`}
 
-    return { renderOverviewStrength, renderOverviewVolume };
+    return { renderProgressHero, renderOverviewStrength, renderOverviewVolume };
   }
 
   /** @param {ProgressUiHost} host */

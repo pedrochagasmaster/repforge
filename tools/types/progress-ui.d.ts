@@ -18,9 +18,27 @@ type ProgressOverviewSession = {
   session?: string | number;
 };
 
-type ProgressOverviewSeries = { evidenceCount: number };
+type ProgressHeroPoint = { value: number };
+type ProgressOverviewSeries = { evidenceCount: number; points: ProgressHeroPoint[] };
+type ProgressSessionCounts = { plannedSessions: number; completedSessions: number };
 
 type ProgressUiHost = {
+  hasProgramContent: () => boolean;
+  hasWorkLog: () => boolean;
+  getProgram: () => unknown;
+  getProgramStarted: () => string;
+  getLifecycle: () => { current: number | null; total: number; isComplete: boolean; isFinalWeek: boolean };
+  progressEvidenceMeta: () => unknown;
+  readLogRows: () => readonly unknown[];
+  today: () => string;
+  shiftDate: (date: string, days: number) => string;
+  weekStart: (date: string) => string;
+  progressModel: {
+    buildVolumeEvidence(scope: "block-to-date", program: unknown, meta: unknown, log: readonly unknown[], now: string): ProgressSessionCounts & {
+      period?: { plannedSessions: number };
+    };
+    buildWeekStatus(program: unknown, meta: unknown, log: readonly unknown[], now: string): ProgressSessionCounts;
+  };
   getLog: () => readonly unknown[];
   getProgramExercises: () => readonly { id: string; name: string }[];
   detectPRs: (log: readonly unknown[]) => ProgressRecordEvent[];
@@ -57,6 +75,7 @@ interface Window {
     create(host: ProgressUiHost): {
       mount(): void;
       renderPRTimeline(): void;
+      renderProgressHero(): void;
       renderOverviewRecords(): void;
       renderOverviewStrength(): void;
       renderOverviewVolume(): void;
