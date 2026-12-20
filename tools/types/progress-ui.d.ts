@@ -1,3 +1,20 @@
+type ProgressDetailRecommendation = { status: string; load?: number | null };
+type ProgressDetailExercise = { id: string; day: string; primary?: string; hasRepTarget?: boolean; sets: number; min: number; max: number };
+type ProgressDetailTile = { label: string; val: string | number };
+type ProgressExerciseDetail = {
+  tmpl: ProgressDetailExercise | null;
+  name: string;
+  artHtml: string;
+  profileHtml: () => string;
+  recHtml: string;
+  tiles: readonly ProgressDetailTile[];
+  trendCount: number;
+  loadPr: ProgressRecordEvent | undefined;
+  e1Pr: ProgressRecordEvent | undefined;
+  historyHtml: string;
+  sessionCount: number;
+};
+
 type ProgressExerciseSet = { load: number; reps: number; rir: number; partialReps?: number };
 type ProgressExerciseSession = { date?: string; rows: readonly ProgressExerciseSet[]; note: string };
 
@@ -123,6 +140,15 @@ type ProgressChartGeometry = { lo: number; hi: number; step: number; x: (i: numb
 type ProgressChartItem = { i: number | null; key: string; x: number; y: number; tick: boolean; old: boolean; sel: boolean; alpha: number };
 
 type ProgressUiHost = {
+  exerciseMedia: (entry: unknown) => string | null;
+  exerciseMediaBg: (entry: unknown) => string | null;
+  exerciseAnimation: (entry: unknown) => string | null;
+  exerciseFigure: (entry: unknown, options: { cls: string; alt: string }) => string;
+  exerciseShownNote: (entry: unknown) => string;
+  standingLine: (rec: ProgressDetailRecommendation, set: number, cls: string) => string;
+  muscleListLabel: (muscles: string) => string;
+  programPrescriptionSummary: (exercise: ProgressDetailExercise) => string;
+  getRirHigh: () => number;
   EVIDENCE_OUTCOME_KEYS: Readonly<Record<ProgressReviewVerdict, string>>;
   weekFactName: (key: string) => string;
   weekSessionSentence: (facts: ProgressReviewWeek) => string;
@@ -207,9 +233,11 @@ interface Window {
       };
       chartReadout(model: ProgressChartModel): string;
       chartDetailHtml(name: string, model: ProgressChartModel, plot?: { svg: string; xs: readonly number[] }): string;
-      exerciseRecordsHtml(loadPr: ProgressRecordEvent | undefined, e1Pr: ProgressRecordEvent | undefined): string;
+      exerciseArtworkHtml(entry: unknown, name: string): string;
+      exerciseRecommendationHtml(rec: ProgressDetailRecommendation, words: { head: string; body?: string }, tmpl: Pick<ProgressDetailExercise, "id">, name: string): string;
+      exerciseStatTiles(sessionCount: number, topLoad: number, bestE: number, prCount: number): ProgressDetailTile[];
+      exerciseDetailHtml(detail: ProgressExerciseDetail): string;
       exerciseSessionRowsHtml(sessions: readonly ProgressExerciseSession[], exRef: unknown): string;
-      exerciseRecentSessionsHtml(historyHtml: string, sessionCount: number): string;
       weekReviewHtml(date: string, period: "last" | "current"): string;
       reviewOutcomesHtml(outcomes: readonly ProgressReviewOutcome[], uncompared: number, nameOf: (key: string) => string): string;
       renderPRTimeline(): void;

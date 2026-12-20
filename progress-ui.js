@@ -145,7 +145,7 @@
   }
 
   /** @param {ProgressUiHost} host */
-  function createExerciseDetailMarkup(host) {
+  function createExerciseSessionMarkup(host) {
     const { esc, t, fmt, fmtLoad, unitLabel, performedRepsHtml, partialCount, shortDate, toDisplay, e1rm,
       isWork, bestSetTie, compareExerciseSession } = host;
 
@@ -176,6 +176,71 @@
         (sessionCount>8?`<button type="button" class="text-link exsess__all" id="exSeeHistory">${esc(t("exdetail.see_all_history",{n:sessionCount}))}</button>`:"")}
 
     return { exerciseRecordsHtml, exerciseSessionRowsHtml, exerciseRecentSessionsHtml };
+  }
+
+  /** @param {ProgressUiHost} host */
+  function createExerciseDetailMarkup(host) {
+    const { esc, t, fmt, fmtLoad, unitLabel, toDisplay, exerciseMedia, exerciseMediaBg, exerciseAnimation,
+      exerciseFigure, exerciseShownNote, standingLine, muscleListLabel, dayLabel, programPrescriptionSummary,
+      getRirHigh } = host;
+    const { exerciseRecordsHtml, exerciseSessionRowsHtml, exerciseRecentSessionsHtml } = createExerciseSessionMarkup(host);
+
+    /** @param {unknown} artEntry @param {string} name */
+    function exerciseArtworkHtml(artEntry,name){
+      /* Unlike a list thumbnail this drawing is the only place the lifter can see
+         how the movement is set up, so it gets a describing alt and no lazy hint —
+         it is above the fold. Movements without licensed artwork render nothing at
+         all; a placeholder tile would only promise something that never arrives. */
+      const artSrc=exerciseMedia(artEntry);
+      const artBg=artSrc?exerciseMediaBg(artEntry):null;
+      const artAnimated=!!exerciseAnimation(artEntry);
+      return artSrc?`<div class="exdet-art${artAnimated?" exdet-art--animation":""}"`+
+        (artBg?` style="--exercise-art-bg:${esc(artBg)}"`:"")+`><div class="exdet-art__figure">`+
+        exerciseFigure(artEntry,{cls:"exdet-art__img",alt:t(artAnimated?"preview.animation_alt":"preview.art_alt",{name})})+
+        `</div>${exerciseShownNote(artEntry)}</div>`:"";
+    }
+
+    /** @param {ProgressDetailRecommendation} rec @param {{head: string, body?: string}} recWords
+     * @param {Pick<ProgressDetailExercise, "id">} tmpl @param {string} name */
+    function exerciseRecommendationHtml(rec,recWords,tmpl,name){
+      return `<div class="recblock is-${rec.status}"><div class="recblock__row"><div><div class="recblock__lab">${esc(t("today.recommendation"))}</div>`+
+        `<div class="recblock__head">${esc(recWords.head)}</div>`+standingLine(rec,1,"recblock__standing")+
+        (recWords.body?`<p class="recblock__body">${esc(recWords.body)}</p>`:"")+`</div>`+
+        `<button type="button" class="link-accent" data-term="RIR">${esc(t("exercise.understand"))}</button>`+
+        // "Why this weight?" explains a weight, so it shows only when there is one; "Understand RIR" stays either way.
+        (rec.load!=null?`<button type="button" class="text-link recblock__why" data-why="${esc(tmpl.id)}" aria-label="${esc(t("why.open_aria",{name}))}">${esc(t("why.open"))}</button>`:"")+
+        `</div></div>`;
+    }
+
+    /** @param {number} sessionCount @param {number} topLoad @param {number} bestE @param {number} prCount */
+    function exerciseStatTiles(sessionCount,topLoad,bestE,prCount){
+      const lcFirst=(/** @type {string} */ s)=>s?s.charAt(0).toLowerCase()+s.slice(1):s;
+      return [
+        {label:lcFirst(t("stats.metric.sessions")),val:sessionCount},
+        {label:t("exercise.top_load"),val:topLoad?`${esc(fmtLoad(topLoad))}<small>${esc(unitLabel())}</small>`:"—"},
+        {label:lcFirst(t("stats.metric.best_e1rm")),val:bestE?`${esc(fmt(Math.round(toDisplay(bestE))))}<small>${esc(unitLabel())}</small>`:"—"},
+        {label:t("stats.metric.prs"),val:prCount},
+      ];
+    }
+
+    /** @param {ProgressExerciseDetail} detail */
+    function exerciseDetailHtml({tmpl,name,artHtml,recHtml,tiles,trendCount,loadPr,e1Pr,historyHtml,sessionCount,profileHtml}){
+      return `<p class="exdet__muscle">${esc(muscleListLabel(tmpl?.primary||""))}</p><h2 class="exdet__name">${esc(name)}</h2>`+
+        `<p class="exdet__meta">${tmpl?`${esc(dayLabel(tmpl.day))} · ${esc(tmpl.hasRepTarget===false?programPrescriptionSummary(tmpl):`${tmpl.sets} × ${tmpl.min}–${tmpl.max} ${t("log.reps")}`)}${tmpl.hasRepTarget===false?"":` · ${esc(t("stats.table.rir"))} 0–${fmt(getRirHigh())}`}`:esc(t("exercise.not_in_program"))}</p>`+
+        artHtml+
+        recHtml+
+        (tmpl?`<section class="exercise-profile" aria-label="${esc(t("profile.title"))}"><h3 class="section-label">${esc(t("profile.title"))}</h3><ul class="profile-lifts">${profileHtml()}</ul></section>`:"")+
+        `<div class="exdet__stats-wrap"><div class="statrow statrow--4 exdet__stats">${tiles.map(tile=>`<div class="statrow__cell"><div class="statrow__val">${tile.val}</div><div class="statrow__cap">${tile.label}</div></div>`).join("")}</div></div>`+
+        `<p class="section-label section-label--row"><span>${esc(t("exercise.progression"))}</span><span class="range-static">${esc(t("exercise.range_12w"))}</span></p>`+
+        // A trend needs two sessions: one is a statement (it is in the records below), not an axis stepped to fit it.
+        (trendCount>=2?`<p class="lede">${esc(t("stats.e1rm_caption"))}</p>`+
+          `<div class="chart-wrap"><canvas id="exChart" height="240" aria-label="${esc(t("exercise.chart_aria",{name}))}"></canvas></div>`
+          :`<p class="lede exdet__trend-wait">${esc(t(trendCount?"exercise.chart_needs_two":"stats.chart.empty"))}</p>`)+
+        exerciseRecordsHtml(loadPr,e1Pr)+
+        exerciseRecentSessionsHtml(historyHtml,sessionCount);
+    }
+
+    return { exerciseSessionRowsHtml, exerciseArtworkHtml, exerciseRecommendationHtml, exerciseStatTiles, exerciseDetailHtml };
   }
 
   /** @param {ProgressUiHost} host */

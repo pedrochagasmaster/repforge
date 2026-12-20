@@ -13,7 +13,7 @@
   {"prefix":"icon-mask--","file":"program-editor.js","matcher":"icon-mask--${name}","reason":"Program editor icon"},
   {"prefix":"icon-mask--","file":"program-review.js","matcher":"icon-mask--${name}","reason":"Program review icon"},
   {"prefix":"is-","file":"app.js","matcher":"exercise--focus is-${r.status}","reason":"Workout recommendation status","suffixes":["add","configuration_required","hold","manual","new","reduce"]},
-  {"prefix":"is-","file":"app.js","matcher":"recblock is-${rec.status}","reason":"Exercise recommendation status","suffixes":["add","configuration_required","hold","manual","new","reduce"]},
+  {"prefix":"is-","file":"progress-ui.js","matcher":"recblock is-${rec.status}","reason":"Exercise recommendation status","suffixes":["add","configuration_required","hold","manual","new","reduce"]},
   {"prefix":"is-","file":"app.js","matcher":"session-map__mark is-${state}","reason":"Session map status","suffixes":["complete","current","pending","skipped"]},
   {"prefix":"is-","file":"app.js","matcher":"fx-cue is-${cue.kind}","reason":"Workout cue type","suffixes":["edit","manual","maxset","now","planned","ramp","setup","start"]},
   {"prefix":"is-","file":"share-cards.js","matcher":"sharesheet__swatch is-${g}","reason":"Share card background","suffixes":["clear","dark","orange"]},

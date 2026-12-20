@@ -8,7 +8,7 @@
     {
       "file": "app.js",
       "code": "TS18047",
-      "count": 42
+      "count": 39
     },
     {
       "file": "app.js",
@@ -96,7 +96,7 @@
     {
       "file": "app.js",
       "code": "TS7006",
-      "count": 2746
+      "count": 2745
     },
     {
       "file": "app.js",
