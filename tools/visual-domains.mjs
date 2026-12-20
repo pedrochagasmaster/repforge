@@ -28,7 +28,7 @@ const MAPPING = [
   [/^exercise-library-ui\.js$/, ["library", "program", "entry", "workout"]],
   [/^device-guides-ui\.js$/, ["install", "settings", "entry", "workout"]],
   [/^settings-ui\.js$/, ["settings", "today", "workout", "history"]],
-  // Device prefs, theme and install surfaces left a `global` region of app.js: theme applies to every screen.
+  // Focus motion includes shared helpers (global) and the workout/session wheel.
   [/^focus-motion-ui\.js$/, ["global"]],
   [/^session-summary-ui\.js$/, ["session", "today"]],
   [/^rest-dial-ui\.js$/, ["global"]],

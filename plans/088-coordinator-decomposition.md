@@ -137,6 +137,12 @@ Re-run the report after Track M and Track X; the numbers in section 3 will have 
 - Export `focusMotion`, `travelOutline`, `beatsOn`, `settleBeats` and `shelfValueMove`. Install `__repforgeShelfValueBeat` through `mount()` at its original load point. Keep pad direction, pending field writes, workout rendering and navigation in the coordinator.
 - Use the global visual domain and the fast and workout lanes. The shared availability and reduced-motion helpers also serve Progress and entry.
 
+**W5. Focus wheel presentation and input.** Measured on `7ab92293001bda81e29c5754ee9e35be3b27c23b` with `node tools/app-coupling.mjs --range load=10589-10614 --range range=10615-10626 --range drum=10627-10664 --range events=10665-10699 --range seed=10701-10717 --range open=10718-10775 --range close=10776-10786 --range wheel=10583-10786`. The complete wheel is 204 lines, 16 functions, 20 outward functions, three outside state reads, two private state values and one load-time fixture assignment.
+
+- Move the rails, nearest index, static fallback, drum lifecycle, spinbutton rendering and keyboard steps into a wheel instance in `focus-motion-ui.js`. Keep both private state values there. Its five host readers are `$`, `fmt`, `esc`, `toDisplay` and `ladderRungs`. The two effectful callbacks apply formatted text through the coordinator's existing input path and continue the synchronous keyboard handoff. No draft, modal or input state crosses by reference in both directions.
+- Keep target resolution, the opening value and target range, sheet lifecycle and synchronous keyboard handoff in `app.js`. The coordinator calls the presentation in the same order around modal open and close. Mount the existing wheel fixture at its original load point. Keep the item-height constant available to Landing.
+- The extracted region serves the workout and session visual domains. The existing module mapping already selects global visual coverage. The fast and workout lanes cover the shell and wheel flows.
+
 ### Track F: explicit workflow states (changes behaviour; each needs the owner)
 
 For each workflow: write down the states and transitions the code has today, show the owner where today's code allows a transition the table does not, and change only what is approved, with a failing test first. Candidates, in order: workout session lifecycle (start, edit, finish, settle, recover), draft recovery, program entry generation, install transfer. The first two already carry partial state (`WorkoutSession`, `ENTRY_GENERATION_STATUS`) and are consolidated rather than invented.
