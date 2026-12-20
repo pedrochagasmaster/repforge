@@ -3566,8 +3566,9 @@
   /**
    * @param {InstalledProgramRendererHost} host
    * @param {() => void} openVolumeAuditSheet
+   * @param {() => void} openProgramTextSheet
    */
-  function createProgramOverview(host, openVolumeAuditSheet) {
+  function createProgramOverview(host, openVolumeAuditSheet, openProgramTextSheet) {
     /** The strategy that sets an exercise's next load, as the lifter names it.
      * @param {ProgramOverviewExercise} ex */
     function programStrategyName(ex){
@@ -3632,7 +3633,7 @@
         `<button type="button" class="listrow" id="reviewBlockLink" data-action-role="navigation"><div class="listrow__main"><div class="listrow__title">${host.esc(host.t("program.review_block"))}</div></div><span class="chevron" aria-hidden="true"></span></button>`;
       host.$$("#programOverview [data-exopen]").forEach(b=>b.onclick=()=>{if(b.dataset.exopen)host.openExerciseView(b.dataset.exopen,"program")});
       const audit=host.$("#seeVolumeAudit");if(audit)audit.onclick=openVolumeAuditSheet;
-      const asText=host.$("#exportProgramText");if(asText)asText.onclick=host.openProgramTextSheet;
+      const asText=host.$("#exportProgramText");if(asText)asText.onclick=openProgramTextSheet;
       const shareSetup=host.$("#shareProgramSetup");if(shareSetup)shareSetup.onclick=host.openShareSetupSheet;
       const sendSessions=host.$("#sendProgramSessions");if(sendSessions)sendSessions.onclick=host.openRelaySend;
       const rev=host.$("#reviewBlockLink");if(rev)rev.onclick=host.promptEndBlock}
@@ -3696,7 +3697,78 @@
   }
 
   /** @param {InstalledProgramRendererHost} host */
+  function createProgramTextExport(host) {
+    /* ---- Plain-text program export ----
+     * The program as something a lifter can read or paste into a chat: the name and
+     * how many days it runs, then each training day with its muscles and its
+     * exercise templates numbered in order, "3× 6 to 10" for sets × rep range.
+     * The readable body intentionally omits editor-only details; the structured
+     * appendix round-trips progression envelopes and incompatibility provenance.
+     * Per-exercise muscles, notes, and alternates still require the JSON export. */
+    /** @param {ProgramOverviewExercise} e */
+    const programTextReps=e=>e.min===e.max?`${e.min}`:host.t("program.export_text.rep_range",{min:e.min,max:e.max});
+    /**
+     * @param {ProgramTextMeta} meta
+     * @param {ProgramTextExercise[]} program
+     */
+    function programTextData(meta,program){
+      const relations=host.normalizeProgressionRelations(meta?.progressionRelations,program);
+      const relationSlots=new Set(relations.flatMap(relation=>relation.members.map(member=>member.exerciseId)));
+      const exercises=program.filter(ex=>ex?.progression||ex?.progressionIncompatibility||relationSlots.has(ex?.id)).map(ex=>({day:ex.day,order:ex.order,id:ex.id,
+        movementId:ex.movementId,...(ex.progression?{progression:host.cloneSnapshot(ex.progression)}:{}),
+        ...(ex.progressionIncompatibility?{progressionIncompatibility:host.cloneSnapshot(ex.progressionIncompatibility)}:{})}));
+      const modifiers=host.normalizeProgressionModifiers(meta?.progressionModifiers);
+      const incompatibilities=Array.isArray(meta?.progressionIncompatibilities)?host.cloneSnapshot(meta.progressionIncompatibilities):[];
+      if(!exercises.length&&!relations.length&&!modifiers.length&&!incompatibilities.length)return null;
+      return{version:1,exercises,relations,modifiers,incompatibilities};
+    }
+    function programText(){
+      const meta=host.getProgramMeta(),ds=host.getProgram().days();
+      /** @param {string | undefined} s */
+      const up=s=>String(s??"").toLocaleUpperCase(host.locTag());
+      const lines=[`${up(meta.name||host.t("untitled_program"))}, ${host.t("program.export_text.days_per_week",{n:ds.length})}`];
+      for(const d of ds){
+        const mus=host.dayMuscles(d).map(host.muscleLabel);
+        lines.push("",`${up(d)}${mus.length?`: ${mus.join(" · ")}`:""}`);
+        host.getProgram().forDay(d).forEach((e,i)=>lines.push(`${i+1}. ${host.exerciseDisplayName(e)}: ${e.sets}× ${programTextReps(e)}`))}
+      const data=programTextData(meta,host.getProgram().toJSON());
+      if(data)lines.push("",host.getProgramTextDataMarker(),JSON.stringify(data));
+      return lines.join("\n")}
+    const programTextName=()=>{const slug=host.fileSlug(host.getProgramName());
+      return `taurifer_program_${slug?`${slug}_`:""}${host.today()}.txt`};
+    /** @type {Element | null} */
+    let programTextReturn=null;
+    function openProgramTextSheet(){
+      const sheet=host.$("#programTextSheet"),scrim=host.$("#programTextScrim"),out=host.$("#programTextOut");
+      if(!sheet||!out)return;
+      out.textContent=programText();
+      out.scrollTop=0;
+      const sub=host.$("#programTextFor");if(sub)sub.textContent=host.getProgramName()||host.t("untitled_program");
+      programTextReturn=document.activeElement;
+      host.openSheet(sheet,{
+        initialFocus:host.$("#programTextCopy"),
+        returnFocus:programTextReturn,
+        onEscape:closeProgramTextSheet,
+        scrim
+      })}
+    function closeProgramTextSheet(){
+      const sheet=host.$("#programTextSheet");
+      if(!host.modalShown(sheet))return Promise.resolve(false);
+      programTextReturn=null;
+      return host.closeModal(sheet)}
+    async function copyProgramText(){
+      return host.copyToClipboard(host.$("#programTextOut")?.textContent||programText(),
+        "toast.program_text_copied","toast.program_text_copy_failed")}
+    function shareProgramText(){
+      return host.shareOrDownload(host.$("#programTextOut")?.textContent||programText(),programTextName(),"text/plain")}
+
+    return { openProgramTextSheet, closeProgramTextSheet, copyProgramText, shareProgramText };
+  }
+
+  /** @param {InstalledProgramRendererHost} host */
   function create(host) {
+    const { openProgramTextSheet, closeProgramTextSheet, copyProgramText, shareProgramText } =
+      createProgramTextExport(host);
     /* ---- Planned weekly volume (#525) ----
        "See audit" explains the Program overview's planned weekly total, read-only. Every figure comes from the same
        prog.volume() snapshot as the overview's row, so they reconcile exactly: a planned set counts in full for each
@@ -3747,8 +3819,9 @@
       return host.closeModal(sheet)}
 
     const dayCard = createLegacyDayCard(host);
-    const renderProgramOverview = createProgramOverview(host, openVolumeAuditSheet);
-    return { renderProgramOverview, openVolumeAuditSheet, closeVolumeAuditSheet, dayCard };
+    const renderProgramOverview = createProgramOverview(host, openVolumeAuditSheet, openProgramTextSheet);
+    return { renderProgramOverview, openVolumeAuditSheet, closeVolumeAuditSheet, dayCard,
+      closeProgramTextSheet, copyProgramText, shareProgramText };
   }
 
   return { create, mountProgramEditor, confirmSuggestLoads, setSuggestLoads, setSlotRir, reorderTrainingDays, dayOrderConflict };

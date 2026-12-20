@@ -16769,40 +16769,7 @@ async function shareProgramFile(){
   return true}
 
 // @ci-domain program
-/* ---- Plain-text program export ----
- * The program as something a lifter can read or paste into a chat: the name and
- * how many days it runs, then each training day with its muscles and its
- * exercise templates numbered in order, "3× 6 to 10" for sets × rep range.
- * The readable body intentionally omits editor-only details; the structured
- * appendix round-trips progression envelopes and incompatibility provenance.
- * Per-exercise muscles, notes, and alternates still require the JSON export. */
-const programTextReps=e=>e.min===e.max?`${e.min}`:t("program.export_text.rep_range",{min:e.min,max:e.max});
-function programTextData(meta,program){
-  const relations=normalizeProgressionRelations(meta?.progressionRelations,program);
-  const relationSlots=new Set(relations.flatMap(relation=>relation.members.map(member=>member.exerciseId)));
-  const exercises=program.filter(ex=>ex?.progression||ex?.progressionIncompatibility||relationSlots.has(ex?.id)).map(ex=>({day:ex.day,order:ex.order,id:ex.id,
-    movementId:ex.movementId,...(ex.progression?{progression:cloneSnapshot(ex.progression)}:{}),
-    ...(ex.progressionIncompatibility?{progressionIncompatibility:cloneSnapshot(ex.progressionIncompatibility)}:{})}));
-  const modifiers=normalizeProgressionModifiers(meta?.progressionModifiers);
-  const incompatibilities=Array.isArray(meta?.progressionIncompatibilities)?cloneSnapshot(meta.progressionIncompatibilities):[];
-  if(!exercises.length&&!relations.length&&!modifiers.length&&!incompatibilities.length)return null;
-  return{version:1,exercises,relations,modifiers,incompatibilities};
-}
-function programText(){
-  const meta=state.programMeta||defaultProgramMeta(state.log),ds=prog.days();
-  const up=s=>String(s??"").toLocaleUpperCase(locTag());
-  const lines=[`${up(meta.name||t("untitled_program"))}, ${t("program.export_text.days_per_week",{n:ds.length})}`];
-  for(const d of ds){
-    const mus=dayMuscles(d).map(muscleLabel);
-    lines.push("",`${up(d)}${mus.length?`: ${mus.join(" · ")}`:""}`);
-    prog.forDay(d).forEach((e,i)=>lines.push(`${i+1}. ${exerciseDisplayName(e)}: ${e.sets}× ${programTextReps(e)}`))}
-  const data=programTextData(meta,prog.toJSON());
-  if(data)lines.push("",PROGRAM_TEXT_DATA_MARKER,JSON.stringify(data));
-  return lines.join("\n")}
-const programTextName=()=>{const slug=fileSlug(state.programMeta?.name);
-  return `taurifer_program_${slug?`${slug}_`:""}${today()}.txt`};
-let programTextReturn=null;
-const {renderProgramOverview,openVolumeAuditSheet,closeVolumeAuditSheet,dayCard}=window.TauriferProgramEditor.create({
+const {renderProgramOverview,openVolumeAuditSheet,closeVolumeAuditSheet,dayCard,closeProgramTextSheet,copyProgramText,shareProgramText}=window.TauriferProgramEditor.create({
   getProgram:()=>prog,
   programEditorProgram,collapsedProgramDays,countText,libraryEntry,libraryName,
   getProgramName:()=>state.programMeta?.name,
@@ -16811,26 +16778,10 @@ const {renderProgramOverview,openVolumeAuditSheet,closeVolumeAuditSheet,dayCard}
   getProgramMeta:()=>state.programMeta||defaultProgramMeta(state.log),
   $$,strategyIdFor,recommendation,programPrescriptionSummary,fmtLoad,mesocycleWeek,
   programAdherence,sum,dayMuscles,unitLabel,mesocycleWeekCopy,programVolumeCompliance,tOne,
-  relaySendRowHtml,openExerciseView,openProgramTextSheet,openShareSetupSheet,openRelaySend,promptEndBlock,
+  relaySendRowHtml,openExerciseView,openShareSetupSheet,openRelaySend,promptEndBlock,
+  normalizeProgressionRelations,normalizeProgressionModifiers,cloneSnapshot,locTag,fileSlug,today,
+  getProgramTextDataMarker:()=>PROGRAM_TEXT_DATA_MARKER,copyToClipboard,shareOrDownload,
 });
-function openProgramTextSheet(){
-  const sheet=$("#programTextSheet"),scrim=$("#programTextScrim"),out=$("#programTextOut");
-  if(!sheet||!out)return;
-  out.textContent=programText();
-  out.scrollTop=0;
-  const sub=$("#programTextFor");if(sub)sub.textContent=state.programMeta?.name||t("untitled_program");
-  programTextReturn=document.activeElement;
-  openSheet(sheet,{
-    initialFocus:$("#programTextCopy"),
-    returnFocus:programTextReturn,
-    onEscape:closeProgramTextSheet,
-    scrim
-  })}
-function closeProgramTextSheet(){
-  const sheet=$("#programTextSheet");
-  if(!modalShown(sheet))return Promise.resolve(false);
-  programTextReturn=null;
-  return closeModal(sheet)}
 // @ci-domain global
 let shareSetupReturn=null,shareSetupLink="",shareSetupBlockers=[],shareRepairReturn=null,shareRepairFocusIntent=null;
 function shareSetupBlockerMessage(count){
@@ -17242,11 +17193,6 @@ async function copyToClipboard(text,okKey,failKey,{assertive=false,onCopied}={})
     if(ok)return copied()}catch{}finally{ta?.remove()}
   if(failKey)toast(t(failKey),assertive?{assertive:true}:undefined);
   return false}
-async function copyProgramText(){
-  return copyToClipboard($("#programTextOut")?.textContent||programText(),
-    "toast.program_text_copied","toast.program_text_copy_failed")}
-function shareProgramText(){
-  return shareOrDownload($("#programTextOut")?.textContent||programText(),programTextName(),"text/plain")}
 
 /* ============================================================
    Program import — staged, reviewed, then written
