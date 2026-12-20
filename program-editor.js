@@ -3766,7 +3766,133 @@
   }
 
   /** @param {InstalledProgramRendererHost} host */
+  function captureProgramEditorSnapshot(host){
+    const view=host.$("#program");if(!view)return null;
+    const copy=/** @type {HTMLElement} */(view.cloneNode(true));
+    // No id survives in the copy, its own included: two #program elements would answer every lookup twice. Each id
+    // moves to data-copy-id, which the Program page's id rules also match, so the copy is laid out as the page is.
+    for(const node of [copy,.../** @type {NodeListOf<HTMLElement>} */(copy.querySelectorAll("[id]"))]){node.dataset.copyId=node.id;node.removeAttribute("id")}
+    copy.classList.remove("sheet","is-open","program-editor-installed");
+    delete copy.dataset.detent;
+    copy.removeAttribute("role");copy.removeAttribute("aria-modal");copy.removeAttribute("aria-labelledby");
+    return copy;
+  }
+
+  /**
+   * @param {InstalledProgramRendererHost} host
+   * @param {{programEditorSheetOpen: boolean, programEditorPushBack: HTMLElement | null, programEditorFocusReturn: HTMLElement | null}} sheet
+   */
+  function exitProgramEditorSheet(host,sheet){
+    if(!sheet.programEditorSheetOpen)return;
+    sheet.programEditorSheetOpen=false;
+    const view=host.$("#program"),scrim=host.$("#programEditScrim"),grab=host.$("#programEditGrab");
+    const motion=host.getMotion();
+    motion?.unregisterSheetGuard?.(view);
+    const copy=sheet.programEditorPushBack;sheet.programEditorPushBack=null;
+    if(copy)motion?.animateSheetPushBack?.(copy,{open:false});
+    const returnTo=sheet.programEditorFocusReturn;sheet.programEditorFocusReturn=null;
+    motion?.fadeSheetReducedMotion?.(view,false);
+    // Removing "is-open" alone, before "sheet" itself, is what lets the closing
+    // slide actually run: taking both classes away at once leaves no committed
+    // frame for the transition to start from (ADR 0023). Reduced motion's fade
+    // is the explicit keyframe above, not this class diff.
+    view?.classList.remove("is-open");
+    scrim?.classList.remove("is-open");
+    const finish=()=>{
+      motion?.clearSheetFade?.(view);
+      if(view){
+        view.classList.remove("sheet");delete view.dataset.detent;
+        view.removeAttribute("role");view.removeAttribute("aria-modal");view.removeAttribute("aria-labelledby");
+      }
+      if(grab)grab.hidden=true;
+      if(scrim){scrim.classList.add("hidden");scrim.onclick=null}
+      copy?.remove();
+      try{returnTo?.focus?.({preventScroll:true})}catch{return}
+    };
+    /** @type {ReturnType<typeof setTimeout> | null} */
+    let fallback=null;
+    /** @param {Event} event */
+    const onEnd=event=>{
+      if(event&&event.target!==view)return;
+      if(fallback)clearTimeout(fallback);
+      view?.removeEventListener("transitionend",onEnd);
+      finish();
+    };
+    fallback=setTimeout(onEnd,host.reducedMotion()?host.SHEET_FADE_MS:260);
+    view?.addEventListener("transitionend",onEnd);
+  }
+
+  /** @param {InstalledProgramRendererHost} host */
+  function createProgramEditorSheet(host) {
+    /* The installed editor's page sheet (Plan 075 phase 2B, ADR 0023): whether it
+       is currently presented, the still copy of the Program view pushed back
+       beneath it, and the control Done/Cancel/the guarded dismiss return focus to. */
+    const sheet={
+      programEditorSheetOpen:false,
+      programEditorPushBack:/** @type {HTMLElement | null} */(null),
+      programEditorFocusReturn:/** @type {HTMLElement | null} */(null),
+    };
+    /** @param {HTMLElement | null} copy */
+    function enterProgramEditorSheet(copy){
+      if(sheet.programEditorSheetOpen)return;
+      sheet.programEditorSheetOpen=true;
+      const view=host.$("#program"),scrim=host.$("#programEditScrim"),grab=host.$("#programEditGrab");
+      sheet.programEditorFocusReturn=host.$("#programEditToggle");
+      const motion=host.getMotion();
+      if(view){
+        view.classList.add("sheet");
+        // A reflow forced here, before "is-open" follows on the next frame, is what
+        // commits the closed state to an actual paint; without it the browser can
+        // still batch both class changes into the frame it was already about to
+        // render, and the cross-fade (or slide) never has a "from" to run from.
+        void view.offsetHeight;
+        view.setAttribute("role","dialog");view.setAttribute("aria-modal","true");
+        view.setAttribute("aria-labelledby","programTitle");
+        motion?.registerSheetGuard?.(view,{
+          canDismiss:()=>!host.isInstalledEditorDirty(),
+          onBlocked:()=>host.attemptProgramEditorDismiss(),
+        });
+      }
+      if(grab)grab.hidden=false;
+      if(scrim){
+        scrim.classList.remove("hidden");
+        scrim.onclick=()=>host.attemptProgramEditorDismiss();
+      }
+      if(copy&&view?.parentNode){
+        copy.inert=true;copy.setAttribute("aria-hidden","true");
+        copy.classList.add("is-editor-pushed-back");
+        // After the real view, like History's own still copy; it carries no ids.
+        view.after(copy);
+        sheet.programEditorPushBack=copy;
+      }
+      // The normal slide-in (and the scrim's fade) only run once the browser has
+      // actually painted the closed state; one rAF still lands in the same paint
+      // as this call (nothing yields to it in between), so it takes the next one
+      // after that — the double-rAF the rest of the web uses for exactly this
+      // "now trigger the transition" case. Reduced motion's cross-fade does not
+      // wait on it: fadeSheetReducedMotion plays an explicit keyframe instead of
+      // relying on that same diff, which this one view-turned-sheet cannot promise.
+      motion?.fadeSheetReducedMotion?.(view,true);
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{
+        if(!sheet.programEditorSheetOpen)return;
+        view?.classList.add("is-open");
+        scrim?.classList.add("is-open");
+        if(sheet.programEditorPushBack)motion?.animateSheetPushBack?.(sheet.programEditorPushBack,{open:true});
+      }));
+      const title=/** @type {HTMLElement | null | undefined} */(view?.querySelector(".page-title"));
+      if(title){try{title.setAttribute("tabindex","-1");title.focus({preventScroll:true})}catch{return}}
+    }
+    return {
+      captureProgramEditorSnapshot:()=>captureProgramEditorSnapshot(host),
+      isProgramEditorSheetOpen:()=>sheet.programEditorSheetOpen,
+      enterProgramEditorSheet,
+      exitProgramEditorSheet:()=>exitProgramEditorSheet(host,sheet),
+    };
+  }
+
+  /** @param {InstalledProgramRendererHost} host */
   function create(host) {
+    const programEditorSheet = createProgramEditorSheet(host);
     const { openProgramTextSheet, closeProgramTextSheet, copyProgramText, shareProgramText } =
       createProgramTextExport(host);
     /* ---- Planned weekly volume (#525) ----
@@ -3821,7 +3947,8 @@
     const dayCard = createLegacyDayCard(host);
     const renderProgramOverview = createProgramOverview(host, openVolumeAuditSheet, openProgramTextSheet);
     return { renderProgramOverview, openVolumeAuditSheet, closeVolumeAuditSheet, dayCard,
-      closeProgramTextSheet, copyProgramText, shareProgramText };
+      closeProgramTextSheet, copyProgramText, shareProgramText,
+      ...programEditorSheet };
   }
 
   return { create, mountProgramEditor, confirmSuggestLoads, setSuggestLoads, setSlotRir, reorderTrainingDays, dayOrderConflict };

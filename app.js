@@ -3183,10 +3183,6 @@ function setSetupEditorOpen(value){setupEditorOpen=Boolean(value)}
 /** @param {boolean} value */
 function setProgramEditMode(value){programEditMode=Boolean(value)}
 function disposeOnboardingProgramEditor(){onboardingProgramEditor?.dispose?.();onboardingProgramEditor=null}
-/* The installed editor's page sheet (Plan 075 phase 2B, ADR 0023): whether it
-   is currently presented, the still copy of the Program view pushed back
-   beneath it, and the control Done/Cancel/the guarded dismiss return focus to. */
-let programEditorSheetOpen=false,programEditorPushBack=null,programEditorFocusReturn=null;
 // Today's session lists its first few exercises; the rest sit behind a "+N" row.
 // Two-level Progress navigation (Plan 056): Overview/Review are the primary
 // tasks; Strength/Volume/PRs are a labelled Evidence group. Old one-level seg
@@ -15901,17 +15897,6 @@ window.addEventListener("beforeunload",event=>{if(!installedProgramEditor?.isDir
    the same technique History's session page uses. Done's disabled state
    tracks the editor's own canApply(); a guarded swipe or Escape asks exactly
    what Cancel already asks. */
-function captureProgramEditorSnapshot(){
-  const view=$("#program");if(!view)return null;
-  const copy=view.cloneNode(true);
-  // No id survives in the copy, its own included: two #program elements would answer every lookup twice. Each id
-  // moves to data-copy-id, which the Program page's id rules also match, so the copy is laid out as the page is.
-  for(const node of [copy,...copy.querySelectorAll("[id]")]){node.dataset.copyId=node.id;node.removeAttribute("id")}
-  copy.classList.remove("sheet","is-open","program-editor-installed");
-  delete copy.dataset.detent;
-  copy.removeAttribute("role");copy.removeAttribute("aria-modal");copy.removeAttribute("aria-labelledby");
-  return copy;
-}
 function attemptProgramEditorDismiss(){
   if(!programEditMode||installedProgramEditor?.isCommitting?.())return;
   if(installedProgramEditor?.isDirty()){pendingEditorNavigation=null;openInstalledLeaveDialog();return}
@@ -15924,92 +15909,6 @@ function updateInstalledEditorDoneButton(){
   const editor=$("#programEditor");
   if(editor){editor.inert=committing;editor.setAttribute("aria-busy",String(committing))}
   const meta=$("#programMeta");if(meta)meta.inert=committing;
-}
-function enterProgramEditorSheet(copy){
-  if(programEditorSheetOpen)return;
-  programEditorSheetOpen=true;
-  const view=$("#program"),scrim=$("#programEditScrim"),grab=$("#programEditGrab");
-  programEditorFocusReturn=$("#programEditToggle");
-  const motion=window.RepForgeMotion;
-  if(view){
-    view.classList.add("sheet");
-    // A reflow forced here, before "is-open" follows on the next frame, is what
-    // commits the closed state to an actual paint; without it the browser can
-    // still batch both class changes into the frame it was already about to
-    // render, and the cross-fade (or slide) never has a "from" to run from.
-    void view.offsetHeight;
-    view.setAttribute("role","dialog");view.setAttribute("aria-modal","true");
-    view.setAttribute("aria-labelledby","programTitle");
-    motion?.registerSheetGuard?.(view,{
-      canDismiss:()=>!installedProgramEditor?.isDirty(),
-      onBlocked:()=>attemptProgramEditorDismiss(),
-    });
-  }
-  if(grab)grab.hidden=false;
-  if(scrim){
-    scrim.classList.remove("hidden");
-    scrim.onclick=()=>attemptProgramEditorDismiss();
-  }
-  if(copy&&view?.parentNode){
-    copy.inert=true;copy.setAttribute("aria-hidden","true");
-    copy.classList.add("is-editor-pushed-back");
-    // After the real view, like History's own still copy; it carries no ids.
-    view.after(copy);
-    programEditorPushBack=copy;
-  }
-  // The normal slide-in (and the scrim's fade) only run once the browser has
-  // actually painted the closed state; one rAF still lands in the same paint
-  // as this call (nothing yields to it in between), so it takes the next one
-  // after that — the double-rAF the rest of the web uses for exactly this
-  // "now trigger the transition" case. Reduced motion's cross-fade does not
-  // wait on it: fadeSheetReducedMotion plays an explicit keyframe instead of
-  // relying on that same diff, which this one view-turned-sheet cannot promise.
-  motion?.fadeSheetReducedMotion?.(view,true);
-  requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    if(!programEditorSheetOpen)return;
-    view?.classList.add("is-open");
-    scrim?.classList.add("is-open");
-    if(programEditorPushBack)motion?.animateSheetPushBack?.(programEditorPushBack,{open:true});
-  }));
-  const title=view?.querySelector(".page-title");
-  if(title){try{title.setAttribute("tabindex","-1");title.focus({preventScroll:true})}catch{}}
-}
-function exitProgramEditorSheet(){
-  if(!programEditorSheetOpen)return;
-  programEditorSheetOpen=false;
-  const view=$("#program"),scrim=$("#programEditScrim"),grab=$("#programEditGrab");
-  const motion=window.RepForgeMotion;
-  motion?.unregisterSheetGuard?.(view);
-  const copy=programEditorPushBack;programEditorPushBack=null;
-  if(copy)motion?.animateSheetPushBack?.(copy,{open:false});
-  const returnTo=programEditorFocusReturn;programEditorFocusReturn=null;
-  motion?.fadeSheetReducedMotion?.(view,false);
-  // Removing "is-open" alone, before "sheet" itself, is what lets the closing
-  // slide actually run: taking both classes away at once leaves no committed
-  // frame for the transition to start from (ADR 0023). Reduced motion's fade
-  // is the explicit keyframe above, not this class diff.
-  view?.classList.remove("is-open");
-  scrim?.classList.remove("is-open");
-  const finish=()=>{
-    motion?.clearSheetFade?.(view);
-    if(view){
-      view.classList.remove("sheet");delete view.dataset.detent;
-      view.removeAttribute("role");view.removeAttribute("aria-modal");view.removeAttribute("aria-labelledby");
-    }
-    if(grab)grab.hidden=true;
-    if(scrim){scrim.classList.add("hidden");scrim.onclick=null}
-    copy?.remove();
-    try{returnTo?.focus?.({preventScroll:true})}catch{}
-  };
-  let fallback=null;
-  const onEnd=event=>{
-    if(event&&event.target!==view)return;
-    if(fallback)clearTimeout(fallback);
-    view?.removeEventListener("transitionend",onEnd);
-    finish();
-  };
-  fallback=setTimeout(onEnd,reducedMotion()?SHEET_FADE_MS:260);
-  view?.addEventListener("transitionend",onEnd);
 }
 const INSTALLED_EDITOR_HISTORY_STATE_KEY="tauriferProgramEditor";
 let installedLeaveMode=null,installedEditorHistoryArmed=false,installedEditorHistoryRelease=false;
@@ -16316,8 +16215,8 @@ function renderProgram(){
   // The page-sheet presentation (Plan 075 phase 2B) turns on and off around
   // everything else this function does, so its still copy of the pre-edit
   // view has to be taken before anything here changes #program.
-  const enteringEditSheet=programEditMode&&!programEditorSheetOpen,
-    leavingEditSheet=!programEditMode&&programEditorSheetOpen,
+  const enteringEditSheet=programEditMode&&!isProgramEditorSheetOpen(),
+    leavingEditSheet=!programEditMode&&isProgramEditorSheetOpen(),
     preSheetCopy=enteringEditSheet?captureProgramEditorSnapshot():null;
   // Nothing to show: the tab is the same invitation Today carries, not a
   // summary of a program that does not exist. A lifter who emptied their own
@@ -16769,7 +16668,10 @@ async function shareProgramFile(){
   return true}
 
 // @ci-domain program
-const {renderProgramOverview,openVolumeAuditSheet,closeVolumeAuditSheet,dayCard,closeProgramTextSheet,copyProgramText,shareProgramText}=window.TauriferProgramEditor.create({
+const {renderProgramOverview,openVolumeAuditSheet,closeVolumeAuditSheet,dayCard,closeProgramTextSheet,copyProgramText,shareProgramText,
+  captureProgramEditorSnapshot,isProgramEditorSheetOpen,enterProgramEditorSheet,exitProgramEditorSheet}=window.TauriferProgramEditor.create({
+  attemptProgramEditorDismiss,isInstalledEditorDirty:()=>installedProgramEditor?.isDirty(),
+  getMotion:()=>window.RepForgeMotion,reducedMotion,SHEET_FADE_MS,
   getProgram:()=>prog,
   programEditorProgram,collapsedProgramDays,countText,libraryEntry,libraryName,
   getProgramName:()=>state.programMeta?.name,
@@ -22778,7 +22680,7 @@ function init(){
   const progDone=$("#programEditDone");if(progDone)progDone.onclick=()=>requestInstalledDone();
   // The editor's page sheet answers Escape like Cancel and keeps Tab inside it, as openModal does for the other modals (#480).
   document.addEventListener("keydown",e=>{
-    if(e.defaultPrevented||activeModal||!programEditorSheetOpen)return;
+    if(e.defaultPrevented||activeModal||!isProgramEditorSheetOpen())return;
     if(e.key==="Escape"){e.preventDefault();attemptProgramEditorDismiss();return}
     // A page pushed from the editor (the library) is the screen then, and keeps its own Tab order.
     if(e.key!=="Tab"||!$("#program")?.classList.contains("active"))return;
