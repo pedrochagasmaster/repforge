@@ -113,6 +113,7 @@ type ProgressChartModel = {
   vals: readonly number[];
   sel: number;
   metric: string;
+  scope: string;
   value: (point: ProgressChartPoint) => number;
 };
 type ProgressChartGeometry = { lo: number; hi: number; step: number; x: (i: number) => number; y: (v: number) => number };
@@ -192,16 +193,13 @@ interface Window {
     create(host: ProgressUiHost): {
       mount(): void;
       CHART_W: number;
-      chartNum(value: number, metric: string): string;
       chartItems(model: ProgressChartModel, geo: ProgressChartGeometry): ProgressChartItem[];
       chartSeriesSvg(items: readonly ProgressChartItem[], metric: string, options?: { reveal?: number | null }): string;
       chartSvg(model: ProgressChartModel, options?: { reveal?: number | null }): {
         svg: string; xs: number[]; geo: ProgressChartGeometry; items: ProgressChartItem[];
       };
       chartReadout(model: ProgressChartModel): string;
-      chartRowHtml(model: ProgressChartModel, index: number): string;
-      chartPerSideHtml(model: ProgressChartModel): string;
-      chartTogglesHtml(scope: string, metric: string): string;
+      chartDetailHtml(name: string, model: ProgressChartModel, plot?: { svg: string; xs: readonly number[] }): string;
       weekReviewHtml(date: string, period: "last" | "current"): string;
       reviewOutcomesHtml(outcomes: readonly ProgressReviewOutcome[], uncompared: number, nameOf: (key: string) => string): string;
       renderPRTimeline(): void;
