@@ -18,6 +18,29 @@ type ProgressOverviewSession = {
   session?: string | number;
 };
 
+type ProgressStrengthSession = ProgressOverviewSession & {
+  top: number;
+  topReps: number;
+  rir: number;
+  e1rm: number;
+  partialReps?: number;
+};
+type ProgressStrengthSeries = ProgressOverviewSeries & {
+  presentation: string;
+  outcome?: string | null;
+  reason?: string | null;
+  perSideLoad?: boolean;
+  perSideReps?: boolean;
+};
+type ProgressStrengthProjection = {
+  keys: ReadonlySet<string>;
+  sessions: readonly ProgressStrengthSession[];
+  series: ReadonlyMap<string, ProgressStrengthSeries>;
+  dashboard: readonly { key: string; exercise: string }[];
+};
+type ProgressStrengthOutcome = { html: string; soft: boolean; status: string; single?: boolean };
+type ProgressTableRow = Record<string, unknown>;
+
 type ProgressHeroPoint = { value: number };
 type ProgressOverviewSeries = {
   evidenceCount: number;
@@ -91,7 +114,7 @@ type ProgressUiHost = {
   longDate: (date: string) => string;
   liftDisplayName: (name: string, key: string) => string;
   performedRepsHtml: (reps: number, partial: number) => string;
-  partialCount: (event: ProgressRecordEvent) => number;
+  partialCount: (event: { partialReps?: number }) => number;
   exerciseLiftKey: (exercise: unknown) => string | undefined;
   compareLogChronology: (a: Partial<ProgressOverviewSession>, b: Partial<ProgressOverviewSession>) => number;
   currentExerciseForLiftKey: (key: string) => ProgressAttentionExercise | null | undefined;
@@ -106,7 +129,10 @@ type ProgressUiHost = {
     series: Map<string, ProgressOverviewSeries>;
     dashboard: { key: string; exercise: string }[];
   };
-  liftRowBody: (name: string, series: ProgressOverviewSeries, latest: ProgressOverviewSession | undefined) => string;
+  liftRowBody: (name: string, series: ProgressOverviewSeries, latest: ProgressOverviewSession | undefined,
+    options?: { change: boolean; outcome: ProgressStrengthOutcome }) => string;
+  strengthOutcomeWord: (key: string, series: ProgressStrengthSeries,
+    latest: ProgressStrengthSession | undefined) => ProgressStrengthOutcome;
   overviewVolumeProjection: () => { muscle: string; planned: number; completed7: number; pct: number }[];
   muscleLabel: (muscle: string) => string;
   locTag: () => string;
@@ -116,7 +142,7 @@ type ProgressUiHost = {
   liftKey: (row: ProgressVolumeRow) => string;
   mergeLogChronology: (target: ProgressVolumeDetailGroup, row: ProgressVolumeRow) => void;
   shortDate: (date: string | undefined) => string;
-  table: (rows: Record<string, string>[]) => string;
+  table: (rows: ProgressTableRow[], cellHtml?: (row: ProgressTableRow, key: string, index: number) => string) => string;
   summaryHead: (title: string, page?: string, linkKey?: string) => string;
 };
 
@@ -130,6 +156,7 @@ interface Window {
       renderOverviewRecords(): void;
       renderOverviewStrength(): void;
       renderOverviewVolume(): void;
+      renderStrengthRows(element: HTMLElement, projection: ProgressStrengthProjection): void;
       renderVolumePeriod(element: HTMLElement | null, evidence: ProgressVolumeEvidence): void;
       renderVolumeRows(element: HTMLElement, scope: string | undefined, evidence: ProgressVolumeEvidence,
         planned: ProgressVolumeMap, completed: ProgressVolumeMap): boolean;

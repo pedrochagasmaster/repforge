@@ -285,7 +285,7 @@ const DYNAMIC_FAMILIES = [
     keys("review.summary.adherence.", "solid mixed low")],
   ["app.js", ["review.recovery.answer.${answer}"],
     ["review.recovery.answer.Yes", "review.recovery.answer.No", "review.recovery.answer.Not sure"]],
-  ["app.js", ["stats.evidence.reason.${series.reason}"],
+  ["progress-ui.js", ["stats.evidence.reason.${series.reason}"],
     keys("stats.evidence.reason.", "untested single-observation missing-effort incompatible-exposure changed-load")],
   ["app.js", ["stats.recommendation.${key}"],
     keys("stats.recommendation.", "progress repeat review")],

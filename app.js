@@ -13142,45 +13142,7 @@ function renderStrengthDash(){const el=$("#strengthDash");if(!el)return;
   if(scopeSeg)$$("#strengthScopeSeg button").forEach(b=>{const on=b.dataset.scope===strengthScope;
     b.classList.toggle("active",on);b.setAttribute("aria-pressed",on?"true":"false");
     b.onclick=()=>{strengthScope=b.dataset.scope;renderStrengthDash()}});
-  const projection=strengthProjection(strengthScope),dash=projection.dashboard;
-  // Program slots with no logged history still earn a row: zero points is
-  // baseline-building, not an absence.
-  const keys=new Set(projection.keys);
-  for(const ex of prog.exercises){const k=exerciseLiftKey(ex)||`slot:${ex.id}`;if(!keys.has(k))keys.add(k)}
-  if(!keys.size){el.innerHTML=`<div class="empty">${esc(t("stats.empty.no_lifts"))}</div>`;return}
-  const nameOf=k=>dash.find(r=>r.key===k)?.exercise||prog.exercises.find(ex=>(exerciseLiftKey(ex)||`slot:${ex.id}`)===k)?.name||k;
-  const shownName=k=>liftDisplayName(nameOf(k),k);
-  el.innerHTML=`<div class="sumcard">`+[...keys].sort((a,b)=>shownName(a).localeCompare(shownName(b),locTag())).map(k=>{
-    const series=projection.series.get(k),detail=strengthDetailTable(k,projection);
-    const panel=`<div class="evrow__detail" data-evdetail="${esc(k)}" hidden>${detail}</div>`;
-    // A slot with no history in this scope keeps its shipped row: nothing is drawn for it.
-    if(series.presentation==="empty")
-      return `<button type="button" class="liftrow liftrow--empty evrow" data-evkey="${esc(k)}" aria-expanded="false">`+
-        `<div class="listrow__main"><div class="listrow__title">${esc(liftDisplayName(nameOf(k),k))}</div>`+
-        `<div class="listrow__sub">${esc(t("stats.evidence.empty"))}${esc(` · ${t("stats.evidence.baseline")}`)}</div></div>`+
-        `<span class="chevron is-down" aria-hidden="true"></span></button>${panel}`;
-    const latest=projection.sessions.filter(x=>x.liftKey===k).at(-1);
-    return `<button type="button" class="liftrow evrow evrow--d" data-evkey="${esc(k)}" aria-expanded="false">`+
-      `${liftRowBody(liftDisplayName(nameOf(k),k),series,latest,{change:true,outcome:strengthOutcomeWord(k,series,latest)})}<span class="chevron is-down" aria-hidden="true"></span></button>${panel}`}).join("")+`</div>`;
-  $$("#strengthDash [data-evkey]").forEach(b=>b.onclick=()=>{
-    const detail=$(`[data-evdetail="${b.dataset.evkey}"]`);if(!detail)return;
-    const open=detail.hidden;detail.hidden=!open;b.setAttribute("aria-expanded",open?"true":"false");b.classList.toggle("is-open",open);
-    const chev=b.querySelector(".chevron.is-down, .chevron.is-up");if(chev){chev.classList.toggle("is-down",!open);chev.classList.toggle("is-up",open)}})}
-/** The rows opened under a lift: why there is no outcome when there is none,
- *  the scope's date range, and one line per session. */
-function strengthDetailTable(k,projection=strengthProjection(strengthScope)){
-  const sess=projection.sessions.filter(x=>x.liftKey===k);
-  if(!sess.length)return `<p class="lede">${esc(t("stats.evidence.reason.untested"))}</p>`;
-  const series=projection.series.get(k),u=unitLabel();
-  const reason=series&&!series.outcome&&series.reason?`<p class="lede">${esc(t(`stats.evidence.reason.${series.reason}`))}</p>`:"";
-  const range=sess.length>1?`<p class="lede">${esc(t("stats.evidence.range",{start:longDate(sess[0].date),end:longDate(sess.at(-1).date)}))}</p>`:"";
-  const topLabel=series?.perSideLoad?t("focus.metric.load_per_side_kg"):t("stats.table.top"),
-    repsLabel=series?.perSideReps?t("focus.metric.reps_per_side"):t("stats.table.reps"),
-    e1rmLabel=series?.perSideLoad?`${t("stats.table.e1rm_unit",{unit:u})} · ${t("focus.metric.load_per_side_kg")}`:t("stats.table.e1rm_unit",{unit:u});
-  return reason+range+table(sess.map(s=>({[t("stats.table.date")]:shortDate(s.date),[topLabel]:fmtLoad(s.top),[repsLabel]:s.topReps,
-      [e1rmLabel]:fmt(Math.round(toDisplay(s.e1rm))),[t("focus.col.left")]:fmt(s.rir)})),(row,key,index)=>key===repsLabel
-      ?performedRepsHtml(row[key],partialCount(sess[index])):esc(row[key]))
-    .replace("<table>",'<table class="evtable">')}
+  ProgressUi.renderStrengthRows(el,strengthProjection(strengthScope))}
 /** A lift's line across a Summary or Strength row: the polyline is drawn in a stretched box so it spans the row, and
  *  its points are placed over it in percentages so they stay round. The last point is the current value: green when
  *  the line ends above where it started, ink otherwise. */
@@ -13937,7 +13899,7 @@ const ProgressUi=window.TauriferProgressUi.create({
   progressEvidenceMeta, readLogRows, today, shiftDate, weekStart,
   progressModel:RepForgeProgressModel,
   locTag, volEff, rowMuscles, muscles, liftKey, mergeLogChronology, shortDate,
-  table:rows=>table(rows),
+  table:(rows,cellHtml)=>table(rows,cellHtml), strengthOutcomeWord,
 });
 ProgressUi.mount();
 
