@@ -13275,7 +13275,7 @@ function renderStats(){
     for(const sel of["#progressHero","#attention","#overviewStrength","#overviewRecords","#overviewVolume"]){const el=$(sel);if(el)el.classList.toggle("hidden",!hasLog)}
   }
   paintStatsTabs();
-  ProgressUi.renderProgressHero();renderAttention();ProgressUi.renderOverviewStrength();ProgressUi.renderOverviewRecords();ProgressUi.renderOverviewVolume();
+  ProgressUi.renderProgressHero();ProgressUi.renderAttention();ProgressUi.renderOverviewStrength();ProgressUi.renderOverviewRecords();ProgressUi.renderOverviewVolume();
   renderOverviewProfileLink();renderOverviewProfile();renderReview();
   if(statsSeg==="review")renderReview();
   renderEvidenceView();
@@ -13930,6 +13930,7 @@ const ProgressUi=window.TauriferProgressUi.create({
   performedRepsHtml, partialCount, detectPRs, exerciseLiftKey, compareLogChronology,
   currentExerciseForLiftKey, movementToken, summaryHead,
   strengthProjection, liftRowBody, overviewVolumeProjection, muscleLabel,
+  attentionGroups, recommendation, sameLoad, exerciseDisplayName, strengthKindText,
   hasProgramContent, hasWorkLog:()=>state.log.some(isWork),
   getProgram:()=>prog.toJSON(), getProgramStarted:()=>state.programMeta?.started||"",
   getLifecycle:()=>mesocycleLifecycle(state.programMeta||{}),
@@ -13951,50 +13952,6 @@ window.__repforgeRecommendation=recommendation;
 window.__repforgeValidateStateShape=isValidStateShape;
 window.__repforgeCapacity={sessionsFor};
 window.__repforgeAttention=attentionGroups;
-// Lifts on the Attention board — everything the board lists, so the "attention" cell in
-// the weekly stat row and the "ATTENTION · n" heading always report the same lifts.
-/** The glyph column of an attention row, from the engine's recommendation for the
- *  lift. Only up and down draw a glyph; hold and recover keep the column and carry
- *  their variant class, which the shared mark gives a glyph. */
-function attentionVerdict(rec){
-  if(!rec||rec.status==="manual"||rec.status==="new")return"hold";
-  if(rec.status==="add")return"up";
-  if(rec.status==="reduce")return rec.stalled?"recover":"down";
-  return rec.reason==="recover"?"recover":"hold"}
-function attentionMarkHtml(move){
-  return move==="up"||move==="down"
-    ?`<span class="verdictmark verdictmark--${move}"><span class="verdictmark__glyph" aria-hidden="true"></span></span>`
-    :`<span class="verdictmark verdictmark--${move}" aria-hidden="true"></span>`}
-/** Needs attention: the action-queue lifts whose recommendation changes the load
- *  (add, reduce). A hold, a recover and a stalled lift stay out of this
- *  section only; the queue and every model output are unchanged. The mark, label and
- *  reason are the engine's recommendation for the lift, the evidence line is the
- *  model's, and the whole row opens that lift's chart. */
-function renderAttention(){const el=$("#attention");if(!el)return;
-  const groups=attentionGroups(),projection=strengthProjection("current-block");
-  const rows=groups.flatMap(group=>group.items.map(entry=>{
-    const slot=currentExerciseForLiftKey(entry.item.destinationId);
-    return{...entry,group,slot,rec:slot?recommendation(slot):null}}))
-    .filter(row=>{const move=attentionVerdict(row.rec);return move==="up"||move==="down"});
-  // An empty board is no section: the Summary never shows a count of nothing.
-  if(!rows.length){el.innerHTML="";return}
-  el.innerHTML=summaryHead(t("stats.overview.attention",{n:rows.length}))+`<div class="sumcard">`+
-    (rows.length?rows.map(({ex,item,group,slot,rec})=>{
-      const series=projection.series.get(item.destinationId),last=series?.latest?.value,target=rec&&rec.load!=null?rec.load:null;
-      const figure=target!=null
-        ?(last!=null&&!sameLoad(last,target)?`${fmtLoad(last)}→${fmtLoad(target)} ${unitLabel()}`:`${fmtLoad(target)} ${unitLabel()}`)
-        :last!=null?`${fmtLoad(last)} ${unitLabel()}`:"";
-      const parity=target!=null&&slot?` data-parity-target="${esc(slot.id)}"`:"";
-      const verdict=rec&&rec.label?`<span class="attnrow__label">${esc(rec.label)}</span><span class="attnrow__reason">${esc(rec.text)}</span>`:`<span class="attnrow__reason">${esc(group.lead)}</span>`;
-      return `<button type="button" class="attn__chip attnrow" data-action-lift="${esc(item.destinationId)}" data-attn="${esc(ex.id)}" data-attngo="${esc(group.key)}">`+
-        `<span class="attnrow__mark">${attentionMarkHtml(attentionVerdict(rec))}</span>`+
-        `<b class="attnrow__name">${esc(exerciseDisplayName(ex))}</b>`+
-        `<span class="attnrow__fig"><span${parity}>${esc(figure)}</span><span class="chevron" aria-hidden="true"></span></span>`+
-        `<span class="attnrow__verdict">${verdict}</span>`+
-        `<small class="attnrow__evidence">${esc(series?strengthKindText(series):"")}</small></button>`}).join("")
-      :"")+`</div>`;
-  $$("#attention [data-action-lift]").forEach(button=>button.onclick=()=>openExerciseView(button.dataset.actionLift,"stats"))}
-
 // Completed hard sets per muscle over a rolling window (load>0, reps>0, RIR within hardRir).
 // @ci-domain global
 function completedHardSets(windowDays){const cutoff=daysAgo(windowDays-1),hr=normHardRir(state.settings.hardRir),m=new Map();
