@@ -3,7 +3,7 @@ import { loadAppRuntime } from "../../tools/app-runtime-harness.mjs";
 
 export async function testMotionCallers(assert) {
   const rt = await loadAppRuntime([
-    "rampSessionStats", "stopSummaryRamp", "openModal", "closeModal", "mountFallbackGestures",
+    "SessionSummaryUi", "openModal", "closeModal", "mountFallbackGestures",
     "setDisclosure", "focusSettle", "focusAnimateTo",
   ]);
   class TestElement {
@@ -76,14 +76,14 @@ export async function testMotionCallers(assert) {
     const untouched = { textContent: "Signed margin" };
     const stats = { querySelectorAll: selector => selector === "[data-ramp]" ? [tally] : [tally, untouched] };
     reduced = true;
-    rt.rampSessionStats(stats);
+    rt.SessionSummaryUi.rampSessionStats(stats);
     assert(tally.textContent === "8000" && !frames.size && preferences === 1, "summary consults the motion layer and leaves final figures untouched under reduced motion");
     reduced = false;
     document.hidden = true;
-    rt.rampSessionStats(stats);
+    rt.SessionSummaryUi.rampSessionStats(stats);
     assert(tally.textContent === "8000" && !frames.size, "a summary opened in a hidden tab keeps its final figures");
     document.hidden = false;
-    rt.rampSessionStats(stats);
+    rt.SessionSummaryUi.rampSessionStats(stats);
     advanceFrame(99);
     assert(tally.textContent === "0", "a frame stamped before the count began cannot dip below zero");
     advanceFrame(400);
@@ -91,7 +91,7 @@ export async function testMotionCallers(assert) {
     advanceFrame(700);
     assert(tally.textContent === "8000" && frames.size === 0 && timers.size === 0 && Object.keys(tally).length === 2 &&
       untouched.textContent === "Signed margin", "the count changes figure text alone and lands exactly on target");
-    rt.rampSessionStats(stats);
+    rt.SessionSummaryUi.rampSessionStats(stats);
     document.hidden = true;
     assert(finishTimer(1000) && tally.textContent === "8000" && frames.size === 0, "the deadline finishes a count when the frame clock stops");
     document.hidden = false;
@@ -161,7 +161,7 @@ export async function testMotionCallers(assert) {
     assert(!timers.size && !track.classes.has("is-settling"), "disposing the fallback controller cancels its pending transition");
   } finally {
     document.hidden = false;
-    rt.stopSummaryRamp();
+    rt.SessionSummaryUi.stopSummaryRamp();
     window.RepForgeMotion = motion;
     Object.assign(globalThis, previous);
   }

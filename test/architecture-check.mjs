@@ -443,6 +443,9 @@ test("motion callers preserve CSS finish timing and the editor's drag boundary",
     "app.js": files["app.js"] + '\nfigure.style.setProperty("--i", 1);',
     "program-editor.js": 'element.setPointerCapture(id);',
   }).map(v => v.match), ["summary staging", "Motion caller", "manual exercise drag"]);
+  assert.deepEqual(run("motion-caller-contract", {
+    "session-summary-ui.js": 'figure.classList.add("is-played");',
+  }).map(v => v.match), ["summary staging"]);
 });
 
 test("tool-inventory: a tools/ or scripts/ module is scheduled, called, or a listed manual tool", () => {

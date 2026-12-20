@@ -440,7 +440,7 @@ export const MODULE_LAYERS = new Map([
     "state-schema", "workout-draft", "progression-engine", "progress-model", "shared-setup", "trainer-documents", "install-transfer-contract",
     "telemetry", "i18n", "exercises"].map((name) => [`${name}.js`, 1]),
   ...["durable-state", "install-transfer", "trainer-relay", "program-engine", "notify", "posthog-init", "sw"].map((name) => [`${name}.js`, 2]),
-  ...["motion-layer", "program-editor", "history-ui", "progress-ui", "share-cards", "why-sheet", "landing-ui", "freeform-import-ui", "entry-ui", "exercise-library-ui", "device-guides-ui", "settings-ui", "device-prefs-ui", "session-sheet-ui", "rest-dial-ui"].map((name) => [`${name}.js`, 3]),
+  ...["motion-layer", "program-editor", "history-ui", "progress-ui", "share-cards", "why-sheet", "landing-ui", "freeform-import-ui", "entry-ui", "exercise-library-ui", "device-guides-ui", "settings-ui", "device-prefs-ui", "session-sheet-ui", "rest-dial-ui", "session-summary-ui"].map((name) => [`${name}.js`, 3]),
   ["app.js", 4],
 ]);
 const GENERATED_DATA_MODULES = new Set(["i18n.js", "exercises.js"]);
@@ -1268,12 +1268,12 @@ function motionLayerContract(model) {
 function motionCallerContracts(model) {
   const id = "motion-caller-contract";
   const out = [];
-  for (const file of ["app.js", "program-editor.js"]) {
+  for (const file of ["app.js", "program-editor.js", "session-summary-ui.js"]) {
     if (!model.has(file)) continue;
     const { code, strings } = model.scan(file);
     const report = (index, match, message) => out.push(violation(id, file, lineOf(code, index), match, message));
-    if (!/\bRepForgeMotion\b/.test(code)) report(0, "Motion caller", "Use the RepForgeMotion integration boundary");
-    if (file === "app.js") {
+    if (file !== "session-summary-ui.js" && !/\bRepForgeMotion\b/.test(code)) report(0, "Motion caller", "Use the RepForgeMotion integration boundary");
+    if (file !== "program-editor.js") {
       for (const { value, index } of strings) {
         if (/\bis-played\b/.test(value) || value === "--i" && /\.setProperty\s*\(\s*$/.test(code.slice(index - 32, index)))
           report(index, "summary staging", "Finish counts animate their figure text without staged blocks or row stagger");

@@ -1166,7 +1166,7 @@ const AREA_CASES = [
   ["Landing", "app.js", "function setFirstRunOffer(", ["onboarding-start", "install"], ["today", "workout", "progress"]],
   ["Settings", "app.js", "const SettingsUi=", ["settings"], ["today", "workout", "progress", "onboarding-start"]],
   ["Settings", "styles.css", "/* ---- Cards (rare", ["settings"], ["today", "workout", "progress", "onboarding-start"]],
-  ["Summary", "app.js", "function renderSessionSummary(", ["session", "today"], ["progress", "settings", "onboarding-start"]],
+  ["Summary", "session-summary-ui.js", "  function renderSessionSummary(", ["session", "today"], ["progress", "settings", "onboarding-start"]],
   ["Library", "app.js", "function openLibrary(", ["library", "program"], ["today", "progress", "settings"]],
 ];
 
