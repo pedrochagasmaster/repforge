@@ -296,7 +296,7 @@
       {
         "file": "app.js",
         "match": "silent catch",
-        "count": 35,
+        "count": 34,
         "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
       },
       {
@@ -416,8 +416,8 @@
       {
         "file": "entry-ui.js",
         "match": "silent catch",
-        "count": 2,
-        "reason": "Moved from app.js in Plan 088 X4c. Preserve the null and false fallbacks in previewDayMinutes and entryNeedsMetricConfiguration."
+        "count": 3,
+        "reason": "Moved from app.js in Plan 088 X4c. Preserve the literal fallbacks in previewDayMinutes, entryNeedsMetricConfiguration and entryStandaloneDisplay."
       }
     ],
     "no-conditional-empty-object-spread": [
@@ -889,7 +889,7 @@
       {
         "file": "app.js",
         "match": "top-level let",
-        "count": 147,
+        "count": 146,
         "reason": "top-level mutable state belongs behind a module boundary"
       }
     ]

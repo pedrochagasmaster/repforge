@@ -857,6 +857,12 @@ type EntrySuggestLoadsApi = {
 };
 
 type EntryPreviewHost = {
+  $: typeof $;
+  requireEntryValue: typeof requireEntryValue;
+  entryHubMode: () => boolean;
+  entryIsB: () => boolean;
+  renderEntryMotionPage: (state: EntryState | null) => HTMLElement | null;
+  releaseSwallowedClick: () => void;
   t: typeof t;
   tp: typeof tp;
   tOr: typeof tOr;
@@ -884,6 +890,9 @@ type EntryPreviewHost = {
   readonly rawExerciseCatalog: RawCatalogSnapshot | null;
   readonly entryUiNotice: EntryUiNotice | null;
   readonly entryChange: EntryChangeStatement | null;
+  readonly setupEditorOpen: boolean;
+  readonly entryDialog: EntryDialogKind | null;
+  readonly entryUiWindow: Pick<EntryUiWindowApis, "RepForgeMotion" | "__repforgeBooted">;
 };
 
 type EntryPreviewMountHooks = (
@@ -893,6 +902,16 @@ type EntryPreviewMountHooks = (
 
 type EntryPreviewUiApi = {
   mount(installHooks: EntryPreviewMountHooks): void;
+  entryMotionDirection(from: EntryState | null, to: EntryState | null): "in" | "out" | null;
+  entryMotionAvailable(): boolean;
+  entryMotionLivePage(): HTMLElement | null;
+  cloneEntryMotionPage(page: HTMLElement | null): HTMLElement | null;
+  clearEntryMotion(): void;
+  entryMotionPageClasses(state: EntryState | null, options?: EntryMotionPageOptions): string;
+  entryMotionPage(state: EntryState | null, html: string, options?: EntryMotionPageOptions): HTMLElement;
+  startEntryPageTransition(transition: EntryPageTransition): void;
+  startEntryEdgeSwipeSync(): void;
+  isEntrySwipeCommitting(): boolean;
   sharedPreviewDays(program: EntryProgramRow[] | null | undefined, structure: EntryProgramStructure | null | undefined,
     settings: { restSec?: number | string } | null | undefined): EntryPreviewDay[];
   previewDayMinutes(preview: EntryPreview | null | undefined, day: EntryPreviewDay | null | undefined): number | null;
