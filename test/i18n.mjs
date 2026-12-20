@@ -222,7 +222,7 @@ const DYNAMIC_FAMILIES = [
     GIF_DIFFERENCES.map(code => `media.shown.${code}`)],
   ["landing-ui.js", ["\"program.day.\"+", "program.day.${d}"],
     keys("program.day.", "strength_4_d1 strength_4_d2 strength_4_d3 strength_4_d4")],
-  ["app.js", ["exercise.chart.per_side.${key}"],
+  ["progress-ui.js", ["exercise.chart.per_side.${key}"],
     keys("exercise.chart.per_side.", "both load reps")],
   ["app.js", ["focus.evidence.${source}${effort?\"_effort\":\"\"}"],
     keys("focus.evidence.", "session session_effort history history_effort")],

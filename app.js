@@ -13868,6 +13868,7 @@ const ProgressUi=window.TauriferProgressUi.create({
   weekFactName, weekSessionSentence, dayLabel, weekReviewFacts, EVIDENCE_OUTCOME_KEYS,
 });
 const {weekReviewHtml,reviewOutcomesHtml}=ProgressUi;
+const {CHART_W, chartNum, chartItems, chartSeriesSvg, chartSvg, chartReadout, chartRowHtml, chartPerSideHtml, chartTogglesHtml}=ProgressUi;
 ProgressUi.mount();
 
 // Needs action is derived only from canonical sufficient evidence records.
@@ -14412,8 +14413,6 @@ function renderExerciseView(){const el=$("#exDetail");if(!el||!exView)return;
    plot, the readout and every table row select the same session, and the table is
    the accessible alternative. Nothing explains a past load change: the app does
    not store one. */
-const CHART_W=328,CHART_H=190;
-const CHART_PAD={padL:42,padR:12,padT:20,padB:24};
 function chartModel(key){
   const{scope,metric}=chartView;
   const projection=strengthProjection(scope);
@@ -14424,87 +14423,6 @@ function chartModel(key){
   const vals=pts.map(value);
   const sel=chartView.pt==null||chartView.pt>=pts.length?pts.length-1:chartView.pt;
   return{pts,vals,sel,metric,scope,value}}
-const chartNum=(v,metric)=>metric==="top"?fmt(v):fmt(Math.round(v*10)/10);
-/** Where the axis runs and where each session sits on it. */
-function chartGeometry(model){
-  const{pts,vals}=model,{padL,padR,padT,padB}=CHART_PAD,W=CHART_W,H=CHART_H;
-  let lo=Math.min(...vals),hi=Math.max(...vals);
-  const step=hi-lo>12?5:2.5;
-  lo=Math.floor((lo-step*.6)/step)*step;hi=Math.ceil((hi+step*.6)/step)*step;
-  const x=i=>padL+(pts.length===1?(W-padL-padR)/2:i*(W-padL-padR)/(pts.length-1));
-  const y=v=>padT+(1-(v-lo)/(hi-lo))*(H-padT-padB);
-  return{lo,hi,step,x,y}}
-/** One entry per session: where it is drawn and how it reads. The plot is drawn from these, so
- *  a frame of the scope change (C2) is the same drawing with moved coordinates and some fades. */
-function chartItems(model,geo){
-  return model.pts.map((z,i)=>({i,key:z.sessionKey,x:geo.x(i),y:geo.y(model.vals[i]),
-    tick:model.metric==="top"&&i>0&&z.top>model.pts[i-1].top,old:!z.block,sel:i===model.sel,alpha:1}))}
-/** The axes: grid, tick labels, the block rule and the two end dates. They belong to the scope and metric. */
-function chartAxesSvg(model,geo){
-  const{pts}=model,{padL,padR,padT,padB}=CHART_PAD,W=CHART_W,H=CHART_H,{lo,hi,step,x,y}=geo;
-  let g="";const ticks=[];
-  for(let v=lo;v<=hi+1e-6&&ticks.length<40;v+=step)ticks.push(v);
-  const every=ticks.length>5?2:1;
-  ticks.forEach((v,i)=>{
-    g+=`<line x1="${padL}" x2="${W-padR}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="ch-grid"/>`;
-    if(i%every===0)g+=`<text x="${padL-6}" y="${(y(v)+3.5).toFixed(1)}" class="ch-ax" text-anchor="end">${esc(fmt(v))}</text>`});
-  const first=pts.findIndex(z=>z.block);
-  if(first>0){const bx=(x(first-1)+x(first))/2;
-    g+=`<line x1="${bx.toFixed(1)}" x2="${bx.toFixed(1)}" y1="${padT-12}" y2="${H-padB}" class="ch-block"/>`;
-    g+=`<text x="${(bx+4).toFixed(1)}" y="${padT-4}" class="ch-ax ch-ax--l">${esc(t("stats.scope.current_block"))}</text>`}
-  g+=`<text x="${padL}" y="${H-6}" class="ch-ax">${esc(shortDate(pts[0].date))}</text>`+
-    `<text x="${W-padR}" y="${H-6}" class="ch-ax" text-anchor="end">${esc(shortDate(pts.at(-1).date))}</text>`;
-  return g}
-/** The series: the cursor, then the line with its ticks and points. `reveal` is the index of the first
- *  item the clip wipe (C1) covers, 0 for the whole line; the line before it is drawn at rest. An item
- *  with an `alpha` below 1 is entering or leaving (C2) and its stretch of the line fades with it. */
-function chartSeriesSvg(items,metric,{reveal=null}={}){
-  const{padT,padB}=CHART_PAD,H=CHART_H,n=items.length,sel=items.find(it=>it.sel);
-  const stepPath=list=>list.map((q,i)=>metric==="top"
-    ?(i?`H${q.x.toFixed(1)} V${q.y.toFixed(1)}`:`M${q.x.toFixed(1)} ${q.y.toFixed(1)}`)
-    :`${i?"L":"M"}${q.x.toFixed(1)} ${q.y.toFixed(1)}`).join(" ");
-  const lines=(from,to)=>{
-    const list=items.slice(from,to),runs=[];
-    list.forEach((q,i)=>{const faded=q.alpha<1,last=runs.at(-1);
-      if(last&&last.faded===faded){last.to=i}else runs.push({faded,from:i,to:i,alpha:q.alpha})});
-    return runs.map(r=>{
-      const part=r.faded?list.slice(Math.max(0,r.from-1),Math.min(list.length,r.to+2)):list.slice(r.from,r.to+1);
-      return `<path d="${stepPath(part)}" class="ch-line"${r.faded?` opacity="${r.alpha.toFixed(2)}"`:""}/>`}).join("")};
-  const points=(from,to)=>items.slice(from,to).map(z=>{
-    const fade=z.alpha<1?` opacity="${z.alpha.toFixed(2)}"`:"";
-    return (z.tick?`<path d="M${(z.x-4).toFixed(1)} ${(H-padB-6).toFixed(1)} l4 -6 l4 6 z" class="ex-tick"${fade}/>`:"")+
-      `<circle cx="${z.x.toFixed(1)}" cy="${z.y.toFixed(1)}" r="${z.sel?5:3}" class="ex-pt${z.sel?" ex-pt--sel":z.old?" ex-pt--old":""}"${z.i==null?"":` data-i="${z.i}"`}${fade}/>`}).join("");
-  const trace=(cls,lineFrom,lineTo,pointFrom,pointTo)=>`<g class="ch-trace${cls}">${lines(lineFrom,lineTo)}${points(pointFrom,pointTo)}</g>`;
-  // The cursor sits under the series and its points, never across a dot.
-  let g=sel?`<line x1="${sel.x.toFixed(1)}" x2="${sel.x.toFixed(1)}" y1="${padT-6}" y2="${H-padB}" class="ex-cursor"/>`:"";
-  if(reveal==null)g+=trace("",0,n,0,n);
-  else if(reveal<=0)g+=trace(" motion-clip-reveal",0,n,0,n);
-  else g+=trace("",0,reveal,0,reveal)+trace(" motion-clip-reveal",reveal-1,n,reveal,n);
-  return g}
-function chartSvg(model,{reveal=null}={}){
-  const geo=chartGeometry(model),items=chartItems(model,geo);
-  const xs=model.pts.map((_,i)=>geo.x(i));
-  return{svg:`<svg class="exchart__svg" viewBox="0 0 ${CHART_W} ${CHART_H}" aria-hidden="true">`+
-    `<g class="ch-axes">${chartAxesSvg(model,geo)}</g><g class="ch-series">${chartSeriesSvg(items,model.metric,{reveal})}</g></svg>`,
-    xs,geo,items}}
-function chartReadout(model){
-  // The per-side convention is said once, under the chart's toggles (chartPerSideHtml), not in every label.
-  const p=model.pts[model.sel],label=model.metric==="top"?t("stats.metric.top_load"):t("stats.metric.best_e1rm");
-  return t("exercise.chart.readout",{date:esc(shortDate(p.date)),metric:esc(label),unit:esc(unitLabel()),
-    value:`<b class="exchart__mono">${esc(chartNum(model.value(p),model.metric))}</b>`,
-    set:`<b class="exchart__mono">${esc(fmtLoad(p.top))} × ${performedRepsHtml(p.reps,partialCount(p))}</b>`})}
-function chartRowHtml(model,i){
-  const p=model.pts[i],prev=model.pts[i-1],v=model.value(p),pv=prev?model.value(prev):null;
-  const delta=pv==null?"–":Math.abs(v-pv)<.05?"0":`${v>pv?"+":"−"}${chartNum(Math.abs(v-pv),model.metric)}`;
-  return `<button type="button" class="exrow${i===model.sel?" is-sel":""}${p.block?"":" is-old"}" data-pt="${i}" aria-pressed="${i===model.sel}">`+
-    `<span>${esc(shortDate(p.date))}</span><span><span class="exchart__mono">${esc(fmtLoad(p.top))} × ${performedRepsHtml(p.reps,partialCount(p))}</span></span>`+
-    `<span><span class="exchart__mono">${esc(fmt(Math.round(toDisplay(p.e1rm)*10)/10))}</span></span><span class="exchart__mono exchart__soft${pv!=null&&v-pv>=.05?" is-up":""}">${esc(delta)}</span></button>`}
-/** The chart's one statement of a per-side convention (refinement audit A6): loads, reps or both, said once under the
- *  toggles rather than after every figure, column and reading. */
-function chartPerSideHtml(model){
-  const load=model.pts.every(point=>point.perSideLoad),reps=model.pts.every(point=>point.perSideReps);
-  const key=load&&reps?"both":load?"load":reps?"reps":null;
-  return key?`<p class="exchart__per-side">${esc(t(`exercise.chart.per_side.${key}`))}</p>`:""}
 function renderExerciseChart(el,key,sessions,tmpl){
   const latest=sessions.at(-1)?.rows.at(-1),name=latest?exerciseDisplayName(latest):((tmpl&&exerciseDisplayName(tmpl))||key);
   const model=chartModel(key),{metric,scope}=chartView;
@@ -14653,12 +14571,6 @@ function chartScopeTravel(el,host,svg,prev,live,ghost){
     if(!arrived||chartLive!==live||!series.isConnected)return;
     live.drawn=rest;
     series.innerHTML=chartSeriesSvg(chartItems(live.model,live.geo),live.metric)})}
-function chartTogglesHtml(scope,metric){
-  const seg=(attr,label,options,cls="")=>`<div class="segpill${cls}" role="group" aria-label="${esc(label)}">`+
-    options.map(([value,text,on])=>`<button type="button" ${attr}="${value}" aria-pressed="${on}">${esc(text)}</button>`).join("")+`</div>`;
-  return `<div class="exchart__toggles">`+
-    seg("data-scope",t("stats.scope_aria"),[["current-block",t("stats.scope.current_block"),scope==="current-block"],["all-history",t("stats.scope.all_history"),scope==="all-history"]])+
-    seg("data-metric",t("stats.metric.top_load"),[["top",t("stats.metric.top_load"),metric==="top"],["e1rm",t("stats.metric.best_e1rm"),metric==="e1rm"]]," segpill--tabs")+`</div>`}
 function bindChartToggles(){
   // The page is rebuilt for every choice, so the pressed toggle is a new node: focus goes back to its equivalent by key (R7 J-10).
   const keep=(attr,value)=>{const el=$(`#exDetail [${attr}="${CSS.escape(value)}"]`);if(el)focusRoute(el)};
