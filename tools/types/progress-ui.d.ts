@@ -19,7 +19,25 @@ type ProgressOverviewSession = {
 };
 
 type ProgressHeroPoint = { value: number };
-type ProgressOverviewSeries = { evidenceCount: number; points: ProgressHeroPoint[] };
+type ProgressOverviewSeries = {
+  evidenceCount: number;
+  points: ProgressHeroPoint[];
+  latest?: ProgressHeroPoint | null;
+};
+type ProgressAttentionExercise = { id: string; name: string };
+type ProgressAttentionRecommendation = {
+  status: string;
+  reason?: string;
+  stalled?: boolean;
+  load?: number | null;
+  label?: string;
+  text?: string;
+};
+type ProgressAttentionGroup = {
+  key: string;
+  lead: string;
+  items: { ex: ProgressAttentionExercise; item: { destinationId: string } }[];
+};
 type ProgressSessionCounts = { plannedSessions: number; completedSessions: number };
 
 type ProgressUiHost = {
@@ -57,7 +75,12 @@ type ProgressUiHost = {
   partialCount: (event: ProgressRecordEvent) => number;
   exerciseLiftKey: (exercise: unknown) => string | undefined;
   compareLogChronology: (a: Partial<ProgressOverviewSession>, b: Partial<ProgressOverviewSession>) => number;
-  currentExerciseForLiftKey: (key: string) => { id: string } | null | undefined;
+  currentExerciseForLiftKey: (key: string) => ProgressAttentionExercise | null | undefined;
+  attentionGroups: () => ProgressAttentionGroup[];
+  recommendation: (exercise: ProgressAttentionExercise) => ProgressAttentionRecommendation;
+  sameLoad: (a: number, b: number) => boolean;
+  exerciseDisplayName: (exercise: ProgressAttentionExercise) => string;
+  strengthKindText: (series: ProgressOverviewSeries) => string;
   movementToken: (value: string) => string;
   strengthProjection: (scope: "current-block") => {
     sessions: ProgressOverviewSession[];
@@ -67,7 +90,7 @@ type ProgressUiHost = {
   liftRowBody: (name: string, series: ProgressOverviewSeries, latest: ProgressOverviewSession | undefined) => string;
   overviewVolumeProjection: () => { muscle: string; planned: number; completed7: number; pct: number }[];
   muscleLabel: (muscle: string) => string;
-  summaryHead: (title: string, page: string, linkKey: string) => string;
+  summaryHead: (title: string, page?: string, linkKey?: string) => string;
 };
 
 interface Window {
@@ -76,6 +99,7 @@ interface Window {
       mount(): void;
       renderPRTimeline(): void;
       renderProgressHero(): void;
+      renderAttention(): void;
       renderOverviewRecords(): void;
       renderOverviewStrength(): void;
       renderOverviewVolume(): void;
