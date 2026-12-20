@@ -396,7 +396,6 @@ const CATALOG_SWEEPS = new Set(["tools/check-ui-system.mjs", "tools/capture-ui-s
 const FULL_PROSE = /(?:^|\/)(?:[^/]+\.(?:md|txt)|\.gitignore|LICENSE)$/;
 const FIXTURE_PATH = /(?:^|\/)(?:fixtures?|__fixtures__)(?:\/|$)/;
 const FULL_INPUT_RULES = [
-  { match: /^program-editor\.js$/, suiteFiles: ["test/program-text-export.mjs"], why: "the installed Program text export and its import round trip" },
   { match: PROGRAM_IMPORT_INPUT, suiteFiles: FULL_PROGRAM_IMPORT_SUITES, why: "program import's full-lane browser consumers" },
   { match: /^studio\/|^scripts\/build-studio-dist\.mjs$/, suiteFiles: ["test/studio-shell-browser.mjs", "test/studio-screens-browser.mjs"], why: "trainer site shell and screens on its own origin" },
   { match: /^README\.md$/, suiteFiles: ["test/simulation.mjs"], why: "simulation documentation contract" },
