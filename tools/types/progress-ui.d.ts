@@ -97,6 +97,27 @@ type ProgressReviewWeek = {
   fatigue: string[];
 };
 
+type ProgressChartPoint = {
+  date: string;
+  top: number;
+  reps: number;
+  e1rm: number;
+  partialReps?: number;
+  perSideLoad: boolean;
+  perSideReps: boolean;
+  sessionKey: string;
+  block: boolean;
+};
+type ProgressChartModel = {
+  pts: readonly ProgressChartPoint[];
+  vals: readonly number[];
+  sel: number;
+  metric: string;
+  value: (point: ProgressChartPoint) => number;
+};
+type ProgressChartGeometry = { lo: number; hi: number; step: number; x: (i: number) => number; y: (v: number) => number };
+type ProgressChartItem = { i: number | null; key: string; x: number; y: number; tick: boolean; old: boolean; sel: boolean; alpha: number };
+
 type ProgressUiHost = {
   EVIDENCE_OUTCOME_KEYS: Readonly<Record<ProgressReviewVerdict, string>>;
   weekFactName: (key: string) => string;
@@ -170,6 +191,17 @@ interface Window {
   TauriferProgressUi: {
     create(host: ProgressUiHost): {
       mount(): void;
+      CHART_W: number;
+      chartNum(value: number, metric: string): string;
+      chartItems(model: ProgressChartModel, geo: ProgressChartGeometry): ProgressChartItem[];
+      chartSeriesSvg(items: readonly ProgressChartItem[], metric: string, options?: { reveal?: number | null }): string;
+      chartSvg(model: ProgressChartModel, options?: { reveal?: number | null }): {
+        svg: string; xs: number[]; geo: ProgressChartGeometry; items: ProgressChartItem[];
+      };
+      chartReadout(model: ProgressChartModel): string;
+      chartRowHtml(model: ProgressChartModel, index: number): string;
+      chartPerSideHtml(model: ProgressChartModel): string;
+      chartTogglesHtml(scope: string, metric: string): string;
       weekReviewHtml(date: string, period: "last" | "current"): string;
       reviewOutcomesHtml(outcomes: readonly ProgressReviewOutcome[], uncompared: number, nameOf: (key: string) => string): string;
       renderPRTimeline(): void;
