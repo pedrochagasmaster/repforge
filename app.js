@@ -13225,42 +13225,6 @@ function liftChangeHtml(series){
   return text?`<span class="liftrow__delta${series.comparison.absolute>0?" is-up":""}">${esc(text)}</span>`:liftDeltaHtml(series)}
 const summaryHead=(title,page,linkKey)=>`<div class="sumhead"><h3 class="sumhead__title">${esc(title)}</h3>`+
   (page?`<button type="button" class="sumhead__link" data-open-page="${page}">${esc(t(linkKey))}<span class="chevron" aria-hidden="true"></span></button>`:"")+`</div>`;
-/** The block at a glance, first on the Summary: how many lifts went up, the block's records, sessions and this week,
- *  the week track, and the way into Review. A lifter with no comparison yet reads what they have logged, never a zero. */
-function renderProgressHero(){const el=$("#progressHero");if(!el)return;
-  const Model=RepForgeProgressModel;
-  if(!hasProgramContent()||!state.log.some(isWork)){el.innerHTML="";return}
-  const meta=progressEvidenceMeta(),program=prog.toJSON(),rows=readLogRows(),now=today();
-  const projection=strengthProjection("current-block"),all=[...projection.series.values()].filter(s=>s.points.length);
-  const compared=all.filter(s=>s.points.length>1),up=compared.filter(s=>s.points.at(-1).value>s.points[0].value).length;
-  // Green is a gain everywhere on Progress: only the count of lifts that went up takes it.
-  const big=(n,up)=>`<b class="phero__n${up?" is-up":""}">${esc(fmt(n))}</b>`;
-  const withBig=(key,n,vars,up=false)=>esc(t(key,{...vars,n:"\u0000"})).replace("\u0000",big(n,up));
-  const headline=compared.length===1&&up===1?esc(t("stats.hero.up_single"))
-    :up>0?withBig(up===1?"stats.hero.up_one":"stats.hero.up",up,{total:compared.length},true)
-    :compared.length?withBig(compared.length===1?"stats.hero.held_one":"stats.hero.held",compared.length)
-    :withBig(all.length===1?"stats.hero.first_one":"stats.hero.first",all.length);
-  const started=state.programMeta?.started||"";
-  const records=started?detectPRs(state.log).filter(ev=>String(ev.date||"")>=started).length:0;
-  const volume=Model.buildVolumeEvidence("block-to-date",program,meta,rows,now);
-  const week=Model.buildWeekStatus(program,meta,rows,now),life=mesocycleLifecycle(state.programMeta||{});
-  const planned=volume.period?.plannedSessions||volume.plannedSessions;
-  const stat=(value,of,caption)=>`<div class="phero__stat"><b class="phero__val">${esc(fmt(value))}${of?`<i class="phero__of">/${esc(fmt(of))}</i>`:""}</b><span class="phero__cap">${esc(caption)}</span></div>`;
-  const stats=[records>0?stat(records,0,t(records===1?"stats.hero.records_one":"stats.hero.records")):"",
-    planned>0?stat(volume.completedSessions,planned,t("stats.hero.sessions")):"",
-    week.plannedSessions>0?stat(week.completedSessions,week.plannedSessions,t("stats.hero.this_week")):""].filter(Boolean);
-  const track=life.current!=null?`<div class="phero__week"><span class="phero__weeklabel">${esc(t("review.week_of",{n:life.current,total:life.total}))}</span>`+
-    `<span class="phero__track" data-progress-dimension="block" data-progress-scope="active-program-week" aria-hidden="true">${Array.from({length:life.total},(_,i)=>`<i class="phero__seg${i<life.current-1?" is-done":i===life.current-1?" is-current":""}"></i>`).join("")}</span></div>`:"";
-  const last=life.current>1?Model.buildWeekStatus(program,meta,rows,shiftDate(weekStart(now),-7)):null;
-  const reviewTitle=life.isComplete||life.isFinalWeek?t("stats.hero.review_block"):last?t("stats.hero.review_last"):t("stats.hero.review_open");
-  const reviewSub=last&&last.plannedSessions>0&&!life.isComplete?t("stats.hero.last_week",{done:last.completedSessions,planned:last.plannedSessions})
-    :life.current!=null?t("review.week_of",{n:life.current,total:life.total}):"";
-  // Review is always reachable from the Summary, as its tab was: before a block starts it says so itself.
-  const review=hasProgramContent()?`<button type="button" class="phero__review" data-open-page="review"><span class="phero__reviewtext">`+
-    `<b>${esc(reviewTitle)}</b>${reviewSub?`<span>${esc(reviewSub)}</span>`:""}</span><span class="chevron" aria-hidden="true"></span></button>`:"";
-  el.innerHTML=`<section class="sumcard phero" aria-labelledby="progressHeroTitle"><p class="phero__eyebrow">${esc(t("stats.hero.eyebrow"))}</p>`+
-    `<h3 class="phero__headline" id="progressHeroTitle">${headline}</h3>`+
-    (stats.length?`<div class="phero__stats">${stats.join("")}</div>`:"")+track+review+`</section>`}
 /** The way into the profile, last on the Summary: its ring and what it needs next. */
 function renderOverviewProfileLink(){const el=$("#overviewProfileLink");if(!el)return;
   if(!hasProgramContent()){el.innerHTML="";return}
@@ -13311,7 +13275,7 @@ function renderStats(){
     for(const sel of["#progressHero","#attention","#overviewStrength","#overviewRecords","#overviewVolume"]){const el=$(sel);if(el)el.classList.toggle("hidden",!hasLog)}
   }
   paintStatsTabs();
-  renderProgressHero();renderAttention();ProgressUi.renderOverviewStrength();ProgressUi.renderOverviewRecords();ProgressUi.renderOverviewVolume();
+  ProgressUi.renderProgressHero();renderAttention();ProgressUi.renderOverviewStrength();ProgressUi.renderOverviewRecords();ProgressUi.renderOverviewVolume();
   renderOverviewProfileLink();renderOverviewProfile();renderReview();
   if(statsSeg==="review")renderReview();
   renderEvidenceView();
@@ -13966,6 +13930,11 @@ const ProgressUi=window.TauriferProgressUi.create({
   performedRepsHtml, partialCount, detectPRs, exerciseLiftKey, compareLogChronology,
   currentExerciseForLiftKey, movementToken, summaryHead,
   strengthProjection, liftRowBody, overviewVolumeProjection, muscleLabel,
+  hasProgramContent, hasWorkLog:()=>state.log.some(isWork),
+  getProgram:()=>prog.toJSON(), getProgramStarted:()=>state.programMeta?.started||"",
+  getLifecycle:()=>mesocycleLifecycle(state.programMeta||{}),
+  progressEvidenceMeta, readLogRows, today, shiftDate, weekStart,
+  progressModel:RepForgeProgressModel,
 });
 ProgressUi.mount();
 

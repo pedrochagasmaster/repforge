@@ -1146,6 +1146,7 @@ const AREA_CASES = [
   ["History", "styles.css", "/* ---- History session page", ["history"], ["today", "progress", "settings"]],
   ["Progress", "app.js", "function renderStrengthDash(", ["progress"], ["today", "workout", "history", "settings"]],
   ["Progress records", "progress-ui.js", "function renderPRTimeline(", ["progress"], ["today", "workout", "history", "settings"]],
+  ["Progress Hero", "progress-ui.js", "function renderProgressHero(", ["progress"], ["today", "workout", "history", "settings"]],
   ["Progress Overview strength", "progress-ui.js", "function renderOverviewStrength(", ["progress"], ["today", "workout", "history", "settings"]],
   ["Progress Overview volume", "progress-ui.js", "function renderOverviewVolume(", ["progress"], ["today", "workout", "history", "settings"]],
   ["Progress", "styles.css", "/* ---- Progress: the exercise chart", ["progress"], ["today", "workout", "history", "settings"]],
