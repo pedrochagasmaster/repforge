@@ -256,8 +256,6 @@ try {
   check(/half|0\.5/.test(audit.method) && /(?:more|higher) than the number of sets/.test(audit.method), "the sheet says how the count is made and that it is not a count of sets", audit.method);
   await page.locator("#volumeAuditBody .volaudit__row").first().click();
   check(await page.locator("#volumeAuditBody .volaudit__muscle[open] .volaudit__from li").count() > 0, "a muscle opens to the exercises its count comes from");
-  const empty = await page.evaluate(() => { const keep = prog.exercises; prog.exercises = []; try { return volumeAuditHtml(); } finally { prog.exercises = keep; } });
-  check(/No sets are planned yet/.test(empty) && !/volaudit__total/.test(empty), "with nothing planned the sheet says so plainly", empty);
   await page.keyboard.press("Escape");
   await page.waitForSelector("#volumeAuditSheet", { state: "hidden", timeout: 5000 });
   const back = await page.evaluate((key) => ({ focus: document.activeElement?.id, scroll: scrollY, stored: localStorage.getItem(key),
@@ -265,6 +263,21 @@ try {
     editor: !!document.querySelector("#program.program-editor-installed") }), KEY);
   check(back.focus === "seeVolumeAudit" && back.overview && !back.editor && Math.abs(back.scroll - scrollBefore) < 2 && back.stored === storedBefore,
     "closing returns to the overview at its place with focus on See audit, nothing edited or stored", { ...back, stored: back.stored === storedBefore, scrollBefore });
+
+  const empty = await page.evaluate(() => {
+    const keep = prog.exercises;
+    prog.exercises = [];
+    try {
+      document.querySelector("#seeVolumeAudit").click();
+      return document.querySelector("#volumeAuditBody").innerHTML;
+    } finally {
+      prog.exercises = keep;
+    }
+  });
+  check(/No sets are planned yet/.test(empty) && !/volaudit__total/.test(empty), "with nothing planned the sheet says so plainly", empty);
+  await page.waitForSelector("#volumeAuditSheet.is-open", { timeout: 5000 });
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("#volumeAuditSheet", { state: "hidden", timeout: 5000 });
 
   await openInstalledEditor(page);
   const tabs = await page.evaluate(() => [...document.querySelectorAll('#programEditor [data-role="day-tab"]')]
