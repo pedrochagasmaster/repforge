@@ -1,4 +1,4 @@
-/* Progress record timeline, Overview cards, Strength dashboard, and Volume dashboard (Plan 088 X7). */
+/* Progress record timeline, Overview cards, Strength and Volume dashboards, and read-only Review details (Plan 088 X7). */
 (function (root) {
   "use strict";
   /** @param {ProgressUiHost} host */
@@ -274,6 +274,57 @@ function renderAttention(){const el=$("#attention");if(!el)return;
   }
 
   /** @param {ProgressUiHost} host */
+  function createReviewMarkup(host) {
+    const { t, esc, weekFactName, weekSessionSentence, dayLabel, weekReviewFacts, EVIDENCE_OUTCOME_KEYS } = host;
+
+    /** @type {readonly ProgressReviewVerdict[]} */
+    const REVIEW_OUTCOME_ORDER=["improved","maintained","declined"];
+    const REVIEW_UNCOMPARED_KEYS=["review.outcomes.uncompared.one","review.outcomes.uncompared.other"];
+    /** The block's observed outcomes, one group per verdict: its word once, as a heading with the count, and the
+     *  lifts beneath as a list (an outcome is a word; glyphs belong to the next target, owner 2026-11-01), so the block reads at a glance and a decline is never lost in a run of the same word. The
+     *  lifts not compared yet are counted, never named as outcomes. */
+    /** @param {readonly ProgressReviewOutcome[]} outcomes @param {number} uncompared @param {(key: string) => string} nameOf */
+    function reviewOutcomesHtml(outcomes,uncompared,nameOf){
+      if(!outcomes.length)return `<p class="review__none">${esc(t("review.outcomes.none"))}</p>`;
+      const groups=REVIEW_OUTCOME_ORDER.map(/** @returns {[ProgressReviewVerdict, ProgressReviewOutcome[]]} */ outcome=>[outcome,outcomes.filter(o=>o.outcome===outcome)]).filter(([,list])=>list.length);
+      return `<ul class="review__verdicts">`+groups.map(([outcome,list])=>
+        `<li class="review__verdict" data-outcome="${outcome}"><h4 class="review__verdicthead">`+
+          `<span class="review__verdictword">${esc(t(EVIDENCE_OUTCOME_KEYS[outcome]))}</span>`+
+          `<span class="review__verdictn">${list.length}</span></h4>`+
+          `<ul class="review__lifts">${list.map(o=>`<li data-exercise-id="${esc(o.exerciseId)}">${esc(nameOf(o.exerciseId))}</li>`).join("")}</ul></li>`).join("")+
+        `</ul>`+(uncompared?`<p class="review__uncompared">${esc(t(REVIEW_UNCOMPARED_KEYS[uncompared===1?0:1],{n:uncompared}))}</p>`:"")}
+
+    /** @param {ProgressReviewWeek} facts */
+    function weekFactSentences(facts){
+      /** @param {string[]} ids */
+      const names=ids=>[...new Set(ids.map(weekFactName))].join(", ");
+      const lines=[weekSessionSentence(facts)];
+      if(facts.missedDays.length)lines.push(t("review.week.missed",{days:facts.missedDays.map(dayLabel).join(", ")}));
+      for(const event of facts.pain)lines.push(t(`review.week.${event.kind}${event.swapped?"_swapped":""}`,{lift:event.name}));
+      for(const event of facts.skips)lines.push(!event.reason||event.reason==="other"
+        ? t("review.week.skipped_unspecified",{lift:event.name})
+        : t("review.week.skipped",{lift:event.name,reason:t(`focus.skip_reason.${event.reason}`)}));
+      if(facts.trimUsed)lines.push(t("review.week.trim"));
+      if(facts.outcomes.length||facts.stalled.length||facts.fatigue.length)lines.push(t("review.week.performance_scope"));
+      for(const outcome of REVIEW_OUTCOME_ORDER){const ids=facts.outcomes.filter(fact=>fact.outcome===outcome).map(fact=>fact.exerciseId);
+        if(ids.length)lines.push(t(`review.week.${outcome}`,{lifts:names(ids)}))}
+      if(facts.stalled.length)lines.push(t("review.week.stalled",{lifts:names(facts.stalled)}));
+      if(facts.fatigue.length)lines.push(t("review.week.fatigue",{lifts:names(facts.fatigue)}));
+      return lines;
+    }
+    /** @param {string} date @param {"last" | "current"} period */
+    function weekReviewHtml(date,period){
+      const facts=weekReviewFacts(date);
+      if(period==="last"&&!facts.programExisted)return "";
+      return `<section class="review__week" data-week-review="${period}" aria-labelledby="weekReview-${period}">`+
+        `<h4 class="section-label" id="weekReview-${period}">${esc(t(period==="last"?"review.week.last":"review.week.current"))}</h4>`+
+        weekFactSentences(facts).map(line=>`<p>${esc(line)}</p>`).join("")+`</section>`;
+    }
+
+    return { weekReviewHtml, reviewOutcomesHtml };
+  }
+
+  /** @param {ProgressUiHost} host */
   function create(host) {
     const {
       openExerciseView,
@@ -342,7 +393,7 @@ function renderOverviewRecords(){const el=$("#overviewRecords");if(!el)return;
     function mount() {
       root.__repforgePrTimeline=prTimeline;
     }
-    return Object.freeze({ mount, renderPRTimeline, renderOverviewRecords, renderAttention: createAttentionMarkup(host), ...createOverviewMarkup(host), renderStrengthRows: createStrengthMarkup(host), ...createVolumeMarkup(host) });
+    return Object.freeze({ mount, renderPRTimeline, renderOverviewRecords, renderAttention: createAttentionMarkup(host), ...createOverviewMarkup(host), renderStrengthRows: createStrengthMarkup(host), ...createVolumeMarkup(host), ...createReviewMarkup(host) });
   }
   root.TauriferProgressUi = Object.freeze({ create });
 })(window);

@@ -100,7 +100,7 @@
     {
       "file": "app.js",
       "code": "TS7006",
-      "count": 2806
+      "count": 2794
     },
     {
       "file": "app.js",
@@ -138,7 +138,7 @@
     {
       "file": "app.js",
       "code": "TS7053",
-      "count": 90
+      "count": 89
     },
     {
       "file": "calibration-gauge.js",
