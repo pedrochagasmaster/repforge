@@ -47,6 +47,17 @@ type ProgramTextExercise = {
 };
 
 type InstalledProgramRendererHost = {
+  attemptProgramEditorDismiss: () => void;
+  isInstalledEditorDirty: () => boolean | undefined;
+  getMotion: () => {
+    registerSheetGuard?: (view: HTMLElement, guard: { canDismiss: () => boolean; onBlocked: () => void }) => void;
+    unregisterSheetGuard?: (view: HTMLElement | null) => void;
+    fadeSheetReducedMotion?: (view: HTMLElement | null, open: boolean) => void;
+    animateSheetPushBack?: (copy: HTMLElement, options: { open: boolean }) => void;
+    clearSheetFade?: (view: HTMLElement | null) => void;
+  } | undefined;
+  reducedMotion: () => boolean;
+  SHEET_FADE_MS: number;
   getProgram: () => {
     toJSON: () => ProgramTextExercise[];
     days: () => readonly string[];
@@ -109,6 +120,10 @@ type InstalledProgramRendererHost = {
 
 declare var TauriferProgramEditor: {
   create: (host: InstalledProgramRendererHost) => {
+    captureProgramEditorSnapshot: () => HTMLElement | null;
+    isProgramEditorSheetOpen: () => boolean;
+    enterProgramEditorSheet: (copy: HTMLElement | null) => void;
+    exitProgramEditorSheet: () => void;
     dayCard: (day: string) => string;
     renderProgramOverview: () => void;
     openVolumeAuditSheet: () => void;

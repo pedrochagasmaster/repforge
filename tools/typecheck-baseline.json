@@ -28,7 +28,7 @@
     {
       "file": "app.js",
       "code": "TS2339",
-      "count": 612
+      "count": 611
     },
     {
       "file": "app.js",
@@ -95,12 +95,12 @@
     {
       "file": "app.js",
       "code": "TS7005",
-      "count": 690
+      "count": 686
     },
     {
       "file": "app.js",
       "code": "TS7006",
-      "count": 2841
+      "count": 2839
     },
     {
       "file": "app.js",
@@ -133,7 +133,7 @@
     {
       "file": "app.js",
       "code": "TS7034",
-      "count": 132
+      "count": 129
     },
     {
       "file": "app.js",

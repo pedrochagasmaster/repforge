@@ -172,7 +172,7 @@
       {
         "file": "app.js",
         "match": "empty catch",
-        "count": 107,
+        "count": 105,
         "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
       },
       {
@@ -889,7 +889,7 @@
       {
         "file": "app.js",
         "match": "top-level let",
-        "count": 144,
+        "count": 143,
         "reason": "top-level mutable state belongs behind a module boundary"
       }
     ]

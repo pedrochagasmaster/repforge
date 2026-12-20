@@ -1148,7 +1148,8 @@ const AREA_CASES = [
   ["Progress", "styles.css", "/* ---- Progress: the exercise chart", ["progress"], ["today", "workout", "history", "settings"]],
   ["Program", "app.js", "function renderProgramHeader(", ["program"], ["today", "workout", "progress", "onboarding-start"]],
   ["Program", "styles.css", "/* ---- Program overview as a ledger", ["program"], ["today", "workout", "progress", "settings"]],
-  ["Editor", "app.js", "function enterProgramEditorSheet(", ["program", "onboarding-build"], ["today", "workout", "progress", "settings"]],
+  ["Editor navigation", "app.js", "function attemptProgramEditorDismiss(", ["program", "onboarding-build"], ["today", "workout", "progress", "settings"]],
+  ["Editor sheet", "program-editor.js", "    function enterProgramEditorSheet(", ["program", "onboarding-build"], ["today", "workout", "progress", "settings"]],
   ["Onboarding", "app.js", "function renderOnboarding(", ["onboarding-start", "onboarding-recommend", "program"], ["today", "workout", "progress", "settings"]],
   ["Onboarding", "styles.css", "/* ---- Plan 064 R4b: Recommend", ["onboarding-recommend"], ["today", "workout", "progress", "settings"]],
   ["Landing", "app.js", "function setFirstRunOffer(", ["onboarding-start", "install"], ["today", "workout", "progress"]],
@@ -1158,7 +1159,7 @@ const AREA_CASES = [
   ["Library", "app.js", "function openLibrary(", ["library", "program"], ["today", "progress", "settings"]],
 ];
 
-test("each annotated app.js and styles.css area narrows the full lane to its own flows", () => {
+test("each mapped UI area narrows the full lane to its own flows", () => {
   for (const [area, file, startsWith, must, mustNot] of AREA_CASES) {
     const selection = selectFullLane([file], { patches: { [file]: hunkAt(realLine(file, startsWith)) } });
     const label = `${area} (${file}: ${startsWith})`;
