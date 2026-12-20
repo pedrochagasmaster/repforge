@@ -859,14 +859,14 @@ try {
     await page.waitForFunction(() => window.__repforgeRest.state().lengthSec === 120);
     const restarted = await leftNow();
     assert(restarted > 115000 && restarted <= 120000, "starting again while running moves the deadline to the new length", { restarted });
-    await page.evaluate(() => resetRest());
+    await page.evaluate(() => RestDialUi.resetRest());
     await page.waitForFunction(() => window.__repforgeRest.state().leftMs > 115000);
     const reset = await leftNow();
     assert(reset > 115000 && reset <= 120000, "a reset moves the deadline back to the armed length", { reset });
 
     phase("Paused overtime is a real state: it holds the overrun, and resuming counts on from it");
     await page.evaluate(() => window.__repforgeRest.expire(5));
-    await page.evaluate(() => toggleRestHold());
+    await page.evaluate(() => RestDialUi.toggleRestHold());
     const held = await page.evaluate(() => ({ paused: window.__repforgeRest.state().pausedMs, label: document.querySelector("#restTab .resttab__label").textContent,
       isPaused: document.querySelector("#restTab").classList.contains("is-paused"), time: document.querySelector("#restTab .resttab__time").textContent }));
     assert(held.paused < 0 && held.label === "Rest done" && held.isPaused, "paused past the bell: the clock holds a negative remainder and the tab says Rest done, paused", held);
@@ -874,7 +874,7 @@ try {
     await page.clock.resume();
     const still = await page.evaluate(() => document.querySelector("#restTab .resttab__time").textContent);
     assert(still === held.time, "a held overrun does not count", { held: held.time, still });
-    await page.evaluate(() => toggleRestHold());
+    await page.evaluate(() => RestDialUi.toggleRestHold());
     await page.waitForFunction((time) => document.querySelector("#restTab .resttab__time")?.textContent !== time, still);
     const resumed = await page.evaluate(() => ({ paused: window.__repforgeRest.state().pausedMs, time: document.querySelector("#restTab .resttab__time").textContent }));
     assert(resumed.paused == null && overSecs(resumed.time) > overSecs(still), "resuming counts the overrun on from where it was held", { still, resumed });
