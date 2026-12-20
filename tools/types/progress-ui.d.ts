@@ -1,3 +1,6 @@
+type ProgressExerciseSet = { load: number; reps: number; rir: number; partialReps?: number };
+type ProgressExerciseSession = { date?: string; rows: readonly ProgressExerciseSet[]; note: string };
+
 type ProgressRecordEvent = {
   liftKey: string;
   exerciseName: string;
@@ -141,6 +144,9 @@ type ProgressUiHost = {
     };
     buildWeekStatus(program: unknown, meta: unknown, log: readonly unknown[], now: string): ProgressSessionCounts;
   };
+  isWork: (row: ProgressExerciseSet) => boolean;
+  bestSetTie: (a: ProgressExerciseSet, b: ProgressExerciseSet) => number;
+  compareExerciseSession: (exercise: unknown, rows: readonly ProgressExerciseSet[]) => { status: string; label: string };
   getLog: () => readonly unknown[];
   getProgramExercises: () => readonly { id: string; name: string }[];
   detectPRs: (log: readonly unknown[]) => ProgressRecordEvent[];
@@ -202,6 +208,8 @@ interface Window {
       chartReadout(model: ProgressChartModel): string;
       chartDetailHtml(name: string, model: ProgressChartModel, plot?: { svg: string; xs: readonly number[] }): string;
       exerciseRecordsHtml(loadPr: ProgressRecordEvent | undefined, e1Pr: ProgressRecordEvent | undefined): string;
+      exerciseSessionRowsHtml(sessions: readonly ProgressExerciseSession[], exRef: unknown): string;
+      exerciseRecentSessionsHtml(historyHtml: string, sessionCount: number): string;
       weekReviewHtml(date: string, period: "last" | "current"): string;
       reviewOutcomesHtml(outcomes: readonly ProgressReviewOutcome[], uncompared: number, nameOf: (key: string) => string): string;
       renderPRTimeline(): void;

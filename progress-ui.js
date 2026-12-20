@@ -145,8 +145,9 @@
   }
 
   /** @param {ProgressUiHost} host */
-  function createExerciseRecordsMarkup(host) {
-    const { esc, t, fmt, fmtLoad, unitLabel, performedRepsHtml, partialCount, shortDate, toDisplay, e1rm } = host;
+  function createExerciseDetailMarkup(host) {
+    const { esc, t, fmt, fmtLoad, unitLabel, performedRepsHtml, partialCount, shortDate, toDisplay, e1rm,
+      isWork, bestSetTie, compareExerciseSession } = host;
 
     /** @param {ProgressRecordEvent | undefined} loadPr @param {ProgressRecordEvent | undefined} e1Pr */
     function exerciseRecordsHtml(loadPr,e1Pr){
@@ -156,7 +157,25 @@
         // With no record yet the heading says so instead of standing over a gap.
         (!loadPr&&!e1Pr?`<p class="lede">${esc(t("exdetail.no_records"))}</p>`:"")+
         `<button type="button" class="link-row-cta" id="exSeePrs"><span>${esc(t("exercise.see_all_prs"))}</span><span class="chevron" aria-hidden="true"></span></button>`}
-    return exerciseRecordsHtml;
+
+    /** @param {readonly ProgressExerciseSession[]} sessions @param {unknown} exRef */
+    function exerciseSessionRowsHtml(sessions,exRef){
+      return sessions.length?[...sessions].reverse().slice(0,8).map(s=>{
+        const best=[...s.rows].filter(isWork).sort((a,b)=>+b.load-+a.load||+b.reps-+a.reps||bestSetTie(a,b))[0];
+        const cmp=exRef?compareExerciseSession(exRef,s.rows):null;
+        const note=s.note?`<p class="exsess__note">${esc(s.note)}</p>`:"";
+        return `<div class="exsess"><div class="exsess__head"><span class="exsess__date">${esc(shortDate(s.date))}</span>`+
+          (best?`<span class="exsess__set">${fmtLoad(best.load)} × ${performedRepsHtml(best.reps,partialCount(best))}</span><span class="exsess__day">${esc(t("stats.table.rir"))} ${fmt(best.rir)}</span>`:"")+
+          (cmp&&cmp.status!=="not_comparable"?`<span class="exsess__delta">${esc(cmp.label)}</span>`:"")+`</div>${note}</div>`}).join("")
+        :`<div class="empty">${esc(t("exercise.empty.no_sets"))}</div>`}
+
+    /** @param {string} historyHtml @param {number} sessionCount */
+    function exerciseRecentSessionsHtml(historyHtml,sessionCount){
+      return `<p class="section-label">${esc(t("exercise.recent_sessions"))}</p><div class="exsessions">${historyHtml}</div>`+
+        // The list stops at eight sessions; the rest are a tap away in History, searched for this lift.
+        (sessionCount>8?`<button type="button" class="text-link exsess__all" id="exSeeHistory">${esc(t("exdetail.see_all_history",{n:sessionCount}))}</button>`:"")}
+
+    return { exerciseRecordsHtml, exerciseSessionRowsHtml, exerciseRecentSessionsHtml };
   }
 
   /** @param {ProgressUiHost} host */
@@ -551,7 +570,7 @@ function renderOverviewRecords(){const el=$("#overviewRecords");if(!el)return;
     function mount() {
       root.__repforgePrTimeline=prTimeline;
     }
-    return Object.freeze({ mount, renderPRTimeline, renderOverviewRecords, renderAttention: createAttentionMarkup(host), ...createOverviewMarkup(host), renderStrengthRows: createStrengthMarkup(host), ...createVolumeMarkup(host), ...createReviewMarkup(host), ...createChartPlot(host), ...createChartLabels(host), exerciseRecordsHtml: createExerciseRecordsMarkup(host) });
+    return Object.freeze({ mount, renderPRTimeline, renderOverviewRecords, renderAttention: createAttentionMarkup(host), ...createOverviewMarkup(host), renderStrengthRows: createStrengthMarkup(host), ...createVolumeMarkup(host), ...createReviewMarkup(host), ...createChartPlot(host), ...createChartLabels(host), ...createExerciseDetailMarkup(host) });
   }
   root.TauriferProgressUi = Object.freeze({ create });
 })(window);
