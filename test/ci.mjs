@@ -1148,6 +1148,7 @@ const AREA_CASES = [
   ["Progress exercise chart", "progress-ui.js", "    function chartSvg(", ["progress"], ["today", "workout", "history", "settings"]],
   ["Progress exercise chart detail", "progress-ui.js", "    function chartDetailHtml(", ["progress"], ["today", "workout", "history", "settings"]],
   ["Exercise detail records", "progress-ui.js", "    function exerciseRecordsHtml(", ["progress", "library"], ["today", "workout", "history", "settings"]],
+  ["Exercise detail recent sessions", "progress-ui.js", "    function exerciseSessionRowsHtml(", ["progress", "library"], ["today", "workout", "history", "settings"]],
   ["Progress Review outcomes", "progress-ui.js", "    function reviewOutcomesHtml(", ["progress"], ["today", "workout", "history", "settings"]],
   ["Progress Strength rows", "progress-ui.js", "    function renderStrengthRows(", ["progress"], ["today", "workout", "history", "settings"]],
   ["Progress records", "progress-ui.js", "function renderPRTimeline(", ["progress"], ["today", "workout", "history", "settings"]],

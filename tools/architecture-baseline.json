@@ -665,7 +665,7 @@
       {
         "file": "app.js",
         "match": "function > 80 lines",
-        "count": 19,
+        "count": 18,
         "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
       },
       {

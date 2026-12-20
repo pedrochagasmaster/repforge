@@ -13864,6 +13864,7 @@ const ProgressUi=window.TauriferProgressUi.create({
   progressEvidenceMeta, readLogRows, today, shiftDate, weekStart,
   progressModel:RepForgeProgressModel,
   locTag, volEff, rowMuscles, muscles, liftKey, mergeLogChronology, shortDate,
+  isWork, bestSetTie, compareExerciseSession,
   table:(rows,cellHtml)=>table(rows,cellHtml), strengthOutcomeWord,
   weekFactName, weekSessionSentence, dayLabel, weekReviewFacts, EVIDENCE_OUTCOME_KEYS,
 });
@@ -14369,14 +14370,7 @@ function renderExerciseView(){const el=$("#exDetail");if(!el||!exView)return;
   const sums=summaries().filter(x=>x.liftKey===key);
   const prEvents=detectPRs(state.log).filter(ev=>ev.liftKey===key).reverse();
   const loadPr=prEvents.find(e=>e.kind==="load"),e1Pr=prEvents.find(e=>e.kind==="e1rm");
-  const historyHtml=sessions.length?[...sessions].reverse().slice(0,8).map(s=>{
-    const best=[...s.rows].filter(isWork).sort((a,b)=>+b.load-+a.load||+b.reps-+a.reps||bestSetTie(a,b))[0];
-    const cmp=exRef?compareExerciseSession(exRef,s.rows):null;
-    const note=s.note?`<p class="exsess__note">${esc(s.note)}</p>`:"";
-    return `<div class="exsess"><div class="exsess__head"><span class="exsess__date">${esc(shortDate(s.date))}</span>`+
-      (best?`<span class="exsess__set">${fmtLoad(best.load)} × ${performedRepsHtml(best.reps,partialCount(best))}</span><span class="exsess__day">${esc(t("stats.table.rir"))} ${fmt(best.rir)}</span>`:"")+
-      (cmp&&cmp.status!=="not_comparable"?`<span class="exsess__delta">${esc(cmp.label)}</span>`:"")+`</div>${note}</div>`}).join("")
-    :`<div class="empty">${esc(t("exercise.empty.no_sets"))}</div>`;
+  const historyHtml=ProgressUi.exerciseSessionRowsHtml(sessions,exRef);
 
   el.innerHTML=`<p class="exdet__muscle">${esc(muscleListLabel(tmpl?.primary||""))}</p><h2 class="exdet__name">${esc(name)}</h2>`+
     `<p class="exdet__meta">${tmpl?`${esc(dayLabel(tmpl.day))} · ${esc(tmpl.hasRepTarget===false?programPrescriptionSummary(tmpl):`${tmpl.sets} × ${tmpl.min}–${tmpl.max} ${t("log.reps")}`)}${tmpl.hasRepTarget===false?"":` · ${esc(t("stats.table.rir"))} 0–${fmt(state.settings.rirHigh)}`}`:esc(t("exercise.not_in_program"))}</p>`+
@@ -14390,9 +14384,7 @@ function renderExerciseView(){const el=$("#exDetail");if(!el||!exView)return;
       `<div class="chart-wrap"><canvas id="exChart" height="240" aria-label="${esc(t("exercise.chart_aria",{name}))}"></canvas></div>`
       :`<p class="lede exdet__trend-wait">${esc(t(sums.length?"exercise.chart_needs_two":"stats.chart.empty"))}</p>`)+
     ProgressUi.exerciseRecordsHtml(loadPr,e1Pr)+
-    `<p class="section-label">${esc(t("exercise.recent_sessions"))}</p><div class="exsessions">${historyHtml}</div>`+
-    // The list stops at eight sessions; the rest are a tap away in History, searched for this lift.
-    (sessions.length>8?`<button type="button" class="text-link exsess__all" id="exSeeHistory">${esc(t("exdetail.see_all_history",{n:sessions.length}))}</button>`:"");
+    ProgressUi.exerciseRecentSessionsHtml(historyHtml,sessions.length);
   draw(sums,"#exChart");
   playExerciseAnimations(el);
   $$("#exDetail [data-term]").forEach(b=>b.onclick=e=>{e.stopPropagation();glossaryPopover(b.dataset.term,b)});
