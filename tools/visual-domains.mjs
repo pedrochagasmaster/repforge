@@ -12,7 +12,7 @@ const ANNOTATIONS = {
   css: /^\s*\/\* @ci-domain (\S+) \*\/\s*$/,
 };
 const MAPPING = [
-  // The installed weekly volume audit inherits the Program domain. The editor also mounts in entry.
+  // The installed overview and weekly volume audit inherit the Program domain. The editor also mounts in entry.
   [/^program-editor\.js$/, ["program", "entry"]],
   [/^program-entry(?:-adapter)?\.js$/, ["entry"]],
   [/^progress-model\.js$/, ["progress", "history"]],
