@@ -354,8 +354,8 @@ const RUNTIME_DOORS = [
   { name: "posthog", runtime: "the analytics SDK", pattern: /(?<![\w$])posthog(?![\w$])/g,
     doors: [{ file: "posthog-init.js" }], instead: "emit through RepForgeTelemetry, which forwards to posthog-init.js" },
   { name: "DndKit", runtime: "@dnd-kit", pattern: /(?<![\w$])(?:DndKit|RepForgeDndRuntime)(?![\w$])/g,
-    doors: [{ file: "program-editor.js" }, { file: "app.js", inside: ["mountSessionSorting", "teardownSessionSorting"] }],
-    instead: "mount sorting through program-editor.js, or through mountSessionSorting in app.js (the two callers AGENTS.md names)" },
+    doors: [{ file: "program-editor.js" }, { file: "session-sheet-ui.js", inside: ["mountSessionSorting", "teardownSessionSorting"] }],
+    instead: "mount sorting through program-editor.js or mountSessionSorting in session-sheet-ui.js" },
 ];
 
 function runtimeDoors(model) {
@@ -440,7 +440,7 @@ export const MODULE_LAYERS = new Map([
     "state-schema", "workout-draft", "progression-engine", "progress-model", "shared-setup", "trainer-documents", "install-transfer-contract",
     "telemetry", "i18n", "exercises"].map((name) => [`${name}.js`, 1]),
   ...["durable-state", "install-transfer", "trainer-relay", "program-engine", "notify", "posthog-init", "sw"].map((name) => [`${name}.js`, 2]),
-  ...["motion-layer", "program-editor", "history-ui", "progress-ui", "share-cards", "why-sheet", "landing-ui", "freeform-import-ui", "entry-ui", "exercise-library-ui", "device-guides-ui", "settings-ui", "device-prefs-ui"].map((name) => [`${name}.js`, 3]),
+  ...["motion-layer", "program-editor", "history-ui", "progress-ui", "share-cards", "why-sheet", "landing-ui", "freeform-import-ui", "entry-ui", "exercise-library-ui", "device-guides-ui", "settings-ui", "device-prefs-ui", "session-sheet-ui"].map((name) => [`${name}.js`, 3]),
   ["app.js", 4],
 ]);
 const GENERATED_DATA_MODULES = new Set(["i18n.js", "exercises.js"]);

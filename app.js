@@ -5631,7 +5631,7 @@ function updateBodyweightField(){const el=$("#sessionBodyweight");if(!el)return;
   el.setAttribute("aria-label",t("log.bodyweight_unit",{unit:unitLabel()}));
   const lbl=$("#sessionBodyweightLabel")?.querySelector(".sessrow__label");
   if(lbl)lbl.textContent=t("session.sheet.bodyweight");
-  syncSessionBodyweightUnit()}
+  SessionSheetUi.syncSessionBodyweightUnit()}
 function focusList(){
   const skippedIds=draftSkippedExerciseIds();
   if(activeWorkoutDraft&&Array.isArray(activeWorkoutDraft.exerciseOrder)){
@@ -8787,235 +8787,17 @@ function renderToday(){renderTodayProfile();const dateEl=$("#todayDate");if(date
   renderFocusDeloadLine();
 }
 // @ci-domain workout,session,today
-/* ---- Session sheet (Focus workout) ---- */
-
-/** Move one exercise of the open session to `to` (0-based) through the draft, then redraw and say where it went. */
-async function moveSessionExercise(exId, to, { focus = "row" } = {}) {
-  const order = (activeWorkoutDraft?.exerciseOrder || []).slice(), from = order.indexOf(exId);
-  if (from < 0 || to < 0 || to >= order.length) return false;
-  if (from === to) { renderSessionSheet(); return false; }
-  order.splice(to, 0, ...order.splice(from, 1));
-  const res = await WorkoutSession.dispatch("reorderExercises", { exerciseOrder: order });
-  if (res.status !== "applied") { renderSessionSheet(); return false; }
-  hydrateDraftCollections(WorkoutSession.projection(), { restoreSelection: true });
-  renderWorkout();
-  renderSessionSheet();
-  const now = activeWorkoutDraft?.exerciseOrder || [], exercise = activeWorkoutDraft?.exercises?.[exId];
-  const mapEl = $("#sessionMap"), target = focus === "grip"
-    ? mapEl?.querySelector(`[data-session-drag="${CSS.escape(exId)}"]`)
-    : mapEl?.querySelector(`[data-session-row-menu="${CSS.escape(exId)}"]`);
-  if (target) quietFocus(target);
-  if (exercise) announce(t("session.sheet.reorder_announcement", { name: exerciseDisplayName(exercise), index: now.indexOf(exId) + 1, count: now.length }), { placement: "top" });
-  return true;
-}
-/** The long-press (or keyboard) menu on a session map row: Move up and Move down, as the editor's row menu. */
-async function sessionRowContext(row, opener = row) {
-  const exId = row?.dataset.contextRow; if (!exId) return;
-  const order = activeWorkoutDraft?.exerciseOrder || [], index = order.indexOf(exId);
-  if (index < 0) return;
-  const action = await openRowContextMenu({ anchor: row, opener, items: [
-    { label: t("program.editor.move_up"), value: "up", disabled: index <= 0, icon: "chev-up" },
-    { label: t("program.editor.move_down"), value: "down", disabled: index >= order.length - 1, icon: "chev-down" }] });
-  if (action === "up" || action === "down") await moveSessionExercise(exId, index + (action === "up" ? -1 : 1));
-}
-/* The session map's drag, on @dnd-kit/dom as the program editor's (same 90ms pickup and 10px slop on touch, none for a
-   mouse on the grip, the library's keyboard drag and live announcements). Without the runtime the grip does not drag
-   and the row menu carries the reorder. */
-let sessionSorting = null;
-function teardownSessionSorting() {
-  const current = sessionSorting; sessionSorting = null;
-  if (!current) return;
-  for (const sortable of current.sortables) { try { sortable.destroy(); } catch { /* already gone */ } }
-  try { current.manager.destroy(); } catch { /* already gone */ }
-}
-function mountSessionSorting(mapEl) {
-  teardownSessionSorting();
-  const Dnd = window.DndKit;
-  if (!mapEl) return;
-  if (!Dnd) {
-    const runtime = window.RepForgeDndRuntime;
-    if (runtime && !runtime.available())
-      runtime.load().then(() => { const live = $("#sessionMap"); if (!sessionSorting && live?.isConnected && live.children.length) mountSessionSorting(live); }, () => {});
-    return;
-  }
-  const rows = [...mapEl.querySelectorAll("[data-session-map-ex]")];
-  if (rows.length < 2) return;
-  const glide = window.RepForgeMotion?.reducedMotion?.() ? null : { duration: 200, easing: "cubic-bezier(.2,.7,.2,1)" };
-  const place = operation => {
-    const source = operation?.source, sortable = source?.sortable || source;
-    const exercise = activeWorkoutDraft?.exercises?.[source?.id];
-    return { name: exercise ? exerciseDisplayName(exercise) : "", index: (sortable?.index ?? 0) + 1, count: rows.length };
-  };
-  const manager = new Dnd.DragDropManager({
-    plugins: defaults => defaults.map(plugin =>
-      plugin === Dnd.Accessibility
-        ? Dnd.Accessibility.configure({
-            announcements: {
-              dragstart: ({ operation }) => t("session.sheet.drag.picked_up", place(operation)),
-              dragover: ({ operation }) => t("session.sheet.drag.over", place(operation)),
-              dragend: ({ operation, canceled }) => canceled
-                ? t("program.editor.drag.cancelled", { name: place(operation).name })
-                : t("session.sheet.drag.dropped", place(operation)),
-            },
-            screenReaderInstructions: { draggable: t("program.editor.drag.instructions") },
-          })
-        : plugin === Dnd.Feedback ? Dnd.Feedback.configure({ dropAnimation: glide, keyboardTransition: glide }) : plugin),
-    sensors: defaults => defaults.map(sensor =>
-      sensor === Dnd.PointerSensor
-        ? Dnd.PointerSensor.configure({
-            activationConstraints: (event, source) =>
-              event.pointerType === "mouse" && (source.handle === event.target || source.handle?.contains(event.target))
-                ? undefined
-                : [new Dnd.PointerActivationConstraints.Delay({ value: 90, tolerance: 10 })],
-          })
-        : sensor),
-  });
-  const sortables = rows.map((row, index) => new Dnd.Sortable({
-    id: row.dataset.sessionMapEx, index, group: "session", type: "session-exercise", accept: ["session-exercise"],
-    element: row, handle: row.querySelector("[data-session-drag]"), transition: glide,
-  }, manager));
-  sessionSorting = { manager, sortables };
-  // The row lifting off the list is felt as well as seen.
-  manager.monitor.addEventListener("dragstart", () => { navigator.vibrate?.(6); });
-  manager.monitor.addEventListener("dragend", event => {
-    if (event.canceled) return;
-    const source = event.operation?.source, sortable = source?.sortable || source;
-    if (!source?.id || typeof sortable?.index !== "number") return;
-    // The library has already drawn the row in its new place; the draft follows, and the redraw starts from there.
-    moveSessionExercise(source.id, sortable.index, { focus: "grip" });
-  });
-}
-
-/** The lifts in this session whose load counts the lifter's bodyweight. */
-function sessionBodyweightLifts(draft){
-  const definition = state.programMeta?.programDefinition;
-  return (draft?.exerciseOrder || []).map(id => {
-    // canonicalPrescriptionSlot answers {day, slot}: the slot is what carries the loading model.
-    const ex = draft.exercises[id], base = ex && prog.find(id), slot = base && definition ? canonicalPrescriptionSlot(base, definition)?.slot : null;
-    // Only where bodyweight is a material share of the load (owner rule, 2026-11-05).
-    return slot && materialBodyweightCoefficient(slot.loadingModel?.bodyweightCoefficient, slotLoadingProjection(slot).loadingConvention) > 0
-      ? exerciseDisplayName(ex) : null;
-  }).filter(Boolean);
-}
-/** The bodyweight row shows its unit once it has a value; empty, it reads Optional. */
-function syncSessionBodyweightUnit(){
-  const input = $("#sessionBodyweight"), unit = $("#sessionBodyweightUnit");
-  if (unit) unit.textContent = input?.value.trim() ? unitLabel() : "";
-}
-/** The notes row grows with what it holds, one line when empty. */
-function fitSessionNotes(area){
-  if (!area) return;
-  // A hidden sheet measures nothing: leave the natural one-line height and fit again once it is open.
-  if (!area.getClientRects().length) { area.style.height = ""; return; }
-  area.style.height = "auto";
-  area.style.height = `${area.scrollHeight}px`;
-}
-
-function renderSessionSheet(){
-  const sheet = $("#sessionSheet");
-  if (!sheet) return;
-  const draft = activeWorkoutDraft;
-  const dateInput = $("#sessionDate");
-  if (dateInput) dateInput.value = draft?.program?.scheduleDate ?? today();
-  const bwInput = $("#sessionBodyweight");
-  if (bwInput) {
-    bwInput.value = displayDraftText("bodyweight", draft?.session?.bodyweight) || "";
-    bwInput.placeholder = t("session.sheet.optional");
-    bwInput.setAttribute("aria-label", t("log.bodyweight_unit", { unit: unitLabel() }));
-  }
-  syncSessionBodyweightUnit();
-  const notesInput = $("#sessionNotes");
-  if (notesInput) { notesInput.value = draft?.session?.notes || ""; fitSessionNotes(notesInput); }
-  // The head says where the session stands (#522, direction A): the day, the sets logged of the sets planned and the
-  // exercises done, in place of a generic subtitle.
-  const sub = $("#sessionSheetSub");
-  if (sub && draft) {
-    const ids = draft.exerciseOrder || [];
-    let sets = 0, total = 0, exDone = 0;
-    for (const id of ids) {
-      const ex = draft.exercises[id]; if (!ex) continue;
-      const done = ex.setOrder.filter(sid => ex.sets[sid]?.completion !== "pending").length;
-      sets += done; total += ex.setOrder.length;
-      if (ex.status !== "skipped" && ex.setOrder.length && done === ex.setOrder.length) exDone++;
-    }
-    sub.innerHTML = esc(t("session.sheet.summary", { day: dayLabel(draft.program?.dayLabel || ""), sets: "\u0001", n: exDone, m: ids.length }))
-      .replace("\u0001", `<span class="session-sheet__sets">${esc(`${sets}/${total}`)}</span>`);
-  }
-  // Bodyweight is optional, but the lifts that count it say so beside the field rather than behind a disclosure.
-  const bwNote = $("#sessionBodyweightNote");
-  if (bwNote) {
-    const names = sessionBodyweightLifts(draft);
-    // Plain text: the note is set as text, so the names are listed in words, not as the Program view's markup.
-    bwNote.textContent = names.length ? t("session.sheet.bodyweight_note", { names: WhyUi.whyList(names) }) : "";
-    bwNote.classList.toggle("hidden", !names.length);
-  }
-
-  // Render Session map
-  const mapEl = $("#sessionMap");
-  if (mapEl && draft) {
-    const order = draft.exerciseOrder || [];
-    // The lift Focus is on wears the ink rule, so the map reads against the page behind the sheet.
-    const currentId = draft.session?.selectedExerciseId || "";
-    const rows = order.map((exId, idx) => {
-      const ex = draft.exercises[exId];
-      if (!ex) return "";
-      const doneCount = ex.setOrder.filter(sid => ex.sets[sid]?.completion !== "pending").length;
-      const totalCount = ex.setOrder.length;
-      const isSkipped = ex.status === "skipped";
-      const isComplete = doneCount === totalCount && totalCount > 0 && !isSkipped;
-      const isCurrent = exId === currentId;
-      const statusText = `${doneCount}/${totalCount}`;
-      // The state is a mark and, for the lift Focus is on and a skipped one, a word: never colour alone (#522).
-      const state = isSkipped ? "skipped" : isComplete ? "complete" : isCurrent ? "current" : "pending";
-      const note = isSkipped ? t(ex.skipReason === "trim" ? "log.trimmed" : "log.skipped") : isCurrent ? t("session.sheet.now") : "";
-      // Reorder as the editor does (UI kit, owner 2026-10-24): drag the grip, or long-press the row (or its menu, the
-      // keyboard path) for Move up and Move down. The ↑ ↓ buttons are gone.
-      const name = exerciseDisplayName(ex);
-      return `<div class="session-map__row${isCurrent ? " is-current" : ""}" data-session-map-ex="${esc(exId)}" data-context-row="${esc(exId)}"${isCurrent ? ' aria-current="true"' : ""}>` +
-        `<button type="button" class="session-map__jump" data-session-map-jump="${esc(exId)}">` +
-        `<span class="session-map__mark is-${state}" aria-hidden="true"></span>` +
-        `<span class="session-map__name">${esc(name)}${note ? `<span class="session-map__note">${esc(note)}</span>` : ""}</span>` +
-        `<span class="session-map__status ${isComplete ? "is-complete" : isSkipped ? "is-skipped" : ""}">${esc(statusText)}</span>` +
-        `</button>` +
-        `<button type="button" class="native-row-menu visually-hidden" data-row-menu="${esc(exId)}" data-session-row-menu="${esc(exId)}" aria-haspopup="menu" aria-label="${esc(t("program.editor.more"))}: ${esc(name)}"><span class="icon-mask icon-mask--overflow" aria-hidden="true"></span></button>` +
-        `<button type="button" class="session-map__grip" data-session-drag="${esc(exId)}" data-sheet-hold aria-label="${esc(t("session.sheet.drag_aria", { name }))}"${order.length < 2 ? " disabled" : ""}>` +
-        `<span class="icon-mask icon-mask--grip" aria-hidden="true"></span></button>` +
-        `</div>`;
-    }).filter(Boolean);
-    mapEl.innerHTML = rows.join("");
-    $$("#sessionMap [data-session-map-ex]").forEach(b => b.onclick = (e) => {
-      if (e.target.closest("[data-session-drag], [data-row-menu]")) return;
-      const exId = b.dataset.sessionMapEx;
-      closeSessionSheet().then(() => {
-        if (activeWorkoutDraft?.exercises[exId]?.status === "skipped") { openExActionsSheet(exId); return; }
-        if (window.__repforgeFocus) {
-          const list = window.__repforgeFocus.list() || [];
-          const idx = list.findIndex(item => item.id === exId);
-          if (idx >= 0) window.__repforgeFocus.to(idx);
-        }
-      });
-    });
-    $$("#sessionMap [data-session-row-menu]").forEach(button => button.onclick = (e) => {
-      e.stopPropagation();
-      sessionRowContext(button.closest("[data-context-row]"), button);
-    });
-    mountSessionSorting(mapEl);
-  }
-
-  // Reopening or repainting the sheet cancels an unconfirmed early finish.
-  WorkoutSession.cancelEarlyFinish();
-  const earlyPrompt = $("#sessionEarlyPrompt");
-  if (earlyPrompt) earlyPrompt.classList.add("hidden");
-  $("#sessionEarlyReason")?.classList.add("hidden");
-  const earlyBtn = $("#sessionEarlyFinish");
-  if (earlyBtn) earlyBtn.classList.remove("hidden");
-  const earlyMsg = $("#sessionEarlyMsg");
-  if (earlyMsg) {
-    earlyMsg.classList.remove("is-error");
-    earlyMsg.textContent = t("session.sheet.early_prompt");
-  }
-  closeAbandonPrompt();
-}
+const SessionSheetUi = window.TauriferSessionSheetUi.create({
+  get activeWorkoutDraft() { return activeWorkoutDraft; },
+  get state() { return state; },
+  get prog() { return prog; },
+  get WorkoutSession() { return WorkoutSession; },
+  get WhyUi() { return WhyUi; },
+  $, $$, t, esc, exerciseDisplayName, unitLabel, canonicalPrescriptionSlot,
+  materialBodyweightCoefficient, slotLoadingProjection, today, displayDraftText, dayLabel,
+  hydrateDraftCollections, renderWorkout, quietFocus, announce, openRowContextMenu,
+  closeSessionSheet, openExActionsSheet, closeAbandonPrompt,
+});
 
 /* ---- End without saving (Plan 071 §10) ----
    The explicit abandon: the same removal the unfinished-session discard uses
@@ -9110,7 +8892,7 @@ function renderEarlyFinishPreview(){
 }
 function openSessionSheet(){
   if (!activeWorkoutDraft) return;
-  renderSessionSheet();
+  SessionSheetUi.renderSessionSheet();
   const sheet = $("#sessionSheet"), scrim = $("#sessionSheetScrim");
   if (!sheet) return;
   document.body.classList.add("is-sheet-open");
@@ -9121,7 +8903,7 @@ function openSessionSheet(){
     delayHide: reducedMotion() ? 0 : 280
   });
   // The notes row is sized once the sheet lays out (#522).
-  fitSessionNotes($("#sessionNotes"));
+  SessionSheetUi.fitSessionNotes(/** @type {HTMLElement | null} */ ($("#sessionNotes")));
   requestAnimationFrame(() => { sheet.classList.add("is-open"); scrim?.classList.add("is-open"); });
 }
 
@@ -9131,10 +8913,10 @@ function closeSessionSheet({preserveEarlyConfirmation=false}={}){
   const modal = activeModal?.el === sheet ? activeModal : null;
   if (modal && (modal.state === "closing" || modal.state === "closed")) return Promise.resolve(false);
   if(!preserveEarlyConfirmation)WorkoutSession.cancelEarlyFinish();
-  teardownSessionSorting();
+  SessionSheetUi.teardownSessionSorting();
   return closeModal(sheet);
 }
-window.__repforgeSessionSheet = { open: openSessionSheet, close: closeSessionSheet, render: renderSessionSheet };
+window.__repforgeSessionSheet = { open: openSessionSheet, close: closeSessionSheet, render: SessionSheetUi.renderSessionSheet };
 
 /* ---- Exercise actions sheet (Focus workout) ---- */
 let activeExActionsId = null;
@@ -22101,7 +21883,7 @@ function init(){
     const row=event.target.closest?.("#todayExList [data-context-row]");
     if(row)todayRowContext(row,event.target);
     const sessionRow=event.target.closest?.("#sessionMap [data-context-row]");
-    if(sessionRow)sessionRowContext(sessionRow,event.target);
+    if(sessionRow)SessionSheetUi.sessionRowContext(sessionRow,/** @type {Element} */ (event.target));
   });
   const sessionSheetBtn=$("#sessionSheetBtn");if(sessionSheetBtn)sessionSheetBtn.onclick=()=>openSessionSheet();
   const sessionSheetClose=$("#sessionSheetClose");if(sessionSheetClose)sessionSheetClose.onclick=()=>closeSessionSheet();
@@ -22113,7 +21895,7 @@ function init(){
   });
 
   const sessBw=$("#sessionBodyweight");if(sessBw)sessBw.addEventListener("input",async()=>{
-    contextTouched.bodyweight=true;syncSessionBodyweightUnit();
+    contextTouched.bodyweight=true;SessionSheetUi.syncSessionBodyweightUnit();
     if(activeWorkoutDraft){
       const result=await WorkoutSession.dispatch("setBodyweight",{value:canonicalDraftBodyweight(sessBw.value)},{pendingValue:sessBw.value});
       if(result.status==="applied"&&$("#workout [data-ramp-start]"))renderWorkout();
@@ -22131,7 +21913,7 @@ function init(){
     sessBody.closest(".sheet")?.querySelector(".sheetband")?.classList.toggle("is-scrolled",sessBody.scrollTop>0)},{passive:true});
 
   const sessNotes=$("#sessionNotes");if(sessNotes)sessNotes.addEventListener("input",async()=>{
-    contextTouched.sessionNotes=true;fitSessionNotes(sessNotes);
+    contextTouched.sessionNotes=true;SessionSheetUi.fitSessionNotes(sessNotes);
     if(activeWorkoutDraft)await WorkoutSession.dispatch("setSessionNotes",{value:sessNotes.value},{pendingValue:sessNotes.value});
   });
 

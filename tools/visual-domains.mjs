@@ -29,6 +29,7 @@ const MAPPING = [
   [/^device-guides-ui\.js$/, ["install", "settings", "entry", "workout"]],
   [/^settings-ui\.js$/, ["settings", "today", "workout", "history"]],
   // Device prefs, theme and install surfaces left a `global` region of app.js: theme applies to every screen.
+  [/^session-sheet-ui\.js$/, ["workout", "session", "today"]],
   [/^device-prefs-ui\.js$/, ["global"]],
   [/^landing-ui\.js$/, ["entry", "install"]],
   [/^effort-calibration\.js$/, ["workout", "settings"]],

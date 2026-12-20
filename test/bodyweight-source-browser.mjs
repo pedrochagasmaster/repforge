@@ -101,9 +101,9 @@ try {
     const slot = state.programMeta.programDefinition.days.flatMap((d) => d.slots).find((s) => s.id === id), was = slot.loadingModel.bodyweightCoefficient;
     slot.loadingModel.bodyweightCoefficient = 0.626;
     try {
-      renderSessionSheet();
+      window.__repforgeSessionSheet.render();
       return { names: sessionBodyweightLifts(activeWorkoutDraft), note: document.querySelector("#sessionBodyweightNote").textContent };
-    } finally { slot.loadingModel.bodyweightCoefficient = was; renderSessionSheet(); }
+    } finally { slot.loadingModel.bodyweightCoefficient = was; window.__repforgeSessionSheet.render(); }
   }, target.id);
   check(listed.names.includes(material.name), "at a material share the same lift is listed, so the note prompts only where bodyweight counts", listed);
   check(listed.note === `Your bodyweight counts in the load for ${material.name}.`, "the note reads as words, never as markup", listed.note);

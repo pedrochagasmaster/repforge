@@ -155,7 +155,7 @@ reads files and never runs them, and it runs in the fast lane. Its rules:
 | `release-inventory` | Every local script and stylesheet in `index.html` is precached in `sw.js` `ASSETS` with the same URL and `?v=`; every root `*.js` is a page script or is listed in `NOT_PAGE_SCRIPTS` with a reason. `check-production-syntax.mjs` takes its module list from here. |
 | `load-order` | No script reads, while it loads, a global that a later script in `index.html`, `studio/index.html` or `programlab/index.html` defines. |
 | `kg-per-lb-owner` | The numeric literal `0.45359237` appears in root scripts only in `starting-loads.js`. |
-| `runtime-doors` | Motion only in `motion-layer.js`; the analytics SDK only in `posthog-init.js`; @dnd-kit only in `program-editor.js` and `app.js`'s `mountSessionSorting`/`teardownSessionSorting`. |
+| `runtime-doors` | Motion only in `motion-layer.js`; the analytics SDK only in `posthog-init.js`; @dnd-kit only in `program-editor.js` and `session-sheet-ui.js`'s `mountSessionSorting`/`teardownSessionSorting`. |
 | `storage-key-ownership` | A `repforge_*` key, the IndexedDB, lock and cookie names appear in root `*.js` only in the owner `STORAGE_OWNERS` names. |
 | `layer-purity` | Layer 0 and 1 modules (`PURE_LAYERS`, from the layer map) do not touch `document`, storage, `navigator`, `fetch` or `window.`. |
 | `test-seams` | Every assigned `window.__repforge*` seam is in `tools/test-seams.json` and has a reader: a test, a tool, a sibling site, another root file, or code in its own file outside the assignment (a seam production code calls through its window name has a consumer; comments and strings do not count). |

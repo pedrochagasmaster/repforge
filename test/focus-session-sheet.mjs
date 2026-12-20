@@ -157,7 +157,7 @@ async function sessionHubChecks(browser) {
         const draft = window.__repforgeWorkoutDraft.current(), skip = draft.exerciseOrder[2];
         await WorkoutSession.dispatch("skipExercise", { exerciseInstanceId: skip });
         window.sessionBodyweightLifts = () => ["Pull-up"];
-        renderSessionSheet();
+        window.__repforgeSessionSheet.render();
       });
       const m = await page.evaluate(() => {
         const sheet = document.querySelector("#sessionSheet"), body = document.querySelector("#sessionSheetBody"), col = body.getBoundingClientRect();
