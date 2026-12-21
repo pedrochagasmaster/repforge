@@ -272,6 +272,7 @@ const DOMAIN_RULES = [
   { match: /^focus-motion-ui\.js$/, lanes: ["fast", "workout"], why: "Focus outlines, shared CSS motion preference, and Load/Reps wheel" },
   { match: /^session-summary-ui\.js$/, lanes: ["fast", "workout"], why: "completed-session summary and Today lift markup" },
   { match: /^rest-dial-ui\.js$/, lanes: ["fast", "workout"], why: "rest hand-dial and sheet controls" },
+  { match: /^exercise-actions-ui\.js$/, lanes: ["fast", "workout"], why: "Exercise Actions sheet presentation" },
   { match: /^session-sheet-ui\.js$/, lanes: ["fast", "workout"], why: "session sheet rendering and exercise reorder" },
   { match: /^device-prefs-ui\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "device UI prefs, appearance/theme, and install policy, banner and first-run install surfaces" },
   { match: /^landing-ui\.js$/, lanes: ["fast", "state", "entry", "privacy"], why: "the landing page, its proof and feature tabs, and the first-run gate (entry and install; it reports landing telemetry)" },
