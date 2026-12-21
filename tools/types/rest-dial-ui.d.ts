@@ -18,6 +18,7 @@ interface RestContour {
 
 interface RestPresentationMotion {
   vocabulary?: { restFlick?: { rim?: number } };
+  syncNativeControls?(root: HTMLElement | null): void;
   rollValue?(el: HTMLElement): void;
   flickRestLight?(lit: SVGGElement, halves: SVGPathElement[], length: number): void;
 }
@@ -46,7 +47,8 @@ interface RestDialHost {
   restTimeLeftSec(): number;
   setIdleRestLength(sec: number): void;
   setRestLeftMs(ms: number, length: number): void;
-  paintRestSheet(): void;
+  restNextLine(): string;
+  restPresetValue(): number;
   startRest(sec: number, exerciseId?: string, restKind?: string): void;
   toggleActiveRestHold(): void;
   stopRest(): void;
@@ -56,6 +58,7 @@ interface RestDialHost {
 interface Window {
   TauriferRestDialUi: {
     create(host: RestDialHost): Readonly<{
+      paintRestSheet(): void;
       paintRestDialSlider(): void;
       bindRestDial(): void;
       releaseRestDialDrag(pointerId?: number | null): void;
