@@ -1052,7 +1052,22 @@ async function preludeScopes(browser) {
     const bare = await page.evaluate(() => {
       const view = preludeView(warmupExerciseById("seed-ex-2"));
       const reps = { ...view, plan: { ...view.plan, workLoadKg: null }, steps: view.steps.map((step) => ({ ...step, loadMetric: null, loadKg: NaN, suggested: undefined })) };
-      return { cue: preludeCueHtml(reps, { peek: false }), shelf: preludeShelfHtml(reps, { peek: false }), row: preludeSummaryRowHtml({ ...reps, logged: [] }, { peek: false }) };
+      const { focusDeckHtml } = window.TauriferFocusShelfUi.create({
+        esc, t, fmt, dead, unitLabel, exerciseDisplayName, fmtLoad, warmupLoadText,
+        warmupEarlierLiftInfo, metricLabel, metricDisplayUnit, shelfText, warmupFieldText, performedRepsHtml,
+        warmupLadder, warmupLoadExerciseId, ladderPad, parseDec, shelfLoadStep, warmupUi,
+        focusActiveSet: () => 1, preludeView: () => reps, lastExerciseNote: () => "",
+        draftSkippedExerciseIds: () => new Set(), exercises: () => [],
+        focusExMeta: () => "", exerciseActionIcon: () => "", focusLedgerHtml: () => "",
+        draftCommittedSetKeys: () => new Set(), sessionSetCount: () => 1,
+      });
+      const template = document.createElement("template");
+      template.innerHTML = focusDeckHtml(reps.ex, { status: "ready" }, {}, null, { fl: [reps.ex], at: 0 });
+      return {
+        cue: template.content.querySelector(".fx-cue").outerHTML,
+        shelf: template.content.querySelector(".focus-shelf").outerHTML,
+        row: preludeSummaryRowHtml({ ...reps, logged: [] }, { peek: false }),
+      };
     });
     assert.match(bare.cue, /Warm up <b class="fx-cue__load">\d+ reps<\/b>/, "the hero is the reps");
     assert.doesNotMatch(bare.cue + bare.shelf, /—|NaN| kg|fx-rail/, "no load, no rail, no placeholder");
