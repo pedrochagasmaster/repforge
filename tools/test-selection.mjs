@@ -268,6 +268,7 @@ const DOMAIN_RULES = [
   { match: /^exercise-library-ui\.js$/, lanes: ["fast", "state", "entry", "workout"], why: "exercise picker, custom exercise editor, full exercise library and preview" },
   { match: /^device-guides-ui\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "iOS install sheet, Privacy sheet, contextual guides, build release and service-worker update banner" },
   { match: /^settings-ui\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "Settings panel, notifications, profile, guide replay, storage note and CSV/JSON export" },
+  { match: /^focus-shelf-ui\.js$/, lanes: ["fast", "workout"], why: "Focus shelf markup and shared Landing field face" },
   { match: /^focus-motion-ui\.js$/, lanes: ["fast", "workout"], why: "Focus outlines, shared CSS motion preference, and Load/Reps wheel" },
   { match: /^session-summary-ui\.js$/, lanes: ["fast", "workout"], why: "completed-session summary and Today lift markup" },
   { match: /^rest-dial-ui\.js$/, lanes: ["fast", "workout"], why: "rest hand-dial and sheet controls" },

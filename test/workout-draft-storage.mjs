@@ -1414,7 +1414,7 @@ async function main() {
     // value onto `set.edited[load|reps|rir]`, even when the set is metric-backed
     // (Plan 067). Such a set keeps its typed load/reps in
     // `edited.metrics[metricId]` (see exercise-metrics.js and
-    // shelfMetricFieldHtml/setSaveIssues in app.js); a flat legacy draft with no
+    // shelfMetricFieldHtml in focus-shelf-ui.js and setSaveIssues in app.js); a flat legacy draft with no
     // __touched marker (unlike #330/#321's touched case) still migrates cleanly
     // -- validate() has no reason to reject it -- but the value used to land in
     // the unread flat field, so Focus showed an empty input and the set could
