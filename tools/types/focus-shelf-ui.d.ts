@@ -3,6 +3,8 @@ interface Window {
     create(host: FocusShelfHost): {
       focusShelfHtml: FocusShelfHtml;
       shelfFaceHtml: FocusShelfFaceHtml;
+      focusSkipbarHtml(peek: boolean): string;
+      focusDeckHtml: FocusDeckHtml;
     };
   };
 }
@@ -25,7 +27,7 @@ interface FocusShelfSet {
 }
 
 interface FocusShelfDraft {
-  exercises: Record<string, { setOrder: string[]; sets: Record<string, FocusShelfSet> }>;
+  exercises: Record<string, { setOrder: string[]; sets: Record<string, FocusShelfSet>; skipReason?: string }>;
 }
 
 interface FocusShelfSelection {
@@ -67,6 +69,29 @@ type FocusShelfFaceHtml = (short: string, label: string, shown: string, unit: st
 
 type FocusShelfHtml = (ex: FocusShelfExercise, recommendation: unknown, draft: unknown, previous: unknown,
   options: { allDone: boolean; hasNext: boolean; peek?: boolean }) => string;
+
+interface FocusCardDraft {
+  __exnotes?: Record<string, string>;
+}
+
+interface FocusCardOptions {
+  peek?: boolean;
+  hasNext?: boolean;
+  allDone?: boolean;
+  nextName?: string;
+}
+
+interface FocusCardRecommendation {
+  status: string;
+}
+
+interface FocusCardCue {
+  kind: string;
+  plates?: string;
+}
+
+type FocusDeckHtml = (ex: FocusShelfExercise, recommendation: FocusCardRecommendation, draft: FocusCardDraft,
+  previous: unknown, options: { fl: readonly FocusShelfExercise[]; at: number }) => string;
 
 interface FocusShelfHost {
   readonly activeWorkoutDraft: FocusShelfDraft | null;
@@ -115,4 +140,26 @@ interface FocusShelfHost {
   partialSuffixHtml(count: number): string;
   parseDec(value: unknown): number;
   beatsOn(): boolean;
+  exerciseDisplayName(ex: FocusShelfExercise): string;
+  sessionExercise(ex: FocusShelfExercise): FocusShelfExercise;
+  draftSkippedExerciseIds(): ReadonlySet<string>;
+  exercises(): readonly FocusShelfExercise[];
+  lastExerciseNote(ex: FocusShelfExercise): string;
+  focusCue(ex: FocusShelfExercise, n: number, recommendation: FocusCardRecommendation,
+    draft: FocusCardDraft, previous: unknown, editing: boolean): FocusCardCue | null;
+  focusPlateBarKg(ex: FocusShelfExercise): number | null;
+  focusPlateText(barKg: number, value: unknown): string;
+  preludeCueHtml(prelude: { stage: string }, options: { peek: boolean }): string;
+  focusSlotHtml(ex: FocusShelfExercise, n: number, recommendation: FocusCardRecommendation,
+    cue: FocusCardCue, options: { peek: boolean; name: string; draft: FocusCardDraft; editing: boolean }): string;
+  preludeQuietRowHtml(prelude: { stage: string }, options: { peek: boolean }): string;
+  focusExMeta(ex: FocusShelfExercise): string;
+  exerciseActionIcon(name: string): string;
+  focusLedgerHtml(ex: FocusShelfExercise, recommendation: FocusCardRecommendation, draft: FocusCardDraft,
+    previous: unknown, options: { peek: boolean }): string;
+  draftCommittedSetKeys(): ReadonlySet<string>;
+  sessionSetCount(ex: FocusShelfExercise): number;
+  recommendation(ex: FocusShelfExercise): FocusCardRecommendation;
+  last(ex: FocusShelfExercise): unknown;
+  isFocusHeroCompact(exId: string): boolean;
 }
