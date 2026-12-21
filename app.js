@@ -8513,42 +8513,29 @@ const SessionSheetUi = window.TauriferSessionSheetUi.create({
    (clearDraft). The draft and every set logged in it are removed and never reach
    History; the program, the block and earlier sessions are untouched. The
    reason is optional and never delays the action. */
-const ABANDON_REASONS=Object.freeze(["time","recovery","pain","equipment","schedule","other"]);
-const ABANDON_REASON_LABELS=Object.freeze({time:"session.abandon.reason.time",recovery:"session.abandon.reason.recovery",
-  pain:"session.abandon.reason.pain",equipment:"session.abandon.reason.equipment",schedule:"session.abandon.reason.schedule",
-  other:"session.abandon.reason.other"});
+/** @type {string | null | undefined} */
 let sessionAbandonReason=null;
-function renderAbandonReasons(){
-  const host=$("#sessionAbandonReasons");if(!host)return;
-  host.innerHTML=ABANDON_REASONS.map(reason=>{const on=sessionAbandonReason===reason;
-    return `<button type="button" class="pchip${on?" is-active":""}" data-abandon-reason="${reason}" aria-pressed="${on}">${esc(t(ABANDON_REASON_LABELS[reason]))}</button>`}).join("");
-  host.querySelectorAll("[data-abandon-reason]").forEach(button=>button.onclick=()=>{
-    const reason=button.dataset.abandonReason;
-    sessionAbandonReason=sessionAbandonReason===reason?null:reason;
-    renderAbandonReasons();
-    host.querySelector(`[data-abandon-reason="${reason}"]`)?.focus()})}
 function closeAbandonPrompt(){
   sessionAbandonReason=null;
-  const prompt=$("#sessionAbandonPrompt");if(prompt){prompt.classList.add("hidden");delete prompt.dataset.from}
-  $("#sessionAbandon")?.classList.remove("hidden")}
+  SessionSheetUi.hideAbandonPrompt();
+}
 /** `from: "actions"` is the Focus action sheet's End without saving: there the
  *  session sheet only hosts the confirmation, so Keep training closes it. The
  *  origin lives on the prompt and every close clears it. */
 function openAbandonPrompt({from="sheet"}={}){
   if(!activeWorkoutDraft)return;
-  sessionAbandonReason=null;renderAbandonReasons();
-  $("#sessionEarlyFinish")?.classList.add("hidden");
-  $("#sessionEarlyPrompt")?.classList.add("hidden");
-  $("#sessionAbandon")?.classList.add("hidden");
-  const prompt=$("#sessionAbandonPrompt");if(prompt){prompt.dataset.from=from;prompt.classList.remove("hidden");prompt.scrollIntoView({block:"nearest"})}
-  // Keep training takes focus, so a stray Enter or Space cannot end a live workout.
-  focusRoute("#sessionAbandonCancel")}
+  sessionAbandonReason=null;
+  SessionSheetUi.showAbandonPrompt(from,sessionAbandonReason,reason=>{
+    sessionAbandonReason=sessionAbandonReason===reason?null:reason;
+    return sessionAbandonReason;
+  });
+}
 function cancelAbandonPrompt(){
-  const fromActions=$("#sessionAbandonPrompt")?.dataset.from==="actions";
+  const fromActions=SessionSheetUi.abandonPromptFromActions();
   closeAbandonPrompt();
   if(fromActions){closeSessionSheet();return}
-  $("#sessionEarlyFinish")?.classList.remove("hidden");
-  focusRoute("#sessionAbandon")}
+  SessionSheetUi.restoreAbandonOpener();
+}
 async function abandonWorkout(){
   await WorkoutSession.flush();
   const draft=activeWorkoutDraft;if(!draft)return false;

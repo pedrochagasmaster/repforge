@@ -190,6 +190,11 @@ Re-run the report after Track M and Track X; the numbers in section 3 will have 
 - Move the omissions renderer and the open, cancel and stale-message DOM effects to `session-sheet-ui.js` (8586–8601, 20757–20767, 20772–20776 and 20881–20882). The omissions renderer has four outward helpers, a draft read and a projection call, two incoming references, and zero writes or load-time statements. The prompt receives the projection and draft as read-only inputs. Its only new host command is `focusRoute`.
 - Keep projection, confirmation capture and refresh, toast, closing the sheet and saving in the coordinator, with effects in their original order. The existing session-sheet visual domains and fast/workout lanes cover the prompt.
 
+**W13. Abandon prompt presentation.** Measured on `b842faacb357146c609d702f8fe78b18ce7729a7` with `node tools/app-coupling.mjs --range reasons=8521-8529 --range prompt=8521-8551`. The reason renderer has nine lines, one function, three outward helpers and one outside state write. The full prompt has 31 lines, four functions, five outward helpers, three writes to the reason selection, and zero load-time statements. The report counts the reason renderer's self-call as an incoming reference.
+
+- Move reason markup and the prompt's DOM, scroll and focus effects into `session-sheet-ui.js`. Keep reason selection, the active-draft guard, the origin-based close decision, and confirmation, undo and draft persistence in the coordinator. Pass selection as a value and update it through one callback before repaint and focus. Reuse the existing focus command.
+- Keep the session sheet's workout, session and today visual domains and existing fast and workout lane selection. Revision 909 covers both PWA scripts.
+
 ### Track F: explicit workflow states (changes behaviour; each needs the owner)
 
 For each workflow: write down the states and transitions the code has today, show the owner where today's code allows a transition the table does not, and change only what is approved, with a failing test first. Candidates, in order: workout session lifecycle (start, edit, finish, settle, recover), draft recovery, program entry generation, install transfer. The first two already carry partial state (`WorkoutSession`, `ENTRY_GENERATION_STATUS`) and are consolidated rather than invented.
