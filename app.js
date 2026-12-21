@@ -6276,11 +6276,11 @@ function fmtClock(s){const sec=Math.max(0,Math.round(Number(s)||0));const m=Math
  *  session is retired (owner, 2026-10-29). */
 function paintRest(){
   paintRestSheet();
-  syncRestTab();
+  RestDialUi.syncRestTab();
   paintSessionRest();
-  paintRestVisuals()}
+  RestDialUi.paintRestVisuals()}
 /** The tab over the shelf follows the session. */
-function updateRestChrome(){syncRestTab()}
+function updateRestChrome(){RestDialUi.syncRestTab()}
 
 /* ---- The rest tab, the shelf's edge and the dial (rest timer redesign, owner-approved mock 2026-10-23) ----
    While a rest runs, a tab rises out of the current Focus shelf's top edge: a ring, "Rest", the time and a chevron;
@@ -6295,64 +6295,8 @@ function updateRestChrome(){syncRestTab()}
    contour, drawn as one SVG shape under the shelf's content, and the rest is light along that contour painted behind
    the shape, so only what spills past the edge shows. It comes from the clock: lit from the tab's top centre out along
    both halves, the shelf's edge carrying the first 70% of the rest and the tab's outline the last 30%. */
-let restFrameId=0,restFrameLast=0,restLastLeft=null,restFlickArmed=false,restFlickCount=0;
-/** The contour as last laid out: the lit group, the two mask halves and their lengths. */
-let restContour=null,restContourObserver=null;
+let restFrameId=0,restFrameLast=0,restLastLeft=null,restFlickArmed=false;
 const REST_TAB_SHARE=.3,REST_FILLET=10;
-const restLightSvg=()=>`<svg class="restlight" aria-hidden="true" focusable="false"><defs>`+
-  `<filter id="restLightWide"><feGaussianBlur stdDeviation="9"/></filter><filter id="restLightNear"><feGaussianBlur stdDeviation="3"/></filter>`+
-  `<filter id="restLightFeather"><feGaussianBlur stdDeviation="7"/></filter>`+
-  `<filter id="restContourShadow"><feDropShadow class="restlight__shadow" dx="0" dy="-4" stdDeviation="8"/></filter>`+
-  `<mask id="restLightMask" maskUnits="userSpaceOnUse"><g filter="url(#restLightFeather)"><path class="restlight__half" stroke="#fff"/><path class="restlight__half" stroke="#fff"/></g></mask></defs>`+
-  `<g class="restlight__light" mask="url(#restLightMask)"><g class="restlight__lit">`+
-  `<path class="restlight__bloom restlight__bloom--wide" filter="url(#restLightWide)"/><path class="restlight__bloom restlight__bloom--near" filter="url(#restLightNear)"/>`+
-  `<path class="restlight__core"/></g></g><path class="restlight__shape" filter="url(#restContourShadow)"/><path class="restlight__hair"/></svg>`;
-/** Draw the one contour from the shelf and the tab as they lay out: the tab rises out of the shelf's top edge with
- *  rounded top corners and concave shoulder fillets, and the shelf keeps its own corners. */
-function layoutRestContour(){
-  const svg=$(".restlight"),tab=$("#restTab");
-  restContour=null;
-  if(!svg||!tab||!svg.isConnected)return;
-  // Measured from the shelf's border box (its top border is there, transparent, while the contour draws the edge).
-  const shelf=svg.parentElement,W=shelf.offsetWidth,H=shelf.offsetHeight,edge=shelf.clientTop;
-  const docked=tab.parentElement.matches('.resttip[data-tip="max-set"]');
-  const T=docked?0:Math.max(0,-(tab.offsetTop+edge)),RT=docked?0:parseFloat(getComputedStyle(tab).borderTopLeftRadius)||16;
-  // A tab grown wide by large text keeps its whole shape: the shoulder fillets, then the shelf's corners, tighten.
-  const room=docked?W/2:Math.max(0,tab.offsetLeft),F=docked?0:Math.min(REST_FILLET,room);
-  const R=Math.min(parseFloat(getComputedStyle(shelf).borderTopLeftRadius)||28,room-F);
-  const SH=T+H,{top,left,right,tabLength,length}=restContourPaths({W,T,R,RT,F,tabLeft:docked?W/2:tab.offsetLeft,tabWidth:docked?0:tab.offsetWidth});
-  svg.setAttribute("viewBox",`0 0 ${W} ${SH}`);
-  Object.assign(svg.style,{top:`${-T-edge}px`,left:`${-shelf.clientLeft}px`,width:`${W}px`,height:`${SH}px`});
-  for(const el of svg.querySelectorAll("filter,mask")){
-    el.setAttribute(el.tagName==="mask"?"maskUnits":"filterUnits","userSpaceOnUse");
-    el.setAttribute("x",-80);el.setAttribute("y",-80);el.setAttribute("width",W+160);el.setAttribute("height",SH+160)}
-  svg.querySelector(".restlight__shape").setAttribute("d",`${top} V${SH} H0 Z`);
-  for(const el of svg.querySelectorAll(".restlight__hair,.restlight__core,.restlight__bloom"))el.setAttribute("d",top);
-  const halves=[...svg.querySelectorAll(".restlight__half")];
-  halves[0].setAttribute("d",left);halves[1].setAttribute("d",right);
-  restContour={svg,lit:svg.querySelector(".restlight__lit"),halves,tabLength,length}}
-/** The contour's paths for a shelf W wide whose tab (tabLeft, tabWidth) rises T above its top edge, with the tab's top
- *  corner radius RT, the shoulder fillet F and the shelf's corner radius R; y is 0 at the tab's top. `top` is the lit
- *  edge, `left` and `right` its halves from the tab's top centre out, `bump` the raised part alone (closed a little below
- *  the shelf's edge), and the lengths are the halves' and the tab's share of one. The landing's proof draws its phone's
- *  rest tab from the same paths. */
-function restContourPaths({W,T,R,RT,F,tabLeft,tabWidth}){
-  const CX=tabLeft+tabWidth/2,x0=tabLeft-F,x1=tabLeft+tabWidth+F;
-  const top=`M0,${T+R} A${R},${R} 0 0 1 ${R},${T} H${x0} A${F},${F} 0 0 0 ${x0+F},${T-F} V${RT} A${RT},${RT} 0 0 1 ${x0+F+RT},0 H${x1-F-RT} A${RT},${RT} 0 0 1 ${x1-F},${RT} V${T-F} A${F},${F} 0 0 0 ${x1},${T} H${W-R} A${R},${R} 0 0 1 ${W},${T+R}`;
-  const left=`M${CX},0 H${x0+F+RT} A${RT},${RT} 0 0 0 ${x0+F},${RT} V${T-F} A${F},${F} 0 0 1 ${x0},${T} H${R} A${R},${R} 0 0 0 0,${T+R}`;
-  const right=`M${CX},0 H${x1-F-RT} A${RT},${RT} 0 0 1 ${x1-F},${RT} V${T-F} A${F},${F} 0 0 0 ${x1},${T} H${W-R} A${R},${R} 0 0 1 ${W},${T+R}`;
-  const bump=`M${x0},${T+4} V${T} A${F},${F} 0 0 0 ${x0+F},${T-F} V${RT} A${RT},${RT} 0 0 1 ${x0+F+RT},0 H${x1-F-RT} A${RT},${RT} 0 0 1 ${x1-F},${RT} V${T-F} A${F},${F} 0 0 0 ${x1},${T} V${T+4} Z`;
-  const tabLength=(CX-(x0+F+RT))+Math.PI*RT/2+((T-F)-RT)+Math.PI*F/2;
-  return{top,left,right,bump,CX,x0,x1,tabLength,length:tabLength+(x0-R)+Math.PI*R/2}}
-/** How far the light reaches from the clock for the share of the rest left: the shelf's edge carries the first 70% of
- *  the rest and the tab's outline the last 30% (the prototype's reach()). */
-function restReach(share,c){
-  return share<REST_TAB_SHARE?share/REST_TAB_SHARE*c.tabLength:c.tabLength+(share-REST_TAB_SHARE)/(1-REST_TAB_SHARE)*(c.length-c.tabLength)}
-const restLightDash=length=>`0 0 ${Math.max(0,length).toFixed(2)} 99999`;
-function restTabHtml(){
-  return `<button type="button" class="resttab" id="restTab" aria-haspopup="dialog" aria-controls="restSheet">`+
-    `<span class="resttab__label"></span><span class="resttab__end"><span class="resttab__time"></span>`+
-    `<span class="resttab__chev icon-mask icon-mask--chev-up" aria-hidden="true"></span></span></button>`+restLightSvg()}
 /* ---- Between-sets tips (Plan 077, OD-6) ----
    At most one tip, during a rest only; it never covers the shelf, so logging stays live under
    it. Each entry decides for the open set whether it applies, draws itself, and binds its own buttons; the first that
@@ -6379,7 +6323,7 @@ function syncRestTip(shelf){
     const clock=el.querySelector("#restTab");
     if(clock&&shelf)shelf.prepend(clock);
     el.remove();
-    if(clock){layoutRestContour();refitFocusSoon()}});
+    if(clock){RestDialUi.layoutRestContour();refitFocusSoon()}});
   if(!entry||host.querySelector(`.resttip[data-tip="${entry.id}"]`))return;
   host.insertAdjacentHTML("afterbegin",entry.html(ex,n));
   entry.bind?.(host.querySelector(".resttip"),shelf,ex,n)}
@@ -6436,69 +6380,6 @@ function stageTipHtml(to){
     `<div class="resttip__acts"><button type="button" class="resttip__no" data-tipdismiss>${esc(t("focus.stage_tip.not_now"))}</button>`+
     `<button type="button" class="resttip__yes" data-tipaccept>${esc(t("focus.stage_tip.try"))}</button></div>`+
     `<button type="button" class="resttip__x" data-tipdismiss aria-label="${esc(t("focus.stage_tip.dismiss"))}"><span class="icon-mask icon-mask--close" aria-hidden="true"></span></button></section>`}
-/** Put the tab and the edge on the shelf now in Focus, or take them away when there is no rest or no Focus. */
-function syncRestTab(){
-  const shelf=workoutActive?focusCard()?.querySelector(".focus-shelf"):null;
-  // The context region leaves a band for the tab's rise (fitFocusLedger measures it): a tab that comes or goes refits it.
-  let moved=false;
-  const live=restState().active;
-  $$("#restTab,.restlight").forEach(el=>{if(!shelf||!shelf.contains(el)||!live){if(el.id==="restTab")moved=true;el.remove()}});
-  syncRestTip(shelf);
-  if(moved)refitFocusSoon();
-  $$(".focus-shelf.has-rest").forEach(el=>{if(el!==shelf||!live)el.classList.remove("has-rest")});
-  if(!shelf||!live){restContourObserver?.disconnect();restContourObserver=null;restContour=null;stopRestFrames();return}
-  if(!shelf.querySelector("#restTab")){
-    shelf.insertAdjacentHTML("afterbegin",restTabHtml());
-    shelf.querySelector("#restTab").onclick=()=>openRestSheet();
-    refitFocusSoon();
-    shelf.classList.add("has-rest");
-    layoutRestContour();
-    // The contour follows the shelf and the tab: a rotation, a text size, or "Rest" becoming "Rest done +0:05".
-    restContourObserver?.disconnect();
-    restContourObserver=typeof ResizeObserver==="function"?new ResizeObserver(()=>{fitMaxSetBar(shelf);layoutRestContour();paintRestVisuals()}):null;
-    restContourObserver?.observe(shelf);restContourObserver?.observe(shelf.querySelector("#restTab"))}
-  const dock=shelf.querySelector('.resttip[data-tip="max-set"]'),tab=shelf.querySelector("#restTab");
-  if(dock&&tab.parentElement!==dock){dock.prepend(tab);layoutRestContour();refitFocusSoon()}
-  if(dock){restContourObserver?.observe(dock.querySelector("[data-maxset-guess]"));restContourObserver?.observe(dock.querySelector(".resttip__full"))}
-  shelf.classList.add("has-rest");
-  paintRestTab();
-  paintRestVisuals();
-  startRestFrames()}
-/** The tab's words: "Rest" and the time left, or "Rest done" and the overrun. The time rolls when its second changes. */
-function paintRestTab(){
-  const tab=$("#restTab");if(!tab)return;
-  const v=restState(),left=restTimeLeftSec(),done=v.active&&left<=0,over=restOverSec();
-  // The state is in the words: "Rest", "Paused" or "Rest done", and a countdown or a "+" count-up (owner, 2026-10-29).
-  const warmRest=v.restKind==="warmup"&&!done&&!v.held;
-  const label=t(done?"rest.inline.done":v.held?"rest.tab.paused":warmRest?"prelude.rest":"rest.inline.label");
-  const time=done?`+${fmtClock(Math.max(0,over))}`:fmtClock(Math.max(0,left));
-  const labelEl=tab.querySelector(".resttab__label"),timeEl=tab.querySelector(".resttab__time");
-  if(labelEl.textContent!==label)labelEl.textContent=label;
-  if(timeEl.textContent!==time){const had=timeEl.textContent;timeEl.textContent=time;if(had&&!done)window.RepForgeMotion?.rollValue?.(timeEl)}
-  tab.classList.toggle("is-done",done);
-  tab.classList.toggle("is-paused",v.held);
-  const aria=v.held?t("focus.rest.paused_aria",{time})
-    :done?(over>0?t("focus.rest.over_aria",{time:fmtClock(over)}):t("focus.rest.done_aria"))
-    :warmRest?t("prelude.rest.spoken",{time}):t("focus.rest.running_aria",{time});
-  if(tab.getAttribute("aria-label")!==aria)tab.setAttribute("aria-label",aria);
-  fitMaxSetBar(tab.closest(".focus-shelf"))}
-/** Time left as a share of the length this rest is armed at: 1 at the start, 0 at the bell. */
-function restShare(){return restState().active?Math.max(0,Math.min(1,restLeftMs()/(1000*Math.max(1,restPlanSec())))):1}
-/** The edge and the dial as the clock stands, in one write each. */
-function paintRestVisuals(){
-  const v=restState(),share=restShare(),done=v.active&&restLeftMs()<=0;
-  const arc=(el,length)=>{if(el)el.style.strokeDasharray=`${(share*length).toFixed(2)} ${length}`};
-  // The light along the contour reaches from the clock as far as the rest has left; held, it keeps its length and
-  // greys. Past the bell it is a faint steady rim the whole way round (the flick, seen live, plays over it).
-  const c=restContour;
-  if(c?.svg.isConnected){
-    const rim=window.RepForgeMotion?.vocabulary?.restFlick?.rim??.2;
-    const length=done?c.length:restReach(share,c);
-    for(const half of c.halves)half.style.strokeDasharray=restLightDash(length);
-    c.lit.style.opacity=String(done?rim:1);
-    c.svg.classList.toggle("is-paused",!done&&v.held)}
-  const dial=$("#restDial");
-  if(dial){arc(dial.querySelector(".restdial__arc"),1000);dial.classList.toggle("is-done",done);dial.classList.toggle("is-idle",!v.active);dial.classList.toggle("is-paused",v.held)}}
 function stopRestFrames(){if(restFrameId)cancelAnimationFrame(restFrameId);restFrameId=0}
 /** The continuous depletion: a frame while time remains, the clock runs and the page is visible. */
 function startRestFrames(){
@@ -6514,23 +6395,16 @@ function restFrame(now){
   if(!restState().active||document.hidden)return;
   const left=restLeftMs(),gap=now-restFrameLast;
   restFrameLast=now;
-  paintRestVisuals();
+  RestDialUi.paintRestVisuals();
   // The bell, seen live: the last frame had time left and came less than a second ago. Otherwise (the page was
   // hidden, or the clock was set past zero) the done state just stands.
   if(left<=0){
     // The tab and the dial say Rest done on the bell's own frame, under the flick.
-    paintRestTab();paintRestSheet();
-    if(restFlickArmed&&restLastLeft!=null&&restLastLeft>0&&gap<1000)playRestFlick();
+    RestDialUi.paintRestTab();paintRestSheet();
+    if(restFlickArmed&&restLastLeft!=null&&restLastLeft>0&&gap<1000)RestDialUi.playRestFlick();
     restFlickArmed=false}
   restLastLeft=left;
   if(left>0&&!restState().held)restFrameId=requestAnimationFrame(restFrame)}
-/** One soft light flick along the shelf's edge, out from the clock. Once per bell. The sheet's dial carries no light of
- *  its own (owner, 2026-11-04): no bloom at its head and no flick. */
-function playRestFlick(){
-  if(reducedMotion())return;
-  const c=restContour;if(!c?.svg.isConnected)return;
-  restFlickCount++;
-  window.RepForgeMotion?.flickRestLight?.(c.lit,c.halves,c.length)}
 /* Ending the rest removes its device record. */
 function stopRest(){applyRest(RepForgeRestTimer.stop());
   restRecords.remove(restDraftId);
@@ -6670,7 +6544,7 @@ function announceRestStart(sec){
   requestAnimationFrame(()=>requestAnimationFrame(()=>{const v=restState();if(v.active&&!v.rang)el.textContent=t("rest.inline.started",{time:fmtClock(sec)})}))}
 window.__repforgeRest={
   /** Test seam: how many zero flicks have played (one per bell seen live). */
-  flicks:()=>restFlickCount,
+  flicks:()=>RestDialUi.flicks(),
   /** Test seam: what the clock is doing. `endMs` is the deadline while it runs; `pausedMs` the held remainder. */
   state(){const v=restState();return{active:v.active,held:v.held,phase:v.phase,rang:v.rang,ticking:v.ticking,lengthSec:v.lengthSec,
     endMs:v.active&&!v.held?restClock.deadlineMs:null,pausedMs:v.held?v.leftMs:null,leftMs:v.active?v.leftMs:null}},
@@ -6695,6 +6569,9 @@ const REST_MIN_SEC=15,REST_MAX_SEC=RepForgeRestTimer.MAX_SEC;
 const RestDialUi=window.TauriferRestDialUi.create({
   $, t, tp, restPlanSec, restState, restTimeLeftSec, setIdleRestLength,
   setRestLeftMs, paintRestSheet, startRest, toggleActiveRestHold, stopRest, closeRestSheet,
+  $$, isWorkoutActive:()=>workoutActive, focusCard, syncRestTip, refitFocusSoon:()=>refitFocusSoon(),
+  fitMaxSetBar, openRestSheet, stopRestFrames, startRestFrames, fmtClock, restOverSec:()=>restOverSec(),
+  restLeftMs, reducedMotion:()=>reducedMotion(), REST_TAB_SHARE, REST_FILLET,
 });
 let restSheetReturn=null;
 /** The exercise whose rest this is: the one whose set started it, else the one Focus is on. */
@@ -6829,7 +6706,7 @@ function paintRestSheet(){
   const reset=$("#restReset");if(reset)reset.disabled=!v.active;
   const stop=$("#restStop");if(stop)stop.disabled=!v.active;
   RestDialUi.paintRestDialSlider();
-  paintRestVisuals()}
+  RestDialUi.paintRestVisuals()}
 function openRestSheet(){
   const sheet=$("#restSheet"),scrim=$("#restSheetScrim");
   if(!sheet)return;
@@ -7568,7 +7445,7 @@ function maxSetBarHtml(clock=""){
 
 function declineMaxSet(exId){
   if(activeWorkoutDraft)maxSetDeclined.add(`${activeWorkoutDraft.draftId}:${exId}`);
-  syncRestTab()}
+  RestDialUi.syncRestTab()}
 function bindMaxSetTip(tip,shelf,ex){
   tip.querySelectorAll("[data-maxset-no]").forEach(b=>b.onclick=()=>{declineMaxSet(ex.id);quietFocus(shelf.querySelector(".saveset"))});
   tip.querySelector("[data-maxset-guess]")?.addEventListener("click",()=>openMaxSetSheet(ex.id))}
@@ -9510,7 +9387,7 @@ function refreshWarmupShelf(focus=null){
   if(!view||view.stage!=="warm")return;
   const old=card.querySelector(".focus-shelf");if(!old)return;
   old.outerHTML=preludeShelfHtml(view,{peek:false});
-  bindWorkout();syncRestTab();syncFocusFloor();
+  bindWorkout();RestDialUi.syncRestTab();syncFocusFloor();
   if(focus){const el=card.querySelector(`.focus-shelf [data-wu-field="${focus}"]`);if(el)focusWorkoutControl(el)}}
 function openWarmupWheel(exId,kind,input,opener){
   const key=`${exId}_wu`;
@@ -10438,7 +10315,7 @@ function refreshShelf({focus=null}={}){
     repsCell.innerHTML=performedRepsHtml(values.repsVal,count);
   }
   bindWorkout();
-  syncRestTab();
+  RestDialUi.syncRestTab();
   syncFocusPlates();
   // The ledger's open row was not rebuilt: bring it to the values still waiting for their acknowledgement.
   for(const [k,held] of pendingFields){
@@ -10602,7 +10479,7 @@ function renderWorkout(){
     const card=focusCard(),open=card?.querySelector(".fcard__ledger .ledgerline--open");
     if(open&&card.dataset.ex===openRow.exId&&+open.dataset.lrow!==openRow.n)travelOutline(open,openRow.rect,"ledgerline")}
   // The rest tab and the shelf's edge belong to the shelf this render drew.
-  syncRestTab();
+  RestDialUi.syncRestTab();
   // These two guides own concrete Focus controls. Queue them only after the
   // current Log action/header projection exists; the guide layer will defer a
   // hidden anchor rather than navigating to another surface.
@@ -20543,7 +20420,7 @@ const LandingUi=window.TauriferLandingUi.create({
   firstRunOpen, sharedSetupReady, sharedSetupOpening, sharedSetupInvalid, installPolicyDecision, installMode,
   isIOSSafari, hasProgramContent, landingSavedSetup,
   // pure helpers
-  $, $$, t, esc, last, fmtPlain, fmtClock, metricLabel, evidenceSay, restContourPaths, muscleLabel, rawExercise,
+  $, $$, t, esc, last, fmtPlain, fmtClock, metricLabel, evidenceSay, restContourPaths:RestDialUi.restContourPaths, muscleLabel, rawExercise,
   rawMetricDefinitions, shelfFaceHtml, verdictMarkHtml, cueLoadHtml, evidenceFig, singleRir, maxSetBarHtml,
   maxSetInviteText, fitMaxSetBar, defaultProgramMeta, exerciseThumb, emptyThumb, liftLineHtml,
   // constants
