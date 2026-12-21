@@ -1,4 +1,4 @@
-/* Focus workout shelf and card presentation (Plan 088 W6–W7). */
+/* Focus workout shelf and card presentation (Plan 088 W6–W8). */
 (function (root, create) {
   root.TauriferFocusShelfUi = Object.freeze({ create });
 })(window, /** @param {FocusShelfHost} host */ function create(host) {
@@ -13,7 +13,7 @@
     exerciseDisplayName, sessionExercise, draftSkippedExerciseIds, exercises, lastExerciseNote,
     focusCue, focusPlateBarKg, focusPlateText, preludeCueHtml, focusSlotHtml, preludeQuietRowHtml,
     focusExMeta, exerciseActionIcon, focusLedgerHtml, draftCommittedSetKeys, sessionSetCount,
-    recommendation, last}=host;
+    recommendation, last, $, $$, focusCard, focusLedgerMoreLabel}=host;
 
   // @ci-domain workout,session
   /** @param {FocusShelfExercise} ex @param {number} n @param {FocusShelfMetric} metric @param {FocusShelfSet} set @param {FocusShelfFieldOptions & {carry: FocusShelfCarry | null, grouped?: boolean}} options */
@@ -270,7 +270,7 @@
     const nextRow=hasNext&&nextName
       ?`<button type="button" class="fx-next"${peek?dead():" data-fnextrow"}><span>${esc(t("focus.next_row",{name:"\u0000"})).replace("\u0000",`<b>${esc(nextName)}</b>`)}</span>`+
         `<span class="icon-mask icon-mask--sm icon-mask--chev-down fx-next__chev" aria-hidden="true"></span></button>`:"";
-    return `<article class="exercise exercise--focus is-${r.status}${peek?" is-peek":" is-current"}${host.isFocusHeroCompact(ex.id)?" is-hero-compact":""}"`+
+    return `<article class="exercise exercise--focus is-${r.status}${peek?" is-peek":" is-current"}${focusHeroCompact.has(ex.id)?" is-hero-compact":""}"`+
       (peek?` aria-hidden="true" inert data-peek="${esc(ex.id)}"`:` data-ex="${esc(ex.id)}"`)+`>`+
       `<div class="fcard__context" role="region" aria-label="${esc(name)}" tabindex="${peek?-1:0}">`+
       // The lifts hidden today head the context and scroll with it (owner, 2026-11-03): scrolling up brings the bar back,
@@ -308,5 +308,273 @@
       peek(at+1,"next")+
       `</div></div>`}
 
-  return Object.freeze({focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDeckHtml});
+  // @ci-domain global
+  /** How many of each exercise's oldest logged rows the last measurement hid, kept so a render starts from it, and the
+   *  exercises whose hero last had to step down (`fitFocusLedger`). */
+  /** @type {Map<string, number>} */
+  const focusLedgerFolded=new Map();
+  /** @type {Set<string>} */
+  const focusHeroCompact=new Set();
+  /** @param {string} exId */
+  function focusLedgerFoldedCount(exId){return focusLedgerFolded.get(exId)||0}
+
+  /** After a render, bring every card in the deck to the row that matters — the
+   *  peeks included, so a neighbour rides in already showing what it will show
+   *  once it lands. The card's own height comes from the layout, so nothing is
+   *  measured into a stale number. */
+  function sizeFocusDeck(){
+    const cards=$$("#focusDeck .exercise--focus");
+    if(cards.length)cards.forEach(card=>{fitFocusLedger(card);sizeFocusCard(card)});
+    else{fitFocusLedger(focusCard());sizeFocusCard(focusCard())}
+    syncFocusFloor();watchFocusFit()}
+  /** A logged row comes back only when it fits with this much to spare, and goes only when the content overflows, so a
+   *  rest tab or keyboard that moves the window's foot by a few pixels never makes the table flicker. */
+  const FOCUS_LEDGER_SPARE=4;
+  /** Fold the oldest logged rows that do not fit above the shelf and the rest tab, and bring back the ones that do (#517).
+   *  Measured from the rendered geometry, never a breakpoint. */
+  /** The context region runs on under the shelf (the card scrolls behind it, owner 2026-11-19): the shelf's height is
+   *  what the region's end spacer and overlap take (`--focus-shelf-under`). A card not drawn (a parked neighbour) keeps
+   *  the height it had. */
+  /** @param {HTMLElement | null} card */
+  function syncShelfUnder(card){
+    const shelf=card?.querySelector(".focus-shelf"),h=shelf?Math.ceil(shelf.getBoundingClientRect().height):0;
+    if(card&&h>0&&card.style.getPropertyValue("--focus-shelf-under")!==`${h}px`)card.style.setProperty("--focus-shelf-under",`${h}px`)}
+  /** The foot of the context region's window: the shelf's top edge, or the rest tab's top where it rises out of the shelf.
+   *  The region itself runs on under both. */
+  /** @param {HTMLElement} card @param {DOMRect} box */
+  function focusWindowFoot(card,box){
+    let foot=box.bottom;
+    for(const el of [card.querySelector(".focus-shelf"),card.querySelector(".resttab")])
+      if(el&&el.getClientRects().length)foot=Math.min(foot,el.getBoundingClientRect().top);
+    return foot}
+  /** @param {HTMLElement | null} card */
+  function fitFocusLedger(card){
+    syncShelfUnder(card);
+    const context=card?.querySelector(".fcard__context"),rows=context?.querySelector(".ledger__rows");if(!card||!context||!rows)return false;
+    const more=/** @type {HTMLElement | null} */ (context.querySelector(".ledger__more")),exId=rows.id.slice("ledger_".length);
+    // The context ends above the rest tab's rise (the tab sits on the shelf's top edge and rises out of it).
+    const tab=/** @type {HTMLElement | null} */ (card.querySelector(".resttab")),shelf=card.querySelector(".focus-shelf");
+    const rise=tab&&tab.offsetParent===shelf?Math.max(0,Math.ceil(-tab.offsetTop)):0;
+    // What this fit changes: a refit that changes nothing leaves the window where the lifter scrolled it.
+    const before=[card.style.getPropertyValue("--rest-tab-rise"),card.style.getPropertyValue("--focus-shelf-under"),card.classList.contains("is-hero-compact"),card.classList.contains("is-standing-compact"),
+      [.../** @type {NodeListOf<HTMLElement>} */ (rows.querySelectorAll(":scope > [data-ldone]"))].filter(row=>row.hidden).length].join();
+    const changed=()=>before!==[card.style.getPropertyValue("--rest-tab-rise"),card.style.getPropertyValue("--focus-shelf-under"),card.classList.contains("is-hero-compact"),card.classList.contains("is-standing-compact"),
+      [.../** @type {NodeListOf<HTMLElement>} */ (rows.querySelectorAll(":scope > [data-ldone]"))].filter(row=>row.hidden).length].join();
+    card.classList.remove("is-standing-compact");
+    if(card.style.getPropertyValue("--rest-tab-rise")!==`${rise}px`)card.style.setProperty("--rest-tab-rise",`${rise}px`);
+    const open=rows.querySelector(".ledgerline--open"),hero=context.querySelector(".fx-cue__l1");
+    // A finished exercise has no open set and no hero: its whole ledger shows, at the hero's own size.
+    if(!open||!hero){card.classList.remove("is-hero-compact");focusHeroCompact.delete(exId);return changed()}
+    // Open (by the lifter or for a correction), the table shows every row and the disclosure only closes it.
+    if(more?.getAttribute("aria-expanded")==="true")return changed();
+    const done=more?[.../** @type {NodeListOf<HTMLElement>} */ (rows.querySelectorAll(":scope > [data-ldone]"))]:[];
+    // The hero, the evidence line and the open set come first: what lies from the top of the region (from the hero's first
+    // line once it has stepped down) to the open set's foot must fit above the window's foot, the rest tab's rise when it
+    // rises higher (as `sizeFocusCard` reads it). What comes after the open set scrolls. Positive overflows.
+    const over=()=>{
+      const box=context.getBoundingClientRect(),bottom=focusWindowFoot(card,box);
+      const from=card.classList.contains("is-hero-compact")?hero.getBoundingClientRect().top:box.top-context.scrollTop;
+      return open.getBoundingClientRect().bottom-from-(bottom-box.top)};
+    let folded=done.filter(row=>row.hidden).length;
+    /** @param {number} k */
+    const fold=k=>{
+      folded=k;done.forEach((row,i)=>{row.hidden=i<k});
+      if(!more)return;
+      more.hidden=!k;
+      const label=focusLedgerMoreLabel(k);if(more.innerHTML!==label)more.innerHTML=label};
+    /** @param {boolean} on */
+    const compact=on=>{card.classList.toggle("is-hero-compact",on);if(on)focusHeroCompact.add(exId);else focusHeroCompact.delete(exId)};
+    // The hero steps back up only when it fits at full size with every logged row folded, with room to spare.
+    if(card.classList.contains("is-hero-compact")){
+      const kept=folded;compact(false);fold(done.length);
+      if(over()>-FOCUS_LEDGER_SPARE){compact(true);fold(kept)}}
+    fold(folded);
+    while(folded<done.length&&over()>0)fold(folded+1);
+    // Logged rows give way first; the hero steps down only when the open set still would not stay whole below it, and
+    // while it is down every logged row stays folded.
+    if(folded===done.length&&over()>0)compact(true);
+    if(card.classList.contains("is-hero-compact"))fold(done.length);
+    else while(folded>0){fold(folded-1);if(over()<=-FOCUS_LEDGER_SPARE)continue;fold(folded+1);break}
+    // Standing participates in the whole window's budget, including a wrapped movement name above the hero.
+    // Tighten only when the normal compact treatment still leaves the open row under the shelf.
+    if(card.classList.contains("is-hero-compact")&&!card.classList.contains("is-text-scaled")&&context.querySelector(".fx-cue__standing")){
+      const box=context.getBoundingClientRect(),bottom=focusWindowFoot(card,box);
+      card.classList.toggle("is-standing-compact",open.getBoundingClientRect().bottom+context.scrollTop>bottom)}
+    focusLedgerFolded.set(exId,folded);
+    return changed()}
+  /** The window's foot moves without a render: the keyboard, the rest tab rising out of the shelf, a text-size change.
+   *  Watching the context region and the shelf refits the table on the frame after, and so does the end of any motion
+   *  in the card: a measurement taken while the rest tab was still rising read a foot it no longer has. */
+  /** @type {ResizeObserver | null} */
+  let focusFitWatch=null;
+  let focusFitFrame=0;
+  function refitFocusSoon(){
+    cancelAnimationFrame(focusFitFrame);
+    // Only a fit that folded or unfolded a row, stepped the hero or moved the rest tab's rise re-places the open set:
+    // otherwise the window stays where the lifter scrolled it.
+    focusFitFrame=requestAnimationFrame(()=>{const card=focusCard();if(card&&fitFocusLedger(card))sizeFocusCard(card)})}
+  function watchFocusFit(){
+    if(typeof ResizeObserver!=="function")return;
+    if(!focusFitWatch){
+      focusFitWatch=new ResizeObserver(refitFocusSoon);
+      /** @param {Event} event */
+      const settled=event=>{if(event.target instanceof Element&&event.target.closest(".exercise--focus.is-current"))refitFocusSoon()};
+      for(const type of ["animationend","transitionend"])document.addEventListener(type,settled,true)}
+    focusFitWatch.disconnect();
+    const card=focusCard();
+    for(const el of [card?.querySelector(".fcard__context"),card?.querySelector(".focus-shelf")])if(el)focusFitWatch.observe(el)}
+  /** The shelf keeps its fields, pads and action whole at every text size, and its height depends on the text, so the
+   *  layout cannot know it. This publishes the height the shell has to keep (the rigid chrome, the progress bar, the
+   *  context region's floor and the shelf) as `--focus-floor` and `--focus-form-floor`; the stylesheet lets banners above
+   *  the deck give way to it. Watching the header and the shelf republishes it when a timer widens a chip
+   *  or an edit rebuilds the shelf. */
+  /** @type {ResizeObserver | null} */
+  let focusFloorWatch=null;
+  /** @type {Element[]} */
+  let focusFloorWatched=[];
+  let focusFloorRaf=0;
+  function syncFocusFloor(){
+    const card=focusCard(),shell=$("#workoutShell"),shelf=card?.querySelector(".focus-shelf"),head=shell?.querySelector(".wo-head");
+    if(!card||!shell||!shelf||!head)return;
+    syncTextScale(card);syncShelfUnder(card);
+    /** @param {Element | null | undefined} el */
+    const tall=el=>el&&el.getClientRects().length?el.getBoundingClientRect().height:0;
+    const context=card.querySelector(".fcard__context");
+    // At enlarged text the context region's floor is the open set itself (#541): the shelf comes first, then the set
+    // being logged, and the banners and guides above give way and scroll inside themselves before it is squeezed out.
+    const openSet=card.classList.contains("is-text-scaled")?context?.querySelector(".ledgerline--open"):null;
+    if(openSet)card.style.setProperty("--focus-context-floor",`${Math.ceil(tall(openSet))}px`);
+    else card.style.removeProperty("--focus-context-floor");
+    const least=context?getComputedStyle(context):null;
+    // The card's own floor: the shelf whole, under the context region at its least. With the keyboard up the other
+    // floors stand down, and this one makes what sits above the deck (a draft recovery) give way instead of the shelf.
+    // The band the region leaves for the rest tab's rise (#550) is part of its floor; it stands down with the keyboard up.
+    // The region runs on under the shelf by `under`, in its overlap, its end spacer (shelf plus band) and its min-height.
+    const under=parseFloat(card.style.getPropertyValue("--focus-shelf-under"))||0;
+    const rise=context?Math.max(0,(parseFloat(getComputedStyle(context,"::after").height)||0)-under):0;
+    const target=card.querySelector(":scope > .fx-cue__l1");
+    const deck=tall(shelf)+tall(target)+rise+(least?(parseFloat(least.paddingTop)||0)+(parseFloat(least.paddingBottom)||0):0);
+    shell.style.setProperty("--focus-deck-floor",`${Math.ceil(deck)}px`);
+    let form=tall($("#woProgress"))+tall(shelf)+tall(target)+rise+(least?Math.max((parseFloat(least.minHeight)||0)-under-rise,parseFloat(least.paddingTop)+parseFloat(least.paddingBottom)):0);
+    for(const el of $("#workout")?.children||[])if(!el.matches(".deck"))form+=tall(el);
+    shell.style.setProperty("--focus-form-floor",`${Math.ceil(form)}px`);
+    shell.style.setProperty("--focus-floor",`${Math.ceil(form+tall(head))}px`);
+    // The floor just gave the context region its height; bring the open set into it again against that height. Only
+    // when the floor or the region's height changed: a sync that changed neither leaves the window where the lifter
+    // scrolled it (a no-op sync after a scroll used to snap a large-text card back).
+    // Text above the set that reflows after it was placed (the hero settling at 200%) moves it under scroll anchoring,
+    // which rounds each move to a whole pixel; a set left cut by under 2px is that drift, not the lifter's scroll, so it
+    // is brought back too (#584).
+    if(context&&openSet){
+      const placed=`${card.style.getPropertyValue("--focus-context-floor")}|${Math.round(context.clientHeight)}`;
+      const cut=openSet.getBoundingClientRect().top-context.getBoundingClientRect().top;
+      if(card.dataset.floorPlaced!==placed||cut<0&&cut>-2){card.dataset.floorPlaced=placed;sizeFocusCard(card)}}
+    if(typeof ResizeObserver!=="function")return;
+    // Observing starts with a notification of its own, so the watch is only re-pointed when its elements changed.
+    // The context region too (#541): a banner that appears above the deck (a draft recovery, say) shrinks it, and the
+    // open set has to be brought back into it.
+    const watched=[head,shelf,target,$("#woProgress"),context,...(context?.children||[])].filter(el=>el!=null);
+    if(focusFloorWatched.length===watched.length&&watched.every((el,i)=>el===focusFloorWatched[i]))return;
+    const watch=focusFloorWatch??=new ResizeObserver(()=>{
+      if(focusFloorRaf)return;
+      focusFloorRaf=requestAnimationFrame(()=>{focusFloorRaf=0;syncFocusFloor()})});
+    watch.disconnect();
+    watched.forEach(el=>watch.observe(el));
+    focusFloorWatched=watched}
+  /** The card's large-text state follows the root size, read live: a text-size change while Focus is open restyles it
+   *  on the next floor sync (the header's ResizeObserver), not only on the next full render. */
+  function rootTextScaled(){
+    const rootFontSize=parseFloat(getComputedStyle(document.documentElement).fontSize);
+    return Number.isFinite(rootFontSize)&&rootFontSize>16.1}
+  /** @param {HTMLElement | null} card */
+  function syncTextScale(card){
+    card?.classList.toggle("is-text-scaled",rootTextScaled())}
+  /** @param {HTMLElement | null} card */
+  function sizeFocusCard(card){
+    if(!card)return;
+    syncTextScale(card);
+    // The context region scrolls as one: keep the row being worked on in view. At the first set nothing has been
+    // logged and the shelf already shows the set, so the card opens at its top with the exercise's prescription and the
+    // hero. An opening ramp brings its fitting standing and open row together; later rows scroll into view. At large
+    // text (Plan 075 phase 5) the open set comes first, at every set.
+    const scaled=card.classList.contains("is-text-scaled");
+    const context=card.querySelector(".fcard__context");
+    const open=/** @type {HTMLElement | null | undefined} */ (context?.querySelector(".ledgerline--open"));if(!context||!open)return;
+    const box=context.getBoundingClientRect(),row=open.getBoundingClientRect();
+    // The rest tab rises out of the shelf over the window's foot; the row is in view only above it.
+    const tab=card.querySelector(".resttab"),bottom=Math.min(focusWindowFoot(card,box),tab?tab.getBoundingClientRect().top-4:Infinity);
+    if(!scaled&&+/** @type {string} */ (open.dataset.lrow)<=1&&context.scrollTop===0){
+      const standing=context.querySelector(".fx-cue.is-ramp .fx-cue__standing");
+      if(!standing||row.bottom<=bottom||row.bottom-standing.getBoundingClientRect().top>bottom-box.top)return}
+    // At large text the region is only as tall as the open set (#541): a margin, or moving back to show a cut line whole,
+    // would push the set itself out, so it is aligned to the region's top whenever it is not wholly in view.
+    // Floored: the region's top can sit on a fraction of a pixel and the scroll on a whole one, and a rounded scroll
+    // would leave the set's top edge under the region's.
+    if(scaled){if(row.top<box.top||row.bottom>bottom)context.scrollTop=Math.max(0,Math.floor(context.scrollTop+row.top-box.top))}
+    else if(row.bottom>bottom){
+      // The window moves on past a line it would cut.
+      context.scrollTop=wholeLineScroll(context,context.scrollTop+row.bottom-bottom+8,1)}
+    else if(row.top<box.top)context.scrollTop=wholeLineScroll(context,Math.max(0,context.scrollTop-(box.top-row.top)-8),-1);
+    else if(context.scrollTop>0){
+      // The row is in view, but what sits above it may have changed height since: show a cut line whole if the row stays in view, else move on past it.
+      const back=wholeLineScroll(context,context.scrollTop,-1);
+      context.scrollTop=row.bottom+(context.scrollTop-back)<=bottom?back
+        :wholeLineScroll(context,context.scrollTop,1,context.scrollTop+Math.max(0,row.top-box.top))}
+    // The hero's first line stays in view whenever the open set can stay whole below it (#523), at large text too: the
+    // window scrolls only as far as the open set needs. Where both cannot fit, the open set comes first (#541) and the
+    // standing stays with the row when the whole hero cannot fit, and the hero is the first thing scrolling up reaches.
+    const at=context.getBoundingClientRect(),origin=at.top-context.scrollTop;
+    const foot=focusWindowFoot(card,at)-at.top;
+    const rowBottom=open.getBoundingClientRect().bottom-origin;
+    let most=Math.floor(open.getBoundingClientRect().top-origin);
+    for(const lead of context.querySelectorAll(".fx-cue__l1,.fx-cue__standing")){
+      const leadTop=lead.getBoundingClientRect().top-origin;
+      if(rowBottom-leadTop>foot)continue;
+      most=Math.min(most,Math.floor(leadTop));
+      const target=context.scrollTop>leadTop?Math.max(0,Math.ceil(rowBottom-foot)):context.scrollTop;
+      // Preserve the established placement unless real context text is cut. A correction must leave both the hero
+      // and the open row whole; the hero's fractional top is an upper bound, never a boundary to round past.
+      context.scrollTop=scaled?target:uncutFocusContext(context,target,Math.max(0,Math.ceil(rowBottom-foot)),Math.floor(leadTop));
+      break}
+    // Repair a cut line only inside the interval that preserves the fitting hero and open row.
+    if(context.scrollTop>0){
+      context.scrollTop=uncutFocusContext(context,context.scrollTop,
+        Math.max(0,Math.ceil(rowBottom-foot)),Math.min(most,context.scrollHeight-context.clientHeight),[context])}}
+  /** Repair only a clipped text line, within the interval that keeps the current row and its lead visible. */
+  /** @param {Element} context @param {number} target @param {number} least @param {number} most @param {Iterable<Element>} [blocks] */
+  function uncutFocusContext(context,target,least,most,blocks=context.querySelectorAll(".fx-head,.fx-cue__standing,.fx-cue__evidence")){
+    const origin=context.getBoundingClientRect().top-context.scrollTop;
+    /** @type {{top: number, bottom: number}[]} */
+    const lines=[];
+    for(const block of blocks){
+      const walker=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);
+      for(let node=walker.nextNode();node;node=walker.nextNode()){
+        if(!/** @type {string} */ (node.textContent).trim())continue;
+        const range=document.createRange();range.selectNodeContents(node);
+        for(const r of range.getClientRects())if(r.width>1&&r.height>1)lines.push({top:r.top-origin,bottom:r.bottom-origin})}}
+    /** @param {number} at */
+    const cut=at=>lines.filter(r=>r.top<at-0.5&&r.bottom>at+0.5);
+    if(!cut(target).length)return target;
+    const candidates=[Math.floor(most),Math.ceil(least),...lines.flatMap(r=>[Math.floor(r.top),Math.ceil(r.bottom)])]
+      .filter(at=>at>=least&&at<=most&&!cut(at).length);
+    candidates.sort((a,b)=>Math.abs(a-target)-Math.abs(b-target));
+    return candidates[0]??target}
+  /** A scroll position for the context region that leaves no line cut at its top edge, under the segment bar: from
+   *  `target`, `dir` 1 moves on past a cut line and -1 moves back to show it whole, never beyond `limit`. */
+  /** @param {Element} context @param {number} target @param {number} dir */
+  function wholeLineScroll(context,target,dir,limit=Infinity){
+    const origin=context.getBoundingClientRect().top-context.scrollTop;
+    const lines=[...context.querySelectorAll("*")].filter(el=>!el.children.length&&el.getClientRects().length).map(el=>{
+      const r=el.getBoundingClientRect();return{top:r.top-origin,bottom:r.bottom-origin}}).filter(r=>r.bottom-r.top>=1);
+    const most=Math.min(limit,context.scrollHeight-context.clientHeight);
+    let at=Math.max(0,Math.min(target,most));
+    for(let i=0;i<8;i++){
+      const cut=lines.filter(r=>r.top<at-0.5&&r.bottom>at+0.5);if(!cut.length)break;
+      const next=dir>0?Math.max(...cut.map(r=>r.bottom)):Math.min(...cut.map(r=>r.top));
+      if(next>most||next<0)break;
+      at=next}
+    return at}
+
+  return Object.freeze({focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDeckHtml,focusLedgerFoldedCount,
+    refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger});
 });

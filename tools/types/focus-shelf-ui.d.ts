@@ -5,6 +5,13 @@ interface Window {
       shelfFaceHtml: FocusShelfFaceHtml;
       focusSkipbarHtml(peek: boolean): string;
       focusDeckHtml: FocusDeckHtml;
+      focusLedgerFoldedCount(exId: string): number;
+      refitFocusSoon(): void;
+      sizeFocusCard(card: HTMLElement | null): void;
+      rootTextScaled(): boolean;
+      syncFocusFloor(): void;
+      sizeFocusDeck(): void;
+      fitFocusLedger(card: HTMLElement | null): boolean;
     };
   };
 }
@@ -161,5 +168,8 @@ interface FocusShelfHost {
   sessionSetCount(ex: FocusShelfExercise): number;
   recommendation(ex: FocusShelfExercise): FocusCardRecommendation;
   last(ex: FocusShelfExercise): unknown;
-  isFocusHeroCompact(exId: string): boolean;
+  $(selector: string): HTMLElement | null;
+  $$(selector: string): HTMLElement[];
+  focusCard(): HTMLElement | null;
+  focusLedgerMoreLabel(count: number): string;
 }
