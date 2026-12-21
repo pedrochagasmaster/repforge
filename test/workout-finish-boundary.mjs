@@ -1058,11 +1058,13 @@ async function preludeScopes(browser) {
         warmupLadder, warmupLoadExerciseId, ladderPad, parseDec, shelfLoadStep, warmupUi,
         focusActiveSet: () => 1, preludeView: () => reps, lastExerciseNote: () => "",
         draftSkippedExerciseIds: () => new Set(), exercises: () => [],
-        focusExMeta: () => "", exerciseActionIcon: () => "", focusLedgerHtml: () => "",
-        draftCommittedSetKeys: () => new Set(), sessionSetCount: () => 1,
+        focusExMeta: () => "", exerciseActionIcon: () => "", effortStage, term,
+        focusLoggedCount: () => 0, focusIsFresh: () => false,
+        focusLedgerExpanded: () => false, focusLedgerFoldCount: () => 0,
+        draftCommittedSetKeys: () => new Set(), sessionSetCount: () => 0,
       });
       const template = document.createElement("template");
-      template.innerHTML = focusDeckHtml(reps.ex, { status: "ready" }, {}, null, { fl: [reps.ex], at: 0 });
+      template.innerHTML = focusDeckHtml(reps.ex, { status: "ready" }, {}, [], { fl: [reps.ex], at: 0 });
       return {
         cue: template.content.querySelector(".fx-cue").outerHTML,
         shelf: template.content.querySelector(".focus-shelf").outerHTML,
