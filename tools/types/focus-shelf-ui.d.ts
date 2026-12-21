@@ -8,6 +8,8 @@ interface Window {
       focusLedgerFoldedCount(exId: string): number;
       preludeShelfHtml(view: FocusWarmupView, options: { peek: boolean }): string;
       preludeSummaryRowHtml(view: { logged: readonly unknown[] }, options: { peek: boolean }): string;
+      stepWarmupPad(button: HTMLElement): boolean;
+      syncWarmupLadderPads(input: HTMLInputElement): void;
       refitFocusSoon(): void;
       sizeFocusCard(card: HTMLElement | null): void;
       rootTextScaled(): boolean;
@@ -147,6 +149,9 @@ interface FocusShelfHost {
   t(key: string, values?: Record<string, unknown>): string;
   dead(): string;
   fmt(value: number): string;
+  fmtPlain(value: number): string;
+  ladderNeighbour(ladder: readonly number[], current: number, dir: number): number;
+  editWarmupField(input: HTMLInputElement): Promise<void>;
   draftSetAt(exId: string, n: number): FocusShelfSet | null | undefined;
   metricLabel(metric: FocusShelfMetric): string;
   partialOptionLabel(count: number): string;
@@ -161,7 +166,7 @@ interface FocusShelfHost {
   shelfTouched(exId: string, n: number): FocusShelfTouched;
   focusMetricDefinitions(exId: string, n: number): FocusShelfMetric[];
   setLoadExerciseId(key: string): string | null | undefined;
-  shelfLoadStep(exerciseId: string | null): string;
+  shelfLoadStep(exerciseId: string | null | undefined): string;
   focusList(): readonly unknown[];
   tp(count: number, noun: string): string;
   hasPendingField(key: string): boolean;

@@ -9065,14 +9065,6 @@ async function ensurePrelude(ex){
   try{return await attempt}finally{warmupInit.delete(ex.id)}}
 function warmupExerciseById(exId){const base=prog.find(exId);return base?sessionExercise(base):null}
 function warmupCurrentStep(record){return record?.steps.find(warmupPending)||null}
-/** A dumbbell lift's pads follow its load field as it changes, as the working shelf's do. */
-function syncWarmupLadderPads(input){
-  const[exId,metricId]=String(input?.dataset?.wk||"").split(":"),de=activeWorkoutDraft?.exercises?.[exId],ladder=de?warmupLadder(de):null;
-  if(!ladder||input.dataset.wuKind!=="load")return;
-  const value=parseDec(input.value);
-  $$(`.stepbtn[data-wu-step="${CSS.escape(`${exId}:${metricId}`)}"]`).forEach(button=>{
-    const view=ladderPad(ladder,value,+button.dataset.dir,unitLabel());
-    button.textContent=view.text;button.disabled=view.off})}
 /** A typed or stepped value on the warm-up shelf reaches the draft as the step's own edit. */
 async function editWarmupField(input){
   syncWarmupLadderPads(input);
@@ -9192,22 +9184,6 @@ async function resetWarmupLearning(exId){
   const result=await commitProposedState(proposal);
   if(result.committed!==true&&!(result.localOk||result.idbOk))return false;
   toast(t("prelude.toast.reset"),{placement:"top"});
-  return true}
-function stepWarmupPad(button){
-  const[exId,metricId]=String(button?.dataset?.wuStep||"").split(":"),kind=button?.dataset?.wuKind,dir=+button?.dataset?.dir||0;
-  const input=$(`input[data-wk="${CSS.escape(exId)}:${CSS.escape(metricId)}"]`);if(!input)return false;
-  const before=input.value,current=parseDec(before)||0;
-  let next;
-  if(kind==="reps")next=fmtPlain(Math.max(1,current+dir));
-  else{
-    const de=activeWorkoutDraft?.exercises?.[exId],ladder=de?warmupLadder(de):null;
-    const step=parseDec(shelfLoadStep(warmupLoadExerciseId(de)))||1;
-    next=fmtPlain(ladder?ladderNeighbour(ladder,current,dir):Math.max(0,Math.round((current+step*dir)*100)/100))}
-  if(next===before)return false;
-  input.value=next;
-  const el=input.closest(".shelf__field")?.querySelector(".shelf__val");
-  if(el)el.textContent=shelfText(input.value);
-  editWarmupField(input);
   return true}
 /* The wheel and the typed field share the shelf's own paths: a value is written through the field's input. */
 function bindWarmupControls(){
@@ -10032,7 +10008,7 @@ function parseHistoryMetricInput(metric,raw){
   return checked?.ok?{value:checked.value}:{field:"metric",key};}
 // @ci-domain workout,session
 const {focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDeckHtml,focusLedgerFoldedCount,
-  preludeShelfHtml,preludeSummaryRowHtml,refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger}=window.TauriferFocusShelfUi.create({
+  preludeShelfHtml,preludeSummaryRowHtml,stepWarmupPad,syncWarmupLadderPads,refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger}=window.TauriferFocusShelfUi.create({
   esc, t, dead, fmt, draftSetAt, metricLabel, partialOptionLabel, unitLabel, effortLabel,
   partialCount, pendingFieldValue, metricTextValue, shelfText, metricTargetText, metricDisplayUnit,
   shelfTouched, focusMetricDefinitions, setLoadExerciseId, shelfLoadStep, focusList, tp,
@@ -10048,7 +10024,7 @@ const {focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDeckHtml,focusLedgerFo
   recommendation, last,
   fmtLoad, warmupEarlierLiftInfo, warmupFieldText, warmupLadder, warmupLoadExerciseId,
   get warmupUi(){return warmupUi},
-  $, $$, focusCard, focusLedgerMoreLabel,
+  $, $$, focusCard, focusLedgerMoreLabel, fmtPlain, ladderNeighbour, editWarmupField,
 });
 
 /* ---- Wheel picker for Load and Reps (Plan 075 phase 2W, ADR 0023 choice 8) ----

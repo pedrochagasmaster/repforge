@@ -14,9 +14,37 @@
     focusCue, focusPlateBarKg, focusPlateText, focusSlotHtml, warmupStepFacts, warmupLoadText,
     focusExMeta, exerciseActionIcon, focusLedgerHtml, draftCommittedSetKeys, sessionSetCount,
     fmtLoad, warmupEarlierLiftInfo, warmupFieldText, warmupLadder, warmupLoadExerciseId,
-    recommendation, last, $, $$, focusCard, focusLedgerMoreLabel}=host;
+    recommendation, last, $, $$, focusCard, focusLedgerMoreLabel, fmtPlain, ladderNeighbour, editWarmupField}=host;
 
   // @ci-domain workout,session
+  /** @param {HTMLElement} button */
+  function stepWarmupPad(button){
+    const[exId,metricId]=String(button?.dataset?.wuStep||"").split(":"),kind=button?.dataset?.wuKind,dir=Number(button?.dataset?.dir)||0;
+    const input=/** @type {HTMLInputElement | null} */ ($(`input[data-wk="${CSS.escape(exId)}:${CSS.escape(metricId)}"]`));if(!input)return false;
+    const before=input.value,current=parseDec(before)||0;
+    let next;
+    if(kind==="reps")next=fmtPlain(Math.max(1,current+dir));
+    else{
+      const de=host.activeWorkoutDraft?.exercises?.[exId],ladder=de?warmupLadder(de):null;
+      const step=parseDec(shelfLoadStep(warmupLoadExerciseId(de)))||1;
+      next=fmtPlain(ladder?ladderNeighbour(ladder,current,dir):Math.max(0,Math.round((current+step*dir)*100)/100))}
+    if(next===before)return false;
+    input.value=next;
+    const el=input.closest(".shelf__field")?.querySelector(".shelf__val");
+    if(el)el.textContent=shelfText(input.value);
+    editWarmupField(input);
+    return true}
+
+  /** A dumbbell lift's pads follow its load field as it changes, as the working shelf's do. */
+  /** @param {HTMLInputElement} input */
+  function syncWarmupLadderPads(input){
+    const[exId,metricId]=String(input?.dataset?.wk||"").split(":"),de=host.activeWorkoutDraft?.exercises?.[exId],ladder=de?warmupLadder(de):null;
+    if(!ladder||input.dataset.wuKind!=="load")return;
+    const value=parseDec(input.value);
+    $$(`.stepbtn[data-wu-step="${CSS.escape(`${exId}:${metricId}`)}"]`).forEach(button=>{
+      const view=ladderPad(ladder,value,Number(button.dataset.dir),unitLabel());
+      button.textContent=view.text;/** @type {HTMLButtonElement} */ (button).disabled=view.off})}
+
   /** The step's plate hint, only while its load is the suggested one and the policy has an exact decomposition. */
   /** @param {FocusWarmupView} view @param {FocusWarmupStep} step */
   function warmupPlateText(view,step){
@@ -704,5 +732,5 @@
     return at}
 
   return Object.freeze({focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDeckHtml,focusLedgerFoldedCount,
-    preludeShelfHtml,preludeSummaryRowHtml,refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger});
+    preludeShelfHtml,preludeSummaryRowHtml,stepWarmupPad,syncWarmupLadderPads,refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger});
 });
