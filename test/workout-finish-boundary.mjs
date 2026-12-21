@@ -1054,7 +1054,7 @@ async function preludeScopes(browser) {
       const reps = { ...view, plan: { ...view.plan, workLoadKg: null }, steps: view.steps.map((step) => ({ ...step, loadMetric: null, loadKg: NaN, suggested: undefined })) };
       const { focusDeckHtml } = window.TauriferFocusShelfUi.create({
         esc, t, fmt, dead, unitLabel, exerciseDisplayName, fmtLoad, warmupLoadText,
-        warmupEarlierLiftInfo, metricLabel, metricDisplayUnit, shelfText, warmupFieldText,
+        warmupEarlierLiftInfo, metricLabel, metricDisplayUnit, shelfText, warmupFieldText, performedRepsHtml,
         warmupLadder, warmupLoadExerciseId, ladderPad, parseDec, shelfLoadStep, warmupUi,
         focusActiveSet: () => 1, preludeView: () => reps, lastExerciseNote: () => "",
         draftSkippedExerciseIds: () => new Set(), exercises: () => [],
