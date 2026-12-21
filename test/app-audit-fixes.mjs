@@ -122,7 +122,8 @@ const toasts = [];
 let lastToast = "";
 
 const rt = await loadAppRuntime([
-  "makeProgram", "shelfLoadStep", "shelfPadsHtml", "stepFocusPad", "openWheelSheet",
+  "makeProgram", "shelfLoadStep", "focusShelfHtml", "shelfSelect", "stepFocusPad", "openWheelSheet",
+  "recommendation", "hydrateWorkoutDraft", "last",
   "preludePadsHtml", "stepWarmupPad", "loadStepKg", "rawMetricDefinitions",
   "WorkoutSession", "WorkoutDraft", "DraftStore", "initializeWorkoutDraft",
   "createWorkoutDraft", "manualProgramDefinitionFromRows", "durableProgramRows", "normalizeLoaded",
@@ -214,6 +215,7 @@ test("Finding #3: Focus load pads, wheel, and warmups respect per-exercise loadS
       },
     },
   });
+  snap.settings.warmupSuggestions = false;
   await seedRuntimeState(rt, snap);
   rt.resetDraftSessionState();
   if (rt.DraftStore.readRaw()) {
@@ -228,19 +230,23 @@ test("Finding #3: Focus load pads, wheel, and warmups respect per-exercise loadS
   assert.equal(rt.shelfLoadStep(bench.id), "1.25");
   assert.equal(rt.shelfLoadStep("nonexistent"), "2.5");
 
-  // shelfPadsHtml for bench metric renders ±1.25 kg pads.
+  // Both pads for the selected bench load metric render the exact 1.25 kg step.
   const curState = globalThis.window.__repforgeWorkoutDraft.state();
   const benchEx = rt.makeProgram(curState.program, null, curState.programMeta).find("slot-bench");
-  const padsHtml = rt.shelfPadsHtml(
-    benchEx,
-    1,
-    { field: `metric_${benchLoadMetric.id}`, editing: false },
-    { key: "slot-bench_1", stage: "c" },
-    { peek: false },
+  const benchField = `metric_${benchLoadMetric.id}`;
+  const benchKey = `slot-bench_1_${benchField}`;
+  rt.shelfSelect("slot-bench_1", benchField);
+  const shelfHtml = rt.focusShelfHtml(
+    benchEx, rt.recommendation(benchEx), rt.hydrateWorkoutDraft(), rt.last(benchEx),
+    { allDone: false, hasNext: true },
   );
-  assert.ok(padsHtml.includes('&quot;step&quot;:&quot;1.25&quot;'), `expected 1.25 step in padsHtml, got ${padsHtml}`);
+  const pads = shelfHtml.match(/<button type="button" class="stepbtn shelf__pad"[^>]*>[^<]*<\/button>/g) ?? [];
+  assert.deepEqual(pads.map((pad) => pad.match(/data-dir="([^"]+)"/)?.[1]), ["-1", "1"]);
+  for (const pad of pads) {
+    assert.ok(pad.includes(`data-step="${benchKey}"`), `expected bench load pad, got ${pad}`);
+    assert.ok(pad.includes('&quot;step&quot;:&quot;1.25&quot;'), `expected 1.25 step in pad, got ${pad}`);
+  }
 
-  const benchKey = `slot-bench_1_metric_${benchLoadMetric.id}`;
   const benchInput = { value: "20", dataset: { k: benchKey }, oninput: async () => {} };
   domElements.set(`[data-k="${benchKey}"]`, benchInput);
 
@@ -254,7 +260,7 @@ test("Finding #3: Focus load pads, wheel, and warmups respect per-exercise loadS
     get: () => wheelCol.getAttribute("__html") || "",
     set: (v) => wheelCol.setAttribute("__html", v),
   });
-  rt.openWheelSheet("slot-bench_1", `metric_${benchLoadMetric.id}`, "load");
+  rt.openWheelSheet("slot-bench_1", benchField, "load");
   const wheelState = globalThis.window.__repforgeWheel.state();
   assert.deepEqual(wheelState.values.slice(0, 5), [0, 1.25, 2.5, 3.75, 5]);
   await domElements.get("#wheelDone")?.onclick?.();

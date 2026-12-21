@@ -457,7 +457,7 @@ if (!isMigrationError(historicalRirMigrated)) {
 console.log("\nIssue #332: migrateLegacy maps a legacy load/reps value onto a metric-backed slot only when the mapping is unambiguous");
 // Since Plan 067 a metric-backed slot keeps its typed load/reps in
 // `edited.metrics[metricId]` (see exercise-metrics.js and
-// shelfMetricFieldHtml/setSaveIssues in app.js), not the flat edited.load /
+// shelfMetricFieldHtml in focus-shelf-ui.js and setSaveIssues in app.js), not the flat edited.load /
 // edited.reps the production boot path previously wrote unconditionally.
 // There is no reachable production/catalog fixture with an ambiguous
 // composition (every seeded catalog movement is a plain load+reps pair), so
