@@ -7,7 +7,7 @@
     $, $$, t, esc, exerciseDisplayName, unitLabel, canonicalPrescriptionSlot,
     materialBodyweightCoefficient, slotLoadingProjection, today, displayDraftText, dayLabel,
     hydrateDraftCollections, renderWorkout, quietFocus, announce, openRowContextMenu,
-    closeSessionSheet, openExActionsSheet, closeAbandonPrompt,
+    closeSessionSheet, openExActionsSheet, closeAbandonPrompt, focusRoute,
   } = host;
 
   /* ---- Session sheet (Focus workout) ---- */
@@ -248,5 +248,51 @@
     closeAbandonPrompt();
   }
 
-  return Object.freeze({ renderSessionSheet, syncSessionBodyweightUnit, fitSessionNotes, teardownSessionSorting, sessionRowContext });
+  /** @param {SessionSheetDraft | null} draft @param {readonly SessionEarlyFinishRow[] | null} rows */
+  function renderEarlyFinishOmissions(draft,rows){
+    const host=$("#sessionEarlyOmissions");
+    if(!host)return;
+    if(!draft||!rows){host.textContent=t("session.sheet.early_invalid");return}
+    const included=new Set(rows.map(row=>`${row.exerciseId}_${row.set}`));
+    // The set numbers ride in the sentence as a token so they can be set in Mono.
+    host.innerHTML=draft.exerciseOrder.map(id=>{
+      const exercise=draft.exercises[id];
+      const omitted=exercise.setOrder.filter(setId=>!included.has(`${id}_${exercise.sets[setId].ordinal}`));
+      if(!omitted.length)return"";
+      const sets=omitted.map(setId=>exercise.sets[setId].ordinal).join(", ");
+      return `<li>${esc(t("session.sheet.omitted",{name:exerciseDisplayName(exercise),sets:"\u0000"})).replace("\u0000",`<span class="session-early-sets">${esc(sets)}</span>`)}</li>`;
+    }).join("");
+  }
+
+  /** @param {Element} earlyBtn @param {boolean} restReason */
+  function showEarlyFinishPrompt(earlyBtn,restReason){
+    $("#sessionEarlyReason")?.classList.toggle("hidden",!restReason);
+    const earlyMsg=$("#sessionEarlyMsg");
+    if(earlyMsg){earlyMsg.classList.remove("is-error");earlyMsg.textContent=t("session.sheet.early_prompt")}
+    const earlyPrompt=$("#sessionEarlyPrompt");if(earlyPrompt)earlyPrompt.classList.remove("hidden");
+    earlyBtn.classList.add("hidden");
+    $("#sessionAbandon")?.classList.add("hidden");
+    // The pressed control is now hidden: the lifter lands on the choice it asks for, with the whole question in view
+    // (it opens at the end of the scroll, #522).
+    earlyPrompt?.scrollIntoView({block:"nearest"});
+    focusRoute("#sessionEarlyConfirm");
+  }
+
+  function hideEarlyFinishPrompt(){
+    $("#sessionEarlyReason")?.classList.add("hidden");
+    const earlyPrompt=$("#sessionEarlyPrompt");if(earlyPrompt)earlyPrompt.classList.add("hidden");
+    const earlyBtn=$("#sessionEarlyFinish");if(earlyBtn)earlyBtn.classList.remove("hidden");
+    $("#sessionAbandon")?.classList.remove("hidden");
+    focusRoute("#sessionEarlyFinish");
+  }
+
+  function showEarlyFinishStaleMessage(){
+    const earlyMsg=$("#sessionEarlyMsg");
+    if(earlyMsg){earlyMsg.classList.add("is-error");earlyMsg.textContent=t("session.sheet.stale_error")}
+  }
+
+  return Object.freeze({
+    renderSessionSheet, syncSessionBodyweightUnit, fitSessionNotes, teardownSessionSorting, sessionRowContext,
+    renderEarlyFinishOmissions, showEarlyFinishPrompt, hideEarlyFinishPrompt, showEarlyFinishStaleMessage,
+  });
 });
