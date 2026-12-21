@@ -9013,13 +9013,6 @@ function warmupFieldText(step,kind){
 /** Values the lifter typed that the draft has not acknowledged yet, so a rebuild shows what they typed. */
 const warmupPendingFields=new Map();
 const warmupInit=new Map();
-/** The step's plate hint, only while its load is the suggested one and the policy has an exact decomposition. */
-function warmupPlateText(view,step){
-  const item=step.suggested||(view.plan?.suggestions||[])[step.index??-1];
-  const plates=item?.platesPerSideKg;
-  if(!Array.isArray(plates)||!Number.isFinite(step.loadKg)||Math.abs(item.loadKg-step.loadKg)>1e-6)return"";
-  if(!plates.length)return t("prelude.plate_empty");
-  return t("prelude.plate_side",{plates:plates.map(kg=>fmtLoad(kg)).join(" + ")})}
 /** The bar a Focus lift is loaded on, plates per side: the 20 kg barbell in kilograms, or null for anything else
  *  (another bar, dumbbells, machines, a per-side load, or pounds, whose plates the policy does not know). */
 function focusPlateBarKg(ex){
@@ -9043,17 +9036,6 @@ function syncFocusPlates(value=null){
   const load=value??setFieldVals(ex,n,recommendation(ex),loadDraft(),last(ex)).kgVal;
   const text=focusPlateText(bar,load);
   line.textContent=text;line.hidden=!text}
-function preludeEvidenceHtml(view){
-  const ex=view.ex,hasWork=view.plan.workLoadKg>0,load=fmtLoad(view.plan.workLoadKg||0),unit=unitLabel(),reason=view.plan.reason;
-  const lift=exerciseDisplayName(ex);
-  // A step the lifter added, or a lift with no work load to aim at, gets the plain instruction without a target.
-  if(view.steps[view.current]?.step?.source==="manual"||!hasWork)return esc(t(hasWork?"prelude.cue.baseline":"prelude.cue.plain",{load,unit}));
-  if(reason==="learned")return esc(t("prelude.cue.learned",{lift,load,unit}));
-  if(reason==="already-warm"){
-    const earlier=warmupEarlierLiftInfo(view);
-    return esc(t("prelude.cue.warm",{muscle:earlier.muscle,lift:earlier.name}))}
-  if(reason==="suppressed")return esc(t("prelude.cue.suppressed"));
-  return esc(t("prelude.cue.baseline",{load,unit}))}
 /** The earlier lift of an already-warm plan, named from the exercise in this workout that was performed as it. */
 function warmupEarlierLiftInfo(view){
   const lift=view.plan?.evidence?.earlierLift;
@@ -9063,77 +9045,8 @@ function warmupEarlierLiftInfo(view){
     if(String(performed.libraryId||performed.movementId||de.programmed?.movementId||"")===lift?.movementId){
       name=exerciseDisplayName(performed);primary=performed.primary||de.programmed?.primary||"";break}}
   return{name:name||exerciseDisplayName(view.ex),muscle:muscleListLabel(String(primary).split(",")[0]||lift?.primaryMuscle||"")}}
-function preludeRailHtml(view,{peek}){
-  // A reps-only lift has no load to climb: there is no rail.
-  if(!view.steps[view.current]?.loadMetric||!(view.plan.workLoadKg>0))return"";
-  const unit=unitLabel(),work=view.plan.workLoadKg;
-  const items=view.steps.map((step,index)=>{
-    const cls=step.done?" is-done":index===view.current?" is-now":"";
-    const load=warmupLoadText(step.loadKg);
-    const key=step.done?"prelude.rail.done":index===view.current?"prelude.rail.now":"prelude.rail.upcoming";
-    return `<li class="fx-rail__step${cls}"${index===view.current?' aria-current="step"':""}><span class="fx-rail__dot" aria-hidden="true"></span>`+
-      `<span class="fx-rail__v" aria-hidden="true">${esc(load)}</span><span class="visually-hidden">${esc(t(key,{load,unit}))}</span></li>`}).join("");
-  const target=warmupLoadText(work);
-  return `<ol class="fx-rail" aria-label="${esc(t("prelude.rail.name"))}">${items}<li class="fx-rail__step fx-rail__step--work">`+
-    `<span class="fx-rail__dot" aria-hidden="true"></span><span class="fx-rail__v" aria-hidden="true">${esc(target)}</span>`+
-    `<span class="visually-hidden">${esc(t("prelude.rail.work",{load:target,unit}))}</span></li></ol>`}
-/** The cue while the warm-up is the next thing to do: the hero, the rail, where the lifter stands, and the way to skip. */
-function preludeCueHtml(view,{peek}){
-  const step=view.steps[view.current],unit=unitLabel(),load=warmupLoadText(step.loadKg);
-  const reps=Number.isFinite(step.reps)?t(step.reps===1?"prelude.reps.one":"prelude.reps.many",{n:fmt(step.reps)}):"";
-  // A reps-only step is told by its reps; a loaded one by its load, with the reps and plates under it.
-  const sentence=step.loadMetric?esc(t("prelude.cue",{load:"\u0000",unit})).replace("\u0000",`<b class="fx-cue__load">${esc(load)}</b>`)
-    :esc(t("prelude.cue_reps",{reps:"\u0000"})).replace("\u0000",`<b class="fx-cue__load">${esc(reps)}</b>`);
-  const plates=step.loadMetric?warmupPlateText(view,step):"",line=!step.loadMetric?"":plates?t("prelude.rep_line",{reps,plates}):reps;
-  const total=view.steps.length,at=view.current+1;
-  const standing=view.plan.workLoadKg>0&&step.loadMetric?t("prelude.standing",{step:at,total,load:warmupLoadText(view.plan.workLoadKg),unit})
-    :t("prelude.standing_plain",{step:at,total});
-  const attrs=id=>peek?dead():` data-wu-${id}="${esc(view.ex.id)}"`;
-  return `<div class="fx-cue is-now fx-cue--warm"><p class="fx-cue__l1">${sentence}</p>`+
-    (line?`<p class="fx-cue__l2">${esc(line)}</p>`:"")+preludeRailHtml(view,{peek})+
-    `<div class="fx-cue__standrow"><p class="fx-cue__standing">${esc(standing)}</p>`+
-    `<button type="button" class="text-link fx-cue__skip"${attrs("skip")}>${esc(t("prelude.skip"))}</button></div>`+
-    `<p class="fx-cue__evidence">${preludeEvidenceHtml(view)} <button type="button" class="text-link focus-ex__why fx-cue__why"${attrs("why")} aria-label="${esc(t("prelude.why.open_aria"))}">${esc(t("focus.evidence.why"))}</button></p></div>`}
-/** The shelf for a warm-up step: Load and Reps, their pads, and the one action that records what was done. */
+/** @type {{exId: string, field: FocusWarmupField, editing: boolean}} */
 const warmupUi={exId:"",field:"load",editing:false};
-function warmupSelectedField(view){
-  const has=kind=>!!(kind==="load"?view.steps[view.current]?.loadMetric:view.steps[view.current]?.repsMetric);
-  const asked=warmupUi.exId===view.ex.id?warmupUi.field:"load";
-  return has(asked)?asked:has("load")?"load":"reps"}
-function preludeFieldHtml(view,kind,{peek}){
-  const step=view.steps[view.current],metric=kind==="load"?step.loadMetric:step.repsMetric;
-  if(!metric)return"";
-  const unit=kind==="load"?metricDisplayUnit(metric):"",label=`${metricLabel(metric)}${unit?`, ${unit}`:""}`;
-  const short=metricLabel(metric),shown=shelfText(warmupFieldText(step,kind));
-  const selected=warmupSelectedField(view)===kind,live=selected&&warmupUi.editing&&!peek;
-  const cls=`shelf__field${selected?" is-sel":""}${live?" is-editing":""}`;
-  const face=shelfFaceHtml(short,label,shown,unit);
-  if(peek)return `<div class="${cls}"><span class="shelf__fieldbtn">${face}</span></div>`;
-  const hint=selected?` aria-label="${esc(`${label} ${shown||"—"}, ${t("focus.field.picker_hint")}`)}"`:"";
-  return `<div class="${cls}" data-field="${kind}" data-wu-fieldwrap="${kind}"><button type="button" class="shelf__fieldbtn" data-wu-field="${kind}" data-wu-ex="${esc(view.ex.id)}" aria-pressed="${selected?"true":"false"}"${hint}>${face}</button>`+
-    `<input class="shelf__input" data-wk="${esc(view.ex.id)}:${esc(metric.id)}" data-wu-kind="${kind}" type="text" inputmode="${kind==="reps"?"numeric":"decimal"}" enterkeyhint="next" aria-label="${esc(label)}" autocomplete="off" value="${esc(warmupFieldText(step,kind))}"${live?"":' tabindex="-1" aria-hidden="true"'}>`+
-    `${live?`<span class="shelf__lab shelf__lab--edit" aria-hidden="true">${esc(short)}</span>`:""}</div>`}
-function preludePadsHtml(view,{peek}){
-  const step=view.steps[view.current],kind=warmupSelectedField(view),metric=kind==="load"?step.loadMetric:step.repsMetric;
-  const ladder=kind==="load"?warmupLadder(view.de):null;
-  const exerciseId=warmupLoadExerciseId(view.de)||view.ex?.libraryId||null;
-  const pad=dir=>{
-    // A dumbbell lift's pads say how far the next rung is, as the working shelf's do.
-    const view_=ladder?ladderPad(ladder,parseDec(warmupFieldText(step,"load")),dir,unitLabel()):null;
-    const text=kind==="reps"?t("focus.shelf.pad_reps",{sign:dir>0?"+":"−"})
-      :view_?view_.text:t("focus.shelf.pad_load",{sign:dir>0?"+":"−",step:shelfLoadStep(exerciseId),unit:unitLabel()});
-    return `<button type="button" class="stepbtn shelf__pad"${peek?dead():` data-wu-step="${esc(view.ex.id)}:${esc(metric.id)}" data-wu-kind="${kind}" data-dir="${dir}"${view_?.off?" disabled":""}`}>${esc(text)}</button>`};
-  return `<div class="shelf__pads">${pad(-1)}${pad(1)}</div>`}
-function preludeCtaText(view){
-  const next=view.steps.slice(view.current+1).find(step=>!step.done);
-  if(!next)return t("prelude.cta.work");
-  return next.loadMetric?t("prelude.cta.next",{load:warmupLoadText(next.loadKg),unit:unitLabel()}):t("prelude.cta.next_reps",{reps:fmt(next.reps)})}
-function preludeShelfHtml(view,{peek}){
-  const label=preludeCtaText(view);
-  const step=view.steps[view.current],stepToken=step?.stepId||`idx:${view.current}`;
-  return `<div class="focus-shelf workshelf is-prelude" role="region" aria-label="${esc(label)}"><div class="shelf__fields ${step.loadMetric?"shelf__fields--two":"shelf__fields--one"}">`+
-    `${preludeFieldHtml(view,"load",{peek})}${preludeFieldHtml(view,"reps",{peek})}</div>${preludePadsHtml(view,{peek})}`+
-    `<button type="button" class="btn btn--cta btn--noarrow saveset"${peek?dead():` data-wu-log="${esc(view.ex.id)}" data-wu-step="${esc(stepToken)}"`}>${esc(label)}</button></div>`}
 /* ---- Commands ---- */
 /** Store the plan this exercise is showing, the first time a command needs it. One attempt at a time per exercise. */
 async function ensurePrelude(ex){
@@ -10119,20 +10032,22 @@ function parseHistoryMetricInput(metric,raw){
   return checked?.ok?{value:checked.value}:{field:"metric",key};}
 // @ci-domain workout,session
 const {focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDeckHtml,focusLedgerFoldedCount,
-  preludeSummaryRowHtml,refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger}=window.TauriferFocusShelfUi.create({
+  preludeShelfHtml,preludeSummaryRowHtml,refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger}=window.TauriferFocusShelfUi.create({
   esc, t, dead, fmt, draftSetAt, metricLabel, partialOptionLabel, unitLabel, effortLabel,
   partialCount, pendingFieldValue, metricTextValue, shelfText, metricTargetText, metricDisplayUnit,
   shelfTouched, focusMetricDefinitions, setLoadExerciseId, shelfLoadStep, focusList, tp,
   hasPendingField, metricWheelKind, performedRepsHtml, effortPopHtml, stageTokens, setLoadLadderKg,
-  ladderPad, partialPage, focusActiveSet, preludeView, preludeShelfHtml, focusDoneSets, focusIsFresh,
+  ladderPad, partialPage, focusActiveSet, preludeView, focusDoneSets, focusIsFresh,
   normalFinishIssues, focusCanAddSet, shelfFor, setFieldVals, lastSetCarry, partialsSpoken,
   partialSuffixHtml, parseDec, beatsOn, METRIC_FIELD_SEMANTICS,
   get activeWorkoutDraft(){return activeWorkoutDraft},
   get focusEdit(){return focusEdit},
   exerciseDisplayName, sessionExercise, draftSkippedExerciseIds, exercises, lastExerciseNote,
-  focusCue, focusPlateBarKg, focusPlateText, preludeCueHtml, focusSlotHtml, warmupStepFacts, warmupLoadText,
+  focusCue, focusPlateBarKg, focusPlateText, focusSlotHtml, warmupStepFacts, warmupLoadText,
   focusExMeta, exerciseActionIcon, focusLedgerHtml, draftCommittedSetKeys, sessionSetCount,
   recommendation, last,
+  fmtLoad, warmupEarlierLiftInfo, warmupFieldText, warmupLadder, warmupLoadExerciseId,
+  get warmupUi(){return warmupUi},
   $, $$, focusCard, focusLedgerMoreLabel,
 });
 

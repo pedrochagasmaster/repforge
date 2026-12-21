@@ -124,7 +124,7 @@ let lastToast = "";
 const rt = await loadAppRuntime([
   "makeProgram", "shelfLoadStep", "focusShelfHtml", "shelfSelect", "stepFocusPad", "openWheelSheet",
   "recommendation", "hydrateWorkoutDraft", "last",
-  "preludePadsHtml", "stepWarmupPad", "loadStepKg", "rawMetricDefinitions",
+  "preludeShelfHtml", "stepWarmupPad", "loadStepKg", "rawMetricDefinitions",
   "WorkoutSession", "WorkoutDraft", "DraftStore", "initializeWorkoutDraft",
   "createWorkoutDraft", "manualProgramDefinitionFromRows", "durableProgramRows", "normalizeLoaded",
   "writeSnapshot", "storageIO", "resolveBootReplicas", "applyBootDecision",
@@ -295,7 +295,7 @@ test("Finding #3: Focus load pads, wheel, and warmups respect per-exercise loadS
   assert.equal(dbInput.value, "10.5", "explicit per-exercise loadStepKg overrides dumbbell ladder as documented");
 
   // Warm-up pads & stepper use per-exercise loadStepKg too.
-  const wuPads = rt.preludePadsHtml({
+  const wuPads = rt.preludeShelfHtml({
     ex: benchEx,
     de: globalThis.window.__repforgeWorkoutDraft.current().exercises["slot-bench"],
     current: 0,

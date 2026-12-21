@@ -6,6 +6,7 @@ interface Window {
       focusSkipbarHtml(peek: boolean): string;
       focusDeckHtml: FocusDeckHtml;
       focusLedgerFoldedCount(exId: string): number;
+      preludeShelfHtml(view: FocusWarmupView, options: { peek: boolean }): string;
       preludeSummaryRowHtml(view: { logged: readonly unknown[] }, options: { peek: boolean }): string;
       refitFocusSoon(): void;
       sizeFocusCard(card: HTMLElement | null): void;
@@ -101,6 +102,43 @@ interface FocusCardCue {
 type FocusDeckHtml = (ex: FocusShelfExercise, recommendation: FocusCardRecommendation, draft: FocusCardDraft,
   previous: unknown, options: { fl: readonly FocusShelfExercise[]; at: number }) => string;
 
+type FocusWarmupField = "load" | "reps";
+
+interface FocusWarmupSuggestion {
+  loadKg: number;
+  platesPerSideKg?: readonly number[] | null;
+}
+
+interface FocusWarmupStep {
+  loadMetric?: FocusShelfMetric | null;
+  repsMetric?: FocusShelfMetric | null;
+  loadKg: number;
+  reps: number;
+  step?: { source?: string } | null;
+  stepId?: string | null;
+  done?: boolean;
+  suggested?: FocusWarmupSuggestion | null;
+  index?: number;
+}
+
+interface FocusWarmupView {
+  stage: "warm";
+  ex: FocusShelfExercise;
+  de: unknown;
+  current: number;
+  steps: readonly FocusWarmupStep[];
+  plan: {
+    workLoadKg: number | null;
+    reason?: string;
+    suggestions?: readonly FocusWarmupSuggestion[] | null;
+  };
+}
+
+type FocusPreludeView = FocusWarmupView | {
+  stage: "summary" | "suppressed" | null;
+  ex: FocusShelfExercise;
+};
+
 interface FocusShelfHost {
   readonly activeWorkoutDraft: FocusShelfDraft | null;
   readonly focusEdit: { exId: string } | null;
@@ -135,8 +173,7 @@ interface FocusShelfHost {
   ladderPad(ladderKg: readonly number[], value: number, dir: number, unit: string): { text: string; off: boolean };
   partialPage(ui: FocusShelfSelection, set: FocusShelfSet | null | undefined): boolean;
   focusActiveSet(ex: FocusShelfExercise): number;
-  preludeView(ex: FocusShelfExercise): { stage: string; ex: FocusShelfExercise } | null | undefined;
-  preludeShelfHtml(prelude: { stage: string }, options: { peek: boolean }): string;
+  preludeView(ex: FocusShelfExercise): FocusPreludeView | null | undefined;
   focusDoneSets(ex: FocusShelfExercise): readonly number[];
   focusIsFresh(ex: FocusShelfExercise, peek: boolean): boolean;
   normalFinishIssues(draft: FocusShelfDraft): readonly unknown[];
@@ -157,7 +194,12 @@ interface FocusShelfHost {
     draft: FocusCardDraft, previous: unknown, editing: boolean): FocusCardCue | null;
   focusPlateBarKg(ex: FocusShelfExercise): number | null;
   focusPlateText(barKg: number, value: unknown): string;
-  preludeCueHtml(prelude: { stage: string }, options: { peek: boolean }): string;
+  readonly warmupUi: Readonly<{ exId: string; field: FocusWarmupField; editing: boolean }>;
+  fmtLoad(kg: number): string;
+  warmupEarlierLiftInfo(view: FocusWarmupView): { name: string; muscle: string };
+  warmupFieldText(step: FocusWarmupStep, kind: FocusWarmupField): string;
+  warmupLadder(de: unknown): readonly number[] | null;
+  warmupLoadExerciseId(de: unknown): string | null | undefined;
   focusSlotHtml(ex: FocusShelfExercise, n: number, recommendation: FocusCardRecommendation,
     cue: FocusCardCue, options: { peek: boolean; name: string; draft: FocusCardDraft; editing: boolean }): string;
   warmupStepFacts(step: unknown, composition: null): { loadMetric: unknown; loadKg: number; reps: number };
