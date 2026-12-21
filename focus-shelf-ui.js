@@ -14,7 +14,51 @@
     focusCue, focusPlateBarKg, focusPlateText, focusSlotHtml, warmupStepFacts, warmupLoadText,
     focusExMeta, exerciseActionIcon, focusLedgerHtml, draftCommittedSetKeys, sessionSetCount,
     fmtLoad, warmupEarlierLiftInfo, warmupFieldText, warmupLadder, warmupLoadExerciseId,
-    recommendation, last, $, $$, focusCard, focusLedgerMoreLabel, fmtPlain, ladderNeighbour, editWarmupField}=host;
+    recommendation, last, $, $$, focusCard, focusLedgerMoreLabel, fmtPlain, ladderNeighbour, editWarmupField,
+    effortStage, effortForRir, repsLeftChip, readLogRow, PER_SIDE_LOAD_SEMANTICS}=host;
+
+  /** How a logged set reads back in the ledger.
+   * @param {FocusShelfExercise} ex
+   * @param {number} n
+   * @param {unknown} r
+   * @param {unknown} draft
+   * @param {unknown} prev
+   */
+  function focusRowVals(ex,n,r,draft,prev){
+    const{kgVal,repsVal,numericEffort,effortVal,stage,unsure}=setFieldVals(ex,n,r,draft,prev);
+    const load=(()=>{const v=parseDec(kgVal);return Number.isFinite(v)?fmt(v):kgVal})();
+    // A set reads back in the vocabulary it was logged in — a word as that word, never as the RIR it maps to.
+    const eff=unsure?effortLabel("unsure"):stage==="a"?effortLabel(effortVal):numericEffort.text||"—";
+    return{load,reps:String(repsVal),eff}}
+
+  /** The previous session's matching set, as the second line of a ledger row.
+   * @param {FocusLedgerHistoryRow | null | undefined} x
+   */
+  function focusPrevLine(x){
+    if(!x)return"";
+    // The last session's effort in the stage's own words: a word, reps left, or RIR.
+    const stage=effortStage(),count=partialCount(x),ending=x.rir==null||x.rir===""?"norir":stage==="a"?"effort":count?"left":"rir";
+    const left=x.rir==null||x.rir===""?"":effortLabel(repsLeftChip(x.rir));
+    const projection=readLogRow(x),definitions=Array.isArray(x.metricDefinitions)?x.metricDefinitions:[];
+    const hasSideLoad=definitions.some(metric=>PER_SIDE_LOAD_SEMANTICS.has(metric?.semantic));
+    const hasSideReps=definitions.some(metric=>metric?.semantic==="repsPerSide");
+    const hasTotalLoad=definitions.some(metric=>metric?.semantic==="loadKg");
+    const family=hasSideLoad&&hasSideReps?"both_per_side":hasSideLoad?"per_side_load"
+      :hasSideReps&&hasTotalLoad?"total_load_reps_per_side"
+        :hasSideReps?"bodyweight_reps_per_side":null;
+    const full=projection.reps??x.reps,reps=count?"\u0000":full;
+    /** @param {string} key @param {Record<string, unknown>} vars */
+    const format=(key,vars)=>{
+      const text=t(key,{...vars,reps});
+      return esc(text).replace("\u0000",performedRepsHtml(full,count))};
+    if(family){
+      return format(`focus.prev_line.${family}.${ending}`,{
+        load:fmtLoad(projection.load),unit:unitLabel(),
+        rir:fmt(x.rir),effort:effortLabel(effortForRir(x.rir)),left})}
+    const load=fmtLoad(projection.load??x.load);
+    if(ending==="norir")return format("focus.prev_line_norir",{load});
+    return ending==="effort"?format("focus.prev_line_effort",{load,effort:effortLabel(effortForRir(x.rir))})
+      :ending==="left"?format("focus.prev_line_left",{load,left}):format("focus.prev_line",{load,rir:fmt(x.rir)})}
 
   // @ci-domain workout,session
   /** @param {HTMLElement} button */
@@ -731,6 +775,6 @@
       at=next}
     return at}
 
-  return Object.freeze({focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDeckHtml,focusLedgerFoldedCount,
+  return Object.freeze({focusRowVals,focusPrevLine,focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDeckHtml,focusLedgerFoldedCount,
     preludeShelfHtml,preludeSummaryRowHtml,stepWarmupPad,syncWarmupLadderPads,refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger});
 });

@@ -1,6 +1,9 @@
 interface Window {
   TauriferFocusShelfUi: {
     create(host: FocusShelfHost): {
+      focusRowVals(ex: FocusShelfExercise, n: number, recommendation: unknown, draft: unknown,
+        previous: unknown): { load: unknown; reps: string; eff: string };
+      focusPrevLine(row: FocusLedgerHistoryRow | null | undefined): string;
       focusShelfHtml: FocusShelfHtml;
       shelfFaceHtml: FocusShelfFaceHtml;
       focusSkipbarHtml(peek: boolean): string;
@@ -23,6 +26,14 @@ interface Window {
 interface FocusShelfExercise {
   id: string;
   libraryId?: string | null;
+}
+
+interface FocusLedgerHistoryRow {
+  load?: number | string | null;
+  reps?: number | string | null;
+  rir?: number | string | null;
+  partialReps?: number;
+  metricDefinitions?: readonly ({ semantic?: string } | null)[];
 }
 
 interface FocusShelfMetric {
@@ -148,7 +159,12 @@ interface FocusShelfHost {
   esc(value: unknown): string;
   t(key: string, values?: Record<string, unknown>): string;
   dead(): string;
-  fmt(value: number): string;
+  fmt(value: unknown): string;
+  effortStage(): string;
+  effortForRir(rir: FocusLedgerHistoryRow["rir"]): string;
+  repsLeftChip(rir: FocusLedgerHistoryRow["rir"]): string | null;
+  readLogRow(row: FocusLedgerHistoryRow): { load: number | null; reps: number | null };
+  readonly PER_SIDE_LOAD_SEMANTICS: ReadonlySet<string | undefined>;
   fmtPlain(value: number): string;
   ladderNeighbour(ladder: readonly number[], current: number, dir: number): number;
   editWarmupField(input: HTMLInputElement): Promise<void>;
@@ -156,8 +172,8 @@ interface FocusShelfHost {
   metricLabel(metric: FocusShelfMetric): string;
   partialOptionLabel(count: number): string;
   unitLabel(): string;
-  effortLabel(token: string): string;
-  partialCount(set: FocusShelfSet | null | undefined): number;
+  effortLabel(token: string | null): string;
+  partialCount(set: FocusShelfSet | FocusLedgerHistoryRow | null | undefined): number;
   pendingFieldValue(key: string): string | null | undefined;
   metricTextValue(value: unknown, metric: FocusShelfMetric): string;
   shelfText(value: unknown): string;
@@ -171,7 +187,7 @@ interface FocusShelfHost {
   tp(count: number, noun: string): string;
   hasPendingField(key: string): boolean;
   metricWheelKind(metric: FocusShelfMetric): "load" | "reps" | null;
-  performedRepsHtml(full: string, count: number): string;
+  performedRepsHtml(full: unknown, count: number): string;
   effortPopHtml(key: string, effort: string): string;
   stageTokens(stage: string): readonly string[] | null | undefined;
   setLoadLadderKg(key: string): readonly number[] | null | undefined;
@@ -200,7 +216,7 @@ interface FocusShelfHost {
   focusPlateBarKg(ex: FocusShelfExercise): number | null;
   focusPlateText(barKg: number, value: unknown): string;
   readonly warmupUi: Readonly<{ exId: string; field: FocusWarmupField; editing: boolean }>;
-  fmtLoad(kg: number): string;
+  fmtLoad(kg: FocusLedgerHistoryRow["load"]): string;
   warmupEarlierLiftInfo(view: FocusWarmupView): { name: string; muscle: string };
   warmupFieldText(step: FocusWarmupStep, kind: FocusWarmupField): string;
   warmupLadder(de: unknown): readonly number[] | null;
