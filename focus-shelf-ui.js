@@ -12,10 +12,112 @@
     partialSuffixHtml, parseDec, beatsOn, METRIC_FIELD_SEMANTICS,
     exerciseDisplayName, sessionExercise, draftSkippedExerciseIds, exercises, lastExerciseNote,
     focusCue, focusPlateBarKg, focusPlateText, focusSlotHtml, warmupStepFacts, warmupLoadText,
-    focusExMeta, exerciseActionIcon, focusLedgerHtml, draftCommittedSetKeys, sessionSetCount,
+    focusExMeta, exerciseActionIcon, draftCommittedSetKeys, sessionSetCount,
     fmtLoad, warmupEarlierLiftInfo, warmupFieldText, warmupLadder, warmupLoadExerciseId,
-    recommendation, last, $, $$, focusCard, focusLedgerMoreLabel, fmtPlain, ladderNeighbour, editWarmupField,
-    effortStage, effortForRir, repsLeftChip, readLogRow, PER_SIDE_LOAD_SEMANTICS}=host;
+    recommendation, last, $, $$, focusCard, fmtPlain, ladderNeighbour, editWarmupField,
+    effortStage, effortForRir, repsLeftChip, readLogRow, PER_SIDE_LOAD_SEMANTICS,
+    focusLoggedCount, focusLedgerExpanded, focusLedgerFoldCount, term, isEffortMode, focusTargetEffort,
+    ledgerSetIsWarmup, maxSetResultHtml, restState}=host;
+
+  /** The disclosure's words: the count and the word sit in their own spans, so each reads as the figure and the catalog
+   *  plural it is.
+   * @param {number} count
+   */
+  function focusLedgerMoreLabel(count){
+    return `<span>${esc(t("focus.ex_done_sets",{n:"\u0000",sets:"\u0001"})).replace("\u0000",`<span>${count}</span>`).replace("\u0001",`<span>${esc(tp(count,"earlier set"))}</span>`)}</span>`+
+      `<span class="icon-mask icon-mask--sm icon-mask--chev-down ledger__chev" aria-hidden="true"></span>`}
+  /** Drawn whenever there are logged rows to fold, and hidden while none are: the measurement shows it without a render.
+   * @param {FocusShelfExercise} ex
+   * @param {{peek?: boolean}} [options]
+   */
+  function focusLedgerToggleHtml(ex,{peek=false}={}){
+    if(!focusLoggedCount(ex)||focusActiveSet(ex)===0)return"";
+    const open=focusLedgerExpanded(ex,peek),count=open?focusLedgerFoldedCount(ex.id):focusLedgerFoldCount(ex,peek);
+    return `<button type="button" class="ledger__more"${peek?dead():` data-ledgermore`}${count?"":" hidden"} aria-expanded="${open?"true":"false"}" aria-controls="ledger_${esc(ex.id)}">`+
+      `${focusLedgerMoreLabel(count)}</button>`}
+  /** The ledger: one row per set. Logged sets read back and reopen on a tap, the
+   *  set being worked on (or corrected) wears the open ring, and the sets still
+   *  to do show their targets in soft ink. The second line of every row is the
+   *  previous session's matching set. Collapsed (layout D), only the open set and
+   *  the next one to do are drawn. */
+  /** The ledger's effort column is named for the app's stage; each row still reads in the vocabulary it was logged in.
+   * @param {boolean} peek
+   */
+  function effortColumnHead(peek){
+    const stage=effortStage();
+    return stage==="a"?(peek?esc(t("log.effort")):term("Effort")):esc(t("focus.col.left"))}
+  /** @type {FocusLedgerHtml} */
+  function focusLedgerHtml(ex,r,draft,prev,{peek=false}){
+    const head=`<div class="ledgerline__head"><span>${esc(t("log.set"))}</span><span class="ledgerline__vals">`+
+      `<span class="fx-col">${esc(unitLabel())}</span><span class="fx-col">${esc(t("log.reps"))}</span>`+
+      `<span class="fx-col">${effortColumnHead(peek)}</span></span></div>`;
+    return head+focusLedgerToggleHtml(ex,{peek})+
+      `<div class="ledger__rows" id="ledger_${esc(ex.id)}">${focusLedgerRowsHtml(ex,r,draft,prev,{peek})}</div>`}
+  /** @type {FocusLedgerHtml} */
+  function focusLedgerRowsHtml(ex,r,draft,prev,{peek=false}){
+    const prelude=preludeView(ex),preludeWarm=prelude?.stage==="warm"&&!(host.focusEdit&&host.focusEdit.exId===ex.id);
+    const active=focusActiveSet(ex);
+    const editN=host.focusEdit&&host.focusEdit.exId===ex.id?host.focusEdit.n:0;
+    const freshN=focusIsFresh(ex,peek)?host.focusLoggedOrdinal:0;
+    const expanded=focusLedgerExpanded(ex,peek);
+    let folded=focusLedgerFoldCount(ex,peek);
+    const rows=[],committedSets=draftCommittedSetKeys();
+    for(let n=1;n<=sessionSetCount(ex);n++){
+      const key=`${ex.id}_${n}`;
+      const done=committedSets.has(key)&&n!==editN;
+      // Every set still to come is listed (owner, 2026-11-22): showing only the next one left an unexplained gap above
+      // Next whenever a later set was hidden. Logged sets still fold behind the disclosure; what passes the window scrolls.
+      const fold=!expanded&&done&&folded-->0;
+      const open=n===active&&!preludeWarm;
+      const vals=focusRowVals(ex,n,r,draft,prev);
+      const prevLine=focusPrevLine(prev.find(x=>x.set===n));
+      const touched=open||done?shelfTouched(ex.id,n):{};
+      /** @param {"load" | "reps" | "rir"} field */
+      const soft=field=>!done&&!(field==="rir"?touched.effort:touched[field])?" is-soft":"";
+      // An unlogged row reads its target effort, unless it carries the set logged above it (#569): then its RIR is carried
+      // with its load and reps, so every unlogged set shows the same values (owner report, 2026-11-03).
+      const carry=!open&&!done?lastSetCarry(ex.id,n,r):null;
+      const rirText=!done&&!peek&&draftSetAt(ex.id,n)?.calibration?(isEffortMode()?effortLabel("max"):"0")
+        :open||done||carry?.fields?.rir||carry?.fields?.effort?vals.eff:focusTargetEffort(ex);
+      const idx=done?`<span class="fx-check" aria-hidden="true"></span>`
+        :!peek&&ledgerSetIsWarmup(ex.id,n)?`<span aria-hidden="true">${esc(t("ledger.set.warmup"))}</span><span class="visually-hidden">${esc(t("ex.actions.role_warmup"))}</span>`:n;
+      const cells=`<span class="ledgerline__idx">${idx}</span>`+
+        `<span class="ledgerline__vals"><span class="fx-col${open||done?soft("load"):" is-soft"}" data-lv="load">${esc(vals.load||"—")}</span>`+
+        `<span class="fx-col${open||done?soft("reps"):" is-soft"}" data-lv="reps">${performedRepsHtml(vals.reps,partialCount(draftSetAt(ex.id,n)))}</span>`+
+        `<span class="fx-col${open||done?soft("rir"):" is-soft"}" data-lv="rir">${esc(rirText)}</span></span>`+
+        (prevLine?`<small class="ledgerline__prev">${prevLine}</small>`:"");
+      // A max set reads as one while it is pending, and its logged row compares the guess with the reps (Plan 077).
+      const maxSet=peek?null:draftSetAt(ex.id,n);
+      const extra=!maxSet?.calibration?"":done?maxSetResultHtml(maxSet,r)
+        :`<small class="ledgerline__tag">${esc(t("maxset.tag",{n:maxSet.calibration.predictedReps}))}</small>`;
+      const cls=`ledgerline${prevLine||extra?" ledgerline--two":""}${open?" ledgerline--open":""}${n===freshN?" is-fresh":""}`;
+      if(done)rows.push(`<button type="button" class="${cls}" data-ldone${fold?" hidden":""}${peek?dead()
+        :` data-editex="${esc(ex.id)}" data-editn="${n}" aria-label="${esc(t("focus.edit_set_aria",{n}))}"`}>${cells}${extra}</button>`+
+        (fold?"":lastRepSlowHtml(ex,n,peek)));
+      else rows.push(`<div class="${cls}"${n===editN?' aria-current="true"':""} data-lrow="${n}">${cells}${extra}</div>`)}
+    if(prelude?.stage==="summary")rows.unshift(preludeSummaryRowHtml(prelude,{peek}));
+    return rows.join("")}
+  /** "Was the last rep slow?" (Plan 077, OD-25; owner: on the last set of each exercise only). A quiet line under that
+   *  set's row while its rest runs, never on the shelf, so it can't slow logging; one tap answers, and the answer stays
+   *  as a word that a second tap takes back. A max set is never asked: it went to failure.
+   * @param {FocusShelfExercise} ex
+   * @param {number} n
+   * @param {boolean} peek
+   */
+  function lastRepSlowHtml(ex,n,peek){
+    if(peek||host.slowRepTaps===false||!host.activeWorkoutDraft)return"";
+    const de=host.activeWorkoutDraft.exercises?.[ex.id];if(!de||de.status!=="active")return"";
+    const set=de.setOrder.map(id=>de.sets[id]).filter(item=>item.role==="working").at(-1);
+    if(!set||set.ordinal!==n||set.completion==="pending"||set.calibration)return"";
+    const key=`${ex.id}_${n}`,answer=set.completion.lastRepSlow,q=t("focus.slow.q");
+    if(typeof answer==="boolean"){
+      const word=t(answer?"focus.slow.yes":"focus.slow.no");
+      return `<div class="ledgerslow"><span class="ledgerslow__q" aria-hidden="true">${esc(q)}</span>`+
+        `<button type="button" class="ledgerslow__pill" data-slowclear="${esc(key)}" aria-pressed="true" aria-label="${esc(t("focus.slow.clear_aria",{answer:word}))}">${esc(word)}</button></div>`}
+    const rv=restState();if(!(rv.active&&rv.exerciseId===ex.id))return"";
+    return `<div class="ledgerslow" role="group" aria-label="${esc(q)}"><span class="ledgerslow__q" aria-hidden="true">${esc(q)}</span>`+
+      `<button type="button" class="ledgerslow__pill" data-slow="${esc(key)}" data-v="1">${esc(t("focus.slow.yes"))}</button>`+
+      `<button type="button" class="ledgerslow__pill" data-slow="${esc(key)}" data-v="0">${esc(t("focus.slow.no"))}</button></div>`}
 
   /** How a logged set reads back in the ledger.
    * @param {FocusShelfExercise} ex
@@ -444,7 +546,7 @@
       :trimmedCount===hiddenCount?t(SKIPBAR_TRIMMED_KEYS[hiddenCount===1?0:1],{n:hiddenCount})
         :t(SKIPBAR_MIXED_KEYS[trimmedCount===1?0:1],{n:hiddenCount,m:trimmedCount});
     return hiddenCount?`<div class="skipbar">${esc(label)} <button type="button" class="skipbar__show"${peek?dead():""}>${esc(t("log.skipbar.show_all"))}</button></div>`:""}
-  /** @param {FocusShelfExercise} ex @param {FocusCardRecommendation} r @param {FocusCardDraft} draft @param {unknown} prev @param {FocusCardOptions} opts */
+  /** @param {FocusShelfExercise} ex @param {FocusCardRecommendation} r @param {FocusCardDraft} draft @param {FocusLedgerPrevious} prev @param {FocusCardOptions} opts */
   function focusCardHtml(ex,r,draft,prev,opts){
     const{peek=false,hasNext=true,allDone=false,nextName=""}=opts;
     const n=focusActiveSet(ex);
@@ -775,6 +877,6 @@
       at=next}
     return at}
 
-  return Object.freeze({focusRowVals,focusPrevLine,focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDeckHtml,focusLedgerFoldedCount,
+  return Object.freeze({focusLedgerRowsHtml,focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDeckHtml,focusLedgerFoldedCount,
     preludeShelfHtml,preludeSummaryRowHtml,stepWarmupPad,syncWarmupLadderPads,refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger});
 });

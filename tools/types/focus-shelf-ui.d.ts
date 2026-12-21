@@ -1,9 +1,7 @@
 interface Window {
   TauriferFocusShelfUi: {
     create(host: FocusShelfHost): {
-      focusRowVals(ex: FocusShelfExercise, n: number, recommendation: unknown, draft: unknown,
-        previous: unknown): { load: unknown; reps: string; eff: string };
-      focusPrevLine(row: FocusLedgerHistoryRow | null | undefined): string;
+      focusLedgerRowsHtml: FocusLedgerHtml;
       focusShelfHtml: FocusShelfHtml;
       shelfFaceHtml: FocusShelfFaceHtml;
       focusSkipbarHtml(peek: boolean): string;
@@ -43,13 +41,15 @@ interface FocusShelfMetric {
 
 interface FocusShelfSet {
   ordinal: number;
-  calibration?: unknown;
+  role: string;
+  completion: "pending" | { lastRepSlow?: boolean };
+  calibration?: { predictedReps: number } | null;
   edited: { metrics?: Record<string, unknown> };
   programmed: { targets?: Record<string, unknown> };
 }
 
 interface FocusShelfDraft {
-  exercises: Record<string, { setOrder: string[]; sets: Record<string, FocusShelfSet>; skipReason?: string }>;
+  exercises: Record<string, { setOrder: string[]; sets: Record<string, FocusShelfSet>; skipReason?: string; status: string }>;
 }
 
 interface FocusShelfSelection {
@@ -73,6 +73,7 @@ interface FocusShelfFieldOptions {
 
 interface FocusShelfCarry {
   metrics: Record<string, { value: string }>;
+  fields: Readonly<Partial<Record<"rir" | "effort", { value: string }>>>;
 }
 
 interface FocusShelfValues {
@@ -112,8 +113,13 @@ interface FocusCardCue {
   plates?: string;
 }
 
+type FocusLedgerPrevious = readonly (FocusLedgerHistoryRow & { set: number })[];
+
+type FocusLedgerHtml = (ex: FocusShelfExercise, recommendation: FocusCardRecommendation, draft: FocusCardDraft,
+  previous: FocusLedgerPrevious, options: { peek?: boolean }) => string;
+
 type FocusDeckHtml = (ex: FocusShelfExercise, recommendation: FocusCardRecommendation, draft: FocusCardDraft,
-  previous: unknown, options: { fl: readonly FocusShelfExercise[]; at: number }) => string;
+  previous: FocusLedgerPrevious, options: { fl: readonly FocusShelfExercise[]; at: number }) => string;
 
 type FocusWarmupField = "load" | "reps";
 
@@ -148,13 +154,19 @@ interface FocusWarmupView {
 }
 
 type FocusPreludeView = FocusWarmupView | {
-  stage: "summary" | "suppressed" | null;
+  stage: "summary";
+  ex: FocusShelfExercise;
+  logged: readonly unknown[];
+} | {
+  stage: "suppressed" | null;
   ex: FocusShelfExercise;
 };
 
 interface FocusShelfHost {
   readonly activeWorkoutDraft: FocusShelfDraft | null;
-  readonly focusEdit: { exId: string } | null;
+  readonly focusEdit: { exId: string; n: number } | null;
+  readonly focusLoggedOrdinal: number;
+  readonly slowRepTaps: boolean | undefined;
   readonly METRIC_FIELD_SEMANTICS: { load: readonly string[]; reps: readonly string[] };
   esc(value: unknown): string;
   t(key: string, values?: Record<string, unknown>): string;
@@ -227,14 +239,20 @@ interface FocusShelfHost {
   warmupLoadText(kg: number): string;
   focusExMeta(ex: FocusShelfExercise): string;
   exerciseActionIcon(name: string): string;
-  focusLedgerHtml(ex: FocusShelfExercise, recommendation: FocusCardRecommendation, draft: FocusCardDraft,
-    previous: unknown, options: { peek: boolean }): string;
+  focusLoggedCount(ex: FocusShelfExercise): number;
+  focusLedgerExpanded(ex: FocusShelfExercise, peek: boolean): boolean;
+  focusLedgerFoldCount(ex: FocusShelfExercise, peek: boolean): number;
+  term(key: string): string;
+  isEffortMode(): boolean;
+  focusTargetEffort(ex: FocusShelfExercise): string;
+  ledgerSetIsWarmup(exId: string, n: number): boolean;
+  maxSetResultHtml(set: FocusShelfSet, recommendation: FocusCardRecommendation): string;
+  restState(): { active: boolean; exerciseId?: string | null };
   draftCommittedSetKeys(): ReadonlySet<string>;
   sessionSetCount(ex: FocusShelfExercise): number;
   recommendation(ex: FocusShelfExercise): FocusCardRecommendation;
-  last(ex: FocusShelfExercise): unknown;
+  last(ex: FocusShelfExercise): FocusLedgerPrevious;
   $(selector: string): HTMLElement | null;
   $$(selector: string): HTMLElement[];
   focusCard(): HTMLElement | null;
-  focusLedgerMoreLabel(count: number): string;
 }
