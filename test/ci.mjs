@@ -912,7 +912,7 @@ const flowsOf = (selection) => [...new Set(selection.screens.map((key) => key.sp
 test("a Focus-only change runs the Focus flows and their full-lane journeys, nothing unrelated", () => {
   const files = ["app.js", "styles.css", "sw.js", "index.html", "docs/ui-screens/screens/workout/focus__phone-390-light-en.png", "docs/design/note.md"];
   const patches = {
-    "app.js": hunkAt(realLine("app.js", "function focusCardHtml(")),
+    "app.js": hunkAt(realLine("app.js", "function renderWorkout(")),
     "styles.css": hunkAt(realLine("styles.css", "article.exercise--focus{")),
     "sw.js": [revisionPatch('const CACHE = "repforge-v510";', 'const CACHE = "repforge-v511";'),
       revisionPatch('  "./app.js", "./app.js?v=510",', '  "./app.js", "./app.js?v=511",')].join("\n"),

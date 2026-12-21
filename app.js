@@ -10386,7 +10386,7 @@ function parseHistoryMetricInput(metric,raw){
   const checked=ExerciseMetrics?.parseMetricValue?.(metric,value);
   return checked?.ok?{value:checked.value}:{field:"metric",key};}
 // @ci-domain workout,session
-const {focusShelfHtml,shelfFaceHtml}=window.TauriferFocusShelfUi.create({
+const {focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDeckHtml}=window.TauriferFocusShelfUi.create({
   esc, t, dead, fmt, draftSetAt, metricLabel, partialOptionLabel, unitLabel, effortLabel,
   partialCount, pendingFieldValue, metricTextValue, shelfText, metricTargetText, metricDisplayUnit,
   shelfTouched, focusMetricDefinitions, setLoadExerciseId, shelfLoadStep, focusList, tp,
@@ -10396,6 +10396,11 @@ const {focusShelfHtml,shelfFaceHtml}=window.TauriferFocusShelfUi.create({
   partialSuffixHtml, parseDec, beatsOn, METRIC_FIELD_SEMANTICS,
   get activeWorkoutDraft(){return activeWorkoutDraft},
   get focusEdit(){return focusEdit},
+  exerciseDisplayName, sessionExercise, draftSkippedExerciseIds, exercises, lastExerciseNote,
+  focusCue, focusPlateBarKg, focusPlateText, preludeCueHtml, focusSlotHtml, preludeQuietRowHtml,
+  focusExMeta, exerciseActionIcon, focusLedgerHtml, draftCommittedSetKeys, sessionSetCount,
+  recommendation, last,
+  isFocusHeroCompact:exId=>focusHeroCompact.has(exId),
 });
 
 /* ---- Wheel picker for Load and Reps (Plan 075 phase 2W, ADR 0023 choice 8) ----
@@ -10631,80 +10636,6 @@ function shelfReveal(input){
   if(!refreshShelf())return input;
   return $(`#workout .shelf__input[data-k="${CSS.escape(input.dataset.k)}"]`)||input}
 
-/** A whole focus card. `peek` renders the inert copy that rides in from the
- *  side during a swipe: the same card, down to every control and the space it
- *  takes, so nothing pops in or reflows when the copy becomes the live one.
- *  What a peek does not carry is behaviour — its controls hold no hooks and no
- *  tab stop — and no `data-k` field, which would duplicate the draft keys the
- *  live card owns. */
-const SKIPBAR_TRIMMED_KEYS=["log.skipbar.trimmed.one","log.skipbar.trimmed.other"];
-const SKIPBAR_MIXED_KEYS=["log.skipbar.mixed.one","log.skipbar.mixed.other"];
-function focusSkipbarHtml(peek){
-  const skippedIds=draftSkippedExerciseIds(),hidden=exercises().filter(e=>skippedIds.has(e.id)),hiddenCount=hidden.length;
-  // The lifts Trim set aside say so, apart from the ones hidden by hand (owner, 2026-11-04).
-  const trimmedCount=hidden.filter(e=>activeWorkoutDraft?.exercises?.[e.id]?.skipReason==="trim").length;
-  const label=!trimmedCount?t("log.skipbar",{n:hiddenCount})
-    :trimmedCount===hiddenCount?t(SKIPBAR_TRIMMED_KEYS[hiddenCount===1?0:1],{n:hiddenCount})
-      :t(SKIPBAR_MIXED_KEYS[trimmedCount===1?0:1],{n:hiddenCount,m:trimmedCount});
-  return hiddenCount?`<div class="skipbar">${esc(label)} <button type="button" class="skipbar__show"${peek?dead():""}>${esc(t("log.skipbar.show_all"))}</button></div>`:""}
-function focusCardHtml(ex,r,draft,prev,opts){
-  const{peek=false,hasNext=true,allDone=false,nextName=""}=opts;
-  const n=focusActiveSet(ex);
-  const name=exerciseDisplayName(ex);
-  // The exercise note (owner, 2026-11-05): with none, a quiet note icon at the end of the prescription line invites one;
-  // with one (the lifter's, or carried from the last session), the note itself as one quiet line under it, the whole
-  // line the way to edit it. Both sit above the hero, so they scroll away first and never push the open set down.
-  const noteVal=String(draft.__exnotes?.[ex.id]??lastExerciseNote(ex)).trim();
-  const noteAct=peek?dead():` data-fnote="${esc(ex.id)}"`;
-  const noteAdd=noteVal?"":`<button type="button" class="fx-note-add"${noteAct} aria-label="${esc(t("focus.note.add_aria"))}">`+
-    `<span class="icon-mask icon-mask--note" aria-hidden="true"></span><span class="fx-note-add__label" aria-hidden="true">${esc(t("log.note"))}</span></button>`;
-  const note=noteVal?`<button type="button" class="fx-note"${noteAct} aria-label="${esc(t("focus.note.open_aria",{note:noteVal}))}">`+
-    `<span class="icon-mask icon-mask--sm icon-mask--note" aria-hidden="true"></span><span class="fx-note__text">${esc(noteVal)}</span></button>`:"";
-  const editing=!!(focusEdit&&focusEdit.exId===ex.id&&n);
-  // Suggested warm-ups (Plan 085): until they are done the cue is the warm-up, and the table shows only the work.
-  const prelude=preludeView(ex),warm=prelude?.stage==="warm"&&!editing;
-  const cue=n&&!warm?focusCue(ex,n,r,draft,prev,editing):null;
-  // A barbell set's load as plates per side (kilograms only): one quiet line under the reps that follows the shelf.
-  if(cue&&cue.kind!=="ramp"){const bar=focusPlateBarKg(ex);if(bar!=null)cue.plates=focusPlateText(bar,setFieldVals(ex,n,r,draft,prev).kgVal)}
-  // The cue slot holds the cue, or while a rest runs the inline rest in its place (L3 swaps the one for the other).
-  const slotHtml=warm?`<div class="fx-slot">${preludeCueHtml(prelude,{peek})}</div>`:cue?focusSlotHtml(ex,n,r,cue,{peek,name,draft,editing}):"";
-  const quietRow=prelude?.stage==="suppressed"&&!editing?preludeQuietRowHtml(prelude,{peek}):"";
-  const nextRow=hasNext&&nextName
-    ?`<button type="button" class="fx-next"${peek?dead():" data-fnextrow"}><span>${esc(t("focus.next_row",{name:"\u0000"})).replace("\u0000",`<b>${esc(nextName)}</b>`)}</span>`+
-      `<span class="icon-mask icon-mask--sm icon-mask--chev-down fx-next__chev" aria-hidden="true"></span></button>`:"";
-  return `<article class="exercise exercise--focus is-${r.status}${peek?" is-peek":" is-current"}${focusHeroCompact.has(ex.id)?" is-hero-compact":""}"`+
-    (peek?` aria-hidden="true" inert data-peek="${esc(ex.id)}"`:` data-ex="${esc(ex.id)}"`)+`>`+
-    `<div class="fcard__context" role="region" aria-label="${esc(name)}" tabindex="${peek?-1:0}">`+
-    // The lifts hidden today head the context and scroll with it (owner, 2026-11-03): scrolling up brings the bar back,
-    // and it never sits over the cue. A neighbour carries the same bar, inert, so a swipe lands on what it showed.
-    focusSkipbarHtml(peek)+
-    // The header names the exercise (layout D), so its row here is the prescription line alone.
-    `<div class="fx-head"><div class="fx-head__row"><p class="focus-ex__meta">${esc(focusExMeta(ex))}</p>${noteAdd}<button type="button" class="fx-actions"${peek?dead():` data-ex-actions="${esc(ex.id)}" aria-haspopup="dialog" aria-controls="exActionsSheet"`} aria-label="${esc(t("ex.actions.title"))}">${exerciseActionIcon("overflow")}<span class="fx-actions__label">${esc(t("ex.actions.open"))}</span></button></div>${note}</div>`+
-    slotHtml+quietRow+
-    `<div class="fcard__ledger">`+
-    `${focusLedgerHtml(ex,r,draft,prev,{peek})}</div>`+nextRow+`</div>`+
-    focusShelfHtml(ex,r,draft,prev,{allDone,hasNext,peek})+`</article>`}
-
-/** The deck: the live card plus an inert copy of each neighbour, parked off
- *  screen in its own slot. Dragging — or tapping through — moves all three
- *  together, the way a paged view does. */
-function focusDeckHtml(ex,r,draft,prev,{fl,at}){
-  const committedSets=draftCommittedSetKeys();
-  const allDone=fl.every(e=>{for(let n=1;n<=sessionSetCount(e);n++)if(!committedSets.has(`${e.id}_${n}`))return false;return true});
-  const slot=(inner,side)=>`<div class="deck__slot${side?` deck__slot--${side}`:""}"${side?' aria-hidden="true"':""}>${inner}</div>`;
-  const nameAt=i=>fl[i]?exerciseDisplayName(sessionExercise(fl[i])):"";
-  // A neighbour is rendered exactly as it will be once it lands: same ledger,
-  // same shelf — the swipe is a move, not a rebuild.
-  const peek=(i,side)=>fl[i]
-    ? (()=>{const active=sessionExercise(fl[i]);return slot(focusCardHtml(active,recommendation(active),draft,last(active),
-        {peek:true,hasNext:i<fl.length-1,allDone,nextName:nameAt(i+1)}),side)
-      })()
-    : "";
-  return `<div class="deck" id="focusDeck" role="group" aria-roledescription="carousel" aria-label="${esc(t("focus.deck_aria"))}"><div class="deck__track" id="focusTrack">`+
-    peek(at-1,"prev")+
-    slot(focusCardHtml(ex,r,draft,prev,{hasNext:at<fl.length-1,allDone,nextName:nameAt(at+1)}))+
-    peek(at+1,"next")+
-    `</div></div>`}
 /** The ledger's open row in the live card — or the outline already travelling to
  *  it, so an advance during a travel starts from where the outline is on screen. */
 function focusOpenRow(){
