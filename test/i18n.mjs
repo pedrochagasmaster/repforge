@@ -295,7 +295,7 @@ const DYNAMIC_FAMILIES = [
     keys("why.setup.mode.", "bilateral unilateral")],
   [["app.js", "why-sheet.js"], ["focus.cue.${cue.move}", "focus.cue.${move}"],
     keys("focus.cue.", "up down hold")],
-  ["app.js", ["focus.prev_line.${family}.${ending}"],
+  ["focus-shelf-ui.js", ["focus.prev_line.${family}.${ending}"],
     variants("focus.prev_line.", ["per_side_load", "total_load_reps_per_side", "both_per_side", "bodyweight_reps_per_side"], [".rir", ".norir", ".effort", ".left"])],
   ["app.js", ["draft.recovery.${kind}.title", "draft.recovery.${kind}.body"],
     variants("draft.recovery.", ["persist", "unavailable", "stale", "program", "invalid"], [".title", ".body"])],
