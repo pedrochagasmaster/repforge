@@ -195,6 +195,11 @@ Re-run the report after Track M and Track X; the numbers in section 3 will have 
 - Move reason markup and the prompt's DOM, scroll and focus effects into `session-sheet-ui.js`. Keep reason selection, the active-draft guard, the origin-based close decision, and confirmation, undo and draft persistence in the coordinator. Pass selection as a value and update it through one callback before repaint and focus. Reuse the existing focus command.
 - Keep the session sheet's workout, session and today visual domains and existing fast and workout lane selection. Revision 909 covers both PWA scripts.
 
+**W14. Warm-up status rows.** Measured on `f92db0469ccf297779c1a20d78314e6eba98071b` with `node tools/app-coupling.mjs --range rows=9137-9154 --range shelf=9103-9136`. The rows have 18 lines, two functions, seven host readers, two incoming references and zero outside state access, writes or load-time statements. The shelf has 34 lines, four functions, 15 host functions, two callable constants, one selection state read and two incoming references.
+
+- Move the logged summary and suppressed-suggestion row markup to `focus-shelf-ui.js`. Keep draft projection and step facts in the coordinator. Preserve row insertion, peek attributes and the timing of the facts and formatting reads.
+- Keep the shelf with its selection and editing path for this packet. Its pad renderer is directly exercised by the ladder audit. Revision 910 covers both PWA scripts. The module keeps its global visual domain and fast/workout lane selection. Neither script is in the Studio inventory. Strict typing removes six TS7006 and two TS7031 diagnostics from the coordinator baseline.
+
 ### Track F: explicit workflow states (changes behaviour; each needs the owner)
 
 For each workflow: write down the states and transitions the code has today, show the owner where today's code allows a transition the table does not, and change only what is approved, with a failing test first. Candidates, in order: workout session lifecycle (start, edit, finish, settle, recover), draft recovery, program entry generation, install transfer. The first two already carry partial state (`WorkoutSession`, `ENTRY_GENERATION_STATUS`) and are consolidated rather than invented.
