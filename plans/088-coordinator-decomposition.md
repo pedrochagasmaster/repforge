@@ -178,6 +178,12 @@ Re-run the report after Track M and Track X; the numbers in section 3 will have 
 - Keep tip eligibility and actions, clock and frame scheduling, bell detection, audio, notifications, records, presets and undo in the coordinator. Keep the global visual domain and the fast and workout selection of the existing rest UI module. Browser callers in the rest timer and effort stage suites use the module methods. Revision 906 covers the PWA coordinator and rest UI. Studio inventory is unchanged.
 - The architecture baseline drops one coordinator `let` declaration (133 → 132). Strict typing removes 23 coordinator diagnostics across five entries (three TS2339, six TS7005, five TS7006, seven TS7031 and two TS7034). The rest UI has zero diagnostics and takes no baseline entries.
 
+**W11. Rest sheet paint.** Measured on `cfd9b24c9443b2918abe6f4409de5fa138c53d02` with `node tools/app-coupling.mjs --range sheet=6685-6709`. The slice has 25 lines, one function, 11 coordinator readers, three calls through `RestDialUi`, and nine coordinator references (eight direct calls and one dial host callback). It has zero outside state writes, private state or load-time statements.
+
+- Move the paint function to `rest-dial-ui.js`. Keep next-set draft hydration behind `restNextLine`, and combine the two preset readers behind a single lazy host reader. The paint reads the next-set text and preset value at their original points in the DOM update sequence. Clock, modal lifecycle and preset persistence stay in the coordinator.
+- Preserve the global visual domain and existing fast and workout lane selection. The browser suites exercise the sheet through its DOM and the runtime harness loads the module before the coordinator from the HTML script list. Revision 907 covers the PWA coordinator and rest UI. Neither file is in the Studio inventory.
+- Strict typing removes two coordinator TS2339 diagnostics (594 → 592) for the motion member reads. The rest UI takes no baseline entries.
+
 ### Track F: explicit workflow states (changes behaviour; each needs the owner)
 
 For each workflow: write down the states and transitions the code has today, show the owner where today's code allows a transition the table does not, and change only what is approved, with a failing test first. Candidates, in order: workout session lifecycle (start, edit, finish, settle, recover), draft recovery, program entry generation, install transfer. The first two already carry partial state (`WorkoutSession`, `ENTRY_GENERATION_STATUS`) and are consolidated rather than invented.

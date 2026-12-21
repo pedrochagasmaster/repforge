@@ -6275,7 +6275,7 @@ function fmtClock(s){const sec=Math.max(0,Math.round(Number(s)||0));const m=Math
  *  starts it, and every way out of the session stops it), so the floating pill that once stood in for a missing
  *  session is retired (owner, 2026-10-29). */
 function paintRest(){
-  paintRestSheet();
+  RestDialUi.paintRestSheet();
   RestDialUi.syncRestTab();
   paintSessionRest();
   RestDialUi.paintRestVisuals()}
@@ -6400,7 +6400,7 @@ function restFrame(now){
   // hidden, or the clock was set past zero) the done state just stands.
   if(left<=0){
     // The tab and the dial say Rest done on the bell's own frame, under the flick.
-    RestDialUi.paintRestTab();paintRestSheet();
+    RestDialUi.paintRestTab();RestDialUi.paintRestSheet();
     if(restFlickArmed&&restLastLeft!=null&&restLastLeft>0&&gap<1000)RestDialUi.playRestFlick();
     restFlickArmed=false}
   restLastLeft=left;
@@ -6568,10 +6568,11 @@ const REST_NUDGE=30;
 const REST_MIN_SEC=15,REST_MAX_SEC=RepForgeRestTimer.MAX_SEC;
 const RestDialUi=window.TauriferRestDialUi.create({
   $, t, tp, restPlanSec, restState, restTimeLeftSec, setIdleRestLength,
-  setRestLeftMs, paintRestSheet, startRest, toggleActiveRestHold, stopRest, closeRestSheet,
+  setRestLeftMs, startRest, toggleActiveRestHold, stopRest, closeRestSheet,
   $$, isWorkoutActive:()=>workoutActive, focusCard, syncRestTip, refitFocusSoon:()=>refitFocusSoon(),
   fitMaxSetBar, openRestSheet, stopRestFrames, startRestFrames, fmtClock, restOverSec:()=>restOverSec(),
   restLeftMs, reducedMotion:()=>reducedMotion(), REST_TAB_SHARE, REST_FILLET,
+  restNextLine, restPresetValue:()=>exerciseRestSec(restExercise()),
 });
 let restSheetReturn=null;
 /** The exercise whose rest this is: the one whose set started it, else the one Focus is on. */
@@ -6646,11 +6647,11 @@ async function chooseRestPreset(sec){
   const mutated=!!ex&&prevStored!==s;
   const saved=!mutated||await saveExerciseRest(ex,s,isCurrent);
   if(!isCurrent())return;
-  if(!saved){toast(t("toast.program_save_failed"));renderRestPresets();paintRestSheet();return}
+  if(!saved){toast(t("toast.program_save_failed"));renderRestPresets();RestDialUi.paintRestSheet();return}
   if(restState().active)startRest(s);
   else{applyRest(RepForgeRestTimer.setLength(restClock,0));syncRest()}
-  paintRestSheet();
-  renderRestPresets();paintRestSheet();
+  RestDialUi.paintRestSheet();
+  renderRestPresets();RestDialUi.paintRestSheet();
   if(mutated){
     hideUndoToast(restPresetUndoSlot);
     showUndoToast({
@@ -6668,7 +6669,7 @@ async function chooseRestPreset(sec){
         const nextSec=prevStored??normalizeRestSec(state.settings.restSec);
         if(restState().active&&nextSec>0)startRest(nextSec);
         else{applyRest(RepForgeRestTimer.setLength(restClock,0));syncRest()}
-        renderRestPresets();paintRestSheet();
+        renderRestPresets();RestDialUi.paintRestSheet();
         toast(t("toast.rest_preset_undone"))}})}}
 /** The next set, for the dial: the set the Focus shelf is on, its load and reps. */
 function restNextLine(){
@@ -6679,34 +6680,6 @@ function restNextLine(){
   const kg=parseDec(vals.kgVal),reps=String(vals.repsVal??"").trim();
   if(!Number.isFinite(kg)||!reps)return"";
   return t("rest.sheet.next",{n,load:`${fmt(kg)} ${unitLabel()}`,reps})}
-/** The sheet reads the same clock as the tab: the dial's time and "of", the next set, the one primary control (Start
- *  with no rest, else Pause or Resume), and the presets on the length this rest is armed at. Restart and End rest wait
- *  for a rest to act on. */
-function paintRestSheet(){
-  const sheet=$("#restSheet");if(!sheet||sheet.hidden)return;
-  const v=restState();
-  sheet.classList.toggle("is-idle",!v.active);
-  const left=restTimeLeftSec(),done=v.active&&left<=0,over=restOverSec();
-  const time=!v.active?fmtClock(restPlanSec()):done?`+${fmtClock(Math.max(0,over))}`:fmtClock(Math.max(0,left));
-  const timeEl=$("#restDialTime");
-  if(timeEl&&timeEl.textContent!==time){const had=timeEl.textContent;timeEl.textContent=time;if(had&&v.active&&!done&&!RestDialUi.isDragging())window.RepForgeMotion?.rollValue?.(timeEl)}
-  const of=$("#restDialOf"),ofText=done?t("rest.inline.done"):t("rest.inline.of",{t:fmtClock(restPlanSec())});
-  if(of&&of.textContent!==ofText)of.textContent=ofText;
-  const next=$("#restDialNext"),nextText=restNextLine();
-  if(next&&next.textContent!==nextText){next.textContent=nextText;next.hidden=!nextText}
-  // The presets show the exercise's rest, not the clock: a nudge or a turn of the dial moves only this rest.
-  const input=$("#restPresetInput"),own=exerciseRestSec(restExercise());
-  if(input&&input.value!==String(own)&&[...input.options].some(o=>o.value===String(own))){input.value=String(own);window.RepForgeMotion?.syncNativeControls?.(input.parentElement)}
-  $$("#restPresets [data-restpreset]").forEach(b=>b.classList.toggle("is-active",+b.dataset.restpreset===own));
-  const hold=$("#restHold");
-  if(hold){
-    const mode=!v.active?"start":v.held?"resume":"pause";
-    hold.dataset.mode=mode;
-    hold.setAttribute("aria-label",mode==="start"?t("focus.rest.start_aria"):t(mode==="resume"?"rest.inline.resume":"rest.inline.pause"))}
-  const reset=$("#restReset");if(reset)reset.disabled=!v.active;
-  const stop=$("#restStop");if(stop)stop.disabled=!v.active;
-  RestDialUi.paintRestDialSlider();
-  RestDialUi.paintRestVisuals()}
 function openRestSheet(){
   const sheet=$("#restSheet"),scrim=$("#restSheetScrim");
   if(!sheet)return;
@@ -6721,7 +6694,7 @@ function openRestSheet(){
   });
   RestDialUi.bindRestDial();
   renderRestPresets();
-  paintRestSheet();
+  RestDialUi.paintRestSheet();
   startRestFrames();
   requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
 function closeRestSheet(){
@@ -6736,7 +6709,7 @@ function setRestLength(sec){
   const s=clampRestSec(sec);
   if(restState().active)startRest(s);
   else{applyRest(RepForgeRestTimer.setLength(restClock,s));syncRest()}
-  paintRestSheet()}
+  RestDialUi.paintRestSheet()}
 /** ±30s moves the clock, not the plan — except when the nudge pushes past the
  *  length it was armed at, which becomes the new full length of the drain bar. */
 function nudgeRest(delta){

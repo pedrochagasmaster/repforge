@@ -1,13 +1,14 @@
-/* Rest hand-dial and sheet controls (Plan 088 W2 and W10). */
+/* Rest hand-dial and sheet controls (Plan 088 W2, W10 and W11). */
 (function (root, create) {
   root.TauriferRestDialUi = Object.freeze({ create });
 })(window, /** @param {RestDialHost} host */ function create(host) {
   "use strict";
   const {
     $, t, tp, restPlanSec, restState, restTimeLeftSec, setIdleRestLength,
-    setRestLeftMs, paintRestSheet, startRest, toggleActiveRestHold, stopRest, closeRestSheet,
+    setRestLeftMs, startRest, toggleActiveRestHold, stopRest, closeRestSheet,
     $$, isWorkoutActive, focusCard, syncRestTip, refitFocusSoon, fitMaxSetBar, openRestSheet,
     stopRestFrames, startRestFrames, fmtClock, restOverSec, restLeftMs, reducedMotion, REST_TAB_SHARE, REST_FILLET,
+    restNextLine, restPresetValue,
   } = host;
 
   /** The dial's own range and step (owner, 2026-11-04): turned by hand it sets 0:15 to 10:00 in 15-second detents. */
@@ -249,6 +250,35 @@
     const dial=$("#restDial");
     if(dial){arc(/** @type {SVGElement | null} */ (dial.querySelector(".restdial__arc")),1000);dial.classList.toggle("is-done",done);dial.classList.toggle("is-idle",!v.active);dial.classList.toggle("is-paused",v.held)}}
 
+  /** The sheet reads the same clock as the tab: the dial's time and "of", the next set, the one primary control (Start
+   *  with no rest, else Pause or Resume), and the presets on the length this rest is armed at. Restart and End rest wait
+   *  for a rest to act on. */
+  function paintRestSheet(){
+    const sheet=$("#restSheet");if(!sheet||sheet.hidden)return;
+    const v=restState();
+    sheet.classList.toggle("is-idle",!v.active);
+    const left=restTimeLeftSec(),done=v.active&&left<=0,over=restOverSec();
+    const time=!v.active?fmtClock(restPlanSec()):done?`+${fmtClock(Math.max(0,over))}`:fmtClock(Math.max(0,left));
+    const timeEl=$("#restDialTime");
+    if(timeEl&&timeEl.textContent!==time){const had=timeEl.textContent;timeEl.textContent=time;if(had&&v.active&&!done&&!isDragging())motionWindow.RepForgeMotion?.rollValue?.(timeEl)}
+    const of=$("#restDialOf"),ofText=done?t("rest.inline.done"):t("rest.inline.of",{t:fmtClock(restPlanSec())});
+    if(of&&of.textContent!==ofText)of.textContent=ofText;
+    const next=$("#restDialNext"),nextText=restNextLine();
+    if(next&&next.textContent!==nextText){next.textContent=nextText;next.hidden=!nextText}
+    // The presets show the exercise's rest, not the clock: a nudge or a turn of the dial moves only this rest.
+    const input=/** @type {HTMLSelectElement | null} */ ($("#restPresetInput")),own=restPresetValue();
+    if(input&&input.value!==String(own)&&[...input.options].some(o=>o.value===String(own))){input.value=String(own);motionWindow.RepForgeMotion?.syncNativeControls?.(input.parentElement)}
+    $$("#restPresets [data-restpreset]").forEach(b=>b.classList.toggle("is-active",+/** @type {string} */ (b.dataset.restpreset)===own));
+    const hold=$("#restHold");
+    if(hold){
+      const mode=!v.active?"start":v.held?"resume":"pause";
+      hold.dataset.mode=mode;
+      hold.setAttribute("aria-label",mode==="start"?t("focus.rest.start_aria"):t(mode==="resume"?"rest.inline.resume":"rest.inline.pause"))}
+    const reset=/** @type {HTMLButtonElement | null} */ ($("#restReset"));if(reset)reset.disabled=!v.active;
+    const stop=/** @type {HTMLButtonElement | null} */ ($("#restStop"));if(stop)stop.disabled=!v.active;
+    paintRestDialSlider();
+    paintRestVisuals()}
+
   /** One soft light flick along the shelf's edge, out from the clock. Once per bell. The sheet's dial carries no light of
    *  its own (owner, 2026-11-04): no bloom at its head and no flick. */
   function playRestFlick(){
@@ -257,10 +287,12 @@
     restFlickCount++;
     motionWindow.RepForgeMotion?.flickRestLight?.(c.lit,c.halves,c.length)}
 
+  const isDragging = () => restDialDrag !== null;
+
   return Object.freeze({
-    paintRestDialSlider, bindRestDial, releaseRestDialDrag, toggleRestHold, resetRest, endRestFromSheet,
+    paintRestSheet, paintRestDialSlider, bindRestDial, releaseRestDialDrag, toggleRestHold, resetRest, endRestFromSheet,
     layoutRestContour, restContourPaths, syncRestTab, paintRestTab, paintRestVisuals, playRestFlick,
     flicks: () => restFlickCount,
-    isDragging: () => restDialDrag !== null,
+    isDragging,
   });
 });
