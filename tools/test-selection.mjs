@@ -273,7 +273,7 @@ const DOMAIN_RULES = [
   { match: /^session-summary-ui\.js$/, lanes: ["fast", "workout"], why: "completed-session summary and Today lift markup" },
   { match: /^rest-dial-ui\.js$/, lanes: ["fast", "workout"], why: "rest hand-dial, sheet controls, and Focus rest presentation" },
   { match: /^exercise-actions-ui\.js$/, lanes: ["fast", "workout"], why: "Exercise Actions sheet presentation" },
-  { match: /^session-sheet-ui\.js$/, lanes: ["fast", "workout"], why: "session sheet rendering and exercise reorder" },
+  { match: /^session-sheet-ui\.js$/, lanes: ["fast", "workout"], why: "session sheet rendering, exercise reorder, and early-finish prompt" },
   { match: /^device-prefs-ui\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "device UI prefs, appearance/theme, and install policy, banner and first-run install surfaces" },
   { match: /^landing-ui\.js$/, lanes: ["fast", "state", "entry", "privacy"], why: "the landing page, its proof and feature tabs, and the first-run gate (entry and install; it reports landing telemetry)" },
   { match: /^why-sheet\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "Why this weight sheet and engine-fact readers; left a global app.js region, so the app shell's lanes" },

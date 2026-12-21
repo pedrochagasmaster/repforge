@@ -4,11 +4,13 @@ type SessionSheetDraft = {
     readonly status?: string;
     readonly skipReason?: string;
     readonly setOrder: readonly string[];
-    readonly sets: Readonly<Record<string, { readonly completion: string }>>;
+    readonly sets: Readonly<Record<string, { readonly completion: string; readonly ordinal: number }>>;
   }>>;
   readonly program?: { readonly scheduleDate?: string; readonly dayLabel?: string };
   readonly session?: { readonly bodyweight?: string | null; readonly notes?: string | null; readonly selectedExerciseId?: string | null };
 };
+
+type SessionEarlyFinishRow = { readonly exerciseId: string; readonly set: number };
 
 type SessionDragSource = { id?: string; index?: number; sortable?: { index?: number }; handle?: Element };
 type SessionDragOperation = { source?: SessionDragSource };
@@ -74,11 +76,16 @@ interface SessionSheetHost {
   closeSessionSheet: typeof closeSessionSheet;
   openExActionsSheet: typeof openExActionsSheet;
   closeAbandonPrompt: typeof closeAbandonPrompt;
+  focusRoute: typeof focusRoute;
 }
 
 interface Window {
   TauriferSessionSheetUi: {
     create(host: SessionSheetHost): {
+      renderEarlyFinishOmissions(draft: SessionSheetDraft | null, rows: readonly SessionEarlyFinishRow[] | null): void;
+      showEarlyFinishPrompt(earlyBtn: Element, restReason: boolean): void;
+      hideEarlyFinishPrompt(): void;
+      showEarlyFinishStaleMessage(): void;
       renderSessionSheet(): void;
       syncSessionBodyweightUnit(): void;
       fitSessionNotes(area: HTMLElement | null): void;
