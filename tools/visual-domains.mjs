@@ -28,8 +28,8 @@ const MAPPING = [
   [/^exercise-library-ui\.js$/, ["library", "program", "entry", "workout"]],
   [/^device-guides-ui\.js$/, ["install", "settings", "entry", "workout"]],
   [/^settings-ui\.js$/, ["settings", "today", "workout", "history"]],
-  // Focus cards and shelf use workout and session; Landing and install reuse the shelf field face.
-  [/^focus-shelf-ui\.js$/, ["workout", "session", "entry", "install"]],
+  // Focus geometry came from a global region and supplies text scaling for other sheets.
+  [/^focus-shelf-ui\.js$/, ["global"]],
   // Focus motion includes shared helpers (global) and the workout/session wheel.
   [/^focus-motion-ui\.js$/, ["global"]],
   [/^session-summary-ui\.js$/, ["session", "today"]],
