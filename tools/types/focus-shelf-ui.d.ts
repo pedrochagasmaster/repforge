@@ -6,6 +6,7 @@ interface Window {
       focusSkipbarHtml(peek: boolean): string;
       focusDeckHtml: FocusDeckHtml;
       focusLedgerFoldedCount(exId: string): number;
+      preludeSummaryRowHtml(view: { logged: readonly unknown[] }, options: { peek: boolean }): string;
       refitFocusSoon(): void;
       sizeFocusCard(card: HTMLElement | null): void;
       rootTextScaled(): boolean;
@@ -134,7 +135,7 @@ interface FocusShelfHost {
   ladderPad(ladderKg: readonly number[], value: number, dir: number, unit: string): { text: string; off: boolean };
   partialPage(ui: FocusShelfSelection, set: FocusShelfSet | null | undefined): boolean;
   focusActiveSet(ex: FocusShelfExercise): number;
-  preludeView(ex: FocusShelfExercise): { stage: string } | null | undefined;
+  preludeView(ex: FocusShelfExercise): { stage: string; ex: FocusShelfExercise } | null | undefined;
   preludeShelfHtml(prelude: { stage: string }, options: { peek: boolean }): string;
   focusDoneSets(ex: FocusShelfExercise): readonly number[];
   focusIsFresh(ex: FocusShelfExercise, peek: boolean): boolean;
@@ -159,7 +160,8 @@ interface FocusShelfHost {
   preludeCueHtml(prelude: { stage: string }, options: { peek: boolean }): string;
   focusSlotHtml(ex: FocusShelfExercise, n: number, recommendation: FocusCardRecommendation,
     cue: FocusCardCue, options: { peek: boolean; name: string; draft: FocusCardDraft; editing: boolean }): string;
-  preludeQuietRowHtml(prelude: { stage: string }, options: { peek: boolean }): string;
+  warmupStepFacts(step: unknown, composition: null): { loadMetric: unknown; loadKg: number; reps: number };
+  warmupLoadText(kg: number): string;
   focusExMeta(ex: FocusShelfExercise): string;
   exerciseActionIcon(name: string): string;
   focusLedgerHtml(ex: FocusShelfExercise, recommendation: FocusCardRecommendation, draft: FocusCardDraft,

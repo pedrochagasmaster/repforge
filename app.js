@@ -9134,23 +9134,6 @@ function preludeShelfHtml(view,{peek}){
   return `<div class="focus-shelf workshelf is-prelude" role="region" aria-label="${esc(label)}"><div class="shelf__fields ${step.loadMetric?"shelf__fields--two":"shelf__fields--one"}">`+
     `${preludeFieldHtml(view,"load",{peek})}${preludeFieldHtml(view,"reps",{peek})}</div>${preludePadsHtml(view,{peek})}`+
     `<button type="button" class="btn btn--cta btn--noarrow saveset"${peek?dead():` data-wu-log="${esc(view.ex.id)}" data-wu-step="${esc(stepToken)}"`}>${esc(label)}</button></div>`}
-/** The one quiet W row above the work: the logged loads in order, and that they do not count. */
-function preludeSummaryRowHtml(view,{peek}){
-  const facts=view.logged.map(step=>warmupStepFacts(step,null)),unit=unitLabel();
-  // A reps-only warm-up is listed by its reps.
-  const loaded=facts.every(item=>item.loadMetric),list=facts.map(item=>loaded?warmupLoadText(item.loadKg):fmt(item.reps));
-  const vals=loaded?t("prelude.row.vals",{loads:list.join(" · "),unit}):t("prelude.row.vals_reps",{reps:list.join(" · ")});
-  const spoken=loaded?t("prelude.row.spoken",{loads:list.join(", "),unit}):t("prelude.row.spoken_reps",{reps:list.join(", ")});
-  return `<div class="ledgerline ledgerline--warmup"><span class="ledgerline__idx" aria-hidden="true"><span class="ledger__w">${esc(t("ledger.set.warmup"))}</span></span>`+
-    `<span class="ledgerline__vals ledgerline__vals--wide" aria-hidden="true">${esc(vals)}</span>`+
-    `<span class="visually-hidden">${esc(spoken)}</span></div>`}
-/** "No warm-ups suggested" with Why? and Add one, when three skips have paused the suggestion. */
-function preludeQuietRowHtml(view,{peek}){
-  const attrs=id=>peek?dead():` data-wu-${id}="${esc(view.ex.id)}"`;
-  return `<div class="fx-prelude-none"><span class="fx-prelude-none__label">${esc(t("prelude.none"))}</span><span class="fx-prelude-none__acts">`+
-    `<button type="button" class="text-link"${attrs("why")} aria-label="${esc(t("prelude.why.open_aria"))}">${esc(t("focus.evidence.why"))}</button>`+
-    `<button type="button" class="text-link"${attrs("add")}>${esc(t("prelude.none.add"))}</button></span></div>`}
-
 /* ---- Commands ---- */
 /** Store the plan this exercise is showing, the first time a command needs it. One attempt at a time per exercise. */
 async function ensurePrelude(ex){
@@ -10136,7 +10119,7 @@ function parseHistoryMetricInput(metric,raw){
   return checked?.ok?{value:checked.value}:{field:"metric",key};}
 // @ci-domain workout,session
 const {focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDeckHtml,focusLedgerFoldedCount,
-  refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger}=window.TauriferFocusShelfUi.create({
+  preludeSummaryRowHtml,refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger}=window.TauriferFocusShelfUi.create({
   esc, t, dead, fmt, draftSetAt, metricLabel, partialOptionLabel, unitLabel, effortLabel,
   partialCount, pendingFieldValue, metricTextValue, shelfText, metricTargetText, metricDisplayUnit,
   shelfTouched, focusMetricDefinitions, setLoadExerciseId, shelfLoadStep, focusList, tp,
@@ -10147,7 +10130,7 @@ const {focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDeckHtml,focusLedgerFo
   get activeWorkoutDraft(){return activeWorkoutDraft},
   get focusEdit(){return focusEdit},
   exerciseDisplayName, sessionExercise, draftSkippedExerciseIds, exercises, lastExerciseNote,
-  focusCue, focusPlateBarKg, focusPlateText, preludeCueHtml, focusSlotHtml, preludeQuietRowHtml,
+  focusCue, focusPlateBarKg, focusPlateText, preludeCueHtml, focusSlotHtml, warmupStepFacts, warmupLoadText,
   focusExMeta, exerciseActionIcon, focusLedgerHtml, draftCommittedSetKeys, sessionSetCount,
   recommendation, last,
   $, $$, focusCard, focusLedgerMoreLabel,

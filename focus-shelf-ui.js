@@ -1,4 +1,4 @@
-/* Focus workout shelf and card presentation (Plan 088 W6–W8). */
+/* Focus workout shelf and card presentation (Plan 088). */
 (function (root, create) {
   root.TauriferFocusShelfUi = Object.freeze({ create });
 })(window, /** @param {FocusShelfHost} host */ function create(host) {
@@ -11,9 +11,29 @@
     normalFinishIssues, focusCanAddSet, shelfFor, setFieldVals, lastSetCarry, partialsSpoken,
     partialSuffixHtml, parseDec, beatsOn, METRIC_FIELD_SEMANTICS,
     exerciseDisplayName, sessionExercise, draftSkippedExerciseIds, exercises, lastExerciseNote,
-    focusCue, focusPlateBarKg, focusPlateText, preludeCueHtml, focusSlotHtml, preludeQuietRowHtml,
+    focusCue, focusPlateBarKg, focusPlateText, preludeCueHtml, focusSlotHtml, warmupStepFacts, warmupLoadText,
     focusExMeta, exerciseActionIcon, focusLedgerHtml, draftCommittedSetKeys, sessionSetCount,
     recommendation, last, $, $$, focusCard, focusLedgerMoreLabel}=host;
+
+  // @ci-domain workout,session
+  /** The one quiet W row above the work: the logged loads in order, and that they do not count. */
+  /** @param {{logged: readonly unknown[]}} view @param {{peek: boolean}} options */
+  function preludeSummaryRowHtml(view,options){
+    const facts=view.logged.map(step=>warmupStepFacts(step,null)),unit=unitLabel();
+    // A reps-only warm-up is listed by its reps.
+    const loaded=facts.every(item=>item.loadMetric),list=facts.map(item=>loaded?warmupLoadText(item.loadKg):fmt(item.reps));
+    const vals=loaded?t("prelude.row.vals",{loads:list.join(" · "),unit}):t("prelude.row.vals_reps",{reps:list.join(" · ")});
+    const spoken=loaded?t("prelude.row.spoken",{loads:list.join(", "),unit}):t("prelude.row.spoken_reps",{reps:list.join(", ")});
+    return `<div class="ledgerline ledgerline--warmup"><span class="ledgerline__idx" aria-hidden="true"><span class="ledger__w">${esc(t("ledger.set.warmup"))}</span></span>`+
+      `<span class="ledgerline__vals ledgerline__vals--wide" aria-hidden="true">${esc(vals)}</span>`+
+      `<span class="visually-hidden">${esc(spoken)}</span></div>`}
+  /** "No warm-ups suggested" with Why? and Add one, when three skips have paused the suggestion. */
+  /** @param {{ex: FocusShelfExercise}} view @param {{peek: boolean}} options */
+  function preludeQuietRowHtml(view,{peek}){
+    const attrs=/** @param {string} id */ id=>peek?dead():` data-wu-${id}="${esc(view.ex.id)}"`;
+    return `<div class="fx-prelude-none"><span class="fx-prelude-none__label">${esc(t("prelude.none"))}</span><span class="fx-prelude-none__acts">`+
+      `<button type="button" class="text-link"${attrs("why")} aria-label="${esc(t("prelude.why.open_aria"))}">${esc(t("focus.evidence.why"))}</button>`+
+      `<button type="button" class="text-link"${attrs("add")}>${esc(t("prelude.none.add"))}</button></span></div>`}
 
   // @ci-domain workout,session
   /** @param {FocusShelfExercise} ex @param {number} n @param {FocusShelfMetric} metric @param {FocusShelfSet} set @param {FocusShelfFieldOptions & {carry: FocusShelfCarry | null, grouped?: boolean}} options */
@@ -576,5 +596,5 @@
     return at}
 
   return Object.freeze({focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDeckHtml,focusLedgerFoldedCount,
-    refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger});
+    preludeSummaryRowHtml,refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger});
 });
