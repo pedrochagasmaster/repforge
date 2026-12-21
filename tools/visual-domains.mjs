@@ -34,6 +34,7 @@ const MAPPING = [
   [/^focus-motion-ui\.js$/, ["global"]],
   [/^session-summary-ui\.js$/, ["session", "today"]],
   [/^rest-dial-ui\.js$/, ["global"]],
+  [/^exercise-actions-ui\.js$/, ["workout", "session", "today"]],
   [/^session-sheet-ui\.js$/, ["workout", "session", "today"]],
   [/^device-prefs-ui\.js$/, ["global"]],
   [/^landing-ui\.js$/, ["entry", "install"]],
