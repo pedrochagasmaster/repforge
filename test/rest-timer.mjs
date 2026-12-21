@@ -325,7 +325,7 @@ try {
       const seen = [];
       const origin = Element.prototype.animate;
       Element.prototype.animate = function (...args) { const run = origin.apply(this, args); seen.push({ run, on: this.getAttribute("class") || "" }); return run; };
-      window.__repforgeRest.expire(0); syncRest(); playRestFlick();
+      window.__repforgeRest.expire(0); syncRest(); RestDialUi.playRestFlick();
       Element.prototype.animate = origin;
       for (const entry of seen) entry.id = entry.run.id;
       const runs = document.getAnimations().filter((a) => String(a.id).startsWith("rest-flick"));

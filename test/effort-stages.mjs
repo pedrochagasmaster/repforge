@@ -254,9 +254,9 @@ try {
   let shown = await tip(page);
   assert(shown?.id === "stage-tip" && shown.to === "c" && /reps left/i.test(shown.text),
     "after 6 qualifying workouts the tip suggests reps left during the rest", shown);
-  const first = await page.evaluate(() => { state.settings.maxSetPrompts = true; syncRestTab(); return document.querySelector(".resttip")?.dataset.tip || null; });
+  const first = await page.evaluate(() => { state.settings.maxSetPrompts = true; RestDialUi.syncRestTab(); return document.querySelector(".resttip")?.dataset.tip || null; });
   assert(first === "max-set", "where a test set is also on offer, its prompt takes the slot first", first);
-  await page.evaluate(() => { state.settings.maxSetPrompts = false; syncRestTab(); });
+  await page.evaluate(() => { state.settings.maxSetPrompts = false; RestDialUi.syncRestTab(); });
   const cta = await page.evaluate((shelf) => {
     const button = document.querySelector(`${shelf} .saveset`), r = button.getBoundingClientRect();
     const at = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
@@ -304,7 +304,7 @@ try {
     };
   });
   await page.locator(".resttip .resttip__yes").click();
-  await page.evaluate(async () => { await window.__repforgeStorage.flush(); syncRestTab(); });
+  await page.evaluate(async () => { await window.__repforgeStorage.flush(); RestDialUi.syncRestTab(); });
   pref = await tipPrefs(page);
   shown = await tip(page);
   s = await settings(page);
