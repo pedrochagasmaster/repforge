@@ -50,6 +50,8 @@ interface SessionDndKit {
   }, manager: SessionDragManager) => SessionSortable;
 }
 
+type AbandonReasonSelection = (reason: string | undefined) => string | null | undefined;
+
 interface SessionSheetHost {
   readonly activeWorkoutDraft: SessionSheetDraft | null;
   readonly state: DurableSnapshot;
@@ -82,6 +84,10 @@ interface SessionSheetHost {
 interface Window {
   TauriferSessionSheetUi: {
     create(host: SessionSheetHost): {
+      showAbandonPrompt(from: string, selected: string | null | undefined, selectReason: AbandonReasonSelection): void;
+      hideAbandonPrompt(): void;
+      abandonPromptFromActions(): boolean;
+      restoreAbandonOpener(): void;
       renderEarlyFinishOmissions(draft: SessionSheetDraft | null, rows: readonly SessionEarlyFinishRow[] | null): void;
       showEarlyFinishPrompt(earlyBtn: Element, restReason: boolean): void;
       hideEarlyFinishPrompt(): void;

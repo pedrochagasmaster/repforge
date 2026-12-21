@@ -291,8 +291,64 @@
     if(earlyMsg){earlyMsg.classList.add("is-error");earlyMsg.textContent=t("session.sheet.stale_error")}
   }
 
+  const ABANDON_REASONS=Object.freeze(/** @type {const} */ (["time","recovery","pain","equipment","schedule","other"]));
+  const ABANDON_REASON_LABELS=Object.freeze({time:"session.abandon.reason.time",recovery:"session.abandon.reason.recovery",
+    pain:"session.abandon.reason.pain",equipment:"session.abandon.reason.equipment",schedule:"session.abandon.reason.schedule",
+    other:"session.abandon.reason.other"});
+
+  /** @param {string | null | undefined} selected @param {AbandonReasonSelection} selectReason */
+  function renderAbandonReasons(selected, selectReason) {
+    const host = $("#sessionAbandonReasons");
+    if (!host) return;
+    host.innerHTML = ABANDON_REASONS.map(reason => {
+      const on = selected === reason;
+      return `<button type="button" class="pchip${on?" is-active":""}" data-abandon-reason="${reason}" aria-pressed="${on}">${esc(t(ABANDON_REASON_LABELS[reason]))}</button>`;
+    }).join("");
+    (/** @type {NodeListOf<HTMLButtonElement>} */ (host.querySelectorAll("[data-abandon-reason]"))).forEach(button => button.onclick = () => {
+      const reason = button.dataset.abandonReason;
+      renderAbandonReasons(selectReason(reason), selectReason);
+      (/** @type {HTMLButtonElement | null} */ (host.querySelector(`[data-abandon-reason="${reason}"]`)))?.focus();
+    });
+  }
+
+  /** @param {string} from @param {string | null | undefined} selected @param {AbandonReasonSelection} selectReason */
+  function showAbandonPrompt(from, selected, selectReason) {
+    renderAbandonReasons(selected, selectReason);
+    $("#sessionEarlyFinish")?.classList.add("hidden");
+    $("#sessionEarlyPrompt")?.classList.add("hidden");
+    $("#sessionAbandon")?.classList.add("hidden");
+    const prompt = /** @type {HTMLElement | null} */ ($("#sessionAbandonPrompt"));
+    if (prompt) {
+      prompt.dataset.from = from;
+      prompt.classList.remove("hidden");
+      prompt.scrollIntoView({block:"nearest"});
+    }
+    // Keep training takes focus, so a stray Enter or Space cannot end a live workout.
+    focusRoute("#sessionAbandonCancel");
+  }
+
+  function hideAbandonPrompt() {
+    const prompt = /** @type {HTMLElement | null} */ ($("#sessionAbandonPrompt"));
+    if (prompt) {
+      prompt.classList.add("hidden");
+      delete prompt.dataset.from;
+    }
+    $("#sessionAbandon")?.classList.remove("hidden");
+  }
+
+  function abandonPromptFromActions() {
+    const prompt = /** @type {HTMLElement | null} */ ($("#sessionAbandonPrompt"));
+    return prompt?.dataset.from === "actions";
+  }
+
+  function restoreAbandonOpener() {
+    $("#sessionEarlyFinish")?.classList.remove("hidden");
+    focusRoute("#sessionAbandon");
+  }
+
   return Object.freeze({
     renderSessionSheet, syncSessionBodyweightUnit, fitSessionNotes, teardownSessionSorting, sessionRowContext,
+    showAbandonPrompt, hideAbandonPrompt, abandonPromptFromActions, restoreAbandonOpener,
     renderEarlyFinishOmissions, showEarlyFinishPrompt, hideEarlyFinishPrompt, showEarlyFinishStaleMessage,
   });
 });
