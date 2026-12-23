@@ -170,7 +170,8 @@ Everything else is the D spec section named.
 > is read from the bench, so its parts say their state one way and the target leads.
 >
 > - **Header:** the name reads on from Back, at 15 px and two lines at most; Session, Note and Actions are one quiet
->   pill. Under a notch Focus starts 18 px lower, clear of the blur iOS draws below the status bar.
+>   pill. Under a notch, from 360 px wide, Focus starts 18 px lower, clear of the blur iOS draws below the
+>   status bar.
 > - **State:** in the segment bar and on the set rail alike, done is solid ink, the current one orange, and what is
 >   still to come an outline.
 > - **Target:** the load and the reps are a pair of 48 px Plex Sans figures, each under its small lead ("Hold", "aim
