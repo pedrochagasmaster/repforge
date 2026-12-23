@@ -70,8 +70,6 @@ type ProgressOverviewSeries = {
 type ProgressAttentionExercise = { id: string; name: string };
 type ProgressAttentionRecommendation = {
   status: string;
-  reason?: string;
-  stalled?: boolean;
   load?: number | null;
   label?: string;
   text?: string;

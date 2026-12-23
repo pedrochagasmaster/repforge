@@ -469,21 +469,20 @@ function renderOverviewVolume(){const el=$("#overviewVolume");if(!el)return;
 // Lifts on the Attention board — everything the board lists, so the "attention" cell in
 // the weekly stat row and the "ATTENTION · n" heading always report the same lifts.
 /** The glyph column of an attention row, from the engine's recommendation for the
- *  lift. Only up and down draw a glyph; hold and recover keep the column and carry
+ *  lift. Only up and down draw a glyph; hold keeps the column and carries
  *  their variant class, which the shared mark gives a glyph. */
 /** @param {ProgressAttentionRecommendation | null} rec */
 function attentionVerdict(rec){
   if(!rec||rec.status==="manual"||rec.status==="new")return"hold";
   if(rec.status==="add")return"up";
-  if(rec.status==="reduce")return rec.stalled?"recover":"down";
-  return rec.reason==="recover"?"recover":"hold"}
+  return rec.status==="reduce"?"down":"hold"}
 /** @param {ReturnType<typeof attentionVerdict>} move */
 function attentionMarkHtml(move){
   return move==="up"||move==="down"
     ?`<span class="verdictmark verdictmark--${move}"><span class="verdictmark__glyph" aria-hidden="true"></span></span>`
     :`<span class="verdictmark verdictmark--${move}" aria-hidden="true"></span>`}
 /** Needs attention: the action-queue lifts whose recommendation changes the load
- *  (add, reduce). A hold, a recover and a stalled lift stay out of this
+ *  (add, reduce). A held lift stays out of this
  *  section only; the queue and every model output are unchanged. The mark, label and
  *  reason are the engine's recommendation for the lift, the evidence line is the
  *  model's, and the whole row opens that lift's chart. */

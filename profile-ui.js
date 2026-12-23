@@ -145,7 +145,7 @@
       /** @type {any} */
       const bodyweight=Number(measurement?.loadingContext?.bodyweightKg??measurement?.bodyweight)||null;
       return plans.filter(plan=>!request.keys||request.keys.includes(plan.key)).flatMap(plan=>{
-      const{slot,key}=plan,context={...plan.projection,equipmentId:null,availableLoadsKg:availableLoadsKg(slot.exerciseId,slot.equipmentId),
+      const{slot,key}=plan,context={...plan.projection,equipmentId:null,availableLoadsKg:availableLoadsKg(slot.exerciseId),
         bodyweightKg:bodyweight,bodyweightContributionEnabled:materialBodyweightCoefficient(slot.loadingModel?.bodyweightCoefficient,plan.projection.loadingConvention)>0&&bodyweight>0};
       const first=cycles.get(cycle).find(item=>item.slotId===slot.id);if(!first)return[];
       const history=progressionHistoryFor(first.exerciseId,first.metricIds,plan.projection,slot.metricDefinitions,log);
