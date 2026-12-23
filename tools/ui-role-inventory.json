@@ -13269,7 +13269,8 @@
       "rationale": "Shows the rest of a capped Review list in place.",
       "owner": "plan-056",
       "catalogStates": [
-        "progress/review"
+        "progress/review",
+        "progress/volume-reduction-preview"
       ],
       "neverDisabledReason": "The link only renders while the list has more to show."
     },
