@@ -2220,9 +2220,11 @@ function substitutionProgram(id,libraryRef){
     const oldRepTarget=programmed.targets?.reps??programmed.targets?.repsPerSide;
     if(repMetric&&oldRepTarget!=null)targets[repMetric.semantic]=cloneSnapshot(oldRepTarget);
     const repTarget=targets.reps??targets.repsPerSide,reps=Number.isSafeInteger(repTarget?.min??repTarget);
-    return{metricDefinitions,targets,restSeconds:programmed.restSeconds??null,targetRir:programmed.targetRir??null,
-      minReps:reps?repTarget?.min??repTarget:null,maxReps:reps?repTarget?.max??repTarget:null,
-      suggestedReps:reps?repTarget?.min??repTarget:null,previousMetrics:[]}});
+    const spec={metricDefinitions,targets,restSeconds:programmed.restSeconds??null,targetRir:programmed.targetRir??null,
+      suggestedReps:reps?repTarget?.min??repTarget:null,previousMetrics:[]};
+    // The draft validator refuses a null rep bound, so a set without a rep target carries neither key.
+    if(reps)Object.assign(spec,{minReps:repTarget?.min??repTarget,maxReps:repTarget?.max??repTarget});
+    return spec});
   return{sourceLibraryId:libraryRef,metricOrigin:custom?"user_defined":"source_catalog",
     metricIds:metricDefinitions.map(metric=>metric.id),
     metricDefinitions,loadingModel,loadingConvention,loadingContext:{loadingConvention,bodyweightKg:null,...loadingContext},
@@ -2972,7 +2974,16 @@ async function applyCustomSub(id,raw,libraryRef=null,ui={}){
   if(result.status==="domain-error"&&result.error?.code==="substitution-touched-pending-set"){
     showSwapClearToast(type,payload,ui,activeWorkoutDraft?.draftId??null);return false}
   if(result.status!=="applied")return false;
+  await dropStrandedRepGuesses(id,result.draft);
   if(workoutActive)renderWorkout();else TodayUi.renderToday();return true}
+/* A test set's guess counts reps. The swap keeps it on a pending set, so one that
+   now has no rep metric would ask for reps it cannot record. */
+/** @param {string} id @param {any} draft the draft the swap produced */
+async function dropStrandedRepGuesses(id,draft){
+  for(const set of /** @type {any[]} */ (Object.values(draft?.exercises?.[id]?.sets||{})))
+    if(set.calibration&&set.completion==="pending"&&set.programmed.metrics&&
+      !set.programmed.metrics.some((/** @type {{semantic:string}} */ metric)=>METRIC_FIELD_SEMANTICS.reps.includes(metric.semantic)))
+      await WorkoutSession.dispatch("cancelMaxSet",{exerciseInstanceId:id,setId:set.setId})}
 const swapClearToast={el:null,timer:null};
 function showSwapClearToast(type,payload,ui,draftId){
   hideUndoToast(swapClearToast);hideUndoToast(trimToast);hideUndoToast(abandonToast);
