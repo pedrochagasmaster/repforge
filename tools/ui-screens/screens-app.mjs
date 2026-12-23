@@ -3487,6 +3487,7 @@ export const APP_SCENARIOS = {
     await row.scrollIntoViewIfNeeded();
     await row.click();
     await page.waitForSelector(`[data-evdetail="library:${PER_SIDE_READING_EXERCISES.bilateral}"]`, { timeout: 20000 });
+    await statsBarSettled(page);
   },
   "progress/strength-sparse": async (page) => { await progressSegment(page, "strength"); const row = page.locator(`#strengthDash [data-evkey="library:${DIRECTION_D_CANONICAL_ID_BY_LEGACY_ID.sqk_mc}"]`); await row.scrollIntoViewIfNeeded(); await row.click(); await statsBarSettled(page); },
   "progress/volume": (page) => progressSegment(page, "volume"),
