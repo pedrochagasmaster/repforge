@@ -15,7 +15,9 @@
  * Run: node test/focus-exercise-actions.mjs
  * Requires static server on REPFORGE_URL (port 8000).
  */
-import { launchChromium } from "./browser.mjs";
+import { readFileSync } from "node:fs";
+import { launchChromium, openShelfField } from "./browser.mjs";
+import { finishEarly } from "./fixtures/focus-workout.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { measureRenderedRoles } from "../tools/ui-system-rendered.mjs";
 import { loadManifest } from "../tools/ui-screens/manifest.mjs";
@@ -30,6 +32,104 @@ function assert(condition, message, detail = "") {
   if (!condition) {
     const extra = detail ? ` — detail: ${detail}` : "";
     throw new Error(`Assertion failed: ${message}${extra}`);
+  }
+}
+
+/* Plan 088 P2: swapping to a movement without a rep target (timed, carry) was refused. Swap through the
+ * real picker in every direction, log with the movement's own fields, and read the session back. */
+async function noRepSwapJourney(browser, pageErrors) {
+  console.log("\nSubstitution: movements without reps");
+  const catalog = JSON.parse(readFileSync(new URL("../assets/exercise-catalog.json", import.meta.url), "utf8"));
+  const movement = (name) => catalog.exercises.find((entry) => entry.name === name);
+  const plank = movement("Side plank"), carry = movement("Yoke walk"), reps = movement("Leg extension");
+  const context = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
+  const page = await context.newPage();
+  page.on("pageerror", (err) => pageErrors.push(String(err)));
+  page.on("console", (msg) => { if (msg.type() === "error") pageErrors.push(`console.error: ${msg.text()}`); });
+  const booted = () => page.waitForFunction(() => window.__repforgeBooted === true);
+  try {
+    await page.goto(BASE);
+    await booted();
+    await page.evaluate(() => window.closeFirstRun?.());
+    await installSeedProgram(page, { key: STATE_KEY, waitFor: booted });
+    await page.evaluate(() => window.__repforgeEnterWorkout({}));
+    await page.waitForSelector("#workoutShell:not(.hidden) #workout.is-focus .exercise.is-current");
+    const exerciseId = await page.evaluate(() => window.__repforgeFocus.list()[window.__repforgeFocus.at()].id);
+    const slot = () => page.evaluate((id) => window.__repforgeWorkoutDraft.current().exercises[id], exerciseId);
+
+    const swap = async (entry) => {
+      await page.locator("#workout [data-ex-actions]").click();
+      await page.waitForSelector("#exActionsSheet.is-open");
+      await page.locator("#exActionSubstBtn").click();
+      await page.waitForSelector("#exPickSheet.is-open");
+      await page.locator("#exPickSearch").fill(entry.name);
+      await page.locator(`#exPickList [data-pick="${entry.id}"]`).click();
+      await page.waitForSelector("#exPickSheet.is-reason-step");
+      await page.locator("#exPickReasonSkip").click();
+      await page.waitForSelector("#exPickSheet", { state: "hidden" });
+      const after = await slot();
+      assert(after.substitution?.replacement.libraryId === entry.id, `${entry.name} is swapped in`,
+        JSON.stringify(after.substitution?.replacement || null));
+      const pending = after.setOrder.map((id) => after.sets[id]).filter((set) => set.completion === "pending");
+      assert(pending.every((set) => set.programmed.sourceLibraryId === entry.id), `${entry.name} programs every pending set`);
+      // A rep movement may open on its suggested warm-ups, so only the others must show their fields at once.
+      for (const metric of entry === reps ? [] : pending[0].programmed.metrics) {
+        await page.locator(`#workout .exercise.is-current .focus-shelf [data-shelf-field="metric_${metric.id}"]`)
+          .waitFor({ state: "attached" });
+      }
+      return after;
+    };
+    const logSet = async (number, value) => {
+      const current = await slot();
+      const setId = current.setOrder[number - 1];
+      for (const metric of current.sets[setId].programmed.metrics) {
+        const input = page.locator(`#workout .exercise.is-current .focus-shelf input[data-metric-id="${metric.id}"]`);
+        if (await input.getAttribute("aria-hidden") === "true") {
+          await openShelfField(page, page.locator(`#workout .exercise.is-current .focus-shelf [data-shelf-field="metric_${metric.id}"]`));
+        }
+        await input.fill(String(value));
+        await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
+      }
+      assert(await page.locator("#workout [data-maxset-guess]").count() === 0, "no test set is offered without reps");
+      await page.locator(`#workout .exercise.is-current [data-save="${exerciseId}_${number}"]`).click();
+      await page.waitForFunction(({ exerciseId, setId }) =>
+        window.__repforgeWorkoutDraft.current()?.exercises?.[exerciseId]?.sets?.[setId]?.completion !== "pending",
+      { exerciseId, setId });
+    };
+
+    await swap(plank);       // reps -> timed
+    await swap(reps);        // timed -> reps
+    await swap(carry);       // reps -> carry
+    await swap(plank);       // carry -> timed
+    await page.locator("#workout [data-ex-actions]").click();
+    await page.waitForSelector("#exActionsSheet.is-open");
+    await page.locator("#exActionRestoreOrigBtn").click();
+    await page.waitForFunction((id) => !window.__repforgeWorkoutDraft.current().exercises[id].substitution, exerciseId);
+    await page.waitForSelector("#exActionsSheet", { state: "hidden" });
+
+    await swap(carry);
+    await logSet(1, 20);
+    await swap(plank);       // the logged carry set stays; only pending sets move
+    await logSet(2, 30);
+
+    const result = await finishEarly(page);
+    assert(result !== false, "the workout with swapped movements saves", JSON.stringify(result));
+    const rows = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)).log, STATE_KEY);
+    const saved = [carry, plank].map((entry) => rows.find((row) => row.performedLibraryId === entry.id));
+    assert(saved.every(Boolean), "both sets are saved under the movement performed", JSON.stringify(rows));
+    assert(saved[0].metricValues.every((metric) => metric.value === 20) && saved[1].metricValues.every((metric) => metric.value === 30),
+      "each set keeps its own metric values", JSON.stringify(saved));
+    assert(saved.every((row) => row.reps === null && !row.calibration), "no reps and no test-set guess are invented");
+
+    await page.locator("#sumDone").click();
+    await page.locator('nav button[data-view="history"]').click();
+    await page.locator(`#sessions .hist-row[data-sess="${saved[0].session}"] .session__open`).click();
+    const reading = page.locator(`#sessions .session--read[data-reading="${saved[0].session}"]`);
+    await reading.waitFor({ state: "visible" });
+    const text = await reading.innerText();
+    assert(text.includes(carry.name) && text.includes(plank.name), "History names both movements performed", text);
+  } finally {
+    await context.close();
   }
 }
 
@@ -576,6 +676,8 @@ async function main() {
         await p.waitForSelector("#sessionSheet",{state:"hidden"});
       } finally { await fixture.context.close(); }
     }
+
+    await noRepSwapJourney(browser, pageErrors);
 
     assert(pageErrors.length === 0, "exercise actions journey emits no errors", pageErrors.join("\n"));
     console.log("\nAll Exercise-actions assertions passed successfully!");

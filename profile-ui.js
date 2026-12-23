@@ -83,6 +83,8 @@
       const keyOf=maxSetRowKey(row);
       if(row.effortSource==="failure"&&row.calibration&&!calibrationResetExcludes(calibrationResetAt(keyOf),row.date,row.created)){
         const read=readLogRow(row);
+        // As liftCalibration reads it: without reps there is no result, so no test set to count or list.
+        if(EffortCalibration&&!EffortCalibration.result(row.calibration.predictedReps,read.reps))continue;
         checks.push({key:keyOf,date:row.date});
         recent.push({date:row.date,name:row.performedName||row.name||"",guess:row.calibration.predictedReps,did:read.reps});
         continue}
