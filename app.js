@@ -5903,6 +5903,17 @@ function progressionHistoryFor(exerciseId,metricIds,slotProjection,metricDefinit
     grouped.get(sessionId).sets.push(performed)}
   return[...grouped.values()].sort(compareLogChronology).map(session=>({
     sessionId:session.sessionId,date:session.date,created:session.created,completed:true,sets:session.sets.sort((a,b)=>a.setIndex-b.setIndex)}))}
+/* The movement a draft set is performed as. A logged set, or one being corrected, keeps the movement it was logged
+   under; a set still to do is the slot's live movement. A swap without a program of its own leaves the original's
+   sourceLibraryId on the sets, so their composition cannot answer this. Only sets of the live movement are evidence. */
+const movementKeyOf=(/** @type {any} */ movement)=>String(movement?.libraryId||movement?.movementId||movement?.sourceExerciseId||"");
+/** @param {any} exercise the draft exercise @param {any} set one of its sets */
+function performedAsLiveMovement(exercise,set){
+  const kept=set.correction?.performed||(set.completion!=="pending"?set.performed:null);
+  if(!kept)return true;
+  const live=exercise.substitution?.replacement||{libraryId:exercise.libraryId,movementId:exercise.programmed?.movementId,
+    sourceExerciseId:exercise.sourceExerciseId};
+  return movementKeyOf(kept)===movementKeyOf(live)}
 function progressionCurrentSession(prescription){
   if(!activeWorkoutDraft?.exercises)return[];
   const exercise=activeWorkoutDraft.exercises[prescription.slotId]||
@@ -5913,7 +5924,9 @@ function progressionCurrentSession(prescription){
   for(const setId of exercise.setOrder||[]){
     const set=exercise.sets?.[setId];if(!set)continue;
     if(set.origin==="ramp"){rampCount++;continue}
-    if(set.role==="warmup"||set.completion==="pending"||set.programmed?.sourceLibraryId!==prescription.exerciseId)continue;
+    if(set.role==="warmup"||set.completion==="pending"||!performedAsLiveMovement(exercise,set)||
+      // A swapped slot's sets may carry the original's composition; the movement performed already answers for them.
+      (!exercise.substitution&&set.programmed?.sourceLibraryId!==prescription.exerciseId))continue;
     const setIndex=set.ordinal-1-rampCount;
     const values=[];let valid=true;
     for(const metric of set.programmed?.metrics||[]){
@@ -6035,18 +6048,25 @@ function recommendation(ex,{savedHistoryOnly=false}={}){
   const draftExercise=savedHistoryOnly&&liveExercise?.substitution?.replacement?.libraryId!==ex.libraryId?null:liveExercise;
   const nonRampOrdinals=draftExercise?.setOrder.map(id=>draftExercise.sets[id]).filter(set=>set.origin!=="ramp").map(set=>set.ordinal)||[];
   let prescriptions=compiler.prescriptionsForCycle(definition,cycleNumber).filter(item=>item.slotId===matched.slot.id);
-  // A fresh swap executes the replacement's metric prescription. The installed program stays unchanged.
-  const replacementId=draftExercise?.substitution?.replacement?.libraryId;
-  const replacementSets=draftExercise?.setOrder.map(id=>draftExercise.sets[id]).filter(set=>set.origin!=="ramp")||[];
-  if(replacementId&&replacementSets.length&&replacementSets.every(set=>set.programmed.sourceLibraryId===replacementId)){
-    const programmed=replacementSets[0].programmed;
-    matched={...matched,slot:{...matched.slot,exerciseId:replacementId,metricIds:programmed.metricIds,
-      metricDefinitions:programmed.metrics,metricOrigin:programmed.metricOrigin,loadingModel:programmed.loadingModel,
-      executionMode:programmed.loadingContext?.executionMode||null}};
+  // A swapped slot is coached as the movement now performed, from the sets the swap programmed for it: logged sets of
+  // the movement it replaced keep their own composition and say nothing here. The installed program stays unchanged.
+  const replacement=draftExercise?.substitution?.replacement,movementId=replacement?movementKeyOf(replacement):"";
+  if(movementId&&movementId!==matched.slot.exerciseId){
+    const sets=draftExercise.setOrder.map(/** @param {string} id */ id=>draftExercise.sets[id]).filter(/** @param {any} set */ set=>set.origin!=="ramp");
+    const own=sets.filter(/** @param {any} set */ set=>set.programmed.sourceLibraryId===movementId);
+    // None when every set was logged before the swap, or the swap had no program: the slot's composition stands.
+    const programmed=(own.find(/** @param {any} set */ set=>set.completion==="pending")||own[0])?.programmed;
+    const slot={...matched.slot,exerciseId:movementId};
+    if(programmed)Object.assign(slot,{metricIds:programmed.metricIds,metricDefinitions:programmed.metrics,
+      metricOrigin:programmed.metricOrigin,loadingModel:programmed.loadingModel,
+      executionMode:programmed.loadingContext?.executionMode||null});
+    matched={...matched,slot};
     prescriptions=prescriptions.map((item,index)=>{
-      const set=replacementSets[index]?.programmed||programmed;
-      return{...item,exerciseId:replacementId,metricIds:set.metricIds,metricDefinitions:set.metrics,
-        loadingModel:set.loadingModel,targets:set.targets,rir:set.targetRir,restSeconds:set.restSeconds}});
+      const set=sets[index]?.programmed.sourceLibraryId===movementId?sets[index].programmed:programmed;
+      const swapped={...item,exerciseId:movementId};
+      if(set)Object.assign(swapped,{metricIds:set.metricIds,metricDefinitions:set.metrics,
+        loadingModel:set.loadingModel,targets:set.targets,rir:set.targetRir,restSeconds:set.restSeconds});
+      return swapped});
   }
   if(!prescriptions.length)return{status:"manual",engineStatus:"manual",reason:"cycle_prescription_unavailable",load:null,targetSets:[]};
   const first=prescriptions[0],slotProjection=slotLoadingProjection(matched.slot);
@@ -6137,9 +6157,13 @@ function engineSetSuggestion(ex,n,rec,draft){
   const rawReps=repsMetric?item.targets?.[repsMetric.semantic]:null;
   const reps=typeof rawReps==="number"?rawReps:rawReps?.min??null;
   const done=new Set(draft?.__done||[]);
+  /** @type {number|null} */
   let previous=null;
-  for(let k=n-1;k>=1;k--)if(done.has(`${ex.id}_${k}`)){previous=+draft[`${ex.id}_${k}_load`];break}
-  if(!(previous>0)||load==null)return{load,reps,src:"base"};
+  for(let k=n-1;k>=1;k--){
+    if(!done.has(`${ex.id}_${k}`))continue;
+    if(draftSetAt(ex.id,k)&&!draftSetAt(ex.id,k,true))continue;
+    previous=+draft[`${ex.id}_${k}_load`];break}
+  if(previous==null||!(previous>0)||load==null)return{load,reps,src:"base"};
   // The projected draft field is display text; the engine's load is canonical kg.
   const shown=Math.round(toDisplay(load)*100)/100,before=Math.round(previous*100)/100;
   const src=shown>before?"session-up":shown<before?"session-down":"session-hold";
@@ -6558,9 +6582,11 @@ const ProfileUi=window.TauriferProfileUi.create({
   openProfileTab:()=>{navTo("stats");setStatsSeg("profile")}, confirmInAppDialog, saveCalibrationReset, toast,
   returnFromSummaryProfile, updateUiPrefs:update=>updateUiPrefs(update),
 });
-function draftSetAt(exId,n){
+/** The draft's set at an ordinal; `liveOnly` answers null for one logged as a movement the slot no longer performs. */
+function draftSetAt(exId,n,liveOnly=false){
   const de=activeWorkoutDraft?.exercises?.[exId];if(!de)return null;
-  const id=de.setOrder.find(setId=>de.sets[setId].ordinal===n);return id?de.sets[id]:null}
+  const id=de.setOrder.find(setId=>de.sets[setId].ordinal===n),set=id?de.sets[id]:null;
+  return set&&liveOnly&&!performedAsLiveMovement(de,set)?null:set}
 /** A set's reps as logged: the flat field, or its reps metric. */
 function draftSetReps(set){
   const metric=set?.programmed?.metrics?.find(item=>item.semantic==="reps"||item.semantic==="repsPerSide");
@@ -7407,7 +7433,8 @@ function lastSetCarry(exId,n,r){
   const set=at(n);
   if(!set||set.completion!=="pending"||set.role==="warmup")return null;
   const sources=[];
-  for(let k=n-1;k>=1;k--){const above=at(k);if(above&&above.completion!=="pending"&&above.role!=="warmup")sources.push(above)}
+  for(let k=n-1;k>=1;k--){const above=at(k);
+    if(above&&above.completion!=="pending"&&above.role!=="warmup"&&performedAsLiveMovement(stored,above))sources.push(above)}
   if(!sources.length)return null;
   const filled=value=>value!=null&&value!=="";
   const nearest=read=>{for(const above of sources){const value=read(above);if(filled(value))return{ordinal:above.ordinal,value:String(value)}}return null};

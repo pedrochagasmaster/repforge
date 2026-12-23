@@ -133,7 +133,8 @@ const rt = await loadAppRuntime([
   "createInstalledProgramEditorAdapter", "workoutProgramFingerprint",
   "resetDraftSessionState",
   "substitutionProgram", "replacementSnapshot", "setActiveWorkoutDraft",
-  "MaxSetUi", "sessionExercise", "applyCustomSub", "ProfileUi",
+  "MaxSetUi", "sessionExercise", "applyCustomSub", "applyPredefinedSub", "ProfileUi",
+  "setFieldVals", "persistUntouchedSuggestions", "engineSetSuggestion", "lastSetCarry",
 ], {
   beforeApp(win) {
     win.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
@@ -1084,4 +1085,275 @@ test("Plan 088 P1: Progress Overview renders with a test-set row that has no rep
   assert.ok(body.innerHTML.includes("Usable check"), "control: the usable check is listed");
   assert.ok(!body.innerHTML.includes("Bare check"), "a row without reps is not a recent check");
   assert.ok(body.innerHTML.includes("profile.tests_one:{&quot;n&quot;:1}"), "and is not counted as a test set");
+});
+
+/* ---- Coaching follows the movement performed after a swap (2026-12-23) ---- */
+const catalogNamed = (name) => {
+  const entry = rt.catalogSnapshot.exercises.find((item) => item.name === name);
+  assert.ok(entry, `catalog movement ${name}`);
+  return entry;
+};
+const repsOf = (semantic) => semantic === "reps" || semantic === "repsPerSide";
+
+/** An adaptive one-slot program (or a manual one), with an open draft on it. */
+async function openSwapSession(entry, { manual = false, sets = 3, planned = null, log = [] } = {}) {
+  const snap = buildSeedSnapshot(rt, [
+    { id: "slot-a", day: "Day 1", order: 1, name: entry.name, displayName: entry.name, libraryId: entry.id, sets, min: 6, max: 10, notes: "" },
+  ], {}, log);
+  if (!manual) {
+    for (const slot of snap.programMeta.programDefinition.days.flatMap((day) => day.slots)) {
+      const load = slot.metricDefinitions.find((metric) => /load/i.test(metric.semantic));
+      for (const set of slot.prescriptionsByCycle.flatMap((cycle) => cycle.sets)) {
+        Object.assign(set, { status: "ready", rir: 2 });
+        if (planned != null && load) set.targets[load.semantic] = planned;
+      }
+    }
+    snap.program = rt.durableProgramRows(snap.programMeta.programDefinition, [], snap.programMeta);
+  }
+  await seedRuntimeState(rt, snap);
+  rt.resetDraftSessionState();
+  if (rt.DraftStore.readRaw()) {
+    const cur = JSON.parse(rt.DraftStore.readRaw());
+    await rt.DraftStore.removeV2({ expectedDraftId: cur.draftId, expectedRevision: cur.revision, operationId: `swap-clean-${++swapOperation}` });
+  }
+  assert.equal((await rt.createWorkoutDraft("Day 1")).status, "ready");
+}
+const liveDraft = () => globalThis.window.__repforgeWorkoutDraft.current();
+const liveSlot = () => liveDraft().exercises["slot-a"];
+const liveSet = (n) => liveSlot().sets[liveSlot().setOrder[n - 1]];
+async function send(type, values) {
+  const result = await rt.WorkoutSession.dispatch(type, { exerciseInstanceId: "slot-a", ...values });
+  assert.equal(result.status, "applied", `${type}: ${JSON.stringify(result)}`);
+}
+/** Types the set's metrics (by semantic kind) and logs it. */
+async function logSet(n, { load, reps, amount } = {}) {
+  const { setId, programmed } = liveSet(n);
+  for (const metric of programmed.metrics) {
+    const value = /load/i.test(metric.semantic) ? load : repsOf(metric.semantic) ? reps : amount;
+    if (value != null) await send("editMetricValue", { setId, metricId: metric.id, value: String(value) });
+  }
+  await send("completeSet", { setId, completedAt: `2026-10-05T10:0${n}:00.000Z`, prefill: { field: "rir", value: "2" } });
+}
+/** What the lifter is shown for set `n`: the recommendation, the shelf values by metric semantic, and the draft's. */
+function coached(n) {
+  const state = globalThis.window.__repforgeWorkoutDraft.state();
+  const ex = rt.sessionExercise(rt.makeProgram(state.program, null, state.programMeta).find("slot-a"));
+  const rec = rt.recommendation(ex);
+  const values = rt.setFieldVals(ex, n, rec, rt.hydrateWorkoutDraft(), rt.last(ex));
+  const target = rec.targetSets.find((item) => item.prescription.setIndex === n);
+  return { ex, rec, target, load: String(values.kgVal ?? ""), reps: String(values.repsVal ?? ""),
+    stored: liveSet(n).edited.metrics };
+}
+const storedBy = (n, pattern) => {
+  const metric = liveSet(n).programmed.metrics.find((item) => pattern.test(item.semantic));
+  const value = metric ? liveSet(n).edited.metrics?.[metric.id] : null;
+  return value == null ? "" : String(value);
+};
+async function resume() {
+  const parsed = rt.WorkoutDraft.parse(rt.DraftStore.readRaw());
+  assert.equal(parsed.kind, "valid");
+  rt.setActiveWorkoutDraft(parsed.draft, rt.DraftStore.readRaw());
+}
+const persist = async () => {
+  const result = await rt.persistUntouchedSuggestions("slot-a");
+  assert.ok(["applied", "unchanged"].includes(result.status), JSON.stringify(result));
+};
+/** History rows as the app writes them for one session of `entry`. */
+async function historyOf(entry, values) {
+  await openSwapSession(entry, { sets: 1 });
+  await logSet(1, values);
+  const rows = rt.WorkoutDraft.toHistoryRows(reduceDraft(liveDraft(), "beginFinish"), "2026-10-03T11:00:00.000Z");
+  return rows.map((row) => ({ ...row, session: "sess-own", date: "2026-10-03", created: "2026-10-03T10:00:00.000Z" }));
+}
+
+test("swap control: with nothing swapped, the logged set still coaches the next one", async () => {
+  await openSwapSession(catalogNamed("Barbell bench press"));
+  await logSet(1, { load: 100, reps: 8 });
+  await persist();
+  const next = coached(2);
+  assert.equal(next.target.status, "recommended");
+  assert.equal(Number(next.load), 100);
+  assert.equal(Number(storedBy(2, /load/i)), 100);
+});
+
+for (const [from, to, first] of [
+  ["Barbell bench press", "Barbell floor press", { load: 100, reps: 8 }],
+  ["Dumbbell bench press", "Barbell floor press", { load: 40, reps: 8 }],
+  ["Barbell bench press", "Yoke walk", { load: 100, reps: 8 }],
+  ["Barbell bench press", "Side plank", { load: 100, reps: 8 }],
+  ["Yoke walk", "Trap bar farmer’s carry", { load: 90, amount: 20 }],
+  ["Side plank", "Forearm plank", { amount: 45 }],
+]) {
+  test(`swap: ${from} logged, then ${to}, is not coached from ${from}`, async () => {
+    await openSwapSession(catalogNamed(from));
+    await logSet(1, first);
+    await persist();
+    const logged = structuredClone(liveSet(1));
+    const replacement = catalogNamed(to);
+    assert.equal(await rt.applyCustomSub("slot-a", replacement.name, replacement.id), true);
+    const check = (label) => {
+      const next = coached(2);
+      assert.equal(next.rec.prescription?.exerciseId ?? replacement.id, replacement.id, `${label}: recommendation`);
+      assert.notEqual(next.target?.status, "recommended", `${label}: no history, no recommendation`);
+      assert.equal(next.load, "", `${label}: shown load`);
+      assert.equal(storedBy(2, /load/i), "", `${label}: stored load`);
+      assert.deepEqual(liveSet(1), logged, `${label}: the logged set is untouched`);
+    };
+    check("after the swap");
+    await persist();
+    check("after persisting");
+    await resume();
+    await persist();
+    check("after a resume");
+  });
+}
+
+test("swap: the replacement's own history coaches the remaining sets", async () => {
+  const floor = catalogNamed("Barbell floor press");
+  const log = await historyOf(floor, { load: 60, reps: 8 });
+  await openSwapSession(catalogNamed("Barbell bench press"), { log });
+  await logSet(1, { load: 100, reps: 8 });
+  await rt.applyCustomSub("slot-a", floor.name, floor.id);
+  await persist();
+  const next = coached(2);
+  assert.equal(next.rec.prescription.exerciseId, floor.id);
+  assert.equal(next.target.status, "recommended");
+  assert.ok(Number(next.load) > 0 && Number(next.load) < 80, `own history, got ${next.load}`);
+  assert.equal(storedBy(2, /load/i), next.load);
+});
+
+test("swap: a planned load stands until the replacement has been logged", async () => {
+  await openSwapSession(catalogNamed("Barbell bench press"), { planned: 70 });
+  await logSet(1, { load: 100, reps: 8 });
+  const floor = catalogNamed("Barbell floor press");
+  await rt.applyCustomSub("slot-a", floor.name, floor.id);
+  await persist();
+  assert.equal(Number(coached(2).load), 70);
+  assert.equal(Number(storedBy(2, /load/i)), 70);
+});
+
+test("swap: a value logged on the replacement carries to its next set, and swapping back restores the original", async () => {
+  const bench = catalogNamed("Barbell bench press"), floor = catalogNamed("Barbell floor press");
+  await openSwapSession(bench, { sets: 4 });
+  await logSet(1, { load: 100, reps: 8 });
+  await persist();
+  await rt.applyCustomSub("slot-a", floor.name, floor.id);
+  await logSet(2, { load: 55, reps: 9 });
+  await persist();
+  const third = coached(3);
+  assert.equal(Number(third.load), 55);
+  assert.equal(Number(storedBy(3, /load/i)), 55);
+  assert.equal(rt.engineSetSuggestion(third.ex, 3, third.rec, rt.hydrateWorkoutDraft()).src, "session-hold",
+    "the move is read against the replacement's set, not the bench set");
+
+  await rt.applyPredefinedSub("slot-a", "");
+  await persist();
+  const back = coached(3);
+  assert.equal(back.rec.prescription.exerciseId, bench.id);
+  assert.equal(Number(back.load), 100, "the original's own logged set coaches it again");
+  assert.equal(Number(storedBy(3, /load/i)), 100);
+});
+
+test("swap: the move label ignores the swapped-out set", async () => {
+  const floor = catalogNamed("Barbell floor press");
+  const log = await historyOf(floor, { load: 60, reps: 8 });
+  await openSwapSession(catalogNamed("Barbell bench press"), { log });
+  await logSet(1, { load: 100, reps: 8 });
+  await rt.applyCustomSub("slot-a", floor.name, floor.id);
+  const next = coached(2);
+  assert.equal(rt.engineSetSuggestion(next.ex, 2, next.rec, rt.hydrateWorkoutDraft()).src, "base");
+});
+
+test("swap: two swaps in a row use only the last movement", async () => {
+  const floor = catalogNamed("Barbell floor press"), dumbbell = catalogNamed("Dumbbell bench press");
+  await openSwapSession(catalogNamed("Barbell bench press"), { sets: 4 });
+  await logSet(1, { load: 100, reps: 8 });
+  await rt.applyCustomSub("slot-a", floor.name, floor.id);
+  await logSet(2, { load: 55, reps: 9 });
+  await persist();
+  await rt.applyCustomSub("slot-a", dumbbell.name, dumbbell.id);
+  await persist();
+  const next = coached(3);
+  assert.equal(next.rec.prescription.exerciseId, dumbbell.id);
+  assert.equal(next.load, "");
+  assert.equal(storedBy(3, /load/i), "");
+});
+
+test("swap: a custom movement as replacement, with and without its own metrics", async () => {
+  const bench = catalogNamed("Barbell bench press");
+  for (const [id, definitions] of [["custom-own", rt.rawMetricDefinitions(bench.id)], ["custom-slot", []]]) {
+    await openSwapSession(bench);
+    const state = globalThis.window.__repforgeWorkoutDraft.state();
+    state.customExercises.push({ id, name: id, namePt: id, custom: true, primary: "Chest", secondary: "",
+      metricDefinitions: structuredClone(definitions) });
+    await logSet(1, { load: 100, reps: 8 });
+    assert.equal(await rt.applyCustomSub("slot-a", id, id), true);
+    await persist();
+    assert.equal(coached(2).load, "", id);
+    assert.equal(storedBy(2, /load/i), "", id);
+  }
+});
+
+test("swap: a swap with no program of its own keeps the original's composition but not its evidence", async () => {
+  await openSwapSession(catalogNamed("Barbell bench press"), { sets: 4 });
+  await logSet(1, { load: 100, reps: 8 });
+  assert.equal(await rt.applyCustomSub("slot-a", "Garage press", null), true);
+  assert.equal(coached(2).load, "");
+  await persist();
+  assert.equal(storedBy(2, /load/i), "");
+  await logSet(2, { load: 30, reps: 8 });
+  await persist();
+  assert.equal(Number(coached(3).load), 30, "a set logged on it carries");
+});
+
+test("swap: a manual program's untyped Save takes nothing from the swapped-out set", async () => {
+  const floor = catalogNamed("Barbell floor press");
+  await openSwapSession(catalogNamed("Barbell bench press"), { manual: true });
+  await logSet(1, { load: 100, reps: 8 });
+  assert.equal(coached(2).load, "100", "control: before the swap the set above carries");
+  await rt.applyCustomSub("slot-a", floor.name, floor.id);
+  const next = coached(2);
+  assert.equal(next.load, "");
+  assert.notEqual(next.reps, "8", "the reps do not carry either");
+  assert.equal(rt.lastSetCarry("slot-a", 2, next.rec), null, "an untyped Save has nothing to write");
+});
+
+test("swap: ramp sets stay as logged and do not shift the replacement's sets", async () => {
+  const floor = catalogNamed("Barbell floor press");
+  await openSwapSession(catalogNamed("Barbell bench press"));
+  const first = liveSet(1);
+  await send("insertSet", { beforeSetId: first.setId, setId: "ramp-a", role: "warmup", origin: "ramp",
+    programmed: first.programmed, edited: first.edited });
+  await logSet(1, { load: 40, reps: 8 });
+  await logSet(2, { load: 100, reps: 8 });
+  await persist();
+  await rt.applyCustomSub("slot-a", floor.name, floor.id);
+  await persist();
+  const next = coached(3);
+  assert.equal(next.rec.prescription.exerciseId, floor.id);
+  assert.equal(next.load, "");
+});
+
+test("swap: correcting a swapped-out set does not make it the replacement's evidence", async () => {
+  const floor = catalogNamed("Barbell floor press");
+  await openSwapSession(catalogNamed("Barbell bench press"));
+  await logSet(1, { load: 100, reps: 8 });
+  await rt.applyCustomSub("slot-a", floor.name, floor.id);
+  await send("uncommitSet", { setId: liveSet(1).setId, correct: true });
+  await logSet(1, { load: 102.5, reps: 8 });
+  await persist();
+  assert.equal(liveSet(1).performed.displayName, "Barbell bench press");
+  assert.equal(coached(2).load, "");
+  assert.equal(storedBy(2, /load/i), "");
+});
+
+test("swap: after every set is logged, the replacement is coached as itself", async () => {
+  const floor = catalogNamed("Barbell floor press");
+  await openSwapSession(catalogNamed("Barbell bench press"), { sets: 1 });
+  await logSet(1, { load: 100, reps: 8 });
+  await rt.applyCustomSub("slot-a", floor.name, floor.id);
+  const state = globalThis.window.__repforgeWorkoutDraft.state();
+  const rec = rt.recommendation(rt.sessionExercise(rt.makeProgram(state.program, null, state.programMeta).find("slot-a")));
+  assert.equal(rec.prescription.exerciseId, floor.id);
+  assert.notEqual(rec.targetSets[0].status, "recommended");
 });
