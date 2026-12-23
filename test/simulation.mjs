@@ -2682,8 +2682,8 @@ async function main() {
   await fillExerciseSets(page, prMeta[0].id, prMeta[0].sets, 150, 6, 2);
   const prSummary = (await saveWorkout(page, { earlyFinish: true })) || "";
   assert(
-    /\bPR \+[\d.,]+ kg\b/.test(prSummary) && /150 kg × 6/.test(prSummary) && !/250 kg/.test(prSummary),
-    "Session summary announces a per-exercise top-load PR (not global max)",
+    /\bRecord \+[\d.,]+ kg\b/.test(prSummary) && /150 kg × 6/.test(prSummary) && !/250 kg/.test(prSummary),
+    "Session summary announces a per-exercise top-load record (not global max)",
     `Summary: ${JSON.stringify(prSummary)}`,
     "Log another exercise at 250 kg, then PR the first exercise at 150 kg → Save"
   );
