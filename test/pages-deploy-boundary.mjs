@@ -56,6 +56,16 @@ test("dist/ holds every URL the app precaches or references", () => {
     for (const required of ["index.html", "sw.js", "app.js", "program-engine.js", "program-review.js", "assets/exercise-catalog.json", "assets/exercise-gifs/0002.gif"]) {
       assert.ok(paths.includes(required), `the reference scan misses ${required}`);
     }
+    // The public pages show illustrations that the app itself does not load.
+    const publicImages = ["index.html", "en/index.html"].flatMap((file) =>
+      [...readFileSync(join(DIST, file), "utf8").split('<template id="app-shell">')[0].matchAll(/<img src="([^"]+)"/g)].map((m) => localPath(m[1])));
+    assert.ok(publicImages.some((path) => path.startsWith("assets/exercises/")), "the public pages show their illustrations");
+    paths.push(...new Set(publicImages));
+    const published = readFileSync(join(DIST, "index.html"), "utf8");
+    const precached = new Set(readReleaseInventory(ROOT).assets.map((asset) => asset.url));
+    for (const [, url] of published.matchAll(/(?:src|href)="\/(landing\/[^"]+)"/g)) {
+      assert.ok(precached.has(`./${url}`), `sw.js precaches the public page's own ${url}`);
+    }
     const missing = paths.filter((path) => !GENERATED.has(path) && !KNOWN_MISSING.has(path) && !existsSync(join(DIST, path)));
     assert.deepEqual(missing, [], "referenced runtime files missing from dist/");
     for (const [path, issue] of KNOWN_MISSING) {

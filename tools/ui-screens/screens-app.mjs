@@ -1672,6 +1672,7 @@ async function recoveryPreview(page) {
   await openRecoveryPreview(page);
   await page.click('[data-recovery-answer="Yes"]');
   await page.waitForSelector("[data-preview-confirm]", { timeout: 20000 });
+  await statsBarSettled(page);
 }
 
 async function confirmRecovery(page) {
@@ -1694,6 +1695,7 @@ async function confirmRecovery(page) {
     return !toast || toast.classList.contains("hidden");
   }, undefined, { timeout: 5000 });
   await sleep(page, 400);
+  await statsBarSettled(page);
 }
 
 /** A Settings disclosure animates its height; the frame is placed once it has its final size. */
@@ -2536,6 +2538,7 @@ export const APP_SCENARIOS = {
     await progressSegment(page,"profile");await page.waitForSelector('#overviewProfile .profile-scope-rings');
     // The state's subject is the scope change and its Continue, so the frame ends with Continue in view above the dock.
     await page.evaluate(()=>{const go=document.querySelector("#profileScopeContinue");if(go)go.scrollIntoView({block:"center"})});
+    await statsBarSettled(page);
   },
   "workout/focus-ramp": async page=>{await rampFixture(page)},
   "workout/focus-ramp-ratio": async page=>{await rampFixture(page,{ratio:true})},
@@ -3477,7 +3480,7 @@ export const APP_SCENARIOS = {
   },
   "progress/strength": (page) => progressSegment(page, "strength"),
   "progress/strength-current-block": (page) => progressSegment(page, "strength"),
-  "progress/strength-all-history": async (page) => { await progressSegment(page, "strength"); await page.click('#strengthScopeSeg [data-scope="all-history"]'); },
+  "progress/strength-all-history": async (page) => { await progressSegment(page, "strength"); await page.click('#strengthScopeSeg [data-scope="all-history"]'); await statsBarSettled(page); },
   "progress/strength-comparison": async (page) => {
     await installPerSideHistory(page);
     await progressSegment(page, "strength");
@@ -3485,13 +3488,14 @@ export const APP_SCENARIOS = {
     await row.scrollIntoViewIfNeeded();
     await row.click();
     await page.waitForSelector(`[data-evdetail="library:${PER_SIDE_READING_EXERCISES.bilateral}"]`, { timeout: 20000 });
+    await statsBarSettled(page);
   },
-  "progress/strength-sparse": async (page) => { await progressSegment(page, "strength"); const row = page.locator(`#strengthDash [data-evkey="library:${DIRECTION_D_CANONICAL_ID_BY_LEGACY_ID.sqk_mc}"]`); await row.scrollIntoViewIfNeeded(); await row.click(); },
+  "progress/strength-sparse": async (page) => { await progressSegment(page, "strength"); const row = page.locator(`#strengthDash [data-evkey="library:${DIRECTION_D_CANONICAL_ID_BY_LEGACY_ID.sqk_mc}"]`); await row.scrollIntoViewIfNeeded(); await row.click(); await statsBarSettled(page); },
   "progress/volume": (page) => progressSegment(page, "volume"),
-  "progress/volume-block": async (page) => { await progressSegment(page, "volume"); await page.click('#volumeScopeSeg [data-vscope="block-to-date"]'); },
+  "progress/volume-block": async (page) => { await progressSegment(page, "volume"); await page.click('#volumeScopeSeg [data-vscope="block-to-date"]'); await statsBarSettled(page); },
   "progress/volume-drill-in": async (page) => { await progressSegment(page, "volume"); await page.locator("#volumeDash [data-volume-muscle]").first().click(); await statsBarSettled(page); },
   "progress/prs": (page) => progressSegment(page, "prs"),
-  "progress/prs-drill-in": async (page) => { await progressSegment(page, "prs"); await page.locator("#prTimeline .prtl__row").first().click(); },
+  "progress/prs-drill-in": async (page) => { await progressSegment(page, "prs"); await page.locator("#prTimeline .prtl__row").first().click(); await statsBarSettled(page); },
   "progress/review": (page) => progressSegment(page, "review"),
   "progress/review-guide": async (page) => { await progressSegment(page, "review"); await replayGuide(page, "block-transition"); },
   "progress/review-active": (page) => progressSegment(page, "review"),
@@ -3499,10 +3503,12 @@ export const APP_SCENARIOS = {
     await progressSegment(page,"review");
     await page.locator('[data-adaptation-cause="equipment"]').click();
     await page.locator('.week-proposal__actions').evaluate(element=>element.scrollIntoView({block:"center",behavior:"instant"}));
+    await statsBarSettled(page);
   },
   "progress/review-evaluated": async page => {
     await progressSegment(page,"review");
     await page.locator('[data-adaptation-evaluation]').evaluate(element=>element.scrollIntoView({block:"center",behavior:"instant"}));
+    await statsBarSettled(page);
   },
   "today/week-card": async page => {await page.locator("#todayWeekCard:not(.hidden)").waitFor();},
   "workout/pain-swap": async page => {
@@ -3536,7 +3542,7 @@ export const APP_SCENARIOS = {
   "progress/volume-reduction-preview": async (page) => { await completeCompiledProgram(page);await openCompletedReview(page);await page.click('[data-review-action="reduce-volume"]');await page.click("[data-volume-confirm]");await page.waitForSelector("[data-preview-confirm]",{timeout:20000});
     // The state's subject is the preview and its confirm: end with the confirm in view above the dock.
     await page.evaluate(()=>document.querySelector("[data-preview-confirm]")?.scrollIntoView({block:"center"}));await statsBarSettled(page); },
-  "progress/recovery-ineligible": async (page) => { await openRecoveryPreview(page);await page.click('[data-recovery-answer="Not sure"]'); },
+  "progress/recovery-ineligible": async (page) => { await openRecoveryPreview(page);await page.click('[data-recovery-answer="Not sure"]'); await statsBarSettled(page); },
   "progress/recovery-questions": openRecoveryPreview,
   "progress/recovery-preview": recoveryPreview,
   "progress/recovery-active": confirmRecovery,

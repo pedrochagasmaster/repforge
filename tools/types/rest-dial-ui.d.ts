@@ -54,6 +54,8 @@ interface RestView {
   ticking: boolean;
   lengthSec: number;
   leftMs: number;
+  leftSec: number;
+  overSec: number;
   exerciseId?: string | null;
   restKind: string;
 }

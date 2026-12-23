@@ -816,7 +816,7 @@ function edgeBackPage(){
 function syncEdgeSwipe(){
   routeEdgeFrame=0;
   syncRouteHistory();
-  syncMiniBar();
+  TodayUi.syncMiniBar();
   const page=edgeBackPage();
   if(routeEdge?.page===page)return;
   routeEdge?.dispose();routeEdge=null;
@@ -2576,7 +2576,7 @@ async function reloadLatestWorkoutDraft(){
   const recovery=draftUiRecovery,loaded=await initializeWorkoutDraft({restoreDay:true});
   if(loaded.status!=="ready"){showDraftInitializationRecovery(loaded);return loaded}
   WorkoutSession.reloadLatest();
-  hydrateDraftCollections(WorkoutSession.projection(),{restoreSelection:true});clearDraftUiRecovery();renderTabs();renderWorkout();renderToday();
+  hydrateDraftCollections(WorkoutSession.projection(),{restoreSelection:true});clearDraftUiRecovery();renderTabs();renderWorkout();TodayUi.renderToday();
   restoreDraftFocus(recovery?.focus);return loaded}
 async function discardRecoveredWorkoutDraft(){
   const recovery=draftUiRecovery,identity=recovery?.discardIdentity,rawToClear=recovery?.discardRaw;
@@ -2587,7 +2587,7 @@ async function discardRecoveredWorkoutDraft(){
       operationId:`discard-${uid()}`})
     :await DraftStore.removeLegacy({expectedRaw:rawToClear,operationId:`discard-${uid()}`});
   if(removed.status!=="applied"){showDraftInitializationRecovery(removed);return false}
-  resetDraftSessionState();clearDraftUiRecovery();renderToday();return true}
+  resetDraftSessionState();clearDraftUiRecovery();TodayUi.renderToday();return true}
 /* Alpha trust telemetry for the Workout lifecycle attaches to an applied DraftV2
    command, not to a control, so any logger UI that dispatches through
    WorkoutSession is measured the same way (Q616, Q618). */
@@ -2955,7 +2955,7 @@ async function applyPredefinedSub(id,name,libraryRef=null){
   const type=!n?"restoreOriginalExercise":"substituteExercise";
   const payload={exerciseInstanceId:id};if(n){payload.replacement=replacementSnapshot(id,n,libraryRef);payload.selectedAt=new Date().toISOString()}
   const result=await WorkoutSession.dispatch(type,payload);if(result.status!=="applied")return false;
-  if(workoutActive)renderWorkout();else renderToday();return true}
+  if(workoutActive)renderWorkout();else TodayUi.renderToday();return true}
 async function applyCustomSub(id,raw,libraryRef=null,ui={}){
   const name=String(raw||"").trim().slice(0,80);
   const progName=prog.find(id)?.name;
@@ -2972,7 +2972,7 @@ async function applyCustomSub(id,raw,libraryRef=null,ui={}){
   if(result.status==="domain-error"&&result.error?.code==="substitution-touched-pending-set"){
     showSwapClearToast(type,payload,ui,activeWorkoutDraft?.draftId??null);return false}
   if(result.status!=="applied")return false;
-  if(workoutActive)renderWorkout();else renderToday();return true}
+  if(workoutActive)renderWorkout();else TodayUi.renderToday();return true}
 const swapClearToast={el:null,timer:null};
 function showSwapClearToast(type,payload,ui,draftId){
   hideUndoToast(swapClearToast);hideUndoToast(trimToast);hideUndoToast(abandonToast);
@@ -2984,7 +2984,7 @@ function showSwapClearToast(type,payload,ui,draftId){
       hideUndoToast(swapClearToast);
       if(!draftId||activeWorkoutDraft?.draftId!==draftId)return;
       const cleared=await WorkoutSession.dispatch(type,{...payload,clearTouchedPending:true},ui);
-      if(cleared.status==="applied"){if(workoutActive)renderWorkout();else renderToday()}
+      if(cleared.status==="applied"){if(workoutActive)renderWorkout();else TodayUi.renderToday()}
       else if(cleared.status==="domain-error"&&cleared.error?.code==="substitution-touched-pending-set")toast(text)}})}
 function sessionSetCount(ex){return activeWorkoutDraft?.exercises?.[ex.id]?.setOrder.length??ex.sets}
 /** @param {string} id */
@@ -6366,7 +6366,7 @@ const RestDialUi=window.TauriferRestDialUi.create({
   cloneSnapshot, storageIO, routeInvokerControl, modalShown, reducedMotion:()=>reducedMotion(),
   isWorkoutActive:()=>workoutActive,
   get state(){return state}, get prog(){return prog}, get activeWorkoutDraft(){return activeWorkoutDraft},
-  paintSessionRest:()=>paintSessionRest(), offerRestOverrunFinish, syncRestTip, refitFocusSoon:()=>refitFocusSoon(),
+  paintSessionRest:()=>TodayUi.paintSessionRest(), offerRestOverrunFinish, syncRestTip, refitFocusSoon:()=>refitFocusSoon(),
   fitMaxSetBar:MaxSetUi.fitMaxSetBar, toast, showUndoToast, hideUndoToast, commitProposedState,
   flushStorage:()=>DurableState.flushStorage(), openModal, closeModal,
 });
@@ -6481,7 +6481,7 @@ function setWorkoutActive(on){const was=workoutActive;workoutActive=!!on;if(was&
     // where a resumed session is the page itself and not a hand-off.
     if(window.__repforgeBooted===true)queueMicrotask(()=>{
       if(workoutActive)focusRoute($("#woDayTitle"));
-      else focusRoute(todayPrimaryControl())})}}
+      else focusRoute(TodayUi.todayPrimaryControl())})}}
 /** Replay a one-shot CSS animation on a panel that just became visible. */
 function playPanelAnimation(el,cls){if(!el)return;
   el.classList.remove("wo-anim-enter","wo-anim-leave");
@@ -6681,7 +6681,7 @@ async function commitPickerDay(d){
     if(!await requestWorkoutDay(d))return;
     if(!reducedMotion())await new Promise(resolve=>setTimeout(resolve,220));
     await closeDayPickSheet();
-    renderToday();
+    TodayUi.renderToday();
     showDayChangeToast(previous,d)}
   finally{dayPickCommitting=false}}
 /* ---- Day-changed toast (Plan 075 phase 2) ----
@@ -6705,7 +6705,7 @@ function showDayChangeToast(previousDay,newDay){
 async function undoDayChange(previousDay,draftId){
   if(!days().includes(previousDay))return;
   if(!await requestWorkoutDay(previousDay,{undo:true,ofDraft:draftId}))return;
-  renderToday()}
+  TodayUi.renderToday()}
 /** Keep the sheet above the software keyboard rather than behind it, and inside
  *  the band the keyboard leaves visible so its header stays on screen.
  *  The keyboard shrinks the visual viewport but not dvh, so a field in Focus's
@@ -7055,7 +7055,7 @@ async function presentWorkoutEntry(opts,entry){
   hydrateDraftCollections(WorkoutSession.projection(),{restoreSelection:true});
   // Focus is the sole workout route.
   document.body.classList.add("is-focus-wo");
-  renderTabs();renderWorkout();renderToday();window.scrollTo({top:0});
+  renderTabs();renderWorkout();TodayUi.renderToday();window.scrollTo({top:0});
   if(recovery)restoreDraftFocus(recovery.focus);
   return true}
 async function leaveWorkout(){
@@ -7069,7 +7069,7 @@ async function leaveWorkout(){
     }else showDraftCommandRecovery("storage-error",{});
     return false;
   }
-  workoutLeft=true;focusEdit=null;setWorkoutActive(false);document.body.classList.remove("is-focus-wo");renderToday();window.scrollTo({top:0});
+  workoutLeft=true;focusEdit=null;setWorkoutActive(false);document.body.classList.remove("is-focus-wo");TodayUi.renderToday();window.scrollTo({top:0});
   return true;
 }
 function dayMuscles(d){const seen=[],exs=exercises(d||day);
@@ -7080,28 +7080,7 @@ function formatLongDate(iso){const d=new Date(`${iso}T12:00:00`);if(Number.isNaN
     return s?s.charAt(0).toUpperCase()+s.slice(1):s}
   catch{return iso}}
 function weekdayLetters(){return isPt()?["S","T","Q","Q","S","S","D"]:["M","T","W","T","F","S","S"]}
-/** Sessions saved today, in the order they were logged. */
 // @ci-domain today
-function sessionsToday(){const iso=today(),by=new Map();
-  for(const r of state.log){if(String(r.date)!==iso)continue;
-    const k=String(r.session||iso);
-    let s=by.get(k);if(!s){s={session:k,day:r.day,rows:[]};by.set(k,s)}
-    s.rows.push(r)}
-  return [...by.values()]}
-/** What today already holds, or null when nothing is logged yet. Today swaps its
- *  whole session block for this: a finished day is not one to start again. */
-function todayRecap(week){const sessions=sessionsToday();if(!sessions.length)return null;
-  const iso=today(),work=sessions.flatMap(s=>s.rows).filter(isWork);
-  const doneDays=[...new Set(sessions.map(s=>s.day).filter(Boolean))];
-  // A lift's first appearance sets its bests without beating anything, so only
-  // events carrying a delta are records the lifter actually broke today.
-  const prLifts=new Set((week?.prs||[])
-    .filter(ev=>String(ev.date)===iso&&(ev.deltaLoad!=null||ev.deltaReps!=null||ev.deltaE1rm!=null))
-    .map(ev=>ev.liftKey));
-  return{sessions,days:doneDays,lastDay:sessions.at(-1).day||day,
-    muscles:[...new Set(work.map(r=>String(rowMuscles(r).primary||"").split(",")[0].trim()).filter(Boolean))].slice(0,3),
-    sets:work.length,volume:movedTonnage(work),prs:prLifts.size,
-    lifts:new Set(work.map(liftKey)).size,rows:sessions.flatMap(s=>s.rows),session:sessions.at(-1).session}}
 /** The program day that follows `from`, or null when the split has only one. */
 function nextDayAfter(from){const ds=days();if(!ds.length)return null;
   const i=ds.indexOf(from);if(i<0)return ds[0];
@@ -7124,50 +7103,6 @@ function defaultPlannedDay(){
     if(!latest||created>latest.created)latest={created,day:row.day};
   }
   return latest?(nextDayAfter(latest.day)||latest.day):(ds[0]||"Day 1")}
-/** The program day that follows the last one trained today. */
-function dayAfterTrainedToday(){const done=sessionsToday();
-  return nextDayAfter(done.length?done.at(-1).day:day)}
-/* Today's finished day (OG-6 `today/done`, Direction D 4.1): the day's name, its totals, the record line and the shipped
-   note, then each lift's outcome word and the engine's next target. The words and targets come from the same lift groups the
-   session summary reads (`sessionOutcomeGroups`), so Today can never disagree with the screen it sends you to. */
-function todayDoneHtml(recap){
-  const{liftGroups,showBaseline}=sessionOutcomeGroups(recap.rows),s={showBaseline,session:recap.session};
-  // The figure in Sans with its unit once, small, as the finish screen draws it (#621).
-  const cell=(n,cap,unit)=>`<div class="statrow__cell"><div class="statrow__val">${esc(n)}${unit?`<small>${esc(unit)}</small>`:""}</div><div class="statrow__cap">${esc(cap)}</div></div>`;
-  return `<div class="today-done">`+
-    `<div class="today-session__name today-session__name--day today-done__name"><span class="today-done__check" aria-hidden="true"></span>`+
-    `${esc(recap.days.join(" \u00b7 ")||t("today.done_title"))}</div>`+
-    `<div class="statrow sum-stats">${cell(fmt(recap.sets),tp(recap.sets,"set"))}${cell(kfmt(toDisplay(recap.volume)),t("stats.cap.moved"),unitLabel())}`+
-    `${cell(fmt(recap.lifts),tp(recap.lifts,"lift"))}</div>`+
-    (recap.prs?`<p class="today-done__pr">${esc(recap.prs===1?t("today.done_pr_one"):t("today.done_prs",{n:recap.prs}))}</p>`:"")+
-    `<p class="today-done__note">${esc(t("today.done_note"))}</p>`+
-    (liftGroups.length?`<h3 class="sum-sec today-done__head">${esc(t("summary.outcome_head"))}</h3><div class="sum-grps today-done__lifts">`+
-      liftGroups.map(lift=>SessionSummaryUi.summaryGroupHtml(lift,s,{compact:true})).join("")+`</div>`:"")+`</div>`}
-/** Whichever action Today is currently leading with — the start CTA, or the
- *  recap's review action once the day's session is saved. */
-// @ci-domain today,workout,session
-function todayPrimaryControl(){
-  for(const sel of["#startWorkout","#reviewTodaySession"]){const el=$(sel);if(el&&canTakeFocus(el))return el}
-  return $("#todayDash .page-title")}
-/** Today's recap hands off to History, opened on the session it describes. */
-// @ci-domain today
-function openTodaySessionInHistory(){const done=sessionsToday();if(!done.length)return;
-  const sid=done.at(-1).session;HistoryUi.startReading(sid);
-  navTo("history");HistoryUi.focusRead(sid)}
-/* ---- Today prescription (Direction D, spec 4.1) ----
-   The table reads recommendation(ex) for every exercise of the selected day.
-   Nothing here decides a load or a reps target: the load is recommendation().load,
-   the reps come from setSuggestion() or the authored strategy parameters, and the
-   verdict glyph only names the status and reason the engine already attached. */
-const TODAY_TALLY_ORDER=["up","hold","recover","stalled","down","new","manual"];
-const TODAY_TALLY_KEYS={
-  up:["today.tally.up.one","today.tally.up.other"],
-  hold:["today.tally.hold.one","today.tally.hold.other"],
-  recover:["today.tally.recover.one","today.tally.recover.other"],
-  stalled:["today.tally.stalled.one","today.tally.stalled.other"],
-  down:["today.tally.down.one","today.tally.down.other"],
-  new:["today.tally.new.one","today.tally.new.other"],
-  manual:["today.tally.manual.one","today.tally.manual.other"]};
 /** One word for a recommendation, from the status and reason the engine attached. */
 // @ci-domain today,workout,session
 function rxVerdict(rec){
@@ -7190,377 +7125,24 @@ function rxSetsLine(sets,withUnit,{markup=false,marked=false}={}){
   const load=value=>markup?esc(value):value;
   return same?`${load(fmtLoad(rows[0].load)+(withUnit?` ${unitLabel()}`:""))} × ${rows.map(reps).join(", ")}`
     :rows.map(row=>`${load(fmtLoad(row.load))}\u00a0×\u00a0${reps(row)}`).join(", ")}
-// @ci-domain today
-function rxTargetText(ex,rec){
-  if(ex?.hasRepTarget===false)return programPrescriptionSummary(ex);
-  if(rec.status==="manual")return t("today.target.manual",{sets:ex.sets,min:ex.min,max:ex.max});
-  if(rec.status==="configuration_required")return t("today.target.setup",{sets:ex.sets,min:ex.min,max:ex.max});
-  const first=setSuggestion(ex,1,rec,{},null);return `${ex.sets} × ${first.reps??ex.min}`}
-/** Pure view model: one row per exercise of the day, built once per render. */
-function todayRxModel(exs,live=null){
-  return exs.map(ex=>{
-    const shown=sessionExercise(ex),rec=recommendation(shown),glyph=rxVerdict(rec),prev=last(shown);
-    const status=live?todayLiveRowStatus(live,ex.id):null,sets=live?.per?.[ex.id];
-    // During a session the row says where the exercise stands; one not started yet keeps what it had last time.
-    const sub=status==="skipped"||activeWorkoutDraft?.exercises?.[ex.id]?.status==="skipped"?t(live?"today.live.skipped":"log.skipped")
-      :status==="current"&&!sets?.done?t("today.live.up_next")
-      :status&&status!=="todo"?t("today.live.sets",{done:sets.done,total:sets.total})
-      :glyph==="stalled"?rec.label
-      :prev.length?t("today.sub.before",{sets:rxSetsLine(prev,false,{marked:true})}):t("today.sub.first");
-    return{ex:shown,rec,glyph,sub,status,sets,load:rec.status==="manual"||rec.load==null?null:rec.load,target:rxTargetText(shown,rec)}})}
-/** Where one exercise stands in the open session: done, partial, skipped, current, or todo (not started). */
-function todayLiveRowStatus(live,id){
-  const sets=live.per?.[id];if(!sets)return null;
-  if(sets.skipped)return"skipped";
-  if(id===live.current)return"current";
-  if(sets.total&&sets.done>=sets.total)return"done";
-  return sets.done>0?"partial":"todo"}
-/** The leading mark of a row in an open session (the prototype's status column): always the lift's progress, never a
- *  verdict (coordinator review, 2026-10-24). A lift not started is an empty ring; a skipped one a dashed ring. */
-function todayLiveMarkHtml(row){
-  const{status,sets}=row;
-  if(status==="done")return `<span class="rxstat rxstat--done"><span class="icon-mask icon-mask--check icon-mask--sm"></span></span>`;
-  if(status==="partial")return `<span class="rxstat rxstat--partial" style="--rxstat-p:${Math.round(100*sets.done/Math.max(1,sets.total))}%"></span>`;
-  if(status==="skipped")return `<span class="rxstat rxstat--skipped"></span>`;
-  if(status==="current")return `<span class="rxstat rxstat--current"></span>`;
-  if(status==="todo")return `<span class="rxstat rxstat--todo"></span>`;
-  return""}
-function todayTallyHtml(model){
-  const counts={};for(const row of model)counts[row.glyph]=(counts[row.glyph]||0)+1;
-  const items=TODAY_TALLY_ORDER.filter(g=>counts[g]).map(g=>
-    `<li class="today-tally__i">${verdictMarkHtml(g)}<span>${esc(t(TODAY_TALLY_KEYS[g][counts[g]===1?0:1],{n:counts[g]}))}</span></li>`);
-  return items.length?`<ul class="today-tally">${items.join("")}</ul>`:""}
-function todayRxRowHtml(row,index){
-  const{ex,rec,glyph}=row,verdictId=`rxv${index}`,statusId=`rxs${index}`,hasVerdict=!!rec.label&&glyph!=="manual";
-  const isSkipped=row.status==="skipped"||activeWorkoutDraft?.exercises?.[ex.id]?.status==="skipped";
-  const describedBy=[hasVerdict?verdictId:"",isSkipped||row.status?statusId:""].filter(Boolean).join(" ");
-  return `<div class="today-rx__row${isSkipped?" is-skipped":""}${row.status==="current"?" is-current":""}" data-context-row="${esc(ex.id)}" tabindex="-1" role="group" aria-label="${esc(exerciseDisplayName(ex))}" aria-describedby="todayRowActionsHint"><button type="button" class="rxrow${glyph==="manual"?" is-manual":""}" data-exopen="${esc(ex.id)}" data-verdict="${esc(glyph)}" aria-label="${esc(t("log.open_exercise_aria",{name:exerciseDisplayName(ex)}))}"${describedBy?` aria-describedby="${describedBy}"`:""}>`+
-    `<span class="rxrow__mark">${row.status?todayLiveMarkHtml(row):verdictMarkHtml(glyph)}</span>`+
-    `<span class="rxrow__name">${esc(exerciseDisplayName(ex))}<span class="rxrow__sub" id="${statusId}">${partialMarkup(row.sub)}</span></span>`+
-    `<span class="rxrow__load"${row.load!=null?` data-parity-target="${esc(ex.id)}"`:""}>${row.load!=null?esc(fmtLoad(row.load)):"\u2013"}</span>`+
-    `<span class="rxrow__target">${esc(row.target).replace(/\u00d7/g,`<span class="rxrow__op">\u00d7</span>`)}</span>`+
-    (hasVerdict?`<span class="visually-hidden" id="${verdictId}">${esc(rec.label)}</span>`:"")+`</button><button type="button" class="native-row-menu visually-hidden" data-row-menu="${esc(ex.id)}" aria-haspopup="menu"${isSkipped?` aria-describedby="${statusId}"`:""} aria-label="${esc(t("program.editor.more"))}: ${esc(exerciseDisplayName(ex))}"><span class="icon-mask icon-mask--overflow" aria-hidden="true"></span></button></div>`}
-function todayRxHtml(exs,live=null){
-  if(!exs.length)return"";
-  const model=todayRxModel(exs,live);
-  // During a session the live card leads straight into the status rows (owner-approved mock A): no verdict tally, no
-  // heading row and no column heads; each row keeps its load and target. With no session the day's title line and its
-  // verdict tally lead into the column heads, as the prototype (owner, 2026-10-28): no visible heading or meta. Either
-  // way the heading stays for assistive technology, and it names the list.
-  const title=`<h3 class="visually-hidden" id="todayRxTitle">${esc(t("today.rx.title"))}</h3>`;
-  const head=live?title:todayTallyHtml(model)+title;
-  return head+
-    `<p class="visually-hidden" id="todayRowActionsHint">${esc(t("today.row_actions_hint"))}</p><div class="today-rx${live?" today-rx--live":""}" id="todayExList" role="group" aria-labelledby="todayRxTitle"><div class="today-rx__grid">`+
-    (live?"":`<div class="today-rx__cols" aria-hidden="true"><span></span><span>${esc(t("stats.exercise"))}</span><span>${esc(unitLabel())}</span><span>${esc(t("ledger.col.target"))}</span></div>`)+
-    model.map((row,index)=>todayRxRowHtml(row,index)).join("")+`</div></div>`}
-/* The unfinished-session band (OG-6 `today/draft-resume`, Direction D 4.1): a status line above the prescription that
-   says a session is open and where the lifter left it. It reads the draft and never writes it. The position uses the
-   Focus position format (`focus.head.day_ex`) over the draft's exercise order, skipped lifts left out the way
-   `focusList` leaves them out. */
-function draftResumeWhere(){
-  let d=activeWorkoutDraft;
-  if(!d){try{d=JSON.parse(DraftStore.readRaw()||"null")}catch{d=null}}
-  if(!d||typeof d!=="object")return dayLabel(day);
-  if(d.schemaVersion===2&&Array.isArray(d.exerciseOrder)){
-    const live=d.exerciseOrder.filter(id=>d.exercises?.[id]&&d.exercises[id].status!=="skipped");
-    const label=dayLabel(d.program?.dayLabel||day);
-    if(!live.length)return label;
-    return t("focus.head.day_ex",{day:label,n:Math.max(0,live.indexOf(d.session?.selectedExerciseId))+1,m:live.length})}
-  const named=typeof d.__day==="string"&&days().includes(d.__day)?d.__day:day,label=dayLabel(named);
-  const skip=new Set(Array.isArray(d.__skipped)?d.__skipped:[]),live=exercises(named).filter(e=>!skip.has(e.id));
-  if(!live.length)return label;
-  return t("focus.head.day_ex",{day:label,n:Math.max(0,live.findIndex(e=>e.id===d.__selectedExerciseId))+1,m:live.length})}
-/** The open session as Today's live card reads it (owner, 2026-10-23, option A): position, sets, start time.
- *  Read from the draft; never written. Skipped lifts are out of the position and the set count, as Focus leaves them out. */
-function todayLiveSession(){
-  let d=activeWorkoutDraft;
-  if(!d){try{d=JSON.parse(DraftStore.readRaw()||"null")}catch{d=null}}
-  if(!d||typeof d!=="object")return null;
-  const name=dayLabel(d.schemaVersion===2?d.program?.dayLabel||day:day);
-  if(d.schemaVersion!==2||!Array.isArray(d.exerciseOrder))return{name,per:null,started:null};
-  const ids=d.exerciseOrder.filter(id=>d.exercises?.[id]),live=ids.filter(id=>d.exercises[id].status!=="skipped");
-  const per={};let done=0,total=0;
-  for(const id of ids){
-    const exercise=d.exercises[id],sets=(exercise.setOrder||[]).map(setId=>exercise.sets?.[setId]).filter(set=>set&&set.role!=="warmup");
-    const row={done:sets.filter(set=>set.completion!=="pending").length,total:sets.length,skipped:exercise.status==="skipped"};
-    per[id]=row;if(!row.skipped){done+=row.done;total+=row.total}}
-  const current=live.includes(d.session?.selectedExerciseId)?d.session.selectedExerciseId:live[0]??null;
-  const started=Date.parse(d.session?.startedAt||"");
-  return{name,per,current,index:Math.max(0,live.indexOf(current))+1,count:live.length,done,total,started:Number.isFinite(started)?started:null}}
-function todayLiveElapsed(live){
-  const minutes=live?.started==null?0:Math.max(0,Math.floor((Date.now()-live.started)/60000));
-  return minutes<60?t("today.live.minutes",{n:minutes}):t("today.live.hours",{h:Math.floor(minutes/60),m:minutes%60})}
-/** The card's host stands under the program block and is empty (zero height) while no session is open, so the
- *  first card measures in from nothing (S2: `animateDisclosure`, the R1c vocabulary's `revealIn`). */
-function todayLiveHost(){
-  let host=$("#todayLive");if(host)return host;
-  const before=$("#todaySessionLabel");if(!before?.parentNode)return null;
-  host=document.createElement("div");host.id="todayLive";host.className="today-live-host";
-  before.parentNode.insertBefore(host,before);return host}
-let todayLiveTimer=0;
-/** Draw the live card while a session is open and Today is in view; take it away otherwise. A render that finds the
- *  card there keeps it and rewrites only its words, so its dot keeps pulsing; the render that adds it measures it
- *  open, or draws it at once under reduced motion. The elapsed time moves on by itself while the card is up. */
-function renderTodayLive(live){
-  const host=todayLiveHost();if(!host)return;
-  clearInterval(todayLiveTimer);todayLiveTimer=0;
-  if(!live){host.innerHTML="";host.removeAttribute("style");host.onclick=null;return}
-  const where=live.per?t("today.live.where",{i:live.index,n:live.count,done:live.done,total:live.total}):draftResumeWhere();
-  const share=live.per&&live.total?Math.round(100*live.done/live.total):0;
-  const words={elapsed:t("today.live.in_progress",{time:todayLiveElapsed(live)}),name:live.name,where};
-  const card=host.querySelector(".today-live");
-  if(card){
-    for(const[key,text]of Object.entries(words)){const el=card.querySelector(`[data-live="${key}"]`);if(el&&el.textContent!==text)el.textContent=text}
-    const fill=card.querySelector(".today-live__fill");if(fill)fill.style.width=`${share}%`}
-  else{
-    const html=`<div class="today-live" role="group" aria-labelledby="todayLiveName">`+
-      `<p class="today-live__tag"><span class="today-live__dot" aria-hidden="true"></span><span data-live="elapsed">${esc(words.elapsed)}</span></p>`+
-      `<h2 class="today-live__name" id="todayLiveName" data-live="name">${esc(words.name)}</h2>`+
-      `<p class="today-live__where" data-live="where">${esc(words.where)}</p>`+
-      (live.per?`<div class="today-live__bar" data-progress-dimension="exercise-set" data-progress-scope="open-session-sets" aria-hidden="true"><span class="today-live__fill" style="width:${share}%"></span></div>`:"")+
-      `<button type="button" class="btn btn--cta today-live__resume" id="todayLiveResume"><span>${esc(t("today.live.resume"))}</span></button></div>`;
-    const draw=()=>{host.innerHTML=html};
-    if(window.RepForgeMotion?.animateDisclosure)window.RepForgeMotion.animateDisclosure(host,true,draw);
-    else draw()}
-  // A rest already running reads in the tag from the first frame.
-  if(sessionRestPhase())paintSessionRest();
-  // The card opens the session as Resume does: the button for keyboard and assistive technology, the card for a tap.
-  host.onclick=event=>{if(event.target.closest?.(".today-live"))enterWorkout({})};
-  if(live.started!=null)todayLiveTimer=setInterval(()=>{
-    const el=$("#todayLive [data-live=\"elapsed\"]");
-    if(!el||!el.isConnected||workoutActive){clearInterval(todayLiveTimer);todayLiveTimer=0;return}
-    // While a rest runs the tag is the rest's (paintSessionRest); the session's time waits for it to end.
-    if(sessionRestPhase())return;
-    const text=t("today.live.in_progress",{time:todayLiveElapsed(live)});if(el.textContent!==text)el.textContent=text},30000)}
-/* ---- The mini bar (owner addendum, 2026-10-23) ----
-   While a session is open, every root tab except Today (which has the live card) shows one frosted bar above the
-   dock: a ring of the sets done, the session's name, "Exercise {i} of {n} · {elapsed}" and Resume. While a rest runs
-   the same bar is the rest timer: the ring counts the rest down, the title reads "Rest 1:24", the line names the next
-   set, and +30s extends the real rest. When the rest ends it says "Rest done" for a moment, then goes back to the
-   session. It replaces the floating rest pill on those tabs, and Today's card carries the rest in its tag instead, so
-   one thing at most sits above the dock. Like a mini player, it stays on root tabs and gives way to pushed pages,
-   Settings, Focus, the program editor and the keyboard; sheets cover it. */
-const MINI_BAR_TABS=["stats","history","program"],REST_DONE_HOLD_SEC=10;
-let miniBarTimer=0;
-function miniBarEl(){
-  let bar=$("#miniBar");if(bar)return bar;
-  bar=document.createElement("div");bar.id="miniBar";bar.className="minibar hidden";
-  bar.setAttribute("role","group");bar.setAttribute("aria-labelledby","miniBarTitle");
-  // No ring (owner, iPhone, 2026-10-31, as the rest tab is words only): the state is in the words, and the progress is
-  // one thin light along the bar's top edge.
-  bar.innerHTML=`<span class="minibar__line" data-progress-dimension="exercise-set" data-progress-scope="open-session-sets" aria-hidden="true"><span class="minibar__fill"></span></span>`+
-    `<span class="minibar__text"><span class="minibar__title" id="miniBarTitle"></span><span class="minibar__sub"></span></span>`+
-    `<span class="minibar__actions"><button type="button" class="minibar__chip" id="miniBarPlus" hidden></button>`+
-    `<button type="button" class="minibar__go" id="miniBarResume"></button></span>`;
-  // The bar opens the session as Resume does: Focus lives on Today, so the tab changes first. +30s opens nothing.
-  bar.onclick=event=>{if(event.target.closest?.("#miniBarPlus"))return;navTo("log");enterWorkout({})};
-  // The tab's end scrolls clear of the bar as it is drawn now: its words, a font arriving or larger text can make it
-  // taller after it was placed (owner, iPhone, 2026-10-31).
-  if(typeof ResizeObserver==="function")new ResizeObserver(()=>miniBarReserve(bar)).observe(bar);
-  bar.querySelector("#miniBarPlus").onclick=()=>RestDialUi.nudgeRest(30);
-  document.body.append(bar);return bar}
-/** Root tabs other than Today, with nothing pushed over them and no session on screen. */
-function miniBarWanted(){
-  if(workoutActive||!hasProgramContent())return false;
-  const b=document.body.classList;
-  if(["is-settings","is-onboarding","is-workout","is-focus-wo","is-exercise","is-library","is-preview"].some(c=>b.contains(c)))return false;
-  if(document.documentElement.dataset.keyboard==="up")return false;
-  const views=$$(".view.active");if(views.length!==1||!MINI_BAR_TABS.includes(views[0].id))return false;
-  const view=views[0];
-  if(view.id==="history"&&view.classList.contains("is-session-page"))return false;
-  if(view.classList.contains("program-editor-installed"))return false;
-  return draftHasProgress()}
-/** What the session's next set is: the current lift and its first working set still to log. */
-function sessionNextSet(live){
-  const d=activeWorkoutDraft||(()=>{try{return JSON.parse(DraftStore.readRaw()||"null")}catch{return null}})();
-  const ex=live?.current&&d?.exercises?.[live.current];if(!ex)return null;
-  const set=(ex.setOrder||[]).map(id=>ex.sets?.[id]).find(item=>item&&item.role!=="warmup"&&item.completion==="pending");
-  const program=prog.find(live.current);
-  const name=program?exerciseDisplayName(program):ex.displayName||"";
-  return set&&name?{n:set.ordinal,name}:null}
-/** The rest as the bar and the card read it: running, held, just done (for a moment, with its overrun), or none. */
-function sessionRestPhase(){
-  const v=RestDialUi.restState();if(!v.active)return null;
-  const left=v.leftSec;
-  if(left>0)return{kind:v.held?"paused":"running",left,share:v.lengthSec?Math.max(0,Math.min(1,left/v.lengthSec)):0};
-  return v.overSec<=REST_DONE_HOLD_SEC?{kind:"done",over:v.overSec}:null}
-function paintMiniBar(bar,live){
-  const rest=sessionRestPhase(),next=rest?sessionNextSet(live):null;
-  const title=bar.querySelector(".minibar__title"),sub=bar.querySelector(".minibar__sub"),fill=bar.querySelector(".minibar__fill");
-  const plus=bar.querySelector("#miniBarPlus"),go=bar.querySelector("#miniBarResume");
-  let titleHtml,subText,share;
-  // The rest's words, as the tab says them: "Rest 1:27", "Paused 1:27", "Rest done +0:05".
-  const restTitle=(key,time)=>`<span class="minibar__rest">${esc(t(key))} <span class="minibar__clock">${esc(time)}</span></span>`;
-  if(rest?.kind==="running"||rest?.kind==="paused"){
-    titleHtml=restTitle(rest.kind==="paused"?"rest.tab.paused":"rest.inline.label",fmtClock(rest.left));
-    subText=next?t("minibar.next",{n:next.n,exercise:next.name}):"";share=rest.share}
-  else if(rest?.kind==="done"){
-    titleHtml=restTitle("rest.inline.done",`+${fmtClock(rest.over)}`);
-    subText=next?t("minibar.set",{n:next.n,exercise:next.name}):"";share=0}
-  else{
-    titleHtml=esc(live.name);
-    subText=live.per?t("minibar.where",{i:live.index,n:live.count,time:todayLiveElapsed(live)}):todayLiveElapsed(live);
-    share=live.per&&live.total?live.done/live.total:0}
-  if(title.innerHTML!==titleHtml)title.innerHTML=titleHtml;
-  if(sub.textContent!==subText)sub.textContent=subText;
-  bar.classList.toggle("is-rest",!!rest);
-  bar.classList.toggle("is-paused",rest?.kind==="paused");bar.classList.toggle("is-done",rest?.kind==="done");
-  // The light drains towards the middle as the rest runs, as the shelf's edge light draws back into the tab; without a
-  // rest it is the share of the session's sets done.
-  const scale=`scaleX(${Math.round(share*1000)/1000})`;if(fill.style.transform!==scale)fill.style.transform=scale;
-  plus.hidden=rest?.kind!=="running";
-  const plusText=t("rest.sheet.plus");if(plus.textContent!==plusText)plus.textContent=plusText;
-  plus.setAttribute("aria-label",t("rest.sheet.plus_aria"));
-  const goText=t("minibar.resume");if(go.textContent!==goText)go.textContent=goText}
-/** Show, hide and paint the bar from the route as it stands. Called on every route change and every rest repaint. */
-function syncMiniBar(){
-  const bar=miniBarEl(),show=miniBarWanted(),live=show?todayLiveSession():null;
-  const on=!!live;
-  bar.classList.toggle("hidden",!on);
-  clearInterval(miniBarTimer);miniBarTimer=0;
-  if(!on){document.body.style.removeProperty("--restbar-reserve");return}
-  paintMiniBar(bar,live);
-  miniBarReserve(bar);
-  if(live.started!=null)miniBarTimer=setInterval(()=>{if(!RestDialUi.restState().active)syncMiniBar()},30000)}
-/** The end of every tab scrolls clear of the bar, as it did of the rest pill (#440): the room above the dock the bar takes,
- *  its 8 px gap and its height, rounded up. */
-function miniBarReserve(bar){
-  if(bar.classList.contains("hidden"))return;
-  const gap=parseFloat(getComputedStyle(bar).bottom)||0,nav=$("nav"),dockTop=nav?window.innerHeight-nav.getBoundingClientRect().top:0;
-  const reserve=`${Math.max(0,Math.ceil(gap-dockTop+bar.getBoundingClientRect().height))}px`;
-  if(document.body.style.getPropertyValue("--restbar-reserve")!==reserve)document.body.style.setProperty("--restbar-reserve",reserve)}
-/** A rest repaint reaches the bar on the other tabs and the tag of Today's card. */
-function paintSessionRest(){
-  const bar=$("#miniBar");
-  if(bar&&!bar.classList.contains("hidden")){const live=todayLiveSession();if(live)paintMiniBar(bar,live)}
-  else if(RestDialUi.restState().active&&bar)syncMiniBar();
-  const tag=$("#todayLive [data-live=\"elapsed\"]");if(!tag)return;
-  const rest=sessionRestPhase();
-  const text=rest?.kind==="running"||rest?.kind==="paused"?`${t(rest.kind==="paused"?"rest.tab.paused":"rest.inline.label")} ${fmtClock(rest.left)}`
-    :rest?.kind==="done"?t("rest.inline.done")
-    :t("today.live.in_progress",{time:todayLiveElapsed(todayLiveSession())});
-  if(tag.textContent!==text)tag.textContent=text;
-  tag.closest(".today-live__tag")?.classList.toggle("is-rest",!!rest)}
-/* Today with nothing behind it. Backing out of onboarding used to land here on
-   a bundled program the lifter had never seen, which read as "your training" —
-   so the empty device now says it is empty and offers the way back in. Every
-   part of the dashboard that describes a program is taken down together: a week
-   strip and an Up next built from no program are the same lie in smaller type. */
-function renderTodayNoProgram(){
-  for(const sel of["#todayProgram","#todaySessionLabel","#todaySession","#startWorkout","#chooseAnotherDay",
-    "#reviewTodaySession","#logAnotherSession","#todayWeekLabel","#todayWeek",
-    "#todayUpNextLabel","#todayUpNext","#todayLast"]){
-    const el=$(sel);if(el)el.classList.add("hidden")}
-  const sess=$("#todaySession");parkDayAction();if(sess)sess.innerHTML="";
-  renderTodayLive(null);
-  const empty=$("#todayNoProgram");if(empty)empty.classList.remove("hidden");
-  // No origin: `startOnboarding` reads first-run against the live state, which
-  // is the same reading the gate and Settings' Create program already get.
-  const cta=$("#todaySetupProgram");
-  if(cta)cta.onclick=()=>startOnboarding(null,{userInitiated:true})}
-/** "Change day" lives in the day's title row while Today draws one; a render that replaces the session parks it
- *  beside Start first, so the control (its handler, its focus) outlives the redraw. */
-function parkDayAction(){const pick=$("#chooseAnotherDay"),start=$("#startWorkout"),sess=$("#todaySession");
-  if(pick&&start&&sess?.contains(pick))start.after(pick)}
-function renderToday(){ProfileUi.renderTodayProfile();const dateEl=$("#todayDate");if(dateEl)dateEl.textContent=formatLongDate(today());
-  // The dashboard describes a program: with none there is nothing to describe,
-  // and the empty state stands in for the whole surface.
-  const empty=$("#todayNoProgram");
-  if(!hasProgramContent()){ $("#todayWeekCard")?.classList.add("hidden");$("#todaySendCard")?.classList.add("hidden");return renderTodayNoProgram()}
-  if(empty)empty.classList.add("hidden");
-  for(const sel of["#todaySessionLabel","#todaySession","#todayWeekLabel","#todayWeek","#todayUpNextLabel","#todayUpNext","#todayLast"]){
-    const el=$(sel);if(el)el.classList.remove("hidden")}
-  renderSendCard();
-  renderWeekCard();
-  const week=weeklySnapshot();
-  const mc=mesocycleWeek(),nm=state.programMeta?.name,progEl=$("#todayProgram");
-  if(progEl){if(nm||mc.current!=null||mc.isComplete||ProfileUi.todayEstimateNotice()){progEl.classList.remove("hidden");
-    const segs=mc.total||6,cur=mc.current||0,weekCopy=mesocycleWeekCopy(mc);
-    // The name is the strip's keyboard stop (the whole strip takes a pointer tap); the estimate's info button stays its
-    // own control beside it, never inside another button. The chevron says the strip goes somewhere.
-    progEl.innerHTML=`<div class="today-prog__name" role="button" tabindex="0"${weekCopy?` aria-describedby="todayProgramWeek"`:""}>${esc(nm||t("untitled_program"))}</div>`+
-      (weekCopy?`<div class="today-prog__week" id="todayProgramWeek">${esc(weekCopy)}</div>`:"")+
-      `<span class="chevron today-prog__chev" aria-hidden="true"></span>`+
-      (ProfileUi.todayEstimateNotice()?`<button type="button" id="todayEstimateInfo" class="icon-btn icon-btn--ghost" aria-haspopup="dialog" aria-label="${esc(ProfileUi.findingNeedText(ProfileUi.todayEstimateNotice()))}"><span aria-hidden="true">ⓘ</span></button>`:"")+
-      (isProgramDeloadWeek(mc)?`<div class="today-prog__deload">${esc(t("today.deload_week"))}</div>`:"")+
-      `<div class="segbar" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i<Math.min(cur,segs)?" is-done":""}${i===Math.min(cur,segs)-1?" is-current":""}"></span>`).join("")}</div>`}
-    else{progEl.classList.add("hidden");progEl.innerHTML=""}}
-  // A saved session means today is spent: Today recaps it instead of offering the
-  // day again. An unsaved draft still outranks it — that session is not over.
-  const inProgress=draftHasProgress(),recap=inProgress?null:todayRecap(week);
-  // An open session is said once, by the live card (owner, 2026-10-23, option A): no session label, no day heading
-  // repeating its name, no floating Continue. Inside the session Today is not in view, so there is no card to draw.
-  const live=inProgress&&!workoutActive?todayLiveSession():null;
-  // The eyebrow names the finished day's recap only: a day ahead reads from its own title line (the prototype, owner
-  // 2026-10-28), and an open session from its live card.
-  const sessLabel=$("#todaySessionLabel");if(sessLabel){const key=recap?"today.done_label":"today.session_label";
-    sessLabel.setAttribute("data-i18n",key);sessLabel.textContent=t(key);sessLabel.classList.toggle("hidden",!recap)}
-  const sess=$("#todaySession");parkDayAction();
-  if(sess&&recap)sess.innerHTML=todayDoneHtml(recap);
-  else if(sess){const exs=exercises();
-    sess.innerHTML=(live?"":`<div class="today-dayhead"><div class="today-session__name today-session__name--day">${esc(dayLabel(day))}</div></div>`)+todayRxHtml(exs,live);
-    // "Change day" trails the day's title (the prototype, owner 2026-10-28).
-    const head=sess.querySelector(".today-dayhead"),pick=$("#chooseAnotherDay");if(head&&pick)head.append(pick)}
-    // A one-day split has no other day to offer, so the picker would open onto
-    // the day Today already leads with.
-    const canPickDay=!recap&&days().length>1;
-    for(const[sel,shown]of[["#startWorkout",!recap&&!live],["#chooseAnotherDay",canPickDay],["#reviewTodaySession",!!recap],["#logAnotherSession",!!recap]]){
-      const el=$(sel);if(el)el.classList.toggle("hidden",!shown)}
-    // The finished day's way on is the screen's one commitment: View today's session takes the primary control and its
-    // arrow, and Log another session sits under it as the quieter choice, as Choose another day does under Start.
-    const review=$("#reviewTodaySession");if(review){review.classList.toggle("btn--cta",!!recap);review.classList.toggle("btn--steel",!recap)}
-    $$("#todayExList [data-row-menu]").forEach(button=>button.onclick=()=>todayRowContext(button.closest("[data-context-row]"),button));
-    $$("#todayExList [data-exopen]").forEach(b=>b.onclick=()=>openExerciseView(b.dataset.exopen,"log"));
-  // The card is drawn only while Today is in view: the render that returns from a session is the one that finds it
-  // absent, so that is the render it measures in on.
-  renderTodayLive(live);
-  const weekEl=$("#todayWeek");if(weekEl){const w=week,{start}=weekRange(today()),letters=weekdayLetters();
-    const trained=new Set(state.log.filter(r=>String(r.date)>=start&&String(r.date)<=today()).map(r=>String(r.date)));
-    const cells=letters.map((lab,i)=>{const d=new Date(`${start}T12:00:00`);d.setDate(d.getDate()+i);
-      const iso=localIsoDate(d);
-      const isToday=iso===today(),done=trained.has(iso);
-      const mark=done?`<span class="week-letters__check">✓</span>`:`<span class="week-letters__dot${isToday?" is-today":""}"></span>`;
-      return `<div><div class="week-letters__d">${esc(lab)}</div><div class="week-letters__m">${mark}</div></div>`}).join("");
-    // A finished day says where the week stands in words alone (OG-6 `today/done`); the weekday strip stays for the days still to train.
-    weekEl.innerHTML=`<div class="ov-week-line">${esc(t("today.sessions_done",{done:w.completedDays,planned:w.plannedDays}))}</div>`+
-      (recap?"":`<div class="week-letters" data-progress-dimension="week" data-progress-scope="current-week-trained-days">${cells}</div>`)}
-  const up=$("#todayUpNext");if(up){const next=nextDayAfter(recap?recap.lastDay:day);
-    if(next){const nextExs=exercises(next),nEx=nextExs.length;
-      const previewItems=nextExs.map(ex=>`<li>${esc(exerciseDisplayName(ex))}</li>`).join("");
-      up.innerHTML=`<button type="button" class="listrow" id="upNextBtn"><div class="listrow__main"><div class="listrow__title">${esc(dayLabel(next))}</div>`+
-        `<div class="listrow__sub">${esc(tOne("today.exercise_count",nEx))}</div></div><span class="chevron" aria-hidden="true"></span></button>`+
-        `<button type="button" class="text-link" id="upNextPreviewBtn" aria-expanded="false" aria-controls="upNextPreviewList">${esc(t("today.up_next_preview"))}</button>`+
-        `<ul id="upNextPreviewList" class="lede" hidden>${previewItems}</ul>`;
-      $("#upNextBtn").onclick=()=>enterWorkout({day:next});
-      const prevBtn=$("#upNextPreviewBtn"),prevList=$("#upNextPreviewList");
-      if(prevBtn&&prevList)prevBtn.onclick=()=>{
-        const open=prevList.hidden;prevList.hidden=!open;
-        prevBtn.setAttribute("aria-expanded",open?"true":"false");
-        prevBtn.textContent=t(open?"today.up_next_preview_hide":"today.up_next_preview")}}
-    else up.innerHTML=`<p class="lede">${esc(t("today.no_up_next"))}</p>`}
-  // The recap above already says today was trained; the footer would only echo it.
-  const lastEl=$("#todayLast");if(lastEl&&recap)lastEl.innerHTML="";
-  else if(lastEl){const dates=state.log.map(r=>String(r.date)).filter(Boolean).sort();
-    if(dates.length){const lastD=dates.at(-1),n=Math.max(0,Math.round((new Date(`${today()}T12:00:00`)-new Date(`${lastD}T12:00:00`))/86400000));
-      lastEl.innerHTML=`<span class="today-footer__icon icon-mask icon-mask--sm icon-mask--clock" aria-hidden="true"></span>${esc(n===0?t("today.last_trained_today"):n===1?t("today.last_trained_one"):t("today.last_trained",{n}))}`}
-    else lastEl.innerHTML=""}
-  const lc=$("#logContext");if(lc){const nm2=state.programMeta?.name,mc2=mesocycleWeek();
-    const hasCtx=!!(nm2||mc2.current!=null||mc2.isComplete);
-    lc.textContent=hasCtx?programWeekContext(nm2,mc2):t("log.context.today");
-    // Kept as a hidden deep-link hook; Today shows the program strip instead.
-    lc.classList.add("hidden")}
-  const estimateInfo=$("#todayEstimateInfo");if(estimateInfo)estimateInfo.onclick=event=>{event.stopPropagation();ProfileUi.openTodayEstimateInfo()};
-  // Program strip also jumps to Progress → Review (legacy #logContext affordance).
-  const progClick=$("#todayProgram");if(progClick&&!progClick.classList.contains("hidden")){
-    progClick.style.cursor="pointer";progClick.onclick=()=>{navTo("stats");setStatsSeg("review")};
-    const progKey=progClick.querySelector(".today-prog__name");
-    if(progKey)progKey.onkeydown=event=>{
-      if(event.key!=="Enter"&&event.key!==" ")return;
-      event.preventDefault();progClick.click()}}
-  // The workout header names the day until a workout is open; then updateWorkoutHeader owns the title.
-  if(!workoutActive){const woTitle=$("#woDayTitle");if(woTitle){woTitle.removeAttribute("aria-label");woTitle.textContent=dayLabel(day)}}
-  renderFocusDeloadLine();
-}
+/* Today, the live card and the mini bar live in today-ui.js (Plan 088 W21). */
+const TodayUi=window.TauriferTodayUi.create({
+  $, $$, t, tp, tOne, esc, fmt, kfmt, fmtLoad, fmtClock, toDisplay, unitLabel, today, localIsoDate, isWork, rowMuscles,
+  movedTonnage, liftKey, nextDayAfter, sessionOutcomeGroups,
+  summaryGroupHtml:(lift,summary,options)=>SessionSummaryUi.summaryGroupHtml(lift,summary,options),
+  canTakeFocus, programPrescriptionSummary, setSuggestion, sessionExercise,
+  recommendation:(ex,options)=>recommendation(ex,options), rxVerdict, rxSetsLine, verdictMarkHtml, last, exerciseDisplayName,
+  partialMarkup, dayLabel, days:()=>days(), exercises, hasProgramContent, draftHasProgress, restState:RestDialUi.restState,
+  formatLongDate, weekdayLetters, weeklySnapshot, mesocycleWeek, mesocycleWeekCopy, isProgramDeloadWeek, weekRange,
+  programWeekContext, DraftStore, todayEstimateNotice:ProfileUi.todayEstimateNotice, findingNeedText:ProfileUi.findingNeedText,
+  get state(){return state}, get day(){return day}, get prog(){return prog},
+  get activeWorkoutDraft(){return activeWorkoutDraft}, isWorkoutActive:()=>workoutActive,
+  enterWorkout:options=>enterWorkout(options), navTo, setStatsSeg,
+  openHistorySession:sid=>{HistoryUi.startReading(sid);navTo("history");HistoryUi.focusRead(sid)},
+  nudgeRest:RestDialUi.nudgeRest, startOnboarding, renderTodayCards:()=>{renderSendCard();renderWeekCard()},
+  todayRowContext:(row,opener)=>todayRowContext(row,opener), openExerciseView, renderFocusDeloadLine,
+  renderTodayProfile:ProfileUi.renderTodayProfile, openTodayEstimateInfo:ProfileUi.openTodayEstimateInfo,
+});
 // @ci-domain workout,session,today
 const SessionSheetUi = window.TauriferSessionSheetUi.create({
   get activeWorkoutDraft() { return activeWorkoutDraft; },
@@ -7613,7 +7195,7 @@ async function abandonWorkout(){
   if(!await clearDraft())return false;
   captureEvent("session_abandoned",reason?{stage:working?"working":"before_set",reason}:{stage:working?"working":"before_set"});
   resetSessionContextFields();
-  workoutLeft=true;focusEdit=null;setWorkoutActive(false);document.body.classList.remove("is-focus-wo");renderToday();updateSessionBanner();window.scrollTo({top:0});
+  workoutLeft=true;focusEdit=null;setWorkoutActive(false);document.body.classList.remove("is-focus-wo");TodayUi.renderToday();updateSessionBanner();window.scrollTo({top:0});
   if(typeof abandonedRaw==="string"&&abandonedRaw)showAbandonToast(abandonedRaw);
   else toast(t("toast.session_abandoned"));
   return true}
@@ -7779,7 +7361,7 @@ function render(){applyI18n();
   // override an explicit leave — otherwise every tab switch re-hides the nav.
   if(!workoutActive&&!workoutLeft&&draftHasProgress())workoutActive=true;
   setWorkoutActive(workoutActive);
-  renderToday();renderTabs();renderWorkout();renderStats();HistoryUi.render();renderProgram();renderSettings();renderBlockPrompt();
+  TodayUi.renderToday();renderTabs();renderWorkout();renderStats();HistoryUi.render();renderProgram();renderSettings();renderBlockPrompt();
   updateSessionBanner();
   if(exView&&$("#exercise")?.classList.contains("active"))renderExerciseView();
   if(ProfileUi.hasProfilePage()&&$("#profilePage")?.classList.contains("active"))ProfileUi.renderProfilePage();
@@ -7787,7 +7369,7 @@ function render(){applyI18n();
 
 function renderTabs(){const ds=days();if(!ds.includes(day))day=ds[0]||"Day 1";
   $("#dayTabs").innerHTML=ds.map(d=>`<button type="button" aria-pressed="${d===day?"true":"false"}" class="${d===day?"active":""}" data-day="${esc(d)}">${esc(dayLabel(d))}</button>`).join("");
-  $$("#dayTabs button").forEach(b=>b.onclick=async()=>{if(!await requestWorkoutDay(b.dataset.day))return;renderTabs();renderWorkout();renderToday()})}
+  $$("#dayTabs button").forEach(b=>b.onclick=async()=>{if(!await requestWorkoutDay(b.dataset.day))return;renderTabs();renderWorkout();TodayUi.renderToday()})}
 
 function metricPendingValue(exId,n,field){
   const target=draftTargetFromKey(`${exId}_${n}`);
@@ -9391,7 +8973,7 @@ function openSkipReasonSheet(exerciseInstanceId){
     const payload=reason?{exerciseInstanceId,reason}:{exerciseInstanceId};
     const result=await WorkoutSession.dispatch("skipExercise",payload,{draftId:target.draftId});
     if(result.status==="applied"){
-      if(workoutActive)renderWorkout();else renderToday();
+      if(workoutActive)renderWorkout();else TodayUi.renderToday();
       if(skipReasonTarget===target)await closeSkipReasonSheet();
       else if(!activeModal)quietFocus(workoutActive?$("#sessionSheetBtn"):$("#startWorkout"));
     }else if(skipReasonTarget===target)choices.querySelectorAll("button").forEach(control=>control.disabled=false);
@@ -9418,7 +9000,7 @@ async function todayRowContext(row,opener=row){
   if(action==="skip"){openSkipReasonSheet(ex.id);return}
   const result=await WorkoutSession.dispatch("restoreExercise",{exerciseInstanceId:ex.id});
   if(result.status==="applied"){
-    renderToday();
+    TodayUi.renderToday();
     quietFocus(document.querySelector(`#todayExList [${focusAttribute}="${CSS.escape(ex.id)}"]`));
   }
 }
@@ -10381,7 +9963,7 @@ function closeSessionSummary(opts={}){
   // whatever Today now leads with rather than falling back to the body. Saving
   // the day's session swaps the start CTA for the recap, so the target is read
   // off the rendered dashboard instead of assumed to be the CTA.
-  if(!opts.nav){const next=resolveReturnFocus(todayPrimaryControl);
+  if(!opts.nav){const next=resolveReturnFocus(TodayUi.todayPrimaryControl);
     if(next){try{next.focus({preventScroll:true})}catch{}}}
   maybeShowInstallBanner()}
 const SessionSummaryUi=window.TauriferSessionSummaryUi.create({
@@ -11569,12 +11151,11 @@ function observeChartResize(canvas){
     if(stale)chartResizeFrame=requestAnimationFrame(()=>{chartResizeFrame=0;redrawChart()})});
   chartResizeObserver.observe(canvas.parentElement)}
 /* A canvas does not wait for a web font: it draws in a fallback until the face has loaded, and no text on the way here
-   may have asked for the chart's two. Ask once, then draw again. */
-let chartFaces=null;
+   may have asked for the chart's two. Load them, then draw again; once they are ready this does nothing. */
 function loadChartFaces(faces){
-  const fonts=document.fonts;
-  if(chartFaces||!fonts?.load||faces.every(face=>fonts.check(face)))return;
-  chartFaces=Promise.all(faces.map(face=>fonts.load(face))).then(redrawChart,()=>{})}
+  const fonts=document.fonts,ready=()=>faces.every(face=>fonts.check(face));
+  if(!fonts?.load||ready())return;
+  Promise.all(faces.map(face=>fonts.load(face))).then(()=>{if(ready())redrawChart()},()=>{})}
 function draw(rows,sel="#chart"){
   const c=$(sel);if(!c)return;
   const ctx=c.getContext("2d"),w=c.clientWidth||320,h=240,ratio=devicePixelRatio||1;
@@ -19464,10 +19045,10 @@ function init(){
   const settingsBack=$("#settingsBack");if(settingsBack)settingsBack.onclick=()=>{navTo("log");focusRoute("#openSettings")};
   const startWo=$("#startWorkout");if(startWo)startWo.onclick=()=>enterWorkout({});
   const otherDay=$("#chooseAnotherDay");if(otherDay)otherDay.onclick=()=>openDayPickSheet();
-  const reviewToday=$("#reviewTodaySession");if(reviewToday)reviewToday.onclick=()=>openTodaySessionInHistory();
+  const reviewToday=$("#reviewTodaySession");if(reviewToday)reviewToday.onclick=()=>TodayUi.openTodaySessionInHistory();
   // Training twice in a day is the lifter's call, never Today's suggestion, so it
   // opens the day that follows the one already done rather than repeating it.
-  const another=$("#logAnotherSession");if(another)another.onclick=()=>enterWorkout({day:dayAfterTrainedToday()||day});
+  const another=$("#logAnotherSession");if(another)another.onclick=()=>enterWorkout({day:TodayUi.dayAfterTrainedToday()||day});
   const leaveWo=$("#leaveWorkout");if(leaveWo)leaveWo.onclick=leaveWorkout;
   $("#workoutRestBtn").onclick=()=>RestDialUi.openRestSheet();
   document.addEventListener("keydown",e=>{if(e.key==="Escape")closeEffortPop()});
@@ -19884,7 +19465,7 @@ function presentStorageRecovery(decision){
       if(!d.open)d.showModal();
       openModal(d,{
         initialFocus:$("#storageExportA")||$("#storageRetry")||title,
-        returnFocus:todayPrimaryControl,
+        returnFocus:TodayUi.todayPrimaryControl,
         onEscape:null
       });
       bump();
