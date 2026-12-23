@@ -308,7 +308,7 @@
       {
         "file": "app.js",
         "match": "silent catch",
-        "count": 33,
+        "count": 32,
         "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
       },
       {
@@ -435,6 +435,11 @@
         "match": "silent catch",
         "count": 3,
         "reason": "Moved from app.js in Plan 088 X4c. Preserve the literal fallbacks in previewDayMinutes, entryNeedsMetricConfiguration and entryStandaloneDisplay."
+      },
+      {
+        "file": "today-ui.js",
+        "match": "silent catch",
+        "reason": "Moved unchanged from app.js in Plan 088 W21. sessionNextSet reads an unreadable stored draft as no next set."
       }
     ],
     "no-conditional-empty-object-spread": [
@@ -688,7 +693,7 @@
       {
         "file": "app.js",
         "match": "function > 80 lines",
-        "count": 16,
+        "count": 15,
         "reason": "function exceeds 80 lines; split distinct phases into cohesive helpers"
       },
       {
@@ -788,6 +793,11 @@
         "file": "session-sheet-ui.js",
         "match": "function > 80 lines",
         "reason": "Moved from app.js in Plan 088 W1. Keep renderSessionSheet and its sequence of redraw effects intact."
+      },
+      {
+        "file": "today-ui.js",
+        "match": "function > 80 lines",
+        "reason": "Moved unchanged from app.js in Plan 088 W21. renderToday."
       }
     ],
     "max-params": [
@@ -917,7 +927,7 @@
       {
         "file": "app.js",
         "match": "top-level let",
-        "count": 120,
+        "count": 118,
         "reason": "top-level mutable state belongs behind a module boundary"
       }
     ],
