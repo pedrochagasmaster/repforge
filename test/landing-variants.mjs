@@ -1772,7 +1772,7 @@ async function checkPublishedLanding(browser, origin) {
     assert(await page.locator("main h1").textContent() === tr("en", "landing.headline"), "the locale link opens the English page");
     assert(!requests.some((path) => path === "/app.js" || path === "/assets/exercise-catalog.json"),
       "ordinary public visits skip the app and catalog", requests.join(", "));
-    await page.getByRole("link", { name: tr("en", "landing.build") }).click();
+    await page.locator(".hero").getByRole("link", { name: tr("en", "landing.build") }).click();
     await waitForAppBoot(page, { base: origin });
     assert(await page.locator("#onboarding").evaluate((element) => element.classList.contains("active")), "Build opens onboarding");
     assert(await page.locator("html").getAttribute("lang") === "en", "the selected locale carries into the new app");
