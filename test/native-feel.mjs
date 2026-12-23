@@ -1026,7 +1026,16 @@ async function nativeEditorControls(browser) {
     "the alternate replaces its action trio with one visible menu");
   const glyph = await alternate.locator('[data-row-menu]').evaluate(button => ({ text: button.textContent.trim(), icon: !!button.querySelector('.icon-mask--overflow') }));
   assert(glyph.text === '' && glyph.icon, "an alternate's ⋯ is the overflow icon, not a spaced text glyph", JSON.stringify(glyph));
-  const close = await editorPage.locator('#reviewSheet [data-review-sheet-close]').evaluate(button => { const disc = getComputedStyle(button, '::before');
+  const pushed = await editorPage.evaluate(() => {
+    const box = el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
+    const sheet = document.querySelector('#reviewSheet'), back = sheet.querySelector('[data-review-sheet-close]');
+    return { page: box(sheet), editor: box(document.querySelector('#program')), back: back.getAttribute('aria-label'), icon: back.firstElementChild.className,
+      disc: getComputedStyle(back, '::before').content, grabber: getComputedStyle(sheet.querySelector('.sheetband__handle')).display,
+      scrim: getComputedStyle(document.querySelector('#reviewSheetScrim')).backgroundColor };
+  });
+  assert(JSON.stringify(pushed.page) === JSON.stringify(pushed.editor) && pushed.back === 'Back' && /chev-right/.test(pushed.icon) && pushed.disc === 'none'
+    && pushed.grabber === 'none' && pushed.scrim === 'rgba(0, 0, 0, 0)', "an exercise opens as the editor sheet's next page, not as a second sheet", JSON.stringify(pushed));
+  const close = await editorPage.locator('#privacyClose').evaluate(button => { const disc = getComputedStyle(button, '::before');
     return { width: disc.width, radius: disc.borderRadius, fill: disc.backgroundColor }; });
   assert(close.width === '30px' && close.radius === '50%' && close.fill !== 'rgba(0, 0, 0, 0)', "a sheet's × sits in the prototype's filled 30px disc", JSON.stringify(close));
   if (await alternate.locator('[data-row-menu]').count()) {

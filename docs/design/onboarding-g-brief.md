@@ -192,7 +192,7 @@ snaps every length, weight and spacing to the contract's existing scales
 |---|---|---|
 | F01 Review focal point | Program name is the page title. Facts are a four-cell strip with hairlines: value in Mono `metric`, unit in `caption` (days, minutes per session, exercises, working sets); 2 by 2 at 200% text. The catalog facts sentence stays as the strip's accessible text. | `title`, `metric`, `caption` |
 | F02 Questions | Group questions are `body` 16/600 sentence case in ink, not uppercase labels. The label tier is kept for true labels (route eyebrow, "You do / You get", Before and Now, "new"). | `body`, `label` |
-| F03 Bands, not boxes | The week, the carried goal, disclosures and import metrics are hairline-ruled bands. A group is never a bounded box inside another. Notices keep their rail because it is the affordance. | `flat` |
+| F03 Bands, not boxes | The week, the carried goal, disclosures and import metrics are hairline-ruled bands. A group is never a bounded box inside another. Notices are wells with a glyph and a title colour (2026-12-23: no rail). | `flat` |
 | F04 Accent budget | Reason and constraint icons, free-form stage heads and the quiet Build link are ink. | Plan 064 §8.8 |
 | F05 Numeric cards | Schedule values in Mono `metric`, unit in `caption`; a pressed state and the shared focus outline. | `metric`, `caption`, selection facets |
 | F06 One spacing scale | No negative margins; the title, optional tag and lede sit in one intro stack. | Plan 064 §8.3 |
@@ -201,8 +201,8 @@ snaps every length, weight and spacing to the contract's existing scales
 | F09 Pinned region | Solid ground and one hairline, no gradient; a disabled primary hides its arrow and states its reason above. Content clears the region at scroll end. | `persistent-action` |
 | F10 Browse facts | A wrapping Mono row without "·" separators that strand at line ends. | `body-small` |
 | F11 Change statement | A two-column grid: label column and Mono values, so before and after align. | `label`, `body-small` |
-| F12 Inline editor | A well with a rail, tied to its open chip; enters once with a short, interruptible transition. | `subtitle` |
-| F13 Featured block | Outline and type; no tinted head. Door titles stay `subtitle`; recovery cards are hairline bands with their rail. | featured entry action variant |
+| F12 Inline editor | A well (2026-12-23: no rail), tied to its open chip; enters once with a short, interruptible transition. | `subtitle` |
+| F13 Featured block | Outline and type; no tinted head. Door titles stay `subtitle`; recovery cards are hairline bands (2026-12-23: no rail). | featured entry action variant |
 | F14 Motion | Selection and chip states ease briefly; the editor and statement rise once as they appear; the day chevron turns; all zero under reduced motion. | `motion-layer.js` |
 | F15 Dark | Bands replace lit boxes; decision panels read as bands, not holes. | token swap |
 | F16 Invalid link | A hairline band holding the reason. | slice R2 |

@@ -7177,7 +7177,7 @@ function sheetDragStart(e){
   if(e.pointerType==="mouse"&&e.button!==0)return;
   const rec=activeModal;
   if(!rec||rec.state!=="open"||typeof rec.onEscape!=="function")return;
-  if(!rec.el?.classList.contains("sheet"))return;
+  if(!rec.el?.classList.contains("sheet")||rec.el.hasAttribute("data-sheet-page"))return;
   const target=e.target instanceof Element?e.target:null;
   if(!target||!rec.el.contains(target))return;
   // A mouse inside a text field is selecting, not swiping. A thumb in one has no
@@ -7853,11 +7853,11 @@ function renderToday(){ProfileUi.renderTodayProfile();const dateEl=$("#todayDate
   if(progEl){if(nm||mc.current!=null||mc.isComplete||ProfileUi.todayEstimateNotice()){progEl.classList.remove("hidden");
     const segs=mc.total||6,cur=mc.current||0,weekCopy=mesocycleWeekCopy(mc);
     // The name is the strip's keyboard stop (the whole strip takes a pointer tap); the estimate's info button stays its
-    // own control beside it, never inside another button. The chevron says the strip goes somewhere.
+    // own control beside it, never inside another button. The chevron says the strip goes somewhere, from its right edge.
     progEl.innerHTML=`<div class="today-prog__name" role="button" tabindex="0"${weekCopy?` aria-describedby="todayProgramWeek"`:""}>${esc(nm||t("untitled_program"))}</div>`+
       (weekCopy?`<div class="today-prog__week" id="todayProgramWeek">${esc(weekCopy)}</div>`:"")+
-      `<span class="chevron today-prog__chev" aria-hidden="true"></span>`+
       (ProfileUi.todayEstimateNotice()?`<button type="button" id="todayEstimateInfo" class="icon-btn icon-btn--ghost" aria-haspopup="dialog" aria-label="${esc(ProfileUi.findingNeedText(ProfileUi.todayEstimateNotice()))}"><span aria-hidden="true">ⓘ</span></button>`:"")+
+      `<span class="chevron today-prog__chev" aria-hidden="true"></span>`+
       (isProgramDeloadWeek(mc)?`<div class="today-prog__deload">${esc(t("today.deload_week"))}</div>`:"")+
       `<div class="segbar" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i<Math.min(cur,segs)?" is-done":""}${i===Math.min(cur,segs)-1?" is-current":""}"></span>`).join("")}</div>`}
     else{progEl.classList.add("hidden");progEl.innerHTML=""}}
@@ -17999,7 +17999,12 @@ function openEntryAdjustSheet({onClose}={}){
   if(!sheet)return;
   entryAdjustSheetClose=onClose||null;
   if(activeModal?.el===sheet){sheet.querySelector("#reviewRenameInput")?.focus();return}
-  const close=sheet.querySelector("[data-review-sheet-close]");if(close)close.onclick=()=>closeEntryAdjustSheet();
+  // The installed Program editor is itself a sheet, so what it opens is that sheet's next page, with Back in place of ×.
+  const page=!!$("#program.program-editor-installed");
+  sheet.toggleAttribute("data-sheet-page",page);scrim?.toggleAttribute("data-sheet-page",page);
+  const close=sheet.querySelector("[data-review-sheet-close]");
+  if(close){close.onclick=()=>closeEntryAdjustSheet();close.setAttribute("aria-label",t(page?"entry.back":"dialog.close"));
+    close.querySelector(".icon-mask")?.setAttribute("class",`icon-mask icon-mask--${page?"chev-right":"close"}`)}
   if(scrim)scrim.onclick=()=>closeEntryAdjustSheet();
   openSheet(sheet,{initialFocus:sheet.querySelector("#reviewRenameInput")||sheet,onEscape:closeEntryAdjustSheet,scrim})}
 function closeEntryAdjustSheet(){

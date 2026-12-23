@@ -1558,7 +1558,6 @@ export async function runExerciseIllustrationAccessibility(browser, check = asse
           return words;
         }),
         recBorderLeft: recCs ? recCs.borderLeftWidth : null,
-        recBorderColor: recCs ? recCs.borderLeftColor : null,
       };
     });
     check(
@@ -1605,8 +1604,8 @@ export async function runExerciseIllustrationAccessibility(browser, check = asse
       JSON.stringify(info)
     );
     check(
-      info.recBorderLeft === "3px" && /rgb\(/.test(info.recBorderColor || ""),
-      `Recommendation keeps its 3px accent rail (${vp.name})`,
+      info.recBorderLeft === "0px",
+      `Recommendation is set as text, with no coloured bar beside it (${vp.name})`,
       JSON.stringify(info)
     );
     await context.close();
