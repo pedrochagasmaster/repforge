@@ -792,7 +792,7 @@ body.is-sheet-open .topbar,
 .is-pressed:not(:disabled){--control-primary-bg:var(--control-primary-pressed-bg);--cta:var(--control-primary-pressed-bg)}
 :is(.btn--cta,.firstrun__cta,.program-editor__activate,#onbNext,#entryActivate,#entryRebuildRules,#entryResumeContinue,
   #entryFreeformContinue:where(:not(.btn--ghost)),#entryFreeformClipboard,#entryFreeformReview,#entryFreeformSubmitGaps,#importCommit,#libPrimary,
-  #previewAdd,#sessionEarlyConfirm,#exNoteSave,#historyDiscardKeep,#draftDiscardKeep,#sumShare,#shareSetupShare).is-pressed:not(:disabled){--control-pressed-transform:var(--control-primary-pressed-transform)}
+  #previewAdd,#sessionEarlyConfirm,#exNoteSave,.maxset__start,#historyDiscardKeep,#draftDiscardKeep,#sumShare,#shareSetupShare).is-pressed:not(:disabled){--control-pressed-transform:var(--control-primary-pressed-transform)}
 .btn:disabled{opacity:var(--control-disabled-opacity);cursor:default}
 /* A blanket 40% on the near-black CTA produced a mid-grey fill with washed
    white text (~2.5:1) that read as an enabled secondary button rather than a
@@ -2920,26 +2920,26 @@ textarea.sheetfield__input{
 :is(#sessionEarlyFinish,#draftRecoveryCopy,#draftRecoveryReload,#draftRecoveryRetry).is-pressed:not(:disabled){background:var(--row-pressed-bg);border-color:var(--control-secondary-boundary);color:var(--control-secondary-ink);transform:var(--control-pressed-transform)}
 :is(#sessionEarlyFinish,#draftRecoveryCopy,#draftRecoveryReload,#draftRecoveryRetry):focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
 :is(#sessionEarlyFinish,#draftRecoveryCopy,#draftRecoveryReload,#draftRecoveryRetry):disabled{background:var(--control-secondary-bg);border-color:var(--boundary-decorative);color:var(--color-disabled-reason);opacity:1;cursor:not-allowed;transform:none}
-:is(#sessionEarlyConfirm,#exNoteSave,#historyDiscardKeep,#draftDiscardKeep){
+:is(#sessionEarlyConfirm,#exNoteSave,.maxset__start,#historyDiscardKeep,#draftDiscardKeep){
   min-height:var(--control-target);border:1px solid var(--control-primary-boundary);border-radius:var(--radius-button);
   background:var(--control-primary-bg);color:var(--control-primary-ink);font-family:var(--font-language);font-size:var(--font-size-control);font-weight:var(--weight-semibold);line-height:var(--line-standard);
 }
 @media (hover: hover) and (pointer: fine){
-:is(#sessionEarlyConfirm,#exNoteSave,#historyDiscardKeep,#draftDiscardKeep):hover:not(:disabled){background:var(--control-primary-bg);border-color:var(--control-primary-boundary);color:var(--control-primary-ink)}
+:is(#sessionEarlyConfirm,#exNoteSave,.maxset__start,#historyDiscardKeep,#draftDiscardKeep):hover:not(:disabled){background:var(--control-primary-bg);border-color:var(--control-primary-boundary);color:var(--control-primary-ink)}
 }
-:is(#sessionEarlyConfirm,#exNoteSave,#historyDiscardKeep,#draftDiscardKeep).is-pressed:not(:disabled){background:var(--control-primary-bg);border-color:var(--control-primary-boundary);color:var(--control-primary-ink);transform:var(--control-pressed-transform)}
-:is(#sessionEarlyConfirm,#exNoteSave,#historyDiscardKeep,#draftDiscardKeep):focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
-:is(#sessionEarlyConfirm,#exNoteSave,#historyDiscardKeep,#draftDiscardKeep):disabled{background:var(--control-primary-disabled-bg);border-color:var(--boundary-decorative);color:var(--control-primary-disabled-ink);opacity:1;cursor:not-allowed;transform:none}
-:is(#exNoteCancel){
+:is(#sessionEarlyConfirm,#exNoteSave,.maxset__start,#historyDiscardKeep,#draftDiscardKeep).is-pressed:not(:disabled){background:var(--control-primary-bg);border-color:var(--control-primary-boundary);color:var(--control-primary-ink);transform:var(--control-pressed-transform)}
+:is(#sessionEarlyConfirm,#exNoteSave,.maxset__start,#historyDiscardKeep,#draftDiscardKeep):focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
+:is(#sessionEarlyConfirm,#exNoteSave,.maxset__start,#historyDiscardKeep,#draftDiscardKeep):disabled{background:var(--control-primary-disabled-bg);border-color:var(--boundary-decorative);color:var(--control-primary-disabled-ink);opacity:1;cursor:not-allowed;transform:none}
+:is(#exNoteCancel,.maxset__no){
   min-height:var(--control-target);border:1px solid var(--control-secondary-boundary);border-radius:var(--radius-button);
   background:var(--control-secondary-bg);color:var(--control-secondary-ink);font-family:var(--font-language);font-size:var(--font-size-control);font-weight:var(--weight-semibold);line-height:var(--line-standard);
 }
 @media (hover: hover) and (pointer: fine){
-:is(#exNoteCancel):hover:not(:disabled){background:var(--well);border-color:var(--control-secondary-boundary);color:var(--control-secondary-ink)}
+:is(#exNoteCancel,.maxset__no):hover:not(:disabled){background:var(--well);border-color:var(--control-secondary-boundary);color:var(--control-secondary-ink)}
 }
-:is(#exNoteCancel).is-pressed:not(:disabled){background:var(--row-pressed-bg);border-color:var(--control-secondary-boundary);color:var(--control-secondary-ink);transform:var(--control-pressed-transform)}
-:is(#exNoteCancel):focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
-:is(#exNoteCancel):disabled{background:var(--control-secondary-bg);border-color:var(--boundary-decorative);color:var(--color-disabled-reason);opacity:1;cursor:not-allowed;transform:none}
+:is(#exNoteCancel,.maxset__no).is-pressed:not(:disabled){background:var(--row-pressed-bg);border-color:var(--control-secondary-boundary);color:var(--control-secondary-ink);transform:var(--control-pressed-transform)}
+:is(#exNoteCancel,.maxset__no):focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
+:is(#exNoteCancel,.maxset__no):disabled{background:var(--control-secondary-bg);border-color:var(--boundary-decorative);color:var(--color-disabled-reason);opacity:1;cursor:not-allowed;transform:none}
 /* The History discard question (Plan 064 R3j2): Keep editing is the primary choice above, Discard
    changes the destructive one below it. The day-change question (OG-6 `today/draft-resume`) wears the same recipe:
    Cancel keeps the unfinished session, Discard unfinished session is the destructive choice, and its sentence is the body. */
@@ -3881,7 +3881,7 @@ body.is-focus-wo #glossary .glossary__body{font-family:var(--font-language);font
 .blockprogress{margin:0 0 16px;padding:12px 0;border:0;border-radius:0;background:transparent}
 .blockprogress__title{font-weight:600;font-size:var(--font-size-caption);margin:0 0 8px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-faint)}
 .review__summary{margin:0;font-size:var(--font-size-body-small);line-height:1.55;color:var(--ink)}
-.review__hash{display:block;max-width:100%;overflow-wrap:anywhere;word-break:break-all;white-space:normal;font-family:var(--font-training-data)}
+.review__preview-actions{margin-top:var(--space-16)}
 .review__preview-actions .btn{min-width:0;overflow-wrap:anywhere;word-break:break-word}
 
 /* ============================================================
@@ -4540,12 +4540,14 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .icon-mask--rosette{-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8.9' r='5.5'/%3E%3Cpath d='m9.4 8.8 1.9 1.9 3.3-3.5'/%3E%3Cpath d='m8.4 13.6-1.5 7.2 5.1-2.6 5.1 2.6-1.5-7.2'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='8.9' r='5.5'/%3E%3Cpath d='m9.4 8.8 1.9 1.9 3.3-3.5'/%3E%3Cpath d='m8.4 13.6-1.5 7.2 5.1-2.6 5.1 2.6-1.5-7.2'/%3E%3C/svg%3E")}
 .icon-btn{color:var(--ink)}
 .icon-btn--ghost{color:var(--ink)}
-.today-prog{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:var(--space-8);padding:0 0 12px;border-bottom:1px solid var(--boundary-decorative)}
+.today-prog{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--space-8);padding:0 0 12px;border-bottom:1px solid var(--boundary-decorative)}
 .today-prog__name:focus-visible{outline:var(--control-focus-outline);outline-offset:2px;border-radius:var(--radius-compact)}
 .today-prog__chev{margin-left:auto;align-self:center;color:var(--color-ink-secondary)}
 .today-prog > .segbar{flex-basis:100%}
+/* The name is a 44px button: its text sits mid-height, and the week shares its baseline. */
+.today-prog > :is(.today-prog__name,.today-prog__week){align-self:baseline}
 .today-prog > .today-prog__week::before{content:"·";margin-right:var(--space-8)}
-.today-prog__name{font-family:var(--font-language);font-size:var(--font-size-body);font-weight:var(--weight-semibold);line-height:var(--line-standard);color:var(--color-ink)}
+.today-prog__name{display:flex;align-items:center;font-family:var(--font-language);font-size:var(--font-size-body);font-weight:var(--weight-semibold);line-height:var(--line-standard);color:var(--color-ink)}
 .today-prog__week,.today-prog__deload{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary);margin-top:4px}
 .today-prog .segbar{margin-top:10px}
 #todayProgram .segbar__seg{background:var(--boundary-required);border-radius:var(--radius-compact)}
@@ -5336,6 +5338,8 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .exview-head{display:flex;align-items:center;justify-content:center;position:relative;min-height:44px;margin-bottom:14px}
 /* Exercise headers keep their Back action pinned at the left edge. */
 .exview-head .back-link{position:absolute;left:0;display:inline-flex;align-items:center;min-height:44px}
+#exercise #exBack{gap:var(--space-4)}
+#exercise #exBack .chevron{transform:rotate(180deg);color:inherit}
 .exview-head__title{margin:0;font-size:var(--font-size-subtitle);font-weight:600}
 .exview-head__right{position:absolute;right:0}
 /* Let the localized exercise title take its own row when enlarged text
@@ -5567,8 +5571,6 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
    one pointer target; the table rows are the keyboard and screen-reader way in. */
 #exercise.exview--chart .exview-head__title{display:none}
 #exercise.exview--chart .exchart__title{font-size:var(--font-size-section-title)}
-#exercise.exview--chart #exBack{gap:var(--space-4);color:var(--control-quiet-ink)}
-#exercise.exview--chart #exBack .chevron{transform:rotate(180deg);color:inherit}
 .exchart__title{margin:var(--space-8) 0 0;overflow-wrap:anywhere}
 .exchart__toggles{display:grid;gap:var(--space-4);margin-top:var(--space-12)}
 .exchart__toggles .segpill{margin:0}
@@ -8659,7 +8661,6 @@ body.is-entry-editor #entryProgramName,
 #stats #reviewPanel .review__lifts li{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
 #stats #reviewPanel .review__uncompared,#stats #reviewPanel .review__none{margin:var(--space-12) 0 0;font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
 #stats #reviewPanel .review__none{margin:0}
-#stats #reviewPanel .review__hash{font-family:var(--font-training-data);font-size:var(--font-size-caption);line-height:var(--line-reading)}
 #stats #reviewPanel .btn--cta,#stats #reviewPanel .btn--steel{min-height:var(--control-target);border-radius:var(--radius-button);font-family:var(--font-language);font-size:var(--font-size-control);font-weight:var(--weight-medium);line-height:var(--line-standard)}
 #stats #reviewPanel .btn--cta{border:1px solid var(--control-primary-boundary);background:var(--control-primary-bg);color:var(--control-primary-ink);font-weight:var(--weight-semibold)}
 #stats #reviewPanel .btn--steel{border:1px solid var(--control-secondary-boundary);background:var(--control-secondary-bg);color:var(--control-secondary-ink)}
@@ -9757,7 +9758,6 @@ body.is-entry-editor #entryProgramName,
 .week-proposal__actions{margin-top:var(--space-16);gap:var(--space-16)}
 .week-proposal__actions .text-link{min-height:44px}
 
-#todayProgram{align-items:center}
 #todayProgram #todayEstimateInfo{margin-left:auto;flex:none}
 #todayDash > #todayWeekCard{margin-top:var(--space-18)}
 #todayDash > #todaySessionLabel{margin-top:var(--space-18)}
@@ -10006,7 +10006,6 @@ body.is-entry-editor #entryProgramName,
 #onboarding:has(#onbBody.entry-route--recommend) .onb__nav #onbNext.btn--steel { background: var(--control-secondary-bg); color: var(--control-secondary-ink); border: 1px solid var(--control-secondary-boundary); }
 /* Held until an answer exists (the sex and cardio screens): it reads as unavailable, not as the enabled Continue. */
 #onboarding:has(#onbBody.entry-route--recommend) .onb__nav #onbNext.btn--steel:disabled { color: var(--color-disabled-reason); border-color: var(--boundary-decorative); }
-.onb #onbBody .radio-card__body { flex: 1 1 0; width: 0; }
 .onb #onbBody .radio-card__cap { max-width: 100%; overflow-wrap: anywhere; }
 /* Focus exercise actions and session controls. */
 #exActionsSheet .exactions__section { margin:0; padding:0; gap:0; }
