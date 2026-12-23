@@ -41,7 +41,7 @@ async function boot(page, { settings = {}, log = [], uiPrefs = null, targetRir =
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 20000 });
   await page.evaluate(async ({ k, settings, program, meta, log, uiPrefs }) => {
-    window.stopRest?.();
+    RestDialUi.stopRest();
     for (const key of Object.keys(localStorage)) if (key.startsWith("repforge_draft")) localStorage.removeItem(key);
     const s = JSON.parse(localStorage.getItem(k) || "{}");
     // The test-set prompt (Plan 077 PR 3) takes the rest-tip slot first; these lifters' lifts would qualify, so it is
