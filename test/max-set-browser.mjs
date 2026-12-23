@@ -84,6 +84,15 @@ async function dismissRepeatedPainPicker(page) {
 
 const browser = await launchChromium();
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US" });
+// The gauge engine is frozen and app.js takes the object once at load, so the request gates stub its arithmetic through a
+// wrapper installed before any script runs. `__gaugeStub` answers `compute` while set, with the real engine at hand;
+// otherwise the real engine does.
+await context.addInitScript(() => {
+  let engine;
+  Object.defineProperty(window, "RepForgeCalibrationGauge", { configurable: true,
+    get: () => engine,
+    set: (real) => { engine = Object.freeze({ ...real, compute: (input) => window.__gaugeStub ? window.__gaugeStub(input, real.compute) : real.compute(input) }); } });
+});
 const page = await context.newPage();
 const errors = [];
 page.on("pageerror", (error) => errors.push(String(error)));
@@ -158,29 +167,45 @@ try {
   phase("Estimator request and every safety ceiling");
   const gates = await page.evaluate((id) => {
     const originalDraft = activeWorkoutDraft, originalLog = state.log, originalSettings = state.settings, originalMeta = state.programMeta;
-    const engine = window.RepForgeProgression, originalGauge = calibrationGauge;
+    const engine = window.RepForgeProgression;
     const draft = JSON.parse(JSON.stringify(originalDraft));
     const ex = sessionExercise(prog.find(id)), de = draft.exercises[id];
     const working = de.setOrder.map(key => de.sets[key]).filter(set => set.role === "working");
     const final = working.at(-1), before = working.at(-2), date = draft.program.scheduleDate;
-    const key = maxSetDraftKey(de, final);
+    const key = MaxSetUi.maxSetDraftKey(de, final);
     const ago = days => new Date(Date.parse(date + "T00:00:00Z") - days * 864e5).toISOString().slice(0, 10);
     let word = "learning", sets = 2;
     window.RepForgeProgression = { ...engine, recommendSets: (...args) => engine.recommendSets(...args).map(result => ({
       ...result, standing: {version:"standing@078.1",word,reasons:[],evidence:{sets}} })) };
-    const offer = () => maxSetOffer(ex, final.ordinal);
-    const outcomes = {};
+    const offer = () => MaxSetUi.maxSetOffer(ex, final.ordinal);
+    // Renders Progress › Overview, ProfileUi's one gauge reader, on a log it has not cached, so the stub must answer.
+    let gaugeReads = 0;
+    const readGauge = (tag, answer) => {
+      window.__gaugeStub = (input, compute) => { gaugeReads++; return answer(input, compute); };
+      const held = state.log;
+      state.log = held.map((row, index) => index === held.length - 1 ? {...row, created: tag} : row);
+      try { ProfileUi.renderOverviewProfile(); return null; }
+      catch (error) { return error.message; }
+      finally { state.log = held; }
+    };
+    const outcomes = {}, gaugeErrors = {};
     try {
       activeWorkoutDraft = draft;
       outcomes.learning = !!offer();
       const signature = value => value ? {reason:value.reason,load:value.load,guess:value.guess,weightedSets:value.weightedSets} : null;
-      state.log = [...originalLog,{sourceLibraryId:"other-lift",date:ago(1),effortSource:"failure",
+      // A complete saved check: the page lists it with the reps that were done, so it needs a load and reps.
+      state.log = [...originalLog,{sourceLibraryId:"other-lift",name:"Other lift",session:"gauge-session",set:1,
+        load:50,reps:10,rir:0,date:ago(1),effortSource:"failure",
         calibration:{v:1,predictedReps:10,predictionEdited:false,prefillBasis:"reps"}}];
-      calibrationGauge = () => ({percent:0}); const gaugeZero = signature(offer());
-      calibrationGauge = () => ({percent:100}); const gaugeFull = signature(offer());
+      const zeroError = readGauge("gauge-zero", (input, compute) => ({...compute(input),percent:0})); const gaugeZero = signature(offer());
+      const fullError = readGauge("gauge-full", (input, compute) => ({...compute(input),percent:100})); const gaugeFull = signature(offer());
+      gaugeErrors.zero = zeroError; gaugeErrors.full = fullError;
+      outcomes.gaugeStubReached = gaugeReads === 2 && zeroError === null && fullError === null;
       outcomes.gaugePercentIndependent = !!gaugeZero && JSON.stringify(gaugeZero) === JSON.stringify(gaugeFull);
-      calibrationGauge = () => { throw new Error("global gauge is unavailable"); };
+      const thrown = readGauge("gauge-throws", () => { throw new Error("global gauge is unavailable"); });
+      outcomes.gaugeStubThrows = gaugeReads === 3 && thrown === "global gauge is unavailable";
       outcomes.gaugeUnavailable = !!offer();
+      delete window.__gaugeStub;
       state.log = originalLog;
       const status = draft.session.status; draft.session.status = "completed"; outcomes.activeSession = !offer(); draft.session.status = status;
       final.completion = JSON.parse(JSON.stringify(before.completion)); outcomes.pendingLast = !offer(); final.completion = "pending";
@@ -188,15 +213,17 @@ try {
       for (const metric of before.programmed.metrics || []) if (metric.semantic === "reps") before.edited.metrics[metric.id] = "0";
       before.edited.reps = "0"; outcomes.validGuess = !offer(); before.edited = edited;
       const order = [...de.setOrder]; de.setOrder = [final.setId]; outcomes.minSets = !offer(); de.setOrder = order;
-      outcomes.highReps = !maxSetOffer({...ex,max:21,hasRepTarget:true}, final.ordinal);
+      outcomes.highReps = !MaxSetUi.maxSetOffer({...ex,max:21,hasRepTarget:true}, final.ordinal);
       const libraryId = final.programmed.sourceLibraryId;
       final.programmed.sourceLibraryId = window.RepForgeExerciseCatalog.snapshot().exercises.find(item => item.name === "Barbell back squat").id;
       outcomes.ineligible = !offer(); final.programmed.sourceLibraryId = libraryId;
       state.programMeta = {...originalMeta,started:date,programDefinition:{...originalMeta.programDefinition,deloadCycles:[1]}};
       outcomes.deload = !offer(); state.programMeta = originalMeta;
       const completion = before.completion; before.completion = "pending"; outcomes.pending = !offer(); before.completion = completion;
-      maxSetDeclined.add(`${draft.draftId}:${id}`); outcomes.declined = !offer(); maxSetDeclined.delete(`${draft.draftId}:${id}`);
-      outcomes.notLast = !maxSetOffer(ex, before.ordinal);
+      // A declined lift stays declined for its draft, so decline on a copy with its own id.
+      activeWorkoutDraft = {...draft, draftId: `${draft.draftId}-declined`};
+      MaxSetUi.declineMaxSet(id); outcomes.declined = !offer(); activeWorkoutDraft = draft;
+      outcomes.notLast = !MaxSetUi.maxSetOffer(ex, before.ordinal);
       state.settings = {...originalSettings, maxSetPrompts:false}; outcomes.off = !offer(); state.settings = originalSettings;
       const oldEffort = before.edited.effort, oldRir = before.edited.rir;
       before.edited.effort = "max"; before.edited.rir = "0"; outcomes.afterMax = !offer();
@@ -235,15 +262,15 @@ try {
         }
         recommendation = current => ({...actualRecommendation(current),calibration:{state:"uncalibrated",n:0},
           standing:{word:"learning",evidence:{sets:current.id===id?10:1}}});
-        outcomes.lessEvidence = !offer() && !!maxSetOffer(secondEx,secondWorking.at(-1).ordinal);
+        outcomes.lessEvidence = !offer() && !!MaxSetUi.maxSetOffer(secondEx,secondWorking.at(-1).ordinal);
         recommendation = current => ({...actualRecommendation(current),calibration:{state:"uncalibrated",n:0},
           standing:{word:"learning",evidence:{sets:1}}});
-        outcomes.tieOrder = !!offer() && !maxSetOffer(secondEx,secondWorking.at(-1).ordinal);
+        outcomes.tieOrder = !!offer() && !MaxSetUi.maxSetOffer(secondEx,secondWorking.at(-1).ordinal);
       } finally { recommendation = actualRecommendation; }
-      return outcomes;
-    } finally { activeWorkoutDraft = originalDraft; state.log = originalLog; state.settings = originalSettings; state.programMeta = originalMeta; window.RepForgeProgression = engine; calibrationGauge = originalGauge; }
+      return {outcomes, gaugeErrors};
+    } finally { activeWorkoutDraft = originalDraft; state.log = originalLog; state.settings = originalSettings; state.programMeta = originalMeta; window.RepForgeProgression = engine; delete window.__gaugeStub; RestDialUi.syncRestTab(); }
   }, exId);
-  for (const [gate, passed] of Object.entries(gates)) assert(passed, `request gate: ${gate}`, gates);
+  for (const [gate, passed] of Object.entries(gates.outcomes)) assert(passed, `request gate: ${gate}`, gates);
   await page.locator(`${TIP} [data-maxset-guess]`).click();
   await page.waitForSelector("#maxSetSheet.is-open", { timeout: 5000 });
   const sheet = await page.evaluate(() => ({
@@ -281,7 +308,7 @@ try {
   phase("Once a workout, and the Settings switch");
   const offers = await page.evaluate(() => {
     const draft = window.__repforgeWorkoutDraft.current();
-    return focusList().map((ex) => maxSetOffer(sessionExercise(ex), Object.values(draft.exercises[ex.id]?.sets || {}).filter((set) => set.role === "working").length)).filter(Boolean).length;
+    return focusList().map((ex) => MaxSetUi.maxSetOffer(sessionExercise(ex), Object.values(draft.exercises[ex.id]?.sets || {}).filter((set) => set.role === "working").length)).filter(Boolean).length;
   });
   assert(offers === 0, "no other lift is offered one in the same workout", offers);
 
@@ -305,12 +332,12 @@ try {
   await page.waitForSelector(`${SHELF}`, { state: "attached", timeout: 5000 });
   const again = await page.evaluate(() => {
     const draft = window.__repforgeWorkoutDraft.current(), ex = focusList()[0];
-    return draft.exercises[ex.id] ? maxSetDraftKey(draft.exercises[ex.id], Object.values(draft.exercises[ex.id].sets)[0]) : null;
+    return draft.exercises[ex.id] ? MaxSetUi.maxSetDraftKey(draft.exercises[ex.id], Object.values(draft.exercises[ex.id].sets)[0]) : null;
   });
-  const history = await page.evaluate(() => state.log.filter((row) => row.calibration).map((row) => maxSetRowKey(row)));
+  const history = await page.evaluate(() => state.log.filter((row) => row.calibration).map((row) => MaxSetUi.maxSetRowKey(row)));
   assert(history.length === 1 && history[0] === again, "a History row and a draft set of the same lift share one key", { history, again });
   await page.evaluate(() => { state.settings.maxSetPrompts = false; });
-  const off = await page.evaluate(() => focusList().map((ex) => maxSetOffer(sessionExercise(ex),
+  const off = await page.evaluate(() => focusList().map((ex) => MaxSetUi.maxSetOffer(sessionExercise(ex),
     Object.values(window.__repforgeWorkoutDraft.current().exercises[ex.id]?.sets || {}).filter((set) => set.role === "working").length)).filter(Boolean).length);
   assert(off === 0, "with the prompts switched off, nothing is offered", off);
   phase("Three checks: the lift's suggestions start allowing for them (Plan 077 PR 5)");
@@ -344,7 +371,7 @@ try {
     set.completion = { completedAt: new Date().toISOString(), effortSource: "failure" };
     set.calibration = { v: 1, predictedReps: 12, predictionEdited: false, prefillBasis: "reps_rir" };
     set.edited.metrics[reps.id] = "14";
-    const box = document.createElement("div"); box.innerHTML = maxSetResultHtml(set, recommendation(ex));
+    const box = document.createElement("div"); box.innerHTML = MaxSetUi.maxSetResultHtml(set, recommendation(ex));
     return box.textContent;
   }, exId);
   assert(/2 more than you guessed\. Taurifer now adjusts suggestions on this exercise based on your test sets\./.test(line), "from the third check the result line says suggestions now adjust for test sets", line);
@@ -467,7 +494,7 @@ try {
       return scenarios.map(scenario => {
         state.log = rows.map(row => ({...row,date:scenario.date,created:scenario.created}));
         state.sessionTiming = scenario.timing ? {[session]:scenario.timing} : {};
-        return {name:scenario.name,passed:!!maxSetOffer(ex,n) === scenario.allowed};
+        return {name:scenario.name,passed:!!MaxSetUi.maxSetOffer(ex,n) === scenario.allowed};
       });
     } finally {state.log=original.log;state.sessionEvents=original.events;state.sessionTiming=original.timing;}
   }, {session:spanningId,id:safetyId});

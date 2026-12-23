@@ -1801,7 +1801,7 @@ async function maxSetRest(page, { exerciseId = null } = {}) {
       if (exerciseId && ex.id !== exerciseId) return false;
       const de = draft.exercises[ex.id];
       const working = de ? de.setOrder.map((id) => de.sets[id]).filter((set) => set.role === "working") : [];
-      return working.length >= 2 && maxSetEligibility(de, working.at(-1)).eligible;
+      return working.length >= 2 && MaxSetUi.maxSetEligibility(de, working.at(-1)).eligible;
     });
   }, exerciseId);
   if (at < 0) throw new Error("No lift in the fixture can take a max set");
