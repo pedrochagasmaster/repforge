@@ -20,7 +20,7 @@ async function openWorkout(context, { fresh = false } = {}) {
 }
 
 async function startRest(page, seconds = 120) {
-  await page.evaluate(seconds => window.startRest(seconds), seconds);
+  await page.evaluate(seconds => RestDialUi.startRest(seconds), seconds);
   await page.waitForSelector("#restTab");
 }
 

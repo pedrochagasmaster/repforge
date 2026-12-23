@@ -1,15 +1,51 @@
-/* Rest hand-dial and sheet controls (Plan 088 W2, W10 and W11). */
+/* The rest clock, its record, ticker and effects, and the rest tab, edge and sheet (Plan 088 W2, W10, W11 and W20). */
 (function (root, create) {
   root.TauriferRestDialUi = Object.freeze({ create });
 })(window, /** @param {RestDialHost} host */ function create(host) {
   "use strict";
   const {
-    $, t, tp, restPlanSec, restState, restTimeLeftSec, setIdleRestLength,
-    setRestLeftMs, startRest, toggleActiveRestHold, stopRest, closeRestSheet,
-    $$, isWorkoutActive, focusCard, syncRestTip, refitFocusSoon, fitMaxSetBar, openRestSheet,
-    stopRestFrames, startRestFrames, fmtClock, restOverSec, restLeftMs, reducedMotion, REST_TAB_SHARE, REST_FILLET,
-    restNextLine, restPresetValue,
+    $, $$, t, tp, esc, fmt, fmtClock, unitLabel, parseDec, last, focusCard, sessionExercise, focusActiveSet,
+    setFieldVals, recommendation, hydrateWorkoutDraft, mesocycleLifecycle, normalizeRestSec, cloneSnapshot, storageIO,
+    routeInvokerControl, modalShown, reducedMotion, isWorkoutActive,
+    paintSessionRest, offerRestOverrunFinish, syncRestTip, refitFocusSoon, fitMaxSetBar, toast, showUndoToast,
+    hideUndoToast, commitProposedState, flushStorage, openModal, closeModal,
   } = host;
+  // rest-timer.js loads before app.js. Typed here: declaring it globally changes unrelated app.js diagnostics.
+  const RepForgeRestTimer=/** @type {RestTimerApi} */ (/** @type {any} */ (window).RepForgeRestTimer);
+
+// The rest clock is one state value: rest-timer.js decides every transition (idle, running, paused, with overtime and the
+// cap read from the deadline). This module reads the wall clock, keeps the one interval the clock asks for, and carries out
+// the effects each transition names.
+/** @typedef {RestClockState} RestClock */
+let restClock=RepForgeRestTimer.createRestClock(0),/** @type {number | null} */ restIntervalId=null;
+let /** @type {string | null} */ restStorageKey=null;
+// Resolve the storage objects inside each guarded store operation.
+const restRecords=RepForgeRestTimer.createRestRecordStore({
+  get local(){return{
+    getItem:/** @param {string} k */ k=>{if(!restStorageKey&&typeof k==="string")restStorageKey=k;return localStorage.getItem(k)},
+    setItem:/** @param {string} k @param {string} v */ (k,v)=>{if(!restStorageKey&&typeof k==="string")restStorageKey=k;return localStorage.setItem(k,v)},
+    removeItem:/** @param {string} k */ k=>{if(!restStorageKey&&typeof k==="string")restStorageKey=k;return localStorage.removeItem(k)}}},
+  get session(){return sessionStorage},
+  now:()=>Date.now()});
+let /** @type {string | null | undefined} */ restDraftId=null;
+/** The bell's line in the live region. The clock settles the bell once per deadline, so this is said once with it. */
+function announceRestDone(){
+  const el=$("#restAnnounce");if(!el)return;
+  el.textContent="";
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{el.textContent=t("rest.complete")}))}
+
+/* ---- Rest presets sheet ---- */
+/* The running clock lives inline in the Focus cue slot (see "Inline rest"
+   below). The header timer opens this sheet instead: it keeps the lengths a
+   lifter can pick, the 30s nudges, Pause or Resume, a restart and an explicit
+   end. Every operation of the clock is reachable from here, because the inline
+   pad row that also holds them gives way to the field pads once a field is
+   tapped, while a set is corrected, and at large text. */
+const REST_PRESETS=[60,90,180,300];
+const REST_NUDGE=30;
+const REST_MIN_SEC=15,REST_MAX_SEC=RepForgeRestTimer.MAX_SEC;
+  /** What the sheet's presets show: the exercise's own rest. */
+  const restPresetValue=()=>exerciseRestSec(restExercise());
 
   /** The dial's own range and step (owner, 2026-11-04): turned by hand it sets 0:15 to 10:00 in 15-second detents. */
   const REST_DIAL_MIN=15,REST_DIAL_MAX=10*60,REST_DIAL_STEP=15;
@@ -287,12 +323,439 @@
     restFlickCount++;
     motionWindow.RepForgeMotion?.flickRestLight?.(c.lit,c.halves,c.length)}
 
+/** Rest reads in two places outside the sheet: the tab over the Focus shelf, and the mini bar or the live card's tag on
+ *  the other tabs (paintSessionRest). A rest only runs inside a session (a logged set or the workout's rest action
+ *  starts it, and every way out of the session stops it), so the floating pill that once stood in for a missing
+ *  session is retired (owner, 2026-10-29). */
+function paintRest(){
+  paintRestSheet();
+  syncRestTab();
+  paintSessionRest();
+  paintRestVisuals()}
+
+/* ---- The rest tab, the shelf's edge and the dial (rest timer redesign, owner-approved mock 2026-10-23) ----
+   While a rest runs, a tab rises out of the current Focus shelf's top edge: a ring, "Rest", the time and a chevron;
+   the shelf's top edge fills with the rest. At zero the tab says "Rest done" and counts the overrun up, in accent,
+   with a check. A tap opens the rest sheet, whose dial reads the same clock. The ring, the edge and the dial deplete
+   continuously from the real end time (one rAF loop, only while something is on screen and the page is visible); a
+   soft accent glow sits at the ring's and the dial's leading ends and never pulses. The bell, seen live, plays one soft
+   light flick on the dial when the sheet is open and along the shelf's edge otherwise; a rest that ran out while the
+   page was hidden shows its done state with no flick. Reduced motion paints the same progress per tick, with no roll,
+   glow motion or flick.
+   The light behind the panel (owner, 2026-10-28, the rest-glow prototype's direction A): the tab and the shelf are one
+   contour, drawn as one SVG shape under the shelf's content, and the rest is light along that contour painted behind
+   the shape, so only what spills past the edge shows. It comes from the clock: lit from the tab's top centre out along
+   both halves, the shelf's edge carrying the first 70% of the rest and the tab's outline the last 30%. */
+let restFrameId=0,restFrameLast=0,/** @type {number | null} */ restLastLeft=null,restFlickArmed=false;
+const REST_TAB_SHARE=.3,REST_FILLET=10;
+
+function stopRestFrames(){if(restFrameId)cancelAnimationFrame(restFrameId);restFrameId=0}
+/** The continuous depletion: a frame while time remains, the clock runs and the page is visible. */
+function startRestFrames(){
+  if(restFrameId||!restState().active||document.hidden)return;
+  // A loop that starts reads the clock as it stands: a bell that passed while nothing was drawing (a hidden page, a
+  // closed Focus) is not seen live, so it plays no flick.
+  restLastLeft=restLeftMs();
+  if(reducedMotion())return;
+  restFrameLast=performance.now();
+  restFrameId=requestAnimationFrame(restFrame)}
+/** @param {number} now */
+function restFrame(now){
+  restFrameId=0;
+  if(!restState().active||document.hidden)return;
+  const left=restLeftMs(),gap=now-restFrameLast;
+  restFrameLast=now;
+  paintRestVisuals();
+  // The bell, seen live: the last frame had time left and came less than a second ago. Otherwise (the page was
+  // hidden, or the clock was set past zero) the done state just stands.
+  if(left<=0){
+    // The tab and the dial say Rest done on the bell's own frame, under the flick.
+    paintRestTab();paintRestSheet();
+    if(restFlickArmed&&restLastLeft!=null&&restLastLeft>0&&gap<1000)playRestFlick();
+    restFlickArmed=false}
+  restLastLeft=left;
+  if(left>0&&!restState().held)restFrameId=requestAnimationFrame(restFrame)}
+/* Ending the rest removes its device record. */
+function stopRest(){applyRest(RepForgeRestTimer.stop());
+  restRecords.remove(restDraftId);
+  paintRest();
+  syncRestTab()}
+/* The workout, its draft or the state they belong to has ended or been replaced on this device: every rest record goes,
+   whichever tab wrote it, because there is one draft per device. */
+function endWorkoutRest(){stopRest();restRecords.remove(restDraftId)}
+/** Past the bell the clock keeps running as a "+m:ss" count-up, so a glance
+ *  says how long the set has been waiting. It stops climbing after an hour —
+ *  by then the number has stopped meaning anything. */
+const REST_OVERTIME_MAX=RepForgeRestTimer.OVERTIME_MAX_SEC;
+/** The clock as it stands now (rest-timer.js). */
+function restState(){return RepForgeRestTimer.view(restClock,Date.now())}
+/** Milliseconds left on the clock: frozen while held, and negative once the
+ *  rest has run past the bell. Idle, it reads as the length the next rest
+ *  would run for — which is what the sheet shows before anything is armed. */
+function restLeftMs(){const v=restState();return v.active?v.leftMs:restPlanSec()*1000}
+/** Whole seconds left, as the clock reads them: zero or negative once the bell has gone. */
+const restTimeLeftSec=()=>Math.round(restLeftMs()/1000);
+let /** @type {AudioContext | null} */ restAudioCtx=null;
+/** Initialize or resume a shared Web Audio context inside a user gesture so iOS Safari and Bluetooth headphones play the rest chime. */
+function unlockRestAudio(){
+  if(host.state?.settings?.restChime===false)return;
+  try{
+    const Ctor=window.AudioContext||/** @type {Window & { webkitAudioContext?: typeof AudioContext }} */ (window).webkitAudioContext;
+    if(!Ctor)return;
+    if(!restAudioCtx)restAudioCtx=new Ctor();
+    if(restAudioCtx.state==="suspended")restAudioCtx.resume().catch(()=>{});
+  }catch{}}
+/** Play a gentle two-tone completion chime while the app is open, honoring state.settings.restChime. */
+function playRestChime(){
+  if(host.state?.settings?.restChime===false)return;
+  try{
+    const Ctor=window.AudioContext||/** @type {Window & { webkitAudioContext?: typeof AudioContext }} */ (window).webkitAudioContext;
+    if(!Ctor)return;
+    if(!restAudioCtx)restAudioCtx=new Ctor();
+    if(restAudioCtx.state==="suspended")restAudioCtx.resume().catch(()=>{});
+    const ctx=restAudioCtx,now=ctx.currentTime;
+    /** @param {number} freq @param {number} start @param {number} dur */
+    const tone=(freq,start,dur)=>{
+      const osc=ctx.createOscillator(),gain=ctx.createGain();
+      osc.type="sine";osc.frequency.setValueAtTime(freq,start);
+      gain.gain.setValueAtTime(0.0001,start);
+      gain.gain.exponentialRampToValueAtTime(0.14,start+0.02);
+      gain.gain.exponentialRampToValueAtTime(0.0001,start+dur);
+      osc.connect(gain);gain.connect(ctx.destination);
+      osc.start(start);osc.stop(start+dur+0.02)};
+    tone(660,now,0.16);
+    tone(880,now+0.2,0.22);
+  }catch{}}
+/** The bell: the live-region line, foreground haptic + chime, or the OS notice when the page is hidden. The clock rings it once per deadline. */
+function ringRest(){
+  announceRestDone();
+  if(document.visibilityState==="visible"){
+    try{navigator.vibrate?.([200,100,200])}catch{}
+    playRestChime();
+    return}
+  if(!(/** @type {any} */ (window)).RepForgeNotify||!(/** @type {any} */ (window)).RepForgeNotify.enabledFor(host.state.settings,"timer"))return;
+  (/** @type {any} */ (window)).RepForgeNotify.fireOS({title:t("notify.title"),body:t("notify.rest.body"),tag:"repforge-rest",url:"./"})}
+/** Keep a transition's new state, carry out its effects, then run the one interval the clock asks for. A clock that this
+    transition takes to the one-hour cap ends here, whatever carried it there. The finish question is offered only when the
+    count-up itself reached the cap (`timed`, a tick or a return to the page): a hand nudge, a resume or a dial turn ends the
+    rest and offers nothing. */
+/** @param {RestTransition} result @param {{ timed?: boolean }} [options] */
+function applyRest(result,{timed=false}={}){
+  const before=restClock;
+  let next=result.state,effects=result.effects,offerCap=false;
+  // A rest belongs to the workout it started in, so its record names that draft for as long as the rest runs.
+  if(before.kind==="idle"&&next.kind!=="idle")restDraftId=host.activeWorkoutDraft?.draftId??null;
+  if(next.kind!=="idle"&&RepForgeRestTimer.view(next,Date.now()).phase==="capped"){
+    next=RepForgeRestTimer.stop().state;effects=[RepForgeRestTimer.EFFECTS.CLEARED];offerCap=timed}
+  restClock=next;
+  if(next!==before&&(before.kind!=="idle"||next.kind!=="idle"))restRecords.save(restClock,restDraftId);
+  for(const effect of effects){
+    if(effect===RepForgeRestTimer.EFFECTS.BELL)ringRest();
+    else if(effect===RepForgeRestTimer.EFFECTS.REARMED){restFlickArmed=true;clearRestNotices()}
+    else if(effect===RepForgeRestTimer.EFFECTS.CLEARED)clearRestNotices()}
+  restReconcileTicker();
+  if(offerCap)offerRestOverrunFinish()}
+/** @param {string | null | undefined} draftId */
+function restoreRest(draftId){
+  const restored=restRecords.restore(restClock,draftId,restDraftId);
+  if(restored.kind==="capped"){offerRestOverrunFinish();return}
+  if(restored.kind!=="restored")return;
+  restDraftId=draftId;
+  applyRest(restored.transition);
+  syncRest()}
+
+function clearRestNotices(){
+  const ra=$("#restAnnounce");if(ra)ra.textContent="";
+  if((/** @type {any} */ (window)).RepForgeNotify)(/** @type {any} */ (window)).RepForgeNotify.closeTag("repforge-rest")}
+/** The one interval: on while the clock counts down or runs past the bell, off while it is held, capped or idle. */
+function restReconcileTicker(){
+  const want=restState().ticking;
+  if(want&&!restIntervalId)restIntervalId=setInterval(tickRest,250);
+  else if(!want&&restIntervalId){clearInterval(restIntervalId);restIntervalId=null}}
+/** An interval tick, or a catch-up on return to the page: settle the bell if its deadline has passed, then repaint. */
+function tickRest(){
+  applyRest(RepForgeRestTimer.settle(restClock,Date.now()),{timed:true});
+  restRecords.retry(restClock,restDraftId);
+  paintRest()}
+/** Repaint every rest surface from the clock as it stands, without waiting for
+ *  the next tick — a held clock has no tick, and a nudged one should read the
+ *  new number the moment the button is released. */
+function syncRest(){
+  paintRest();
+  syncRestTab()}
+/** @param {number} [sec] @param {string | null} [exerciseId] @param {string} [restKind] */
+function startRest(sec,exerciseId,restKind="working"){
+  unlockRestAudio();
+  const v=restState();
+  // The rest belongs to the exercise whose set started it, or, from the sheet, to the one Focus is on.
+  const owner=exerciseId??(v.active?v.exerciseId:focusCard()?.dataset.ex)??null;
+  // Without a length given, the rest runs for the length armed on the clock, else the owner's own rest.
+  const s=sec||(v.lengthSec>0?v.lengthSec:exerciseRestSec(host.prog.find(owner||focusCard()?.dataset.ex)));
+  if(s<=0)return;
+  restLastLeft=null;
+  applyRest(RepForgeRestTimer.start(restClock,{sec:s,exerciseId:owner,now:Date.now(),restKind}));
+  syncRestTab();paintRest();
+  announceRestStart(s)}
+/** The start of a rest is one line in the live region, like its end; the clock
+ *  itself is never announced second by second. */
+/** @param {number} sec */
+function announceRestStart(sec){
+  const el=$("#restAnnounce");if(!el)return;
+  el.textContent="";
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{const v=restState();if(v.active&&!v.rang)el.textContent=t("rest.inline.started",{time:fmtClock(sec)})}))}
+
+let restSheetReturn=null;
+/** The exercise whose rest this is: the one whose set started it, else the one Focus is on. */
+function restExercise(){
+  const v=restState(),id=(v.active&&v.exerciseId)||focusCard()?.dataset.ex;
+  return id?host.prog.find(id):null}
+/** @param {RestExercise | null | undefined} ex @param {RestRecord} [snapshot]
+ *  @returns {RestSlot | null} */
+function restSlotOf(ex,snapshot=host.state){
+  const slotId=String(ex?.slotId||ex?.id||"");if(!slotId)return null;
+  return(snapshot?.programMeta?.programDefinition?.days||[]).flatMap(/** @param {RestRecord} day */ day=>day.slots||[]).find(/** @param {RestSlot} slot */ slot=>slot?.id===slotId)||null}
+/** The rest the program stores for an exercise this week, or null where it inherits the Settings default. */
+/** @param {RestExercise | null | undefined} ex @param {RestRecord} [snapshot] */
+function exerciseStoredRest(ex,snapshot=host.state){
+  const slot=restSlotOf(ex,snapshot);if(!slot)return null;
+  const week=mesocycleLifecycle(snapshot.programMeta).current||1;
+  const cycle=slot.prescriptionsByCycle?.find(/** @param {RestCycle} item */ item=>item.cycleIndex===week)||slot.prescriptionsByCycle?.[0];
+  const rest=cycle?.sets?.[0]?.restSeconds;
+  return Number.isSafeInteger(rest)&&rest>=0?rest:null}
+/** How long an exercise rests: its own rest in the program, else the default from Settings. */
+/** @param {RestExercise | null | undefined} ex */
+function exerciseRestSec(ex){
+  const stored=ex?exerciseStoredRest(ex):null;
+  return stored??normalizeRestSec(host.state?.settings?.restSec)}
+/** The length this rest was armed at — the ring's full turn. Idle, it is what the next rest would run for: the
+ *  exercise's own rest. */
+function restPlanSec(){
+  const v=restState();if(v.lengthSec>0)return v.lengthSec;
+  return exerciseRestSec(restExercise())}
+const clampRestSec=/** @param {number} s */ s=>Math.min(REST_MAX_SEC,Math.max(REST_MIN_SEC,Math.round(s)||0));
+/** The presets, and the exercise's own rest among them when it is none of them. */
+/** @param {RestExercise | null | undefined} ex */
+function restPresetSecs(ex){
+  const secs=new Set(REST_PRESETS);
+  const own=exerciseRestSec(ex);
+  if(own>0)secs.add(own);
+  return [...secs].sort((a,b)=>a-b)}
+/** The presets as the native segmented control (#485): a hidden select is the value, the segments its face. They set
+ *  this exercise's rest in the program, not the default (owner, 2026-11-04; the default is edited in Settings). An
+ *  exercise with no rest of its own shows the default it inherits as chosen, and a tap on it stores it (option A). */
+function renderRestPresets(){
+  const host=$("#restPresets"),input=/** @type {HTMLSelectElement | null} */ ($("#restPresetInput")),cap=$("#restPresetsLabel");if(!host||!input)return;
+  const ex=restExercise(),owned=!!restSlotOf(ex);
+  host.hidden=!owned;if(cap)cap.hidden=!owned;
+  if(!owned)return;
+  const secs=restPresetSecs(ex);
+  input.innerHTML=secs.map(s=>`<option value="${s}">${esc(fmtClock(s))}</option>`).join("");
+  host.querySelectorAll('[role="radio"]').forEach(b=>b.remove());
+  host.insertAdjacentHTML("beforeend",secs.map(s=>
+    `<button type="button" role="radio" data-value="${s}" data-restpreset="${s}" aria-checked="false" tabindex="-1" aria-label="${esc(t("rest.sheet.preset_aria",{time:fmtClock(s)}))}">${esc(fmtClock(s))}</button>`).join(""));
+  input.value=String(exerciseRestSec(ex));
+  input.onchange=()=>chooseRestPreset(+input.value);
+  if(motionWindow.RepForgeMotion?.syncNativeControls)motionWindow.RepForgeMotion.syncNativeControls(host.parentElement);
+  else (/** @type {NodeListOf<HTMLButtonElement>} */ (host.querySelectorAll('[role="radio"]'))).forEach(b=>{b.onclick=()=>{input.value=/** @type {string} */ (b.dataset.value);chooseRestPreset(+/** @type {string} */ (b.dataset.value))}})}
+/** Store an exercise's rest in the program: every set of the slot that carried the rest shown takes the new one, as
+ *  the program editor's rest does. Only the definition changes, so the workout in progress keeps its draft. */
+/** @param {RestExercise | null | undefined} ex @param {number | null} sec @param {() => boolean} isCurrent */
+async function saveExerciseRest(ex,sec,isCurrent){
+  if(!restSlotOf(ex)||exerciseStoredRest(ex)===sec)return false;
+  const shown=exerciseStoredRest(ex);
+  const proposal=cloneSnapshot(host.state),slot=restSlotOf(ex,proposal);
+  if(!slot)return false;
+  for(const cycle of slot.prescriptionsByCycle||[])for(const set of cycle.sets||[])
+    if((set.restSeconds??null)===shown){if(sec==null)delete set.restSeconds;else set.restSeconds=sec}
+  const result=await commitProposedState(proposal,storageIO,{
+    preflight:()=>isCurrent()?null:{reject:true,result:{superseded:true}}});
+  return!!(result?.localOk||result?.idbOk)}
+let restPresetRequest=0;
+const restPresetUndoSlot={/** @type {HTMLElement | null} */ el:null,/** @type {number | null} */ timer:null};
+/** A preset sets this exercise's rest, and the rest on the clock restarts at it; idle, it is what the next one runs for. */
+/** @param {number} sec */
+async function chooseRestPreset(sec){
+  unlockRestAudio();
+  const s=clampRestSec(sec),ex=restExercise(),request=++restPresetRequest;
+  const isCurrent=()=>request===restPresetRequest;
+  await flushStorage();
+  if(!isCurrent())return;
+  const prevStored=ex?exerciseStoredRest(ex):null;
+  const mutated=!!ex&&prevStored!==s;
+  const saved=!mutated||await saveExerciseRest(ex,s,isCurrent);
+  if(!isCurrent())return;
+  if(!saved){toast(t("toast.program_save_failed"));renderRestPresets();paintRestSheet();return}
+  if(restState().active)startRest(s);
+  else{applyRest(RepForgeRestTimer.setLength(restClock,0));syncRest()}
+  paintRestSheet();
+  renderRestPresets();paintRestSheet();
+  if(mutated){
+    hideUndoToast(restPresetUndoSlot);
+    showUndoToast({
+      slot:restPresetUndoSlot,
+      text:t("toast.rest_preset_saved",{time:fmtClock(s)}),
+      undoLabel:t("common.undo"),
+      className:"review-toast--rest",
+      undoRole:"rest-preset-undo",
+      duration:5000,
+      onUndo:async()=>{
+        hideUndoToast(restPresetUndoSlot);
+        const undoReq=++restPresetRequest;
+        const ok=await saveExerciseRest(ex,prevStored,()=>undoReq===restPresetRequest);
+        if(!ok)return;
+        const nextSec=prevStored??normalizeRestSec(host.state.settings.restSec);
+        if(restState().active&&nextSec>0)startRest(nextSec);
+        else{applyRest(RepForgeRestTimer.setLength(restClock,0));syncRest()}
+        renderRestPresets();paintRestSheet();
+        toast(t("toast.rest_preset_undone"))}})}}
+/** The next set, for the dial: the set the Focus shelf is on, its load and reps. */
+function restNextLine(){
+  const card=focusCard();if(!card||!host.activeWorkoutDraft)return"";
+  const base=host.prog.find(card.dataset.ex);if(!base)return"";
+  const ex=sessionExercise(base),n=focusActiveSet(ex);if(!n)return"";
+  const vals=setFieldVals(ex,n,recommendation(ex),hydrateWorkoutDraft(),last(ex));
+  const kg=parseDec(vals.kgVal),reps=String(vals.repsVal??"").trim();
+  if(!Number.isFinite(kg)||!reps)return"";
+  return t("rest.sheet.next",{n,load:`${fmt(kg)} ${unitLabel()}`,reps})}
+function openRestSheet(){
+  const sheet=$("#restSheet"),scrim=$("#restSheetScrim");
+  if(!sheet)return;
+  restSheetReturn=routeInvokerControl()||document.activeElement;
+  document.body.classList.add("is-sheet-open");
+  openModal(sheet,{
+    initialFocus:$("#restHold"),
+    returnFocus:restSheetReturn,
+    onEscape:closeRestSheet,
+    scrim,
+    delayHide:reducedMotion()?0:280
+  });
+  bindRestDial();
+  renderRestPresets();
+  paintRestSheet();
+  startRestFrames();
+  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
+function closeRestSheet(){
+  const sheet=$("#restSheet");
+  if(!modalShown(sheet))return Promise.resolve(false);
+  releaseRestDialDrag();
+  restSheetReturn=null;
+  return closeModal(sheet)}
+/** Picking a length restarts the rest at it; idle, it only sets what the next
+ *  one will run for. */
+/** @param {number} sec */
+function setRestLength(sec){
+  const s=clampRestSec(sec);
+  if(restState().active)startRest(s);
+  else{applyRest(RepForgeRestTimer.setLength(restClock,s));syncRest()}
+  paintRestSheet()}
+/** ±30s moves the clock, not the plan — except when the nudge pushes past the
+ *  length it was armed at, which becomes the new full length of the drain bar. */
+/** @param {number} delta */
+function nudgeRest(delta){
+  if(!restState().active){setRestLength(restPlanSec()+delta);return}
+  applyRest(RepForgeRestTimer.nudge(restClock,{deltaSec:delta,now:Date.now()}));
+  if(restState().leftMs>0)startRestFrames();
+  syncRest()}
+/** Put `ms` on the running clock, with `length` as the ring's full turn. A time above zero re-arms the bell (the clock
+ *  says so through its effects), so the line, the buzz and the OS notice can fire again. */
+/** @param {number} ms @param {number} length */
+function setRestLeftMs(ms,length){
+  applyRest(RepForgeRestTimer.setRemaining(restClock,{ms,lengthSec:length,now:Date.now()}));
+  if(restState().leftMs>0)startRestFrames();
+  syncRest()}
+
+/** @param {number} sec */
+function setIdleRestLength(sec){
+  applyRest(RepForgeRestTimer.setLength(restClock,sec));
+  syncRest()}
+function toggleActiveRestHold(){
+  applyRest(RepForgeRestTimer.toggleHold(restClock,Date.now()));
+  syncRest()}
+
+
+/* ---- The rest clock's readings (rest timer redesign, owner-approved mock 2026-10-23) ----
+   The rest reads the one clock (rest-timer.js): there is no second clock and nothing stored.
+   It no longer takes the cue slot or the shelf's pad row; the rest tab over the shelf and the rest sheet carry it. */
+/** The clock's seconds past the bell, capped where the count stops meaning anything. */
+const restOverSec=()=>Math.min(REST_OVERTIME_MAX,Math.max(0,-restTimeLeftSec()));
+
+/** @param {string | null | undefined} rawValue */
+function reconcileCrossTabRest(rawValue){
+  let parsed=null;
+  if(typeof rawValue==="string"&&rawValue.trim()){try{parsed=JSON.parse(rawValue)}catch{parsed=null}}
+  const now=Date.now();
+  let nextClock=null;
+  if(typeof (/** @type {any} */ (window)).RepForgeRestTimer?.reconcileRemoteRest==="function"){
+    const res=(/** @type {any} */ (window)).RepForgeRestTimer.reconcileRemoteRest(restClock,parsed,now);
+    nextClock=res?.state||res||null;
+  }else if(!parsed||parsed.ended===true){
+    if(restClock.kind!=="idle")nextClock=RepForgeRestTimer.stop().state;
+  }else if(parsed.draftId&&host.activeWorkoutDraft?.draftId===parsed.draftId&&parsed.rest){
+    const remote=RepForgeRestTimer.fromSnapshot(parsed.rest,now);
+    if(remote)nextClock=RepForgeRestTimer.settle(remote,now).state;
+  }
+  if(nextClock&&nextClock!==restClock){
+    restClock=nextClock;
+    restReconcileTicker();
+    syncRest()}}
+
+  /** The sheet's own controls, bound once when the page wires its listeners. */
+  function bindRestSheet(){
+  // The sheet's one primary control: Start with no rest, else Pause or Resume.
+  const restHold=$("#restHold");if(restHold)restHold.onclick=()=>{if(!restState().active)startRest();else toggleRestHold()};
+  const restClose=$("#restSheetClose");if(restClose)restClose.onclick=closeRestSheet;
+  const restScrim=$("#restSheetScrim");if(restScrim)restScrim.onclick=closeRestSheet;
+  const restMinus=$("#restMinus");if(restMinus)restMinus.onclick=()=>nudgeRest(-REST_NUDGE);
+  const restPlus=$("#restPlus");if(restPlus)restPlus.onclick=()=>nudgeRest(REST_NUDGE);
+  const restReset=$("#restReset");if(restReset)restReset.onclick=resetRest;
+  const restStop=$("#restStop");if(restStop)restStop.onclick=endRestFromSheet;}
+
+  function mount(){
+  const root=/** @type {Window & { __repforgeRest?: any }} */ (window);
+root.__repforgeRest={
+  /** Test seam: how many zero flicks have played (one per bell seen live). */
+  flicks:()=>restFlickCount,
+  /** Test seam: what the clock is doing. `endMs` is the deadline while it runs; `pausedMs` the held remainder. */
+  state(){const v=restState();return{active:v.active,held:v.held,phase:v.phase,rang:v.rang,ticking:v.ticking,lengthSec:v.lengthSec,
+    endMs:v.active&&!v.held?restClock.deadlineMs:null,pausedMs:v.held?v.leftMs:null,leftMs:v.active?v.leftMs:null}},
+  /** Test seam: put the clock `ms` left, running or held (`held`), with `lengthSec` as its full turn. False when idle. */
+  /** @param {number} ms @param {{ held?: boolean, lengthSec?: number }} [options] */
+  setLeft(ms,{held=false,lengthSec}={}){
+    if(!restState().active)return false;
+    applyRest(RepForgeRestTimer.setRemaining(restClock,{ms,held,lengthSec,now:Date.now()}));
+    return true},
+  /** Test seam: run the clock out, `over` seconds past the bell. */
+  /** @param {number} [over] */
+  expire(over=0){return root.__repforgeRest.setLeft(-1-Math.max(0,Math.round(+over||0))*1000)}};
+  }
+
+  /** The workout's draft is gone on this device: its rest record goes, and a clock still running stops. */
+  function dropRestForAbsentDraft(){restRecords.remove(restDraftId);if(restClock.kind!=="idle")stopRest()}
+  /** Back on the page: settle a bell that passed while the tick was frozen, else write the record again. */
+  function catchUpRest(){
+    const v=restState();
+    if(v.active&&!v.held&&v.leftMs<=0)tickRest();
+    else restRecords.retry(restClock,restDraftId)}
+  /** A logged set starts its rest: the armed length is cleared first, so it does not carry into this one. */
+  /** @param {number} sec @param {string} exerciseId @param {string} [restKind] */
+  function startRestAfterSet(sec,exerciseId,restKind){
+    applyRest(RepForgeRestTimer.setLength(restClock,0));startRest(sec,exerciseId,restKind)}
+  /** True when a storage event is the rest record's, which another tab changed. */
+  /** @param {StorageEvent} event */
+  function handleStorageEvent(event){
+    if(event.key!==null&&restStorageKey&&event.key===restStorageKey){
+      reconcileCrossTabRest(event.newValue);
+      return true}
+    return false}
+
   const isDragging = () => restDialDrag !== null;
 
   return Object.freeze({
-    paintRestSheet, paintRestDialSlider, bindRestDial, releaseRestDialDrag, toggleRestHold, resetRest, endRestFromSheet,
-    layoutRestContour, restContourPaths, syncRestTab, paintRestTab, paintRestVisuals, playRestFlick,
-    flicks: () => restFlickCount,
-    isDragging,
+    endWorkoutRest, dropRestForAbsentDraft, catchUpRest, startRestAfterSet, exerciseRestSec, restState,
+    restClock: () => restClock, applyRest, unlockRestAudio, nudgeRest, openRestSheet, restoreRest, handleStorageEvent,
+    syncRestTab, layoutRestContour, restContourPaths, REST_TAB_SHARE, REST_FILLET, bindRestSheet, mount,
+    // Read by the tests only.
+    startRest, stopRest, syncRest, tickRest, restLeftMs, restPlanSec, closeRestSheet, exerciseStoredRest, restExercise,
+    restSlotOf, toggleRestHold, resetRest, playRestFlick,
   });
 });

@@ -2456,13 +2456,13 @@ async function rampAnswer(page,word,count){
   if(word==="easy"){
     await page.locator(`${card} .saveset[data-save$="_${count+1}"]`).waitFor();
     await page.waitForFunction(()=>window.__repforgeRest.state().active);
-    await page.evaluate(()=>window.stopRest());
+    await page.evaluate(()=>RestDialUi.stopRest());
     await page.waitForFunction(()=>!window.__repforgeRest.state().active);
     await page.locator(`${card} [data-ramp-start][data-ramp-n="${count+1}"]`).waitFor();
   }
   else {
     await page.waitForFunction(()=>window.__repforgeRest.state().active);
-    await page.evaluate(()=>window.stopRest());
+    await page.evaluate(()=>RestDialUi.stopRest());
     await page.waitForFunction(()=>!window.__repforgeRest.state().active);
     await page.locator(`${card} .fx-cue.is-now`).waitFor();
   }
@@ -2848,11 +2848,11 @@ export const APP_SCENARIOS = {
     // second short of the cap, the clock moves on one second, and the production tick finds the cap. The offer is for the
     // count-up reaching the cap, so the rest is never set past it directly.
     await page.evaluate(() => {
-      startRest(120);
+      RestDialUi.startRest(120);
       window.__repforgeRest.setLeft(-3599 * 1000);
       const pinned = Date.now();
       Date.now = () => pinned + 1000;
-      tickRest();
+      RestDialUi.tickRest();
     });
     await page.waitForSelector("#sessionEarlyReason:not(.hidden)", { timeout: 8000 });
     await pinSheetScrollToEnd(page, ".session-sheet__body");
@@ -3001,12 +3001,12 @@ export const APP_SCENARIOS = {
   "progress/minibar": async page => { await miniBarOn(page, "stats"); },
   "history/minibar-rest": async page => {
     await miniBarOn(page, "history");
-    await page.evaluate(() => { window.startRest(84); });
+    await page.evaluate(() => { RestDialUi.startRest(84); });
     await page.waitForFunction(() => document.querySelector("#miniBar.is-rest #miniBarPlus:not([hidden])"), undefined, { timeout: 20000 });
   },
   "program/minibar-rest-done": async page => {
     await miniBarOn(page, "program");
-    await page.evaluate(() => { window.startRest(90); window.__repforgeRest.expire(2); window.syncRest(); });
+    await page.evaluate(() => { RestDialUi.startRest(90); window.__repforgeRest.expire(2); RestDialUi.syncRest(); });
     await page.waitForFunction(() => document.querySelector("#miniBar.is-rest") && document.querySelector("#miniBarPlus")?.hidden, undefined, { timeout: 20000 });
   },
 
@@ -3111,14 +3111,14 @@ export const APP_SCENARIOS = {
   // the shelf's top edge show the quarter gone.
   "workout/rest-running": async (page) => {
     await startInlineRest(page);
-    await page.evaluate(() => window.nudgeRest(-30));
+    await page.evaluate(() => RestDialUi.nudgeRest(-30));
     await page.waitForFunction(() => document.querySelector("#restTab .resttab__time")?.textContent === "1:30");
     await sleep(page, 400);
   },
   // The tab opens the sheet: the dial at 1:24 of 2:00, the next set, Pause between ±30 s, the presets and the links.
   "workout/rest-sheet": async (page) => {
     await startInlineRest(page);
-    await page.evaluate(() => window.nudgeRest(-36));
+    await page.evaluate(() => RestDialUi.nudgeRest(-36));
     await page.locator("#restTab").click();
     await page.waitForSelector("#restSheet.is-open", { timeout: 20000 });
     await page.waitForFunction(() => document.querySelector("#restDialTime")?.textContent === "1:24");

@@ -599,7 +599,7 @@ async function restPillJourney(browser) {
     }
     await api.dispatch("completeSet", { exerciseInstanceId: id, setId, completedAt: new Date().toISOString() });
     await api.flush();
-    window.startRest(90);
+    RestDialUi.startRest(90);
   });
   await page.evaluate(() => window.__repforgeLeaveWorkout?.());
   await page.waitForSelector("#todayDash:not(.hidden)", { timeout: 5000 });
@@ -622,10 +622,10 @@ async function restPillJourney(browser) {
   await openEditor(page);
   const running = await shown();
   check(!running.pill && !running.mini, "with a rest running, neither the legacy pill nor the mini bar shows over the editor", running);
-  await page.evaluate(() => { window.__repforgeRest.expire(30); syncRest(); });
+  await page.evaluate(() => { window.__repforgeRest.expire(30); RestDialUi.syncRest(); });
   const overEnd = (await clock()).end;
   await page.evaluate(async () => {
-    window.tickRest?.();
+    RestDialUi.tickRest();
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
   });
   const over = await shown();

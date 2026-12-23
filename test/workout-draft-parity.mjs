@@ -42,7 +42,7 @@ async function waitForBoot(page) {
     if (onboarding?.classList.contains("active")) window.closeOnboarding?.();
     const tour = document.querySelector("#tour");
     if (tour && !tour.classList.contains("hidden")) window.closeTour?.();
-    window.stopRest?.();
+    RestDialUi.stopRest();
   });
 }
 

@@ -67,7 +67,7 @@ async function boot(page, { lang = "en", rirMode = "numeric", size } = {}) {
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
   await settle(page);
   await page.evaluate((d) => {
-    if (window.stopRest) window.stopRest();
+    RestDialUi.stopRest();
     for (const key of Object.keys(localStorage)) if (key === d || key.startsWith(`${d}:`)) localStorage.removeItem(key);
   }, DRAFT);
   // Focus mode is a view of a program, and a device that has not been through
@@ -217,7 +217,7 @@ const deckLanded = (page, index) => page.waitForFunction((i) => window.__repforg
 
 /** A logged set arms a rest, and the rest takes the cue slot. Read the cue itself once the lifter has ended it. */
 async function endRest(page) {
-  await page.evaluate(() => window.stopRest());
+  await page.evaluate(() => RestDialUi.stopRest());
   await page.waitForFunction(() => !document.querySelector("#restTab"));
 }
 
@@ -588,7 +588,7 @@ async function main() {
   // The rest timer redesign (owner-approved mock, 2026-10-23); test/rest-timer.mjs proves its controls, the continuous
   // depletion and the bell's one flick. Here: the Focus surface around it.
   phase("State 07: the rest rises as a tab over the shelf, and the sheet behind it holds every control");
-  await page.evaluate(() => window.startRest());
+  await page.evaluate(() => RestDialUi.startRest());
   await page.waitForSelector("#restTab", { timeout: 5000 });
   await fadesDone(page);
   // The start is announced two frames after the rest begins.
@@ -1409,7 +1409,7 @@ async function main() {
           pageScrollsX: document.documentElement.scrollWidth > document.documentElement.clientWidth,
           ellipsis: [...sheet.querySelectorAll("*")].filter((el) => getComputedStyle(el).textOverflow === "ellipsis" && el.scrollWidth > el.clientWidth + 1).length };
       });
-      await restPage.evaluate(() => { document.documentElement.style.fontSize = "200%"; window.startRest(); });
+      await restPage.evaluate(() => { document.documentElement.style.fontSize = "200%"; RestDialUi.startRest(); });
       await restPage.waitForSelector("#restTab");
       await restPage.click("#restTab");
       await restPage.waitForSelector("#restSheet:not([hidden]).is-open");
