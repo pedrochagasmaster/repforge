@@ -3122,9 +3122,10 @@ article.exercise--focus:has(.resttab){--focus-tab-band:var(--rest-tab-rise,calc(
    shelf, and the shelf keeps its three fields, its pads and its action. */
 @media (max-height:740px){
   .fx-head{margin-bottom:var(--space-12)}
-  /* Past the first set the card opens scrolled beyond the head, so the trim buys nothing there, and it leaves the Note
-     and Actions outlines overlapping the figures' font box, with no stop that clears both under the segment bar. */
-  .exercise--focus.is-hero-compact:not(.is-text-scaled):not(:has(.fx-cue__standing)):not(:has(.ledgerline--open[data-lrow="1"])) .fx-head{margin-bottom:var(--space-16)}
+  /* Past the first set the compact card usually opens scrolled beyond the head, where the trim buys nothing: it leaves
+     the Note and Actions outlines overlapping the figures' font box, with no stop that clears both under the segment
+     bar. The stage tip lies over the hero of a card still at its top, so there the trim stays. */
+  .exercise--focus.is-hero-compact:not(.is-text-scaled):not(:has(.fx-cue__standing,.ledgerline--open[data-lrow="1"],.resttip[data-tip="stage-tip"])) .fx-head{margin-bottom:var(--space-16)}
   .focus-shelf{padding-top:var(--space-8);padding-bottom:calc(var(--space-12) + env(safe-area-inset-bottom,0px))}
 }
 @media (max-height:600px){
