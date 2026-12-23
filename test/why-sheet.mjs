@@ -243,7 +243,7 @@ async function logSet(page, slotId, ordinal, { load, reps, rir }) {
   const resting = await page.waitForFunction(() => window.__repforgeRest.state().active,
     undefined, { timeout: 3000 }).then(() => true, () => false);
   if (resting) {
-    await page.evaluate(() => window.stopRest());
+    await page.evaluate(() => RestDialUi.stopRest());
     await page.waitForFunction(() => !window.__repforgeRest.state().active, undefined, { timeout: 10000 });
   }
 }
@@ -921,7 +921,7 @@ try {
     await swapPage.locator(`${focus} .saveset`).click();
     await swapPage.waitForFunction(({ id, before }) => Object.values(window.__repforgeWorkoutDraft.current().exercises[id].sets)
       .filter(set => set.completion !== "pending").length > before, { id: exercise.exerciseInstanceId, before });
-    await swapPage.evaluate(() => window.stopRest());
+    await swapPage.evaluate(() => RestDialUi.stopRest());
   }
   await swapPage.reload();
   await waitForAppBoot(swapPage, { base: BASE });

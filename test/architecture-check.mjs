@@ -1088,3 +1088,25 @@ test("check-types: baseline file allowlist is closed and has no stale files", ()
   assert.match(checkTypeBaselineFiles(pruned).join("\n"), /has no typecheck baseline entries.*remove it/);
   assert.throws(() => applyTypeBaseline([], pruned), /has no typecheck baseline entries/);
 });
+
+test("page-global-contract: window.name in a test or tool must name something the page has", () => {
+  const files = {
+    "index.html": '<script src="app.js"></script>',
+    "app.js": "function here(){}\nasync function later(){}\nvar old=1;\nconst hidden=()=>{};\n(function(){ function inner(){} })();\nwindow.Seam = {};\n",
+  };
+  const check = (source, extra = {}) => run("page-global-contract", { ...files, "test/t.mjs": source, ...extra }).map((v) => v.match);
+  assert.deepEqual(check("window.here(); window.later?.(); if (window.old) {} typeof window.Seam; window.scrollTo(0, 0); window.__hook?.();"), []);
+  assert.deepEqual(check("window.stub = () => 1; window.stub();"), [], "a name the file assigns itself");
+  assert.deepEqual(check("// window.gone()\nconst s = 'window.gone()';"), [], "comments and strings are not reads");
+  assert.deepEqual(check("window.gone();"), ["gone"]);
+  assert.deepEqual(check("window.gone?.();"), ["gone"]);
+  assert.deepEqual(check("if (window.gone) window.gone();"), ["gone", "gone"]);
+  assert.deepEqual(check("const has = typeof window.gone;"), ["gone"]);
+  assert.deepEqual(check("window.hidden?.(); window.inner?.();"), ["hidden", "inner"], "a const or a wrapped function is not on window");
+  const exempt = { "test/workout-draft-storage.mjs": 'if (typeof RestDialUi !== "undefined") RestDialUi.stopRest(); else window.stopRest();\n' };
+  assert.deepEqual(run("page-global-contract", { ...files, ...exempt }), []);
+  const unguarded = { "test/workout-draft-storage.mjs": `${exempt["test/workout-draft-storage.mjs"]}window.stopRest?.();\n` };
+  assert.deepEqual(run("page-global-contract", { ...files, ...unguarded }).map((v) => [v.line, v.match]), [[2, "stopRest"]],
+    "the exemption covers only the line that also calls the module");
+  assert.match(run("page-global-contract", { ...files, "test/workout-draft-storage.mjs": "" })[0].message, /remove the entry/);
+});

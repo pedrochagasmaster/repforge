@@ -55,7 +55,7 @@ async function boot(page, base) {
     window.closeFirstRun?.();
     if (document.querySelector("#onboarding")?.classList.contains("active")) window.closeOnboarding?.();
     if (!document.querySelector("#tour")?.classList.contains("hidden")) window.closeTour?.();
-    window.stopRest?.();
+    if (typeof RestDialUi !== "undefined" && RestDialUi.stopRest) RestDialUi.stopRest(); else window.stopRest();
   });
 }
 

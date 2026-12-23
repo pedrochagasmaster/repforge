@@ -840,7 +840,7 @@ async function saveSettingsAndFlush(page) {
 }
 
 async function stopRestIfRunning(page) {
-  await page.evaluate(() => { if (window.__repforgeRest.state().active) window.stopRest(); });
+  await page.evaluate(() => { if (window.__repforgeRest.state().active) RestDialUi.stopRest(); });
 }
 
 async function setWorkoutField(page, selector, value) {
@@ -4190,7 +4190,7 @@ async function main() {
   // A fresh card for an exercise with history: last session is what it leads on.
   await clearDraftFixture(page);
   // An earlier phase left a rest running; the fresh card is read with none, so the clock is not in it yet.
-  await page.evaluate(() => window.stopRest?.());
+  await page.evaluate(() => RestDialUi.stopRest());
   await page.evaluate(() => window.__repforgeEnterWorkout?.({}));
   const lastSession = await page.evaluate(() => {
     const card = document.querySelector("#workout .exercise.is-current");

@@ -46,7 +46,7 @@ async function boot(page, { history = log, settings = {} } = {}) {
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 20000 });
   await page.evaluate(async ({ program, meta, history, settings }) => {
-    window.stopRest?.();
+    RestDialUi.stopRest();
     for (const key of Object.keys(localStorage)) if (key.startsWith("repforge_draft")) localStorage.removeItem(key);
     const k = "repforge_v1", s = JSON.parse(localStorage.getItem(k) || "{}");
     s.settings = { ...(s.settings || {}), lang: "en", rirMode: "numeric", slowRepTaps: true, ...settings }; s.program = program; s.programMeta = meta; s.log = history;

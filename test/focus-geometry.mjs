@@ -671,7 +671,7 @@ async function main() {
       assert(titleIdleBox != null && titleIdleBox.width > 0, `title exists and has width at ${width}px PT+200%`);
 
       // Start the rest timer (the rest timer redesign: it rises as a tab over the shelf, never in the header)
-      await page.evaluate(() => window.startRest());
+      await page.evaluate(() => RestDialUi.startRest());
       await page.waitForSelector("#restTab");
 
       // Measure title bounding box while timer is running

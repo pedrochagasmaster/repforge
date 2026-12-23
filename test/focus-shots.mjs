@@ -39,7 +39,7 @@ async function boot(page, { lang = "pt", rirMode = "numeric", device = "ref" } =
   // and everything below reads it.
   await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 15000 });
   await page.evaluate((d) => {
-    if (window.stopRest) window.stopRest();
+    RestDialUi.stopRest();
     localStorage.removeItem(d);
     const el = document.querySelector("#onboarding");
     window.closeFirstRun?.();
@@ -208,9 +208,9 @@ async function main() {
   await shot(page, "03-mid-exercise-rir");
 
   // 07 — active rest timer (same card, timer running)
-  await page.evaluate(() => window.startRest(102));
+  await page.evaluate(() => RestDialUi.startRest(102));
   await shot(page, "07-active-rest");
-  await page.evaluate(() => window.stopRest());
+  await page.evaluate(() => RestDialUi.stopRest());
 
   // 06 — editing a previously logged set
   await logSets(page, 1);
@@ -284,9 +284,9 @@ async function main() {
     await enterFocus(page, 0);
     await logSets(page, 2);
     await shot(page, `vp-${device}`);
-    await page.evaluate(() => window.startRest(102));
+    await page.evaluate(() => RestDialUi.startRest(102));
     await shot(page, `vp-${device}-rest`);
-    await page.evaluate(() => window.stopRest());
+    await page.evaluate(() => RestDialUi.stopRest());
   }
 
   await browser.close();

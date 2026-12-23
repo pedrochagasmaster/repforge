@@ -102,7 +102,7 @@ const read = (page) => page.evaluate(() => {
     label: tab?.querySelector(".resttab__label")?.textContent || "", time: tab?.querySelector(".resttab__time")?.textContent || "",
     ring: !!tab?.querySelector(".restring, svg, .icon-mask--check"),
     edge: document.querySelector(".restlight__half")?.style.strokeDasharray || "",
-    restEnd: window.__repforgeRest.state().active, left: restLeftMs(), paused: window.__repforgeRest.state().pausedMs, length: window.__repforgeRest.state().lengthSec,
+    restEnd: window.__repforgeRest.state().active, left: RestDialUi.restLeftMs(), paused: window.__repforgeRest.state().pausedMs, length: window.__repforgeRest.state().lengthSec,
     sheet: !!document.querySelector("#restSheet.is-open"),
     hold: document.querySelector("#restHold")?.dataset.mode || "",
     dialTime: document.querySelector("#restDialTime")?.textContent || "",
@@ -159,8 +159,8 @@ const offSurface = (colours, surface) => colours.map((c, i) => [i, c]).filter(([
 /** The reach the prototype's reach() gives for `share` of the rest left, from the contour's own half path: the shelf's
  *  edge carries the first 70% of the rest and the tab's outline (up to where it meets the shelf's top) the last 30%. */
 const reachProbe = (page, share) => page.evaluate((share) => {
-  window.__repforgeRest.setLeft(Math.round(share * restPlanSec() * 1000), { held: true });
-  syncRest();
+  window.__repforgeRest.setLeft(Math.round(share * RestDialUi.restPlanSec() * 1000), { held: true });
+  RestDialUi.syncRest();
   const half = document.querySelector(".restlight__half"), svg = half.ownerSVGElement;
   const T = document.querySelector("#workout .exercise.is-current .focus-shelf").getBoundingClientRect().top - svg.getBoundingClientRect().top;
   const length = half.getTotalLength();
@@ -251,7 +251,7 @@ try {
     assert(later.flicks === bell.flicks && /^\+0:0\d$/.test(later.time), "it does not repeat, and the overrun counts up", later);
 
     phase("A bell that passes while the page is hidden: the done state on return, no flick");
-    await page.evaluate(() => window.startRest(60));
+    await page.evaluate(() => RestDialUi.startRest(60));
     await page.waitForFunction(() => window.__repforgeRest.state().ticking && !document.querySelector("#restTab")?.classList.contains("is-done"));
     const flicksBefore = (await read(page)).flicks;
     await page.evaluate(() => {
@@ -279,7 +279,7 @@ try {
     const { context, page, errors } = await focusPage(browser, { clock: true });
     await logSet(page);
     await page.waitForSelector("#restTab", { timeout: 5000 });
-    await page.evaluate(() => { window.__repforgeRest.setLeft(Math.round(0.5 * restPlanSec() * 1000)); syncRest(); });
+    await page.evaluate(() => { window.__repforgeRest.setLeft(Math.round(0.5 * RestDialUi.restPlanSec() * 1000)); RestDialUi.syncRest(); });
     await page.waitForFunction(() => !!document.querySelector(".restlight__shape")?.getBoundingClientRect().width);
 
     const contour = await page.evaluate(() => {
@@ -319,13 +319,13 @@ try {
     assert(paused.paused && paused.stroke === paused.faint && paused.before === paused.after && Math.abs(paused.opacity - 0.62 * 0.55) < 0.01,
       "held, the light keeps its length and turns ink-faint at 55%", paused);
 
-    await page.evaluate(() => { window.__repforgeRest.setLeft(Math.round(0.4 * restPlanSec() * 1000), { held: false }); syncRest(); });
+    await page.evaluate(() => { window.__repforgeRest.setLeft(Math.round(0.4 * RestDialUi.restPlanSec() * 1000), { held: false }); RestDialUi.syncRest(); });
     await page.waitForFunction(() => window.__repforgeRest.state().ticking && !document.querySelector(".restlight")?.classList.contains("is-paused"));
     const flick = await page.evaluate(() => {
       const seen = [];
       const origin = Element.prototype.animate;
       Element.prototype.animate = function (...args) { const run = origin.apply(this, args); seen.push({ run, on: this.getAttribute("class") || "" }); return run; };
-      window.__repforgeRest.expire(0); syncRest(); RestDialUi.playRestFlick();
+      window.__repforgeRest.expire(0); RestDialUi.syncRest(); RestDialUi.playRestFlick();
       Element.prototype.animate = origin;
       for (const entry of seen) entry.id = entry.run.id;
       const runs = document.getAnimations().filter((a) => String(a.id).startsWith("rest-flick"));
@@ -399,12 +399,12 @@ try {
     const running = await look();
     assert(running.label === "Rest" && /^\d:\d\d$/.test(running.time) && running.labelColor === running.ink && running.timeColor === running.ink && !running.ring,
       "running: Rest and the countdown, in ink, with no ring", running);
-    await page.evaluate(() => { window.__repforgeRest.setLeft(Math.max(1000, restLeftMs()), { held: true }); syncRest(); });
+    await page.evaluate(() => { window.__repforgeRest.setLeft(Math.max(1000, RestDialUi.restLeftMs()), { held: true }); RestDialUi.syncRest(); });
     const paused = await look();
     assert(paused.label === "Paused" && /^\d:\d\d$/.test(paused.time) && paused.labelColor === paused.secondary && paused.timeColor === paused.secondary,
       "paused: the word Paused and the held time, in secondary ink", paused);
     assert(/paused/i.test(paused.aria), "the paused tab announces Paused", paused.aria);
-    await page.evaluate(() => { window.__repforgeRest.expire(5); syncRest(); });
+    await page.evaluate(() => { window.__repforgeRest.expire(5); RestDialUi.syncRest(); });
     await page.waitForFunction(() => /^\+/.test(document.querySelector("#restTab .resttab__time")?.textContent || ""), undefined, { timeout: 5000 });
     const done = await look();
     assert(done.label === "Rest done" && /^\+\d:\d\d$/.test(done.time) && done.labelColor === done.accent && !done.ring,
@@ -428,13 +428,13 @@ try {
       done({ lastBottom: Math.round(last.bottom), contextBottom: Math.round(c.bottom), shelfTop: Math.round(shelf.getBoundingClientRect().top),
         tabTop: Math.round(t.top), rise: card.style.getPropertyValue("--rest-tab-rise") });
     }))));
-    await page.evaluate(() => { stopRest(); startRest(90); });
+    await page.evaluate(() => { RestDialUi.stopRest(); RestDialUi.startRest(90); });
     await page.waitForSelector("#restTab", { timeout: 5000 });
     const plain = await band();
     assert(plain.lastBottom <= plain.tabTop + 1 && plain.contextBottom > plain.shelfTop,
       "a started rest refits the band: the context runs under the shelf and its end scrolls clear of the tab", plain);
     const baseFontSize = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).fontSize));
-    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; stopRest(); startRest(90); });
+    await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; RestDialUi.stopRest(); RestDialUi.startRest(90); });
     await page.waitForSelector("#restTab", { timeout: 5000 });
     await page.waitForFunction((size) => parseFloat(getComputedStyle(document.documentElement).fontSize) === size * 2, baseFontSize);
     const large = await band();
@@ -444,7 +444,7 @@ try {
     await page.waitForFunction(() => document.documentElement.style.fontSize === "");
 
     phase("A press dims the words and paints no box");
-    await page.evaluate(() => { stopRest(); startRest(90); });
+    await page.evaluate(() => { RestDialUi.stopRest(); RestDialUi.startRest(90); });
     await page.waitForSelector("#restTab", { timeout: 5000 });
     const box = await page.locator("#restTab").boundingBox();
     await page.mouse.move(box.x + box.width / 2, box.y + box.height / 3);
@@ -463,7 +463,7 @@ try {
     assert(pressed.opacity.length && pressed.opacity.every((value) => value < 0.6), "the tab's words dim on press-down", pressed);
     assert(/rgba\(0, 0, 0, 0\)|transparent/.test(pressed.tap), "no platform tap highlight on the tab", pressed.tap);
     await page.waitForSelector("#restSheet.is-open", { timeout: 5000 });
-    await page.evaluate(() => closeRestSheet());
+    await page.evaluate(() => RestDialUi.closeRestSheet());
 
     phase("The legacy pill is retired: a running rest never floats over Settings or a pushed page");
     const floating = () => page.evaluate(() => ({
@@ -493,8 +493,8 @@ try {
       const fits = [];
       for (const state of ["running", "paused", "done"]) {
         await opened.page.evaluate((state) => {
-          if (state === "paused") { window.__repforgeRest.setLeft(Math.max(1000, restLeftMs()), { held: true }); syncRest(); }
-          if (state === "done") { window.__repforgeRest.expire(5); syncRest(); }
+          if (state === "paused") { window.__repforgeRest.setLeft(Math.max(1000, RestDialUi.restLeftMs()), { held: true }); RestDialUi.syncRest(); }
+          if (state === "done") { window.__repforgeRest.expire(5); RestDialUi.syncRest(); }
         }, state);
         if (state === "done") await opened.page.waitForFunction(() => /^\+/.test(document.querySelector("#restTab .resttab__time")?.textContent || ""), undefined, { timeout: 5000 });
         fits.push(await opened.page.evaluate((state) => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -522,7 +522,7 @@ try {
   phase("The presets set this exercise's rest, not the default");
   {
     const { context, page, errors } = await focusPage(browser);
-    const before = await page.evaluate(() => ({ dflt: state.settings.restSec, ex: focusCard()?.dataset.ex, stored: exerciseStoredRest(restExercise()) }));
+    const before = await page.evaluate(() => ({ dflt: state.settings.restSec, ex: focusCard()?.dataset.ex, stored: RestDialUi.exerciseStoredRest(RestDialUi.restExercise()) }));
     await logSet(page);
     await page.waitForSelector("#restTab", { timeout: 5000 });
     const first = await read(page);
@@ -538,9 +538,9 @@ try {
       "the section reads Rest for this exercise, with the default it inherits shown as chosen", shown);
     assert(shown.light === 0, "the dial carries no light: no bloom at its head and no flick layer", shown);
     await page.locator('#restPresets [data-value="90"]').click();
-    await page.waitForFunction((ex) => exerciseStoredRest(prog.find(ex)) === 90, before.ex, { timeout: 5000 });
+    await page.waitForFunction((ex) => RestDialUi.exerciseStoredRest(prog.find(ex)) === 90, before.ex, { timeout: 5000 });
     const after = await page.evaluate((ex) => {
-      const slot = restSlotOf(prog.find(ex)), sets = slot.prescriptionsByCycle.flatMap((cycle) => cycle.sets);
+      const slot = RestDialUi.restSlotOf(prog.find(ex)), sets = slot.prescriptionsByCycle.flatMap((cycle) => cycle.sets);
       const others = state.programMeta.programDefinition.days.flatMap((day) => day.slots).filter((other) => other.id !== slot.id)
         .flatMap((other) => other.prescriptionsByCycle.flatMap((cycle) => cycle.sets.map((set) => set.restSeconds ?? null)));
       const stored = JSON.parse(localStorage.getItem("repforge_v1"));
@@ -549,7 +549,7 @@ try {
         others: [...new Set(others)], dflt: state.settings.restSec, storedDflt: stored.settings.restSec,
         storedRests: [...new Set(storedSlot.prescriptionsByCycle.flatMap((cycle) => cycle.sets.map((set) => set.restSeconds)))],
         draft: !!window.__repforgeWorkoutDraft.current(), recovery: localStorage.getItem("repforge_draft_v1:recovery"),
-        length: window.__repforgeRest.state().lengthSec, left: restLeftMs() };
+        length: window.__repforgeRest.state().lengthSec, left: RestDialUi.restLeftMs() };
     }, before.ex);
     assert(after.rests.join() === "90" && after.storedRests.join() === "90", "the preset stores 1:30 on every set of this exercise, in the program and on disk", after);
     assert(after.dflt === before.dflt && after.storedDflt === before.dflt && after.others.every((v) => v === null),
@@ -577,7 +577,7 @@ try {
     const before = await page.evaluate(async () => {
       await window.__repforgeStorage.flush();
       window.__repforgeRest.setLeft(45000, { held: true, lengthSec: 120 });
-      syncRest();
+      RestDialUi.syncRest();
       const local = Storage.prototype.setItem, put = IDBObjectStore.prototype.put;
       window.restorePresetStorage = () => { Storage.prototype.setItem = local; IDBObjectStore.prototype.put = put; };
       Storage.prototype.setItem = function (key, ...args) {
@@ -602,7 +602,7 @@ try {
     await page.waitForFunction(() => window.__repforgeRest.state().lengthSec === 90 && !window.__repforgeRest.state().pausedMs);
     await page.evaluate(() => window.__repforgeStorage.flush());
     const retried = await read(page);
-    const stored = await page.evaluate(() => exerciseStoredRest(restExercise()));
+    const stored = await page.evaluate(() => RestDialUi.exerciseStoredRest(RestDialUi.restExercise()));
     assert(stored === 90 && retried.length === 90 && retried.left > 85000 && retried.paused == null,
       "retry saves the preset and restarts the clock only after success", { stored, retried });
     await page.evaluate(() => window.__repforgeRest.setLeft(45000, { held: true }));
@@ -619,11 +619,11 @@ try {
     await page.locator("#restTab").click();
     await page.waitForSelector("#restSheet.is-open");
     await page.locator('#restPresets [data-value="120"]').click();
-    await page.waitForFunction(() => exerciseStoredRest(restExercise()) === 120 && window.__repforgeRest.state().lengthSec === 120);
+    await page.waitForFunction(() => RestDialUi.exerciseStoredRest(RestDialUi.restExercise()) === 120 && window.__repforgeRest.state().lengthSec === 120);
     await page.evaluate(async ({ second, failOlder, failLatest }) => {
       await window.__repforgeStorage.flush();
       window.__repforgeRest.setLeft(45000, { held: true, lengthSec: 120 });
-      syncRest();
+      RestDialUi.syncRest();
       const request = navigator.locks.request.bind(navigator.locks);
       const local = Storage.prototype.setItem, put = IDBObjectStore.prototype.put;
       window.presetGates = []; window.presetLockCount = 0; window.presetFirstFinished = false; window.presetGating = true;
@@ -674,11 +674,11 @@ try {
     await page.evaluate(async () => { await window.__repforgeStorage.flush(); await new Promise(requestAnimationFrame); await window.__repforgeStorage.flush(); });
     await page.waitForFunction(() => {
       const checked = [...document.querySelectorAll('#restPresets [aria-checked="true"]')];
-      return checked.length === 1 && Number(checked[0].dataset.value) === exerciseStoredRest(restExercise());
+      return checked.length === 1 && Number(checked[0].dataset.value) === RestDialUi.exerciseStoredRest(RestDialUi.restExercise());
     });
     const final = await page.evaluate(() => {
       const saved = JSON.parse(localStorage.getItem("repforge_v1"));
-      const slotId = restSlotOf(restExercise()).id;
+      const slotId = RestDialUi.restSlotOf(RestDialUi.restExercise()).id;
       const slot = saved.programMeta.programDefinition.days.flatMap((day) => day.slots).find((slot) => slot.id === slotId);
       return { clock: window.__repforgeRest.state(), saved: slot.prescriptionsByCycle[0].sets[0].restSeconds,
         record: JSON.parse(localStorage.getItem("repforge_rest_v1"))?.rest, failureShown: window.presetFailureShown, programFailureShown: window.presetProgramFailureShown,
@@ -707,7 +707,7 @@ try {
     await page.waitForSelector("#restSheet.is-open", { timeout: 5000 });
     await waitForSheetSettled(page);
     // A held clock at a known time, so the mapping is exact: 4:58 of 5:00.
-    await page.evaluate(() => { window.__repforgeRest.setLeft(298000, { held: true, lengthSec: 300 }); syncRest(); });
+    await page.evaluate(() => { window.__repforgeRest.setLeft(298000, { held: true, lengthSec: 300 }); RestDialUi.syncRest(); });
     /** Drag around the ring from one angle to another (turns, 0 at the top, clockwise), in small steps. */
     const turn = async (from, to) => {
       const box = await page.locator("#restDial").boundingBox();
@@ -718,14 +718,14 @@ try {
       const steps = Math.max(2, Math.ceil(Math.abs(to - from) * 72));
       for (let i = 1; i <= steps; i++) await page.mouse.move(...at(from + (to - from) * i / steps));
       await page.mouse.up();
-      return page.evaluate(() => ({ left: Math.round(restLeftMs() / 1000), length: window.__repforgeRest.state().lengthSec, open: !!document.querySelector("#restSheet.is-open"),
+      return page.evaluate(() => ({ left: Math.round(RestDialUi.restLeftMs() / 1000), length: window.__repforgeRest.state().lengthSec, open: !!document.querySelector("#restSheet.is-open"),
         dragging: document.querySelector("#restSheet")?.classList.contains("is-dragging"), time: document.querySelector("#restDialTime")?.textContent,
         now: document.querySelector("#restDial").getAttribute("aria-valuenow"), text: document.querySelector("#restDial").getAttribute("aria-valuetext") }));
     };
     let r = await turn(0.125, 0.375);
     assert(r.left === 375 && r.time === "6:15" && r.open, "a quarter-turn clockwise from 4:58 of 5:00 adds a quarter (1:15), snapped to 6:15; the grab keeps its offset", r);
     assert(r.length === 375, "past the rest's length the ring stays full and the length grows with the time", r);
-    await page.evaluate(() => { window.__repforgeRest.setLeft(298000, { held: true, lengthSec: 300 }); syncRest(); });
+    await page.evaluate(() => { window.__repforgeRest.setLeft(298000, { held: true, lengthSec: 300 }); RestDialUi.syncRest(); });
     r = await turn(0.375, 0.125);
     assert(r.left === 225 && r.time === "3:45", "a quarter-turn counter-clockwise takes a quarter away: 4:58 to 3:45", r);
     r = await turn(0.9, 0.95);
@@ -735,7 +735,7 @@ try {
     r = await turn(0, -4);
     assert(r.left === 15 && r.time === "0:15", "turning on counter-clockwise stops at 0:15", r);
     // The ring is the dial's: a drag down its side turns the clock and never pulls the sheet down.
-    await page.evaluate(() => { window.__repforgeRest.setLeft(298000, { held: true, lengthSec: 300 }); syncRest(); });
+    await page.evaluate(() => { window.__repforgeRest.setLeft(298000, { held: true, lengthSec: 300 }); RestDialUi.syncRest(); });
     r = await turn(0.7, 0.55);
     assert(r.open && !r.dragging && r.left < 298, "a drag down the ring turns the dial and the sheet stays open", r);
     assert(await page.evaluate(() => getComputedStyle(document.querySelector("#restDial")).touchAction) === "none" &&
@@ -761,18 +761,18 @@ try {
     await page.locator("#restTab").click();
     await page.waitForSelector("#restSheet.is-open", { timeout: 5000 });
     await waitForSheetSettled(page);
-    await page.evaluate(() => { window.__repforgeRest.setLeft(298000, { held: true, lengthSec: 300 }); syncRest(); });
+    await page.evaluate(() => { window.__repforgeRest.setLeft(298000, { held: true, lengthSec: 300 }); RestDialUi.syncRest(); });
     await dialTouch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point(0.125)] });
     for (let i = 1; i <= 18; i++) {
       await dialTouch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [point(0.125 + 0.25 * i / 18)] });
     }
     await dialTouch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     await dialTouch.detach();
-    r = await page.evaluate(() => ({ left: Math.round(restLeftMs() / 1000), turning: document.querySelector("#restDial").classList.contains("is-turning") }));
+    r = await page.evaluate(() => ({ left: Math.round(RestDialUi.restLeftMs() / 1000), turning: document.querySelector("#restDial").classList.contains("is-turning") }));
     assert(r.left === 375 && !r.turning, "the dial accepts another touch after the interrupted capture", r);
 
     phase("The dial is a slider for the keyboard and assistive technology");
-    await page.evaluate(() => { window.__repforgeRest.setLeft(298000, { held: true, lengthSec: 300 }); syncRest(); });
+    await page.evaluate(() => { window.__repforgeRest.setLeft(298000, { held: true, lengthSec: 300 }); RestDialUi.syncRest(); });
     const slider = await page.evaluate(() => { const d = document.querySelector("#restDial");
       return { role: d.getAttribute("role"), tab: d.tabIndex, name: d.getAttribute("aria-label"), min: d.getAttribute("aria-valuemin"), max: d.getAttribute("aria-valuemax"),
         now: d.getAttribute("aria-valuenow"), text: d.getAttribute("aria-valuetext") }; });
@@ -780,11 +780,11 @@ try {
       && slider.now === "298" && slider.text === "4 minutes 58 seconds", "role slider, its name, its range, and the time in words", slider);
     await page.locator("#restDial").focus();
     await page.keyboard.press("ArrowUp");
-    let k = await page.evaluate(() => ({ left: Math.round(restLeftMs() / 1000), text: document.querySelector("#restDial").getAttribute("aria-valuetext") }));
+    let k = await page.evaluate(() => ({ left: Math.round(RestDialUi.restLeftMs() / 1000), text: document.querySelector("#restDial").getAttribute("aria-valuetext") }));
     assert(k.left === 300 && k.text === "5 minutes", "ArrowUp steps to the next detent: 4:58 to 5:00", k);
     await page.keyboard.press("ArrowDown");
     await page.keyboard.press("ArrowLeft");
-    k = await page.evaluate(() => ({ left: Math.round(restLeftMs() / 1000), text: document.querySelector("#restDial").getAttribute("aria-valuetext") }));
+    k = await page.evaluate(() => ({ left: Math.round(RestDialUi.restLeftMs() / 1000), text: document.querySelector("#restDial").getAttribute("aria-valuetext") }));
     assert(k.left === 270 && k.text === "4 minutes 30 seconds", "ArrowDown and ArrowLeft step 15 seconds down each", k);
     assert(errors.length === 0, "no page errors", errors.join(" | "));
     await context.close();
@@ -830,7 +830,7 @@ try {
         .observe(live, { childList: true, characterData: true, subtree: true });
     });
     const flicksBefore = await page.evaluate(() => window.__repforgeRest.flicks());
-    await page.evaluate(() => startRest(1));
+    await page.evaluate(() => RestDialUi.startRest(1));
     await page.waitForFunction(() => document.querySelector("#restTab")?.classList.contains("is-done"), undefined, { timeout: 5000 });
     await waitForRestTimeChange(page);
     await waitForRestTimeChange(page);
@@ -838,9 +838,9 @@ try {
     assert(once.writes === 1 && once.flicks === flicksBefore + 1,
       "the bell announces and flicks once, and the overrun keeps counting without a repeat", { flicksBefore, once });
 
-    await page.evaluate(() => nudgeRest(30));
+    await page.evaluate(() => RestDialUi.nudgeRest(30));
     await page.waitForFunction(() => !document.querySelector("#restTab")?.classList.contains("is-done"));
-    const rearmed = await page.evaluate(() => ({ done: document.querySelector("#restTab").classList.contains("is-done"), left: restLeftMs() }));
+    const rearmed = await page.evaluate(() => ({ done: document.querySelector("#restTab").classList.contains("is-done"), left: RestDialUi.restLeftMs() }));
     assert(!rearmed.done && rearmed.left > 25000, "a nudge back above zero puts the rest back on the clock", rearmed);
     await page.evaluate(() => { window.__repforgeRest.expire(0); document.dispatchEvent(new Event("visibilitychange")); });
     await page.waitForFunction(() => window.__completeWrites === 2, undefined, { timeout: 5000 });
@@ -850,12 +850,12 @@ try {
     assert(again === 2, "re-armed by the nudge, the bell announces again, once", { again });
 
     phase("A start or a restart moves the deadline");
-    const leftNow = () => page.evaluate(() => restLeftMs());
-    await page.evaluate(() => startRest(60));
+    const leftNow = () => page.evaluate(() => RestDialUi.restLeftMs());
+    await page.evaluate(() => RestDialUi.startRest(60));
     await page.waitForFunction(() => window.__repforgeRest.state().lengthSec === 60);
     const sixty = await leftNow();
     assert(sixty > 55000 && sixty <= 60000, "starting a rest sets the deadline to its length", { sixty });
-    await page.evaluate(() => startRest(120));
+    await page.evaluate(() => RestDialUi.startRest(120));
     await page.waitForFunction(() => window.__repforgeRest.state().lengthSec === 120);
     const restarted = await leftNow();
     assert(restarted > 115000 && restarted <= 120000, "starting again while running moves the deadline to the new length", { restarted });
@@ -881,7 +881,7 @@ try {
 
     // The count-up that passes the hour ends the rest, whichever transition carries it there (the nudge included).
     phase("The count-up past the hour ends the rest");
-    await page.evaluate(() => { stopRest(); startRest(90); window.__repforgeRest.setLeft(-3601 * 1000); syncRest(); });
+    await page.evaluate(() => { RestDialUi.stopRest(); RestDialUi.startRest(90); window.__repforgeRest.setLeft(-3601 * 1000); RestDialUi.syncRest(); });
     const ended = await page.waitForFunction(() => !window.__repforgeRest.state().active, undefined, { timeout: 5000 }).then(() => true, () => false);
     const capped = { ended, ...(await page.evaluate(() => ({ active: window.__repforgeRest.state().active, record: localStorage.getItem("repforge_rest_v1") }))) };
     assert(capped.ended && !capped.active && capped.record === null, "past the hour the rest ends and its record goes", { capped });
@@ -948,7 +948,7 @@ try {
     const { context, page, errors } = await focusPage(browser);
     await logSet(page);
     await page.waitForSelector("#restTab", { timeout: 5000 });
-    await page.evaluate(() => { window.__repforgeRest.setLeft(45000, { held: true }); syncRest(); });
+    await page.evaluate(() => { window.__repforgeRest.setLeft(45000, { held: true }); RestDialUi.syncRest(); });
     const heldBefore = await page.evaluate(() => window.__repforgeRest.state());
     await reloadIntoFocus(page);
     const heldAfter = await page.evaluate(() => window.__repforgeRest.state());
@@ -969,7 +969,7 @@ try {
     // reload commits would ring the bell on the page that is leaving, and the line with it. The reloaded page then restores
     // a rest that has already rung, which is correct, but is not the restore this phase is checking.
     await page.evaluate(() => {
-      stopRest();
+      RestDialUi.stopRest();
       const draft = JSON.parse(localStorage.getItem("repforge_draft_v1"));
       const now = Date.now();
       localStorage.setItem("repforge_rest_v1", JSON.stringify({ draftId: draft.draftId, rest: { kind: "running", deadlineMs: now - 600000,

@@ -983,7 +983,7 @@ console.log("\nAccessible interactions (UX-07 / UX-16 / A11Y-02)");
     await page.evaluate((on) => {
       state.settings.notify = { ...(state.settings.notify || {}), enabled: on, timer: true };
     }, enabled);
-    await page.evaluate(() => startRest(1));
+    await page.evaluate(() => RestDialUi.startRest(1));
     // The start of a rest is announced once, in its own words; the end is announced once after it.
     await page.waitForFunction(() => /^Rest started: 0:01\.$/.test(document.querySelector("#restAnnounce")?.textContent || ""), { timeout: 4000 });
     assert(true, `rest start announces once (notify ${enabled ? "on" : "off"})`);
@@ -995,8 +995,8 @@ console.log("\nAccessible interactions (UX-07 / UX-16 / A11Y-02)");
     });
     const second = await page.evaluate(() => document.querySelector("#restAnnounce")?.textContent);
     assert(!!first && first === second, `rest completion announces once (notify ${enabled ? "on" : "off"})`, JSON.stringify({ first, second }));
-    await page.evaluate(() => stopRest());
-    await page.evaluate(() => startRest(30));
+    await page.evaluate(() => RestDialUi.stopRest());
+    await page.evaluate(() => RestDialUi.startRest(30));
     await page.evaluate(() => {
       window.__repforgeRest.expire();
       document.dispatchEvent(new Event("visibilitychange"));
@@ -1009,7 +1009,7 @@ console.log("\nAccessible interactions (UX-07 / UX-16 / A11Y-02)");
       return document.querySelector("#restAnnounce")?.textContent;
     });
     assert(again === catchup, `repeated visibility changes do not re-announce (notify ${enabled ? "on" : "off"})`, JSON.stringify({ catchup, again }));
-    await page.evaluate(() => stopRest());
+    await page.evaluate(() => RestDialUi.stopRest());
   }
   await context.close();
 }
