@@ -18,7 +18,7 @@ interface TodayHost {
   movedTonnage(rows: any[]): number;
   liftKey(row: any): string;
   nextDayAfter(day: any): string | null;
-  sessionOutcomeGroups(rows: any[]): { liftGroups: any[]; showBaseline: boolean };
+  sessionOutcomeGroups(rows: any[], prs?: any[]): { liftGroups: any[]; showBaseline: boolean };
   summaryGroupHtml(lift: any, summary: object, options: object): string;
   canTakeFocus(el: Element | null): boolean;
   programPrescriptionSummary(exercise: any): string;

@@ -15,11 +15,11 @@ export async function savedWarmupSession(page, { exId, id, daysAgo, steps, skip 
       draft = next;
     };
     const ex = sessionExercise(prog.find(exId));
-    let live = warmupSuggest(ex);
+    let live = WarmupUi.warmupSuggest(ex);
     // A lift with no history yet offers no load; the session being built worked at 105 kg, so its plan was made for that.
     if (!(live.workLoadKg > 0)) live = { ...live, workLoadKg: 105, result: window.RepForgeWarmupSuggestions.suggestWarmups({ ...live.input, workLoadKg: 105 }) };
     const suggested = live.result.suggestions;
-    run("initWarmupPrelude", { plan: warmupPlanOf(live), steps: (suggested.length ? suggested : [{ loadKg: 60, reps: 5 }]).map((item, index) => ({ stepId: `${id}-${index}`, loadKg: item.loadKg, reps: item.reps })) });
+    run("initWarmupPrelude", { plan: WarmupUi.warmupPlanOf(live), steps: (suggested.length ? suggested : [{ loadKg: 60, reps: 5 }]).map((item, index) => ({ stepId: `${id}-${index}`, loadKg: item.loadKg, reps: item.reps })) });
     const record = () => draft.exercises[exId].warmupPrelude;
     if (skip) run("skipWarmupSteps");
     else {
@@ -40,7 +40,7 @@ export async function savedWarmupSession(page, { exId, id, daysAgo, steps, skip 
     }
     run("beginFinish");
     const rows = W.toHistoryRows(draft, when).map((row) => ({ ...row, session: id, date: when.slice(0, 10) }));
-    const observations = warmupObservationsForSave({ ...draft, draftId: id }, rows, when);
+    const observations = WarmupUi.warmupObservationsForSave({ ...draft, draftId: id }, rows, when);
     const proposal = window.__repforgeWorkoutDraft.state();
     proposal.log = [...proposal.log, ...rows];
     if (observations) proposal.warmupObservations = { ...(proposal.warmupObservations || {}), ...observations };
@@ -73,10 +73,10 @@ export async function savedAfterLeadSessions(page, { exId, otherId, replacementN
     run("editSetField", { exerciseInstanceId: otherId, setId: leadSet, field: "rir", value: "1" }, lead);
     run("completeSet", { exerciseInstanceId: otherId, setId: leadSet, completedAt: lead }, lead);
     // The plan the lifter was shown: made with the lead lift already done.
-    const ex = sessionExercise(prog.find(exId)), base = warmupSuggest(ex), leadLift = warmupLift(draft.exercises[otherId]), squatLift = warmupLift(squat);
+    const ex = sessionExercise(prog.find(exId)), base = WarmupUi.warmupSuggest(ex), leadLift = WarmupUi.warmupLift(draft.exercises[otherId]), squatLift = WarmupUi.warmupLift(squat);
     const input = { ...base.input, sessionId: id, now: whenMs, workLoadKg: 105, completedWorkingLifts: [{ liftKey: leadLift.key, movementId: leadLift.id, primaryMuscle: squatLift.muscle, sessionId: id, completedAt: whenMs - 10 * 60000 }] };
     const live = { ...base, workLoadKg: 105, input, result: window.RepForgeWarmupSuggestions.suggestWarmups(input) };
-    run("initWarmupPrelude", { plan: warmupPlanOf(live), steps: [{ stepId: `${id}-feeler`, loadKg: feeler[0], reps: feeler[1] }] });
+    run("initWarmupPrelude", { plan: WarmupUi.warmupPlanOf(live), steps: [{ stepId: `${id}-feeler`, loadKg: feeler[0], reps: feeler[1] }] });
     run("completeWarmupStep", { stepId: `${id}-feeler`, completedAt: when });
     for (const setId of squat.setOrder) {
       for (const metric of draft.exercises[exId].sets[setId].programmed.metrics) run("editMetricValue", { setId, metricId: metric.id, value: metric.semantic === "reps" ? "6" : "105" });
@@ -85,7 +85,7 @@ export async function savedAfterLeadSessions(page, { exId, otherId, replacementN
     }
     run("beginFinish");
     const rows = W.toHistoryRows(draft, when).map((row) => ({ ...row, session: id, date: when.slice(0, 10) }));
-    const observations = warmupObservationsForSave({ ...draft, draftId: id }, rows, when);
+    const observations = WarmupUi.warmupObservationsForSave({ ...draft, draftId: id }, rows, when);
     if (!observations) throw new Error("no observation for " + id + ": " + JSON.stringify(live.result.evidence.earlierLift));
     const proposal = window.__repforgeWorkoutDraft.state();
     proposal.log = [...proposal.log, ...rows];

@@ -1,6 +1,6 @@
 # Plan 088: Coordinator decomposition
 
-Status: **in progress (Tracks C and M complete; Track W: W1–W18 merged, W19 in #1036, W20 and W21 done on their branches, W22 left; Track X: X6b, X7b and X9 left)** (updated 2026-12-23 on `c1afa366`; started 2026-12-09). Owner-gated items (X4a.2 backup restore, Track F behaviour changes, splitting `styles.css`, and RC cut timing) remain explicitly owner-gated. Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md), which this plan continues; no new ADR. Predecessor: [Plan 087](./087-architecture-entropy-reduction.md). This file is the packet list, the approval register and the progress log.
+Status: **in progress (Tracks C and M complete; Track W: W1–W18 merged, W19 in #1036, W20 to W22 done on their branches; complete once those merge; Track X: X6b, X7b and X9 left)** (updated 2026-12-23 on `16159d6c`; started 2026-12-09). Owner-gated items (X4a.2 backup restore, Track F behaviour changes, splitting `styles.css`, and RC cut timing) remain explicitly owner-gated. Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md), which this plan continues; no new ADR. Predecessor: [Plan 087](./087-architecture-entropy-reduction.md). This file is the packet list, the approval register and the progress log.
 
 ## 1. Outcome
 
@@ -269,7 +269,7 @@ The provisional next packet, "Focus cue and slot presentation", is dropped. The 
 | W19 calibration profile and test set | new `profile-ui.js`, new `max-set-ui.js` | 588 | −562 | 21,249 (done) |
 | W20 rest clock and rest sheet state | existing `rest-dial-ui.js` | 402 | −408 | 20,841 (done) |
 | W21 Today, live card, mini bar | new `today-ui.js` | 437 | −418 | 20,423 (done) |
-| W22 warm-up model and finish model | new `warmup-ui.js`; existing `session-summary-ui.js` | 496 | −450 | 19,973 |
+| W22 warm-up model and finish model | new `warmup-ui.js`; existing `session-summary-ui.js` | 496 | −480 | 19,942 (done) |
 
 - **W20**, 12 commands. Main hazard: 13 guarded test calls that would pass without doing anything. The packet also adds the static rule that catches this.
 - **W21**, 12 commands. Main hazard: tests replace `enterWorkout`, `todayRowContext` and `days` on the page, so the host must take them as arrows. The three shared verdict functions stay.
@@ -557,6 +557,8 @@ CI mapping: `warmup-ui.js` maps to `["global"]`, the region it left, with lanes 
 
 Baselines: `let` 118 to 116. One silent catch (`focusPlateBarKg`) moves to `warmup-ui.js`. Conditional empty spreads in `app.js` fall from 56 to 50: one goes to `warmup-ui.js`, five to `session-summary-ui.js`, and the one in `liftPR` stays. Expected net −450: `app.js` near 20,015 lines.
 
+**Done (W22).** `app.js` 20,423 to 19,942 lines (−481), top-level functions 1,557 to 1,511, state names 253 to 248, `let` declarations 118 to 116. `warmup-ui.js` is 340 lines and `session-summary-ui.js` 444, type annotations included, both with zero strict diagnostics. A token comparison with the base, after removing the `host.` prefix, finds 39 of 40 moved warm-up declarations and 10 of 13 finish declarations identical. The four others differ only by a call that is now a host member: `openWarmupWhySheet` calls `closeWhySheet`, and `sessionOutcomeGroups`, `sessionFinding` and `sessionProfileChange` call `setsTargetLine` and the `ProfileUi` members by name. One addition to the plan: `TodayUi` took `sessionOutcomeGroups` by value before `SessionSummaryUi` exists, so it is now an arrow.
+
 ### Track F: explicit workflow states (changes behaviour; each needs the owner)
 
 For each workflow: write down the states and transitions the code has today, show the owner where today's code allows a transition the table does not, and change only what is approved, with a failing test first. Candidates, in order: workout session lifecycle (start, edit, finish, settle, recover), draft recovery, program entry generation, install transfer. The first two already carry partial state (`WorkoutSession`, `ENTRY_GENERATION_STATUS`) and are consolidated rather than invented.
@@ -687,22 +689,23 @@ Unverified, for a later check: `install-transfer-contract.js` `validateCanonical
 | 2026-12-23 | W19 calibration profile and test set | #1036 | The gauge, saved-evidence profile and findings move to `profile-ui.js`; the max set offer, guess sheet and result to `max-set-ui.js`. The durable half of a calibration reset stays as `saveCalibrationReset`. `app.js` 21,811 to 21,249 lines. Revision 916. |
 | 2026-12-23 | W20 rest clock and rest sheet state | its own | The clock, its record, ticker, effects and sheet move to `rest-dial-ui.js`; the rest tips and the overrun finish offer stay. New rule `page-global-contract` stops a test from calling, behind a guard, a page global that no longer exists. `app.js` 21,249 to 20,841 lines. Revision 918. |
 | 2026-12-23 | W21 Today, live card and mini bar | this one | The finished day, the prescription table, the live card, the mini bar and `renderToday` move to a new `today-ui.js`; the shared verdict functions and the program selectors stay. `app.js` 20,841 to 20,423 lines. Revision 919. |
+| 2026-12-23 | W22 warm-up model and finish model | this one | The warm-up model moves to a new `warmup-ui.js` and the finish model to `session-summary-ui.js`; the warm-up commands, `liftPR` and `sessionPRs` stay. `app.js` 20,423 to 19,942 lines. Revision 920. Last packet of Track W. |
 
 ## 9. Current state and handoff (2026-12-23)
 
-Plan 088 is **in progress**. Tracks C and M are complete, W1 to W18 are merged, W19 is reviewed in #1036, W20 is done on its branch, stacked on W19, and W21 on its branch, stacked on W20. Next is W22, which ends Track W.
+Plan 088 is **in progress**. Tracks C and M are complete, W1 to W18 are merged, W19 is reviewed in #1036, and W20, W21 and W22 are done on their branches, each stacked on the one before. W22 is the last Track W packet: Track W is complete once they merge.
 
-### State after W21 (base `c1afa366`)
+### State after W22 (base `16159d6c`)
 
 | `app.js` | Baseline (`2904b21d4`) | Now | Change |
 | --- | ---: | ---: | ---: |
-| Lines | 29,367 | 20,423 | −8,944 (−30.5%) |
-| Top-level functions | 2,186 | 1,557 | −629 |
-| Top-level state names | 419 | 253 | −166 |
-| Top-level constants | 206 | 326 | +120 (module wiring) |
+| Lines | 29,367 | 19,942 | −9,425 (−32.1%) |
+| Top-level functions | 2,186 | 1,511 | −675 |
+| Top-level state names | 419 | 248 | −171 |
+| Top-level constants | 206 | 325 | +119 (module wiring) |
 
-- 118 top-level `let` declarations, held by a ratchet. Revision 919, `CACHE` `repforge-v919`.
-- Layer 3 modules made by this plan: `share-cards.js`, `why-sheet.js`, `landing-ui.js`, `freeform-import-ui.js`, `entry-ui.js`, `exercise-library-ui.js`, `device-guides-ui.js`, `settings-ui.js`, `device-prefs-ui.js`, `progress-ui.js`, `session-sheet-ui.js`, `session-summary-ui.js`, `rest-dial-ui.js`, `exercise-actions-ui.js`, `focus-motion-ui.js`, `focus-shelf-ui.js`, `profile-ui.js`, `max-set-ui.js` and `today-ui.js`. `program-editor.js` took the installed-editor presentation.
+- 116 top-level `let` declarations, held by a ratchet. Revision 920, `CACHE` `repforge-v920`.
+- Layer 3 modules made by this plan: `share-cards.js`, `why-sheet.js`, `landing-ui.js`, `freeform-import-ui.js`, `entry-ui.js`, `exercise-library-ui.js`, `device-guides-ui.js`, `settings-ui.js`, `device-prefs-ui.js`, `progress-ui.js`, `session-sheet-ui.js`, `session-summary-ui.js`, `rest-dial-ui.js`, `exercise-actions-ui.js`, `focus-motion-ui.js`, `focus-shelf-ui.js`, `profile-ui.js`, `max-set-ui.js`, `today-ui.js` and `warmup-ui.js`. `program-editor.js` took the installed-editor presentation.
 - Checker rules that hold the result: `module-member-contract` (baseline empty), `draft-assignment-point`, `no-draft-mirror-collections`, `page-global-contract` and the top-level state ratchet. Checks that look for UI code take their files from `MODULE_LAYERS`.
 
 ### Done and remaining
@@ -710,15 +713,15 @@ Plan 088 is **in progress**. Tracks C and M are complete, W1 to W18 are merged, 
 | Track | Done | Remaining |
 | --- | --- | --- |
 | C, M | all | none |
-| W | W1 to W21 | W22, then stop |
+| W | W1 to W22 (W19 to W22 wait to merge) | none |
 | X | X1 to X3, X4a.1, X4b, X5, X8; presentation parts of X4c, X6 and X7 | X6b, X7b, X9; X4d optional; X4a.2 owner-gated |
 | F, K | none | all; F needs the owner for each change |
 | Cleanup | R2 | C3-b, c, d, e, f, h; C3-j and C3-k wait for a Worker batch |
 
 ### Next packets
 
-1. **W22**, as section 5 defines it, after W21 merges. Re-measure it on its base commit and repeat its reference scan.
-2. **Dead-read cleanup**, one small pull request: C3-b, C3-c, C3-d, C3-e, C3-f and C3-h. All are plainly dead and none is bundled into a Worker. Do it after W21, so that it does not collide with the moves of the same lines.
+1. **Merge W19 to W22**, in order. No Track W packet follows.
+2. **Dead-read cleanup**, one small pull request: C3-b, C3-c, C3-d, C3-e, C3-f and C3-h. All are plainly dead and none is bundled into a Worker. Do it after W22, so that it does not collide with the moves of the same lines.
 3. **X6b, X7b, X9**, in that order. Decide on X4d after them.
 
 ### Waiting on the owner (owner-gated)
