@@ -104,9 +104,44 @@ interface SessionSummaryHost {
   exportJson(): Promise<{ localOk?: boolean; idbOk?: boolean } | null | undefined>;
   lastBackupDate(): string;
   dismissBackupCue(): void;
+  // The finish model (Plan 088 W22).
+  readonly state: any;
+  readonly EVIDENCE_OUTCOME_KEYS: Record<string, string>;
+  sessionPRs(rows: any[], previous: any[]): any[];
+  sameLoad(a: number, b: number): boolean;
+  savedPartialWin(a: any, b: any, options: { sameSession: boolean }): boolean;
+  performedWorkingRows(rows: any[]): any[];
+  liftKey(row: any): string;
+  displayName(row: any): string;
+  isHardWorkingRow(row: any, hardRir: number): boolean;
+  normHardRir(value: unknown): number;
+  muscles(value: unknown): string[];
+  rowMuscles(row: any): { primary?: unknown; secondary?: unknown };
+  addVol(totals: Map<string, { d: number; p: number }>, muscle: string, direct: number, partial: number): void;
+  strengthEvidenceRecords(scope: string): any[];
+  currentExerciseForLiftKey(key: string): any;
+  recommendation(exercise: any): any;
+  compareLogChronology(a: any, b: any): number;
+  rxVerdict(recommendation: any): string;
+  mesocycleWeek(): { current: any; total?: number; isComplete?: boolean };
+  weeklySnapshot(date: string): { completedDays: number; plannedDays: number };
+  readLogRows(rows: any[]): any[];
+  days(): string[];
+  exercises(day?: string): any[];
+  sum(values: number[]): number;
+  isWork(row: any): boolean;
+  movedTonnage(rows: any[]): number;
+  today(): string;
+  historySessionOutcome(rows: any[]): { status?: string } | null | undefined;
+  setsTargetLine(exercise: any, recommendation: any): string;
+  findingReadings(): unknown;
+  findingText(finding: any): string;
+  findingNeedText(next: any): string;
+  savedProfile(log: any[], asOf: string): any;
 }
 
 interface Window {
+  __repforgeSummaryFault?: string;
   TauriferSessionSummaryUi: {
     create(host: SessionSummaryHost): Readonly<{
       summaryGroupHtml(lift: SessionSummaryLift, summary: SessionSummaryRecap, options?: { compact?: boolean }): string;
@@ -116,6 +151,11 @@ interface Window {
       rampSessionStats(root: Element | null): void;
       stopSummaryProfileFill(): void;
       playSummaryProfileFill(summary: SessionSummaryPresentation): void;
+      buildSessionSummary(input: { rows: any[]; prevLog: any[]; session: string; date: string; day: string; startedAt?: number | null }): any;
+      sessionOutcomeGroups(rows: any[], prs?: any[]): { evidence: any[]; showBaseline: boolean; liftGroups: any[] };
+      summaryLeadCard(prs: any[], liftGroups: any[], leadIndex?: number): any;
+      historyShareSummary(sessionId: unknown, options?: { week?: number | null }): any;
+      summaryReadbackSets(rows: any[]): { sets: any[]; bestSet?: any };
     }>;
   };
 }

@@ -216,7 +216,7 @@ if (BROWSER) {
       return {
         perSideTie: savedPartialWin(side("a", "2026-08-10", 1, 8, 1), side("b", "2026-08-17", 1, 8, 2)),
         perSideRows: [side("a", "2026-08-10", 1, 8, 1)].map(row => row.metricDefinitions.map(m => m.semantic).join()),
-        best: summaryReadbackSets(same).bestSet?.partialReps,
+        best: SessionSummaryUi.summaryReadbackSets(same).bestSet?.partialReps,
         pr: liftPR(same, [{ ...past[0], date: "2026-08-10" }].map(row => ({ ...row, reps: 5 })))?.partialReps,
         prSameReps: liftPR(same, past)?.partialReps ?? null,
       };

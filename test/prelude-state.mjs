@@ -30,9 +30,9 @@ try {
         if (W.isDomainError(next)) throw new Error(`${type}: ${JSON.stringify(next)}`);
         draft = next;
       };
-      const ex = sessionExercise(prog.find(exId)), live = warmupSuggest(ex);
+      const ex = sessionExercise(prog.find(exId)), live = WarmupUi.warmupSuggest(ex);
       if (draft.exercises[exId].warmupPrelude) throw new Error("fixture draft already has a Prelude");
-      run("initWarmupPrelude", { plan: warmupPlanOf(live), steps: [{ stepId: "s1", loadKg: 50, reps: 5 }] });
+      run("initWarmupPrelude", { plan: WarmupUi.warmupPlanOf(live), steps: [{ stepId: "s1", loadKg: 50, reps: 5 }] });
       run("completeWarmupStep", { stepId: "s1", completedAt: when });
       const setId = draft.exercises[exId].setOrder[0];
       for (const metric of draft.exercises[exId].sets[setId].programmed.metrics) run("editMetricValue", { setId, metricId: metric.id, value: metric.semantic === "reps" ? "6" : "100" });

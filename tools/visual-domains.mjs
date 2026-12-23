@@ -35,9 +35,12 @@ const MAPPING = [
   [/^focus-shelf-ui\.js$/, ["global"]],
   // Focus motion includes shared helpers (global) and the workout/session wheel.
   [/^focus-motion-ui\.js$/, ["global"]],
-  [/^session-summary-ui\.js$/, ["session", "today"]],
+  // The finish model (Plan 088 W22) also builds the card History shares.
+  [/^session-summary-ui\.js$/, ["session", "today", "history"]],
   [/^rest-dial-ui\.js$/, ["global"]],
   [/^today-ui\.js$/, ["today", "workout", "session", "history"]],
+  // The warm-up model left a `global` region of app.js: Focus, Exercise actions and the Why sheet read it.
+  [/^warmup-ui\.js$/, ["global"]],
   [/^exercise-actions-ui\.js$/, ["workout", "session", "today"]],
   [/^session-sheet-ui\.js$/, ["workout", "session", "today"]],
   [/^device-prefs-ui\.js$/, ["global"]],

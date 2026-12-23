@@ -5960,7 +5960,7 @@ function setLoadExerciseId(key){
   const set=de?.sets?.[target.setId];
   return set?.programmed?.sourceLibraryId||de?.substitution?.replacement?.libraryId||de?.libraryId||null}
 function warmupLoadExerciseId(de){
-  const lift=de?warmupLift(de):null;
+  const lift=de?WarmupUi.warmupLift(de):null;
   return lift?.performed?.libraryId||lift?.id||de?.libraryId||null}
 /** The dumbbell ladder for the set a Focus key names (`exId_n` or a field key under it), or null. */
 function setLoadLadderKg(key){
@@ -7130,7 +7130,7 @@ function rxSetsLine(sets,withUnit,{markup=false,marked=false}={}){
 /* Today, the live card and the mini bar live in today-ui.js (Plan 088 W21). */
 const TodayUi=window.TauriferTodayUi.create({
   $, $$, t, tp, tOne, esc, fmt, kfmt, fmtLoad, fmtClock, toDisplay, unitLabel, today, localIsoDate, isWork, rowMuscles,
-  movedTonnage, liftKey, nextDayAfter, sessionOutcomeGroups,
+  movedTonnage, liftKey, nextDayAfter, sessionOutcomeGroups:(rows,prs)=>SessionSummaryUi.sessionOutcomeGroups(rows,prs),
   summaryGroupHtml:(lift,summary,options)=>SessionSummaryUi.summaryGroupHtml(lift,summary,options),
   canTakeFocus, programPrescriptionSummary, setSuggestion, sessionExercise,
   recommendation:(ex,options)=>recommendation(ex,options), rxVerdict, rxSetsLine, verdictMarkHtml, last, exerciseDisplayName,
@@ -7472,186 +7472,17 @@ function setStageOf(exId,n){
    ============================================================ */
 const WarmupPolicy=window.RepForgeWarmupSuggestions;
 const WARMUP_REST_SEC=60;
-/* Browser suites that are not about warm-ups start every context with Prelude off (test/browser.mjs, `warmups: "live"` opts in),
-   the way they start with the guides read: a lift with history would otherwise open on its warm-up instead of its first set. */
-const warmupOn=()=>!!WarmupPolicy&&typeof window.RepForgeStartingLoads?.equipmentIndex==="function"&&window.__repforgePreludeOff!==true;
-const WARMUP_LOAD_SEMANTICS=["loadKg","assistanceKg","loadPerSideKg","persistentLoadPerSideKg"];
-const WARMUP_MAX_STEPS=6;
-/** The share of the body above which an external-load lift counts as bodyweight-dominant (weighted pull-ups, dips, back
- *  extensions): no automatic suggestion, the lifter's own Add one stays. A squat (0.759) or hack squat (0.537) is below it. */
-const WARMUP_BODYWEIGHT_COEFFICIENT=0.85;
-const warmupMaterialBodyweight=(convention,coefficient)=>convention==="bodyweight"||convention==="assistance"||
-  (Number.isFinite(coefficient)&&coefficient>=WARMUP_BODYWEIGHT_COEFFICIENT);
-/** The movement a logged step was done as: steps follow the movement they were logged under, not the slot. */
-const warmupStepMovement=step=>{const performed=step.completion?.performed;return String(performed?.libraryId||performed?.movementId||"")};
-/** The record's steps that belong to the movement now performed: its pending ones and what was logged as it. A swap
- *  freezes the other movement's steps; they stay in History and in Exercise actions but never in this exercise's cue. */
-const warmupStepsFor=(record,lift)=>record?record.steps.filter(step=>warmupPending(step)||(!!lift&&warmupStepMovement(step)===lift.id)):[];
-const warmupPending=step=>step.completion==="pending";
-function warmupMuscleKey(primary){
-  const first=String(primary||"").split(",")[0].trim();
-  return first&&ProgramEntry?.isCanonicalMuscleAttribution?.(first)?first.toLowerCase():null}
-/** The performed lift a draft exercise stands for now: its movement, metric composition and comparable identity. */
-function warmupLift(de){
-  if(!de||!Array.isArray(de.setOrder))return null;
-  const first=de.setOrder.map(id=>de.sets[id]).find(set=>set.role==="working"&&!set.origin);
-  if(!first||!Array.isArray(first.programmed?.metrics))return null;
-  const performed=de.substitution?.replacement||{libraryId:de.libraryId,movementId:de.programmed?.movementId,
-    displayName:de.displayName,primary:de.programmed?.primary};
-  const id=String(performed.libraryId||performed.movementId||"");
-  if(!id)return null;
-  const programmed={...de.programmed,...first.programmed};
-  const mode=executionModeForLogRow({performedLibraryId:id,loadingContext:programmed.loadingContext||{}});
-  return{id,performed,first,programmed,semantics:first.programmed.metrics.map(metric=>metric.semantic),
-    key:JSON.stringify(["w1",id,programmed.equipmentId??null,programmed.metricIds||[],programmed.loadingConvention??null,mode??null]),
-    muscle:warmupMuscleKey(performed.primary)}}
-/** A completed working set's lift, for the already-warm context. */
-function warmupCompletedLifts(){
-  const out=[];
-  for(const exId of activeWorkoutDraft?.exerciseOrder||[]){
-    const de=activeWorkoutDraft.exercises[exId];
-    if(!de||de.status==="skipped")continue;
-    const lift=warmupLift(de);if(!lift)continue;
-    for(const setId of de.setOrder){
-      const set=de.sets[setId];
-      if(set.role!=="working"||set.origin||set.completion==="pending")continue;
-      const completedAt=Date.parse(set.completion.completedAt);
-      if(Number.isFinite(completedAt))out.push({liftKey:lift.key,movementId:lift.id,primaryMuscle:lift.muscle,
-        sessionId:activeWorkoutDraft.draftId,completedAt})}}
-  return out}
-let warmupObservationMemo={log:null,map:null,value:[]};
-/** The saved observations the policy may read, resolved against the live rows (memoized on the two references). */
-function warmupSavedObservations(){
-  if(warmupObservationMemo.log!==state.log||warmupObservationMemo.map!==state.warmupObservations)
-    warmupObservationMemo={log:state.log,map:state.warmupObservations,
-      value:WorkoutDraft.resolveWarmupObservations(state.warmupObservations,state.log)};
-  return warmupObservationMemo.value}
-const warmupResetGeneration=liftKey=>state.warmupPreferences?.[liftKey]?.resetGeneration??null;
-/** The first working set's offered load, in kg. A load the lifter typed is not an offer: with none offered there is no suggestion. */
-function warmupWorkLoadKg(ex,lift){
-  const draft=hydrateWorkoutDraft(),previous=last(ex);
-  // What the first set's shelf offers: the engine's suggestion, else the previous session's set (setFieldVals' own order).
-  const shown=fromDisplay(parseDec(setFieldVals(ex,1,recommendation(ex),draft,previous).kgVal));
-  if(shown>0)return shown;
-  // A per-side row keeps its load in its metric values, not in the flat field the shelf reads.
-  const old=previous.find(item=>item.set===1)||previous.at(-1),facts=old?WorkoutDraft.warmupRowFacts(old):null;
-  return facts?.loadKg>0?facts.loadKg:null}
-/** How many more steps a record can take: the step cap less what is logged, and the ordinals that remain. */
-function warmupRoom(record){
-  const used=record?record.steps.filter(step=>!warmupPending(step)).length:0;
-  return Math.max(0,Math.min(WARMUP_MAX_STEPS-used,WARMUP_MAX_STEPS+1-(record?.nextOrdinal??1)))}
-/** A dumbbell lift's rungs, resolved from the performed lift (the substitute's, once swapped), or null. */
-function warmupLadder(de){
-  const lift=warmupLift(de);
-  return lift?dumbbellLadderKg(lift.performed.libraryId||lift.id,lift.programmed.equipmentId):null}
-/** What the equipment is, in the policy's words, and the one bar this app knows (the 20 kg barbell, in kilograms). */
-function warmupEquipment(lift){
-  const exercise=rawExercise(lift.id),chosen=lift.programmed.equipmentId?rawCatalogObject(lift.programmed.equipmentId):null;
-  const names=(chosen?[chosen]:(exercise?.resistanceEquipmentGroupIds||[]).map(id=>rawCatalogObject(id)))
-    .map(entry=>entry?.name).filter(Boolean);
-  const index=window.RepForgeStartingLoads.equipmentIndex({exercise,lookup:rawCatalogObject,equipmentName:chosen?.name||null});
-  const equipmentKind=index===0||index===1?"barbell":index===2?"dumbbell":index===3?"machine":null;
-  const standardBar=index===0&&names.length>0&&names.every(name=>/^Barbell( and weight plates)?$/.test(String(name)));
-  return{equipmentKind,barKg:standardBar&&!isLb()&&lift.programmed.loadingConvention==="external"?20:null}}
-/** Whether manual preparation or Find your weight already owns this exercise: Prelude gives way to it. */
-function warmupPreempted(ex,de){
-  if(de.setOrder.some(id=>de.sets[id].role==="warmup"||de.sets[id].origin==="ramp"||de.sets[id].calibration))return true;
-  const n=focusActiveSet(ex);
-  return n>0&&!!focusRamp(ex,n,recommendation(ex))}
-/** The policy's answer for this exercise now, or null when Prelude does not apply. */
-function warmupSuggest(ex){
-  const de=activeWorkoutDraft?.exercises?.[ex.id];
-  const lift=de?warmupLift(de):null;if(!lift)return null;
-  const workLoadKg=warmupWorkLoadKg(ex,lift),{equipmentKind,barKg}=warmupEquipment(lift);
-  const input={liftKey:lift.key,movementId:lift.id,primaryMuscle:lift.muscle,sessionId:activeWorkoutDraft.draftId,now:Date.now(),
-    workLoadKg,availableLoadsKg:availableLoadsKg(lift.performed.libraryId||lift.id,lift.programmed.equipmentId),equipmentKind,barKg,
-    loadingConvention:lift.programmed.loadingConvention,metricSemantics:lift.semantics,
-    hasMaterialBodyweight:warmupMaterialBodyweight(lift.programmed.loadingConvention,lift.programmed.loadingContext?.bodyweightCoefficient),
-    completedWorkingLifts:warmupCompletedLifts(),observations:warmupSavedObservations(),resetGeneration:warmupResetGeneration(lift.key)};
-  let result=WarmupPolicy.suggestWarmups(input);
-  // What a swap froze counts against the step cap and the ordinals, so what is offered can always be stored.
-  const room=warmupRoom(de.warmupPrelude);
-  if(result.suggestions.length>room)result={...result,suggestions:result.suggestions.slice(0,room)};
-  return{lift,input,result,equipmentKind,workLoadKg}}
-function warmupFirstSetTouched(de){
-  const first=de.setOrder.map(id=>de.sets[id]).find(set=>set.role==="working"&&!set.origin);
-  return !!first&&(draftSetTouched(first)||hasPendingField(`${de.exerciseInstanceId}_${first.ordinal}_effort`))}
-/** The captured plan a draft command stores: the policy's answer and the context it answered. */
-function warmupPlanOf({result,equipmentKind,workLoadKg}){
-  return{reason:result.reason,suggestions:result.suggestions.map(({loadKg,reps,platesPerSideKg})=>({loadKg,reps,platesPerSideKg:platesPerSideKg??null})),
-    manualAllowed:result.manualAllowed,equipmentKind,workLoadKg:workLoadKg>0?workLoadKg:null,capturedAt:new Date().toISOString(),
-    evidence:cloneSnapshot(result.evidence)}}
-const warmupKg=value=>{const n=Number(value);return Number.isFinite(n)?n:NaN};
-function warmupMetricOf(composition,kind){
-  const metrics=composition?.metrics||[];
-  return kind==="load"?metrics.find(metric=>WARMUP_LOAD_SEMANTICS.includes(metric.semantic))||null
-    :metrics.find(metric=>metric.semantic==="reps"||metric.semantic==="repsPerSide")||null}
-/** One step as the card reads it: the canonical load (kg) and reps from its stored values, with its place in the rail. */
-function warmupStepFacts(step,composition){
-  const comp=warmupPending(step)?composition:step.completion.composition;
-  const load=warmupMetricOf(comp,"load"),reps=warmupMetricOf(comp,"reps");
-  return{step,composition:comp,loadMetric:load,repsMetric:reps,
-    loadKg:load?warmupKg(step.values[load.id]):NaN,reps:reps?warmupKg(step.values[reps.id]):NaN}}
-/** Everything Focus draws for an exercise's preparation. `stage`: "warm" (the cue is the warm-up), "summary" (logged, one
- *  quiet W row), "suppressed" (the quiet row with Add one), or null (nothing to show). A peek copy reads the same way and
- *  never writes. */
-/* One render asks for the same exercise's view several times (cue, ledger, shelf, and each neighbour): it is computed once for
-   the draft, the saved state and the minute it was asked in, and recomputed when any of them changes. */
-let preludeMemo={key:null,views:new Map()};
-function preludeView(ex){
-  if(!warmupOn()||!activeWorkoutDraft)return null;
-  const key=[activeWorkoutDraft,state,state.log,state.warmupObservations,state.warmupPreferences,state.settings,Math.floor(Date.now()/60000),!!focusEdit];
-  if(!preludeMemo.key||preludeMemo.key.some((part,index)=>part!==key[index]))preludeMemo={key,views:new Map()};
-  if(!preludeMemo.views.has(ex.id))preludeMemo.views.set(ex.id,computePreludeView(ex));
-  return preludeMemo.views.get(ex.id)}
-function computePreludeView(ex){
-  if(!warmupOn()||!activeWorkoutDraft)return null;
-  const de=activeWorkoutDraft.exercises?.[ex.id];
-  if(!de||de.status!=="active")return null;
-  const record=de.warmupPrelude||null;
-  const liftNow=warmupLift(de),mine=warmupStepsFor(record,liftNow);
-  const logged=mine.filter(step=>!warmupPending(step));
-  // Work has started once a working set is logged, or the lifter has begun entering the first one: its shelf is theirs then.
-  const workStarted=de.setOrder.some(id=>de.sets[id].role==="working"&&!de.sets[id].origin&&
-    (de.sets[id].completion!=="pending"||de.sets[id].performed))||
-    (!record?.steps.some(step=>!warmupPending(step))&&warmupFirstSetTouched(de));
-  const view={ex,de,record,logged,workStarted,stage:null,steps:[],current:-1,plan:null,suggestion:null,composition:record?.composition||null};
-  // A swap retired the old plan (it kept only what was logged): the replacement gets a fresh one if it is eligible.
-  const autoWarmupsOn=state?.settings?.warmupSuggestions!==false;
-  const live=autoWarmupsOn&&(!record||record.plan===null)&&!workStarted&&!warmupPreempted(ex,de)?warmupSuggest(ex):null;
-  view.suggestion=live;
-  if(record?.plan){
-    view.plan=record.plan;
-    view.steps=mine.map(step=>({...warmupStepFacts(step,record.composition),stepId:step.stepId,done:!warmupPending(step),pendingStep:warmupPending(step),
-      index:warmupSuggestedIndex(record,mine,step)}));
-  }else if(live&&live.result.suggestions.length){
-    view.plan=warmupPlanOf(live);
-    view.composition=warmupCompositionFor(live.lift);
-    const loadMetric=warmupMetricOf(view.composition,"load"),repsMetric=warmupMetricOf(view.composition,"reps");
-    const kept=logged.map(step=>({...warmupStepFacts(step,null),stepId:step.stepId,done:true}));
-    view.steps=[...kept,...live.result.suggestions.map((item,index)=>({stepId:null,done:false,pendingStep:true,
-      loadMetric,repsMetric,loadKg:item.loadKg,reps:item.reps,suggested:item,index,composition:view.composition}))]}
-  else if(live){view.plan=warmupPlanOf(live)}
-  else if(record)view.plan=record.plan;
-  view.current=view.steps.findIndex(step=>!step.done);
-  const skipped=!!record?.skipped;
-  if(view.current>=0&&!workStarted&&!skipped)view.stage="warm";
-  else if(logged.length)view.stage="summary";
-  else if(view.plan?.reason==="suppressed"&&!workStarted&&!skipped&&!(record&&mine.length))view.stage="suppressed";
-  return view}
-/** Where a step sits among this plan's suggested steps, for its plate hint: the current movement's own, and not what was logged
- *  under an earlier plan (a frozen step of the other movement, or one logged before this plan was captured). */
-function warmupSuggestedIndex(record,mine,step){
-  if(step.source!=="suggested"||!record.plan)return-1;
-  const capturedAt=Date.parse(record.plan.capturedAt);
-  const ofPlan=item=>item.source==="suggested"&&(warmupPending(item)||!(Date.parse(item.completion.completedAt)<capturedAt));
-  return mine.filter(ofPlan).indexOf(step)}
-/** The metric composition a fresh Prelude would store, so the pre-init view can read its own fields. */
-function warmupCompositionFor(lift){
-  const programmed={...lift.programmed};
-  return{metrics:lift.first.programmed.metrics,metricIds:programmed.metricIds,metricType:programmed.metricType,
-    metricOrigin:programmed.metricOrigin,sourceLibraryId:programmed.sourceLibraryId,loadingConvention:programmed.loadingConvention}}
-const warmupLoadText=kg=>Number.isFinite(kg)?fmtLoad(kg):"—";
+/* The warm-up model lives in warmup-ui.js (Plan 088 W22); the commands that write the draft stay here. */
+const WarmupUi=window.TauriferWarmupUi.create({
+  $, t, esc, fmt, fmtLoad, unitLabel, shortDate, exerciseDisplayName, muscleListLabel, executionModeForLogRow,
+  hydrateWorkoutDraft, loadDraft, last, fromDisplay, parseDec, isLb, setFieldVals,
+  recommendation:(ex,options)=>recommendation(ex,options), dumbbellLadderKg, rawExercise, rawCatalogObject,
+  focusActiveSet, focusRamp, availableLoadsKg, draftSetTouched, hasPendingField, cloneSnapshot, focusCard,
+  sessionExercise, warmupExerciseById, WorkoutDraft, WarmupPolicy,
+  get state(){return state}, get activeWorkoutDraft(){return activeWorkoutDraft}, get prog(){return prog},
+  get focusEdit(){return focusEdit}, get ProgramEntry(){return ProgramEntry},
+  resetWarmupLearning, renderWorkout, openSheet, closeWhySheet:()=>WhyUi.closeWhySheet(),
+});
 /** The display text of a pending step's field: what the lifter typed, else the step's planned figure. */
 function warmupFieldText(step,kind){
   const metric=kind==="load"?step.loadMetric:step.repsMetric;
@@ -7663,38 +7494,6 @@ function warmupFieldText(step,kind){
 /** Values the lifter typed that the draft has not acknowledged yet, so a rebuild shows what they typed. */
 const warmupPendingFields=new Map();
 const warmupInit=new Map();
-/** The bar a Focus lift is loaded on, plates per side: the 20 kg barbell in kilograms, or null for anything else
- *  (another bar, dumbbells, machines, a per-side load, or pounds, whose plates the policy does not know). */
-function focusPlateBarKg(ex){
-  if(isLb())return null;
-  const lift=warmupLift(activeWorkoutDraft?.exercises?.[ex.id]);
-  if(!lift)return null;
-  try{return warmupEquipment(lift).barKg}catch{return null}}
-/** A working load as plates per side, only when it decomposes exactly on that bar. */
-function focusPlateText(barKg,value){
-  const kg=parseDec(value);
-  if(barKg==null||!(kg>0))return"";
-  const plates=window.RepForgeWarmupSuggestions?.platesFor?.(kg,barKg);
-  if(!Array.isArray(plates))return"";
-  if(!plates.length)return t("prelude.plate_empty");
-  return t("prelude.plate_side",{plates:plates.map(p=>fmtLoad(p)).join(" + ")})}
-/** Keep the live card's plate line reading the load the shelf now holds. */
-function syncFocusPlates(value=null){
-  const card=focusCard(),line=card?.querySelector(".fx-cue .focus-ex__plates");if(!line)return;
-  const base=prog.find(card.dataset.ex),ex=base?sessionExercise(base):null,n=ex?focusActiveSet(ex):0;
-  const bar=n?focusPlateBarKg(ex):null;if(bar==null)return;
-  const load=value??setFieldVals(ex,n,recommendation(ex),loadDraft(),last(ex)).kgVal;
-  const text=focusPlateText(bar,load);
-  line.textContent=text;line.hidden=!text}
-/** The earlier lift of an already-warm plan, named from the exercise in this workout that was performed as it. */
-function warmupEarlierLiftInfo(view){
-  const lift=view.plan?.evidence?.earlierLift;
-  const draft=activeWorkoutDraft;let name="",primary="";
-  for(const id of draft?.exerciseOrder||[]){
-    const de=draft.exercises[id],performed=de.substitution?.replacement||de;
-    if(String(performed.libraryId||performed.movementId||de.programmed?.movementId||"")===lift?.movementId){
-      name=exerciseDisplayName(performed);primary=performed.primary||de.programmed?.primary||"";break}}
-  return{name:name||exerciseDisplayName(view.ex),muscle:muscleListLabel(String(primary).split(",")[0]||lift?.primaryMuscle||"")}}
 /** @type {{exId: string, field: FocusWarmupField, editing: boolean}} */
 const warmupUi={exId:"",field:"load",editing:false};
 /* ---- Commands ---- */
@@ -7704,23 +7503,23 @@ async function ensurePrelude(ex){
   if(de?.warmupPrelude?.plan)return de.warmupPrelude;
   if(warmupInit.has(ex.id))return warmupInit.get(ex.id);
   const attempt=(async()=>{
-    const view=preludeView(ex);
+    const view=WarmupUi.preludeView(ex);
     if(!view?.suggestion)return null;
     const steps=view.suggestion.result.suggestions.map(item=>({stepId:`wu-${uid()}`,loadKg:item.loadKg,reps:item.reps}));
-    const result=await WorkoutSession.dispatch("initWarmupPrelude",{exerciseInstanceId:ex.id,plan:warmupPlanOf(view.suggestion),steps,
+    const result=await WorkoutSession.dispatch("initWarmupPrelude",{exerciseInstanceId:ex.id,plan:WarmupUi.warmupPlanOf(view.suggestion),steps,
       ...(view.record&&view.record.plan===null?{replace:true}:{})});
     if(result.status!=="applied")return null;
     return activeWorkoutDraft.exercises[ex.id]?.warmupPrelude||null})();
   warmupInit.set(ex.id,attempt);
   try{return await attempt}finally{warmupInit.delete(ex.id)}}
 function warmupExerciseById(exId){const base=prog.find(exId);return base?sessionExercise(base):null}
-function warmupCurrentStep(record){return record?.steps.find(warmupPending)||null}
+function warmupCurrentStep(record){return record?.steps.find(WarmupUi.warmupPending)||null}
 /** A typed or stepped value on the warm-up shelf reaches the draft as the step's own edit. */
 async function editWarmupField(input){
   syncWarmupLadderPads(input);
   const [exId,metricId]=String(input.dataset.wk||"").split(":"),ex=warmupExerciseById(exId);
   if(!ex||!activeWorkoutDraft)return;
-  const view=preludeView(ex);if(!view||view.stage!=="warm")return;
+  const view=WarmupUi.preludeView(ex);if(!view||view.stage!=="warm")return;
   const metric=[view.steps[view.current]?.loadMetric,view.steps[view.current]?.repsMetric].find(item=>item?.id===metricId);
   if(!metric)return;
   const heldKey=`${view.steps[view.current].stepId||"p"}:${metricId}`;
@@ -7739,13 +7538,13 @@ async function logWarmupStep(exId,expectedStepId=null){
   await WorkoutSession.flush();
   if(activeWorkoutDraft?.draftId!==draftId)return;
   const ex=warmupExerciseById(exId);if(!ex)return;
-  const before=preludeView(ex);if(!before||before.stage!=="warm")return;
+  const before=WarmupUi.preludeView(ex);if(!before||before.stage!=="warm")return;
   const isIdx=typeof expectedStepId==="string"&&expectedStepId.startsWith("idx:");
   if(isIdx&&before.current!==Number(expectedStepId.slice(4)))return;
   const record=await ensurePrelude(ex),step=warmupCurrentStep(record);if(!step)return;
   if(expectedStepId){
     if(isIdx){
-      const afterInit=preludeView(ex);
+      const afterInit=WarmupUi.preludeView(ex);
       if(!afterInit||afterInit.stage!=="warm"||afterInit.current!==Number(expectedStepId.slice(4)))return;
     }else if(step.stepId!==expectedStepId)return}
   const suggestionIndex=record.steps.filter(item=>item.source==="suggested").indexOf(step);
@@ -7753,7 +7552,7 @@ async function logWarmupStep(exId,expectedStepId=null){
   if(result.status==="domain-error"){
     if(result.error?.code==="warmup-step-not-pending"||result.error?.code==="warmup-step-not-current")return;
     // A load or reps that cannot be logged: say which, mark it and put the lifter on it (the working shelf does the same).
-    const facts=warmupStepFacts(step,record.composition),parsed=facts.loadMetric?ExerciseMetrics.parseMetricValue(facts.loadMetric,step.values[facts.loadMetric.id]):null;
+    const facts=WarmupUi.warmupStepFacts(step,record.composition),parsed=facts.loadMetric?ExerciseMetrics.parseMetricValue(facts.loadMetric,step.values[facts.loadMetric.id]):null;
     // The metric's own parse decides: a load above the limit or in a form the draft refuses is the load's fault, not the reps'.
     const loadBad=!!facts.loadMetric&&!(parsed?.ok&&parsed.value>0),metric=loadBad?facts.loadMetric:facts.repsMetric;
     const input=metric?$(`input[data-wk="${CSS.escape(exId)}:${CSS.escape(metric.id)}"]`):null;
@@ -7767,30 +7566,12 @@ async function logWarmupStep(exId,expectedStepId=null){
   // The rest after a warm-up is its own short one, and only for an exercise that rests at all (Plan 085, Q4).
   if(state.settings.restAutoStart!==false&&RestDialUi.exerciseRestSec(prog.find(exId))>0){RestDialUi.startRestAfterSet(WARMUP_REST_SEC,exId,"warmup")}
   armUnfinishedWatch();
-  const after=activeWorkoutDraft.exercises[exId].warmupPrelude,lastStep=!after.steps.some(warmupPending);
-  const toastText=warmupEditToast(after,step.stepId,suggestionIndex,before);
+  const after=activeWorkoutDraft.exercises[exId].warmupPrelude,lastStep=!after.steps.some(WarmupUi.warmupPending);
+  const toastText=WarmupUi.warmupEditToast(after,step.stepId,suggestionIndex,before);
   renderWorkout();
   focusWorkoutHandoff("cta");
   if(toastText)toast(toastText,{placement:"top"});
   else if(lastStep)toast(t("prelude.toast.handoff"),{placement:"top"})}
-/** The "once more" notice for a warm-up that was changed, only when the policy can classify the complete change. */
-function warmupEditToast(record,stepId,suggestionIndex,before){
-  if(!warmupOn()||!record.plan||record.plan.evidence.liftKey==null)return"";
-  const index=warmupStepsFor(record,warmupLift(activeWorkoutDraft.exercises[before.ex.id])).findIndex(item=>item.stepId===stepId);if(index<0)return"";
-  const ex=before.ex,lift=warmupLift(activeWorkoutDraft.exercises[ex.id]);if(!lift)return"";
-  const steps=[],liftNow=warmupLift(activeWorkoutDraft.exercises[before.ex.id]),mine=warmupStepsFor(record,liftNow);
-  for(const item of mine){
-    const facts=warmupStepFacts(item,record.composition);
-    if(!(facts.reps>0)||(facts.loadMetric&&!(facts.loadKg>0)))return"";
-    steps.push({...(warmupPending(item)?{}:{setId:item.stepId}),loadKg:facts.loadKg,reps:facts.reps})}
-  if(steps.some(item=>!(item.loadKg>0)))return"";
-  const preview=WarmupPolicy.previewWarmupEdit({suggestion:{reason:record.plan.reason,suggestions:record.plan.suggestions,
-    manualAllowed:record.plan.manualAllowed,evidence:record.plan.evidence},steps,loggedStepIndex:index,sessionId:activeWorkoutDraft.draftId,
-    now:Date.now(),resetGeneration:warmupResetGeneration(lift.key),observations:warmupSavedObservations(),
-    availableLoadsKg:availableLoadsKg(lift.performed.libraryId||lift.id,lift.programmed.equipmentId)});
-  if(!preview.onceMore)return"";
-  return preview.kind==="step"
-    ?t("prelude.toast.edit_step",{load:fmtLoad(preview.step.loadKg),reps:fmt(preview.step.reps)}):t("prelude.toast.edit_sequence")}
 async function skipWarmups(exId){
   const ex=warmupExerciseById(exId);if(!ex)return;
   const draftId=activeWorkoutDraft?.draftId;await WorkoutSession.flush();
@@ -7805,9 +7586,9 @@ async function addManualWarmup(exId){
   const ex=warmupExerciseById(exId),de=activeWorkoutDraft?.exercises?.[exId];if(!ex||!de)return;
   const draftId=activeWorkoutDraft.draftId;await WorkoutSession.flush();
   if(activeWorkoutDraft?.draftId!==draftId)return;
-  const lift=warmupLift(de);if(!lift)return;
-  const live=warmupSuggest(ex);if(!live)return;
-  const composition=warmupCompositionFor(lift),loadMetric=warmupMetricOf(composition,"load"),repsMetric=warmupMetricOf(composition,"reps");
+  const lift=WarmupUi.warmupLift(de);if(!lift)return;
+  const live=WarmupUi.warmupSuggest(ex);if(!live)return;
+  const composition=WarmupUi.warmupCompositionFor(lift),loadMetric=WarmupUi.warmupMetricOf(composition,"load"),repsMetric=WarmupUi.warmupMetricOf(composition,"reps");
   if(!repsMetric)return;
   const baseline=live.result.reason==="suppressed"||live.result.reason==="learned"||live.result.reason==="already-warm"||live.result.reason==="baseline-fallback"
     ?WarmupPolicy.suggestWarmups({...live.input,observations:[]}):live.result;
@@ -7816,7 +7597,7 @@ async function addManualWarmup(exId){
   const loadKg=pick?pick.loadKg:baseline.evidence.lowestLighterLoadKg;
   const values={[repsMetric.id]:String(pick?pick.reps:WarmupPolicy.POLICY.FIRST_PERCENTAGE_REPS)};
   if(loadMetric){if(loadKg>0)values[loadMetric.id]=String(Math.round(loadKg*1000)/1000);else if(live.result.manualAllowed===false)return;else values[loadMetric.id]=""}
-  const plan=warmupPlanOf(live);
+  const plan=WarmupUi.warmupPlanOf(live);
   const result=await WorkoutSession.dispatch("addWarmupStep",{exerciseInstanceId:exId,stepId:`wu-${uid()}`,values,
     ...(de.warmupPrelude?.plan?{}:{plan})});
   if(result.status!=="applied")return;
@@ -7828,7 +7609,7 @@ async function addManualWarmup(exId){
   toast(t("prelude.toast.add"),{placement:"top"})}
 /** Forget this lift's preference: a new reset token, committed through the state queue and the cross-tab lock. */
 async function resetWarmupLearning(exId){
-  const ex=warmupExerciseById(exId),de=activeWorkoutDraft?.exercises?.[exId],lift=de?warmupLift(de):null;if(!lift)return false;
+  const ex=warmupExerciseById(exId),de=activeWorkoutDraft?.exercises?.[exId],lift=de?WarmupUi.warmupLift(de):null;if(!lift)return false;
   const proposal=cloneSnapshot(state);
   proposal.warmupPreferences={...(proposal.warmupPreferences||{}),[lift.key]:{v:1,resetGeneration:`g-${uid()}`,resetAt:new Date().toISOString()}};
   const result=await commitProposedState(proposal);
@@ -7838,7 +7619,7 @@ async function resetWarmupLearning(exId){
 /* The wheel and the typed field share the shelf's own paths: a value is written through the field's input. */
 function bindWarmupControls(){
   $w("[data-wu-skip]").forEach(button=>button.onclick=()=>skipWarmups(button.dataset.wuSkip));
-  $w("[data-wu-why]").forEach(button=>button.onclick=e=>{e.stopPropagation();openWarmupWhySheet(button.dataset.wuWhy,button)});
+  $w("[data-wu-why]").forEach(button=>button.onclick=e=>{e.stopPropagation();WarmupUi.openWarmupWhySheet(button.dataset.wuWhy,button)});
   $w("[data-wu-add]").forEach(button=>button.onclick=()=>addManualWarmup(button.dataset.wuAdd));
   $w("[data-wu-log]").forEach(button=>button.onclick=()=>logWarmupStep(button.dataset.wuLog,button.dataset.wuStep));
   $w("input[data-wk]").forEach(input=>{input.oninput=()=>editWarmupField(input);input.onfocus=()=>input.select()});
@@ -7854,7 +7635,7 @@ function bindWarmupControls(){
 /** The shelf alone, rebuilt for a field choice. Focus goes to the control the lifter was on. */
 function refreshWarmupShelf(focus=null){
   const card=focusCard();if(!card)return;
-  const ex=warmupExerciseById(card.dataset.ex),view=ex?preludeView(ex):null;
+  const ex=warmupExerciseById(card.dataset.ex),view=ex?WarmupUi.preludeView(ex):null;
   if(!view||view.stage!=="warm")return;
   const old=card.querySelector(".focus-shelf");if(!old)return;
   old.outerHTML=preludeShelfHtml(view,{peek:false});
@@ -7863,78 +7644,29 @@ function refreshWarmupShelf(focus=null){
 function openWarmupWheel(exId,kind,input,opener){
   const key=`${exId}_wu`;
   const de=activeWorkoutDraft?.exercises?.[exId];
-  openWheelSheet(key,kind,kind,{input,opener,ladder:kind==="load"&&de?warmupLadder(de):null,
+  openWheelSheet(key,kind,kind,{input,opener,ladder:kind==="load"&&de?WarmupUi.warmupLadder(de):null,
     exerciseId:warmupLoadExerciseId(de),
     onKeyboard:()=>{warmupUi.exId=exId;warmupUi.field=kind;warmupUi.editing=true;refreshWarmupShelf();
       const el=focusCard()?.querySelector(`.focus-shelf input[data-wu-kind="${kind}"]`);if(el){try{el.focus({preventScroll:true})}catch{}el.select()}}})}
-/* ---- Why this warm-up ---- */
-function warmupSequenceText(view){
-  const unit=unitLabel(),steps=view.steps.length?view.steps:(view.plan?.suggestions||[]).map(item=>({loadKg:item.loadKg,reps:item.reps}));
-  const sets=steps.map(step=>("loadMetric" in step&&!step.loadMetric)?`${fmt(step.reps)}`:`${warmupLoadText(step.loadKg)} × ${fmt(step.reps)}`).join(", ");
-  // With no work load to aim at there is no "then …": the sequence is just the steps.
-  if(!(view.plan.workLoadKg>0))return steps.length?sets:"";
-  const load=warmupLoadText(view.plan.workLoadKg);
-  return steps.length?t("prelude.why.sequence",{sets,load,unit}):t("prelude.why.sequence_none",{load,unit})}
-function warmupWhyModel(view){
-  const reason=view.plan.reason,evidence=view.plan.evidence||{},blocks=[];
-  const lift=exerciseDisplayName(view.ex),unit=unitLabel(),loads=(view.plan.suggestions||[]).map(item=>fmtLoad(item.loadKg));
-  const sets=(view.plan.suggestions||[]).map(item=>`${fmtLoad(item.loadKg)} × ${fmt(item.reps)}`).join(", ");
-  let source,decision;
-  if(reason==="learned"){decision=t("prelude.why.decision.learned");source=t("prelude.why.source.learned",{sets:`${sets} ${unit}`})}
-  else if(reason==="already-warm"){
-    const earlier=warmupEarlierLiftInfo(view),minutes=Math.max(1,Math.round((evidence.earlierLift?.elapsedMs||0)/60000));
-    decision=t("prelude.why.decision.warm");source=t("prelude.why.source.warm",{muscle:earlier.muscle,minutes,lift:earlier.name})}
-  else if(reason==="suppressed"){decision=t("prelude.why.decision.skips");source=t("prelude.why.source.suppressed")}
-  else{decision=t("prelude.why.decision.first");source=t("prelude.why.source.baseline")}
-  blocks.push({lead:t("prelude.why.source_head"),text:source});
-  blocks.push({reset:true});
-  // "How it learns. Log the same change twice…": the sentence's first clause is its bold lead.
-  for(const key of ["prelude.why.learning","prelude.why.exclusions"]){
-    const line=t(key),cut=line.indexOf(". ");
-    blocks.push(cut>0?{lead:line.slice(0,cut),text:line.slice(cut+2)}:{lead:"",text:line})}
-  const sessions=(evidence.sessions||[]).length,dates=(evidence.sessions||[]).map(item=>item.savedAt).filter(Number.isFinite).sort((a,b)=>a-b);
-  let footer="";
-  if(sessions&&reason==="already-warm")footer=t("prelude.why.evidence_with",{n:sessions,lift:warmupEarlierLiftInfo(view).name});
-  else if(sessions)footer=t("prelude.why.evidence",{n:sessions,dates:dates.length>1?`${shortDate(new Date(dates[0]).toISOString().slice(0,10))} – ${shortDate(new Date(dates.at(-1)).toISOString().slice(0,10))}`:shortDate(new Date(dates[0]).toISOString().slice(0,10))});
-  return{target:warmupSequenceText(view),decision,blocks,footer,lift}}
-function openWarmupWhySheet(exId,opener){
-  const ex=warmupExerciseById(exId);if(!ex)return;
-  const view=preludeView(ex);if(!view?.plan)return;
-  const sheet=$("#whySheet"),scrim=$("#whyScrim");if(!sheet)return;
-  const model=warmupWhyModel(view);
-  $("#whyTitle").textContent=t("prelude.why.title");
-  const target=$("#whyTarget");if(target){target.innerHTML=`<span>${esc(model.target)}</span>`;target.classList.toggle("hidden",!model.target)}
-  $("#whyDecision").textContent=model.decision;
-  const body=$("#whyBody");
-  if(body){
-    // The reset follows the source so it is in view at the medium detent; the rest of the explanation scrolls below it.
-    body.innerHTML=model.blocks.map(block=>block.reset
-      ?`<button type="button" class="whysheet__disc" data-wu-reset="${esc(exId)}"><span>${esc(t("prelude.why.reset",{lift:model.lift}))}</span></button>`
-      :`<div class="whysheet__block">${block.lead?`<b class="whysheet__lead">${esc(block.lead)}</b>`:""}<p class="whysheet__text">${esc(block.text)}</p></div>`).join("");
-    body.querySelector("[data-wu-reset]").onclick=async()=>{
-      const done=await resetWarmupLearning(exId);
-      if(done){await WhyUi.closeWhySheet();renderWorkout()}}}
-  const evidence=$("#whyEvidence");if(evidence){evidence.textContent=model.footer;evidence.classList.toggle("hidden",!model.footer)}
-  openSheet(sheet,{initialFocus:$("#whyClose"),returnFocus:opener,onEscape:WhyUi.closeWhySheet,scrim})}
 /* ---- Exercise actions: review, correct, remove and add ---- */
 function renderPreludeActions(exId,sheet){
   const list=$("#exActionsPreludeList"),section=$("#exActionsPreludeSection");if(!list||!section)return;
-  if(!warmupOn()){section.classList.add("hidden");return}
+  if(!WarmupUi.warmupOn()){section.classList.add("hidden");return}
   const ex=warmupExerciseById(exId),de=activeWorkoutDraft?.exercises?.[exId];
-  const record=de?.warmupPrelude,logged=record?record.steps.filter(step=>!warmupPending(step)):[];
-  const suggestedPending=preludeView(ex)?.stage==="warm";
-  const lift=de?warmupLift(de):null,canAdd=!!lift&&!suggestedPending&&!record?.steps.some(warmupPending)&&(record?record.steps.length<6&&record.nextOrdinal<=6:true);
+  const record=de?.warmupPrelude,logged=record?record.steps.filter(step=>!WarmupUi.warmupPending(step)):[];
+  const suggestedPending=WarmupUi.preludeView(ex)?.stage==="warm";
+  const lift=de?WarmupUi.warmupLift(de):null,canAdd=!!lift&&!suggestedPending&&!record?.steps.some(WarmupUi.warmupPending)&&(record?record.steps.length<6&&record.nextOrdinal<=6:true);
   const showUnavailable=!!lift&&!canAdd;
   section.classList.toggle("hidden",!logged.length&&!canAdd&&!showUnavailable);
   const unit=unitLabel();
   const rows=logged.map(step=>{
-    const facts=warmupStepFacts(step,null),n=step.completion.ordinal;
-    const figure=facts.loadMetric?`${warmupLoadText(facts.loadKg)} ${unit} × ${fmt(facts.reps)}`:t(facts.reps===1?"prelude.reps.one":"prelude.reps.many",{n:fmt(facts.reps)});
+    const facts=WarmupUi.warmupStepFacts(step,null),n=step.completion.ordinal;
+    const figure=facts.loadMetric?`${WarmupUi.warmupLoadText(facts.loadKg)} ${unit} × ${fmt(facts.reps)}`:t(facts.reps===1?"prelude.reps.one":"prelude.reps.many",{n:fmt(facts.reps)});
     return `<div class="exactions__warmup-row" data-wu-row="${esc(step.stepId)}"><div class="exactions__warmup-info"><span class="exactions__warmup-num">${esc(t("ledger.set.warmup"))}${n}</span>`+
       `<span class="exactions__warmup-role">${esc(figure)}</span></div>`+
       `<span class="exactions__warmup-ctl"><button type="button" class="text-link" data-wu-edit="${esc(step.stepId)}">${exerciseActionIcon("pencil")}${esc(t("prelude.manage.edit"))}</button>`+
       `<button type="button" class="text-link" data-wu-remove="${esc(step.stepId)}">${exerciseActionIcon("minus")}${esc(t("prelude.manage.remove"))}</button></span></div>`}).join("");
-  const unavailable=showUnavailable?`<button type="button" class="exactions__act" id="exActionAddWarmup" disabled aria-disabled="true">${exerciseActionIcon("plus")}<span class="exactions__act-text"><span>${esc(t("prelude.manage.add"))}</span><span class="exactions__hint">${esc(t(suggestedPending||record?.steps.some(warmupPending)?"prelude.manage.pending":"prelude.manage.limit"))}</span></span></button>`:"";
+  const unavailable=showUnavailable?`<button type="button" class="exactions__act" id="exActionAddWarmup" disabled aria-disabled="true">${exerciseActionIcon("plus")}<span class="exactions__act-text"><span>${esc(t("prelude.manage.add"))}</span><span class="exactions__hint">${esc(t(suggestedPending||record?.steps.some(WarmupUi.warmupPending)?"prelude.manage.pending":"prelude.manage.limit"))}</span></span></button>`:"";
   list.innerHTML=rows+unavailable+(canAdd?`<button type="button" class="exactions__act" id="exActionAddWarmup">${exerciseActionIcon("plus")}<span class="exactions__act-text"><span>${esc(t("prelude.manage.add"))}</span></span></button>`:"");
   list.querySelectorAll("[data-wu-remove]").forEach(button=>button.onclick=async()=>{
     const result=await WorkoutSession.dispatch("removeWarmupStep",{exerciseInstanceId:exId,stepId:button.dataset.wuRemove});
@@ -7947,7 +7679,7 @@ function renderPreludeActions(exId,sheet){
 /** A logged step's two figures, edited in place and saved as one correction that keeps its ordinal. */
 function openWarmupCorrection(exId,stepId,row){
   const de=activeWorkoutDraft?.exercises?.[exId],step=de?.warmupPrelude?.steps.find(item=>item.stepId===stepId);if(!step||!row)return;
-  const facts=warmupStepFacts(step,null),unit=facts.loadMetric?metricDisplayUnit(facts.loadMetric):"";
+  const facts=WarmupUi.warmupStepFacts(step,null),unit=facts.loadMetric?metricDisplayUnit(facts.loadMetric):"";
   const loadInput=facts.loadMetric?`<input class="shelf__input exactions__warmup-input" inputmode="decimal" aria-label="${esc(`${metricLabel(facts.loadMetric)}${unit?`, ${unit}`:""}`)}" value="${esc(metricTextValue(step.values[facts.loadMetric.id],facts.loadMetric))}" data-wu-fix="load">`:"";
   row.innerHTML=`<div class="exactions__warmup-info"><span class="exactions__warmup-num">${esc(t("ledger.set.warmup"))}${step.completion.ordinal}</span></div>`+
     `<span class="exactions__warmup-ctl">${loadInput}`+
@@ -7964,44 +7696,6 @@ function openWarmupCorrection(exId,stepId,row){
     if(result.status!=="applied")return;
     renderWorkout();renderExActionsSheet(exId);
     document.querySelector(`#exActionsPreludeList [data-wu-edit="${CSS.escape(stepId)}"]`)?.focus({preventScroll:true})}}
-/* ---- Saving: what one finished session teaches ---- */
-/** The observations a finished workout adds, one per comparable lift: the first eligible occurrence with completed work. */
-function warmupObservationsForSave(draft,rows,finishedAt){
-  const out={},seen=new Set(),savedAt=Date.parse(finishedAt);
-  if(!warmupOn()||!Number.isFinite(savedAt))return null;
-  const saved=warmupSavedObservations();
-  for(const exId of draft.exerciseOrder){
-    const de=draft.exercises[exId],record=de?.warmupPrelude;
-    if(!record?.plan||de.status==="skipped")continue;
-    const liftKey=record.plan.evidence.liftKey;
-    if(!liftKey||seen.has(liftKey))continue;
-    const work=rows.filter(row=>row.exerciseId===exId&&!row.warmup&&row.origin!=="ramp").sort((a,b)=>a.set-b.set)[0];
-    if(!work)continue;
-    seen.add(liftKey);
-    if(record.steps.some(warmupPending))continue;
-    // Only what was logged as the movement now performed teaches: a swap's frozen steps belong to the other movement.
-    const logged=warmupStepsFor(record,warmupLift(de)).filter(step=>!warmupPending(step));
-    const skipped=record.skipped&&!logged.length;
-    if(record.skipped&&logged.length)continue;
-    if(!skipped&&!logged.length)continue;
-    const steps=logged.map(step=>{const facts=warmupStepFacts(step,null);
-      return{setId:JSON.stringify(["u",exId,step.completion.ordinal]),loadKg:facts.loadKg,reps:facts.reps}});
-    const lift=warmupLift(draft.exercises[exId]);
-    const resetGeneration=lift?warmupResetGeneration(lift.key):null;
-    const classified=WarmupPolicy.classifyWarmupFinish({suggestion:{reason:record.plan.reason,suggestions:record.plan.suggestions,
-      manualAllowed:record.plan.manualAllowed,evidence:record.plan.evidence},steps,skipped,sessionId:draft.draftId,
-      workingSetId:JSON.stringify(["w",exId,work.set]),savedAt,resetGeneration,observations:saved,
-      availableLoadsKg:lift?availableLoadsKg(lift.performed.libraryId||lift.id,lift.programmed.equipmentId):[]});
-    const observation=classified.observation;if(!observation)continue;
-    const performedKey=String(work.performedLibraryId||work.performedMovementId||"");
-    if(!performedKey)continue;
-    const entry={v:1,liftKey:observation.liftKey,exerciseId:exId,performedKey,workingOrdinal:work.set,
-      warmupOrdinals:logged.map(step=>step.completion.ordinal),savedAt:observation.savedAt,resetGeneration:observation.resetGeneration,
-      decision:observation.decision,workLoadKg:observation.workLoadKg,barKg:observation.barKg,earlierLift:observation.earlierLift,
-      stepGrid:observation.stepGrid};
-    if(!WorkoutDraft.validateWarmupObservations({[draft.draftId]:{v:1,observations:[entry]}},rows))continue;
-    (out[draft.draftId]??={v:1,observations:[]}).observations.push(entry)}
-  return Object.keys(out).length?out:null}
 
 /* ============================================================
    Focus mode
@@ -8537,16 +8231,16 @@ const {focusLedgerRowsHtml,focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDe
   partialCount, pendingFieldValue, metricTextValue, shelfText, metricTargetText, metricDisplayUnit,
   shelfTouched, focusMetricDefinitions, setLoadExerciseId, shelfLoadStep, focusList, tp,
   hasPendingField, metricWheelKind, performedRepsHtml, effortPopHtml, stageTokens, setLoadLadderKg,
-  ladderPad, partialPage, focusActiveSet, preludeView, focusDoneSets, focusIsFresh,
+  ladderPad, partialPage, focusActiveSet, preludeView:WarmupUi.preludeView, focusDoneSets, focusIsFresh,
   normalFinishIssues, focusCanAddSet, shelfFor, setFieldVals, lastSetCarry, partialsSpoken,
   partialSuffixHtml, parseDec, beatsOn, METRIC_FIELD_SEMANTICS,
   get activeWorkoutDraft(){return activeWorkoutDraft},
   get focusEdit(){return focusEdit},
   exerciseDisplayName, sessionExercise, draftSkippedExerciseIds, exercises, lastExerciseNote,
-  focusCue, focusPlateBarKg, focusPlateText, focusSlotHtml, warmupStepFacts, warmupLoadText,
+  focusCue, focusPlateBarKg:WarmupUi.focusPlateBarKg, focusPlateText:WarmupUi.focusPlateText, focusSlotHtml, warmupStepFacts:WarmupUi.warmupStepFacts, warmupLoadText:WarmupUi.warmupLoadText,
   focusExMeta, exerciseActionIcon, draftCommittedSetKeys, sessionSetCount,
   recommendation, last,
-  fmtLoad, warmupEarlierLiftInfo, warmupFieldText, warmupLadder, warmupLoadExerciseId,
+  fmtLoad, warmupEarlierLiftInfo:WarmupUi.warmupEarlierLiftInfo, warmupFieldText, warmupLadder:WarmupUi.warmupLadder, warmupLoadExerciseId,
   get warmupUi(){return warmupUi},
   $, $$, focusCard, fmtPlain, ladderNeighbour, editWarmupField,
   effortStage, effortForRir, repsLeftChip, readLogRow, PER_SIDE_LOAD_SEMANTICS,
@@ -8668,7 +8362,7 @@ function refreshShelf({focus=null}={}){
   }
   bindWorkout();
   RestDialUi.syncRestTab();
-  syncFocusPlates();
+  WarmupUi.syncFocusPlates();
   // The ledger's open row was not rebuilt: bring it to the values still waiting for their acknowledgement.
   for(const [k,held] of pendingFields){
     if(k.endsWith("_effort")){const setKey=k.slice(0,-7);if(liveEffortField(setKey))setEffortPick(setKey,held.value)}
@@ -8775,7 +8469,7 @@ function syncShelfField(input,padDir=0,value=input.value){
   const cell=id?input.closest(".exercise")?.querySelector(`.ledgerline--open [data-lv="${id}"]`):null;
   const count=partialCount(draftSetAt(...setKeyParts(field.dataset.set)));
   if(cell){cell.innerHTML=id==="reps"?performedRepsHtml(text||"—",count):esc(text||"—");cell.classList.remove("is-soft")}
-  if(id==="load"&&input.closest(".exercise.is-current"))syncFocusPlates(value)}
+  if(id==="load"&&input.closest(".exercise.is-current"))WarmupUi.syncFocusPlates(value)}
 function setKeyParts(key){const text=String(key||""),at=text.lastIndexOf("_");return[text.slice(0,at),+text.slice(at+1)]}
 
 /** A field the draft flags must be seen, not just focused: bring its input into the shelf. */
@@ -9438,154 +9132,6 @@ function sessionPRs(rows,prevLog){
   const rank={load:0,reps:1,e1rm:2};
   return out.sort((a,b)=>rank[a.kind]-rank[b.kind]||b.delta-a.delta||a.name.localeCompare(b.name))}
 
-/** Hard sets this session put into each muscle — the volume audit's counting
- *  rule (direct 1, partial ½, RIR within the ceiling), scoped to one session. */
-function sessionMuscleWork(rows){
-  const hr=normHardRir(state.settings.hardRir),m=new Map();
-  for(const x of rows){
-    if(!isHardWorkingRow(x,hr))continue;
-    const mus=rowMuscles(x);
-    for(const p of muscles(mus.primary))addVol(m,p,1,0);
-    for(const s of muscles(mus.secondary))addVol(m,s,0,.5)}
-  // Equal shares break toward the muscle that took the direct work: two sets
-  // trained head-on outrank two halves picked up as an assister.
-  return[...m].map(([name,v])=>({name,sets:v.d+v.p,direct:v.d})).filter(x=>x.sets>0)
-    .sort((a,b)=>b.sets-a.sets||b.direct-a.direct||a.name.localeCompare(b.name))}
-
-/** What a set of saved rows says about each lift it touched: the canonical outcome state (read from the evidence
- *  projection, never derived here), the sets performed, the record it set when `prs` carries one, and the engine's
- *  next target. The session summary and Today's finished day both read their lift groups from here. */
-function summaryReadbackSets(rows){
-  const perSet=row=>({load:+row.load,reps:+row.reps,...(partialCount(row)?{partialReps:row.partialReps}:{})});
-  const sets=[...rows].sort((a,b)=>(+a.set||0)-(+b.set||0));
-  const top=sets.reduce((a,b)=>+b.load>+a.load||
-    sameLoad(+a.load,+b.load)&&(+b.reps>+a.reps||+b.reps===+a.reps&&savedPartialWin(a,b,{sameSession:true}))?b:a);
-  return{sets:sets.map(perSet),...(sets.some(partialCount)?{bestSet:perSet(top)}:{})}}
-
-function sessionOutcomeGroups(rows,prs=[]){
-  const work=performedWorkingRows(rows);
-  // The session is already durable when this runs. Read the single canonical
-  // evidence projection and keep only the lifts this completion actually
-  // touched; summary presentation never derives a second outcome heuristic.
-  const completedLiftIds=new Set(work.map(liftKey));
-  const namesByLift=new Map(work.map(row=>[liftKey(row),displayName(row)]));
-  const evidence=strengthEvidenceRecords("current-block")
-    .filter(record=>completedLiftIds.has(record.exerciseId))
-    .map(record=>{
-      const sufficient=record.evidenceState==="sufficient"&&EVIDENCE_OUTCOME_KEYS[record.outcome];
-      const baseline=!sufficient&&record.evidenceState==="insufficient"&&
-        record.evidenceCount===1&&record.reason==="single-observation";
-      return{exerciseId:record.exerciseId,
-        name:namesByLift.get(record.exerciseId)||currentExerciseForLiftKey(record.exerciseId)?.name||record.exerciseId,
-        kind:sufficient?"outcome":baseline?"baseline":"insufficient",
-        evidenceState:record.evidenceState,evidenceCount:record.evidenceCount,
-        reason:record.reason??null,...(sufficient?{outcome:record.outcome}:{})}});
-  // The first-session sentence is valid only when every lift in this completion
-  // is genuinely a first observation. A prior-but-insufficient record must not
-  // disappear into the old \"no outcome\" fallback.
-  const showBaseline=evidence.length>0&&evidence.every(item=>item.kind==="baseline");
-  // One group per lift: its outcome state, the sets it performed, the record it set and the engine's
-  // next target. The state reads the canonical evidence above; the target is recommendation() on the log
-  // that now holds this session. Nothing is derived here.
-  const byLift=new Map();
-  for(const row of work){const key=liftKey(row);if(!byLift.has(key))byLift.set(key,{liftKey:key,name:displayName(row),rows:[]});byLift.get(key).rows.push(row)}
-  const liftGroups=[...byLift.values()].map(group=>{
-    const item=evidence.find(entry=>entry.exerciseId===group.liftKey),slot=currentExerciseForLiftKey(group.liftKey);
-    const rec=slot?recommendation(slot):null,line=slot&&rec&&rec.status!=="manual"?WhyUi.setsTargetLine(slot,rec):"";
-    // The session the lift was last logged in: the one its outcome word describes when a day holds two.
-    const latest=group.rows.reduce((a,b)=>compareLogChronology(a,b)<=0?b:a);
-    return{liftKey:group.liftKey,exerciseId:slot?.id??null,name:group.name,session:latest.session??null,
-      ...summaryReadbackSets(group.rows),
-      state:item?.kind==="outcome"?{kind:"outcome",outcome:item.outcome}:item?.kind==="baseline"?{kind:"baseline"}:{kind:"insufficient",reason:item?.reason??null},
-      pr:prs.find(entry=>entry.liftKey===group.liftKey)||null,
-      next:line?{glyph:rxVerdict(rec),line}:null}});
-  return{evidence,showBaseline,liftGroups}}
-
-/* ---- The finish screen's numbers ----
-   Strength gained this block, records and load moved. Unsupported figures give
-   their place to the working-set and total-rep counts. */
-const SUMMARY_TILES=["strength","records","volume"],SUMMARY_TILE_FALLBACKS=["sets","reps"];
-const strengthKey=row=>`${liftKey(row)}\u0000${row.strengthConvention||"load"}`;
-/** The day's first lift that can set a record, and how much heavier its top working set is than in the block's first
- *  session with that lift, in the same convention. Null outside a block, in week 1, or when it is not heavier. */
-function strengthGainedThisBlock(rows,prevLog){
-  const started=state.programMeta?.started,week=mesocycleWeek().current;
-  if(!started||!(week>=2))return null;
-  const mine=performedWorkingRows(rows).filter(row=>row.strengthComparable);
-  if(!mine.length)return null;
-  const key=strengthKey(mine[0]);
-  const past=performedWorkingRows(prevLog).filter(row=>row.strengthComparable&&strengthKey(row)===key&&String(row.date)>=started);
-  if(!past.length)return null;
-  const first=past.reduce((a,b)=>compareLogChronology(a,b)<=0?a:b).session;
-  const then=Math.max(...past.filter(row=>row.session===first).map(row=>+row.load));
-  const now=Math.max(...mine.filter(row=>strengthKey(row)===key).map(row=>+row.load));
-  return now>then&&!sameLoad(now,then)?{name:displayName(mine[0]),liftKey:liftKey(mine[0]),delta:now-then}:null}
-/** The tiles in order: each default the session can back, else the next fallback. */
-function summaryTiles(facts){
-  // Only show a gain or record when the session supports it.
-  const backed={strength:!!facts.strength,records:facts.records>0,volume:true,sets:true,reps:true};
-  const fallbacks=SUMMARY_TILE_FALLBACKS.filter(id=>backed[id]);
-  return SUMMARY_TILES.map(id=>backed[id]?id:fallbacks.shift()).filter(Boolean)}
-/** The selected record (first by default), else the first improved lift; none otherwise. */
-function summaryLeadCard(prs,liftGroups,leadIndex=0){
-  const pr=prs[leadIndex]||prs[0];
-  if(pr)return{kind:"record",name:pr.name,liftKey:pr.liftKey,load:pr.load,reps:pr.reps,...(partialCount(pr)?{partialReps:pr.partialReps}:{}),pr};
-  const lift=liftGroups.find(group=>group.state.kind==="outcome"&&group.state.outcome==="improved");
-  if(!lift)return null;
-  const top=lift.bestSet||lift.sets.reduce((a,b)=>b.load>a.load||(sameLoad(b.load,a.load)&&b.reps>a.reps)?b:a);
-  return{kind:"improved",name:lift.name,liftKey:lift.liftKey,load:top.load,reps:top.reps,...(partialCount(top)?{partialReps:top.partialReps}:{}),pr:null}}
-
-function sessionFinding(rows,prevLog,date){
-  const readings=ProfileUi.findingReadings();
-  const derive=(log,asOf=date)=>RepForgeProgressModel.buildFindings(readLogRows(log),state.program,state.programMeta,asOf,readings);
-  const previous=prevLog||[];
-  // A calendar finding can become available between sessions, without a set on its release date.
-  const previousDate=previous.reduce((last,row)=>row.date<=date&&row.date>last?row.date:last,"")||date;
-  const before=new Set(derive(previous,previousDate).released.map(finding=>finding.id));
-  const after=derive([...(prevLog||[]),...rows]);
-  const finding=after.released.find(finding=>!before.has(finding.id));
-  const need=after.next?.need?t("finding.next",{need:ProfileUi.findingNeedText(after.next)}):"";
-  return{finding:finding?{id:finding.id,text:[ProfileUi.findingText(finding),need].filter(Boolean).join(" ")}:null,findingNeed:need}}
-
-/** Everything the finished session earns the right to say about itself. */
-function buildSessionSummary({rows,prevLog,session,date,day:sessDay,startedAt}){
-  // Test-only fault seam for the post-commit boundary. The completion owner
-  // has already returned a settled durable result before this derivation runs.
-  if(window.__repforgeSummaryFault==="canonical"){
-    delete window.__repforgeSummaryFault;
-    throw new Error("summary canonical derivation fault")}
-  const meso=mesocycleWeek(),week=weeklySnapshot(date);
-  const ds=days(),idx=Math.max(0,ds.indexOf(sessDay)),next=ds.length>1?ds[(idx+1)%ds.length]:null;
-  const prs=sessionPRs(rows,prevLog);
-  const{evidence,showBaseline,liftGroups}=sessionOutcomeGroups(rows,prs);
-  const outcomes=evidence.filter(item=>item.kind==="outcome")
-    .map(({exerciseId,outcome,name})=>({exerciseId,outcome,name}));
-  // A clock only earns a slot when it plausibly measured this session: a draft
-  // resumed the next morning would otherwise report a nine-hour workout.
-  const mins=startedAt?Math.round((Date.now()-startedAt)/60000):0;
-  const strength=strengthGainedThisBlock(rows,prevLog);
-  return{session,date,day:sessDay,
-    ...sessionFinding(rows,prevLog,date),
-    profileChange:sessionProfileChange(rows,prevLog),
-    strength,
-    reps:sum(performedWorkingRows(rows).map(row=>+row.reps)),
-    tiles:summaryTiles({strength,records:prs.length}),
-    leadIndex:0,
-    lead:summaryLeadCard(prs,liftGroups),
-    sets:rows.filter(isWork).length,
-    volume:movedTonnage(rows),
-    lifts:new Set(performedWorkingRows(rows).map(liftKey)).size,
-    minutes:mins>=1&&mins<=480?mins:null,
-    prs,
-    liftGroups,
-    outcomes,
-    evidence,
-    showBaseline,
-    muscles:sessionMuscleWork(rows),
-    week:{done:week.completedDays,planned:week.plannedDays},
-    meso:{current:meso.current,total:meso.total,isComplete:meso.isComplete},
-    next:next?{day:next,exercises:exercises(next).length}:null}}
-
 function updateSaveMeta(){const exs=exercises(),planned=sum(exs.map(sessionSetCount));
   const done=draftCommittedSetKeys().size;
   const entered=activeWorkoutDraft?activeWorkoutDraft.exerciseOrder.reduce((count,exId)=>{
@@ -9754,7 +9300,7 @@ async function finish(operation){
       prevLog=state.log.slice(),savedDraft=capturedDraft;
     const timing=sessionTimingRecord(capturedDraft.session.startedAt,operation.finishedAt);
     // What this session teaches the warm-up suggestion: decided once here, with the rows, so a retry saves the same.
-    const warmups=warmupObservationsForSave(capturedDraft,rows,operation.finishedAt);
+    const warmups=WarmupUi.warmupObservationsForSave(capturedDraft,rows,operation.finishedAt);
     // The captured rows and exact draft removal stay attached to this operation;
     // each attempt rebuilds its state proposal from the current durable snapshot.
     const effect=destructiveDraftClearEffect(capturedRaw);
@@ -9840,7 +9386,7 @@ async function saveWorkoutV2(operation){
     {const worked=rows.filter(isWork).length;toast(t("toast.workout_forged",{n:worked,sets:tp(worked,"set")}))}
     maybeShowInstallBanner()};
   let summary;
-  try{summary=buildSessionSummary({rows,prevLog,session,date,day:savedDay,startedAt});summary.animateProfile=true}
+  try{summary=SessionSummaryUi.buildSessionSummary({rows,prevLog,session,date,day:savedDay,startedAt});summary.animateProfile=true}
   catch{savedFallback();return result}
   render();
   try{if(!openSessionSummary(summary))savedFallback()}
@@ -9871,14 +9417,6 @@ async function saveWorkout(e,io,options={}){if(e&&e.preventDefault)e.preventDefa
   return result}
 
 // @ci-domain session,today
-/** The same performed identities and projection on both sides of this acknowledged save. */
-function sessionProfileChange(rows,prevLog){
-  const log=[...prevLog,...rows],asOf=today(),before=ProfileUi.savedProfile(prevLog,asOf),after=ProfileUi.savedProfile(log,asOf);
-  const changes=after.lifts.filter(lift=>lift.active).map(lift=>{
-    const previous=before.lifts.find(item=>item.key===lift.key);
-    return{lift,stages:lift.transitions.slice(previous?.transitions.length||0),
-      dates:lift.depthDates.length-(previous?.depthDates.length||0)}});
-  return{before,after,log,changes,stages:sum(changes.map(item=>item.stages.length)),dates:sum(changes.map(item=>item.dates))}}
 let sessionSummaryCurrent=null,sessionSummaryProfileReturn=null;
 function clearSummaryProfileReturn(){
   if(sessionSummaryProfileReturn)sessionSummaryCurrent=null;
@@ -9978,6 +9516,15 @@ const SessionSummaryUi=window.TauriferSessionSummaryUi.create({
   startReadingHistory:session=>HistoryUi.startReading(session),
   exportJson:()=>exportJson(),
   dismissBackupCue:()=>updateUiPrefs(prefs=>({...prefs,backupCueDismissedAt:new Date().toISOString()})),
+  // The finish model (Plan 088 W22). Declared later or replaced by tests: arrows and getters.
+  sessionPRs, sameLoad, savedPartialWin, performedWorkingRows, liftKey, displayName, isHardWorkingRow, normHardRir,
+  muscles, rowMuscles, addVol, strengthEvidenceRecords, currentExerciseForLiftKey,
+  recommendation:ex=>recommendation(ex), compareLogChronology, rxVerdict, mesocycleWeek, weeklySnapshot, readLogRows,
+  days:()=>days(), exercises, sum, isWork, movedTonnage, today, historySessionOutcome,
+  setsTargetLine:(slot,rec)=>WhyUi.setsTargetLine(slot,rec),
+  findingReadings:ProfileUi.findingReadings, findingText:ProfileUi.findingText,
+  findingNeedText:ProfileUi.findingNeedText, savedProfile:ProfileUi.savedProfile,
+  get state(){return state}, get EVIDENCE_OUTCOME_KEYS(){return EVIDENCE_OUTCOME_KEYS},
 });
 
 /* Share: the finish screen's card row, the share sheet and its editor live in share-cards.js (Plan 088 X1). */
@@ -9989,41 +9536,13 @@ const ShareUi=window.TauriferShareCards.create({
   // pure helpers
   $, $$, t, tp, esc, fmt, fmtLoad, unitLabel, shortDate, dayLabel, reducedMotion,
   liftDisplayName, liftKey, sameLoad, sum, partialCount, performedRepsText, performedWorkingRows,
-  compareLogChronology, summaryLeadCard,
+  compareLogChronology, summaryLeadCard:SessionSummaryUi.summaryLeadCard,
 });
 
-/** A past session as the cards draw it (finish-share PR 4): the same numbers the finish screen gave it, read from the
- *  log as it stood when the session was saved. Records compare with what came before it; outcome words are History's
- *  own per-session outcomes, not the current block's; the week is the block week History shows. Null for a session
- *  with no working sets. */
-function historyShareSummary(sid,{week=null}={}){
-  const id=String(sid),rows=state.log.filter(row=>String(row?.session??"")===id),work=performedWorkingRows(rows);
-  if(!work.length)return null;
-  const first=rows.reduce((a,b)=>compareLogChronology(a,b)<=0?a:b);
-  const prevLog=state.log.filter(row=>String(row?.session??"")!==id&&compareLogChronology(row,first)<0);
-  const prs=sessionPRs(rows,prevLog),byLift=new Map();
-  for(const row of work){const key=liftKey(row);if(!byLift.has(key))byLift.set(key,{liftKey:key,name:displayName(row),rows:[]});byLift.get(key).rows.push(row)}
-  const raw=new Map();for(const row of rows.filter(isWork)){const key=liftKey(row);if(!raw.has(key))raw.set(key,[]);raw.get(key).push(row)}
-  const liftGroups=[...byLift.values()].map(group=>{
-    const outcome=historySessionOutcome(raw.get(group.liftKey)||[])?.status;
-    return{liftKey:group.liftKey,name:group.name,session:id,
-      ...summaryReadbackSets(group.rows),
-      state:outcome==="improved"?{kind:"outcome",outcome:"improved"}:{kind:"insufficient",reason:null},
-      pr:prs.find(entry=>entry.liftKey===group.liftKey)||null,next:null}});
-  const date=first.date,strength=week>=2?strengthGainedThisBlock(rows,prevLog):null;
-  const seconds=state.sessionTiming?.[id]?.durationSeconds,mins=Number.isFinite(seconds)?Math.round(seconds/60):null;
-  return{session:id,date,day:first.day,strength,
-    reps:sum(work.map(row=>+row.reps)),
-    tiles:summaryTiles({strength,records:prs.length}),
-    leadIndex:0,
-    lead:summaryLeadCard(prs,liftGroups),
-    sets:rows.filter(isWork).length,volume:movedTonnage(rows),prs,liftGroups,
-    minutes:mins>=1&&mins<=480?mins:null,
-    meso:{current:week??null}}}
 
 window.__repforgeSessionSummary={
   open:openSessionSummary,close:closeSessionSummary,
-  build:buildSessionSummary,current:()=>sessionSummaryCurrent};
+  build:SessionSummaryUi.buildSessionSummary,current:()=>sessionSummaryCurrent};
 
 // @ci-domain global
 function summaries(){const m=new Map();
@@ -11255,7 +10774,7 @@ const HistoryUi=window.RepForgeHistoryUi.create({
   settlePendingJournal,
   getState:()=>state, renderApp:()=>render(),
   canShareSession:sid=>!!window.TauriferShareCards&&state.log.some(row=>String(row?.session??"")===String(sid)&&isWork(row)&&+row.load>0&&+row.reps>0),
-  shareSession:(sid,{week,opener})=>{const s=historyShareSummary(sid,{week});if(s)ShareUi.openShareSheet(opener,{summary:s,origin:"history"})},
+  shareSession:(sid,{week,opener})=>{const s=SessionSummaryUi.historyShareSummary(sid,{week});if(s)ShareUi.openShareSheet(opener,{summary:s,origin:"history"})},
   adoptHistoryDurableHead, captureEvent,
   draftStorage:historyEditDraftStorage,
   onDraftRestored:()=>{try{toast(t("program.editor.draft_saved"))}catch{}},

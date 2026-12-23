@@ -308,7 +308,7 @@
       {
         "file": "app.js",
         "match": "silent catch",
-        "count": 32,
+        "count": 31,
         "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
       },
       {
@@ -440,13 +440,18 @@
         "file": "today-ui.js",
         "match": "silent catch",
         "reason": "Moved unchanged from app.js in Plan 088 W21. sessionNextSet reads an unreadable stored draft as no next set."
+      },
+      {
+        "file": "warmup-ui.js",
+        "match": "silent catch",
+        "reason": "Moved unchanged from app.js in Plan 088 W22. focusPlateBarKg reads equipment it cannot resolve as no bar."
       }
     ],
     "no-conditional-empty-object-spread": [
       {
         "file": "app.js",
         "match": "conditional empty spread",
-        "count": 56,
+        "count": 50,
         "reason": "conditional spread with {}; build the object without spreading an empty literal"
       },
       {
@@ -536,6 +541,17 @@
         "match": "conditional empty spread",
         "count": 4,
         "reason": "Moved from app.js in Plan 088 X4c. Preserve sharedPreviewDays omitting absent displayNameKey and nameOverride fields in both projections."
+      },
+      {
+        "file": "warmup-ui.js",
+        "match": "conditional empty spread",
+        "reason": "Moved unchanged from app.js in Plan 088 W22. warmupEditToast omits setId for a pending step."
+      },
+      {
+        "file": "session-summary-ui.js",
+        "match": "conditional empty spread",
+        "count": 5,
+        "reason": "Moved unchanged from app.js in Plan 088 W22 (the finish model)."
       }
     ],
     "no-runtime-typeof": [
@@ -927,7 +943,7 @@
       {
         "file": "app.js",
         "match": "top-level let",
-        "count": 118,
+        "count": 116,
         "reason": "top-level mutable state belongs behind a module boundary"
       }
     ],

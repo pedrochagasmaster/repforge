@@ -330,7 +330,7 @@ async function saveWorkout(page) {
     const hook = window.__repforgeWorkoutDraft, draft = hook.current();
     const metrics = draft.exercises[id].sets[draft.exercises[id].setOrder[0]].programmed.metrics;
     const values = Object.fromEntries(metrics.map((metric) => [metric.id, metric.semantic === "reps" ? "5" : "40"]));
-    const plan = warmupPlanOf(warmupSuggest(sessionExercise(prog.find(id))));
+    const plan = WarmupUi.warmupPlanOf(WarmupUi.warmupSuggest(sessionExercise(prog.find(id))));
     await hook.dispatch("addWarmupStep", { exerciseInstanceId: id, stepId: "transfer-warm", plan, values });
     await hook.dispatch("completeWarmupStep", { exerciseInstanceId: id, stepId: "transfer-warm", completedAt: new Date().toISOString() });
     await hook.flush();
@@ -426,7 +426,7 @@ async function createAcknowledgedDraft(page) {
     const metricsOf = current.exercises[exerciseId].sets[setId].programmed.metrics;
     const pendingValues = Object.fromEntries(metricsOf.map((metric) => [metric.id, metric.semantic === "reps" ? "5" : "30"]));
     const added = await hook.dispatch("addWarmupStep", { exerciseInstanceId: exerciseId, stepId: "transfer-pending", values: pendingValues,
-      plan: warmupPlanOf(warmupSuggest(sessionExercise(prog.find(exerciseId)))) });
+      plan: WarmupUi.warmupPlanOf(WarmupUi.warmupSuggest(sessionExercise(prog.find(exerciseId)))) });
     if (added.status !== "applied") return { ok: false, code: "draft-warmup-refused", added };
     await hook.dispatch("setSessionNotes", { value: "install transfer acknowledged draft" });
     await hook.flush();
