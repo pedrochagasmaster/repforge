@@ -1,6 +1,6 @@
 # Plan 088: Coordinator decomposition
 
-Status: **in progress (Tracks C and M complete; Track W: W1–W18 merged, W19–W22 left; Track X: X6b, X7b and X9 left)** (updated 2026-12-23 at `4dda8dbb9`; started 2026-12-09). Owner-gated items (X4a.2 backup restore, Track F behaviour changes, splitting `styles.css`, and RC cut timing) remain explicitly owner-gated. Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md), which this plan continues; no new ADR. Predecessor: [Plan 087](./087-architecture-entropy-reduction.md). This file is the packet list, the approval register and the progress log.
+Status: **in progress (Tracks C and M complete; Track W: W1–W19 done, W20–W22 left; Track X: X6b, X7b and X9 left)** (updated 2026-12-23 at `4dda8dbb9`; started 2026-12-09). Owner-gated items (X4a.2 backup restore, Track F behaviour changes, splitting `styles.css`, and RC cut timing) remain explicitly owner-gated. Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md), which this plan continues; no new ADR. Predecessor: [Plan 087](./087-architecture-entropy-reduction.md). This file is the packet list, the approval register and the progress log.
 
 ## 1. Outcome
 
@@ -262,20 +262,20 @@ Re-run the report after Track M and Track X; the numbers in section 3 will have 
 
 The provisional next packet, "Focus cue and slot presentation", is dropped. The cue, evidence and slot span (9461–9773) is 313 lines, but a module would take 43 readers and hand back 23 functions, and it owns no state. That adds an interface without moving any behaviour.
 
-**Packets that finish Track W, in order.** One `app.js` pull request each. "Net" allows for the host wiring that stays; the sizes after W19 are estimates.
+**Packets that finish Track W, in order.** One `app.js` pull request each. "Net" allows for the host wiring that stays; the sizes after W19 are estimates. The ranges below were measured before W19 moved, so lines after 6,860 have shifted.
 
 | Packet | Owner | Moves | Net | `app.js` after |
 | --- | --- | ---: | ---: | ---: |
-| W19 calibration profile and test set | new `profile-ui.js`, new `max-set-ui.js` | 588 | −543 | 21,270 |
-| W20 rest clock and rest sheet state | existing `rest-dial-ui.js` | 370 | −335 | 20,935 |
-| W21 Today, live card, mini bar | new `today-ui.js` | 490 | −450 | 20,485 |
-| W22 warm-up model and finish model | new `warmup-ui.js`; existing `session-summary-ui.js` | 519 | −470 | 20,015 |
+| W19 calibration profile and test set | new `profile-ui.js`, new `max-set-ui.js` | 588 | −562 | 21,249 (done) |
+| W20 rest clock and rest sheet state | existing `rest-dial-ui.js` | 370 | −335 | 20,914 |
+| W21 Today, live card, mini bar | new `today-ui.js` | 490 | −450 | 20,464 |
+| W22 warm-up model and finish model | new `warmup-ui.js`; existing `session-summary-ui.js` | 519 | −470 | 19,994 |
 
 - **W20.** Ranges 2053, 2063, 2067–2072, 6272–6283, 6298–6299, 6383–6495, 6508–6557, 6569–6735 and 19950–19967: 43 functions, 11 state names (9 private), 30 host functions, zero outside writes, 17 functions used outside. About 11 commands. `restClock` and `restDraftId` are read outside, so export readers. Stage tips, the overrun finish offer (6496–6507) and the record store stay; the store is injected. Three callers set the length and then start (9118, 9456, 10570): give them one command. **Hazard:** about 13 browser suites call `startRest`, `stopRest`, `syncRest` or `restLeftMs` as page globals, several behind `?.` or `if(window.stopRest)`. After the move those calls pass without doing anything. Migrate every one in the same pull request.
 - **W21.** Zero outside writes, about 11 commands. `renderTodayProfile` must still run before the reads of its notice (W19). `test/ci.mjs` `AREA_CASES` names `function renderToday(` in `app.js` and moves with it.
 - **W22.** Warm-up model: 8816–9049 less `warmupPendingFields` (9014), `warmupInit` (9015) and `warmupUi` (9049), plus 9220–9268 and 9317–9355. It has 33 host functions, three commands and zero writes. The command handlers (9050–9219, 9269–9316) stay because they would need about 18 commands. Finish model: 10748–10944, seven exports, zero writes, into the module that already draws the summary.
 
-**Stop condition.** Track W ends when W22 merges, at about 20,015 lines. What then stays of the workout path is the draft lifecycle, `WorkoutSession` and save, workout entry, and the Focus controller (`renderWorkout`, input binding, shelf editing). They write the draft, order durable commits, or connect every other module. The input region alone needs 150 host functions. Do not cut them further for line count. If the session states need clearer structure, that is Track F work with owner approval.
+**Stop condition.** Track W ends when W22 merges, at about 19,994 lines. What then stays of the workout path is the draft lifecycle, `WorkoutSession` and save, workout entry, and the Focus controller (`renderWorkout`, input binding, shelf editing). They write the draft, order durable commits, or connect every other module. The input region alone needs 150 host functions. Do not cut them further for line count. If the session states need clearer structure, that is Track F work with owner approval.
 
 **After Track W: the rest of Track X.** Track X is not finished. #990 to #994 moved the entry previews, projections and transitions, but about 4,270 entry lines remain. These packets move more code per pull request than another Focus slice would.
 
@@ -288,7 +288,9 @@ The provisional next packet, "Focus cue and slot presentation", is dropped. The 
 
 Value falls off after X9. X4d is worth its preparation only if onboarding is going to change again. The remaining 18,000 or so lines are the coordinator, storage, transfer, the engine adapter, the Focus controller and the entry controller. Moving the entry controller would need an explicit exception to rule 4.
 
-**W19. Calibration profile and test set.** Base `4dda8dbb9005e2aea27bb28e0559815865217bc4`. Command: `node tools/app-coupling.mjs --range section=6863-7496 --range gauge=6863-6913 --range profile=6947-7295 --range declined=7296-7298 --range testset=7312-7496`. The section has 634 lines, 57 functions, seven state names (four private), 65 host functions, zero outside writes and zero load-time statements. Revision **915**.
+**W19. Calibration profile and test set.** Base `4dda8dbb9005e2aea27bb28e0559815865217bc4`. Command: `node tools/app-coupling.mjs --range section=6863-7496 --range gauge=6863-6913 --range profile=6947-7295 --range declined=7296-7298 --range testset=7312-7496`. The section has 634 lines, 57 functions, seven state names (four private), 65 host functions, zero outside writes and zero load-time statements. Revision **916** (915 went to #1034, an unrelated fix).
+
+**Done.** `app.js` 21,811 to 21,249 lines (−562), top-level functions 1,680 to 1,628, state names 278 to 271, `let` declarations 132 to 127. `profile-ui.js` is 462 lines and `max-set-ui.js` 241, host wiring and type annotations included. A token comparison with the base shows the 60 moved declarations unchanged, apart from `openProfileOverview` (`openProfileTab`), `resetLiftCalibration` (`saveCalibrationReset`), `declineMaxSet` (`syncRestTab`), `startMaxSetFromSheet` and `cancelMaxSet` (`dispatchWorkout`). The new files read the engine, compiler and motion globals through a type cast, because declaring them on `Window` changes unrelated `app.js` diagnostics.
 
 What moves, 588 lines, bodies unchanged:
 
@@ -324,15 +326,15 @@ Order hazards:
 
 Tests and tools that reach the moved code:
 
-- `test/max-set-browser.mjs` 161–244, 284, 308–313, 347, 470: calls become `MaxSetUi.*`. Lines 161, 179, 180, 182 and 244 replace the page global `calibrationGauge` to prove that the offer does not depend on it. That replacement stops reaching the code, so it would pass for nothing. Remove it: `MaxSetUi`'s host has no gauge, which proves the same point. Line 198 edits `maxSetDeclined`; use `MaxSetUi.declineMaxSet` with a temporary draft instead.
+- `test/max-set-browser.mjs`: calls became `MaxSetUi.*`. The cases that replaced the page global `calibrationGauge` stay. The gauge is now private to `ProfileUi`, and `CalibrationGauge` is frozen and taken once at load, so an init script installs a wrapper whose `compute` answers from `window.__gaugeStub`. Each stub (0 percent, 100 percent, throwing) renders Progress › Overview through `ProfileUi.renderOverviewProfile`, asserts that the stub was reached, and then asserts the offer. The declined case calls `MaxSetUi.declineMaxSet` on a copy of the draft with its own id, then repaints the tip with `RestDialUi.syncRestTab`.
 - `test/profile-browser.mjs` 210, 220, 231: `ProfileUi.profileFindings` and `ProfileUi.findingReadings`.
 - `tools/ui-screens/screens-app.mjs` 1804: `MaxSetUi.maxSetEligibility`. Editing this file selects the complete catalog lane.
 - `test/workout-finish-boundary.mjs` 1055 builds a `FocusShelfUi` host by hand; it uses neither module, so it needs no change. `openMaxSetSheet` in `test/focus-pending-field.mjs` is that file's own helper.
 - `test/i18n.mjs` key families: 183 (`profile.stage_name.`), 185 (`finding.need.`) and 340 (`finding.*`) name `profile-ui.js` instead of `app.js`; 203 (`why.standing.`) becomes `["profile-ui.js","why-sheet.js"]`.
 
-CI mapping and shipping: add `profile-ui` and `max-set-ui` to layer 3 in `MODULE_LAYERS`. In `tools/visual-domains.mjs`, both map to `["global"]`, the region they left. In `tools/test-selection.mjs`, `profile-ui.js` takes `["fast","state","entry","workout","privacy"]` like the Why sheet, and `max-set-ui.js` takes `["fast","entry","workout"]` (Landing draws its bar). Add the matching assertions in `test/ci.mjs`. Add both scripts to `index.html` before `app.js` and to `sw.js`, plain and versioned, with `CACHE` `repforge-v915`. Add strict types in `tools/types/`.
+CI mapping and shipping: add `profile-ui` and `max-set-ui` to layer 3 in `MODULE_LAYERS`. In `tools/visual-domains.mjs`, both map to `["global"]`, the region they left. In `tools/test-selection.mjs`, `profile-ui.js` takes `["fast","state","entry","workout","privacy"]` like the Why sheet, and `max-set-ui.js` takes `["fast","entry","workout"]` (Landing draws its bar). Add the matching assertions in `test/ci.mjs`. Add both scripts to `index.html` before `app.js` and to `sw.js`, plain and versioned, with `CACHE` `repforge-v916`. Add strict types in `tools/types/`.
 
-Neither the Studio inventory nor a Worker bundle is touched, and no string changes. In `tools/architecture-baseline.json`, `app.js` top-level `let` declarations fall from 132 to 127. One silent catch and two conditional empty spreads move with their functions, as does the `ui-primitives` entry for `openMaxSetSheet`; record each in its new file as moved unchanged. `tools/typecheck-baseline.json` shrinks for `app.js` only; take the counts from `--prune`. Both new modules must have zero diagnostics.
+Neither the Studio inventory nor a Worker bundle is touched, and no string changes. In `tools/architecture-baseline.json`, `app.js` top-level `let` declarations fall from 132 to 127. One silent catch and two conditional empty spreads move with their functions, as does the `ui-primitives` entry for `openMaxSetSheet`; record each in its new file as moved unchanged. The `ui-primitives` entry's match in `max-set-ui.js` is `is-sheet-open`, because the rule names only unindented functions. `tools/typecheck-baseline.json` shrinks for `app.js` only; take the counts from `--prune`. Both new modules must have zero diagnostics.
 
 ### Track F: explicit workflow states (changes behaviour; each needs the owner)
 
@@ -418,7 +420,7 @@ Status on `4dda8dbb9` (2026-12-23): all eleven still exist. Current places:
 | C3-e | `why-sheet.js` 63, 85 | cleanup |
 | C3-f | `app.js` 6105 | cleanup |
 | C3-g | `app.js` 18343–18345, code map in `entry-ui.js` 287 | owner |
-| C3-h | `app.js` 6035, 7019 (7019 moves in W19) | cleanup |
+| C3-h | `app.js` `slotLoadingContext`, `profile-ui.js` `findingReadings` | cleanup |
 | C3-i | `program-review.js` 598–599, 1066 | owner |
 | C3-j | `program-compiler.js` 751, 755 | owner-gated: bundled into the install-transfer Workers |
 | C3-k | `state-schema.js` 755–758 against 784 and 828 | owner-gated for the same reason; two shapes, not a dead read |
@@ -461,22 +463,23 @@ Unverified, for a later check: `install-transfer-contract.js` `validateCanonical
 | 2026-12-20 | X7 Progress presentation | #1000 to #1002, #1004 to #1012 | Records, Overview, Hero, Attention, Volume, Strength, Review details, the chart and exercise detail move to the new `progress-ui.js` (641 lines). Projections and chart interaction stay. `app.js` 23,870 to 23,478 lines. Revisions 885 to 896. |
 | 2026-12-20 | W1 to W8 | #1013 to #1020 | Session sheet, rest hand-dial, completed-session summary, Focus motion, wheel, shelf, card and geometry. `app.js` 23,478 to 22,313 lines. Revisions 897 to 904. |
 | 2026-12-21 | W9 to W18 | #1022 to #1024, #1026 to #1032 | Exercise actions, Focus rest, rest sheet paint, finish prompts, warm-up rows, shelf, cue and pad, ledger readbacks and markup. `app.js` 22,313 to 21,811 lines. Revisions 905 to 914. |
+| 2026-12-23 | W19 calibration profile and test set | this one | The gauge, saved-evidence profile and findings move to `profile-ui.js`; the max set offer, guess sheet and result to `max-set-ui.js`. The durable half of a calibration reset stays as `saveCalibrationReset`. `app.js` 21,811 to 21,249 lines. Revision 916. |
 
 ## 9. Current state and handoff (2026-12-23)
 
-Plan 088 is **in progress**. Tracks C and M are complete, and W1 to W18 are merged. Next is W19, then W20 to W22, which end Track W.
+Plan 088 is **in progress**. Tracks C and M are complete, and W1 to W19 are done. Next is W20, then W21 and W22, which end Track W.
 
-### State of main (`4dda8dbb9`)
+### State after W19 (base `4dda8dbb9`)
 
 | `app.js` | Baseline (`2904b21d4`) | Now | Change |
 | --- | ---: | ---: | ---: |
-| Lines | 29,367 | 21,811 | −7,556 (−25.7%) |
-| Top-level functions | 2,186 | 1,680 | −506 |
-| Top-level state names | 419 | 278 | −141 |
-| Top-level constants | 206 | 331 | +125 (module wiring) |
+| Lines | 29,367 | 21,249 | −8,118 (−27.6%) |
+| Top-level functions | 2,186 | 1,628 | −558 |
+| Top-level state names | 419 | 271 | −148 |
+| Top-level constants | 206 | 333 | +127 (module wiring) |
 
-- 132 top-level `let` declarations, held by a ratchet. Revision 914, `CACHE` `repforge-v914`.
-- Layer 3 modules made by this plan: `share-cards.js`, `why-sheet.js`, `landing-ui.js`, `freeform-import-ui.js`, `entry-ui.js`, `exercise-library-ui.js`, `device-guides-ui.js`, `settings-ui.js`, `device-prefs-ui.js`, `progress-ui.js`, `session-sheet-ui.js`, `session-summary-ui.js`, `rest-dial-ui.js`, `exercise-actions-ui.js`, `focus-motion-ui.js` and `focus-shelf-ui.js`. `program-editor.js` took the installed-editor presentation.
+- 127 top-level `let` declarations, held by a ratchet. Revision 916, `CACHE` `repforge-v916`.
+- Layer 3 modules made by this plan: `share-cards.js`, `why-sheet.js`, `landing-ui.js`, `freeform-import-ui.js`, `entry-ui.js`, `exercise-library-ui.js`, `device-guides-ui.js`, `settings-ui.js`, `device-prefs-ui.js`, `progress-ui.js`, `session-sheet-ui.js`, `session-summary-ui.js`, `rest-dial-ui.js`, `exercise-actions-ui.js`, `focus-motion-ui.js`, `focus-shelf-ui.js`, `profile-ui.js` and `max-set-ui.js`. `program-editor.js` took the installed-editor presentation.
 - Checker rules that hold the result: `module-member-contract` (baseline empty), `draft-assignment-point`, `no-draft-mirror-collections` and the top-level state ratchet. Checks that look for UI code take their files from `MODULE_LAYERS`.
 
 ### Done and remaining
@@ -484,14 +487,14 @@ Plan 088 is **in progress**. Tracks C and M are complete, and W1 to W18 are merg
 | Track | Done | Remaining |
 | --- | --- | --- |
 | C, M | all | none |
-| W | W1 to W18 | W19 to W22, then stop |
+| W | W1 to W19 | W20 to W22, then stop |
 | X | X1 to X3, X4a.1, X4b, X5, X8; presentation parts of X4c, X6 and X7 | X6b, X7b, X9; X4d optional; X4a.2 owner-gated |
 | F, K | none | all; F needs the owner for each change |
 | Cleanup | R2 | C3-b, c, d, e, f, h; C3-j and C3-k wait for a Worker batch |
 
 ### Next packets
 
-1. **W19 to W22**, as section 5 defines them. Re-measure each on its base commit.
+1. **W20 to W22**, as section 5 defines them. Re-measure each on its base commit.
 2. **Dead-read cleanup**, one small pull request: C3-b, C3-c, C3-d, C3-e, C3-f and C3-h. All are plainly dead and none is bundled into a Worker. Do it after W21, so that it does not collide with the moves of the same lines.
 3. **X6b, X7b, X9**, in that order. Decide on X4d after them.
 

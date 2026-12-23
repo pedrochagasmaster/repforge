@@ -4421,7 +4421,7 @@ function installTransferUiMeaningful(uiRaw,ui){
   if(validUiPrefStamps(remaining[UI_PREF_STAMPS]))delete remaining[UI_PREF_STAMPS];
   if(remaining.entryLandingSeen===true)delete remaining.entryLandingSeen;
   delete remaining.hasAppSurface;
-  if(validProfileScope(remaining.profileScope)&&!remaining.profileScope.acknowledged&&!remaining.profileScope.scope.length)delete remaining.profileScope;
+  if(ProfileUi.validProfileScope(remaining.profileScope)&&!remaining.profileScope.acknowledged&&!remaining.profileScope.scope.length)delete remaining.profileScope;
   for(const[key,value]of Object.entries({installLastOfferedMilestone:null,installLastOfferedAt:null,
     installDismissedMilestone:null,installDismissedAt:null})){
     if(remaining[key]===value)delete remaining[key]}
@@ -5811,7 +5811,7 @@ window.__repforgeStatsNav={setStatsSeg,setEvidenceView,openStatsPage,closeStatsP
 // Read-only evidence seam: suites assert the model-backed values the Evidence
 // views render, without scraping DOM markup.
 window.__repforgeProgressEvidence={
-  profile:()=>savedProfile(),
+  profile:()=>ProfileUi.savedProfile(),
   strength:liftId=>{
     return strengthProjection(strengthScope).series.get(liftId)||null},
   volume:scope=>{
@@ -6297,6 +6297,21 @@ function updateRestChrome(){RestDialUi.syncRestTab()}
    both halves, the shelf's edge carrying the first 70% of the rest and the tab's outline the last 30%. */
 let restFrameId=0,restFrameLast=0,restLastLeft=null,restFlickArmed=false;
 const REST_TAB_SHARE=.3,REST_FILLET=10;
+const EffortCalibration=window.RepForgeEffortCalibration;
+const CalibrationGauge=window.RepForgeCalibrationGauge;
+/* The max set (Plan 077 PR 3) lives in max-set-ui.js (Plan 088 W19). Created before the rest tips and the rest dial,
+   which take two of its functions by value. */
+const MaxSetUi=window.TauriferMaxSetUi.create({
+  $, t, esc, fmt, unitLabel, today, localIsoDate, parseDec, parseCalendarDate, rawExercise, rawCatalogObject,
+  draftSetAt, draftSetReps, draftSetRir, sessionExercise, sessionTimingRecord, isProgramDeloadWeek,
+  recommendation:(ex,options)=>recommendation(ex,options), last, focusActiveSet, focusCard, reducedMotion:()=>reducedMotion(),
+  modalShown, liftCalibration, WorkoutDraft, EffortCalibration,
+  get activeWorkoutDraft(){return activeWorkoutDraft}, get state(){return state}, get prog(){return prog},
+  renderWorkout, dispatchWorkout:(command,payload)=>WorkoutSession.dispatch(command,payload), hydrateWorkoutDraft,
+  setFieldVals, quietFocus, openModal, closeModal, sizeFocusCard:card=>sizeFocusCard(card),
+  syncRestTab:()=>RestDialUi.syncRestTab(),
+});
+
 /* ---- Between-sets tips (Plan 077, OD-6) ----
    At most one tip, during a rest only; it never covers the shelf, so logging stays live under
    it. Each entry decides for the open set whether it applies, draws itself, and binds its own buttons; the first that
@@ -6304,7 +6319,7 @@ const REST_TAB_SHARE=.3,REST_FILLET=10;
 const restTips=[
   // The test-set prompt (Plan 077 PR 3) comes first: it belongs to this exact set, and it stays while the lifter enters
   // the set, since the guess is made in the rest.
-  {id:"max-set",eligible:(ex,n)=>!!maxSetOffer(ex,n),html:(ex,n)=>maxSetTipHtml(ex,n,false),bind:bindMaxSetTip},
+  {id:"max-set",eligible:(ex,n)=>!!MaxSetUi.maxSetOffer(ex,n),html:(ex,n)=>MaxSetUi.maxSetTipHtml(ex,n,false),bind:MaxSetUi.bindMaxSetTip},
   {id:"stage-tip",eligible:(ex,n)=>!stageTipEntering(ex,n)&&!!stageTipTarget(),html:()=>stageTipHtml(stageTipTarget()),bind:bindStageTip}];
 // No test-set prompt or carried value follows a warm-up (Plan 085): its rest is only a rest.
 const restTipFor=(ex,n)=>restState().active&&restState().restKind!=="warmup"&&ex&&n?restTips.find(tip=>tip.eligible(ex,n))||null:null;
@@ -6570,7 +6585,7 @@ const RestDialUi=window.TauriferRestDialUi.create({
   $, t, tp, restPlanSec, restState, restTimeLeftSec, setIdleRestLength,
   setRestLeftMs, startRest, toggleActiveRestHold, stopRest, closeRestSheet,
   $$, isWorkoutActive:()=>workoutActive, focusCard, syncRestTip, refitFocusSoon:()=>refitFocusSoon(),
-  fitMaxSetBar, openRestSheet, stopRestFrames, startRestFrames, fmtClock, restOverSec:()=>restOverSec(),
+  fitMaxSetBar:MaxSetUi.fitMaxSetBar, openRestSheet, stopRestFrames, startRestFrames, fmtClock, restOverSec:()=>restOverSec(),
   restLeftMs, reducedMotion:()=>reducedMotion(), REST_TAB_SHARE, REST_FILLET,
   restNextLine, restPresetValue:()=>exerciseRestSec(restExercise()),
 });
@@ -6852,65 +6867,6 @@ function playPanelAnimation(el,cls){if(!el)return;
 function updateFocusChrome(){document.body.classList.toggle("is-focus-wo",workoutActive);
   updateRestChrome()}
 
-/* ---- Max set (Plan 077 PR 3) ----
- * Before an exercise's last working set, while the rest runs, Taurifer can offer a max set: the lifter guesses how many
- * reps they can do at the set's load, then takes the set to failure. The set is a normal set at 0 reps left; the guess
- * is stored beside it, and its row compares the two. It is offered on everything except the big barbell lifts, at
- * most once a workout, once a lift in 14 days and twice a week, never in a lighter week or right after a 0-RIR set
- * (owner, 2026-11-05). Nothing in the engine reads it yet. */
-const EffortCalibration=window.RepForgeEffortCalibration;
-const CalibrationGauge=window.RepForgeCalibrationGauge;
-/* ---- Calibration evidence (Plan 077, OD-20) ----
-   The six signals, read off the log: the max sets (T), sets that agree within a workout (A), hitting the
-   suggestion (H, the engine replayed on the history before each recent workout), week-to-week consistency (W), the
-   "last rep slow?" answers (S) and history (R). Pure arithmetic lives in calibration-gauge.js; this gathers its inputs,
-   once per log and day. */
-let gaugeCache={key:"",value:null};
-const programGaugeKey=ex=>String(ex?.libraryId||ex?.name||"");
-function gaugeHits(){
-  const engine=window.RepForgeProgression,compiler=window.RepForgeProgramCompiler,definition=state.programMeta?.programDefinition;
-  if(!CalibrationGauge||!engine?.recommendSets||!compiler?.prescriptionsForCycle||!Array.isArray(definition?.days))return[];
-  try{
-    const cycles=Number.isInteger(definition.cycles)&&definition.cycles>0?definition.cycles:1;
-    const cycle=Math.min(cycles,Math.max(1,mesocycleLifecycle(state.programMeta).current||1));
-    const all=compiler.prescriptionsForCycle(definition,cycle),sessionsByKey={},plans={},seen=new Set();
-    const loadSemantics=["loadKg","assistanceKg","loadPerSideKg","persistentLoadPerSideKg"];
-    for(const day of definition.days)for(const slot of day.slots||[]){
-      const prescriptions=all.filter(item=>item.slotId===slot.id);if(!prescriptions.length)continue;
-      const first=prescriptions[0],key=`${first.exerciseId}|${JSON.stringify(first.metricIds)}`;
-      if(seen.has(key))continue;seen.add(key);
-      const metrics=slot.metricDefinitions||[];
-      const repSemantic=metrics.find(m=>m.semantic==="reps"||m.semantic==="repsPerSide")?.semantic;
-      const loadSemantic=metrics.find(m=>loadSemantics.includes(m.semantic))?.semantic;
-      if(!repSemantic||!loadSemantic)continue;
-      const grouped=new Map();
-      for(const row of state.log||[]){
-        if(!row||row.warmup)continue;
-        const performed=enginePerformedRow(row,first.exerciseId,first.metricIds);if(!performed)continue;
-        const sessionId=String(row.session||"");if(!sessionId)continue;
-        if(!grouped.has(sessionId))grouped.set(sessionId,{sessionId,date:row.date,created:row.created,engine:[],sets:[]});
-        const group=grouped.get(sessionId),read=readLogRow(row);
-        group.engine.push(performed);
-        group.sets.push({setIndex:row.setIndex,load:read.load,reps:read.reps,rir:performed.rir,q:CalibrationGauge.rowQuality(row)})}
-      const sessions=[...grouped.values()].sort(compareLogChronology);if(!sessions.length)continue;
-      sessionsByKey[key]=sessions.map(session=>({date:session.date,sets:session.sets,
-        engine:{sessionId:session.sessionId,completed:true,date:session.date,sets:session.engine.sort((a,b)=>a.setIndex-b.setIndex)}}));
-      plans[key]={prescriptions,repSemantic,loadSemantic,slotId:slot.id,metricDefinitions:slot.metricDefinitions,
-        context:{bySlotId:{[slot.id]:slotLoadingContext(slot)}}}}
-    const settings={weightMatch:state.settings.weightMatch===true,expandRepRange:state.settings.expandRepRange!==false};
-    return CalibrationGauge.hitsFrom(sessionsByKey,(prior,session,key)=>{
-      // The shift the lifter had that day (Plan 077 PR 5): only the test sets before this workout count.
-      const plan=plans[key],history=prior.map(item=>item.engine);
-      const calibration=liftCalibration(history,plan.context.bySlotId[plan.slotId],plan.metricDefinitions,[],session.date);
-      const results=engine.recommendSets(plan.prescriptions,history,[],plan.context,
-        {...settings,...(calibration.delta?{calibration:{version:calibration.version,delta:calibration.delta}}:{})});
-      return plan.prescriptions.map((prescription,index)=>{
-        const result=results[index];if(result?.status!=="recommended")return null;
-        const reps=result.targets?.[plan.repSemantic];
-        return{setIndex:prescription.setIndex-1,load:result.targets?.[plan.loadSemantic],
-          reps:typeof reps==="number"?reps:reps?.min,rir:prescription.rir}})})}
-  catch(error){console.warn("calibration replay failed",error);return[]}}
-/** The gauge and its breakdown, or null without a program or any logged workout. */
 /** Reusable in-app confirmation dialog using Taurifer's native <dialog> pattern (Escape dismiss, focus trap & return). */
 function confirmInAppDialog({title,body,confirmLabel,cancelLabel,destructive=false,opener=null}={}){
   return new Promise(resolve=>{
@@ -6945,357 +6901,28 @@ function confirmInAppDialog({title,body,confirmLabel,cancelLabel,destructive=fal
     try{el.showModal()}catch{el.setAttribute("open","")}
     try{cancel.focus({preventScroll:true})}catch{}})}
 
-function calibrationGauge(){
-  if(!CalibrationGauge||!Array.isArray(state.log)||!state.log.length||!state.program?.length)return null;
-  const log=state.log,lastRow=log[log.length-1];
-  const key=JSON.stringify([log.length,lastRow?.created,lastRow?.session,state.programMeta?.id,state.programMeta?.blockId,today(),state.settings.slowRepTaps!==false,state.calibrationPreferences]);
-  if(gaugeCache.key===key)return gaugeCache.value;
-  const observations=[],checks=[],recent=[];
-  for(const row of log){
-    if(!row||row.warmup)continue;
-    const keyOf=maxSetRowKey(row);
-    if(row.effortSource==="failure"&&row.calibration&&!calibrationResetExcludes(calibrationResetAt(keyOf),row.date,row.created)){
-      const read=readLogRow(row);
-      checks.push({key:keyOf,date:row.date});
-      recent.push({date:row.date,name:row.performedName||row.name||"",guess:row.calibration.predictedReps,did:read.reps});
-      continue}
-    const read=readLogRow(row),rir=typeof row.rir==="number"&&Number.isFinite(row.rir)?row.rir:null;
-    observations.push({key:keyOf,session:String(row.session||""),date:row.date,set:Number(row.set)||Number(row.setIndex)+1||0,
-      load:read.load,reps:read.reps,rir,q:CalibrationGauge.rowQuality(row),
-      ...(typeof row.lastRepSlow==="boolean"?{lastRepSlow:row.lastRepSlow}:{})})}
-  const programKeys=[...new Set(state.program.map(programGaugeKey).filter(Boolean))];
-  const eligibleKeys=EffortCalibration?state.program.filter((ex,index,list)=>list.findIndex(other=>programGaugeKey(other)===programGaugeKey(ex))===index)
-    .filter(ex=>{const exercise=ex.libraryId?rawExercise(ex.libraryId):null;
-      return EffortCalibration.eligibility({exercise,lookup:id=>rawCatalogObject(id),equipmentName:null,customName:exercise?"":String(ex.name||"")}).eligible}).length:0;
-  const value=CalibrationGauge.compute({now:today(),checks,observations,hits:gaugeHits(),programKeys,eligibleKeys:Math.max(1,eligibleKeys),
-    capacity:(load,reps,rir)=>capE1rm(load,reps,rir),slowTapOn:state.settings.slowRepTaps!==false});
-  value.recent=recent.sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,3);
-  gaugeCache={key,value};
-  return value}
-/** The same standing reason and test-set reading used by Why and the logged test-set row. */
-function profileLiftHtml(ex,rec=recommendation(ex,{savedHistoryOnly:true})){
-  const standing=targetStanding(rec),e=standing?.evidence;
-  const vars=e?{sets:fmt(Math.round(e.sets*10)/10),setWord:tp(Math.round(e.sets*10)/10,"set"),sessions:e.sessions,
-    sessionWord:tp(e.sessions,"session"),weeks:Math.floor((e.gapDays||0)/7),checks:e.checks}:{};
-  const reason=standing?t(`why.standing.${standing.reasons[0]||"evidence"}`,vars):t("profile.unavailable");
-  const cal=rec.calibration,left=cal?Math.max(0,EffortCalibration.ESTIMATOR.minChecks-cal.n):0;
-  const status=left?t(left===1?"maxset.status_wait_one":"maxset.status_wait",{n:left})
-    :cal?.state==="under"||cal?.state==="over"?t("maxset.status_shifted")
-      :cal?.state==="calibrated"?t("maxset.status_calibrated"):t("maxset.status_varies");
-  const checks=cal?.n?t(cal.n===1?"profile.tests_one":"profile.tests_other",{n:cal.n})+" · "+status:t("profile.no_tests");
-  const history=(state.log||[]).filter(row=>maxSetRowKey(row)===programGaugeKey(ex)).sort(compareLogChronology);
-  // The opening record and the working load are from the same first session, never a later target.
-  const opening=history.find(row=>row.startingLoad),working=opening&&history.find(row=>row.session===opening.session&&!row.warmup&&readLogRow(row).load>0);
-  const load=opening&&working?t("profile.opening",{opening:fmtLoad(opening.startingLoad.openingKg),worked:fmtLoad(readLogRow(working).load),unit:unitLabel()}):"";
-  return `<li class="profile-lift"><h4 class="profile-lift__name">${esc(exerciseDisplayName(ex))}</h4>`+
-    `<p class="profile-lift__standing">${esc(standing?standingWord(standing):t("profile.unavailable"))}</p>`+
-    (standing?`<p>${esc(reason)}</p>`:"")+`<p>${esc(checks)}</p>`+
-    (load?`<p>${esc(load)}</p>`:"")+`</li>`}
-/** Recent sessions use the same effortSource provenance as the stage tip. Prefilled and unsure are not chosen. */
-function profileEffortCounts(){
-  const rows=[...state.log||[]].sort(compareLogChronology);
-  const sessions=[...new Set(rows.map(row=>row.session))].slice(-10);
-  const recent=rows.filter(row=>sessions.includes(row.session)&&!row.warmup&&row.effortSource&&row.effortSource!=="failure");
-  return{n:recent.filter(row=>["effort","rir","reps_left","reps_left_3plus","reps_left_5plus"].includes(row.effortSource)).length,m:recent.length}}
-/** Historical profile readings use the engine and the same comparable history
- * as Why. No live draft, future session or stored finding enters the replay. */
-function findingReadings(){
-  const compiler=window.RepForgeProgramCompiler,engine=window.RepForgeProgression;
-  const definition=state.programMeta?.programDefinition;
-  if(!compiler||!engine||!definition)return()=>[];
-  const plans=[],cycles=new Map();
-  for(const ex of state.program){
-    const matched=canonicalPrescriptionSlot(ex),key=String(ex.libraryId||ex.movementId||ex.name||"");
-    if(!matched)continue;
-    const slot=matched.slot;
-    plans.push({key,name:exerciseDisplayName(ex),slot,projection:slotLoadingProjection(slot)})}
-  return(log,asOf,request={recommendation:true,weeks:true,calibration:true})=>{
-    const elapsed=state.programMeta?.started?Math.floor(RepForgeProgressModel.calendarDayDistance(state.programMeta.started,asOf)/7)+1:1;
-    const cycle=Math.max(1,Math.min(definition.cycles||1,elapsed));
-    if(!cycles.has(cycle))cycles.set(cycle,compiler.prescriptionsForCycle(definition,cycle));
-    const measurement=log.filter(row=>Number(row.loadingContext?.bodyweightKg??row.bodyweight)>0).slice().sort(compareLogChronology).at(-1);
-    const bodyweight=Number(measurement?.loadingContext?.bodyweightKg??measurement?.bodyweight)||null;
-    return plans.filter(plan=>!request.keys||request.keys.includes(plan.key)).flatMap(plan=>{
-    const{slot,key}=plan,context={...plan.projection,equipmentId:null,availableLoadsKg:availableLoadsKg(slot.exerciseId,slot.equipmentId),
-      bodyweightKg:bodyweight,bodyweightContributionEnabled:materialBodyweightCoefficient(slot.loadingModel?.bodyweightCoefficient,plan.projection.loadingConvention)>0&&bodyweight>0};
-    const first=cycles.get(cycle).find(item=>item.slotId===slot.id);if(!first)return[];
-    const history=progressionHistoryFor(first.exerciseId,first.metricIds,plan.projection,slot.metricDefinitions,log);
-    const calibration=liftCalibration(history,context,slot.metricDefinitions,[],asOf);
-    const recommendation=request.recommendation?engine.recommendSets([first],history,[],{bySlotId:{[slot.id]:context}},
-      {now:asOf,weightMatch:state.settings.weightMatch===true,expandRepRange:state.settings.expandRepRange!==false,calibration})[0]:null;
-    const compatible=log.filter(row=>String(row.performedLibraryId||row.performedMovementId||row.sourceLibraryId||row.performedName||row.name||"")===key&&
-      !row.warmup&&row.origin!=="ramp");
-    const bySession=new Map();
-    for(const row of compatible){if(!bySession.has(row.session))bySession.set(row.session,[]);bySession.get(row.session).push(row)}
-    const sessions=[...bySession.values()];
-    const withEffort=rows=>rows.every(row=>typeof row.rir==="number"&&Number.isFinite(row.rir));
-    const improved=sessions.length>1&&withEffort(sessions[0])&&withEffort(sessions.at(-1))&&compareProjectedSessionOutcome(sessions.at(-1),sessions[0]).status==="improved";
-    // W is the gauge's own first-set capacity rule, including its quality and
-    // two-week gap. Equipment/convention stays separate, as it does in Why.
-    const observations=compatible.filter(row=>row.strengthComparable!==false&&(row.equipmentId??null)===(context.equipmentId??null)&&row.loadingConvention===context.loadingConvention)
-      .map(row=>({key:`${key}|${row.strengthConvention||"load"}`,session:String(row.session),date:row.date,set:row.setIndex??Number(row.set)-1,
-        load:row.load,reps:row.reps,rir:row.rir,q:CalibrationGauge.rowQuality(row)}));
-    const records=[],past=[];
-    for(const session of request.weeks?sessions:[]){
-      const record=sessionPRs(session,past)[0];
-      if(record){records.push({...record,date:session[0].date});break}
-      past.push(...session)}
-    return[{key,name:plan.name,recommendation,targetEligible:first.status==="ready",standing:recommendation?.standing,nextSetQuality:CalibrationGauge.rowQuality({effortSource:effortStage()==="a"?"effort":"rir"}),calibration,weeks:request.weeks?CalibrationGauge.weeksFrom(observations,capE1rm):[],
-      records,improved}]})}}
-let findingsCache={key:"",value:null};
-function profileFindings(){
-  const key=JSON.stringify([state.log,state.program,state.programMeta,state.settings,state.calibrationPreferences,today(),I18N.getLang()]);
-  if(findingsCache.key!==key)findingsCache={key,value:RepForgeProgressModel.buildFindings(
-    readLogRows(),state.program,state.programMeta,today(),findingReadings())};
-  return findingsCache.value}
-function findingText(finding){
-  const vars={...finding};
-  if(finding.key)vars.lift=localizedMovementName(finding.lift,finding.key);
-  if(finding.loadingConvention==="bodyweight")vars.load=t("finding.bodyweight");
-  if(finding.load!=null)vars.load=`${fmtLoad(finding.load)} ${unitLabel()}`;
-  if(finding.becauseDate)vars.date=shortDate(finding.becauseDate);
-  if(finding.id==="month_one"){vars.sessionWord=tp(finding.sessions,"session");vars.liftWord=tp(finding.improved,"exercise")}
-  if(finding.sets!=null)vars.sets=fmt(Math.round(finding.sets*10)/10);
-  if(finding.cap1!=null){vars.cap1=`${fmtLoad(finding.cap1)} ${unitLabel()}`;vars.cap2=`${fmtLoad(finding.cap2)} ${unitLabel()}`}
-  const key=finding.id==="weights_found"&&finding.n===1?"finding.weights_found_one":finding.id==="effort_read"?`finding.effort_read_${finding.state}`:`finding.${finding.id}`;
-  const record=finding.record?t("finding.record",{load:`${fmtLoad(finding.record.load)} ${unitLabel()}`,reps:finding.record.reps}):"";
-  return t(key,vars)+(record?" "+record:"")}
-function findingNeedText(next){
-  const vars={...next.need,lift:localizedMovementName(next.need.lift,next.need.key)};
-  const suffix=next.id==="month_one"&&vars.d===1?"_one":next.id==="weights_found"&&vars.m===1?"_one":next.id==="effort_read"&&vars.k===1?"_one":next.id==="first_solid"&&vars.reason==="sets"&&vars.m===1?"_one":next.id==="effort_read"&&vars.reason==="agreement"?"_agreement"
-    :next.id==="first_solid"&&vars.reason!=="sets"?`_${vars.reason}`:"";
-  return t(`finding.need.${next.id}${suffix}`,vars)}
-function profileFindingsHtml(){
-  const findings=profileFindings();
-  return `<div class="ovsec"><h3 class="ovsec__title">${esc(t("profile.findings"))}</h3></div>`+
-    (findings.released.length?`<ul class="profile-findings">${findings.released.map(finding=>
-      `<li class="profile-finding" data-finding="${finding.id}"><time datetime="${finding.date}">${esc(shortDate(finding.date))}</time>`+
-      `<p>${esc(findingText(finding))}</p></li>`).join("")}</ul>`:`<p class="profile-finding-empty">${esc(t("finding.empty"))}</p>`)+
-    (findings.next?.need?`<p class="profile-finding-need" data-finding-next="${findings.next.id}">${esc(t("finding.next",{need:findingNeedText(findings.next)}))}</p>`:"")}
-
-/* Saved-evidence profile (Plan 084). The projection owns arithmetic; this adapter supplies current
- * canonical capacity descriptors. Neither live drafts nor presentation acknowledgments feed it. */
-let savedProfileCache={key:"",value:null},profilePageState=null;
-function savedProfileLoadingContext(slot,log){
-  const projection=slotLoadingProjection(slot),coefficient=materialBodyweightCoefficient(slot.loadingModel?.bodyweightCoefficient,projection.loadingConvention);
-  const measured=log.filter(row=>Number(row.loadingContext?.bodyweightKg??row.bodyweight)>0).slice().sort(compareLogChronology).at(-1);
-  const bodyweight=Number(measured?.loadingContext?.bodyweightKg??measured?.bodyweight)||interpretedProfile(state.profile).weightKg||null;
-  return{...projection,equipmentId:null,bodyweightKg:bodyweight,bodyweightContributionEnabled:coefficient>0&&bodyweight>0}}
-function savedProfile(log=state.log,asOf=today()){
-  const key=JSON.stringify([log,state.program,state.programMeta,state.settings,state.profile,state.calibrationPreferences,asOf,I18N.getLang()]);
-  if(savedProfileCache.key===key)return savedProfileCache.value;
-  const effectiveLog=state.calibrationPreferences&&Object.keys(state.calibrationPreferences).length
-    ?(log||[]).map(row=>{
-      if(!row||row.effortSource!=="failure"||!row.calibration)return row;
-      const resetAt=calibrationResetAt(row.performedLibraryId||row.sourceLibraryId||row.performedName||row.name);
-      if(!calibrationResetExcludes(resetAt,row.date,row.created))return row;
-      const copy={...row};delete copy.calibration;return copy})
-    :log;
-  const compiler=window.RepForgeProgramCompiler,definition=state.programMeta?.programDefinition;
-  const prescriptions=definition?compiler.prescriptionsForCycle(definition,1):[];
-  const lifts=days().flatMap(day=>state.program.filter(ex=>ex.day===day)).map(ex=>{
-    const slot=canonicalPrescriptionSlot(ex)?.slot,first=prescriptions.find(item=>item.slotId===slot?.id);
-    return{...first,exerciseId:first?.exerciseId||ex.libraryId||ex.id,name:exerciseDisplayName(ex),
-      context:slot?savedProfileLoadingContext(slot,effectiveLog):null}});
-  const value=RepForgeProgressModel.buildSavedProfile({log:effectiveLog,lifts,now:asOf});
-  savedProfileCache={key,value};return value}
-function validProfileScope(record){
-  return isPlainStateObject(record)&&Object.keys(record).length===3&&record.v===1&&
-    typeof record.acknowledged==="boolean"&&Array.isArray(record.scope)&&
-    record.scope.every(key=>typeof key==="string"&&key.length>0)&&
-    JSON.stringify(record.scope)===JSON.stringify([...new Set(record.scope)].sort())}
-function saveProfileScope(record){
-  return updateUiPrefs(prefs=>({...(GuideRegistry?.migrateLegacyTourDone?.(prefs)||prefs),profileScope:record}))}
-function observeProfileScope(profile){
-  const record=loadUiPrefs().profileScope;
-  if(record===undefined||validProfileScope(record)&&!record.acknowledged&&!record.scope.length){
-    const next={v:1,scope:profile.scope,acknowledged:false};
-    if(JSON.stringify(next)!==JSON.stringify(record))saveProfileScope(next);
-    return null}
-  if(!validProfileScope(record)||JSON.stringify(record.scope)===JSON.stringify(profile.scope))return null;
-  return{before:record.scope,now:profile.scope,
-    added:profile.scope.filter(key=>!record.scope.includes(key)),removed:record.scope.filter(key=>!profile.scope.includes(key))}}
-function profileRingHtml(fill,large=false){
-  return `<svg class="profile-ring${large?" profile-ring--large":""}" viewBox="0 0 64 64" aria-hidden="true" data-profile-fill="${fill}">`+
-    `<circle cx="32" cy="32" r="27" pathLength="100"/><circle class="profile-ring__fill${fill?"":" is-empty"}" cx="32" cy="32" r="27" pathLength="100" style="stroke-dasharray:${fill*100} 100"/>`+
-    `<circle class="profile-ring__plate" cx="32" cy="32" r="22"/><image class="profile-ring__mark" href="assets/brand/mark.png" x="12" y="13" width="40" height="40"/></svg>`}
-function profileTotals(profile){return profile.lifts.reduce((sum,lift)=>({observations:sum.observations+lift.depthDates.length,
-  stages:sum.stages+lift.transitions.length}),{observations:0,stages:0})}
-function profileReadingHtml(profile,log=state.log){
-  const sessions=new Set(log.filter(row=>!row.warmup&&row.origin!=="ramp").map(row=>row.session)).size;
-  return `<div class="profile-reading">${profileRingHtml(profile.fill,true)}<div><p class="profile-reading__title">${esc(t("profile.ring.built"))}</p>`+
-    `<p class="profile-caption">${esc(t("profile.ring.scope",{n:profile.scope.length,sessions,liftWord:tOne("profile.ring.lifts",profile.scope.length),sessionWord:tp(sessions,"session")}))}</p>`+
-    `<p class="profile-caption">${esc(t("profile.ring.rest"))}</p></div></div>`}
-function profileStageName(stage){return t(`profile.stage_name.${stage}`)}
-function profileStandingReason(standing){
-  const e=standing?.evidence;if(!e||standing.unavailable)return t("profile.unavailable");
-  const vars={sets:fmt(Math.round(e.sets*10)/10),setWord:tp(Math.round(e.sets*10)/10,"set"),sessions:e.sessions,
-    sessionWord:tp(e.sessions,"session"),weeks:Math.floor((e.gapDays||0)/7),checks:e.checks};
-  return t(`why.standing.${standing.reasons[0]||"evidence"}`,vars)}
-function profileNextLine(profile,change){
-  if(change?.added.length)return t(change.added.length===1?"profile.scope.new_one":"profile.scope.new_other",{n:change.added.length});
-  if(change)return t("profile.scope.changed");
-  if(!profile.lifts.some(lift=>lift.active&&lift.depthDates.length))return t("profile.ring.first");
-  const next=profileFindings().next;
-  return next?.need?findingNeedText(next):t("profile.reader.growing")}
-let todayEstimateNotice=null;
-function openTodayEstimateInfo(){
-  if(!todayEstimateNotice)return;
-  const sheet=$("#todayEstimateSheet"),scrim=$("#todayEstimateScrim"),close=$("#todayEstimateClose");
-  $("#todayEstimateTitle").textContent=findingNeedText(todayEstimateNotice);
-  $("#todayEstimateBody").innerHTML=`<ul class="profile-scope-list">${todayEstimateNotice.need.lifts.map(lift=>
-    `<li><b>${esc(localizedMovementName(lift.name,lift.key))}</b><p>${esc(profileStandingReason(lift.standing))}</p></li>`).join("")}</ul>`;
-  const dismiss=()=>closeModal(sheet);
-  close.onclick=dismiss;scrim.onclick=dismiss;
-  openSheet(sheet,{initialFocus:close,returnFocus:$("#todayEstimateInfo"),onEscape:dismiss,scrim})}
-function renderTodayProfile(){
-  const button=$("#todayProfile"),need=$("#todayProfileNeed"),hasProgram=hasProgramContent();
-  if(!button||!need)return;
-  const profile=savedProfile(),change=observeProfileScope(profile);
-  button.classList.toggle("hidden",!hasProgram);need.classList.toggle("hidden",!hasProgram);
-  todayEstimateNotice=null;
-  if(!hasProgram)return;
-  const next=profileFindings().next;
-  if(!change&&profile.lifts.some(lift=>lift.active&&lift.depthDates.length)&&next?.id==="weights_found"&&next.need?.m>0){
-    todayEstimateNotice=next;need.classList.add("hidden")}
-  button.innerHTML=profileRingHtml(profile.fill)+`<span>${esc(t("profile.ring.title"))}</span>`;
-  button.setAttribute("aria-label",t("profile.ring.open"));button.onclick=openProfileOverview;
-  need.innerHTML=change?`<button type="button" class="profile-scope-link">${esc(profileNextLine(profile,change))}</button>`:esc(profileNextLine(profile,null));
-  const scope=need.querySelector("button");if(scope)scope.onclick=openProfileOverview}
-function openProfileOverview(){
-  navTo("stats");setStatsSeg("profile");
-  if($("#stats")?.classList.contains("active")){
-    window.scrollTo({top:0});focusRoute($("#overviewProfileTitle"))}}
-function profileLiftName(lift){return lift.active?lift.name:localizedMovementName(lift.name,JSON.parse(lift.key)[0])}
-function profileLiftButtonHtml(lift){return `<li class="profile-lift profile-lift--link"><button type="button" data-profile-lift="${esc(lift.key)}">`+
-  `<span><h4 class="profile-lift__name">${esc(profileLiftName(lift))}</h4><span class="profile-lift__standing">${esc(profileStageName(lift.stage))}</span></span>`+
-  `<span class="profile-lift__depth">${esc(tOne("profile.ring.dates",lift.depthDates.length))}<span class="chevron" aria-hidden="true"></span></span></button></li>`}
-function openProfilePage(page){
-  profilePageState={...page,scrollY:window.scrollY};
-  const settle=routePushBegin("in",{pushed:$("#profilePage"),under:$("#stats")});
-  $$(".view").forEach(view=>view.classList.toggle("active",view.id==="profilePage"));
-  document.body.classList.add("is-profile");renderProfilePage();window.scrollTo({top:0});
-  focusRoute($("#profilePageTitle"));syncRouteHistory();settle?.()}
-function closeProfilePage(){
-  const page=profilePageState;if(!page)return;
-  const settle=routePushBegin("out",{pushed:$("#profilePage"),under:$("#stats")});
-  profilePageState=null;document.body.classList.remove("is-profile");
-  $$(".view").forEach(view=>view.classList.toggle("active",view.id==="stats"));
-  render();window.scrollTo({top:page.scrollY});settle?.();
-  focusRoute($(`[data-profile-lift="${CSS.escape(page.key)}"]`));syncRouteHistory()}
-function profileCheckReading(calibration){
-  if(!calibration.n)return t("profile.reader.not_checked");
-  const left=Math.max(0,EffortCalibration.ESTIMATOR.minChecks-calibration.n);
-  return left?t(left===1?"maxset.status_wait_one":"maxset.status_wait",{n:left})
-    :t(calibration.state==="calibrated"?"maxset.status_calibrated":calibration.state==="under"||calibration.state==="over"?"maxset.status_shifted":"maxset.status_varies")}
-function profileStageReaderHtml(lift){
-  const stages=["first","learning","solid",lift.checks.length?"checked":"long_record",
-    ["calibrated","bias_understood"].includes(lift.stage)?lift.stage:lift.checks.length?"calibrated":"established"];
-  const weighted=lift.depthSteps<lift.depthDates.length;
-  const nextChecks=Math.max(0,EffortCalibration.ESTIMATOR.minChecks-lift.current.calibration.n);
-  const checkNeed=nextChecks?t(nextChecks===1?"profile.reader.check_need_one":"profile.reader.check_need_other",{n:nextChecks})
-    :t("profile.reader.check_agreement",{spread:fmt(EffortCalibration.ESTIMATOR.calibratedSpread),bias:fmt(EffortCalibration.ESTIMATOR.bias)});
-  const checkDetails=lift.checks.map(check=>t("profile.reader.check",{date:shortDate(check.date),guess:check.guess,reps:check.reps})).join(" ");
-  const list=stages.map((stage,index)=>{
-    const transition=index?lift.transitions[index-1]:null,reached=index===0||!!transition;
-    const detail=index===0?t("profile.reader.before"):index===1?t("profile.reader.saved_load")
-      :index===2?(transition?t("profile.reader.solid_date",{date:shortDate(transition.date)}):profileStandingReason(lift.current.standing))
-      :index===3?(lift.checks.length?checkDetails:!transition&&lift.transitions.length<2?profileStandingReason(lift.current.standing):t(weighted?"profile.reader.history_need_weighted":"profile.reader.history_need",{n:fmt(Math.max(0,RepForgeProgressModel.PROFILE_WEIGHTS.dateCap/2-lift.depthSteps)),stage:profileStageName("long_record")}))
-      :transition?(stage==="established"?t("profile.reader.history_reached",{date:shortDate(transition.date)}):t("profile.reader.pattern_reached",{date:shortDate(transition.date)}))
-        :lift.transitions.length<2?profileStandingReason(lift.current.standing):lift.checks.length?checkNeed:t(weighted?"profile.reader.history_need_weighted":"profile.reader.history_need",{n:fmt(Math.max(0,RepForgeProgressModel.PROFILE_WEIGHTS.dateCap-lift.depthSteps)),stage:profileStageName("established")});
-    return `<li data-attained="${reached}"><span class="profile-stage-mark" aria-hidden="true">${reached?"✓":index+1}</span><div><h3>${esc(profileStageName(stage))}</h3><p>${esc(detail)}</p></div></li>`}).join("");
-  return `<h1 id="profilePageTitle">${esc(profileLiftName(lift))}</h1><p class="profile-caption">${esc(t("profile.reader.this_lift"))}</p>`+
-    `<div class="profile-lift-status"><h2>${esc(profileStageName(lift.stage))}</h2><p>${esc(t("profile.reader.current",{standing:lift.current.available?standingWord(lift.current.standing):t("profile.unavailable")}))}</p>`+
-    (lift.transitions.length>=2&&lift.current.standing?.word!=="solid"?`<p>${esc(profileStandingReason(lift.current.standing))}</p>`:"")+`</div>`+
-    `<ol class="profile-stage-list">${list}</ol><section class="profile-depth"><h2>${esc(t("profile.reader.growing"))}</h2>`+
-    `<p>${esc(t(weighted?"profile.reader.depth_weighted":lift.depthSteps>=RepForgeProgressModel.PROFILE_WEIGHTS.dateCap?"profile.reader.depth_full":"profile.reader.depth",{n:weighted?fmt(Math.min(lift.depthSteps,RepForgeProgressModel.PROFILE_WEIGHTS.dateCap)):lift.depthDates.length,dates:lift.depthDates.length,cap:RepForgeProgressModel.PROFILE_WEIGHTS.dateCap}))}</p><p class="profile-caption">${esc(t(weighted?"profile.reader.optional_weighted":"profile.reader.optional"))}</p>`+
-    `<p>${esc(t("profile.reader.calibration",{reading:""}).trim())}<br>${esc(profileCheckReading(lift.current.calibration))}</p>`+
-    (lift.anchor?.opening!=null?`<p>${esc(t("profile.opening",{opening:fmtLoad(lift.anchor.opening),worked:fmtLoad(lift.anchor.load),unit:unitLabel()}))}</p>`:"")+`</section>`+
-    (lift.checks.length||lift.current.calibration?.n?`<div class="profile-depth__action"><button type="button" class="text-link" data-calibration-reset="${esc(lift.key)}">${esc(t("profile.calibration.reset"))}</button></div>`:"")}
-function profileScopeHtml(profile,change){
-  const before=profile.lifts.filter(lift=>change.before.includes(lift.key));
-  const weights=RepForgeProgressModel.PROFILE_WEIGHTS,budget=weights.date*weights.dateCap+weights.transition*weights.transitions;
-  const oldFill=change.before.length?before.reduce((sum,lift)=>sum+lift.units,0)/(budget*change.before.length):0;
-  const totals=profileTotals(profile);
-  return `<section class="profile-scope-inline" aria-labelledby="profileScopeTitle"><h3 id="profileScopeTitle">${esc(t(change.now.length>change.before.length?"profile.scope.more":"profile.scope.changed"))}</h3>`+
-    `<div class="profile-scope-rings"><div>${profileRingHtml(oldFill)}<p>${esc(tOne("profile.scope.before",change.before.length))}</p></div>`+
-    `<div>${profileRingHtml(profile.fill,true)}<p>${esc(tOne("profile.scope.now",profile.scope.length))}</p></div></div>`+
-    `<h4>${esc(t("profile.scope.retained"))}</h4><p class="profile-caption">${esc(t("profile.scope.facts",totals))}</p>`+
-    `<p>${esc(t("profile.scope.includes"))}</p><ul class="profile-scope-list"><li><b>${esc(tOne("profile.scope.continuing",change.now.filter(key=>change.before.includes(key)).length))}</b>`+
-    `<p>${esc(t("profile.scope.carry"))}</p></li>`+(change.added.length?`<li><b>${esc(tOne("profile.scope.new_count",change.added.length))}</b><p>${esc(t("profile.scope.start"))}</p></li>`:"")+
-    (change.removed.length?`<li><b>${esc(tOne("profile.scope.archived",change.removed.length))}</b><p>${esc(t("profile.scope.archive_detail"))}</p></li>`:"")+`</ul>`+
-    `<p class="profile-caption">${esc(t("profile.scope.scale"))}</p><button type="button" class="btn btn--cta" id="profileScopeContinue">${esc(t("profile.scope.continue"))}</button></section>`}
-async function resetLiftCalibration(lift,opener){
-  let movementId="";
-  try{movementId=JSON.parse(lift.key)[0]||""}catch{movementId=String(lift.key||"")}
-  if(!movementId)return false;
-  const ok=await confirmInAppDialog({
-    title:t("profile.calibration.reset_title"),
-    body:t("profile.calibration.reset_confirm",{lift:profileLiftName(lift)}),
-    confirmLabel:t("profile.calibration.reset_action"),
-    cancelLabel:t("dialog.cancel"),
-    destructive:true,
-    opener});
-  if(!ok)return false;
+/** A lift's calibration reset is a durable commit, so it stays here; profile-ui.js owns the confirmation and repaint. */
+function saveCalibrationReset(movementId){
   const proposal=cloneSnapshot(state);
   proposal.calibrationPreferences={...(proposal.calibrationPreferences||{}),[movementId]:{v:1,resetAt:new Date().toISOString()}};
-  const result=await commitProposedState(proposal);
-  if(!(result.localOk||result.idbOk))return false;
-  gaugeCache={key:"",value:null};findingsCache={key:"",value:null};savedProfileCache={key:"",value:null};
-  render();renderProfilePage();
-  toast(t("toast.calibration_reset"));
-  return true}
-function renderProfilePage(){
-  const el=$("#profilePageContent");if(!el||!profilePageState)return;
-  const profile=savedProfile(),page=profilePageState,lift=profile.lifts.find(lift=>lift.key===page.key);
-  el.innerHTML=lift?profileStageReaderHtml(lift):`<h1 id="profilePageTitle">${esc(t("profile.unavailable"))}</h1>`;
-  const resetBtn=el.querySelector("[data-calibration-reset]");
-  if(resetBtn&&lift)resetBtn.onclick=()=>resetLiftCalibration(lift,resetBtn);
-  $("#profilePageBack").textContent=t("profile.reader.back");$("#profilePageBack").onclick=()=>closeProfilePage();
-}
-
-/** Progress › Overview reads counts from the six signals. No component or combined percentage is presented. */
-function renderOverviewProfile(){
-  const el=$("#overviewProfile");if(!el)return;
-  el.classList.toggle("hidden",!hasProgramContent());if(!hasProgramContent()){el.innerHTML="";return}
-  const g=calibrationGauge(),c=g?.counts,effort=profileEffortCounts();
-  const signals=[
-    ["profile.sig.tests",t(c?.checks===1?"profile.tests_one":"profile.tests_other",{n:c?.checks||0})],
-    ["profile.sig.agree",t("profile.pairs",{n:c?.pairs.agree||0,m:c?.pairs.total||0})],
-    ["profile.sig.hit",t("profile.sets",{n:c?.hits.agree||0,m:c?.hits.total||0})],
-    ["profile.sig.weeks",t("profile.weeks",{n:c?.weeks.agree||0,m:c?.weeks.total||0})],
-    ["profile.sig.slow",state.settings.slowRepTaps===false?t("profile.off"):t("profile.answers",{n:c?.taps.agree||0,m:c?.taps.total||0})]];
-  const recent=g?.recent||[];
-  const rows=recent.length?recent.map(item=>{
-    const result=EffortCalibration.result(item.guess,item.did);
-    const line=result.error<0?t("maxset.result_more",{n:-result.error}):result.error>0?t("maxset.result_fewer",{n:result.error}):t("maxset.result_same");
-    return `<li class="calcheck"><span class="calcheck__name">${esc(item.name)}<small>${esc(shortDate(item.date))}</small></span>`+
-      `<span><span class="calcheck__gd">${esc(t("maxset.guessed"))} <b>${esc(String(item.guess))}</b> → ${esc(t("maxset.did"))} <b>${esc(String(item.did??"—"))}</b></span>`+
-      `<small class="calcheck__result">${esc(line)}</small></span></li>`}).join("")
-    :`<li class="calcheck calcheck--empty">${esc(t("calib.empty"))}</li>`;
-  const lifts=days().flatMap(day=>state.program.filter(ex=>ex.day===day)),profile=savedProfile(),totals=profileTotals(profile),change=observeProfileScope(profile);
-  el.innerHTML=(sessionSummaryProfileReturn?`<button type="button" class="back-link" id="summaryProfileBack">${esc(t("exercise.back"))}</button>`:"")+
-    `<h3 class="profile-heading visually-hidden" id="overviewProfileTitle">${esc(t("profile.ring.title"))}</h3><p class="profile-intro">${esc(t("profile.title"))}</p>`+
-    (change?profileScopeHtml(profile,change):"")+profileReadingHtml(profile)+`<div class="profile-detail-counts"><span>${esc(tOne("profile.ring.observations",totals.observations))}</span><span>${esc(tOne("profile.ring.transitions",totals.stages))}</span></div>`+
-    `<ul class="profile-lifts">${profile.lifts.filter(lift=>lift.active).map(profileLiftButtonHtml).join("")}</ul>`+
-    (profile.lifts.some(lift=>!lift.active)?`<section class="profile-archive"><h4 class="section-label">${esc(t("profile.ring.archived"))}</h4><ul class="profile-lifts">${profile.lifts.filter(lift=>!lift.active).map(profileLiftButtonHtml).join("")}</ul></section>`:"")+profileFindingsHtml()+
-    `<p class="profile-stage">${esc(t("profile.stage",{stage:t(STAGE_LABEL[effortStage()])}))}</p>`+
-    `<p class="profile-effort">${esc(t("profile.chosen",effort))}</p>`+
-
-    `<div class="ovsec"><h3 class="ovsec__title">${esc(t("profile.signals"))}</h3></div>`+
-    `<ul class="profile-signals">${signals.map(([label,value])=>`<li class="profile-signal"><span>${esc(t(label))}</span><span>${esc(value)}</span></li>`).join("")}</ul>`+
-    `<p class="profile-history-label">${esc(t("profile.history"))}</p><ul class="profile-signals">${lifts.map(ex=>{
-      const n=(state.log||[]).filter(row=>!row.warmup&&maxSetRowKey(row)===programGaugeKey(ex)).length;
-      return `<li class="profile-signal"><span>${esc(exerciseDisplayName(ex))}</span><span>${esc(t("profile.history_sets",{n}))}</span></li>`}).join("")}</ul>`+
-    `<div class="ovsec"><h3 class="ovsec__title">${esc(t("calib.recent"))}</h3></div><ul class="calchecks">${rows}</ul>`;
-  el.querySelectorAll("[data-profile-lift]").forEach(button=>button.onclick=()=>openProfilePage({kind:"lift",key:button.dataset.profileLift}));
-  const accept=el.querySelector("#profileScopeContinue");if(accept)accept.onclick=()=>{
-    if(saveProfileScope({v:1,scope:change.now,acknowledged:true})===false)return;
-    render();window.scrollTo({top:0});focusRoute($("#overviewProfileTitle"))};
-  const back=$("#summaryProfileBack");if(back)back.onclick=returnFromSummaryProfile}
-/* "Not now" closes the prompt for that exercise in this workout. */
-const maxSetDeclined=new Set();
-let maxSetUi=null;
+  return commitProposedState(proposal)}
+/* The calibration gauge, saved-evidence profile and findings live in profile-ui.js (Plan 088 W19). */
+const ProfileUi=window.TauriferProfileUi.create({
+  // readers
+  $, $$, t, tp, tOne, esc, fmt, fmtLoad, unitLabel, shortDate, today, days:()=>days(), effortStage, STAGE_LABEL, I18N,
+  capE1rm, readLogRow, readLogRows, compareLogChronology, exerciseDisplayName, localizedMovementName, hasProgramContent,
+  isPlainStateObject, rawExercise, rawCatalogObject, mesocycleLifecycle, canonicalPrescriptionSlot, slotLoadingProjection,
+  slotLoadingContext, materialBodyweightCoefficient, availableLoadsKg, enginePerformedRow, progressionHistoryFor,
+  calibrationResetAt, calibrationResetExcludes, liftCalibration, recommendation:(ex,options)=>recommendation(ex,options),
+  targetStanding, standingWord, compareProjectedSessionOutcome, sessionPRs, maxSetRowKey:MaxSetUi.maxSetRowKey,
+  interpretedProfile:profile=>interpretedProfile(profile), loadUiPrefs:()=>loadUiPrefs(), GuideRegistry,
+  EffortCalibration, CalibrationGauge,
+  get state(){return state}, get sessionSummaryProfileReturn(){return sessionSummaryProfileReturn},
+  // commands
+  focusRoute, routePushBegin, syncRouteHistory, render, openSheet, closeModal,
+  openProfileTab:()=>{navTo("stats");setStatsSeg("profile")}, confirmInAppDialog, saveCalibrationReset, toast,
+  returnFromSummaryProfile, updateUiPrefs:update=>updateUiPrefs(update),
+});
 function draftSetAt(exId,n){
   const de=activeWorkoutDraft?.exercises?.[exId];if(!de)return null;
   const id=de.setOrder.find(setId=>de.sets[setId].ordinal===n);return id?de.sets[id]:null}
@@ -7309,191 +6936,6 @@ function draftSetRir(set){
   const effort=set?.edited?.effort;
   if(effort!=null)return Object.prototype.hasOwnProperty.call(EFFORT_RIR,effort)?EFFORT_RIR[effort]:null;
   const value=parseDec(set?.edited?.rir);return Number.isFinite(value)&&value>=0?value:null}
-/* One lift, one key: the catalog movement it was performed as, else its name. A History row and a draft set agree. */
-const maxSetRowKey=row=>String(row?.sourceLibraryId||row?.performedLibraryId||row?.performedName||row?.name||"");
-function maxSetDraftKey(de,set){
-  return String(set?.programmed?.sourceLibraryId||de?.substitution?.replacement?.libraryId||de?.libraryId||de?.displayName||"")}
-function maxSetEligibility(de,set){
-  const libraryId=set?.programmed?.sourceLibraryId||de?.substitution?.replacement?.libraryId||de?.libraryId||null;
-  const exercise=libraryId?rawExercise(libraryId):null;
-  const equipmentId=set?.programmed?.equipmentId??null;
-  const equipmentName=equipmentId?rawCatalogObject(equipmentId)?.name??null:null;
-  return EffortCalibration.eligibility({exercise,lookup:id=>rawCatalogObject(id),equipmentName,
-    customName:exercise?"":String(de?.substitution?.replacement?.displayName||de?.displayName||"")})}
-/** Live and saved observations protect the performed movement for its whole calendar day. */
-function maxSetPainAllows(draft,movementId,date){
-  try{
-    if(Object.values(draft.exercises).some(item=>(item.discomfort||[]).some(observation=>
-      observation.exerciseId===movementId&&["pain","discomfort"].includes(observation.kind))))return false;
-    if(!Object.prototype.hasOwnProperty.call(state,"sessionEvents"))return true;
-    if(!WorkoutDraft.validateSessionEvents(state.sessionEvents)||!Array.isArray(state.log))return false;
-    const completionDay=value=>{
-      if(typeof value!=="string"&&typeof value!=="number")return null;
-      const at=new Date(value);
-      if(!Number.isFinite(at.getTime())||typeof value==="string"&&at.toISOString()!==value)return null;
-      return localIsoDate(at)};
-    const records=new Map(Object.entries(state.sessionEvents)
-      .filter(([,record])=>record.pain.some(observation=>observation.exerciseId===movementId))
-      .map(([session])=>[session,{workout:new Set(),completed:new Set()}]));
-    for(const row of state.log){
-      const record=records.get(String(row.session));if(!record)continue;
-      record.workout.add(row.date);
-      const completed=completionDay(row.created);if(completed)record.completed.add(completed)}
-    for(const [session,record] of records){
-      const timing=state.sessionTiming?.[session];
-      const verified=timing&&sessionTimingRecord(timing.startedAt,timing.completedAt);
-      if(verified&&verified.durationSeconds===timing.durationSeconds){
-        const completed=completionDay(verified.completedAt);if(completed)record.completed.add(completed)}
-      const [workout]=record.workout;
-      const workoutDay=record.workout.size===1?parseCalendarDate(workout).value:null;
-      if(workoutDay===date||record.completed.has(date))return false;
-      if(record.workout.size>1||record.completed.size>1||!workoutDay&&!record.completed.size)return false;
-    }
-    return true;
-  }catch{return false}}
-/** The max set Taurifer may offer on this exercise's set n now, or null. */
-function maxSetCandidate(ex,n){
-  const draft=activeWorkoutDraft;
-  if(!EffortCalibration||state.settings.maxSetPrompts===false||!draft||!n||draft.session.status!=="active")return null;
-  const de=draft.exercises?.[ex.id];if(!de||de.status!=="active")return null;
-  const working=de.setOrder.map(id=>de.sets[id]).filter(set=>set.role==="working");
-  if(working.length<EffortCalibration.LIMITS.minWorkingSets)return null;
-  const set=working.at(-1),before=working.at(-2);
-  if(set.ordinal!==n||set.completion!=="pending"||set.calibration||before.completion==="pending")return null;
-  if(maxSetDeclined.has(`${draft.draftId}:${ex.id}`)||isProgramDeloadWeek())return null;
-  const top=Number(ex.max);
-  if(ex.hasRepTarget!==false&&Number.isFinite(top)&&top>EffortCalibration.LIMITS.maxRepTarget)return null;
-  const reps=draftSetReps(before),rir=draftSetRir(before);
-  if(rir===0||reps==null)return null;
-  const fit=maxSetEligibility(de,set);if(!fit.eligible)return null;
-  const inWorkout=Object.values(draft.exercises).reduce((count,item)=>count+Object.values(item.sets).filter(other=>other.calibration).length,0);
-  const history=(state.log||[]).filter(row=>row?.calibration&&row.effortSource==="failure").map(row=>({exerciseKey:maxSetRowKey(row),date:row.date}));
-  const date=draft.program.scheduleDate||today(),key=maxSetDraftKey(de,set);
-  if(!EffortCalibration.frequencyAllows({history,today:date,exerciseKey:key,inWorkout}).ok)return null;
-  const movement=de.substitution?.replacement||de;
-  const movementId=movement.libraryId||movement.movementId||movement.programmed?.movementId||movement.sourceExerciseId;
-  // Plan 082 owns both live observations and their saved session projection.
-  if(!maxSetPainAllows(draft,movementId,today()))return null;
-  const rec=recommendation(ex);
-  const now=Date.parse(`${date}T00:00:00Z`);
-  const dates=history.filter(row=>row.exerciseKey===key).map(row=>Date.parse(`${row.date}T00:00:00Z`))
-    .filter(at=>Number.isFinite(at)&&at<=now);
-  const lastCheckDays=dates.length?(now-Math.max(...dates))/86400000:null;
-  const request=EffortCalibration.shouldOffer({standing:rec.standing,calibration:rec.calibration,lastCheckDays});
-  if(!request.ok)return null;
-  const guess=EffortCalibration.prefillGuess(reps,rir);if(!guess)return null;
-  const kg=parseDec(setFieldVals(ex,before.ordinal,rec,hydrateWorkoutDraft(),last(ex)).kgVal);
-  return{set,before,guess,reps,rir,reason:request.reason,weightedSets:rec.standing?.evidence?.sets??0,press:fit.press,load:Number.isFinite(kg)&&kg>0?`${fmt(kg)} ${unitLabel()}`:""}}
-/** Of the currently safe opportunities, request the lift with the least evidence. Draft order breaks ties. */
-function maxSetOffer(ex,n){
-  const offer=maxSetCandidate(ex,n);if(!offer)return null;
-  const draft=activeWorkoutDraft;
-  for(const id of draft.exerciseOrder){
-    if(id===ex.id)continue;
-    const base=prog.find(id);if(!base)continue;
-    const de=draft.exercises[id],lastWorking=de?.setOrder.map(key=>de.sets[key]).filter(set=>set.role==="working").at(-1);
-    const other=lastWorking?maxSetCandidate(sessionExercise(base),lastWorking.ordinal):null;
-    if(other&&(other.weightedSets<offer.weightedSets||other.weightedSets===offer.weightedSets&&
-      draft.exerciseOrder.indexOf(id)<draft.exerciseOrder.indexOf(ex.id)))return null;
-  }
-  return offer}
-/** Use the full invitation only when its rendered width fits beside the clock and dismissal. */
-function fitMaxSetBar(shelf){
-  const button=shelf?.querySelector('[data-tip="max-set"] [data-maxset-guess]');if(!button)return;
-  const full=button.querySelector(".resttip__full"),label=button.querySelector(".resttip__label"),style=getComputedStyle(button);
-  const available=button.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight);
-  const text=full.offsetWidth<=available?full.textContent:t("maxset.bar_label_short");
-  if(label.textContent!==text)label.textContent=text}
-/** The prompt above the shelf while the rest runs (CSS hides it once the rest ends). */
-function maxSetTipHtml(ex,n,peek){
-  if(peek)return"";
-  const offer=maxSetOffer(ex,n);if(!offer)return"";
-  return maxSetBarHtml()}
-/** The same invitation controls in Focus and the landing's inert phone. */
-function maxSetBarHtml(clock=""){
-  const title=t("maxset.bar_label");
-  return `<section class="resttip" data-tip="max-set" aria-label="${esc(title)}">${clock}`+
-    `<div class="resttip__acts"><button type="button" class="resttip__yes" data-maxset-guess aria-haspopup="dialog" aria-controls="maxSetSheet"><span class="resttip__label">${esc(t("maxset.bar_label_short"))}</span><span class="resttip__full" aria-hidden="true">${esc(title)}</span></button>`+
-    `<button type="button" class="resttip__no" data-maxset-no>${esc(t("maxset.not_now"))}</button></div></section>`}
-
-function declineMaxSet(exId){
-  if(activeWorkoutDraft)maxSetDeclined.add(`${activeWorkoutDraft.draftId}:${exId}`);
-  RestDialUi.syncRestTab()}
-function bindMaxSetTip(tip,shelf,ex){
-  tip.querySelectorAll("[data-maxset-no]").forEach(b=>b.onclick=()=>{declineMaxSet(ex.id);quietFocus(shelf.querySelector(".saveset"))});
-  tip.querySelector("[data-maxset-guess]")?.addEventListener("click",()=>openMaxSetSheet(ex.id))}
-function paintMaxSetGuess(){
-  const n=$("#maxSetCount");if(n&&maxSetUi)n.textContent=String(maxSetUi.guess);
-  const less=$("#maxSetLess"),more=$("#maxSetMore");
-  if(less)less.disabled=!maxSetUi||maxSetUi.guess<=EffortCalibration.LIMITS.minGuess;
-  if(more)more.disabled=!maxSetUi||maxSetUi.guess>=EffortCalibration.LIMITS.maxGuess}
-function maxSetInviteText(load,reason){
-  return t("maxset.invite_title")+" "+t(load?"maxset.invite_body":"maxset.invite_body_noload",
-    {load,reason:t(reason==="learning"?"maxset.invite_reason_learning":"maxset.invite_reason_recheck")})}
-function openMaxSetSheet(exId){
-  const base=prog.find(exId),ex=base?sessionExercise(base):null;if(!ex)return;
-  const offer=maxSetOffer(ex,focusActiveSet(ex));if(!offer)return;
-  const sheet=$("#maxSetSheet"),scrim=$("#maxSetScrim");if(!sheet)return;
-  maxSetUi={exId,setId:offer.set.setId,guess:offer.guess.predictedReps,prefill:offer.guess.predictedReps,basis:offer.guess.prefillBasis,phase:"guessing"};
-  $("#maxSetTitle").textContent=t(offer.load?"maxset.guess_q":"maxset.guess_q_noload",{load:offer.load});
-  $("#maxSetInvite").textContent=maxSetInviteText(offer.load,offer.reason);
-  $("#maxSetFrom").textContent=offer.guess.prefillBasis==="reps_rir"
-    ?t("maxset.guess_from",{n:offer.before.ordinal,reps:fmt(offer.reps),left:fmt(offer.rir)})
-    :t("maxset.guess_from_reps",{n:offer.before.ordinal,reps:fmt(offer.reps)});
-  $("#maxSetPress").hidden=!offer.press;
-  paintMaxSetGuess();
-  sizeFocusCard(focusCard());
-  document.body.classList.add("is-sheet-open");
-  openModal(sheet,{initialFocus:$("#maxSetStart"),returnFocus:document.activeElement,onEscape:closeMaxSetSheet,scrim,
-    delayHide:reducedMotion()?0:280});
-  requestAnimationFrame(()=>{sheet.classList.add("is-open");scrim?.classList.add("is-open")})}
-function closeMaxSetSheet({force=false}={}){
-  if(!force&&maxSetUi?.phase==="starting")return Promise.resolve(false);
-  const sheet=$("#maxSetSheet");maxSetUi=null;
-  if(!modalShown(sheet))return Promise.resolve(false);
-  return closeModal(sheet)}
-function stepMaxSetGuess(dir){
-  if(!maxSetUi||maxSetUi.phase!=="guessing")return;
-  const L=EffortCalibration.LIMITS;maxSetUi.guess=Math.min(L.maxGuess,Math.max(L.minGuess,maxSetUi.guess+dir));
-  paintMaxSetGuess();
-  const n=$("#maxSetCount");if(n)window.RepForgeMotion?.rollValue?.(n)}
-/** "Use as my last set": the set takes the load of the set before (the guess was made at it) and holds the guess. */
-async function startMaxSetFromSheet(){
-  const ui=maxSetUi;if(!ui||ui.phase!=="guessing"||!activeWorkoutDraft)return;
-  const de=activeWorkoutDraft.exercises[ui.exId],set=de?.sets?.[ui.setId];
-  const before=set?de.setOrder.map(id=>de.sets[id]).find(other=>other.ordinal===set.ordinal-1):null;
-  if(!before)return closeMaxSetSheet();
-  const at={exerciseInstanceId:ui.exId,setId:ui.setId};
-  ui.phase="starting";
-  try{
-    const result=await WorkoutSession.dispatch("startMaxSet",{...at,copyLoadFromSetId:before.setId,calibration:{v:1,predictedReps:ui.guess,
-      predictionEdited:ui.guess!==ui.prefill,prefillBasis:ui.basis}});
-    if(result.status!=="applied")return;
-    // The shelf changes under the sheet, so it reads as a max set the moment the sheet lets go.
-    renderWorkout();
-  }finally{if(maxSetUi===ui)await closeMaxSetSheet({force:true})}}
-async function cancelMaxSet(exId,n){
-  const set=draftSetAt(exId,n);if(!set?.calibration)return;
-  const result=await WorkoutSession.dispatch("cancelMaxSet",{exerciseInstanceId:exId,setId:set.setId});
-  if(result.status==="applied"){maxSetDeclined.add(`${activeWorkoutDraft.draftId}:${exId}`);renderWorkout()}}
-/** Under a logged max set: the guess beside what was done, and what the lift's checks now mean for its suggestions
- *  (Plan 077, OD-22): how many more before they count, or that they count now. */
-function maxSetResultHtml(set,r){
-  const res=set?.completion!=="pending"&&set?.completion?.effortSource==="failure"&&set.calibration
-    ?EffortCalibration?.result(set.calibration.predictedReps,draftSetReps(set)):null;
-  if(!res)return"";
-  const diff=res.error<0?t("maxset.result_more",{n:-res.error}):res.error>0?t("maxset.result_fewer",{n:res.error}):t("maxset.result_same");
-  const inputs=r?.progressionInputs,context={equipmentId:set.programmed?.equipmentId??null,loadingConvention:set.programmed?.loadingConvention};
-  const est=liftCalibration(inputs?.history||[],context,set.programmed?.metrics,
-    [{date:activeWorkoutDraft?.program?.scheduleDate||today(),sets:inputs?.currentSession||[]}]);
-  const left=EffortCalibration.ESTIMATOR.minChecks-est.n;
-  const status=left>0?t(left===1?"maxset.status_wait_one":"maxset.status_wait",{n:left})
-    :est.state==="under"||est.state==="over"?t("maxset.status_shifted")
-      :est.state==="calibrated"?t("maxset.status_calibrated"):t("maxset.status_varies");
-  return `<span class="ledgerline__result"><span class="ledgerline__pair">`+
-    `<span>${esc(t("maxset.guessed"))}<b>${esc(fmt(res.guess))}</b></span><span class="ledgerline__arrow" aria-hidden="true">→</span>`+
-    `<span>${esc(t("maxset.did"))}<b>${esc(fmt(res.did))}</b></span></span>`+
-    `<span class="ledgerline__resline">${esc(`${diff} ${status}`)}</span></span>`}
 /* ---- Exercise note sheet ---- */
 let exNoteFor=null,exNoteReturn=null;
 function openExNoteSheet(exId){
@@ -8396,7 +7838,7 @@ function renderTodayNoProgram(){
  *  beside Start first, so the control (its handler, its focus) outlives the redraw. */
 function parkDayAction(){const pick=$("#chooseAnotherDay"),start=$("#startWorkout"),sess=$("#todaySession");
   if(pick&&start&&sess?.contains(pick))start.after(pick)}
-function renderToday(){renderTodayProfile();const dateEl=$("#todayDate");if(dateEl)dateEl.textContent=formatLongDate(today());
+function renderToday(){ProfileUi.renderTodayProfile();const dateEl=$("#todayDate");if(dateEl)dateEl.textContent=formatLongDate(today());
   // The dashboard describes a program: with none there is nothing to describe,
   // and the empty state stands in for the whole surface.
   const empty=$("#todayNoProgram");
@@ -8408,14 +7850,14 @@ function renderToday(){renderTodayProfile();const dateEl=$("#todayDate");if(date
   renderWeekCard();
   const week=weeklySnapshot();
   const mc=mesocycleWeek(),nm=state.programMeta?.name,progEl=$("#todayProgram");
-  if(progEl){if(nm||mc.current!=null||mc.isComplete||todayEstimateNotice){progEl.classList.remove("hidden");
+  if(progEl){if(nm||mc.current!=null||mc.isComplete||ProfileUi.todayEstimateNotice()){progEl.classList.remove("hidden");
     const segs=mc.total||6,cur=mc.current||0,weekCopy=mesocycleWeekCopy(mc);
     // The name is the strip's keyboard stop (the whole strip takes a pointer tap); the estimate's info button stays its
     // own control beside it, never inside another button. The chevron says the strip goes somewhere.
     progEl.innerHTML=`<div class="today-prog__name" role="button" tabindex="0"${weekCopy?` aria-describedby="todayProgramWeek"`:""}>${esc(nm||t("untitled_program"))}</div>`+
       (weekCopy?`<div class="today-prog__week" id="todayProgramWeek">${esc(weekCopy)}</div>`:"")+
       `<span class="chevron today-prog__chev" aria-hidden="true"></span>`+
-      (todayEstimateNotice?`<button type="button" id="todayEstimateInfo" class="icon-btn icon-btn--ghost" aria-haspopup="dialog" aria-label="${esc(findingNeedText(todayEstimateNotice))}"><span aria-hidden="true">ⓘ</span></button>`:"")+
+      (ProfileUi.todayEstimateNotice()?`<button type="button" id="todayEstimateInfo" class="icon-btn icon-btn--ghost" aria-haspopup="dialog" aria-label="${esc(ProfileUi.findingNeedText(ProfileUi.todayEstimateNotice()))}"><span aria-hidden="true">ⓘ</span></button>`:"")+
       (isProgramDeloadWeek(mc)?`<div class="today-prog__deload">${esc(t("today.deload_week"))}</div>`:"")+
       `<div class="segbar" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i<Math.min(cur,segs)?" is-done":""}${i===Math.min(cur,segs)-1?" is-current":""}"></span>`).join("")}</div>`}
     else{progEl.classList.add("hidden");progEl.innerHTML=""}}
@@ -8483,7 +7925,7 @@ function renderToday(){renderTodayProfile();const dateEl=$("#todayDate");if(date
     lc.textContent=hasCtx?programWeekContext(nm2,mc2):t("log.context.today");
     // Kept as a hidden deep-link hook; Today shows the program strip instead.
     lc.classList.add("hidden")}
-  const estimateInfo=$("#todayEstimateInfo");if(estimateInfo)estimateInfo.onclick=event=>{event.stopPropagation();openTodayEstimateInfo()};
+  const estimateInfo=$("#todayEstimateInfo");if(estimateInfo)estimateInfo.onclick=event=>{event.stopPropagation();ProfileUi.openTodayEstimateInfo()};
   // Program strip also jumps to Progress → Review (legacy #logContext affordance).
   const progClick=$("#todayProgram");if(progClick&&!progClick.classList.contains("hidden")){
     progClick.style.cursor="pointer";progClick.onclick=()=>{navTo("stats");setStatsSeg("review")};
@@ -8716,7 +8158,7 @@ function render(){applyI18n();
   renderToday();renderTabs();renderWorkout();renderStats();HistoryUi.render();renderProgram();renderSettings();renderBlockPrompt();
   updateSessionBanner();
   if(exView&&$("#exercise")?.classList.contains("active"))renderExerciseView();
-  if(profilePageState&&$("#profilePage")?.classList.contains("active"))renderProfilePage();
+  if(ProfileUi.hasProfilePage()&&$("#profilePage")?.classList.contains("active"))ProfileUi.renderProfilePage();
   queueMicrotask(()=>maybeShowContextualGuides())}
 
 function renderTabs(){const ds=days();if(!ds.includes(day))day=ds[0]||"Day 1";
@@ -9908,7 +9350,7 @@ const {focusLedgerRowsHtml,focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDe
   $, $$, focusCard, fmtPlain, ladderNeighbour, editWarmupField,
   effortStage, effortForRir, repsLeftChip, readLogRow, PER_SIDE_LOAD_SEMANTICS,
   focusLoggedCount, focusLedgerExpanded, focusLedgerFoldCount, term, isEffortMode, focusTargetEffort,
-  ledgerSetIsWarmup, maxSetResultHtml, restState,
+  ledgerSetIsWarmup, maxSetResultHtml:MaxSetUi.maxSetResultHtml, restState,
   get focusLoggedOrdinal(){return focusLogged?.n??0},
   get slowRepTaps(){return state.settings.slowRepTaps},
 });
@@ -10705,7 +10147,7 @@ function bindWorkout(){
     $w("[data-ex-actions]").forEach(b=>b.onclick=()=>openExActionsSheet(b.dataset.exActions));
     $w("[data-fnote]").forEach(b=>b.onclick=()=>openExNoteSheet(b.dataset.fnote));
     $w("[data-maxset-cancel]").forEach(b=>b.onclick=()=>{const key=b.dataset.maxsetCancel,at=key.lastIndexOf("_");
-      cancelMaxSet(key.slice(0,at),+key.slice(at+1))});
+      MaxSetUi.cancelMaxSet(key.slice(0,at),+key.slice(at+1))});
     // Tap a logged row to reopen that set in the shelf, with a way back out.
     $w("[data-editn]").forEach(b=>b.onclick=async()=>{
       const exId=b.dataset.editex,n=+b.dataset.editn,target=draftTargetFromKey(`${exId}_${n}`);
@@ -10893,7 +10335,7 @@ function summaryLeadCard(prs,liftGroups,leadIndex=0){
   return{kind:"improved",name:lift.name,liftKey:lift.liftKey,load:top.load,reps:top.reps,...(partialCount(top)?{partialReps:top.partialReps}:{}),pr:null}}
 
 function sessionFinding(rows,prevLog,date){
-  const readings=findingReadings();
+  const readings=ProfileUi.findingReadings();
   const derive=(log,asOf=date)=>RepForgeProgressModel.buildFindings(readLogRows(log),state.program,state.programMeta,asOf,readings);
   const previous=prevLog||[];
   // A calendar finding can become available between sessions, without a set on its release date.
@@ -10901,8 +10343,8 @@ function sessionFinding(rows,prevLog,date){
   const before=new Set(derive(previous,previousDate).released.map(finding=>finding.id));
   const after=derive([...(prevLog||[]),...rows]);
   const finding=after.released.find(finding=>!before.has(finding.id));
-  const need=after.next?.need?t("finding.next",{need:findingNeedText(after.next)}):"";
-  return{finding:finding?{id:finding.id,text:[findingText(finding),need].filter(Boolean).join(" ")}:null,findingNeed:need}}
+  const need=after.next?.need?t("finding.next",{need:ProfileUi.findingNeedText(after.next)}):"";
+  return{finding:finding?{id:finding.id,text:[ProfileUi.findingText(finding),need].filter(Boolean).join(" ")}:null,findingNeed:need}}
 
 /** Everything the finished session earns the right to say about itself. */
 function buildSessionSummary({rows,prevLog,session,date,day:sessDay,startedAt}){
@@ -11230,7 +10672,7 @@ async function saveWorkout(e,io,options={}){if(e&&e.preventDefault)e.preventDefa
 // @ci-domain session,today
 /** The same performed identities and projection on both sides of this acknowledged save. */
 function sessionProfileChange(rows,prevLog){
-  const log=[...prevLog,...rows],asOf=today(),before=savedProfile(prevLog,asOf),after=savedProfile(log,asOf);
+  const log=[...prevLog,...rows],asOf=today(),before=ProfileUi.savedProfile(prevLog,asOf),after=ProfileUi.savedProfile(log,asOf);
   const changes=after.lifts.filter(lift=>lift.active).map(lift=>{
     const previous=before.lifts.find(item=>item.key===lift.key);
     return{lift,stages:lift.transitions.slice(previous?.transitions.length||0),
@@ -11320,8 +10762,8 @@ function closeSessionSummary(opts={}){
   maybeShowInstallBanner()}
 const SessionSummaryUi=window.TauriferSessionSummaryUi.create({
   $, t, tp, esc, fmt, fmtLoad, unitLabel, liftDisplayName, verdictMarkHtml, rxSetsLine,
-  toDisplay, formatLongDate, kfmt, dayLabel, profileReadingHtml, profileLiftName,
-  profileStageName, performedRepsHtml, partialCount, backupCueDue,
+  toDisplay, formatLongDate, kfmt, dayLabel, profileReadingHtml:ProfileUi.profileReadingHtml, profileLiftName:ProfileUi.profileLiftName,
+  profileStageName:ProfileUi.profileStageName, performedRepsHtml, partialCount, backupCueDue,
   outcomeKey:outcome=>EVIDENCE_OUTCOME_KEYS[/** @type {keyof typeof EVIDENCE_OUTCOME_KEYS} */ (outcome)],
   tOne:(key,count)=>tOne(key,count,undefined),
   findingsSeen:()=>loadUiPrefs().findingsSeen,
@@ -11329,7 +10771,7 @@ const SessionSummaryUi=window.TauriferSessionSummaryUi.create({
   motionReduced:()=>window.RepForgeMotion?.reducedMotion?.(),
   fillSavedProfile:(arc,from,to)=>window.RepForgeMotion?.fillSavedProfile?.(arc,from,to),
   summaryCardsHtml:s=>ShareUi.summaryCardsHtml(s),
-  openSummaryProfile, openProfilePage, closeSessionSummary,
+  openSummaryProfile, openProfilePage:ProfileUi.openProfilePage, closeSessionSummary,
   paintSummaryCards:s=>ShareUi.paintSummaryCards(s),
   openShareSheet:opener=>ShareUi.openShareSheet(opener),
   startReadingHistory:session=>HistoryUi.startReading(session),
@@ -11500,9 +10942,9 @@ const summaryHead=(title,page,linkKey)=>`<div class="sumhead"><h3 class="sumhead
 /** The way into the profile, last on the Summary: its ring and what it needs next. */
 function renderOverviewProfileLink(){const el=$("#overviewProfileLink");if(!el)return;
   if(!hasProgramContent()){el.innerHTML="";return}
-  const profile=savedProfile(),change=observeProfileScope(profile);
-  el.innerHTML=`<button type="button" class="sumcard profilelink" data-open-page="profile">${profileRingHtml(profile.fill)}`+
-    `<span class="profilelink__text"><b>${esc(t("profile.ring.title"))}</b><span>${esc(profileNextLine(profile,change))}</span></span>`+
+  const profile=ProfileUi.savedProfile(),change=ProfileUi.observeProfileScope(profile);
+  el.innerHTML=`<button type="button" class="sumcard profilelink" data-open-page="profile">${ProfileUi.profileRingHtml(profile.fill)}`+
+    `<span class="profilelink__text"><b>${esc(t("profile.ring.title"))}</b><span>${esc(ProfileUi.profileNextLine(profile,change))}</span></span>`+
     `<span class="chevron" aria-hidden="true"></span></button>`}
 function overviewBarPct(planned,completed7){return planned>0?Math.min(100,Math.round(completed7/planned*100)):0}
 function volumeStatusKey(planned,completed){
@@ -11548,7 +10990,7 @@ function renderStats(){
   }
   paintStatsTabs();
   ProgressUi.renderProgressHero();ProgressUi.renderAttention();ProgressUi.renderOverviewStrength();ProgressUi.renderOverviewRecords();ProgressUi.renderOverviewVolume();
-  renderOverviewProfileLink();renderOverviewProfile();renderReview();
+  renderOverviewProfileLink();ProfileUi.renderOverviewProfile();renderReview();
   if(statsSeg==="review")renderReview();
   renderEvidenceView();
   if($("#stats")?.classList.contains("active")&&!evidenceView)
@@ -12703,7 +12145,7 @@ function renderExerciseView(){const el=$("#exDetail");if(!el||!exView)return;
 
   el.innerHTML=ProgressUi.exerciseDetailHtml({
     tmpl,name,artHtml,recHtml,tiles,trendCount:sums.length,loadPr,e1Pr,historyHtml,sessionCount:sessions.length,
-    profileHtml:()=>profileLiftHtml(tmpl,rec),
+    profileHtml:()=>ProfileUi.profileLiftHtml(tmpl,rec),
   });
   draw(sums,"#exChart");
   playExerciseAnimations(el);
@@ -20130,8 +19572,8 @@ const LandingUi=window.TauriferLandingUi.create({
   isIOSSafari, hasProgramContent, landingSavedSetup,
   // pure helpers
   $, $$, t, esc, last, fmtPlain, fmtClock, metricLabel, evidenceSay, restContourPaths:RestDialUi.restContourPaths, muscleLabel, rawExercise,
-  rawMetricDefinitions, shelfFaceHtml, verdictMarkHtml, cueLoadHtml, evidenceFig, singleRir, maxSetBarHtml,
-  maxSetInviteText, fitMaxSetBar, defaultProgramMeta, exerciseThumb, emptyThumb, liftLineHtml,
+  rawMetricDefinitions, shelfFaceHtml, verdictMarkHtml, cueLoadHtml, evidenceFig, singleRir, maxSetBarHtml:MaxSetUi.maxSetBarHtml,
+  maxSetInviteText:MaxSetUi.maxSetInviteText, fitMaxSetBar:MaxSetUi.fitMaxSetBar, defaultProgramMeta, exerciseThumb, emptyThumb, liftLineHtml,
   // constants
   I18N, DEFAULTS, EffortCalibration, REST_TAB_SHARE, REST_FILLET, WHEEL_ITEM_H, EXERCISE_LIBRARY,
 });
@@ -20388,11 +19830,7 @@ function init(){
   const noteCancel=$("#exNoteCancel");if(noteCancel)noteCancel.onclick=closeExNoteSheet;
   const noteSave=$("#exNoteSave");if(noteSave)noteSave.onclick=saveExNoteSheet;
   const noteScrim=$("#exNoteScrim");if(noteScrim)noteScrim.onclick=closeExNoteSheet;
-  const maxScrim=$("#maxSetScrim");if(maxScrim)maxScrim.onclick=()=>closeMaxSetSheet();
-  const maxNo=$("#maxSetNo");if(maxNo)maxNo.onclick=()=>{if(maxSetUi?.phase==="starting")return;const exId=maxSetUi?.exId;closeMaxSetSheet();if(exId)declineMaxSet(exId)};
-  const maxStart=$("#maxSetStart");if(maxStart)maxStart.onclick=startMaxSetFromSheet;
-  const maxLess=$("#maxSetLess");if(maxLess)maxLess.onclick=()=>stepMaxSetGuess(-1);
-  const maxMore=$("#maxSetMore");if(maxMore)maxMore.onclick=()=>stepMaxSetGuess(1);
+  MaxSetUi.bindMaxSetSheet();
   const dayPickScrim=$("#dayPickScrim");if(dayPickScrim)dayPickScrim.onclick=closeDayPickSheet;
   ExerciseLibraryUi.mount();
   const vaClose=$("#volumeAuditClose");if(vaClose)vaClose.onclick=closeVolumeAuditSheet;
@@ -20707,7 +20145,7 @@ function init(){
     if(prevView&&prevView!==b.dataset.view&&!document.body.classList.contains("is-workout")&&!document.body.classList.contains("is-exercise")&&!document.body.classList.contains("is-library")&&!document.body.classList.contains("is-preview")&&!document.body.classList.contains("is-settings"))saveTabScroll(prevView);
     if(b.dataset.view!=="stats")clearSummaryProfileReturn();
     abandonVoiceOp();
-    exView=null;profilePageState=null;cancelWorkoutEntry();workoutActive=false;workoutLeft=true;syncWakeLock();
+    exView=null;ProfileUi.clearProfilePage();cancelWorkoutEntry();workoutActive=false;workoutLeft=true;syncWakeLock();
     // Progress remembers its segment, so arriving there can itself open the review.
     const opensReview=b.dataset.view==="stats"&&statsSeg==="review"&&!evidenceView&&!$("#stats")?.classList.contains("active");
     document.body.classList.remove("is-settings","is-exercise","is-profile","is-onboarding","is-workout");

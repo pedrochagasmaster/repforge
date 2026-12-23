@@ -63,6 +63,11 @@
     ],
     "ui-primitives": [
       {
+        "file": "max-set-ui.js",
+        "match": "is-sheet-open",
+        "reason": "openMaxSetSheet, moved unchanged from app.js: reads the active element after setting the body marker. The rule names only unindented functions."
+      },
+      {
         "file": "app.js",
         "match": "is-sheet-open in confirmDiscardDraft",
         "reason": "Sets the marker after the modal accepts the discard question or picker handoff."
@@ -71,11 +76,6 @@
         "file": "app.js",
         "match": "is-sheet-open in openRestSheet",
         "reason": "Binds the dial, renders presets, paints the sheet, and starts timer frames before scheduling the open frame."
-      },
-      {
-        "file": "app.js",
-        "match": "is-sheet-open in openMaxSetSheet",
-        "reason": "Reads the active element after setting the body marker."
       },
       {
         "file": "app.js",
@@ -308,7 +308,12 @@
       {
         "file": "app.js",
         "match": "silent catch",
-        "count": 34,
+        "count": 33,
+        "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
+      },
+      {
+        "file": "max-set-ui.js",
+        "match": "silent catch",
         "reason": "catch silently returns a bare literal; return a tagged result or handle the failure explicitly"
       },
       {
@@ -436,7 +441,13 @@
       {
         "file": "app.js",
         "match": "conditional empty spread",
-        "count": 58,
+        "count": 56,
+        "reason": "conditional spread with {}; build the object without spreading an empty literal"
+      },
+      {
+        "file": "profile-ui.js",
+        "match": "conditional empty spread",
+        "count": 2,
         "reason": "conditional spread with {}; build the object without spreading an empty literal"
       },
       {
@@ -906,7 +917,7 @@
       {
         "file": "app.js",
         "match": "top-level let",
-        "count": 132,
+        "count": 127,
         "reason": "top-level mutable state belongs behind a module boundary"
       }
     ]

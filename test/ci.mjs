@@ -1405,6 +1405,13 @@ test("affected selection is narrow when proven and fail-safe when it is not", ()
   const why = selectAffected(["why-sheet.js"]);
   assert.equal(why.mode, "selected");
   assert.deepEqual([...new Set(why.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "privacy", "state", "workout"]);
+  // The calibration profile and the max set left global regions of app.js.
+  const profileUi = selectAffected(["profile-ui.js"]);
+  assert.equal(profileUi.mode, "selected");
+  assert.deepEqual([...new Set(profileUi.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "privacy", "state", "workout"]);
+  const maxSetUi = selectAffected(["max-set-ui.js"]);
+  assert.equal(maxSetUi.mode, "selected");
+  assert.deepEqual([...new Set(maxSetUi.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "workout"]);
   // The landing left an entry,install region; it emits landing telemetry, so the privacy lane comes too.
   const landing = selectAffected(["landing-ui.js"]);
   assert.equal(landing.mode, "selected");

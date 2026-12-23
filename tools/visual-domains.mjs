@@ -23,6 +23,9 @@ const MAPPING = [
   [/^share-cards\.js$/, ["session", "today"]],
   // The Why sheet left a `global` region of app.js: it opens from Focus, the exercise page and Today.
   [/^why-sheet\.js$/, ["global"]],
+  // The calibration profile and the max set left `global` regions of app.js: Today, Progress, Focus and Landing draw them.
+  [/^profile-ui\.js$/, ["global"]],
+  [/^max-set-ui\.js$/, ["global"]],
   [/^freeform-import-ui\.js$/, ["entry", "program"]],
   [/^entry-ui\.js$/, ["entry", "program"]],
   [/^exercise-library-ui\.js$/, ["library", "program", "entry", "workout"]],
