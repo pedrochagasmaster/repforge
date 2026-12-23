@@ -644,16 +644,22 @@ Outcome of the dead-read cleanup (2026-12-23, revision 921). The owner decided o
 | C3-f | deleted | `no_comparable_history` comes only from parsed history rows, which never carry `configuration_required`. The same conjunct in the `planned` check was out of scope and stays. |
 | C3-g | deleted, with `JOB_KEYS` from the `entry-ui` host, `purposeId` from the conflict type and two strings | No current producer emits either code or a conflict with `purposeId`, and conflicts are never stored. |
 | C3-h | deleted | `SLOT_KEYS` never had `equipmentId`, and every load and import boundary rejects unknown slot keys. |
-| C3-i | **kept: reachable** | The compiler of 2026-10-07 (`962e33255`) made ids such as `upper_a_horizontal_push`, which end in a `JOB_KEYS` entry, and today's validator accepts its output. A program saved then can still show the label. The owner decides. |
+| C3-i | **kept: reachable**, by owner decision (2026-12-23) | The compiler of 2026-10-07 (`962e33255`) made ids such as `upper_a_horizontal_push`, which end in a `JOB_KEYS` entry, and today's validator accepts its output. A program saved then can still show the label. The owner decides. |
 | C3-j | not touched | Owner-gated: `program-compiler.js` is bundled into the install-transfer Workers. |
 | C3-k | not touched | Owner-gated for the same reason; two shapes, not a dead read. |
 
-Found during the cleanup, not fixed, no issue filed yet:
+Found during the cleanup, both fixed on 2026-12-23 (revision 922):
 
-| # | Defect | Evidence | Smallest fix |
-| --- | --- | --- | --- |
-| P1 | Progress Overview throws on a test-set row without reps: `renderOverviewProfile` reads `result.error` on a `null` `EffortCalibration.result`. | `isSafeLogRow` accepts such a row (run in Node). No app path was found that writes one, so it needs an edited backup or transfer file. | In `calibrationGauge`, do not list a check whose result is `null`. |
-| P2 | Swapping to a movement without reps (timed, carry) is refused. | `substitutionProgram` sends `minReps: null` and `maxReps: null`, which `workout-draft.js` rejects (run in Node on that shape; not seen in a browser). | Leave the two keys out when there is no rep target. Fix P1 first or with it: P2's refusal is what keeps a test set off a set without reps. |
+| # | Defect | Outcome |
+| --- | --- | --- |
+| P1 | Progress Overview threw on a test-set row without reps (`result.error` on a `null` `EffortCalibration.result`). | **Fixed.** `calibrationGauge` skips such a row: it is not listed and not counted as a test set, as `liftCalibration` already drops it. |
+| P2 | Swapping to a movement without reps (timed, carry) was refused. | **Fixed.** `substitutionProgram` leaves `minReps` and `maxReps` out without a rep target. 67 catalog movements were affected. The test-set offer is not made on such a set, and a stored guess is cancelled by the swap. No Worker-bundled file changed. |
+
+Found while following the journey after the swap, open for the owner:
+
+- Three catalog movements have no metric at all (Arm-supported weighted wrist radial deviation, Landmine anti-rotation, Landmine rotation). Swapping to them is still refused: the draft validator wants at least one metric from a catalog movement. Fixing it needs a decision on what they record, or a validator change (Worker batch).
+- A swapped or native slot without a rep target still shows a rep range in the Focus cue (the slot's own range, or the 4–8 default). A wording or layout choice.
+- A test-set guess also stays on a pending set when the swap is from one rep movement to another. Unchanged.
 
 Produced and never read, for the owner to decide whether to keep:
 
@@ -698,10 +704,11 @@ Unverified, for a later check: `install-transfer-contract.js` `validateCanonical
 | 2026-12-23 | W21 Today, live card and mini bar | this one | The finished day, the prescription table, the live card, the mini bar and `renderToday` move to a new `today-ui.js`; the shared verdict functions and the program selectors stay. `app.js` 20,841 to 20,423 lines. Revision 919. |
 | 2026-12-23 | W22 warm-up model and finish model | this one | The warm-up model moves to a new `warmup-ui.js` and the finish model to `session-summary-ui.js`; the warm-up commands, `liftPR` and `sessionPRs` stay. `app.js` 20,423 to 19,942 lines. Revision 920. Last packet of Track W. |
 | 2026-12-23 | Dead-read cleanup | `t3/plan-088-c3-dead-reads` | C3-a to C3-h deleted with what only they reached; C3-i kept as reachable. Seven EN and PT strings and the recover mark's CSS removed. `app.js` 19,942 to 19,930 lines. Revision 921, `CACHE` `repforge-v921`, Studio revision 24. No Worker-bundled file. Outcomes and two defects found (P1, P2) are in section 7. |
+| 2026-12-23 | P1 and P2 fixes | `fix/swap-without-reps` | Owner-approved (2026-12-23). Failing tests first in `test/app-audit-fixes.mjs`, one browser journey in `test/focus-exercise-actions.mjs`. Revision 922, `CACHE` `repforge-v922`. No Worker-bundled file. C3-i kept by owner decision. |
 
 ## 9. Current state and handoff (2026-12-23)
 
-Plan 088 is **in progress**. Tracks C and M are complete, W1 to W18 are merged, W19 is reviewed in #1036, and W20, W21 and W22 are done on their branches, each stacked on the one before. W22 is the last Track W packet: Track W is complete once they merge.
+Plan 088 is **in progress**. Tracks C and M are complete, W1 to W18 are merged, W19 is reviewed in #1036, and W20, W21 and W22 are done on their branches, each stacked on the one before. W22 is the last Track W packet: Track W is complete once they merge. On top of them are the dead-read cleanup (revision 921) and the P1 and P2 fixes (revision 922, `CACHE` `repforge-v922`).
 
 ### State after W22 (base `16159d6c`)
 
@@ -724,7 +731,7 @@ Plan 088 is **in progress**. Tracks C and M are complete, W1 to W18 are merged, 
 | W | W1 to W22 (W19 to W22 wait to merge) | none |
 | X | X1 to X3, X4a.1, X4b, X5, X8; presentation parts of X4c, X6 and X7 | X6b, X7b, X9; X4d optional; X4a.2 owner-gated |
 | F, K | none | all; F needs the owner for each change |
-| Cleanup | R2; C3-a to C3-h | C3-i needs the owner; C3-j and C3-k wait for a Worker batch; P1 and P2 open (section 7) |
+| Cleanup | R2; C3-a to C3-h; P1 and P2 | C3-i kept (owner, 2026-12-23); C3-j and C3-k wait for a Worker batch |
 
 ### Next packets
 
@@ -737,7 +744,6 @@ Plan 088 is **in progress**. Tracks C and M are complete, W1 to W18 are merged, 
 - **Track F behaviour changes**, and any change to a file in the install-transfer Workers. That includes D-M0b, C3-j (`program-compiler.js`) and C3-k (`state-schema.js`).
 - **Splitting `styles.css`** (Track K).
 - **RC cut timing:** whether [Plan 059](./059-public-launch-ui-validation.md) starts after Track W, or waits for the rest of Track X and Track F.
-- **C3-i** (review job label). The owner chose to delete it, but it is reachable for a program saved by the 2026-10-07 compiler (section 7). Deleting it would remove a label such a user can see.
 - The boot lockout for a stored recovery record (D1). The owner confirmed on 2026-12-09 that nobody else ran a build from before 2026-10-07, so it is low priority. A fix still needs approval and a failing test first.
 
 ### How the work was run
