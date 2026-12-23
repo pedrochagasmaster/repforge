@@ -74,6 +74,11 @@ function contextCuts() {
     if (box.height < 1 || box.width < 1) continue;
     if (box.top < top - 0.5 && box.bottom > top + 0.5) cuts.push(`${el.className || el.tagName} "${el.textContent.trim().slice(0, 24)}"`);
   }
+  // Note and Actions are drawn as pills 6px inside their 44px targets; a pill cut by the bar shows only its foot.
+  for (const pill of context.querySelectorAll(".fx-head button")) {
+    const box = pill.getBoundingClientRect();
+    if (box.top + 6 < top - 0.5 && box.bottom - 6 > top + 0.5) cuts.push(`pill "${pill.textContent.trim().slice(0, 24)}"`);
+  }
   return { top, barBottom: bar.getBoundingClientRect().bottom, scrollTop: context.scrollTop, cuts };
 }
 

@@ -443,9 +443,9 @@ async function assertCanonicalOutcomeLabels(page, outcomes) {
   assert.equal(await page.locator("#attention .attnrow").count(), 0, "insufficient evidence contributes zero Needs attention items");
   assert.equal((await page.locator("#attention").textContent()).trim(), "", "an empty Needs attention renders no section");
   await page.evaluate(() => window.__repforgeStatsNav.setStatsSeg("review"));
-  assert.match(await page.locator("#reviewPanel").textContent(), /build your baseline|baseline building/i,
+  assert.match(await page.locator("#reviewPanel").textContent(), /Not enough sessions yet to compare your lifts/,
     "the same insufficient records reach Review as neutral baseline state");
-  assert.equal(((await page.locator("#reviewPanel").textContent()).match(/build your baseline/gi) || []).length, 1,
+  assert.equal(((await page.locator("#reviewPanel").textContent()).match(/Not enough sessions yet/g) || []).length, 1,
     "Review says it once: the empty state is not read twice by a screen reader");
   assert.equal(await page.locator("#reviewPanel .review__verdict").count(), 0, "no verdict group without an observed outcome");
   await context.close();
@@ -534,7 +534,7 @@ async function assertCanonicalOutcomeLabels(page, outcomes) {
   assert.ok(!values.actions.includes(values.bench.exerciseId) && !values.actions.includes(values.rdl.exerciseId),
     "insufficient canonical records never reach Needs action");
   await page.evaluate(() => window.__repforgeStatsNav.setStatsSeg("review"));
-  assert.match(await page.locator("#reviewPanel").textContent(), /build your baseline|baseline building/i,
+  assert.match(await page.locator("#reviewPanel").textContent(), /Not enough sessions yet to compare your lifts/,
     "Review renders the same insufficient evidence as neutral baseline building");
   await context.close();
 }

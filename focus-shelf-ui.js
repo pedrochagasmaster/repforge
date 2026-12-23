@@ -862,18 +862,20 @@
     candidates.sort((a,b)=>Math.abs(a-target)-Math.abs(b-target));
     return candidates[0]??target}
   /** A scroll position for the context region that leaves no line cut at its top edge, under the segment bar: from
-   *  `target`, `dir` 1 moves on past a cut line and -1 moves back to show it whole, never beyond `limit`. */
+   *  `target`, `dir` 1 moves on past a cut line and -1 moves back to show it whole, never beyond `limit`. A drawn pill
+   *  (Note, Actions) counts as a line of its own, or its foot would show under the bar. Each stop is a whole pixel: the
+   *  region scrolls by whole pixels, so a fractional stop would land just short of the line's edge and leave it cut. */
   /** @param {Element} context @param {number} target @param {number} dir */
   function wholeLineScroll(context,target,dir,limit=Infinity){
     const origin=context.getBoundingClientRect().top-context.scrollTop;
-    const lines=[...context.querySelectorAll("*")].filter(el=>!el.children.length&&el.getClientRects().length).map(el=>{
+    const lines=[...context.querySelectorAll("*")].filter(el=>(!el.children.length||el.matches(".fx-head button"))&&el.getClientRects().length).map(el=>{
       const r=el.getBoundingClientRect();return{top:r.top-origin,bottom:r.bottom-origin}}).filter(r=>r.bottom-r.top>=1);
     const most=Math.min(limit,context.scrollHeight-context.clientHeight);
     let at=Math.max(0,Math.min(target,most));
     for(let i=0;i<8;i++){
       const cut=lines.filter(r=>r.top<at-0.5&&r.bottom>at+0.5);if(!cut.length)break;
-      const next=dir>0?Math.max(...cut.map(r=>r.bottom)):Math.min(...cut.map(r=>r.top));
-      if(next>most||next<0)break;
+      const next=dir>0?Math.ceil(Math.max(...cut.map(r=>r.bottom))):Math.max(0,Math.floor(Math.min(...cut.map(r=>r.top))));
+      if(next>most)break;
       at=next}
     return at}
 

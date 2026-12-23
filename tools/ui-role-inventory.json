@@ -13272,7 +13272,8 @@
         "progress/review",
         "progress/volume-reduction-preview",
         "progress/review-complete",
-        "progress/sibling-lower-frequency"
+        "progress/sibling-lower-frequency",
+        "progress/sibling-shorter-session"
       ],
       "neverDisabledReason": "The link only renders while the list has more to show."
     },
