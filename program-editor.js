@@ -87,7 +87,7 @@
     metricCycle: ({ n }) => `Week ${n}`,
     metricSet: ({ n }) => `Set ${n}`,
     metricComposition: "What you record",
-    setsWeek: ({ n }) => `Sets in week ${n}`,
+    setsWeek: (/** @type {{ n: number }} */ { n }) => `Sets in week ${n}`,
     metricUnconfigured: "Not configured",
     metricTargetAria: ({ cycle, set, metric }) => `${cycle}, ${set}, ${metric}`,
     metricTargetMinAria: ({ cycle, set, metric }) => `${cycle}, ${set}, ${metric} minimum`,
@@ -1212,9 +1212,8 @@
       const rangeMin = target && typeof target === "object" ? target.min : target;
       const rangeMax = target && typeof target === "object" ? target.max : target;
       // A range is named once, by its legend; its two fields say only which end they are.
-      const ends = { min: label("min"), max: label("max") };
-      const input = (bound, value, labelKey) => `<label class="program-editor__metric-field"><span>${ends[bound] ? esc(ends[bound]) : `${esc(labelValue)}${unit ? ` <small>${esc(unit)}</small>` : ""}`}</span><input type="text" inputmode="${reps ? "numeric" : "decimal"}" autocomplete="off" data-role="metric-target" data-id="${esc(exercise.id)}" data-slot-id="${esc(slotId)}" data-cycle-index="${cycleIndex}" data-set-index="${setIndex}" data-metric-id="${esc(definition.id)}" data-semantic="${esc(definition.semantic)}" data-bound="${bound}" value="${value == null ? "" : esc(formatMetricValue(adapter, definition, value))}" aria-label="${esc(label(labelKey, { cycle: label("metricCycle", { n: cycleIndex }), set: label("metricSet", { n: setIndex }), metric: labelValue }))}"></label>`;
-      if (range) return `<fieldset class="program-editor__metric-range"><legend>${esc(labelValue)}${unit ? ` <small>${esc(unit)}</small>` : ""}</legend>${input("min", rangeMin, "metricTargetMinAria")}${input("max", rangeMax, "metricTargetMaxAria")}</fieldset>`;
+      const input = (bound, value, labelKey, end = "") => `<label class="program-editor__metric-field"><span>${end ? esc(end) : `${esc(labelValue)}${unit ? ` <small>${esc(unit)}</small>` : ""}`}</span><input type="text" inputmode="${reps ? "numeric" : "decimal"}" autocomplete="off" data-role="metric-target" data-id="${esc(exercise.id)}" data-slot-id="${esc(slotId)}" data-cycle-index="${cycleIndex}" data-set-index="${setIndex}" data-metric-id="${esc(definition.id)}" data-semantic="${esc(definition.semantic)}" data-bound="${bound}" value="${value == null ? "" : esc(formatMetricValue(adapter, definition, value))}" aria-label="${esc(label(labelKey, { cycle: label("metricCycle", { n: cycleIndex }), set: label("metricSet", { n: setIndex }), metric: labelValue }))}"></label>`;
+      if (range) return `<fieldset class="program-editor__metric-range"><legend>${esc(labelValue)}${unit ? ` <small>${esc(unit)}</small>` : ""}</legend>${input("min", rangeMin, "metricTargetMinAria", label("min"))}${input("max", rangeMax, "metricTargetMaxAria", label("max"))}</fieldset>`;
       return input("value", target, "metricTargetAria");
     }
     function compositionText(metricIds, options) {
