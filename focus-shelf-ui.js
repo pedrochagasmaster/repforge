@@ -842,7 +842,9 @@
     if(context.scrollTop>0){
       context.scrollTop=uncutFocusContext(context,context.scrollTop,
         Math.max(0,Math.ceil(rowBottom-foot)),Math.min(most,context.scrollHeight-context.clientHeight),[context])}}
-  /** Repair only a clipped text line, within the interval that keeps the current row and its lead visible. */
+  /** Note and Actions are drawn as outlines this far inside their 44px targets, which overlap the lines around them. */
+  const CHIP_TARGET_INSET=6;
+  /** Repair only a clipped text line or chip outline, within the interval that keeps the current row and its lead visible. */
   /** @param {Element} context @param {number} target @param {number} least @param {number} most @param {Iterable<Element>} [blocks] */
   function uncutFocusContext(context,target,least,most,blocks=context.querySelectorAll(".fx-head,.fx-cue__standing,.fx-cue__evidence")){
     const origin=context.getBoundingClientRect().top-context.scrollTop;
@@ -853,7 +855,9 @@
       for(let node=walker.nextNode();node;node=walker.nextNode()){
         if(!/** @type {string} */ (node.textContent).trim())continue;
         const range=document.createRange();range.selectNodeContents(node);
-        for(const r of range.getClientRects())if(r.width>1&&r.height>1)lines.push({top:r.top-origin,bottom:r.bottom-origin})}}
+        for(const r of range.getClientRects())if(r.width>1&&r.height>1)lines.push({top:r.top-origin,bottom:r.bottom-origin})}
+      for(const chip of block.querySelectorAll(".fx-head__row button")){
+        const r=chip.getBoundingClientRect();if(r.height>1)lines.push({top:r.top-origin+CHIP_TARGET_INSET,bottom:r.bottom-origin-CHIP_TARGET_INSET})}}
     /** @param {number} at */
     const cut=at=>lines.filter(r=>r.top<at-0.5&&r.bottom>at+0.5);
     if(!cut(target).length)return target;
@@ -862,14 +866,16 @@
     candidates.sort((a,b)=>Math.abs(a-target)-Math.abs(b-target));
     return candidates[0]??target}
   /** A scroll position for the context region that leaves no line cut at its top edge, under the segment bar: from
-   *  `target`, `dir` 1 moves on past a cut line and -1 moves back to show it whole, never beyond `limit`. A drawn pill
-   *  (Note, Actions) counts as a line of its own, or its foot would show under the bar. Each stop is a whole pixel: the
-   *  region scrolls by whole pixels, so a fractional stop would land just short of the line's edge and leave it cut. */
+   *  `target`, `dir` 1 moves on past a cut line and -1 moves back to show it whole, never beyond `limit`. The
+   *  Note and Actions outlines count as lines of their own, or their foot would show under the bar. Each stop is a
+   *  whole pixel: the region scrolls by whole pixels, so a fractional stop would land just short of the line's edge
+   *  and leave it cut. */
   /** @param {Element} context @param {number} target @param {number} dir */
   function wholeLineScroll(context,target,dir,limit=Infinity){
     const origin=context.getBoundingClientRect().top-context.scrollTop;
-    const lines=[...context.querySelectorAll("*")].filter(el=>(!el.children.length||el.matches(".fx-head button"))&&el.getClientRects().length).map(el=>{
-      const r=el.getBoundingClientRect();return{top:r.top-origin,bottom:r.bottom-origin}}).filter(r=>r.bottom-r.top>=1);
+    const lines=[...context.querySelectorAll("*")].filter(el=>(!el.children.length||el.matches(".fx-head__row button"))&&el.getClientRects().length).map(el=>{
+      const r=el.getBoundingClientRect(),inset=el.matches(".fx-head__row button")?CHIP_TARGET_INSET:0;
+      return{top:r.top-origin+inset,bottom:r.bottom-origin-inset}}).filter(r=>r.bottom-r.top>=1);
     const most=Math.min(limit,context.scrollHeight-context.clientHeight);
     let at=Math.max(0,Math.min(target,most));
     for(let i=0;i<8;i++){
