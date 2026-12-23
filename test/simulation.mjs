@@ -3365,8 +3365,8 @@ async function main() {
   const effortGlossaryBody = await page.locator("#glossary .glossary__body").textContent();
   assert(
     !(await page.locator("#glossary").getAttribute("class")).includes("hidden") &&
-      /RIR 0|≈ 0|reps in reserve/i.test(effortGlossaryBody || ""),
-    "Effort glossary popover shows RIR mapping",
+      /3 reps left/i.test(effortGlossaryBody || ""),
+    "Effort glossary popover says how many reps left each word means",
     `glossary body: ${effortGlossaryBody?.slice(0, 80)}`,
     "Log → tap Effort header → glossary popover shows mapping"
   );

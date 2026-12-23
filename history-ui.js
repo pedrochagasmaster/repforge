@@ -825,7 +825,7 @@ function historyReadingView(s,rows){
   const total=(n,label,cls="")=>`<div${cls}><b>${esc(historyInt(n))}</b><span>${esc(label)}</span></div>`;
   const totals=total(groups.filter(g=>g.rows.some(isWork)).length,groups.filter(g=>g.rows.some(isWork)).length===1?t("plural.exercise.one"):t("plural.exercise.other"))+
     total(setCount,setCount===1?t("plural.set.one"):t("plural.set.other"))+
-    (prLifts.size?total(prLifts.size,prLifts.size===1?t("history.pr"):t("stats.metric.prs"),' class="histpage__total--record"'):"");
+    (prLifts.size?total(prLifts.size,prLifts.size===1?t("stats.hero.records_one"):t("stats.hero.records"),' class="histpage__total--record"'):"");
   return`<article class="session session--read histpage" data-reading="${esc(sid)}" data-sess="${esc(sid)}">`+
     `<div class="histpage__totals">${totals}</div>`+
     lifts+

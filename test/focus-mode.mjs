@@ -889,7 +889,7 @@ async function main() {
   await page.click('#workout .term[data-term="Effort"]');
   await page.waitForSelector("#glossary:not(.hidden)");
   const effortTerm = await page.locator("#glossary .glossary__body").textContent();
-  assert(/RIR 0|≈ 0|reps in reserve/i.test(effortTerm || ""),
+  assert(/3 reps left/i.test(effortTerm || ""),
     "the Effort glossary term stays clickable in the ledger head", effortTerm || "empty glossary");
   await page.click("#glossary .glossary__close");
   await page.waitForFunction(() => document.querySelector("#glossary")?.classList.contains("hidden"));

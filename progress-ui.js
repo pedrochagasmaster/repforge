@@ -219,7 +219,7 @@
         {label:lcFirst(t("stats.metric.sessions")),val:sessionCount},
         {label:t("exercise.top_load"),val:topLoad?`${esc(fmtLoad(topLoad))}<small>${esc(unitLabel())}</small>`:"—"},
         {label:lcFirst(t("stats.metric.best_e1rm")),val:bestE?`${esc(fmt(Math.round(toDisplay(bestE))))}<small>${esc(unitLabel())}</small>`:"—"},
-        {label:t("stats.metric.prs"),val:prCount},
+        {label:t("stats.hero.records"),val:prCount},
       ];
     }
 

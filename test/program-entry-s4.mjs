@@ -19,8 +19,8 @@ async function editFirstSlotToSixSets(page, slotId) {
   await page.locator("#reviewSheet.is-open [data-review-sets]").first().waitFor({ state: "visible", timeout: 5000 });
   const locale = await page.locator("html").getAttribute("lang");
   const expectedDeloadNote = locale?.toLowerCase().startsWith("pt")
-    ? "Uma semana mais leve, com menos séries e mais repetições em reserva."
-    : "A lighter week with fewer sets and more reps in reserve.";
+    ? "Uma semana de recuperação tem menos séries e mais reps sobrando."
+    : "A recovery week has fewer sets and more reps left.";
   assert.equal((await page.locator("#reviewSheet .review-sheet__note").innerText()).trim(), expectedDeloadNote,
     "the exercise sheet explains the compiler's deload rule with approved copy");
   for (;;) {
