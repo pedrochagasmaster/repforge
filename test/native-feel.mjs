@@ -1026,6 +1026,8 @@ async function nativeEditorControls(browser) {
     "the alternate replaces its action trio with one visible menu");
   const glyph = await alternate.locator('[data-row-menu]').evaluate(button => ({ text: button.textContent.trim(), icon: !!button.querySelector('.icon-mask--overflow') }));
   assert(glyph.text === '' && glyph.icon, "an alternate's ⋯ is the overflow icon, not a spaced text glyph", JSON.stringify(glyph));
+  // The page slides in from the side; its bounds are read once that slide has ended.
+  await sheetAtRest(editorPage, '#reviewSheet');
   const pushed = await editorPage.evaluate(() => {
     const box = el => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round); };
     const sheet = document.querySelector('#reviewSheet'), back = sheet.querySelector('[data-review-sheet-close]');
