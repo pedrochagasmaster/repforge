@@ -284,7 +284,6 @@
       exercise_preference_conflict:"entry.issue.include_avoid",must_have_avoided:"entry.issue.include_avoid",
       must_have_unavailable:"entry.result.must_unavailable_title",
       // Canonical generator conflicts and Generate's own answer mapping.
-      time_ceiling_exceeded:"entry.issue.time_ceiling_generated",no_eligible_exercise:"entry.issue.required_slot",
       no_complete_program:"entry.issue.compile",generated_program_invalid:"entry.issue.compile",
       insufficient_candidates:"entry.issue.required_slot",
       policy_identity_unresolved:"entry.issue.compile",invalid_request:"entry.issue.compile",invalid_catalog:"entry.issue.compile",

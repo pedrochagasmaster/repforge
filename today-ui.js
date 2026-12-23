@@ -69,12 +69,10 @@
      Nothing here decides a load or a reps target: the load is recommendation().load,
      the reps come from setSuggestion() or the authored strategy parameters, and the
      verdict glyph only names the status and reason the engine already attached. */
-  const TODAY_TALLY_ORDER=["up","hold","recover","stalled","down","new","manual"];
+  const TODAY_TALLY_ORDER=["up","hold","down","new","manual"];
   const /** @type {Record<string, string[]>} */ TODAY_TALLY_KEYS={
     up:["today.tally.up.one","today.tally.up.other"],
     hold:["today.tally.hold.one","today.tally.hold.other"],
-    recover:["today.tally.recover.one","today.tally.recover.other"],
-    stalled:["today.tally.stalled.one","today.tally.stalled.other"],
     down:["today.tally.down.one","today.tally.down.other"],
     new:["today.tally.new.one","today.tally.new.other"],
     manual:["today.tally.manual.one","today.tally.manual.other"]};
@@ -94,7 +92,6 @@
       const sub=status==="skipped"||host.activeWorkoutDraft?.exercises?.[ex.id]?.status==="skipped"?t(live?"today.live.skipped":"log.skipped")
         :status==="current"&&!sets?.done?t("today.live.up_next")
         :status&&status!=="todo"?t("today.live.sets",{done:sets.done,total:sets.total})
-        :glyph==="stalled"?rec.label
         :prev.length?t("today.sub.before",{sets:rxSetsLine(prev,false,{marked:true})}):t("today.sub.first");
       return{ex:shown,rec,glyph,sub,status,sets,load:rec.status==="manual"||rec.load==null?null:rec.load,target:rxTargetText(shown,rec)}})}
   /** Where one exercise stands in the open session: done, partial, skipped, current, or todo (not started). */

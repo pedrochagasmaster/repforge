@@ -632,21 +632,28 @@ Found by the shape contracts (packet C3). Each consumer reads a field or a value
 | C3-j | `program-compiler.js` 637, 641: `slot._setCount`, `slot._executionMode` | Only `test/program-compiler-plan067.mjs` writes them. No production producer. | A test-only input path in production code. |
 | C3-k | First-run `normalizeLoaded(null)` and `normalizeProgramMeta` without a meta return `defaultProgramMeta`, which has no `blockPromptDismissedId` | `normalizeProgramMeta` writes it (`null` or a string) on every other path | The same result has two shapes. Boot re-normalizes the meta (`app.js` 26162 (27581 before X3)), so the live state carries the field. Asserted as today's behaviour in `test/state-schema-shape.mjs`. |
 
-Status on `4dda8dbb9` (2026-12-23): all eleven still exist. Current places:
+Outcome of the dead-read cleanup (2026-12-23, revision 921). The owner decided on 2026-12-23 to delete C3-a, C3-g and C3-i.
 
-| # | Now at | Next step |
+| # | Outcome | Proof |
 | --- | --- | --- |
-| C3-a | `why-sheet.js` 141 | owner |
-| C3-b | `why-sheet.js` 145 | cleanup |
-| C3-c | `progress-model.js` 917 | cleanup |
-| C3-d | `app.js` 8112–8113 (used at 8116 and 8142), `progress-ui.js` 478–479 | cleanup |
-| C3-e | `why-sheet.js` 63, 85 | cleanup |
-| C3-f | `app.js` 6105 | cleanup |
-| C3-g | `app.js` 18343–18345, code map in `entry-ui.js` 287 | owner |
-| C3-h | `app.js` `slotLoadingContext`, `profile-ui.js` `findingReadings` | cleanup |
-| C3-i | `program-review.js` 598–599, 1066 | owner |
-| C3-j | `program-compiler.js` 751, 755 | owner-gated: bundled into the install-transfer Workers |
-| C3-k | `state-schema.js` 755–758 against 784 and 828 | owner-gated for the same reason; two shapes, not a dead read |
+| C3-a | deleted, with `why.engine.reason_clamped` | `progression-engine.js` is the only producer of `reasonCodes`, computes them live, and never emits either code. |
+| C3-b | deleted | Same producer, never emits `rir_credit_capped`. |
+| C3-c | deleted | The finding reads the raw engine result; `manual_prescription` exists only as `app.js`'s `rec.reason` fallback. |
+| C3-d | deleted, with the recover mark, its CSS and four `today.tally.*` strings | `rec.reason` is an engine code or `manual_prescription`, `rec.stalled` was the literal `false`, and neither is stored. |
+| C3-e | deleted | `recommendation()` is the only producer of `rec`, and never sets `engineSets`. |
+| C3-f | deleted | `no_comparable_history` comes only from parsed history rows, which never carry `configuration_required`. The same conjunct in the `planned` check was out of scope and stays. |
+| C3-g | deleted, with `JOB_KEYS` from the `entry-ui` host, `purposeId` from the conflict type and two strings | No current producer emits either code or a conflict with `purposeId`, and conflicts are never stored. |
+| C3-h | deleted | `SLOT_KEYS` never had `equipmentId`, and every load and import boundary rejects unknown slot keys. |
+| C3-i | **kept: reachable** | The compiler of 2026-10-07 (`962e33255`) made ids such as `upper_a_horizontal_push`, which end in a `JOB_KEYS` entry, and today's validator accepts its output. A program saved then can still show the label. The owner decides. |
+| C3-j | not touched | Owner-gated: `program-compiler.js` is bundled into the install-transfer Workers. |
+| C3-k | not touched | Owner-gated for the same reason; two shapes, not a dead read. |
+
+Found during the cleanup, not fixed, no issue filed yet:
+
+| # | Defect | Evidence | Smallest fix |
+| --- | --- | --- | --- |
+| P1 | Progress Overview throws on a test-set row without reps: `renderOverviewProfile` reads `result.error` on a `null` `EffortCalibration.result`. | `isSafeLogRow` accepts such a row (run in Node). No app path was found that writes one, so it needs an edited backup or transfer file. | In `calibrationGauge`, do not list a check whose result is `null`. |
+| P2 | Swapping to a movement without reps (timed, carry) is refused. | `substitutionProgram` sends `minReps: null` and `maxReps: null`, which `workout-draft.js` rejects (run in Node on that shape; not seen in a browser). | Leave the two keys out when there is no rep target. Fix P1 first or with it: P2's refusal is what keeps a test set off a set without reps. |
 
 Produced and never read, for the owner to decide whether to keep:
 
@@ -690,6 +697,7 @@ Unverified, for a later check: `install-transfer-contract.js` `validateCanonical
 | 2026-12-23 | W20 rest clock and rest sheet state | its own | The clock, its record, ticker, effects and sheet move to `rest-dial-ui.js`; the rest tips and the overrun finish offer stay. New rule `page-global-contract` stops a test from calling, behind a guard, a page global that no longer exists. `app.js` 21,249 to 20,841 lines. Revision 918. |
 | 2026-12-23 | W21 Today, live card and mini bar | this one | The finished day, the prescription table, the live card, the mini bar and `renderToday` move to a new `today-ui.js`; the shared verdict functions and the program selectors stay. `app.js` 20,841 to 20,423 lines. Revision 919. |
 | 2026-12-23 | W22 warm-up model and finish model | this one | The warm-up model moves to a new `warmup-ui.js` and the finish model to `session-summary-ui.js`; the warm-up commands, `liftPR` and `sessionPRs` stay. `app.js` 20,423 to 19,942 lines. Revision 920. Last packet of Track W. |
+| 2026-12-23 | Dead-read cleanup | `t3/plan-088-c3-dead-reads` | C3-a to C3-h deleted with what only they reached; C3-i kept as reachable. Seven EN and PT strings and the recover mark's CSS removed. `app.js` 19,942 to 19,930 lines. Revision 921, `CACHE` `repforge-v921`, Studio revision 23. No Worker-bundled file. Outcomes and two defects found (P1, P2) are in section 7. |
 
 ## 9. Current state and handoff (2026-12-23)
 
@@ -716,13 +724,12 @@ Plan 088 is **in progress**. Tracks C and M are complete, W1 to W18 are merged, 
 | W | W1 to W22 (W19 to W22 wait to merge) | none |
 | X | X1 to X3, X4a.1, X4b, X5, X8; presentation parts of X4c, X6 and X7 | X6b, X7b, X9; X4d optional; X4a.2 owner-gated |
 | F, K | none | all; F needs the owner for each change |
-| Cleanup | R2 | C3-b, c, d, e, f, h; C3-j and C3-k wait for a Worker batch |
+| Cleanup | R2; C3-a to C3-h | C3-i needs the owner; C3-j and C3-k wait for a Worker batch; P1 and P2 open (section 7) |
 
 ### Next packets
 
 1. **Merge W19 to W22**, in order. No Track W packet follows.
-2. **Dead-read cleanup**, one small pull request: C3-b, C3-c, C3-d, C3-e, C3-f and C3-h. All are plainly dead and none is bundled into a Worker. Do it after W22, so that it does not collide with the moves of the same lines.
-3. **X6b, X7b, X9**, in that order. Decide on X4d after them.
+2. **X6b, X7b, X9**, in that order. Decide on X4d after them.
 
 ### Waiting on the owner (owner-gated)
 
@@ -730,7 +737,7 @@ Plan 088 is **in progress**. Tracks C and M are complete, W1 to W18 are merged, 
 - **Track F behaviour changes**, and any change to a file in the install-transfer Workers. That includes D-M0b, C3-j (`program-compiler.js`) and C3-k (`state-schema.js`).
 - **Splitting `styles.css`** (Track K).
 - **RC cut timing:** whether [Plan 059](./059-public-launch-ui-validation.md) starts after Track W, or waits for the rest of Track X and Track F.
-- **C3-a** (clamped-jump Why row), **C3-g** (entry conflict job list) and **C3-i** (review job label). Each looks like a feature that never shows: delete the dead path, or make it work, which is a visible change.
+- **C3-i** (review job label). The owner chose to delete it, but it is reachable for a program saved by the 2026-10-07 compiler (section 7). Deleting it would remove a label such a user can see.
 - The boot lockout for a stored recovery record (D1). The owner confirmed on 2026-12-09 that nobody else ran a build from before 2026-10-07, so it is low priority. A fix still needs approval and a failing test first.
 
 ### How the work was run

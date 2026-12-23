@@ -27,7 +27,6 @@ interface ProfileLoadingContext {
 interface ProfileSlot {
   id: string;
   exerciseId: string;
-  equipmentId?: string | null;
   loadingModel?: { bodyweightCoefficient?: number | null };
   metricDefinitions?: { semantic: string }[];
 }
@@ -226,7 +225,7 @@ interface ProfileUiHost {
   slotLoadingProjection(slot: ProfileSlot): ProfileLoadingContext;
   slotLoadingContext(slot: ProfileSlot): ProfileLoadingContext;
   materialBodyweightCoefficient(coefficient: number | null | undefined, convention: string | undefined): number;
-  availableLoadsKg(exerciseId: string, equipmentId: string | null | undefined): number[] | null;
+  availableLoadsKg(exerciseId: string): number[] | null;
   enginePerformedRow(row: ProfileRecord, exerciseId: string, metricIds: string[]): ProfilePerformedSet | null;
   progressionHistoryFor(exerciseId: string, metricIds: string[], context: ProfileLoadingContext,
     definitions: unknown, log: ProfileRecord[]): unknown[];

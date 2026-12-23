@@ -299,7 +299,6 @@ type EntryFailureConflict = {
   code?: string;
   field?: string;
   message?: string;
-  purposeId?: string;
   exerciseId?: string;
   [key: string]: unknown;
 };
@@ -707,7 +706,6 @@ type EntryReviewAdapter = {
 };
 
 type EntryProgramReviewApi = {
-  JOB_KEYS: readonly string[];
   replay: (baseline: EntryProgramDefinition | undefined, edits: unknown[], ctx: EntryReviewContext) =>
     | { ok: true; definition: EntryProgramDefinition | undefined }
     | { ok: false; failedAt: number; code: string; definition: EntryProgramDefinition | undefined };

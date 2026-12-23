@@ -108,7 +108,6 @@ interface TodayRow {
 
 interface TodayRecommendation {
   status: string;
-  reason?: string;
   label?: string;
   load?: number | null;
 }
