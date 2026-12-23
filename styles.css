@@ -6370,6 +6370,8 @@ body.is-firstrun>nav,body.is-firstrun #installBtn,body.is-firstrun #restBar{disp
 .firstrun-demo__progress{margin:var(--space-8) var(--space-16) 0;gap:var(--space-8)}
 .firstrun-demo__card{padding:0 var(--space-16)}
 .firstrun-demo__card .fx-head{margin:var(--space-16) 0 0}
+/* The close shot frames the ledger from its foot, so a one-line reason still holds the two lines the shot is measured on. */
+@media(min-width:376px){.firstrun-demo__card .fx-cue__evidence{min-height:2lh}}
 .firstrun-demo__why{font-weight:var(--weight-semibold);color:var(--accent-deep)}
 .firstrun-demo__row{position:relative}
 /* Ledger text paints at the camera's current scale. A permanent will-change layer can retain a differently scaled
@@ -9759,6 +9761,7 @@ body.is-entry-editor #entryProgramName,
 .week-card__actions .text-link{color:var(--control-quiet-ink)}
 #stats #reviewPanel .review__week{padding:var(--space-16) 0;border-bottom:.5px solid var(--boundary-decorative)}
 #stats #reviewPanel .review__week p{line-height:var(--line-reading);overflow-wrap:anywhere}
+#stats #reviewPanel .review__week+.review__week .section-label{margin-top:0}
 
 /* Session zero uses the same cue and shelf, with explicit start and skip actions. */
 .fx-ramp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block: 12px; }
