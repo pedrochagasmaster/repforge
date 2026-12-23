@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 const origin = "https://taurifer.com";
 /* Bumped with every edit to landing/public.css or landing/entry.js, together with its URL in sw.js. */
-const PUBLIC_CSS_REVISION = 917;
+const PUBLIC_CSS_REVISION = 929;
 const ENTRY_REVISION = 917;
 /* The page opens on a night band in both appearances, so the browser's own bar joins it.
  * landing/entry.js gives the app its colour back. */
@@ -154,7 +154,7 @@ export function renderPublicLanding(root, language, { appShell } = {}) {
   const setRow = (index, values, state = "", note = before) =>
     `<div class="ledger__row${state}"><span class="ledger__set">${index}</span>${values.map((value) => `<span>${num(value)}</span>`).join("")}${note}</div>`;
   const setTable = (rows) => `<div class="ledger"><div class="ledger__head"><span>${t("log.set")}</span><span>kg</span><span>${t("log.reps")}</span><span>${t("focus.col.left")}</span></div>${rows.join("")}</div>`;
-  const evidence = `${t("focus.evidence.history", { load: "\u0000", rir }).replace("\u0000", `<b>${num(load)} × ${reps}</b>`)} ${t("focus.evidence.target", { reps: today.reps, rir: TARGET_RIR })}`;
+  const evidence = t("focus.evidence.target", { reps: today.reps, rir: TARGET_RIR });
   const meta = t("focus.exmeta.range", { sets: SETS, ...REP_RANGE, rmin: TARGET_RIR, rmax: TARGET_RIR }).replace(`${TARGET_RIR}–${TARGET_RIR}`, TARGET_RIR);
   const goUp = t("focus.cue.up", { load: num(today.load), unit: "kg" });
   const aim = t("focus.cue.reps", { reps: today.reps });
