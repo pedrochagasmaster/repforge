@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 const origin = "https://taurifer.com";
 /* Bumped with every edit to landing/public.css or landing/entry.js, together with its URL in sw.js. */
-const PUBLIC_CSS_REVISION = 929;
+const PUBLIC_CSS_REVISION = 931;
 const ENTRY_REVISION = 917;
 /* The page opens on a night band in both appearances, so the browser's own bar joins it.
  * landing/entry.js gives the app its colour back. */

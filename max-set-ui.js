@@ -67,6 +67,9 @@
       }
       return true;
     }catch{return false}}
+  /** @param {MaxSetSet} set */
+  const takesRepGuess=set=>!set.programmed?.metrics||
+    set.programmed.metrics.some((/** @type {{semantic:string}} */ metric)=>metric.semantic==="reps"||metric.semantic==="repsPerSide");
   /** The max set Taurifer may offer on this exercise's set n now, or null. */
   /** @param {MaxSetExercise} ex @param {number} n */
   function maxSetCandidate(ex,n){
@@ -78,6 +81,8 @@
     if(working.length<EffortCalibration.LIMITS.minWorkingSets)return null;
     const set=working.at(-1),before=working.at(-2);
     if(set.ordinal!==n||set.completion!=="pending"||set.calibration||before.completion==="pending")return null;
+    // A guess counts reps: a set swapped to a metric movement without them takes none.
+    if(!takesRepGuess(set))return null;
     if(maxSetDeclined.has(`${draft.draftId}:${ex.id}`)||isProgramDeloadWeek())return null;
     const top=Number(ex.max);
     if(ex.hasRepTarget!==false&&Number.isFinite(top)&&top>EffortCalibration.LIMITS.maxRepTarget)return null;

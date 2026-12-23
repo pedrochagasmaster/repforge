@@ -132,6 +132,8 @@ const rt = await loadAppRuntime([
   "csvCell", "exportCsv", "composedDayRenames", "installedEditorImpact",
   "createInstalledProgramEditorAdapter", "workoutProgramFingerprint",
   "resetDraftSessionState",
+  "substitutionProgram", "replacementSnapshot", "setActiveWorkoutDraft",
+  "MaxSetUi", "sessionExercise", "applyCustomSub", "ProfileUi",
 ], {
   beforeApp(win) {
     win.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
@@ -888,4 +890,198 @@ test("Finding #11: harmless program edits rebind active DraftV2 fingerprints and
 
   // Discard staged session before finishing test.
   await adapter.commit({ expectedToken: thirdRead.token, nextDocument: thirdRead.document, intent: { kind: "apply_discard_workout" } }).catch(() => {});
+});
+
+const REP_SEMANTICS = ["reps", "repsPerSide"];
+const hasReps = (entry) => (rt.rawMetricDefinitions(entry.id) || []).some((m) => REP_SEMANTICS.includes(m.semantic));
+let swapOperation = 0;
+function reduceDraft(draft, type, values = {}) {
+  const id = `swap-op-${++swapOperation}`;
+  return rt.WorkoutDraft.reduce(draft, {
+    type, operationId: id, expectedRevision: draft.revision, updatedAt: "2026-10-05T10:00:00.000Z",
+    writer: { installationId: "audit-install", tabId: "audit-tab" }, ...values,
+  });
+}
+/** Swaps the slot the way applyCustomSub does, against the draft app.js holds. */
+function swapTo(draft, slotId, entry) {
+  rt.setActiveWorkoutDraft(draft);
+  const replacement = rt.replacementSnapshot(slotId, entry.name, entry.id);
+  const replacementProgram = rt.substitutionProgram(slotId, entry.id);
+  return reduceDraft(draft, "substituteExercise",
+    { exerciseInstanceId: slotId, replacement, replacementProgram, selectedAt: "2026-10-05T10:00:00.000Z" });
+}
+
+test("Plan 088 P2: every catalog movement without a rep metric can be swapped in, logged and saved", async () => {
+  const exercises = rt.catalogSnapshot.exercises;
+  const bench = exercises.find((e) => e.name === "Barbell bench press") || exercises.find(hasReps);
+  await seedRuntimeState(rt, buildSeedSnapshot(rt, [
+    { id: "slot-swap", day: "Day 1", order: 1, name: bench.name, displayName: bench.name, libraryId: bench.id, sets: 2, min: 6, max: 10, notes: "" },
+  ]));
+  rt.resetDraftSessionState();
+  if (rt.DraftStore.readRaw()) {
+    const cur = JSON.parse(rt.DraftStore.readRaw());
+    await rt.DraftStore.removeV2({ expectedDraftId: cur.draftId, expectedRevision: cur.revision, operationId: "p2-clean" });
+  }
+  assert.equal((await rt.createWorkoutDraft("Day 1")).status, "ready");
+  const base = globalThis.window.__repforgeWorkoutDraft.current();
+
+  const noReps = exercises.filter((entry) => !hasReps(entry));
+  // The catalog gives a few movements no metric at all. There is nothing to program for them, and the
+  // validator refuses a source_catalog program without metrics: that is not the missing rep target.
+  const measured = noReps.filter((entry) => rt.rawMetricDefinitions(entry.id).length > 0);
+  assert.ok(measured.length > 0, "the catalog has measured movements without a rep metric");
+  for (const entry of noReps.filter((item) => !measured.includes(item))) {
+    const refusal = swapTo(base, "slot-swap", entry);
+    assert.deepEqual(refusal.issues, ["replacementProgram.source_catalog: expected a metric-bearing raw catalog exercise"], entry.name);
+  }
+  const refused = [];
+  for (const entry of measured) {
+    const swapped = swapTo(base, "slot-swap", entry);
+    if (rt.WorkoutDraft.isDomainError(swapped)) { refused.push(`${entry.name}: ${JSON.stringify(swapped)}`); continue; }
+    let draft = swapped;
+    const slot = draft.exercises["slot-swap"], setId = slot.setOrder[0];
+    for (const metric of slot.sets[setId].programmed.metrics) {
+      draft = reduceDraft(draft, "editMetricValue", { exerciseInstanceId: "slot-swap", setId, metricId: metric.id, value: "20" });
+      assert.ok(!rt.WorkoutDraft.isDomainError(draft), `${entry.name}: ${metric.semantic} ${JSON.stringify(draft)}`);
+    }
+    draft = reduceDraft(draft, "completeSet", { exerciseInstanceId: "slot-swap", setId, completedAt: "2026-10-05T10:05:00.000Z" });
+    assert.ok(!rt.WorkoutDraft.isDomainError(draft), `${entry.name}: ${JSON.stringify(draft)}`);
+    assert.equal(rt.WorkoutDraft.parse(JSON.stringify(rt.WorkoutDraft.serialize(draft))).kind, "valid", entry.name);
+    const finished = reduceDraft(draft, "beginFinish");
+    const [row] = rt.WorkoutDraft.toHistoryRows(finished, "2026-10-05T11:00:00.000Z");
+    assert.equal(row?.performedLibraryId, entry.id, entry.name);
+
+    // Back the other way: from the movement without reps to the rep movement again.
+    const back = swapTo(swapped, "slot-swap", bench);
+    assert.ok(!rt.WorkoutDraft.isDomainError(back), `${entry.name} -> ${bench.name}: ${JSON.stringify(back)}`);
+  }
+  assert.deepEqual(refused, [], `${refused.length} of ${measured.length} movements refused`);
+});
+
+test("Plan 088 P2: a slot without a rep metric swaps to reps, to another metric set, and back", async () => {
+  const exercises = rt.catalogSnapshot.exercises;
+  const named = (name) => exercises.find((entry) => entry.name === name);
+  const plank = named("Side plank"), carry = named("Yoke walk"), bench = named("Barbell bench press") || exercises.find(hasReps);
+  await seedRuntimeState(rt, buildSeedSnapshot(rt, [
+    { id: "slot-timed", day: "Day 1", order: 1, name: plank.name, displayName: plank.name, libraryId: plank.id, sets: 2, min: 6, max: 10, notes: "" },
+  ]));
+  rt.resetDraftSessionState();
+  if (rt.DraftStore.readRaw()) {
+    const cur = JSON.parse(rt.DraftStore.readRaw());
+    await rt.DraftStore.removeV2({ expectedDraftId: cur.draftId, expectedRevision: cur.revision, operationId: "p2-timed-clean" });
+  }
+  assert.equal((await rt.createWorkoutDraft("Day 1")).status, "ready");
+  const base = globalThis.window.__repforgeWorkoutDraft.current();
+
+  for (const entry of [bench, carry]) {
+    const swapped = swapTo(base, "slot-timed", entry);
+    assert.ok(!rt.WorkoutDraft.isDomainError(swapped), `${entry.name}: ${JSON.stringify(swapped)}`);
+    const back = reduceDraft(swapped, "restoreOriginalExercise", { exerciseInstanceId: "slot-timed" });
+    assert.ok(!rt.WorkoutDraft.isDomainError(back), `restore from ${entry.name}: ${JSON.stringify(back)}`);
+    const slot = back.exercises["slot-timed"];
+    assert.deepEqual(slot.sets[slot.setOrder[0]].programmed.metricIds,
+      base.exercises["slot-timed"].sets[slot.setOrder[0]].programmed.metricIds, entry.name);
+  }
+});
+
+test("Plan 088 P2: no test set is offered on a swapped set without reps", async () => {
+  const exercises = rt.catalogSnapshot.exercises;
+  const curl = exercises.find((entry) => entry.name === "Leg extension");
+  const plank = exercises.find((entry) => entry.name === "Side plank");
+  await seedRuntimeState(rt, buildSeedSnapshot(rt, [
+    { id: "slot-offer", day: "Day 1", order: 1, name: curl.name, displayName: curl.name, libraryId: curl.id, sets: 3, min: 6, max: 10, notes: "" },
+  ]));
+  rt.resetDraftSessionState();
+  if (rt.DraftStore.readRaw()) {
+    const cur = JSON.parse(rt.DraftStore.readRaw());
+    await rt.DraftStore.removeV2({ expectedDraftId: cur.draftId, expectedRevision: cur.revision, operationId: "p2-offer-clean" });
+  }
+  assert.equal((await rt.createWorkoutDraft("Day 1")).status, "ready");
+  let draft = globalThis.window.__repforgeWorkoutDraft.current();
+  for (const setId of draft.exercises["slot-offer"].setOrder.slice(0, 2)) {
+    for (const metric of draft.exercises["slot-offer"].sets[setId].programmed.metrics) {
+      draft = reduceDraft(draft, "editMetricValue", { exerciseInstanceId: "slot-offer", setId, metricId: metric.id, value: metric.semantic === "reps" ? "8" : "60" });
+    }
+    draft = reduceDraft(draft, "editSetField", { exerciseInstanceId: "slot-offer", setId, field: "rir", value: "2" });
+    draft = reduceDraft(draft, "completeSet", { exerciseInstanceId: "slot-offer", setId, completedAt: "2026-10-05T10:05:00.000Z" });
+    assert.ok(!rt.WorkoutDraft.isDomainError(draft), JSON.stringify(draft));
+  }
+  const offerOn = (current) => {
+    rt.setActiveWorkoutDraft(current);
+    const state = globalThis.window.__repforgeWorkoutDraft.state();
+    return rt.MaxSetUi.maxSetOffer(rt.sessionExercise(rt.makeProgram(state.program, null, state.programMeta).find("slot-offer")), 3);
+  };
+  assert.ok(offerOn(draft), "control: the rep movement gets the offer on its last set");
+  assert.equal(offerOn(swapTo(draft, "slot-offer", plank)), null);
+});
+
+test("Plan 088 P2: a test set guess does not follow a swap to a movement without reps", async () => {
+  const exercises = rt.catalogSnapshot.exercises;
+  const curl = exercises.find((entry) => entry.name === "Leg extension");
+  const plank = exercises.find((entry) => entry.name === "Side plank");
+  await seedRuntimeState(rt, buildSeedSnapshot(rt, [
+    { id: "slot-guess", day: "Day 1", order: 1, name: curl.name, displayName: curl.name, libraryId: curl.id, sets: 3, min: 6, max: 10, notes: "" },
+  ]));
+  rt.resetDraftSessionState();
+  if (rt.DraftStore.readRaw()) {
+    const cur = JSON.parse(rt.DraftStore.readRaw());
+    await rt.DraftStore.removeV2({ expectedDraftId: cur.draftId, expectedRevision: cur.revision, operationId: "p2-guess-clean" });
+  }
+  assert.equal((await rt.createWorkoutDraft("Day 1")).status, "ready");
+  const current = () => globalThis.window.__repforgeWorkoutDraft.current();
+  const slot = () => current().exercises["slot-guess"];
+  const dispatch = async (type, values) => {
+    const result = await rt.WorkoutSession.dispatch(type, { exerciseInstanceId: "slot-guess", ...values });
+    assert.equal(result.status, "applied", `${type}: ${JSON.stringify(result)}`);
+  };
+  const [first, , last] = slot().setOrder;
+  for (const metric of slot().sets[first].programmed.metrics) {
+    await dispatch("editMetricValue", { setId: first, metricId: metric.id, value: metric.semantic === "reps" ? "8" : "60" });
+  }
+  await dispatch("completeSet", { setId: first, completedAt: "2026-10-05T10:05:00.000Z", prefill: { field: "rir", value: "2" } });
+  await dispatch("startMaxSet", { setId: last, calibration: { v: 1, predictedReps: 9, predictionEdited: false, prefillBasis: "reps_rir" } });
+  assert.ok(slot().sets[last].calibration, "control: the guess is stored before the swap");
+
+  await rt.applyCustomSub("slot-guess", plank.name, plank.id);
+  assert.equal(slot().sets[last].programmed.sourceLibraryId, plank.id, "the swap applied");
+  assert.equal(slot().sets[last].calibration, undefined);
+});
+
+test("Plan 088 P1: Progress Overview renders with a test-set row that has no reps", async () => {
+  const exercises = rt.catalogSnapshot.exercises;
+  const curl = exercises.find((entry) => entry.name === "Leg extension");
+  const plank = exercises.find((entry) => entry.name === "Side plank");
+  const calibration = { v: 1, predictedReps: 9, predictionEdited: false, prefillBasis: "reps_rir" };
+  const rows = [{ id: "slot-recent", day: "Day 1", order: 1, name: curl.name, displayName: curl.name, libraryId: curl.id, sets: 2, min: 6, max: 10, notes: "" }];
+  await seedRuntimeState(rt, buildSeedSnapshot(rt, rows));
+  rt.resetDraftSessionState();
+  if (rt.DraftStore.readRaw()) {
+    const cur = JSON.parse(rt.DraftStore.readRaw());
+    await rt.DraftStore.removeV2({ expectedDraftId: cur.draftId, expectedRevision: cur.revision, operationId: "p1-clean" });
+  }
+  assert.equal((await rt.createWorkoutDraft("Day 1")).status, "ready");
+  // A row the app writes for a timed set (no reps), then marked as a test set, as an edited file can.
+  let draft = swapTo(globalThis.window.__repforgeWorkoutDraft.current(), "slot-recent", plank);
+  const setId = draft.exercises["slot-recent"].setOrder[0];
+  const [duration] = draft.exercises["slot-recent"].sets[setId].programmed.metrics;
+  draft = reduceDraft(draft, "editMetricValue", { exerciseInstanceId: "slot-recent", setId, metricId: duration.id, value: "30" });
+  draft = reduceDraft(draft, "completeSet", { exerciseInstanceId: "slot-recent", setId, completedAt: "2026-10-05T10:05:00.000Z" });
+  const [timed] = rt.WorkoutDraft.toHistoryRows(reduceDraft(draft, "beginFinish"), "2026-10-05T11:00:00.000Z");
+  assert.equal(timed.reps, null);
+  const bare = { ...timed, session: "sess-bare", date: "2026-10-03", performedName: "Bare check", effortSource: "failure", calibration };
+  const usable = {
+    session: "sess-ok", date: "2026-10-02", day: "Day 1", name: "Usable check", exerciseId: "slot-recent", set: 1,
+    load: 40, reps: 10, rir: 0, notes: "", created: "2026-10-02T12:00:00.000Z", primary: "Quads", secondary: "",
+    effortSource: "failure", calibration,
+  };
+  const snapshot = buildSeedSnapshot(rt, rows, {}, [usable, bare]);
+  assert.equal(snapshot.log.find((row) => row.session === "sess-bare")?.reps, null, "the row loads as written");
+  await seedRuntimeState(rt, snapshot);
+
+  const body = makeElement("overviewProfile");
+  domElements.set("#overviewProfile", body);
+  assert.doesNotThrow(() => rt.ProfileUi.renderOverviewProfile());
+  assert.ok(body.innerHTML.includes("Usable check"), "control: the usable check is listed");
+  assert.ok(!body.innerHTML.includes("Bare check"), "a row without reps is not a recent check");
+  assert.ok(body.innerHTML.includes("profile.tests_one:{&quot;n&quot;:1}"), "and is not counted as a test set");
 });
