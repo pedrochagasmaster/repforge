@@ -9675,8 +9675,9 @@ body.is-entry-editor #entryProgramName,
 /* A Settings stepper row: label, the formatted value (it opens the typed field below), then − +. */
 .native-stepper--row{display:block}
 /* The typed field belongs to the row above it: a short field on the value's side, not a second control of its own. */
-.native-stepper--row .settings-panel .field{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);font-size:var(--font-size-body-small);font-weight:var(--weight-regular);letter-spacing:normal;text-transform:none}
-.native-stepper--row .settings-panel .field input{flex:none;width:7em;min-height:var(--control-target);margin:0;padding-block:0;text-align:right}
+.native-stepper--row .settings-panel .field{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-12);font-size:var(--font-size-body-small);font-weight:var(--weight-regular);letter-spacing:normal;text-transform:none}
+.native-stepper--row .settings-panel .field span{flex:1 1 6em;min-width:0}
+.native-stepper--row .settings-panel .field input{flex:none;width:7em;min-height:var(--control-target);margin:0 0 0 auto;padding-block:0;text-align:right}
 .settings-row--stepper{flex-wrap:wrap}
 .native-stepper__value{flex:none;margin-left:auto;min-height:var(--control-target);padding:0 var(--space-4);border:0;border-radius:var(--radius-control);background:transparent;color:var(--color-ink-secondary);font-family:var(--font-training-data);font-feature-settings:"tnum";font-size:var(--font-size-body);cursor:pointer}
 .native-stepper__value.is-pressed{background:var(--row-pressed-bg)}
