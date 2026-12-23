@@ -85,12 +85,13 @@ async function dismissRepeatedPainPicker(page) {
 const browser = await launchChromium();
 const context = await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "en-US" });
 // The gauge engine is frozen and app.js takes the object once at load, so the request gates stub its arithmetic through a
-// wrapper installed before any script runs. `__gaugeStub` answers `compute` while set; otherwise the real engine does.
+// wrapper installed before any script runs. `__gaugeStub` answers `compute` while set, with the real engine at hand;
+// otherwise the real engine does.
 await context.addInitScript(() => {
   let engine;
   Object.defineProperty(window, "RepForgeCalibrationGauge", { configurable: true,
     get: () => engine,
-    set: (real) => { engine = Object.freeze({ ...real, compute: (input) => (window.__gaugeStub || real.compute)(input) }); } });
+    set: (real) => { engine = Object.freeze({ ...real, compute: (input) => window.__gaugeStub ? window.__gaugeStub(input, real.compute) : real.compute(input) }); } });
 });
 const page = await context.newPage();
 const errors = [];
@@ -180,22 +181,25 @@ try {
     // Renders Progress › Overview, ProfileUi's one gauge reader, on a log it has not cached, so the stub must answer.
     let gaugeReads = 0;
     const readGauge = (tag, answer) => {
-      window.__gaugeStub = () => { gaugeReads++; return answer(); };
+      window.__gaugeStub = (input, compute) => { gaugeReads++; return answer(input, compute); };
       const held = state.log;
       state.log = held.map((row, index) => index === held.length - 1 ? {...row, created: tag} : row);
       try { ProfileUi.renderOverviewProfile(); return null; }
       catch (error) { return error.message; }
       finally { state.log = held; }
     };
-    const outcomes = {};
+    const outcomes = {}, gaugeErrors = {};
     try {
       activeWorkoutDraft = draft;
       outcomes.learning = !!offer();
       const signature = value => value ? {reason:value.reason,load:value.load,guess:value.guess,weightedSets:value.weightedSets} : null;
-      state.log = [...originalLog,{sourceLibraryId:"other-lift",date:ago(1),effortSource:"failure",
+      // A complete saved check: the page lists it with the reps that were done, so it needs a load and reps.
+      state.log = [...originalLog,{sourceLibraryId:"other-lift",name:"Other lift",session:"gauge-session",set:1,
+        load:50,reps:10,rir:0,date:ago(1),effortSource:"failure",
         calibration:{v:1,predictedReps:10,predictionEdited:false,prefillBasis:"reps"}}];
-      const zeroError = readGauge("gauge-zero", () => ({percent:0})); const gaugeZero = signature(offer());
-      const fullError = readGauge("gauge-full", () => ({percent:100})); const gaugeFull = signature(offer());
+      const zeroError = readGauge("gauge-zero", (input, compute) => ({...compute(input),percent:0})); const gaugeZero = signature(offer());
+      const fullError = readGauge("gauge-full", (input, compute) => ({...compute(input),percent:100})); const gaugeFull = signature(offer());
+      gaugeErrors.zero = zeroError; gaugeErrors.full = fullError;
       outcomes.gaugeStubReached = gaugeReads === 2 && zeroError === null && fullError === null;
       outcomes.gaugePercentIndependent = !!gaugeZero && JSON.stringify(gaugeZero) === JSON.stringify(gaugeFull);
       const thrown = readGauge("gauge-throws", () => { throw new Error("global gauge is unavailable"); });
@@ -263,10 +267,10 @@ try {
           standing:{word:"learning",evidence:{sets:1}}});
         outcomes.tieOrder = !!offer() && !MaxSetUi.maxSetOffer(secondEx,secondWorking.at(-1).ordinal);
       } finally { recommendation = actualRecommendation; }
-      return outcomes;
+      return {outcomes, gaugeErrors};
     } finally { activeWorkoutDraft = originalDraft; state.log = originalLog; state.settings = originalSettings; state.programMeta = originalMeta; window.RepForgeProgression = engine; delete window.__gaugeStub; RestDialUi.syncRestTab(); }
   }, exId);
-  for (const [gate, passed] of Object.entries(gates)) assert(passed, `request gate: ${gate}`, gates);
+  for (const [gate, passed] of Object.entries(gates.outcomes)) assert(passed, `request gate: ${gate}`, gates);
   await page.locator(`${TIP} [data-maxset-guess]`).click();
   await page.waitForSelector("#maxSetSheet.is-open", { timeout: 5000 });
   const sheet = await page.evaluate(() => ({
