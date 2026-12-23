@@ -12,7 +12,7 @@
     partialSuffixHtml, parseDec, beatsOn, METRIC_FIELD_SEMANTICS,
     exerciseDisplayName, sessionExercise, draftSkippedExerciseIds, exercises, lastExerciseNote,
     focusCue, focusPlateBarKg, focusPlateText, focusSlotHtml, warmupStepFacts, warmupLoadText,
-    focusExMeta, exerciseActionIcon, draftCommittedSetKeys, sessionSetCount,
+    focusExMeta, noRepPrescription, exerciseActionIcon, draftCommittedSetKeys, sessionSetCount,
     fmtLoad, warmupEarlierLiftInfo, warmupFieldText, warmupLadder, warmupLoadExerciseId,
     recommendation, last, $, $$, focusCard, fmtPlain, ladderNeighbour, editWarmupField,
     effortStage, effortForRir, repsLeftChip, readLogRow, PER_SIDE_LOAD_SEMANTICS,
@@ -566,7 +566,7 @@
     const cue=n&&!warm?focusCue(ex,n,r,draft,prev,editing):null;
     // Without reps the prescription line can list targets too long to sit beside the buttons: it then takes the row,
     // and the buttons, held together, follow it.
-    const fit=cue?.kind==="norep";
+    const fit=!!noRepPrescription(ex);
     const actions=`<button type="button" class="fx-actions"${peek?dead():` data-ex-actions="${esc(ex.id)}" aria-haspopup="dialog" aria-controls="exActionsSheet"`} aria-label="${esc(t("ex.actions.title"))}">${exerciseActionIcon("overflow")}<span class="fx-actions__label">${esc(t("ex.actions.open"))}</span></button>`;
     const headActions=fit?`<span class="fx-head__acts">${noteAdd}${actions}</span>`:noteAdd+actions;
     // A barbell set's load as plates per side (kilograms only): one quiet line under the reps that follows the shelf.

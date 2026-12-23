@@ -8305,7 +8305,7 @@ const {focusLedgerRowsHtml,focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDe
   get focusEdit(){return focusEdit},
   exerciseDisplayName, sessionExercise, draftSkippedExerciseIds, exercises, lastExerciseNote,
   focusCue, focusPlateBarKg:WarmupUi.focusPlateBarKg, focusPlateText:WarmupUi.focusPlateText, focusSlotHtml, warmupStepFacts:WarmupUi.warmupStepFacts, warmupLoadText:WarmupUi.warmupLoadText,
-  focusExMeta, exerciseActionIcon, draftCommittedSetKeys, sessionSetCount,
+  focusExMeta, noRepPrescription, exerciseActionIcon, draftCommittedSetKeys, sessionSetCount,
   recommendation, last,
   fmtLoad, warmupEarlierLiftInfo:WarmupUi.warmupEarlierLiftInfo, warmupFieldText, warmupLadder:WarmupUi.warmupLadder, warmupLoadExerciseId,
   get warmupUi(){return warmupUi},
