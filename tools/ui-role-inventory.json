@@ -16688,8 +16688,8 @@
       ]
     },
     {
-      "id": "sum-profile-open",
-      "selector": "#sumProfileOpen",
+      "id": "sum-profile-row",
+      "selector": "#sumProfile",
       "roles": {
         "control": "quiet-navigation"
       },
@@ -16702,7 +16702,7 @@
         "focus-visible",
         "disabled"
       ],
-      "rationale": "Opens the saved profile and returns to this finished session.",
+      "rationale": "One row for what this session added to the profile; it opens the lift it names, or the profile.",
       "owner": "plan-084",
       "catalogStates": [
         "session/summary",
@@ -16722,44 +16722,7 @@
         "session/profile-finish-agreeing",
         "session/past-zero"
       ],
-      "neverDisabledReason": "The profile is available whenever the finish screen has a finding or a next need."
-    },
-    {
-      "id": "sum-profile-reader",
-      "selector": "#sumProfileLift",
-      "roles": {
-        "control": "quiet-navigation"
-      },
-      "variant": "profile-link",
-      "facets": [],
-      "states": [
-        "default",
-        "hover",
-        "pressed",
-        "focus-visible",
-        "disabled"
-      ],
-      "rationale": "Opens the saved profile and returns to this finished session.",
-      "owner": "plan-084",
-      "catalogStates": [
-        "session/summary",
-        "session/summary-backup",
-        "session/summary-finding",
-        "session/summary-profile",
-        "session/summary-maintained",
-        "session/summary-declined",
-        "session/summary-lifts",
-        "session/summary-share",
-        "session/summary-share-photo",
-        "session/summary-share-edit",
-        "session/summary-share-line",
-        "session/summary-first",
-        "session/profile-finish-solid",
-        "session/profile-finish-checked",
-        "session/profile-finish-agreeing",
-        "session/past-zero"
-      ],
-      "neverDisabledReason": "The profile is available whenever the finish screen has a finding or a next need."
+      "neverDisabledReason": "The row only renders when the save changed the profile."
     },
     {
       "id": "sum-profile",
@@ -16795,16 +16758,16 @@
     },
     {
       "id": "sum-profile-stage",
-      "selector": ".sum-profile__lift",
+      "selector": ".sum-profile__title",
       "roles": {
-        "typography": "body-small"
+        "typography": "body"
       },
       "variant": null,
       "facets": [],
       "states": [
         "default"
       ],
-      "rationale": "Names the lift and its attained saved-evidence stage.",
+      "rationale": "Names the lift and the stage it reached, or the profile.",
       "owner": "plan-084",
       "catalogStates": [
         "session/summary",

@@ -10685,7 +10685,7 @@ function returnFromSummaryProfile(){
   clearSummaryProfileReturn();statsSeg="overview";returnToTab(returning.view);render();syncRouteHistory();
   openSessionSummary(returning.summary);
   $("#sessionSummary").scrollTop=returning.scroll;
-  $("#sumProfileOpen,#sumFinding")?.focus({preventScroll:true})}
+  $("#sumProfile,#sumFinding")?.focus({preventScroll:true})}
 
 /* The backup cue (Packet E). A saved session is the moment the record grew, so that is where the cue may appear:
    once at least BACKUP_CUE_SESSIONS saved sessions and BACKUP_CUE_DAYS days have passed since the later of the last
@@ -10752,8 +10752,8 @@ function closeSessionSummary(opts={}){
   maybeShowInstallBanner()}
 const SessionSummaryUi=window.TauriferSessionSummaryUi.create({
   $, t, tp, esc, fmt, fmtLoad, unitLabel, liftDisplayName, verdictMarkHtml, rxSetsLine,
-  toDisplay, formatLongDate, kfmt, dayLabel, profileReadingHtml:ProfileUi.profileReadingHtml, profileLiftName:ProfileUi.profileLiftName,
-  profileStageName:ProfileUi.profileStageName, performedRepsHtml, partialCount, backupCueDue,
+  toDisplay, formatLongDate, kfmt, dayLabel, profileRingHtml:ProfileUi.profileRingHtml, profileLiftName:ProfileUi.profileLiftName,
+  profileStageName:ProfileUi.profileStageName, backupCueDue,
   outcomeKey:outcome=>EVIDENCE_OUTCOME_KEYS[/** @type {keyof typeof EVIDENCE_OUTCOME_KEYS} */ (outcome)],
   tOne:(key,count)=>tOne(key,count,undefined),
   findingsSeen:()=>loadUiPrefs().findingsSeen,

@@ -199,9 +199,10 @@ function engineWhyModel(ex,rec,model,head,partial){
 function whySheetModel(ex,surface="focus"){
   const rec=recommendation(ex),u=unitLabel();
   const head=whyHeadline(ex,rec,surface),glyph=head.glyph;
-  // Once the session has moved the target, the previous session's decision is said as that, never as today's verdict.
+  // The headline already names its move. The decision line speaks only once the session has moved the target, and then
+  // it is said as the previous session's decision, never as today's verdict.
   const model={target:head.target,
-    decision:head.inSession&&rec.label?t("why.decision_before",{label:rec.label}):rec.label,glyph,blocks:[],calc:[],evidence:""};
+    decision:head.inSession&&rec.label?t("why.decision_before",{label:rec.label}):"",glyph,blocks:[],calc:[],evidence:""};
   const n=head.inSession&&head.set?head.set.n:1;
   const partial=surface==="focus"?currentPartialEvidence(ex,n,rec,{marked:true}):null;
   if(partial){
@@ -231,7 +232,7 @@ function whyCalcHtml(calc){
       `${c.sub?`<small class="whycalc__sub">${esc(c.sub)}</small>`:""}</div>`).join("")}
 function renderWhySheet(model){
   const target=$("#whyTarget");if(target){target.innerHTML=model.target?`${verdictMarkHtml(model.glyph)}<span>${esc(model.target)}</span>`:"";target.classList.toggle("hidden",!model.target)}
-  const decision=$("#whyDecision");if(decision)decision.textContent=model.decision;
+  const decision=$("#whyDecision");if(decision){decision.textContent=model.decision;decision.classList.toggle("hidden",!model.decision)}
   const body=$("#whyBody");
   if(body){
     body.innerHTML=model.blocks.map(b=>

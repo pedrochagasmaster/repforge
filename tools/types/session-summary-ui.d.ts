@@ -85,11 +85,9 @@ interface SessionSummaryHost {
   outcomeKey(outcome: string | undefined): string | undefined;
   tOne(key: string, count: number): string;
   dayLabel(day: string): string;
-  profileReadingHtml(profile: SessionSummaryProfile, log: unknown[]): string;
+  profileRingHtml(fill: number, large?: boolean): string;
   profileLiftName(lift: SessionSummaryProfileLift): string;
   profileStageName(stage: string): string;
-  performedRepsHtml(reps: number, partials: number): string;
-  partialCount(row: SessionSummarySet): number;
   backupCueDue(): boolean;
   fillSavedProfile(arc: Element | null, from: number, to: number): { cancel(): void } | null | undefined;
   motionReduced(): boolean | undefined;

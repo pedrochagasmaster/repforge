@@ -3981,13 +3981,15 @@ body.is-focus-wo #glossary .glossary__body{font-family:var(--font-language);font
 .sharecard__img{display:block;width:100%;height:100%}
 /* The four numbers: Sans with tabular numerals (Mono's comma opens a gap in "6,453"), the unit once, small. */
 /* Saved evidence changes only in the final finish/finding slot. */
-.sum-profile{margin-top:var(--space-18);padding:var(--space-14) 0;border-block:1px solid var(--boundary-decorative)}
-.sum-profile__open{display:block;width:100%;padding:var(--space-12) 0;min-height:var(--control-target);border:0;background:none;color:var(--control-quiet-ink);text-align:left;font-family:var(--font-language)}
-.sum-profile__open .profile-reading{margin:0;padding:0;border:0}
-.sum-profile__open>.profile-caption{display:block;margin-top:var(--space-8)}
-.sum-profile__lift{margin:var(--space-12) 0 var(--space-4);font-size:var(--font-size-body-small);line-height:var(--line-standard);font-weight:var(--weight-semibold);overflow-wrap:anywhere}
-.sum-profile__reader{display:block;min-height:var(--control-target);padding:var(--space-8) 0;background:none;border:0;color:var(--control-quiet-ink);text-align:left;font:inherit;font-size:var(--font-size-body-small);text-decoration:underline;text-underline-offset:3px}
-.sum-profile__open:focus-visible,.sum-profile__reader:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
+.sum-profile{display:flex;align-items:center;gap:var(--space-12);width:100%;min-height:64px;margin-top:var(--space-18);padding:var(--space-12) 0;border:0;border-block:1px solid var(--boundary-decorative);background:none;color:var(--control-quiet-ink);text-align:left;font:inherit}
+.sum-profile .profile-ring{width:40px;height:40px}
+.sum-profile__text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-family:var(--font-language);line-height:var(--line-standard);overflow-wrap:anywhere}
+.sum-profile__title{font-size:var(--font-size-body);font-weight:var(--weight-semibold);color:var(--color-ink)}
+.sum-profile__line{font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
+.sum-profile > .chevron{color:var(--color-ink-secondary)}
+.sum-profile.is-pressed{background:var(--row-pressed-bg)}
+.sum-profile:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
+.sum-profile + .sum-finding{margin-top:0;border-top:0}
 .sum-finding{display:block;width:100%;min-height:var(--control-target);margin-top:var(--space-18);padding:var(--space-14) 0;border:0;border-block:1px solid var(--boundary-decorative);background:var(--control-quiet-bg);color:var(--control-quiet-ink);text-align:left;font-family:var(--font-language);font-size:var(--font-size-body);line-height:var(--line-reading);overflow-wrap:anywhere}
 .sum-finding__label{font-weight:var(--weight-semibold);margin-right:var(--space-8)}
 @media (hover: hover) and (pointer: fine){
@@ -4003,20 +4005,12 @@ body.is-focus-wo #glossary .glossary__body{font-family:var(--font-language);font
 .sum-tile__val.is-accent{color:var(--accent-deep)}
 .sum-tile__val small{margin-left:.18em;font-size:var(--font-size-body);font-weight:var(--weight-medium);letter-spacing:0;color:var(--color-ink-secondary)}
 .sum-tile__sub{margin-top:var(--space-4)!important;font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary);text-wrap:balance;overflow-wrap:anywhere}
-/* The records, as tiles that scroll sideways under the heading. */
-.sum-rtiles{display:flex;gap:var(--space-8);overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;margin:var(--space-12) calc(-1 * var(--sum-pad-r)) 0 calc(-1 * var(--sum-pad-l));padding:0 var(--sum-pad-r) var(--space-4) var(--sum-pad-l);scroll-padding-inline:var(--sum-pad-l) var(--sum-pad-r);scrollbar-width:none}
-.sum-rtiles::-webkit-scrollbar{display:none}
-.sum-rtiles > *{scroll-snap-align:start}
-.sum-rtile{flex:none;width:11.5em;max-width:70%;padding:var(--space-12) var(--space-14);border:1px solid var(--boundary-decorative);border-radius:var(--radius-surface);background:var(--surface)}
-.sum-rtile p{margin:0}
-.sum-rtile__n{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary);overflow-wrap:anywhere}
-.sum-rtile__v{margin-top:var(--space-4)!important;font-family:var(--font-language);font-size:var(--font-size-subtitle);font-weight:var(--weight-semibold);font-variant-numeric:tabular-nums;color:var(--color-ink)}
-.sum-rtile__d,.sum-lift__pr{display:flex;align-items:center;gap:var(--space-4);margin-top:var(--space-4)!important;font-family:var(--font-training-data);font-size:var(--font-size-body-small);color:var(--color-improved)}
+.sum-lift__pr{display:flex;align-items:center;gap:var(--space-4);margin-top:var(--space-4)!important;font-family:var(--font-training-data);font-size:var(--font-size-body-small);color:var(--color-improved)}
 /* Every lift: the name and its outcome word, then its sets with its record, then the next target. */
 .sum-lift .sum-grp__h{flex-wrap:wrap;gap:var(--space-4) var(--space-12)}
 .sum-lift__r{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 var(--space-12)}
 .sum-lift__r .sum-lift__pr{margin:var(--space-4) 0 0!important}
-.sum-lift__pr .verdictmark,.sum-rtile__d .verdictmark{flex:none}
+.sum-lift__pr .verdictmark{flex:none}
 .sum-lift__next{display:flex;align-items:baseline;gap:var(--space-8);margin:var(--space-8) 0 0}
 .sum-lift__k{font-family:var(--font-language);font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
 /* While the share sheet is up the finish screen stays in view beneath its scrim. */

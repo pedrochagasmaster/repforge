@@ -1143,7 +1143,7 @@ function auditLogIntegrity(state) {
 async function whyInfo(page, id) {
   await selectFocusExercise(page,id);
   await page.locator("#workout .exercise.is-current [data-why]").click();
-  const info={chip:await page.locator("#whyDecision").textContent(),rec:await page.locator("#whyTarget").textContent(),body:await page.locator("#whyBody").textContent()};
+  const info={rec:await page.locator("#whyTarget").textContent(),body:await page.locator("#whyBody").textContent()};
   await page.locator("#whyClose").click();
   await page.locator("#whySheet").waitFor({state:"hidden"});
   return info;

@@ -5,8 +5,8 @@
   "use strict";
   const {
     $, t, tp, esc, fmt, fmtLoad, unitLabel, liftDisplayName, verdictMarkHtml, rxSetsLine,
-    toDisplay, formatLongDate, kfmt, outcomeKey, tOne, dayLabel, profileReadingHtml,
-    profileLiftName, profileStageName, performedRepsHtml, partialCount, backupCueDue,
+    toDisplay, formatLongDate, kfmt, outcomeKey, tOne, dayLabel, profileRingHtml,
+    profileLiftName, profileStageName, backupCueDue,
     fillSavedProfile, motionReduced, findingsSeen, summaryCardsHtml, openSummaryProfile,
     openProfilePage, paintSummaryCards, closeSessionSummary, openShareSheet, startReadingHistory,
     exportJson, lastBackupDate, dismissBackupCue,
@@ -52,7 +52,7 @@
       (compact?"":`<p class="sum-grp__sets">${rxSetsLine(lift.sets,true,{markup:true})}</p>`)+
       (rows?`<dl class="sum-ledger">${rows}</dl>`:"")+`</div>`}
 
-  /** A record's margin in the short form the finish screen and its cards use ("PR +2.5 kg"). */
+  /** A record's margin in the short form the finish screen and its cards use ("Record +2.5 kg"). */
   /** @param {SessionSummaryRecord} p */
   function sessionPRShort(p){
     const unit=unitLabel();
@@ -87,23 +87,17 @@
         `${verdictMarkHtml(lift.next.glyph)}<span>${esc(lift.next.line)}</span></span></p>`:"")+`</div>`}
   /** @param {SessionSummaryPresentation} s */
   function summaryProfileHtml(s){
-    const change=s.profileChange;if(!change?.after.scope.length)return "";
-    const featured=change.changes.find(item=>item.stages.length)||change.changes.find(item=>item.dates>0);
-    const lift=featured?.lift,stage=featured?.stages.at(-1)?.stage,check=lift?.checks.at(-1);
-    const reason=stage==="solid"?t("profile.finish.solid")
-      :stage==="checked"&&check?t("profile.finish.checked",{guess:check.guess,did:check.reps})
-      :stage==="calibrated"&&check?t("profile.finish.agreeing",{n:lift?.checks.length,guess:check.guess,did:check.reps}):"";
-    return `<section class="sum-profile" id="sumProfile" aria-labelledby="sumProfileTitle">`+
-      `<h3 class="profile-heading" id="sumProfileTitle">${esc(t("profile.ring.title"))}</h3>`+
-      `<p class="profile-intro sum-profile__meaning">${esc(t("profile.title"))}</p>`+
-      `<button type="button" id="sumProfileOpen" class="sum-profile__open">${profileReadingHtml(change.after,change.log)}`+
-      `<span class="profile-caption">${esc(t("profile.finish.open"))}</span></button>`+
-      (lift?`<h4 class="sum-profile__lift">${esc(profileLiftName(lift))} · ${esc(profileStageName(lift.stage))}</h4>`:"")+
-      (reason?`<p class="profile-intro">${esc(reason)}</p>`:"")+
-      (change.after.units>change.before.units?`<p class="profile-caption">${esc(change.dates?tOne("profile.finish.dates",change.dates):"")}`+
-      `${change.stages?`${change.dates?" ":""}${esc(tOne("profile.finish.stages",change.stages))}`:!change.dates?esc(t("profile.finish.depth")):""}</p>`:"")+
-      (lift?`<button type="button" id="sumProfileLift" class="sum-profile__reader" data-lift="${esc(lift.key)}">${esc(t("profile.finish.reader"))}</button>`:"")+
-      `</section>`}
+    const change=s.profileChange;if(!change?.after.scope.length||change.after.units<=change.before.units)return "";
+    // One row, and only when this session changed something: the lift that reached a stage, or how many lifts grew.
+    const lift=change.changes.find(item=>item.stages.length),stage=lift?.stages.at(-1)?.stage,check=lift?.lift.checks.at(-1);
+    const reason=stage==="checked"&&check?t("profile.finish.checked",{guess:check.guess,did:check.reps})
+      :stage==="calibrated"&&check?t("profile.finish.agreeing",{n:lift?.lift.checks.length,guess:check.guess,did:check.reps})
+      :stage==="solid"?t("profile.finish.solid")
+      :change.dates?tOne("profile.finish.dates",change.dates):t("profile.finish.depth");
+    const title=lift?`${profileLiftName(lift.lift)} · ${profileStageName(lift.lift.stage)}`:t("profile.ring.title");
+    return `<button type="button" class="sum-profile" id="sumProfile"${lift?` data-lift="${esc(lift.lift.key)}"`:""}>${profileRingHtml(change.after.fill)}`+
+      `<span class="sum-profile__text"><span class="sum-profile__title">${esc(title)}</span><span class="sum-profile__line">${esc(reason)}</span></span>`+
+      `<span class="chevron" aria-hidden="true"></span></button>`}
   /** @type {{ cancel(): void } | null} */
   let summaryProfileFill=null;
   const summaryProfilePlayed=new WeakSet();
@@ -144,11 +138,6 @@
       (tile.unit?`<small>${esc(tile.unit)}</small>`:"")+`</p>`+(tile.sub?`<p class="sum-tile__sub">${esc(tile.sub)}</p>`:"")+`</div>`).join("")}</div>`);
     // A session whose lifts have no past says so, instead of grading itself against nothing.
     if(s.showBaseline===true)out.push(`<p class="sum-baseline">${esc(t("summary.baseline"))}</p>`);
-    if(s.prs.length)
-      out.push(`<h3 class="sum-sec">${esc(t("summary.records_head"))}</h3><div class="sum-rtiles">${s.prs.map(p=>
-        `<div class="sum-rtile"><p class="sum-rtile__n">${esc(liftDisplayName(p.name,p.liftKey))}</p>`+
-        `<p class="sum-rtile__v">${esc(`${fmtLoad(p.load)} ${unitLabel()} × `)}${performedRepsHtml(p.reps,partialCount(p))}</p>`+
-        `<p class="sum-rtile__d">${recordMarkHtml()}<span>${esc(sessionPRShort(p))}</span></p></div>`).join("")}</div>`);
     if(s.liftGroups.length)
       out.push(`<h3 class="sum-sec">${esc(t("summary.lifts_head"))}</h3><div class="sum-grps">${s.liftGroups.map(lift=>summaryLiftHtml(lift,s)).join("")}</div>`);
     // Where the session leaves the week, and what comes next.
@@ -218,9 +207,8 @@
     stopSummaryRamp();stopSummaryProfileFill();
     body.innerHTML=sessionSummaryHtml(s);
     const finding=$("#sumFinding");if(finding)finding.onclick=()=>openSummaryProfile(s);
-    const profile=$("#sumProfileOpen");if(profile)profile.onclick=()=>openSummaryProfile(s);
-    const reader=$("#sumProfileLift");if(reader)reader.onclick=async()=>{
-      await openSummaryProfile(s);openProfilePage({key:reader.dataset.lift})};
+    const profile=$("#sumProfile");if(profile)profile.onclick=async()=>{
+      await openSummaryProfile(s);if(profile.dataset.lift)openProfilePage({key:profile.dataset.lift})};
     paintSummaryCards(s);
     const done=$("#sumDone");if(done)done.onclick=()=>closeSessionSummary();
     const share=$("#sumShare");if(share)share.onclick=()=>openShareSheet(share);

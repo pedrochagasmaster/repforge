@@ -316,7 +316,6 @@ const readSummary = (page) =>
         next: !!g.querySelector(".sum-lift__next .sum-grp__next"),
       })),
       prSets: [...body.querySelectorAll(".sum-lift")].filter((g) => g.querySelector(".sum-lift__pr")).map((g) => g.querySelector(".sum-grp__sets").textContent.trim()),
-      recordTiles: txt(".sum-rtile__n"),
       // The finish row (share templates, 2026-11-11): the Highlight and Numbers cards, drawn by the share renderer.
       cards: [...body.querySelectorAll(".sum-cards .sharecard")].map((card) => ({ template: card.dataset.template,
         label: card.getAttribute("aria-label"), role: card.tagName === "FIGURE" && card.querySelector("canvas.sharecard__img")?.getAttribute("aria-hidden") === "true" ? "figure" : "?" })),
@@ -429,14 +428,13 @@ async function run() {
   assert(s.cards.length === 2 && s.cards[0].template === "hero" && s.cards[1].template === "stats" && s.cards.every((card) => card.role === "figure"),
     "the card row opens on the Highlight, then the Numbers card; each is one labelled figure drawn by the share renderer", JSON.stringify(s.cards));
   assert(/^Highlight: New record, Bench press, 62\.5 kg, 8 reps$/.test(s.cards[0].label), "the Highlight is the session's heaviest record", s.cards[0].label);
-  assert(s.recordTiles.join() === "Bench press,Barbell row", "each record has its own tile", JSON.stringify(s.recordTiles));
 
   assert(s.prMarks === 2 && s.prNames.length === 2, "only the lifts that set a record get a line", JSON.stringify([s.prMarks, s.prNames]));
   assert(s.prNames[0] === "Bench press", "a load record sits in its lift's group", JSON.stringify(s.prNames));
-  assert(s.prOver[0] === "PR +2.5 kg", "a load record says how much heavier", s.prOver[0]);
+  assert(s.prOver[0] === "Record +2.5 kg", "a load record says how much heavier", s.prOver[0]);
   assert(s.prSets[0].startsWith("62.5 kg × 8"), "the group above the record carries the set that set it", s.prSets[0]);
   assert(s.prNames[1] === "Barbell row", "holding the load and adding reps is a reps record", JSON.stringify(s.prNames));
-  assert(s.prOver[1] === "PR +2 reps", "a reps record says how many more reps", s.prOver[1]);
+  assert(s.prOver[1] === "Record +2 reps", "a reps record says how many more reps", s.prOver[1]);
   assert(
     !s.prNames.includes("Dumbbell curl"),
     "repeating last session's numbers sets no record",
@@ -514,15 +512,15 @@ async function run() {
   });
   assert(
     // Tab order follows the screen: profile, the session in History, then Share and Done.
-    trap.stops.join(",") === "sumProfileOpen,sumFinding,sumSee,sumShare,sumDone" && trap.last === "sumSee",
+    trap.stops.join(",") === "sumProfile,sumFinding,sumSee,sumShare,sumDone" && trap.last === "sumSee",
     "every action is reachable by keyboard",
     JSON.stringify(trap)
   );
 
-  // Chromium also tabs into the two horizontal card strips for keyboard scrolling.
-  // Name those waypoints explicitly instead of skipping unidentified focus stops.
-  const forwardOrder = ["sum-cards", "sumProfileOpen", "sumFinding", "sum-rtiles", "sumSee", "sumShare", "sumDone"];
-  const backwardOrder = ["sumShare", "sumSee", "sum-rtiles", "sumFinding", "sumProfileOpen"];
+  // Chromium also tabs into the horizontal card strip for keyboard scrolling.
+  // Name that waypoint explicitly instead of skipping unidentified focus stops.
+  const forwardOrder = ["sum-cards", "sumProfile", "sumFinding", "sumSee", "sumShare", "sumDone"];
+  const backwardOrder = ["sumShare", "sumSee", "sumFinding", "sumProfile"];
   const focused = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.className);
   await page.locator("#sumTitle").focus();
   const forward = [];
@@ -543,7 +541,7 @@ async function run() {
   assert(await page.evaluate(() => document.activeElement?.id) === "sumDone",
     "Shift+Tab from the first action stays in the summary and wraps to Done");
   await page.keyboard.press("Tab");
-  assert(await page.evaluate(() => document.activeElement?.id) === "sumProfileOpen" && await appInert(page),
+  assert(await page.evaluate(() => document.activeElement?.id) === "sumProfile" && await appInert(page),
     "Tab from Done wraps to the profile while the underlying app remains inert");
 
   // ---- 3 — Escape ends the session ---------------------------------------------
@@ -671,7 +669,7 @@ async function run() {
   assert(s.prNames.length === 3, "all three lifts set a record", JSON.stringify(s.prNames));
   assert(s.prMarks === 3, "each record carries the record mark", String(s.prMarks));
   assert(
-    s.prOver.every((o) => /^PR \+2\.5 kg$/.test(o)),
+    s.prOver.every((o) => /^Record \+2\.5 kg$/.test(o)),
     "each record says what kind it is and by how much",
     JSON.stringify(s.prOver)
   );
@@ -698,7 +696,7 @@ async function run() {
     "no gain and no record give their places to sets and total reps, and nothing reads as a loss",
     JSON.stringify(s.tiles));
   assert(s.tiles[1].value === "16", "total reps counts the working reps", JSON.stringify(s.tiles[1]));
-  assert(!s.recordTiles.length && /^Highlight: (Getting started|Showing up), /.test(s.cards[0].label),
+  assert(/^Highlight: (Getting started|Showing up), /.test(s.cards[0].label),
     "with no record and nothing improved the Highlight leads with the workouts done", JSON.stringify(s.cards));
   await page.keyboard.press("Escape");
   await waitForSummaryClosed();
