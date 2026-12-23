@@ -671,7 +671,7 @@ async function pastZero(browser) {
       proposal.log.push({ ...plain, session: "warm-count", date: base.date, set: 1, warmup: true },
         { ...plain, session: "warm-count", date: base.date, set: 2 });
       await window.__repforgeCommitProposedState(proposal);
-      return historyShareSummary("warm-count").sets;
+      return SessionSummaryUi.historyShareSummary("warm-count").sets;
     });
     assert.equal(counted, 1, "a shared History summary counts working sets, not warm-ups");
     // A zero that was not typed as a number: partials are an explicit statement on a prefilled row, never on Max alone.
@@ -1037,26 +1037,26 @@ async function preludeScopes(browser) {
     await card.locator(".fx-cue--warm").waitFor({ timeout: 5000 });
 
     // The bodyweight rule: bodyweight and assistance conventions and a body share of 0.85 or more get no automatic suggestion.
-    const rule = await page.evaluate(() => ({ threshold: WARMUP_BODYWEIGHT_COEFFICIENT,
-      squat: warmupMaterialBodyweight("external", 0.759), hack: warmupMaterialBodyweight("external", 0.537), edge: warmupMaterialBodyweight("external", 0.85),
-      pullup: warmupMaterialBodyweight("external", 1), bw: warmupMaterialBodyweight("bodyweight", 0), assist: warmupMaterialBodyweight("assistance", 0), none: warmupMaterialBodyweight("external", null) }));
+    const rule = await page.evaluate(() => ({ threshold: WarmupUi.WARMUP_BODYWEIGHT_COEFFICIENT,
+      squat: WarmupUi.warmupMaterialBodyweight("external", 0.759), hack: WarmupUi.warmupMaterialBodyweight("external", 0.537), edge: WarmupUi.warmupMaterialBodyweight("external", 0.85),
+      pullup: WarmupUi.warmupMaterialBodyweight("external", 1), bw: WarmupUi.warmupMaterialBodyweight("bodyweight", 0), assist: WarmupUi.warmupMaterialBodyweight("assistance", 0), none: WarmupUi.warmupMaterialBodyweight("external", null) }));
     assert.deepEqual(rule, { threshold: 0.85, squat: false, hack: false, edge: true, pullup: true, bw: true, assist: true, none: false });
 
     // The room a record has: the step cap and the ordinals both bound what can be offered.
     const room = await page.evaluate(() => {
       const done = (count) => Array.from({ length: count }, () => ({ completion: { ordinal: 1 } }));
-      return [warmupRoom(null), warmupRoom({ steps: done(5), nextOrdinal: 6 }), warmupRoom({ steps: done(6), nextOrdinal: 7 }), warmupRoom({ steps: done(2), nextOrdinal: 7 })];
+      return [WarmupUi.warmupRoom(null), WarmupUi.warmupRoom({ steps: done(5), nextOrdinal: 6 }), WarmupUi.warmupRoom({ steps: done(6), nextOrdinal: 7 }), WarmupUi.warmupRoom({ steps: done(2), nextOrdinal: 7 })];
     });
     assert.deepEqual(room, [6, 1, 0, 0], "five logged leaves one; the ordinals bound it even after removals");
 
     // Reps-only steps draw with no load anywhere.
     const bare = await page.evaluate(() => {
-      const view = preludeView(warmupExerciseById("seed-ex-2"));
+      const view = WarmupUi.preludeView(warmupExerciseById("seed-ex-2"));
       const reps = { ...view, plan: { ...view.plan, workLoadKg: null }, steps: view.steps.map((step) => ({ ...step, loadMetric: null, loadKg: NaN, suggested: undefined })) };
       const { focusDeckHtml } = window.TauriferFocusShelfUi.create({
-        esc, t, fmt, dead, unitLabel, exerciseDisplayName, fmtLoad, warmupLoadText,
-        warmupEarlierLiftInfo, metricLabel, metricDisplayUnit, shelfText, warmupFieldText, performedRepsHtml,
-        warmupLadder, warmupLoadExerciseId, ladderPad, parseDec, shelfLoadStep, warmupUi,
+        esc, t, fmt, dead, unitLabel, exerciseDisplayName, fmtLoad, warmupLoadText:WarmupUi.warmupLoadText,
+        warmupEarlierLiftInfo:WarmupUi.warmupEarlierLiftInfo, metricLabel, metricDisplayUnit, shelfText, warmupFieldText, performedRepsHtml,
+        warmupLadder:WarmupUi.warmupLadder, warmupLoadExerciseId, ladderPad, parseDec, shelfLoadStep, warmupUi,
         focusActiveSet: () => 1, preludeView: () => reps, lastExerciseNote: () => "",
         draftSkippedExerciseIds: () => new Set(), exercises: () => [],
         focusExMeta: () => "", exerciseActionIcon: () => "", effortStage, term,
@@ -1083,7 +1083,7 @@ async function preludeScopes(browser) {
       const pending = (source) => ({ source, completion: "pending" });
       const [first, second, manual] = [pending("suggested"), pending("suggested"), pending("manual")];
       const mine = [earlier, first, second, manual];
-      return [warmupSuggestedIndex(record, mine, earlier), warmupSuggestedIndex(record, mine, first), warmupSuggestedIndex(record, mine, second), warmupSuggestedIndex(record, mine, manual)];
+      return [WarmupUi.warmupSuggestedIndex(record, mine, earlier), WarmupUi.warmupSuggestedIndex(record, mine, first), WarmupUi.warmupSuggestedIndex(record, mine, second), WarmupUi.warmupSuggestedIndex(record, mine, manual)];
     });
     assert.deepEqual(hints, [-1, 0, 1, -1], "a pending step's hint is its own plan's suggestion");
 
@@ -1095,8 +1095,8 @@ async function preludeScopes(browser) {
       await WorkoutSession.dispatch("substituteExercise", { exerciseInstanceId: "seed-ex-2", selectedAt: new Date().toISOString(),
         replacement: { exerciseInstanceId: "seed-ex-2", sourceExerciseId: de.sourceExerciseId, displayName: row.name, libraryId: row.libraryId, primary: row.primary, secondary: row.secondary } });
       renderWorkout();
-      const ex = warmupExerciseById("seed-ex-2"), view = preludeView(ex), live = window.__repforgeWorkoutDraft.current().exercises["seed-ex-2"];
-      return { frozen: live.warmupPrelude.steps.length, plan: live.warmupPrelude.plan, logged: view.logged.length, stage: view.stage, mine: warmupStepsFor(live.warmupPrelude, warmupLift(live)).length };
+      const ex = warmupExerciseById("seed-ex-2"), view = WarmupUi.preludeView(ex), live = window.__repforgeWorkoutDraft.current().exercises["seed-ex-2"];
+      return { frozen: live.warmupPrelude.steps.length, plan: live.warmupPrelude.plan, logged: view.logged.length, stage: view.stage, mine: WarmupUi.warmupStepsFor(live.warmupPrelude, WarmupUi.warmupLift(live)).length };
     });
     assert.deepEqual({ frozen: swapped.frozen, plan: swapped.plan, logged: swapped.logged, mine: swapped.mine }, { frozen: 1, plan: null, logged: 0, mine: 0 }, "the first movement's step is frozen and not the new movement's");
     assert.notEqual(swapped.stage, "summary", "no W row for a warm-up the new movement did not do");
@@ -1130,8 +1130,8 @@ async function preludeDumbbell(browser) {
     }, value);
     const press = async (dir) => { await card.locator(`.focus-shelf .shelf__pad >> nth=${dir > 0 ? 1 : 0}`).click(); return loadInput(); };
     const ladderFacts = await page.evaluate(() => {
-      const ex = warmupExerciseById(document.querySelector("#workout .exercise.is-current").dataset.ex), de = activeWorkoutDraft.exercises[ex.id], lift = warmupLift(de);
-      return { kind: warmupEquipment(lift).equipmentKind, ladder: warmupLadder(de)?.length, work: warmupWorkLoadKg(ex, lift), previous: WorkoutDraft.warmupRowFacts(last(ex)[0])?.loadKg };
+      const ex = warmupExerciseById(document.querySelector("#workout .exercise.is-current").dataset.ex), de = activeWorkoutDraft.exercises[ex.id], lift = WarmupUi.warmupLift(de);
+      return { kind: WarmupUi.warmupEquipment(lift).equipmentKind, ladder: WarmupUi.warmupLadder(de)?.length, work: WarmupUi.warmupWorkLoadKg(ex, lift), previous: WorkoutDraft.warmupRowFacts(last(ex)[0])?.loadKg };
     });
     assert.equal(ladderFacts.kind, "dumbbell");
     assert.ok(ladderFacts.ladder > 30 && ladderFacts.work > 0, "the dumbbell ladder is the grid and a per-side work load is offered: " + JSON.stringify(ladderFacts));
