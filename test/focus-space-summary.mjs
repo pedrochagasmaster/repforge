@@ -79,7 +79,11 @@ function contextCuts() {
     const box = pill.getBoundingClientRect();
     if (box.top + 6 < top - 0.5 && box.bottom - 6 > top + 0.5) cuts.push(`pill "${pill.textContent.trim().slice(0, 24)}"`);
   }
-  return { top, barBottom: bar.getBoundingClientRect().bottom, scrollTop: context.scrollTop, cuts };
+  // Where the head ends and the hero starts, from the content's top: a stop that cuts nothing has to lie between them.
+  const at = (el, edge) => el ? +(el.getBoundingClientRect()[edge] - top + context.scrollTop).toFixed(2) : null;
+  const pillFoot = Math.max(...[...context.querySelectorAll(".fx-head button")].map((pill) => at(pill, "bottom") - 6));
+  return { top, barBottom: bar.getBoundingClientRect().bottom, scrollTop: context.scrollTop, cuts,
+    compact: !!context.closest(".is-hero-compact"), pillFoot, figureTop: at(context.querySelector(".fx-cue__load"), "top") };
 }
 
 /** The shelf's fields in order, each with the table column its value fills. */
