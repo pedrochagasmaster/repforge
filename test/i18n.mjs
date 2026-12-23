@@ -615,8 +615,7 @@ async function main() {
   assert(Object.keys(runtime.pt).length === ptKeys.length, "PT runtime has the same key count as PT JSON", `${Object.keys(runtime.pt).length} vs ${ptKeys.length}`);
   // Plan 078 D-15: these working surfaces use reps left; RIR belongs in the glossary.
   const workingEffortKeys = enKeys.filter(key => key.startsWith("focus.prev_line") ||
-    key.startsWith("focus.exmeta.") || ["focus.evidence.session", "focus.evidence.history",
-      "focus.evidence.target", "focus.evidence.target_zero", "focus.evidence.target_fatigue", "focus.evidence.target_fatigue_zero", "focus.evidence.what_rir",
+    key.startsWith("focus.exmeta.") || ["focus.evidence.target", "focus.evidence.target_zero", "focus.evidence.target_fatigue", "focus.evidence.target_fatigue_zero", "focus.evidence.what_rir",
       "focus.shelf.pad_rir", "stats.table.rir", "stats.outcome_short.missing_effort",
       "validation.rir", "exercise.understand", "settings.rir_logging"].includes(key));
   for (const lang of ["en", "pt"]) {

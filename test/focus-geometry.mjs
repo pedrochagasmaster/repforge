@@ -389,10 +389,14 @@ async function checkTestSetPrompt(browser) {
           const target = card.querySelector(".fx-cue__l1").getBoundingClientRect();
           return { cut, covered, left: prompt.left, right: prompt.right, width: innerWidth, height: prompt.height,
             rowWhole: row.top >= context.top - 1 && row.bottom <= context.bottom + 1,
+            inPlace: region.contains(card.querySelector(".fx-cue__l1")) && target.top >= card.querySelector(".fx-head").getBoundingClientRect().bottom - 1,
             targetWhole: target.top >= cardBox.top - 1 && target.bottom <= shelf.top + 1 };
         });
         if (measured.covered.length || measured.left < 0 || measured.right > measured.width || Math.abs(measured.height - 44) > 0.5)
           failures.push(`${label}: prompt must be one 44px row without covering the target/open row or spilling: ${JSON.stringify(measured)}`);
+        // On a phone with room, the headline stays where it was before the prompt appeared.
+        if (width >= 390 && text === "normal" && !measured.inPlace)
+          failures.push(`${label}: the headline must keep its place under the prescription line: ${JSON.stringify(measured)}`);
         if (measured.cut.length) failures.push(`${label}: context must start on a whole line before scrolling: ${JSON.stringify(measured)}`);
         if (!measured.rowWhole || !measured.targetWhole)
           failures.push(`${label}: target and current row must be whole without scrolling: ${JSON.stringify(measured)}`);

@@ -211,14 +211,12 @@ const t = (page, key, vars) => page.evaluate(({ key, vars }) => window.RepForgeI
 const num = (v) => Number.isInteger(+v) ? String(+v) : String(+v);
 
 /** The evidence line the facts call for, in the page's language, from the catalog strings. */
-async function expectedEvidence(page, set, logged, engine) {
+async function expectedEvidence(page, set, engine) {
   const lang = await page.evaluate(() => window.RepForgeI18n.getLang());
   const local = (v) => lang === "pt" ? String(v).replace(".", ",") : String(v);
-  const anchor = await t(page, "focus.evidence.session", { set, load: `${local(logged.load)} × ${logged.reps}`, rir: local(logged.rir) });
   const fatigued = set >= 1 && Number.isFinite(engine.projected) && Number.isFinite(engine.anchor?.capacityKg)
     && Math.abs(engine.projected - engine.anchor.capacityKg) > 0.25;
-  const target = await t(page, fatigued ? "focus.evidence.target_fatigue" : "focus.evidence.target", { reps: engine.reps, rir: local(engine.rir) });
-  return `${anchor} ${target}`;
+  return t(page, fatigued ? "focus.evidence.target_fatigue" : "focus.evidence.target", { reps: engine.reps, rir: local(engine.rir) });
 }
 
 const browser = await launchChromium();
@@ -254,13 +252,13 @@ try {
     ok(engine.itemStatus === "recommended" && engine.anchor?.source === "current_session" && engine.anchor.setIndex === 0,
       "set 2 is anchored on set 1 of this session", engine);
     const now = await card(page);
-    const expected = await expectedEvidence(page, 1, logged, engine);
-    ok(now.evidenceText === expected, "the evidence line names set 1 as logged and the engine's set-2 target", { now: now.evidenceText, expected });
+    const expected = await expectedEvidence(page, 1, engine);
+    ok(now.evidenceText === expected, "the evidence line gives the engine's set-2 target, and leaves set 1 to the table", { now: now.evidenceText, expected });
     ok(now.l1.includes(num(engine.load)), "the hero carries the engine's load", { l1: now.l1, engine });
     ok(now.why === await t(page, "focus.evidence.why") && now.whyHeight >= 44, "the line ends in a Why? action with a 44px target", now);
     ok(now.marks.length === 1, "a verdict draws one inline mark", now.marks);
-    ok(JSON.stringify(now.figs) === JSON.stringify([`${logged.load} × ${logged.reps}`]),
-      "one quiet sentence: only the performed set rides in Mono", now.figs);
+    ok(!now.figs.length && !now.evidenceText.includes(`${logged.load} × ${logged.reps}`),
+      "one quiet sentence that does not repeat the logged set", now);
     ok(now.done.length === 1 && !now.done[0].hidden && now.done[0].inView && now.open?.inView,
       "on a tall phone the logged set and the open set both show, above the shelf", now);
     ok(now.more?.hidden === true, "nothing is folded, so the disclosure is not drawn", now.more);
@@ -296,7 +294,7 @@ try {
     const now = await card(page);
     ok(now.tab && now.done.every((row) => !row.hidden && row.inView) && now.open?.inView, "with the rest running, both logged sets and the open set show above the tab", now);
     ok(!now.underTab.length, "nothing in the context region down to the open set meets the rest tab at rest scroll", now.underTab);
-    ok(now.evidenceText.startsWith(await t(page, "focus.evidence.session", { set: 2, load: "60 × 8", rir: "1" })),
+    ok(now.evidenceText === await expectedEvidence(page, 2, await engineSet(page, target.rowId, 3)),
       "the rest does not suppress the line for the target just created", now.evidenceText);
   }
 
@@ -344,8 +342,8 @@ try {
       const now = await card(run.page);
       const verdict = now.marks[0];
       seen.add(verdict);
-      ok(now.evidenceText === await expectedEvidence(run.page, 1, logged, engine),
-        `${logged.load} × ${logged.reps} at RIR ${logged.rir} draws ${verdict}, and its line names set 1 and the target`, { now: now.evidenceText, engine });
+      ok(now.evidenceText === await expectedEvidence(run.page, 1, engine),
+        `${logged.load} × ${logged.reps} at RIR ${logged.rir} draws ${verdict}, and its line names the target`, { now: now.evidenceText, engine });
       ok(verdict === (engine.load > logged.load ? "up" : engine.load < logged.load ? "down" : "hold"), "the mark is the engine's move from set 1", { verdict, engine });
       await run.context.close();
     }
@@ -463,7 +461,7 @@ try {
     const now = await card(page);
     const folded = now.done.filter((row) => row.hidden).length;
     ok(await page.evaluate(() => window.RepForgeI18n.getLang()) === "pt", "the run reads in Portuguese");
-    ok(now.evidenceText === await expectedEvidence(page, target.sets - 1, { load: 60, reps: 8, rir: 1 }, engine), "the Portuguese line comes from the Portuguese catalog", now.evidenceText);
+    ok(now.evidenceText === await expectedEvidence(page, target.sets - 1, engine), "the Portuguese line comes from the Portuguese catalog", now.evidenceText);
     ok(now.l1Size <= 35.2 && !now.spills, "the hero stays at the large-text cap and nothing spills sideways", now);
     ok(!now.underTab.length, "at 200% nothing in the context region down to the open set meets the rest tab", now.underTab);
     ok(folded > 0 && now.open?.inView && now.more?.hidden === false, "the logged rows that do not fit fold, and the open set stays whole", now);

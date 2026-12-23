@@ -6328,8 +6328,11 @@ function syncRestTip(shelf){
   const card=shelf?.closest(".exercise"),base=card?prog.find(card.dataset.ex):null,ex=base?sessionExercise(base):null;
   const n=ex?focusActiveSet(ex):0,entry=shelf?restTipFor(ex,n):null;
   const host=shelf,context=card?.querySelector(".fcard__context"),target=card?.querySelector(".fx-cue__l1");
-  if(entry?.id==="max-set"&&target&&target.parentElement!==card)context.before(target);
-  else if(entry?.id!=="max-set"&&target&&target.parentElement===card)context.querySelector(".fx-cue")?.prepend(target);
+  // The test-set bar takes height from the card. The headline keeps its place and size where the screen has room for it;
+  // on a short or narrow screen, or at large text, it is held above the scrolling context so it stays in view.
+  const hold=entry?.id==="max-set"&&(rootTextScaled()||!window.matchMedia("(min-width:360px) and (min-height:740px)").matches);
+  if(hold&&target&&target.parentElement!==card)context.before(target);
+  else if(!hold&&target&&target.parentElement===card)context.querySelector(".fx-cue")?.prepend(target);
   $$(".resttip").forEach(el=>{
     if(el.parentElement===host&&el.dataset.tip===entry?.id)return;
     const clock=el.querySelector("#restTab");
@@ -9000,10 +9003,8 @@ function evidenceSay(key,vars){
   const keys=Object.keys(vars),marks=keys.map((_,i)=>String.fromCharCode(0xE000+i));
   let html=esc(t(key,Object.fromEntries(keys.map((k,i)=>[k,marks[i]]))));
   keys.forEach((k,i)=>{html=html.replace(marks[i],vars[k])});return html}
-/** A performed set's figures ride in Mono inside the evidence line. */
-const evidenceFig=v=>`<span class="fx-cue__fig">${partialMarkup(v)}</span>`;
-/** The evidence line under the hero: the set the engine anchored on and the target it aims at, the same facts as the
- *  Why sheet (`engineSetFacts`), or, with no suggestion, the honest reason. Mono carries the figures. */
+/** The evidence line under the hero: the target the engine aims at, the same facts as the Why sheet
+ *  (`engineSetFacts`), or, with no suggestion, the honest reason. */
 function focusPartialComparison(rec,index,current=null){
   const inputs=rec?.progressionInputs;
   return inputs&&rec.prescription?window.RepForgeProgression?.partialRepComparison?.(
@@ -9036,8 +9037,7 @@ function focusEvidenceText(ex,n,r,cue){
     if(cue.ramp.record.basis==="ratio"&&cue.ramp.anchorName)
       return esc(t("focus.evidence.ratio_named",{exercise:cue.ramp.anchorName}));
     return esc(t(`focus.evidence.${cue.ramp.record.basis}`))}
-  // One quiet sentence: only the performed set's figures ride in Mono (owner review of #550).
-  const effort=isWordMode(),mono=evidenceFig,plain=v=>esc(v),say=evidenceSay;
+  const effort=isWordMode(),plain=v=>esc(v),say=evidenceSay;
   if(cue.kind==="planned")return esc(t("focus.evidence.planned"));
   if(cue.kind==="maxset")return esc(t("maxset.fail_rule"));
   const partial=currentPartialEvidence(ex,n,r,{markup:true});
@@ -9048,17 +9048,10 @@ function focusEvidenceText(ex,n,r,cue){
       min:plain(ex.min),max:plain(ex.max)})}
   const facts=WhyUi.engineSetFacts(r,n);
   if(!facts||facts.item.prescription?.setIndex!==n)return"";
-  const parts=[],seen=engineAnchorSet(r,facts);
-  if(seen){
-    const vars={set:plain((facts.anchor.setIndex??0)+1),load:mono(`${fmtLoad(facts.anchor.displayLoadKg)} × ${performedRepsMarked(seen.reps,partialCount(seen))}`),
-      rir:plain(fmt(seen.rir)),effort:esc(effortLabel(effortForRir(seen.rir)))};
-    const source=facts.anchor.source==="current_session"?"session":"history";
-    parts.push(say(`focus.evidence.${source}${effort?"_effort":""}`,vars))}
-  if(facts.reps!=null&&facts.rir!=null){
-    const targetKey=`focus.evidence.target${facts.fatigued?"_fatigue":""}${effort?"_effort":facts.rir===0?"_zero":""}`;
-    parts.push(say(targetKey,
-      {reps:plain(facts.reps),rir:plain(fmt(facts.rir)),effort:esc(effortLabel(effortForRir(facts.rir)))}))}
-  return parts.join(" ")}
+  // The set it is based on is already in the table below, so the line says only what the target is for; Why names the rest.
+  if(facts.reps==null||facts.rir==null)return"";
+  return say(`focus.evidence.target${facts.fatigued?"_fatigue":""}${effort?"_effort":facts.rir===0?"_zero":""}`,
+    {reps:plain(facts.reps),rir:plain(fmt(facts.rir)),effort:esc(effortLabel(effortForRir(facts.rir)))})}
 function targetStanding(rec,n=1){
   // Substitution targets still use the authored slot; its evidence cannot describe the replacement lift.
   if(rec.standingMovementMatches===false)return{word:"first",reasons:["no_history"],
@@ -19569,7 +19562,7 @@ const LandingUi=window.TauriferLandingUi.create({
   isIOSSafari, hasProgramContent, landingSavedSetup,
   // pure helpers
   $, $$, t, esc, last, fmtPlain, fmtClock, metricLabel, evidenceSay, restContourPaths:RestDialUi.restContourPaths, muscleLabel, rawExercise,
-  rawMetricDefinitions, shelfFaceHtml, verdictMarkHtml, cueLoadHtml, evidenceFig, singleRir, maxSetBarHtml:MaxSetUi.maxSetBarHtml,
+  rawMetricDefinitions, shelfFaceHtml, verdictMarkHtml, cueLoadHtml, singleRir, maxSetBarHtml:MaxSetUi.maxSetBarHtml,
   maxSetInviteText:MaxSetUi.maxSetInviteText, fitMaxSetBar:MaxSetUi.fitMaxSetBar, defaultProgramMeta, exerciseThumb, emptyThumb, liftLineHtml,
   // constants
   I18N, DEFAULTS, EffortCalibration, REST_TAB_SHARE, REST_FILLET, WHEEL_ITEM_H, EXERCISE_LIBRARY,
