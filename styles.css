@@ -1086,12 +1086,7 @@ input:is([type=date],[type=time])::-webkit-date-and-time-value{min-height:1.5em;
    space before a caption *is* the boundary, so it has to be wide enough to be
    read as one: 34px above a caption against 8px below it. */
 .settings-group{margin-bottom:34px}
-.settings-group__summary{
-  text-wrap:pretty;
-  margin:0 var(--settings-inset) 8px;color:var(--color-ink-secondary);font-family:var(--font-language);
-  font-size:var(--font-size-body-small);line-height:var(--line-reading)
-}
-.settings-group > .lede{
+.settings-group > .lede,#progressionPanel > .lede{
   font-family:var(--font-language);font-size:var(--font-size-caption);font-weight:var(--weight-regular);
   line-height:var(--line-reading);text-transform:none;letter-spacing:0;padding:0 0 12px;margin:0;color:var(--color-ink-secondary)
 }
@@ -4774,7 +4769,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 /* The backup warning's remedy: a quiet action in the ink, a full target, under the note it answers. */
 /* The one action the storage note asks for reads as a button: a quiet secondary pill, not a link. */
 .settings-identity__backup{display:inline-flex;align-items:center;min-height:var(--control-target);margin-top:var(--space-8);padding:0 var(--space-16);
-  border:0;border-radius:var(--radius-control);background:var(--control-track);color:var(--control-quiet-ink);
+  border:0;border-radius:var(--radius-button);background:var(--control-track);color:var(--control-quiet-ink);
   font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);text-decoration:none}
 .settings-identity__backup[hidden]{display:none}
 .settings-identity__cap{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary);margin-top:2px}
@@ -9677,6 +9672,9 @@ body.is-entry-editor #entryProgramName,
 .native-stepper .field,.native-stepper .program-editor__metric-field{flex:1;min-width:0;margin:0}
 /* A Settings stepper row: label, the formatted value (it opens the typed field below), then − +. */
 .native-stepper--row{display:block}
+/* The typed field belongs to the row above it: a short field on the value's side, not a second control of its own. */
+.native-stepper--row .settings-panel .field{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);font-size:var(--font-size-body-small);font-weight:var(--weight-regular);letter-spacing:normal;text-transform:none}
+.native-stepper--row .settings-panel .field input{flex:none;width:7em;min-height:var(--control-target);margin:0;padding-block:0;text-align:right}
 .settings-row--stepper{flex-wrap:wrap}
 .native-stepper__value{flex:none;margin-left:auto;min-height:var(--control-target);padding:0 var(--space-4);border:0;border-radius:var(--radius-control);background:transparent;color:var(--color-ink-secondary);font-family:var(--font-training-data);font-feature-settings:"tnum";font-size:var(--font-size-body);cursor:pointer}
 .native-stepper__value.is-pressed{background:var(--row-pressed-bg)}
