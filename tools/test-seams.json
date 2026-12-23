@@ -291,7 +291,7 @@
     },
     {
       "name": "__repforgeRest",
-      "file": "app.js"
+      "file": "rest-dial-ui.js"
     },
     {
       "name": "__repforgeRowMuscles",

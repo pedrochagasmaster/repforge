@@ -215,7 +215,7 @@ try {
     await page.waitForSelector("#todayDash:not(.hidden)", { timeout: 5000 });
 
     phase("A rest: the bar is the rest timer, and no pill floats");
-    await page.evaluate(() => window.startRest(120));
+    await page.evaluate(() => RestDialUi.startRest(120));
     await settle(page);
     const onToday = await above(page);
     assert(!onToday.restBar && /^Rest \d:\d\d$/.test(onToday.tag) && !onToday.bar,
@@ -236,21 +236,21 @@ try {
     });
     assert(line.lines === 1 && line.ellipsis === "ellipsis" && line.whiteSpace === "nowrap" && /long name$/.test(line.text),
       "the rest line keeps one line, ends in an ellipsis, and keeps its whole text", line);
-    const before = await page.evaluate(() => window.restLeftMs());
+    const before = await page.evaluate(() => RestDialUi.restLeftMs());
     await page.click("#miniBarPlus");
-    const after = await page.evaluate(() => ({ left: window.restLeftMs(), shell: !document.querySelector("#workoutShell")?.classList.contains("hidden") }));
+    const after = await page.evaluate(() => ({ left: RestDialUi.restLeftMs(), shell: !document.querySelector("#workoutShell")?.classList.contains("hidden") }));
     assert(after.left - before > 25000 && after.left - before < 35000 && !after.shell, "+30s extends the real rest and opens nothing", { before, after });
 
     phase("The rest ends: Rest done, then the session again");
-    await page.evaluate(() => { window.__repforgeRest.expire(2); window.syncRest(); });
+    await page.evaluate(() => { window.__repforgeRest.expire(2); RestDialUi.syncRest(); });
     await settle(page);
     const done = await above(page);
     assert(/^Rest done \+\d:\d\d$/.test(done.title) && /^Set \d+ · .+/.test(done.sub) && !done.plus && !done.restBar, "just after the bell the bar says Rest done and counts the overrun", done);
-    await page.evaluate(() => { window.__repforgeRest.expire(20); window.syncRest(); });
+    await page.evaluate(() => { window.__repforgeRest.expire(20); RestDialUi.syncRest(); });
     await settle(page);
     const back = await above(page);
     assert(back.title === "Day 1" && /^Exercise /.test(back.sub) && !back.restBar, "a moment later it is the session's bar again", back);
-    await page.evaluate(() => window.stopRest());
+    await page.evaluate(() => RestDialUi.stopRest());
 
     phase("Pushed pages and Settings hide the bar");
     await page.evaluate(() => window.showSettings());
@@ -321,7 +321,7 @@ try {
   {
     const opened = await openCatalogState(browser, "history/minibar-rest", 390, "en", "normal");
     try {
-      const held = await opened.page.evaluate(() => { window.__repforgeRest.setLeft(Math.max(1000, restLeftMs()), { held: true }); syncRest(); paintSessionRest();
+      const held = await opened.page.evaluate(() => { window.__repforgeRest.setLeft(Math.max(1000, RestDialUi.restLeftMs()), { held: true }); RestDialUi.syncRest(); paintSessionRest();
         const bar = document.querySelector("#miniBar"); return { title: bar.querySelector(".minibar__title").textContent, paused: bar.classList.contains("is-paused") }; });
       assert(/^Paused \d:\d\d$/.test(held.title) && held.paused, "held, the bar says Paused and the held time, as the tab does", held);
     } finally {

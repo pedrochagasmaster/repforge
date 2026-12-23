@@ -502,7 +502,7 @@ P0 records the post-058 locations before any packet starts.
 | --- | --- |
 | Today | `renderToday` (`app.js` ~5988), `todayExListHtml`, `openDayPickSheet` |
 | Focus | `renderWorkout` (~6658), `focusCardHtml`, `focusDeckHtml`, `focusCue` (~6441), `focusLedgerHtml`, `focusRowVals`, `cursetHtml` (~6527), `focusWellHtml` (~6562), `setSuggestion`, `focusEdit` |
-| Rest | `startRest` (~5338), `paintRest` (~5266), `openRestSheet` (~5403), `renderRestPresets` |
+| Rest | `rest-dial-ui.js` (`RestDialUi`, Plan 088 W20): `startRest`, `paintRest`, `openRestSheet`, `renderRestPresets` |
 | Why | `openWhySheet` (~15410), `explainRecommendation` (~5169), `explainStrategy` |
 | Summary | `renderSessionSummary` (~7230) |
 | Progress | `renderStats` (~7442), `setStatsSeg`, `renderStrengthDash` (~7320), `renderAttention` (~8625) |

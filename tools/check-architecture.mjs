@@ -1775,6 +1775,78 @@ function memberContract(model) {
   return out;
 }
 
+/**
+ * `window.<name>` in a test or a tool that nothing defines is silent behind a guard: `window.gone?.()` passes and does
+ * nothing. A name is defined when a root script declares it as a top-level function or `var`, or assigns it to the
+ * global object; when the reading file assigns it itself; or when the platform provides it (PLATFORM_GLOBALS). Names
+ * starting `__` belong to the test-seams rule. A bare call already throws, so it is not read here.
+ */
+export const PLATFORM_GLOBALS = new Set([
+  "addEventListener", "dispatchEvent", "getSelection", "matchMedia", "open", "removeEventListener", "scrollBy", "scrollTo", "scrollY",
+  "jsQR", // not the platform: the decoder Studio vendors and loads by script tag
+]);
+/**
+ * `file\0name` pairs that name a global on purpose, each with its reason. It covers only a line that matches `line`, so
+ * another read of the same name in that file is still reported. An entry that covers nothing fails.
+ */
+const OLD_RELEASE_STOP = {
+  line: /RestDialUi\.stopRest\(\)/,
+  reason: "the boot helper also boots the old release 3fbae92f, where stopRest is a top-level function and RestDialUi does not exist",
+};
+export const PAGE_GLOBAL_EXEMPTIONS = new Map([
+  ["test/workout-draft-storage.mjs\0stopRest", OLD_RELEASE_STOP],
+  ["test/workout-draft-sw-upgrade.mjs\0stopRest", OLD_RELEASE_STOP],
+]);
+const PAGE_GLOBAL_READER_SCOPE = /^(?:test|tools)\/(?!(?:.*\/)?vendor\/).+\.(?:m?js|cjs)$/;
+const PAGE_GLOBAL_ASSIGNMENT = new RegExp(`(?<![\\w$.])(?:${GLOBAL_HOLDER}|globalObj)\\s*\\.\\s*([A-Za-z_$][\\w$]*)\\s*(?:\\?\\?|\\|\\||&&)?=(?![=>])`, "g");
+
+/** The names the page scripts put on the global object. */
+function pageGlobals(model) {
+  const names = new Set();
+  for (const file of model.rootScripts) {
+    const source = model.text(file) ?? "";
+    const { tokens } = tokenize(source);
+    for (const unit of topLevelUnits(tokens)) {
+      if (["function", "async", "var"].includes(tokens[unit.from].text)) for (const name of unit.names) names.add(name);
+    }
+    for (const [, name] of model.scan(file).code.matchAll(PAGE_GLOBAL_ASSIGNMENT)) names.add(name);
+  }
+  return names;
+}
+
+function pageGlobalContract(model) {
+  const id = "page-global-contract", out = [];
+  const defined = pageGlobals(model);
+  const used = new Set();
+  const reads = [
+    /(?<![\w$.])window\s*\.\s*([A-Za-z_$][\w$]*)\s*(?:\?\.\s*)?\(/g,
+    /(?<![\w$.])if\s*\(\s*!*\s*window\s*\.\s*([A-Za-z_$][\w$]*)(?![\w$])(?!\s*[.?[(])/g,
+    /(?<![\w$.])typeof\s+window\s*\.\s*([A-Za-z_$][\w$]*)(?![\w$])(?!\s*(?:\?\.|[.[(]))/g,
+  ];
+  for (const file of model.tracked) {
+    if (!PAGE_GLOBAL_READER_SCOPE.test(file)) continue;
+    const { code } = model.scan(file);
+    const own = new Set([...code.matchAll(PAGE_GLOBAL_ASSIGNMENT)].map((m) => m[1]));
+    for (const pattern of reads) {
+      for (const match of code.matchAll(pattern)) {
+        const name = match[1];
+        if (name.startsWith("__") || defined.has(name) || own.has(name) || PLATFORM_GLOBALS.has(name)) continue;
+        const exemption = PAGE_GLOBAL_EXEMPTIONS.get(`${file}\0${name}`);
+        if (exemption?.line.test(model.text(file).split("\n")[lineOf(code, match.index) - 1])) { used.add(`${file}\0${name}`); continue; }
+        out.push(violation(id, file, lineOf(code, match.index), name,
+          `${file} reads window.${name}, which no root script defines: behind a guard it passes and does nothing; call what the page exports (a module member, such as RestDialUi.stopRest()) or a bare function that exists`));
+      }
+    }
+  }
+  for (const key of PAGE_GLOBAL_EXEMPTIONS.keys()) {
+    const [file, name] = key.split("\0");
+    if (used.has(key) || !model.has("index.html") || !model.has(file)) continue;
+    out.push(violation(id, "tools/check-architecture.mjs", 1, name,
+      `PAGE_GLOBAL_EXEMPTIONS lists ${name} in ${file}, which no longer reads it or finds it defined; remove the entry`));
+  }
+  return out;
+}
+
 function appTopLevelState(model) {
   const file = "app.js", source = model.text(file);
   if (source == null) return [];
@@ -1817,6 +1889,7 @@ export const RULES = [
   { id: "motion-layer-contract", check: inOrder(motionLayerContract) },
   { id: "motion-caller-contract", check: inOrder(motionCallerContracts) },
   { id: "module-member-contract", check: inOrder(memberContract), debt: "reads a member its module does not export; call an exported member or export this one from the module" },
+  { id: "page-global-contract", check: inOrder(pageGlobalContract), debt: "names a page global no root script defines, so a guarded call passes and does nothing" },
   { id: "no-ts-directives", check: inOrder(noTsDirectives) },
   { id: "no-useless-catch", check: inOrder(noUselessCatch) },
   { id: "no-empty-catch", check: inOrder(noEmptyCatch), debt: "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate" },

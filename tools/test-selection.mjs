@@ -271,7 +271,7 @@ const DOMAIN_RULES = [
   { match: /^focus-shelf-ui\.js$/, lanes: ["fast", "workout"], why: "Focus cards, geometry, shelf markup and shared Landing field face" },
   { match: /^focus-motion-ui\.js$/, lanes: ["fast", "workout"], why: "Focus outlines, shared CSS motion preference, and Load/Reps wheel" },
   { match: /^session-summary-ui\.js$/, lanes: ["fast", "workout"], why: "completed-session summary and Today lift markup" },
-  { match: /^rest-dial-ui\.js$/, lanes: ["fast", "workout"], why: "rest hand-dial, sheet controls, and Focus rest presentation" },
+  { match: /^rest-dial-ui\.js$/, lanes: ["fast", "state", "entry", "workout"], why: "rest clock, its record and boot restore, the rest program write, and the rest tab and sheet" },
   { match: /^exercise-actions-ui\.js$/, lanes: ["fast", "workout"], why: "Exercise Actions sheet presentation" },
   { match: /^session-sheet-ui\.js$/, lanes: ["fast", "workout"], why: "session sheet rendering, exercise reorder, and early-finish prompt" },
   { match: /^device-prefs-ui\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "device UI prefs, appearance/theme, and install policy, banner and first-run install surfaces" },

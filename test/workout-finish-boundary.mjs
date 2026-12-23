@@ -153,7 +153,7 @@ async function endedAtCap(page) {
 }
 
 async function runRestToCap(page) {
-  await page.evaluate(() => { startRest(120); window.__repforgeRest.setLeft(-3599 * 1000); });
+  await page.evaluate(() => { RestDialUi.startRest(120); window.__repforgeRest.setLeft(-3599 * 1000); });
   return endedAtCap(page);
 }
 
@@ -238,7 +238,7 @@ async function restOverrunOffer(browser) {
   await softly("The lifter's own Early finish never shows the reason line", async () => {
     const { context, page } = await freshWorkout(browser);
     await logOneSet(page);
-    await page.evaluate(() => startRest(120));
+    await page.evaluate(() => RestDialUi.startRest(120));
     await beginEarlyFinishPrompt(page);
     const reason = await reasonState(page);
     assert.equal(reason.reasonShown, false, "a lifter who opens Early finish sees no rest reason line: " + JSON.stringify(reason));
@@ -263,7 +263,7 @@ async function restOverrunOffer(browser) {
     await logOneSet(page);
     await page.locator("#sessionSheetBtn").click();
     await page.waitForFunction(() => !!activeModal, null, { timeout: 3000 });
-    await page.evaluate(() => startRest(120));
+    await page.evaluate(() => RestDialUi.startRest(120));
     await page.evaluate(() => window.__repforgeRest.setLeft(-3599 * 1000));
     assert.equal(await endedAtCap(page), true, "a rest reaching the cap ends under another modal");
     await advanceClock(page, 1200);
@@ -276,7 +276,7 @@ async function restOverrunOffer(browser) {
   await softly("A recovery panel showing: the rest ends, the question does not stack on the panel", async () => {
     const { context, page } = await freshWorkout(browser, undefined, { clock: true });
     await logOneSet(page);
-    await page.evaluate(() => startRest(120));
+    await page.evaluate(() => RestDialUi.startRest(120));
     await failSaveBeforePersistence(page);
     await page.waitForSelector("#draftRecovery:not(.hidden)", { timeout: 5000 });
     // The failed save leaves its own Early finish question open: close that first, so the check below sees only the cap.
@@ -320,7 +320,7 @@ async function restOverrunOffer(browser) {
   await softly("The minus control that carries a rest past the cap ends it, with the sheet open (so no question opens over the sheet)", async () => {
     const { context, page } = await freshWorkout(browser);
     await logOneSet(page);
-    await page.evaluate(() => { startRest(120); window.__repforgeRest.setLeft(-3590 * 1000); });
+    await page.evaluate(() => { RestDialUi.startRest(120); window.__repforgeRest.setLeft(-3590 * 1000); });
     await page.locator("#restTab").click();
     await page.waitForSelector("#restSheet.is-open", { timeout: 5000 });
     await page.locator("#restMinus").click();
@@ -333,7 +333,7 @@ async function restOverrunOffer(browser) {
   await softly("Another route (the Program tab): the rest ends and the offer is dropped", async () => {
     const { context, page } = await freshWorkout(browser, undefined, { clock: true });
     await logOneSet(page);
-    await page.evaluate(() => { startRest(120); navTo("program"); });
+    await page.evaluate(() => { RestDialUi.startRest(120); navTo("program"); });
     await page.evaluate(() => window.__repforgeRest.setLeft(-3599 * 1000));
     assert.equal(await endedAtCap(page), true, "a rest reaching the cap ends on another route");
     await advanceClock(page, 1200);
@@ -819,8 +819,8 @@ async function prelude(browser) {
     await shelf.getByRole("button", { name: /^Log warm-up · .* next$/ }).click();
     await page.locator(".resttab__label", { hasText: "Warm-up rest" }).waitFor({ timeout: 5000 });
     assert.match(await page.locator("#restTab").getAttribute("aria-label"), /^Warm-up rest, 0?[01]:\d\d$/, "the spoken label names the warm-up rest");
-    assert.equal(await page.evaluate(() => RepForgeRestTimer.view(restClock, Date.now()).lengthSec), 60, "a warm-up rest runs a minute");
-    assert.equal(await page.evaluate(() => { RestDialUi.resetRest(); return RepForgeRestTimer.view(restClock, Date.now()).restKind; }), "warmup", "restarting a warm-up rest keeps it a warm-up rest");
+    assert.equal(await page.evaluate(() => RepForgeRestTimer.view(RestDialUi.restClock(), Date.now()).lengthSec), 60, "a warm-up rest runs a minute");
+    assert.equal(await page.evaluate(() => { RestDialUi.resetRest(); return RepForgeRestTimer.view(RestDialUi.restClock(), Date.now()).restKind; }), "warmup", "restarting a warm-up rest keeps it a warm-up rest");
     const afterFirst = await page.evaluate(() => {
       const exercise = window.__repforgeWorkoutDraft.current().exercises["seed-ex-2"];
       return { sets: exercise.setOrder.length, done: exercise.warmupPrelude.steps.filter((step) => step.completion !== "pending").length,

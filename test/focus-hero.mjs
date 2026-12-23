@@ -119,7 +119,7 @@ async function logSet(page, slotId, ordinal, { load, reps, rir }, { stopRest = t
   if (stopRest) {
     const resting = await page.waitForFunction(() => window.__repforgeRest.state().active, undefined, { timeout: 3000 }).then(() => true, () => false);
     if (resting) {
-      await page.evaluate(() => window.stopRest());
+      await page.evaluate(() => RestDialUi.stopRest());
       await page.waitForFunction(() => !window.__repforgeRest.state().active, undefined, { timeout: 10000 });
     }
   } else await page.waitForSelector("#restTab", { timeout: 10000 });

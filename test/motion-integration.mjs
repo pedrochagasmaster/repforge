@@ -690,7 +690,7 @@ async function focusMotion(browser, { reducedMotion = "no-preference" } = {}) {
   await page.evaluate(() => window.__repforgeFocus.to(0));
   await deckLanded(page, 0);
   // The sets logged above armed a rest; end it so the tab's frames do not run under M1's samples.
-  await page.evaluate(() => window.stopRest());
+  await page.evaluate(() => RestDialUi.stopRest());
   await page.waitForFunction((card) => !document.querySelector("#restTab") && document.querySelector(`${card} .shelf__pads .shelf__pad`) &&
     !document.querySelector(`${card} .motion-fade-out`), CARD, { timeout: 3000 });
   const pad = async (dir) => page.evaluate(async ({ card, dir }) => {
@@ -828,7 +828,7 @@ async function restMotion(browser, { reducedMotion = "no-preference" } = {}) {
   const tag = reduced ? " under reduced motion" : "";
   const { context, page, errors } = await focusPage(browser, { reducedMotion, sets: 4 });
   phase(`R1: the light drains continuously, by its dash, with no transition, and the tab is words only${tag}`);
-  await page.evaluate(() => window.startRest(90));
+  await page.evaluate(() => RestDialUi.startRest(90));
   await page.waitForSelector("#restTab");
   const drain = await page.evaluate(async () => {
     // The light along the contour (owner, 2026-10-28): its reach is the dash on the mask's halves.
@@ -890,7 +890,7 @@ async function restMotion(browser, { reducedMotion = "no-preference" } = {}) {
   else assert(bell.seen.length === 1 && bell.seen[0].duration === 600 && bell.seen[0].on === "restlight__lit" && bell.done,
     "one 600ms flick along the shelf's edge, then Rest done", JSON.stringify(bell));
   assert(bell.cta === false, "the shelf's action stays enabled through the rest and the bell", JSON.stringify(bell));
-  await page.evaluate(() => window.stopRest());
+  await page.evaluate(() => RestDialUi.stopRest());
   assert(errors.length === 0, `no page errors in the rest timer run${tag}`, errors.join(" | "));
   await context.close();
 }
