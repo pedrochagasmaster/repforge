@@ -192,6 +192,35 @@ test("draft store model lets exactly one of two same-base saves win under either
   }
 });
 
+// Tab 1 still shows revision 0 of the draft that tab 0 has saved as revision 1. Tab 0 clears it first, and the journal
+// or closing-marker fault defers its cleanup; tab 1's finish then finds no draft left to clear.
+for (const [name, fault, first] of [
+  ["program change", { method: "remove", target: "journal" }, "programChange"],
+  ["finish (#906)", { method: "remove", target: "closing" }, "finish"],
+]) {
+  const journey = [
+    { type: "race", a: modelSave, b: { type: "save", tab: 1 }, schedule: [0] }, modelSave,
+    { type: "storageFault", mode: "throw", skip: 0, ...fault },
+    { type: "race", a: { type: first, tab: 0 }, b: { type: "finish", tab: 1 }, schedule: [0] },
+  ];
+  test(`draft store model accepts a finish that lands after the other tab's deferred ${name}`, async () => {
+    const world = await runDraftStoreModel(journey, { tabs: 2, knownFailures: [] });
+    const race = world.trace.filter(item => item.step === 4).map(item => `${item.tab}:${item.op}:${item.status}`).sort();
+    assert.deepEqual(race, [`0:${first}:deferred_pending`, "1:finish:committed"]);
+  });
+  test(`draft store model still rejects a stale finish that lands before the other tab's deferred ${name}`, async () => {
+    await assert.rejects(runDraftStoreModel(journey, { tabs: 2, knownFailures: [],
+      mutate(tab) {
+        const enqueue = tab.api.enqueueStateChange;
+        // Report the opposite order: tab 1's finish cleared the draft it was not showing.
+        tab.api.enqueueStateChange = async (...args) => {
+          const result = await enqueue(...args);
+          return tab.id === 1 ? { ...result, revision: 0 } : result;
+        };
+      } }), /DS6 compare-and-swap: finish cleared a draft that was not the acknowledged one/);
+  });
+}
+
 async function journalReadRace() {
   const observations = [], outcomes = [];
   let world, failure;

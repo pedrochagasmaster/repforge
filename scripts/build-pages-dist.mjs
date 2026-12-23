@@ -3,9 +3,10 @@
  * Cloudflare Pages deploy output. Never publish the repository root.
  * dist/ holds exactly the files the app references: the service worker's
  * release inventory (ASSETS), index.html's scripts, stylesheets, icons and
- * images, the manifest icons, stylesheet url()s, catalog media, and the
- * service worker itself. plans/, docs/, test/, tools/, services/, research
- * data and markdown are never referenced, so they are never published.
+ * images, the public landing pages and their images, the manifest icons,
+ * stylesheet url()s, catalog media, and the service worker itself. plans/,
+ * docs/, test/, tools/, services/, research data and markdown are never
+ * referenced, so they are never published.
  *
  * Run after scripts/generate-posthog-config.mjs, which writes
  * posthog-config.js and its index.html tag; both are copied when present.
@@ -45,6 +46,14 @@ const media = [
   // from the still's dataset id, so publish it from the same rule.
   ...[...read("exercises.js").matchAll(/"media":"assets\/exercise-stills\/(\d{4})\.webp"/g)].map(m => `assets/exercise-gifs/${m[1]}.gif`),
 ];
+const publicPages = {
+  "index.html": renderPublicLanding(ROOT, "pt", { appShell: html }),
+  "en/index.html": renderPublicLanding(ROOT, "en"),
+};
+// The public pages show illustrations that the app itself no longer loads.
+for (const page of Object.values(publicPages)) {
+  for (const [, url] of page.matchAll(/<img src="([^"]+)"/g)) required.add(localPath(url));
+}
 for (const url of media) {
   const path = localPath(url);
   if (path && !required.has(path)) optional.add(path);
@@ -82,9 +91,10 @@ for (const file of optional) {
   if (present(file)) copyFile(file);
   else if (file !== "posthog-config.js") console.warn("Referenced file not in the repository, not published: " + file);
 }
-writeFileSync(join(OUT, "index.html"), renderPublicLanding(ROOT, "pt", { appShell: html }));
-mkdirSync(join(OUT, "en"), { recursive: true });
-writeFileSync(join(OUT, "en", "index.html"), renderPublicLanding(ROOT, "en"));
+for (const [file, page] of Object.entries(publicPages)) {
+  mkdirSync(dirname(join(OUT, file)), { recursive: true });
+  writeFileSync(join(OUT, file), page);
+}
 
 // Enforce the private evidence boundary after assembling the artifact.
 for (const sensitive of ["plans", "docs", "test", "tools", "services", ".github", "scripts", "AGENTS.md", "README.md"]) {

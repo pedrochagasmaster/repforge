@@ -462,8 +462,12 @@ function account(world, operation, settlement, { sequential, before, pre }) {
       // A clear whose draft is already absent is satisfied by design
       // (`pendingDraftPostEffectAccepted`); it clears nothing and consumes no base.
       // No draft may already be the durable value: acknowledged, or pending
-      // from an unsettled clear.
-      const noop = operation.base !== world.ack && (world.ack === null || believed.has(null));
+      // from an unsettled clear. The other tab's clear of the acknowledged draft may also have
+      // landed first in this race with its cleanup deferred, so it is not accounted yet: the
+      // store accepted it at a lower state revision than this one.
+      const clearedFirst = world.raceOutcomes.some(item => item.tab !== tab && item.accepted &&
+        ["finish", "programChange"].includes(item.kind) && item.base === pre.ack && item.revision < outcome.revision);
+      const noop = operation.base !== world.ack && (world.ack === null || believed.has(null) || clearedFirst);
       if (!noop && !believed.has(operation.base))
         fail(world, "DS6 compare-and-swap", `${operation.kind} cleared a draft that was not the acknowledged one`,
           { base: baseKey(operation.base), ack: baseKey(pre.ack) });
@@ -562,7 +566,7 @@ async function runDraftCommands(world, commands, schedule = []) {
   entries.splice(0, entries.length, ...wins, ...entries.filter(entry => !succeeded(entry)));
   world.raceOutcomes = entries.map(({ operation, settlement }) => ({ ...operation,
     status: settlement.status === "fulfilled" ? statusOf(operation, settlement.value) : "threw",
-    accepted: settlement.value?.accepted === true }));
+    accepted: settlement.value?.accepted === true, revision: settlement.value?.revision }));
   for (const { operation, settlement } of entries) {
     if (world.tainted) break;
     const { consumed: base } = account(world, operation, settlement, { sequential, before, pre });
