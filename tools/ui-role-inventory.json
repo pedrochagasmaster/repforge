@@ -13270,7 +13270,9 @@
       "owner": "plan-056",
       "catalogStates": [
         "progress/review",
-        "progress/volume-reduction-preview"
+        "progress/volume-reduction-preview",
+        "progress/review-complete",
+        "progress/sibling-lower-frequency"
       ],
       "neverDisabledReason": "The link only renders while the list has more to show."
     },
@@ -13292,7 +13294,8 @@
       "rationale": "One row for each change the end-of-block Review can prepare; it opens that change's preview.",
       "owner": "plan-056",
       "catalogStates": [
-        "progress/review-insufficient"
+        "progress/review-insufficient",
+        "progress/review-complete"
       ],
       "neverDisabledReason": "A change that is not available has no row."
     },

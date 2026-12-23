@@ -4515,7 +4515,7 @@ async function main() {
   const snap = await page.evaluate(() => window.__repforgeWeeklySnapshot());
   const validStatuses = [
     "On track",
-    "PRs this week",
+    "Records this week",
     "Below session target",
     "High fatigue",
     "Needs more data",

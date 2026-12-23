@@ -303,8 +303,8 @@ async function main() {
     check(noWeightTotal(firstRead) && noWeightTotal(secondRead),
       "P069-S2-HISTORY summarises both per-side sessions without a weight total", { first: firstRead.totals, second: secondRead.totals });
     const pressSection = secondRead.lifts.find(section => section.exerciseId === PRESS_ID);
-    check(!!pressSection?.record && /PR/.test(pressSection.record),
-      "P069-S2-HISTORY labels the heavier per-side dumbbell press PR", pressSection);
+    check(!!pressSection?.record && /Record/.test(pressSection.record),
+      "P069-S2-HISTORY labels the heavier per-side dumbbell press a record", pressSection);
     check(pressSection?.outcome === "Improved",
       "P069-S2-HISTORY classifies same-convention per-side sessions without pairing a PR with Not comparable", pressSection);
     check(pressSection?.headers.some(label => /Load per side/i.test(label)) && pressSection?.headers.some(label => /Reps per side/i.test(label)),
