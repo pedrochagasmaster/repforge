@@ -364,7 +364,7 @@ async function recommendationSurfaces(page, id, label, variant = null) {
         status: rec.status, reason: rec.reason, load: rec.load, sets: ex.sets,
         targetSetsIsArray: Array.isArray(rec.targetSets), targetSetCount: rec.targetSets?.length ?? null,
         suggestions: Array.from({ length: ex.sets }, (_, i) => P.setSuggestion(ex, i + 1, rec, draft, prev.find(x => x.set === i + 1))),
-        today: rxTargetText(ex, rec),
+        today: TodayUi.rxTargetText(ex, rec),
         explanation: P.explainRecommendation(ex).map(row => ({ ...row })),
         why: variant ? null : WhyUi.whySheetModel(ex),
       };

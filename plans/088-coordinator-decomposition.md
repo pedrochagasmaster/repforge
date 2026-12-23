@@ -1,6 +1,6 @@
 # Plan 088: Coordinator decomposition
 
-Status: **in progress (Tracks C and M complete; Track W: W1–W18 merged, W19 in #1036, W20 done on its branch, W21 and W22 left; Track X: X6b, X7b and X9 left)** (updated 2026-12-23 at `869d7e5ba`; started 2026-12-09). Owner-gated items (X4a.2 backup restore, Track F behaviour changes, splitting `styles.css`, and RC cut timing) remain explicitly owner-gated. Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md), which this plan continues; no new ADR. Predecessor: [Plan 087](./087-architecture-entropy-reduction.md). This file is the packet list, the approval register and the progress log.
+Status: **in progress (Tracks C and M complete; Track W: W1–W18 merged, W19 in #1036, W20 and W21 done on their branches, W22 left; Track X: X6b, X7b and X9 left)** (updated 2026-12-23 on `c1afa366`; started 2026-12-09). Owner-gated items (X4a.2 backup restore, Track F behaviour changes, splitting `styles.css`, and RC cut timing) remain explicitly owner-gated. Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md), which this plan continues; no new ADR. Predecessor: [Plan 087](./087-architecture-entropy-reduction.md). This file is the packet list, the approval register and the progress log.
 
 ## 1. Outcome
 
@@ -268,14 +268,14 @@ The provisional next packet, "Focus cue and slot presentation", is dropped. The 
 | --- | --- | ---: | ---: | ---: |
 | W19 calibration profile and test set | new `profile-ui.js`, new `max-set-ui.js` | 588 | −562 | 21,249 (done) |
 | W20 rest clock and rest sheet state | existing `rest-dial-ui.js` | 402 | −408 | 20,841 (done) |
-| W21 Today, live card, mini bar | new `today-ui.js` | 437 | −405 | 20,465 |
-| W22 warm-up model and finish model | new `warmup-ui.js`; existing `session-summary-ui.js` | 496 | −450 | 20,015 |
+| W21 Today, live card, mini bar | new `today-ui.js` | 437 | −418 | 20,423 (done) |
+| W22 warm-up model and finish model | new `warmup-ui.js`; existing `session-summary-ui.js` | 496 | −450 | 19,973 |
 
 - **W20**, 12 commands. Main hazard: 13 guarded test calls that would pass without doing anything. The packet also adds the static rule that catches this.
 - **W21**, 12 commands. Main hazard: tests replace `enterWorkout`, `todayRowContext` and `days` on the page, so the host must take them as arrows. The three shared verdict functions stay.
 - **W22**, four commands for the warm-up model and none new for the finish model. Main hazard: the Focus shelf takes seven warm-up functions by value at creation. `liftPR` and `sessionPRs` stay, because Progress shares them.
 
-**Stop condition.** Track W ends when W22 merges, at about 20,015 lines. What then stays of the workout path is the draft lifecycle, `WorkoutSession` and save, workout entry, and the Focus controller (`renderWorkout`, input binding, shelf editing). They write the draft, order durable commits, or connect every other module. The input region alone needs 150 host functions. Do not cut them further for line count. If the session states need clearer structure, that is Track F work with owner approval.
+**Stop condition.** Track W ends when W22 merges, at about 19,975 lines. What then stays of the workout path is the draft lifecycle, `WorkoutSession` and save, workout entry, and the Focus controller (`renderWorkout`, input binding, shelf editing). They write the draft, order durable commits, or connect every other module. The input region alone needs 150 host functions. Do not cut them further for line count. If the session states need clearer structure, that is Track F work with owner approval.
 
 **After Track W: the rest of Track X.** Track X is not finished. #990 to #994 moved the entry previews, projections and transitions, but about 4,270 entry lines remain. These packets move more code per pull request than another Focus slice would. Their line ranges, like the section table above, are from before W19.
 
@@ -475,7 +475,7 @@ Exports and their readers in `app.js`:
 
 Host:
 
-- Readers: `$`, `$$`, `t`, `tp`, `tOne`, `esc`, `fmt`, `kfmt`, `fmtLoad`, `fmtClock`, `toDisplay`, `unitLabel`, `today`, `localIsoDate`, `isWork`, `rowMuscles`, `movedTonnage`, `liftKey`, `nextDayAfter`, `sessionOutcomeGroups`, `summaryGroupHtml`, `canTakeFocus`, `programPrescriptionSummary`, `setSuggestion`, `sessionExercise`, `recommendation`, `rxVerdict`, `rxSetsLine`, `verdictMarkHtml`, `last`, `exerciseDisplayName`, `partialMarkup`, `dayLabel`, `days`, `exercises`, `hasProgramContent`, `draftHasProgress`, `restState`, `formatLongDate`, `weekdayLetters`, `weeklySnapshot`, `mesocycleWeek`, `mesocycleWeekCopy`, `isProgramDeloadWeek`, `weekRange`, `programWeekContext`, `DraftStore`, `todayEstimateNotice`, `findingNeedText`, and getters for `state`, `day`, `prog`, `activeWorkoutDraft` and `workoutActive`.
+- Readers: `$`, `$$`, `t`, `tp`, `tOne`, `esc`, `fmt`, `kfmt`, `fmtLoad`, `fmtClock`, `toDisplay`, `unitLabel`, `today`, `localIsoDate`, `isWork`, `rowMuscles`, `movedTonnage`, `liftKey`, `nextDayAfter`, `sessionOutcomeGroups`, `summaryGroupHtml`, `canTakeFocus`, `programPrescriptionSummary`, `setSuggestion`, `sessionExercise`, `recommendation`, `rxVerdict`, `rxSetsLine`, `verdictMarkHtml`, `last`, `exerciseDisplayName`, `partialMarkup`, `dayLabel`, `days`, `exercises`, `hasProgramContent`, `draftHasProgress`, `restState`, `formatLongDate`, `weekdayLetters`, `weeklySnapshot`, `mesocycleWeek`, `mesocycleWeekCopy`, `isProgramDeloadWeek`, `weekRange`, `programWeekContext`, `DraftStore`, `todayEstimateNotice`, `findingNeedText`, `isWorkoutActive`, and getters for `state`, `day`, `prog` and `activeWorkoutDraft`. `workoutActive` is a call, not a getter: `todayLiveHost` and `renderTodayLive` have a local named `host`, so `host.workoutActive` inside the card would read the element.
 - Commands, 12: `enterWorkout`, `navTo`, `setStatsSeg`, `openHistorySession` (`HistoryUi.startReading(sid);navTo("history");HistoryUi.focusRead(sid)`), `nudgeRest`, `startOnboarding`, `renderTodayCards` (`renderSendCard();renderWeekCard()`), `todayRowContext`, `openExerciseView`, `renderFocusDeloadLine`, `renderTodayProfile`, `openTodayEstimateInfo`. All 12 are one-way: the module reads nothing back and no state is shared.
 
 Order hazards:
@@ -498,6 +498,11 @@ Tests and tools that reach the moved code:
 CI mapping: the regions left are `today` and `today,workout,session`. In `tools/visual-domains.mjs` map the file to `["today","workout","session","history"]`. The first three keep the present narrowing; `history` adds the frame `history/minibar-rest`, which draws the bar. Do not add `progress` or `global`: `AREA_CASES` forbids `progress` for Today. In `tools/test-selection.mjs` use `["fast","entry","workout"]`, because `program-editor-a-days.mjs` and `program-entry-s4.mjs` cover Today in the entry lane. Add the assertion to `test/ci.mjs`, `today-ui` to layer 3 in `MODULE_LAYERS`, and the script to `index.html` before `app.js` and to `sw.js`, plain and versioned.
 
 Baselines: `let` 120 to 118, state names about −5. One silent catch (`sessionNextSet`) and the `max-function-lines` row for `renderToday` move to `today-ui.js`. Expected net −405: `app.js` near 20,465 lines.
+
+**Done (W21).** `app.js` 20,841 to 20,423 lines (−418), top-level functions 1,586 to 1,557, state names 258 to 253, `let` declarations 120 to 118. `today-ui.js` is 470 lines, type annotations included, with zero strict diagnostics. A token comparison with the base, after removing the `host.` prefix and applying the host substitutions, finds 34 of 35 moved declarations identical; `renderTodayLive` differs only by the parentheses of a type cast on `window`. The substitutions: `RestDialUi`, `ProfileUi` and `SessionSummaryUi` members are called by name, `HistoryUi` with `navTo` is `openHistorySession`, `renderSendCard` and `renderWeekCard` are `renderTodayCards`, and `workoutActive` is `isWorkoutActive()`.
+
+- `tools/types/rest-dial-ui.d.ts` gains `leftSec` and `overSec` on `RestView`, which `restState()` already returns.
+- `tools/typecheck-baseline.json` shrinks for `app.js` only. The silent catch and the `max-function-lines` row moved to `today-ui.js`. Revision **919**.
 
 **W22. Warm-up model and finish model.** Two independent moves in one pull request. Command: `node tools/app-coupling.mjs --range warm=8267-8446 --range plates=8458-8489 --range toast=8568-8585 --range why=8662-8710 --range save=8759-8796 --range finish=10240-10386 --range profile=10672-10680 --range share=10794-10821`. If review finds it too large, split it at this line: (a) and (b) touch no common function.
 
@@ -680,23 +685,24 @@ Unverified, for a later check: `install-transfer-contract.js` `validateCanonical
 | 2026-12-20 | W1 to W8 | #1013 to #1020 | Session sheet, rest hand-dial, completed-session summary, Focus motion, wheel, shelf, card and geometry. `app.js` 23,478 to 22,313 lines. Revisions 897 to 904. |
 | 2026-12-21 | W9 to W18 | #1022 to #1024, #1026 to #1032 | Exercise actions, Focus rest, rest sheet paint, finish prompts, warm-up rows, shelf, cue and pad, ledger readbacks and markup. `app.js` 22,313 to 21,811 lines. Revisions 905 to 914. |
 | 2026-12-23 | W19 calibration profile and test set | #1036 | The gauge, saved-evidence profile and findings move to `profile-ui.js`; the max set offer, guess sheet and result to `max-set-ui.js`. The durable half of a calibration reset stays as `saveCalibrationReset`. `app.js` 21,811 to 21,249 lines. Revision 916. |
-| 2026-12-23 | W20 rest clock and rest sheet state | this one | The clock, its record, ticker, effects and sheet move to `rest-dial-ui.js`; the rest tips and the overrun finish offer stay. New rule `page-global-contract` stops a test from calling, behind a guard, a page global that no longer exists. `app.js` 21,249 to 20,841 lines. Revision 918. |
+| 2026-12-23 | W20 rest clock and rest sheet state | its own | The clock, its record, ticker, effects and sheet move to `rest-dial-ui.js`; the rest tips and the overrun finish offer stay. New rule `page-global-contract` stops a test from calling, behind a guard, a page global that no longer exists. `app.js` 21,249 to 20,841 lines. Revision 918. |
+| 2026-12-23 | W21 Today, live card and mini bar | this one | The finished day, the prescription table, the live card, the mini bar and `renderToday` move to a new `today-ui.js`; the shared verdict functions and the program selectors stay. `app.js` 20,841 to 20,423 lines. Revision 919. |
 
 ## 9. Current state and handoff (2026-12-23)
 
-Plan 088 is **in progress**. Tracks C and M are complete, W1 to W18 are merged, W19 is reviewed in #1036 and W20 is done on its branch, stacked on W19. Next is W21 and W22, which end Track W.
+Plan 088 is **in progress**. Tracks C and M are complete, W1 to W18 are merged, W19 is reviewed in #1036, W20 is done on its branch, stacked on W19, and W21 on its branch, stacked on W20. Next is W22, which ends Track W.
 
-### State after W20 (base `caa0344f7`)
+### State after W21 (base `c1afa366`)
 
 | `app.js` | Baseline (`2904b21d4`) | Now | Change |
 | --- | ---: | ---: | ---: |
-| Lines | 29,367 | 20,841 | −8,526 (−29.0%) |
-| Top-level functions | 2,186 | 1,586 | −600 |
-| Top-level state names | 419 | 258 | −161 |
+| Lines | 29,367 | 20,423 | −8,944 (−30.5%) |
+| Top-level functions | 2,186 | 1,557 | −629 |
+| Top-level state names | 419 | 253 | −166 |
 | Top-level constants | 206 | 326 | +120 (module wiring) |
 
-- 120 top-level `let` declarations, held by a ratchet. Revision 918, `CACHE` `repforge-v918`.
-- Layer 3 modules made by this plan: `share-cards.js`, `why-sheet.js`, `landing-ui.js`, `freeform-import-ui.js`, `entry-ui.js`, `exercise-library-ui.js`, `device-guides-ui.js`, `settings-ui.js`, `device-prefs-ui.js`, `progress-ui.js`, `session-sheet-ui.js`, `session-summary-ui.js`, `rest-dial-ui.js`, `exercise-actions-ui.js`, `focus-motion-ui.js`, `focus-shelf-ui.js`, `profile-ui.js` and `max-set-ui.js`. `program-editor.js` took the installed-editor presentation.
+- 118 top-level `let` declarations, held by a ratchet. Revision 919, `CACHE` `repforge-v919`.
+- Layer 3 modules made by this plan: `share-cards.js`, `why-sheet.js`, `landing-ui.js`, `freeform-import-ui.js`, `entry-ui.js`, `exercise-library-ui.js`, `device-guides-ui.js`, `settings-ui.js`, `device-prefs-ui.js`, `progress-ui.js`, `session-sheet-ui.js`, `session-summary-ui.js`, `rest-dial-ui.js`, `exercise-actions-ui.js`, `focus-motion-ui.js`, `focus-shelf-ui.js`, `profile-ui.js`, `max-set-ui.js` and `today-ui.js`. `program-editor.js` took the installed-editor presentation.
 - Checker rules that hold the result: `module-member-contract` (baseline empty), `draft-assignment-point`, `no-draft-mirror-collections`, `page-global-contract` and the top-level state ratchet. Checks that look for UI code take their files from `MODULE_LAYERS`.
 
 ### Done and remaining
@@ -704,14 +710,14 @@ Plan 088 is **in progress**. Tracks C and M are complete, W1 to W18 are merged, 
 | Track | Done | Remaining |
 | --- | --- | --- |
 | C, M | all | none |
-| W | W1 to W20 | W21 and W22, then stop |
+| W | W1 to W21 | W22, then stop |
 | X | X1 to X3, X4a.1, X4b, X5, X8; presentation parts of X4c, X6 and X7 | X6b, X7b, X9; X4d optional; X4a.2 owner-gated |
 | F, K | none | all; F needs the owner for each change |
 | Cleanup | R2 | C3-b, c, d, e, f, h; C3-j and C3-k wait for a Worker batch |
 
 ### Next packets
 
-1. **W21, then W22**, as section 5 defines them, after #1036 and W20 merge. Re-measure each on its base commit and repeat its reference scan.
+1. **W22**, as section 5 defines it, after W21 merges. Re-measure it on its base commit and repeat its reference scan.
 2. **Dead-read cleanup**, one small pull request: C3-b, C3-c, C3-d, C3-e, C3-f and C3-h. All are plainly dead and none is bundled into a Worker. Do it after W21, so that it does not collide with the moves of the same lines.
 3. **X6b, X7b, X9**, in that order. Decide on X4d after them.
 
