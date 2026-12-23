@@ -236,7 +236,7 @@ const DYNAMIC_FAMILIES = [
     keys("entry.abilities.question.", "pullups10 pullups5 pushups15 inclineBarbell10 overheadPress10 bodyweightDips10 benchPress10")],
   ["app.js", ["entry.result.why_environment.${environmentKind}"],
     keys("entry.result.why_environment.", "everything warehouse_gym commercial_gym basic_gym limited_home full_home other")],
-  [["app.js", "program-review.js"], ["entry.review.job.${key}"],
+  ["program-review.js", ["entry.review.job.${key}"],
     ProgramReview.JOB_KEYS.map(key => `entry.review.job.${key}`)],
   ["app.js", ["entry.equip.${token}"],
     keys("entry.equip.", "barbell dumbbell machine cable smith bodyweight band")],
