@@ -511,16 +511,17 @@ async function run() {
     return { stops, last: document.activeElement?.id };
   });
   assert(
-    // Tab order follows the screen: profile, the session in History, then Share and Done.
-    trap.stops.join(",") === "sumProfile,sumFinding,sumSee,sumShare,sumDone" && trap.last === "sumSee",
+    // Tab order follows the screen: the finding, the session in History, then Share and Done. This save adds nothing
+    // to the profile, so its row is not drawn (profile-finish-browser.mjs covers a save that does).
+    trap.stops.join(",") === "sumFinding,sumSee,sumShare,sumDone" && trap.last === "sumSee",
     "every action is reachable by keyboard",
     JSON.stringify(trap)
   );
 
   // Chromium also tabs into the horizontal card strip for keyboard scrolling.
   // Name that waypoint explicitly instead of skipping unidentified focus stops.
-  const forwardOrder = ["sum-cards", "sumProfile", "sumFinding", "sumSee", "sumShare", "sumDone"];
-  const backwardOrder = ["sumShare", "sumSee", "sumFinding", "sumProfile"];
+  const forwardOrder = ["sum-cards", "sumFinding", "sumSee", "sumShare", "sumDone"];
+  const backwardOrder = ["sumShare", "sumSee", "sumFinding"];
   const focused = () => page.evaluate(() => document.activeElement?.id || document.activeElement?.className);
   await page.locator("#sumTitle").focus();
   const forward = [];
@@ -541,8 +542,8 @@ async function run() {
   assert(await page.evaluate(() => document.activeElement?.id) === "sumDone",
     "Shift+Tab from the first action stays in the summary and wraps to Done");
   await page.keyboard.press("Tab");
-  assert(await page.evaluate(() => document.activeElement?.id) === "sumProfile" && await appInert(page),
-    "Tab from Done wraps to the profile while the underlying app remains inert");
+  assert(await page.evaluate(() => document.activeElement?.id) === "sumFinding" && await appInert(page),
+    "Tab from Done wraps to the first action while the underlying app remains inert");
 
   // ---- 3 — Escape ends the session ---------------------------------------------
   const waitForSummaryClosed = () =>

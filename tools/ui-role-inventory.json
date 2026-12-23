@@ -13275,6 +13275,28 @@
       "neverDisabledReason": "The link only renders while the list has more to show."
     },
     {
+      "id": "review-action",
+      "selector": ".review__action",
+      "roles": {
+        "control": "quiet-navigation"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "One row for each change the end-of-block Review can prepare; it opens that change's preview.",
+      "owner": "plan-056",
+      "catalogStates": [
+        "progress/review-insufficient"
+      ],
+      "neverDisabledReason": "A change that is not available has no row."
+    },
+    {
       "id": "review-sheet-link",
       "selector": ".review-sheet__links .text-link",
       "roles": {
