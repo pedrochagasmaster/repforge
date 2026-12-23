@@ -58174,6 +58174,10 @@
           "text": "2"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "3days",
@@ -58184,6 +58188,10 @@
         {
           "tag": "span",
           "text": "3"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "button",
@@ -58198,6 +58206,10 @@
           "text": "4"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "5days",
@@ -58210,6 +58222,10 @@
           "text": "5"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "6days",
@@ -58220,6 +58236,10 @@
         {
           "tag": "span",
           "text": "6"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "p",
@@ -58304,6 +58324,10 @@
           "text": "2"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "3days",
@@ -58314,6 +58338,10 @@
         {
           "tag": "span",
           "text": "3"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "button",
@@ -58328,6 +58356,10 @@
           "text": "4"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "5days",
@@ -58340,6 +58372,10 @@
           "text": "5"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "6days",
@@ -58350,6 +58386,10 @@
         {
           "tag": "span",
           "text": "6"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "p",
@@ -58434,6 +58474,10 @@
           "text": "2"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "3days",
@@ -58444,6 +58488,10 @@
         {
           "tag": "span",
           "text": "3"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "button",
@@ -58458,6 +58506,10 @@
           "text": "4"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "5days",
@@ -58470,6 +58522,10 @@
           "text": "5"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "6days",
@@ -58480,6 +58536,10 @@
         {
           "tag": "span",
           "text": "6"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "p",
@@ -58564,6 +58624,10 @@
           "text": "2"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "3days",
@@ -58574,6 +58638,10 @@
         {
           "tag": "span",
           "text": "3"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "button",
@@ -58588,6 +58656,10 @@
           "text": "4"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "5days",
@@ -58600,6 +58672,10 @@
           "text": "5"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "6days",
@@ -58610,6 +58686,10 @@
         {
           "tag": "span",
           "text": "6"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "p",
@@ -58694,6 +58774,10 @@
           "text": "2"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "3days",
@@ -58704,6 +58788,10 @@
         {
           "tag": "span",
           "text": "3"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "button",
@@ -58718,6 +58806,10 @@
           "text": "4"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "5days",
@@ -58730,6 +58822,10 @@
           "text": "5"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "6days",
@@ -58740,6 +58836,10 @@
         {
           "tag": "span",
           "text": "6"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "p",
@@ -58824,6 +58924,10 @@
           "text": "2"
         },
         {
+          "tag": "span",
+          "text": "dias"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "3dias",
@@ -58834,6 +58938,10 @@
         {
           "tag": "span",
           "text": "3"
+        },
+        {
+          "tag": "span",
+          "text": "dias"
         },
         {
           "tag": "button",
@@ -58848,6 +58956,10 @@
           "text": "4"
         },
         {
+          "tag": "span",
+          "text": "dias"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "5dias",
@@ -58860,6 +58972,10 @@
           "text": "5"
         },
         {
+          "tag": "span",
+          "text": "dias"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "6dias",
@@ -58870,6 +58986,10 @@
         {
           "tag": "span",
           "text": "6"
+        },
+        {
+          "tag": "span",
+          "text": "dias"
         },
         {
           "tag": "p",
@@ -58954,6 +59074,10 @@
           "text": "2"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "3days",
@@ -58964,6 +59088,10 @@
         {
           "tag": "span",
           "text": "3"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "button",
@@ -58978,6 +59106,10 @@
           "text": "4"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "5days",
@@ -58990,6 +59122,10 @@
           "text": "5"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "6days",
@@ -59000,6 +59136,10 @@
         {
           "tag": "span",
           "text": "6"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "p",
@@ -83036,6 +83176,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Yes"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "No",
@@ -83044,12 +83188,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "No"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Not sure",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Not sure"
         },
         {
           "tag": "p",
@@ -83070,6 +83222,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Yes"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "No",
@@ -83078,12 +83234,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "No"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Not sure",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Not sure"
         },
         {
           "tag": "p",
@@ -83104,6 +83268,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Yes"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "No",
@@ -83112,12 +83280,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "No"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Not sure",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Not sure"
         },
         {
           "tag": "p",
@@ -83138,6 +83314,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Yes"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "No",
@@ -83146,12 +83326,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "No"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Not sure",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Not sure"
         },
         {
           "tag": "p",
@@ -83172,6 +83360,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Yes"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "No",
@@ -83180,12 +83372,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "No"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Not sure",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Not sure"
         },
         {
           "tag": "p",
@@ -83206,6 +83406,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Yes"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "No",
@@ -83214,12 +83418,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "No"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Not sure",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Not sure"
         },
         {
           "tag": "p",
@@ -83240,6 +83452,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Yes"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "No",
@@ -83248,12 +83464,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "No"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Not sure",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Not sure"
         },
         {
           "tag": "button",
@@ -83330,6 +83554,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Yes"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "No",
@@ -83338,12 +83566,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "No"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Not sure",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Not sure"
         },
         {
           "tag": "p",
@@ -83364,6 +83600,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Yes"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "No",
@@ -83372,12 +83612,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "No"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Not sure",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Not sure"
         },
         {
           "tag": "p",
@@ -83398,6 +83646,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Yes"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "No",
@@ -83406,12 +83658,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "No"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Not sure",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Not sure"
         },
         {
           "tag": "p",
@@ -83432,6 +83692,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Yes"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "No",
@@ -83440,12 +83704,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "No"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Not sure",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Not sure"
         },
         {
           "tag": "p",
@@ -83466,6 +83738,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Yes"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "No",
@@ -83474,12 +83750,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "No"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Not sure",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Not sure"
         },
         {
           "tag": "p",
@@ -83500,6 +83784,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Yes"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "No",
@@ -83508,12 +83796,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "No"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Not sure",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Not sure"
         },
         {
           "tag": "p",
@@ -83534,6 +83830,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Yes"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "No",
@@ -83542,12 +83842,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "No"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Not sure",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Not sure"
         },
         {
           "tag": "button",
@@ -83624,6 +83932,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Sim"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Não",
@@ -83632,12 +83944,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Não"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Não sei",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Não sei"
         },
         {
           "tag": "p",
@@ -83658,6 +83978,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Sim"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Não",
@@ -83666,12 +83990,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Não"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Não sei",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Não sei"
         },
         {
           "tag": "p",
@@ -83692,6 +84024,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Sim"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Não",
@@ -83700,12 +84036,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Não"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Não sei",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Não sei"
         },
         {
           "tag": "p",
@@ -83726,6 +84070,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Sim"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Não",
@@ -83734,12 +84082,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Não"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Não sei",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Não sei"
         },
         {
           "tag": "p",
@@ -83760,6 +84116,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Sim"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Não",
@@ -83768,12 +84128,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Não"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Não sei",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Não sei"
         },
         {
           "tag": "p",
@@ -83794,6 +84162,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Sim"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Não",
@@ -83802,12 +84174,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Não"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Não sei",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Não sei"
         },
         {
           "tag": "p",
@@ -83828,6 +84208,10 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Sim"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Não",
@@ -83836,12 +84220,20 @@
           "type": "button"
         },
         {
+          "tag": "span",
+          "text": "Não"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "Não sei",
           "aria-checked": "true",
           "tabindex": "0",
           "type": "button"
+        },
+        {
+          "tag": "span",
+          "text": "Não sei"
         },
         {
           "tag": "button",
@@ -88308,6 +88700,10 @@
           "text": "2"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "3days",
@@ -88318,6 +88714,10 @@
         {
           "tag": "span",
           "text": "3"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "button",
@@ -88332,6 +88732,10 @@
           "text": "4"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "5days",
@@ -88344,6 +88748,10 @@
           "text": "5"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "6days",
@@ -88354,6 +88762,10 @@
         {
           "tag": "span",
           "text": "6"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "span",
@@ -88378,6 +88790,10 @@
           "text": "20"
         },
         {
+          "tag": "span",
+          "text": "minutes at most"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "40minutes at most",
@@ -88388,6 +88804,10 @@
         {
           "tag": "span",
           "text": "40"
+        },
+        {
+          "tag": "span",
+          "text": "minutes at most"
         },
         {
           "tag": "button",
@@ -88402,6 +88822,10 @@
           "text": "60"
         },
         {
+          "tag": "span",
+          "text": "minutes at most"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "90minutes at most",
@@ -88412,6 +88836,10 @@
         {
           "tag": "span",
           "text": "90"
+        },
+        {
+          "tag": "span",
+          "text": "minutes at most"
         },
         {
           "tag": "button",
@@ -88426,6 +88854,10 @@
           "text": "120"
         },
         {
+          "tag": "span",
+          "text": "minutes at most"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "150minutes at most",
@@ -88436,6 +88868,10 @@
         {
           "tag": "span",
           "text": "150"
+        },
+        {
+          "tag": "span",
+          "text": "minutes at most"
         },
         {
           "tag": "button",
@@ -89213,6 +89649,10 @@
           "text": "2"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "3days",
@@ -89223,6 +89663,10 @@
         {
           "tag": "span",
           "text": "3"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "button",
@@ -89237,6 +89681,10 @@
           "text": "4"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "5days",
@@ -89249,6 +89697,10 @@
           "text": "5"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "6days",
@@ -89259,6 +89711,10 @@
         {
           "tag": "span",
           "text": "6"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "span",
@@ -89283,6 +89739,10 @@
           "text": "20"
         },
         {
+          "tag": "span",
+          "text": "minutes at most"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "40minutes at most",
@@ -89293,6 +89753,10 @@
         {
           "tag": "span",
           "text": "40"
+        },
+        {
+          "tag": "span",
+          "text": "minutes at most"
         },
         {
           "tag": "button",
@@ -89307,6 +89771,10 @@
           "text": "60"
         },
         {
+          "tag": "span",
+          "text": "minutes at most"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "90minutes at most",
@@ -89317,6 +89785,10 @@
         {
           "tag": "span",
           "text": "90"
+        },
+        {
+          "tag": "span",
+          "text": "minutes at most"
         },
         {
           "tag": "button",
@@ -89331,6 +89803,10 @@
           "text": "120"
         },
         {
+          "tag": "span",
+          "text": "minutes at most"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "150minutes at most",
@@ -89341,6 +89817,10 @@
         {
           "tag": "span",
           "text": "150"
+        },
+        {
+          "tag": "span",
+          "text": "minutes at most"
         },
         {
           "tag": "button",
@@ -90118,6 +90598,10 @@
           "text": "2"
         },
         {
+          "tag": "span",
+          "text": "dias"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "3dias",
@@ -90128,6 +90612,10 @@
         {
           "tag": "span",
           "text": "3"
+        },
+        {
+          "tag": "span",
+          "text": "dias"
         },
         {
           "tag": "button",
@@ -90142,6 +90630,10 @@
           "text": "4"
         },
         {
+          "tag": "span",
+          "text": "dias"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "5dias",
@@ -90154,6 +90646,10 @@
           "text": "5"
         },
         {
+          "tag": "span",
+          "text": "dias"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "6dias",
@@ -90164,6 +90660,10 @@
         {
           "tag": "span",
           "text": "6"
+        },
+        {
+          "tag": "span",
+          "text": "dias"
         },
         {
           "tag": "span",
@@ -90188,6 +90688,10 @@
           "text": "20"
         },
         {
+          "tag": "span",
+          "text": "minutos no máximo"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "40minutos no máximo",
@@ -90198,6 +90702,10 @@
         {
           "tag": "span",
           "text": "40"
+        },
+        {
+          "tag": "span",
+          "text": "minutos no máximo"
         },
         {
           "tag": "button",
@@ -90212,6 +90720,10 @@
           "text": "60"
         },
         {
+          "tag": "span",
+          "text": "minutos no máximo"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "90minutos no máximo",
@@ -90222,6 +90734,10 @@
         {
           "tag": "span",
           "text": "90"
+        },
+        {
+          "tag": "span",
+          "text": "minutos no máximo"
         },
         {
           "tag": "button",
@@ -90236,6 +90752,10 @@
           "text": "120"
         },
         {
+          "tag": "span",
+          "text": "minutos no máximo"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "150minutos no máximo",
@@ -90246,6 +90766,10 @@
         {
           "tag": "span",
           "text": "150"
+        },
+        {
+          "tag": "span",
+          "text": "minutos no máximo"
         },
         {
           "tag": "button",
@@ -149367,6 +149891,10 @@
           "text": "2"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "3days",
@@ -149377,6 +149905,10 @@
         {
           "tag": "span",
           "text": "3"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "button",
@@ -149391,6 +149923,10 @@
           "text": "4"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "5days",
@@ -149403,6 +149939,10 @@
           "text": "5"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "6days",
@@ -149413,6 +149953,10 @@
         {
           "tag": "span",
           "text": "6"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "span",
@@ -149437,6 +149981,10 @@
           "text": "20"
         },
         {
+          "tag": "span",
+          "text": "minutes at most"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "40minutes at most",
@@ -149447,6 +149995,10 @@
         {
           "tag": "span",
           "text": "40"
+        },
+        {
+          "tag": "span",
+          "text": "minutes at most"
         },
         {
           "tag": "button",
@@ -149461,6 +150013,10 @@
           "text": "60"
         },
         {
+          "tag": "span",
+          "text": "minutes at most"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "90minutes at most",
@@ -149471,6 +150027,10 @@
         {
           "tag": "span",
           "text": "90"
+        },
+        {
+          "tag": "span",
+          "text": "minutes at most"
         },
         {
           "tag": "button",
@@ -149485,6 +150045,10 @@
           "text": "120"
         },
         {
+          "tag": "span",
+          "text": "minutes at most"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "150minutes at most",
@@ -149495,6 +150059,10 @@
         {
           "tag": "span",
           "text": "150"
+        },
+        {
+          "tag": "span",
+          "text": "minutes at most"
         },
         {
           "tag": "button",
@@ -150314,6 +150882,10 @@
           "text": "2"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "3days",
@@ -150324,6 +150896,10 @@
         {
           "tag": "span",
           "text": "3"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "button",
@@ -150338,6 +150914,10 @@
           "text": "4"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "5days",
@@ -150350,6 +150930,10 @@
           "text": "5"
         },
         {
+          "tag": "span",
+          "text": "days"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "6days",
@@ -150360,6 +150944,10 @@
         {
           "tag": "span",
           "text": "6"
+        },
+        {
+          "tag": "span",
+          "text": "days"
         },
         {
           "tag": "span",
@@ -150384,6 +150972,10 @@
           "text": "20"
         },
         {
+          "tag": "span",
+          "text": "minutes at most"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "40minutes at most",
@@ -150394,6 +150986,10 @@
         {
           "tag": "span",
           "text": "40"
+        },
+        {
+          "tag": "span",
+          "text": "minutes at most"
         },
         {
           "tag": "button",
@@ -150408,6 +151004,10 @@
           "text": "60"
         },
         {
+          "tag": "span",
+          "text": "minutes at most"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "90minutes at most",
@@ -150418,6 +151018,10 @@
         {
           "tag": "span",
           "text": "90"
+        },
+        {
+          "tag": "span",
+          "text": "minutes at most"
         },
         {
           "tag": "button",
@@ -150432,6 +151036,10 @@
           "text": "120"
         },
         {
+          "tag": "span",
+          "text": "minutes at most"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "150minutes at most",
@@ -150442,6 +151050,10 @@
         {
           "tag": "span",
           "text": "150"
+        },
+        {
+          "tag": "span",
+          "text": "minutes at most"
         },
         {
           "tag": "button",
@@ -151261,6 +151873,10 @@
           "text": "2"
         },
         {
+          "tag": "span",
+          "text": "dias"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "3dias",
@@ -151271,6 +151887,10 @@
         {
           "tag": "span",
           "text": "3"
+        },
+        {
+          "tag": "span",
+          "text": "dias"
         },
         {
           "tag": "button",
@@ -151285,6 +151905,10 @@
           "text": "4"
         },
         {
+          "tag": "span",
+          "text": "dias"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "5dias",
@@ -151297,6 +151921,10 @@
           "text": "5"
         },
         {
+          "tag": "span",
+          "text": "dias"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "6dias",
@@ -151307,6 +151935,10 @@
         {
           "tag": "span",
           "text": "6"
+        },
+        {
+          "tag": "span",
+          "text": "dias"
         },
         {
           "tag": "span",
@@ -151331,6 +151963,10 @@
           "text": "20"
         },
         {
+          "tag": "span",
+          "text": "minutos no máximo"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "40minutos no máximo",
@@ -151341,6 +151977,10 @@
         {
           "tag": "span",
           "text": "40"
+        },
+        {
+          "tag": "span",
+          "text": "minutos no máximo"
         },
         {
           "tag": "button",
@@ -151355,6 +151995,10 @@
           "text": "60"
         },
         {
+          "tag": "span",
+          "text": "minutos no máximo"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "90minutos no máximo",
@@ -151365,6 +152009,10 @@
         {
           "tag": "span",
           "text": "90"
+        },
+        {
+          "tag": "span",
+          "text": "minutos no máximo"
         },
         {
           "tag": "button",
@@ -151379,6 +152027,10 @@
           "text": "120"
         },
         {
+          "tag": "span",
+          "text": "minutos no máximo"
+        },
+        {
           "tag": "button",
           "role": "radio",
           "name": "150minutos no máximo",
@@ -151389,6 +152041,10 @@
         {
           "tag": "span",
           "text": "150"
+        },
+        {
+          "tag": "span",
+          "text": "minutos no máximo"
         },
         {
           "tag": "button",
@@ -177416,7 +178072,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -177743,7 +178399,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -177992,7 +178648,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -178319,7 +178975,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -183078,7 +183734,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -183405,7 +184061,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -183654,7 +184310,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -183981,7 +184637,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -185494,7 +186150,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -185821,7 +186477,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -186070,7 +186726,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -186397,7 +187053,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -187231,7 +187887,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -187558,7 +188214,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -187816,7 +188472,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -188143,7 +188799,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -189187,7 +189843,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -189514,7 +190170,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -189772,7 +190428,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -190099,7 +190755,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -190927,7 +191583,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -191254,7 +191910,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -191497,7 +192153,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -191824,7 +192480,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -192067,7 +192723,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -192394,7 +193050,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -192637,7 +193293,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -192964,7 +193620,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -193207,7 +193863,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -193534,7 +194190,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -194347,7 +195003,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -194674,7 +195330,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -194917,7 +195573,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -195244,7 +195900,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -195496,7 +196152,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -195823,7 +196479,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -196654,7 +197310,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -196981,7 +197637,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -197224,7 +197880,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -197551,7 +198207,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -198364,7 +199020,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -198691,7 +199347,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -198943,7 +199599,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -199270,7 +199926,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -200101,7 +200757,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -200428,7 +201084,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -200671,7 +201327,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -200998,7 +201654,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -201811,7 +202467,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -202138,7 +202794,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -202390,7 +203046,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -202717,7 +203373,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -203548,7 +204204,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -203875,7 +204531,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -204127,7 +204783,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -204454,7 +205110,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -205289,7 +205945,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -205616,7 +206272,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -205872,7 +206528,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -206199,7 +206855,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -207034,7 +207690,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -207361,7 +208017,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",
@@ -207613,7 +208269,7 @@
         },
         {
           "tag": "span",
-          "text": "After that, they adjust the suggested weight by at most step up or step down from the normal target."
+          "text": "After that, they adjust the suggested weight by at most step up or steps down from the normal target."
         },
         {
           "tag": "b",
@@ -207940,7 +208596,7 @@
         },
         {
           "tag": "p",
-          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 step down from the normal target."
+          "text": "On the last working set of an exercise, you guess how many reps you can do at the same weight and then lift to technical failure. A test set replaces that last set instead of adding an extra one, and Taurifer compares your guess with what you did. After 3 test sets on that exercise, consistent results adjust how Taurifer reads your reps left. Even then, the suggested weight moves by at most 1 step up or 2 steps down from the normal target."
         },
         {
           "tag": "summary",

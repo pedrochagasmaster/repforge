@@ -44,6 +44,10 @@ export async function verifyApprovedPath(browser, cells = MATRIX) {
           if (required.includes(name) || optional.includes(name)) assert.equal(
             await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true,
             `${cell}: ${name} has no horizontal overflow`);
+          // A squeezed answer stacks its letters inside the page, so the check above cannot see it.
+          if (!text200) assert.deepEqual(await page.evaluate(() => [...document.querySelectorAll("#onbBody .radio-card__body")]
+            .filter(body => body.scrollWidth > body.clientWidth + 1).map(body => body.textContent)), [],
+            `${cell}: ${name} gives every answer the width of its words`);
           if (output) {
             const folder = join(output, cell); mkdirSync(folder, { recursive: true });
             await page.screenshot({ path: join(folder, `${String(screens.length).padStart(2, "0")}-${name}.png`) });

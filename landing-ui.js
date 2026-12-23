@@ -236,7 +236,7 @@ function landingDemoHtml(add,testSet){
     `<h2 class="sheetband__title">${esc(t("maxset.guess_q",{load:landingKg(test[0])}))}</h2>`+
     `<p class="sheetband__sub">${esc(t("maxset.guess_from",{n:landingNum(LANDING_TEST_SETS.length-1),reps:landingNum(before[1]),left:landingNum(before[2])}))}</p></div>`+
     `<div class="sheetbody sheetbody--maxset"><p class="maxset__explanation">${esc(maxSetInviteText(landingKg(test[0]),"learning"))}</p><div class="maxset__count">${button("stepbtn maxset__pad","−")}<output class="maxset__n">${esc(landingNum(guess))}</output>${button("stepbtn maxset__pad","+")}</div>${rule}</div>`+
-    `<div class="sheetfoot sheetfoot--pair">${button("",esc(t("maxset.not_now")))}${button("",esc(t("maxset.start")))}</div></div>`+
+    `<div class="sheetfoot sheetfoot--pair">${button("maxset__no",esc(t("maxset.not_now")))}${button("maxset__start",esc(t("maxset.start")))}</div></div>`+
     `<div class="firstrun-demo__test-cue firstrun-demo__test-scene"><div class="fx-cue is-now"><p class="fx-cue__l1">${esc(t("maxset.cue_head",{load:landingNum(test[0]),unit}))}</p>`+
     `<p class="fx-cue__l2">${esc(t("maxset.cue_sub",{n:landingNum(guess)}))}</p></div>${rule}${testLedger()}</div>`+
     `<div class="firstrun-demo__test-result firstrun-demo__test-scene">${testLedger(true)}`+
