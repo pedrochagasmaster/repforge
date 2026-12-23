@@ -4550,9 +4550,11 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .today-prog{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--space-8);padding:0 0 12px;border-bottom:1px solid var(--boundary-decorative)}
 .today-prog__name:focus-visible{outline:var(--control-focus-outline);outline-offset:2px;border-radius:var(--radius-compact)}
 /* The words wrap in their own column, so the two controls on the right never drop to a row of their own. */
-.today-prog__line{display:flex;flex:1 1 0;flex-wrap:wrap;align-items:baseline;column-gap:var(--space-8);min-width:0}
+.today-prog__line{display:flex;flex:1 1 0;flex-wrap:wrap;align-items:baseline;column-gap:calc(var(--space-16) + .25rem);min-width:0;clip-path:inset(-6px)}
 .today-prog__chev{flex:none;color:var(--color-ink-secondary)}
 .today-prog > .segbar{flex-basis:100%}
+/* The dot sits in the gap before the week. When the week wraps under the name, it falls outside the clipped edge. */
+.today-prog__week{margin-left:calc(-1*(var(--space-8) + .25rem))}
 .today-prog__week::before{content:"·";margin-right:var(--space-8)}
 .today-prog__name{display:flex;align-items:center;font-family:var(--font-language);font-size:var(--font-size-body);font-weight:var(--weight-semibold);line-height:var(--line-standard);color:var(--color-ink)}
 .today-prog__deload{flex-basis:100%}
