@@ -1416,6 +1416,13 @@ test("affected selection is narrow when proven and fail-safe when it is not", ()
   assert.equal(todayUi.mode, "selected");
   assert.deepEqual([...new Set(todayUi.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "workout"]);
   assert.equal(selectFullLane(["today-ui.js"], { patches: {} }).mode, "selected", "today-ui.js maps to today, workout, session and history");
+  const warmupUi = selectAffected(["warmup-ui.js"]);
+  assert.equal(warmupUi.mode, "selected");
+  assert.deepEqual([...new Set(warmupUi.entries.map(({ lane }) => lane))].sort(), ["fast", "state", "workout"]);
+  const sessionSummaryUi = selectAffected(["session-summary-ui.js"]);
+  assert.equal(sessionSummaryUi.mode, "selected");
+  assert.deepEqual([...new Set(sessionSummaryUi.entries.map(({ lane }) => lane))].sort(), ["fast", "workout"]);
+  assert.equal(selectFullLane(["session-summary-ui.js"], { patches: {} }).mode, "selected", "session-summary-ui.js maps to session, today and history");
   const restDialUi = selectAffected(["rest-dial-ui.js"]);
   assert.equal(restDialUi.mode, "selected");
   assert.deepEqual([...new Set(restDialUi.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "state", "workout"]);
