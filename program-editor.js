@@ -84,9 +84,10 @@
     close: "Close",
     context: "",
     metricTargets: "Training targets",
-    metricCycle: ({ n }) => `Cycle ${n}`,
+    metricCycle: ({ n }) => `Week ${n}`,
     metricSet: ({ n }) => `Set ${n}`,
-    metricComposition: "Metric composition",
+    metricComposition: "What you record",
+    setsWeek: ({ n }) => `Sets in week ${n}`,
     metricUnconfigured: "Not configured",
     metricTargetAria: ({ cycle, set, metric }) => `${cycle}, ${set}, ${metric}`,
     metricTargetMinAria: ({ cycle, set, metric }) => `${cycle}, ${set}, ${metric} minimum`,
@@ -125,8 +126,8 @@
     dragCancelled: "program.editor.drag.cancelled",
     invalid: "program.editor.invalid", dayNameExists: "toast.day_name_exists", saved: "program.editor.draft_saved", emptyDays: "program.editor.empty_days",
     more: "program.editor.more", close: "dialog.close",
-    metricTargets: "program.editor.metric_targets", metricCycle: "program.editor.metric_cycle",
-    metricSet: "program.editor.metric_set", metricComposition: "program.editor.metric_composition",
+    metricTargets: "program.editor.metric_targets", metricCycle: "program.editor.week",
+    metricSet: "program.editor.metric_set", metricComposition: "program.editor.records", setsWeek: "program.editor.sets_week",
     metricUnconfigured: "program.editor.metric_unconfigured", metricTargetAria: "program.editor.metric_target_aria",
     metricTargetMinAria: "program.editor.metric_target_min_aria", metricTargetMaxAria: "program.editor.metric_target_max_aria",
     metricRir: "program.editor.metric_rir", loadStep: "program.editor.load_step", loadStepHint: "program.editor.load_step_hint", metricRestSeconds: "program.editor.metric_rest_seconds",
@@ -1210,8 +1211,10 @@
       const range = reps || !!target && typeof target === "object" && Number.isFinite(target.min) && Number.isFinite(target.max);
       const rangeMin = target && typeof target === "object" ? target.min : target;
       const rangeMax = target && typeof target === "object" ? target.max : target;
-      const input = (bound, value, labelKey) => `<label class="program-editor__metric-field"><span>${esc(labelValue)}${unit ? ` <small>${esc(unit)}</small>` : ""}</span><input type="text" inputmode="${reps ? "numeric" : "decimal"}" autocomplete="off" data-role="metric-target" data-id="${esc(exercise.id)}" data-slot-id="${esc(slotId)}" data-cycle-index="${cycleIndex}" data-set-index="${setIndex}" data-metric-id="${esc(definition.id)}" data-semantic="${esc(definition.semantic)}" data-bound="${bound}" value="${value == null ? "" : esc(formatMetricValue(adapter, definition, value))}" aria-label="${esc(label(labelKey, { cycle: label("metricCycle", { n: cycleIndex }), set: label("metricSet", { n: setIndex }), metric: labelValue }))}"></label>`;
-      if (range) return `<fieldset class="program-editor__metric-range"><legend>${esc(labelValue)}${unit ? ` (${esc(unit)})` : ""}</legend>${input("min", rangeMin, "metricTargetMinAria")}${input("max", rangeMax, "metricTargetMaxAria")}</fieldset>`;
+      // A range is named once, by its legend; its two fields say only which end they are.
+      const ends = { min: label("min"), max: label("max") };
+      const input = (bound, value, labelKey) => `<label class="program-editor__metric-field"><span>${ends[bound] ? esc(ends[bound]) : `${esc(labelValue)}${unit ? ` <small>${esc(unit)}</small>` : ""}`}</span><input type="text" inputmode="${reps ? "numeric" : "decimal"}" autocomplete="off" data-role="metric-target" data-id="${esc(exercise.id)}" data-slot-id="${esc(slotId)}" data-cycle-index="${cycleIndex}" data-set-index="${setIndex}" data-metric-id="${esc(definition.id)}" data-semantic="${esc(definition.semantic)}" data-bound="${bound}" value="${value == null ? "" : esc(formatMetricValue(adapter, definition, value))}" aria-label="${esc(label(labelKey, { cycle: label("metricCycle", { n: cycleIndex }), set: label("metricSet", { n: setIndex }), metric: labelValue }))}"></label>`;
+      if (range) return `<fieldset class="program-editor__metric-range"><legend>${esc(labelValue)}${unit ? ` <small>${esc(unit)}</small>` : ""}</legend>${input("min", rangeMin, "metricTargetMinAria")}${input("max", rangeMax, "metricTargetMaxAria")}</fieldset>`;
       return input("value", target, "metricTargetAria");
     }
     function compositionText(metricIds, options) {
@@ -1220,9 +1223,9 @@
     }
     function prescriptionFieldMarkup(exercise, slot, cycle, set, field) {
       const rir = field === "rir", fieldLabel = label(rir ? "metricRir" : "metricRestSeconds");
-      const unit = rir ? "" : "s", value = set[field];
+      const value = set[field];
       const cycleTitle = label("metricCycle", { n: cycle.cycleIndex }), setTitle = label("metricSet", { n: set.setIndex });
-      return `<label class="program-editor__metric-field program-editor__prescription-field"><span>${esc(fieldLabel)}${unit ? ` <small>${esc(unit)}</small>` : ""}</span><input type="text" inputmode="${rir ? "decimal" : "numeric"}" enterkeyhint="done" autocomplete="off" data-role="prescription-field" data-id="${esc(exercise.id)}" data-slot-id="${esc(slot.id)}" data-cycle-index="${cycle.cycleIndex}" data-set-index="${set.setIndex}" data-field="${field}" value="${value == null ? "" : esc(String(value))}" aria-label="${esc(label("prescriptionFieldAria", { cycle: cycleTitle, set: setTitle, field: fieldLabel }))}"></label>`;
+      return `<label class="program-editor__metric-field program-editor__prescription-field"><span>${esc(fieldLabel)}</span><input type="text" inputmode="${rir ? "decimal" : "numeric"}" enterkeyhint="done" autocomplete="off" data-role="prescription-field" data-id="${esc(exercise.id)}" data-slot-id="${esc(slot.id)}" data-cycle-index="${cycle.cycleIndex}" data-set-index="${set.setIndex}" data-field="${field}" value="${value == null ? "" : esc(String(value))}" aria-label="${esc(label("prescriptionFieldAria", { cycle: cycleTitle, set: setTitle, field: fieldLabel }))}"></label>`;
     }
     function renderMetricComposition(exercise, slot) {
       const currentIds = Array.isArray(slot.metricIds) ? slot.metricIds : [];
@@ -1256,7 +1259,7 @@
       }
       const cycles = (slot.prescriptionsByCycle || []).slice().sort((a, b) => a.cycleIndex - b.cycleIndex);
       const contents = cycles.map(cycle => `<details class="program-editor__metric-cycle" data-role="metric-cycle" data-cycle-index="${cycle.cycleIndex}"${expandedMetricCycles.has(`${slot.id}:${cycle.cycleIndex}`) ? " open" : ""}>
-        <summary>${esc(label("metricCycle", { n: cycle.cycleIndex }))}</summary>
+        <summary><span>${esc(label("metricCycle", { n: cycle.cycleIndex }))}</span><span class="chevron is-down" aria-hidden="true"></span></summary>
         ${(cycle.sets || []).map(set => `<fieldset class="program-editor__metric-set"><legend>${esc(label("metricSet", { n: set.setIndex }))}</legend>
           ${definitions.length ? "" : `<p class="program-editor__metric-unconfigured">${esc(label("metricUnconfigured"))}</p>`}
           ${(slot.metricIds || []).map(metricId => {
@@ -1680,8 +1683,8 @@
       const activeCycle = metricCycleIndex(adapter, document);
       const currentSetCount = setCountFor(document, exercise, activeCycle);
       const details = open ? `<div class="program-editor__exercise-body pex__body">
-          <div class="program-editor__sets" data-role="sets-control" aria-label="${esc(`${label("sets")} · ${label("metricCycle", { n: activeCycle })}`)}">
-            <span class="program-editor__field-label">${esc(label("sets"))} · ${esc(label("metricCycle", { n: activeCycle }))}</span>
+          <div class="program-editor__sets" data-role="sets-control" aria-label="${esc(label("setsWeek", { n: activeCycle }))}">
+            <span class="program-editor__field-label">${esc(label("setsWeek", { n: activeCycle }))}</span>
             <div class="program-editor__stepper">
               <button type="button" data-role="adjust" data-id="${esc(exercise.id)}" data-cycle-index="${activeCycle}" data-field="sets" data-delta="-1" aria-label="${esc(label("setsDecrease"))}"${currentSetCount <= 1 ? " disabled" : ""}>−</button>
               <output data-role="sets-value">${esc(format(adapter, currentSetCount))}</output>
@@ -2684,11 +2687,7 @@
         : `<label class="field review-sheet__field"><span class="field__lab">${esc(label(name))}</span><input class="input" data-role="exercise-field" data-id="${esc(exercise.id)}" data-field="${name}" value="${esc(value || "")}"></label>`;
       const nameField = customMovement(exercise)
         ? `<label class="field review-sheet__field"><span class="field__lab">${esc(rt("program.exercise.name_aria", undefined, "Exercise name"))}</span><input class="input" data-role="exercise-field" data-id="${esc(exercise.id)}" data-field="name" value="${esc(exerciseName(adapter, exercise))}" maxlength="80"></label>` : "";
-      let composition = "";
-      if (slot && editableMetricComposition(slot)) {
-        // The same control, named in the lifter's words rather than "Metric composition".
-        composition = renderMetricComposition(exercise, slot).split(esc(label("metricComposition"))).join(esc(rt("program.editor.records", undefined, "What you record")));
-      }
+      const composition = slot && editableMetricComposition(slot) ? renderMetricComposition(exercise, slot) : "";
       return `<details class="review-sheet__sec program-editor-a__details" data-role="more-details" data-id="${esc(exercise.id)}"><summary>${esc(label("details"))}</summary>` +
         nameField + field("notes", exercise.notes) + field("primary", exercise.primary, { readonly: !!linked }) + field("secondary", exercise.secondary, { readonly: !!linked }) +
         composition + `</details>`;
