@@ -291,6 +291,17 @@ async function assertCanonicalOutcomeLabels(page, outcomes) {
   assert.ok(mixed.glyphs === 0 && mixed.bold === 0,
     "an outcome heading is its word with no glyph (glyphs only for Next, owner 2026-11-01), and a name never becomes markup");
   assert.equal(mixed.uncompared, "1 lift isn't compared yet: it needs two comparable sessions.", "one uncompared lift reads in the singular");
+  const capped = await page.evaluate(() => {
+    const host = document.createElement("div");
+    host.innerHTML = reviewOutcomesHtml(Array.from({ length: 9 }, (_, index) => ({ exerciseId: `i${index}`, outcome: "improved" })), 0, (key) => key);
+    bindCappedLists(host);
+    const open = () => [...host.querySelectorAll(".review__lifts > li")].filter((li) => !li.hidden).length;
+    const before = open(), label = host.querySelector("[data-review-more]")?.textContent;
+    host.querySelector("[data-review-more]")?.click();
+    return { before, label, after: open(), button: !!host.querySelector("[data-review-more]") };
+  });
+  assert.deepEqual(capped, { before: 5, label: "Show 4 more", after: 9, button: false },
+    "a long group shows five lifts, and one button reveals the rest in place");
   await page.evaluate(() => window.__repforgeStatsNav.setEvidenceView("strength"));
 
   // Drill-in reveals the complete evidence table for one lift.

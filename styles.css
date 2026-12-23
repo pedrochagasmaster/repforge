@@ -3880,8 +3880,7 @@ body.is-focus-wo #glossary .glossary__body{font-family:var(--font-language);font
 
 .blockprogress{margin:0 0 16px;padding:12px 0;border:0;border-radius:0;background:transparent}
 .blockprogress__title{font-weight:600;font-size:var(--font-size-caption);margin:0 0 8px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-faint)}
-.review__summary{margin:0;font-size:var(--font-size-body-small);line-height:1.55;color:var(--ink)}
-.review__preview-actions{margin-top:var(--space-16)}
+#reviewPanel .btnrow{margin-top:var(--space-16)}
 .review__preview-actions .btn{min-width:0;overflow-wrap:anywhere;word-break:break-word}
 
 /* ============================================================
@@ -8613,7 +8612,6 @@ body.is-entry-editor #entryProgramName,
 #stats button.vrow{min-width:0;min-height:var(--control-target);background:var(--control-quiet-bg);color:var(--control-quiet-ink)}
 #stats .blockprogress{border-radius:var(--radius-none);font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
 #stats .blockprogress__title{font-family:var(--font-language);font-weight:var(--weight-semibold);font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--color-ink-secondary)}
-#stats .review__summary{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink)}
 #stats .listrow__title{font-family:var(--font-language);font-size:var(--font-size-body);font-weight:var(--weight-semibold);line-height:var(--line-standard)}
 #stats .listrow__sub{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
 #stats .listrow__meta{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary)}
@@ -8661,6 +8659,19 @@ body.is-entry-editor #entryProgramName,
 #stats #reviewPanel .review__lifts li{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
 #stats #reviewPanel .review__uncompared,#stats #reviewPanel .review__none{margin:var(--space-12) 0 0;font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
 #stats #reviewPanel .review__none{margin:0}
+#stats #reviewPanel .review__more-items{min-height:var(--control-target);padding:0;color:var(--control-quiet-ink);font-size:var(--font-size-body-small);text-decoration:underline;text-underline-offset:.2em}
+/* What a proposal changes, one fact per hairline row; what the next block can be, one row per action. */
+#stats #reviewPanel .review__diff{margin:var(--space-8) 0 0;padding:0;list-style:none;border-bottom:1px solid var(--boundary-decorative)}
+#stats #reviewPanel .review__diff li{padding:var(--space-8) 0;border-top:1px solid var(--boundary-decorative);font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
+#stats #reviewPanel .review__action{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);width:100%;min-height:56px;padding:var(--space-12) 0;border:0;border-top:1px solid var(--boundary-decorative);border-radius:var(--radius-none);background:var(--control-quiet-bg);color:var(--control-quiet-ink);font-family:var(--font-language);font-size:var(--font-size-body);line-height:var(--line-standard);text-align:left;cursor:pointer}
+#stats #reviewPanel .review__action:last-child{border-bottom:1px solid var(--boundary-decorative)}
+#stats #reviewPanel .review__action .chevron{flex:none;color:var(--color-ink-secondary)}
+@media (hover: hover) and (pointer: fine){#stats #reviewPanel .review__action:hover{background:var(--well)}}
+#stats #reviewPanel .review__action.is-pressed{background:var(--row-pressed-bg)}
+#stats #reviewPanel .review__action:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
+#stats #reviewPanel .review__answers{display:flex;flex-wrap:wrap;gap:var(--space-8);margin-top:var(--space-12)}
+#stats #reviewPanel .review__answers .btn{flex:1 1 max-content}
+#stats #reviewPanel .review__readonly{margin:var(--space-12) 0 0}
 #stats #reviewPanel .btn--cta,#stats #reviewPanel .btn--steel{min-height:var(--control-target);border-radius:var(--radius-button);font-family:var(--font-language);font-size:var(--font-size-control);font-weight:var(--weight-medium);line-height:var(--line-standard)}
 #stats #reviewPanel .btn--cta{border:1px solid var(--control-primary-boundary);background:var(--control-primary-bg);color:var(--control-primary-ink);font-weight:var(--weight-semibold)}
 #stats #reviewPanel .btn--steel{border:1px solid var(--control-secondary-boundary);background:var(--control-secondary-bg);color:var(--control-secondary-ink)}
@@ -9755,6 +9766,7 @@ body.is-entry-editor #entryProgramName,
 .week-proposal__causes,.week-proposal__actions{display:flex;flex-wrap:wrap;gap:var(--space-8);align-items:center}
 .week-proposal__cause{min-height:44px;padding:var(--space-8) var(--space-12);border:1px solid var(--control-selection-boundary);border-radius:var(--radius-control);background:var(--control-selection-bg);color:var(--control-selection-ink);font:inherit;white-space:normal}
 .week-proposal__causes [aria-pressed="true"]{font-weight:var(--weight-semibold);box-shadow:var(--elevation-selected-shadow);border-color:var(--control-selection-boundary);background:var(--control-selection-active-bg);color:var(--control-selection-ink)}
+.week-proposal__causes{margin:var(--space-8) 0 var(--space-16)}
 .week-proposal__actions{margin-top:var(--space-16);gap:var(--space-16)}
 .week-proposal__actions .text-link{min-height:44px}
 

@@ -3801,8 +3801,6 @@ function renderReview(){const el=$("#reviewPanel");if(!el)return;
   const actions=checkpoint.lifecycle==="block-complete"?renderReviewActions(checkpoint):"";
   const weeklyFacts=checkpoint.lifecycle==="active-block"
     ?weekReviewHtml(shiftDate(weekStart(today()),-7),"last")+weekReviewHtml(today(),"current"):"";
-  const evidenceNote=checkpoint.lifecycle==="block-complete"&&!checkpoint.hasSufficientEvidence
-    ?`<p class="review__summary">${esc(t("review.insufficient.note"))}</p>`:"";
   if(reviewFlow){renderReviewFlow(el);return}
   const adaptation=checkpoint.lifecycle==="active-block"?weeklyAdaptationHtml():"";
   el.innerHTML=weeklyFacts+adaptation+`<div class="blockprogress" data-progress-dimension="block" data-progress-scope="block-review-evidence"><h4 class="blockprogress__title">${esc(t("review.progress_title"))}</h4>`+
@@ -3811,8 +3809,8 @@ function renderReview(){const el=$("#reviewPanel");if(!el)return;
     `<p><b>${esc(t("review.volume"))}</b> ${esc(t("review.volume_planned",{pct}))}</p>`+
     `<p class="lede">${esc(t("stats.volume.period_text",{start:longDate(volume.period.start||meta.started||""),end:longDate(volume.period.end||today())}))}</p></div>`+
     `<p class="section-label">${esc(t("review.outcomes.label"))}</p><div class="review__outcomes">${outcomeLine}</div>`+
-    evidenceNote+actions;
-  bindReviewActions();bindWeeklyAdaptation();
+    actions;
+  bindCappedLists(el);bindReviewActions();bindWeeklyAdaptation();
   if(checkpoint.lifecycle==="active-block")void evaluateWeeklyAdaptations()}
 // Observed outcomes are engine facts (paired-exposure comparison), never
 // representation-derived. Insufficient lifts never enter this list.
@@ -3827,7 +3825,7 @@ function renderReviewActions(checkpoint){
   const kinds=checkpoint.structuralActions.filter(k=>REVIEW_ACTION_LABELS[k]);
   if(!kinds.length)return "";
   return `<p class="section-label">${esc(t("review.actions.label"))}</p><div class="review__actions">`+
-    kinds.map(k=>`<button type="button" class="btn btn--steel" data-review-action="${k}">${esc(t(REVIEW_ACTION_LABELS[k]))}</button>`).join("")+`</div>`}
+    kinds.map(k=>`<button type="button" class="review__action" data-review-action="${k}"><span>${esc(t(REVIEW_ACTION_LABELS[k]))}</span><span class="chevron" aria-hidden="true"></span></button>`).join("")+`</div>`}
 function bindReviewActions(){
   $$("[data-review-action]").forEach(b=>b.onclick=()=>{
     const kind=b.dataset.reviewAction;
@@ -3870,7 +3868,7 @@ function renderReviewFlow(el){
   if(flow.stage==="recovery-question"){
     el.innerHTML=`<p class="section-label">${esc(t("review.recovery.title"))}</p>`+
       `<p>${esc(t("review.recovery.question"))}</p>`+
-      `<div class="review__actions" role="group" aria-label="${esc(t("review.recovery.question"))}">`+
+      `<div class="review__answers" role="group" aria-label="${esc(t("review.recovery.question"))}">`+
       ["Yes","No","Not sure"].map(answer=>`<button type="button" class="btn btn--steel" data-recovery-answer="${esc(answer)}">${esc(t(`review.recovery.answer.${answer}`))}</button>`).join("")+`</div>`+
       (flow.message?`<p class="review__readonly" role="status">${esc(t(flow.message))}</p>`:"")+
       `<div class="btnrow"><button type="button" class="btn btn--steel" data-flow-cancel>${esc(t("review.diagnosis.cancel"))}</button></div>`;
@@ -4029,19 +4027,20 @@ function renderSiblingPreview(el,flow){
   const recovery=change.kind==="recovery_week";
   const lines=recovery?[]:definitionPreviewLines(before,after);
   const carryLines=carryPreviewLines(flow.carry,before,after);
+  const diffList=items=>cappedListHtml(items.map(line=>`<li>${esc(line)}</li>`),6,"review__diff");
   const summary=recovery
     ?`<p>${esc(t("review.recovery.preview_body"))}</p><p><b>${esc(t("review.recovery.preview_weeks",{before:before?.cycles,after:after?.cycles}))}</b></p>`
     :(change.kind==="fewer_days"?`<p><b>${esc(t("review.preview.frequency",{before:trainingDays(before),after:trainingDays(after)}))}</b></p>`:"")+
       (change.kind==="shorter_sessions"?`<p><b>${esc(t("review.preview.duration",{before:before?.request?.timeCeilingMinutes,after:after?.request?.timeCeilingMinutes}))}</b></p>`:"")+
       (change.kind==="fewer_days"||change.kind==="shorter_sessions"?`<p class="lede">${esc(t("review.preview.provenance"))}</p>`:"")+
-      (carryLines.length?`<ul class="review__diff">${carryLines.map(line=>`<li>${esc(line)}</li>`).join("")}</ul>`:"")+
-      (lines.length?`<ul class="review__diff">${lines.map(line=>`<li>${esc(line)}</li>`).join("")}</ul>`:`<p class="lede">${esc(t("review.preview.exercises_unchanged"))}</p>`);
+      (carryLines.length?diffList(carryLines):"")+
+      (lines.length?diffList(lines):`<p class="lede">${esc(t("review.preview.exercises_unchanged"))}</p>`);
   el.innerHTML=`<p class="section-label">${esc(t(recovery?"review.recovery.preview_title":"review.preview.title"))}</p>`+summary+
     `<div class="btnrow review__preview-actions"><button type="button" class="btn btn--cta" data-preview-confirm>${esc(t(recovery?"review.recovery.confirm":"review.preview.confirm"))}</button>`+
     `<button type="button" class="btn btn--steel" data-flow-cancel>${esc(t("review.preview.cancel"))}</button></div>`;
   const confirm=$("[data-preview-confirm]",el);
   if(confirm){confirm.disabled=reviewCommitInFlight;confirm.onclick=()=>submitReviewProposal(flow,confirm)}
-  bindFlowCancel(el)}
+  bindCappedLists(el);bindFlowCancel(el)}
 async function submitReviewProposal(flow,button){
   if(reviewCommitInFlight)return;
   reviewCommitInFlight=true;button.disabled=true;
@@ -11659,7 +11658,7 @@ const ProgressUi=window.TauriferProgressUi.create({
   table:(rows,cellHtml)=>table(rows,cellHtml), strengthOutcomeWord,
   weekFactName, weekSessionSentence, dayLabel, weekReviewFacts, EVIDENCE_OUTCOME_KEYS,
 });
-const {weekReviewHtml,reviewOutcomesHtml}=ProgressUi;
+const {weekReviewHtml,reviewOutcomesHtml,cappedListHtml,bindCappedLists}=ProgressUi;
 const {CHART_W, chartItems, chartSeriesSvg, chartSvg, chartReadout, chartDetailHtml}=ProgressUi;
 ProgressUi.mount();
 
