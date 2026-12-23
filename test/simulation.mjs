@@ -8621,10 +8621,10 @@ async function main() {
   const frontEn = enVol.rows.find((r) => r.muscle === "Front delts");
   assert(
     addEn?.width === "0%" && addEn.fillBox < 1 && addEn.num.includes("0") &&
-      /baseline building/i.test(addEn.status) && !addEn.on && !addEn.high,
+      /too early to tell/i.test(addEn.status) && !addEn.on && !addEn.high,
     "F9: 0/4 is an empty neutral baseline bar",
     JSON.stringify(addEn),
-    "Overview → Adductors 0/4 stays baseline-building"
+    "Overview → Adductors 0/4 stays too early to tell"
   );
   assert(
     frontEn?.width === "100%" && frontEn.num.includes("4") && /toward the full period/i.test(frontEn.status) &&
@@ -8782,8 +8782,8 @@ async function main() {
   const hsChest = enHigh.rows.find((r) => r.muscle === "Chest");
   const hsCalves = enHigh.rows.find((r) => r.muscle === "Calves");
   assert(
-    /baseline building/i.test(hsQuads?.status || "") && !hsQuads.on && !hsQuads.high && hsQuads.width === "0%",
-    "F9: insufficient overview evidence stays baseline-building",
+    /too early to tell/i.test(hsQuads?.status || "") && !hsQuads.on && !hsQuads.high && hsQuads.width === "0%",
+    "F9: insufficient overview evidence stays too early to tell",
     JSON.stringify(hsQuads),
     "Overview → Quads 0/4 has no legacy Below state"
   );
@@ -8807,7 +8807,7 @@ async function main() {
   await page.waitForSelector("#segOverview.active", { timeout: 5000 });
   const ptHigh = await readOverview();
   assert(
-    /construindo base/i.test(ptHigh.rows.find((r) => r.muscle === "Quads")?.status || "") &&
+    /cedo para dizer/i.test(ptHigh.rows.find((r) => r.muscle === "Quads")?.status || "") &&
       /rumo ao período completo/i.test(ptHigh.rows.find((r) => r.muscle === "Chest")?.status || "") &&
       /rumo ao período completo/i.test(ptHigh.rows.find((r) => r.muscle === "Calves")?.status || "") &&
       !ptHigh.rows.find((r) => r.muscle === "Calves")?.high &&
