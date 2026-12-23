@@ -207,7 +207,7 @@ try {
     const targets=[];
     for(const rows of [bodyHistory.slice(0,4),bodyHistory])targets.push(await findingPage.evaluate(async next=>{
       const commit=await window.__repforgeCommitProposedState(next);if(!commit.committed)throw new Error('measurement proposal refused');
-      return profileFindings().released.find(f=>f.id==='first_target');
+      return ProfileUi.profileFindings().released.find(f=>f.id==='first_target');
     },{...generated,log:rows}));
     assert(targets[0]&&JSON.stringify(targets[0])===JSON.stringify(targets[1]),
       'a later bodyweight cannot rewrite the first target, date or reason',targets);
@@ -217,7 +217,7 @@ try {
       })));
       const recordFacts=await findingPage.evaluate(async next=>{
         const commit=await window.__repforgeCommitProposedState(next);if(!commit.committed)throw new Error('record proposal refused');
-        const rows=readLogRows(),read=findingReadings();
+        const rows=readLogRows(),read=ProfileUi.findingReadings();
         const facts=read(rows,today());
         return {records:facts.flatMap(f=>f.records),owner:sessionPRs(rows.slice(0,4),[]).concat(sessionPRs(rows.slice(4),rows.slice(0,4)))};
       },{...generated,log:baseline});
@@ -228,7 +228,7 @@ try {
       }))];
       const real=await findingPage.evaluate(async next=>{
         const commit=await window.__repforgeCommitProposedState(next);if(!commit.committed)throw new Error('record proposal refused');
-        return findingReadings()(readLogRows(),today()).flatMap(f=>f.records);
+        return ProfileUi.findingReadings()(readLogRows(),today()).flatMap(f=>f.records);
       },{...generated,log:later});
       assert(real.length>0&&real.every(r=>r.date===day(1)&&r.load===75&&r.reps===8),
         `${kind}: the first real record retains its own date and values`,real);

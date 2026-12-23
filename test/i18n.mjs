@@ -180,9 +180,9 @@ const SPLIT_DAY_KEYS = [...new Set(Object.values(Compiler.SPLITS)
 // Each row names the files, their key-building expressions and the resulting keys.
 // Keep the expressions tied to their readers so a retired builder frees its strings.
 const DYNAMIC_FAMILIES = [
-  ["app.js", ["profile.stage_name.${stage}"],
+  ["profile-ui.js", ["profile.stage_name.${stage}"],
     keys("profile.stage_name.", "first learning solid checked calibrated bias_understood long_record established")],
-  ["app.js", ["finding.need.${next.id}${suffix}"],
+  ["profile-ui.js", ["finding.need.${next.id}${suffix}"],
     keys("finding.need.", "weights_found weights_found_one first_target first_check effort_read effort_read_one effort_read_agreement first_solid first_solid_one first_solid_sessions first_solid_agreement first_trend month_one month_one_one")],
   ["app.js", ["review.proposal.applied.${record.kind}"],
     keys("review.proposal.applied.", "swap_exercise drop_exercise reduce_sets")],
@@ -200,7 +200,7 @@ const DYNAMIC_FAMILIES = [
     keys("focus.evidence.", "prior floor ratio")],
   ["landing-ui.js", ["landing.check.${kind}"],
     keys("landing.check.", "more fewer equal")],
-  [["app.js", "why-sheet.js"], ["why.standing.${reason}", "why.standing.${standing.reasons[0]||\"evidence\"}"],
+  [["profile-ui.js", "why-sheet.js"], ["why.standing.${reason}", "why.standing.${standing.reasons[0]||\"evidence\"}"],
     keys("why.standing.", "no_history live_only few_sets few_sessions disagreement inconsistent_checks break evidence")],
   ["app.js", ["review.week.sessions_only.${facts.completedSessions===1?\"one\":\"other\"}"],
     keys("review.week.sessions_only.", "one other")],
@@ -337,7 +337,7 @@ const DYNAMIC_FAMILIES = [
     keys("picker.tab.", "suggested recent yours search browse")],
   [["app.js", "history-ui.js"], ["count.${kind}", "count.${kind}_one"],
     variants("count.", ["sessions", "sets", "exercises"], ["", "_one"])],
-  ["app.js", ["finding.${finding.id}", "finding.effort_read_${finding.state}"],
+  ["profile-ui.js", ["finding.${finding.id}", "finding.effort_read_${finding.state}"],
     keys("finding.", "weights_found first_target first_check effort_read_under effort_read_over effort_read_calibrated first_solid first_trend month_one")],
   ["app.js", ["focus.evidence.none_${key}"],
     keys("focus.evidence.none_", "history new mismatch unused range manual unsupported setup setup_execution setup_per_side setup_bodyweight")],
