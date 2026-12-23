@@ -316,9 +316,6 @@
   /* The keys of the Focus shelf's panel, and its selected field, stand on the tray. */
   --shelf-key-bg:var(--surface);
   --focus-set-bg:var(--surface);
-  /* What is still to come, in the exercise bar and on the set rail: an outline at the required 3:1. */
-  --focus-upcoming-shadow:inset 0 0 0 1px var(--boundary-required);
-  --shelf-key-shadow:0 1px 0 rgba(var(--shadow-rgb),.08),0 1px 3px rgba(var(--shadow-rgb),.05);
   /* The Focus shelf's concentric corners (Plan 075 phase 5 addendum): every field, pad and the action sits
      --shelf-inset inside a sheet of --shelf-radius, so its corner is the difference. */
   --shelf-radius:28px;
@@ -1339,7 +1336,7 @@ article.exercise--focus.is-hero-compact.is-standing-compact .fcard__context > .f
 }
 /* Done is solid ink, the current one orange, and what is still to come an outline, as on the set rail: a
    grey fill reads as done (owner request, 2026-12-23). */
-#woProgress .segbar__seg:not(.is-done,.is-current) .segbar__bar{box-shadow:var(--focus-upcoming-shadow)}
+#woProgress .segbar__seg:not(.is-done,.is-current) .segbar__bar{border:1px solid var(--boundary-required)}
 #woProgress .segbar__seg.is-done .segbar__bar{background:var(--color-ink)}
 #woProgress .segbar__seg.is-current .segbar__bar{background:var(--color-action)}
 #woProgress span.segbar__seg{cursor:default}
@@ -1985,16 +1982,16 @@ body.is-workout.is-focus-wo #logForm > #woProgress{margin-inline:calc(max(var(--
 .exercise--focus .ledgerline__head:has(.term){min-height:var(--control-target);padding-block:0}
 .exercise--focus:not(.is-text-scaled) .ledgerline__head > :first-child{grid-column:1 / 3}
 /* The list is wider than its rows by the open set's overhang, so that surface stays inside its box. */
-.exercise--focus .fcard__ledger,.exercise--focus .ledger__rows{margin-inline:calc(-1 * var(--space-8));padding-inline:var(--space-8)}
+.exercise--focus .fcard__ledger,.exercise--focus .fcard__ledger > [id^="ledger_"]{margin-inline:calc(-1 * var(--space-8));padding-inline:var(--space-8)}
 .exercise--focus .fcard__ledger{margin-top:var(--space-4)}
 .exercise--focus .ledgerline{min-height:50px;padding-block:var(--space-8)}
 .exercise--focus .ledgerline__idx{
   display:grid;place-items:center;width:28px;height:28px;border-radius:var(--radius-round);
-  box-shadow:var(--focus-upcoming-shadow);font-size:var(--font-size-focus-meta);font-weight:var(--weight-medium);line-height:1;color:var(--color-ink-secondary);
+  border:1px solid var(--boundary-required);font-size:var(--font-size-focus-meta);font-weight:var(--weight-medium);line-height:1;color:var(--color-ink-secondary);
 }
-.exercise--focus .ledgerline[data-ldone] .ledgerline__idx{background:var(--color-ink);box-shadow:none}
+.exercise--focus .ledgerline[data-ldone] .ledgerline__idx{border-color:transparent;background:var(--color-ink)}
 .exercise--focus .ledgerline .fx-check{width:16px;height:16px;background:var(--bg)}
-.exercise--focus .ledgerline--open .ledgerline__idx{background:var(--accent-deep);box-shadow:none;font-weight:var(--weight-semibold);color:var(--accent-ink)}
+.exercise--focus .ledgerline--open .ledgerline__idx{border-color:transparent;background:var(--accent-deep);font-weight:var(--weight-semibold);color:var(--accent-ink)}
 .exercise--focus:not(.is-text-scaled) .ledgerline__prev{grid-area:1 / 2;font-size:var(--font-size-caption);line-height:1.35}
 .exercise--focus:not(.is-text-scaled) .ledgerline__prevset{display:block}
 .exercise--focus:not(.is-text-scaled) .ledgerline__prevsep{position:absolute;clip-path:inset(50%)}
@@ -2053,7 +2050,7 @@ article.exercise--focus .fcard__context > .fx-next{padding-inline:0}
 @media (max-width:359px){.exercise--focus .shelf__pads--numbers{padding-inline:2px}}
 .exercise--focus .shelf__fieldbtn,.exercise--focus .shelf__input,.exercise--focus .shelf__ring{border-radius:var(--shelf-cell-radius)}
 .exercise--focus .shelf__fieldbtn[aria-pressed="true"]{background:var(--shelf-key-bg)}
-.exercise--focus .shelf__pads :is(.shelf__pad,.shelf__chip){border-radius:var(--shelf-cell-radius);background:var(--shelf-key-bg);box-shadow:var(--shelf-key-shadow)}
+.exercise--focus .shelf__pads :is(.shelf__pad,.shelf__chip){border-radius:var(--shelf-cell-radius);background:var(--shelf-key-bg)}
 .exercise--focus .shelf__pads .shelf__chip[aria-pressed="true"]{background:var(--ink)}
 .exercise--focus .shelf__pads .shelf__chip--num{font-family:var(--font-language)}
 .exercise--focus .shelf__cap{margin:0 0 -2px calc(var(--space-12) + 1px)}

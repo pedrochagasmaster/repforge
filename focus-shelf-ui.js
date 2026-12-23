@@ -81,7 +81,7 @@
         :open||done||carry?.fields?.rir||carry?.fields?.effort?vals.eff:focusTargetEffort(ex);
       const idx=done?`<span class="fx-check" aria-hidden="true"></span>`
         :!peek&&ledgerSetIsWarmup(ex.id,n)?`<span aria-hidden="true">${esc(t("ledger.set.warmup"))}</span><span class="visually-hidden">${esc(t("ex.actions.role_warmup"))}</span>`:n;
-      const cells=`<span class="ledgerline__idx">${idx}</span>`+
+      const cells=`<span class="ledgerline__idx"${open?" data-state-mark":""}>${idx}</span>`+
         `<span class="ledgerline__vals"><span class="fx-col${open||done?soft("load"):" is-soft"}" data-lv="load">${esc(vals.load||"—")}</span>`+
         `<span class="fx-col${open||done?soft("reps"):" is-soft"}" data-lv="reps">${performedRepsHtml(vals.reps,partialCount(draftSetAt(ex.id,n)))}</span>`+
         `<span class="fx-col${open||done?soft("rir"):" is-soft"}" data-lv="rir">${esc(rirText)}</span></span>`+

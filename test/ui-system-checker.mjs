@@ -903,6 +903,8 @@ try {
       </button>
       <button id="uiSelectedDotGood" aria-pressed="true" style="position:relative;display:block;width:60px;height:44px;border:2px solid #111;background:#fff;color:#111">Dot</button>
       <button id="uiSelectedDotBad" aria-pressed="true" style="position:relative;display:block;width:60px;height:44px;border:2px solid #111;background:#fff;color:#111">Dot</button>
+      <div id="uiOwnMarkGood" aria-current="true" style="width:80px;height:44px;background:#fff;color:#111"><span data-state-mark style="display:block;width:24px;height:24px;border-radius:50%;background:#111;color:#fff">1</span></div>
+      <div id="uiOwnMarkBad" aria-current="true" style="width:80px;height:44px;background:#fff;color:#111"><span data-state-mark style="display:block;width:24px;height:24px;border-radius:50%;background:#e6e6e6;color:#111">1</span></div>
       <button id="uiSelectedSurface" aria-pressed="true" style="position:relative;isolation:isolate;display:block;width:80px;height:44px;border:0;background:none;color:#111">Pill</button>
       <button id="uiPseudoGood" role="checkbox" aria-checked="false" style="display:block;width:44px;height:32px;border:0;background:transparent"></button>
       <button id="uiPseudoBad" role="checkbox" aria-checked="false" style="display:block;width:44px;height:32px;border:0;background:transparent"></button>
@@ -924,6 +926,8 @@ try {
     { selector: "#uiSelectedDotGood", roles: { control: "selection", boundary: "required" } },
     { selector: "#uiSelectedDotBad", roles: { control: "selection", boundary: "required" } },
     { selector: "#uiSelectedSurface", roles: { control: "selection", boundary: "required" } },
+    { selector: "#uiOwnMarkGood", roles: { elevation: "selected", boundary: "decorative" } },
+    { selector: "#uiOwnMarkBad", roles: { elevation: "selected", boundary: "decorative" } },
     { selector: "#uiPseudoGood", roles: { control: "selection", boundary: "required" } },
     { selector: "#uiPseudoBad", roles: { control: "selection", boundary: "required" } },
   ] });
@@ -947,6 +951,10 @@ try {
     `a small selected dot is measured as a state mark: ${JSON.stringify(contextualRoles)}`);
   assert.equal(contextualRoles.find((item) => item.kind === "state-mark" && item.selector.includes("uiSelectedDotBad"))?.status, "fail",
     `a faint small selected dot is still a deliberate state-mark failure: ${JSON.stringify(contextualRoles)}`);
+  assert.equal(contextualRoles.find((item) => item.kind === "state-mark" && item.selector.includes("uiOwnMarkGood"))?.status, "pass",
+    `a selected row is told by the mark it names: ${JSON.stringify(contextualRoles)}`);
+  assert.equal(contextualRoles.find((item) => item.kind === "state-mark" && item.selector.includes("uiOwnMarkBad"))?.status, "fail",
+    `a faint named mark is still a deliberate state-mark failure: ${JSON.stringify(contextualRoles)}`);
   assert.ok(!contextualRoles.some((item) => item.kind === "state-mark" && item.selector.includes("uiSelectedSurface")),
     `a pseudo-element covering the control is its surface, not a state mark: ${JSON.stringify(contextualRoles)}`);
   assert.equal(contextualRoles.find((item) => item.kind === "boundary" && item.selector.includes("uiSelectedSurface"))?.status, "pass",

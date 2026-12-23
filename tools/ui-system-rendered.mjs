@@ -486,6 +486,8 @@ export async function measureRenderedRoles(input) {
           const surface = parseFloat(style.width) * parseFloat(style.height) >= 0.6 * nodeBox.width * nodeBox.height;
           return style.content !== "none" && style.display !== "none" && (fill?.[3] || 0) > 0 && !surface;
         });
+        // An element of its own can be that mark too (the open set's marker), named by `data-state-mark` as in `glyph`.
+        const ownMark = [...node.querySelectorAll("[data-state-mark]")].find(visible);
         const group = selected && node.closest(".native-segments[role=radiogroup]");
         if (group) {
           const thumbs = [...group.querySelectorAll(":scope > .native-segments__thumb")].filter(visible);
@@ -497,7 +499,8 @@ export async function measureRenderedRoles(input) {
             results.push({ selector: `${item.selector}:${label(node)}`, kind: "boundary", status: "fail",
               reason: "checked segment has no single visible aligned selection thumb" });
           } else results.push(measure(thumbs[0], `${item.selector}:${label(node)} selection thumb`, "boundary"));
-        } else if (marker) results.push(measurePseudoMark(node, `${item.selector}:${label(node)}${marker}`, marker));
+        } else if (ownMark) results.push({ ...measure(ownMark, `${item.selector}:${label(node)} state mark`, "boundary"), kind: "state-mark" });
+        else if (marker) results.push(measurePseudoMark(node, `${item.selector}:${label(node)}${marker}`, marker));
         else if (item.roles?.boundary !== "required") results.push(measure(node, `${item.selector}:${label(node)}`, "boundary"));
       }
       // One primary label size: the contract's `control` role (R7 V-17, owner decision #295 comment 5965828337), whichever

@@ -180,8 +180,9 @@ Everything else is the D spec section named.
 > - **Set table:** a 28 px marker, the previous session's set on two caption lines beside it, then the values. The open
 >   set is a raised surface that hangs 8 px past the gutter, in place of the tint and its leading bar. A set that names
 >   its side, and any set under 360 px, keeps the previous set under the values.
-> - **Shelf:** the fields and the pads are one tray; the selected field and the keys stand on it. Fields, pads and the
->   action keep 56/48/52, and three uneven columns put the two-word effort label on one line.
+> - **Shelf:** the fields and the pads are one tray with 12 px corners; the selected field and the keys stand on it,
+>   4 px in and 8 px round, told by their fill and not by a shadow. Fields, pads and the action keep 56/48/52, 12 px
+>   stand above the action, and three uneven columns put the two-word effort label on one line.
 > - **Budget:** the header's drop less what the joined shelf gives back is 11 px, so the layout D minimums on a notched
 >   390×844 are 435 px for a running rest and 422 px for a per-side exercise. 375×667 is unchanged.
 >

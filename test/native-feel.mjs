@@ -2617,7 +2617,7 @@ function measureShelf() {
   const css = (el) => getComputedStyle(el);
   const px = (v) => parseFloat(v) || 0;
   const radius = (el) => px(css(el).borderTopLeftRadius);
-  const tiles = [...shelf.querySelectorAll(".shelf__fields > .shelf__field .shelf__fieldbtn, .shelf__group")];
+  const tiles = [...shelf.querySelectorAll(".shelf__fieldbtn")];
   const pads = [...shelf.querySelectorAll(".shelf__pads > button")];
   const action = shelf.querySelector("[data-save]");
   const fields = shelf.querySelector(".shelf__fields"), padRow = shelf.querySelector(".shelf__pads");
@@ -2642,15 +2642,22 @@ function measureShelf() {
   const bgColor = css(probe).color;
   // Dark raises the tiles one step off the page (owner hill-climb, 2026-11-10, DESIGN.md shelf-field / shelf-pad).
   probe.style.color = css(shelf).getPropertyValue("--shelf-field-bg").trim();
-  const tileColor = css(probe).color; probe.remove();
+  const tileColor = css(probe).color;
+  probe.style.color = css(shelf).getPropertyValue("--shelf-key-bg").trim();
+  const keyColor = css(probe).color; probe.remove();
+  const at = (el) => el.getBoundingClientRect();
   const outlined = [...tiles, ...pads].filter((el) => ["Top", "Right", "Bottom", "Left"].some((side) =>
     px(css(el)[`border${side}Width`]) > 0 && !/rgba\(.*,\s*0\)$|transparent/.test(css(el)[`border${side}Color`])));
   const selected = shelf.querySelector('.shelf__fieldbtn[aria-pressed="true"]');
   return {
-    outlined: outlined.map((el) => el.className), fills: [...tiles.filter((el) => !el.closest(".shelf__group") || el.matches(".shelf__group")), ...pads]
-      .map((el) => css(el).backgroundColor), bgColor, tileColor, dark: document.documentElement.dataset.theme === "dark", ring: selected ? css(selected).boxShadow : "none",
+    outlined: outlined.map((el) => el.className), bgColor, tileColor, keyColor, dark: document.documentElement.dataset.theme === "dark", ring: selected ? css(selected).boxShadow : "none",
+    trays: [fields, padRow].map((el) => css(el).backgroundColor), keys: [selected, ...pads].map((el) => el && css(el).backgroundColor),
+    quiet: tiles.filter((el) => el !== selected).map((el) => css(el).backgroundColor),
+    corners: [css(fields).borderTopLeftRadius, css(fields).borderTopRightRadius, css(padRow).borderBottomLeftRadius, css(padRow).borderBottomRightRadius].map(px),
+    seam: { corners: [css(fields).borderBottomLeftRadius, css(padRow).borderTopLeftRadius].map(px), gap: at(padRow).top - at(fields).bottom },
+    trayInset: px(css(padRow).paddingLeft), actionGap: at(action).top - at(padRow).bottom, action: radius(action),
     sheet: radius(shelf), inset: { top: px(s.paddingTop), left: px(s.paddingLeft), right: px(s.paddingRight) }, rowGap: px(s.rowGap),
-    radii: [...tiles, ...pads, action].map(radius),
+    radii: [...tiles, ...pads].map(radius),
     gaps: { fields: px(css(fields).columnGap), pads: px(css(padRow).columnGap) },
     caps: caps.map((el) => ({ text: el.textContent.trim(), upper: css(el).textTransform })), perSide,
     groupNames: groupButtons.map(name), labels,
@@ -2671,16 +2678,19 @@ async function concentricShelf(browser) {
       const inner = m.sheet - m.inset.left;
       assert(m.sheet === 28 && m.inset.top === 16 && m.inset.left === 16 && m.inset.right === 16,
         `${label}: a 28px sheet with 16px insets`, JSON.stringify({ sheet: m.sheet, inset: m.inset }));
-      assert(inner === 12 && m.radii.every((r) => r === inner), `${label}: every field, pad and Log set is 12px, the sheet minus its inset`, JSON.stringify(m.radii));
-      assert(m.gaps.fields === 8 && m.gaps.pads === 8 && m.rowGap === 12, `${label}: 8px between siblings and 12px between rows`, JSON.stringify({ gaps: m.gaps, rowGap: m.rowGap }));
+      // The fields and the pads are one panel (owner request, 2026-12-23): two trays that meet without a seam.
+      assert(inner === 12 && m.action === inner && m.corners.every((r) => r === inner), `${label}: the panel and Log set are 12px, the sheet minus its inset`, JSON.stringify({ action: m.action, corners: m.corners }));
+      assert(m.seam.corners.every((r) => r === 0) && Math.abs(m.seam.gap) < 0.5, `${label}: the fields and the pads join into one panel`, JSON.stringify(m.seam));
+      assert(m.trayInset === 4 && m.radii.every((r) => r === inner - m.trayInset), `${label}: every field and pad is 8px, the panel minus its inset`, JSON.stringify({ inset: m.trayInset, radii: m.radii }));
+      assert(m.gaps.fields === 0 && m.gaps.pads === 4 && Math.abs(m.actionGap - 12) < 0.5, `${label}: 4px between pads and 12px above Log set`, JSON.stringify({ gaps: m.gaps, action: m.actionGap }));
       // D-15 names the count in full. The Portuguese effort caption can use two
       // lines; the existing load/reps labels still stay on one and all remain whole.
       assert(m.labels.every(l => l.lines >= 1 && l.lines <= (l.effort ? 2 : 1) && l.whole),
         `${label}: field labels stay whole above their values, with at most two effort lines`, JSON.stringify(m.labels));
       const tileFill = m.dark ? m.tileColor : m.bgColor;
-      assert(!m.outlined.length && m.fills.every((f) => f === tileFill) && m.ring !== "none",
-        `${label}: quiet tiles share one fill with no outline (--bg in light, the raised shelf tile in dark), and the selected field keeps its ring`,
-        JSON.stringify({ outlined: m.outlined, fills: m.fills, bg: m.bgColor, tile: m.tileColor, ring: m.ring }));
+      assert(!m.outlined.length && m.trays.every((f) => f === tileFill) && m.quiet.every((f) => f === "rgba(0, 0, 0, 0)") && m.keys.every((f) => f === m.keyColor) && m.ring !== "none",
+        `${label}: the panel is one fill (--bg in light, the raised shelf tile in dark), the pads and the selected field stand on it with no outline, and that field keeps its ring`,
+        JSON.stringify({ outlined: m.outlined, trays: m.trays, quiet: m.quiet, keys: m.keys, key: m.keyColor, bg: m.bgColor, tile: m.tileColor, ring: m.ring }));
       if (key === "workout/focus-per-side") {
         assert(m.caps.length === 1 && m.caps[0].text === m.perSide && m.caps[0].upper === "uppercase", `${label}: exactly one "Per side" caption`, JSON.stringify(m.caps));
         assert(m.groupNames.length >= 1 && m.groupNames.every((n) => n.includes(m.perSide)), `${label}: each grouped field's name says per side`, JSON.stringify(m.groupNames));
