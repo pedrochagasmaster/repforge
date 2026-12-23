@@ -1,6 +1,6 @@
 # Plan 088: Coordinator decomposition
 
-Status: **in progress (Track M complete; Track X: X1–X3, X4a.1, X5, X8 complete; next: X4b/X4c, X6, X7)** (updated 2026-12-17 at `243113dfb`; started 2026-12-09). Owner-gated items (X4a.2 backup restore, Track F behaviour changes, splitting `styles.css`, and RC cut timing) remain explicitly owner-gated. Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md), which this plan continues; no new ADR. Predecessor: [Plan 087](./087-architecture-entropy-reduction.md). This file is the packet list, the approval register and the progress log.
+Status: **in progress (Tracks C and M complete; Track W: W1–W18 merged, W19–W22 left; Track X: X6b, X7b and X9 left)** (updated 2026-12-23 at `4dda8dbb9`; started 2026-12-09). Owner-gated items (X4a.2 backup restore, Track F behaviour changes, splitting `styles.css`, and RC cut timing) remain explicitly owner-gated. Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md), which this plan continues; no new ADR. Predecessor: [Plan 087](./087-architecture-entropy-reduction.md). This file is the packet list, the approval register and the progress log.
 
 ## 1. Outcome
 
@@ -85,10 +85,10 @@ After the last one, `hydrateDraftCollections` keeps only what is not a mirror (`
 | X1 | Share (13115–13579) | `share-cards.js` | Writes no outside state. First, to prove the mechanic. Host: 5 commands, 3 state readers, 20 pure helpers. The section's last 54 lines stay in `app.js` for the Finish and Progress packets. |
 | X2 | Why this weight | new layer 3 module | Reads only. The sheet and its engine-fact readers only; the iOS install sheet that §3's row included goes to X8. |
 | X3 | Landing | new layer 3 module | Two outside writes; five load-time statements become `mount()`. Four of its host commands (`renderFirstRunHeroCopy`, `renderFirstRunProgramMode`, `setFirstRunOffer`, `renderFirstRunInstall`) live in "First-run setup" (`app.js` 24834–25013 at `3b377c5`), which goes with X8: when X8 lands they disappear from the landing's host or flip direction. |
-| X4 | Entry, onboarding, free-form import | new layer 3 modules, by concept (X4a–X4c) | Sliced by concept, not by line range (measured 2026-12-09, below). Starts only when no onboarding pull request is open. |
+| X4 | Entry, onboarding, free-form import | new layer 3 modules, by concept (X4a–X4c) | X4a.1, X4b and the presentation part of X4c are merged; X4d is defined at the end of Track W. Sliced by concept, not by line range (measured 2026-12-09, below). Starts only when no onboarding pull request is open. |
 | X5 | Exercise library and custom editor | new layer 3 module | The picker is also opened from the workout path; its entry points become exports. |
-| X6 | Installed-editor host and weekly volume | `program-editor.js` | Writes 17 outside state names: split first. |
-| X7 | Progress | new layer 3 module, in slices | Highest outward coupling; after X1–X5 have moved the helpers it shares. |
+| X6 | Installed-editor host and weekly volume | `program-editor.js` | Presentation merged; X6b is defined at the end of Track W. Writes 17 outside state names: split first. |
+| X7 | Progress | new layer 3 module, in slices | Presentation merged; X7b is defined at the end of Track W. Highest outward coupling; after X1–X5 have moved the helpers it shares. |
 | X8 | Guides, device preferences, install helpers | `device-guides-ui.js`, `settings-ui.js`, `device-prefs-ui.js` (X8a–X8c) | Split into three slices (X8a iOS install, Privacy, guides and SW banner; X8b Settings panel; X8c device prefs, theme and install helpers including first-run install). Completed in #975, #978, and #983. |
 
 X4 measured on `3b377c5` ("Free-form program import" marker, `app.js` 19297–24428: 5,132 lines, 392 functions, 101 state names, 89 private, 6 load-time statements). As one module the host would need 113 functions, 15 outside state names and 20 constants. It writes 8 outside names: `onboardingOrigin`, `setupEditorOpen`, `programEditMode`, `pendingBlockTransition`, `programFileRead`, `day`, `onboardingProgramEditor`, `pendingImportIo`. It would export 47 functions and 12 state names the rest of the file reads (`entryState`, `entryUiNotice`, `entryDraftHandle`, `setupDraftWriteQueue`, …). Line-range slices (State: total/private; In: called from outside, functions/state):
@@ -220,6 +220,120 @@ Re-run the report after Track M and Track X; the numbers in section 3 will have 
 - Move the disclosure label and button, header, rows and last-rep prompt together into `focus-shelf-ui.js`. The module already owns the set readbacks, folded count and warm-up summary. The boundary adds nine readers for disclosure decisions, effort wording, draft role, calibration markup and rest, plus live read-only access to the fresh set ordinal and slow-rep preference. It adds zero host commands. The coordinator retains disclosure policy and mutations, selection, draft lookup and writes, persistence, and the partial refresh and event bindings.
 - Keep the row renderer available to the storage fixture and the coordinator's disclosure refresh. Retain the global visual mapping and fast/workout lanes. Revision 914 covers both PWA scripts. Neither script is in the Studio inventory. Strict typing removes 23 coordinator diagnostics (two TS2339, three TS7005 and 18 TS7006). The shelf module has zero diagnostics.
 
+### Track W: what is left, and where it stops (measured 2026-12-23 on `4dda8dbb9`, revision 914)
+
+`app.js` has 21,811 lines. The table covers all of them, from `node tools/app-coupling.mjs`. "Host" is outside functions called. "Writes" is outside state names written. "In" is functions used from outside. Verdict (a) stays by design, (b) can move now, (c) needs the named preparation.
+
+| # | Range | Region | Lines | Fns | State (private) | Host | Writes | In | Verdict |
+| ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 1 | 1–1106 | boot shims, storage delegates, toasts, modals, routes | 1,106 | 136 | 32 (17) | 21 | 5 | 101 | (a) shared shell and durable gate |
+| 2 | 1107–1774 | formatting, units, effort words, log readers | 668 | 130 | 9 (3) | 27 | 5 | 118 | (a) read by every screen; a move only lengthens reader lists |
+| 3 | 1775–2848 | program model, draft lifecycle and recovery | 1,074 | 89 | 24 (5) | 59 | 1 | 65 | (a) draft storage |
+| 4 | 2849–3478 | day change, substitution, custom-exercise writes | 630 | 81 | 29 (1) | 73 | 1 | 59 | (a) shared state block and draft writes |
+| 5 | 3479–4066 | block review, week card, weekly adaptation | 588 | 38 | 7 (5) | 72 | 2 | 10 | (c) named commands for `day`, `programEditMode` and the adaptation commit; still 15 or more commands, so not worth it |
+| 6 | 4067–4386 | block transition commit | 320 | 30 | 3 (1) | 36 | 1 | 18 | (a) durable commit |
+| 7 | 4387–5235 | install transfer client | 849 | 63 | 3 (3) | 39 | 4 | 18 | (a) owner-gated transfer |
+| 8 | 5236–5829 | program selectors, comparison, Progress nav, dock | 594 | 55 | 3 (3) | 62 | 4 | 34 | (a) shared selectors and navigation |
+| 9 | 5830–6271 | progression engine adapter | 442 | 38 | 0 | 32 | 1 | 28 | (a) one adapter for all screens |
+| 10 | 6272–6735 | rest clock, tips, presets | 464 | 55 | 13 (12) | 38 | 3 | 18 | (b) the clock and sheet, W20; tips stay |
+| 11 | 6736–6862 | wake lock, workout shell | 127 | 9 | 1 (1) | 20 | 1 | 7 | (a) shell |
+| 12 | 6863–7496 | calibration profile, test set | 634 | 57 | 7 (4) | 65 | 0 | 33 | (b) W19 |
+| 13 | 7497–8008 | note and day sheets, swipe, workout entry | 512 | 41 | 9 (6) | 34 | 5 | 27 | (a) entry and draft lifecycle |
+| 14 | 8009–8498 | Today, live card, mini bar | 490 | 37 | 5 (5) | 57 | 0 | 13 | (b) W21 |
+| 15 | 8499–8815 | sheet lifecycle, `render`, set fields | 317 | 22 | 3 (1) | 73 | 5 | 16 | (a) coordinator |
+| 16 | 8816–9355 | warm-ups | 540 | 49 | 6 (5) | 53 | 2 | 14 | (b) the model, W22; draft commands stay |
+| 17 | 9356–9773 | Focus ramp, cue, evidence, slot, ledger policy | 418 | 34 | 1 (0) | 59 | 3 | 29 | (a) only looks separable, see below |
+| 18 | 9774–10747 | shelf and wheel lifecycle, `renderWorkout`, input | 974 | 57 | 9 (9) | 150 | 6 | 24 | (a) Focus controller |
+| 19 | 10748–10944 | finish model | 197 | 11 | 2 (2) | 28 | 0 | 7 | (b) W22 |
+| 20 | 10945–11406 | `WorkoutSession`, save, summary lifecycle | 462 | 17 | 2 (1) | 90 | 4 | 9 | (a) session state machine (Track F) |
+| 21 | 11407–11557 | Progress overview | 151 | 19 | 1 (1) | 32 | 1 | 10 | (b) X7b |
+| 22 | 11558–12197 | test seams, transition adapter, voice | 640 | 22 | 3 (1) | 88 | 1 | 6 | (a) its natural owner is bundled into the Workers |
+| 23 | 12198–12917 | Progress projections, chart, History host | 720 | 41 | 5 (4) | 126 | 7 | 19 | (b) projections and chart, X7b; hosts stay |
+| 24 | 12918–13508 | installed-editor document translation | 591 | 28 | 0 | 28 | 0 | 15 | (b) X6b |
+| 25 | 13509–14530 | editor session, commit, Program header | 1,022 | 44 | 8 (8) | 99 | 8 | 22 | (a) program commit and draft effects |
+| 26 | 14531–14934 | Settings host, share setup sheet | 404 | 38 | 11 (10) | 96 | 1 | 14 | (c) the 292-line sheet needs an editor-finish command first; low value |
+| 27 | 14935–15640 | artwork, import review, restore | 706 | 45 | 7 (5) | 96 | 2 | 22 | (a) X4a.2, owner-gated |
+| 28 | 15641–16395 | entry state, setup draft, navigation | 755 | 68 | 31 (5) | 43 | 8 | 55 | (a) entry controller |
+| 29 | 16396–17443 | entry questionnaire | 1,048 | 106 | 8 (3) | 21 | 8 | 60 | (c) X4d, preparation below |
+| 30 | 17444–19910 | generation, answer editor, dialogs, activation | 2,467 | 123 | 19 (14) | 173 | 24 | 19 | (a) entry controller; 30 to 45 commands |
+| 31 | 19911–21003 | module hosts, navigation, `init`, recovery | 1,093 | 42 | 5 (1) | 237 | 14 | 21 | (a) composition |
+| 32 | 21004–21506 | trainer relay update and send | 503 | 44 | 9 (7) | 37 | 1 | 7 | (b) X9 |
+| 33 | 21507–21811 | boot, splash | 305 | 11 | 3 (3) | 58 | 8 | 5 | (a) boot |
+
+The provisional next packet, "Focus cue and slot presentation", is dropped. The cue, evidence and slot span (9461–9773) is 313 lines, but a module would take 43 readers and hand back 23 functions, and it owns no state. That adds an interface without moving any behaviour.
+
+**Packets that finish Track W, in order.** One `app.js` pull request each. "Net" allows for the host wiring that stays; the sizes after W19 are estimates.
+
+| Packet | Owner | Moves | Net | `app.js` after |
+| --- | --- | ---: | ---: | ---: |
+| W19 calibration profile and test set | new `profile-ui.js`, new `max-set-ui.js` | 588 | −543 | 21,270 |
+| W20 rest clock and rest sheet state | existing `rest-dial-ui.js` | 370 | −335 | 20,935 |
+| W21 Today, live card, mini bar | new `today-ui.js` | 490 | −450 | 20,485 |
+| W22 warm-up model and finish model | new `warmup-ui.js`; existing `session-summary-ui.js` | 519 | −470 | 20,015 |
+
+- **W20.** Ranges 2053, 2063, 2067–2072, 6272–6283, 6298–6299, 6383–6495, 6508–6557, 6569–6735 and 19950–19967: 43 functions, 11 state names (9 private), 30 host functions, zero outside writes, 17 functions used outside. About 11 commands. `restClock` and `restDraftId` are read outside, so export readers. Stage tips, the overrun finish offer (6496–6507) and the record store stay; the store is injected. Three callers set the length and then start (9118, 9456, 10570): give them one command. **Hazard:** about 13 browser suites call `startRest`, `stopRest`, `syncRest` or `restLeftMs` as page globals, several behind `?.` or `if(window.stopRest)`. After the move those calls pass without doing anything. Migrate every one in the same pull request.
+- **W21.** Zero outside writes, about 11 commands. `renderTodayProfile` must still run before the reads of its notice (W19). `test/ci.mjs` `AREA_CASES` names `function renderToday(` in `app.js` and moves with it.
+- **W22.** Warm-up model: 8816–9049 less `warmupPendingFields` (9014), `warmupInit` (9015) and `warmupUi` (9049), plus 9220–9268 and 9317–9355. It has 33 host functions, three commands and zero writes. The command handlers (9050–9219, 9269–9316) stay because they would need about 18 commands. Finish model: 10748–10944, seven exports, zero writes, into the module that already draws the summary.
+
+**Stop condition.** Track W ends when W22 merges, at about 20,015 lines. What then stays of the workout path is the draft lifecycle, `WorkoutSession` and save, workout entry, and the Focus controller (`renderWorkout`, input binding, shelf editing). They write the draft, order durable commits, or connect every other module. The input region alone needs 150 host functions. Do not cut them further for line count. If the session states need clearer structure, that is Track F work with owner approval.
+
+**After Track W: the rest of Track X.** Track X is not finished. #990 to #994 moved the entry previews, projections and transitions, but about 4,270 entry lines remain. These packets move more code per pull request than another Focus slice would.
+
+| Packet | Owner | Moves | `app.js` after | Interface |
+| --- | --- | ---: | ---: | --- |
+| X6b installed-editor document translation (12918–13508) | `program-editor.js` | 591 | 19,460 | 28 functions, no state, no writes, two commands. `installedEditorImpact` (13509–13567) stays: it composes draft effects. |
+| X7b Progress projections and chart (11407–11557, 12227–12567, 12716–12917) | `progress-ui.js` | 694 | 18,810 | 49 functions, about eight commands. The four names it writes (`chartLive`, `strengthScope`, `volumeScope`, `volumeDrillMuscle`) move in with it. `P-progress-projections` in `docs/measurement/performance-decision.md` waits for this. |
+| X9 trainer relay sheets (21004–21506) | new `trainer-relay-ui.js` | 503 | 18,345 | 44 functions, seven private state names, about 11 commands, one write (`day`) that becomes a command. |
+| X4d entry questionnaire (16396–17443), optional | `entry-ui.js` | 1,048 | 17,360 | Needs its own preparation first: named setters for the answer writes (16981–16995), the search and picker state (`entryPendingAvoid`, `entryAvoidQuery`, `entryMustQuery`, `entryExerciseQuery`, `entryPickerInput`) with one owner and one reset command, a dialog-opener command, and one step dispatcher in place of about 60 names. |
+
+Value falls off after X9. X4d is worth its preparation only if onboarding is going to change again. The remaining 18,000 or so lines are the coordinator, storage, transfer, the engine adapter, the Focus controller and the entry controller. Moving the entry controller would need an explicit exception to rule 4.
+
+**W19. Calibration profile and test set.** Base `4dda8dbb9005e2aea27bb28e0559815865217bc4`. Command: `node tools/app-coupling.mjs --range section=6863-7496 --range gauge=6863-6913 --range profile=6947-7295 --range declined=7296-7298 --range testset=7312-7496`. The section has 634 lines, 57 functions, seven state names (four private), 65 host functions, zero outside writes and zero load-time statements. Revision **915**.
+
+What moves, 588 lines, bodies unchanged:
+
+- **`profile-ui.js`** (`window.TauriferProfileUi`), 6863–6913 and 6947–7295, 400 lines, 34 functions: `programGaugeKey`, `gaugeHits`, `calibrationGauge`, `profileLiftHtml`, `profileEffortCounts`, `findingReadings`, `profileFindings`, `findingText`, `findingNeedText`, `profileFindingsHtml`, `savedProfileLoadingContext`, `savedProfile`, `validProfileScope`, `saveProfileScope`, `observeProfileScope`, `profileRingHtml`, `profileTotals`, `profileReadingHtml`, `profileStageName`, `profileStandingReason`, `profileNextLine`, `openTodayEstimateInfo`, `renderTodayProfile`, `openProfileOverview`, `profileLiftName`, `profileLiftButtonHtml`, `openProfilePage`, `closeProfilePage`, `profileCheckReading`, `profileStageReaderHtml`, `profileScopeHtml`, `resetLiftCalibration`, `renderProfilePage`, `renderOverviewProfile`. Private state: `gaugeCache`, `findingsCache`, `savedProfileCache`, `profilePageState`, `todayEstimateNotice`.
+- **`max-set-ui.js`** (`window.TauriferMaxSetUi`), the comment at 6855–6860, 7296–7298 and 7312–7496, 188 lines of code, 19 functions: `maxSetRowKey`, `maxSetDraftKey`, `maxSetEligibility`, `maxSetPainAllows`, `maxSetCandidate`, `maxSetOffer`, `fitMaxSetBar`, `maxSetTipHtml`, `maxSetBarHtml`, `declineMaxSet`, `bindMaxSetTip`, `paintMaxSetGuess`, `maxSetInviteText`, `openMaxSetSheet`, `closeMaxSetSheet`, `stepMaxSetGuess`, `startMaxSetFromSheet`, `cancelMaxSet`, `maxSetResultHtml`. Private state: `maxSetDeclined`, `maxSetUi`.
+
+Two modules, because they share only `maxSetRowKey` and because one host would need about 20 commands. Neither fits an existing owner: Today, Progress, the finish summary, the exercise page and the transfer check all read the profile, and `ProgressUi` is created after `SessionSummaryUi` needs it.
+
+What stays in `app.js`: `confirmInAppDialog` (6914–6946, also used by the program save), `draftSetAt`, `draftSetReps` and `draftSetRir` (7299–7311, general draft readers), the engine and calibration adapter, `sessionPRs`, and the durable part of a calibration reset. `EffortCalibration` and `CalibrationGauge` (6861–6862) stay too, but move up above the first `create` call.
+
+Exports:
+
+- `ProfileUi`: `savedProfile`, `findingNeedText`, `findingText`, `findingReadings`, `profileFindings`, `validProfileScope`, `observeProfileScope`, `renderTodayProfile`, `openTodayEstimateInfo`, `renderProfilePage`, `renderOverviewProfile`, `openProfilePage`, `profileReadingHtml`, `profileLiftName`, `profileStageName`, `profileRingHtml`, `profileNextLine`, `profileLiftHtml`. Three replace outside reads of private state: `todayEstimateNotice()` (8411, 8418), `hasProfilePage()` (8719) and `clearProfilePage()` (20710).
+- `MaxSetUi`: `maxSetRowKey`, `maxSetOffer`, `maxSetTipHtml`, `bindMaxSetTip`, `maxSetBarHtml`, `maxSetInviteText`, `fitMaxSetBar`, `maxSetResultHtml`, `cancelMaxSet`, `declineMaxSet`, and `maxSetDraftKey` and `maxSetEligibility` for tests. `bindMaxSetSheet()` holds the five `init` lines 20391–20395 unchanged and is called at the same place; it removes the outside read of `maxSetUi`.
+
+Host of `ProfileUi`:
+
+- Readers: `$`, `$$`, `t`, `tp`, `tOne`, `esc`, `fmt`, `fmtLoad`, `unitLabel`, `shortDate`, `today`, `days`, `effortStage`, `STAGE_LABEL`, `I18N`, `capE1rm`, `readLogRow`, `readLogRows`, `compareLogChronology`, `exerciseDisplayName`, `localizedMovementName`, `hasProgramContent`, `isPlainStateObject`, `rawExercise`, `rawCatalogObject`, `mesocycleLifecycle`, `canonicalPrescriptionSlot`, `slotLoadingProjection`, `slotLoadingContext`, `materialBodyweightCoefficient`, `availableLoadsKg`, `enginePerformedRow`, `progressionHistoryFor`, `calibrationResetAt`, `calibrationResetExcludes`, `liftCalibration`, `recommendation`, `targetStanding`, `standingWord`, `compareProjectedSessionOutcome`, `sessionPRs`, `maxSetRowKey`, `interpretedProfile`, `loadUiPrefs`, `GuideRegistry`, `EffortCalibration`, `CalibrationGauge`, and getters for `state` and `sessionSummaryProfileReturn`.
+- Commands, 12: `focusRoute`, `routePushBegin`, `syncRouteHistory`, `render`, `openSheet`, `closeModal`, `openProfileTab` (the present `navTo` and `setStatsSeg` pair), `confirmInAppDialog`, `saveCalibrationReset` (the present clone and `commitProposedState` pair, returning its result), `toast`, `returnFromSummaryProfile`, `updateUiPrefs`. This is slightly over rule 4's "about ten". Four are the route and page plumbing every pushed page uses, and no state is shared.
+
+Host of `MaxSetUi`:
+
+- Readers: `$`, `t`, `esc`, `fmt`, `unitLabel`, `today`, `localIsoDate`, `parseDec`, `parseCalendarDate`, `rawExercise`, `rawCatalogObject`, `draftSetAt`, `draftSetReps`, `draftSetRir`, `sessionExercise`, `sessionTimingRecord`, `isProgramDeloadWeek`, `recommendation`, `last`, `focusActiveSet`, `focusCard`, `reducedMotion`, `modalShown`, `liftCalibration`, `WorkoutDraft`, `EffortCalibration`, and getters for `activeWorkoutDraft`, `state` and `prog`.
+- Commands, nine: `renderWorkout`, `dispatchWorkout` (`WorkoutSession.dispatch`), `hydrateWorkoutDraft`, `setFieldVals`, `quietFocus`, `openModal`, `closeModal`, `sizeFocusCard`, `syncRestTab` (`RestDialUi.syncRestTab`).
+
+Order hazards:
+
+1. Create `MaxSetUi` before line 6300. `restTips` (6307) reads `bindMaxSetTip` by value and `RestDialUi.create` (6569) takes `fitMaxSetBar` by value. The moved functions stop being hoisted, so a later creation throws at load. Create `ProfileUi` where the region was: before `SessionSummaryUi.create` (11321), `HistoryUi` and `LandingUi`.
+2. Pass as arrows or getters what is declared later or reassigned: `reducedMotion` (7840), `sizeFocusCard` (9891), `WorkoutSession` (10970), `sessionSummaryProfileReturn` (11239), `interpretedProfile` (14556), `loadUiPrefs` and `updateUiPrefs` (19935), and `RestDialUi`. Also pass `recommendation` as an arrow, because `test/max-set-browser.mjs` replaces the page global.
+3. `renderTodayProfile` sets the notice that `renderToday` then reads. Keep that order.
+4. `resetLiftCalibration` clears the caches in a fixed order around the save. Keep it.
+5. Keep `window.RepForgeProgression`, `window.RepForgeProgramCompiler`, `RepForgeProgressModel` and `window.RepForgeMotion` read at call time.
+
+Tests and tools that reach the moved code:
+
+- `test/max-set-browser.mjs` 161–244, 284, 308–313, 347, 470: calls become `MaxSetUi.*`. Lines 161, 179, 180, 182 and 244 replace the page global `calibrationGauge` to prove that the offer does not depend on it. That replacement stops reaching the code, so it would pass for nothing. Remove it: `MaxSetUi`'s host has no gauge, which proves the same point. Line 198 edits `maxSetDeclined`; use `MaxSetUi.declineMaxSet` with a temporary draft instead.
+- `test/profile-browser.mjs` 210, 220, 231: `ProfileUi.profileFindings` and `ProfileUi.findingReadings`.
+- `tools/ui-screens/screens-app.mjs` 1804: `MaxSetUi.maxSetEligibility`. Editing this file selects the complete catalog lane.
+- `test/workout-finish-boundary.mjs` 1055 builds a `FocusShelfUi` host by hand; it uses neither module, so it needs no change. `openMaxSetSheet` in `test/focus-pending-field.mjs` is that file's own helper.
+- `test/i18n.mjs` key families: 183 (`profile.stage_name.`), 185 (`finding.need.`) and 340 (`finding.*`) name `profile-ui.js` instead of `app.js`; 203 (`why.standing.`) becomes `["profile-ui.js","why-sheet.js"]`.
+
+CI mapping and shipping: add `profile-ui` and `max-set-ui` to layer 3 in `MODULE_LAYERS`. In `tools/visual-domains.mjs`, both map to `["global"]`, the region they left. In `tools/test-selection.mjs`, `profile-ui.js` takes `["fast","state","entry","workout","privacy"]` like the Why sheet, and `max-set-ui.js` takes `["fast","entry","workout"]` (Landing draws its bar). Add the matching assertions in `test/ci.mjs`. Add both scripts to `index.html` before `app.js` and to `sw.js`, plain and versioned, with `CACHE` `repforge-v915`. Add strict types in `tools/types/`.
+
+Neither the Studio inventory nor a Worker bundle is touched, and no string changes. In `tools/architecture-baseline.json`, `app.js` top-level `let` declarations fall from 132 to 127. One silent catch and two conditional empty spreads move with their functions, as does the `ui-primitives` entry for `openMaxSetSheet`; record each in its new file as moved unchanged. `tools/typecheck-baseline.json` shrinks for `app.js` only; take the counts from `--prune`. Both new modules must have zero diagnostics.
+
 ### Track F: explicit workflow states (changes behaviour; each needs the owner)
 
 For each workflow: write down the states and transitions the code has today, show the owner where today's code allows a transition the table does not, and change only what is approved, with a failing test first. Candidates, in order: workout session lifecycle (start, edit, finish, settle, recover), draft recovery, program entry generation, install transfer. The first two already carry partial state (`WorkoutSession`, `ENTRY_GENERATION_STATUS`) and are consolidated rather than invented.
@@ -230,7 +344,7 @@ After Track X and W fix the screen boundaries: order `styles.css` into one block
 
 ### Order
 
-C1, then C2 and C3 in parallel with everything. Track M and X1–X3 start together. X4–X8 follow as branches free up. Track W after M. Track F after W for the workout workflows. Track K last. Then Plan 059.
+C1, then C2 and C3 in parallel with everything. Track M and X1–X3 start together. X4–X8 follow as branches free up. Track W after M, then the rest of Track X (X6b, X7b, X9). Track F after W for the workout workflows. Track K last. Then Plan 059.
 
 ## 6. Gates
 
@@ -293,6 +407,22 @@ Found by the shape contracts (packet C3). Each consumer reads a field or a value
 | C3-j | `program-compiler.js` 637, 641: `slot._setCount`, `slot._executionMode` | Only `test/program-compiler-plan067.mjs` writes them. No production producer. | A test-only input path in production code. |
 | C3-k | First-run `normalizeLoaded(null)` and `normalizeProgramMeta` without a meta return `defaultProgramMeta`, which has no `blockPromptDismissedId` | `normalizeProgramMeta` writes it (`null` or a string) on every other path | The same result has two shapes. Boot re-normalizes the meta (`app.js` 26162 (27581 before X3)), so the live state carries the field. Asserted as today's behaviour in `test/state-schema-shape.mjs`. |
 
+Status on `4dda8dbb9` (2026-12-23): all eleven still exist. Current places:
+
+| # | Now at | Next step |
+| --- | --- | --- |
+| C3-a | `why-sheet.js` 141 | owner |
+| C3-b | `why-sheet.js` 145 | cleanup |
+| C3-c | `progress-model.js` 917 | cleanup |
+| C3-d | `app.js` 8112–8113 (used at 8116 and 8142), `progress-ui.js` 478–479 | cleanup |
+| C3-e | `why-sheet.js` 63, 85 | cleanup |
+| C3-f | `app.js` 6105 | cleanup |
+| C3-g | `app.js` 18343–18345, code map in `entry-ui.js` 287 | owner |
+| C3-h | `app.js` 6035, 7019 (7019 moves in W19) | cleanup |
+| C3-i | `program-review.js` 598–599, 1066 | owner |
+| C3-j | `program-compiler.js` 751, 755 | owner-gated: bundled into the install-transfer Workers |
+| C3-k | `state-schema.js` 755–758 against 784 and 828 | owner-gated for the same reason; two shapes, not a dead read |
+
 Produced and never read, for the owner to decide whether to keep:
 
 - Recommendation: `prescriptionId`, `slotId`, `exerciseId`, `setIndex` (consumers read `item.prescription.*` instead), `reasons`, `formulaVersion`, `targetEffectiveLoadKg`, `predictedRir`, `expandedRepRange`, `calibration.version`, `.delta`, `.baseline`, `standing.version`, `standing.evidence.pairs`, `.agreement`, `.spread`, `.state`. The manual no-candidate result always carries the `expandedRepRange` key, set to `undefined` when the range was not expanded.
@@ -325,50 +455,53 @@ Unverified, for a later check: `install-transfer-contract.js` `validateCanonical
 | 2026-12-17 | X8a Device guides, iOS install, Privacy and SW banner | #975 (`ec06ea0e6`) | `TauriferDeviceGuidesUi.create(host)` in a new layer 3 `device-guides-ui.js` (363 lines) with strict checkJs types in `tools/types/device-guides-ui.d.ts`. Moves the iOS install sheet (left out of X2), Privacy sheet, contextual guides, build release info and service-worker update banner out of `app.js`. Selection: `install`, `settings`, `entry`, `workout`; lanes fast, state, entry, workout, privacy. `app.js` 25,110 to 24,847 lines. Revision 869. |
 | 2026-12-17 | X8b Settings panel | #978 (`de1fc4a8a`) | `TauriferSettingsUi.create(host)` in a new layer 3 `settings-ui.js` (530 lines) with strict checkJs types in `tools/types/settings-ui.d.ts`. Moves the Settings panel, notifications, profile, guide replay, storage note and CSV/JSON export UI out of `app.js`. Selection: `settings`, `today`, `workout`, `history`; lanes fast, state, entry, workout, privacy. `app.js` 24,847 to 24,475 lines. Revision 870. |
 | 2026-12-17 | X8c Device prefs, theme and install UI | #983 (`243113dfb`) | `TauriferDevicePrefsUi.create(host)` in a new layer 3 `device-prefs-ui.js` (556 lines) with strict checkJs types in `tools/types/device-prefs-ui.d.ts`. Moves device UI preferences (repair/stamp/sync), appearance/theme, and install policy/banner/prompt/first-run-install helpers out of `app.js`, keeping `repforge_ui_v1` `localStorage` ownership in `app.js` via `readUiPrefsRaw`/`writeUiPrefsRaw`. Completes Track X8. Selection: `global`; lanes fast, state, entry, workout, privacy. `app.js` 24,475 to 24,104 lines. Revision 871. |
+| 2026-12-17 | X4b entry setters | #985, #986 | Outside writes of the entry core go through named setters. #986 clears strict diagnostics in eight root modules. `app.js` 24,104 to 24,158 lines. Revisions 872 and 873. |
+| 2026-12-19 to 2026-12-20 | X4c entry projections | #987, #989 to #992, #994 | Two typing packets, then the import route (`freeform-import-ui.js`), entry previews, page transitions and generation projections (new `entry-ui.js`, 583 lines). The entry controller, questionnaire and dialogs stay in `app.js` (about 4,270 lines). `app.js` 24,158 to 24,179 lines; typing added 668 of them. Revisions 874 to 879. |
+| 2026-12-20 | X6 installed-editor presentation | #995 to #999 | Volume audit, overview, legacy day markup, text export and the editor page sheet move to `program-editor.js`. Document translation and commit stay. `app.js` 24,179 to 23,870 lines. Revisions 880 to 884. |
+| 2026-12-20 | X7 Progress presentation | #1000 to #1002, #1004 to #1012 | Records, Overview, Hero, Attention, Volume, Strength, Review details, the chart and exercise detail move to the new `progress-ui.js` (641 lines). Projections and chart interaction stay. `app.js` 23,870 to 23,478 lines. Revisions 885 to 896. |
+| 2026-12-20 | W1 to W8 | #1013 to #1020 | Session sheet, rest hand-dial, completed-session summary, Focus motion, wheel, shelf, card and geometry. `app.js` 23,478 to 22,313 lines. Revisions 897 to 904. |
+| 2026-12-21 | W9 to W18 | #1022 to #1024, #1026 to #1032 | Exercise actions, Focus rest, rest sheet paint, finish prompts, warm-up rows, shelf, cue and pad, ledger readbacks and markup. `app.js` 22,313 to 21,811 lines. Revisions 905 to 914. |
 
-## 9. Current state and handoff (2026-12-17)
+## 9. Current state and handoff (2026-12-23)
 
-Plan 088 is **in progress**: Track C, Track M, and Track X packets X1–X3, X4a.1, X5, and X8 (X8a–X8c) are complete on `main`.
+Plan 088 is **in progress**. Tracks C and M are complete, and W1 to W18 are merged. Next is W19, then W20 to W22, which end Track W.
 
-### State of main (`243113dfb`)
+### State of main (`4dda8dbb9`)
 
-- Measured with `node tools/app-coupling.mjs` on `243113dfb` (versus the `2904b21d4` baseline in section 3):
-  - `app.js` lines: **24,104** (`wc -l`; `app-coupling.mjs` reports 24,105 lines including trailing newline), down from **29,367** (−5,263 lines, −17.9%).
-  - Top-level functions: **1,873**, down from **2,186** (−313, −14.3%).
-  - Top-level state names: **315**, down from **419** (−104, −24.8%).
-  - Top-level `let` declarations: **147** (ratchet added in #948).
-  - Top-level constants: **268** (206 at baseline).
-- Revision 871, `CACHE` `repforge-v871`; Studio `REVISION` 21.
-- Out of `app.js`, each as `create(host)` in a layer 3 module: Share (`share-cards.js`), Why this weight (`why-sheet.js`), Landing (`landing-ui.js`), Free-form import (`freeform-import-ui.js`), Exercise library and custom editor (`exercise-library-ui.js`), Device guides and iOS install/Privacy/SW banner (`device-guides-ui.js`), Settings (`settings-ui.js`), and Device prefs/theme/install (`device-prefs-ui.js`).
-- Checker rules enforcing Plan 088 invariants: `module-member-contract` (baseline empty), `draft-assignment-point`, and `no-draft-mirror-collections` (plus the coordinator top-level mutable-state ratchet in #948). Checks that find UI code take their files from `MODULE_LAYERS`.
-- Shape contracts run inside the existing fast owners for the progression recommendation, the compiled program, draft-to-History rows and the normalized state.
-- Draft mirrors in `app.js`: **none remaining** (Track M complete). All workout readers query the DraftV2 projection through `draftSubstitution`, `isDraftWarmupSet`, `draftSkippedExerciseIds`, and `draftCommittedSetKeys`.
+| `app.js` | Baseline (`2904b21d4`) | Now | Change |
+| --- | ---: | ---: | ---: |
+| Lines | 29,367 | 21,811 | −7,556 (−25.7%) |
+| Top-level functions | 2,186 | 1,680 | −506 |
+| Top-level state names | 419 | 278 | −141 |
+| Top-level constants | 206 | 331 | +125 (module wiring) |
+
+- 132 top-level `let` declarations, held by a ratchet. Revision 914, `CACHE` `repforge-v914`.
+- Layer 3 modules made by this plan: `share-cards.js`, `why-sheet.js`, `landing-ui.js`, `freeform-import-ui.js`, `entry-ui.js`, `exercise-library-ui.js`, `device-guides-ui.js`, `settings-ui.js`, `device-prefs-ui.js`, `progress-ui.js`, `session-sheet-ui.js`, `session-summary-ui.js`, `rest-dial-ui.js`, `exercise-actions-ui.js`, `focus-motion-ui.js` and `focus-shelf-ui.js`. `program-editor.js` took the installed-editor presentation.
+- Checker rules that hold the result: `module-member-contract` (baseline empty), `draft-assignment-point`, `no-draft-mirror-collections` and the top-level state ratchet. Checks that look for UI code take their files from `MODULE_LAYERS`.
 
 ### Done and remaining
 
 | Track | Done | Remaining |
 | --- | --- | --- |
-| C | C1, C2, C3, C4 | none |
-| M | M0, M1 (`touched`), M2 (`substituted`/`substitutedRef`), M3 (`warmups`), M4 (`skipped`), M5 (`committed` + `no-draft-mirror-collections`) | none |
-| X | X1, X2, X3, X4a.1, X5, X8 (X8a, X8b, X8c) | X4a.2 (backup restore, owner-gated), X4b, X4c, X6, X7 |
-| W, F, K | none | all; W and F are defined after a fresh report |
-| Cleanup | R2 | the dead reads C3-a to C3-k in section 7 |
+| C, M | all | none |
+| W | W1 to W18 | W19 to W22, then stop |
+| X | X1 to X3, X4a.1, X4b, X5, X8; presentation parts of X4c, X6 and X7 | X6b, X7b, X9; X4d optional; X4a.2 owner-gated |
+| F, K | none | all; F needs the owner for each change |
+| Cleanup | R2 | C3-b, c, d, e, f, h; C3-j and C3-k wait for a Worker batch |
 
 ### Next packets
 
-1. **X4b / X4c (entry core):** route the 8 outside writes through named setters in `app.js` (X4b), then extract the remaining entry flow into `entry-ui.js` (X4c).
-2. **X6 (installed-editor host and weekly volume):** split writes and move into `program-editor.js`.
-3. **X7 (Progress):** extract in slices after the smaller shared-helper extractions.
-4. **Triage of C3-a to C3-k.** Verify each against the code first. Delete what is plainly dead (C3-b to C3-f, C3-h, C3-j) in one `app.js` pull request. C3-a (clamped-jump Why row), C3-g (entry conflict job list) and C3-i (review job label) look like features that never show: each needs the owner to choose between deleting the dead path and making it work, which is a visible change.
-5. **Track W (workout path):** re-run `tools/app-coupling.mjs` after remaining Track X packets to define each packet's measured interface.
+1. **W19 to W22**, as section 5 defines them. Re-measure each on its base commit.
+2. **Dead-read cleanup**, one small pull request: C3-b, C3-c, C3-d, C3-e, C3-f and C3-h. All are plainly dead and none is bundled into a Worker. Do it after W21, so that it does not collide with the moves of the same lines.
+3. **X6b, X7b, X9**, in that order. Decide on X4d after them.
 
 ### Waiting on the owner (owner-gated)
 
-- **X4a.2 backup restore** (left in `app.js` when X4a.1 extracted `freeform-import-ui.js`).
-- **Track F behaviour changes** (and any install-transfer Worker changes, including D-M0b).
+- **X4a.2 backup restore.**
+- **Track F behaviour changes**, and any change to a file in the install-transfer Workers. That includes D-M0b, C3-j (`program-compiler.js`) and C3-k (`state-schema.js`).
 - **Splitting `styles.css`** (Track K).
-- **RC cut timing:** whether [Plan 059](./059-public-launch-ui-validation.md) starts after Track X, or waits for Track W and Track F.
-- The three visible choices in item 4 (C3-a, C3-g, C3-i).
+- **RC cut timing:** whether [Plan 059](./059-public-launch-ui-validation.md) starts after Track W, or waits for the rest of Track X and Track F.
+- **C3-a** (clamped-jump Why row), **C3-g** (entry conflict job list) and **C3-i** (review job label). Each looks like a feature that never shows: delete the dead path, or make it work, which is a visible change.
 - The boot lockout for a stored recovery record (D1). The owner confirmed on 2026-12-09 that nobody else ran a build from before 2026-10-07, so it is low priority. A fix still needs approval and a failing test first.
 
 ### How the work was run
