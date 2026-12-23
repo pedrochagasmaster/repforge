@@ -58,16 +58,11 @@ function whyPerformedText(prev,u){
     if(effort)return t(whyCount("why.performed_effort",n),{reps,load,unit:u,efforts:whyList(run.sets.map(x=>effortLabel(effortForRir(x.rir))))});
     return t(whyCount("why.performed",n),{reps,load,unit:u,
       rirs:whyList(run.sets.map(x=>x.rir==null||x.rir===""?t("why.effort.missing"):fmt(x.rir)))})}).join(" ")}
-/** "102.5 kg × 8" / "137.5 kg × 5 + 117.5 kg × 8, 8": the sets the engine asks for, grouped by load. */
+/** "102.5 kg × 8": the load the engine asks for and the reps of its first set. */
 function setsTargetLine(ex,rec){
-  const u=unitLabel();let sets=rec.engineSets;
-  if(!sets?.length){
-    if(rec.load==null)return"";
-    const first=setSuggestion(ex,1,rec,{},last(ex).find(x=>+x.set===1));
-    sets=[{load:rec.load,reps:first.reps??ex.min}]}
-  const groups=[];
-  for(const s of sets){const g=groups.at(-1);if(g&&sameLoad(+g.load,+s.load))g.reps.push(s.reps);else groups.push({load:s.load,reps:[s.reps]})}
-  return groups.map(g=>`${fmtLoad(g.load)} ${u} × ${g.reps.join(", ")}`).join(" + ")}
+  if(rec.load==null)return"";
+  const first=setSuggestion(ex,1,rec,{},last(ex).find(x=>+x.set===1));
+  return `${fmtLoad(rec.load)} ${unitLabel()} × ${first.reps??ex.min}`}
 /** The headline of the sheet: the cue Focus shows. From the Focus card it is the cue of the set the shelf is on, from the
  *  same draft and `setSuggestion`, so a session that moved the target moves the headline with it (RT-05). The exercise
  *  page, and a card with no set left, show the base recommendation's own cue, as they always did. `inSession` says the
@@ -82,8 +77,7 @@ function whyHeadline(ex,rec,surface){
     if(sg&&sg.src!=="base")
       return{target:`${t(`focus.cue.${cue.move}`,{load:cue.loadText,unit:u})}, ${t(cue.zeroRir?"focus.cue.reps_zero":"focus.cue.reps",{reps:cue.reps})}`,
         glyph:cue.move,inSession:true,set:{n,load:sg.load,reps:cue.reps}}}
-  const cueReps=rec.engineSets?.length?rec.engineSets.map(x=>x.reps).join(", ")
-    :rec.load!=null?setSuggestion(ex,1,rec,{},last(ex).find(x=>+x.set===1)).reps??ex.min:null;
+  const cueReps=rec.load!=null?setSuggestion(ex,1,rec,{},last(ex).find(x=>+x.set===1)).reps??ex.min:null;
   const allZero=rec.targetSets?.length>0&&rec.targetSets.every(/** @param {any} item */(item)=>item.prescription?.rir===0);
   return{target:rec.load!=null?`${recCueLoad(rec)}, ${t(allZero?"focus.cue.reps_zero":"focus.cue.reps",{reps:cueReps})}`:"",
     glyph:verdict,inSession:false}}
@@ -138,11 +132,9 @@ function engineWhyRows(ex,rec,n=1){
   const codes=Array.isArray(result.reasonCodes)?result.reasonCodes:[];
   if(codes.includes("rep_range_expanded")&&result.repRange)
     rows.push(whyRow("reason_expanded",{text:t("why.engine.reason_expanded",{min:result.repRange.min,max:result.repRange.max})}));
-  if(codes.includes("anchor_jump_clamped")||codes.includes("jump_clamped"))
-    rows.push(whyRow("reason_clamped",{text:t("why.engine.reason_clamped")}));
   const anchorSet=engineAnchorSet(rec,facts);
   const rirCap=window.RepForgeProgression?.RIR_CREDIT_CAP??5;
-  if(codes.includes("rir_credit_capped")||(anchorSet&&Number.isFinite(anchorSet.rir)&&anchorSet.rir>rirCap))
+  if(anchorSet&&Number.isFinite(anchorSet.rir)&&anchorSet.rir>rirCap)
     rows.push(whyRow("reason_rir_cap",{text:t("why.engine.reason_rir_cap",{cap:fmt(rirCap)})}));
   const loads=(assumptions.availableLoadsKg||[]).slice().sort((a,b)=>a-b);
   const steps=loads.slice(1).map((value,index)=>Math.round((value-loads[index])*1000)/1000).filter(step=>step>0);
@@ -179,7 +171,7 @@ function engineWhyModel(ex,rec,model,head,partial){
   block("engine-target",t(n>1?"why.lead.set2":"why.lead.engine_target",{n}),[take("delta")?.text,take("target")?.text].filter(Boolean).join(" "));
   block("engine-assumptions",t("why.lead.engine_assumptions"),
     [take("step")?.text,take("per_side")?.text,take("per_side_bodyweight")?.text,take("bodyweight")?.text,
-      take("reason_expanded")?.text,take("reason_clamped")?.text,take("reason_rir_cap")?.text].filter(Boolean).join(" "));
+      take("reason_expanded")?.text,take("reason_rir_cap")?.text].filter(Boolean).join(" "));
   addStandingBlock(model,targetStanding(rec,n));
   // What the lift's test sets say (Plan 077, OD-22), in words and only once there is one: a tendency only when it moved
   // this suggestion, together with the numeric shift applied.

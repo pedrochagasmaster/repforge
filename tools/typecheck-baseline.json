@@ -1343,12 +1343,12 @@
     {
       "file": "why-sheet.js",
       "code": "TS7005",
-      "count": 3
+      "count": 2
     },
     {
       "file": "why-sheet.js",
       "code": "TS7006",
-      "count": 62
+      "count": 61
     },
     {
       "file": "why-sheet.js",
@@ -1357,7 +1357,7 @@
     {
       "file": "why-sheet.js",
       "code": "TS7034",
-      "count": 3
+      "count": 2
     },
     {
       "file": "workout-draft.js",

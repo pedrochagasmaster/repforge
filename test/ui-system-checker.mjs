@@ -170,7 +170,7 @@ const ruleFor = (selector) => {
   return "";
 };
 const glyphRule = (variant) => ruleFor(`.verdictmark--${variant} .verdictmark__glyph`);
-for (const [variant, mask] of [["hold", "hold"], ["recover", "recover"]]) {
+for (const [variant, mask] of [["hold", "hold"]]) {
   assert.ok(rootCss.includes(`--verdict-${mask}:url(`), `--verdict-${mask} is a drawn mask, not a typed character`);
   const rule = glyphRule(variant);
   assert.ok(rule.includes("background:var(--color-ink)") && rule.includes(`var(--verdict-${mask})`),
@@ -184,8 +184,6 @@ assert.ok(ruleFor(".verdictmark__glyph").includes("var(--arrow)"), "the base gly
 assert.equal(glyphRule("maintained"), "", "the maintained outcome draws no glyph: \"=\" belongs to the hold recommendation");
 assert.ok(glyphRule("up").includes("var(--color-action)") && glyphRule("down").includes("var(--color-ink)"),
   "up stays the only accent mark and down stays ink");
-assert.notEqual(rootCss.match(/--verdict-hold:(url\([^;]*\));/)?.[1], rootCss.match(/--verdict-recover:(url\([^;]*\));/)?.[1],
-  "hold and recover are different glyphs");
 assert.equal(cssCompatibilityAliasDebt(css).length, 0, "P6 removes all obsolete compatibility aliases");
 assert.equal(cssLiteralDebt(motionPolishCss, inventory.exceptions).length, 0, "motion-polish.css has no unauthorized CSS literal debt");
 assert.equal(cssCompatibilityAliasDebt(motionPolishCss).length, 0, "motion-polish.css has no obsolete compatibility aliases");

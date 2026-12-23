@@ -414,7 +414,7 @@ async function heldFlow(browser) {
   await page.click("#entryChipApply");
   await page.locator("#reviewConfirmGo").click();
   await page.waitForFunction((count) => window.__held.length > count, beforeConflict);
-  await release(page, (await held(page)) - 1, { ok: false, conflicts: [{ code: "time_ceiling_exceeded" }] });
+  await release(page, (await held(page)) - 1, { ok: false, conflicts: [{ code: "insufficient_candidates" }] });
   await page.locator("#entryEditorError").waitFor({ timeout: 10000 });
   const conflicted = await entry(page);
   check(JSON.stringify(conflicted.answers) === JSON.stringify(rebuilt.answers) &&

@@ -6007,7 +6007,7 @@ function materialBodyweightCoefficient(coefficient,loadingConvention){
 function slotLoadingContext(slot){
   const projection=slotLoadingProjection(slot),{loadingConvention,executionMode,externalLoadMultiplier}=projection;
   const coefficient=materialBodyweightCoefficient(slot.loadingModel?.bodyweightCoefficient,loadingConvention),bodyweight=sessionBodyweightKg();
-  return{equipmentId:null,availableLoadsKg:availableLoadsKg(slot.exerciseId,slot.equipmentId),loadingConvention,
+  return{equipmentId:null,availableLoadsKg:availableLoadsKg(slot.exerciseId),loadingConvention,
     bodyweightContributionEnabled:coefficient>0&&bodyweight>0,bodyweightKg:bodyweight||null,
     executionMode,externalLoadMultiplier}}
 function recommendation(ex,{savedHistoryOnly=false}={}){
@@ -6077,7 +6077,7 @@ function recommendation(ex,{savedHistoryOnly=false}={}){
   const authored=firstActual?.prescription.targets||{};
   const repTarget=repMetric?authored[repMetric.semantic]:null,repValue=firstActual?.targets?.[repMetric?.semantic];
   const manual=result?.status!=="recommended";
-  const newLift=reasonCodes.includes("no_comparable_history")&&!reasonCodes.includes("configuration_required");
+  const newLift=reasonCodes.includes("no_comparable_history");
   const load=!manual&&loadMetric?firstActual.targets?.[loadMetric.semantic]??null:null;
   // The verdict is the engine's own move: the first set's load against the load
   // of the set it is anchored on. Every surface (cue, Why, Today, attention)
@@ -6092,7 +6092,7 @@ function recommendation(ex,{savedHistoryOnly=false}={}){
     lastLoad:Number.isFinite(anchorLoad)?anchorLoad:null,
     reps:typeof repValue==="number"?repValue:repValue?.min??(typeof repTarget==="number"?repTarget:repTarget?.min??null),
     targetSets,engineResults:results,metricDefinitions:definitions,slotId:matched.slot.id,
-    stalled:false,block:{dir:null,sessions:0},blockNote:"",pushReps:false,
+    block:{dir:null,sessions:0},blockNote:"",pushReps:false,
     prescription:cloneSnapshot(first),historyAnchor:result?.historyAnchor||null,fatigue:result?.fatigue||null,
     loadingAssumptions:result?.loadingAssumptions||null};
   // The observations the engine was given, so a surface can read back the set it anchored on. Not enumerable, so the
@@ -7103,19 +7103,18 @@ function defaultPlannedDay(){
     if(!latest||created>latest.created)latest={created,day:row.day};
   }
   return latest?(nextDayAfter(latest.day)||latest.day):(ds[0]||"Day 1")}
-/** One word for a recommendation, from the status and reason the engine attached. */
+/** One word for a recommendation, from the status the engine attached. */
 // @ci-domain today,workout,session
 function rxVerdict(rec){
   if(rec.status==="configuration_required")return"configuration_required";
   if(rec.status==="manual")return"manual";
   if(rec.status==="new")return"new";
   if(rec.status==="add")return"up";
-  if(rec.status==="reduce")return rec.reason==="stalled"?"stalled":"down";
-  if(rec.reason==="recover")return"recover";
+  if(rec.status==="reduce")return"down";
   return"hold"}
-/** The shared verdict mark. Up, down, hold ("=") and recover draw a glyph; stalled, new and manual stay word-only. */
+/** The shared verdict mark. Up, down and hold ("=") draw a glyph; new and manual stay word-only. */
 function verdictMarkHtml(glyph){
-  if(glyph!=="up"&&glyph!=="down"&&glyph!=="hold"&&glyph!=="recover")return"";
+  if(glyph!=="up"&&glyph!=="down"&&glyph!=="hold")return"";
   return `<span class="verdictmark verdictmark--${glyph}"><span class="verdictmark__glyph" aria-hidden="true"></span></span>`}
 /** "100 × 8, 8, 8" for one load, "100 × 8, 90 × 10" when the load moved. */
 function rxSetsLine(sets,withUnit,{markup=false,marked=false}={}){
@@ -16506,26 +16505,15 @@ function renderEntryAdjusted(preview){
 /* A generated route's result is the review: the program first (name, four
    facts, what just changed, the week), then the answers it was built from, why
    it fits, what was adjusted and the constraints the lifter set. */
-/* B's conflict (Plan 072 §4.3): a job nothing in the catalog can fill names
-   the jobs and returns to the equipment, with the adjustment kept; any other
-   conflict says so plainly and returns to the screen that set it. */
-/** @param {string | null | undefined} purposeId */
-function entryJobName(purposeId){
-  const key=(entryUiWindow.RepForgeProgramReview?.JOB_KEYS||[]).find(item=>String(purposeId||"").endsWith(item));
-  return key?t(`entry.review.job.${key}`):""}
+/* B's conflict (Plan 072 §4.3): when the catalog cannot fill the program from
+   this equipment, say so and return to the equipment, with the adjustment kept. */
 /** @param {EntryFailure | null} failure */
 function renderBConflict(failure){
   const conflicts=Array.isArray(failure?.conflicts)?failure.conflicts:[];
-  const equipment=conflicts.filter(item=>item?.code==="no_eligible_exercise"||item?.code==="insufficient_candidates");
-  const time=conflicts.some(item=>item?.code==="time_ceiling_exceeded");
-  const jobs=[...new Set(equipment.map(item=>entryJobName(item.purposeId)).filter(Boolean))];
-  if(!equipment.length&&!time)return null;
-  const body=equipment.length&&jobs.length?t("entry.conflict_b.equipment",{jobs:WhyUi.whyList(jobs)}):t("entry.conflict_b.generic");
-  const target=equipment.length?"equipment":"session_length";
-  const backLabel=target==="equipment"?t("entry.conflict_b.back_equipment"):t("entry.back");
+  if(!conflicts.some(item=>item?.code==="insufficient_candidates"))return null;
   return entryHeading(t("entry.conflict_b.title"))+
-    `<div class="entry__notice entry__notice--error" role="alert"><p>${esc(body)}</p><p>${esc(t("entry.conflict_b.nothing"))}</p>`+
-    `<button type="button" class="btn btn--cta" data-entry-action="conflict-back" data-entry-step="${target}">${esc(backLabel)}</button></div>`}
+    `<div class="entry__notice entry__notice--error" role="alert"><p>${esc(t("entry.conflict_b.generic"))}</p><p>${esc(t("entry.conflict_b.nothing"))}</p>`+
+    `<button type="button" class="btn btn--cta" data-entry-action="conflict-back" data-entry-step="equipment">${esc(t("entry.conflict_b.back_equipment"))}</button></div>`}
 function renderResultStep(){
   const custom=entryState?.route==="custom";
   const resultTitle=custom?t("entry.result.custom_title"):t("entry.result.title");
