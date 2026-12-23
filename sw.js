@@ -1,7 +1,7 @@
-const CACHE = "repforge-v922";
+const CACHE = "repforge-v928";
 const MEDIA_CACHE = "repforge-media-v1";
 const ASSETS = [
-  "./", "./index.html", "./landing/entry.js?v=831", "./landing/public.css", "./styles.css", "./styles.css?v=921", "./motion-polish.css", "./motion-polish.css?v=840", "./manifest.webmanifest",
+  "./", "./index.html", "./landing/entry.js?v=917", "./landing/public.css", "./landing/public.css?v=917", "./styles.css", "./styles.css?v=921", "./motion-polish.css", "./motion-polish.css?v=840", "./manifest.webmanifest",
   { url: "./vendor/motion/motion.js", owner: "RepForgeMotion", required: false, immutable: true },
   { url: "./vendor/dnd-kit/dnd-kit.js", owner: "RepForgeDndRuntime", required: false },
   { url: "./vendor/dnd-kit/dnd-kit.runtime.js", owner: "RepForgeDndRuntime", required: false, immutable: true },

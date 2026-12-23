@@ -644,7 +644,7 @@ Outcome of the dead-read cleanup (2026-12-23, revision 921). The owner decided o
 | C3-f | deleted | `no_comparable_history` comes only from parsed history rows, which never carry `configuration_required`. The same conjunct in the `planned` check was out of scope and stays. |
 | C3-g | deleted, with `JOB_KEYS` from the `entry-ui` host, `purposeId` from the conflict type and two strings | No current producer emits either code or a conflict with `purposeId`, and conflicts are never stored. |
 | C3-h | deleted | `SLOT_KEYS` never had `equipmentId`, and every load and import boundary rejects unknown slot keys. |
-| C3-i | **kept: reachable**, by owner decision (2026-12-23) | The compiler of 2026-10-07 (`962e33255`) made ids such as `upper_a_horizontal_push`, which end in a `JOB_KEYS` entry, and today's validator accepts its output. A program saved then can still show the label. The owner decides. |
+| C3-i | **kept: reachable**, by owner decision (2026-12-23) | The compiler of 2026-10-07 (`962e33255`) made ids such as `upper_a_horizontal_push`, which end in a `JOB_KEYS` entry, and today's validator accepts its output. A program saved then can still show the label. |
 | C3-j | not touched | Owner-gated: `program-compiler.js` is bundled into the install-transfer Workers. |
 | C3-k | not touched | Owner-gated for the same reason; two shapes, not a dead read. |
 

@@ -48,6 +48,7 @@
     const scripts = [...head.querySelectorAll("script"), ...app.querySelectorAll("script")];
     scripts.forEach((script) => script.remove());
     document.documentElement.dataset.theme = "light";
+    document.querySelector('meta[name="theme-color"]').content = "#F4F2EF";
     document.body.classList.remove("public-landing");
     document.body.replaceChildren(app);
     document.head.append(head);
