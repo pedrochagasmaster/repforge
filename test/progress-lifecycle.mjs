@@ -278,7 +278,7 @@ if (BROWSER) {
     const step = await driveToPreview(page, { kind: "fewer_days", value: 3 });
     assert.equal(step.preview, true, "4→3 fewer-days resolves a generated successor");
     assert.match(step.text, /Training days: 4 → 3/, "preview states the frequency change");
-    assert.match(step.text, /[0-9a-f]{12,}/i, "preview carries the proposal hash");
+    assert.doesNotMatch(step.text, /[0-9a-f]{12,}/i, "preview shows the change, never the proposal hash");
     const mid = await stateOf(page);
     assert.equal(mid.metaId, before.metaId, "previewing leaves the program identity untouched");
     assert.equal(mid.definition, before.definition, "previewing leaves the live definition untouched");
