@@ -12,6 +12,7 @@ import { join } from "node:path";
 import { chooseRepsLeft, launchChromium, openShelfField, waitForAppBoot } from "./browser.mjs";
 import { STATE_KEY, DB_NAME, STORE_NAME } from "./lib/storage-names.mjs";
 import { createChecker } from "./lib/check.mjs";
+import { installSeedProgram } from "./fixtures/seed-program.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const CATALOG_TEXT = readFileSync(new URL("../assets/exercise-catalog.json", import.meta.url), "utf8");
@@ -530,6 +531,80 @@ async function openBackupImport(page, text, name) {
   await flush(page);
 }
 
+/* Programmed targets on movements without reps: the cue, the line under the name and Today's row say them with the
+ * metric's own labels and units, and the longest ones hold at 320 px with text at 200%. Subline order is the source's
+ * metric order. */
+const TARGET_CASES = [
+  { name: "Dumbbell lunge hold", targets: { durationPerSideSeconds: 45, persistentLoadPerSideKg: 100 },
+    en: "Time per side 45 s · Load per side, held 100 kg" },
+  { name: "Dumbbell farmer’s carry", targets: { distanceShortMeters: 1000, loadPerSideKg: 100 },
+    en: "Distance 1000 m · Load per side 100 kg" },
+  { name: "Dumbbell suitcase carry", targets: { loadKg: 100, distanceShortPerSideMeters: 1000 },
+    en: "Load 100 kg · Distance per side 1000 m" },
+  { name: "Side plank", targets: {}, en: "", head: "Log your time" },
+];
+
+async function programmedTargetCues(browser) {
+  for (const entry of TARGET_CASES) {
+    const id = CATALOG.exercises.find((item) => item.name === entry.name).id;
+    const context = await browser.newContext({ locale: "en", serviceWorkers: "block", viewport: { width: 320, height: 568 } });
+    try {
+      const page = await context.newPage();
+      const messages = captureBrowserErrors(page);
+      await page.goto(BASE);
+      await waitForBootWithDiagnostics(page, messages);
+      await page.evaluate(() => window.closeFirstRun?.());
+      await installSeedProgram(page, { key: STATE_KEY, waitFor: () => waitForBootWithDiagnostics(page, messages) });
+      const slotId = await page.evaluate(async ({ id, name, targets }) => {
+        const proposal = window.__repforgeWorkoutDraft.state();
+        const slot = proposal.programMeta.programDefinition.days[0].slots[0];
+        const definitions = rawMetricDefinitions(id);
+        Object.assign(slot, { exerciseId: id, sourceExerciseIds: [id], metricIds: definitions.map((metric) => metric.id),
+          metricDefinitions: definitions, displayName: name });
+        const bodyweight = rawExercise(id).bodyweight;
+        slot.loadingModel.bodyweightCoefficient = Number.isFinite(bodyweight) ? bodyweight : null;
+        for (const cycle of slot.prescriptionsByCycle) for (const set of cycle.sets) set.targets = { ...targets };
+        const row = proposal.program.find((item) => item.id === slot.id);
+        Object.assign(row, { libraryId: id, name, displayName: name, hasRepTarget: false });
+        delete row.min;
+        delete row.max;
+        await window.__repforgeCommitProposedState(proposal);
+        return slot.id;
+      }, { id, name: entry.name, targets: entry.targets });
+      await flush(page);
+      await reload(page);
+
+      const today = await page.locator(`[data-exopen="${slotId}"]`).first().innerText();
+      check(today.includes(entry.en || "sets") && !/\d\s*×\s*\d/.test(today), `${entry.name}: Today says the sets and targets`, today);
+
+      await page.evaluate(() => window.__repforgeEnterWorkout({}));
+      const card = page.locator("#workout .exercise.is-current");
+      await card.locator(".fx-cue.is-norep").waitFor({ timeout: 10000 });
+      const said = await card.evaluate((root) => ({
+        head: root.querySelector(".fx-cue__l1").textContent.trim(),
+        sub: root.querySelector(".fx-cue__l2")?.textContent.trim() || "",
+        meta: root.querySelector(".focus-ex__meta")?.textContent.trim() || "",
+        explained: root.querySelectorAll(".fx-cue__evidence, [data-why]").length,
+      }));
+      check(said.head === (entry.head || "Your targets") && said.sub === entry.en, `${entry.name}: the cue says its targets`, said);
+      check(said.meta.includes(entry.en || "sets") && !said.meta.includes("reps"), `${entry.name}: the line under the name has no rep range`, said);
+      check(said.explained === 0, `${entry.name}: no evidence line and no Why link`, said);
+
+      await page.evaluate(() => { document.documentElement.style.fontSize = "200%"; renderWorkout(); });
+      await card.locator(".fx-cue.is-norep").waitFor({ timeout: 10000 });
+      const spills = await card.evaluate((root) => [...root.querySelectorAll(".fx-cue, .fx-cue__l1, .fx-cue__l2, .focus-ex__meta")]
+        .filter((element) => element.getClientRects().length)
+        .map((element) => ({ name: element.className, scroll: element.scrollWidth, client: element.clientWidth,
+          right: element.getBoundingClientRect().right }))
+        .filter((box) => box.scroll > box.client + 1 || box.right > 321));
+      check(!spills.length, `${entry.name}: the cue holds at 320px with 200% text`, spills);
+      check(!messages.length, `${entry.name}: no browser errors`, messages);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
 async function main() {
   console.log("P067-S1: raw catalog → metric Focus → durable log/History/backup proof");
   const artifactDirectory = process.env.REPFORGE_ARTIFACT_DIR;
@@ -842,6 +917,8 @@ async function main() {
     check(same(afterShapeRetry.local?.programMeta?.programDefinition, shapeBefore.local?.programMeta?.programDefinition) &&
       same(afterShapeRetry.idb, shapeBefore.idb),
       "retry after restoring the checked catalog opens the same saved program");
+    stage = "programmed targets without reps";
+    await programmedTargetCues(browser);
   } catch (error) {
     const page = target && stage.includes("backup") ? target : source;
     const messages = page === target ? targetErrors : sourceErrors;

@@ -135,11 +135,15 @@ const rt = await loadAppRuntime([
   "substitutionProgram", "replacementSnapshot", "setActiveWorkoutDraft",
   "MaxSetUi", "sessionExercise", "applyCustomSub", "applyPredefinedSub", "ProfileUi",
   "setFieldVals", "persistUntouchedSuggestions", "engineSetSuggestion", "lastSetCarry",
+  "focusCue", "focusCueBlockHtml", "focusExMeta", "TodayUi",
 ], {
   beforeApp(win) {
     win.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
     win.RepForgeI18n = {
-      t: (k, vars = {}) => `${k}:${JSON.stringify(vars)}`,
+      // Key and variables, unless a test asks for the shipped strings (globalThis.__dictionary).
+      t: (k, vars = {}) => globalThis.__dictionary
+        ? String(globalThis.__dictionary[k]).replace(/\{(\w+)\}/g, (_, name) => vars[name])
+        : `${k}:${JSON.stringify(vars)}`,
       tp: (n, word) => `${word}${n === 1 ? "" : "s"}`,
       tOne: (k, n, vars = {}) => `${k}:${n}:${JSON.stringify(vars)}`,
       detectLang: () => "en",
@@ -1096,10 +1100,16 @@ const catalogNamed = (name) => {
 const repsOf = (semantic) => semantic === "reps" || semantic === "repsPerSide";
 
 /** An adaptive one-slot program (or a manual one), with an open draft on it. */
-async function openSwapSession(entry, { manual = false, sets = 3, planned = null, log = [] } = {}) {
+async function openSwapSession(entry, { manual = false, sets = 3, planned = null, log = [], targets = {}, settings = {} } = {}) {
   const snap = buildSeedSnapshot(rt, [
     { id: "slot-a", day: "Day 1", order: 1, name: entry.name, displayName: entry.name, libraryId: entry.id, sets, min: 6, max: 10, notes: "" },
   ], {}, log);
+  Object.assign(snap.settings, settings);
+  if (Object.keys(targets).length) {
+    for (const slot of snap.programMeta.programDefinition.days.flatMap((day) => day.slots))
+      for (const set of slot.prescriptionsByCycle.flatMap((cycle) => cycle.sets)) Object.assign(set.targets, targets);
+    snap.program = rt.durableProgramRows(snap.programMeta.programDefinition, [], snap.programMeta);
+  }
   if (!manual) {
     for (const slot of snap.programMeta.programDefinition.days.flatMap((day) => day.slots)) {
       const load = slot.metricDefinitions.find((metric) => /load/i.test(metric.semantic));
@@ -1356,4 +1366,113 @@ test("swap: after every set is logged, the replacement is coached as itself", as
   const rec = rt.recommendation(rt.sessionExercise(rt.makeProgram(state.program, null, state.programMeta).find("slot-a")));
   assert.equal(rec.prescription.exerciseId, floor.id);
   assert.notEqual(rec.targetSets[0].status, "recommended");
+});
+
+/* ---- The cue for sets without a rep count (2026-12-23) ---- */
+const DICTIONARIES = Object.fromEntries(["en", "pt"].map((lang) =>
+  [lang, JSON.parse(readFileSync(join(import.meta.dirname, `../i18n-${lang}.json`), "utf8"))]));
+
+/** The cue, its block, the line under the name and Today's table cell for set `n`, in one language. */
+function said(lang, n = 1) {
+  const state = globalThis.window.__repforgeWorkoutDraft.state();
+  globalThis.__dictionary = DICTIONARIES[lang];
+  try {
+    const ex = rt.sessionExercise(rt.makeProgram(state.program, null, state.programMeta).find("slot-a"));
+    const rec = rt.recommendation(ex), draft = rt.hydrateWorkoutDraft();
+    const cue = rt.focusCue(ex, n, rec, draft, rt.last(ex), false);
+    return {
+      kind: cue.kind, head: cue.headHtml.replace(/<[^>]+>/g, ""), sub: cue.sub,
+      block: rt.focusCueBlockHtml(ex, n, rec, cue, { peek: false, name: ex.name, draft }),
+      meta: rt.focusExMeta(ex), today: rt.TodayUi.rxTargetText(ex, rec),
+      editing: rt.focusCue(ex, n, rec, draft, rt.last(ex), true).kind,
+    };
+  } finally {
+    delete globalThis.__dictionary;
+  }
+}
+/** `rows` are [head, subline, meta] per language. */
+function assertCue(n, rows) {
+  for (const [lang, [head, sub, meta]] of Object.entries(rows)) {
+    const got = said(lang, n);
+    assert.deepEqual([got.head, got.sub, got.meta, got.today], [head, sub, meta, meta], lang);
+    assert.ok(!got.block.includes("fx-cue__evidence") && !got.block.includes("data-why"), `${lang}: no evidence, no Why link`);
+    assert.equal(got.editing, "edit", `${lang}: editing a saved set keeps its cue`);
+  }
+}
+
+test("cue: a timed set with no target asks for the time", async () => {
+  await openSwapSession(catalogNamed("Side plank"));
+  assertCue(1, { en: ["Log your time", "", "3 sets"], pt: ["Registre seu tempo", "", "3 séries"] });
+});
+
+test("cue: real targets are listed with their labels and units, in the lifter's unit", async () => {
+  await openSwapSession(catalogNamed("Forearm plank"), { targets: { durationSeconds: 45 } });
+  assertCue(1, { en: ["Your targets", "Time 45 s", "3 sets · Time 45 s"], pt: ["Suas metas", "Tempo 45 s", "3 séries · Tempo 45 s"] });
+  // Today draws the same cell before any workout is open.
+  rt.setActiveWorkoutDraft(null);
+  const state = globalThis.window.__repforgeWorkoutDraft.state();
+  const ex = rt.makeProgram(state.program, null, state.programMeta).find("slot-a");
+  assert.ok(rt.TodayUi.rxTargetText(ex, rt.recommendation(ex)).includes("focus.metric.duration_seconds"));
+  const loaded = { loadKg: 100, distanceShortMeters: 20 };
+  await openSwapSession(catalogNamed("Goblet carry"), { targets: loaded });
+  assertCue(1, {
+    en: ["Your targets", "Load 100 kg · Distance 20 m", "3 sets · Load 100 kg · Distance 20 m"],
+    pt: ["Suas metas", "Carga 100 kg · Distância 20 m", "3 séries · Carga 100 kg · Distância 20 m"],
+  });
+  for (const [lang, rows] of [
+    ["en", ["Your targets", "Load 220.46 lb · Distance 20 m", "3 sets · Load 220.46 lb · Distance 20 m"]],
+    ["pt", ["Suas metas", "Carga 220,46 lb · Distância 20 m", "3 séries · Carga 220,46 lb · Distância 20 m"]],
+  ]) {
+    await openSwapSession(catalogNamed("Goblet carry"), { targets: loaded, settings: { unit: "lb", lang } });
+    assertCue(1, { [lang]: rows });
+  }
+});
+
+test("cue: a set with a load and no target asks for the load, whatever was lifted before", async () => {
+  const carry = catalogNamed("Goblet carry");
+  const log = await historyOf(carry, { load: 40, amount: 20 });
+  await openSwapSession(carry, { log });
+  assertCue(1, { en: ["Pick your load", "", "3 sets"], pt: ["Escolha sua carga", "", "3 séries"] });
+});
+
+test("cue: after a logged set and a swap to a movement without reps, the old range and load are gone", async () => {
+  await openSwapSession(catalogNamed("Barbell bench press"), { planned: 100 });
+  await logSet(1, { load: 100, reps: 8 });
+  const plank = catalogNamed("Side plank");
+  await rt.applyCustomSub("slot-a", plank.name, plank.id);
+  assertCue(2, { en: ["Log your time", "", "3 sets"], pt: ["Registre seu tempo", "", "3 séries"] });
+  const carry = catalogNamed("Goblet carry");
+  await rt.applyCustomSub("slot-a", carry.name, carry.id);
+  assertCue(2, { en: ["Pick your load", "", "3 sets"], pt: ["Escolha sua carga", "", "3 séries"] });
+});
+
+test("cue: a rep movement in a slot without a rep range", async () => {
+  await openSwapSession(catalogNamed("Side plank"));
+  await logSet(1, { amount: 45 });
+  const bench = catalogNamed("Barbell bench press");
+  await rt.applyCustomSub("slot-a", bench.name, bench.id);
+  assertCue(2, { en: ["Pick your load", "", "3 sets"], pt: ["Escolha sua carga", "", "3 séries"] });
+  const bare = rt.catalogSnapshot.exercises.find((entry) =>
+    (rt.rawMetricDefinitions(entry.id) || []).map((metric) => metric.semantic).join() === "reps");
+  await rt.applyCustomSub("slot-a", bare.name, bare.id);
+  assertCue(2, { en: ["Log your reps", "", "3 sets"], pt: ["Registre suas repetições", "", "3 séries"] });
+});
+
+test("cue: a movement with a rep range keeps its cue and line", async () => {
+  await openSwapSession(catalogNamed("Barbell bench press"));
+  const got = said("en", 1);
+  assert.notEqual(got.kind, "norep");
+  assert.ok(got.meta.includes("6–10"), got.meta);
+  assert.ok(got.today.includes("×"), got.today);
+});
+
+test("cue: every catalog movement without reps and without a load records time", () => {
+  const bare = [];
+  for (const entry of rt.catalogSnapshot.exercises) {
+    const semantics = (rt.rawMetricDefinitions(entry.id) || []).map((metric) => metric.semantic);
+    if (!semantics.length || semantics.some((semantic) => repsOf(semantic) || /load|assistance/i.test(semantic))) continue;
+    bare.push({ name: entry.name, timed: semantics.some((semantic) => /^duration/.test(semantic)) });
+  }
+  assert.ok(bare.length > 0);
+  assert.deepEqual(bare.filter((item) => !item.timed), []);
 });

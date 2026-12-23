@@ -7166,7 +7166,7 @@ const TodayUi=window.TauriferTodayUi.create({
   $, $$, t, tp, tOne, esc, fmt, kfmt, fmtLoad, fmtClock, toDisplay, unitLabel, today, localIsoDate, isWork, rowMuscles,
   movedTonnage, liftKey, nextDayAfter, sessionOutcomeGroups:(rows,prs)=>SessionSummaryUi.sessionOutcomeGroups(rows,prs),
   summaryGroupHtml:(lift,summary,options)=>SessionSummaryUi.summaryGroupHtml(lift,summary,options),
-  canTakeFocus, programPrescriptionSummary, setSuggestion, sessionExercise,
+  canTakeFocus, programPrescriptionSummary, noRepPrescription, setSuggestion, sessionExercise,
   recommendation:(ex,options)=>recommendation(ex,options), rxVerdict, rxSetsLine, verdictMarkHtml, last, exerciseDisplayName,
   partialMarkup, dayLabel, days:()=>days(), exercises, hasProgramContent, draftHasProgress, restState:RestDialUi.restState,
   formatLongDate, weekdayLetters, weeklySnapshot, mesocycleWeek, mesocycleWeekCopy, isProgramDeloadWeek, weekRange,
@@ -7848,6 +7848,11 @@ function focusCue(ex,n,r,draft,prev,editing){
     const sentence=t(loadText?"maxset.cue_head":"maxset.cue_head_noload",{load:"\u0000",unit});
     return{kind:"maxset",move:"",loadText,headHtml:esc(sentence).replace("\u0000",`<b class="fx-cue__load">${esc(loadText)}</b>`),
       sub:t("maxset.cue_sub",{n:maxSet.calibration.predictedReps})}}
+  // Without a rep count there is no range or engine move to say: the set's own targets, or what to enter.
+  const noRep=noRepPrescription(ex,n);
+  if(noRep)return{kind:"norep",move:"",headHtml:esc(noRep.kind==="targets"?t("focus.cue.your_targets")
+    :noRep.kind==="load"?t("focus.cue.choose_load"):noRep.kind==="reps"?t("focus.cue.log_reps"):t("focus.cue.log_time")),
+    sub:noRep.targets};
   const ramp=focusRamp(ex,n,r);
   if(ramp&&ramp.record.basis!=="typed")return{kind:"ramp",move:"",ramp,headHtml:esc(t("focus.cue.find_weight")),
     sub:t("focus.cue.reps",{reps:ex.min})};
@@ -8015,8 +8020,10 @@ function standingLine(rec,n,cls){
 function focusCueBlockHtml(ex,n,r,cue,{peek,name,draft}){
   const glyph=verdictMarkHtml(cue.move);
   const mark=glyph?`<span class="fx-cue__mark" aria-hidden="true">${glyph}</span>`:"";
-  const why=focusWhyHtml(ex,r,{peek,name,draft,label:t("focus.evidence.why"),cls:"fx-cue__why"});
-  const evidence=focusEvidenceText(ex,n,r,cue);
+  // A cue without reps makes no suggestion, so there is nothing to explain.
+  const explained=cue.kind!=="norep";
+  const why=explained?focusWhyHtml(ex,r,{peek,name,draft,label:t("focus.evidence.why"),cls:"fx-cue__why"}):"";
+  const evidence=explained?focusEvidenceText(ex,n,r,cue):"";
   const cancel=cue.kind==="edit"
     ?`<button type="button" class="text-link fx-cue__cancel"${peek?dead():" data-fcancel"}>${esc(t("focus.cancel_edit"))}</button>`:"";
   const subRow=(cue.sub||cue.plates!=null)
@@ -8120,6 +8127,8 @@ function toggleFocusLedger(button){
 /** An effort window of one value reads as that value: "1 left", never "1–1 left". */
 const singleRir=line=>String(line).replace(/(· )(\d+(?:[.,]\d+)?)–\2(?= (?:left|sobrando))/g,"$1$2");
 function focusExMeta(ex){
+  const noRep=noRepPrescription(ex);
+  if(noRep)return noRep.summary;
   if(ex?.hasRepTarget===false)return programPrescriptionSummary(ex);
   // A canonical slot is adaptive or manual; its RIR comes from its own sets.
   const facts=canonicalSlotFacts(ex);
@@ -8237,6 +8246,29 @@ function programPrescriptionSummary(ex,cycleNumber=mesocycleLifecycle(state?.pro
   const targets=definitions.map(metric=>canonicalMetricTargetText(metric,set?.targets?.[metric.semantic])).filter(Boolean);
   const setLabel=ex?.sets===1?t("history.sets.one",{n:1}):t("entry.catalogue.sets_exact",{n:+ex?.sets||0});
   return targets.length?`${setLabel} · ${targets.join(" · ")}`:setLabel}
+/** What a set without a rep count asks for, read from the set about to be done (set `n`, else the first pending one):
+ *  a set with no rep metric, or a rep movement swapped into a slot that never had a rep target. Null when the rep cues
+ *  apply. A load target on a swapped slot was written for the movement swapped out, so it is not a target.
+ *  `kind` is the cue: the real targets, else what to enter. `summary` is the set count with those targets. */
+function noRepPrescription(/** @type {any} */ ex,/** @type {number|null} */ n=null){
+  const slot=canonicalPrescriptionSlot(ex)?.slot,swapped=!!draftSubstitution(ex.id);
+  let set=n==null?null:draftSetAt(ex.id,n);
+  for(let k=1;!set&&k<=sessionSetCount(ex);k++){const item=draftSetAt(ex.id,k);if(item?.completion==="pending"&&item.role!=="warmup")set=item}
+  let programmed=set?.programmed;
+  if(!programmed){
+    // No set left to do: the slot's own prescription, or the replacement's metrics with no targets of its own.
+    const cycle=slot?.prescriptionsByCycle?.find(/** @param {any} item */ item=>item.cycleIndex===(mesocycleLifecycle(state.programMeta).current||1))||slot?.prescriptionsByCycle?.[0];
+    programmed=swapped?{metrics:rawMetricDefinitions(ex.libraryId)}:{metrics:slot?.metricDefinitions,targets:cycle?.sets?.[0]?.targets}}
+  const metrics=/** @type {any[]} */ (programmed.metrics||[]);
+  if(!metrics.length)return null;
+  const repsMetric=metrics.find(metric=>METRIC_FIELD_SEMANTICS.reps.includes(metric.semantic));
+  if(repsMetric&&(!swapped||ex.hasRepTarget!==false||programmed.targets?.[repsMetric.semantic]!=null))return null;
+  const loaded=(/** @type {any} */ metric)=>METRIC_FIELD_SEMANTICS.load.includes(metric.semantic);
+  const targets=metrics.filter(metric=>!(swapped&&loaded(metric)))
+    .map(metric=>canonicalMetricTargetText(metric,programmed.targets?.[metric.semantic])).filter(Boolean).join(" · ");
+  const sets=Number(ex.sets)||0,setLabel=sets===1?t("history.sets.one",{n:1}):t("entry.catalogue.sets_exact",{n:sets});
+  const kind=targets?"targets":metrics.some(loaded)?"load":repsMetric?"reps":"time";
+  return{kind,targets,summary:targets?`${setLabel} · ${targets}`:setLabel}}
 function metricLabel(metric){
   const keys={loadKg:"focus.metric.load_kg",assistanceKg:"focus.metric.assistance_kg",reps:"focus.metric.reps",
     durationSeconds:"focus.metric.duration_seconds",distanceShortMeters:"focus.metric.distance_short_meters",

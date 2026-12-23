@@ -97,10 +97,29 @@ async function noRepSwapJourney(browser, pageErrors) {
       { exerciseId, setId });
     };
 
+    // Without reps the cue says what to enter, with no rep range above it and nothing to explain.
+    const assertCue = async (head, label) => {
+      const card = page.locator("#workout .exercise.is-current");
+      await card.locator(".fx-cue.is-norep").waitFor();
+      const said = await card.evaluate((root) => ({
+        head: root.querySelector(".fx-cue__l1").textContent.trim(),
+        sub: root.querySelector(".fx-cue__l2")?.textContent.trim() || "",
+        meta: root.querySelector(".focus-ex__meta")?.textContent.trim() || "",
+        explained: root.querySelectorAll(".fx-cue__evidence, [data-why]").length,
+      }));
+      assert(said.head === head && said.sub === "" && said.explained === 0 && /^\d+ sets?$/.test(said.meta),
+        `${label}: "${head}", sets only, no explanation`, JSON.stringify(said));
+    };
+
     await swap(plank);       // reps -> timed
+    await assertCue("Log your time", "reps to timed");
     await swap(reps);        // timed -> reps
+    assert(await page.locator("#workout .exercise.is-current .fx-cue.is-norep").count() === 0,
+      "a rep movement in a rep slot keeps its own cue");
     await swap(carry);       // reps -> carry
+    await assertCue("Pick your load", "reps to carry");
     await swap(plank);       // carry -> timed
+    await assertCue("Log your time", "carry to timed");
     await page.locator("#workout [data-ex-actions]").click();
     await page.waitForSelector("#exActionsSheet.is-open");
     await page.locator("#exActionRestoreOrigBtn").click();
@@ -110,6 +129,7 @@ async function noRepSwapJourney(browser, pageErrors) {
     await swap(carry);
     await logSet(1, 20);
     await swap(plank);       // the logged carry set stays; only pending sets move
+    await assertCue("Log your time", "after a logged set");
     await logSet(2, 30);
 
     const result = await finishEarly(page);
