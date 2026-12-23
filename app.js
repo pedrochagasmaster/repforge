@@ -11150,8 +11150,9 @@ function observeChartResize(canvas){
       return c?.isConnected&&chartDrawnWidth.has(c)&&chartDrawnWidth.get(c)!==(c.clientWidth||320)});
     if(stale)chartResizeFrame=requestAnimationFrame(()=>{chartResizeFrame=0;redrawChart()})});
   chartResizeObserver.observe(canvas.parentElement)}
-/* A canvas does not wait for a web font: it draws in a fallback until the face has loaded, and no text on the way here
-   may have asked for the chart's two. Load them, then draw again; once they are ready this does nothing. */
+/** A canvas does not wait for a web font: it draws in a fallback until the face has loaded, and no text on the way here
+ *  may have asked for the chart's two. Load them, then draw again; once they are ready this does nothing.
+ *  @param {string[]} faces */
 function loadChartFaces(faces){
   const fonts=document.fonts,ready=()=>faces.every(face=>fonts.check(face));
   if(!fonts?.load||ready())return;
