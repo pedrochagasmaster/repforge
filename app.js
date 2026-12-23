@@ -11568,6 +11568,13 @@ function observeChartResize(canvas){
       return c?.isConnected&&chartDrawnWidth.has(c)&&chartDrawnWidth.get(c)!==(c.clientWidth||320)});
     if(stale)chartResizeFrame=requestAnimationFrame(()=>{chartResizeFrame=0;redrawChart()})});
   chartResizeObserver.observe(canvas.parentElement)}
+/* A canvas does not wait for a web font: it draws in a fallback until the face has loaded, and no text on the way here
+   may have asked for the chart's two. Ask once, then draw again. */
+let chartFaces=null;
+function loadChartFaces(faces){
+  const fonts=document.fonts;
+  if(chartFaces||!fonts?.load||faces.every(face=>fonts.check(face)))return;
+  chartFaces=Promise.all(faces.map(face=>fonts.load(face))).then(redrawChart,()=>{})}
 function draw(rows,sel="#chart"){
   const c=$(sel);if(!c)return;
   const ctx=c.getContext("2d"),w=c.clientWidth||320,h=240,ratio=devicePixelRatio||1;
@@ -11589,11 +11596,13 @@ function draw(rows,sel="#chart"){
     const lineHeight=pal.captionSize*1.35,startY=h/2-(lines.length-1)*lineHeight/2;
     lines.forEach((line,index)=>ctx.fillText(line,w/2,startY+index*lineHeight));return
   }
+  const dataFont=`${fontSize} ${pal.dataFontFamily}`;
+  loadChartFaces([dataFont,`${pal.strongWeight} ${dataFont}`]);
   const vals=rows.map(r=>r.e1rm??r.top),max=Math.max(...vals),min=Math.min(...vals),span=max-min||1,pad=span*0.25;
   const lo=Math.max(0,min-pad),hi=max+pad,rng=hi-lo||1;
   const decimals=chartLabelDecimals(rng),yLabel=v=>{const d=toDisplay(v);return decimals?fmt(+d.toFixed(1)):fmt(Math.round(d))};
   const tickLabels=Array.from({length:4},(_,i)=>`${yLabel(hi-(rng*i/3))} ${unitLabel()}`);
-  ctx.font=`${fontSize} ${pal.dataFontFamily}`;
+  ctx.font=dataFont;
   const measuredLeft=Math.max(...tickLabels.map(label=>ctx.measureText(label).width));
   const padL=Math.max(42,Math.ceil(measuredLeft)+12),padR=14;
   const padT=Math.max(22,pal.captionSize*1.35),padB=Math.max(26,pal.captionSize*1.5);
@@ -11617,7 +11626,7 @@ function draw(rows,sel="#chart"){
   rows.forEach((r,i)=>{const v=r.e1rm??r.top,last=i===rows.length-1;ctx.beginPath();ctx.arc(X(i),Y(v),last?4:3.5,0,7);
     ctx.fillStyle=accent;ctx.fill()});
   const lastV=rows.at(-1).e1rm??rows.at(-1).top,lx=X(rows.length-1),ly=Y(lastV),valueLabel=`${fmt(Math.round(toDisplay(lastV)))} ${unitLabel()}`;
-  ctx.fillStyle=pal.deep;ctx.font=`${pal.strongWeight} ${fontSize} ${pal.dataFontFamily}`;
+  ctx.fillStyle=pal.deep;ctx.font=`${pal.strongWeight} ${dataFont}`;
   const alignRight=lx+ctx.measureText(valueLabel).width+10>w-padR;ctx.textAlign=alignRight?"right":"left";
   ctx.fillText(valueLabel,lx+(alignRight?-10:9),ly-pal.captionSize*.75);
   ctx.fillStyle=C.dim;ctx.font=`${fontSize} ${fontFamily}`;ctx.textBaseline="alphabetic";
