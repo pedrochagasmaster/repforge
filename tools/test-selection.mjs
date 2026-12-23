@@ -278,6 +278,7 @@ const DOMAIN_RULES = [
   { match: /^landing-ui\.js$/, lanes: ["fast", "state", "entry", "privacy"], why: "the landing page, its proof and feature tabs, and the first-run gate (entry and install; it reports landing telemetry)" },
   { match: /^why-sheet\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "Why this weight sheet and engine-fact readers; left a global app.js region, so the app shell's lanes" },
   { match: /^profile-ui\.js$/, lanes: ["fast", "state", "entry", "workout", "privacy"], why: "calibration gauge, saved-evidence profile and findings; left a global app.js region, so the app shell's lanes" },
+  { match: /^today-ui\.js$/, lanes: ["fast", "entry", "workout"], why: "Today, the live card and the mini bar; the program-editor day and entry journeys cover Today" },
   { match: /^max-set-ui\.js$/, lanes: ["fast", "entry", "workout"], why: "max set offer, guess sheet and result; Landing draws its bar" },
   { match: /^progress-ui\.js$/, lanes: ["fast", "workout"], why: "Progress record timeline, Overview cards, Strength and Volume dashboards, Review details, and exercise detail and chart markup" },
   { match: /^progress-model\.js$/, lanes: ["fast", "workout"], why: "Progress projections and History consumers" },

@@ -13,7 +13,7 @@
     {
       "file": "app.js",
       "code": "TS18048",
-      "count": 7
+      "count": 6
     },
     {
       "file": "app.js",
@@ -28,7 +28,7 @@
     {
       "file": "app.js",
       "code": "TS2339",
-      "count": 573
+      "count": 566
     },
     {
       "file": "app.js",
@@ -42,13 +42,11 @@
     },
     {
       "file": "app.js",
-      "code": "TS2362",
-      "count": 2
+      "code": "TS2362"
     },
     {
       "file": "app.js",
-      "code": "TS2363",
-      "count": 2
+      "code": "TS2363"
     },
     {
       "file": "app.js",
@@ -91,12 +89,12 @@
     {
       "file": "app.js",
       "code": "TS7005",
-      "count": 584
+      "count": 571
     },
     {
       "file": "app.js",
       "code": "TS7006",
-      "count": 2350
+      "count": 2304
     },
     {
       "file": "app.js",
@@ -134,7 +132,7 @@
     {
       "file": "app.js",
       "code": "TS7053",
-      "count": 77
+      "count": 70
     },
     {
       "file": "calibration-gauge.js",

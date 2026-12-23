@@ -607,7 +607,7 @@ async function restPillJourney(browser) {
   const shown = () => page.evaluate(() => {
     const visible = (el) => !!el && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== "hidden";
     return { pill: visible(document.querySelector("#restBar")), mini: visible(document.querySelector("#miniBar")),
-      miniRest: !!document.querySelector("#miniBar.is-rest"), restPhase: sessionRestPhase()?.kind || null,
+      miniRest: !!document.querySelector("#miniBar.is-rest"), restPhase: TodayUi.sessionRestPhase()?.kind || null,
       tab: visible(document.querySelector("#restTab")) };
   });
   const before = await clock();

@@ -1140,7 +1140,7 @@ test("verify publishes the changed frames it rendered when CI asks for captures"
 
 const AREA_CASES = [
   // [area, file, line that starts with, flows that must be verified, flows that must not]
-  ["Today", "app.js", "function renderToday(", ["today"], ["progress", "settings", "install", "library", "onboarding-start"]],
+  ["Today", "today-ui.js", "  function renderToday(", ["today"], ["progress", "settings", "install", "library", "onboarding-start"]],
   ["Today", "styles.css", ".today-session{", ["today"], ["workout", "progress", "history", "settings"]],
   ["History", "app.js", "function historySessionOutcome(", ["history"], ["today", "workout", "settings", "onboarding-start"]],
   ["History", "styles.css", "/* ---- History session page", ["history"], ["today", "progress", "settings"]],
@@ -1412,6 +1412,10 @@ test("affected selection is narrow when proven and fail-safe when it is not", ()
   const maxSetUi = selectAffected(["max-set-ui.js"]);
   assert.equal(maxSetUi.mode, "selected");
   assert.deepEqual([...new Set(maxSetUi.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "workout"]);
+  const todayUi = selectAffected(["today-ui.js"]);
+  assert.equal(todayUi.mode, "selected");
+  assert.deepEqual([...new Set(todayUi.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "workout"]);
+  assert.equal(selectFullLane(["today-ui.js"], { patches: {} }).mode, "selected", "today-ui.js maps to today, workout, session and history");
   const restDialUi = selectAffected(["rest-dial-ui.js"]);
   assert.equal(restDialUi.mode, "selected");
   assert.deepEqual([...new Set(restDialUi.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "state", "workout"]);
