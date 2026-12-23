@@ -7480,11 +7480,11 @@ function renderToday(){ProfileUi.renderTodayProfile();const dateEl=$("#todayDate
     const segs=mc.total||6,cur=mc.current||0,weekCopy=mesocycleWeekCopy(mc);
     // The name is the strip's keyboard stop (the whole strip takes a pointer tap); the estimate's info button stays its
     // own control beside it, never inside another button. The chevron says the strip goes somewhere, from its right edge.
-    progEl.innerHTML=`<div class="today-prog__name" role="button" tabindex="0"${weekCopy?` aria-describedby="todayProgramWeek"`:""}>${esc(nm||t("untitled_program"))}</div>`+
+    progEl.innerHTML=`<div class="today-prog__line"><div class="today-prog__name" role="button" tabindex="0"${weekCopy?` aria-describedby="todayProgramWeek"`:""}>${esc(nm||t("untitled_program"))}</div>`+
       (weekCopy?`<div class="today-prog__week" id="todayProgramWeek">${esc(weekCopy)}</div>`:"")+
+      (isProgramDeloadWeek(mc)?`<div class="today-prog__deload">${esc(t("today.deload_week"))}</div>`:"")+`</div>`+
       (ProfileUi.todayEstimateNotice()?`<button type="button" id="todayEstimateInfo" class="icon-btn icon-btn--ghost" aria-haspopup="dialog" aria-label="${esc(ProfileUi.findingNeedText(ProfileUi.todayEstimateNotice()))}"><span aria-hidden="true">ⓘ</span></button>`:"")+
       `<span class="chevron today-prog__chev" aria-hidden="true"></span>`+
-      (isProgramDeloadWeek(mc)?`<div class="today-prog__deload">${esc(t("today.deload_week"))}</div>`:"")+
       `<div class="segbar" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i<Math.min(cur,segs)?" is-done":""}${i===Math.min(cur,segs)-1?" is-current":""}"></span>`).join("")}</div>`}
     else{progEl.classList.add("hidden");progEl.innerHTML=""}}
   // A saved session means today is spent: Today recaps it instead of offering the

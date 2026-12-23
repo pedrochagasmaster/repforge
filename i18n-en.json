@@ -2925,6 +2925,7 @@
   "relay.share.who_row_sub": "Optional",
   "relay.share.name_label": "Your name",
   "relay.share.registration_label": "Registration (optional)",
+  "relay.share.registration_field": "Registration",
   "relay.share.registration_placeholder": "For example, CREF 012345-G/SP",
   "relay.share.message_label": "Message",
   "relay.share.attribution_note": "Shown when they open the program. Taurifer doesn't check names or registrations.",

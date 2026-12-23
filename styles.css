@@ -3484,8 +3484,8 @@ p.program-editor__metric-composition>span{display:block;margin-bottom:var(--spac
 .program-editor-onboarding .program-editor__exercise-body{padding:12px 16px 0}
 .program-editor-onboarding .program-editor__sets{min-height:58px}
 
-.program-editor-onboarding .program-editor__exercise-actions{margin-top:14px}
-.program-editor-onboarding .program-editor__exercise-actions button{min-height:50px}
+.program-editor-onboarding .program-editor__exercise-actions{flex-wrap:wrap;margin-top:14px}
+.program-editor-onboarding .program-editor__exercise-actions button{flex:1 1 7rem;min-height:50px}
 @media (max-width:340px){
   /* A compact Build header keeps its editable exercise name on a complete row.
      The summary/toggle remain below it, so an actual input value never becomes
@@ -4280,6 +4280,7 @@ body.is-focus-wo #glossary .glossary__body{font-family:var(--font-language);font
 .onb__nav .btn--steel:only-child{flex:1}
 
 /* Settings' training-data fields take the data face with tabular figures, as the editor's metric fields do. */
+#saveSettings{margin-top:var(--space-16)}
 #settings :is(#jumpPct,#minJump,#rirHigh,#hardRir,#restSec){font-family:var(--font-training-data);font-feature-settings:"tnum";font-variant-numeric:tabular-nums}
 .guide-replay{padding:12px 14px;display:grid;gap:8px}
 .guide-replay[hidden]{display:none}
@@ -4548,12 +4549,13 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .icon-btn--ghost{color:var(--ink)}
 .today-prog{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--space-8);padding:0 0 12px;border-bottom:1px solid var(--boundary-decorative)}
 .today-prog__name:focus-visible{outline:var(--control-focus-outline);outline-offset:2px;border-radius:var(--radius-compact)}
-.today-prog__chev{margin-left:auto;align-self:center;color:var(--color-ink-secondary)}
+/* The words wrap in their own column, so the two controls on the right never drop to a row of their own. */
+.today-prog__line{display:flex;flex:1 1 0;flex-wrap:wrap;align-items:baseline;column-gap:var(--space-8);min-width:0}
+.today-prog__chev{flex:none;color:var(--color-ink-secondary)}
 .today-prog > .segbar{flex-basis:100%}
-/* The name is a 44px button: its text sits mid-height, and the week shares its baseline. */
-.today-prog > :is(.today-prog__name,.today-prog__week){align-self:baseline}
-.today-prog > .today-prog__week::before{content:"·";margin-right:var(--space-8)}
+.today-prog__week::before{content:"·";margin-right:var(--space-8)}
 .today-prog__name{display:flex;align-items:center;font-family:var(--font-language);font-size:var(--font-size-body);font-weight:var(--weight-semibold);line-height:var(--line-standard);color:var(--color-ink)}
+.today-prog__deload{flex-basis:100%}
 .today-prog__week,.today-prog__deload{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary);margin-top:4px}
 .today-prog .segbar{margin-top:10px}
 #todayProgram .segbar__seg{background:var(--boundary-required);border-radius:var(--radius-compact)}
@@ -5460,7 +5462,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .profile-depth{border-top:1px solid var(--rule);margin-top:var(--space-12)}
 .profile-depth p{font-size:var(--font-size-body-small);margin:var(--space-8) 0}
 .profile-depth .profile-caption{font-size:var(--font-size-caption)}
-.profile-scope-inline{margin:var(--space-18) 0;padding-bottom:var(--space-18);border-bottom:1px solid var(--rule)}
+.profile-scope-inline{margin:var(--space-18) 0}
 #profileScopeTitle{margin:var(--space-12) 0 var(--space-4);font-size:var(--font-size-title);font-weight:var(--weight-semibold);line-height:var(--line-tight);letter-spacing:-.02em;overflow-wrap:anywhere}
 .profile-scope-rings{display:flex;gap:var(--space-32);align-items:center;margin:var(--space-26) 0;border-bottom:1px solid var(--rule);padding-bottom:var(--space-18)}
 .profile-scope-rings>div{flex:1;min-width:0;display:flex;align-items:center;flex-direction:column;gap:var(--space-8);text-align:center;font-size:var(--font-size-body-small)}
@@ -8670,6 +8672,9 @@ body.is-entry-editor #entryProgramName,
 /* What a proposal changes, one fact per hairline row; what the next block can be, one row per action. */
 #stats #reviewPanel .review__diff{margin:var(--space-8) 0 0;padding:0;list-style:none;border-bottom:1px solid var(--boundary-decorative)}
 #stats #reviewPanel .review__diff li{padding:var(--space-8) 0;border-top:1px solid var(--boundary-decorative);font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
+/* Kept edits and the changes themselves are one run of rows: one hairline between the two lists, not two. */
+#stats #reviewPanel .review__diff+.review__diff{margin-top:0}
+#stats #reviewPanel .review__diff+.review__diff li:first-child{border-top:0}
 #stats #reviewPanel .review__action{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);width:100%;min-height:56px;padding:var(--space-12) 0;border:0;border-top:1px solid var(--boundary-decorative);border-radius:var(--radius-none);background:var(--control-quiet-bg);color:var(--control-quiet-ink);font-family:var(--font-language);font-size:var(--font-size-body);line-height:var(--line-standard);text-align:left;cursor:pointer}
 #stats #reviewPanel .review__action:last-child{border-bottom:1px solid var(--boundary-decorative)}
 #stats #reviewPanel .review__action .chevron{flex:none;color:var(--color-ink-secondary)}
@@ -9119,6 +9124,7 @@ body.is-entry-editor #entryProgramName,
 }
 .entry-dialog__title:focus-visible{outline:none}
 .entry-dialog__body{margin:0 0 var(--space-18);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
+.entry-dialog .entry__field-input{font-size:var(--font-size-body)}
 .entry-dialog__error{margin:calc(-1 * var(--space-8)) 0 var(--space-16);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-destructive)}
 .entry-dialog__actions{display:flex;flex-direction:column;gap:var(--space-8)}
 .entry-dialog__actions .btn{width:100%;flex:0 0 auto}
@@ -9778,7 +9784,7 @@ body.is-entry-editor #entryProgramName,
 .week-proposal__actions{margin-top:var(--space-16);gap:var(--space-16)}
 .week-proposal__actions .text-link{min-height:44px}
 
-#todayProgram #todayEstimateInfo{flex:none}
+#todayProgram #todayEstimateInfo{flex:none;margin-inline:calc(-1 * var(--space-8))}
 #todayDash > #todayWeekCard{margin-top:var(--space-18)}
 #todayDash > #todaySessionLabel{margin-top:var(--space-18)}
 #todaySession:has(.today-dayhead){margin-top:var(--space-18)}

@@ -2925,6 +2925,7 @@
   "relay.share.who_row_sub": "Opcional",
   "relay.share.name_label": "Seu nome",
   "relay.share.registration_label": "Registro profissional (opcional)",
+  "relay.share.registration_field": "Registro profissional",
   "relay.share.registration_placeholder": "Por exemplo, CREF 012345-G/SP",
   "relay.share.message_label": "Recado",
   "relay.share.attribution_note": "Aparece quando a pessoa abrir o treino. O Taurifer não confere nomes nem registros.",
