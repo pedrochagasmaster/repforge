@@ -124,7 +124,7 @@ export async function profileRingProofs(browser, assert, base) {
       'older numeric-RIR history counts saved dates at half quality without exceeding engine Learning',olderProfile);
     await page.locator('#overviewProfile [data-profile-lift]').first().click();
     const olderDepth=await page.locator('#profilePage .profile-depth').innerText();
-    assert(olderDepth.includes('1.5 of 64'),'reader displays weighted date steps for older history',olderDepth);
+    assert(olderDepth.includes('3 training days')&&!olderDepth.includes('1.5'),'reader counts whole training days for older history, never the weighted steps',olderDepth);
     await page.click('#profilePageBack');await commit(state);
     await page.click('[data-view="log"]');
     await page.evaluate(()=>{

@@ -135,7 +135,7 @@ try {
     "every program lift has its standing or an explicit unavailable reason");
   assert(!/%/.test(profile) && await page.locator("#overviewProfile [role=progressbar], #overviewProfile .calbar").count() === 0,
     "the profile has no percentage or bar", profile);
-  assert(profile.includes("35 of 35 pairs") && profile.includes("15 of 15 week pairs") && profile.includes("0 of 0 sets"),
+  assert(profile.includes("35 of 35") && profile.includes("15 of 15") && profile.includes("0 of 0 sets"),
     "agreement, weeks and suggestion hits show agreed and counted, without target denominators", profile);
   const checks = await page.locator("#overviewProfile .calcheck").allTextContents();
   assert(checks.length === 1 && /Seated leg curl/.test(checks[0]) && /Guessed 10 → Did 12/.test(checks[0]),

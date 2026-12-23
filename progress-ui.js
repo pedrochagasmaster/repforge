@@ -268,7 +268,7 @@
         if(series.presentation==="empty")
           return `<button type="button" class="liftrow liftrow--empty evrow" data-evkey="${esc(k)}" aria-expanded="false">`+
             `<div class="listrow__main"><div class="listrow__title">${esc(liftDisplayName(nameOf(k),k))}</div>`+
-            `<div class="listrow__sub">${esc(t("stats.evidence.empty"))}${esc(` · ${t("stats.evidence.baseline")}`)}</div></div>`+
+            `<div class="listrow__sub">${esc(t("stats.evidence.empty"))}</div></div>`+
             `<span class="chevron is-down" aria-hidden="true"></span></button>${panel}`;
         const latest=projection.sessions.filter(x=>x.liftKey===k).at(-1);
         return `<button type="button" class="liftrow evrow evrow--d" data-evkey="${esc(k)}" aria-expanded="false">`+

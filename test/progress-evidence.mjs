@@ -194,8 +194,8 @@ async function assertCanonicalOutcomeLabels(page, outcomes) {
   assert.ok(blockRows >= 4, "every program lift has a summary row");
   const lateralBlock = page.locator(`#strengthDash [data-evkey="${keys.lateral}"]`);
   const lateralBlockText = (await lateralBlock.textContent()).replace(/\s+/g, " ").trim();
-  assert.match(lateralBlockText, /No evidence yet · Baseline building/,
-    "current-block keeps the approved empty/baseline state when it excludes historical-only observations");
+  assert.match(lateralBlockText, /No sessions yet/,
+    "current-block keeps the empty state when it excludes historical-only observations");
   assert.equal(await lateralBlock.locator(".liftrow__val").count(), 0,
     "current-block renders no historical strength value");
   assert.doesNotMatch(lateralBlockText, /62\.5 kg|Improved|Maintained|Declined/,
@@ -215,8 +215,8 @@ async function assertCanonicalOutcomeLabels(page, outcomes) {
   assert.equal(seamBack.points.length, 3);
   const lateralBack = page.locator(`#strengthDash [data-evkey="${keys.lateral}"]`);
   const lateralBackText = (await lateralBack.textContent()).replace(/\s+/g, " ").trim();
-  assert.match(lateralBackText, /No evidence yet · Baseline building/,
-    "returning to current-block restores the approved empty/baseline state");
+  assert.match(lateralBackText, /No sessions yet/,
+    "returning to current-block restores the empty state");
   assert.equal(await lateralBack.locator(".liftrow__val").count(), 0,
     "returning to current-block restores an empty strength value");
   assert.doesNotMatch(lateralBackText, /62\.5 kg|Improved|Maintained|Declined/,
