@@ -1256,16 +1256,16 @@ function renderHistory(source=state.log,{searchChanged=false}={}){
     else if(mode==="editing")body=sessionEditor(record,copy);
     else if(mode==="deleting")body=historyDeleteView(record);
     else body=historyConflictView(record,mode,historySelection.operation);
-    // The session page owns the whole top of the view; the edit, delete and
-    // conflict states keep the head they have always had.
+    // One session at a time owns the whole top of the view, in every mode: the way back already says History.
     $("#history")?.classList.toggle("is-session-page",mode==="reading");
     $("#history")?.classList.toggle("is-session-edit",mode==="editing");
+    $("#history")?.classList.toggle("is-session-task",mode!=="reading"&&mode!=="editing");
     selectionEl.innerHTML=mode==="reading"?historySessionHead(record):mode==="editing"?historyEditHead()
       :`<div class="history-selection__head"><button type="button" class="back-link" data-history-back><span class="chevron" aria-hidden="true"></span>${esc(t("history.title"))}</button>`+
-      `<div class="history-selection__date"><span class="section-label">${esc(t("history.selected"))}</span><h3 data-history-selection-heading tabindex="-1">${esc(longDate)}</h3></div></div>`;
+      `<div class="history-selection__date"><h3 data-history-selection-heading tabindex="-1">${esc(longDate)}</h3></div></div>`;
     $("#sessions").innerHTML=body;historyTable.innerHTML="";renderedTableRows=null;
     bindHistorySelection();bindHistoryLedgers();return}
-  $("#history")?.classList.remove("is-session-page","is-session-edit");
+  $("#history")?.classList.remove("is-session-page","is-session-edit","is-session-task");
   recent?.classList.remove("hidden");tableDetails?.classList.remove("hidden");
   listControls.forEach(b=>b?.classList.remove("hidden"));selectionEl?.classList.add("hidden");selectionEl&&(selectionEl.innerHTML="");
   if(!histMonth){const n=new Date();histMonth={y:n.getFullYear(),m:n.getMonth()}}

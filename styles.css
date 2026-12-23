@@ -760,7 +760,7 @@ body.is-workout #todayDash>.pagehead>.pagehead__actions{display:none}
 body.is-workout .topbar,
 body.is-sheet-open .topbar,
 .view.is-push-over .topbar,.view.is-push-under .topbar,
-#history.is-session-page .topbar,
+#history:is(.is-session-page,.is-session-edit,.is-session-task) .topbar,
 :is(#program,[data-copy-id="program"]):not(.program-ledger) .topbar{display:none}
 .back-link{
   background:none;border:0;padding:8px 4px;cursor:pointer;color:var(--accent-deep);
@@ -4332,10 +4332,9 @@ button.vrow{width:100%;padding:8px 0;background:none;border:0;text-align:left;co
 
 #history .session--edit{display:block}
 #history .session--read,#history .session--delete,#history .history-operation{display:block;width:100%}
-#history .history-selection__head{display:flex;align-items:flex-start;gap:16px;margin:4px 0 12px}
+#history .history-selection__head{display:flex;align-items:center;gap:16px;margin:4px 0 12px}
 #history .history-selection__date{margin-left:auto;text-align:right}
-#history .history-selection__date .section-label{margin:0}
-#history .history-selection__date h3{margin:2px 0 0;font-family:var(--font-language);font-size:var(--font-size-subtitle);font-weight:var(--weight-semibold);line-height:var(--line-tight);color:var(--color-ink)}
+#history .history-selection__date h3{margin:0;font-family:var(--font-language);font-size:var(--font-size-subtitle);font-weight:var(--weight-semibold);line-height:var(--line-tight);color:var(--color-ink)}
 #history .history-delete__icon{display:grid;place-items:center;width:40px;height:40px;margin-bottom:12px;border:1px solid var(--boundary-required);border-radius:var(--radius-round);color:var(--color-destructive);font-family:var(--font-language);font-size:var(--font-size-subtitle);font-weight:var(--weight-semibold);line-height:var(--line-tight)}
 #history .history-operation{padding:16px 0}
 #history .session--delete h3,#history .history-operation h3{margin:0 0 8px;font-family:var(--font-language);font-size:var(--font-size-section-title);font-weight:var(--weight-semibold);line-height:var(--line-tight);color:var(--color-ink)}
@@ -5730,7 +5729,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
    session was in one strip (exercises, sets, records), then one group per lift:
    the record and outcome under its name, the numbered sets, and the previous
    exposure as the group's footer. */
-#history.is-session-page>.pagehead{display:none}
+#history:is(.is-session-page,.is-session-edit,.is-session-task)>.pagehead{display:none}
 #history .histpage__toolbar{width:100%;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-8)}
 #history .histpage__tools{margin-left:auto;display:flex;align-items:center;gap:var(--space-8)}
 #history .histpage__tools button{min-width:var(--control-target);min-height:var(--control-target);color:var(--control-quiet-ink)}
@@ -10020,9 +10019,8 @@ body.is-entry-editor #entryProgramName,
 #onboarding .entry-disclosure { border-bottom: 1px solid var(--rule); padding: 16px 0; }
 #onboarding .entry-disclosure summary { cursor: pointer; font-weight: 600; }
 #onbBuild[hidden] { display: none; }
-#onboarding:has(#onbBody.entry-route--recommend) .onb__nav #onbNext.btn--steel { background: var(--control-secondary-bg); color: var(--control-secondary-ink); border: 1px solid var(--control-secondary-boundary); }
-/* Held until an answer exists (the sex and cardio screens): it reads as unavailable, not as the enabled Continue. */
-#onboarding:has(#onbBody.entry-route--recommend) .onb__nav #onbNext.btn--steel:disabled { color: var(--color-disabled-reason); border-color: var(--boundary-decorative); }
+/* Continue is the way on; Build my program is the quieter way out of the optional questions. */
+#onboarding .onb__nav #onbBuild { background: var(--control-secondary-bg); color: var(--control-secondary-ink); border: 1px solid var(--control-secondary-boundary); }
 .onb #onbBody .radio-card__cap { max-width: 100%; overflow-wrap: anywhere; }
 /* Focus exercise actions and session controls. */
 #exActionsSheet .exactions__section { margin:0; padding:0; gap:0; }

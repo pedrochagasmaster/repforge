@@ -3623,7 +3623,7 @@
         "disabled",
         "loading"
       ],
-      "rationale": "Opens the main first-run creation route without saving a program; the final page draws it as the ink pill with its arrow (parchment on the night band).",
+      "rationale": "Opens the main first-run creation route without saving a program; the final page draws it as the ink pill with its arrow (parchment on the night band). While a shared program can still be retried it takes the outlined peer recipe, so Try again or Reload is the one filled action.",
       "owner": "plan-064/r2",
       "catalogStates": [
         "onboarding-shared/invalid",
@@ -17813,7 +17813,7 @@
       "id": "onbbuild",
       "selector": "#onbBuild",
       "roles": {
-        "control": "primary"
+        "control": "secondary"
       },
       "variant": null,
       "facets": [
@@ -17827,7 +17827,7 @@
         "disabled",
         "loading"
       ],
-      "rationale": "Builds with the answers so far and the existing optional defaults.",
+      "rationale": "Builds with the answers so far and the existing optional defaults; Continue is the main action beside it.",
       "owner": "onboarding",
       "catalogStates": [
         "onboarding-recommend/abilities",

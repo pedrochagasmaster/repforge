@@ -16798,7 +16798,7 @@ function entryExerciseChips(ids,removeAttr){
 function entryExerciseSearchSection(id,labelKey,queryValue,matches,addAttr,heading,hint,chips){
   return `<section class="entry-b__prefs" aria-labelledby="${id}Label"><h2 class="entry-b__prefs-title" id="${id}Label">${esc(heading)}</h2>`+
     (hint?`<p class="entry__hint">${esc(hint)}</p>`:"")+chips+
-    `<label class="entry__field entry__field--search"><span>${esc(t(labelKey))}</span>`+
+    `<label class="entry__field entry__field--search"><span class="visually-hidden">${esc(t(labelKey))}</span>`+
     `<span class="entry__field-ico icon-mask icon-mask--search" aria-hidden="true"></span>`+
     `<input id="${id}" type="search" autocomplete="off" value="${esc(queryValue)}" placeholder="${esc(t(labelKey))}"></label>`+
     (queryValue?`<div class="entry__avoid-results" role="listbox" aria-label="${esc(t(labelKey))}">`+
@@ -18303,7 +18303,7 @@ function syncEntryDialog(){
   const field=/** @type {HTMLDivElement} */ (dialog.querySelector(".entry-dialog__field"));
   field.hidden=kind!=="picker";
   field.innerHTML=kind==="picker"&&entryPickerInput
-    ?`<label class="entry__field"><span>${esc(entryPickerInput.label)}</span><input id="entryPickerInput" class="entry__field-input" type="text" inputmode="${entryPickerInput.inputMode}" value="${esc(entryPickerInput.value)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="entryPickerError"></label><p id="entryPickerError" class="entry-dialog__error" role="status" aria-live="polite" hidden></p>`
+    ?`<label class="entry__field"><span class="visually-hidden">${esc(entryPickerInput.label)}</span><input id="entryPickerInput" class="entry__field-input" type="text" inputmode="${entryPickerInput.inputMode}" value="${esc(entryPickerInput.value)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="entryPickerError"></label><p id="entryPickerError" class="entry-dialog__error" role="status" aria-live="polite" hidden></p>`
     :"";
   const typedInput=/** @type {HTMLInputElement | null} */ (field.querySelector("#entryPickerInput"));
   typedInput?.addEventListener("keydown",event=>{
@@ -18499,18 +18499,20 @@ function renderOnboarding({pageTransition=null}={}){
   const optionalQuestion=entryIsB()&&!hub&&ENTRY_OPTIONAL_QUESTIONS.includes(stepId);
   const requiredQuestion=entryIsB()&&!hub&&ENTRY_REQUIRED_QUESTIONS.includes(stepId);
   const question=optionalQuestion||requiredQuestion;
-  const questionIndex=(optionalQuestion?ENTRY_OPTIONAL_QUESTIONS:ENTRY_REQUIRED_QUESTIONS).indexOf(stepId);
+  // The step label and the bar under it count the same list.
+  const questions=optionalQuestion?ENTRY_OPTIONAL_QUESTIONS:ENTRY_REQUIRED_QUESTIONS;
+  const questionIndex=questions.indexOf(stepId),questionTotal=questions.length;
   const progress=entryProgressSections(route);
   const showProgress=entryIsB()?question:Boolean(route)&&progress.show;
   /* #onbStepLabel is a live region: rewriting it with the same text re-announces it
      on every answer, so it is written only when the section changes (R7 J-12). */
-  if(step){const stepText=question?`${optionalQuestion?t("entry.optional")+" ":""}${questionIndex+1} / ${optionalQuestion?ENTRY_OPTIONAL_QUESTIONS.length:ENTRY_REQUIRED_QUESTIONS.length}`:
+  if(step){const stepText=question?`${optionalQuestion?t("entry.optional")+" ":""}${questionIndex+1} / ${questionTotal}`:
       showProgress?t("entry.step",{n:progress.n,total:progress.total}):"";
     if(step.textContent!==stepText)step.textContent=stepText;
     step.classList.toggle("hidden",!showProgress)}
   const seg=$("#onbSegbar");
   if(seg){const total=showProgress?progress.total:0,current=progress.n-1;
-    seg.innerHTML=question?`<span class="segbar__seg is-current" style="flex:0 0 ${(questionIndex+1)/(optionalQuestion?ENTRY_OPTIONAL_QUESTIONS.length:ENTRY_REQUIRED_QUESTIONS.length+ENTRY_OPTIONAL_QUESTIONS.length)*100}%"></span>`:
+    seg.innerHTML=question?`<span class="segbar__seg is-current" style="flex:0 0 ${(questionIndex+1)/questionTotal*100}%"></span>`:
       Array.from({length:total},(_,i)=>`<span class="segbar__seg${i<=current?" is-current":""}${i<current?" is-done":""}"></span>`).join("");
     seg.classList.toggle("hidden",!showProgress)}
   const cancel=$("#onbCancel");if(cancel)cancel.textContent=t("entry.cancel");
@@ -18522,13 +18524,13 @@ function renderOnboarding({pageTransition=null}={}){
   const build=$("#onbBuild");
   if(build){build.hidden=!optionalQuestion;build.textContent=t("entry.build_now")}
   /** @type {Record<string, keyof EntryAnswers | undefined>} */
-  const answerKeys={desired_result:"desiredResult",background:"structuredExperience",days_per_week:"daysPerWeek",session_length:"sessionMinutes",environment:"environment"};
+  const answerKeys={desired_result:"desiredResult",background:"structuredExperience",days_per_week:"daysPerWeek",environment:"environment"};
   const answerKey=answerKeys[stepId];
-  // A required single choice has no Continue until it is answered: the tap is the way on.
-  const unansweredSingle=requiredQuestion&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(stepId)&&!entryEditor&&!(answerKey&&entryState.answers[answerKey]);
+  // A required single choice has no Continue until it is answered: the tap is the way on. Session length opens on
+  // 60 minutes, an answer Continue accepts.
+  const unansweredSingle=requiredQuestion&&stepId!=="session_length"&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(stepId)&&!entryEditor&&!(answerKey&&entryState.answers[answerKey]);
   const reason=$("#onbNextReason");
   if(next){
-    next.classList.toggle("btn--cta",!optionalQuestion);next.classList.toggle("btn--steel",optionalQuestion);
     next.classList.toggle("hidden",hideNext||isEditor||unansweredSingle);
     next.textContent=stepId==="build_setup"?t("entry.build_setup.open"):
       stepId==="custom_shape"?t("entry.custom_shape.generate"):t("entry.next");
@@ -19479,7 +19481,9 @@ function renderFirstRunProgramMode(){
   const action=$("#firstRunRelayAction"),actionLabel=$("#firstRunRelayActionLabel");
   const actionKey=relayError==="unavailable"?"relay.retry":relayError==="newer"?"relay.open.reload":"";
   if(action){action.classList.toggle("hidden",!actionKey);action.dataset.relayAction=relayError||""}
-  if(actionLabel)actionLabel.textContent=actionKey?t(actionKey):""}
+  if(actionLabel)actionLabel.textContent=actionKey?t(actionKey):"";
+  // The way back to the shared program is the one filled action; building another program is the way round it.
+  $("#firstRunCreate")?.classList.toggle("firstrun__cta--peer",!!actionKey)}
 function setSharedSetupBusy(busy){
   const button=$("#firstRunSharedStart"),busyEl=$("#firstRunSharedBusy");
   if(button){button.disabled=busy;button.setAttribute("aria-busy",busy?"true":"false")}
