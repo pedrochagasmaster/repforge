@@ -13252,6 +13252,28 @@
       "neverDisabledReason": "Every review edit is always available; a refused edit says why instead of disabling the control."
     },
     {
+      "id": "review-more-items",
+      "selector": ".review__more-items",
+      "roles": {
+        "control": "disclosure"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Shows the rest of a capped Review list in place.",
+      "owner": "plan-056",
+      "catalogStates": [
+        "progress/review"
+      ],
+      "neverDisabledReason": "The link only renders while the list has more to show."
+    },
+    {
       "id": "review-sheet-link",
       "selector": ".review-sheet__links .text-link",
       "roles": {
@@ -16723,38 +16745,6 @@
         "session/past-zero"
       ],
       "neverDisabledReason": "The row only renders when the save changed the profile."
-    },
-    {
-      "id": "sum-profile",
-      "selector": ".sum-profile",
-      "roles": {
-        "elevation": "flat"
-      },
-      "variant": null,
-      "facets": [],
-      "states": [
-        "default"
-      ],
-      "rationale": "Saved evidence in the final finish/finding slot.",
-      "owner": "plan-084",
-      "catalogStates": [
-        "session/summary",
-        "session/summary-backup",
-        "session/summary-finding",
-        "session/summary-profile",
-        "session/summary-maintained",
-        "session/summary-declined",
-        "session/summary-lifts",
-        "session/summary-share",
-        "session/summary-share-photo",
-        "session/summary-share-edit",
-        "session/summary-share-line",
-        "session/summary-first",
-        "session/profile-finish-solid",
-        "session/profile-finish-checked",
-        "session/profile-finish-agreeing",
-        "session/past-zero"
-      ]
     },
     {
       "id": "sum-profile-stage",
