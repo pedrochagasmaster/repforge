@@ -1851,7 +1851,8 @@ button.ledgerline:focus-visible{outline:var(--control-focus-outline);outline-off
 .resttip[data-tip="max-set"] .resttab{position:static;flex:none;inset:auto;margin:0;width:auto;min-width:var(--control-target);max-width:none;padding:0 var(--space-2,2px);border-radius:var(--radius-control)}
 .resttip[data-tip="max-set"] .resttab__label,.resttip[data-tip="max-set"] .resttab__chev{display:none}
 .resttip[data-tip="max-set"] .resttab__time{font-size:min(var(--font-size-body-small),var(--large-cap-supporting))}
-.exercise--focus .workshelf.focus-shelf:has(.resttip[data-tip="max-set"]){--shelf-row-gap:var(--space-8)}
+/* Two gaps of 6 stand in for the one of 12, so the offer adds its own 44px and nothing else moves. */
+.exercise--focus .workshelf.focus-shelf:has(.resttip[data-tip="max-set"]){--shelf-row-gap:6px}
 .exercise--focus.is-text-scaled .workshelf.focus-shelf:has(.resttip[data-tip="max-set"]){--shelf-row-gap:var(--space-4)}
 article.exercise--focus:has(.resttip[data-tip="max-set"]) .fcard__context{padding-bottom:0}
 article.exercise--focus > :is(.fx-cue__target,.fx-cue__l1){flex:none;padding:0 var(--gut)}
@@ -1940,8 +1941,11 @@ article.exercise--focus > .fx-cue__l1{font-size:min(var(--font-size-feature-titl
    what is still to come is an outline. */
 
 /* The header. Installed on a notched iPhone the system blurs what lies just under the status bar (about 38px of it), so
-   Focus starts lower there. A browser tab and a plain 20px status bar have no room to give and keep their place. */
-body.is-workout.is-focus-wo main{padding-top:calc(var(--space-12) + env(safe-area-inset-top,0px) + clamp(0px,env(safe-area-inset-top,0px) - 24px,var(--space-18)))}
+   Focus starts lower there. A browser tab, a plain 20px status bar and the narrowest phones have no room to
+   give and keep their place. By width, which an open keyboard does not change. */
+@media (min-width:360px){
+  body.is-workout.is-focus-wo main{padding-top:calc(var(--space-12) + env(safe-area-inset-top,0px) + clamp(0px,env(safe-area-inset-top,0px) - 24px,var(--space-18)))}
+}
 #workoutShell .wo-head{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 var(--space-4)}
 /* Back's chevron hangs on the gutter, where the text under it starts, and the name reads on from it. */
 #workoutShell #leaveWorkout{margin-left:calc(-1 * var(--space-14));margin-right:calc(-1 * var(--space-12))}
@@ -1949,7 +1953,7 @@ body.is-workout.is-focus-wo main{padding-top:calc(var(--space-12) + env(safe-are
 #workoutShell .wo-head__title{font-size:min(var(--font-size-focus-evidence),var(--bar-title-max));line-height:1.3;letter-spacing:-.01em}
 /* The 44px target is a transparent border above and below the lines, which a clamped third line can't show through. */
 #workoutShell .wo-head__name{
-  min-height:0;margin:calc(-1 * var(--space-12)) 0;padding:0;border:solid transparent;border-width:var(--space-12) 0;
+  min-height:var(--control-target);margin:calc(-1 * var(--space-12)) 0;padding:0;border:solid transparent;border-width:var(--space-12) 0;
   background-clip:padding-box;text-align:left;text-wrap:balance;-webkit-hyphens:manual;hyphens:manual;
 }
 /* The bars are inset in their targets; the row gives the inset back so the first and last meet the gutter. */
@@ -1959,15 +1963,17 @@ body.is-workout.is-focus-wo #logForm > #woProgress{margin-inline:calc(max(var(--
 .exercise--focus:not(.is-hero-compact,.is-text-scaled) .fx-head:not(:last-child){margin-bottom:20px}
 .exercise--focus .fx-cue__target{display:flex;flex-wrap:wrap;align-items:flex-end;gap:var(--space-4) var(--space-26)}
 .exercise--focus :is(.fx-cue__l1:has(.fx-cue__figure),.fx-cue__target .fx-cue__l2){margin:0;font-size:var(--font-size-subtitle);line-height:var(--line-standard);letter-spacing:-.01em}
-.exercise--focus .fx-cue__lead{font-weight:var(--weight-semibold)}
-.exercise--focus .fx-cue__figure{display:block;white-space:nowrap;line-height:1}
+.exercise--focus .fx-cue__l1:has(.fx-cue__figure){font-weight:var(--weight-semibold)}
+.exercise--focus .fx-cue__target .fx-cue__l2{font-weight:var(--weight-regular)}
+.exercise--focus .fx-cue__figure{
+  display:block;white-space:nowrap;font-size:var(--font-size-focus-cue-second);font-weight:var(--weight-medium);line-height:1;
+  letter-spacing:-.01em;color:var(--color-ink-secondary);
+}
 .exercise--focus :is(.fx-cue__load,.fx-cue__reps){font-family:var(--font-language);font-weight:inherit;font-variant-numeric:tabular-nums}
 .exercise--focus .fx-cue__figure > b{
   font-size:var(--font-size-focus-figure);font-weight:var(--weight-focus-cue);line-height:1;letter-spacing:-.035em;color:var(--color-ink);
 }
 .exercise--focus .fx-cue__dec{margin-inline:0}
-.exercise--focus .fx-cue__unit{font-size:var(--font-size-focus-cue-second);font-weight:var(--weight-medium);letter-spacing:-.01em;color:var(--color-ink-secondary)}
-.exercise--focus .fx-cue__target .fx-cue__l2 .fx-cue__lead{font-weight:var(--weight-regular)}
 .exercise--focus .fx-cue__l1:has(.fx-cue__figure) .fx-cue__mark{width:1em;height:1em;margin-block:-.25em;margin-right:var(--space-4);transform:translateY(.02em)}
 .exercise--focus .fx-cue__subrow{margin-top:var(--space-8)}
 .exercise--focus .focus-ex__plates{font-size:var(--font-size-body-small)}
@@ -1978,6 +1984,8 @@ body.is-workout.is-focus-wo #logForm > #woProgress{margin-inline:calc(max(var(--
 .exercise--focus .ledgerline__head{min-height:0;padding-block:0 var(--space-8)}
 .exercise--focus .ledgerline__head:has(.term){min-height:var(--control-target);padding-block:0}
 .exercise--focus:not(.is-text-scaled) .ledgerline__head > :first-child{grid-column:1 / 3}
+/* The list is wider than its rows by the open set's overhang, so that surface stays inside its box. */
+.exercise--focus .fcard__ledger,.exercise--focus .ledger__rows{margin-inline:calc(-1 * var(--space-8));padding-inline:var(--space-8)}
 .exercise--focus .fcard__ledger{margin-top:var(--space-4)}
 .exercise--focus .ledgerline{min-height:50px;padding-block:var(--space-8)}
 .exercise--focus .ledgerline__idx{
@@ -1988,8 +1996,8 @@ body.is-workout.is-focus-wo #logForm > #woProgress{margin-inline:calc(max(var(--
 .exercise--focus .ledgerline .fx-check{width:16px;height:16px;background:var(--bg)}
 .exercise--focus .ledgerline--open .ledgerline__idx{background:var(--accent-deep);box-shadow:none;font-weight:var(--weight-semibold);color:var(--accent-ink)}
 .exercise--focus:not(.is-text-scaled) .ledgerline__prev{grid-area:1 / 2;font-size:var(--font-size-caption);line-height:1.35}
-.exercise--focus:not(.is-text-scaled) .ledgerline__prev :is(.ledgerline__prevset,.ledgerline__preveff){display:block}
-.exercise--focus:not(.is-text-scaled) .ledgerline__prevsep{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.exercise--focus:not(.is-text-scaled) .ledgerline__prevset{display:block}
+.exercise--focus:not(.is-text-scaled) .ledgerline__prevsep{position:absolute;clip-path:inset(50%)}
 .exercise--focus:not(.is-text-scaled) .ledgerline__vals{grid-area:1 / 3;gap:var(--space-8);font-size:var(--font-size-subtitle);font-weight:var(--weight-medium)}
 .exercise--focus .ledgerline__head .ledgerline__vals{font-size:inherit;font-weight:inherit}
 .exercise--focus:not(.is-text-scaled) .ledgerline__vals > .fx-col:nth-child(1){min-width:3.5rem}
@@ -1999,11 +2007,11 @@ body.is-workout.is-focus-wo #logForm > #woProgress{margin-inline:calc(max(var(--
 /* A set that names its side, and any set on the narrowest phones, reads as one line under the values instead. */
 .exercise--focus:not(.is-text-scaled) .ledgerline:has(.ledgerline__prevset--long) .ledgerline__prev{grid-area:2 / 2 / auto / -1}
 .exercise--focus .ledgerline:has(.ledgerline__prevset--long) .ledgerline__prev > span{display:inline}
-.exercise--focus .ledgerline:has(.ledgerline__prevset--long) .ledgerline__prevsep{position:static;width:auto;height:auto;clip-path:none}
+.exercise--focus .ledgerline:has(.ledgerline__prevset--long) .ledgerline__prevsep{position:static;clip-path:none}
 @media (max-width:359px){
   .exercise--focus:not(.is-text-scaled) .ledgerline .ledgerline__prev{grid-area:2 / 2 / auto / -1}
   .exercise--focus:not(.is-text-scaled) .ledgerline .ledgerline__prev > span{display:inline}
-  .exercise--focus:not(.is-text-scaled) .ledgerline .ledgerline__prevsep{position:static;width:auto;height:auto;clip-path:none}
+  .exercise--focus:not(.is-text-scaled) .ledgerline .ledgerline__prevsep{position:static;clip-path:none}
 }
 .exercise--focus .ledgerline__tag{grid-column:2 / -1;text-align:left}
 .exercise--focus .ledgerline__result{margin-top:var(--space-8)}
@@ -2041,6 +2049,8 @@ article.exercise--focus .fcard__context > .fx-next{padding-inline:0}
 .exercise--focus .shelf__fields:has(+ .shelf__pads){border-radius:var(--shelf-inner-radius) var(--shelf-inner-radius) 0 0}
 .exercise--focus .shelf__fields + .shelf__pads{margin-top:calc(-1 * var(--shelf-row-gap));padding-top:0;border-radius:0 0 var(--shelf-inner-radius) var(--shelf-inner-radius)}
 .exercise--focus .shelf__pads{gap:var(--space-4)}
+/* Six effort keys at their 44px minimum need the narrowest phone's whole row. */
+@media (max-width:359px){.exercise--focus .shelf__pads--numbers{padding-inline:2px}}
 .exercise--focus .shelf__fieldbtn,.exercise--focus .shelf__input,.exercise--focus .shelf__ring{border-radius:var(--shelf-cell-radius)}
 .exercise--focus .shelf__fieldbtn[aria-pressed="true"]{background:var(--shelf-key-bg)}
 .exercise--focus .shelf__pads :is(.shelf__pad,.shelf__chip){border-radius:var(--shelf-cell-radius);background:var(--shelf-key-bg);box-shadow:var(--shelf-key-shadow)}
@@ -2067,12 +2077,12 @@ article.exercise--focus .fcard__context > .fx-next{padding-inline:0}
 .exercise--focus.is-hero-compact .fx-cue__target{gap:0 var(--space-18)}
 .exercise--focus.is-hero-compact :is(.fx-cue__l1:has(.fx-cue__figure),.fx-cue__target .fx-cue__l2){font-size:var(--font-size-body-small)}
 .exercise--focus.is-hero-compact .fx-cue__figure > b{font-size:var(--font-size-display)}
-.exercise--focus.is-hero-compact .fx-cue__unit{font-size:var(--font-size-body)}
+.exercise--focus.is-hero-compact .fx-cue__figure{font-size:var(--font-size-body)}
 .exercise--focus.is-hero-compact .fx-cue__subrow{margin-top:var(--space-4)}
 /* The shortest windows keep the pair at the size of a sentence, so the set being worked on still shows whole. */
 .exercise--focus.is-standing-compact :is(.fx-cue__l1:has(.fx-cue__figure),.fx-cue__target .fx-cue__l2){font-size:var(--font-size-focus-meta);line-height:var(--line-tight)}
 .exercise--focus.is-standing-compact .fx-cue__figure > b{font-size:var(--font-size-feature-title)}
-.exercise--focus.is-standing-compact .fx-cue__unit,.exercise--focus.is-standing-compact .focus-ex__plates{font-size:var(--font-size-focus-meta)}
+.exercise--focus.is-standing-compact .fx-cue__figure,.exercise--focus.is-standing-compact .focus-ex__plates{font-size:var(--font-size-focus-meta)}
 .exercise--focus.is-standing-compact .fx-cue__subrow{margin-top:0}
 .exercise--focus.is-standing-compact .fx-cue__standing{font-size:var(--font-size-focus-meta)}
 .exercise--focus.is-hero-compact .ledgerline:not(.ledgerline__head){min-height:44px;padding-block:var(--space-4)}
@@ -2081,14 +2091,13 @@ article.exercise--focus .fcard__context > .fx-next{padding-inline:0}
 .exercise--focus.is-text-scaled :is(.fx-cue__l1:has(.fx-cue__figure),.fx-cue__target .fx-cue__l2){font-size:min(var(--font-size-subtitle),var(--large-cap-body))}
 .exercise--focus.is-text-scaled .fx-cue__figure > b{font-size:min(var(--font-size-focus-figure),var(--large-cap-clock))}
 .exercise--focus.is-text-scaled.is-hero-compact .fx-cue__figure > b{font-size:min(var(--font-size-display),var(--large-cap-title))}
-.exercise--focus.is-text-scaled .fx-cue__unit{font-size:min(var(--font-size-focus-cue-second),var(--large-cap-body))}
+.exercise--focus.is-text-scaled .fx-cue__figure{font-size:min(var(--font-size-focus-cue-second),var(--large-cap-body))}
 .exercise--focus.is-text-scaled .focus-shelf > .resttab .resttab__time{font-size:min(var(--font-size-metric),var(--large-cap-title))}
 /* Pinned above the test-set prompt, the pair reads as two short lines: the row being worked on needs the room. */
 .exercise--focus.is-text-scaled > .fx-cue__target{gap:0 var(--space-18);padding-bottom:0}
 .exercise--focus.is-text-scaled > .fx-cue__target :is(.fx-cue__l1,.fx-cue__l2){line-height:var(--line-tight)}
-.exercise--focus.is-text-scaled > .fx-cue__target .fx-cue__figure{display:inline}
+.exercise--focus.is-text-scaled > .fx-cue__target .fx-cue__figure{display:inline;font-size:inherit}
 .exercise--focus.is-text-scaled > .fx-cue__target .fx-cue__figure > b{font-size:min(var(--font-size-feature-title),var(--large-cap-value))}
-.exercise--focus.is-text-scaled > .fx-cue__target .fx-cue__unit{font-size:inherit}
 .exercise--focus.is-text-scaled .focus-shelf:has(.resttip[data-tip="max-set"]) .shelf__fields{padding-block:2px}
 .exercise--focus.is-text-scaled .focus-shelf:has(.resttip[data-tip="max-set"]) .shelf__pads{padding-bottom:2px}
 .exercise--focus.is-text-scaled .focus-ex__plates{font-size:min(var(--font-size-focus-meta),var(--large-cap-supporting))}

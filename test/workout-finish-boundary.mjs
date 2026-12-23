@@ -785,7 +785,8 @@ async function prelude(browser) {
     // The first warm-up is the cue: its load, its reps, the rail to the working load, and the way to skip.
     const cue = card.locator(".fx-cue--warm");
     await cue.waitFor({ timeout: 5000 });
-    assert.match(await cue.locator(".fx-cue__l1").innerText(), /^Warm up \d/, "the hero says what to warm up with");
+    // The load is a figure on its own line under the words.
+    assert.match(await cue.locator(".fx-cue__l1").innerText(), /^Warm up\s\d/, "the hero says what to warm up with");
     const rail = cue.getByRole("list", { name: "Warm-up steps" });
     const stepsBefore = await rail.locator("li").count();
     assert.ok(stepsBefore >= 3, `the rail ends at the working load: ${stepsBefore} dots`);

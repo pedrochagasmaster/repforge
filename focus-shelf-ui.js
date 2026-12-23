@@ -145,7 +145,7 @@
     // the text. A set that names its side is too long for that place and reads as one line under them.
     /** @param {string} html */
     const split=html=>{const at=html.lastIndexOf(" · ");
-      return at<0?html:`<span class="ledgerline__prevset${family?" ledgerline__prevset--long":""}">${html.slice(0,at)}</span><span class="ledgerline__prevsep"> · </span><span class="ledgerline__preveff">${html.slice(at+3)}</span>`};
+      return at<0?html:`<span class="ledgerline__prevset${family?" ledgerline__prevset--long":""}">${html.slice(0,at)}</span><span class="ledgerline__prevsep"> · </span>${html.slice(at+3)}`};
     const projection=readLogRow(x),definitions=Array.isArray(x.metricDefinitions)?x.metricDefinitions:[];
     const hasSideLoad=definitions.some(metric=>PER_SIDE_LOAD_SEMANTICS.has(metric?.semantic));
     const hasSideReps=definitions.some(metric=>metric?.semantic==="repsPerSide");
@@ -243,8 +243,7 @@
    */
   function cueFigureHtml(sentence,figureHtml){
     const [lead,tail]=sentence.split("\u0000");
-    return (lead?`<span class="fx-cue__lead">${esc(lead)}</span>`:"")+
-      `<span class="fx-cue__figure">${figureHtml}${tail?`<span class="fx-cue__unit">${esc(tail)}</span>`:""}</span>`}
+    return `${esc(lead)}<span class="fx-cue__figure">${figureHtml}${esc(tail)}</span>`}
   /** The cue while the warm-up is the next thing to do: the hero, the rail, where the lifter stands, and the way to skip. */
   /** @param {FocusWarmupView} view @param {{peek: boolean}} options */
   function preludeCueHtml(view,{peek}){
