@@ -844,12 +844,15 @@
         Math.max(0,Math.ceil(rowBottom-foot)),Math.min(most,context.scrollHeight-context.clientHeight),[context])}}
   /** Note and Actions are drawn as outlines this far inside their 44px targets, which overlap the lines around them. */
   const CHIP_TARGET_INSET=6;
-  /** Repair only a clipped text line or chip outline, within the interval that keeps the current row and its lead visible. */
+  /** Repair only a clipped text line or chip outline, within the interval that keeps the current row and its lead
+   *  visible. In the compact hero the outlines can reach into the hero's first line; no stop clears both, and the text wins. */
   /** @param {Element} context @param {number} target @param {number} least @param {number} most @param {Iterable<Element>} [blocks] */
   function uncutFocusContext(context,target,least,most,blocks=context.querySelectorAll(".fx-head,.fx-cue__standing,.fx-cue__evidence")){
     const origin=context.getBoundingClientRect().top-context.scrollTop;
     /** @type {{top: number, bottom: number}[]} */
     const lines=[];
+    /** @type {{top: number, bottom: number}[]} */
+    const chips=[];
     for(const block of blocks){
       const walker=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);
       for(let node=walker.nextNode();node;node=walker.nextNode()){
@@ -857,14 +860,15 @@
         const range=document.createRange();range.selectNodeContents(node);
         for(const r of range.getClientRects())if(r.width>1&&r.height>1)lines.push({top:r.top-origin,bottom:r.bottom-origin})}
       for(const chip of block.querySelectorAll(".fx-head__row button")){
-        const r=chip.getBoundingClientRect();if(r.height>1)lines.push({top:r.top-origin+CHIP_TARGET_INSET,bottom:r.bottom-origin-CHIP_TARGET_INSET})}}
-    /** @param {number} at */
-    const cut=at=>lines.filter(r=>r.top<at-0.5&&r.bottom>at+0.5);
-    if(!cut(target).length)return target;
-    const candidates=[Math.floor(most),Math.ceil(least),...lines.flatMap(r=>[Math.floor(r.top),Math.ceil(r.bottom)])]
-      .filter(at=>at>=least&&at<=most&&!cut(at).length);
-    candidates.sort((a,b)=>Math.abs(a-target)-Math.abs(b-target));
-    return candidates[0]??target}
+        const r=chip.getBoundingClientRect();if(r.height>1)chips.push({top:r.top-origin+CHIP_TARGET_INSET,bottom:r.bottom-origin-CHIP_TARGET_INSET})}}
+    for(const kept of [[...lines,...chips],lines]){
+      /** @param {number} at */
+      const whole=at=>!kept.some(r=>r.top<at-0.5&&r.bottom>at+0.5);
+      if(whole(target))return target;
+      const stops=[Math.floor(most),Math.ceil(least),...kept.flatMap(r=>[Math.floor(r.top),Math.ceil(r.bottom)])]
+        .filter(at=>at>=least&&at<=most&&whole(at));
+      if(stops.length)return stops.sort((a,b)=>Math.abs(a-target)-Math.abs(b-target))[0]}
+    return target}
   /** A scroll position for the context region that leaves no line cut at its top edge, under the segment bar: from
    *  `target`, `dir` 1 moves on past a cut line and -1 moves back to show it whole, never beyond `limit`. The
    *  Note and Actions outlines count as lines of their own, or their foot would show under the bar. Each stop is a
