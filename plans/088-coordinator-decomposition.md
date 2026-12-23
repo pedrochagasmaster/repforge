@@ -713,7 +713,7 @@ Found by review after P1 and P2 (owner-approved fixes, 2026-12-23):
 | 2026-12-23 | Dead-read cleanup | `t3/plan-088-c3-dead-reads` | C3-a to C3-h deleted with what only they reached; C3-i kept as reachable. Seven EN and PT strings and the recover mark's CSS removed. `app.js` 19,942 to 19,930 lines. Revision 921, `CACHE` `repforge-v921`, Studio revision 24. No Worker-bundled file. Outcomes and two defects found (P1, P2) are in section 7. |
 | 2026-12-23 | P1 and P2 fixes | `fix/swap-without-reps` | Owner-approved (2026-12-23). Failing tests first in `test/app-audit-fixes.mjs`, one browser journey in `test/focus-exercise-actions.mjs`. Revision 922, `CACHE` `repforge-v922`. No Worker-bundled file. C3-i kept by owner decision. |
 | 2026-12-23 | Swap coaching (SW1) | `fix/swap-coaching` | Owner-approved. A swapped slot is coached from the movement performed; logged sets of the replaced movement are not evidence. Failing tests first in `test/app-audit-fixes.mjs`. Revision 930, `CACHE` `repforge-v930` (929 is held by another open pull request). No Worker-bundled file. |
-| 2026-12-23 | Cue without reps (SW2) | `fix/swap-coaching` | Owner-approved wording, three new EN and PT strings. The cue, the line under the name and Today's cell read the set's own metrics and targets. Revision 930, `CACHE` `repforge-v930`, Studio revision 26. No Worker-bundled file, no new CSS. |
+| 2026-12-23 | Cue without reps (SW2) | `fix/swap-coaching` | Owner-approved wording, three new EN and PT strings. The cue, the line under the name and Today's cell read the set's own metrics and targets. Revision 930, `CACHE` `repforge-v930`. No Worker-bundled file, no new CSS. |
 
 ## 9. Current state and handoff (2026-12-23)
 
