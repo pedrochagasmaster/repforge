@@ -141,6 +141,11 @@
     // The last session's effort in the stage's own words: a word, reps left, or RIR.
     const stage=effortStage(),count=partialCount(x),ending=x.rir==null||x.rir===""?"norir":stage==="a"?"effort":count?"left":"rir";
     const left=x.rir==null||x.rir===""?"":effortLabel(repsLeftChip(x.rir));
+    // The set and its effort are two short lines beside the values: the catalog's own separator divides them, and stays in
+    // the text. A set that names its side is too long for that place and reads as one line under them.
+    /** @param {string} html */
+    const split=html=>{const at=html.lastIndexOf(" · ");
+      return at<0?html:`<span class="ledgerline__prevset${family?" ledgerline__prevset--long":""}">${html.slice(0,at)}</span><span class="ledgerline__prevsep"> · </span><span class="ledgerline__preveff">${html.slice(at+3)}</span>`};
     const projection=readLogRow(x),definitions=Array.isArray(x.metricDefinitions)?x.metricDefinitions:[];
     const hasSideLoad=definitions.some(metric=>PER_SIDE_LOAD_SEMANTICS.has(metric?.semantic));
     const hasSideReps=definitions.some(metric=>metric?.semantic==="repsPerSide");
@@ -152,7 +157,7 @@
     /** @param {string} key @param {Record<string, unknown>} vars */
     const format=(key,vars)=>{
       const text=t(key,{...vars,reps});
-      return esc(text).replace("\u0000",performedRepsHtml(full,count))};
+      return split(esc(text).replace("\u0000",performedRepsHtml(full,count)))};
     if(family){
       return format(`focus.prev_line.${family}.${ending}`,{
         load:fmtLoad(projection.load),unit:unitLabel(),
@@ -230,13 +235,23 @@
     return `<ol class="fx-rail" aria-label="${esc(t("prelude.rail.name"))}">${items}<li class="fx-rail__step fx-rail__step--work">`+
       `<span class="fx-rail__dot" aria-hidden="true"></span><span class="fx-rail__v" aria-hidden="true">${esc(target)}</span>`+
       `<span class="visually-hidden">${esc(t("prelude.rail.work",{load:target,unit}))}</span></li></ol>`}
+  /** A cue sentence with its figure (the catalog's `\u0000` slot) set apart: the words before it are a small lead, then
+   *  the figure and its unit on their own line. The text and its order are the catalog's, for copy and assistive
+   *  technology.
+   * @param {string} sentence
+   * @param {string} figureHtml
+   */
+  function cueFigureHtml(sentence,figureHtml){
+    const [lead,tail]=sentence.split("\u0000");
+    return (lead?`<span class="fx-cue__lead">${esc(lead)}</span>`:"")+
+      `<span class="fx-cue__figure">${figureHtml}${tail?`<span class="fx-cue__unit">${esc(tail)}</span>`:""}</span>`}
   /** The cue while the warm-up is the next thing to do: the hero, the rail, where the lifter stands, and the way to skip. */
   /** @param {FocusWarmupView} view @param {{peek: boolean}} options */
   function preludeCueHtml(view,{peek}){
     const step=view.steps[view.current],unit=unitLabel(),load=warmupLoadText(step.loadKg);
     const reps=Number.isFinite(step.reps)?t(step.reps===1?"prelude.reps.one":"prelude.reps.many",{n:fmt(step.reps)}):"";
     // A reps-only step is told by its reps; a loaded one by its load, with the reps and plates under it.
-    const sentence=step.loadMetric?esc(t("prelude.cue",{load:"\u0000",unit})).replace("\u0000",`<b class="fx-cue__load">${esc(load)}</b>`)
+    const sentence=step.loadMetric?cueFigureHtml(t("prelude.cue",{load:"\u0000",unit}),`<b class="fx-cue__load">${esc(load)}</b>`)
       :esc(t("prelude.cue_reps",{reps:"\u0000"})).replace("\u0000",`<b class="fx-cue__load">${esc(reps)}</b>`);
     const plates=step.loadMetric?warmupPlateText(view,step):"",line=!step.loadMetric?"":plates?t("prelude.rep_line",{reps,plates}):reps;
     const total=view.steps.length,at=view.current+1;
@@ -698,10 +713,11 @@
     if(card.classList.contains("is-hero-compact"))fold(done.length);
     else while(folded>0){fold(folded-1);if(over()<=-FOCUS_LEDGER_SPARE)continue;fold(folded+1);break}
     // Standing participates in the whole window's budget, including a wrapped movement name above the hero.
-    // Tighten only when the normal compact treatment still leaves the open row under the shelf.
-    if(card.classList.contains("is-hero-compact")&&!card.classList.contains("is-text-scaled")&&context.querySelector(".fx-cue__standing")){
+    // Tighten only when the normal compact treatment still leaves the open row under the shelf, or the hero above the window.
+    if(card.classList.contains("is-hero-compact")&&!card.classList.contains("is-text-scaled")){
       const box=context.getBoundingClientRect(),bottom=focusWindowFoot(card,box);
-      card.classList.toggle("is-standing-compact",open.getBoundingClientRect().bottom+context.scrollTop>bottom)}
+      card.classList.toggle("is-standing-compact",context.querySelector(".fx-cue__standing")
+        ?open.getBoundingClientRect().bottom+context.scrollTop>bottom:over()>0)}
     focusLedgerFolded.set(exId,folded);
     return changed()}
   /** The window's foot moves without a render: the keyboard, the rest tab rising out of the shelf, a text-size change.
@@ -842,12 +858,20 @@
     if(context.scrollTop>0){
       context.scrollTop=uncutFocusContext(context,context.scrollTop,
         Math.max(0,Math.ceil(rowBottom-foot)),Math.min(most,context.scrollHeight-context.clientHeight),[context])}}
+  /** The head's chips as drawn: a pill shorter than its target, which the region's top edge must not cut either.
+   * @param {Element} context
+   * @param {number} origin
+   */
+  function headChipLines(context,origin){
+    return[...context.querySelectorAll(".fx-head__row > button")].filter(el=>el.getClientRects().length).map(el=>{
+      const r=el.getBoundingClientRect(),inset=parseFloat(getComputedStyle(el,"::before").top)||0;
+      return{top:r.top+inset-origin,bottom:r.bottom-inset-origin}})}
   /** Repair only a clipped text line, within the interval that keeps the current row and its lead visible. */
   /** @param {Element} context @param {number} target @param {number} least @param {number} most @param {Iterable<Element>} [blocks] */
   function uncutFocusContext(context,target,least,most,blocks=context.querySelectorAll(".fx-head,.fx-cue__standing,.fx-cue__evidence")){
     const origin=context.getBoundingClientRect().top-context.scrollTop;
     /** @type {{top: number, bottom: number}[]} */
-    const lines=[];
+    const lines=headChipLines(context,origin);
     for(const block of blocks){
       const walker=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);
       for(let node=walker.nextNode();node;node=walker.nextNode()){
@@ -867,7 +891,8 @@
   function wholeLineScroll(context,target,dir,limit=Infinity){
     const origin=context.getBoundingClientRect().top-context.scrollTop;
     const lines=[...context.querySelectorAll("*")].filter(el=>!el.children.length&&el.getClientRects().length).map(el=>{
-      const r=el.getBoundingClientRect();return{top:r.top-origin,bottom:r.bottom-origin}}).filter(r=>r.bottom-r.top>=1);
+      const r=el.getBoundingClientRect();return{top:r.top-origin,bottom:r.bottom-origin}}).filter(r=>r.bottom-r.top>=1)
+      .concat(headChipLines(context,origin));
     const most=Math.min(limit,context.scrollHeight-context.clientHeight);
     let at=Math.max(0,Math.min(target,most));
     for(let i=0;i<8;i++){
@@ -878,5 +903,5 @@
     return at}
 
   return Object.freeze({focusLedgerRowsHtml,focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDeckHtml,focusLedgerFoldedCount,
-    preludeShelfHtml,preludeSummaryRowHtml,stepWarmupPad,syncWarmupLadderPads,refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger});
+    preludeShelfHtml,preludeSummaryRowHtml,stepWarmupPad,syncWarmupLadderPads,refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger,cueFigureHtml});
 });

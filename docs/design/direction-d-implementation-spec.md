@@ -165,6 +165,26 @@ Everything else is the D spec section named.
 > with the per-side caption), and the layout D minimums are lowered by exactly that: 446/327 px for a running rest at
 > 390×844/375×667, and 433/306 px for a per-side exercise. With the keyboard up the shelf drops its grabber and its top
 > inset is 8 px.
+>
+> **Amended by the instrument pass (owner request, 2026-12-23; approval is the merge of its pull request).** The screen
+> is read from the bench, so its parts say their state one way and the target leads.
+>
+> - **Header:** the name reads on from Back, at 15 px and two lines at most; Session, Note and Actions are one quiet
+>   pill. Under a notch Focus starts 18 px lower, clear of the blur iOS draws below the status bar.
+> - **State:** in the segment bar and on the set rail alike, done is solid ink, the current one orange, and what is
+>   still to come an outline.
+> - **Target:** the load and the reps are a pair of 48 px Plex Sans figures, each under its small lead ("Hold", "aim
+>   for"); the plates follow. A cue that is a sentence (find your load, to failure, a planned range) keeps the hero's
+>   type. A short window steps the pair to 40 px, then 28 px, before it scrolls anything away.
+> - **Set table:** a 28 px marker, the previous session's set on two caption lines beside it, then the values. The open
+>   set is a raised surface that hangs 8 px past the gutter, in place of the tint and its leading bar. A set that names
+>   its side, and any set under 360 px, keeps the previous set under the values.
+> - **Shelf:** the fields and the pads are one tray; the selected field and the keys stand on it. Fields, pads and the
+>   action keep 56/48/52, and three uneven columns put the two-word effort label on one line.
+> - **Budget:** the header's drop less what the joined shelf gives back is 11 px, so the layout D minimums on a notched
+>   390×844 are 435 px for a running rest and 422 px for a per-side exercise. 375×667 is unchanged.
+>
+> The landing's proof keeps its own composition.
 
 - **Header:** back (leave with the draft kept, G-43), the day and exercise
   position, the timer (shows remaining time while running and opens the rest

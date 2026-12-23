@@ -33,14 +33,15 @@ import { SAFE_AREA, openCatalogState } from "./fixtures/catalog-state.mjs";
 
 /** The phones layout D is measured on, and the context window the proposal's D mock reached on each (±4 px), less the
  *  shelf addendum's cost (owner, 2026-10-23): its 16 px top inset and 12 px row gaps take 16 px, 17 with the per-side
- *  caption (direction-d-implementation-spec.md §4.2). */
+ *  caption; and less the 11 px the instrument pass costs under a notch (2026-12-23): the header starts 18 px lower, clear
+ *  of the system's blur, and the joined shelf gives 7 back (direction-d-implementation-spec.md §4.2). */
 const D_PHONES = {
   "390x844": { width: 390, height: 844, safe: SAFE_AREA },
   "375x667": { width: 375, height: 667, safe: { top: 20, bottom: 0 } },
 };
 const D_WINDOW = {
-  "workout/rest-running": { "390x844": 462 - 16, "375x667": 343 - 16 },
-  "workout/focus-per-side": { "390x844": 450 - 17, "375x667": 323 - 17 },
+  "workout/rest-running": { "390x844": 462 - 16 - 11, "375x667": 343 - 16 },
+  "workout/focus-per-side": { "390x844": 450 - 17 - 11, "375x667": 323 - 17 },
 };
 import { exerciseAction, finishEarly, selectExercise } from "./fixtures/focus-workout.mjs";
 import { createChecker } from "./lib/check.mjs";
@@ -313,7 +314,9 @@ try {
         const title = document.querySelector("#woDayTitle"), name = title.querySelector(".wo-head__name");
         name.textContent = long;
         const s = getComputedStyle(name);
-        return { lines: Math.round((name.getBoundingClientRect().height - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)) / parseFloat(s.lineHeight)),
+        // The target around the lines is the button's padding or its transparent border, whichever carries it.
+        const around = [s.paddingTop, s.paddingBottom, s.borderTopWidth, s.borderBottomWidth].reduce((sum, v) => sum + parseFloat(v), 0);
+        return { lines: Math.round((name.getBoundingClientRect().height - around) / parseFloat(s.lineHeight)),
           pill: !!document.querySelector("#woRest"), tab: !!document.querySelector("#restTab"),
           head: document.querySelector("#workoutShell .wo-head").getBoundingClientRect().height };
       }, LONG);

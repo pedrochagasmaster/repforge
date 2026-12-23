@@ -125,7 +125,7 @@ export const ORANGE_CATEGORIES = Object.freeze([
   // figure and improvement mark, and the finish screen's gain and record figures.
   "finish-share",
   // The owner's hill-climb amendments (2026-11-10, DESIGN.md "Owner decisions"): the exercise chart's trend, points
-  // and marker; the current item (Focus's open set row, the chart's selected session); Settings' Back up now while a
+  // and marker; the current item (Focus's open set marker, the chart's selected session); Settings' Back up now while a
   // backup is due; and a switch that is on.
   "chart-trend", "current-item", "backup-action", "switch-on",
 ]);
@@ -146,7 +146,8 @@ export const ORANGE_ALLOWLIST = [
   { category: "chart-trend", selector: ".exchart__svg .ex-pt--sel" },
   { category: "chart-trend", selector: ".exchart__marker" },
   { category: "backup-action", selector: ".settings-identity .settings-identity__backup" },
-  { category: "current-item", selector: ".fcard__ledger .ledgerline--open" },
+  // The open set's marker on Focus's set rail (owner request, 2026-12-23), in place of the row's tint and leading bar.
+  { category: "current-item", selector: ".fcard__ledger .ledgerline--open .ledgerline__idx" },
   { category: "current-item", selector: ".exrow.is-sel" },
   { category: "chart-trend", selector: ".exchart__svg .ex-pt" },
   // Session details as a hub (#522, owner direction A, 2026-10-28): the map marks the current lift with the accent ring
