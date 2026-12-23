@@ -1412,6 +1412,9 @@ test("affected selection is narrow when proven and fail-safe when it is not", ()
   const maxSetUi = selectAffected(["max-set-ui.js"]);
   assert.equal(maxSetUi.mode, "selected");
   assert.deepEqual([...new Set(maxSetUi.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "workout"]);
+  const restDialUi = selectAffected(["rest-dial-ui.js"]);
+  assert.equal(restDialUi.mode, "selected");
+  assert.deepEqual([...new Set(restDialUi.entries.map(({ lane }) => lane))].sort(), ["entry", "fast", "state", "workout"]);
   // The landing left an entry,install region; it emits landing telemetry, so the privacy lane comes too.
   const landing = selectAffected(["landing-ui.js"]);
   assert.equal(landing.mode, "selected");

@@ -413,7 +413,7 @@ async function run() {
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
   await settle(page);
   await page.evaluate((d) => {
-    window.stopRest();
+    RestDialUi.stopRest();
     localStorage.removeItem(d);
   }, DRAFT);
   // The sheets under test describe a program; a fresh device holds none.
@@ -661,7 +661,7 @@ async function run() {
 
   // ---- the rest sheet: closing it was never ending the rest -------------------
   phase("swiping the rest timer away leaves the rest running");
-  await page.evaluate(() => window.startRest());
+  await page.evaluate(() => RestDialUi.startRest());
   await page.waitForSelector("#restTab", { timeout: 5000 });
   await page.click("#restTab");
   await page.waitForSelector("#restSheet.is-open", { timeout: 5000 });
@@ -690,7 +690,7 @@ async function run() {
   assert(rest.hidden && !rest.locked, "the swipe closes the rest sheet", JSON.stringify(rest));
   assert(rest.running, "the rest keeps running, exactly as Close leaves it", JSON.stringify(rest));
   assert(rest.focus === "restTab", "focus returns to the tab that opened it", rest.focus);
-  await page.evaluate(() => window.stopRest());
+  await page.evaluate(() => RestDialUi.stopRest());
 
   // ---- modal lifecycle and race recovery (Row 38) -------------------------------
   phase("modal lifecycle: explicit states, reopen-while-closing and handoff-while-closing");
@@ -758,7 +758,7 @@ async function run() {
   phase("handoff-while-closing: tap x on day picker, then a row within delayHide");
   // Clean up any remaining rest or workout state
   await page.evaluate(() => {
-    window.stopRest?.();
+    RestDialUi.stopRest();
     window.__repforgeLeaveWorkout?.();
   });
   await page.waitForSelector("#todayDash:not(.hidden)", { timeout: 5000 });

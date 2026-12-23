@@ -145,7 +145,7 @@ async function waitWarmups(page,count){
   await page.locator(`${card} .saveset[data-save$="_${count+1}"]`).waitFor();
   await waitForAsyncCondition(page,()=>window.__repforgeRest.state().active);
   check(await page.evaluate(()=>window.__repforgeRest.state().active),"a logged ramp keeps the ordinary rest clock");
-  await page.evaluate(()=>window.stopRest());
+  await page.evaluate(()=>RestDialUi.stopRest());
   await waitForAsyncCondition(page,()=>!window.__repforgeRest.state().active);
   await page.locator(`${card} [data-ramp-start][data-ramp-n="${count+1}"]`).waitFor();
 }
@@ -423,7 +423,7 @@ try{
     await api.flush();
   },{id:sid,ex:rampExercise});
   await sp.reload();await waitForAppBoot(sp,{base:BASE});await sp.evaluate(id=>window.__repforgeGoToLogExercise(id),sid);
-  await field(sp,"loadKg",40);await field(sp,"reps",8);await answer(sp,"hard");await nextWorking(sp,1);await sp.evaluate(()=>window.stopRest());
+  await field(sp,"loadKg",40);await field(sp,"reps",8);await answer(sp,"hard");await nextWorking(sp,1);await sp.evaluate(()=>RestDialUi.stopRest());
   await sp.reload();await waitForAppBoot(sp,{base:BASE});await sp.evaluate(id=>window.__repforgeGoToLogExercise(id),sid);
   const beforeRestore=await exercise(sp);
   await openActions(sp,sid);await sp.locator("#exActionRestoreOrigBtn").click();
@@ -443,7 +443,7 @@ try{
   for(let count=2;count<=swapRestore.target.sets;count++){
     await field(sp,"loadKg",40);await field(sp,"reps",8);await answer(sp,"hard");
     await waitForDraft(sp,{exerciseId:sid,completedWorking:count});
-    await sp.evaluate(()=>window.stopRest());
+    await sp.evaluate(()=>RestDialUi.stopRest());
   }
   await sp.evaluate(async ids=>{const api=window.__repforgeWorkoutDraft;for(const exerciseInstanceId of ids)await api.dispatch("skipExercise",{exerciseInstanceId});await api.flush();},(await waitForDraft(sp)).exerciseOrder.filter(id=>id!==sid));
   check((await sp.evaluate(()=>window.__repforgeSaveWorkout())).committed===true,"#730: restored pending sets stay reachable through normal completion");
@@ -486,7 +486,7 @@ try{
   for(let count=1;count<=compatibility.target.sets;count++){
     await field(cp,"loadKg",40);await answer(cp,"hard");
     await waitForDraft(cp,{exerciseId:compatibility.target.id,completedWorking:count});
-    await cp.evaluate(()=>window.stopRest());
+    await cp.evaluate(()=>RestDialUi.stopRest());
   }
   await cp.evaluate(async ids=>{const api=window.__repforgeWorkoutDraft;for(const exerciseInstanceId of ids)await api.dispatch("skipExercise",{exerciseInstanceId});await api.flush();},(await waitForDraft(cp)).exerciseOrder.filter(id=>id!==compatibility.target.id));
   const completed=await cp.evaluate(()=>window.__repforgeSaveWorkout());

@@ -1,6 +1,6 @@
 # Plan 088: Coordinator decomposition
 
-Status: **in progress (Tracks C and M complete; Track W: W1–W18 merged, W19 in #1036, W20–W22 defined and left; Track X: X6b, X7b and X9 left)** (updated 2026-12-23 at `869d7e5ba`; started 2026-12-09). Owner-gated items (X4a.2 backup restore, Track F behaviour changes, splitting `styles.css`, and RC cut timing) remain explicitly owner-gated. Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md), which this plan continues; no new ADR. Predecessor: [Plan 087](./087-architecture-entropy-reduction.md). This file is the packet list, the approval register and the progress log.
+Status: **in progress (Tracks C and M complete; Track W: W1–W18 merged, W19 in #1036, W20 done on its branch, W21 and W22 left; Track X: X6b, X7b and X9 left)** (updated 2026-12-23 at `869d7e5ba`; started 2026-12-09). Owner-gated items (X4a.2 backup restore, Track F behaviour changes, splitting `styles.css`, and RC cut timing) remain explicitly owner-gated. Decision: [ADR 0027](../docs/adr/0027-incremental-architecture-convergence.md), which this plan continues; no new ADR. Predecessor: [Plan 087](./087-architecture-entropy-reduction.md). This file is the packet list, the approval register and the progress log.
 
 ## 1. Outcome
 
@@ -267,7 +267,7 @@ The provisional next packet, "Focus cue and slot presentation", is dropped. The 
 | Packet | Owner | Moves | Net | `app.js` after |
 | --- | --- | ---: | ---: | ---: |
 | W19 calibration profile and test set | new `profile-ui.js`, new `max-set-ui.js` | 588 | −562 | 21,249 (done) |
-| W20 rest clock and rest sheet state | existing `rest-dial-ui.js` | 402 | −380 | 20,870 |
+| W20 rest clock and rest sheet state | existing `rest-dial-ui.js` | 402 | −408 | 20,841 (done) |
 | W21 Today, live card, mini bar | new `today-ui.js` | 437 | −405 | 20,465 |
 | W22 warm-up model and finish model | new `warmup-ui.js`; existing `session-summary-ui.js` | 496 | −450 | 20,015 |
 
@@ -345,7 +345,7 @@ Neither the Studio inventory nor a Worker bundle is touched, and no string chang
 - Types are strict, in `tools/types/`, with zero diagnostics in the module. `tools/typecheck-baseline.json` shrinks through `--prune`. Record a debt row that moves with its function in the new file as moved unchanged.
 - Run the reference scan again on the base commit before writing code: search `test/` and `tools/` for every moved name, bare and behind `window.`. A line that is not in the lists below is new and needs the same treatment.
 
-**W20. Rest clock and rest sheet state.** Into the existing `rest-dial-ui.js`. Command: `node tools/app-coupling.mjs --range clock=6272-6283 --range core=6398-6573 --range sheet=6574-6748`; the smaller pieces are listed below.
+**W20. Rest clock and rest sheet state.** Base `caa0344f7`. Into the existing `rest-dial-ui.js`. Command: `node tools/app-coupling.mjs --range clock=6272-6283 --range core=6398-6573 --range sheet=6574-6748`; the smaller pieces are listed below.
 
 What moves, about 402 lines, 42 functions, bodies unchanged:
 
@@ -432,13 +432,19 @@ No change is needed for `window.__repforgeRest` readers or for calls that alread
 **Static guard: yes, it fits.** Add a rule `page-global-contract` to `tools/check-architecture.mjs`, beside `module-member-contract`: that rule checks members of a module global, this one checks that the global exists.
 
 - It reads `test/` and `tools/` for `window.name(`, `window.name?.(`, `if (window.name)` and `typeof window.name`. Each name must be a top-level function or `var` of a root script, a property a root script assigns to the global object, a name the same file assigns, or an entry in a short platform allowlist.
-- It skips `__` names, which `test-seams` owns. A bare call already throws, so it is out of scope. The two boot helpers above that serve an old release need a named exemption for `stopRest` with the reason.
+- It skips `__` names, which `test-seams` owns. A bare call already throws, so it is out of scope. The two boot helpers above that serve an old release need a named exemption for `stopRest` with the reason. The exemption covers only the line that also calls `RestDialUi.stopRest()`, so the old guarded form in those two files is still reported.
 - The need is real today. `closeTour` was removed in `dfca62330`, but 73 lines in 57 files still name it, most of them behind a guard, so they pass and do nothing. Three files also still name `startTour` (`entry-guides.mjs` 740, `entry-landing.mjs` 1034, `simulation.mjs` 7393). A prototype of the rule found only those two names. Record them once with `--record`; the baseline can only shrink. Removing them is a separate cleanup.
 - Add failing and passing cases to `test/architecture-check.mjs` and a row to the rule table in `tools/README.md`. Prove it in this packet: before the 13 lines are migrated, the rule must report every one of them.
 
 CI mapping: `rest-dial-ui.js` stays `["global"]` in `tools/visual-domains.mjs`. In `tools/test-selection.mjs` its lanes become `["fast","state","entry","workout"]`, because it now owns the rest record, the boot restore and a program write (`program-editor-a.mjs` runs in the entry lane). Add the assertion to `test/ci.mjs`, which has none for this file.
 
-Baselines: top-level `let` 127 to 120, state names 271 to 258. Empty catches: `app.js` 101 to 98, `rest-dial-ui.js` 2 to 5. Thin wrappers 74 to 73. The `ui-primitives` entry for `openRestSheet` moves to `rest-dial-ui.js` with the match `is-sheet-open`. In `tools/test-seams.json` the file for `__repforgeRest` becomes `rest-dial-ui.js`. Expected net −380: `app.js` near 20,870 lines, `rest-dial-ui.js` near 700.
+Baselines: top-level `let` 127 to 120, state names 271 to 258. Empty catches: `app.js` 101 to 98, `rest-dial-ui.js` 2 to 5. Thin wrappers 74 to 73. The `ui-primitives` entry for `openRestSheet` moves to `rest-dial-ui.js`; its match stays `is-sheet-open in openRestSheet`. In `tools/test-seams.json` the file for `__repforgeRest` becomes `rest-dial-ui.js`. Expected net −380: `app.js` near 20,870 lines, `rest-dial-ui.js` near 700.
+
+**Done (W20).** `app.js` 21,249 to 20,841 lines (−408), top-level functions 1,628 to 1,586, state names 271 to 258, `let` declarations 127 to 120. `rest-dial-ui.js` is 761 lines, type annotations included, with zero strict diagnostics. A token comparison with the base shows 55 of 61 moved declarations unchanged. The six others: `stopRest`, `syncRest` and `startRest` call `syncRestTab` where they called `updateRestChrome`; `chooseRestPreset` calls the `flushStorage` command; `unlockRestAudio` and `playRestChime` differ only by a type cast. The `__repforgeRest` seam and the seven `init` lines are unchanged apart from the wiring.
+
+- `page-global-contract` reported all 13 guarded lines before they were migrated, along with every loud call. Its baseline is 94 calls of `closeTour` (91) and `startTour` (3); no other name remains.
+- The module reads `RepForgeRestTimer` once at creation through a typed cast, and `RepForgeNotify` through `window`. Declaring either name globally changes which unrelated `app.js` diagnostics TypeScript reports.
+- `tools/typecheck-baseline.json` shrinks for `app.js` only. Revision **918** (917 went to #1035).
 
 **W21. Today, live card and mini bar.** Into a new `today-ui.js` (`window.TauriferTodayUi`, constant `TodayUi`). Command: `node tools/app-coupling.mjs --range today=7447-7939`. Zero outside writes and zero load-time statements.
 
@@ -673,38 +679,39 @@ Unverified, for a later check: `install-transfer-contract.js` `validateCanonical
 | 2026-12-20 | X7 Progress presentation | #1000 to #1002, #1004 to #1012 | Records, Overview, Hero, Attention, Volume, Strength, Review details, the chart and exercise detail move to the new `progress-ui.js` (641 lines). Projections and chart interaction stay. `app.js` 23,870 to 23,478 lines. Revisions 885 to 896. |
 | 2026-12-20 | W1 to W8 | #1013 to #1020 | Session sheet, rest hand-dial, completed-session summary, Focus motion, wheel, shelf, card and geometry. `app.js` 23,478 to 22,313 lines. Revisions 897 to 904. |
 | 2026-12-21 | W9 to W18 | #1022 to #1024, #1026 to #1032 | Exercise actions, Focus rest, rest sheet paint, finish prompts, warm-up rows, shelf, cue and pad, ledger readbacks and markup. `app.js` 22,313 to 21,811 lines. Revisions 905 to 914. |
-| 2026-12-23 | W19 calibration profile and test set | this one | The gauge, saved-evidence profile and findings move to `profile-ui.js`; the max set offer, guess sheet and result to `max-set-ui.js`. The durable half of a calibration reset stays as `saveCalibrationReset`. `app.js` 21,811 to 21,249 lines. Revision 916. |
+| 2026-12-23 | W19 calibration profile and test set | #1036 | The gauge, saved-evidence profile and findings move to `profile-ui.js`; the max set offer, guess sheet and result to `max-set-ui.js`. The durable half of a calibration reset stays as `saveCalibrationReset`. `app.js` 21,811 to 21,249 lines. Revision 916. |
+| 2026-12-23 | W20 rest clock and rest sheet state | this one | The clock, its record, ticker, effects and sheet move to `rest-dial-ui.js`; the rest tips and the overrun finish offer stay. New rule `page-global-contract` stops a test from calling, behind a guard, a page global that no longer exists. `app.js` 21,249 to 20,841 lines. Revision 918. |
 
 ## 9. Current state and handoff (2026-12-23)
 
-Plan 088 is **in progress**. Tracks C and M are complete, W1 to W18 are merged, and W19 is reviewed in #1036. Next is W20, then W21 and W22, which end Track W.
+Plan 088 is **in progress**. Tracks C and M are complete, W1 to W18 are merged, W19 is reviewed in #1036 and W20 is done on its branch, stacked on W19. Next is W21 and W22, which end Track W.
 
-### State after W19 (base `4dda8dbb9`)
+### State after W20 (base `caa0344f7`)
 
 | `app.js` | Baseline (`2904b21d4`) | Now | Change |
 | --- | ---: | ---: | ---: |
-| Lines | 29,367 | 21,249 | −8,118 (−27.6%) |
-| Top-level functions | 2,186 | 1,628 | −558 |
-| Top-level state names | 419 | 271 | −148 |
-| Top-level constants | 206 | 333 | +127 (module wiring) |
+| Lines | 29,367 | 20,841 | −8,526 (−29.0%) |
+| Top-level functions | 2,186 | 1,586 | −600 |
+| Top-level state names | 419 | 258 | −161 |
+| Top-level constants | 206 | 326 | +120 (module wiring) |
 
-- 127 top-level `let` declarations, held by a ratchet. Revision 916, `CACHE` `repforge-v916`.
+- 120 top-level `let` declarations, held by a ratchet. Revision 918, `CACHE` `repforge-v918`.
 - Layer 3 modules made by this plan: `share-cards.js`, `why-sheet.js`, `landing-ui.js`, `freeform-import-ui.js`, `entry-ui.js`, `exercise-library-ui.js`, `device-guides-ui.js`, `settings-ui.js`, `device-prefs-ui.js`, `progress-ui.js`, `session-sheet-ui.js`, `session-summary-ui.js`, `rest-dial-ui.js`, `exercise-actions-ui.js`, `focus-motion-ui.js`, `focus-shelf-ui.js`, `profile-ui.js` and `max-set-ui.js`. `program-editor.js` took the installed-editor presentation.
-- Checker rules that hold the result: `module-member-contract` (baseline empty), `draft-assignment-point`, `no-draft-mirror-collections` and the top-level state ratchet. Checks that look for UI code take their files from `MODULE_LAYERS`.
+- Checker rules that hold the result: `module-member-contract` (baseline empty), `draft-assignment-point`, `no-draft-mirror-collections`, `page-global-contract` and the top-level state ratchet. Checks that look for UI code take their files from `MODULE_LAYERS`.
 
 ### Done and remaining
 
 | Track | Done | Remaining |
 | --- | --- | --- |
 | C, M | all | none |
-| W | W1 to W19 | W20 to W22, then stop |
+| W | W1 to W20 | W21 and W22, then stop |
 | X | X1 to X3, X4a.1, X4b, X5, X8; presentation parts of X4c, X6 and X7 | X6b, X7b, X9; X4d optional; X4a.2 owner-gated |
 | F, K | none | all; F needs the owner for each change |
 | Cleanup | R2 | C3-b, c, d, e, f, h; C3-j and C3-k wait for a Worker batch |
 
 ### Next packets
 
-1. **W20, then W21, then W22**, as section 5 defines them, after #1036 merges. Re-measure each on its base commit and repeat its reference scan.
+1. **W21, then W22**, as section 5 defines them, after #1036 and W20 merge. Re-measure each on its base commit and repeat its reference scan.
 2. **Dead-read cleanup**, one small pull request: C3-b, C3-c, C3-d, C3-e, C3-f and C3-h. All are plainly dead and none is bundled into a Worker. Do it after W21, so that it does not collide with the moves of the same lines.
 3. **X6b, X7b, X9**, in that order. Decide on X4d after them.
 

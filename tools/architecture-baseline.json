@@ -74,11 +74,6 @@
       },
       {
         "file": "app.js",
-        "match": "is-sheet-open in openRestSheet",
-        "reason": "Binds the dial, renders presets, paints the sheet, and starts timer frames before scheduling the open frame."
-      },
-      {
-        "file": "app.js",
         "match": "is-sheet-open in openExNoteSheet",
         "reason": "Moves the caret to the end in the same open frame if the textarea still has focus."
       },
@@ -142,6 +137,11 @@
         "file": "share-cards.js",
         "match": "is-sheet-open in openShareSheet",
         "reason": "Restores the summary beneath the handoff and labels the carousel before scheduling the open frame. Moved from app.js with the Share screen (Plan 088 X1)."
+      },
+      {
+        "file": "rest-dial-ui.js",
+        "match": "is-sheet-open in openRestSheet",
+        "reason": "Moved unchanged from app.js in Plan 088 W20. Binds the dial, renders presets, paints the sheet, and starts timer frames before scheduling the open frame."
       }
     ],
     "dead-css": [
@@ -172,7 +172,7 @@
       {
         "file": "app.js",
         "match": "empty catch",
-        "count": 101,
+        "count": 98,
         "reason": "empty catch swallows errors; handle explicitly, return a tagged failure, or let it propagate"
       },
       {
@@ -300,8 +300,8 @@
       {
         "file": "rest-dial-ui.js",
         "match": "empty catch",
-        "count": 2,
-        "reason": "Moved unchanged from app.js in Plan 088 W2. Pointer capture and release remain best-effort if the browser has already ended or invalidated the pointer."
+        "count": 5,
+        "reason": "Moved unchanged from app.js in Plan 088 W2. Pointer capture and release remain best-effort if the browser has already ended or invalidated the pointer. Three more, best-effort Web Audio and vibration calls, moved unchanged from app.js in Plan 088 W20."
       }
     ],
     "no-silent-catch": [
@@ -819,7 +819,7 @@
       {
         "file": "app.js",
         "match": "thin wrapper",
-        "count": 74,
+        "count": 73,
         "reason": "pass-through forwarding wrapper; call the target directly"
       },
       {
@@ -917,8 +917,336 @@
       {
         "file": "app.js",
         "match": "top-level let",
-        "count": 127,
+        "count": 120,
         "reason": "top-level mutable state belongs behind a module boundary"
+      }
+    ],
+    "page-global-contract": [
+      {
+        "file": "test/accessibility.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/adversarial-draft-transactions.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/appearance.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/custom-delete-editor-race.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/custom-mutation-recovery.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/draftv2-staged-cas.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/effort-provenance.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/entry-guides.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/entry-guides.mjs",
+        "match": "startTour",
+        "reason": "calls startTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/entry-landing.mjs",
+        "match": "closeTour",
+        "count": 3,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/entry-landing.mjs",
+        "match": "startTour",
+        "reason": "calls startTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/exercise-display-name.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/exercise-picker.mjs",
+        "match": "closeTour",
+        "count": 4,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/focus-exercise-actions.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/focus-mode.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/focus-only-parity.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/focus-pending-field.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/focus-session-sheet.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/focus-shots.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/history-edit.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/history-persistence-race.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/history.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/i18n.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/library-flow.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/library-shots.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/max-set-browser.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/minibar.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/motion-integration.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/native-feel.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/notifications.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/performed-attribution.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/persistence.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/program-block-identity.mjs",
+        "match": "closeTour",
+        "count": 3,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/program-draft-conflicts.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/program-draft-day-rename.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/program-draft-set-reduction.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/program-editor-a-days.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/program-editor-a.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/program-editor-text-fields.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/program-import-review.mjs",
+        "match": "closeTour",
+        "count": 3,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/program-text-export.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/pt-copy-shots.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/rest-timer.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/session-summary.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/sheet-swipe-dismiss.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/simulation.mjs",
+        "match": "closeTour",
+        "count": 5,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/simulation.mjs",
+        "match": "startTour",
+        "reason": "calls startTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/slot-alternates.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/thermonuclear-races.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/today-day-picker.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/today-done.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/today-live-card.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/today-no-draft.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/today-sticky-start.mjs",
+        "match": "closeTour",
+        "count": 2,
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/workout-day-context-discard.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/workout-draft-parity.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/workout-draft-storage.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "test/workout-draft-sw-upgrade.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "tools/measure-interaction-cost.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
+      },
+      {
+        "file": "tools/ui-screens/session.mjs",
+        "match": "closeTour",
+        "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
       }
     ]
   }

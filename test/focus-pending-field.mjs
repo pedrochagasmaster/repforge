@@ -64,7 +64,7 @@ async function boot(page, { rirMode = "numeric", restSec = 90, fontScale = 1 } =
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
   await settle(page);
   await page.evaluate((d) => {
-    if (window.stopRest) window.stopRest();
+    RestDialUi.stopRest();
     for (const key of Object.keys(localStorage)) if (key === d || key.startsWith(`${d}:`)) localStorage.removeItem(key);
   }, DRAFT);
   await mutateDurableState(page, `
@@ -189,7 +189,7 @@ async function main() {
   await page.locator(".focus-shelf .saveset").first().click();
   await page.waitForFunction(() => window.__repforgeWorkoutDraft.current().exercises["seed-ex-1"] && true);
   await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
-  await page.evaluate(() => window.stopRest?.());
+  await page.evaluate(() => RestDialUi.stopRest());
   // Save the session through the real Finish action.
   const finished = await finishEarly(page);
   assert(finished && finished.status !== "error", "RT-03: the session saves through the real Finish action", finished);
@@ -520,7 +520,7 @@ async function main() {
   await page.locator("#restStop").click();
   await page.waitForFunction(() => !document.querySelector("#restTab"), undefined, { timeout: 5000 });
   await boot(page, { restSec: 90 });
-  await page.evaluate(() => window.openRestSheet());
+  await page.evaluate(() => RestDialUi.openRestSheet());
   await page.waitForSelector("#restSheet.is-open", { timeout: 5000 });
   assert((await page.locator("#restHold").getAttribute("data-mode")) === "start" && await page.locator("#restReset").isDisabled() && await page.locator("#restStop").isDisabled(),
     "RT-04: with no rest running the primary control offers Start, and Restart and End rest wait");

@@ -184,7 +184,7 @@ async function main() {
     let restAfterDiscard;
     await page.clock.install();
     try {
-      await page.evaluate(() => window.startRest());
+      await page.evaluate(() => RestDialUi.startRest());
       await page.waitForFunction(() => window.__repforgeRest.state().active && !!document.querySelector("#restTab"), undefined, { timeout: 5000 });
 
       await page.locator("#leaveWorkout").click();
