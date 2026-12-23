@@ -3426,7 +3426,7 @@ p.program-editor__metric-composition>span{display:block;margin-bottom:var(--spac
 .program-editor__menu [data-role="move-days"] button{padding-left:24px}
 /* The row under the thumb. The drag library lifts a copy of the row and leaves
    a placeholder in the gap it came from, marking each with its own attribute;
-   both keep the language the hand-rolled drag used — an accent edge on the row
+   both keep the language the hand-rolled drag used: a raised surface for the row
    being carried, a quiet gap where it was. Neither attribute exists in a
    resting state, so neither appears in the screen catalog. */
 .program-editor__exercise.is-dragging,
