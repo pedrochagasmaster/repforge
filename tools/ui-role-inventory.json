@@ -8431,30 +8431,6 @@
       "neverDisabledReason": "The setting can be changed whenever the toggle is visible."
     },
     {
-      "id": "weightmatchtoggle",
-      "selector": "#weightMatchToggle",
-      "roles": {
-        "control": "selection"
-      },
-      "variant": null,
-      "facets": [
-        "icon-only"
-      ],
-      "states": [
-        "default",
-        "hover",
-        "pressed",
-        "focus-visible",
-        "selected"
-      ],
-      "rationale": "Controls whether recommendations prefer to keep the current load.",
-      "owner": "plan-058",
-      "catalogStates": [
-        "settings/load-controls"
-      ],
-      "neverDisabledReason": "The setting can be changed whenever the toggle is visible."
-    },
-    {
       "id": "restautostarttoggle",
       "selector": "#restAutoStartToggle",
       "roles": {
@@ -14484,7 +14460,7 @@
     },
     {
       "id": "settings-progression-fields",
-      "selector": "#jumpPct, #minJump, #rirHigh, #hardRir",
+      "selector": "#minJump, #rirHigh, #hardRir",
       "roles": {
         "control": "field",
         "boundary": "required"

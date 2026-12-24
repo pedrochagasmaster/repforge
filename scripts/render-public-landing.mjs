@@ -90,7 +90,7 @@ function nextTarget({ engine, compiler, catalog, step }, logged) {
   }));
   const availableLoadsKg = Array.from({ length: Math.ceil(logged[0][0] / step) + 13 }, (_, index) => index * step);
   const [result] = engine.recommendSets([prescription], [{ sessionId: `${slotId}:history`, completed: true, sets }], [],
-    { bySlotId: { [slotId]: { equipmentId, availableLoadsKg, ...loading } } }, { weightMatch: false, expandRepRange: true });
+    { bySlotId: { [slotId]: { equipmentId, availableLoadsKg, ...loading } } }, { expandRepRange: true });
   if (result?.status !== "recommended" || !(result.targets.loadKg > logged[0][0])) {
     throw new Error(`The public landing's example no longer raises the load: ${JSON.stringify(result)}`);
   }

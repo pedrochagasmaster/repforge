@@ -71,7 +71,7 @@ function landingEvaluate(c){
   const result=engine.recommendSets([prescription],[{sessionId:`${slotId}:history`,completed:true,sets}],[],
     {bySlotId:{[slotId]:{equipmentId,availableLoadsKg,loadingConvention:"external",
       bodyweightContributionEnabled:false,bodyweightKg:null,externalLoadMultiplier:1}}},
-    {weightMatch:false,expandRepRange:true})[0];
+    {expandRepRange:true})[0];
   if(result?.status!=="recommended")return null;
   return{status:result.status,load:result.targets.loadKg,reps:result.targets.reps}}
 /** A catalog template as markup: the template is escaped, then each {name} becomes

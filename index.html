@@ -526,12 +526,6 @@
             <input type="checkbox" id="expandRepRange" class="visually-hidden" tabindex="-1" aria-hidden="true" checked>
           </div>
           <p class="lede" data-i18n="settings.expand_rep_range_lede">Widens the rep range slightly when no available weight fits it.</p>
-          <div class="settings-row">
-            <span class="settings-row__label" data-i18n="settings.weight_match">Prefer keeping the current load</span>
-            <button type="button" class="toggle" id="weightMatchToggle" aria-pressed="false" data-i18n-aria="settings.weight_match"></button>
-            <input type="checkbox" id="weightMatch" class="visually-hidden" tabindex="-1" aria-hidden="true">
-          </div>
-          <p class="lede" data-i18n="settings.weight_match_lede">Adds reps first while the load still fits the target range.</p>
           <div class="native-stepper native-stepper--row">
             <div class="settings-row settings-row--stepper">
               <span class="settings-row__label" id="minJumpLabel" data-i18n="program.editor.load_step">Smallest load change</span>
@@ -545,7 +539,6 @@
           <p class="lede" data-i18n="settings.minimum_jump_lede">Used when an exercise has no step of its own.</p>
           <label class="field"><span data-i18n="settings.hard_rir_ceiling">Most reps left in a hard set</span><input id="hardRir" type="text" inputmode="decimal" enterkeyhint="done"></label>
           <p class="lede" data-i18n="settings.hard_rir_lede">A set with more reps left than this doesn't count as a hard set.</p>
-          <label class="field"><span data-i18n="settings.load_jump_pct">Load increase (%)</span><input id="jumpPct" type="text" inputmode="decimal" enterkeyhint="next"></label>
           <label class="field"><span data-i18n="settings.target_rir_ceiling">Most reps left to aim for</span><input id="rirHigh" type="text" inputmode="decimal" enterkeyhint="next"></label>
           <button id="saveSettings" class="btn btn--steel" data-i18n="settings.save">Save settings</button>
           </div>
@@ -1778,12 +1771,12 @@ Triceps pushdown 3x12-15</pre>
   <script src="posthog-init.js"></script>
   <script src="schedule.js"></script>
   <script src="notify.js"></script>
-  <script src="i18n.js?v=931"></script>
+  <script src="i18n.js?v=932"></script>
   <script src="exercises.js?v=838"></script>
   <script src="generation-identity.js?v=858"></script>
   <script src="exercise-catalog.js?v=838"></script>
   <script src="exercise-metrics.js?v=825"></script>
-  <script src="progression-engine.js?v=863"></script>
+  <script src="progression-engine.js?v=932"></script>
   <!-- Both third-party runtimes are vendored and precached, never fetched from
        a CDN: the app has to behave identically on a plane. They load before the
        modules that use them, and both are optional by construction — without
@@ -1818,19 +1811,19 @@ Triceps pushdown 3x12-15</pre>
   <script src="install-policy.js?v=873"></script>
   <script src="guide-registry.js?v=873"></script>
   <script src="rest-timer.js?v=840"></script>
-  <script src="state-schema.js?v=840"></script>
+  <script src="state-schema.js?v=932"></script>
   <script src="durable-state.js?v=861"></script>
   <script src="progress-model.js?v=921"></script>
   <script src="history-ui.js?v=931"></script>
   <script src="share-cards.js?v=854"></script>
   <script src="why-sheet.js?v=931"></script>
-  <script src="landing-ui.js?v=931"></script>
+  <script src="landing-ui.js?v=932"></script>
   <script src="warmup-suggestions.js?v=837"></script>
   <script src="program-import.js?v=847"></script>
   <script src="freeform-import-ui.js?v=876"></script>
   <script src="exercise-library-ui.js?v=868"></script>
   <script src="device-guides-ui.js?v=869"></script>
-  <script src="settings-ui.js?v=870"></script>
+  <script src="settings-ui.js?v=932"></script>
   <script src="device-prefs-ui.js?v=871"></script>
   <script src="entry-ui.js?v=921"></script>
   <script src="progress-ui.js?v=931"></script>
@@ -1840,7 +1833,7 @@ Triceps pushdown 3x12-15</pre>
   <script src="focus-motion-ui.js?v=901"></script>
   <script src="focus-shelf-ui.js?v=933"></script>
   <script src="exercise-actions-ui.js?v=905"></script>
-  <script src="profile-ui.js?v=931"></script>
+  <script src="profile-ui.js?v=932"></script>
   <script src="max-set-ui.js?v=922"></script>
   <script src="today-ui.js?v=931"></script>
   <script src="warmup-ui.js?v=920"></script>
