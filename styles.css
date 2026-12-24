@@ -759,7 +759,7 @@ body.is-workout #todayDash>.pagehead>.pagehead__actions{display:none}
 body.is-workout .topbar,
 body.is-sheet-open .topbar,
 .view.is-push-over .topbar,.view.is-push-under .topbar,
-#history.is-session-page .topbar,
+#history:is(.is-session-page,.is-session-edit,.is-session-task) .topbar,
 :is(#program,[data-copy-id="program"]):not(.program-ledger) .topbar{display:none}
 .back-link{
   background:none;border:0;padding:8px 4px;cursor:pointer;color:var(--accent-deep);
@@ -1022,10 +1022,7 @@ input:is([type=date],[type=time])::-webkit-date-and-time-value{min-height:1.5em;
 .statrow--4 .statrow__cap{font-size:var(--font-size-label)}
 
 /* ---- Recommendation block ---- */
-.recblock{
-  border-left:3px solid var(--accent);padding:10px 12px 10px 14px;margin:14px 0;
-  background:transparent;
-}
+.recblock{margin:14px 0}
 .recblock__lab{
   display:block;font-size:var(--font-size-label);font-weight:600;letter-spacing:var(--track-label);text-transform:uppercase;
   color:var(--accent-deep);margin-bottom:4px;background:none;border:0;padding:0;
@@ -1085,12 +1082,7 @@ input:is([type=date],[type=time])::-webkit-date-and-time-value{min-height:1.5em;
    space before a caption *is* the boundary, so it has to be wide enough to be
    read as one: 34px above a caption against 8px below it. */
 .settings-group{margin-bottom:34px}
-.settings-group__summary{
-  text-wrap:pretty;
-  margin:0 var(--settings-inset) 8px;color:var(--color-ink-secondary);font-family:var(--font-language);
-  font-size:var(--font-size-body-small);line-height:var(--line-reading)
-}
-.settings-group > .lede{
+.settings-group > .lede,#progressionPanel > .lede{
   font-family:var(--font-language);font-size:var(--font-size-caption);font-weight:var(--weight-regular);
   line-height:var(--line-reading);text-transform:none;letter-spacing:0;padding:0 0 12px;margin:0;color:var(--color-ink-secondary)
 }
@@ -2559,6 +2551,22 @@ body.is-sheet-open{overflow:hidden}
    already clears 50 (52) for the same reason; match that here. */
 #reviewSheetScrim{z-index:53}
 #reviewSheet{z-index:54}
+/* Opened from the installed Program editor, which is a page sheet itself (ADR 0023), it is that sheet's next page and
+   not a second sheet: the same bounds, pushed in from the side, with Back where the editor has Cancel. */
+#reviewSheet[data-sheet-page]{height:calc(var(--vvh,100dvh) - env(safe-area-inset-top,0px) - 10px);max-height:none;box-shadow:none;transform:translateX(100%)}
+#reviewSheet[data-sheet-page].is-open{transform:none}
+#reviewSheetScrim[data-sheet-page]{background:none}
+#reviewSheet[data-sheet-page] .sheetband{
+  grid-template-columns:var(--control-target) minmax(0,1fr) var(--control-target);grid-template-areas:"close title .";
+  align-items:center;padding:var(--space-12) 10px;border-bottom:1px solid var(--rule);
+}
+#reviewSheet[data-sheet-page] .sheetband__handle{display:none}
+#reviewSheet[data-sheet-page] .sheetband__title{padding-block:0;text-align:center;font-size:var(--font-size-body)}
+#reviewSheet[data-sheet-page] .sheetband__close{align-self:center;color:var(--accent-deep)}
+#reviewSheet[data-sheet-page] .sheetband__close::before{content:none}
+#reviewSheet[data-sheet-page] .sheetband__close>.icon-mask{width:20px;height:20px;transform:rotate(180deg)}
+#reviewSheet[data-sheet-page] .sheet__body{padding-top:var(--space-16)}
+@media (prefers-reduced-motion:reduce){#reviewSheet[data-sheet-page]{transform:none}}
 /* The exercise picker and the custom-exercise form open from import review,
    which lives inside that same z-index:50 layer; at 41 they opened invisibly
    underneath it while still taking the taps. */
@@ -3002,7 +3010,6 @@ textarea.sheetfield__input{
 /* Direction D's orange budget holds in Focus: an on warm-up switch is ink, as Settings' switches are (plan 064 R6a). */
 
 /* Recovery owns workout-draft actions; the state and its repair path stay in app.js. */
-.draft-recovery{border-left-color:var(--color-destructive)}
 .draft-recovery__title{font-family:var(--font-language);font-size:var(--font-size-control);line-height:var(--line-standard);color:var(--color-ink)}
 .draft-recovery__body,.draft-recovery__pending{font-family:var(--font-language)}
 .draft-recovery__pending{border-color:var(--boundary-decorative)}
@@ -3115,6 +3122,10 @@ article.exercise--focus:has(.resttab){--focus-tab-band:var(--rest-tab-rise,calc(
    shelf, and the shelf keeps its three fields, its pads and its action. */
 @media (max-height:740px){
   .fx-head{margin-bottom:var(--space-12)}
+  /* Past the first set the compact card usually opens scrolled beyond the head, where the trim buys nothing: it leaves
+     the Note and Actions outlines overlapping the figures' font box, with no stop that clears both under the segment
+     bar. The stage tip lies over the hero of a card still at its top, so there the trim stays. */
+  .exercise--focus.is-hero-compact:not(.is-text-scaled):not(:has(.fx-cue__standing,.ledgerline--open[data-lrow="1"],.resttip[data-tip="stage-tip"])) .fx-head{margin-bottom:var(--space-16)}
   .focus-shelf{padding-top:var(--space-8);padding-bottom:calc(var(--space-12) + env(safe-area-inset-bottom,0px))}
 }
 @media (max-height:600px){
@@ -3335,16 +3346,23 @@ td{font-size:var(--font-size-body-small);color:var(--ink);font-variant-numeric:t
 .program-editor__metric-composition select:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
 .program-editor__metric-cycle{min-width:0;border-top:1px solid var(--boundary-decorative)}
 .program-editor__metric-cycle:last-child{border-bottom:1px solid var(--boundary-decorative)}
-.program-editor__metric-cycle>summary{min-height:var(--control-target);display:flex;align-items:center;cursor:pointer;color:var(--color-ink);font-size:var(--font-size-body);font-weight:var(--weight-semibold);list-style:none}
+.program-editor__metric-cycle>summary{min-height:var(--control-target);display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);cursor:pointer;color:var(--color-ink);font-size:var(--font-size-body);font-weight:var(--weight-semibold);list-style:none}
 .program-editor__metric-cycle>summary::-webkit-details-marker{display:none}
-.program-editor__metric-set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;min-width:0;margin:0;padding:12px 0;border:0;border-top:1px solid var(--boundary-decorative)}
+.program-editor__metric-cycle>summary .chevron{color:var(--color-ink-secondary)}
+.program-editor__metric-cycle[open]>summary .chevron{transform:scaleY(-1)}
+/* The label sits above what is recorded, which reads as a value rather than as more label. */
+p.program-editor__metric-composition{margin:0;color:var(--color-ink);font-size:var(--font-size-body);font-weight:var(--weight-regular);letter-spacing:normal;text-transform:none}
+p.program-editor__metric-composition>span{display:block;margin-bottom:var(--space-4);color:var(--color-ink-secondary);font-size:var(--font-size-caption);font-weight:var(--weight-semibold);letter-spacing:.06em;text-transform:uppercase}
+.program-editor__metric-set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;gap:10px 12px;min-width:0;margin:0;padding:12px 0;border:0;border-top:1px solid var(--boundary-decorative)}
 .program-editor__metric-set legend{grid-column:1/-1;padding:0;color:var(--color-ink-secondary);font-size:var(--font-size-label);font-weight:var(--weight-semibold);letter-spacing:.06em;text-transform:uppercase}
 .program-editor__metric-field{display:block;min-width:0;color:var(--color-ink-secondary);font-size:var(--font-size-caption);font-weight:var(--weight-semibold);letter-spacing:.05em;text-transform:uppercase}
 .program-editor__metric-field small{color:var(--color-ink-secondary);font-size:var(--font-size-caption);font-weight:var(--weight-regular);letter-spacing:0;text-transform:none}
 .program-editor__metric-field input{display:block;box-sizing:border-box;width:100%;min-width:0;min-height:var(--control-target);margin-top:6px;padding:10px 12px;border:1px solid var(--control-secondary-boundary);border-radius:var(--radius-control);background:var(--surface);color:var(--color-ink);font-family:var(--font-training-data);font-size:var(--font-size-control);font-variant-numeric:tabular-nums;letter-spacing:0;text-transform:none}
 .program-editor__metric-field input:focus-visible{border-color:var(--accent);outline:var(--control-focus-outline);outline-offset:2px}
 .program-editor__metric-range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0;margin:0;padding:0;border:0}
-.program-editor__metric-range legend{grid-column:1/-1;padding:0;color:var(--color-ink-secondary);font-size:var(--font-size-caption);font-weight:var(--weight-medium);letter-spacing:0;text-transform:none}
+.program-editor__metric-range legend{grid-column:1/-1;padding:0;color:var(--color-ink-secondary);font-size:var(--font-size-caption);font-weight:var(--weight-semibold);letter-spacing:.05em;text-transform:uppercase}
+.program-editor__metric-range legend small{font-size:inherit;font-weight:var(--weight-regular);letter-spacing:0;text-transform:none}
+.program-editor__metric-range .program-editor__metric-field{font-weight:var(--weight-regular)}
 .program-editor__metric-range .program-editor__metric-field input{margin-top:4px}
 .program-editor__metric-prescription-fields{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
 .program-editor__metric-unconfigured{grid-column:1/-1;margin:0;color:var(--color-ink-secondary);font-size:var(--font-size-body-small);line-height:var(--line-reading)}
@@ -3377,7 +3395,7 @@ td{font-size:var(--font-size-body-small);color:var(--ink);font-variant-numeric:t
 .program-editor__alternate-move:not(:disabled):hover,.program-editor__alternate-remove:hover{background:transparent;opacity:.6}
 }
 :is(.program-editor__alternate-move:not(:disabled),.program-editor__alternate-remove).is-pressed{background:transparent;opacity:.4;transform:none}
-.program-editor__exercise-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px -16px 0;padding:0 16px;border-top:1px solid var(--rule)}
+.program-editor__exercise-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px -16px 0;padding:var(--space-12) 16px;border-top:1px solid var(--rule)}
 .program-editor__exercise-actions button{min-height:62px;padding:8px 0;border:0;background:transparent;cursor:pointer;font-size:var(--font-size-control);font-weight:500}
 .program-editor__remove{color:var(--danger)}
 .program-editor__more{display:none;margin:0 -16px;padding:0 16px;border-top:1px solid var(--rule)}
@@ -3411,11 +3429,11 @@ td{font-size:var(--font-size-body-small);color:var(--ink);font-variant-numeric:t
 .program-editor__menu [data-role="move-days"] button{padding-left:24px}
 /* The row under the thumb. The drag library lifts a copy of the row and leaves
    a placeholder in the gap it came from, marking each with its own attribute;
-   both keep the language the hand-rolled drag used — an accent edge on the row
+   both keep the language the hand-rolled drag used: a raised surface for the row
    being carried, a quiet gap where it was. Neither attribute exists in a
    resting state, so neither appears in the screen catalog. */
 .program-editor__exercise.is-dragging,
-.program-editor__exercise[data-dnd-dragging]{position:relative;z-index:4;transform-origin:center;border-left:2px solid var(--accent);transition:none;opacity:.98}
+.program-editor__exercise[data-dnd-dragging]{position:relative;z-index:4;transform-origin:center;transition:none;background:var(--surface);opacity:.98}
 .program-editor__exercise[data-dnd-dragging]{box-shadow:var(--elevation-drag-shadow)}
 .program-editor__exercise[data-dnd-placeholder]{opacity:.35}
 .program-editor__day.is-drag-target-expanded .program-editor__day-body{display:block}
@@ -3463,13 +3481,14 @@ td{font-size:var(--font-size-body-small);color:var(--ink);font-variant-numeric:t
   background:var(--ink);-webkit-mask:var(--check) no-repeat center/13px 13px;mask:var(--check) no-repeat center/13px 13px
 }
 .program-editor-onboarding .program-editor__add-day{display:none}
+.program-editor-onboarding .program-editor__add{margin-top:var(--space-12)}
 .program-editor-onboarding .program-editor__exercise-head{min-height:50px;padding:4px 16px;gap:6px;flex-wrap:wrap}
 .program-editor-onboarding .program-editor__exercise-name{flex:1 1 min(11em,100%);min-width:min(11em,100%)}
 .program-editor-onboarding .program-editor__exercise-body{padding:12px 16px 0}
 .program-editor-onboarding .program-editor__sets{min-height:58px}
 
-.program-editor-onboarding .program-editor__exercise-actions{margin-top:14px}
-.program-editor-onboarding .program-editor__exercise-actions button{min-height:50px}
+.program-editor-onboarding .program-editor__exercise-actions{flex-wrap:wrap;margin-top:14px}
+.program-editor-onboarding .program-editor__exercise-actions button{flex:1 1 7rem;min-height:50px}
 @media (max-width:340px){
   /* A compact Build header keeps its editable exercise name on a complete row.
      The summary/toggle remain below it, so an actual input value never becomes
@@ -3826,8 +3845,8 @@ body.is-library,body.is-preview,body.is-import{padding-bottom:env(safe-area-inse
   border:1px solid var(--rule);background:var(--bg);border-radius:var(--radius-control)}
 
 
-.blockprompt{position:relative;background:transparent;border:0;border-left:3px solid var(--accent);
-  border-radius:0;padding:12px 40px 12px 14px;margin-bottom:14px;font-size:var(--font-size-body-small);color:var(--ink);line-height:1.45}
+.blockprompt{position:relative;background:var(--well);border:0;
+  border-radius:var(--radius-surface);padding:12px 40px 12px 14px;margin-bottom:14px;font-size:var(--font-size-body-small);color:var(--ink);line-height:1.45}
 .blockprompt b{font-weight:600;color:var(--accent-deep);margin-right:2px;text-transform:none;letter-spacing:0;font-family:inherit}
 .blockprompt__act{margin-left:6px;border:0;background:none;color:var(--accent-deep);
   border-radius:0;padding:5px 0;cursor:pointer;font-weight:600;font-size:var(--font-size-body-small);text-decoration:underline}
@@ -3839,8 +3858,8 @@ body.is-library,body.is-preview,body.is-import{padding-bottom:env(safe-area-inse
 @media (hover: hover) and (pointer: fine){
 .blockprompt__dismiss:hover{color:var(--ink)}
 }
-.fatigue{position:relative;background:transparent;border:0;border-left:3px solid var(--ink-soft);
-  border-radius:0;padding:12px 40px 12px 14px;margin-bottom:14px;font-size:var(--font-size-body-small);color:var(--ink);line-height:1.45}
+.fatigue{position:relative;background:var(--well);border:0;
+  border-radius:var(--radius-surface);padding:12px 40px 12px 14px;margin-bottom:14px;font-size:var(--font-size-body-small);color:var(--ink);line-height:1.45}
 .fatigue b{font-weight:600;color:var(--ink);margin-right:2px;text-transform:none;letter-spacing:0;font-family:inherit}
 .fatigue__trim{margin-left:6px;border:0;background:none;color:var(--accent-deep);
   padding:5px 0;cursor:pointer;font-weight:600;font-size:var(--font-size-body-small);text-decoration:underline}
@@ -3879,8 +3898,7 @@ body.is-focus-wo #glossary .glossary__body{font-family:var(--font-language);font
 
 .blockprogress{margin:0 0 16px;padding:12px 0;border:0;border-radius:0;background:transparent}
 .blockprogress__title{font-weight:600;font-size:var(--font-size-caption);margin:0 0 8px;text-transform:uppercase;letter-spacing:.06em;color:var(--ink-faint)}
-.review__summary{margin:0;font-size:var(--font-size-body-small);line-height:1.55;color:var(--ink)}
-.review__preview-actions{margin-top:var(--space-16)}
+#reviewPanel .btnrow{margin-top:var(--space-16)}
 .review__preview-actions .btn{min-width:0;overflow-wrap:anywhere;word-break:break-word}
 
 /* ============================================================
@@ -3962,7 +3980,7 @@ body.is-focus-wo #glossary .glossary__body{font-family:var(--font-language);font
 .sum-ledger .sum-pr .verdictmark{flex:none;padding-top:2px}
 
 .sum-baseline{
-  margin-top:var(--space-18);padding-left:14px;border-left:2px solid var(--boundary-selected-quiet);
+  margin-top:var(--space-18);
   font-family:var(--font-language);font-size:var(--font-size-body);line-height:var(--line-reading);color:var(--color-ink-secondary);
 }
 /* The finish screen (owner decisions, 2026-11-05: B + C). The card row previews the images Share will send: they are
@@ -3978,13 +3996,15 @@ body.is-focus-wo #glossary .glossary__body{font-family:var(--font-language);font
 .sharecard__img{display:block;width:100%;height:100%}
 /* The four numbers: Sans with tabular numerals (Mono's comma opens a gap in "6,453"), the unit once, small. */
 /* Saved evidence changes only in the final finish/finding slot. */
-.sum-profile{margin-top:var(--space-18);padding:var(--space-14) 0;border-block:1px solid var(--boundary-decorative)}
-.sum-profile__open{display:block;width:100%;padding:var(--space-12) 0;min-height:var(--control-target);border:0;background:none;color:var(--control-quiet-ink);text-align:left;font-family:var(--font-language)}
-.sum-profile__open .profile-reading{margin:0;padding:0;border:0}
-.sum-profile__open>.profile-caption{display:block;margin-top:var(--space-8)}
-.sum-profile__lift{margin:var(--space-12) 0 var(--space-4);font-size:var(--font-size-body-small);line-height:var(--line-standard);font-weight:var(--weight-semibold);overflow-wrap:anywhere}
-.sum-profile__reader{display:block;min-height:var(--control-target);padding:var(--space-8) 0;background:none;border:0;color:var(--control-quiet-ink);text-align:left;font:inherit;font-size:var(--font-size-body-small);text-decoration:underline;text-underline-offset:3px}
-.sum-profile__open:focus-visible,.sum-profile__reader:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
+.sum-profile{display:flex;align-items:center;gap:var(--space-12);width:100%;min-height:64px;margin-top:var(--space-18);padding:var(--space-12) 0;border:0;border-block:1px solid var(--boundary-decorative);background:none;color:var(--control-quiet-ink);text-align:left;font:inherit}
+.sum-profile .profile-ring{width:40px;height:40px}
+.sum-profile__text{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;font-family:var(--font-language);line-height:var(--line-standard);overflow-wrap:anywhere}
+.sum-profile__title{font-size:var(--font-size-body);font-weight:var(--weight-semibold);color:var(--color-ink)}
+.sum-profile__line{font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
+.sum-profile > .chevron{color:var(--color-ink-secondary)}
+.sum-profile.is-pressed{background:var(--row-pressed-bg)}
+.sum-profile:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
+.sum-profile + .sum-finding{margin-top:0;border-top:0}
 .sum-finding{display:block;width:100%;min-height:var(--control-target);margin-top:var(--space-18);padding:var(--space-14) 0;border:0;border-block:1px solid var(--boundary-decorative);background:var(--control-quiet-bg);color:var(--control-quiet-ink);text-align:left;font-family:var(--font-language);font-size:var(--font-size-body);line-height:var(--line-reading);overflow-wrap:anywhere}
 .sum-finding__label{font-weight:var(--weight-semibold);margin-right:var(--space-8)}
 @media (hover: hover) and (pointer: fine){
@@ -4000,20 +4020,12 @@ body.is-focus-wo #glossary .glossary__body{font-family:var(--font-language);font
 .sum-tile__val.is-accent{color:var(--accent-deep)}
 .sum-tile__val small{margin-left:.18em;font-size:var(--font-size-body);font-weight:var(--weight-medium);letter-spacing:0;color:var(--color-ink-secondary)}
 .sum-tile__sub{margin-top:var(--space-4)!important;font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary);text-wrap:balance;overflow-wrap:anywhere}
-/* The records, as tiles that scroll sideways under the heading. */
-.sum-rtiles{display:flex;gap:var(--space-8);overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;margin:var(--space-12) calc(-1 * var(--sum-pad-r)) 0 calc(-1 * var(--sum-pad-l));padding:0 var(--sum-pad-r) var(--space-4) var(--sum-pad-l);scroll-padding-inline:var(--sum-pad-l) var(--sum-pad-r);scrollbar-width:none}
-.sum-rtiles::-webkit-scrollbar{display:none}
-.sum-rtiles > *{scroll-snap-align:start}
-.sum-rtile{flex:none;width:11.5em;max-width:70%;padding:var(--space-12) var(--space-14);border:1px solid var(--boundary-decorative);border-radius:var(--radius-surface);background:var(--surface)}
-.sum-rtile p{margin:0}
-.sum-rtile__n{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary);overflow-wrap:anywhere}
-.sum-rtile__v{margin-top:var(--space-4)!important;font-family:var(--font-language);font-size:var(--font-size-subtitle);font-weight:var(--weight-semibold);font-variant-numeric:tabular-nums;color:var(--color-ink)}
-.sum-rtile__d,.sum-lift__pr{display:flex;align-items:center;gap:var(--space-4);margin-top:var(--space-4)!important;font-family:var(--font-training-data);font-size:var(--font-size-body-small);color:var(--color-improved)}
+.sum-lift__pr{display:flex;align-items:center;gap:var(--space-4);margin-top:var(--space-4)!important;font-family:var(--font-training-data);font-size:var(--font-size-body-small);color:var(--color-improved)}
 /* Every lift: the name and its outcome word, then its sets with its record, then the next target. */
 .sum-lift .sum-grp__h{flex-wrap:wrap;gap:var(--space-4) var(--space-12)}
 .sum-lift__r{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 var(--space-12)}
 .sum-lift__r .sum-lift__pr{margin:var(--space-4) 0 0!important}
-.sum-lift__pr .verdictmark,.sum-rtile__d .verdictmark{flex:none}
+.sum-lift__pr .verdictmark{flex:none}
 .sum-lift__next{display:flex;align-items:baseline;gap:var(--space-8);margin:var(--space-8) 0 0}
 .sum-lift__k{font-family:var(--font-language);font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
 /* While the share sheet is up the finish screen stays in view beneath its scrim. */
@@ -4123,9 +4135,9 @@ body.is-focus-wo #glossary .glossary__body{font-family:var(--font-language);font
 .sum-see #sumSee{width:100%}
 /* The backup cue (Packet E): a quiet note in the report, set like the baseline line, with two text actions that are
    full targets. It is never a banner or a button pair competing with Share and Done. */
-.sum-backup{margin-top:var(--space-18);padding-left:14px;border-left:2px solid var(--boundary-selected-quiet)}
+.sum-backup{margin-top:var(--space-18)}
 .sum-backup__text,.sum-backup__done{margin:0;font-family:var(--font-language);font-size:var(--font-size-body);line-height:var(--line-reading);color:var(--color-ink-secondary)}
-.sum-backup__done{margin-top:var(--space-18);padding-left:14px;border-left:2px solid var(--boundary-selected-quiet)}
+.sum-backup__done{margin-top:var(--space-18)}
 .sum-backup__done:focus{outline:none}
 .sum-backup__done:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
 .sum-backup__actions{display:flex;flex-wrap:wrap;column-gap:var(--space-18)}
@@ -4271,6 +4283,7 @@ body.is-focus-wo #glossary .glossary__body{font-family:var(--font-language);font
 .onb__nav .btn--steel:only-child{flex:1}
 
 /* Settings' training-data fields take the data face with tabular figures, as the editor's metric fields do. */
+#saveSettings{margin-top:var(--space-16)}
 #settings :is(#jumpPct,#minJump,#rirHigh,#hardRir,#restSec){font-family:var(--font-training-data);font-feature-settings:"tnum";font-variant-numeric:tabular-nums}
 .guide-replay{padding:12px 14px;display:grid;gap:8px}
 .guide-replay[hidden]{display:none}
@@ -4335,10 +4348,9 @@ button.vrow{width:100%;padding:8px 0;background:none;border:0;text-align:left;co
 
 #history .session--edit{display:block}
 #history .session--read,#history .session--delete,#history .history-operation{display:block;width:100%}
-#history .history-selection__head{display:flex;align-items:flex-start;gap:16px;margin:4px 0 12px}
+#history .history-selection__head{display:flex;align-items:center;gap:16px;margin:4px 0 12px}
 #history .history-selection__date{margin-left:auto;text-align:right}
-#history .history-selection__date .section-label{margin:0}
-#history .history-selection__date h3{margin:2px 0 0;font-family:var(--font-language);font-size:var(--font-size-subtitle);font-weight:var(--weight-semibold);line-height:var(--line-tight);color:var(--color-ink)}
+#history .history-selection__date h3{margin:0;font-family:var(--font-language);font-size:var(--font-size-subtitle);font-weight:var(--weight-semibold);line-height:var(--line-tight);color:var(--color-ink)}
 #history .history-delete__icon{display:grid;place-items:center;width:40px;height:40px;margin-bottom:12px;border:1px solid var(--boundary-required);border-radius:var(--radius-round);color:var(--color-destructive);font-family:var(--font-language);font-size:var(--font-size-subtitle);font-weight:var(--weight-semibold);line-height:var(--line-tight)}
 #history .history-operation{padding:16px 0}
 #history .session--delete h3,#history .history-operation h3{margin:0 0 8px;font-family:var(--font-language);font-size:var(--font-size-section-title);font-weight:var(--weight-semibold);line-height:var(--line-tight);color:var(--color-ink)}
@@ -4449,9 +4461,8 @@ body:has(#history.view.active.is-session-edit){padding-bottom:env(safe-area-inse
 .exart-shown{margin:0;padding:0 16px var(--space-12);text-align:center;font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
 .exdet-art--animation:has(.exart-shown) .exdet-art__figure{padding-bottom:var(--space-12)}
 .exthumb--lg + .exart-shown{padding:var(--space-8) 0 0}
-/* Four columns of rules around a single stat cluster fight the orange
-   recommendation rail for the eye. On this page whitespace does the grouping,
-   so the shared band drops its frame here and only here. */
+/* On this page whitespace does the grouping, so the shared band drops its
+   frame here and only here. */
 .exdet__stats{border-top:0;border-bottom:0;margin-top:4px}
 .exdet__stats .statrow__cell::after{content:none}
 .exsessions{display:flex;flex-direction:column;gap:0}
@@ -4460,7 +4471,7 @@ body:has(#history.view.active.is-session-edit){padding-bottom:env(safe-area-inse
 .exsess__date{font-family:var(--font-language);color:var(--color-ink);font-weight:var(--weight-semibold)}
 .exsess__delta{margin-left:auto;font-family:var(--font-language);font-weight:var(--weight-semibold);font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--color-ink-secondary)}
 .exsess__set small{color:var(--color-ink-secondary);font-size:var(--font-size-caption);margin-left:1px}
-.exsess__note{font-family:var(--font-language);font-size:var(--font-size-body-small);color:var(--color-ink-secondary);margin:10px 0 0;line-height:var(--line-reading);border-left:2px solid var(--boundary-decorative);padding-left:9px;white-space:pre-wrap}
+.exsess__note{font-family:var(--font-language);font-size:var(--font-size-body-small);color:var(--color-ink-secondary);margin:10px 0 0;line-height:var(--line-reading);white-space:pre-wrap}
 .exsess__note span{display:block;color:var(--color-ink-secondary);text-transform:uppercase;letter-spacing:.1em;font-size:var(--font-size-label);line-height:var(--line-standard);margin-bottom:3px}
 
 .announce-host{position:static;pointer-events:none}
@@ -4478,7 +4489,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .sessionbanner__close{position:absolute;top:0;right:0;width:44px;height:44px;margin:0;padding:0;border:0;background:transparent;color:inherit;font:inherit;line-height:1;cursor:pointer;opacity:.7}
 .sessionbanner__title{font-weight:var(--weight-semibold);margin:0 0 .25rem}
 .sessionbanner__body{margin:0;font-size:var(--font-size-body-small);color:var(--ink-soft)}
-.draft-recovery{margin:0 0 14px;padding:12px 14px;border-left:3px solid var(--danger);background:var(--well);color:var(--ink)}
+.draft-recovery{margin:0 0 14px;padding:12px 14px;border-radius:var(--radius-surface);background:var(--well);color:var(--ink)}
 .draft-recovery.hidden{display:none}
 .draft-recovery__title{margin:0 0 4px;font-weight:var(--weight-semibold)}
 .draft-recovery__body,.draft-recovery__pending{margin:0;font-size:var(--font-size-body-small);line-height:1.45;color:var(--ink-soft)}
@@ -4541,12 +4552,16 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .icon-btn--ghost{color:var(--ink)}
 .today-prog{display:flex;flex-wrap:wrap;align-items:center;column-gap:var(--space-8);padding:0 0 12px;border-bottom:1px solid var(--boundary-decorative)}
 .today-prog__name:focus-visible{outline:var(--control-focus-outline);outline-offset:2px;border-radius:var(--radius-compact)}
-.today-prog__chev{margin-left:auto;align-self:center;color:var(--color-ink-secondary)}
+/* The words wrap in their own column, so the two controls on the right never drop to a row of their own. */
+.today-prog__line{display:flex;flex:1 1 0;flex-wrap:wrap;align-items:baseline;column-gap:calc(var(--space-16) + .25rem);min-width:0;clip-path:inset(-6px)}
+.today-prog__chev{flex:none;color:var(--color-ink-secondary)}
 .today-prog > .segbar{flex-basis:100%}
-/* The name is a 44px button: its text sits mid-height, and the week shares its baseline. */
-.today-prog > :is(.today-prog__name,.today-prog__week){align-self:baseline}
-.today-prog > .today-prog__week::before{content:"·";margin-right:var(--space-8)}
+/* The dot sits in the gap before the week. When the week wraps under the name, it falls outside the clipped edge;
+   a second line of the week starts level with the name. */
+.today-prog__week{margin-left:calc(-1*(var(--space-8) + .25rem));padding-left:calc(var(--space-8) + .25rem);text-indent:calc(-1*(var(--space-8) + .25rem))}
+.today-prog__week::before{content:"·";margin-right:var(--space-8)}
 .today-prog__name{display:flex;align-items:center;font-family:var(--font-language);font-size:var(--font-size-body);font-weight:var(--weight-semibold);line-height:var(--line-standard);color:var(--color-ink)}
+.today-prog__deload{flex-basis:100%}
 .today-prog__week,.today-prog__deload{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary);margin-top:4px}
 .today-prog .segbar{margin-top:10px}
 #todayProgram .segbar__seg{background:var(--boundary-required);border-radius:var(--radius-compact)}
@@ -4766,7 +4781,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 /* The backup warning's remedy: a quiet action in the ink, a full target, under the note it answers. */
 /* The one action the storage note asks for reads as a button: a quiet secondary pill, not a link. */
 .settings-identity__backup{display:inline-flex;align-items:center;min-height:var(--control-target);margin-top:var(--space-8);padding:0 var(--space-16);
-  border:0;border-radius:var(--radius-control);background:var(--control-track);color:var(--control-quiet-ink);
+  border:0;border-radius:var(--radius-button);background:var(--control-track);color:var(--control-quiet-ink);
   font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);text-decoration:none}
 .settings-identity__backup[hidden]{display:none}
 .settings-identity__cap{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary);margin-top:2px}
@@ -4796,17 +4811,14 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .entry-card--primary{border-color:var(--accent);box-shadow:var(--control-accent-keyline-shadow)}
 .entry-card__title{font-weight:var(--weight-semibold);font-size:var(--font-size-control)}
 .entry__active,.entry__legacy,.entry__explain{margin:0 0 12px;padding:10px 12px;border-radius:var(--radius-surface);background:var(--well);border:0;color:var(--ink-soft);font-size:var(--font-size-body-small);line-height:1.4}
-/* Severity carried by three channels — a rail, a glyph and the title colour —
-   because `--danger` and `--accent` are close enough in hue that a border swap
-   alone reads as branding rather than alarm. The role each notice already
+/* Severity carried by two channels, a glyph and the title colour, because
+   `--danger` and `--accent` are close enough in hue that a colour alone reads
+   as branding rather than alarm. The role each notice already
    carries drives the treatment, so the visual matches what is announced. */
 .entry__notice{
-  margin:0 0 16px;padding:4px 0 4px 14px;border-radius:0;
-  border:0;border-left:3px solid var(--rule-strong);
-  background:transparent;overflow-wrap:anywhere
+  margin:0 0 16px;padding:var(--space-12) var(--space-14);border:0;border-radius:var(--radius-surface);
+  background:var(--well);overflow-wrap:anywhere
 }
-.entry__notice--error,.entry__notice[role="alert"]{border-left-color:var(--danger)}
-.entry__notice--warn{border-left-color:var(--accent)}
 .entry__notice--error>strong,.entry__notice[role="alert"]>strong{color:var(--danger)}
 .entry__notice--error>strong::before,
 .entry__notice[role="alert"]>strong::before,
@@ -5423,7 +5435,6 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .profile-ring__fill.is-empty{visibility:hidden}
 .profile-next-evidence{border-bottom:1px solid var(--rule);margin:0 0 var(--space-18);padding:var(--space-12) 0;font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--ink-soft)}
 .profile-scope-link{display:block;min-height:44px;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.profile-heading{margin:var(--space-12) 0 var(--space-4);font-size:var(--font-size-section-title);font-weight:var(--weight-semibold);line-height:var(--line-standard)}
 .profile-intro{margin:var(--space-4) 0;font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--ink-soft)}
 .profile-caption{margin:var(--space-4) 0;font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--ink-soft);overflow-wrap:anywhere}
 .profile-reading{display:flex;align-items:center;gap:var(--space-12);border-block:1px solid var(--rule);padding:var(--space-12) 0;margin:var(--space-14) 0}
@@ -5456,7 +5467,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .profile-depth{border-top:1px solid var(--rule);margin-top:var(--space-12)}
 .profile-depth p{font-size:var(--font-size-body-small);margin:var(--space-8) 0}
 .profile-depth .profile-caption{font-size:var(--font-size-caption)}
-.profile-scope-inline{margin:var(--space-18) 0;padding-bottom:var(--space-18);border-bottom:1px solid var(--rule)}
+.profile-scope-inline{margin:var(--space-18) 0}
 #profileScopeTitle{margin:var(--space-12) 0 var(--space-4);font-size:var(--font-size-title);font-weight:var(--weight-semibold);line-height:var(--line-tight);letter-spacing:-.02em;overflow-wrap:anywhere}
 .profile-scope-rings{display:flex;gap:var(--space-32);align-items:center;margin:var(--space-26) 0;border-bottom:1px solid var(--rule);padding-bottom:var(--space-18)}
 .profile-scope-rings>div{flex:1;min-width:0;display:flex;align-items:center;flex-direction:column;gap:var(--space-8);text-align:center;font-size:var(--font-size-body-small)}
@@ -5733,7 +5744,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
    session was in one strip (exercises, sets, records), then one group per lift:
    the record and outcome under its name, the numbered sets, and the previous
    exposure as the group's footer. */
-#history.is-session-page>.pagehead{display:none}
+#history:is(.is-session-page,.is-session-edit,.is-session-task)>.pagehead{display:none}
 #history .histpage__toolbar{width:100%;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:var(--space-8)}
 #history .histpage__tools{margin-left:auto;display:flex;align-items:center;gap:var(--space-8)}
 #history .histpage__tools button{min-width:var(--control-target);min-height:var(--control-target);color:var(--control-quiet-ink)}
@@ -6134,7 +6145,7 @@ body.is-firstrun>nav,body.is-firstrun #installBtn,body.is-firstrun #restBar{disp
 .firstrun__shared-from b{font-weight:var(--weight-semibold)}
 .firstrun__shared-from span{display:block;font-size:var(--font-size-body-small);opacity:.8}
 .firstrun__shared-quote-label{margin:var(--firstrun-gap-2) 0 var(--space-4);font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--band-night-cta-ink);opacity:.8}
-.firstrun__shared-quote{margin:0;padding:0 0 0 var(--space-12);border-left:2px solid currentColor;font-size:var(--font-size-body);line-height:var(--line-reading);
+.firstrun__shared-quote{margin:0;font-size:var(--font-size-body);line-height:var(--line-reading);
   color:var(--band-night-cta-ink);overflow-wrap:anywhere;white-space:pre-line}
 .firstrun__shared-message .firstrun__shared-quote-label.hidden+.firstrun__shared-quote{margin-top:var(--firstrun-gap-2)}
 .firstrun__shared-card-body{margin:var(--firstrun-gap-2) 0 0;font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--band-night-cta-ink)}
@@ -6366,6 +6377,8 @@ body.is-firstrun>nav,body.is-firstrun #installBtn,body.is-firstrun #restBar{disp
 .firstrun-demo__progress{margin:var(--space-8) var(--space-16) 0;gap:var(--space-8)}
 .firstrun-demo__card{padding:0 var(--space-16)}
 .firstrun-demo__card .fx-head{margin:var(--space-16) 0 0}
+/* The close shot frames the ledger from its foot, so a one-line reason still holds the two lines the shot is measured on. */
+@media(min-width:376px){.firstrun-demo__card .fx-cue__evidence{min-height:2lh}}
 .firstrun-demo__why{font-weight:var(--weight-semibold);color:var(--accent-deep)}
 .firstrun-demo__row{position:relative}
 /* Ledger text paints at the camera's current scale. A permanent will-change layer can retain a differently scaled
@@ -6457,7 +6470,7 @@ body.is-firstrun>nav,body.is-firstrun #installBtn,body.is-firstrun #restBar{disp
 .firstrun-way .firstrun-disclosure{justify-content:space-between;width:100%;min-height:56px;margin-top:var(--firstrun-gap-2);padding:var(--firstrun-gap-1) 0;
   border-top:1px solid var(--firstrun-rule);border-bottom:1px solid var(--firstrun-rule);font-size:var(--font-size-subtitle)}
 .firstrun-way__title{margin:0;font-size:var(--font-size-metric);font-weight:var(--weight-semibold);line-height:var(--line-standard);letter-spacing:-.01em}
-.firstrun-way__title::before{content:counter(way,decimal-leading-zero);display:block;margin-bottom:var(--space-4);
+.firstrun-way__title::before{content:counter(way);display:block;margin-bottom:var(--space-4);
   font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);font-variant-numeric:tabular-nums;color:var(--firstrun-ink)}
 .firstrun-way p{margin:var(--firstrun-gap-1) 0 0;font-size:var(--font-size-body);line-height:var(--line-reading);color:var(--firstrun-ink-soft)}
 .firstrun-disclosure{
@@ -7083,7 +7096,7 @@ body.is-firstrun>nav,body.is-firstrun #installBtn,body.is-firstrun #restBar{disp
 .relay-update__was s{text-decoration-thickness:1px}
 .relay-update__now{grid-column:1/-1;margin:0;font-family:var(--font-training-data);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink)}
 .relay-update__quote-label{margin:0 0 var(--space-4);font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--color-ink-secondary)}
-.relay-update__quote{margin:0;padding:0 0 0 var(--space-12);border-left:2px solid var(--rule-strong);white-space:pre-line;
+.relay-update__quote{margin:0;white-space:pre-line;
   font-size:var(--font-size-body);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
 .relay-update__see-all{align-self:flex-start}
 .sheet--setup .relay-update__foot{flex-direction:column;align-items:stretch}
@@ -7108,7 +7121,7 @@ body.is-firstrun>nav,body.is-firstrun #installBtn,body.is-firstrun #restBar{disp
   margin:0;font-family:var(--font-language);font-size:var(--font-size-body-small);
   line-height:var(--line-reading);color:var(--color-ink-secondary);overflow-wrap:anywhere;
 }
-.install-transfer__status:not(:empty){margin-top:16px;padding-left:14px;border-left:3px solid var(--color-action);color:var(--color-ink)}
+.install-transfer__status:not(:empty){margin-top:16px;color:var(--color-ink)}
 .install-transfer__expiry{margin-top:8px;font-size:var(--font-size-caption);color:var(--color-ink-secondary)}
 .install-transfer__disclosure{margin-top:16px;padding:14px 16px;background:var(--well);
   border:0;border-radius:var(--radius-surface)}
@@ -7457,8 +7470,6 @@ body.is-firstrun>nav,body.is-firstrun #installBtn,body.is-firstrun #restBar{disp
   border-color:var(--boundary-decorative)
 }
 :is(#onbBody.entry-route--recommend, #onbBody.entry-route--custom, #onbBody.entry-route--browse, #onbBody.entry-route--build, #onbBody.entry-route--shared, #onbBody.entry-route--hub) .entry__row{border-color:var(--boundary-decorative)}
-:is(#onbBody.entry-route--recommend, #onbBody.entry-route--custom, #onbBody.entry-route--browse, #onbBody.entry-route--build, #onbBody.entry-route--shared, #onbBody.entry-route--hub) .entry__notice[role="alert"]{border-left-color:var(--color-destructive)}
-:is(#onbBody.entry-route--recommend, #onbBody.entry-route--custom, #onbBody.entry-route--browse, #onbBody.entry-route--build, #onbBody.entry-route--shared, #onbBody.entry-route--hub) .entry__notice--warn{border-left-color:var(--color-warning)}
 :is(#onbBody.entry-route--recommend, #onbBody.entry-route--custom, #onbBody.entry-route--browse, #onbBody.entry-route--build, #onbBody.entry-route--shared, #onbBody.entry-route--hub) .entry__notice[role="alert"]>strong{color:var(--color-destructive)}
 :is(#onbBody.entry-route--recommend, #onbBody.entry-route--custom, #onbBody.entry-route--browse, #onbBody.entry-route--build, #onbBody.entry-route--shared, #onbBody.entry-route--hub) .entry__notice--warn>strong::before{color:var(--color-warning)}
 
@@ -7669,6 +7680,11 @@ body.is-entry-editor :is(
   min-height:var(--control-target);border:1px solid var(--control-field-boundary);
   border-radius:var(--radius-control);background:var(--control-field-bg);
   color:var(--control-field-ink)
+}
+/* A name in a bordered field keeps its text off the border. */
+body.is-entry-editor :is(.program-editor__day-name.pday__name,.program-editor__exercise-name.pex__name),
+:is(#program,[data-copy-id="program"]).program-editor-installed :is(.program-editor__day-name.pday__name,.program-editor__exercise-name.pex__name){
+  padding:var(--space-12)
 }
 body.is-entry-editor :is(
   .program-editor__day-name.pday__name:not([id]),
@@ -8096,8 +8112,6 @@ body.is-entry-editor #entryProgramName,
 #onbBody.entry-route--import #onbSegbar .segbar__seg{background:var(--boundary-required)}
 #onbBody.entry-route--import #onbSegbar .segbar__seg.is-done,
 #onbBody.entry-route--import #onbSegbar .segbar__seg.is-current{background:var(--color-action-text)}
-#onbBody.entry-route--import .entry__notice[role="alert"]{border-left-color:var(--color-destructive)}
-#onbBody.entry-route--import .entry__notice--warn{border-left-color:var(--color-warning)}
 #onbBody.entry-route--import .entry__notice[role="alert"]>strong{color:var(--color-destructive)}
 #onbBody.entry-route--import .entry__notice--warn>strong::before{color:var(--color-warning)}
 
@@ -8366,9 +8380,9 @@ body.is-entry-editor #entryProgramName,
 }
 #onbBody.entry-route--import .entry__notice--info,
 #importReview .entry__notice--info{
-  margin:var(--space-14) 0;padding:var(--space-12) 0 var(--space-12) var(--space-14);
+  margin:var(--space-14) 0;padding:var(--space-12) 0;
   border:0;border-top:1px solid var(--boundary-decorative);border-bottom:1px solid var(--boundary-decorative);
-  border-left:3px solid var(--boundary-required);border-radius:var(--radius-none);background:transparent;
+  border-radius:var(--radius-none);background:transparent;
   color:var(--color-ink-secondary);font-size:var(--font-size-body-small);line-height:var(--line-reading)
 }
 #onbBody.entry-route--import .entry__freeform-prompt-preview,
@@ -8612,7 +8626,6 @@ body.is-entry-editor #entryProgramName,
 #stats button.vrow{min-width:0;min-height:var(--control-target);background:var(--control-quiet-bg);color:var(--control-quiet-ink)}
 #stats .blockprogress{border-radius:var(--radius-none);font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
 #stats .blockprogress__title{font-family:var(--font-language);font-weight:var(--weight-semibold);font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--color-ink-secondary)}
-#stats .review__summary{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink)}
 #stats .listrow__title{font-family:var(--font-language);font-size:var(--font-size-body);font-weight:var(--weight-semibold);line-height:var(--line-standard)}
 #stats .listrow__sub{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
 #stats .listrow__meta{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary)}
@@ -8660,6 +8673,22 @@ body.is-entry-editor #entryProgramName,
 #stats #reviewPanel .review__lifts li{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
 #stats #reviewPanel .review__uncompared,#stats #reviewPanel .review__none{margin:var(--space-12) 0 0;font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
 #stats #reviewPanel .review__none{margin:0}
+#stats #reviewPanel .review__more-items{min-height:var(--control-target);padding:0;color:var(--control-quiet-ink);font-size:var(--font-size-body-small);text-decoration:underline;text-underline-offset:.2em}
+/* What a proposal changes, one fact per hairline row; what the next block can be, one row per action. */
+#stats #reviewPanel .review__diff{margin:var(--space-8) 0 0;padding:0;list-style:none;border-bottom:1px solid var(--boundary-decorative)}
+#stats #reviewPanel .review__diff li{padding:var(--space-8) 0;border-top:1px solid var(--boundary-decorative);font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
+/* Kept edits and the changes themselves are one run of rows: one hairline between the two lists, not two. */
+#stats #reviewPanel .review__diff+.review__diff{margin-top:0}
+#stats #reviewPanel .review__diff+.review__diff li:first-child{border-top:0}
+#stats #reviewPanel .review__action{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);width:100%;min-height:56px;padding:var(--space-12) 0;border:0;border-top:1px solid var(--boundary-decorative);border-radius:var(--radius-none);background:var(--control-quiet-bg);color:var(--control-quiet-ink);font-family:var(--font-language);font-size:var(--font-size-body);line-height:var(--line-standard);text-align:left;cursor:pointer}
+#stats #reviewPanel .review__action:last-child{border-bottom:1px solid var(--boundary-decorative)}
+#stats #reviewPanel .review__action .chevron{flex:none;color:var(--color-ink-secondary)}
+@media (hover: hover) and (pointer: fine){#stats #reviewPanel .review__action:hover{background:var(--well)}}
+#stats #reviewPanel .review__action.is-pressed{background:var(--row-pressed-bg)}
+#stats #reviewPanel .review__action:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
+#stats #reviewPanel .review__answers{display:flex;flex-wrap:wrap;gap:var(--space-8);margin-top:var(--space-12)}
+#stats #reviewPanel .review__answers .btn{flex:1 1 max-content}
+#stats #reviewPanel .review__readonly{margin:var(--space-12) 0 0}
 #stats #reviewPanel .btn--cta,#stats #reviewPanel .btn--steel{min-height:var(--control-target);border-radius:var(--radius-button);font-family:var(--font-language);font-size:var(--font-size-control);font-weight:var(--weight-medium);line-height:var(--line-standard)}
 #stats #reviewPanel .btn--cta{border:1px solid var(--control-primary-boundary);background:var(--control-primary-bg);color:var(--control-primary-ink);font-weight:var(--weight-semibold)}
 #stats #reviewPanel .btn--steel{border:1px solid var(--control-secondary-boundary);background:var(--control-secondary-bg);color:var(--control-secondary-ink)}
@@ -8904,11 +8933,11 @@ body.is-entry-editor #entryProgramName,
 .entry__hub[inert] .entry-card,
 .entry__hub[inert] .entry-card__title{color:var(--color-disabled-reason)}
 
-/* Resume: a hairline band with a rail, on the hub above the doors. */
+/* Resume: a hairline band on the hub above the doors. */
 .entry__resume{
-  margin:0 0 var(--space-18);padding:var(--space-14) 0 var(--space-14) var(--space-14);
+  margin:0 0 var(--space-18);padding:var(--space-14) 0;
   border:0;border-top:1px solid var(--boundary-decorative);border-bottom:1px solid var(--boundary-decorative);
-  border-left:3px solid var(--boundary-selected-quiet);border-radius:var(--radius-none);background:transparent;overflow:visible
+  border-radius:var(--radius-none);background:transparent;overflow:visible
 }
 .entry__resume-head{padding:0}
 .entry__resume .entry__resume-ico,.entry__resume-loc .entry__resume-ico{color:var(--ink-soft)}
@@ -8917,7 +8946,6 @@ body.is-entry-editor #entryProgramName,
 }
 .entry__resume-loc{padding:var(--space-12) 0 0;border-top:0}
 .entry__resume-note{margin:var(--space-12) 0 var(--space-14);font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary)}
-.entry__resume .btnrow{padding-right:var(--space-14)}
 
 /* The common review. Program first: name, four facts, the week as hairline
    bands (first day open), then the facets, then the pinned action. */
@@ -9076,7 +9104,7 @@ body.is-entry-editor #entryProgramName,
 /* What a change did, and the row it added. The review fills both when an
    answer changes; they have no other source. */
 .entry__change{
-  margin:var(--space-18) 0 0;padding:var(--space-12) var(--space-14);border-left:3px solid var(--accent);
+  margin:var(--space-18) 0 0;padding:var(--space-12) var(--space-14);
   border-top:1px solid var(--boundary-decorative);border-bottom:1px solid var(--boundary-decorative);
   border-radius:var(--radius-none);background:var(--well)
 }
@@ -9101,6 +9129,7 @@ body.is-entry-editor #entryProgramName,
 }
 .entry-dialog__title:focus-visible{outline:none}
 .entry-dialog__body{margin:0 0 var(--space-18);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
+.entry-dialog .entry__field-input{font-size:var(--font-size-body)}
 .entry-dialog__error{margin:calc(-1 * var(--space-8)) 0 var(--space-16);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-destructive)}
 .entry-dialog__actions{display:flex;flex-direction:column;gap:var(--space-8)}
 .entry-dialog__actions .btn{width:100%;flex:0 0 auto}
@@ -9413,9 +9442,9 @@ body.is-entry-editor #entryProgramName,
 .entry-chip__text{min-width:0;overflow-wrap:anywhere}
 .entry-chip__edit{flex:none;width:var(--space-14);height:var(--space-14);color:var(--ink-soft)}
 
-/* The editor: a well with a rail, inline under its chip, so it never shrinks to a small body. */
+/* The editor: a well, inline under its chip, so it never shrinks to a small body. */
 .entry-editor{
-  margin:0 0 var(--space-12);padding:var(--space-14) var(--space-14) var(--space-16);border-left:3px solid var(--boundary-selected-quiet);
+  margin:0 0 var(--space-12);padding:var(--space-14) var(--space-14) var(--space-16);
   border-top:1px solid var(--boundary-decorative);border-bottom:1px solid var(--boundary-decorative);border-radius:var(--radius-none);
   background:var(--well)
 }
@@ -9508,7 +9537,6 @@ body.is-entry-editor #entryProgramName,
 }
 /* A page being pushed is pinned to the screen with its own gutter, so it takes no negative margin. */
 #exercise:is(.is-push-over,.is-push-under){margin-left:0;margin-right:0}
-#exDetail .recblock{border-left-color:var(--boundary-selected-quiet)}
 #exDetail .recblock__lab{color:var(--color-ink-secondary)}
 #exDetail :is(.link-accent,.recblock__why){color:var(--control-quiet-ink);text-decoration:underline;text-underline-offset:.2em}
 /* The block's two links are one kind of link, set like "Why this weight?" (refinement A1). */
@@ -9528,7 +9556,6 @@ body.is-entry-editor #entryProgramName,
 .safaribar__tap{left:auto;right:0;transform:none;white-space:nowrap}
 .safaribar__host{text-overflow:clip}
 .installsteps__n{color:var(--color-ink-secondary)}
-.install-transfer__status:not(:empty){border-left-color:var(--boundary-selected-quiet)}
 
 /* Program management: links and warnings are ink. */
 #exCustomSheet .text-link,#exPickSheet .text-link,:is(#programEditToggle,[data-copy-id="programEditToggle"]){color:var(--control-quiet-ink)}
@@ -9647,6 +9674,10 @@ body.is-entry-editor #entryProgramName,
 .native-stepper .field,.native-stepper .program-editor__metric-field{flex:1;min-width:0;margin:0}
 /* A Settings stepper row: label, the formatted value (it opens the typed field below), then − +. */
 .native-stepper--row{display:block}
+/* The typed field belongs to the row above it: a short field on the value's side, not a second control of its own. */
+.native-stepper--row .settings-panel .field{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-12);font-size:var(--font-size-body-small);font-weight:var(--weight-regular);letter-spacing:normal;text-transform:none}
+.native-stepper--row .settings-panel .field span{flex:1 1 6em;min-width:0}
+.native-stepper--row .settings-panel .field input{flex:none;width:7em;min-height:var(--control-target);margin:0 0 0 auto;padding-block:0;text-align:right}
 .settings-row--stepper{flex-wrap:wrap}
 .native-stepper__value{flex:none;margin-left:auto;min-height:var(--control-target);padding:0 var(--space-4);border:0;border-radius:var(--radius-control);background:transparent;color:var(--color-ink-secondary);font-family:var(--font-training-data);font-feature-settings:"tnum";font-size:var(--font-size-body);cursor:pointer}
 .native-stepper__value.is-pressed{background:var(--row-pressed-bg)}
@@ -9737,6 +9768,7 @@ body.is-entry-editor #entryProgramName,
 .week-card__actions .text-link{color:var(--control-quiet-ink)}
 #stats #reviewPanel .review__week{padding:var(--space-16) 0;border-bottom:.5px solid var(--boundary-decorative)}
 #stats #reviewPanel .review__week p{line-height:var(--line-reading);overflow-wrap:anywhere}
+#stats #reviewPanel .review__week+.review__week .section-label{margin-top:0}
 
 /* Session zero uses the same cue and shelf, with explicit start and skip actions. */
 .fx-ramp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block: 12px; }
@@ -9749,10 +9781,11 @@ body.is-entry-editor #entryProgramName,
 .week-proposal__causes,.week-proposal__actions{display:flex;flex-wrap:wrap;gap:var(--space-8);align-items:center}
 .week-proposal__cause{min-height:44px;padding:var(--space-8) var(--space-12);border:1px solid var(--control-selection-boundary);border-radius:var(--radius-control);background:var(--control-selection-bg);color:var(--control-selection-ink);font:inherit;white-space:normal}
 .week-proposal__causes [aria-pressed="true"]{font-weight:var(--weight-semibold);box-shadow:var(--elevation-selected-shadow);border-color:var(--control-selection-boundary);background:var(--control-selection-active-bg);color:var(--control-selection-ink)}
+.week-proposal__causes{margin:var(--space-8) 0 var(--space-16)}
 .week-proposal__actions{margin-top:var(--space-16);gap:var(--space-16)}
 .week-proposal__actions .text-link{min-height:44px}
 
-#todayProgram #todayEstimateInfo{margin-left:auto;flex:none}
+#todayProgram #todayEstimateInfo{flex:none;margin-inline:calc(-1 * var(--space-8))}
 #todayDash > #todayWeekCard{margin-top:var(--space-18)}
 #todayDash > #todaySessionLabel{margin-top:var(--space-18)}
 #todaySession:has(.today-dayhead){margin-top:var(--space-18)}
@@ -9997,9 +10030,8 @@ body.is-entry-editor #entryProgramName,
 #onboarding .entry-disclosure { border-bottom: 1px solid var(--rule); padding: 16px 0; }
 #onboarding .entry-disclosure summary { cursor: pointer; font-weight: 600; }
 #onbBuild[hidden] { display: none; }
-#onboarding:has(#onbBody.entry-route--recommend) .onb__nav #onbNext.btn--steel { background: var(--control-secondary-bg); color: var(--control-secondary-ink); border: 1px solid var(--control-secondary-boundary); }
-/* Held until an answer exists (the sex and cardio screens): it reads as unavailable, not as the enabled Continue. */
-#onboarding:has(#onbBody.entry-route--recommend) .onb__nav #onbNext.btn--steel:disabled { color: var(--color-disabled-reason); border-color: var(--boundary-decorative); }
+/* Continue is the way on; Build my program is the quieter way out of the optional questions. */
+#onboarding .onb__nav #onbBuild { background: var(--control-secondary-bg); color: var(--control-secondary-ink); border: 1px solid var(--control-secondary-boundary); }
 .onb #onbBody .radio-card__cap { max-width: 100%; overflow-wrap: anywhere; }
 /* Focus exercise actions and session controls. */
 #exActionsSheet .exactions__section { margin:0; padding:0; gap:0; }

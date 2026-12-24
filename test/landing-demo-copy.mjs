@@ -10,12 +10,12 @@ import { uiCatalogReaders } from "../tools/check-architecture.mjs";
 // Include the alternate calibration outcomes even when the authored example
 // shows only one. That keeps both catalogs complete for the proof contract.
 const keys = ["focus.exmeta.range","focus.cue.up","focus.cue.reps",
-  "focus.evidence.history","focus.evidence.target","focus.evidence.why","log.set","log.reps","focus.col.left","focus.field.left",
+  "focus.evidence.target","focus.evidence.why","log.set","log.reps","focus.col.left","focus.field.left",
   "focus.prev_line","focus.next_row","focus.metric.load_kg","focus.metric.reps","focus.shelf.pad_load","focus.shelf.log_set",
   "rest.inline.label","rest.inline.done","landing.outcomes.next_label","landing.outcomes.target","landing.outcomes.did_same",
   "maxset.invite_title","maxset.invite_body","maxset.not_now","maxset.bar_label","maxset.bar_label_short","maxset.invite_reason_learning","maxset.guess_q","maxset.guess_from","maxset.fail_rule","maxset.safety","maxset.press_line","maxset.start","maxset.cue_head","maxset.cue_sub","maxset.tag","maxset.guessed","maxset.did","maxset.result_more","maxset.result_fewer","maxset.result_same","maxset.status_wait_one","maxset.status_wait",
   "dialog.done","log.note"];
-const required = ["focus.cue.up", "focus.cue.reps", "focus.evidence.history", "focus.evidence.target", "rest.inline.label", "rest.inline.done", "maxset.invite_title", "maxset.guess_q", "maxset.fail_rule", "maxset.press_line", "maxset.tag", "maxset.guessed", "maxset.did", "maxset.status_wait"];
+const required = ["focus.cue.up", "focus.cue.reps", "focus.evidence.target", "rest.inline.label", "rest.inline.done", "maxset.invite_title", "maxset.guess_q", "maxset.fail_rule", "maxset.press_line", "maxset.tag", "maxset.guessed", "maxset.did", "maxset.status_wait"];
 const catalogs = Object.fromEntries(["en", "pt"].map(lang =>
   [lang, JSON.parse(readFileSync(new URL(`../i18n-${lang}.json`, import.meta.url), "utf8"))]));
 const base = process.env.REPFORGE_URL || "http://localhost:8000/";

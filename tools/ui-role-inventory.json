@@ -3623,7 +3623,7 @@
         "disabled",
         "loading"
       ],
-      "rationale": "Opens the main first-run creation route without saving a program; the final page draws it as the ink pill with its arrow (parchment on the night band).",
+      "rationale": "Opens the main first-run creation route without saving a program; the final page draws it as the ink pill with its arrow (parchment on the night band). While a shared program can still be retried it takes the outlined peer recipe, so Try again or Reload is the one filled action.",
       "owner": "plan-064/r2",
       "catalogStates": [
         "onboarding-shared/invalid",
@@ -5120,7 +5120,7 @@
     },
     {
       "id": "onbnext",
-      "selector": "#onbNext:not(.btn--steel)",
+      "selector": "#onbNext",
       "roles": {
         "control": "primary"
       },
@@ -13252,6 +13252,55 @@
       "neverDisabledReason": "Every review edit is always available; a refused edit says why instead of disabling the control."
     },
     {
+      "id": "review-more-items",
+      "selector": ".review__more-items",
+      "roles": {
+        "control": "disclosure"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "Shows the rest of a capped Review list in place.",
+      "owner": "plan-056",
+      "catalogStates": [
+        "progress/review",
+        "progress/volume-reduction-preview",
+        "progress/review-complete",
+        "progress/sibling-lower-frequency",
+        "progress/sibling-shorter-session"
+      ],
+      "neverDisabledReason": "The link only renders while the list has more to show."
+    },
+    {
+      "id": "review-action",
+      "selector": ".review__action",
+      "roles": {
+        "control": "quiet-navigation"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default",
+        "hover",
+        "pressed",
+        "focus-visible",
+        "disabled"
+      ],
+      "rationale": "One row for each change the end-of-block Review can prepare; it opens that change's preview.",
+      "owner": "plan-056",
+      "catalogStates": [
+        "progress/review-insufficient",
+        "progress/review-complete"
+      ],
+      "neverDisabledReason": "A change that is not available has no row."
+    },
+    {
       "id": "review-sheet-link",
       "selector": ".review-sheet__links .text-link",
       "roles": {
@@ -15951,76 +16000,6 @@
       ]
     },
     {
-      "id": "profile-heading",
-      "selector": ".profile-heading",
-      "roles": {
-        "typography": "section-title"
-      },
-      "variant": null,
-      "facets": [],
-      "states": [
-        "default"
-      ],
-      "rationale": "Names Your profile above its explanatory sentence.",
-      "owner": "plan-084",
-      "catalogStates": [
-        "progress/overview",
-        "progress/overview-guide",
-        "progress/overview-baseline",
-        "progress/overview-action",
-        "progress/exercise-chart",
-        "progress/strength",
-        "progress/strength-current-block",
-        "progress/strength-all-history",
-        "progress/strength-comparison",
-        "progress/strength-sparse",
-        "progress/volume",
-        "progress/volume-block",
-        "progress/volume-drill-in",
-        "progress/prs",
-        "progress/prs-drill-in",
-        "progress/review",
-        "progress/review-guide",
-        "progress/review-active",
-        "progress/review-complete",
-        "progress/review-insufficient",
-        "progress/schedule-diagnosis",
-        "progress/sibling-lower-frequency",
-        "progress/sibling-shorter-session",
-        "progress/guided-repair",
-        "progress/volume-reduction-preview",
-        "progress/recovery-ineligible",
-        "progress/recovery-questions",
-        "progress/recovery-preview",
-        "progress/recovery-active",
-        "progress/recovery-reassessment",
-        "progress/minibar",
-        "progress/review-proposal",
-        "progress/review-evaluated",
-        "progress/overview-profile",
-        "progress/overview-profile-first",
-        "progress/profile-reader",
-        "progress/profile-scope",
-        "session/summary-profile",
-        "session/summary",
-        "session/summary-backup",
-        "session/summary-finding",
-        "session/summary-maintained",
-        "session/summary-declined",
-        "session/summary-lifts",
-        "session/summary-share",
-        "session/summary-share-photo",
-        "session/summary-share-edit",
-        "session/summary-share-line",
-        "session/summary-first",
-        "session/profile-finish-solid",
-        "session/profile-finish-checked",
-        "session/profile-finish-agreeing",
-        "progress/past-zero",
-        "session/past-zero"
-      ]
-    },
-    {
       "id": "profile-caption",
       "selector": ".profile-caption",
       "roles": {
@@ -16688,8 +16667,8 @@
       ]
     },
     {
-      "id": "sum-profile-open",
-      "selector": "#sumProfileOpen",
+      "id": "sum-profile-row",
+      "selector": "#sumProfile",
       "roles": {
         "control": "quiet-navigation"
       },
@@ -16702,7 +16681,7 @@
         "focus-visible",
         "disabled"
       ],
-      "rationale": "Opens the saved profile and returns to this finished session.",
+      "rationale": "One row for what this session added to the profile; it opens the lift it names, or the profile.",
       "owner": "plan-084",
       "catalogStates": [
         "session/summary",
@@ -16722,89 +16701,20 @@
         "session/profile-finish-agreeing",
         "session/past-zero"
       ],
-      "neverDisabledReason": "The profile is available whenever the finish screen has a finding or a next need."
-    },
-    {
-      "id": "sum-profile-reader",
-      "selector": "#sumProfileLift",
-      "roles": {
-        "control": "quiet-navigation"
-      },
-      "variant": "profile-link",
-      "facets": [],
-      "states": [
-        "default",
-        "hover",
-        "pressed",
-        "focus-visible",
-        "disabled"
-      ],
-      "rationale": "Opens the saved profile and returns to this finished session.",
-      "owner": "plan-084",
-      "catalogStates": [
-        "session/summary",
-        "session/summary-backup",
-        "session/summary-finding",
-        "session/summary-profile",
-        "session/summary-maintained",
-        "session/summary-declined",
-        "session/summary-lifts",
-        "session/summary-share",
-        "session/summary-share-photo",
-        "session/summary-share-edit",
-        "session/summary-share-line",
-        "session/summary-first",
-        "session/profile-finish-solid",
-        "session/profile-finish-checked",
-        "session/profile-finish-agreeing",
-        "session/past-zero"
-      ],
-      "neverDisabledReason": "The profile is available whenever the finish screen has a finding or a next need."
-    },
-    {
-      "id": "sum-profile",
-      "selector": ".sum-profile",
-      "roles": {
-        "elevation": "flat"
-      },
-      "variant": null,
-      "facets": [],
-      "states": [
-        "default"
-      ],
-      "rationale": "Saved evidence in the final finish/finding slot.",
-      "owner": "plan-084",
-      "catalogStates": [
-        "session/summary",
-        "session/summary-backup",
-        "session/summary-finding",
-        "session/summary-profile",
-        "session/summary-maintained",
-        "session/summary-declined",
-        "session/summary-lifts",
-        "session/summary-share",
-        "session/summary-share-photo",
-        "session/summary-share-edit",
-        "session/summary-share-line",
-        "session/summary-first",
-        "session/profile-finish-solid",
-        "session/profile-finish-checked",
-        "session/profile-finish-agreeing",
-        "session/past-zero"
-      ]
+      "neverDisabledReason": "The row only renders when the save changed the profile."
     },
     {
       "id": "sum-profile-stage",
-      "selector": ".sum-profile__lift",
+      "selector": ".sum-profile__title",
       "roles": {
-        "typography": "body-small"
+        "typography": "body"
       },
       "variant": null,
       "facets": [],
       "states": [
         "default"
       ],
-      "rationale": "Names the lift and its attained saved-evidence stage.",
+      "rationale": "Names the lift and the stage it reached, or the profile.",
       "owner": "plan-084",
       "catalogStates": [
         "session/summary",
@@ -17850,45 +17760,6 @@
       "id": "onbbuild",
       "selector": "#onbBuild",
       "roles": {
-        "control": "primary"
-      },
-      "variant": null,
-      "facets": [
-        "disabled"
-      ],
-      "states": [
-        "default",
-        "hover",
-        "pressed",
-        "focus-visible",
-        "disabled",
-        "loading"
-      ],
-      "rationale": "Builds with the answers so far and the existing optional defaults.",
-      "owner": "onboarding",
-      "catalogStates": [
-        "onboarding-recommend/abilities",
-        "onboarding-recommend/birth-date",
-        "onboarding-recommend/cardio-experience",
-        "onboarding-recommend/split",
-        "onboarding-recommend/deload",
-        "onboarding-recommend/height",
-        "onboarding-recommend/height-ftin",
-        "onboarding-recommend/muscle-priorities",
-        "onboarding-recommend/exercise-preferences",
-        "onboarding-recommend/exercise-preferences-chosen",
-        "onboarding-recommend/muscle-priorities-limit",
-        "onboarding-recommend/sex",
-        "onboarding-recommend/weight",
-        "onboarding-recommend/weight-lb",
-        "onboarding-recommend/muscle-priorities-skip",
-        "onboarding-recommend/deload-start"
-      ]
-    },
-    {
-      "id": "onbnext-optional",
-      "selector": "#onbNext.btn--steel",
-      "roles": {
         "control": "secondary"
       },
       "variant": null,
@@ -17903,7 +17774,7 @@
         "disabled",
         "loading"
       ],
-      "rationale": "Continues optional adjustments alongside Build my program.",
+      "rationale": "Builds with the answers so far and the existing optional defaults; Continue is the main action beside it.",
       "owner": "onboarding",
       "catalogStates": [
         "onboarding-recommend/abilities",

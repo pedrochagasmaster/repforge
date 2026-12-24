@@ -40,7 +40,8 @@ This treatment:
 - gives the art a full content-column field with a vertical transition between
   its warm cream background and the unchanged app background;
 - removes neutral dividers from the title/art/recommendation/summary cluster;
-- keeps the orange recommendation rail as the single structural accent; and
+- kept the orange recommendation rail as the single structural accent (removed 2026-12-23, UI audit:
+  the recommendation is text under the art, with no bar); and
 - works for both empty-history and populated-history exercise pages.
 
 It does **not**:
@@ -61,7 +62,7 @@ The upper page renders in this order:
 1. existing back control and centered page title;
 2. primary muscle, exercise name, and prescription metadata;
 3. full-width illustration field;
-4. recommendation, retaining its orange vertical rail;
+4. recommendation, set as text with no vertical rail;
 5. four summary metrics with no enclosing or internal rules;
 6. the existing progression, records, and recent-session content.
 
@@ -157,8 +158,8 @@ Do not draw neutral horizontal or vertical lines:
 - around the recommendation; or
 - around or between the four summary metrics.
 
-Use whitespace, typography, and the gradient transition for grouping. Keep the
-existing 3 px orange recommendation rail. Divider removal must be scoped to the
+Use whitespace, typography, and the gradient transition for grouping. The
+recommendation has no orange rail (2026-12-23). Divider removal must be scoped to the
 exercise-detail summary so shared `.statrow`, `.metric`, and history styles do
 not change elsewhere.
 
@@ -208,9 +209,8 @@ The design is complete when:
   position and proportions;
 - its warm background dissolves into the unchanged page background at both
   vertical edges without a visible hard rectangle;
-- the title/art/recommendation/summary area contains no neutral divider lines;
-- the orange recommendation rail remains crisp and is the only line in that
-  cluster;
+- the title/art/recommendation/summary area contains no divider lines and no
+  coloured rail;
 - an unmapped/custom exercise renders no media element and no empty media gap;
 - neither the shared exercise artwork files nor unrelated stat/history styles
   change; and

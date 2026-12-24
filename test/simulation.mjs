@@ -1143,7 +1143,7 @@ function auditLogIntegrity(state) {
 async function whyInfo(page, id) {
   await selectFocusExercise(page,id);
   await page.locator("#workout .exercise.is-current [data-why]").click();
-  const info={chip:await page.locator("#whyDecision").textContent(),rec:await page.locator("#whyTarget").textContent(),body:await page.locator("#whyBody").textContent()};
+  const info={rec:await page.locator("#whyTarget").textContent(),body:await page.locator("#whyBody").textContent()};
   await page.locator("#whyClose").click();
   await page.locator("#whySheet").waitFor({state:"hidden"});
   return info;
@@ -2682,8 +2682,8 @@ async function main() {
   await fillExerciseSets(page, prMeta[0].id, prMeta[0].sets, 150, 6, 2);
   const prSummary = (await saveWorkout(page, { earlyFinish: true })) || "";
   assert(
-    /\bPR \+[\d.,]+ kg\b/.test(prSummary) && /150 kg × 6/.test(prSummary) && !/250 kg/.test(prSummary),
-    "Session summary announces a per-exercise top-load PR (not global max)",
+    /\bRecord \+[\d.,]+ kg\b/.test(prSummary) && /150 kg × 6/.test(prSummary) && !/250 kg/.test(prSummary),
+    "Session summary announces a per-exercise top-load record (not global max)",
     `Summary: ${JSON.stringify(prSummary)}`,
     "Log another exercise at 250 kg, then PR the first exercise at 150 kg → Save"
   );
@@ -3365,8 +3365,8 @@ async function main() {
   const effortGlossaryBody = await page.locator("#glossary .glossary__body").textContent();
   assert(
     !(await page.locator("#glossary").getAttribute("class")).includes("hidden") &&
-      /RIR 0|≈ 0|reps in reserve/i.test(effortGlossaryBody || ""),
-    "Effort glossary popover shows RIR mapping",
+      /3 reps left/i.test(effortGlossaryBody || ""),
+    "Effort glossary popover says how many reps left each word means",
     `glossary body: ${effortGlossaryBody?.slice(0, 80)}`,
     "Log → tap Effort header → glossary popover shows mapping"
   );
@@ -4515,7 +4515,7 @@ async function main() {
   const snap = await page.evaluate(() => window.__repforgeWeeklySnapshot());
   const validStatuses = [
     "On track",
-    "PRs this week",
+    "Records this week",
     "Below session target",
     "High fatigue",
     "Needs more data",
@@ -8621,10 +8621,10 @@ async function main() {
   const frontEn = enVol.rows.find((r) => r.muscle === "Front delts");
   assert(
     addEn?.width === "0%" && addEn.fillBox < 1 && addEn.num.includes("0") &&
-      /baseline building/i.test(addEn.status) && !addEn.on && !addEn.high,
+      /too early to tell/i.test(addEn.status) && !addEn.on && !addEn.high,
     "F9: 0/4 is an empty neutral baseline bar",
     JSON.stringify(addEn),
-    "Overview → Adductors 0/4 stays baseline-building"
+    "Overview → Adductors 0/4 stays too early to tell"
   );
   assert(
     frontEn?.width === "100%" && frontEn.num.includes("4") && /toward the full period/i.test(frontEn.status) &&
@@ -8782,8 +8782,8 @@ async function main() {
   const hsChest = enHigh.rows.find((r) => r.muscle === "Chest");
   const hsCalves = enHigh.rows.find((r) => r.muscle === "Calves");
   assert(
-    /baseline building/i.test(hsQuads?.status || "") && !hsQuads.on && !hsQuads.high && hsQuads.width === "0%",
-    "F9: insufficient overview evidence stays baseline-building",
+    /too early to tell/i.test(hsQuads?.status || "") && !hsQuads.on && !hsQuads.high && hsQuads.width === "0%",
+    "F9: insufficient overview evidence stays too early to tell",
     JSON.stringify(hsQuads),
     "Overview → Quads 0/4 has no legacy Below state"
   );
@@ -8807,7 +8807,7 @@ async function main() {
   await page.waitForSelector("#segOverview.active", { timeout: 5000 });
   const ptHigh = await readOverview();
   assert(
-    /construindo base/i.test(ptHigh.rows.find((r) => r.muscle === "Quads")?.status || "") &&
+    /cedo para dizer/i.test(ptHigh.rows.find((r) => r.muscle === "Quads")?.status || "") &&
       /rumo ao período completo/i.test(ptHigh.rows.find((r) => r.muscle === "Chest")?.status || "") &&
       /rumo ao período completo/i.test(ptHigh.rows.find((r) => r.muscle === "Calves")?.status || "") &&
       !ptHigh.rows.find((r) => r.muscle === "Calves")?.high &&

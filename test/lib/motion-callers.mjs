@@ -28,6 +28,7 @@ export async function testMotionCallers(assert) {
     querySelector() { return null; }
     querySelectorAll() { return []; }
     setAttribute(name, value) { this.attributes.set(name, value); }
+    hasAttribute(name) { return this.attributes.has(name); }
   }
   const previous = {
     Element: globalThis.Element, getComputedStyle: globalThis.getComputedStyle,

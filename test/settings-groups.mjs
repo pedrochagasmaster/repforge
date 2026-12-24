@@ -87,12 +87,11 @@ try {
         level: group.querySelector(":scope > h2").getAttribute("aria-level") || "2",
       } : null,
       labelledBy: group.getAttribute("aria-labelledby") || "",
-      summary: group.querySelector(".settings-group__summary")?.textContent.trim() || "",
     })));
   check(JSON.stringify(groups.map((group) => group.id)) === JSON.stringify(["training", "app", "data", "help"]),
     "Settings renders the four required task groups in order", groups);
-  check(groups.length === 4 && groups.every((group) => group.visible && group.summary.length > 0),
-    "every task group is visible and has a short summary", groups);
+  check(groups.length === 4 && groups.every((group) => group.visible),
+    "every task group is visible", groups);
   check(groups.every((group) => group.heading?.role === "heading" && group.heading.level === "2" &&
     group.heading.id && group.labelledBy === group.heading.id && group.heading.text.length > 0),
     "every Settings group exposes a named level-two heading", groups);

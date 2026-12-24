@@ -206,9 +206,8 @@ export const OVERFLOW_EXCEPTIONS = [
   // Layout D (owner, 2026-10-17/18): the Focus header's exercise name clamps to two lines beside the rest pill; the
   // clamp's ellipsis can sit a pixel or two past the box. The heading's accessible name keeps the whole name.
   { id: "focus-header-name-clamp", selector: ".wo-head__name" },
-  // Finish-share (owner, 2026-11-05): the finish screen's card row and record tiles scroll sideways by design.
+  // Finish-share (owner, 2026-11-05): the finish screen's card row scrolls sideways by design.
   { id: "finish-card-row", selector: "#sessionSummary .sum-cards" },
-  { id: "finish-record-tiles", selector: "#sessionSummary .sum-rtiles" },
 ];
 /** Where "Hold" as a label is banned: the rest surfaces, the sheet and the tab (the floating pill is retired, 2026-10-29). */
 export const TIMER_SCOPES = ["#restSheet", ".resttab"];

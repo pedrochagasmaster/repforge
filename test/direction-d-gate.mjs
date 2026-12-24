@@ -177,7 +177,7 @@ console.log("\nComposed catalog sentences");
 {
   const catalog = loadCatalog("pt"), dictionary = catalog.dictionary;
   const fill = (key, vars) => dictionary[key].replace(/\{(\w+)\}/g, (_, name) => vars[name]);
-  const first = fill("focus.evidence.history_effort", { load: "102,5 × 7", effort: dictionary["effort.hard"] });
+  const first = fill("log.insession.reentry", { load: "102,5 × 7", unit: "kg", reps: "6" });
   const next = fill("focus.evidence.target_effort", { reps: "6", effort: dictionary["effort.hard"] });
   const why = dictionary["focus.evidence.why"];
   const evidence = text => ({ text: [{ text, locator: "#composedEvidence" }], requestedI18nKeys: [],

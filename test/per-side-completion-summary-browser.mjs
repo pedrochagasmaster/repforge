@@ -515,7 +515,7 @@ try {
   "#413 both RDL rows are in the legacy shape under the RDL slot's one-side-at-a-time mode", beforeReplace);
   check(beforeReplace.history[earlierSession] === 800 && beforeReplace.history[latestSession] === 880 &&
     beforeReplace.today === 880 && beforeReplace.summary.volume === 880 && beforeReplace.summary.prs === 1 &&
-    /PR/.test(beforeReplace.historyLift?.record || "") && beforeReplace.progress.evidenceCount === 2,
+    /Record/.test(beforeReplace.historyLift?.record || "") && beforeReplace.progress.evidenceCount === 2,
   "#413 while the slot still holds the RDL, D7's fallback reads its mode (800 kg, then 880 kg and a PR)", beforeReplace);
 
   const editorRow = await openInstalledEditor(replacedPage, replacedRdl.name);

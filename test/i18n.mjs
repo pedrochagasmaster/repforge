@@ -210,8 +210,6 @@ const DYNAMIC_FAMILIES = [
     keys("focus.skip_reason.", "time recovery pain equipment schedule trim other")],
   ["app.js", ["focus.skip_reason.${reason}"],
     keys("focus.skip_reason.", "time recovery pain equipment schedule trim other")],
-  ["progress-ui.js", ["review.week.${outcome}"],
-    keys("review.week.", "improved maintained declined")],
   ["app.js", ["review.week.card_facts.${key}"],
     keys("review.week.card_facts.", "improved stalled pain")],
   ["landing-ui.js", ["\"landing.features.chat.\"+"],
@@ -224,8 +222,6 @@ const DYNAMIC_FAMILIES = [
     keys("program.day.", "strength_4_d1 strength_4_d2 strength_4_d3 strength_4_d4")],
   ["progress-ui.js", ["exercise.chart.per_side.${key}"],
     keys("exercise.chart.per_side.", "both load reps")],
-  ["app.js", ["focus.evidence.${source}${effort?\"_effort\":\"\"}"],
-    keys("focus.evidence.", "session session_effort history history_effort")],
   [["device-guides-ui.js", "settings-ui.js"], ["guide.${guide.id}.body", "guide.${guide.id}.title", "guide.${id}.body", "guide.${id}.title"],
     GUIDE_DEFINITIONS.flatMap(({ id }) => [`guide.${id}.title`, `guide.${id}.body`])],
   ["entry-ui.js", ["entry.environment.${kind}"],
@@ -615,8 +611,7 @@ async function main() {
   assert(Object.keys(runtime.pt).length === ptKeys.length, "PT runtime has the same key count as PT JSON", `${Object.keys(runtime.pt).length} vs ${ptKeys.length}`);
   // Plan 078 D-15: these working surfaces use reps left; RIR belongs in the glossary.
   const workingEffortKeys = enKeys.filter(key => key.startsWith("focus.prev_line") ||
-    key.startsWith("focus.exmeta.") || ["focus.evidence.session", "focus.evidence.history",
-      "focus.evidence.target", "focus.evidence.target_zero", "focus.evidence.target_fatigue", "focus.evidence.target_fatigue_zero", "focus.evidence.what_rir",
+    key.startsWith("focus.exmeta.") || ["focus.evidence.target", "focus.evidence.target_zero", "focus.evidence.target_fatigue", "focus.evidence.target_fatigue_zero", "focus.evidence.what_rir",
       "focus.shelf.pad_rir", "stats.table.rir", "stats.outcome_short.missing_effort",
       "validation.rir", "exercise.understand", "settings.rir_logging"].includes(key));
   for (const lang of ["en", "pt"]) {

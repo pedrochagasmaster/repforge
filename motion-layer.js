@@ -802,7 +802,8 @@
 
   function visibleSheetFrom(target) {
     const sheet = target?.closest?.(".sheet.is-open");
-    return sheet && !sheet.hidden ? sheet : null;
+    // A page pushed inside a sheet leaves by Back, sideways; only the sheet itself is dragged away.
+    return sheet && !sheet.hidden && !sheet.hasAttribute("data-sheet-page") ? sheet : null;
   }
   function currentScrim() {
     const scrims = [...document.querySelectorAll("[id$='Scrim'].is-open")];

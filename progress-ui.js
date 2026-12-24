@@ -219,7 +219,7 @@
         {label:lcFirst(t("stats.metric.sessions")),val:sessionCount},
         {label:t("exercise.top_load"),val:topLoad?`${esc(fmtLoad(topLoad))}<small>${esc(unitLabel())}</small>`:"—"},
         {label:lcFirst(t("stats.metric.best_e1rm")),val:bestE?`${esc(fmt(Math.round(toDisplay(bestE))))}<small>${esc(unitLabel())}</small>`:"—"},
-        {label:t("stats.metric.prs"),val:prCount},
+        {label:t("stats.hero.records"),val:prCount},
       ];
     }
 
@@ -268,7 +268,7 @@
         if(series.presentation==="empty")
           return `<button type="button" class="liftrow liftrow--empty evrow" data-evkey="${esc(k)}" aria-expanded="false">`+
             `<div class="listrow__main"><div class="listrow__title">${esc(liftDisplayName(nameOf(k),k))}</div>`+
-            `<div class="listrow__sub">${esc(t("stats.evidence.empty"))}${esc(` · ${t("stats.evidence.baseline")}`)}</div></div>`+
+            `<div class="listrow__sub">${esc(t("stats.evidence.empty"))}</div></div>`+
             `<span class="chevron is-down" aria-hidden="true"></span></button>${panel}`;
         const latest=projection.sessions.filter(x=>x.liftKey===k).at(-1);
         return `<button type="button" class="liftrow evrow evrow--d" data-evkey="${esc(k)}" aria-expanded="false">`+
@@ -521,7 +521,22 @@ function renderAttention(){const el=$("#attention");if(!el)return;
     /** @type {readonly ProgressReviewVerdict[]} */
     const REVIEW_OUTCOME_ORDER=["improved","maintained","declined"];
     const REVIEW_UNCOMPARED_KEYS=["review.outcomes.uncompared.one","review.outcomes.uncompared.other"];
-    /** The block's observed outcomes, one group per verdict: its word once, as a heading with the count, and the
+    const REVIEW_LIFT_CAP=5;
+    /** A long list shows its first items, and one button reveals the rest in place.
+     * @param {string[]} items @param {number} cap @param {string} cls */
+    function cappedListHtml(items,cap,cls){
+      // Hiding a single item would save no room: the button takes the same line.
+      const shown=items.length>cap+1?cap:items.length;
+      return `<ul class="${cls}">${items.map((item,index)=>index<shown?item:item.replace("<li","<li hidden")).join("")}</ul>`+
+        (shown<items.length?`<button type="button" class="text-link review__more-items" data-review-more>${esc(t("entry.review.sheet.show_more",{n:items.length-shown}))}</button>`:"")}
+    /** @param {HTMLElement} root */
+    function bindCappedLists(root){
+      for(const button of /** @type {NodeListOf<HTMLButtonElement>} */ (root.querySelectorAll("[data-review-more]")))button.onclick=()=>{
+        const hidden=/** @type {HTMLElement[]} */ ([...(button.previousElementSibling?.querySelectorAll("li[hidden]")||[])]);
+        for(const item of hidden)item.hidden=false;
+        button.remove();
+        hidden[0]?.setAttribute("tabindex","-1");hidden[0]?.focus({preventScroll:true})}}
+    /** The block's results, one group per verdict: its word once, as a heading with the count, and the
      *  lifts beneath as a list (an outcome is a word; glyphs belong to the next target, owner 2026-11-01), so the block reads at a glance and a decline is never lost in a run of the same word. The
      *  lifts not compared yet are counted, never named as outcomes. */
     /** @param {readonly ProgressReviewOutcome[]} outcomes @param {number} uncompared @param {(key: string) => string} nameOf */
@@ -532,7 +547,7 @@ function renderAttention(){const el=$("#attention");if(!el)return;
         `<li class="review__verdict" data-outcome="${outcome}"><h4 class="review__verdicthead">`+
           `<span class="review__verdictword">${esc(t(EVIDENCE_OUTCOME_KEYS[outcome]))}</span>`+
           `<span class="review__verdictn">${list.length}</span></h4>`+
-          `<ul class="review__lifts">${list.map(o=>`<li data-exercise-id="${esc(o.exerciseId)}">${esc(nameOf(o.exerciseId))}</li>`).join("")}</ul></li>`).join("")+
+          cappedListHtml(list.map(o=>`<li data-exercise-id="${esc(o.exerciseId)}">${esc(nameOf(o.exerciseId))}</li>`),REVIEW_LIFT_CAP,"review__lifts")+`</li>`).join("")+
         `</ul>`+(uncompared?`<p class="review__uncompared">${esc(t(REVIEW_UNCOMPARED_KEYS[uncompared===1?0:1],{n:uncompared}))}</p>`:"")}
 
     /** @param {ProgressReviewWeek} facts */
@@ -546,9 +561,7 @@ function renderAttention(){const el=$("#attention");if(!el)return;
         ? t("review.week.skipped_unspecified",{lift:event.name})
         : t("review.week.skipped",{lift:event.name,reason:t(`focus.skip_reason.${event.reason}`)}));
       if(facts.trimUsed)lines.push(t("review.week.trim"));
-      if(facts.outcomes.length||facts.stalled.length||facts.fatigue.length)lines.push(t("review.week.performance_scope"));
-      for(const outcome of REVIEW_OUTCOME_ORDER){const ids=facts.outcomes.filter(fact=>fact.outcome===outcome).map(fact=>fact.exerciseId);
-        if(ids.length)lines.push(t(`review.week.${outcome}`,{lifts:names(ids)}))}
+      // Which lifts improved, held or declined is listed once, under the block's results on the same page.
       if(facts.stalled.length)lines.push(t("review.week.stalled",{lifts:names(facts.stalled)}));
       if(facts.fatigue.length)lines.push(t("review.week.fatigue",{lifts:names(facts.fatigue)}));
       return lines;
@@ -562,7 +575,7 @@ function renderAttention(){const el=$("#attention");if(!el)return;
         weekFactSentences(facts).map(line=>`<p>${esc(line)}</p>`).join("")+`</section>`;
     }
 
-    return { weekReviewHtml, reviewOutcomesHtml };
+    return { weekReviewHtml, reviewOutcomesHtml, cappedListHtml, bindCappedLists };
   }
 
   /** @param {ProgressUiHost} host */

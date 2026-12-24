@@ -3789,8 +3789,6 @@ function renderReview(){const el=$("#reviewPanel");if(!el)return;
   const actions=checkpoint.lifecycle==="block-complete"?renderReviewActions(checkpoint):"";
   const weeklyFacts=checkpoint.lifecycle==="active-block"
     ?weekReviewHtml(shiftDate(weekStart(today()),-7),"last")+weekReviewHtml(today(),"current"):"";
-  const evidenceNote=checkpoint.lifecycle==="block-complete"&&!checkpoint.hasSufficientEvidence
-    ?`<p class="review__summary">${esc(t("review.insufficient.note"))}</p>`:"";
   if(reviewFlow){renderReviewFlow(el);return}
   const adaptation=checkpoint.lifecycle==="active-block"?weeklyAdaptationHtml():"";
   el.innerHTML=weeklyFacts+adaptation+`<div class="blockprogress" data-progress-dimension="block" data-progress-scope="block-review-evidence"><h4 class="blockprogress__title">${esc(t("review.progress_title"))}</h4>`+
@@ -3799,8 +3797,8 @@ function renderReview(){const el=$("#reviewPanel");if(!el)return;
     `<p><b>${esc(t("review.volume"))}</b> ${esc(t("review.volume_planned",{pct}))}</p>`+
     `<p class="lede">${esc(t("stats.volume.period_text",{start:longDate(volume.period.start||meta.started||""),end:longDate(volume.period.end||today())}))}</p></div>`+
     `<p class="section-label">${esc(t("review.outcomes.label"))}</p><div class="review__outcomes">${outcomeLine}</div>`+
-    evidenceNote+actions;
-  bindReviewActions();bindWeeklyAdaptation();
+    actions;
+  bindCappedLists(el);bindReviewActions();bindWeeklyAdaptation();
   if(checkpoint.lifecycle==="active-block")void evaluateWeeklyAdaptations()}
 // Observed outcomes are engine facts (paired-exposure comparison), never
 // representation-derived. Insufficient lifts never enter this list.
@@ -3815,7 +3813,7 @@ function renderReviewActions(checkpoint){
   const kinds=checkpoint.structuralActions.filter(k=>REVIEW_ACTION_LABELS[k]);
   if(!kinds.length)return "";
   return `<p class="section-label">${esc(t("review.actions.label"))}</p><div class="review__actions">`+
-    kinds.map(k=>`<button type="button" class="btn btn--steel" data-review-action="${k}">${esc(t(REVIEW_ACTION_LABELS[k]))}</button>`).join("")+`</div>`}
+    kinds.map(k=>`<button type="button" class="review__action" data-review-action="${k}"><span>${esc(t(REVIEW_ACTION_LABELS[k]))}</span><span class="chevron" aria-hidden="true"></span></button>`).join("")+`</div>`}
 function bindReviewActions(){
   $$("[data-review-action]").forEach(b=>b.onclick=()=>{
     const kind=b.dataset.reviewAction;
@@ -3858,7 +3856,7 @@ function renderReviewFlow(el){
   if(flow.stage==="recovery-question"){
     el.innerHTML=`<p class="section-label">${esc(t("review.recovery.title"))}</p>`+
       `<p>${esc(t("review.recovery.question"))}</p>`+
-      `<div class="review__actions" role="group" aria-label="${esc(t("review.recovery.question"))}">`+
+      `<div class="review__answers" role="group" aria-label="${esc(t("review.recovery.question"))}">`+
       ["Yes","No","Not sure"].map(answer=>`<button type="button" class="btn btn--steel" data-recovery-answer="${esc(answer)}">${esc(t(`review.recovery.answer.${answer}`))}</button>`).join("")+`</div>`+
       (flow.message?`<p class="review__readonly" role="status">${esc(t(flow.message))}</p>`:"")+
       `<div class="btnrow"><button type="button" class="btn btn--steel" data-flow-cancel>${esc(t("review.diagnosis.cancel"))}</button></div>`;
@@ -4017,19 +4015,20 @@ function renderSiblingPreview(el,flow){
   const recovery=change.kind==="recovery_week";
   const lines=recovery?[]:definitionPreviewLines(before,after);
   const carryLines=carryPreviewLines(flow.carry,before,after);
+  const diffList=items=>cappedListHtml(items.map(line=>`<li>${esc(line)}</li>`),6,"review__diff");
   const summary=recovery
     ?`<p>${esc(t("review.recovery.preview_body"))}</p><p><b>${esc(t("review.recovery.preview_weeks",{before:before?.cycles,after:after?.cycles}))}</b></p>`
     :(change.kind==="fewer_days"?`<p><b>${esc(t("review.preview.frequency",{before:trainingDays(before),after:trainingDays(after)}))}</b></p>`:"")+
       (change.kind==="shorter_sessions"?`<p><b>${esc(t("review.preview.duration",{before:before?.request?.timeCeilingMinutes,after:after?.request?.timeCeilingMinutes}))}</b></p>`:"")+
       (change.kind==="fewer_days"||change.kind==="shorter_sessions"?`<p class="lede">${esc(t("review.preview.provenance"))}</p>`:"")+
-      (carryLines.length?`<ul class="review__diff">${carryLines.map(line=>`<li>${esc(line)}</li>`).join("")}</ul>`:"")+
-      (lines.length?`<ul class="review__diff">${lines.map(line=>`<li>${esc(line)}</li>`).join("")}</ul>`:`<p class="lede">${esc(t("review.preview.exercises_unchanged"))}</p>`);
+      (carryLines.length?diffList(carryLines):"")+
+      (lines.length?diffList(lines):`<p class="lede">${esc(t("review.preview.exercises_unchanged"))}</p>`);
   el.innerHTML=`<p class="section-label">${esc(t(recovery?"review.recovery.preview_title":"review.preview.title"))}</p>`+summary+
     `<div class="btnrow review__preview-actions"><button type="button" class="btn btn--cta" data-preview-confirm>${esc(t(recovery?"review.recovery.confirm":"review.preview.confirm"))}</button>`+
     `<button type="button" class="btn btn--steel" data-flow-cancel>${esc(t("review.preview.cancel"))}</button></div>`;
   const confirm=$("[data-preview-confirm]",el);
   if(confirm){confirm.disabled=reviewCommitInFlight;confirm.onclick=()=>submitReviewProposal(flow,confirm)}
-  bindFlowCancel(el)}
+  bindCappedLists(el);bindFlowCancel(el)}
 async function submitReviewProposal(flow,button){
   if(reviewCommitInFlight)return;
   reviewCommitInFlight=true;button.disabled=true;
@@ -6314,8 +6313,11 @@ function syncRestTip(shelf){
   const card=shelf?.closest(".exercise"),base=card?prog.find(card.dataset.ex):null,ex=base?sessionExercise(base):null;
   const n=ex?focusActiveSet(ex):0,entry=shelf?restTipFor(ex,n):null;
   const host=shelf,context=card?.querySelector(".fcard__context"),target=card?.querySelector(".fx-cue__l1");
-  if(entry?.id==="max-set"&&target&&target.parentElement!==card)context.before(target);
-  else if(entry?.id!=="max-set"&&target&&target.parentElement===card)context.querySelector(".fx-cue")?.prepend(target);
+  // The test-set bar takes height from the card. The headline keeps its place and size where the screen has room for it;
+  // on a short or narrow screen, or at large text, it is held above the scrolling context so it stays in view.
+  const hold=entry?.id==="max-set"&&(rootTextScaled()||!window.matchMedia("(min-width:360px) and (min-height:740px)").matches);
+  if(hold&&target&&target.parentElement!==card)context.before(target);
+  else if(!hold&&target&&target.parentElement===card)context.querySelector(".fx-cue")?.prepend(target);
   $$(".resttip").forEach(el=>{
     if(el.parentElement===host&&el.dataset.tip===entry?.id)return;
     const clock=el.querySelector("#restTab");
@@ -6838,7 +6840,7 @@ function sheetDragStart(e){
   if(e.pointerType==="mouse"&&e.button!==0)return;
   const rec=activeModal;
   if(!rec||rec.state!=="open"||typeof rec.onEscape!=="function")return;
-  if(!rec.el?.classList.contains("sheet"))return;
+  if(!rec.el?.classList.contains("sheet")||rec.el.hasAttribute("data-sheet-page"))return;
   const target=e.target instanceof Element?e.target:null;
   if(!target||!rec.el.contains(target))return;
   // A mouse inside a text field is selecting, not swiping. A thumb in one has no
@@ -7938,10 +7940,8 @@ function evidenceSay(key,vars){
   const keys=Object.keys(vars),marks=keys.map((_,i)=>String.fromCharCode(0xE000+i));
   let html=esc(t(key,Object.fromEntries(keys.map((k,i)=>[k,marks[i]]))));
   keys.forEach((k,i)=>{html=html.replace(marks[i],vars[k])});return html}
-/** A performed set's figures ride in Mono inside the evidence line. */
-const evidenceFig=v=>`<span class="fx-cue__fig">${partialMarkup(v)}</span>`;
-/** The evidence line under the hero: the set the engine anchored on and the target it aims at, the same facts as the
- *  Why sheet (`engineSetFacts`), or, with no suggestion, the honest reason. Mono carries the figures. */
+/** The evidence line under the hero: the target the engine aims at, the same facts as the Why sheet
+ *  (`engineSetFacts`), or, with no suggestion, the honest reason. */
 function focusPartialComparison(rec,index,current=null){
   const inputs=rec?.progressionInputs;
   return inputs&&rec.prescription?window.RepForgeProgression?.partialRepComparison?.(
@@ -7974,8 +7974,7 @@ function focusEvidenceText(ex,n,r,cue){
     if(cue.ramp.record.basis==="ratio"&&cue.ramp.anchorName)
       return esc(t("focus.evidence.ratio_named",{exercise:cue.ramp.anchorName}));
     return esc(t(`focus.evidence.${cue.ramp.record.basis}`))}
-  // One quiet sentence: only the performed set's figures ride in Mono (owner review of #550).
-  const effort=isWordMode(),mono=evidenceFig,plain=v=>esc(v),say=evidenceSay;
+  const effort=isWordMode(),plain=v=>esc(v),say=evidenceSay;
   if(cue.kind==="planned")return esc(t("focus.evidence.planned"));
   if(cue.kind==="maxset")return esc(t("maxset.fail_rule"));
   const partial=currentPartialEvidence(ex,n,r,{markup:true});
@@ -7986,17 +7985,10 @@ function focusEvidenceText(ex,n,r,cue){
       min:plain(ex.min),max:plain(ex.max)})}
   const facts=WhyUi.engineSetFacts(r,n);
   if(!facts||facts.item.prescription?.setIndex!==n)return"";
-  const parts=[],seen=engineAnchorSet(r,facts);
-  if(seen){
-    const vars={set:plain((facts.anchor.setIndex??0)+1),load:mono(`${fmtLoad(facts.anchor.displayLoadKg)} × ${performedRepsMarked(seen.reps,partialCount(seen))}`),
-      rir:plain(fmt(seen.rir)),effort:esc(effortLabel(effortForRir(seen.rir)))};
-    const source=facts.anchor.source==="current_session"?"session":"history";
-    parts.push(say(`focus.evidence.${source}${effort?"_effort":""}`,vars))}
-  if(facts.reps!=null&&facts.rir!=null){
-    const targetKey=`focus.evidence.target${facts.fatigued?"_fatigue":""}${effort?"_effort":facts.rir===0?"_zero":""}`;
-    parts.push(say(targetKey,
-      {reps:plain(facts.reps),rir:plain(fmt(facts.rir)),effort:esc(effortLabel(effortForRir(facts.rir)))}))}
-  return parts.join(" ")}
+  // The set it is based on is already in the table below, so the line says only what the target is for; Why names the rest.
+  if(facts.reps==null||facts.rir==null)return"";
+  return say(`focus.evidence.target${facts.fatigued?"_fatigue":""}${effort?"_effort":facts.rir===0?"_zero":""}`,
+    {reps:plain(facts.reps),rir:plain(fmt(facts.rir)),effort:esc(effortLabel(effortForRir(facts.rir)))})}
 function targetStanding(rec,n=1){
   // Substitution targets still use the authored slot; its evidence cannot describe the replacement lift.
   if(rec.standingMovementMatches===false)return{word:"first",reasons:["no_history"],
@@ -9501,7 +9493,7 @@ function returnFromSummaryProfile(){
   clearSummaryProfileReturn();statsSeg="overview";returnToTab(returning.view);render();syncRouteHistory();
   openSessionSummary(returning.summary);
   $("#sessionSummary").scrollTop=returning.scroll;
-  $("#sumProfileOpen,#sumFinding")?.focus({preventScroll:true})}
+  $("#sumProfile,#sumFinding")?.focus({preventScroll:true})}
 
 /* The backup cue (Packet E). A saved session is the moment the record grew, so that is where the cue may appear:
    once at least BACKUP_CUE_SESSIONS saved sessions and BACKUP_CUE_DAYS days have passed since the later of the last
@@ -9568,8 +9560,8 @@ function closeSessionSummary(opts={}){
   maybeShowInstallBanner()}
 const SessionSummaryUi=window.TauriferSessionSummaryUi.create({
   $, t, tp, esc, fmt, fmtLoad, unitLabel, liftDisplayName, verdictMarkHtml, rxSetsLine,
-  toDisplay, formatLongDate, kfmt, dayLabel, profileReadingHtml:ProfileUi.profileReadingHtml, profileLiftName:ProfileUi.profileLiftName,
-  profileStageName:ProfileUi.profileStageName, performedRepsHtml, partialCount, backupCueDue,
+  toDisplay, formatLongDate, kfmt, dayLabel, profileRingHtml:ProfileUi.profileRingHtml, profileLiftName:ProfileUi.profileLiftName,
+  profileStageName:ProfileUi.profileStageName, partialCount, backupCueDue,
   outcomeKey:outcome=>EVIDENCE_OUTCOME_KEYS[/** @type {keyof typeof EVIDENCE_OUTCOME_KEYS} */ (outcome)],
   tOne:(key,count)=>tOne(key,count,undefined),
   findingsSeen:()=>loadUiPrefs().findingsSeen,
@@ -10448,7 +10440,7 @@ const ProgressUi=window.TauriferProgressUi.create({
   table:(rows,cellHtml)=>table(rows,cellHtml), strengthOutcomeWord,
   weekFactName, weekSessionSentence, dayLabel, weekReviewFacts, EVIDENCE_OUTCOME_KEYS,
 });
-const {weekReviewHtml,reviewOutcomesHtml}=ProgressUi;
+const {weekReviewHtml,reviewOutcomesHtml,cappedListHtml,bindCappedLists}=ProgressUi;
 const {CHART_W, chartItems, chartSeriesSvg, chartSvg, chartReadout, chartDetailHtml}=ProgressUi;
 ProgressUi.mount();
 
@@ -15595,7 +15587,7 @@ function entryExerciseChips(ids,removeAttr){
 function entryExerciseSearchSection(id,labelKey,queryValue,matches,addAttr,heading,hint,chips){
   return `<section class="entry-b__prefs" aria-labelledby="${id}Label"><h2 class="entry-b__prefs-title" id="${id}Label">${esc(heading)}</h2>`+
     (hint?`<p class="entry__hint">${esc(hint)}</p>`:"")+chips+
-    `<label class="entry__field entry__field--search"><span>${esc(t(labelKey))}</span>`+
+    `<label class="entry__field entry__field--search"><span class="visually-hidden">${esc(t(labelKey))}</span>`+
     `<span class="entry__field-ico icon-mask icon-mask--search" aria-hidden="true"></span>`+
     `<input id="${id}" type="search" autocomplete="off" value="${esc(queryValue)}" placeholder="${esc(t(labelKey))}"></label>`+
     (queryValue?`<div class="entry__avoid-results" role="listbox" aria-label="${esc(t(labelKey))}">`+
@@ -16785,7 +16777,12 @@ function openEntryAdjustSheet({onClose}={}){
   if(!sheet)return;
   entryAdjustSheetClose=onClose||null;
   if(activeModal?.el===sheet){sheet.querySelector("#reviewRenameInput")?.focus();return}
-  const close=sheet.querySelector("[data-review-sheet-close]");if(close)close.onclick=()=>closeEntryAdjustSheet();
+  // The installed Program editor is itself a sheet, so what it opens is that sheet's next page, with Back in place of ×.
+  const page=!!$("#program.program-editor-installed");
+  sheet.toggleAttribute("data-sheet-page",page);scrim?.toggleAttribute("data-sheet-page",page);
+  const close=sheet.querySelector("[data-review-sheet-close]");
+  if(close){close.onclick=()=>closeEntryAdjustSheet();close.setAttribute("aria-label",t(page?"entry.back":"dialog.close"));
+    close.querySelector(".icon-mask")?.setAttribute("class",`icon-mask icon-mask--${page?"chev-right":"close"}`)}
   if(scrim)scrim.onclick=()=>closeEntryAdjustSheet();
   openSheet(sheet,{initialFocus:sheet.querySelector("#reviewRenameInput")||sheet,onEscape:closeEntryAdjustSheet,scrim})}
 function closeEntryAdjustSheet(){
@@ -17089,7 +17086,7 @@ function syncEntryDialog(){
   const field=/** @type {HTMLDivElement} */ (dialog.querySelector(".entry-dialog__field"));
   field.hidden=kind!=="picker";
   field.innerHTML=kind==="picker"&&entryPickerInput
-    ?`<label class="entry__field"><span>${esc(entryPickerInput.label)}</span><input id="entryPickerInput" class="entry__field-input" type="text" inputmode="${entryPickerInput.inputMode}" value="${esc(entryPickerInput.value)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="entryPickerError"></label><p id="entryPickerError" class="entry-dialog__error" role="status" aria-live="polite" hidden></p>`
+    ?`<label class="entry__field"><span class="visually-hidden">${esc(entryPickerInput.label)}</span><input id="entryPickerInput" class="entry__field-input" type="text" inputmode="${entryPickerInput.inputMode}" value="${esc(entryPickerInput.value)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="entryPickerError"></label><p id="entryPickerError" class="entry-dialog__error" role="status" aria-live="polite" hidden></p>`
     :"";
   const typedInput=/** @type {HTMLInputElement | null} */ (field.querySelector("#entryPickerInput"));
   typedInput?.addEventListener("keydown",event=>{
@@ -17285,18 +17282,20 @@ function renderOnboarding({pageTransition=null}={}){
   const optionalQuestion=entryIsB()&&!hub&&ENTRY_OPTIONAL_QUESTIONS.includes(stepId);
   const requiredQuestion=entryIsB()&&!hub&&ENTRY_REQUIRED_QUESTIONS.includes(stepId);
   const question=optionalQuestion||requiredQuestion;
-  const questionIndex=(optionalQuestion?ENTRY_OPTIONAL_QUESTIONS:ENTRY_REQUIRED_QUESTIONS).indexOf(stepId);
+  // The step label and the bar under it count the same list.
+  const questions=optionalQuestion?ENTRY_OPTIONAL_QUESTIONS:ENTRY_REQUIRED_QUESTIONS;
+  const questionIndex=questions.indexOf(stepId),questionTotal=questions.length;
   const progress=entryProgressSections(route);
   const showProgress=entryIsB()?question:Boolean(route)&&progress.show;
   /* #onbStepLabel is a live region: rewriting it with the same text re-announces it
      on every answer, so it is written only when the section changes (R7 J-12). */
-  if(step){const stepText=question?`${optionalQuestion?t("entry.optional")+" ":""}${questionIndex+1} / ${optionalQuestion?ENTRY_OPTIONAL_QUESTIONS.length:ENTRY_REQUIRED_QUESTIONS.length}`:
+  if(step){const stepText=question?`${optionalQuestion?t("entry.optional")+" ":""}${questionIndex+1} / ${questionTotal}`:
       showProgress?t("entry.step",{n:progress.n,total:progress.total}):"";
     if(step.textContent!==stepText)step.textContent=stepText;
     step.classList.toggle("hidden",!showProgress)}
   const seg=$("#onbSegbar");
   if(seg){const total=showProgress?progress.total:0,current=progress.n-1;
-    seg.innerHTML=question?`<span class="segbar__seg is-current" style="flex:0 0 ${(questionIndex+1)/(optionalQuestion?ENTRY_OPTIONAL_QUESTIONS.length:ENTRY_REQUIRED_QUESTIONS.length+ENTRY_OPTIONAL_QUESTIONS.length)*100}%"></span>`:
+    seg.innerHTML=question?`<span class="segbar__seg is-current" style="flex:0 0 ${(questionIndex+1)/questionTotal*100}%"></span>`:
       Array.from({length:total},(_,i)=>`<span class="segbar__seg${i<=current?" is-current":""}${i<current?" is-done":""}"></span>`).join("");
     seg.classList.toggle("hidden",!showProgress)}
   const cancel=$("#onbCancel");if(cancel)cancel.textContent=t("entry.cancel");
@@ -17308,13 +17307,13 @@ function renderOnboarding({pageTransition=null}={}){
   const build=$("#onbBuild");
   if(build){build.hidden=!optionalQuestion;build.textContent=t("entry.build_now")}
   /** @type {Record<string, keyof EntryAnswers | undefined>} */
-  const answerKeys={desired_result:"desiredResult",background:"structuredExperience",days_per_week:"daysPerWeek",session_length:"sessionMinutes",environment:"environment"};
+  const answerKeys={desired_result:"desiredResult",background:"structuredExperience",days_per_week:"daysPerWeek",environment:"environment"};
   const answerKey=answerKeys[stepId];
-  // A required single choice has no Continue until it is answered: the tap is the way on.
-  const unansweredSingle=requiredQuestion&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(stepId)&&!entryEditor&&!(answerKey&&entryState.answers[answerKey]);
+  // A required single choice has no Continue until it is answered: the tap is the way on. Session length opens on
+  // 60 minutes, an answer Continue accepts.
+  const unansweredSingle=requiredQuestion&&stepId!=="session_length"&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(stepId)&&!entryEditor&&!(answerKey&&entryState.answers[answerKey]);
   const reason=$("#onbNextReason");
   if(next){
-    next.classList.toggle("btn--cta",!optionalQuestion);next.classList.toggle("btn--steel",optionalQuestion);
     next.classList.toggle("hidden",hideNext||isEditor||unansweredSingle);
     next.textContent=stepId==="build_setup"?t("entry.build_setup.open"):
       stepId==="custom_shape"?t("entry.custom_shape.generate"):t("entry.next");
@@ -18245,7 +18244,9 @@ function renderFirstRunProgramMode(){
   const action=$("#firstRunRelayAction"),actionLabel=$("#firstRunRelayActionLabel");
   const actionKey=relayError==="unavailable"?"relay.retry":relayError==="newer"?"relay.open.reload":"";
   if(action){action.classList.toggle("hidden",!actionKey);action.dataset.relayAction=relayError||""}
-  if(actionLabel)actionLabel.textContent=actionKey?t(actionKey):""}
+  if(actionLabel)actionLabel.textContent=actionKey?t(actionKey):"";
+  // The way back to the shared program is the one filled action; building another program is the way round it.
+  $("#firstRunCreate")?.classList.toggle("firstrun__cta--peer",!!actionKey)}
 function setSharedSetupBusy(busy){
   const button=$("#firstRunSharedStart"),busyEl=$("#firstRunSharedBusy");
   if(button){button.disabled=busy;button.setAttribute("aria-busy",busy?"true":"false")}
@@ -18328,7 +18329,7 @@ const LandingUi=window.TauriferLandingUi.create({
   isIOSSafari, hasProgramContent, landingSavedSetup,
   // pure helpers
   $, $$, t, esc, last, fmtPlain, fmtClock, metricLabel, evidenceSay, restContourPaths:RestDialUi.restContourPaths, muscleLabel, rawExercise,
-  rawMetricDefinitions, shelfFaceHtml, verdictMarkHtml, cueLoadHtml, evidenceFig, singleRir, maxSetBarHtml:MaxSetUi.maxSetBarHtml,
+  rawMetricDefinitions, shelfFaceHtml, verdictMarkHtml, cueLoadHtml, singleRir, maxSetBarHtml:MaxSetUi.maxSetBarHtml,
   maxSetInviteText:MaxSetUi.maxSetInviteText, fitMaxSetBar:MaxSetUi.fitMaxSetBar, defaultProgramMeta, exerciseThumb, emptyThumb, liftLineHtml,
   // constants
   I18N, DEFAULTS, EffortCalibration, REST_TAB_SHARE:RestDialUi.REST_TAB_SHARE, REST_FILLET:RestDialUi.REST_FILLET, WHEEL_ITEM_H, EXERCISE_LIBRARY,

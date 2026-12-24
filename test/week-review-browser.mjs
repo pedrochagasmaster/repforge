@@ -516,7 +516,8 @@ export async function runWeekReviewBrowser(browser) {
       const last=await page.locator('[data-week-review="last"]').innerText();
       assert.match(last,locale==="pt"?/2 de 3 sessões/:/2 of 3 sessions/);
       assert.match(last,/Day 3|Dia 3/);
-      assert.match(last,locale==="pt"?/Melhoraram:/:/Moved up:/);
+      assert.doesNotMatch(last,/Hack squat|Agachamento hack/i,"a lift that improved is listed once, under the block's results");
+      assert.match(await page.locator('#reviewPanel [data-outcome="improved"]').innerText(),/Hack squat|Agachamento hack/i);
       assert.match(last,locale==="pt"?/Sem avanço/:/Stalled/);
       assert.match(last,locale==="pt"?/Desconforto/:/Discomfort/);
       assert.match(last,locale==="pt"?/Tempo/:/Time/);

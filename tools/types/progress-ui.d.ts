@@ -238,6 +238,8 @@ interface Window {
       exerciseSessionRowsHtml(sessions: readonly ProgressExerciseSession[], exRef: unknown): string;
       weekReviewHtml(date: string, period: "last" | "current"): string;
       reviewOutcomesHtml(outcomes: readonly ProgressReviewOutcome[], uncompared: number, nameOf: (key: string) => string): string;
+      cappedListHtml(items: string[], cap: number, cls: string): string;
+      bindCappedLists(root: HTMLElement): void;
       renderPRTimeline(): void;
       renderProgressHero(): void;
       renderAttention(): void;

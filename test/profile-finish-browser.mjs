@@ -60,6 +60,12 @@ export async function profileFinishProofs(browser, assert, base) {
       const result=await finishEarly(page);
       assert(result.committed===true,`${scenario}: production save commits`);
       if(scenario==='backdated')assert(await page.evaluate(date=>JSON.parse(localStorage.getItem('repforge_v1')).log.some(row=>row.date===date&&!String(row.session).startsWith('finish-history')),age(2)),'backdated: production rows keep the chosen past date');
+      if(scenario==='unchanged'){
+        const after=await page.evaluate(()=>window.__repforgeProgressEvidence.profile());
+        assert(after.units===before.units&&await page.locator('#sumProfile').count()===0,'unchanged: a save that adds nothing leaves the profile off the finish screen',{before,after});
+        assert(!errors.length,'unchanged: no page errors',errors);
+        continue;
+      }
       const hasRing=await page.locator('#sumProfile svg.profile-ring').count()===1;
       assert(hasRing,`${scenario}: successful finish shows the saved-profile ring in the finding slot`);
       if(!hasRing)continue;
@@ -67,32 +73,34 @@ export async function profileFinishProofs(browser, assert, base) {
       const stageDelta=after.lifts[0].stageUnits-before.lifts[0].stageUnits;
       const expected=['solid','checked','calibrated','reduced'].includes(scenario)?8:0;
       assert(stageDelta===expected,`${scenario}: projection adds exactly ${expected} stage units`,{before,after});
-      assert(Math.abs(after.units-before.units-expected-(scenario==='unchanged'?0:.75))<1e-9,`${scenario}: date credit is separate and counted once`);
+      assert(Math.abs(after.units-before.units-expected-.75)<1e-9,`${scenario}: date credit is separate and counted once`);
       assert(Number(await page.locator('#sumProfile svg').getAttribute('data-profile-fill'))===after.fill,`${scenario}: finish arc carries the exact after-save reading`);
       await page.waitForFunction(()=>{const svg=document.querySelector('#sumProfile svg');return Math.abs(parseFloat(getComputedStyle(svg.querySelector('.profile-ring__fill')).strokeDasharray)-Number(svg.dataset.profileFill)*100)<.00001;});
       const paints=await page.evaluate(()=>window.__profileFinishPaints);
       assert(paints.every((v,i)=>v>=before.fill*100-.00001&&v<=after.fill*100+.00001&&(!i||v>=paints[i-1]-.00001)),`${scenario}: fill never overshoots or moves backwards`,paints);
-      if(scenario==='reduced'||scenario==='unchanged')assert(paints.every(v=>Math.abs(v-after.fill*100)<.00001),`${scenario}: first paint is the final unchanged or reduced-motion state`,paints);
+      if(scenario==='reduced')assert(paints.every(v=>Math.abs(v-after.fill*100)<.00001),`${scenario}: first paint is the final reduced-motion state`,paints);
       else assert(paints.some(v=>v<after.fill*100-.00001),`${scenario}: one visible forward fill connects the saved readings`,paints);
-      assert((await page.locator('#sumProfile').innerText()).includes('Your profile')&&!/%/.test(await page.locator('#sumProfile').innerText()),`${scenario}: ink reading has its name without a printed percentage`);
-      assert((await page.locator('#sumProfileTitle + .sum-profile__meaning').innerText())==='What Taurifer knows about you',`${scenario}: the finish heading carries the profile's one-line meaning, as Overview does`);
-      if(scenario==='unchanged')assert(await page.locator('#sumProfile > p:not(.sum-profile__meaning)').count()===0,'unchanged: no profile change line renders when the save adds nothing');
+      assert(!/%/.test(await page.locator('#sumProfile').innerText()),`${scenario}: the finish row never prints a percentage`);
+      const lift=await page.locator('#sumProfile').getAttribute('data-lift');
+      assert(!!lift===(stageDelta>0),`${scenario}: the row names a lift only when that lift reached a stage`,{lift,stageDelta});
+      assert(await page.locator('#sessionSummary .sum-profile__line').innerText()!=='',`${scenario}: the row says what this session changed`);
       if(['checked','calibrated'].includes(scenario))assert((await page.locator('#sumProfile').innerText()).includes('guessed 8, did 8'),`${scenario}: evidence reason states the saved guess and result`);
       if(scenario==='calibrated')assert(await page.locator('#sumFinding[data-finding]').count()===1,'agreeing check and new finding coexist without duplicate credit');
-      await page.click('#sumProfileOpen');await page.waitForSelector('#summaryProfileBack');
+      await page.click('#sumProfile');await page.waitForSelector('#summaryProfileBack',{state:'attached'});
+      if(lift){await page.waitForSelector('#profilePage.active');await page.click('#profilePageBack');}
       assert(Number(await page.locator('#overviewProfile svg').first().getAttribute('data-profile-fill'))===after.fill,`${scenario}: Overview agrees with the finish reading`);
-      await page.locator('#overviewProfile [data-profile-lift]').first().click();await page.waitForSelector('#profilePage.active');
-      await page.click('#profilePageBack');await page.click('#summaryProfileBack');
+      if(!lift){await page.locator('#overviewProfile [data-profile-lift]').first().click();await page.waitForSelector('#profilePage.active');await page.click('#profilePageBack');}
+      await page.click('#summaryProfileBack');
       await page.waitForSelector('#sessionSummary:not(.hidden)');
       assert(Number(await page.locator('#sumProfile svg').getAttribute('data-profile-fill'))===after.fill,`${scenario}: reader and Overview return to the same finish without replay`);
       assert(await page.locator('#sumProfile .profile-ring__fill').evaluate(el=>!el.getAnimations().length),`${scenario}: returned finish has no running fill`);
       if(scenario==='solid'){
         await page.setViewportSize({width:320,height:568});
         await page.evaluate(()=>document.documentElement.style.fontSize='200%');
-        await page.click('#sumProfileLift');await page.waitForSelector('#profilePage.active');
+        await page.click('#sumProfile');await page.waitForSelector('#profilePage.active');
         await page.click('#profilePageBack');await page.click('#summaryProfileBack');
         await page.waitForSelector('#sessionSummary:not(.hidden)');
-        assert(await page.locator('#sumProfile').isVisible(),'direct lift link stays reachable at 320 and text200 and returns through Overview to the same finish');
+        assert(await page.locator('#sumProfile').isVisible(),'the profile row stays reachable at 320 and text200 and returns through Overview to the same finish');
       }
       await page.screenshot({path:`${process.env.REPFORGE_ARTIFACT_DIR||'/tmp'}/profile-finish-${scenario}.png`});
       assert(!errors.length,`${scenario}: no page errors`,errors);

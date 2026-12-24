@@ -149,7 +149,6 @@ html:has(> .public-landing) { background: #141310; scroll-behavior: smooth; }
 .public-landing :is(.phone__cue, .next, .jump b)::before { content: ""; flex: none; width: .8em; height: .8em; background: var(--accent); mask: var(--arrow) center / contain no-repeat; rotate: -90deg; }
 .public-landing .phone__aim { color: var(--ink-soft); font-size: 1.125rem; }
 .public-landing .phone__why { margin: .5rem 0 .875rem; color: var(--ink-soft); }
-.public-landing .phone__why b { color: var(--ink); white-space: nowrap; }
 .public-landing .phone__log { margin-top: 1rem; padding: .8125rem 1rem; border-radius: 1.5rem; background: var(--cta); color: var(--cta-ink); font-size: .9375rem; font-weight: 600; text-align: center; }
 
 .public-landing .ledger { display: grid; font-size: min(.9375rem, 4.7vw); }
@@ -172,7 +171,6 @@ html:has(> .public-landing) { background: #141310; scroll-behavior: smooth; }
 .public-landing .step h3 + p { margin-top: .375rem; max-width: 34em; color: var(--ink-soft); }
 .public-landing .step__screen { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; min-height: 13rem; margin-bottom: 1.25rem; padding: 1.75rem min(1.5rem, 6vw); border-radius: 20px; background: var(--surface); color: var(--ink); }
 .public-landing .step__note { margin-top: 1rem; color: var(--ink-soft); font-size: .9375rem; line-height: 1.45; }
-.public-landing .step__note b { color: var(--ink); font-weight: 600; white-space: nowrap; }
 .public-landing .step--ink .step__screen { background: var(--band-ink); color: var(--band-ink-ink); --ink-soft: var(--band-ink-soft); }
 .public-landing .step--orange .step__screen { background: var(--orange); color: var(--on-orange); --accent: var(--on-orange); }
 
