@@ -1232,14 +1232,93 @@ test("swap: the replacement's own history coaches the remaining sets", async () 
   assert.equal(storedBy(2, /load/i), next.load);
 });
 
-test("swap: a planned load stands until the replacement has been logged", async () => {
-  await openSwapSession(catalogNamed("Barbell bench press"), { planned: 70 });
-  await logSet(1, { load: 100, reps: 8 });
-  const floor = catalogNamed("Barbell floor press");
-  await rt.applyCustomSub("slot-a", floor.name, floor.id);
+const PLAIN = { warmupSuggestions: false };
+/** The load the lifter is offered for set `n`, everywhere it can reach them: nothing, or `load`. */
+function assertOffered(n, load, label) {
+  const got = coached(n);
+  const planned = load === "" ? null : Number(load);
+  assert.equal(got.rec.plannedLoad, planned, `${label}: planned load`);
+  assert.equal(got.target.planned?.value ?? null, planned, `${label}: planned suggestion`);
+  assert.equal(got.load, load, `${label}: shown and prefilled load`);
+  const suggestion = rt.engineSetSuggestion(got.ex, n, got.rec, rt.hydrateWorkoutDraft());
+  assert.equal(suggestion.src === "planned", load !== "", `${label}: suggestion source`);
+  assert.equal(said("en", n).kind === "planned", load !== "", `${label}: cue`);
+  const shelf = rt.focusShelfHtml(got.ex, got.rec, rt.hydrateWorkoutDraft(), rt.last(got.ex), { allDone: false, hasNext: false });
+  assert.equal(/class="shelf__val">70</.test(shelf), load === "70", `${label}: shelf`);
+}
+
+test("swap: an unswapped lift is offered the program's planned load", async () => {
+  await openSwapSession(catalogNamed("Barbell bench press"), { planned: 70, settings: PLAIN });
   await persist();
-  assert.equal(Number(coached(2).load), 70);
-  assert.equal(Number(storedBy(2, /load/i)), 70);
+  assertOffered(1, "70", "unswapped");
+  assert.equal(storedBy(1, /load/i), "70");
+});
+
+for (const [label, id] of [["a catalog movement", "Barbell floor press"], ["a custom movement", null]]) {
+  test(`swap: a planned load does not follow to ${label}, and returns on swapping back`, async () => {
+    await openSwapSession(catalogNamed("Barbell bench press"), { planned: 70, settings: PLAIN });
+    await persist();
+    assert.equal(storedBy(1, /load/i), "70", "control: the planned load was prefilled");
+    const entry = id ? catalogNamed(id) : null;
+    assert.equal(await rt.applyCustomSub("slot-a", entry?.name ?? "Garage press", entry?.id ?? null), true);
+    const none = (when) => {
+      assertOffered(1, "", when);
+      // What the Log button writes first: the leftover value is cleared, never saved for the replacement.
+      const carry = rt.lastSetCarry("slot-a", 1, coached(1).rec);
+      for (const metric of liveSet(1).programmed.metrics.filter((item) => /load/i.test(item.semantic)))
+        if (liveSet(1).edited.metrics[metric.id]) assert.equal(carry?.metrics[metric.id]?.value, "", `${when}: cleared on log`);
+    };
+    none("after the swap");
+    await persist();
+    none("after persisting");
+    await resume();
+    await persist();
+    none("after a resume");
+
+    await rt.applyPredefinedSub("slot-a", "");
+    await persist();
+    assertOffered(1, "70", "swapped back");
+    assert.equal(storedBy(1, /load/i), "70");
+  });
+}
+
+test("swap: a planned load already saved on a swapped draft is not offered", async () => {
+  const floor = catalogNamed("Barbell floor press");
+  await openSwapSession(catalogNamed("Barbell bench press"), { planned: 70, settings: PLAIN });
+  await rt.applyCustomSub("slot-a", floor.name, floor.id);
+  // A draft swapped before the fix: the planned load was acknowledged into the replacement's untouched set.
+  const metric = liveSet(1).programmed.metrics.find((item) => /load/i.test(item.semantic));
+  await rt.WorkoutSession.dispatch("refreshUntouchedSuggestions", { sourceRevision: liveDraft().revision,
+    updates: [{ exerciseInstanceId: "slot-a", setId: liveSet(1).setId, fields: { metrics: { [metric.id]: "70" } } }] });
+  await resume();
+  assert.equal(storedBy(1, /load/i), "70", "control");
+  assertOffered(1, "", "old draft");
+  assert.equal(rt.lastSetCarry("slot-a", 1, coached(1).rec).metrics[metric.id].value, "");
+});
+
+test("swap: with a planned load, the replacement's own history gives its own load", async () => {
+  const floor = catalogNamed("Barbell floor press");
+  const log = await historyOf(floor, { load: 60, reps: 8 });
+  await openSwapSession(catalogNamed("Barbell bench press"), { planned: 70, log, settings: PLAIN });
+  await persist();
+  await rt.applyCustomSub("slot-a", floor.name, floor.id);
+  const check = (label) => {
+    const got = coached(1);
+    assert.equal(got.rec.plannedLoad, null, label);
+    assert.equal(got.target.status, "recommended", label);
+    assert.ok(Number(got.load) > 0 && Number(got.load) < 70, `${label}: own history, got ${got.load}`);
+    return got.load;
+  };
+  check("before persisting");
+  // A planned load already sitting in the replacement's untouched set gives way to its own suggestion.
+  const metric = liveSet(1).programmed.metrics.find((item) => /load/i.test(item.semantic));
+  await rt.WorkoutSession.dispatch("refreshUntouchedSuggestions", { sourceRevision: liveDraft().revision,
+    updates: [{ exerciseInstanceId: "slot-a", setId: liveSet(1).setId, fields: { metrics: { [metric.id]: "70" } } }] });
+  const shown = check("with the old value stored");
+  assert.equal(Number(rt.lastSetCarry("slot-a", 1, coached(1).rec).metrics[metric.id].value), Number(shown),
+    "and it is what Log writes");
+  await persist();
+  assert.equal(storedBy(1, /load/i), check("after persisting"));
 });
 
 test("swap: a value logged on the replacement carries to its next set, and swapping back restores the original", async () => {
