@@ -306,7 +306,7 @@ function summary(both) {
     revision: snapshot?._storageRevision ?? null,
     rows: snapshot?.log?.length ?? null,
     sets: snapshot?.program?.map((exercise) => exercise.sets) ?? null,
-    jumpPct: snapshot?.settings?.jumpPct ?? null,
+    rirHigh: snapshot?.settings?.rirHigh ?? null,
     minJump: snapshot?.settings?.minJump ?? null,
     programId: snapshot?.programMeta?.id ?? null,
     historyIds: snapshot?.programHistory?.map((entry) => entry.id) ?? null,
@@ -423,7 +423,7 @@ async function scenarioUnloadWithTwoPendingIntents(browser) {
     await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
     await page.evaluate(() => {
       window.__repforgeShowSettings();
-      document.querySelector("#jumpPct").value = "3.75";
+      document.querySelector("#rirHigh").value = "3.75";
       document.querySelector("#saveSettings").click();
     });
 
@@ -446,7 +446,7 @@ async function scenarioUnloadWithTwoPendingIntents(browser) {
       final.local?.log?.some((row) => row.exerciseId === "audit-press" && row.load === 72.5 && row.reps === 9) &&
       final.idb?.log?.some((row) => row.exerciseId === "audit-press" && row.load === 72.5 && row.reps === 9);
     const settingsSurvived =
-      final.local?.settings?.jumpPct === 3.75 && final.idb?.settings?.jumpPct === 3.75;
+      final.local?.settings?.rirHigh === 3.75 && final.idb?.settings?.rirHigh === 3.75;
 
     check(
       settingsSurvived,
@@ -521,7 +521,7 @@ async function scenarioIdbOnlyThenStaleSettings(browser) {
     await holdLock(writer, STORAGE_LOCK);
     await stale.evaluate(() => {
       window.__repforgeShowSettings();
-      document.querySelector("#jumpPct").value = "3.75";
+      document.querySelector("#rirHigh").value = "3.75";
       document.querySelector("#saveSettings").click();
     });
     await waitForPendingLocks(writer, STORAGE_LOCK, { atLeast: 1 });
@@ -531,7 +531,7 @@ async function scenarioIdbOnlyThenStaleSettings(browser) {
         whileBlocked.idb?._storageRevision === accepted.revision &&
         whileBlocked.pendingRaw !== null &&
         !whileBlocked.pendingRaw.includes("_storageRevision") &&
-        whileBlocked.pendingRaw.includes('"jumpPct":3.75'),
+        whileBlocked.pendingRaw.includes('"rirHigh":3.75'),
       "pre-lock unload safety journals the mutation without publishing an authoritative revision",
       { beforeRevision, accepted, replicas: summary(whileBlocked), pending: whileBlocked.pending }
     );
@@ -550,8 +550,8 @@ async function scenarioIdbOnlyThenStaleSettings(browser) {
     check(
       afterSecond.local?.log?.some((row) => row.session === session) &&
         afterSecond.idb?.log?.some((row) => row.session === session) &&
-        afterSecond.local?.settings?.jumpPct === 3.75 &&
-        afterSecond.idb?.settings?.jumpPct === 3.75 &&
+        afterSecond.local?.settings?.rirHigh === 3.75 &&
+        afterSecond.idb?.settings?.rirHigh === 3.75 &&
         afterSecond.local?.settings?.minJump === 1.25 &&
         afterSecond.idb?.settings?.minJump === 1.25,
       "accepted IDB-only workout survives repeated Settings saves from a stale tab",
@@ -606,7 +606,7 @@ async function scenarioBootHealRollback(browser) {
     const markerSession = "audit-boot-newer-session";
     const newer = JSON.parse(JSON.stringify(baseline.local));
     newer._storageRevision = baselineRevision + 1;
-    newer.settings.jumpPct = 4.75;
+    newer.settings.rirHigh = 4.75;
     newer.log = [{
       session: markerSession,
       date: "2026-08-13",
@@ -643,8 +643,8 @@ async function scenarioBootHealRollback(browser) {
         (final.idb?._storageRevision ?? -1) >= newer._storageRevision &&
         final.local?.log?.some((row) => row.session === markerSession) &&
         final.idb?.log?.some((row) => row.session === markerSession) &&
-        final.local?.settings?.jumpPct === 4.75 &&
-        final.idb?.settings?.jumpPct === 4.75,
+        final.local?.settings?.rirHigh === 4.75 &&
+        final.idb?.settings?.rirHigh === 4.75,
       "delayed boot repair preserves the relatively newer locked content",
       { installedRevision: newer._storageRevision, replicas: summary(final) }
     );
@@ -870,7 +870,7 @@ async function scenarioAcceptedCleanupOverlappingBoot(browser) {
     await holdLock(locker, STORAGE_LOCK);
     await writer.evaluate(() => {
       window.__repforgeShowSettings();
-      document.querySelector("#jumpPct").value = "3.75";
+      document.querySelector("#rirHigh").value = "3.75";
       document.querySelector("#saveSettings").click();
     });
     await waitForPendingLocks(locker, STORAGE_LOCK, { atLeast: 1 });
@@ -889,7 +889,7 @@ async function scenarioAcceptedCleanupOverlappingBoot(browser) {
     const final = await readBoth(booting);
 
     check(
-      pending.pendingRaw !== null && pending.pendingRaw.includes('"jumpPct":3.75'),
+      pending.pendingRaw !== null && pending.pendingRaw.includes('"rirHigh":3.75'),
       "precondition: the accepted writer has a durable pending intent before it receives the lock",
       { replicas: summary(pending), pending: pending.pending }
     );
@@ -898,8 +898,8 @@ async function scenarioAcceptedCleanupOverlappingBoot(browser) {
         overlap.idb?._storageRevision === beforeRevision + 1 &&
         final.local?._storageRevision === beforeRevision + 1 &&
         final.idb?._storageRevision === beforeRevision + 1 &&
-        final.local?.settings?.jumpPct === 3.75 &&
-        final.idb?.settings?.jumpPct === 3.75 &&
+        final.local?.settings?.rirHigh === 3.75 &&
+        final.idb?.settings?.rirHigh === 3.75 &&
         final.persistenceArtifacts.length === 0,
       "a boot queued behind an accepted writer cannot replay that writer's intent",
       {
@@ -933,7 +933,7 @@ async function scenarioReplayReturnsAcceptedHeadBeforeFailedTail(browser) {
         const clean = JSON.parse(JSON.stringify(base));
         delete clean._storageRevision;
         const firstProposal = JSON.parse(JSON.stringify(clean));
-        firstProposal.settings.jumpPct = 3.75;
+        firstProposal.settings.rirHigh = 3.75;
         const secondProposal = JSON.parse(JSON.stringify(firstProposal));
         secondProposal.settings.minJump = 1.25;
         const first = {
@@ -997,7 +997,7 @@ async function scenarioReplayReturnsAcceptedHeadBeforeFailedTail(browser) {
     const live = await booting.evaluate(() => {
       window.__repforgeShowSettings();
       return {
-        jumpPct: Number(document.querySelector("#jumpPct")?.value),
+        rirHigh: Number(document.querySelector("#rirHigh")?.value),
         minJump: Number(document.querySelector("#minJump")?.value),
       };
     });
@@ -1012,11 +1012,11 @@ async function scenarioReplayReturnsAcceptedHeadBeforeFailedTail(browser) {
     check(
       final.local?._storageRevision === baseRevision + 1 &&
         final.idb?._storageRevision === baseRevision + 1 &&
-        final.local?.settings?.jumpPct === 3.75 &&
-        final.idb?.settings?.jumpPct === 3.75 &&
+        final.local?.settings?.rirHigh === 3.75 &&
+        final.idb?.settings?.rirHigh === 3.75 &&
         final.local?.settings?.minJump === base.settings.minJump &&
         final.idb?.settings?.minJump === base.settings.minJump &&
-        live.jumpPct === 3.75 &&
+        live.rirHigh === 3.75 &&
         live.minJump === base.settings.minJump &&
         pendingAfter.first === null &&
         pendingAfter.second !== null &&
@@ -1341,7 +1341,7 @@ async function scenarioLegacyNoEffectAndMalformedRequiredEffect(browser) {
         const base = JSON.parse(JSON.stringify(snapshot));
         delete base._storageRevision;
         const legacyProposal = JSON.parse(JSON.stringify(base));
-        legacyProposal.settings.jumpPct = 3.75;
+        legacyProposal.settings.rirHigh = 3.75;
         const corruptProposal = JSON.parse(JSON.stringify(base));
         corruptProposal.settings.minJump = 1.25;
         const draftRaw = JSON.stringify({ __touched: ["audit-press_1"], marker: "must-survive" });
@@ -1378,8 +1378,8 @@ async function scenarioLegacyNoEffectAndMalformedRequiredEffect(browser) {
     const recovered = await openApp(context);
     const final = await readBoth(recovered);
     check(
-      final.local?.settings?.jumpPct === 3.75 &&
-        final.idb?.settings?.jumpPct === 3.75 &&
+      final.local?.settings?.rirHigh === 3.75 &&
+        final.idb?.settings?.rirHigh === 3.75 &&
         final.local?.settings?.minJump === 2.5 &&
         final.idb?.settings?.minJump === 2.5 &&
         final.persistenceArtifacts.length === 0,

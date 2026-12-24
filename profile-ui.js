@@ -56,7 +56,7 @@
           engine:{sessionId:session.sessionId,completed:true,date:session.date,sets:session.engine.sort((a,b)=>a.setIndex-b.setIndex)}}));
         plans[key]={prescriptions,repSemantic,loadSemantic,slotId:slot.id,metricDefinitions:slot.metricDefinitions,
           context:{bySlotId:{[slot.id]:slotLoadingContext(slot)}}}}
-      const settings={weightMatch:host.state.settings.weightMatch===true,expandRepRange:host.state.settings.expandRepRange!==false};
+      const settings={expandRepRange:host.state.settings.expandRepRange!==false};
       return CalibrationGauge.hitsFrom(sessionsByKey,(prior,session,key)=>{
         // The shift the lifter had that day (Plan 077 PR 5): only the test sets before this workout count.
         const plan=plans[key],history=prior.map(item=>item.engine);
@@ -153,7 +153,7 @@
       const history=progressionHistoryFor(first.exerciseId,first.metricIds,plan.projection,slot.metricDefinitions,log);
       const calibration=liftCalibration(history,context,slot.metricDefinitions,[],asOf);
       const recommendation=request.recommendation?engine.recommendSets([first],history,[],{bySlotId:{[slot.id]:context}},
-        {now:asOf,weightMatch:host.state.settings.weightMatch===true,expandRepRange:host.state.settings.expandRepRange!==false,calibration})[0]:null;
+        {now:asOf,expandRepRange:host.state.settings.expandRepRange!==false,calibration})[0]:null;
       const compatible=log.filter(row=>String(row.performedLibraryId||row.performedMovementId||row.sourceLibraryId||row.performedName||row.name||"")===key&&
         !row.warmup&&row.origin!=="ramp");
       /** @type {ProfileMap<unknown, any>} */

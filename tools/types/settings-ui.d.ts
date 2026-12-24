@@ -21,7 +21,6 @@ type SettingsRecord = {
   slowRepTaps?: boolean;
   warmupSuggestions?: boolean;
   expandRepRange?: boolean;
-  weightMatch?: boolean;
   restAutoStart?: boolean;
   restChime?: boolean;
   keepAwake?: boolean;

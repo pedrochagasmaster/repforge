@@ -286,14 +286,14 @@ for (const [description, loadingContext] of [
   assert.ok(incompleteCapturedContext.reasonCodes.includes("loading_convention_mismatch"));
 }
 
-const weightMatched = recommend(prescription(), [{
+const anchorLoadKept = recommend(prescription(), [{
   sessionId: "anchor-110",
   completed: true,
   sets: [performedSet({ loadKg: 110, reps: 6, rir: 2, setIndex: 0 })],
-}], [], context(), { weightMatch: true });
-assert.equal(weightMatched.status, "recommended");
-assert.equal(weightMatched.targets.loadKg, 110, "Weight Match may prefer the anchor load only when a candidate meets the target-RIR window");
-assert.equal(weightMatched.targets.reps, 7, "Weight Match cannot promote the anchor load with an inadmissible rep/RIR pair");
+}], [], context());
+assert.equal(anchorLoadKept.status, "recommended");
+assert.equal(anchorLoadKept.targets.loadKg, 110, "the anchor load stays while a candidate at it meets the target-RIR window");
+assert.equal(anchorLoadKept.targets.reps, 7, "the anchor load is offered only with an admissible rep/RIR pair");
 
 const expansionContext = context({ bySlotId: { "slot-a": {
   equipmentId: "rack-a", availableLoadsKg: [100], loadingConvention: "external",
