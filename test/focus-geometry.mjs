@@ -25,6 +25,7 @@
 import { launchChromium } from "./browser.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { CATALOG_PHONES, SAFE_AREA, inPool, openCatalogState } from "./fixtures/catalog-state.mjs";
+import { appState } from "../tools/ui-screens/screens-app.mjs";
 import { STATE_KEY } from "./lib/storage-names.mjs";
 
 const BASE_URL = process.env.REPFORGE_URL || "http://localhost:8000/";
@@ -599,6 +600,129 @@ async function checkLedgerValues(browser) {
   assert(!failures.length, "ledger values stay whole without scrolling", JSON.stringify(failures));
 }
 
+/* Time and distance in the set table (2026-12-24): no value, heading or previous-set line runs into its neighbour,
+   including the Portuguese heading on the narrowest phone, rowing's long figures at the open row's size, and pounds. */
+const AMOUNT_STATES = ["workout/focus-timed-hold", "workout/focus-carry", "workout/focus-time-distance", "workout/focus-mixed-swap"];
+
+/** Every box of the live ledger that must stay clear of its neighbours, measured in the page. */
+async function measureAmountLedger(page) {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await Promise.all(document.getAnimations().filter((animation) => animation.effect?.getTiming?.().iterations !== Infinity)
+      .map((animation) => animation.finished.catch(() => {})));
+  });
+  return page.evaluate(() => {
+    const ledger = document.querySelector("#workout .exercise.is-current:not(.is-peek) .fcard__ledger");
+    const box = (el) => { const r = el.getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom }; };
+    const lines = (el) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+      const out = [];
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.textContent.trim() || node.parentElement.closest(".visually-hidden")) continue;
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        out.push(...[...range.getClientRects()].filter((r) => r.width > 0)
+          .map((r) => ({ left: r.left, right: r.right, top: r.top, bottom: r.bottom, text: node.textContent.trim() })));
+      }
+      return out;
+    };
+    const rows = [...ledger.querySelectorAll(".ledgerline__head, .ledgerline")].filter((row) => !row.hidden && row.getClientRects().length);
+    return { width: innerWidth, rows: rows.map((row) => ({
+      head: row.classList.contains("ledgerline__head"), row: box(row),
+      parts: [...row.querySelectorAll(":scope > .ledgerline__idx, :scope > span:first-child, :scope > .ledgerline__vals > .fx-col, :scope > .ledgerline__prev")]
+        .filter((el, index, all) => all.indexOf(el) === index && el.getClientRects().length)
+        .map((el) => ({ name: el.className || "label", value: el.classList.contains("fx-col"), box: box(el), lines: lines(el) })),
+    })) };
+  });
+}
+
+function amountLedgerProblems(measured, text) {
+  const problems = [];
+  const overlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 &&
+    Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+  for (const { row, parts } of measured.rows) {
+    for (let i = 0; i < parts.length; i++) {
+      for (const line of parts[i].lines) {
+        if (line.left < row.left - 0.5 || line.right > row.right + 0.5 || line.left < -0.5 || line.right > measured.width + 0.5)
+          problems.push(`${line.text} leaves its row`);
+        for (let j = 0; j < parts.length; j++)
+          if (i !== j) for (const other of parts[j].lines)
+            if (i < j && overlap(line, other)) problems.push(`${line.text} overlaps ${other.text}`);
+      }
+      if (parts[i].value && new Set(parts[i].lines.map((line) => Math.round((line.top + line.bottom) / 8))).size > 1)
+        problems.push(`${parts[i].lines.map((line) => line.text).join(" ")} wraps`);
+    }
+  }
+  // At normal text the columns are fixed, so every value ends on its heading's edge.
+  if (text === "normal") {
+    const head = measured.rows.find((item) => item.head)?.parts.filter((part) => part.value);
+    for (const item of measured.rows.filter((entry) => !entry.head)) {
+      const values = item.parts.filter((part) => part.value);
+      for (let back = 1; head && back <= Math.min(2, values.length); back++)
+        if (Math.abs(values.at(-back).box.right - head.at(-back).box.right) > 1)
+          problems.push(`${values.at(-back).lines.map((line) => line.text).join(" ")} does not end on its heading's edge`);
+    }
+  }
+  return problems;
+}
+
+/** A carry in pounds beside its own previous session, `last 215 lb × 100 m` next to a 225 field. */
+async function openPoundCarry(browser, width, lang, text) {
+  const snapshot = appState("workout/focus-carry", lang);
+  snapshot.settings.unit = "lb";
+  const opened = await openCatalogState(browser, "workout/focus-carry", width, lang, text, { snapshot });
+  await opened.page.evaluate(async () => {
+    const ex = focusList()[focusIndex], draft = window.__repforgeWorkoutDraft.current(), de = draft.exercises[ex.id];
+    const metrics = de.sets[de.setOrder[0]].programmed.metrics, movement = de.substitution.replacement;
+    const values = { kg: 215 / 2.2046226218487757, metres: 100 };
+    for (const set of [1, 2, 3]) state.log.push({
+      session: "geometry-previous", date: "2026-08-24", created: "2026-08-24T10:00:00.000Z", day: draft.program.dayLabel,
+      name: movement.displayName, performedName: movement.displayName, performedLibraryId: movement.libraryId,
+      exerciseId: ex.id, set, setIndex: set - 1, load: null, reps: null, rir: 2,
+      metricDefinitions: metrics, metricIds: metrics.map((metric) => metric.id),
+      metricValues: metrics.map((metric) => ({ metricId: metric.id, value: values[metric.unit], unit: metric.unit })),
+    });
+    const api = window.__repforgeWorkoutDraft, load = metrics.find((metric) => metric.unit === "kg");
+    const open = de.setOrder.map((id) => de.sets[id]).find((set) => set.completion === "pending");
+    await api.dispatch("editMetricValue", { exerciseInstanceId: ex.id, setId: open.setId, metricId: load.id,
+      value: String(225 / 2.2046226218487757) });
+    await api.flush();
+    renderWorkout();
+  });
+  return opened;
+}
+
+async function checkLedgerAmounts(browser) {
+  console.log("\nTime and distance ledger: EN/PT, 320/390px, normal and 200% text");
+  const failures = [];
+  const cases = [...AMOUNT_STATES, "pound carry"].flatMap((key) => [320, 390].flatMap((width) =>
+    ["pt", "en"].flatMap((lang) => ["normal", "text200"].map((text) => ({ key, width, lang, text })))));
+  await inPool(cases, 3, async ({ key, width, lang, text }) => {
+    const label = `${key} ${width}px ${lang} ${text}`;
+    let opened;
+    try {
+      opened = key === "pound carry" ? await openPoundCarry(browser, width, lang, text)
+        : await openCatalogState(browser, key, width, lang, text);
+      const measured = await measureAmountLedger(opened.page);
+      const problems = amountLedgerProblems(measured, text);
+      const words = measured.rows.flatMap((item) => item.parts.flatMap((part) => part.lines.map((line) => line.text))).join(" ");
+      if (key === "workout/focus-time-distance" && !(words.includes("1800 s") && words.includes("5000 m")))
+        problems.push(`rowing's figures are not in the table: ${words}`);
+      if (key === "pound carry" && !(words.includes("215 lb × 100 m") && words.includes("225")))
+        problems.push(`the previous carry is not beside the 225 set: ${words}`);
+      if (problems.length) failures.push(`${label}: ${problems.join(" | ")}`);
+    } catch (error) {
+      failures.push(`${label}: the state did not reach its drawing: ${String(error.message).split("\n")[0]}`);
+    } finally {
+      await opened?.context.close();
+    }
+  });
+  failures.sort();
+  for (const failure of failures) console.error(`  FAIL ${failure}`);
+  assert(!failures.length, `${failures.length} of ${cases.length} time and distance ledgers overlap`, failures.slice(0, 3).join(" || "));
+  console.log(`  ${cases.length} frames keep their columns apart`);
+}
+
 async function main() {
   const browser = await launchChromium();
 
@@ -723,7 +847,7 @@ async function main() {
     /* ======================================================================
      * 2. The shelf's action stays whole at large text (R7 V-02)
      * ====================================================================== */
-    if (wants("effort")) await checkLedgerValues(browser);
+    if (wants("effort")) { await checkLedgerValues(browser); await checkLedgerAmounts(browser); }
     if (wants("dismissal")) await checkTestSetDismissal(browser);
     if (wants("test-set")) await checkTestSetPrompt(browser);
     if (wants("guess")) await checkTestSetGuess(browser);

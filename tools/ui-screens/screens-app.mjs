@@ -292,6 +292,7 @@ const SQUAT_ALTERNATES = Object.freeze(["1a25c6f170d88079a926dde776766181", "1a2
 /** Catalog states built on the Direction D fixture; each R3 sub-slice adds its own. */
 const D_FIXTURE_STATES = new Set([
   "workout/focus", "workout/focus-glossary", "workout/correction", // R3c
+  "workout/focus-timed-hold", "workout/focus-carry", "workout/focus-time-distance", "workout/focus-mixed-swap", // time and distance columns
   "library/exercise-detail-suggested", // refinement A1: an Adaptive lift, so the detail has a weight and its Why link
   "workout/logged-sets", // #517: the logged sets shown in place, the rest running
   "workout/logged-sets-folded", // #517: a banner shortens the window and the oldest logged set folds
@@ -1845,6 +1846,34 @@ async function logFixtureSet(page, values) {
   await sleep(page, 300);
 }
 
+/** The live Focus lift swapped for a catalog movement, through the production substitution. */
+async function swapCurrentExercise(page, name) {
+  const swapped = await page.evaluate((wanted) => {
+    const entry = window.RepForgeExerciseCatalog.snapshot().exercises.find((item) => item.name === wanted);
+    return applyCustomSub(focusList()[focusIndex].id, entry.name, entry.id);
+  }, name);
+  if (!swapped) throw new Error(`The catalog state could not swap to ${name}`);
+}
+
+/** Logs the live set of a lift measured by its units (`kg`, `seconds`, `metres`). */
+async function logMetricSet(page, values) {
+  await page.evaluate(async (byUnit) => {
+    const api = window.__repforgeWorkoutDraft, ex = focusList()[focusIndex], de = api.current().exercises[ex.id];
+    const set = de.setOrder.map((id) => de.sets[id]).find((item) => item.completion === "pending");
+    const at = { exerciseInstanceId: ex.id, setId: set.setId };
+    for (const metric of set.programmed.metrics) {
+      if (byUnit[metric.unit] != null) await api.dispatch("editMetricValue", { ...at, metricId: metric.id, value: byUnit[metric.unit] });
+    }
+    await api.dispatch("editSetField", { ...at, field: "rir", value: "2" });
+    await api.flush();
+    window.renderWorkout?.();
+  }, values);
+  await page.locator("#workout .exercise.is-current .saveset").click({ timeout: 20000 });
+  await page.locator("#workout .exercise.is-current [data-editn]").first().waitFor({ state: "attached", timeout: 20000 });
+  await page.evaluate(() => window.__repforgeWorkoutDraft.flush());
+  await focusScrollSettled(page);
+}
+
 async function maxSetStarted(page) {
   await maxSetRest(page);
   await page.locator("#workout .exercise.is-current [data-maxset-guess]").click({ timeout: 20000 });
@@ -2975,6 +3004,30 @@ export const APP_SCENARIOS = {
     }, undefined, { timeout: 15000 });
     await page.waitForFunction(() => document.querySelector("#toast")?.classList.contains("hidden"), undefined, { timeout: 15000 });
     await resetSheetScroll(page, ".session-sheet__body");
+  },
+  // Time and distance in the set table: the first lift swapped for each composition, one set logged.
+  "workout/focus-timed-hold": async (page) => {
+    await focusMode(page);
+    await swapCurrentExercise(page, "Forearm plank");
+    await logMetricSet(page, { seconds: "45" });
+  },
+  "workout/focus-carry": async (page) => {
+    await focusMode(page);
+    await swapCurrentExercise(page, "Goblet carry");
+    await logMetricSet(page, { kg: "24", metres: "40" });
+  },
+  "workout/focus-time-distance": async (page) => {
+    await focusMode(page);
+    await swapCurrentExercise(page, "Rowing");
+    await logMetricSet(page, { seconds: "1800", metres: "5000" });
+  },
+  // A set logged as a load and reps lift, then a swap to a timed hold: that row keeps its own words and names its lift.
+  "workout/focus-mixed-swap": async (page) => {
+    await focusMode(page);
+    await logCurrentSet(page);
+    await swapCurrentExercise(page, "Forearm plank");
+    await openFoldedSets(page);
+    await focusScrollSettled(page);
   },
   "workout/correction": async page => { await focusMode(page); await logCurrentSet(page); await openFoldedSets(page); await page.locator("#workout .exercise.is-current [data-editn]").first().click(); await page.evaluate(() => window.__repforgeWorkoutDraft.flush()); },
   // #517: two logged sets shown in place above the open one while the rest runs, because they fit.

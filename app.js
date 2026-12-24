@@ -8556,9 +8556,10 @@ function liveEffortField(setKey){return $w("[data-effspin]").find(el=>el.dataset
 /** Keep the shelf and the open ledger row reading what a field now holds. */
 function syncShelfField(input,padDir=0,value=input.value){
   const field=input.closest(".shelf__field");if(!field)return;
-  // A metric field writes the ledger column its metric fills (load or reps).
+  // A metric field writes the ledger column its metric fills (load, reps, time or distance).
   const metricId=field.dataset.metric,metric=metricId?focusMetricDefinitions(...setKeyParts(field.dataset.set)).find(item=>item.id===metricId):null;
-  const id=metric?(METRIC_FIELD_SEMANTICS.reps.includes(metric.semantic)?"reps":METRIC_FIELD_SEMANTICS.load.includes(metric.semantic)?"load":null):field.dataset.field;
+  const amount=metric?.unit==="seconds"?"time":metric?.unit==="metres"?"distance":null;
+  const id=metric?(METRIC_FIELD_SEMANTICS.reps.includes(metric.semantic)?"reps":METRIC_FIELD_SEMANTICS.load.includes(metric.semantic)?"load":amount):field.dataset.field;
   const text=id==="rir"?repsLeftView(value,true).text:id==="reps"?String(value||""):shelfText(value);
   const val=field.querySelector(".shelf__val");
   if(val){const moved=val.textContent!==(text||"—");val.textContent=text||"—";if(moved)shelfValueMove(val,padDir)}
@@ -8566,7 +8567,10 @@ function syncShelfField(input,padDir=0,value=input.value){
   if(id==="rir")field.classList.remove("is-word");
   const cell=id?input.closest(".exercise")?.querySelector(`.ledgerline--open [data-lv="${id}"]`):null;
   const count=partialCount(draftSetAt(...setKeyParts(field.dataset.set)));
-  if(cell){cell.innerHTML=id==="reps"?performedRepsHtml(text||"—",count):esc(text||"—");cell.classList.remove("is-soft")}
+  if(cell&&id===amount){
+    // A time or distance cell carries its unit; its softness sits on the column around the figure.
+    cell.textContent=text?`${text}\u00a0${metricDisplayUnit(metric)}`:"—";cell.closest(".fx-col")?.classList.remove("is-soft")}
+  else if(cell){cell.innerHTML=id==="reps"?performedRepsHtml(text||"—",count):esc(text||"—");cell.classList.remove("is-soft")}
   if(id==="load"&&input.closest(".exercise.is-current"))WarmupUi.syncFocusPlates(value)}
 function setKeyParts(key){const text=String(key||""),at=text.lastIndexOf("_");return[text.slice(0,at),+text.slice(at+1)]}
 

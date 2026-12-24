@@ -136,6 +136,7 @@ const rt = await loadAppRuntime([
   "MaxSetUi", "sessionExercise", "applyCustomSub", "applyPredefinedSub", "ProfileUi",
   "setFieldVals", "persistUntouchedSuggestions", "engineSetSuggestion", "lastSetCarry",
   "focusCue", "focusCueBlockHtml", "focusExMeta", "TodayUi",
+  "focusLedgerRowsHtml", "focusDeckHtml", "syncShelfField",
 ], {
   beforeApp(win) {
     win.matchMedia = () => ({ matches: true, addEventListener() {}, removeEventListener() {} });
@@ -1554,4 +1555,232 @@ test("cue: every catalog movement without reps and without a load records time",
   }
   assert.ok(bare.length > 0);
   assert.deepEqual(bare.filter((item) => !item.timed), []);
+});
+
+/* ---- Time and Distance in the set table (2026-12-24) ---- */
+const AMOUNT_SEMANTIC = /^(duration|distance)/;
+const semanticsOf = (entry) => (rt.rawMetricDefinitions(entry.id) || []).map((metric) => metric.semantic);
+const compositionOf = (entry) => semanticsOf(entry).join("+");
+/** The table's two value columns, worked out from the catalog's semantic names alone. */
+function expectedColumns(semantics) {
+  const has = (pattern) => semantics.some((semantic) => pattern.test(semantic));
+  const time = has(/^duration/), distance = has(/^distance/);
+  if (has(/^reps/) || !(time || distance)) return ["load", "reps"];
+  if (time && distance) return ["time", "distance"];
+  return [has(/load|assistance/i) ? "load" : null, time ? "time" : "distance"];
+}
+/** The live card's ledger in one language: its header markup and its rows' markup. */
+function ledger(lang = "en") {
+  const state = globalThis.window.__repforgeWorkoutDraft.state();
+  globalThis.__dictionary = DICTIONARIES[lang];
+  try {
+    const ex = rt.sessionExercise(rt.makeProgram(state.program, null, state.programMeta).find("slot-a"));
+    const rec = rt.recommendation(ex), draft = rt.hydrateWorkoutDraft(), prev = rt.last(ex);
+    const rows = rt.focusLedgerRowsHtml(ex, rec, draft, prev, { peek: false });
+    const deck = rt.focusDeckHtml(ex, rec, draft, prev, { fl: [ex], at: 0 });
+    return { head: deck.match(/<div class="ledgerline__head">.*?<\/span><\/div>/)[0], rows };
+  } finally {
+    delete globalThis.__dictionary;
+  }
+}
+/** Row `n` (1-based) of the rows markup, whether it is a logged button or an open row. */
+const rowOf = (rows, n) => rows.split(/(?=<(?:button type="button"|div) class="ledgerline(?: |"))/).filter(Boolean)[n - 1];
+/** The first catalog movement made of exactly these metric semantics, in any order. */
+const catalogWith = (...semantics) => {
+  const wanted = [...semantics].sort().join();
+  const entry = rt.catalogSnapshot.exercises.find((item) => semanticsOf(item).sort().join() === wanted);
+  assert.ok(entry, `a catalog movement with ${wanted}`);
+  return entry;
+};
+/** A movement covered for both time and distance. */
+const rowing = () => catalogWith("durationSeconds", "distanceLongMeters");
+/** Types a rep set's load (or assistance) and reps, then logs it. */
+async function logRepSet(n) {
+  const { setId, programmed } = liveSet(n);
+  for (const metric of programmed.metrics)
+    await send("editMetricValue", { setId, metricId: metric.id, value: repsOf(metric.semantic) ? "8" : "40" });
+  await send("completeSet", { setId, completedAt: `2026-10-05T10:0${n}:00.000Z`, prefill: { field: "rir", value: "2" } });
+}
+const textOf = (html) => html.replace(/<span class="visually-hidden">.*?<\/span>/g, "").replace(/<[^>]+>/g, "|")
+  .split("|").map((part) => part.replace(/ /g, " ")).filter((part) => part.trim()).join("");
+/** The text of each value column (effort last) of a row or header. */
+const columnsOf = (html) => html.match(/<span class="ledgerline__vals[^"]*">.*<\/span>/)[0]
+  .split(/(?=<span class="fx-col)/).slice(1).map(textOf);
+const rowColumns = (rows, n) => columnsOf(rowOf(rows, n).split(/<small|<\/button>/)[0]);
+const nameLine = (rows, n) => textOf(rowOf(rows, n).match(/<small class="ledgerline__prev">(.*?)<\/small>/)?.[1] ?? "");
+
+test("ledger: every catalog movement gets the columns its metrics ask for", async () => {
+  await openSwapSession(catalogNamed("Barbell bench press"));
+  const base = liveDraft();
+  const titles = { load: "kg", reps: "reps", time: "Time", distance: "Distance" };
+  const groups = { reps: 0, amount: 0, none: 0 };
+  for (const entry of rt.catalogSnapshot.exercises) {
+    const semantics = semanticsOf(entry);
+    if (!semantics.length) { groups.none++; continue; }
+    const amount = !semantics.some((semantic) => /^reps/.test(semantic)) && semantics.some((semantic) => AMOUNT_SEMANTIC.test(semantic));
+    groups[amount ? "amount" : "reps"]++;
+    const swapped = swapTo(base, "slot-a", entry);
+    assert.ok(!rt.WorkoutDraft.isDomainError(swapped), entry.name);
+    rt.setActiveWorkoutDraft(swapped);
+    const { head } = ledger();
+    const expected = expectedColumns(semantics).map((kind) => kind ? titles[kind] : "");
+    assert.deepEqual(columnsOf(head).slice(0, 2), expected, `${entry.name}: ${semantics.join("+")}`);
+    assert.equal(head.includes("ledgerline__vals--metrics"), amount, entry.name);
+  }
+  assert.deepEqual(groups, { reps: 1275, amount: 67, none: 3 });
+});
+
+/* The markup of a rep table, header and first two rows, as it was drawn before time and distance had columns. */
+const REP_HEAD = '<div class="ledgerline__head"><span>Set</span><span class="ledgerline__vals"><span class="fx-col">kg</span><span class="fx-col">reps</span><span class="fx-col">Left</span></span></div>';
+const LOADED_ROWS = '<button type="button" class="ledgerline" data-ldone data-editex="slot-a" data-editn="1" aria-label="Edit set 1"><span class="ledgerline__idx"><span class="fx-check" aria-hidden="true"></span></span><span class="ledgerline__vals"><span class="fx-col" data-lv="load">40</span><span class="fx-col" data-lv="reps">8</span><span class="fx-col" data-lv="rir">2</span></span></button><div class="ledgerline ledgerline--open" data-lrow="2"><span class="ledgerline__idx" data-state-mark>2</span><span class="ledgerline__vals"><span class="fx-col is-soft" data-lv="load">40</span><span class="fx-col is-soft" data-lv="reps">8</span><span class="fx-col is-soft" data-lv="rir">2</span></span></div>';
+const BARE_ROWS = '<button type="button" class="ledgerline" data-ldone data-editex="slot-a" data-editn="1" aria-label="Edit set 1"><span class="ledgerline__idx"><span class="fx-check" aria-hidden="true"></span></span><span class="ledgerline__vals"><span class="fx-col" data-lv="load">—</span><span class="fx-col" data-lv="reps">8</span><span class="fx-col" data-lv="rir">2</span></span></button><div class="ledgerline ledgerline--open" data-lrow="2"><span class="ledgerline__idx" data-state-mark>2</span><span class="ledgerline__vals"><span class="fx-col is-soft" data-lv="load">—</span><span class="fx-col is-soft" data-lv="reps">8</span><span class="fx-col is-soft" data-lv="rir">2</span></span></div>';
+const REP_ROWS = {
+  "loadKg+reps": LOADED_ROWS,
+  "loadKg+repsPerSide": LOADED_ROWS,
+  "persistentLoadPerSideKg+repsPerSide": LOADED_ROWS,
+  "reps": BARE_ROWS,
+  "reps+assistanceKg": LOADED_ROWS,
+  "reps+loadPerSideKg": LOADED_ROWS,
+  "repsPerSide": BARE_ROWS,
+  "repsPerSide+loadPerSideKg": LOADED_ROWS,
+};
+const repRows = async () => {
+  const compositions = new Map();
+  for (const entry of rt.catalogSnapshot.exercises)
+    if (semanticsOf(entry).some((semantic) => /^reps/.test(semantic)) && !compositions.has(compositionOf(entry)))
+      compositions.set(compositionOf(entry), entry);
+  const out = {};
+  for (const [composition, entry] of compositions) {
+    await openSwapSession(entry, { sets: 2 });
+    await logRepSet(1);
+    out[composition] = ledger();
+  }
+  return out;
+};
+
+test("ledger: rep tables keep their markup", async () => {
+  const drawn = await repRows();
+  if (process.env.PRINT_REP_LEDGERS) console.log(JSON.stringify(drawn));
+  assert.deepEqual(Object.keys(drawn).sort(), Object.keys(REP_ROWS).sort());
+  for (const [composition, got] of Object.entries(drawn)) {
+    assert.equal(got.head, REP_HEAD, composition);
+    assert.equal(got.rows, REP_ROWS[composition], composition);
+  }
+});
+
+test("ledger: a logged time or distance is in its row, and the open row follows the field", async () => {
+  await openSwapSession(catalogNamed("Forearm plank"), { targets: { durationSeconds: 45 } });
+  let { rows } = ledger();
+  assert.deepEqual(rowColumns(rows, 1).slice(0, 2), ["", "45 s"], "the target stands until a value is given");
+  assert.ok(rowOf(rows, 1).includes('<span class="visually-hidden">Time: </span><span data-lv="time">45 s</span>'), rowOf(rows, 1));
+  await logSet(1, { amount: 50 });
+  ({ rows } = ledger());
+  assert.deepEqual(rowColumns(rows, 1).slice(0, 2), ["", "50 s"]);
+  assert.deepEqual(rowColumns(rows, 2).slice(0, 2), ["", "50 s"], "carried to the set still to do");
+
+  await openSwapSession(rowing());
+  ({ rows } = ledger());
+  assert.deepEqual(rowColumns(rows, 1).slice(0, 2), ["—", "—"]);
+  await logSet(1, { amount: 1800 });
+  assert.deepEqual(rowColumns(ledger().rows, 1).slice(0, 2), ["1800 s", "1800 m"]);
+
+  await openSwapSession(catalogNamed("Goblet carry"));
+  const metric = liveSet(1).programmed.metrics.find((item) => item.unit === "metres");
+  const removed = [];
+  const column = { classList: { remove: (name) => removed.push(name) } };
+  const cell = { textContent: "—", classList: { remove() {} }, closest: (selector) => selector === ".fx-col" ? column : null };
+  let asked = "";
+  const card = { querySelector: (selector) => { asked = selector; return cell; } };
+  const field = { dataset: { metric: metric.id, set: "slot-a_1" }, classList: { remove() {}, contains: () => false }, querySelector: () => null };
+  const input = { value: "40", closest: (selector) => selector === ".shelf__field" ? field : selector === ".exercise" ? card : null };
+  rt.syncShelfField(input);
+  assert.equal(asked, '.ledgerline--open [data-lv="distance"]');
+  assert.equal(cell.textContent, "40 m");
+  assert.deepEqual(removed, ["is-soft"]);
+  input.value = "";
+  rt.syncShelfField(input);
+  assert.equal(cell.textContent, "—");
+});
+
+test("ledger: after a swap an earlier set keeps its own words and names its movement", async () => {
+  const bench = catalogNamed("Barbell bench press"), plank = catalogNamed("Side plank");
+  await openSwapSession(bench);
+  await logSet(1, { load: 100, reps: 8 });
+  await rt.applyCustomSub("slot-a", plank.name, plank.id);
+  let { head, rows } = ledger();
+  assert.deepEqual(columnsOf(head).slice(0, 2), ["", "Time"]);
+  assert.ok(rowOf(rows, 1).includes('<span class="fx-col fx-col--own"><span data-lv="load">100</span> kg × <span data-lv="reps">8</span></span>'), rowOf(rows, 1));
+  assert.equal(nameLine(rows, 1), bench.name);
+  assert.equal(nameLine(rows, 2), "");
+  await send("uncommitSet", { setId: liveSet(1).setId, correct: true });
+  ({ head, rows } = ledger());
+  assert.deepEqual(columnsOf(head).slice(0, 2), ["", "Time"], "correcting the old set leaves the header");
+  assert.ok(rowOf(rows, 1).includes('<span data-lv="load">100</span> kg × <span data-lv="reps">8</span>'), rowOf(rows, 1));
+  assert.equal(nameLine(rows, 1), bench.name);
+
+  await openSwapSession(plank);
+  await logSet(1, { amount: 45 });
+  await rt.applyCustomSub("slot-a", bench.name, bench.id);
+  ({ head, rows } = ledger());
+  assert.deepEqual(columnsOf(head).slice(0, 2), ["kg", "reps"]);
+  assert.equal(rowColumns(rows, 1)[0], "45 s");
+  assert.equal(nameLine(rows, 1), plank.name);
+
+  await openSwapSession(bench, { settings: { unit: "lb" } });
+  await send("editMetricValue", { setId: liveSet(1).setId, metricId: liveSet(1).programmed.metrics.find((item) => item.semantic === "loadKg").id, value: "100" });
+  await send("editMetricValue", { setId: liveSet(1).setId, metricId: liveSet(1).programmed.metrics.find((item) => item.semantic === "reps").id, value: "7" });
+  // Partials go on a zero the lifter gave: the zero first, then the count.
+  await send("setNumericEffort", { setId: liveSet(1).setId, value: "0", partialReps: 0 });
+  await send("setNumericEffort", { setId: liveSet(1).setId, value: "0", partialReps: 2 });
+  await send("completeSet", { setId: liveSet(1).setId, completedAt: "2026-10-05T10:01:00.000Z" });
+  await rt.applyCustomSub("slot-a", plank.name, plank.id);
+  assert.equal(rowColumns(ledger().rows, 1)[0], "220.46 lb × 7+2");
+
+  for (const [from, first, expected] of [
+    ["Goblet carry", { load: 24, amount: 40 }, "24 kg × 40 m"],
+    [rowing().name, { amount: 1800 }, "1800 s · 1800 m"],
+    [catalogWith("reps").name, { reps: 12 }, "12 reps"],
+    [catalogWith("loadKg", "durationSeconds").name, { load: 20, amount: 45 }, "20 kg × 45 s"],
+  ]) {
+    await openSwapSession(catalogNamed(from));
+    await logSet(1, first);
+    const to = from === "Goblet carry" || from === rowing().name ? bench : plank;
+    await rt.applyCustomSub("slot-a", to.name, to.id);
+    assert.equal(rowColumns(ledger().rows, 1)[0], expected, from);
+  }
+});
+
+test("ledger: the previous-set line states each composition without reps in its own figures", async () => {
+  const compositions = new Map();
+  for (const entry of rt.catalogSnapshot.exercises) {
+    const semantics = semanticsOf(entry);
+    if (semantics.some((semantic) => AMOUNT_SEMANTIC.test(semantic)) && !compositions.has(compositionOf(entry)))
+      compositions.set(compositionOf(entry), entry);
+  }
+  for (const [composition, entry] of compositions) {
+    const log = await historyOf(entry, { load: 20, amount: 45 });
+    await openSwapSession(entry, { log });
+    for (const [lang, word] of [["en", "last "], ["pt", "antes "]]) {
+      const line = nameLine(ledger(lang).rows, 1);
+      assert.ok(line.startsWith(word), `${composition} ${lang}: ${line}`);
+      assert.ok(!line.includes("{") && !/(^| )0 /.test(line), `${composition} ${lang}: ${line}`);
+      assert.ok(line.includes("45 "), `${composition} ${lang}: ${line}`);
+    }
+  }
+  const lineFor = async (name, values, lang, settings) => {
+    const entry = catalogNamed(name);
+    const log = await historyOf(entry, values);
+    await openSwapSession(entry, { log, settings });
+    return nameLine(ledger(lang).rows, 1).replace(/ · [^·]*$/, "");
+  };
+  // Two figures, or a figure per side, read under the values; one plain figure stays beside them.
+  for (const [name, values, long] of [["Side plank", { amount: 45 }, true], ["Forearm plank", { amount: 45 }, false], ["Goblet carry", { load: 24, amount: 40 }, true]]) {
+    const entry = catalogNamed(name);
+    await openSwapSession(entry, { log: await historyOf(entry, values) });
+    assert.equal(ledger().rows.includes("ledgerline__prevset--long"), long, name);
+  }
+  assert.equal(await lineFor("Side plank", { amount: 45 }, "en"), "last 45 s per side");
+  assert.equal(await lineFor("Goblet carry", { load: 95, amount: 40 }, "pt"), "antes 95 kg × 40 m");
+  assert.equal(await lineFor(rowing().name, { amount: 1800 }, "en"), "last 1800 s · 1800 m");
+  assert.equal(await lineFor("Goblet carry", { load: 100, amount: 100 }, "en", { unit: "lb" }), "last 220.46 lb × 100 m");
 });

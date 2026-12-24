@@ -536,14 +536,14 @@ async function openBackupImport(page, text, name) {
  * order is the source's metric order. */
 const TARGET_CASES = [
   { name: "Dumbbell lunge hold", targets: { durationPerSideSeconds: 45, persistentLoadPerSideKg: 100 },
-    said: "Time per side 45 s · Load per side, held 100 kg" },
+    said: "Time per side 45 s · Load per side, held 100 kg", columns: ["kg", "Time"], figure: "45\u00a0s" },
   { name: "Dumbbell farmer’s carry", targets: { distanceShortMeters: 1000, loadPerSideKg: 100 },
-    said: "Distance 1000 m · Load per side 100 kg" },
+    said: "Distance 1000 m · Load per side 100 kg", columns: ["kg", "Distance"], figure: "1000\u00a0m" },
   { name: "Dumbbell suitcase carry", targets: { loadKg: 100, distanceShortPerSideMeters: 1000 },
-    said: "Load 100 kg · Distance per side 1000 m" },
-  { name: "Side plank", targets: {}, said: "", head: "Log your time" },
+    said: "Load 100 kg · Distance per side 1000 m", columns: ["kg", "Distance"], figure: "1000\u00a0m" },
+  { name: "Side plank", targets: {}, said: "", head: "Log your time", columns: ["", "Time"], figure: "—" },
   { name: "Dumbbell farmer’s carry", lang: "pt", targets: { distanceShortMeters: 1000, loadPerSideKg: 100 },
-    said: "Distância 1000 m · Carga por lado 100 kg", head: "Suas metas" },
+    said: "Distância 1000 m · Carga por lado 100 kg", head: "Suas metas", columns: ["kg", "Distância"], figure: "1000\u00a0m" },
 ];
 const WIDTHS = [320, 360, 390];
 const TEXT_SIZES = ["100%", "200%"];
@@ -633,6 +633,13 @@ async function programmedTargetCues(browser) {
       await page.evaluate(() => window.__repforgeEnterWorkout({}));
       const card = page.locator("#workout .exercise.is-current");
       await card.locator(".fx-cue.is-norep").waitFor({ timeout: 10000 });
+      // The set table heads its columns for what the movement records, and each set still to do shows its target there.
+      const table = await card.evaluate((root) => ({
+        columns: [...root.querySelectorAll(".ledgerline__head .fx-col")].map((cell) => cell.textContent.trim()).slice(0, 2),
+        figure: root.querySelector(".ledgerline--open [data-lv='time'], .ledgerline--open [data-lv='distance']")?.textContent || "",
+      }));
+      check(JSON.stringify(table.columns) === JSON.stringify(entry.columns) && table.figure === entry.figure,
+        `${label}: the set table says its time or distance`, JSON.stringify(table));
       const said = await card.evaluate((root) => ({
         head: root.querySelector(".fx-cue__l1").textContent.trim(),
         sub: root.querySelector(".fx-cue__l2")?.textContent.trim() || "",

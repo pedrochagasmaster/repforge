@@ -1584,6 +1584,15 @@ article.exercise--focus .fcard__context > .fx-next{margin-top:auto;min-height:52
 .ledgerline__vals > .fx-col:nth-child(2){min-width:3.25rem}
 .ledgerline__vals > .fx-col:nth-child(3){min-width:4.5rem}
 .ledgerline__vals > .fx-col.is-soft{color:var(--color-ink)}
+/* A table for a set without reps (time, distance), and a row logged as another kind of movement before a swap. Their
+   column widths are with the Focus rows below. */
+.ledgerline__vals--metrics > .fx-col{white-space:nowrap}
+.exercise--focus.is-text-scaled .ledgerline__vals--metrics{grid-template-columns:minmax(max-content,1fr) minmax(max-content,1.3fr) minmax(max-content,1.25fr)}
+.exercise--focus.is-text-scaled .ledgerline__vals--metrics > .fx-col--own{grid-column:span 2}
+@media (max-width:359px){
+  .exercise--focus.is-text-scaled .ledgerline__vals--metrics{column-gap:var(--space-4);font-size:min(var(--font-size-body),var(--large-cap-small))}
+  .exercise--focus.is-text-scaled .ledgerline__head .ledgerline__vals--metrics{font-size:inherit;letter-spacing:0}
+}
 /* Focus and Today set their figures in Plex Sans with tabular digits, the face of the sentences around them (owner,
    2026-11-10); Mono stays in History and the other ledgers. */
 .fcard__ledger .ledgerline__vals,.fcard__ledger .ledgerline__idx{font-family:var(--font-language);font-variant-numeric:tabular-nums}
@@ -1992,6 +2001,13 @@ body.is-workout.is-focus-wo #logForm > #woProgress{margin-inline:calc(max(var(--
 .exercise--focus:not(.is-text-scaled) .ledgerline__vals > .fx-col:nth-child(2){min-width:2.75rem}
 .exercise--focus:not(.is-text-scaled) .ledgerline__vals > .fx-col:nth-child(3){min-width:3rem}
 .exercise--focus:not(.is-text-scaled) .fcard__ledger:has(.ledgerline__head .term) .ledgerline__vals > .fx-col:nth-child(3){min-width:4.5rem}
+/* A time or distance table: the first column takes only what it holds, and the columns after it are wide enough for the
+   DISTÂNCIA heading. A row in its own words is one cell and Effort, which keeps the table's own width. */
+.exercise--focus:not(.is-text-scaled) .ledgerline__vals.ledgerline__vals--metrics > .fx-col:nth-child(1){min-width:0}
+.exercise--focus:not(.is-text-scaled) .ledgerline__vals.ledgerline__vals--metrics > .fx-col--own + .fx-col{min-width:3rem}
+.exercise--focus:not(.is-text-scaled) .fcard__ledger:has(.ledgerline__head .term) .ledgerline__vals.ledgerline__vals--metrics > .fx-col--own + .fx-col,
+.exercise--focus:not(.is-text-scaled) .fcard__ledger:has(.ledgerline__head .ledgerline__vals--metrics) .ledgerline__vals.ledgerline__vals--metrics > .fx-col:nth-child(2),
+.exercise--focus:not(.is-text-scaled) .fcard__ledger:has(.ledgerline__head .ledgerline__vals--metrics) .ledgerline__vals.ledgerline__vals--metrics > .fx-col:last-child{min-width:4.5rem}
 /* A set that names its side, and any set on the narrowest phones, reads as one line under the values instead. */
 .exercise--focus:not(.is-text-scaled) .ledgerline:has(.ledgerline__prevset--long) .ledgerline__prev{grid-area:2 / 2 / auto / -1}
 .exercise--focus .ledgerline:has(.ledgerline__prevset--long) .ledgerline__prev > span{display:inline}

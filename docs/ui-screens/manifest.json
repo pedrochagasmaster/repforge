@@ -2955,6 +2955,34 @@
       "variants": "demandingText"
     },
     {
+      "id": "focus-timed-hold",
+      "flow": "workout",
+      "label": "Workout — timed hold",
+      "scenario": "A timed hold with its first set logged: the set table reads Time and Effort.",
+      "variants": "demandingText"
+    },
+    {
+      "id": "focus-carry",
+      "flow": "workout",
+      "label": "Workout — loaded carry",
+      "scenario": "A carry with its first set logged: the set table reads load, Distance and Effort.",
+      "variants": "demandingText"
+    },
+    {
+      "id": "focus-time-distance",
+      "flow": "workout",
+      "label": "Workout — time and distance",
+      "scenario": "Rowing with its first set logged: the set table reads Time, Distance and Effort.",
+      "variants": "demandingText"
+    },
+    {
+      "id": "focus-mixed-swap",
+      "flow": "workout",
+      "label": "Workout — mixed rows after a swap",
+      "scenario": "A set logged with load and reps before a swap to a timed hold keeps its own words and names its movement.",
+      "variants": "demandingText"
+    },
+    {
       "id": "logged-sets",
       "flow": "workout",
       "label": "Logged sets",

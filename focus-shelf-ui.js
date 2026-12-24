@@ -35,6 +35,85 @@
     const open=focusLedgerExpanded(ex,peek),count=open?focusLedgerFoldedCount(ex.id):focusLedgerFoldCount(ex,peek);
     return `<button type="button" class="ledger__more"${peek?dead():` data-ledgermore`}${count?"":" hidden"} aria-expanded="${open?"true":"false"}" aria-controls="ledger_${esc(ex.id)}">`+
       `${focusLedgerMoreLabel(count)}</button>`}
+  /** What a metric fills in the ledger: the load or the reps by its semantic, a time or a distance by its unit, which
+   *  covers the per-side kinds too.
+   * @param {{semantic?: string, unit?: string} | null | undefined} metric
+   */
+  const ledgerKind=metric=>METRIC_FIELD_SEMANTICS.load.includes(metric?.semantic??"")?"load"
+    :METRIC_FIELD_SEMANTICS.reps.includes(metric?.semantic??"")?"reps"
+      :metric?.unit==="seconds"?"time":metric?.unit==="metres"?"distance":null;
+  /** @type {FocusLedgerColumns} */
+  const REP_COLUMNS=Object.freeze(["load","reps"]);
+  /** The two value columns a set's metrics ask for, before effort. Anything with reps, with no metrics, or with neither
+   *  time nor distance is the load and reps table. An empty column holds its place.
+   * @param {readonly ({semantic?: string, unit?: string} | null)[] | null | undefined} definitions
+   * @returns {FocusLedgerColumns}
+   */
+  function ledgerColumns(definitions){
+    const kinds=new Set((definitions||[]).map(ledgerKind));
+    const time=kinds.has("time"),distance=kinds.has("distance");
+    if(kinds.has("reps")||!(time||distance))return REP_COLUMNS;
+    if(time&&distance)return["time","distance"];
+    return[kinds.has("load")?"load":null,time?"time":"distance"]}
+  /** The columns of the exercise being done now: the first set still to do, else the last of the live movement, else
+   *  the first set.
+   * @param {FocusShelfExercise} ex
+   */
+  function ledgerTableColumns(ex){
+    let live=null;
+    for(let n=1;n<=sessionSetCount(ex);n++){
+      const set=draftSetAt(ex.id,n,true);
+      if(!set)continue;
+      live=set;
+      if(set.completion==="pending")break}
+    return ledgerColumns((live||draftSetAt(ex.id,1))?.programmed?.metrics)}
+  /** A set's time or distance as the entry field and the ledger both show it: what was typed, else the value logged or
+   *  carried from above, else the target. `display` is the typed or stored value, without the target.
+   * @param {FocusShelfExercise} ex @param {number} n @param {FocusShelfMetric} metric @param {FocusShelfSet} set
+   * @param {FocusShelfCarry | null} carry
+   */
+  function shelfMetricValue(ex,n,metric,set,carry){
+    // Pending overlay/recovery values are already display text; carry and draft values are canonical metric values.
+    const raw=carry?.metrics?.[metric.id]?.value??set.edited.metrics?.[metric.id]??"";
+    const display=pendingFieldValue(`${ex.id}_${n}_metric_${metric.id}`)??metricTextValue(raw,metric);
+    const target=metricTargetText(liveSetTargets(ex.id,set)?.[metric.semantic]);
+    return{display,target,shown:display!==""?shelfText(display):target}}
+  /** A time or distance figure with its unit, which the ledger's header can lose when the card is compact.
+   * @param {FocusShelfMetric} metric @param {string} text
+   */
+  const ledgerAmountText=(metric,text)=>text?`${text}\u00a0${metricDisplayUnit(metric)}`:"—";
+  /** The value cells of one ledger row. A row of another kind of movement than the table's (logged before a swap) says
+   *  its own words in one cell across both columns.
+   * @param {FocusShelfExercise} ex @param {number} n @param {FocusLedgerRowValues} vals
+   * @param {FocusLedgerCellOptions} options
+   */
+  function ledgerValueCells(ex,n,vals,{columns,own,carry,soft,unlogged}){
+    const set=draftSetAt(ex.id,n),definitions=focusMetricDefinitions(ex.id,n);
+    const reps=performedRepsHtml(vals.reps,partialCount(set));
+    /** @param {FocusLedgerColumn} kind */
+    const metricFor=kind=>definitions.find(item=>ledgerKind(item)===kind);
+    /** @param {FocusShelfMetric} metric @param {string} kind */
+    const amount=(metric,kind)=>`<span class="visually-hidden">${esc(metricLabel(metric))}: </span>`+
+      `<span data-lv="${kind}">${esc(ledgerAmountText(metric,set?shelfMetricValue(ex,n,metric,set,carry).shown:""))}</span>`;
+    if(own.join()!==columns.join()){
+      const loaded=!definitions.length||!!metricFor("load");
+      const load=loaded?`<span data-lv="load">${esc(vals.load||"—")}</span> ${esc(unitLabel())}`:"";
+      /** @param {FocusLedgerColumn} kind */
+      const part=kind=>{
+        if(kind==="load")return load;
+        if(kind==="reps"){
+          const count=`<span data-lv="reps">${reps}</span>`;
+          return load?count:esc(t(String(vals.reps)==="1"?"prelude.reps.one":"prelude.reps.many",{n:"\u0000"})).replace("\u0000",count)}
+        const metric=kind&&metricFor(kind);
+        return metric?amount(metric,/** @type {string} */ (kind)):""};
+      const text=own.map(part).filter(Boolean).join(own[0]==="time"?" · ":" × ");
+      return `<span class="fx-col fx-col--own${unlogged?" is-soft":""}">${text}</span>`}
+    return columns.map(kind=>{
+      if(!kind)return `<span class="fx-col" aria-hidden="true"></span>`;
+      if(kind==="load")return `<span class="fx-col${soft("load")}" data-lv="load">${esc(vals.load||"—")}</span>`;
+      if(kind==="reps")return `<span class="fx-col${soft("reps")}" data-lv="reps">${reps}</span>`;
+      const metric=metricFor(kind);
+      return `<span class="fx-col${metric?soft("metrics",metric.id):""}">${metric?amount(metric,kind):"—"}</span>`}).join("")}
   /** The ledger: one row per set. Logged sets read back and reopen on a tap, the
    *  set being worked on (or corrected) wears the open ring, and the sets still
    *  to do show their targets in soft ink. The second line of every row is the
@@ -48,8 +127,10 @@
     return stage==="a"?(peek?esc(t("log.effort")):term("Effort")):esc(t("focus.col.left"))}
   /** @type {FocusLedgerHtml} */
   function focusLedgerHtml(ex,r,draft,prev,{peek=false}){
-    const head=`<div class="ledgerline__head"><span>${esc(t("log.set"))}</span><span class="ledgerline__vals">`+
-      `<span class="fx-col">${esc(unitLabel())}</span><span class="fx-col">${esc(t("log.reps"))}</span>`+
+    const columns=ledgerTableColumns(ex);
+    const titles={load:unitLabel(),reps:t("log.reps"),time:t("focus.metric.duration_seconds"),distance:t("focus.metric.distance_short_meters")};
+    const head=`<div class="ledgerline__head"><span>${esc(t("log.set"))}</span><span class="ledgerline__vals${columns===REP_COLUMNS?"":" ledgerline__vals--metrics"}">`+
+      columns.map(kind=>kind?`<span class="fx-col">${esc(titles[kind])}</span>`:`<span class="fx-col" aria-hidden="true"></span>`).join("")+
       `<span class="fx-col">${effortColumnHead(peek)}</span></span></div>`;
     return head+focusLedgerToggleHtml(ex,{peek})+
       `<div class="ledger__rows" id="ledger_${esc(ex.id)}">${focusLedgerRowsHtml(ex,r,draft,prev,{peek})}</div>`}
@@ -59,7 +140,7 @@
     const active=focusActiveSet(ex);
     const editN=host.focusEdit&&host.focusEdit.exId===ex.id?host.focusEdit.n:0;
     const freshN=focusIsFresh(ex,peek)?host.focusLoggedOrdinal:0;
-    const expanded=focusLedgerExpanded(ex,peek);
+    const expanded=focusLedgerExpanded(ex,peek),columns=ledgerTableColumns(ex);
     let folded=focusLedgerFoldCount(ex,peek);
     const rows=[],committedSets=draftCommittedSetKeys();
     for(let n=1;n<=sessionSetCount(ex);n++){
@@ -70,7 +151,12 @@
       const fold=!expanded&&done&&folded-->0;
       const open=n===active&&!preludeWarm;
       const vals=focusRowVals(ex,n,r,draft,prev);
-      const prevLine=focusPrevLine(prev.find(x=>x.set===n));
+      const set=draftSetAt(ex.id,n),own=set?ledgerColumns(set.programmed.metrics):columns,mixed=own.join()!==columns.join();
+      // A set of another kind of movement names itself: the previous session's line belongs to the exercise done now.
+      const performed=set?.correction?.performed||set?.performed;
+      // A movement's name is too long for the place beside the values, so it reads under them like a long line.
+      const prevLine=mixed?(performed?`<span class="ledgerline__prevset ledgerline__prevset--long">${esc(exerciseDisplayName(performed))}</span>`:"")
+        :focusPrevLine(prev.find(x=>x.set===n));
       const touched=open||done?shelfTouched(ex.id,n):{};
       /** @param {"load" | "reps" | "rir"} field */
       const soft=field=>!done&&!(field==="rir"?touched.effort:touched[field])?" is-soft":"";
@@ -82,8 +168,9 @@
       const idx=done?`<span class="fx-check" aria-hidden="true"></span>`
         :!peek&&ledgerSetIsWarmup(ex.id,n)?`<span aria-hidden="true">${esc(t("ledger.set.warmup"))}</span><span class="visually-hidden">${esc(t("ex.actions.role_warmup"))}</span>`:n;
       const cells=`<span class="ledgerline__idx"${open?" data-state-mark":""}>${idx}</span>`+
-        `<span class="ledgerline__vals"><span class="fx-col${open||done?soft("load"):" is-soft"}" data-lv="load">${esc(vals.load||"—")}</span>`+
-        `<span class="fx-col${open||done?soft("reps"):" is-soft"}" data-lv="reps">${performedRepsHtml(vals.reps,partialCount(draftSetAt(ex.id,n)))}</span>`+
+        `<span class="ledgerline__vals${mixed||columns!==REP_COLUMNS?" ledgerline__vals--metrics":""}">`+
+        ledgerValueCells(ex,n,vals,{columns,own,carry:done?null:lastSetCarry(ex.id,n,r),unlogged:!open&&!done,
+          soft:(field,id)=>open||done?(!done&&!(id?touched.metrics?.[id]:touched[field])?" is-soft":""):" is-soft"})+
         `<span class="fx-col${open||done?soft("rir"):" is-soft"}" data-lv="rir">${esc(rirText)}</span></span>`+
         (prevLine?`<small class="ledgerline__prev">${prevLine}</small>`:"");
       // A max set reads as one while it is pending, and its logged row compares the guess with the reps (Plan 077).
@@ -109,6 +196,9 @@
     const de=host.activeWorkoutDraft.exercises?.[ex.id];if(!de||de.status!=="active")return"";
     const set=de.setOrder.map(id=>de.sets[id]).filter(item=>item.role==="working").at(-1);
     if(!set||set.ordinal!==n||set.completion==="pending"||set.calibration)return"";
+    // A plank or a carry has no last rep to ask about.
+    const metrics=set.programmed?.metrics;
+    if(metrics?.length&&!metrics.some(metric=>ledgerKind(metric)==="reps"))return"";
     const key=`${ex.id}_${n}`,answer=set.completion.lastRepSlow,q=t("focus.slow.q");
     if(typeof answer==="boolean"){
       const word=t(answer?"focus.slow.yes":"focus.slow.no");
@@ -142,11 +232,26 @@
     const stage=effortStage(),count=partialCount(x),ending=x.rir==null||x.rir===""?"norir":stage==="a"?"effort":count?"left":"rir";
     const left=x.rir==null||x.rir===""?"":effortLabel(repsLeftChip(x.rir));
     // The set and its effort are two short lines beside the values: the catalog's own separator divides them, and stays in
-    // the text. A set that names its side is too long for that place and reads as one line under them.
-    /** @param {string} html */
-    const split=html=>{const at=html.lastIndexOf(" · ");
-      return at<0?html:`<span class="ledgerline__prevset${family?" ledgerline__prevset--long":""}">${html.slice(0,at)}</span><span class="ledgerline__prevsep"> · </span>${html.slice(at+3)}`};
+    // the text. A set that names its side, or reads two figures, is too long for that place and reads as one line under them.
+    /** @param {string} html @param {boolean} long */
+    const split=(html,long)=>{const at=html.lastIndexOf(" · ");
+      return at<0?html:`<span class="ledgerline__prevset${long?" ledgerline__prevset--long":""}">${html.slice(0,at)}</span><span class="ledgerline__prevsep"> · </span>${html.slice(at+3)}`};
     const projection=readLogRow(x),definitions=Array.isArray(x.metricDefinitions)?x.metricDefinitions:[];
+    const columns=ledgerColumns(definitions);
+    if(columns!==REP_COLUMNS){
+      /** @param {FocusLedgerColumn} kind */
+      const figure=kind=>{
+        const metric=/** @type {FocusShelfMetric} */ (definitions.find(item=>ledgerKind(item)===kind));
+        const raw=x.metricValues?.find(item=>item.metricId===metric.id)?.value??"";
+        const text=shelfText(metricTextValue(raw,metric));
+        const value=text===""?"—":kind==="load"?`${fmtLoad(Number(raw))} ${unitLabel()}`:ledgerAmountText(metric,text);
+        return value+(/PerSide/.test(metric.semantic)?` ${t("focus.per_side")}`:"")};
+      const figures=columns.filter(Boolean),values=figures.map(figure).join(columns[0]==="load"?" × ":" · ");
+      const long=figures.length>1||definitions.some(metric=>/PerSide/.test(metric?.semantic??""));
+      // Partials need reps, so a set without them has no "left" ending.
+      return split(esc(ending==="norir"?t("focus.prev_line.metrics.norir",{values})
+        :ending==="effort"?t("focus.prev_line.metrics.effort",{values,effort:effortLabel(effortForRir(x.rir))})
+          :t("focus.prev_line.metrics.rir",{values,rir:fmt(x.rir)})),long)}
     const hasSideLoad=definitions.some(metric=>PER_SIDE_LOAD_SEMANTICS.has(metric?.semantic));
     const hasSideReps=definitions.some(metric=>metric?.semantic==="repsPerSide");
     const hasTotalLoad=definitions.some(metric=>metric?.semantic==="loadKg");
@@ -157,7 +262,7 @@
     /** @param {string} key @param {Record<string, unknown>} vars */
     const format=(key,vars)=>{
       const text=t(key,{...vars,reps});
-      return split(esc(text).replace("\u0000",performedRepsHtml(full,count)))};
+      return split(esc(text).replace("\u0000",performedRepsHtml(full,count)),!!family)};
     if(family){
       return format(`focus.prev_line.${family}.${ending}`,{
         load:fmtLoad(projection.load),unit:unitLabel(),
@@ -336,14 +441,8 @@
   function shelfMetricFieldHtml(ex,n,metric,set,{ui,touched,peek,carry,grouped=false}){
     const key=`${ex.id}_${n}`,fieldId=`metric_${metric.id}`,inputKey=`${key}_${fieldId}`,selected=ui.field===fieldId;
     const live=selected&&ui.editing&&!peek;
-    const pending=pendingFieldValue(inputKey);
     // A value carried from the set logged above fills the field (and the input the pads step from) while it stays untouched.
-    const carried=carry?.metrics?.[metric.id]?.value??null;
-    // Pending overlay/recovery values are already display text; carry and draft values are canonical metric values.
-    const raw=carried??set.edited.metrics?.[metric.id]??"";
-    const display=pending??metricTextValue(raw,metric);
-    const target=metricTargetText(liveSetTargets(ex.id,set)?.[metric.semantic]);
-    const shown=display!==""?shelfText(display):target;
+    const{display,target,shown}=shelfMetricValue(ex,n,metric,set,carry);
     // The name says it all ("Load per side, kg"); the tile shows the short label, the unit beside the value, and a
     // per-side pair says "Per side" once above its group (Plan 075 phase 5 addendum).
     const unit=metricDisplayUnit(metric);

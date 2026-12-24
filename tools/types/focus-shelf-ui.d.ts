@@ -32,12 +32,30 @@ interface FocusLedgerHistoryRow {
   reps?: number | string | null;
   rir?: number | string | null;
   partialReps?: number;
-  metricDefinitions?: readonly ({ semantic?: string } | null)[];
+  metricDefinitions?: readonly ({ id?: string; semantic?: string; unit?: string } | null)[];
+  metricValues?: readonly { metricId: string; value: unknown }[];
+}
+
+type FocusLedgerColumn = "load" | "reps" | "time" | "distance" | null;
+type FocusLedgerColumns = readonly FocusLedgerColumn[];
+
+interface FocusLedgerRowValues {
+  load: unknown;
+  reps: unknown;
+}
+
+interface FocusLedgerCellOptions {
+  columns: FocusLedgerColumns;
+  own: FocusLedgerColumns;
+  carry: FocusShelfCarry | null;
+  unlogged: boolean;
+  soft(field: "load" | "reps" | "metrics", metricId?: string): string;
 }
 
 interface FocusShelfMetric {
   id: string;
   semantic: string;
+  unit?: string;
 }
 
 interface FocusShelfSet {
@@ -46,7 +64,14 @@ interface FocusShelfSet {
   completion: "pending" | { lastRepSlow?: boolean };
   calibration?: { predictedReps: number } | null;
   edited: { metrics?: Record<string, unknown> };
-  programmed: { targets?: Record<string, unknown> };
+  programmed: { targets?: Record<string, unknown>; metrics?: readonly FocusShelfMetric[] };
+  performed?: FocusShelfMovement | null;
+  correction?: { performed?: FocusShelfMovement | null } | null;
+}
+
+interface FocusShelfMovement {
+  libraryId?: string | null;
+  displayName?: string;
 }
 
 interface FocusShelfDraft {
@@ -182,7 +207,7 @@ interface FocusShelfHost {
   fmtPlain(value: number): string;
   ladderNeighbour(ladder: readonly number[], current: number, dir: number): number;
   editWarmupField(input: HTMLInputElement): Promise<void>;
-  draftSetAt(exId: string, n: number): FocusShelfSet | null | undefined;
+  draftSetAt(exId: string, n: number, liveOnly?: boolean): FocusShelfSet | null | undefined;
   metricLabel(metric: FocusShelfMetric): string;
   partialOptionLabel(count: number): string;
   unitLabel(): string;
@@ -221,7 +246,7 @@ interface FocusShelfHost {
   partialSuffixHtml(count: number): string;
   parseDec(value: unknown): number;
   beatsOn(): boolean;
-  exerciseDisplayName(ex: FocusShelfExercise): string;
+  exerciseDisplayName(ex: FocusShelfExercise | FocusShelfMovement): string;
   sessionExercise(ex: FocusShelfExercise): FocusShelfExercise;
   draftSkippedExerciseIds(): ReadonlySet<string>;
   exercises(): readonly FocusShelfExercise[];
