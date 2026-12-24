@@ -94,7 +94,7 @@ function fixtureFor(exercise) {
     history: [{ sessionId: `session-${exercise.id}`, completed: true, sets: [performedSet] }],
     currentSession: [],
     loadingContext,
-    settings: { expandRepRange: true, weightMatch: false },
+    settings: { expandRepRange: true },
     definitions: definitions.value,
     coefficient,
   };
