@@ -12,7 +12,7 @@ import { studioFiles } from "../../scripts/build-studio-dist.mjs";
 import { ROOT } from "./fixtures.mjs";
 
 const Assets = createRequire(import.meta.url)(join(ROOT, "studio/studio-assets.js"));
-const RECORDED = { revision: 27, sha256: "178f2a88d52cbfe0033542f72794cf3c4de1ff1593f1735f94cb5eec78bf993a" };
+const RECORDED = { revision: 28, sha256: "cbd4d215ec69bd0ae5fddbd17f5336a7b979b4542b88889ba58557a5afcd3beb" };
 
 function fingerprint() {
   const hash = createHash("sha256");

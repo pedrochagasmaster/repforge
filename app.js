@@ -6333,7 +6333,7 @@ function focusDraftSet(exId,n){
 function syncRestTip(shelf){
   const card=shelf?.closest(".exercise"),base=card?prog.find(card.dataset.ex):null,ex=base?sessionExercise(base):null;
   const n=ex?focusActiveSet(ex):0,entry=shelf?restTipFor(ex,n):null;
-  const host=shelf,context=card?.querySelector(".fcard__context"),target=card?.querySelector(".fx-cue__l1");
+  const host=shelf,context=card?.querySelector(".fcard__context"),target=card?.querySelector(".fx-cue__target")||card?.querySelector(".fx-cue__l1");
   // The test-set bar takes height from the card. The headline keeps its place and size where the screen has room for it;
   // on a short or narrow screen, or at large text, it is held above the scrolling context so it stays in view.
   const hold=entry?.id==="max-set"&&(rootTextScaled()||!window.matchMedia("(min-width:360px) and (min-height:740px)").matches);
@@ -7880,7 +7880,7 @@ function focusCue(ex,n,r,draft,prev,editing){
   if(maxSet?.calibration){
     const kg=parseDec(setFieldVals(ex,n,r,draft,prev).kgVal),loadText=Number.isFinite(kg)?fmtLoad(kg):"";
     const sentence=t(loadText?"maxset.cue_head":"maxset.cue_head_noload",{load:"\u0000",unit});
-    return{kind:"maxset",move:"",loadText,headHtml:esc(sentence).replace("\u0000",`<b class="fx-cue__load">${esc(loadText)}</b>`),
+    return{kind:"maxset",move:"",loadText,headHtml:loadText?cueFigureHtml(sentence,`<b class="fx-cue__load">${cueLoadHtml(loadText)}</b>`):esc(sentence),
       sub:t("maxset.cue_sub",{n:maxSet.calibration.predictedReps})}}
   // Without a rep count there is no range or engine move to say: the set's own targets, or what to enter.
   const noRep=noRepPrescription(ex,n);
@@ -7906,7 +7906,7 @@ function focusCue(ex,n,r,draft,prev,editing){
   if(sg.src==="planned"){
     const loadText=fmtLoad(sg.load),sentence=t("focus.cue.planned",{load:"\u0000",unit});
     return{kind:"planned",move:"",loadText,reps:ex.min,
-      headHtml:esc(sentence).replace("\u0000",`<b class="fx-cue__load">${esc(loadText)}</b>`),
+      headHtml:cueFigureHtml(sentence,`<b class="fx-cue__load">${cueLoadHtml(loadText)}</b>`),
       sub:t("focus.cue.range_reps",{reps:`${ex.min}–${ex.max}`})}}
   // A canonical target's move is the engine's: against this session's last set
   // once one is logged, else the recommendation's own verdict.
@@ -7922,11 +7922,14 @@ function focusCue(ex,n,r,draft,prev,editing){
   const targetRir=WhyUi.engineSetFacts(r,n)?.rir??r.prescription?.rir;
   const zeroRir=targetRir===0;
   return{kind:"now",move,loadText,reps,parity,zeroRir,
-    headHtml:esc(sentence).replace("\u0000",`<b class="fx-cue__load"${parity}>${cueLoadHtml(loadText)}</b>`),
-    sub:t(zeroRir?"focus.cue.reps_zero":"focus.cue.reps",{reps})}}
+    headHtml:cueFigureHtml(sentence,`<b class="fx-cue__load"${parity}>${cueLoadHtml(loadText)}</b>`),
+    sub:t(zeroRir?"focus.cue.reps_zero":"focus.cue.reps",{reps}),
+    // The reps are the target's other half and read at the load's size beside it; to failure they are an estimate inside a
+    // sentence, which stays a line under the load.
+    subHtml:zeroRir?"":cueFigureHtml(t("focus.cue.reps",{reps:"\u0000"}),`<b class="fx-cue__reps">${esc(reps)}</b>`)}}
 
-/** The cue's figure, set in Mono: its decimal mark takes a narrow cell rather than a full Mono advance, so
- *  "107.5" does not read as "107 . 5". The text is unchanged for copy and assistive technology. */
+/** The cue's figure with its decimal mark in a cell of its own, which the landing's Mono figure closes up so "107.5" does
+ *  not read as "107 . 5". The text is unchanged for copy and assistive technology. */
 function cueLoadHtml(text){return esc(text).replace(/[.,](?=\d)/,mark=>`<span class="fx-cue__dec">${mark}</span>`)}
 /** The Por quê? link of a cue: the same control in the cue and in the rest line. */
 function focusWhyHtml(ex,r,{peek,name,draft,label,cls}){
@@ -8050,11 +8053,15 @@ function focusCueBlockHtml(ex,n,r,cue,{peek,name,draft}){
   const evidence=explained?focusEvidenceText(ex,n,r,cue):"";
   const cancel=cue.kind==="edit"
     ?`<button type="button" class="text-link fx-cue__cancel"${peek?dead():" data-fcancel"}>${esc(t("focus.cancel_edit"))}</button>`:"";
-  const subRow=(cue.sub||cue.plates!=null)
-    ?`<div class="fx-cue__subrow">`+(cue.sub?`<p class="fx-cue__l2">${esc(cue.sub)}</p>`:"")+
+  // The target is one pair, the load and the reps; everything else a cue says under its headline is a line of its own.
+  const pair=!!cue.subHtml,line=cue.sub&&!pair?`<p class="fx-cue__l2">${esc(cue.sub)}</p>`:"";
+  const head=`<p class="fx-cue__l1">${mark}${cue.headHtml}</p>`;
+  const target=pair?`<div class="fx-cue__target">${head}<p class="fx-cue__l2">${cue.subHtml}</p></div>`:head;
+  const subRow=(line||cue.plates!=null)
+    ?`<div class="fx-cue__subrow">`+line+
       (cue.plates!=null?`<p class="focus-ex__plates"${cue.plates?"":" hidden"}>${esc(cue.plates)}</p>`:"")+`</div>`
     :"";
-  return `<div class="fx-cue is-${cue.kind}"><p class="fx-cue__l1">${mark}${cue.headHtml}</p>`+subRow+
+  return `<div class="fx-cue is-${cue.kind}">`+target+subRow+
     (cue.kind==="ramp"?`<div class="fx-ramp-actions"><button type="button" class="btn"${peek?dead():` data-ramp-start="${esc(ex.id)}" data-ramp-n="${n}" data-ramp-load="${cue.ramp.loadKg}" data-ramp-basis="${cue.ramp.record.basis}"`}>${esc(t("focus.cue.start_at",{load:fmtLoad(cue.ramp.loadKg),unit:unitLabel()}))}</button>`+
       `<button type="button" class="text-link"${peek?dead():` data-ramp-skip="${esc(ex.id)}" data-ramp-n="${n}"`}>${esc(t("focus.cue.know_weight"))}</button>`+
       (cue.ramp.record.basis==="floor"&&!cue.ramp.set.startingLoad?`<button type="button" class="text-link"${peek?dead():" data-ramp-bodyweight"}>${esc(t("session.sheet.bodyweight"))}</button>`:"")+`</div>`:"")+
@@ -8317,7 +8324,7 @@ function parseHistoryMetricInput(metric,raw){
   return checked?.ok?{value:checked.value}:{field:"metric",key};}
 // @ci-domain workout,session
 const {focusLedgerRowsHtml,focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDeckHtml,focusLedgerFoldedCount,
-  preludeShelfHtml,preludeSummaryRowHtml,stepWarmupPad,syncWarmupLadderPads,refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger}=window.TauriferFocusShelfUi.create({
+  preludeShelfHtml,preludeSummaryRowHtml,stepWarmupPad,syncWarmupLadderPads,refitFocusSoon,sizeFocusCard,rootTextScaled,syncFocusFloor,sizeFocusDeck,fitFocusLedger,cueFigureHtml}=window.TauriferFocusShelfUi.create({
   esc, t, dead, fmt, draftSetAt, metricLabel, partialOptionLabel, unitLabel, effortLabel,
   partialCount, pendingFieldValue, metricTextValue, shelfText, metricTargetText, metricDisplayUnit,
   shelfTouched, focusMetricDefinitions, setLoadExerciseId, shelfLoadStep, focusList, tp,
@@ -10755,6 +10762,13 @@ function observeChartResize(canvas){
       return c?.isConnected&&chartDrawnWidth.has(c)&&chartDrawnWidth.get(c)!==(c.clientWidth||320)});
     if(stale)chartResizeFrame=requestAnimationFrame(()=>{chartResizeFrame=0;redrawChart()})});
   chartResizeObserver.observe(canvas.parentElement)}
+/** A canvas does not wait for a web font: it draws in a fallback until the face has loaded, and no text on the way here
+ *  may have asked for the chart's two. Load them, then draw again; once they are ready this does nothing.
+ *  @param {string[]} faces */
+function loadChartFaces(faces){
+  const fonts=document.fonts,ready=()=>faces.every(face=>fonts.check(face));
+  if(!fonts?.load||ready())return;
+  Promise.all(faces.map(face=>fonts.load(face))).then(()=>{if(ready())redrawChart()},()=>{})}
 function draw(rows,sel="#chart"){
   const c=$(sel);if(!c)return;
   const ctx=c.getContext("2d"),w=c.clientWidth||320,h=240,ratio=devicePixelRatio||1;
@@ -10776,11 +10790,13 @@ function draw(rows,sel="#chart"){
     const lineHeight=pal.captionSize*1.35,startY=h/2-(lines.length-1)*lineHeight/2;
     lines.forEach((line,index)=>ctx.fillText(line,w/2,startY+index*lineHeight));return
   }
+  const dataFont=`${fontSize} ${pal.dataFontFamily}`;
+  loadChartFaces([dataFont,`${pal.strongWeight} ${dataFont}`]);
   const vals=rows.map(r=>r.e1rm??r.top),max=Math.max(...vals),min=Math.min(...vals),span=max-min||1,pad=span*0.25;
   const lo=Math.max(0,min-pad),hi=max+pad,rng=hi-lo||1;
   const decimals=chartLabelDecimals(rng),yLabel=v=>{const d=toDisplay(v);return decimals?fmt(+d.toFixed(1)):fmt(Math.round(d))};
   const tickLabels=Array.from({length:4},(_,i)=>`${yLabel(hi-(rng*i/3))} ${unitLabel()}`);
-  ctx.font=`${fontSize} ${pal.dataFontFamily}`;
+  ctx.font=dataFont;
   const measuredLeft=Math.max(...tickLabels.map(label=>ctx.measureText(label).width));
   const padL=Math.max(42,Math.ceil(measuredLeft)+12),padR=14;
   const padT=Math.max(22,pal.captionSize*1.35),padB=Math.max(26,pal.captionSize*1.5);
@@ -10804,7 +10820,7 @@ function draw(rows,sel="#chart"){
   rows.forEach((r,i)=>{const v=r.e1rm??r.top,last=i===rows.length-1;ctx.beginPath();ctx.arc(X(i),Y(v),last?4:3.5,0,7);
     ctx.fillStyle=accent;ctx.fill()});
   const lastV=rows.at(-1).e1rm??rows.at(-1).top,lx=X(rows.length-1),ly=Y(lastV),valueLabel=`${fmt(Math.round(toDisplay(lastV)))} ${unitLabel()}`;
-  ctx.fillStyle=pal.deep;ctx.font=`${pal.strongWeight} ${fontSize} ${pal.dataFontFamily}`;
+  ctx.fillStyle=pal.deep;ctx.font=`${pal.strongWeight} ${dataFont}`;
   const alignRight=lx+ctx.measureText(valueLabel).width+10>w-padR;ctx.textAlign=alignRight?"right":"left";
   ctx.fillText(valueLabel,lx+(alignRight?-10:9),ly-pal.captionSize*.75);
   ctx.fillStyle=C.dim;ctx.font=`${fontSize} ${fontFamily}`;ctx.textBaseline="alphabetic";
