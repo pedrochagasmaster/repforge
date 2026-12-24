@@ -5902,6 +5902,17 @@ function progressionHistoryFor(exerciseId,metricIds,slotProjection,metricDefinit
     grouped.get(sessionId).sets.push(performed)}
   return[...grouped.values()].sort(compareLogChronology).map(session=>({
     sessionId:session.sessionId,date:session.date,created:session.created,completed:true,sets:session.sets.sort((a,b)=>a.setIndex-b.setIndex)}))}
+/* The movement a draft set is performed as. A logged set, or one being corrected, keeps the movement it was logged
+   under; a set still to do is the slot's live movement. A swap without a program of its own leaves the original's
+   sourceLibraryId on the sets, so their composition cannot answer this. Only sets of the live movement are evidence. */
+const movementKeyOf=(/** @type {any} */ movement)=>String(movement?.libraryId||movement?.movementId||movement?.sourceExerciseId||"");
+/** @param {any} exercise the draft exercise @param {any} set one of its sets */
+function performedAsLiveMovement(exercise,set){
+  const kept=set.correction?.performed||(set.completion!=="pending"?set.performed:null);
+  if(!kept)return true;
+  const live=exercise.substitution?.replacement||{libraryId:exercise.libraryId,movementId:exercise.programmed?.movementId,
+    sourceExerciseId:exercise.sourceExerciseId};
+  return movementKeyOf(kept)===movementKeyOf(live)}
 function progressionCurrentSession(prescription){
   if(!activeWorkoutDraft?.exercises)return[];
   const exercise=activeWorkoutDraft.exercises[prescription.slotId]||
@@ -5912,7 +5923,9 @@ function progressionCurrentSession(prescription){
   for(const setId of exercise.setOrder||[]){
     const set=exercise.sets?.[setId];if(!set)continue;
     if(set.origin==="ramp"){rampCount++;continue}
-    if(set.role==="warmup"||set.completion==="pending"||set.programmed?.sourceLibraryId!==prescription.exerciseId)continue;
+    if(set.role==="warmup"||set.completion==="pending"||!performedAsLiveMovement(exercise,set)||
+      // A swapped slot's sets may carry the original's composition; the movement performed already answers for them.
+      (!exercise.substitution&&set.programmed?.sourceLibraryId!==prescription.exerciseId))continue;
     const setIndex=set.ordinal-1-rampCount;
     const values=[];let valid=true;
     for(const metric of set.programmed?.metrics||[]){
@@ -6034,18 +6047,25 @@ function recommendation(ex,{savedHistoryOnly=false}={}){
   const draftExercise=savedHistoryOnly&&liveExercise?.substitution?.replacement?.libraryId!==ex.libraryId?null:liveExercise;
   const nonRampOrdinals=draftExercise?.setOrder.map(id=>draftExercise.sets[id]).filter(set=>set.origin!=="ramp").map(set=>set.ordinal)||[];
   let prescriptions=compiler.prescriptionsForCycle(definition,cycleNumber).filter(item=>item.slotId===matched.slot.id);
-  // A fresh swap executes the replacement's metric prescription. The installed program stays unchanged.
-  const replacementId=draftExercise?.substitution?.replacement?.libraryId;
-  const replacementSets=draftExercise?.setOrder.map(id=>draftExercise.sets[id]).filter(set=>set.origin!=="ramp")||[];
-  if(replacementId&&replacementSets.length&&replacementSets.every(set=>set.programmed.sourceLibraryId===replacementId)){
-    const programmed=replacementSets[0].programmed;
-    matched={...matched,slot:{...matched.slot,exerciseId:replacementId,metricIds:programmed.metricIds,
-      metricDefinitions:programmed.metrics,metricOrigin:programmed.metricOrigin,loadingModel:programmed.loadingModel,
-      executionMode:programmed.loadingContext?.executionMode||null}};
+  // A swapped slot is coached as the movement now performed, from the sets the swap programmed for it: logged sets of
+  // the movement it replaced keep their own composition and say nothing here. The installed program stays unchanged.
+  const replacement=draftExercise?.substitution?.replacement,movementId=replacement?movementKeyOf(replacement):"";
+  if(movementId&&movementId!==matched.slot.exerciseId){
+    const sets=draftExercise.setOrder.map(/** @param {string} id */ id=>draftExercise.sets[id]).filter(/** @param {any} set */ set=>set.origin!=="ramp");
+    const own=sets.filter(/** @param {any} set */ set=>set.programmed.sourceLibraryId===movementId);
+    // None when every set was logged before the swap, or the swap had no program: the slot's composition stands.
+    const programmed=(own.find(/** @param {any} set */ set=>set.completion==="pending")||own[0])?.programmed;
+    const slot={...matched.slot,exerciseId:movementId};
+    if(programmed)Object.assign(slot,{metricIds:programmed.metricIds,metricDefinitions:programmed.metrics,
+      metricOrigin:programmed.metricOrigin,loadingModel:programmed.loadingModel,
+      executionMode:programmed.loadingContext?.executionMode||null});
+    matched={...matched,slot};
     prescriptions=prescriptions.map((item,index)=>{
-      const set=replacementSets[index]?.programmed||programmed;
-      return{...item,exerciseId:replacementId,metricIds:set.metricIds,metricDefinitions:set.metrics,
-        loadingModel:set.loadingModel,targets:set.targets,rir:set.targetRir,restSeconds:set.restSeconds}});
+      const set=sets[index]?.programmed.sourceLibraryId===movementId?sets[index].programmed:programmed;
+      const swapped={...item,exerciseId:movementId};
+      if(set)Object.assign(swapped,{metricIds:set.metricIds,metricDefinitions:set.metrics,
+        loadingModel:set.loadingModel,targets:set.targets,rir:set.targetRir,restSeconds:set.restSeconds});
+      return swapped});
   }
   if(!prescriptions.length)return{status:"manual",engineStatus:"manual",reason:"cycle_prescription_unavailable",load:null,targetSets:[]};
   const first=prescriptions[0],slotProjection=slotLoadingProjection(matched.slot);
@@ -6136,9 +6156,13 @@ function engineSetSuggestion(ex,n,rec,draft){
   const rawReps=repsMetric?item.targets?.[repsMetric.semantic]:null;
   const reps=typeof rawReps==="number"?rawReps:rawReps?.min??null;
   const done=new Set(draft?.__done||[]);
+  /** @type {number|null} */
   let previous=null;
-  for(let k=n-1;k>=1;k--)if(done.has(`${ex.id}_${k}`)){previous=+draft[`${ex.id}_${k}_load`];break}
-  if(!(previous>0)||load==null)return{load,reps,src:"base"};
+  for(let k=n-1;k>=1;k--){
+    if(!done.has(`${ex.id}_${k}`))continue;
+    if(draftSetAt(ex.id,k)&&!draftSetAt(ex.id,k,true))continue;
+    previous=+draft[`${ex.id}_${k}_load`];break}
+  if(previous==null||!(previous>0)||load==null)return{load,reps,src:"base"};
   // The projected draft field is display text; the engine's load is canonical kg.
   const shown=Math.round(toDisplay(load)*100)/100,before=Math.round(previous*100)/100;
   const src=shown>before?"session-up":shown<before?"session-down":"session-hold";
@@ -6560,9 +6584,11 @@ const ProfileUi=window.TauriferProfileUi.create({
   openProfileTab:()=>{navTo("stats");setStatsSeg("profile")}, confirmInAppDialog, saveCalibrationReset, toast,
   returnFromSummaryProfile, updateUiPrefs:update=>updateUiPrefs(update),
 });
-function draftSetAt(exId,n){
+/** The draft's set at an ordinal; `liveOnly` answers null for one logged as a movement the slot no longer performs. */
+function draftSetAt(exId,n,liveOnly=false){
   const de=activeWorkoutDraft?.exercises?.[exId];if(!de)return null;
-  const id=de.setOrder.find(setId=>de.sets[setId].ordinal===n);return id?de.sets[id]:null}
+  const id=de.setOrder.find(setId=>de.sets[setId].ordinal===n),set=id?de.sets[id]:null;
+  return set&&liveOnly&&!performedAsLiveMovement(de,set)?null:set}
 /** A set's reps as logged: the flat field, or its reps metric. */
 function draftSetReps(set){
   const metric=set?.programmed?.metrics?.find(item=>item.semantic==="reps"||item.semantic==="repsPerSide");
@@ -7142,7 +7168,7 @@ const TodayUi=window.TauriferTodayUi.create({
   $, $$, t, tp, tOne, esc, fmt, kfmt, fmtLoad, fmtClock, toDisplay, unitLabel, today, localIsoDate, isWork, rowMuscles,
   movedTonnage, liftKey, nextDayAfter, sessionOutcomeGroups:(rows,prs)=>SessionSummaryUi.sessionOutcomeGroups(rows,prs),
   summaryGroupHtml:(lift,summary,options)=>SessionSummaryUi.summaryGroupHtml(lift,summary,options),
-  canTakeFocus, programPrescriptionSummary, setSuggestion, sessionExercise,
+  canTakeFocus, programPrescriptionSummary, noRepPrescription, setSuggestion, sessionExercise,
   recommendation:(ex,options)=>recommendation(ex,options), rxVerdict, rxSetsLine, verdictMarkHtml, last, exerciseDisplayName,
   partialMarkup, dayLabel, days:()=>days(), exercises, hasProgramContent, draftHasProgress, restState:RestDialUi.restState,
   formatLongDate, weekdayLetters, weeklySnapshot, mesocycleWeek, mesocycleWeekCopy, isProgramDeloadWeek, weekRange,
@@ -7409,7 +7435,8 @@ function lastSetCarry(exId,n,r){
   const set=at(n);
   if(!set||set.completion!=="pending"||set.role==="warmup")return null;
   const sources=[];
-  for(let k=n-1;k>=1;k--){const above=at(k);if(above&&above.completion!=="pending"&&above.role!=="warmup")sources.push(above)}
+  for(let k=n-1;k>=1;k--){const above=at(k);
+    if(above&&above.completion!=="pending"&&above.role!=="warmup"&&performedAsLiveMovement(stored,above))sources.push(above)}
   if(!sources.length)return null;
   const filled=value=>value!=null&&value!=="";
   const nearest=read=>{for(const above of sources){const value=read(above);if(filled(value))return{ordinal:above.ordinal,value:String(value)}}return null};
@@ -7823,6 +7850,11 @@ function focusCue(ex,n,r,draft,prev,editing){
     const sentence=t(loadText?"maxset.cue_head":"maxset.cue_head_noload",{load:"\u0000",unit});
     return{kind:"maxset",move:"",loadText,headHtml:esc(sentence).replace("\u0000",`<b class="fx-cue__load">${esc(loadText)}</b>`),
       sub:t("maxset.cue_sub",{n:maxSet.calibration.predictedReps})}}
+  // Without a rep count there is no range or engine move to say: the set's own targets, or what to enter.
+  const noRep=noRepPrescription(ex,n);
+  if(noRep)return{kind:"norep",move:"",headHtml:esc(noRep.kind==="targets"?t("focus.cue.your_targets")
+    :noRep.kind==="load"?t("focus.cue.choose_load"):noRep.kind==="reps"?t("focus.cue.log_reps"):t("focus.cue.log_time")),
+    sub:noRep.targets};
   const ramp=focusRamp(ex,n,r);
   if(ramp&&ramp.record.basis!=="typed")return{kind:"ramp",move:"",ramp,headHtml:esc(t("focus.cue.find_weight")),
     sub:t("focus.cue.reps",{reps:ex.min})};
@@ -7980,8 +8012,10 @@ function standingLine(rec,n,cls){
 function focusCueBlockHtml(ex,n,r,cue,{peek,name,draft}){
   const glyph=verdictMarkHtml(cue.move);
   const mark=glyph?`<span class="fx-cue__mark" aria-hidden="true">${glyph}</span>`:"";
-  const why=focusWhyHtml(ex,r,{peek,name,draft,label:t("focus.evidence.why"),cls:"fx-cue__why"});
-  const evidence=focusEvidenceText(ex,n,r,cue);
+  // A cue without reps makes no suggestion, so there is nothing to explain.
+  const explained=cue.kind!=="norep";
+  const why=explained?focusWhyHtml(ex,r,{peek,name,draft,label:t("focus.evidence.why"),cls:"fx-cue__why"}):"";
+  const evidence=explained?focusEvidenceText(ex,n,r,cue):"";
   const cancel=cue.kind==="edit"
     ?`<button type="button" class="text-link fx-cue__cancel"${peek?dead():" data-fcancel"}>${esc(t("focus.cancel_edit"))}</button>`:"";
   const subRow=(cue.sub||cue.plates!=null)
@@ -8085,6 +8119,8 @@ function toggleFocusLedger(button){
 /** An effort window of one value reads as that value: "1 left", never "1–1 left". */
 const singleRir=line=>String(line).replace(/(· )(\d+(?:[.,]\d+)?)–\2(?= (?:left|sobrando))/g,"$1$2");
 function focusExMeta(ex){
+  const noRep=noRepPrescription(ex);
+  if(noRep)return noRep.summary;
   if(ex?.hasRepTarget===false)return programPrescriptionSummary(ex);
   // A canonical slot is adaptive or manual; its RIR comes from its own sets.
   const facts=canonicalSlotFacts(ex);
@@ -8202,6 +8238,29 @@ function programPrescriptionSummary(ex,cycleNumber=mesocycleLifecycle(state?.pro
   const targets=definitions.map(metric=>canonicalMetricTargetText(metric,set?.targets?.[metric.semantic])).filter(Boolean);
   const setLabel=ex?.sets===1?t("history.sets.one",{n:1}):t("entry.catalogue.sets_exact",{n:+ex?.sets||0});
   return targets.length?`${setLabel} · ${targets.join(" · ")}`:setLabel}
+/** What a set without a rep count asks for, read from the set about to be done (set `n`, else the first pending one):
+ *  a set with no rep metric, or a rep movement swapped into a slot that never had a rep target. Null when the rep cues
+ *  apply. A load target on a swapped slot was written for the movement swapped out, so it is not a target.
+ *  `kind` is the cue: the real targets, else what to enter. `summary` is the set count with those targets. */
+function noRepPrescription(/** @type {any} */ ex,/** @type {number|null} */ n=null){
+  const slot=canonicalPrescriptionSlot(ex)?.slot,swapped=!!draftSubstitution(ex.id);
+  let set=n==null?null:draftSetAt(ex.id,n);
+  for(let k=1;!set&&k<=sessionSetCount(ex);k++){const item=draftSetAt(ex.id,k);if(item?.completion==="pending"&&item.role!=="warmup")set=item}
+  let programmed=set?.programmed;
+  if(!programmed){
+    // No set left to do: the slot's own prescription, or the replacement's metrics with no targets of its own.
+    const cycle=slot?.prescriptionsByCycle?.find(/** @param {any} item */ item=>item.cycleIndex===(mesocycleLifecycle(state.programMeta).current||1))||slot?.prescriptionsByCycle?.[0];
+    programmed=swapped?{metrics:rawMetricDefinitions(ex.libraryId)}:{metrics:slot?.metricDefinitions,targets:cycle?.sets?.[0]?.targets}}
+  const metrics=/** @type {any[]} */ (programmed.metrics||[]);
+  if(!metrics.length)return null;
+  const repsMetric=metrics.find(metric=>METRIC_FIELD_SEMANTICS.reps.includes(metric.semantic));
+  if(repsMetric&&(!swapped||ex.hasRepTarget!==false||programmed.targets?.[repsMetric.semantic]!=null))return null;
+  const loaded=(/** @type {any} */ metric)=>METRIC_FIELD_SEMANTICS.load.includes(metric.semantic);
+  const targets=metrics.filter(metric=>!(swapped&&loaded(metric)))
+    .map(metric=>canonicalMetricTargetText(metric,programmed.targets?.[metric.semantic])).filter(Boolean).join(" · ");
+  const sets=Number(ex.sets)||0,setLabel=sets===1?t("history.sets.one",{n:1}):t("entry.catalogue.sets_exact",{n:sets});
+  const kind=targets?"targets":metrics.some(loaded)?"load":repsMetric?"reps":"time";
+  return{kind,targets,summary:targets?`${setLabel} · ${targets}`:setLabel}}
 function metricLabel(metric){
   const keys={loadKg:"focus.metric.load_kg",assistanceKg:"focus.metric.assistance_kg",reps:"focus.metric.reps",
     durationSeconds:"focus.metric.duration_seconds",distanceShortMeters:"focus.metric.distance_short_meters",
@@ -8238,7 +8297,7 @@ const {focusLedgerRowsHtml,focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDe
   get focusEdit(){return focusEdit},
   exerciseDisplayName, sessionExercise, draftSkippedExerciseIds, exercises, lastExerciseNote,
   focusCue, focusPlateBarKg:WarmupUi.focusPlateBarKg, focusPlateText:WarmupUi.focusPlateText, focusSlotHtml, warmupStepFacts:WarmupUi.warmupStepFacts, warmupLoadText:WarmupUi.warmupLoadText,
-  focusExMeta, exerciseActionIcon, draftCommittedSetKeys, sessionSetCount,
+  focusExMeta, noRepPrescription, exerciseActionIcon, draftCommittedSetKeys, sessionSetCount,
   recommendation, last,
   fmtLoad, warmupEarlierLiftInfo:WarmupUi.warmupEarlierLiftInfo, warmupFieldText, warmupLadder:WarmupUi.warmupLadder, warmupLoadExerciseId,
   get warmupUi(){return warmupUi},

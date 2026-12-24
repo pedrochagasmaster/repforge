@@ -6,7 +6,7 @@
   const {
     $, $$, t, tp, tOne, esc, fmt, kfmt, fmtLoad, fmtClock, toDisplay, unitLabel, today, localIsoDate, isWork,
     rowMuscles, movedTonnage, liftKey, nextDayAfter, sessionOutcomeGroups, summaryGroupHtml, canTakeFocus,
-    programPrescriptionSummary, setSuggestion, sessionExercise, recommendation, rxVerdict, rxSetsLine,
+    programPrescriptionSummary, noRepPrescription, setSuggestion, sessionExercise, recommendation, rxVerdict, rxSetsLine,
     verdictMarkHtml, last, exerciseDisplayName, partialMarkup, dayLabel, days, exercises, hasProgramContent,
     draftHasProgress, restState, formatLongDate, weekdayLetters, weeklySnapshot, mesocycleWeek, mesocycleWeekCopy,
     isProgramDeloadWeek, weekRange, programWeekContext, DraftStore, todayEstimateNotice, findingNeedText,
@@ -78,6 +78,8 @@
     manual:["today.tally.manual.one","today.tally.manual.other"]};
   /** @param {any} ex @param {TodayRecommendation} rec */
   function rxTargetText(ex,rec){
+    const noRep=noRepPrescription(ex);
+    if(noRep)return noRep.summary;
     if(ex?.hasRepTarget===false)return programPrescriptionSummary(ex);
     if(rec.status==="manual")return t("today.target.manual",{sets:ex.sets,min:ex.min,max:ex.max});
     if(rec.status==="configuration_required")return t("today.target.setup",{sets:ex.sets,min:ex.min,max:ex.max});

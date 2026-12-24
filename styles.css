@@ -10131,6 +10131,12 @@ body.is-entry-editor #entryProgramName,
 @media (max-width:374px) {
   .fx-head__row .focus-ex__meta { font-size:var(--font-size-label); white-space:nowrap; }
 }
+/* A prescription line without reps keeps one row with its buttons while it fits. Longer, it takes the full row and
+   wraps between words, and the buttons follow together. The row gap, felt only once wrapped, clears the height the
+   buttons take back from the line. */
+.fx-head__row.fx-head__row--fit { flex-wrap:wrap; row-gap:var(--space-14); }
+.fx-head__row.fx-head__row--fit .focus-ex__meta { flex:1 0 auto; max-width:100%; white-space:normal; }
+.fx-head__acts { display:flex; flex-wrap:wrap; justify-content:flex-end; column-gap:inherit; row-gap:var(--space-14); max-width:100%; margin-left:auto; }
 #exActionAddWarmup:disabled .exactions__act-text { display:contents; }
 #exActionAddWarmup:disabled .icon-mask { grid-column:2; grid-row:1; opacity:.35; }
 @media (max-width:374px) {
