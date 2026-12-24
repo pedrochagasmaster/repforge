@@ -111,7 +111,10 @@ them: `.ex__skip`, several `.btn` variants in Progress and Program, the danger r
 
 What the kit never draws: a 1px border around a card, a list, a menu, a dialog or a preview; a
 border *and* a shadow on the same surface; a full-bleed rule between two groups (space does that);
-a separator under the last row of a sheet.
+a separator under the last row of a sheet; a coloured bar down the left of a notice, a quote or a
+block of text (UI audit, 2026-12-23). A notice on paper is a `--well` surface with its glyph and
+title colour; a quote or a note is plain text. The bar is kept for one meaning only: this is the
+row you selected or the set that is open.
 
 Rows inset their separator to the text column (Settings already does this with
 `--settings-inset`). Menu separators between *groups* are an 8px band of `rgba(ink,.06)`
@@ -155,7 +158,10 @@ today" (approved, `today.skip_today`).
 three columns, centred 16px semibold title, or left-aligned `--font-size-section-title` title with
 the close button trailing (`--left` variant). **One exit**: the close button is a 44px target with
 a 30px disc of `rgba(ink,.07)` holding a 16px `close` icon in `--ink-soft`. No "Got it", no
-footer Cancel. Body padding `0 16px` and `safe-area + 20px` at the bottom.
+footer Cancel. Body padding `0 16px` and `safe-area + 20px` at the bottom. **No sheet on a sheet of
+the same kind**: what the Program editor (a page sheet) opens for one exercise is that sheet's next
+page (`data-sheet-page`). It takes the sheet's bounds, slides in from the side, and has a centred
+title and a Back chevron instead of the grabber and the disc.
 
 **Action sheet** (`.nf-action`): inset 8px from the sides and bottom; groups at 16px radius on
 `--surface` with `--elevation-modal-shadow`; optional header 12px caption title and message,

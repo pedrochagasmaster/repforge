@@ -943,7 +943,7 @@ try {
   const original = await openWhy(swapPage);
   await recommendationSurfaces(swapPage, hack.id, "substitution-original");
   const originalStanding = original.blocks.find(block => block.lead === "engine-standing")?.text;
-  assert(originalStanding?.includes("0.5") && originalStanding.includes("Recorded sessions on this lift: 1."), "B1: saved Hack squat has its own half-set and session", originalStanding);
+  assert(originalStanding?.includes("Only a few recent sets to go on.") && originalStanding.includes("Only 1 session on this lift so far."), "B1: saved Hack squat has its own set and session", originalStanding);
   await closeWhy(swapPage);
   await openActions(swapPage, hack.id);
   await swapPage.locator("#exActionDiscomfortBtn").click();
@@ -963,7 +963,7 @@ try {
     "B1: Focus does not inherit Hack squat standing");
   const swapped = await openWhy(swapPage, { todayExerciseId: hack.id });
   const swappedStanding = swapped.blocks.find(block => block.lead === "engine-standing")?.text;
-  assert(swappedStanding === "First time on this lift No comparable sessions recorded yet.", "B1: Why makes no claim to another movement's sets or sessions", swappedStanding);
+  assert(swappedStanding === "First time on this lift Taurifer learns from the sets you save.", "B1: Why makes no claim to another movement's sets or sessions", swappedStanding);
   assert(swapped.target === "", "B1: a substitution opening does not invent an inherited engine target", swapped.target);
   await closeWhy(swapPage);
   await swapPage.evaluate(id => window.__repforgeGoToLogExercise(id), hack.id);

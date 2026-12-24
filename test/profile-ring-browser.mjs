@@ -124,7 +124,7 @@ export async function profileRingProofs(browser, assert, base) {
       'older numeric-RIR history counts saved dates at half quality without exceeding engine Learning',olderProfile);
     await page.locator('#overviewProfile [data-profile-lift]').first().click();
     const olderDepth=await page.locator('#profilePage .profile-depth').innerText();
-    assert(olderDepth.includes('1.5 of 64'),'reader displays weighted date steps for older history',olderDepth);
+    assert(olderDepth.includes('3 training days')&&!olderDepth.includes('1.5'),'reader counts whole training days for older history, never the weighted steps',olderDepth);
     await page.click('#profilePageBack');await commit(state);
     await page.click('[data-view="log"]');
     await page.evaluate(()=>{
@@ -264,7 +264,7 @@ export async function profileRingProofs(browser, assert, base) {
       assert(reader.titlePainted&&reader.title&&reader.marks===5&&reader.marksPainted,
         `PT reader retains its heading and all five stage markers at ${scale}`,reader);
       assert(reader.separate,`PT reader separates the label from its full-sentence reading at ${scale}`,reader.copy);
-      assert((await page.locator('#profilePage .profile-depth').innerText()).includes('Sessões antigas sem detalhe de esforço contam pela metade.'),
+      assert((await page.locator('#profilePage .profile-depth').innerText()).includes('Registre o esforço para que cada um conte por inteiro.'),
         `PT catalog reader explains weighted older history at ${scale}`);
     }
     assert(errors.length===0,'profile navigation and scope protocol have no page errors',errors);

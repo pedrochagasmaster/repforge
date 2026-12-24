@@ -249,6 +249,10 @@ async function main() {
     await waitStatus(down.page, ["invalid"]);
     g = await gate(down.page);
     check(/right now|agora/i.test(g.headline) && g.action && g.error && !g.stored, "relay unavailable: its own gate with Try again; nothing saved", g);
+    const fills = await down.page.evaluate(() => ["firstRunRelayAction", "firstRunCreate", "firstRunImport"]
+      .map((id) => getComputedStyle(document.getElementById(id)).backgroundColor));
+    check(fills[0] !== "rgba(0, 0, 0, 0)" && fills[1] === "rgba(0, 0, 0, 0)" && fills[2] === fills[1],
+      "Try again is the one filled action while the shared program can still be opened", fills);
     check(await cookieOf(down.context) !== null, "an unavailable relay keeps the cookie, so Try again can still open it");
     relay.mode = "up";
     await down.page.locator("#firstRunRelayAction").click();

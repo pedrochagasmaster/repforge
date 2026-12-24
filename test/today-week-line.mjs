@@ -69,6 +69,11 @@ try {
   });
   assert.equal(await page.locator('#todayEstimateInfo').isVisible(), true, `estimate notice is an info control beside the program; inline: ${await page.locator('#todayProfileNeed').textContent()}`);
   assert.equal(await page.locator('#todayProfileNeed').isVisible(), false, 'estimate notice takes no inline space');
+  const stripEdge = await page.evaluate(() => {
+    const right = (selector) => document.querySelector(selector).getBoundingClientRect().right;
+    return right('#todayProgram') - right('#todayProgram .today-prog__chev');
+  });
+  assert.ok(stripEdge >= 0 && stripEdge < 16, `the strip's chevron sits at its right edge beside the info control: ${stripEdge}`);
   assert.equal(await page.locator('#todayEstimateSheet').isVisible(), false, 'estimate explanation never opens automatically');
   await page.click('#todayEstimateInfo');
   await page.waitForSelector('#todayEstimateSheet.is-open');

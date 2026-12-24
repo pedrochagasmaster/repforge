@@ -105,8 +105,7 @@
   /** @param {ProfileRecord} ex @param {ProfileRecommendation} [rec] */
   function profileLiftHtml(ex,rec=recommendation(ex,{savedHistoryOnly:true})){
     const standing=targetStanding(rec),e=standing?.evidence;
-    const vars=e?{sets:fmt(Math.round(e.sets*10)/10),setWord:tp(Math.round(e.sets*10)/10,"set"),sessions:e.sessions,
-      sessionWord:tp(e.sessions,"session"),weeks:Math.floor((e.gapDays||0)/7),checks:e.checks}:{};
+    const vars=e?{sessions:e.sessions,sessionWord:tp(e.sessions,"session"),weeks:Math.floor((e.gapDays||0)/7),checks:e.checks}:{};
     const reason=standing?t(`why.standing.${standing.reasons[0]||"evidence"}`,vars):t("profile.unavailable");
     const cal=rec.calibration,left=cal?Math.max(0,EffortCalibration.ESTIMATOR.minChecks-cal.n):0;
     const status=left?t(left===1?"maxset.status_wait_one":"maxset.status_wait",{n:left})
@@ -272,15 +271,13 @@
   function profileReadingHtml(profile,log=host.state.log){
     const sessions=new Set(log.filter(row=>!row.warmup&&row.origin!=="ramp").map(row=>row.session)).size;
     return `<div class="profile-reading">${profileRingHtml(profile.fill,true)}<div><p class="profile-reading__title">${esc(t("profile.ring.built"))}</p>`+
-      `<p class="profile-caption">${esc(t("profile.ring.scope",{n:profile.scope.length,sessions,liftWord:tOne("profile.ring.lifts",profile.scope.length),sessionWord:tp(sessions,"session")}))}</p>`+
-      `<p class="profile-caption">${esc(t("profile.ring.rest"))}</p></div></div>`}
+      `<p class="profile-caption">${esc(t("profile.ring.scope",{n:profile.scope.length,sessions,liftWord:tOne("profile.ring.lifts",profile.scope.length),sessionWord:tp(sessions,"session")}))}</p></div></div>`}
   /** @param {string} stage */
   function profileStageName(stage){return t(`profile.stage_name.${stage}`)}
   /** @param {ProfileStanding | null | undefined} standing */
   function profileStandingReason(standing){
     const e=standing?.evidence;if(!e||standing.unavailable)return t("profile.unavailable");
-    const vars={sets:fmt(Math.round(e.sets*10)/10),setWord:tp(Math.round(e.sets*10)/10,"set"),sessions:e.sessions,
-      sessionWord:tp(e.sessions,"session"),weeks:Math.floor((e.gapDays||0)/7),checks:e.checks};
+    const vars={sessions:e.sessions,sessionWord:tp(e.sessions,"session"),weeks:Math.floor((e.gapDays||0)/7),checks:e.checks};
     return t(`why.standing.${standing.reasons[0]||"evidence"}`,vars)}
   /** @param {SavedProfile} profile @param {ProfileScopeChange | null} change */
   function profileNextLine(profile,change){
@@ -351,7 +348,7 @@
     const weighted=lift.depthSteps<lift.depthDates.length;
     const nextChecks=Math.max(0,EffortCalibration.ESTIMATOR.minChecks-lift.current.calibration.n);
     const checkNeed=nextChecks?t(nextChecks===1?"profile.reader.check_need_one":"profile.reader.check_need_other",{n:nextChecks})
-      :t("profile.reader.check_agreement",{spread:fmt(EffortCalibration.ESTIMATOR.calibratedSpread),bias:fmt(EffortCalibration.ESTIMATOR.bias)});
+      :t("profile.reader.check_agreement");
     const checkDetails=lift.checks.map(check=>t("profile.reader.check",{date:shortDate(check.date),guess:check.guess,reps:check.reps})).join(" ");
     const list=stages.map((stage,index)=>{
       const transition=index?lift.transitions[index-1]:null,reached=index===0||!!transition;
@@ -365,7 +362,7 @@
       `<div class="profile-lift-status"><h2>${esc(profileStageName(lift.stage))}</h2><p>${esc(t("profile.reader.current",{standing:lift.current.available?standingWord(lift.current.standing):t("profile.unavailable")}))}</p>`+
       (lift.transitions.length>=2&&lift.current.standing?.word!=="solid"?`<p>${esc(profileStandingReason(lift.current.standing))}</p>`:"")+`</div>`+
       `<ol class="profile-stage-list">${list}</ol><section class="profile-depth"><h2>${esc(t("profile.reader.growing"))}</h2>`+
-      `<p>${esc(t(weighted?"profile.reader.depth_weighted":lift.depthSteps>=RepForgeProgressModel.PROFILE_WEIGHTS.dateCap?"profile.reader.depth_full":"profile.reader.depth",{n:weighted?fmt(Math.min(lift.depthSteps,RepForgeProgressModel.PROFILE_WEIGHTS.dateCap)):lift.depthDates.length,dates:lift.depthDates.length,cap:RepForgeProgressModel.PROFILE_WEIGHTS.dateCap}))}</p><p class="profile-caption">${esc(t(weighted?"profile.reader.optional_weighted":"profile.reader.optional"))}</p>`+
+      `<p>${esc(t(weighted?"profile.reader.depth_weighted":lift.depthSteps>=RepForgeProgressModel.PROFILE_WEIGHTS.dateCap?"profile.reader.depth_full":"profile.reader.depth",{n:lift.depthDates.length,dates:lift.depthDates.length,cap:RepForgeProgressModel.PROFILE_WEIGHTS.dateCap}))}</p><p class="profile-caption">${esc(t("profile.reader.optional"))}</p>`+
       `<p>${esc(t("profile.reader.calibration",{reading:""}).trim())}<br>${esc(profileCheckReading(lift.current.calibration))}</p>`+
       (lift.anchor?.opening!=null?`<p>${esc(t("profile.opening",{opening:fmtLoad(lift.anchor.opening),worked:fmtLoad(lift.anchor.load),unit:unitLabel()}))}</p>`:"")+`</section>`+
       (lift.checks.length||lift.current.calibration?.n?`<div class="profile-depth__action"><button type="button" class="text-link" data-calibration-reset="${esc(lift.key)}">${esc(t("profile.calibration.reset"))}</button></div>`:"")}
@@ -433,7 +430,7 @@
       :`<li class="calcheck calcheck--empty">${esc(t("calib.empty"))}</li>`;
     const lifts=days().flatMap(day=>host.state.program.filter(ex=>ex.day===day)),profile=savedProfile(),totals=profileTotals(profile),change=observeProfileScope(profile);
     el.innerHTML=(host.sessionSummaryProfileReturn?`<button type="button" class="back-link" id="summaryProfileBack">${esc(t("exercise.back"))}</button>`:"")+
-      `<h3 class="profile-heading visually-hidden" id="overviewProfileTitle">${esc(t("profile.ring.title"))}</h3><p class="profile-intro">${esc(t("profile.title"))}</p>`+
+      `<h3 class="visually-hidden" id="overviewProfileTitle">${esc(t("profile.ring.title"))}</h3><p class="profile-intro">${esc(t("profile.title"))}</p>`+
       (change?profileScopeHtml(profile,change):"")+profileReadingHtml(profile)+`<div class="profile-detail-counts"><span>${esc(tOne("profile.ring.observations",totals.observations))}</span><span>${esc(tOne("profile.ring.transitions",totals.stages))}</span></div>`+
       `<ul class="profile-lifts">${profile.lifts.filter(lift=>lift.active).map(profileLiftButtonHtml).join("")}</ul>`+
       (profile.lifts.some(lift=>!lift.active)?`<section class="profile-archive"><h4 class="section-label">${esc(t("profile.ring.archived"))}</h4><ul class="profile-lifts">${profile.lifts.filter(lift=>!lift.active).map(profileLiftButtonHtml).join("")}</ul></section>`:"")+profileFindingsHtml()+

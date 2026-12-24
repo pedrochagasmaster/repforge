@@ -12,7 +12,7 @@
     partialSuffixHtml, parseDec, beatsOn, METRIC_FIELD_SEMANTICS,
     exerciseDisplayName, sessionExercise, draftSkippedExerciseIds, exercises, lastExerciseNote,
     focusCue, focusPlateBarKg, focusPlateText, focusSlotHtml, warmupStepFacts, warmupLoadText,
-    focusExMeta, exerciseActionIcon, draftCommittedSetKeys, sessionSetCount,
+    focusExMeta, noRepPrescription, exerciseActionIcon, draftCommittedSetKeys, sessionSetCount,
     fmtLoad, warmupEarlierLiftInfo, warmupFieldText, warmupLadder, warmupLoadExerciseId,
     recommendation, last, $, $$, focusCard, fmtPlain, ladderNeighbour, editWarmupField,
     effortStage, effortForRir, repsLeftChip, readLogRow, PER_SIDE_LOAD_SEMANTICS,
@@ -578,6 +578,11 @@
     // Suggested warm-ups (Plan 085): until they are done the cue is the warm-up, and the table shows only the work.
     const prelude=preludeView(ex),warm=prelude?.stage==="warm"&&!editing;
     const cue=n&&!warm?focusCue(ex,n,r,draft,prev,editing):null;
+    // Without reps the prescription line can list targets too long to sit beside the buttons: it then takes the row,
+    // and the buttons, held together, follow it.
+    const fit=!!noRepPrescription(ex);
+    const actions=`<button type="button" class="fx-actions"${peek?dead():` data-ex-actions="${esc(ex.id)}" aria-haspopup="dialog" aria-controls="exActionsSheet"`} aria-label="${esc(t("ex.actions.title"))}">${exerciseActionIcon("overflow")}<span class="fx-actions__label">${esc(t("ex.actions.open"))}</span></button>`;
+    const headActions=fit?`<span class="fx-head__acts">${noteAdd}${actions}</span>`:noteAdd+actions;
     // A barbell set's load as plates per side (kilograms only): one quiet line under the reps that follows the shelf.
     if(cue&&cue.kind!=="ramp"){const bar=focusPlateBarKg(ex);if(bar!=null)cue.plates=focusPlateText(bar,setFieldVals(ex,n,r,draft,prev).kgVal)}
     // The cue slot holds the cue, or while a rest runs the inline rest in its place (L3 swaps the one for the other).
@@ -593,7 +598,7 @@
       // and it never sits over the cue. A neighbour carries the same bar, inert, so a swipe lands on what it showed.
       focusSkipbarHtml(peek)+
       // The header names the exercise (layout D), so its row here is the prescription line alone.
-      `<div class="fx-head"><div class="fx-head__row"><p class="focus-ex__meta">${esc(focusExMeta(ex))}</p>${noteAdd}<button type="button" class="fx-actions"${peek?dead():` data-ex-actions="${esc(ex.id)}" aria-haspopup="dialog" aria-controls="exActionsSheet"`} aria-label="${esc(t("ex.actions.title"))}">${exerciseActionIcon("overflow")}<span class="fx-actions__label">${esc(t("ex.actions.open"))}</span></button></div>${note}</div>`+
+      `<div class="fx-head"><div class="fx-head__row${fit?" fx-head__row--fit":""}"><p class="focus-ex__meta">${esc(focusExMeta(ex))}</p>${headActions}</div>${note}</div>`+
       slotHtml+quietRow+
       `<div class="fcard__ledger">`+
       `${focusLedgerHtml(ex,r,draft,prev,{peek})}</div>`+nextRow+`</div>`+
@@ -857,47 +862,50 @@
     if(context.scrollTop>0){
       context.scrollTop=uncutFocusContext(context,context.scrollTop,
         Math.max(0,Math.ceil(rowBottom-foot)),Math.min(most,context.scrollHeight-context.clientHeight),[context])}}
-  /** The head's chips as drawn: a pill shorter than its target, which the region's top edge must not cut either.
-   * @param {Element} context
-   * @param {number} origin
-   */
-  function headChipLines(context,origin){
-    return[...context.querySelectorAll(".fx-head__row > button")].filter(el=>el.getClientRects().length).map(el=>{
-      const r=el.getBoundingClientRect(),inset=parseFloat(getComputedStyle(el,"::before").top)||0;
-      return{top:r.top+inset-origin,bottom:r.bottom-inset-origin}})}
-  /** Repair only a clipped text line, within the interval that keeps the current row and its lead visible. */
+  /** Note and Actions are drawn as outlines this far inside their 44px targets, which overlap the lines around them. */
+  const CHIP_TARGET_INSET=6;
+  /** Repair only a clipped text line or chip outline, within the interval that keeps the current row and its lead
+   *  visible. In the compact hero the outlines can reach into the hero's first line; no stop clears both, and the text wins. */
   /** @param {Element} context @param {number} target @param {number} least @param {number} most @param {Iterable<Element>} [blocks] */
   function uncutFocusContext(context,target,least,most,blocks=context.querySelectorAll(".fx-head,.fx-cue__standing,.fx-cue__evidence")){
     const origin=context.getBoundingClientRect().top-context.scrollTop;
     /** @type {{top: number, bottom: number}[]} */
-    const lines=headChipLines(context,origin);
+    const lines=[];
+    /** @type {{top: number, bottom: number}[]} */
+    const chips=[];
     for(const block of blocks){
       const walker=document.createTreeWalker(block,NodeFilter.SHOW_TEXT);
       for(let node=walker.nextNode();node;node=walker.nextNode()){
         if(!/** @type {string} */ (node.textContent).trim())continue;
         const range=document.createRange();range.selectNodeContents(node);
-        for(const r of range.getClientRects())if(r.width>1&&r.height>1)lines.push({top:r.top-origin,bottom:r.bottom-origin})}}
-    /** @param {number} at */
-    const cut=at=>lines.filter(r=>r.top<at-0.5&&r.bottom>at+0.5);
-    if(!cut(target).length)return target;
-    const candidates=[Math.floor(most),Math.ceil(least),...lines.flatMap(r=>[Math.floor(r.top),Math.ceil(r.bottom)])]
-      .filter(at=>at>=least&&at<=most&&!cut(at).length);
-    candidates.sort((a,b)=>Math.abs(a-target)-Math.abs(b-target));
-    return candidates[0]??target}
+        for(const r of range.getClientRects())if(r.width>1&&r.height>1)lines.push({top:r.top-origin,bottom:r.bottom-origin})}
+      for(const chip of block.querySelectorAll(".fx-head__row button")){
+        const r=chip.getBoundingClientRect();if(r.height>1)chips.push({top:r.top-origin+CHIP_TARGET_INSET,bottom:r.bottom-origin-CHIP_TARGET_INSET})}}
+    for(const kept of [[...lines,...chips],lines]){
+      /** @param {number} at */
+      const whole=at=>!kept.some(r=>r.top<at-0.5&&r.bottom>at+0.5);
+      if(whole(target))return target;
+      const stops=[Math.floor(most),Math.ceil(least),...kept.flatMap(r=>[Math.floor(r.top),Math.ceil(r.bottom)])]
+        .filter(at=>at>=least&&at<=most&&whole(at));
+      if(stops.length)return stops.sort((a,b)=>Math.abs(a-target)-Math.abs(b-target))[0]}
+    return target}
   /** A scroll position for the context region that leaves no line cut at its top edge, under the segment bar: from
-   *  `target`, `dir` 1 moves on past a cut line and -1 moves back to show it whole, never beyond `limit`. */
+   *  `target`, `dir` 1 moves on past a cut line and -1 moves back to show it whole, never beyond `limit`. The
+   *  Note and Actions outlines count as lines of their own, or their foot would show under the bar. Each stop is a
+   *  whole pixel: the region scrolls by whole pixels, so a fractional stop would land just short of the line's edge
+   *  and leave it cut. */
   /** @param {Element} context @param {number} target @param {number} dir */
   function wholeLineScroll(context,target,dir,limit=Infinity){
     const origin=context.getBoundingClientRect().top-context.scrollTop;
-    const lines=[...context.querySelectorAll("*")].filter(el=>!el.children.length&&el.getClientRects().length).map(el=>{
-      const r=el.getBoundingClientRect();return{top:r.top-origin,bottom:r.bottom-origin}}).filter(r=>r.bottom-r.top>=1)
-      .concat(headChipLines(context,origin));
+    const lines=[...context.querySelectorAll("*")].filter(el=>(!el.children.length||el.matches(".fx-head__row button"))&&el.getClientRects().length).map(el=>{
+      const r=el.getBoundingClientRect(),inset=el.matches(".fx-head__row button")?CHIP_TARGET_INSET:0;
+      return{top:r.top-origin+inset,bottom:r.bottom-origin-inset}}).filter(r=>r.bottom-r.top>=1);
     const most=Math.min(limit,context.scrollHeight-context.clientHeight);
     let at=Math.max(0,Math.min(target,most));
     for(let i=0;i<8;i++){
       const cut=lines.filter(r=>r.top<at-0.5&&r.bottom>at+0.5);if(!cut.length)break;
-      const next=dir>0?Math.max(...cut.map(r=>r.bottom)):Math.min(...cut.map(r=>r.top));
-      if(next>most||next<0)break;
+      const next=dir>0?Math.ceil(Math.max(...cut.map(r=>r.bottom))):Math.max(0,Math.floor(Math.min(...cut.map(r=>r.top))));
+      if(next>most)break;
       at=next}
     return at}
 

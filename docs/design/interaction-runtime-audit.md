@@ -399,8 +399,10 @@ action. The shelf's light follows its flat edge using the timer's existing
 70% shelf / 30% tab reach calculation and the actual contour lengths, without
 a synthetic tab length. Its frame loop, numeral roll, bell and reduced-motion
 paths are unchanged. The clock keeps its original transparent, dim-only press
-feedback; the invitation actions alone take the quiet-control press fill. The target stays in a compact fixed line above the scrolling
-context while this bar is present. No new animation accompanies the bar.
+feedback; the invitation actions alone take the quiet-control press fill. The headline keeps its place and size
+when the bar appears. Only on a screen too short or narrow for it, or at large
+text, does it move to a compact fixed line above the scrolling context. No new
+animation accompanies the bar.
 
 The rest timer redesign (owner direction, 2026-10-23: "a subtle, tasteful glow
 that ends in one soft lighting flick at zero. Classy, not flashy, and honouring

@@ -3789,8 +3789,6 @@ function renderReview(){const el=$("#reviewPanel");if(!el)return;
   const actions=checkpoint.lifecycle==="block-complete"?renderReviewActions(checkpoint):"";
   const weeklyFacts=checkpoint.lifecycle==="active-block"
     ?weekReviewHtml(shiftDate(weekStart(today()),-7),"last")+weekReviewHtml(today(),"current"):"";
-  const evidenceNote=checkpoint.lifecycle==="block-complete"&&!checkpoint.hasSufficientEvidence
-    ?`<p class="review__summary">${esc(t("review.insufficient.note"))}</p>`:"";
   if(reviewFlow){renderReviewFlow(el);return}
   const adaptation=checkpoint.lifecycle==="active-block"?weeklyAdaptationHtml():"";
   el.innerHTML=weeklyFacts+adaptation+`<div class="blockprogress" data-progress-dimension="block" data-progress-scope="block-review-evidence"><h4 class="blockprogress__title">${esc(t("review.progress_title"))}</h4>`+
@@ -3799,8 +3797,8 @@ function renderReview(){const el=$("#reviewPanel");if(!el)return;
     `<p><b>${esc(t("review.volume"))}</b> ${esc(t("review.volume_planned",{pct}))}</p>`+
     `<p class="lede">${esc(t("stats.volume.period_text",{start:longDate(volume.period.start||meta.started||""),end:longDate(volume.period.end||today())}))}</p></div>`+
     `<p class="section-label">${esc(t("review.outcomes.label"))}</p><div class="review__outcomes">${outcomeLine}</div>`+
-    evidenceNote+actions;
-  bindReviewActions();bindWeeklyAdaptation();
+    actions;
+  bindCappedLists(el);bindReviewActions();bindWeeklyAdaptation();
   if(checkpoint.lifecycle==="active-block")void evaluateWeeklyAdaptations()}
 // Observed outcomes are engine facts (paired-exposure comparison), never
 // representation-derived. Insufficient lifts never enter this list.
@@ -3815,7 +3813,7 @@ function renderReviewActions(checkpoint){
   const kinds=checkpoint.structuralActions.filter(k=>REVIEW_ACTION_LABELS[k]);
   if(!kinds.length)return "";
   return `<p class="section-label">${esc(t("review.actions.label"))}</p><div class="review__actions">`+
-    kinds.map(k=>`<button type="button" class="btn btn--steel" data-review-action="${k}">${esc(t(REVIEW_ACTION_LABELS[k]))}</button>`).join("")+`</div>`}
+    kinds.map(k=>`<button type="button" class="review__action" data-review-action="${k}"><span>${esc(t(REVIEW_ACTION_LABELS[k]))}</span><span class="chevron" aria-hidden="true"></span></button>`).join("")+`</div>`}
 function bindReviewActions(){
   $$("[data-review-action]").forEach(b=>b.onclick=()=>{
     const kind=b.dataset.reviewAction;
@@ -3858,7 +3856,7 @@ function renderReviewFlow(el){
   if(flow.stage==="recovery-question"){
     el.innerHTML=`<p class="section-label">${esc(t("review.recovery.title"))}</p>`+
       `<p>${esc(t("review.recovery.question"))}</p>`+
-      `<div class="review__actions" role="group" aria-label="${esc(t("review.recovery.question"))}">`+
+      `<div class="review__answers" role="group" aria-label="${esc(t("review.recovery.question"))}">`+
       ["Yes","No","Not sure"].map(answer=>`<button type="button" class="btn btn--steel" data-recovery-answer="${esc(answer)}">${esc(t(`review.recovery.answer.${answer}`))}</button>`).join("")+`</div>`+
       (flow.message?`<p class="review__readonly" role="status">${esc(t(flow.message))}</p>`:"")+
       `<div class="btnrow"><button type="button" class="btn btn--steel" data-flow-cancel>${esc(t("review.diagnosis.cancel"))}</button></div>`;
@@ -4017,19 +4015,20 @@ function renderSiblingPreview(el,flow){
   const recovery=change.kind==="recovery_week";
   const lines=recovery?[]:definitionPreviewLines(before,after);
   const carryLines=carryPreviewLines(flow.carry,before,after);
+  const diffList=items=>cappedListHtml(items.map(line=>`<li>${esc(line)}</li>`),6,"review__diff");
   const summary=recovery
     ?`<p>${esc(t("review.recovery.preview_body"))}</p><p><b>${esc(t("review.recovery.preview_weeks",{before:before?.cycles,after:after?.cycles}))}</b></p>`
     :(change.kind==="fewer_days"?`<p><b>${esc(t("review.preview.frequency",{before:trainingDays(before),after:trainingDays(after)}))}</b></p>`:"")+
       (change.kind==="shorter_sessions"?`<p><b>${esc(t("review.preview.duration",{before:before?.request?.timeCeilingMinutes,after:after?.request?.timeCeilingMinutes}))}</b></p>`:"")+
       (change.kind==="fewer_days"||change.kind==="shorter_sessions"?`<p class="lede">${esc(t("review.preview.provenance"))}</p>`:"")+
-      (carryLines.length?`<ul class="review__diff">${carryLines.map(line=>`<li>${esc(line)}</li>`).join("")}</ul>`:"")+
-      (lines.length?`<ul class="review__diff">${lines.map(line=>`<li>${esc(line)}</li>`).join("")}</ul>`:`<p class="lede">${esc(t("review.preview.exercises_unchanged"))}</p>`);
+      (carryLines.length?diffList(carryLines):"")+
+      (lines.length?diffList(lines):`<p class="lede">${esc(t("review.preview.exercises_unchanged"))}</p>`);
   el.innerHTML=`<p class="section-label">${esc(t(recovery?"review.recovery.preview_title":"review.preview.title"))}</p>`+summary+
     `<div class="btnrow review__preview-actions"><button type="button" class="btn btn--cta" data-preview-confirm>${esc(t(recovery?"review.recovery.confirm":"review.preview.confirm"))}</button>`+
     `<button type="button" class="btn btn--steel" data-flow-cancel>${esc(t("review.preview.cancel"))}</button></div>`;
   const confirm=$("[data-preview-confirm]",el);
   if(confirm){confirm.disabled=reviewCommitInFlight;confirm.onclick=()=>submitReviewProposal(flow,confirm)}
-  bindFlowCancel(el)}
+  bindCappedLists(el);bindFlowCancel(el)}
 async function submitReviewProposal(flow,button){
   if(reviewCommitInFlight)return;
   reviewCommitInFlight=true;button.disabled=true;
@@ -5903,6 +5902,17 @@ function progressionHistoryFor(exerciseId,metricIds,slotProjection,metricDefinit
     grouped.get(sessionId).sets.push(performed)}
   return[...grouped.values()].sort(compareLogChronology).map(session=>({
     sessionId:session.sessionId,date:session.date,created:session.created,completed:true,sets:session.sets.sort((a,b)=>a.setIndex-b.setIndex)}))}
+/* The movement a draft set is performed as. A logged set, or one being corrected, keeps the movement it was logged
+   under; a set still to do is the slot's live movement. A swap without a program of its own leaves the original's
+   sourceLibraryId on the sets, so their composition cannot answer this. Only sets of the live movement are evidence. */
+const movementKeyOf=(/** @type {any} */ movement)=>String(movement?.libraryId||movement?.movementId||movement?.sourceExerciseId||"");
+/** @param {any} exercise the draft exercise @param {any} set one of its sets */
+function performedAsLiveMovement(exercise,set){
+  const kept=set.correction?.performed||(set.completion!=="pending"?set.performed:null);
+  if(!kept)return true;
+  const live=exercise.substitution?.replacement||{libraryId:exercise.libraryId,movementId:exercise.programmed?.movementId,
+    sourceExerciseId:exercise.sourceExerciseId};
+  return movementKeyOf(kept)===movementKeyOf(live)}
 function progressionCurrentSession(prescription){
   if(!activeWorkoutDraft?.exercises)return[];
   const exercise=activeWorkoutDraft.exercises[prescription.slotId]||
@@ -5913,7 +5923,9 @@ function progressionCurrentSession(prescription){
   for(const setId of exercise.setOrder||[]){
     const set=exercise.sets?.[setId];if(!set)continue;
     if(set.origin==="ramp"){rampCount++;continue}
-    if(set.role==="warmup"||set.completion==="pending"||set.programmed?.sourceLibraryId!==prescription.exerciseId)continue;
+    if(set.role==="warmup"||set.completion==="pending"||!performedAsLiveMovement(exercise,set)||
+      // A swapped slot's sets may carry the original's composition; the movement performed already answers for them.
+      (!exercise.substitution&&set.programmed?.sourceLibraryId!==prescription.exerciseId))continue;
     const setIndex=set.ordinal-1-rampCount;
     const values=[];let valid=true;
     for(const metric of set.programmed?.metrics||[]){
@@ -6035,18 +6047,25 @@ function recommendation(ex,{savedHistoryOnly=false}={}){
   const draftExercise=savedHistoryOnly&&liveExercise?.substitution?.replacement?.libraryId!==ex.libraryId?null:liveExercise;
   const nonRampOrdinals=draftExercise?.setOrder.map(id=>draftExercise.sets[id]).filter(set=>set.origin!=="ramp").map(set=>set.ordinal)||[];
   let prescriptions=compiler.prescriptionsForCycle(definition,cycleNumber).filter(item=>item.slotId===matched.slot.id);
-  // A fresh swap executes the replacement's metric prescription. The installed program stays unchanged.
-  const replacementId=draftExercise?.substitution?.replacement?.libraryId;
-  const replacementSets=draftExercise?.setOrder.map(id=>draftExercise.sets[id]).filter(set=>set.origin!=="ramp")||[];
-  if(replacementId&&replacementSets.length&&replacementSets.every(set=>set.programmed.sourceLibraryId===replacementId)){
-    const programmed=replacementSets[0].programmed;
-    matched={...matched,slot:{...matched.slot,exerciseId:replacementId,metricIds:programmed.metricIds,
-      metricDefinitions:programmed.metrics,metricOrigin:programmed.metricOrigin,loadingModel:programmed.loadingModel,
-      executionMode:programmed.loadingContext?.executionMode||null}};
+  // A swapped slot is coached as the movement now performed, from the sets the swap programmed for it: logged sets of
+  // the movement it replaced keep their own composition and say nothing here. The installed program stays unchanged.
+  const replacement=draftExercise?.substitution?.replacement,movementId=replacement?movementKeyOf(replacement):"";
+  if(movementId&&movementId!==matched.slot.exerciseId){
+    const sets=draftExercise.setOrder.map(/** @param {string} id */ id=>draftExercise.sets[id]).filter(/** @param {any} set */ set=>set.origin!=="ramp");
+    const own=sets.filter(/** @param {any} set */ set=>set.programmed.sourceLibraryId===movementId);
+    // None when every set was logged before the swap, or the swap had no program: the slot's composition stands.
+    const programmed=(own.find(/** @param {any} set */ set=>set.completion==="pending")||own[0])?.programmed;
+    const slot={...matched.slot,exerciseId:movementId};
+    if(programmed)Object.assign(slot,{metricIds:programmed.metricIds,metricDefinitions:programmed.metrics,
+      metricOrigin:programmed.metricOrigin,loadingModel:programmed.loadingModel,
+      executionMode:programmed.loadingContext?.executionMode||null});
+    matched={...matched,slot};
     prescriptions=prescriptions.map((item,index)=>{
-      const set=replacementSets[index]?.programmed||programmed;
-      return{...item,exerciseId:replacementId,metricIds:set.metricIds,metricDefinitions:set.metrics,
-        loadingModel:set.loadingModel,targets:set.targets,rir:set.targetRir,restSeconds:set.restSeconds}});
+      const set=sets[index]?.programmed.sourceLibraryId===movementId?sets[index].programmed:programmed;
+      const swapped={...item,exerciseId:movementId};
+      if(set)Object.assign(swapped,{metricIds:set.metricIds,metricDefinitions:set.metrics,
+        loadingModel:set.loadingModel,targets:set.targets,rir:set.targetRir,restSeconds:set.restSeconds});
+      return swapped});
   }
   if(!prescriptions.length)return{status:"manual",engineStatus:"manual",reason:"cycle_prescription_unavailable",load:null,targetSets:[]};
   const first=prescriptions[0],slotProjection=slotLoadingProjection(matched.slot);
@@ -6137,9 +6156,13 @@ function engineSetSuggestion(ex,n,rec,draft){
   const rawReps=repsMetric?item.targets?.[repsMetric.semantic]:null;
   const reps=typeof rawReps==="number"?rawReps:rawReps?.min??null;
   const done=new Set(draft?.__done||[]);
+  /** @type {number|null} */
   let previous=null;
-  for(let k=n-1;k>=1;k--)if(done.has(`${ex.id}_${k}`)){previous=+draft[`${ex.id}_${k}_load`];break}
-  if(!(previous>0)||load==null)return{load,reps,src:"base"};
+  for(let k=n-1;k>=1;k--){
+    if(!done.has(`${ex.id}_${k}`))continue;
+    if(draftSetAt(ex.id,k)&&!draftSetAt(ex.id,k,true))continue;
+    previous=+draft[`${ex.id}_${k}_load`];break}
+  if(previous==null||!(previous>0)||load==null)return{load,reps,src:"base"};
   // The projected draft field is display text; the engine's load is canonical kg.
   const shown=Math.round(toDisplay(load)*100)/100,before=Math.round(previous*100)/100;
   const src=shown>before?"session-up":shown<before?"session-down":"session-hold";
@@ -6290,8 +6313,11 @@ function syncRestTip(shelf){
   const card=shelf?.closest(".exercise"),base=card?prog.find(card.dataset.ex):null,ex=base?sessionExercise(base):null;
   const n=ex?focusActiveSet(ex):0,entry=shelf?restTipFor(ex,n):null;
   const host=shelf,context=card?.querySelector(".fcard__context"),target=card?.querySelector(".fx-cue__target")||card?.querySelector(".fx-cue__l1");
-  if(entry?.id==="max-set"&&target&&target.parentElement!==card)context.before(target);
-  else if(entry?.id!=="max-set"&&target&&target.parentElement===card)context.querySelector(".fx-cue")?.prepend(target);
+  // The test-set bar takes height from the card. The headline keeps its place and size where the screen has room for it;
+  // on a short or narrow screen, or at large text, it is held above the scrolling context so it stays in view.
+  const hold=entry?.id==="max-set"&&(rootTextScaled()||!window.matchMedia("(min-width:360px) and (min-height:740px)").matches);
+  if(hold&&target&&target.parentElement!==card)context.before(target);
+  else if(!hold&&target&&target.parentElement===card)context.querySelector(".fx-cue")?.prepend(target);
   $$(".resttip").forEach(el=>{
     if(el.parentElement===host&&el.dataset.tip===entry?.id)return;
     const clock=el.querySelector("#restTab");
@@ -6558,9 +6584,11 @@ const ProfileUi=window.TauriferProfileUi.create({
   openProfileTab:()=>{navTo("stats");setStatsSeg("profile")}, confirmInAppDialog, saveCalibrationReset, toast,
   returnFromSummaryProfile, updateUiPrefs:update=>updateUiPrefs(update),
 });
-function draftSetAt(exId,n){
+/** The draft's set at an ordinal; `liveOnly` answers null for one logged as a movement the slot no longer performs. */
+function draftSetAt(exId,n,liveOnly=false){
   const de=activeWorkoutDraft?.exercises?.[exId];if(!de)return null;
-  const id=de.setOrder.find(setId=>de.sets[setId].ordinal===n);return id?de.sets[id]:null}
+  const id=de.setOrder.find(setId=>de.sets[setId].ordinal===n),set=id?de.sets[id]:null;
+  return set&&liveOnly&&!performedAsLiveMovement(de,set)?null:set}
 /** A set's reps as logged: the flat field, or its reps metric. */
 function draftSetReps(set){
   const metric=set?.programmed?.metrics?.find(item=>item.semantic==="reps"||item.semantic==="repsPerSide");
@@ -6812,7 +6840,7 @@ function sheetDragStart(e){
   if(e.pointerType==="mouse"&&e.button!==0)return;
   const rec=activeModal;
   if(!rec||rec.state!=="open"||typeof rec.onEscape!=="function")return;
-  if(!rec.el?.classList.contains("sheet"))return;
+  if(!rec.el?.classList.contains("sheet")||rec.el.hasAttribute("data-sheet-page"))return;
   const target=e.target instanceof Element?e.target:null;
   if(!target||!rec.el.contains(target))return;
   // A mouse inside a text field is selecting, not swiping. A thumb in one has no
@@ -7140,7 +7168,7 @@ const TodayUi=window.TauriferTodayUi.create({
   $, $$, t, tp, tOne, esc, fmt, kfmt, fmtLoad, fmtClock, toDisplay, unitLabel, today, localIsoDate, isWork, rowMuscles,
   movedTonnage, liftKey, nextDayAfter, sessionOutcomeGroups:(rows,prs)=>SessionSummaryUi.sessionOutcomeGroups(rows,prs),
   summaryGroupHtml:(lift,summary,options)=>SessionSummaryUi.summaryGroupHtml(lift,summary,options),
-  canTakeFocus, programPrescriptionSummary, setSuggestion, sessionExercise,
+  canTakeFocus, programPrescriptionSummary, noRepPrescription, setSuggestion, sessionExercise,
   recommendation:(ex,options)=>recommendation(ex,options), rxVerdict, rxSetsLine, verdictMarkHtml, last, exerciseDisplayName,
   partialMarkup, dayLabel, days:()=>days(), exercises, hasProgramContent, draftHasProgress, restState:RestDialUi.restState,
   formatLongDate, weekdayLetters, weeklySnapshot, mesocycleWeek, mesocycleWeekCopy, isProgramDeloadWeek, weekRange,
@@ -7407,7 +7435,8 @@ function lastSetCarry(exId,n,r){
   const set=at(n);
   if(!set||set.completion!=="pending"||set.role==="warmup")return null;
   const sources=[];
-  for(let k=n-1;k>=1;k--){const above=at(k);if(above&&above.completion!=="pending"&&above.role!=="warmup")sources.push(above)}
+  for(let k=n-1;k>=1;k--){const above=at(k);
+    if(above&&above.completion!=="pending"&&above.role!=="warmup"&&performedAsLiveMovement(stored,above))sources.push(above)}
   if(!sources.length)return null;
   const filled=value=>value!=null&&value!=="";
   const nearest=read=>{for(const above of sources){const value=read(above);if(filled(value))return{ordinal:above.ordinal,value:String(value)}}return null};
@@ -7821,6 +7850,11 @@ function focusCue(ex,n,r,draft,prev,editing){
     const sentence=t(loadText?"maxset.cue_head":"maxset.cue_head_noload",{load:"\u0000",unit});
     return{kind:"maxset",move:"",loadText,headHtml:loadText?cueFigureHtml(sentence,`<b class="fx-cue__load">${cueLoadHtml(loadText)}</b>`):esc(sentence),
       sub:t("maxset.cue_sub",{n:maxSet.calibration.predictedReps})}}
+  // Without a rep count there is no range or engine move to say: the set's own targets, or what to enter.
+  const noRep=noRepPrescription(ex,n);
+  if(noRep)return{kind:"norep",move:"",headHtml:esc(noRep.kind==="targets"?t("focus.cue.your_targets")
+    :noRep.kind==="load"?t("focus.cue.choose_load"):noRep.kind==="reps"?t("focus.cue.log_reps"):t("focus.cue.log_time")),
+    sub:noRep.targets};
   const ramp=focusRamp(ex,n,r);
   if(ramp&&ramp.record.basis!=="typed")return{kind:"ramp",move:"",ramp,headHtml:esc(t("focus.cue.find_weight")),
     sub:t("focus.cue.reps",{reps:ex.min})};
@@ -7909,10 +7943,8 @@ function evidenceSay(key,vars){
   const keys=Object.keys(vars),marks=keys.map((_,i)=>String.fromCharCode(0xE000+i));
   let html=esc(t(key,Object.fromEntries(keys.map((k,i)=>[k,marks[i]]))));
   keys.forEach((k,i)=>{html=html.replace(marks[i],vars[k])});return html}
-/** A performed set's figures ride in Mono inside the evidence line. */
-const evidenceFig=v=>`<span class="fx-cue__fig">${partialMarkup(v)}</span>`;
-/** The evidence line under the hero: the set the engine anchored on and the target it aims at, the same facts as the
- *  Why sheet (`engineSetFacts`), or, with no suggestion, the honest reason. Mono carries the figures. */
+/** The evidence line under the hero: the target the engine aims at, the same facts as the Why sheet
+ *  (`engineSetFacts`), or, with no suggestion, the honest reason. */
 function focusPartialComparison(rec,index,current=null){
   const inputs=rec?.progressionInputs;
   return inputs&&rec.prescription?window.RepForgeProgression?.partialRepComparison?.(
@@ -7945,8 +7977,7 @@ function focusEvidenceText(ex,n,r,cue){
     if(cue.ramp.record.basis==="ratio"&&cue.ramp.anchorName)
       return esc(t("focus.evidence.ratio_named",{exercise:cue.ramp.anchorName}));
     return esc(t(`focus.evidence.${cue.ramp.record.basis}`))}
-  // One quiet sentence: only the performed set's figures ride in Mono (owner review of #550).
-  const effort=isWordMode(),mono=evidenceFig,plain=v=>esc(v),say=evidenceSay;
+  const effort=isWordMode(),plain=v=>esc(v),say=evidenceSay;
   if(cue.kind==="planned")return esc(t("focus.evidence.planned"));
   if(cue.kind==="maxset")return esc(t("maxset.fail_rule"));
   const partial=currentPartialEvidence(ex,n,r,{markup:true});
@@ -7957,17 +7988,10 @@ function focusEvidenceText(ex,n,r,cue){
       min:plain(ex.min),max:plain(ex.max)})}
   const facts=WhyUi.engineSetFacts(r,n);
   if(!facts||facts.item.prescription?.setIndex!==n)return"";
-  const parts=[],seen=engineAnchorSet(r,facts);
-  if(seen){
-    const vars={set:plain((facts.anchor.setIndex??0)+1),load:mono(`${fmtLoad(facts.anchor.displayLoadKg)} × ${performedRepsMarked(seen.reps,partialCount(seen))}`),
-      rir:plain(fmt(seen.rir)),effort:esc(effortLabel(effortForRir(seen.rir)))};
-    const source=facts.anchor.source==="current_session"?"session":"history";
-    parts.push(say(`focus.evidence.${source}${effort?"_effort":""}`,vars))}
-  if(facts.reps!=null&&facts.rir!=null){
-    const targetKey=`focus.evidence.target${facts.fatigued?"_fatigue":""}${effort?"_effort":facts.rir===0?"_zero":""}`;
-    parts.push(say(targetKey,
-      {reps:plain(facts.reps),rir:plain(fmt(facts.rir)),effort:esc(effortLabel(effortForRir(facts.rir)))}))}
-  return parts.join(" ")}
+  // The set it is based on is already in the table below, so the line says only what the target is for; Why names the rest.
+  if(facts.reps==null||facts.rir==null)return"";
+  return say(`focus.evidence.target${facts.fatigued?"_fatigue":""}${effort?"_effort":facts.rir===0?"_zero":""}`,
+    {reps:plain(facts.reps),rir:plain(fmt(facts.rir)),effort:esc(effortLabel(effortForRir(facts.rir)))})}
 function targetStanding(rec,n=1){
   // Substitution targets still use the authored slot; its evidence cannot describe the replacement lift.
   if(rec.standingMovementMatches===false)return{word:"first",reasons:["no_history"],
@@ -7991,8 +8015,10 @@ function standingLine(rec,n,cls){
 function focusCueBlockHtml(ex,n,r,cue,{peek,name,draft}){
   const glyph=verdictMarkHtml(cue.move);
   const mark=glyph?`<span class="fx-cue__mark" aria-hidden="true">${glyph}</span>`:"";
-  const why=focusWhyHtml(ex,r,{peek,name,draft,label:t("focus.evidence.why"),cls:"fx-cue__why"});
-  const evidence=focusEvidenceText(ex,n,r,cue);
+  // A cue without reps makes no suggestion, so there is nothing to explain.
+  const explained=cue.kind!=="norep";
+  const why=explained?focusWhyHtml(ex,r,{peek,name,draft,label:t("focus.evidence.why"),cls:"fx-cue__why"}):"";
+  const evidence=explained?focusEvidenceText(ex,n,r,cue):"";
   const cancel=cue.kind==="edit"
     ?`<button type="button" class="text-link fx-cue__cancel"${peek?dead():" data-fcancel"}>${esc(t("focus.cancel_edit"))}</button>`:"";
   // The target is one pair, the load and the reps; everything else a cue says under its headline is a line of its own.
@@ -8100,6 +8126,8 @@ function toggleFocusLedger(button){
 /** An effort window of one value reads as that value: "1 left", never "1–1 left". */
 const singleRir=line=>String(line).replace(/(· )(\d+(?:[.,]\d+)?)–\2(?= (?:left|sobrando))/g,"$1$2");
 function focusExMeta(ex){
+  const noRep=noRepPrescription(ex);
+  if(noRep)return noRep.summary;
   if(ex?.hasRepTarget===false)return programPrescriptionSummary(ex);
   // A canonical slot is adaptive or manual; its RIR comes from its own sets.
   const facts=canonicalSlotFacts(ex);
@@ -8217,6 +8245,29 @@ function programPrescriptionSummary(ex,cycleNumber=mesocycleLifecycle(state?.pro
   const targets=definitions.map(metric=>canonicalMetricTargetText(metric,set?.targets?.[metric.semantic])).filter(Boolean);
   const setLabel=ex?.sets===1?t("history.sets.one",{n:1}):t("entry.catalogue.sets_exact",{n:+ex?.sets||0});
   return targets.length?`${setLabel} · ${targets.join(" · ")}`:setLabel}
+/** What a set without a rep count asks for, read from the set about to be done (set `n`, else the first pending one):
+ *  a set with no rep metric, or a rep movement swapped into a slot that never had a rep target. Null when the rep cues
+ *  apply. A load target on a swapped slot was written for the movement swapped out, so it is not a target.
+ *  `kind` is the cue: the real targets, else what to enter. `summary` is the set count with those targets. */
+function noRepPrescription(/** @type {any} */ ex,/** @type {number|null} */ n=null){
+  const slot=canonicalPrescriptionSlot(ex)?.slot,swapped=!!draftSubstitution(ex.id);
+  let set=n==null?null:draftSetAt(ex.id,n);
+  for(let k=1;!set&&k<=sessionSetCount(ex);k++){const item=draftSetAt(ex.id,k);if(item?.completion==="pending"&&item.role!=="warmup")set=item}
+  let programmed=set?.programmed;
+  if(!programmed){
+    // No set left to do: the slot's own prescription, or the replacement's metrics with no targets of its own.
+    const cycle=slot?.prescriptionsByCycle?.find(/** @param {any} item */ item=>item.cycleIndex===(mesocycleLifecycle(state.programMeta).current||1))||slot?.prescriptionsByCycle?.[0];
+    programmed=swapped?{metrics:rawMetricDefinitions(ex.libraryId)}:{metrics:slot?.metricDefinitions,targets:cycle?.sets?.[0]?.targets}}
+  const metrics=/** @type {any[]} */ (programmed.metrics||[]);
+  if(!metrics.length)return null;
+  const repsMetric=metrics.find(metric=>METRIC_FIELD_SEMANTICS.reps.includes(metric.semantic));
+  if(repsMetric&&(!swapped||ex.hasRepTarget!==false||programmed.targets?.[repsMetric.semantic]!=null))return null;
+  const loaded=(/** @type {any} */ metric)=>METRIC_FIELD_SEMANTICS.load.includes(metric.semantic);
+  const targets=metrics.filter(metric=>!(swapped&&loaded(metric)))
+    .map(metric=>canonicalMetricTargetText(metric,programmed.targets?.[metric.semantic])).filter(Boolean).join(" · ");
+  const sets=Number(ex.sets)||0,setLabel=sets===1?t("history.sets.one",{n:1}):t("entry.catalogue.sets_exact",{n:sets});
+  const kind=targets?"targets":metrics.some(loaded)?"load":repsMetric?"reps":"time";
+  return{kind,targets,summary:targets?`${setLabel} · ${targets}`:setLabel}}
 function metricLabel(metric){
   const keys={loadKg:"focus.metric.load_kg",assistanceKg:"focus.metric.assistance_kg",reps:"focus.metric.reps",
     durationSeconds:"focus.metric.duration_seconds",distanceShortMeters:"focus.metric.distance_short_meters",
@@ -8253,7 +8304,7 @@ const {focusLedgerRowsHtml,focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDe
   get focusEdit(){return focusEdit},
   exerciseDisplayName, sessionExercise, draftSkippedExerciseIds, exercises, lastExerciseNote,
   focusCue, focusPlateBarKg:WarmupUi.focusPlateBarKg, focusPlateText:WarmupUi.focusPlateText, focusSlotHtml, warmupStepFacts:WarmupUi.warmupStepFacts, warmupLoadText:WarmupUi.warmupLoadText,
-  focusExMeta, exerciseActionIcon, draftCommittedSetKeys, sessionSetCount,
+  focusExMeta, noRepPrescription, exerciseActionIcon, draftCommittedSetKeys, sessionSetCount,
   recommendation, last,
   fmtLoad, warmupEarlierLiftInfo:WarmupUi.warmupEarlierLiftInfo, warmupFieldText, warmupLadder:WarmupUi.warmupLadder, warmupLoadExerciseId,
   get warmupUi(){return warmupUi},
@@ -9449,7 +9500,7 @@ function returnFromSummaryProfile(){
   clearSummaryProfileReturn();statsSeg="overview";returnToTab(returning.view);render();syncRouteHistory();
   openSessionSummary(returning.summary);
   $("#sessionSummary").scrollTop=returning.scroll;
-  $("#sumProfileOpen,#sumFinding")?.focus({preventScroll:true})}
+  $("#sumProfile,#sumFinding")?.focus({preventScroll:true})}
 
 /* The backup cue (Packet E). A saved session is the moment the record grew, so that is where the cue may appear:
    once at least BACKUP_CUE_SESSIONS saved sessions and BACKUP_CUE_DAYS days have passed since the later of the last
@@ -9516,8 +9567,8 @@ function closeSessionSummary(opts={}){
   maybeShowInstallBanner()}
 const SessionSummaryUi=window.TauriferSessionSummaryUi.create({
   $, t, tp, esc, fmt, fmtLoad, unitLabel, liftDisplayName, verdictMarkHtml, rxSetsLine,
-  toDisplay, formatLongDate, kfmt, dayLabel, profileReadingHtml:ProfileUi.profileReadingHtml, profileLiftName:ProfileUi.profileLiftName,
-  profileStageName:ProfileUi.profileStageName, performedRepsHtml, partialCount, backupCueDue,
+  toDisplay, formatLongDate, kfmt, dayLabel, profileRingHtml:ProfileUi.profileRingHtml, profileLiftName:ProfileUi.profileLiftName,
+  profileStageName:ProfileUi.profileStageName, partialCount, backupCueDue,
   outcomeKey:outcome=>EVIDENCE_OUTCOME_KEYS[/** @type {keyof typeof EVIDENCE_OUTCOME_KEYS} */ (outcome)],
   tOne:(key,count)=>tOne(key,count,undefined),
   findingsSeen:()=>loadUiPrefs().findingsSeen,
@@ -10396,7 +10447,7 @@ const ProgressUi=window.TauriferProgressUi.create({
   table:(rows,cellHtml)=>table(rows,cellHtml), strengthOutcomeWord,
   weekFactName, weekSessionSentence, dayLabel, weekReviewFacts, EVIDENCE_OUTCOME_KEYS,
 });
-const {weekReviewHtml,reviewOutcomesHtml}=ProgressUi;
+const {weekReviewHtml,reviewOutcomesHtml,cappedListHtml,bindCappedLists}=ProgressUi;
 const {CHART_W, chartItems, chartSeriesSvg, chartSvg, chartReadout, chartDetailHtml}=ProgressUi;
 ProgressUi.mount();
 
@@ -15552,7 +15603,7 @@ function entryExerciseChips(ids,removeAttr){
 function entryExerciseSearchSection(id,labelKey,queryValue,matches,addAttr,heading,hint,chips){
   return `<section class="entry-b__prefs" aria-labelledby="${id}Label"><h2 class="entry-b__prefs-title" id="${id}Label">${esc(heading)}</h2>`+
     (hint?`<p class="entry__hint">${esc(hint)}</p>`:"")+chips+
-    `<label class="entry__field entry__field--search"><span>${esc(t(labelKey))}</span>`+
+    `<label class="entry__field entry__field--search"><span class="visually-hidden">${esc(t(labelKey))}</span>`+
     `<span class="entry__field-ico icon-mask icon-mask--search" aria-hidden="true"></span>`+
     `<input id="${id}" type="search" autocomplete="off" value="${esc(queryValue)}" placeholder="${esc(t(labelKey))}"></label>`+
     (queryValue?`<div class="entry__avoid-results" role="listbox" aria-label="${esc(t(labelKey))}">`+
@@ -16742,7 +16793,12 @@ function openEntryAdjustSheet({onClose}={}){
   if(!sheet)return;
   entryAdjustSheetClose=onClose||null;
   if(activeModal?.el===sheet){sheet.querySelector("#reviewRenameInput")?.focus();return}
-  const close=sheet.querySelector("[data-review-sheet-close]");if(close)close.onclick=()=>closeEntryAdjustSheet();
+  // The installed Program editor is itself a sheet, so what it opens is that sheet's next page, with Back in place of ×.
+  const page=!!$("#program.program-editor-installed");
+  sheet.toggleAttribute("data-sheet-page",page);scrim?.toggleAttribute("data-sheet-page",page);
+  const close=sheet.querySelector("[data-review-sheet-close]");
+  if(close){close.onclick=()=>closeEntryAdjustSheet();close.setAttribute("aria-label",t(page?"entry.back":"dialog.close"));
+    close.querySelector(".icon-mask")?.setAttribute("class",`icon-mask icon-mask--${page?"chev-right":"close"}`)}
   if(scrim)scrim.onclick=()=>closeEntryAdjustSheet();
   openSheet(sheet,{initialFocus:sheet.querySelector("#reviewRenameInput")||sheet,onEscape:closeEntryAdjustSheet,scrim})}
 function closeEntryAdjustSheet(){
@@ -17046,7 +17102,7 @@ function syncEntryDialog(){
   const field=/** @type {HTMLDivElement} */ (dialog.querySelector(".entry-dialog__field"));
   field.hidden=kind!=="picker";
   field.innerHTML=kind==="picker"&&entryPickerInput
-    ?`<label class="entry__field"><span>${esc(entryPickerInput.label)}</span><input id="entryPickerInput" class="entry__field-input" type="text" inputmode="${entryPickerInput.inputMode}" value="${esc(entryPickerInput.value)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="entryPickerError"></label><p id="entryPickerError" class="entry-dialog__error" role="status" aria-live="polite" hidden></p>`
+    ?`<label class="entry__field"><span class="visually-hidden">${esc(entryPickerInput.label)}</span><input id="entryPickerInput" class="entry__field-input" type="text" inputmode="${entryPickerInput.inputMode}" value="${esc(entryPickerInput.value)}" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="entryPickerError"></label><p id="entryPickerError" class="entry-dialog__error" role="status" aria-live="polite" hidden></p>`
     :"";
   const typedInput=/** @type {HTMLInputElement | null} */ (field.querySelector("#entryPickerInput"));
   typedInput?.addEventListener("keydown",event=>{
@@ -17242,18 +17298,20 @@ function renderOnboarding({pageTransition=null}={}){
   const optionalQuestion=entryIsB()&&!hub&&ENTRY_OPTIONAL_QUESTIONS.includes(stepId);
   const requiredQuestion=entryIsB()&&!hub&&ENTRY_REQUIRED_QUESTIONS.includes(stepId);
   const question=optionalQuestion||requiredQuestion;
-  const questionIndex=(optionalQuestion?ENTRY_OPTIONAL_QUESTIONS:ENTRY_REQUIRED_QUESTIONS).indexOf(stepId);
+  // The step label and the bar under it count the same list.
+  const questions=optionalQuestion?ENTRY_OPTIONAL_QUESTIONS:ENTRY_REQUIRED_QUESTIONS;
+  const questionIndex=questions.indexOf(stepId),questionTotal=questions.length;
   const progress=entryProgressSections(route);
   const showProgress=entryIsB()?question:Boolean(route)&&progress.show;
   /* #onbStepLabel is a live region: rewriting it with the same text re-announces it
      on every answer, so it is written only when the section changes (R7 J-12). */
-  if(step){const stepText=question?`${optionalQuestion?t("entry.optional")+" ":""}${questionIndex+1} / ${optionalQuestion?ENTRY_OPTIONAL_QUESTIONS.length:ENTRY_REQUIRED_QUESTIONS.length}`:
+  if(step){const stepText=question?`${optionalQuestion?t("entry.optional")+" ":""}${questionIndex+1} / ${questionTotal}`:
       showProgress?t("entry.step",{n:progress.n,total:progress.total}):"";
     if(step.textContent!==stepText)step.textContent=stepText;
     step.classList.toggle("hidden",!showProgress)}
   const seg=$("#onbSegbar");
   if(seg){const total=showProgress?progress.total:0,current=progress.n-1;
-    seg.innerHTML=question?`<span class="segbar__seg is-current" style="flex:0 0 ${(questionIndex+1)/(optionalQuestion?ENTRY_OPTIONAL_QUESTIONS.length:ENTRY_REQUIRED_QUESTIONS.length+ENTRY_OPTIONAL_QUESTIONS.length)*100}%"></span>`:
+    seg.innerHTML=question?`<span class="segbar__seg is-current" style="flex:0 0 ${(questionIndex+1)/questionTotal*100}%"></span>`:
       Array.from({length:total},(_,i)=>`<span class="segbar__seg${i<=current?" is-current":""}${i<current?" is-done":""}"></span>`).join("");
     seg.classList.toggle("hidden",!showProgress)}
   const cancel=$("#onbCancel");if(cancel)cancel.textContent=t("entry.cancel");
@@ -17265,13 +17323,13 @@ function renderOnboarding({pageTransition=null}={}){
   const build=$("#onbBuild");
   if(build){build.hidden=!optionalQuestion;build.textContent=t("entry.build_now")}
   /** @type {Record<string, keyof EntryAnswers | undefined>} */
-  const answerKeys={desired_result:"desiredResult",background:"structuredExperience",days_per_week:"daysPerWeek",session_length:"sessionMinutes",environment:"environment"};
+  const answerKeys={desired_result:"desiredResult",background:"structuredExperience",days_per_week:"daysPerWeek",environment:"environment"};
   const answerKey=answerKeys[stepId];
-  // A required single choice has no Continue until it is answered: the tap is the way on.
-  const unansweredSingle=requiredQuestion&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(stepId)&&!entryEditor&&!(answerKey&&entryState.answers[answerKey]);
+  // A required single choice has no Continue until it is answered: the tap is the way on. Session length opens on
+  // 60 minutes, an answer Continue accepts.
+  const unansweredSingle=requiredQuestion&&stepId!=="session_length"&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(stepId)&&!entryEditor&&!(answerKey&&entryState.answers[answerKey]);
   const reason=$("#onbNextReason");
   if(next){
-    next.classList.toggle("btn--cta",!optionalQuestion);next.classList.toggle("btn--steel",optionalQuestion);
     next.classList.toggle("hidden",hideNext||isEditor||unansweredSingle);
     next.textContent=stepId==="build_setup"?t("entry.build_setup.open"):
       stepId==="custom_shape"?t("entry.custom_shape.generate"):t("entry.next");
@@ -18202,7 +18260,9 @@ function renderFirstRunProgramMode(){
   const action=$("#firstRunRelayAction"),actionLabel=$("#firstRunRelayActionLabel");
   const actionKey=relayError==="unavailable"?"relay.retry":relayError==="newer"?"relay.open.reload":"";
   if(action){action.classList.toggle("hidden",!actionKey);action.dataset.relayAction=relayError||""}
-  if(actionLabel)actionLabel.textContent=actionKey?t(actionKey):""}
+  if(actionLabel)actionLabel.textContent=actionKey?t(actionKey):"";
+  // The way back to the shared program is the one filled action; building another program is the way round it.
+  $("#firstRunCreate")?.classList.toggle("firstrun__cta--peer",!!actionKey)}
 function setSharedSetupBusy(busy){
   const button=$("#firstRunSharedStart"),busyEl=$("#firstRunSharedBusy");
   if(button){button.disabled=busy;button.setAttribute("aria-busy",busy?"true":"false")}
@@ -18285,7 +18345,7 @@ const LandingUi=window.TauriferLandingUi.create({
   isIOSSafari, hasProgramContent, landingSavedSetup,
   // pure helpers
   $, $$, t, esc, last, fmtPlain, fmtClock, metricLabel, evidenceSay, restContourPaths:RestDialUi.restContourPaths, muscleLabel, rawExercise,
-  rawMetricDefinitions, shelfFaceHtml, verdictMarkHtml, cueLoadHtml, evidenceFig, singleRir, maxSetBarHtml:MaxSetUi.maxSetBarHtml,
+  rawMetricDefinitions, shelfFaceHtml, verdictMarkHtml, cueLoadHtml, singleRir, maxSetBarHtml:MaxSetUi.maxSetBarHtml,
   maxSetInviteText:MaxSetUi.maxSetInviteText, fitMaxSetBar:MaxSetUi.fitMaxSetBar, defaultProgramMeta, exerciseThumb, emptyThumb, liftLineHtml,
   // constants
   I18N, DEFAULTS, EffortCalibration, REST_TAB_SHARE:RestDialUi.REST_TAB_SHARE, REST_FILLET:RestDialUi.REST_FILLET, WHEEL_ITEM_H, EXERCISE_LIBRARY,

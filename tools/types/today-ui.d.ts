@@ -22,6 +22,7 @@ interface TodayHost {
   summaryGroupHtml(lift: any, summary: object, options: object): string;
   canTakeFocus(el: Element | null): boolean;
   programPrescriptionSummary(exercise: any): string;
+  noRepPrescription(exercise: any): { summary: string } | null;
   setSuggestion(exercise: any, set: number, recommendation: unknown, draft: object, previous: unknown): { reps?: unknown };
   sessionExercise(exercise: any): any;
   recommendation(exercise: any, options?: object): TodayRecommendation;

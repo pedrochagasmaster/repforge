@@ -559,7 +559,7 @@ async function main() {
       return shared.link;
     };
     const longer = await keepLink(weeks.page, await noteOf(withCycles(blockBefore.definition, 8, [8])));
-    check(longer.note === `${STAYS} You stay in week 4. Your block is now 8 weeks. Deload is now in week 8.`,
+    check(longer.note === `${STAYS} You stay in week 4. Your block is now 8 weeks. The recovery week is now week 8.`,
       "a longer update says the client stays in week 4 and gives the new length and deload week", longer.note);
     // The deload lines compare the weeks from the current one on. A change in a week already passed says nothing;
     // with no slot change either, the sheet has no count line.
@@ -569,16 +569,16 @@ async function main() {
     const scheduleKept = await durable(weeks.page);
     check(scheduleKept.definition === blockBefore.definition, "Keep left the block as it was");
     const passed = await useLink(weeks.page, await noteOf(withCycles(blockBefore.definition, 6, [2])));
-    check(passed.note === `${STAYS} You stay in week 4 of 6. The update starts with your next session. There is no deload week left in this block.`,
+    check(passed.note === `${STAYS} You stay in week 4 of 6. The update starts with your next session. There is no recovery week left in this block.`,
       "an update whose only deload is before the current week leaves no deload week", passed.note);
     const droppedDeload = await useLink(weeks.page, await noteOf(withCycles(blockBefore.definition, 6, [])));
     check(droppedDeload.note === `${STAYS} You stay in week 4 of 6. The update starts with your next session.`,
       "dropping a deload that was already passed has no deload line", droppedDeload.note);
     const intended = await keepLink(weeks.page, await noteOf(withCycles(blockBefore.definition, 6, [2])));
-    check(intended.note === `${STAYS} You stay in week 4 of 6. The update starts with your next session. There is no deload week left in this block.`,
+    check(intended.note === `${STAYS} You stay in week 4 of 6. The update starts with your next session. There is no recovery week left in this block.`,
       "a deload the update adds in a week already passed does not happen, and the sheet says none is left", intended.note);
     const movedSheet = await useLink(weeks.page, await noteOf(withCycles(blockBefore.definition, 6, [5])));
-    check(movedSheet.note === `${STAYS} You stay in week 4 of 6. The update starts with your next session. Deload is now in week 5.`,
+    check(movedSheet.note === `${STAYS} You stay in week 4 of 6. The update starts with your next session. The recovery week is now week 5.`,
       "an update that moves the deload says where it is now", movedSheet.note);
     const movedBlock = await durable(weeks.page);
     const movedSchedule = await schedule(weeks.page, T0);

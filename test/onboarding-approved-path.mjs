@@ -78,6 +78,16 @@ export async function verifyApprovedPath(browser, cells = MATRIX) {
           assert.equal(await page.locator("dialog#guideDialog[open]").count(), 0, "no entry guide interrupts the questions");
           if (required.includes(step)) assert.equal(await page.locator("#onbBuild").isVisible(), false,
             "Build is withheld until all required questions are answered");
+          // The bar fills by the same count its label prints.
+          const progress = await page.evaluate(() => {
+            const [n, total] = document.querySelector("#onbStepLabel").textContent.match(/\d+/g).map(Number);
+            const track = document.querySelector("#onbSegbar").getBoundingClientRect().width;
+            const fill = document.querySelector("#onbSegbar .segbar__seg").getBoundingClientRect().width;
+            return { label: n / total, bar: fill / track };
+          });
+          assert.ok(Math.abs(progress.label - progress.bar) < .02, `${cell}: ${step} bar and label agree (${JSON.stringify(progress)})`);
+          if (step === "session_length") assert.equal(await page.locator("#onbNext").isVisible(), true,
+            `${cell}: 60 minutes is already chosen, so Continue accepts it`);
           if (step === "split") await page.locator('[data-entry-pick="splitPreference"]').first()
             .locator(".radio-card__cap").waitFor({ state: "visible" });
           await record(step);

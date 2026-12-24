@@ -3347,11 +3347,11 @@ export const APP_SCENARIOS = {
     await openFixtureSummary(page, DIRECTION_D_SUMMARY_SESSION["session/summary"]);
     await page.waitForSelector('.sum-outcome[data-outcome="improved"]', { timeout: 20000 });
   },
-  // The same finish screen scrolled past its card row and numbers, to the records and every lift.
+  // The same finish screen scrolled past its card row and numbers, to every lift.
   "session/summary-lifts": async (page) => {
     await openFixtureSummary(page, DIRECTION_D_SUMMARY_SESSION["session/summary-lifts"]);
     await page.evaluate(() => {
-      const sheet = document.querySelector("#sessionSummary"), head = sheet.querySelector(".sum-rtiles")?.previousElementSibling;
+      const sheet = document.querySelector("#sessionSummary"), head = sheet.querySelector(".sum-grps").previousElementSibling;
       sheet.scrollTop = Math.max(0, head.getBoundingClientRect().top - sheet.getBoundingClientRect().top + sheet.scrollTop - 24);
     });
     await sleep(page, 400);

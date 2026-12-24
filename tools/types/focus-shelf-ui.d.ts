@@ -239,6 +239,7 @@ interface FocusShelfHost {
   warmupStepFacts(step: unknown, composition: null): { loadMetric: unknown; loadKg: number; reps: number };
   warmupLoadText(kg: number): string;
   focusExMeta(ex: FocusShelfExercise): string;
+  noRepPrescription(ex: FocusShelfExercise): { summary: string } | null;
   exerciseActionIcon(name: string): string;
   focusLoggedCount(ex: FocusShelfExercise): number;
   focusLedgerExpanded(ex: FocusShelfExercise, peek: boolean): boolean;

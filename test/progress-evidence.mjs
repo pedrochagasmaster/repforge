@@ -194,8 +194,8 @@ async function assertCanonicalOutcomeLabels(page, outcomes) {
   assert.ok(blockRows >= 4, "every program lift has a summary row");
   const lateralBlock = page.locator(`#strengthDash [data-evkey="${keys.lateral}"]`);
   const lateralBlockText = (await lateralBlock.textContent()).replace(/\s+/g, " ").trim();
-  assert.match(lateralBlockText, /No evidence yet · Baseline building/,
-    "current-block keeps the approved empty/baseline state when it excludes historical-only observations");
+  assert.match(lateralBlockText, /No sessions yet/,
+    "current-block keeps the empty state when it excludes historical-only observations");
   assert.equal(await lateralBlock.locator(".liftrow__val").count(), 0,
     "current-block renders no historical strength value");
   assert.doesNotMatch(lateralBlockText, /62\.5 kg|Improved|Maintained|Declined/,
@@ -215,8 +215,8 @@ async function assertCanonicalOutcomeLabels(page, outcomes) {
   assert.equal(seamBack.points.length, 3);
   const lateralBack = page.locator(`#strengthDash [data-evkey="${keys.lateral}"]`);
   const lateralBackText = (await lateralBack.textContent()).replace(/\s+/g, " ").trim();
-  assert.match(lateralBackText, /No evidence yet · Baseline building/,
-    "returning to current-block restores the approved empty/baseline state");
+  assert.match(lateralBackText, /No sessions yet/,
+    "returning to current-block restores the empty state");
   assert.equal(await lateralBack.locator(".liftrow__val").count(), 0,
     "returning to current-block restores an empty strength value");
   assert.doesNotMatch(lateralBackText, /62\.5 kg|Improved|Maintained|Declined/,
@@ -291,6 +291,17 @@ async function assertCanonicalOutcomeLabels(page, outcomes) {
   assert.ok(mixed.glyphs === 0 && mixed.bold === 0,
     "an outcome heading is its word with no glyph (glyphs only for Next, owner 2026-11-01), and a name never becomes markup");
   assert.equal(mixed.uncompared, "1 lift isn't compared yet: it needs two comparable sessions.", "one uncompared lift reads in the singular");
+  const capped = await page.evaluate(() => {
+    const host = document.createElement("div");
+    host.innerHTML = reviewOutcomesHtml(Array.from({ length: 9 }, (_, index) => ({ exerciseId: `i${index}`, outcome: "improved" })), 0, (key) => key);
+    bindCappedLists(host);
+    const open = () => [...host.querySelectorAll(".review__lifts > li")].filter((li) => !li.hidden).length;
+    const before = open(), label = host.querySelector("[data-review-more]")?.textContent;
+    host.querySelector("[data-review-more]")?.click();
+    return { before, label, after: open(), button: !!host.querySelector("[data-review-more]") };
+  });
+  assert.deepEqual(capped, { before: 5, label: "Show 4 more", after: 9, button: false },
+    "a long group shows five lifts, and one button reveals the rest in place");
   await page.evaluate(() => window.__repforgeStatsNav.setEvidenceView("strength"));
 
   // Drill-in reveals the complete evidence table for one lift.
@@ -432,9 +443,9 @@ async function assertCanonicalOutcomeLabels(page, outcomes) {
   assert.equal(await page.locator("#attention .attnrow").count(), 0, "insufficient evidence contributes zero Needs attention items");
   assert.equal((await page.locator("#attention").textContent()).trim(), "", "an empty Needs attention renders no section");
   await page.evaluate(() => window.__repforgeStatsNav.setStatsSeg("review"));
-  assert.match(await page.locator("#reviewPanel").textContent(), /build your baseline|baseline building/i,
+  assert.match(await page.locator("#reviewPanel").textContent(), /Not enough sessions yet to compare your lifts/,
     "the same insufficient records reach Review as neutral baseline state");
-  assert.equal(((await page.locator("#reviewPanel").textContent()).match(/build your baseline/gi) || []).length, 1,
+  assert.equal(((await page.locator("#reviewPanel").textContent()).match(/Not enough sessions yet/g) || []).length, 1,
     "Review says it once: the empty state is not read twice by a screen reader");
   assert.equal(await page.locator("#reviewPanel .review__verdict").count(), 0, "no verdict group without an observed outcome");
   await context.close();
@@ -523,7 +534,7 @@ async function assertCanonicalOutcomeLabels(page, outcomes) {
   assert.ok(!values.actions.includes(values.bench.exerciseId) && !values.actions.includes(values.rdl.exerciseId),
     "insufficient canonical records never reach Needs action");
   await page.evaluate(() => window.__repforgeStatsNav.setStatsSeg("review"));
-  assert.match(await page.locator("#reviewPanel").textContent(), /build your baseline|baseline building/i,
+  assert.match(await page.locator("#reviewPanel").textContent(), /Not enough sessions yet to compare your lifts/,
     "Review renders the same insufficient evidence as neutral baseline building");
   await context.close();
 }
