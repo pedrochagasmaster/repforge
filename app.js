@@ -5913,6 +5913,26 @@ function performedAsLiveMovement(exercise,set){
   const live=exercise.substitution?.replacement||{libraryId:exercise.libraryId,movementId:exercise.programmed?.movementId,
     sourceExerciseId:exercise.sourceExerciseId};
   return movementKeyOf(kept)===movementKeyOf(live)}
+/* A load the program authored on a slot is for the slot's own movement. Under a different one, neither that target nor
+   an untyped value left from it applies; restoring the original brings both back. */
+const swappedMovement=(/** @type {any} */ exercise)=>!!exercise?.substitution&&
+  movementKeyOf(exercise.substitution.replacement)!==movementKeyOf(exercise.substitution.original);
+const withoutLoadTargets=(/** @type {any} */ targets)=>targets&&
+  Object.fromEntries(Object.entries(targets).filter(([semantic])=>!PLANNED_LOAD_SEMANTICS.includes(semantic)));
+/** A draft set's targets as they apply to the movement it is performed as.
+ *  @param {any} exercise the draft exercise @param {any} set one of its sets */
+function liveTargets(exercise,set){
+  const targets=set?.programmed?.targets;
+  return swappedMovement(exercise)&&performedAsLiveMovement(exercise,set)?withoutLoadTargets(targets):targets}
+/** @param {string} exId @param {any} set */
+const liveSetTargets=(exId,set)=>liveTargets(activeWorkoutDraft?.exercises?.[exId],set);
+/** A load nobody typed on a swapped slot's set still to do was left there by a suggestion, possibly the replaced
+ *  movement's. A ramp's offer (startingLoad) is always the live movement's: the swap clears it.
+ *  @param {any} exercise @param {any} set @param {any} metric */
+function leftoverLoad(exercise,set,metric){
+  return swappedMovement(exercise)&&set.completion==="pending"&&!set.correction&&!set.startingLoad&&
+    METRIC_FIELD_SEMANTICS.load.includes(metric.semantic)&&!set.touched.metrics?.[metric.id]&&
+    (set.edited.metrics?.[metric.id]??"")!==""}
 function progressionCurrentSession(prescription){
   if(!activeWorkoutDraft?.exercises)return[];
   const exercise=activeWorkoutDraft.exercises[prescription.slotId]||
@@ -6067,6 +6087,7 @@ function recommendation(ex,{savedHistoryOnly=false}={}){
         loadingModel:set.loadingModel,targets:set.targets,rir:set.targetRir,restSeconds:set.restSeconds});
       return swapped});
   }
+  if(swappedMovement(draftExercise))prescriptions=prescriptions.map((/** @type {any} */ item)=>({...item,targets:withoutLoadTargets(item.targets)}));
   if(!prescriptions.length)return{status:"manual",engineStatus:"manual",reason:"cycle_prescription_unavailable",load:null,targetSets:[]};
   const first=prescriptions[0],slotProjection=slotLoadingProjection(matched.slot);
   const history=progressionHistoryFor(first.exerciseId,first.metricIds,slotProjection,matched.slot.metricDefinitions);
@@ -7429,25 +7450,35 @@ function engineSuggestsSet(r,n){
  *  Returns `{fields:{load,reps,rir,effort},metrics:{[metricId]}}`, each entry `{ordinal,value}` with the canonical
  *  value of the set it came from, or null when nothing carries. */
 function lastSetCarry(exId,n,r){
-  if(engineSuggestsSet(r,n))return null;
   const stored=activeWorkoutDraft?.exercises?.[exId];if(!stored)return null;
   const at=k=>{const setId=stored.setOrder.find(id=>stored.sets[id]?.ordinal===k);return setId?stored.sets[setId]:null};
   const set=at(n);
   if(!set||set.completion!=="pending"||set.role==="warmup")return null;
-  const sources=[];
-  for(let k=n-1;k>=1;k--){const above=at(k);
-    if(above&&above.completion!=="pending"&&above.role!=="warmup"&&performedAsLiveMovement(stored,above))sources.push(above)}
-  if(!sources.length)return null;
   const filled=value=>value!=null&&value!=="";
-  const nearest=read=>{for(const above of sources){const value=read(above);if(filled(value))return{ordinal:above.ordinal,value:String(value)}}return null};
   const held=suffix=>hasPendingField(`${exId}_${n}_${suffix}`);
   /** @type {FocusShelfCarry["metrics"]} */
   const metrics={};
   const fields={},metricDefs=draftSetMetrics(set);
+  // A leftover load shows, and logs, as the suggestion there is now, else blank (ordinal 0: from no set above).
+  const suggested=engineSuggestsSet(r,n)
+    ?(r.targetSets.find((/** @type {any} */ entry)=>entry.prescription?.setIndex===n)||r.targetSets[n-1]).targets:null;
+  for(const metric of metricDefs){
+    if(!leftoverLoad(stored,set,metric)||held(`metric_${metric.id}`))continue;
+    const value=suggested?.[metric.semantic];
+    metrics[metric.id]={ordinal:0,value:typeof value==="number"?canonicalNumberText(value):""};
+    fields.load=metrics[metric.id]}
+  const carry=()=>Object.keys(fields).length||Object.keys(metrics).length?{fields,metrics}:null;
+  if(suggested)return carry();
+  const /** @type {any[]} */ sources=[];
+  for(let k=n-1;k>=1;k--){const above=at(k);
+    if(above&&above.completion!=="pending"&&above.role!=="warmup"&&performedAsLiveMovement(stored,above))sources.push(above)}
+  if(!sources.length)return carry();
+  const nearest=read=>{for(const above of sources){const value=read(above);if(filled(value))return{ordinal:above.ordinal,value:String(value)}}return null};
+  const targets=liveTargets(stored,set);
   for(const metric of metricDefs){
     const isLoad=METRIC_FIELD_SEMANTICS.load.includes(metric.semantic);
     if(set.touched?.metrics?.[metric.id]||held(`metric_${metric.id}`))continue;
-    if(isLoad&&set.programmed.targets?.[metric.semantic]!=null)continue;
+    if(isLoad&&targets?.[metric.semantic]!=null)continue;
     const carried=nearest(above=>above.edited?.metrics?.[metric.id]);
     if(carried)metrics[metric.id]=carried}
   for(const field of ["load","reps"]){
@@ -7461,7 +7492,7 @@ function lastSetCarry(exId,n,r){
     if(carried)fields[field]=carried}
   if(!set.touched?.effort&&!held("rir")&&!held("effort"))
     for(const field of ["rir","effort"]){const carried=nearest(above=>above.edited?.[field]);if(carried)fields[field]=carried}
-  return Object.keys(fields).length||Object.keys(metrics).length?{fields,metrics}:null}
+  return carry()}
 function setFieldVals(ex,n,r,draft,prev){
   // A field the lifter has just set and the draft has not yet acknowledged shows what they set.
   // A metric-backed set's pending value sits under its metric input's key.
@@ -7471,7 +7502,8 @@ function setFieldVals(ex,n,r,draft,prev){
   // with none above, the previous session's set, then the defaults.
   const carry=lastSetCarry(ex.id,n,r);
   const carried=field=>{const item=carry?.fields[field];return item?String(draft[`${ex.id}_${item.ordinal}_${field}`]??item.value):null};
-  const kgVal=pending("load")??carried("load")??draft[`${ex.id}_${n}_load`]??(sg.load!=null?fmtLoadPlain(sg.load):(old&&old.load!=null?fmtLoadPlain(old.load):""));
+  // A leftover load (lastSetCarry) is read as no value at all, so the suggestion or last session's stands.
+  const kgVal=pending("load")??(carry?.fields.load?.ordinal===0?null:carried("load")??draft[`${ex.id}_${n}_load`])??(sg.load!=null?fmtLoadPlain(sg.load):(old&&old.load!=null?fmtLoadPlain(old.load):""));
   const repsVal=pending("reps")??carried("reps")??draft[`${ex.id}_${n}_reps`]??(sg.reps!=null?sg.reps:(old&&old.reps!=null?old.reps:r.status==="manual"?"":ex.min));
   const key=`${ex.id}_${n}`,isW=isDraftWarmupSet(key);
   // A set the lifter entered keeps the vocabulary they entered it in; any other shows the app's stage, its offered
@@ -7800,7 +7832,7 @@ function focusRamp(ex,n,r){
       experience:state.programMeta?.experience||"beginner",grid},de,loadMetric):null;
   const opening=recorded?{loadKg:recorded.openingKg,basis:recorded.basis,anchorName:computedOpening?.anchorName||""}:computedOpening;
   if(opening?.loadKg==null)return null;
-  const load=Number(set.edited?.metrics?.[loadMetric.id]);
+  const load=leftoverLoad(de,set,loadMetric)?0:Number(set.edited?.metrics?.[loadMetric.id]);
   return{set,de,loadMetric,repsMetric,grid,loadKg:load>0?load:opening.loadKg,anchorName:opening.anchorName||"",
     record:recorded||{v:1,openingKg:opening.loadKg,basis:opening.basis,
       ramps:de.setOrder.filter(id=>de.sets[id].origin==="ramp"&&de.sets[id].programmed.sourceLibraryId===ex.libraryId).length,version:loads.PRIORS_VERSION}}}
@@ -8296,7 +8328,7 @@ const {focusLedgerRowsHtml,focusShelfHtml,shelfFaceHtml,focusSkipbarHtml,focusDe
   get activeWorkoutDraft(){return activeWorkoutDraft},
   get focusEdit(){return focusEdit},
   exerciseDisplayName, sessionExercise, draftSkippedExerciseIds, exercises, lastExerciseNote,
-  focusCue, focusPlateBarKg:WarmupUi.focusPlateBarKg, focusPlateText:WarmupUi.focusPlateText, focusSlotHtml, warmupStepFacts:WarmupUi.warmupStepFacts, warmupLoadText:WarmupUi.warmupLoadText,
+  liveSetTargets, focusCue, focusPlateBarKg:WarmupUi.focusPlateBarKg, focusPlateText:WarmupUi.focusPlateText, focusSlotHtml, warmupStepFacts:WarmupUi.warmupStepFacts, warmupLoadText:WarmupUi.warmupLoadText,
   focusExMeta, noRepPrescription, exerciseActionIcon, draftCommittedSetKeys, sessionSetCount,
   recommendation, last,
   fmtLoad, warmupEarlierLiftInfo:WarmupUi.warmupEarlierLiftInfo, warmupFieldText, warmupLadder:WarmupUi.warmupLadder, warmupLoadExerciseId,
@@ -8341,7 +8373,7 @@ function wheelOpeningValue(target,kind,range){
   if(kind==="load"){
     let programmed=set?.programmed?.suggestedLoad;
     if(target.metricId){
-      const metric=set?.programmed?.metrics?.find(item=>item.id===target.metricId),tgt=metric?set.programmed.targets?.[metric.semantic]:null;
+      const metric=set?.programmed?.metrics?.find(item=>item.id===target.metricId),tgt=metric?liveSetTargets(target.exerciseInstanceId,set)?.[metric.semantic]:null;
       programmed=typeof tgt==="number"?tgt:tgt?.min}
     if(programmed!=null&&+programmed>0)return parseDec(fmtLoadPlain(+programmed))}
   else if(range)return range.min;
