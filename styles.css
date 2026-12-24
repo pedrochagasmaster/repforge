@@ -5435,7 +5435,6 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .profile-ring__fill.is-empty{visibility:hidden}
 .profile-next-evidence{border-bottom:1px solid var(--rule);margin:0 0 var(--space-18);padding:var(--space-12) 0;font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--ink-soft)}
 .profile-scope-link{display:block;min-height:44px;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.profile-heading{margin:var(--space-12) 0 var(--space-4);font-size:var(--font-size-section-title);font-weight:var(--weight-semibold);line-height:var(--line-standard)}
 .profile-intro{margin:var(--space-4) 0;font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--ink-soft)}
 .profile-caption{margin:var(--space-4) 0;font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--ink-soft);overflow-wrap:anywhere}
 .profile-reading{display:flex;align-items:center;gap:var(--space-12);border-block:1px solid var(--rule);padding:var(--space-12) 0;margin:var(--space-14) 0}

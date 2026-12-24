@@ -5120,7 +5120,7 @@
     },
     {
       "id": "onbnext",
-      "selector": "#onbNext:not(.btn--steel)",
+      "selector": "#onbNext",
       "roles": {
         "control": "primary"
       },
@@ -16000,76 +16000,6 @@
       ]
     },
     {
-      "id": "profile-heading",
-      "selector": ".profile-heading",
-      "roles": {
-        "typography": "section-title"
-      },
-      "variant": null,
-      "facets": [],
-      "states": [
-        "default"
-      ],
-      "rationale": "Names Your profile above its explanatory sentence.",
-      "owner": "plan-084",
-      "catalogStates": [
-        "progress/overview",
-        "progress/overview-guide",
-        "progress/overview-baseline",
-        "progress/overview-action",
-        "progress/exercise-chart",
-        "progress/strength",
-        "progress/strength-current-block",
-        "progress/strength-all-history",
-        "progress/strength-comparison",
-        "progress/strength-sparse",
-        "progress/volume",
-        "progress/volume-block",
-        "progress/volume-drill-in",
-        "progress/prs",
-        "progress/prs-drill-in",
-        "progress/review",
-        "progress/review-guide",
-        "progress/review-active",
-        "progress/review-complete",
-        "progress/review-insufficient",
-        "progress/schedule-diagnosis",
-        "progress/sibling-lower-frequency",
-        "progress/sibling-shorter-session",
-        "progress/guided-repair",
-        "progress/volume-reduction-preview",
-        "progress/recovery-ineligible",
-        "progress/recovery-questions",
-        "progress/recovery-preview",
-        "progress/recovery-active",
-        "progress/recovery-reassessment",
-        "progress/minibar",
-        "progress/review-proposal",
-        "progress/review-evaluated",
-        "progress/overview-profile",
-        "progress/overview-profile-first",
-        "progress/profile-reader",
-        "progress/profile-scope",
-        "session/summary-profile",
-        "session/summary",
-        "session/summary-backup",
-        "session/summary-finding",
-        "session/summary-maintained",
-        "session/summary-declined",
-        "session/summary-lifts",
-        "session/summary-share",
-        "session/summary-share-photo",
-        "session/summary-share-edit",
-        "session/summary-share-line",
-        "session/summary-first",
-        "session/profile-finish-solid",
-        "session/profile-finish-checked",
-        "session/profile-finish-agreeing",
-        "progress/past-zero",
-        "session/past-zero"
-      ]
-    },
-    {
       "id": "profile-caption",
       "selector": ".profile-caption",
       "roles": {
@@ -17845,45 +17775,6 @@
         "loading"
       ],
       "rationale": "Builds with the answers so far and the existing optional defaults; Continue is the main action beside it.",
-      "owner": "onboarding",
-      "catalogStates": [
-        "onboarding-recommend/abilities",
-        "onboarding-recommend/birth-date",
-        "onboarding-recommend/cardio-experience",
-        "onboarding-recommend/split",
-        "onboarding-recommend/deload",
-        "onboarding-recommend/height",
-        "onboarding-recommend/height-ftin",
-        "onboarding-recommend/muscle-priorities",
-        "onboarding-recommend/exercise-preferences",
-        "onboarding-recommend/exercise-preferences-chosen",
-        "onboarding-recommend/muscle-priorities-limit",
-        "onboarding-recommend/sex",
-        "onboarding-recommend/weight",
-        "onboarding-recommend/weight-lb",
-        "onboarding-recommend/muscle-priorities-skip",
-        "onboarding-recommend/deload-start"
-      ]
-    },
-    {
-      "id": "onbnext-optional",
-      "selector": "#onbNext.btn--steel",
-      "roles": {
-        "control": "secondary"
-      },
-      "variant": null,
-      "facets": [
-        "disabled"
-      ],
-      "states": [
-        "default",
-        "hover",
-        "pressed",
-        "focus-visible",
-        "disabled",
-        "loading"
-      ],
-      "rationale": "Continues optional adjustments alongside Build my program.",
       "owner": "onboarding",
       "catalogStates": [
         "onboarding-recommend/abilities",
