@@ -8,7 +8,7 @@
     shelfTouched, focusMetricDefinitions, setLoadExerciseId, shelfLoadStep, focusList, tp,
     hasPendingField, metricWheelKind, performedRepsHtml, effortPopHtml, stageTokens, setLoadLadderKg,
     ladderPad, partialPage, focusActiveSet, preludeView, focusDoneSets, focusIsFresh,
-    normalFinishIssues, focusCanAddSet, shelfFor, setFieldVals, lastSetCarry, partialsSpoken,
+    normalFinishIssues, focusCanAddSet, shelfFor, setFieldVals, lastSetCarry, liveSetTargets, partialsSpoken,
     partialSuffixHtml, parseDec, beatsOn, METRIC_FIELD_SEMANTICS,
     exerciseDisplayName, sessionExercise, draftSkippedExerciseIds, exercises, lastExerciseNote,
     focusCue, focusPlateBarKg, focusPlateText, focusSlotHtml, warmupStepFacts, warmupLoadText,
@@ -342,8 +342,8 @@
     // Pending overlay/recovery values are already display text; carry and draft values are canonical metric values.
     const raw=carried??set.edited.metrics?.[metric.id]??"";
     const display=pending??metricTextValue(raw,metric);
-    const shown=display!==""?shelfText(display):metricTargetText(set.programmed.targets?.[metric.semantic]);
-    const target=metricTargetText(set.programmed.targets?.[metric.semantic]);
+    const target=metricTargetText(liveSetTargets(ex.id,set)?.[metric.semantic]);
+    const shown=display!==""?shelfText(display):target;
     // The name says it all ("Load per side, kg"); the tile shows the short label, the unit beside the value, and a
     // per-side pair says "Per side" once above its group (Plan 075 phase 5 addendum).
     const unit=metricDisplayUnit(metric);

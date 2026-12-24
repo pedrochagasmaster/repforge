@@ -1057,7 +1057,7 @@ async function preludeScopes(browser) {
         esc, t, fmt, dead, unitLabel, exerciseDisplayName, fmtLoad, warmupLoadText:WarmupUi.warmupLoadText,
         warmupEarlierLiftInfo:WarmupUi.warmupEarlierLiftInfo, metricLabel, metricDisplayUnit, shelfText, warmupFieldText, performedRepsHtml,
         warmupLadder:WarmupUi.warmupLadder, warmupLoadExerciseId, ladderPad, parseDec, shelfLoadStep, warmupUi,
-        focusActiveSet: () => 1, preludeView: () => reps, lastExerciseNote: () => "",
+        focusActiveSet: () => 1, liveSetTargets: () => ({}), preludeView: () => reps, lastExerciseNote: () => "",
         draftSkippedExerciseIds: () => new Set(), exercises: () => [],
         focusExMeta: () => "", noRepPrescription: () => null, exerciseActionIcon: () => "", effortStage, term,
         focusLoggedCount: () => 0, focusIsFresh: () => false,

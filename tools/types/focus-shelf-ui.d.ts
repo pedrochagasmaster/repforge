@@ -73,8 +73,9 @@ interface FocusShelfFieldOptions {
 }
 
 interface FocusShelfCarry {
-  metrics: Record<string, { value: string }>;
-  fields: Readonly<Partial<Record<"rir" | "effort", { value: string }>>>;
+  /** ordinal: the set the value carries from; 0 for a leftover load after a swap, from no set. */
+  metrics: Record<string, { value: string; ordinal?: number }>;
+  fields: Readonly<Partial<Record<"load" | "reps" | "rir" | "effort", { value: string; ordinal?: number }>>>;
 }
 
 interface FocusShelfValues {
@@ -215,6 +216,7 @@ interface FocusShelfHost {
   shelfFor(key: string, firstField: string): FocusShelfSelection;
   setFieldVals(ex: FocusShelfExercise, n: number, recommendation: unknown, draft: unknown, previous: unknown): FocusShelfValues;
   lastSetCarry(exId: string, n: number, recommendation: unknown): FocusShelfCarry | null;
+  liveSetTargets(exId: string, set: FocusShelfSet): Readonly<Record<string, unknown>> | undefined;
   partialsSpoken(full: unknown, count: number): string;
   partialSuffixHtml(count: number): string;
   parseDec(value: unknown): number;
