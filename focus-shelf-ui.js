@@ -35,11 +35,6 @@
     const open=focusLedgerExpanded(ex,peek),count=open?focusLedgerFoldedCount(ex.id):focusLedgerFoldCount(ex,peek);
     return `<button type="button" class="ledger__more"${peek?dead():` data-ledgermore`}${count?"":" hidden"} aria-expanded="${open?"true":"false"}" aria-controls="ledger_${esc(ex.id)}">`+
       `${focusLedgerMoreLabel(count)}</button>`}
-  /** The ledger: one row per set. Logged sets read back and reopen on a tap, the
-   *  set being worked on (or corrected) wears the open ring, and the sets still
-   *  to do show their targets in soft ink. The second line of every row is the
-   *  previous session's matching set. Collapsed (layout D), only the open set and
-   *  the next one to do are drawn. */
   /** What a metric fills in the ledger: the load or the reps by its semantic, a time or a distance by its unit, which
    *  covers the per-side kinds too.
    * @param {{semantic?: string, unit?: string} | null | undefined} metric
@@ -119,6 +114,11 @@
       if(kind==="reps")return `<span class="fx-col${soft("reps")}" data-lv="reps">${reps}</span>`;
       const metric=metricFor(kind);
       return `<span class="fx-col${metric?soft("metrics",metric.id):""}">${metric?amount(metric,kind):"—"}</span>`}).join("")}
+  /** The ledger: one row per set. Logged sets read back and reopen on a tap, the
+   *  set being worked on (or corrected) wears the open ring, and the sets still
+   *  to do show their targets in soft ink. The second line of every row is the
+   *  previous session's matching set. Collapsed (layout D), only the open set and
+   *  the next one to do are drawn. */
   /** The ledger's effort column is named for the app's stage; each row still reads in the vocabulary it was logged in.
    * @param {boolean} peek
    */
