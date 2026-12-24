@@ -21,7 +21,7 @@ const settings = object({
   // null only on the first-run path, which returns the defaults without normalizing them.
   lang: oneOf("text", "null"),
   rirMode: literal("effort", "numeric"),
-  voiceInputEnabled: "boolean", maxSetPrompts: "boolean", slowRepTaps: "boolean", expandRepRange: "boolean", weightMatch: "boolean",
+  voiceInputEnabled: "boolean", maxSetPrompts: "boolean", slowRepTaps: "boolean", expandRepRange: "boolean",
   warmupSuggestions: "boolean", restAutoStart: "boolean", restChime: "boolean", keepAwake: "boolean",
   notify: object({ enabled: "boolean", timer: "boolean", session: "boolean", unfinished: "boolean", missed: "boolean" }, {}, { open: true }),
 }, {}, { open: true }); // A newer build's settings keys ride along untouched.

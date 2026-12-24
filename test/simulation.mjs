@@ -2212,18 +2212,17 @@ async function main() {
 
   await nav(page, "settings");
   await page.evaluate(() => ["#progressionDetails", "#minJumpPanel"].forEach(sel => document.querySelector(sel)?.classList.add("is-open")));
-  await page.fill("#jumpPct", "5");
   await page.fill("#minJump", "5");
   await page.fill("#rirHigh", "3");
   await page.click("#saveSettings");
   await page.waitForFunction((k) => {
     const s = JSON.parse(localStorage.getItem(k) || "{}").settings || {};
-    return s.jumpPct === 5 && s.minJump === 5 && s.rirHigh === 3;
+    return s.minJump === 5 && s.rirHigh === 3;
   }, KEY, { timeout: 5000 }).catch(() => {});
 
   state = await getState(page);
   assert(
-    state.settings.jumpPct === 5 && state.settings.minJump === 5 && state.settings.rirHigh === 3,
+    state.settings.minJump === 5 && state.settings.rirHigh === 3,
     "Settings saved",
     JSON.stringify(state.settings),
     "Settings tab → change values → Save settings"
@@ -2258,7 +2257,7 @@ async function main() {
     manualAfterHistory.rec === "manual" && manualAfterHistory.prefilled.every((value) => value === "200"),
     "A Build program stays manual after history: the next session repeats the lifter's own load, never an invented one",
     JSON.stringify(manualAfterHistory),
-    "Settings → high jumpPct → log max reps on a Build program → next session prefills no load"
+    "Settings → large load step → log max reps on a Build program → next session prefills no load"
   );
 
   // ── Phase 7: Stats integrity ─────────────────────────────────────

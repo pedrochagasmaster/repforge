@@ -177,7 +177,7 @@ function runEngineCase(c) {
   const maxLoad = Math.max(...c.logged.map(([load]) => load)) + step * 12;
   const availableLoadsKg = Array.from({ length: Math.ceil(maxLoad / step) + 1 }, (_, index) => index * step);
   const [result] = Engine.recommendSets([prescription], [{ sessionId: `${slotId}:history`, completed: true, sets }], [],
-    { bySlotId: { [slotId]: { equipmentId, availableLoadsKg, ...loading } } }, { weightMatch: false, expandRepRange: true });
+    { bySlotId: { [slotId]: { equipmentId, availableLoadsKg, ...loading } } }, { expandRepRange: true });
   if (result?.status !== "recommended") throw new Error(`engine did not recommend: ${JSON.stringify(result)}`);
   const logged = c.logged[0][0];
   const move = result.targets.loadKg > logged ? "up" : result.targets.loadKg < logged ? "down" : "same";

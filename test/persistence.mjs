@@ -923,7 +923,7 @@ try {
     await waitForApp(page);
     for (let i = 0; i < 20; i++) {
       await page.evaluate((n) => {
-        const el = document.querySelector("#jumpPct");
+        const el = document.querySelector("#rirHigh");
         if (el) el.value = n;
         document.querySelector("#saveSettings")?.click();
       }, String(2.5 + i * 0.1));

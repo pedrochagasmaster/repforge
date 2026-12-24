@@ -244,9 +244,8 @@
     renderGuideReplayList();
     const state=getState();
     const unitNow=state.settings.unit==="lb"?"lb":"kg";
-    const jp=inputEl("#jumpPct"),mj=inputEl("#minJump"),rh=inputEl("#rirHigh"),hr=inputEl("#hardRir"),rs=inputEl("#restSec"),un=selectEl("#unit");
+    const mj=inputEl("#minJump"),rh=inputEl("#rirHigh"),hr=inputEl("#hardRir"),rs=inputEl("#restSec"),un=selectEl("#unit");
     const shownJump=displayMinJumpForUnit(state.settings.minJump,unitNow);
-    if(jp)jp.value=String(state.settings.jumpPct);
     if(mj){
       mj.value=String(shownJump);
       mj.dataset.stepSize=unitNow==="lb"?"2.5":"0.5";
@@ -263,7 +262,6 @@
     paintSettingsToggle("#slowRepToggle","#slowRepTaps",state.settings.slowRepTaps!==false);
     paintSettingsToggle("#warmupSuggestionsToggle","#warmupSuggestions",state.settings.warmupSuggestions!==false);
     paintSettingsToggle("#expandRepRangeToggle","#expandRepRange",state.settings.expandRepRange!==false);
-    paintSettingsToggle("#weightMatchToggle","#weightMatch",state.settings.weightMatch===true);
     paintSettingsToggle("#restAutoStartToggle","#restAutoStart",state.settings.restAutoStart!==false);
     paintSettingsToggle("#restChimeToggle","#restChime",state.settings.restChime!==false);
     paintSettingsToggle("#keepAwakeToggle","#keepAwake",state.settings.keepAwake!==false);
@@ -312,8 +310,8 @@
   /* Which settings a save changed (Plan 071 §5.5): names only, never values. */
   const SETTINGS_TELEMETRY=Object.freeze([["lang","language"],["unit","unit"],["rirMode","rir_mode"],["restSec","rest_timer"],
     ["restAutoStart","rest_timer"],["restChime","rest_timer"],
-    ["voiceInputEnabled","voice"],["notify","notifications"],["jumpPct","progression"],["minJump","progression"],
-    ["rirHigh","progression"],["hardRir","progression"],["expandRepRange","progression"],["weightMatch","progression"]]);
+    ["voiceInputEnabled","voice"],["notify","notifications"],["minJump","progression"],
+    ["rirHigh","progression"],["hardRir","progression"],["expandRepRange","progression"]]);
   /** @param {SettingsRecord|null|undefined} before
    *  @param {SettingsRecord|null|undefined} after */
   function reportSettingsChanged(before,after){
@@ -353,17 +351,16 @@
       ?state.settings.minJump
       :storedMinJumpFromDisplay(minJumpInput,oldUnit);
     const maxSetEl=inputEl("#maxSetPrompts"),slowRepEl=inputEl("#slowRepTaps"),warmupEl=inputEl("#warmupSuggestions"),
-      expandEl=inputEl("#expandRepRange"),weightMatchEl=inputEl("#weightMatch"),restAutoEl=inputEl("#restAutoStart"),
+      expandEl=inputEl("#expandRepRange"),restAutoEl=inputEl("#restAutoStart"),
       restChimeEl=inputEl("#restChime"),keepAwakeEl=inputEl("#keepAwake");
     proposal.settings=normalizeSettings({
-      jumpPct:num("#jumpPct",2.5,0),minJump:nextMinJump,rirHigh:num("#rirHigh",2,0),hardRir:num("#hardRir",4,0),restSec,
+      jumpPct:state.settings.jumpPct,minJump:nextMinJump,rirHigh:num("#rirHigh",2,0),hardRir:num("#hardRir",4,0),restSec,
       lastExport:state.settings.lastExport,unit:newUnit,lang:newLang,rirMode:newRirMode,
       voiceInputEnabled:!!inputEl("#voiceInputEnabled")?.checked,
       maxSetPrompts:maxSetEl?maxSetEl.checked:state.settings.maxSetPrompts!==false,
       slowRepTaps:slowRepEl?slowRepEl.checked:state.settings.slowRepTaps!==false,
       warmupSuggestions:warmupEl?warmupEl.checked:state.settings.warmupSuggestions!==false,
       expandRepRange:expandEl?expandEl.checked:state.settings.expandRepRange!==false,
-      weightMatch:weightMatchEl?weightMatchEl.checked:state.settings.weightMatch===true,
       restAutoStart:restAutoEl?restAutoEl.checked:state.settings.restAutoStart!==false,
       restChime:restChimeEl?restChimeEl.checked:state.settings.restChime!==false,
       keepAwake:keepAwakeEl?keepAwakeEl.checked:state.settings.keepAwake!==false,
@@ -494,7 +491,7 @@
     const voiceTog=$("#voiceToggle");if(voiceTog)voiceTog.onclick=()=>{const c=inputEl("#voiceInputEnabled");if(c){c.checked=!c.checked;commitChangedSettings()}};
     const maxTog=$("#maxSetToggle");if(maxTog)maxTog.onclick=()=>{const c=inputEl("#maxSetPrompts");if(c){c.checked=!c.checked;commitChangedSettings()}};
     const slowTog=$("#slowRepToggle");if(slowTog)slowTog.onclick=()=>{const c=inputEl("#slowRepTaps");if(c){c.checked=!c.checked;commitChangedSettings()}};
-    [["#warmupSuggestionsToggle","#warmupSuggestions"],["#expandRepRangeToggle","#expandRepRange"],["#weightMatchToggle","#weightMatch"],
+    [["#warmupSuggestionsToggle","#warmupSuggestions"],["#expandRepRangeToggle","#expandRepRange"],
       ["#restAutoStartToggle","#restAutoStart"],["#restChimeToggle","#restChime"],["#keepAwakeToggle","#keepAwake"]].forEach(([togSel,chkSel])=>{
       const tog=$(togSel);if(tog)tog.onclick=()=>{const c=inputEl(chkSel);if(c){c.checked=!c.checked;if(chkSel==="#restChime"&&c.checked)unlockRestAudio();commitChangedSettings()}}});
     const telemetryTog=$("#telemetryToggle");if(telemetryTog)telemetryTog.onclick=()=>{
@@ -505,7 +502,7 @@
       const on=notifyPending||notifyEffective();
       setNotificationsEnabled(!on)};
     const saveBtn=$("#saveSettings");if(saveBtn)saveBtn.onclick=()=>commitSettings(false);
-    ["#jumpPct","#minJump","#rirHigh","#hardRir","#restSec","#unit","#lang"].forEach(sel=>{const el=$(sel);if(el)el.onchange=commitChangedSettings});
+    ["#minJump","#rirHigh","#hardRir","#restSec","#unit","#lang"].forEach(sel=>{const el=$(sel);if(el)el.onchange=commitChangedSettings});
     // Appearance lives in UI prefs, so it never joins a state proposal.
     const themeSel=selectEl("#theme");if(themeSel)themeSel.onchange=()=>setTheme(themeSel.value);
     $$('input[name="rirMode"]').forEach(r=>{r.onchange=commitChangedSettings});

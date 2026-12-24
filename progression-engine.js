@@ -43,7 +43,7 @@
     per_side_reps: "per_side",
   });
   const LOADING_CONVENTIONS = new Set(["external", "assistance", "bodyweight", "per_side"]);
-  const DEFAULT_SETTINGS = Object.freeze({ expandRepRange: true, weightMatch: false, calibrationDelta: 0 });
+  const DEFAULT_SETTINGS = Object.freeze({ expandRepRange: true, calibrationDelta: 0 });
   const REASONS = Object.freeze({
     available_loads_required: "Set the available loads for this equipment before requesting an automatic load.",
     bodyweight_required: "Record the current bodyweight before using bodyweight contribution.",
@@ -131,11 +131,9 @@
     if (value === undefined) return { ok: true, value: DEFAULT_SETTINGS };
     if (!isPlainObject(value)) return { ok: false, reasons: ["invalid_prescription"] };
     const result = { ...DEFAULT_SETTINGS };
-    for (const key of ["expandRepRange", "weightMatch"]) {
-      if (hasOwn(value, key)) {
-        if (typeof value[key] !== "boolean") return { ok: false, reasons: ["invalid_prescription"] };
-        result[key] = value[key];
-      }
+    if (hasOwn(value, "expandRepRange")) {
+      if (typeof value.expandRepRange !== "boolean") return { ok: false, reasons: ["invalid_prescription"] };
+      result.expandRepRange = value.expandRepRange;
     }
     const calibration = value.calibration;
     if (isPlainObject(calibration) && calibration.version === CALIBRATION_VERSION && finite(calibration.delta)

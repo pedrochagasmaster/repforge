@@ -68,7 +68,6 @@ function recommendLift(slug, options = {}) {
   const { prescriptions, history, currentSession, ctx } = buildInputs(lift, options);
   return Engine.recommendSets(prescriptions, history, currentSession, ctx, {
     now: fixture.replayDate,
-    weightMatch: false,
     expandRepRange: true,
     ...(options.settings || {}),
   });

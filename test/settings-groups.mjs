@@ -47,7 +47,7 @@ async function cleanSettings(page) {
 
 const required = Object.freeze({
   training: [
-    "#unitSegments", "#rirModeRow", "#jumpPct", "#minJump", "#rirHigh", "#hardRir",
+    "#unitSegments", "#rirModeRow", "#minJump", "#rirHigh", "#hardRir",
     "#saveSettings", "#createProgram", "#progressionRow",
   ],
   app: ["#themeSegments", "#langRow", "#restSec", "#voiceToggle", "#notifyToggle", "#notifyConfigRow", "#installApp"],

@@ -25,7 +25,7 @@ function check(condition, message, detail) {
 function seededState() {
   return {
     settings: {
-      jumpPct: 2.5,
+      jumpPct: 3.5,
       minJump: 2.5,
       rirHigh: 2,
       hardRir: 4,
@@ -349,8 +349,8 @@ try {
 
   await page.evaluate(() => {
     window.__repforgeShowSettings();
-    const jump = document.querySelector("#jumpPct");
-    jump.value = "3.75";
+    const effort = document.querySelector("#rirHigh");
+    effort.value = "3.75";
     document.querySelector("#saveSettings").click();
   });
 
@@ -379,7 +379,8 @@ try {
     idbRowsAfterReload: afterReload.idb?.log?.length ?? null,
     localHasSession: !!afterReload.local?.log?.some((row) => row.session === session),
     idbHasSession: !!afterReload.idb?.log?.some((row) => row.session === session),
-    settingsMutationSurvived: afterReload.local?.settings?.jumpPct === 3.75 && afterReload.idb?.settings?.jumpPct === 3.75,
+    settingsMutationSurvived: afterReload.local?.settings?.rirHigh === 3.75 && afterReload.idb?.settings?.rirHigh === 3.75,
+    setupLinkSettingKept: afterReload.local?.settings?.jumpPct === 3.5 && afterReload.idb?.settings?.jumpPct === 3.5,
     draftPresent: afterReload.draft !== null,
   };
   console.log(JSON.stringify(summary, null, 2));
@@ -391,6 +392,7 @@ try {
     summary
   );
   check(summary.settingsMutationSurvived, "same-page Settings mutation survives with the workout", summary);
+  check(summary.setupLinkSettingKept, "a Settings save keeps the stored jumpPct, which has no control but travels in setup links", summary);
 
   console.log("\ncross-tab stale-base workout + Settings");
   const crossSeed = seededState();
@@ -413,8 +415,8 @@ try {
 
     await peer.evaluate(() => {
       window.__repforgeShowSettings();
-      const jump = document.querySelector("#jumpPct");
-      jump.value = "4.25";
+      const effort = document.querySelector("#rirHigh");
+      effort.value = "4.25";
       document.querySelector("#saveSettings").click();
     });
     await flushStorage(peer);
@@ -424,8 +426,8 @@ try {
       accepted: !!(crossAccepted?.localOk || crossAccepted?.idbOk),
       localRows: cross.local?.log?.length ?? null,
       idbRows: cross.idb?.log?.length ?? null,
-      localJump: cross.local?.settings?.jumpPct ?? null,
-      idbJump: cross.idb?.settings?.jumpPct ?? null,
+      localRirHigh: cross.local?.settings?.rirHigh ?? null,
+      idbRirHigh: cross.idb?.settings?.rirHigh ?? null,
       localRevision: cross.local?._storageRevision ?? null,
       idbRevision: cross.idb?._storageRevision ?? null,
     };
@@ -433,8 +435,8 @@ try {
     check(
       crossSummary.localRows === 1 &&
         crossSummary.idbRows === 1 &&
-        crossSummary.localJump === 4.25 &&
-        crossSummary.idbJump === 4.25,
+        crossSummary.localRirHigh === 4.25 &&
+        crossSummary.idbRirHigh === 4.25,
       "stale tab rebases its Settings mutation without overwriting the accepted workout",
       crossSummary
     );
@@ -599,21 +601,21 @@ try {
 
       await writer.evaluate(async () => {
         window.__repforgeShowSettings();
-        document.querySelector("#jumpPct").value = "7.75";
+        document.querySelector("#rirHigh").value = "7.75";
         document.querySelector("#saveSettings").click();
         await window.__repforgeStorage.flush();
       });
       const ordinary = await readBoth(writer);
       const ordinaryUi = await writer.evaluate(() => ({
-        jumpPct: Number(document.querySelector("#jumpPct")?.value),
+        rirHigh: Number(document.querySelector("#rirHigh")?.value),
         toast: document.querySelector("#toast")?.textContent || "",
         health: window.__repforgeStorage.health(),
       }));
       const ordinaryArtifacts = await inventoryPersistenceArtifacts(writer);
       check(
-        ordinary.local?.settings?.jumpPct === 2.5 &&
-          ordinary.idb?.settings?.jumpPct === 2.5 &&
-          ordinaryUi.jumpPct === 2.5 &&
+        ordinary.local?.settings?.rirHigh === 2 &&
+          ordinary.idb?.settings?.rirHigh === 2 &&
+          ordinaryUi.rirHigh === 2 &&
           !/settings saved/i.test(ordinaryUi.toast) &&
           ordinaryUi.health.lastResult?.journalFailed === true &&
           ordinaryArtifacts.keys.length === 0,
