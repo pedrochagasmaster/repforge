@@ -103,7 +103,8 @@ function measureFocusCard(safeBottom) {
     // Layout D: the title is the exercise's name, two lines at most; the heading's accessible name keeps all of it.
     title: (() => {
       const nameEl = title.querySelector(".wo-head__name") || title, s = getComputedStyle(nameEl);
-      const lines = Math.round((nameEl.getBoundingClientRect().height - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)) / parseFloat(s.lineHeight));
+      // The 44px target around the lines is the button's padding or its transparent border, whichever carries it.
+      const lines = Math.round((nameEl.getBoundingClientRect().height - [s.paddingTop, s.paddingBottom, s.borderTopWidth, s.borderBottomWidth].reduce((sum, v) => sum + parseFloat(v), 0)) / parseFloat(s.lineHeight));
       return { lines, label: title.getAttribute("aria-label"), text: nameEl.textContent.trim() };
     })(),
     window: context && { top: context.getBoundingClientRect().top, bottom: context.getBoundingClientRect().bottom, scrollTop: context.scrollTop },
@@ -280,7 +281,7 @@ async function checkFirstSetBehindShelf(browser) {
         const s = getComputedStyle(lines);
         const result = { set: card.querySelector(".ledgerline--open").dataset.lrow, top: box.top, bottom: box.bottom, shelfTop: shelf.top, tabTop: tab.top,
           row: { top: open.top, bottom: open.bottom }, perSide: [...card.querySelectorAll(".shelf__cap, .shelf__lab")].some((el) => /por lado/i.test(el.textContent)),
-          titleLines: Math.round((lines.getBoundingClientRect().height - parseFloat(s.paddingTop) - parseFloat(s.paddingBottom)) / parseFloat(s.lineHeight)) };
+          titleLines: Math.round((lines.getBoundingClientRect().height - [s.paddingTop, s.paddingBottom, s.borderTopWidth, s.borderBottomWidth].reduce((sum, v) => sum + parseFloat(v), 0)) / parseFloat(s.lineHeight)) };
         const before = context.scrollTop;
         context.scrollTop = context.scrollHeight;
         result.lastBottom = [...context.children].filter((el) => el.getClientRects().length).at(-1).getBoundingClientRect().bottom;

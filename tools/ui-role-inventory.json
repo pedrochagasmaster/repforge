@@ -11360,6 +11360,60 @@
       "selector": ".ledgerline--open",
       "roles": {
         "elevation": "selected",
+        "boundary": "decorative"
+      },
+      "variant": "ledger-open-row",
+      "facets": [],
+      "states": [
+        "default"
+      ],
+      "rationale": "The open or corrected ledger row is the one raised surface on the flat ledger (owner request, 2026-12-23): it hangs past the gutter on --focus-set-bg with the live card's shadow, in place of the tint and leading bar of 2026-11-10. Its own edge is quiet; its marker names it (ledgerline-open-marker).",
+      "owner": "plan-064/r1b",
+      "catalogStates": [
+        "workout/correction",
+        "workout/logged-sets",
+        "workout/focus",
+        "workout/focus-per-side",
+        "workout/focus-glossary",
+        "workout/persist-retry",
+        "workout/stale-draft",
+        "workout/rest-running",
+        "workout/rest-done",
+        "workout/swap-alternates",
+        "workout/swap-reason",
+        "workout/deload-week",
+        "workout/fatigue",
+        "workout/logged-sets-folded",
+        "workout/exercise-note-line",
+        "workout/max-set-prompt",
+        "workout/max-set-recheck",
+        "workout/max-set-guess",
+        "workout/max-set-active",
+        "workout/max-set-result",
+        "workout/effort-stage-a",
+        "workout/effort-stage-b",
+        "workout/stage-tip",
+        "workout/last-rep-slow",
+        "workout/focus-ramp",
+        "workout/focus-ramp-ratio",
+        "workout/focus-ramp-substitution",
+        "workout/focus-ramp-changed-movement",
+        "workout/focus-ramp-easy",
+        "workout/focus-ramp-floor",
+        "workout/pain-swap",
+        "workout/past-zero",
+        "workout/past-zero-selected",
+        "workout/past-zero-ledger",
+        "workout/past-zero-why",
+        "workout/prelude-summary",
+        "workout/prelude-tie",
+        "workout/prelude-suppressed"
+      ]
+    },
+    {
+      "id": "ledgerline-open-marker",
+      "selector": ".ledgerline--open .ledgerline__idx",
+      "roles": {
         "boundary": "required"
       },
       "variant": "ledger-open-row",
@@ -11367,7 +11421,7 @@
       "states": [
         "default"
       ],
-      "rationale": "The open or corrected ledger row is a selected child on the flat ledger: a well ground and a 2px edge in the quiet selected boundary (ink), no outward shadow. The edge is drawn as the row's border so the rendered-role audit can measure it; it reaches 3:1 on the well and on the page ground in both themes (OG-4).",
+      "rationale": "The open set's round marker, filled in the deep accent, is what tells the set being worked on from the others (owner request, 2026-12-23), so it carries the 3:1 the row's edge carried before (OG-4). Done is solid ink with a check and what is still to come an outline.",
       "owner": "plan-064/r1b",
       "catalogStates": [
         "workout/correction",
@@ -11513,7 +11567,7 @@
         "selected",
         "disabled"
       ],
-      "rationale": "Chooses which field of the active set the pads act on, without committing data. The selected field carries the 2px quiet selected boundary (ink); its ground is the shelf's well (OG-4). Since the Plan 075 phase 5 addendum (owner, 2026-10-24) the tile is a quiet fill named by its label and value, with no 3:1 outline; the selected field keeps its ring.",
+      "rationale": "Chooses which field of the active set the pads act on, without committing data. The selected field carries the 2px quiet selected boundary (ink); its ground is the shelf's well (OG-4). Since the Plan 075 phase 5 addendum (owner, 2026-10-24) the tile is a quiet fill named by its label and value, with no 3:1 outline; the selected field keeps its ring. In Focus the fields and pads share one tray (owner request, 2026-12-23), and the selected field stands on it as the pads do.",
       "owner": "plan-064/r3c",
       "catalogStates": [
         "workout/correction",
@@ -18265,7 +18319,7 @@
       "id": "focus-hero-scale",
       "selector": ".fx-cue__l1",
       "role": "typography:focus-hero",
-      "rationale": "The Focus hero (owner, 2026-10-28; direction A of focus-hero.html; #523): the cue is the screen's headline at --font-size-focus-cue 34px, weight --weight-focus-cue 650, line height 1.08, with its second line (.fx-cue__l2) at 21px, its evidence line (.fx-cue__evidence) at 15px and the prescription line (.focus-ex__meta) at 13px. Selector-exact, Focus card only; it retires the 24px section-title cue of Direction D section 7.",
+      "rationale": "The Focus hero (owner, 2026-10-28; direction A of focus-hero.html; #523): the cue is the screen's headline at --font-size-focus-cue 34px, weight --weight-focus-cue 650, line height 1.08, with its second line (.fx-cue__l2) at 21px, its evidence line (.fx-cue__evidence) at 15px and the prescription line (.focus-ex__meta) at 13px. A cue with a load reads as figures (owner request, 2026-12-23): the words are an 18px lead over the load, and the reps beside it, at --font-size-focus-figure 48px in the same weight. Selector-exact, Focus card only; it retires the 24px section-title cue of Direction D section 7.",
       "owner": "focus-hero",
       "catalogStates": [
         "workout/focus",
@@ -18513,6 +18567,60 @@
       "selector": ".fx-cue__l1",
       "role": "focus hero weight",
       "rationale": "The Focus hero's 650 weight (owner, direction A of focus-hero.html, 2026-10-28) sits between the semibold and bold steps; Plex Sans is variable from 100 to 700, so it renders as drawn. Only the hero takes it.",
+      "owner": "focus-hero",
+      "catalogStates": [
+        "workout/focus",
+        "workout/focus-glossary",
+        "workout/correction",
+        "workout/logged-sets",
+        "workout/deload-week",
+        "workout/fatigue",
+        "workout/focus-per-side",
+        "workout/rest-running",
+        "workout/rest-done",
+        "workout/exercise-note",
+        "workout/stale-draft",
+        "workout/persist-retry",
+        "workout/logged-sets-folded",
+        "workout/exercise-note-line",
+        "workout/max-set-prompt",
+        "workout/max-set-recheck",
+        "workout/max-set-guess",
+        "workout/max-set-active",
+        "workout/max-set-result",
+        "workout/effort-stage-a",
+        "workout/effort-stage-b",
+        "workout/stage-tip",
+        "workout/last-rep-slow",
+        "workout/focus-ramp",
+        "workout/focus-ramp-ratio",
+        "workout/focus-ramp-substitution",
+        "workout/focus-ramp-changed-movement",
+        "workout/focus-ramp-easy",
+        "workout/focus-ramp-floor",
+        "workout/past-zero",
+        "workout/past-zero-selected",
+        "workout/past-zero-ledger",
+        "workout/past-zero-why",
+        "workout/prelude",
+        "workout/prelude-rest",
+        "workout/prelude-summary",
+        "workout/prelude-tie",
+        "workout/prelude-learned",
+        "workout/prelude-suppressed",
+        "workout/prelude-warm"
+      ],
+      "cssLiterals": [
+        {
+          "property": "font-weight",
+          "value": "var(--weight-focus-cue)"
+        }
+      ]
+    },
+    {
+      "selector": ".exercise--focus .fx-cue__figure > b",
+      "role": "focus hero weight",
+      "rationale": "The target's two figures, the load and the reps (owner request, 2026-12-23), take the hero's own 650 weight at --font-size-focus-figure, so the pair reads as one headline.",
       "owner": "focus-hero",
       "catalogStates": [
         "workout/focus",

@@ -1607,7 +1607,7 @@ const textOf = (html) => html.replace(/<span class="visually-hidden">.*?<\/span>
 const columnsOf = (html) => html.match(/<span class="ledgerline__vals[^"]*">.*<\/span>/)[0]
   .split(/(?=<span class="fx-col)/).slice(1).map(textOf);
 const rowColumns = (rows, n) => columnsOf(rowOf(rows, n).split(/<small|<\/button>/)[0]);
-const nameLine = (rows, n) => rowOf(rows, n).match(/<small class="ledgerline__prev">(.*?)<\/small>/)?.[1] ?? "";
+const nameLine = (rows, n) => textOf(rowOf(rows, n).match(/<small class="ledgerline__prev">(.*?)<\/small>/)?.[1] ?? "");
 
 test("ledger: every catalog movement gets the columns its metrics ask for", async () => {
   await openSwapSession(catalogNamed("Barbell bench press"));
@@ -1631,8 +1631,19 @@ test("ledger: every catalog movement gets the columns its metrics ask for", asyn
 });
 
 /* The markup of a rep table, header and first two rows, as it was drawn before time and distance had columns. */
-const REP_HEAD = "";
-const REP_ROWS = {};
+const REP_HEAD = '<div class="ledgerline__head"><span>Set</span><span class="ledgerline__vals"><span class="fx-col">kg</span><span class="fx-col">reps</span><span class="fx-col">Left</span></span></div>';
+const LOADED_ROWS = '<button type="button" class="ledgerline" data-ldone data-editex="slot-a" data-editn="1" aria-label="Edit set 1"><span class="ledgerline__idx"><span class="fx-check" aria-hidden="true"></span></span><span class="ledgerline__vals"><span class="fx-col" data-lv="load">40</span><span class="fx-col" data-lv="reps">8</span><span class="fx-col" data-lv="rir">2</span></span></button><div class="ledgerline ledgerline--open" data-lrow="2"><span class="ledgerline__idx" data-state-mark>2</span><span class="ledgerline__vals"><span class="fx-col is-soft" data-lv="load">40</span><span class="fx-col is-soft" data-lv="reps">8</span><span class="fx-col is-soft" data-lv="rir">2</span></span></div>';
+const BARE_ROWS = '<button type="button" class="ledgerline" data-ldone data-editex="slot-a" data-editn="1" aria-label="Edit set 1"><span class="ledgerline__idx"><span class="fx-check" aria-hidden="true"></span></span><span class="ledgerline__vals"><span class="fx-col" data-lv="load">—</span><span class="fx-col" data-lv="reps">8</span><span class="fx-col" data-lv="rir">2</span></span></button><div class="ledgerline ledgerline--open" data-lrow="2"><span class="ledgerline__idx" data-state-mark>2</span><span class="ledgerline__vals"><span class="fx-col is-soft" data-lv="load">—</span><span class="fx-col is-soft" data-lv="reps">8</span><span class="fx-col is-soft" data-lv="rir">2</span></span></div>';
+const REP_ROWS = {
+  "loadKg+reps": LOADED_ROWS,
+  "loadKg+repsPerSide": LOADED_ROWS,
+  "persistentLoadPerSideKg+repsPerSide": LOADED_ROWS,
+  "reps": BARE_ROWS,
+  "reps+assistanceKg": LOADED_ROWS,
+  "reps+loadPerSideKg": LOADED_ROWS,
+  "repsPerSide": BARE_ROWS,
+  "repsPerSide+loadPerSideKg": LOADED_ROWS,
+};
 const repRows = async () => {
   const compositions = new Map();
   for (const entry of rt.catalogSnapshot.exercises)
@@ -1753,15 +1764,21 @@ test("ledger: the previous-set line states each composition without reps in its 
       const line = nameLine(ledger(lang).rows, 1);
       assert.ok(line.startsWith(word), `${composition} ${lang}: ${line}`);
       assert.ok(!line.includes("{") && !/(^| )0 /.test(line), `${composition} ${lang}: ${line}`);
-      assert.ok(line.includes("45 "), `${composition} ${lang}: ${line}`);
+      assert.ok(line.includes("45 "), `${composition} ${lang}: ${line}`);
     }
   }
   const lineFor = async (name, values, lang, settings) => {
     const entry = catalogNamed(name);
     const log = await historyOf(entry, values);
     await openSwapSession(entry, { log, settings });
-    return nameLine(ledger(lang).rows, 1).replace(/ /g, " ").replace(/ · [^·]*$/, "");
+    return nameLine(ledger(lang).rows, 1).replace(/ · [^·]*$/, "");
   };
+  // Two figures, or a figure per side, read under the values; one plain figure stays beside them.
+  for (const [name, values, long] of [["Side plank", { amount: 45 }, true], ["Forearm plank", { amount: 45 }, false], ["Goblet carry", { load: 24, amount: 40 }, true]]) {
+    const entry = catalogNamed(name);
+    await openSwapSession(entry, { log: await historyOf(entry, values) });
+    assert.equal(ledger().rows.includes("ledgerline__prevset--long"), long, name);
+  }
   assert.equal(await lineFor("Side plank", { amount: 45 }, "en"), "last 45 s per side");
   assert.equal(await lineFor("Goblet carry", { load: 95, amount: 40 }, "pt"), "antes 95 kg × 40 m");
   assert.equal(await lineFor(rowing().name, { amount: 1800 }, "en"), "last 1800 s · 1800 m");

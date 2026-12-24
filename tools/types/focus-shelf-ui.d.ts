@@ -17,6 +17,7 @@ interface Window {
       syncFocusFloor(): void;
       sizeFocusDeck(): void;
       fitFocusLedger(card: HTMLElement | null): boolean;
+      cueFigureHtml(sentence: string, figureHtml: string): string;
     };
   };
 }
