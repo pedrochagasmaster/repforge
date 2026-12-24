@@ -418,6 +418,26 @@
       "content": "flat",
       "scenario": "One exercise at a time."
     },
+    "workout/focus-timed-hold": {
+      "owner": "focus-metric-columns",
+      "content": "flat",
+      "scenario": "A timed hold: the set table shows Time in place of kg and reps, with one set logged."
+    },
+    "workout/focus-carry": {
+      "owner": "focus-metric-columns",
+      "content": "flat",
+      "scenario": "A loaded carry: the set table shows kg and Distance, with one set logged."
+    },
+    "workout/focus-time-distance": {
+      "owner": "focus-metric-columns",
+      "content": "flat",
+      "scenario": "Rowing: the set table shows Time and Distance with long values, with one set logged."
+    },
+    "workout/focus-mixed-swap": {
+      "owner": "focus-metric-columns",
+      "content": "flat",
+      "scenario": "A set logged as load and reps, then a swap to a timed hold: that row keeps its own figures and names its exercise."
+    },
     "workout/first-set-guide": {
       "owner": "tip-modal-2026-10-17",
       "content": "flat",
@@ -2750,7 +2770,11 @@
         "workout/prelude-summary",
         "workout/prelude-suppressed",
         "workout/prelude-warm",
-        "workout/prelude-tie"
+        "workout/prelude-tie",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ],
       "neverDisabledReason": "A note can always be written for the exercise in progress."
     },
@@ -4718,7 +4742,11 @@
         "workout/prelude-summary",
         "workout/prelude-suppressed",
         "workout/prelude-warm",
-        "workout/prelude-tie"
+        "workout/prelude-tie",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -5944,7 +5972,11 @@
         "workout/past-zero-why",
         "workout/prelude-rest",
         "workout/prelude-summary",
-        "workout/prelude-tie"
+        "workout/prelude-tie",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ],
       "neverDisabledReason": "The tab exists only while a rest runs or has just run out, and it always opens the sheet."
     },
@@ -6774,7 +6806,11 @@
         "workout/prelude-summary",
         "workout/prelude-suppressed",
         "workout/prelude-warm",
-        "workout/prelude-tie"
+        "workout/prelude-tie",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -8713,7 +8749,11 @@
         "workout/prelude-summary",
         "workout/prelude-tie",
         "workout/prelude-learned",
-        "workout/prelude-suppressed"
+        "workout/prelude-suppressed",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ],
       "progressScopes": {
         "workout-exercise-order": "exercise-set"
@@ -8893,7 +8933,11 @@
         "workout/prelude-summary",
         "workout/prelude-tie",
         "workout/prelude-learned",
-        "workout/prelude-suppressed"
+        "workout/prelude-suppressed",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -9166,7 +9210,11 @@
         "workout/prelude-summary",
         "workout/prelude-suppressed",
         "workout/prelude-warm",
-        "workout/prelude-tie"
+        "workout/prelude-tie",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ],
       "neverDisabledReason": "The header draws the name only while the workout has an exercise to open, and opening it is always available."
     },
@@ -9203,7 +9251,11 @@
         "workout/last-rep-slow",
         "workout/past-zero-ledger",
         "workout/past-zero-why",
-        "workout/prelude-tie"
+        "workout/prelude-tie",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -9261,7 +9313,11 @@
         "workout/prelude-summary",
         "workout/prelude-tie",
         "workout/prelude-learned",
-        "workout/prelude-suppressed"
+        "workout/prelude-suppressed",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -10205,7 +10261,11 @@
         "workout/prelude-rest",
         "workout/prelude-summary",
         "workout/prelude-tie",
-        "workout/prelude-suppressed"
+        "workout/prelude-suppressed",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -10289,7 +10349,11 @@
         "workout/past-zero-selected",
         "workout/past-zero-ledger",
         "workout/past-zero-why",
-        "workout/prelude-tie"
+        "workout/prelude-tie",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -10351,7 +10415,11 @@
         "workout/prelude-rest",
         "workout/prelude-summary",
         "workout/prelude-suppressed",
-        "workout/prelude-tie"
+        "workout/prelude-tie",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -11299,7 +11367,11 @@
         "workout/prelude-summary",
         "workout/prelude-tie",
         "workout/prelude-learned",
-        "workout/prelude-suppressed"
+        "workout/prelude-suppressed",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -11407,7 +11479,11 @@
         "workout/past-zero-why",
         "workout/prelude-summary",
         "workout/prelude-tie",
-        "workout/prelude-suppressed"
+        "workout/prelude-suppressed",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -11461,7 +11537,11 @@
         "workout/past-zero-why",
         "workout/prelude-summary",
         "workout/prelude-tie",
-        "workout/prelude-suppressed"
+        "workout/prelude-suppressed",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -11543,7 +11623,11 @@
         "workout/prelude-summary",
         "workout/prelude-tie",
         "workout/prelude-learned",
-        "workout/prelude-suppressed"
+        "workout/prelude-suppressed",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -11611,7 +11695,11 @@
         "workout/prelude-rest",
         "workout/prelude-summary",
         "workout/prelude-tie",
-        "workout/prelude-suppressed"
+        "workout/prelude-suppressed",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -11671,7 +11759,11 @@
         "workout/past-zero-why",
         "workout/prelude-summary",
         "workout/prelude-tie",
-        "workout/prelude-suppressed"
+        "workout/prelude-suppressed",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ],
       "neverDisabledReason": "The way to change how effort is logged stays reachable whenever the shelf is."
     },
@@ -11866,7 +11958,11 @@
         "workout/past-zero-selected",
         "workout/past-zero-ledger",
         "workout/past-zero-why",
-        "workout/prelude-tie"
+        "workout/prelude-tie",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -11928,7 +12024,11 @@
         "workout/prelude-rest",
         "workout/prelude-summary",
         "workout/prelude-tie",
-        "workout/prelude-suppressed"
+        "workout/prelude-suppressed",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -11990,7 +12090,11 @@
         "workout/prelude-summary",
         "workout/prelude-suppressed",
         "workout/prelude-warm",
-        "workout/prelude-tie"
+        "workout/prelude-tie",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -12046,7 +12150,11 @@
         "workout/past-zero-selected",
         "workout/past-zero-ledger",
         "workout/past-zero-why",
-        "workout/prelude-tie"
+        "workout/prelude-tie",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -15129,7 +15237,11 @@
         "workout/prelude-rest",
         "workout/prelude-summary",
         "workout/prelude-tie",
-        "workout/prelude-learned"
+        "workout/prelude-learned",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -17412,7 +17524,11 @@
         "workout/prelude-summary",
         "workout/prelude-suppressed",
         "workout/prelude-warm",
-        "workout/prelude-tie"
+        "workout/prelude-tie",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ],
       "neverDisabledReason": "Available throughout an active workout to open its owning sheet."
     },
@@ -17473,7 +17589,11 @@
         "workout/prelude-summary",
         "workout/prelude-suppressed",
         "workout/prelude-warm",
-        "workout/prelude-tie"
+        "workout/prelude-tie",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ],
       "neverDisabledReason": "Available throughout an active workout to open its owning sheet."
     },
@@ -18105,7 +18225,11 @@
         "workout/past-zero-selected",
         "workout/past-zero-ledger",
         "workout/past-zero-why",
-        "workout/prelude-tie"
+        "workout/prelude-tie",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -18361,7 +18485,11 @@
         "workout/prelude-tie",
         "workout/prelude-learned",
         "workout/prelude-suppressed",
-        "workout/prelude-warm"
+        "workout/prelude-warm",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -18396,7 +18524,11 @@
         "workout/prelude-summary",
         "workout/prelude-tie",
         "workout/prelude-learned",
-        "workout/prelude-suppressed"
+        "workout/prelude-suppressed",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     }
   ],
@@ -18523,7 +18655,11 @@
         "workout/past-zero-why",
         "workout/prelude-rest",
         "workout/prelude-summary",
-        "workout/prelude-tie"
+        "workout/prelude-tie",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -18560,7 +18696,11 @@
         "workout/past-zero-why",
         "workout/prelude-rest",
         "workout/prelude-summary",
-        "workout/prelude-tie"
+        "workout/prelude-tie",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
@@ -18608,7 +18748,11 @@
         "workout/prelude-tie",
         "workout/prelude-learned",
         "workout/prelude-suppressed",
-        "workout/prelude-warm"
+        "workout/prelude-warm",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ],
       "cssLiterals": [
         {
@@ -18704,7 +18848,11 @@
         "workout/past-zero",
         "workout/past-zero-selected",
         "workout/past-zero-ledger",
-        "workout/past-zero-why"
+        "workout/past-zero-why",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ],
       "sourceOnly": true,
       "sourceOnlyReason": "Focus and library glossary popovers have rendered states; the workout overflow menu remains on-demand."
@@ -18737,7 +18885,11 @@
         "workout/past-zero",
         "workout/past-zero-selected",
         "workout/past-zero-ledger",
-        "workout/past-zero-why"
+        "workout/past-zero-why",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ],
       "sourceOnly": true,
       "sourceOnlyReason": "The effort explanation opens after tapping the current-set value; canonical Focus frames keep it closed."
@@ -19024,7 +19176,11 @@
         "workout/past-zero",
         "workout/past-zero-selected",
         "workout/past-zero-ledger",
-        "workout/past-zero-why"
+        "workout/past-zero-why",
+        "workout/focus-timed-hold",
+        "workout/focus-carry",
+        "workout/focus-time-distance",
+        "workout/focus-mixed-swap"
       ]
     },
     {
