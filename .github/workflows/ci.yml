@@ -57,6 +57,13 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          # Reviewed images are most of the repository and no step here opens one.
+          sparse-checkout: |
+            /*
+            !/docs/ui-screens/screens/
+            !/docs/design/
+            !/assets/exercise-gifs/
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"
@@ -169,6 +176,13 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          # Reviewed images are most of the repository and no step here opens one.
+          sparse-checkout: |
+            /*
+            !/docs/ui-screens/screens/
+            !/docs/design/
+            !/assets/exercise-gifs/
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"
@@ -218,6 +232,13 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          # Reviewed images are most of the repository and no step here opens one.
+          sparse-checkout: |
+            /*
+            !/docs/ui-screens/screens/
+            !/docs/design/
+            !/assets/exercise-gifs/
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"
@@ -416,6 +437,13 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+          # Reviewed images are most of the repository and no step here opens one.
+          sparse-checkout: |
+            /*
+            !/docs/ui-screens/screens/
+            !/docs/design/
+            !/assets/exercise-gifs/
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"

@@ -718,6 +718,19 @@ test("runners that compare history use blobless checkout without losing historic
   assert.doesNotMatch(section("plan"), /filter: blob:none/, "the planner keeps its ordinary shallow checkout");
 });
 
+test("the planner, the gates and the service lane check out the repository without its reviewed images", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/ci.yml"), "utf8");
+  const jobs = workflow.slice(workflow.indexOf("\njobs:\n")).split(/\n  (?=[a-z][a-z0-9-]*:\n)/);
+  const sparse = jobs.filter((body) => /sparse-checkout: \|/.test(body));
+  assert.deepEqual(sparse.map((body) => body.split(":")[0]).sort(), ["ci", "ci-full", "plan", "service"],
+    "a job that renders, compares or scans the tree keeps every file");
+  const excluded = ["/docs/ui-screens/screens/", "/docs/design/", "/assets/exercise-gifs/"];
+  for (const body of sparse) {
+    assert.match(body, new RegExp(`sparse-checkout: \\|\\n\\s+/\\*\\n${excluded.map((path) => `\\s+!${path}\\n`).join("")}\\s+sparse-checkout-cone-mode: false`),
+      "everything else stays, so a new module or fixture never needs an entry here");
+  }
+});
+
 test("the workflow stages the targeted full lane behind a passing PR lane", () => {
   const workflow = readFileSync(join(process.cwd(), ".github/workflows/ci.yml"), "utf8");
   assert.match(workflow, /shard: \$\{\{ fromJSON\(needs\.plan\.outputs\.shards\) \}\}/, "the shard list comes from the inventory, not the YAML");
