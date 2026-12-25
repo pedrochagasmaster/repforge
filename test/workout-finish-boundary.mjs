@@ -8,6 +8,7 @@ import { loadManifest } from "../tools/ui-screens/manifest.mjs";
 import { appState, installPerSideHistory, PER_SIDE_READING_EXERCISES } from "../tools/ui-screens/screens-app.mjs";
 import { dismissChrome, openPage } from "../tools/ui-screens/session.mjs";
 import { STATE_KEY as stateKey } from "./lib/storage-names.mjs";
+import { suiteSections } from "./lib/sections.mjs";
 
 const base = process.env.REPFORGE_URL || "http://localhost:8000/";
 const WEIGHT = "2555c6f170d8805cafa6d16d3fdddbaa";
@@ -1162,16 +1163,21 @@ async function preludeDumbbell(browser) {
 }
 
 const browser = await launchChromium();
-const pastZeroOnly = process.env.REPFORGE_PAST_ZERO_ONLY === "1";
-const preludeOnly = process.env.REPFORGE_PRELUDE_ONLY === "1";
+const runs = suiteSections(["past-zero", "prelude", "finish", "rest-and-voice", "session-zero"]);
 try {
-  if (!preludeOnly) await pastZero(browser);
-  await prelude(browser);
-  await preludeLearning(browser);
-  await preludePrecedence(browser);
-  await preludeScopes(browser);
-  await preludeDumbbell(browser);
-  if (!pastZeroOnly && !preludeOnly) await otherFinishContracts(browser);
+  if (runs("past-zero")) await pastZero(browser);
+  if (runs("prelude")) {
+    await prelude(browser);
+    await preludeLearning(browser);
+    await preludePrecedence(browser);
+    await preludeScopes(browser);
+    await preludeDumbbell(browser);
+  }
+  if (runs("finish")) await otherFinishContracts(browser);
+  if (runs("rest-and-voice")) {
+    await restOverrunOffer(browser);
+    await voiceProof(browser);
+  }
 } finally {
   await browser.close();
 }
@@ -1790,11 +1796,9 @@ async function otherFinishContracts(browser) {
     }, "a refused Early finish still exposes Recovery when reopening cancels the sheet close: " + JSON.stringify(cancelledClose));
     await context.close();
   }
-  await restOverrunOffer(browser);
-  await voiceProof(browser);
 }
 
 if (guardFailures.length) throw new Error(`guards failed: ${guardFailures.join("; ")}`);
 console.log("PASS: workout finish boundary");
 
-if (!pastZeroOnly && !preludeOnly) await import("./session-zero-browser.mjs");
+if (runs("session-zero")) await import("./session-zero-browser.mjs");

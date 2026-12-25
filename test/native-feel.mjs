@@ -67,6 +67,7 @@ import { measureRenderedRoles } from "../tools/ui-system-rendered.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { openCatalogState } from "./fixtures/catalog-state.mjs";
 import { metricLogRow } from "./fixtures/history-metric-rows.mjs";
+import { suiteSections } from "./lib/sections.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 
@@ -2894,16 +2895,19 @@ async function dockGuard(browser) {
   } finally { await context.close(); }
 }
 
-// NATIVE_FEEL_ONLY=dock runs the viewport guard regression; =press runs the held scroller-press regression, =rest runs the ten-cycle held Settings probe, =large runs just phase 5, =shelf just its addendum, =wheel just the wheel picker and =swipe just the
-// history and back-swipe phases, =appearance just Appearance control behaviour, =controls all native controls, =refresh just the catalog layout regressions, and =core the remaining phases.
-// dock + refresh + core + large covers the complete suite, including the shelf addendum, within separate runner limits; CI runs everything.
-const ONLY = process.env.NATIVE_FEEL_ONLY || "";
+// --only names sections; CI runs them as separate commands. NATIVE_FEEL_ONLY=rest is a local probe of ten held Settings
+// cycles, and =appearance runs only the Appearance control.
+const runs = suiteSections(["dock", "press", "controls", "wheel", "navigation", "large"]);
+const PROBE = process.env.NATIVE_FEEL_ONLY || "";
+if (!["", "rest", "appearance"].includes(PROBE)) throw new Error(`Unknown NATIVE_FEEL_ONLY probe ${PROBE}; use --only for a section`);
+const wants = (section) => !PROBE && runs(section);
 const browser = await launchChromium();
 try {
- if (!ONLY || ONLY === "dock") await dockGuard(browser);
- if (ONLY === "press") await scrollerPress(browser);
- if (!ONLY || ONLY === "refresh") await refreshLayout(browser);
- if (!ONLY || ONLY === "core") {
+ if (wants("dock")) {
+  await dockGuard(browser);
+  await refreshLayout(browser);
+ }
+ if (wants("press")) {
   phase("A primary action is pressed on touch-down");
   {
     const { context, page, touch } = await todayPage(browser);
@@ -3059,6 +3063,8 @@ try {
     await context.close();
   }
 
+ }
+ if (wants("controls")) {
   await controlsWithoutMotionLayer(browser);
   await nativeEditorControls(browser);
   await reducedMotionSheets(browser);
@@ -3066,8 +3072,12 @@ try {
   await detents(browser);
   await dayPickerCommits(browser);
   await libraryOverEditorSheet(browser);
+ }
+ if (wants("wheel")) {
   await wheelPicker(browser);
   await wheelPhysics(browser);
+ }
+ if (wants("navigation")) {
   await routeHistory(browser);
   await autoSwipe(browser);
   await standaloneSwipe(browser);
@@ -3077,28 +3087,18 @@ try {
   await editorSheetAndBar(browser);
   await perSideOverflow(browser);
  }
-  if (ONLY === "rest") {
-    const { context, page } = await todayPage(browser);
-    await page.click("#openSettings");
-    await restStepperRelease(page);
-    await context.close();
-  }
-  if (ONLY === "appearance") await nativeControls(browser, { appearanceOnly: true });
-  if (ONLY === "controls") await nativeControls(browser);
-  if (ONLY === "wheel") {
-    await wheelPicker(browser);
-    await wheelPhysics(browser);
-  }
-  if (!ONLY || ONLY === "large") {
-    await largeTextFocus(browser);
-    await largeTextDock(browser);
-  }
-  if (ONLY === "swipe") {
-    await routeHistory(browser);
-    await autoSwipe(browser);
-    await standaloneSwipe(browser);
-  }
-  if (!["dock", "wheel", "swipe", "rest", "refresh", "press", "core", "appearance", "controls"].includes(ONLY)) await concentricShelf(browser);
+ if (wants("large")) {
+  await largeTextFocus(browser);
+  await largeTextDock(browser);
+  await concentricShelf(browser);
+ }
+ if (PROBE === "rest") {
+  const { context, page } = await todayPage(browser);
+  await page.click("#openSettings");
+  await restStepperRelease(page);
+  await context.close();
+ }
+ if (PROBE === "appearance") await nativeControls(browser, { appearanceOnly: true });
 } finally {
   await browser.close();
 }
