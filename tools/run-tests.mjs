@@ -5,7 +5,7 @@ import { createHash } from "node:crypto";
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, writeFileSync, writeSync } from "node:fs";
 import { dirname, join, resolve, relative, isAbsolute } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { SUITES, FULL_SUITES, INVENTORY, BROWSER_LANES, browserEntries, commandArgs, inventoryErrors, parseShard, shardSuites, suiteId } from "../test/suites.mjs";
+import { SUITES, FULL_SUITES, INVENTORY, BROWSER_LANES, browserEntries, commandArgs, inventoryErrors, parseShard, shardSuites, suiteId, suiteSeconds } from "../test/suites.mjs";
 import { changedFilesForTests, changedFilesForEdit, changedFilesForPacket, formatAffected, fullLaneEntries, parseFullSelection, selectBranch, selectPacket, selectEdit } from "./test-selection.mjs";
 import { maybeStartLocalPreview } from "./local-preview.mjs";
 import { DETERMINISTIC_MARKER } from "./ci-captures.mjs";
@@ -91,10 +91,45 @@ function writeBrowserEvidence({ suiteDir, row, source }) {
   return path;
 }
 
+/**
+ * Slots shared by every lane of one invocation: up to `limit` commands run at once, the longest first, so a runner's
+ * cores are not idle while one browser waits on a timer. A command marked `exclusive` in test/suites.mjs, and every
+ * diagnostic replay, waits for the others to finish and then has the machine to itself.
+ */
+export function suiteSlots(limit) {
+  if (!Number.isInteger(limit) || limit < 1) throw new Error(`Suite concurrency must be a positive integer, got ${limit}`);
+  const waiting = [];
+  let running = 0, alone = false;
+  const pump = () => {
+    while (waiting.length && !alone) {
+      const next = waiting[0];
+      if (next.exclusive ? running > 0 : running >= limit) return;
+      waiting.shift();
+      running += 1;
+      alone = next.exclusive;
+      next.start();
+    }
+  };
+  return {
+    limit,
+    /** Set by an interrupted or fail-fast command: nothing that is still waiting starts. */
+    stopped: false,
+    acquire({ seconds = 0, exclusive = false } = {}) {
+      return new Promise((start) => {
+        waiting.push({ seconds, exclusive, start });
+        waiting.sort((a, b) => a.exclusive - b.exclusive || b.seconds - a.seconds);
+        // Every lane queues its commands before the first one starts.
+        queueMicrotask(pump);
+      });
+    },
+    release() { running -= 1; alone = false; pump(); },
+  };
+}
+
 export async function runLane(lane, entries, {
   cwd = ROOT, outputDir = join(ROOT, ".ci-results", lane), env = process.env,
   diagnosticReplay = false, browser = BROWSER_LANES.has(lane), summaryPath = env.GITHUB_STEP_SUMMARY, verbose = false,
-  failFast = false, source = null,
+  failFast = false, source = null, slots = suiteSlots(1),
   // Where the lane's progress lines go. A test that runs a fixture lane under node --test passes its own sink: the
   // child's stdout is also the runner's message channel, and a progress line written into it can split a frame.
   log = console.log,
@@ -103,7 +138,7 @@ export async function runLane(lane, entries, {
   const executionSource = source || sourceIdentity(cwd, env);
   const report = { lane, revision: executionSource.head, results: [] };
   const save = () => writeFileSync(join(outputDir, "results.json"), JSON.stringify(report, null, 2) + "\n");
-  for (const suite of entries) {
+  const runSuite = async (suite) => {
     const id = suiteId(suite);
     const suiteDir = join(outputDir, id);
     rmSync(suiteDir, { recursive: true, force: true });
@@ -123,25 +158,50 @@ export async function runLane(lane, entries, {
         console.error("Hint: test/node_modules is not installed in this checkout. Run pure-Node suites directly (e.g. node tools/check-architecture.mjs, node test/<suite>.mjs) or install test deps (`npm ci --prefix test`) before running the full fast/browser lanes.");
       }
     }
+    if (row.initial.interrupted || (failFast && row.status === "failed")) slots.stopped = true;
+    return { suite, row, suiteDir };
+  };
+  const replay = async ({ suite, row, suiteDir }) => {
     const marker = join(suiteDir, "initial", DETERMINISTIC_MARKER);
     if (row.status === "failed" && existsSync(marker)) {
       row.deterministicFailure = JSON.parse(readFileSync(marker, "utf8")).reason;
-      log(`  no diagnostic replay: ${id} failed deterministically (${row.deterministicFailure})`);
+      log(`  no diagnostic replay: ${row.id} failed deterministically (${row.deterministicFailure})`);
       save();
     } else if (row.status === "failed" && browser && diagnosticReplay && !row.initial.timedOut && !row.initial.interrupted) {
-      log(`↻ diagnostic replay: ${id} (cannot change the gate result)`);
-      row.diagnostic = await execute(suite, {
-        cwd, outputDir: join(suiteDir, "diagnostic"), env: { ...env, REPFORGE_TRACE: "1" }, verbose,
-      });
+      await slots.acquire({ exclusive: true });
+      try {
+        log(`↻ diagnostic replay: ${row.id} (cannot change the gate result)`);
+        row.diagnostic = await execute(suite, {
+          cwd, outputDir: join(suiteDir, "diagnostic"), env: { ...env, REPFORGE_TRACE: "1" }, verbose,
+        });
+      } finally { slots.release(); }
       log(`  diagnostic ${row.diagnostic.status} in ${(row.diagnostic.durationMs / 1000).toFixed(2)}s; original remains FAILED`);
       row.suspectedFlake = row.diagnostic.status === "passed";
-      if (row.suspectedFlake) console.warn(`Suspected synchronization flake: ${id}; initial failed, diagnostic passed. Gate remains red.`);
+      if (row.suspectedFlake) console.warn(`Suspected synchronization flake: ${row.id}; initial failed, diagnostic passed. Gate remains red.`);
+      if (row.diagnostic.interrupted) slots.stopped = true;
       save();
     }
-    if (row.initial.interrupted || row.diagnostic?.interrupted || (failFast && row.status === "failed")) break;
+  };
+  const inSlot = async (suite) => {
+    await slots.acquire({ seconds: suiteSeconds(suite), exclusive: Boolean(suite.exclusive) });
+    try { return slots.stopped ? null : await runSuite(suite); } finally { slots.release(); }
+  };
+  if (slots.limit === 1) {
+    for (const suite of entries) {
+      if (slots.stopped) break;
+      await replay(await inSlot(suite));
+    }
+  } else {
+    await Promise.all(entries.map(async (suite) => {
+      const outcome = await inSlot(suite);
+      if (outcome) await replay(outcome);
+    }));
+    const order = new Map(entries.map((suite, index) => [suiteId(suite), index]));
+    report.results.sort((a, b) => order.get(a.id) - order.get(b.id));
   }
-  report.notRun = entries.length - report.results.length;
-  for (const suite of entries.slice(report.results.length)) report.results.push({
+  const started = new Set(report.results.map(({ id }) => id));
+  report.notRun = entries.length - started.size;
+  for (const suite of entries) if (!started.has(suiteId(suite))) report.results.push({
     id: suiteId(suite), command: ["node", ...commandArgs(suite)], status: "not-run-after-failure",
   });
   report.failed = report.results.filter((r) => r.status === "failed").length;
@@ -335,16 +395,22 @@ function writeInvocation(scope, entries, reports, selectionDurationMs, started) 
 async function runGroups(groups, { verbose, env = process.env, failFast = false, source = null }) {
   let failed = false;
   const reports = [];
-  for (const [lane, entries] of groups) {
-    if (!entries.length) continue;
-    const report = await runLane(lane, entries, { env, diagnosticReplay: env.REPFORGE_DIAGNOSTIC_REPLAY === "1", verbose, failFast, source });
+  // CI sets REPFORGE_SUITE_CONCURRENCY; without it, and in every fail-fast run, commands run one at a time.
+  const slots = suiteSlots(failFast ? 1 : Number(env.REPFORGE_SUITE_CONCURRENCY || 1));
+  const start = ([lane, entries]) => runLane(lane, entries, { env, diagnosticReplay: env.REPFORGE_DIAGNOSTIC_REPLAY === "1", verbose, failFast, source, slots });
+  const selected = groups.filter(([, entries]) => entries.length);
+  // Concurrent lanes share the slots, so they are all queued together.
+  const running = slots.limit > 1 ? selected.map(start) : [];
+  for (const [index, group] of selected.entries()) {
+    const [lane] = group;
+    const report = await (running[index] || start(group));
     reports.push(report);
     failed ||= report.failed > 0 || report.notRun > 0;
     if (report.failed) {
       const first = report.results.find((row) => row.status === "failed");
       console.error(`FAILED ${first.command.join(" ")}\nLog: .ci-results/${lane}/${first.id}/initial/output.log\nRerun only this contract:\n  node tools/run-tests.mjs ${lane} --suite-id ${first.id}`);
     }
-    if (report.notRun || (failFast && report.failed)) break;
+    if (!running.length && (report.notRun || (failFast && report.failed))) break;
   }
   if (failed) process.exitCode = 1;
   return reports;
