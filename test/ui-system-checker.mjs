@@ -910,6 +910,8 @@ try {
       <div id="uiOwnMarkGood" aria-current="true" style="width:80px;height:44px;background:#fff;color:#111"><span data-state-mark style="display:block;width:24px;height:24px;border-radius:50%;background:#111;color:#fff">1</span></div>
       <div id="uiOwnMarkBad" aria-current="true" style="width:80px;height:44px;background:#fff;color:#111"><span data-state-mark style="display:block;width:24px;height:24px;border-radius:50%;background:#e6e6e6;color:#111">1</span></div>
       <button id="uiSelectedSurface" aria-pressed="true" style="position:relative;isolation:isolate;display:block;width:80px;height:44px;border:0;background:none;color:#111">Pill</button>
+      <button id="uiSurfaceTextGood" class="uiSurfaceTextGood" style="position:relative;isolation:isolate;display:block;width:80px;height:44px;border:0;background:none;color:#fff">Pill</button>
+      <button id="uiSurfaceTextBad" class="uiSurfaceTextBad" style="position:relative;isolation:isolate;display:block;width:80px;height:44px;border:0;background:none;color:#111">Pill</button>
       <button id="uiPseudoGood" role="checkbox" aria-checked="false" style="display:block;width:44px;height:32px;border:0;background:transparent"></button>
       <button id="uiPseudoBad" role="checkbox" aria-checked="false" style="display:block;width:44px;height:32px;border:0;background:transparent"></button>
       <style>
@@ -920,6 +922,7 @@ try {
         #uiSelectedDotGood::before,#uiSelectedDotBad::before{content:"";position:absolute;right:4px;top:4px;width:8px;height:8px;border-radius:50%}
         #uiSelectedDotGood::before{background:#111}
         #uiSelectedDotBad::before{background:#f1f1f1}
+        #uiSurfaceTextGood::before,#uiSurfaceTextBad::before{content:"";position:absolute;inset:4px;z-index:-1;border-radius:999px;background:#1b1a17}
         #uiSelectedSurface::before{content:"";position:absolute;inset:4px;z-index:-1;border:1px solid #111;border-radius:999px;background:#f3f2ef}
       </style>
     </div>`));
@@ -963,6 +966,11 @@ try {
     `a pseudo-element covering the control is its surface, not a state mark: ${JSON.stringify(contextualRoles)}`);
   assert.equal(contextualRoles.find((item) => item.kind === "boundary" && item.selector.includes("uiSelectedSurface"))?.status, "pass",
     `the surface pseudo-element's boundary is what is measured: ${JSON.stringify(contextualRoles)}`);
+  const surfaceText = (await opened.page.evaluate(measureRenderedRoles, { components: [] })).filter((item) => item.kind === "text" && item.selector.includes("uiSurfaceText"));
+  assert.equal(surfaceText.find((item) => item.selector.includes("uiSurfaceTextGood"))?.status, "pass",
+    `a label is measured on the surface drawn behind it: ${JSON.stringify(surfaceText)}`);
+  assert.equal(surfaceText.find((item) => item.selector.includes("uiSurfaceTextBad"))?.status, "fail",
+    `a label lost in the surface drawn behind it is still a failure: ${JSON.stringify(surfaceText)}`);
   await opened.page.evaluate(() => document.querySelector("#uiSystemFaults")?.remove());
   // A heading is read whole (R7 V-05): a line clamp that cuts one short fails the audit; one that only reserves room does not.
   await opened.page.evaluate(() => document.body.insertAdjacentHTML("beforeend", `

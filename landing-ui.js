@@ -839,7 +839,7 @@ function renderLandingFeatures(){
       ring:q(1,".firstrun-fx__ring"),ph:q(1,".firstrun-fx__ph"),typed:q(1,".firstrun-fx__q"),caret:q(1,".firstrun-fx__caret"),res:qa(1,".firstrun-fx__res"),
       hl:q(1,".firstrun-fx__hl"),tap:q(1,".landing-touch"),query:lang==="pt"?"supino com halt":"dumbbell bench"},
     {root:q(2,".firstrun-fx"),ring:q(2,".firstrun-fx__ring"),ph:q(2,".firstrun-fx__ph"),typed:q(2,".firstrun-fx__q"),caret:q(2,".firstrun-fx__caret"),
-      search:q(2,".firstrun-fx__search"),ul:q(2,".firstrun-fx__ul"),all:q(2,".firstrun-fx__all .firstrun-fx__chipx"),
+      search:q(2,".firstrun-fx__search"),ul:q(2,".firstrun-fx__ul"),all:q(2,".firstrun-fx__all .firstrun-fx__chipx"),allWas:q(2,".firstrun-fx__all > .pchip:first-child"),
       pick:q(2,".firstrun-fx__pick"),pickOn:q(2,".firstrun-fx__pick .firstrun-fx__chipx"),g0:qa(2,".firstrun-fx__g0 .librow"),
       g1:qa(2,".firstrun-fx__g1 .librow"),g2:qa(2,".firstrun-fx__g2 .librow"),tap:q(2,".landing-touch"),query:lang==="pt"?"supino":"press"},
     {root:q(3,".firstrun-fx"),pa:q(3,".firstrun-fx__pa"),pb:q(3,".firstrun-fx__pb"),scrim:q(3,".firstrun-fx__scrim"),sheet:q(3,".firstrun-fx__share"),
@@ -1005,7 +1005,7 @@ function paintLandingFeature(i,u){
     const out1=seg(3.9,4.1);
     s.g1.forEach((row,k)=>{const v=out(seg(1.45+k*.1,1.8+k*.1));op(row,v*(1-out1));tf(row,`translateY(${r((1-v)*10)}px)`)});
     tf(s.pick.parentElement,`translateX(${r(-s.scroll*inOut(seg(2.9,3.35)))}px)`);
-    const sel=seg(3.75,3.85);op(s.pickOn,sel);op(s.all,sel);
+    const sel=seg(3.75,3.85);op(s.pickOn,sel);op(s.all,sel);op(s.allWas,1-sel);
     tf(s.pick,`scale(${r(1-.05*press(3.75))})`);
     s.g2.forEach((row,k)=>{const v=out(seg(4.1+k*.09,4.45+k*.09));op(row,v);tf(row,`translateY(${r((1-v)*10)}px)`)})}
   else if(i===3){

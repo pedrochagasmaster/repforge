@@ -13428,7 +13428,38 @@
       "rationale": "Review's grouped surfaces: each period, the outcomes, and a proposal's changes and choices sit on one flat card with the shared hairline shadow in dark.",
       "owner": "plan-058",
       "catalogStates": [
-        "progress/review"
+        "progress/recovery-active",
+        "progress/recovery-reassessment",
+        "progress/review",
+        "progress/review-active",
+        "progress/review-complete",
+        "progress/review-evaluated",
+        "progress/review-insufficient",
+        "progress/review-proposal",
+        "progress/sibling-lower-frequency",
+        "progress/sibling-shorter-session",
+        "progress/volume-reduction-preview"
+      ]
+    },
+    {
+      "id": "profile-lifts",
+      "selector": ".profile-lifts",
+      "roles": {
+        "elevation": "flat",
+        "boundary": "decorative"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default"
+      ],
+      "rationale": "The profile's lifts: one flat grouped card with the shared hairline shadow in dark.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "progress/overview-profile",
+        "progress/overview-profile-first",
+        "progress/profile-scope",
+        "session/summary-profile"
       ]
     },
     {

@@ -46,7 +46,19 @@ export async function measureRenderedRoles(input) {
     return rect.width > 0 && rect.height > 0 && style.display !== "none" && style.visibility !== "hidden"
       && !node.closest("[inert],.visually-hidden") && !behindModal(node);
   };
-  const background = (node) => {
+  /* A control can draw its surface on a pseudo-element behind its label (the filter chip's pill, styles.css
+     .pchip::before): that fill, not the colour around the control, is what its text stands on. */
+  const drawnSurface = (node) => {
+    const box = node.getBoundingClientRect();
+    for (const pseudo of ["::before", "::after"]) {
+      const style = getComputedStyle(node, pseudo), fill = color(style.backgroundColor);
+      if (style.content === "none" || style.content === "normal" || style.display === "none" || style.position !== "absolute"
+        || !(Number.parseInt(style.zIndex, 10) < 0) || Number.parseFloat(style.opacity) < 1 || style.backgroundImage !== "none") continue;
+      if ((fill?.[3] || 0) > 0 && parseFloat(style.width) * parseFloat(style.height) >= 0.6 * box.width * box.height) return fill;
+    }
+    return null;
+  };
+  const background = (node, drawn = false) => {
     const chain = [];
     for (let current = node; current; current = current.parentElement) chain.push(current);
     let result = [255, 255, 255, 1];
@@ -69,6 +81,11 @@ export async function measureRenderedRoles(input) {
       if (glass) { result = composite(bg, [255, 255, 255, 1]); alt = composite(bg, [0, 0, 0, 1]); continue; }
       result = composite(bg, result);
       if (alt) alt = composite(bg, alt);
+      const surface = drawn && drawnSurface(current);
+      if (surface) {
+        result = composite(surface, result);
+        if (alt) alt = composite(surface, alt);
+      }
     }
     return alt ? { rgb: result, alt } : { rgb: result };
   };
@@ -174,7 +191,7 @@ export async function measureRenderedRoles(input) {
     if (node.closest?.("[data-audit-hold]")?.dataset.auditHold.split(" ").includes(kind)) return { selector, kind, status: "exempt", reason: "held" };
     if (kind === "disabled-control" && node.matches(":disabled,[aria-disabled='true']")) return { selector, kind, status: "exempt" };
     const style = getComputedStyle(node);
-    let inside = background(node);
+    let inside = background(node, kind === "text" || kind === "disabled-reason");
     if (inside.unsupported && pixels) {
       const offset = parseFloat(style.outlineOffset) || 0;
       inside = (kind === "boundary" && node.namespaceURI === "http://www.w3.org/2000/svg"
@@ -396,7 +413,8 @@ export async function measureRenderedRoles(input) {
     if (!peer) return { selector, kind: "state-cues", status: "unsupported", reason: "no unselected peer to compare" };
     const own = getComputedStyle(node), other = getComputedStyle(peer);
     const cues = [];
-    if (own.backgroundColor !== other.backgroundColor || (underlay(node) && !underlay(peer))) cues.push("fill");
+    const fill = (element) => String(drawnSurface(element) || getComputedStyle(element).backgroundColor);
+    if (fill(node) !== fill(peer) || (underlay(node) && !underlay(peer))) cues.push("fill");
     if (Number.parseFloat(own.fontWeight) > Number.parseFloat(other.fontWeight)) cues.push("weight");
     if (glyph(node) && !glyph(peer)) cues.push("glyph");
     const ink = (element) => [element, ...element.querySelectorAll("*")].filter(visible).map((child) => getComputedStyle(child).color).join("|");
