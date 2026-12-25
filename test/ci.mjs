@@ -33,6 +33,7 @@ import * as storageNames from "./lib/storage-names.mjs";
 import { mutateDurableState, readDurableReplicas, seedDurableState } from "./lib/seed-state.mjs";
 import { holdLock, releaseLock, waitForNoPendingLocks, waitForPendingLocks } from "./lib/locks.mjs";
 import { createChecker } from "./lib/check.mjs";
+import { suiteSections } from "./lib/sections.mjs";
 import { acceptedMutations, arrayOf, assertShape, declaredPaths, literal, matchesShape, object, oneOf, record, ShapeError, unseenPaths } from "./lib/shape.mjs";
 
 /** A fixture lane's progress lines stay out of this file's stdout: under node --test that stream is also the runner's
@@ -147,7 +148,9 @@ test("the ledger places every baseline execution in a lane and records both lane
   assert.equal(new Set(ledger.entries.map(row => row.baselineCommand)).size, ledger.baselineCommands);
   const originalFiles = ledger.entries.map(row => row.baselineCommand.split(" ").find(word => word.endsWith(".mjs")));
   assert.equal(new Set(originalFiles).size, ledger.baselineFiles);
-  const command = (s) => ["node", ...commandArgs(s)].join(" ");
+  // A suite whose sections run as several commands (test/lib/sections.mjs) is still the baseline's one command.
+  const split = (s) => s.args[0] === "--only" && sectionsOf(s.file);
+  const command = (s) => ["node", ...commandArgs(split(s) ? { ...s, args: [] } : s)].join(" ");
   const pr = new Set(Object.values(SUITES).flat().map(command));
   const full = new Set(Object.values(FULL_SUITES).flat().map(command));
   for (const row of ledger.entries) {
@@ -169,7 +172,31 @@ test("the ledger places every baseline execution in a lane and records both lane
   assert.equal(ledger.prFiles, new Set(current.map(s => s.file)).size);
   assert.equal(ledger.fullCommands, fullLane.length, "the ledger's full-lane command count matches the inventory");
   assert.equal(ledger.fullFiles, new Set(fullLane.map(s => s.file)).size);
-  assert.ok(current.length <= ledger.baselineCommands / 2, "the PR lane schedules at most half the baseline commands");
+  assert.ok(pr.size <= ledger.baselineCommands / 2, "the PR lane schedules at most half the baseline commands");
+});
+
+/** The sections a suite declares through test/lib/sections.mjs, or null. */
+function sectionsOf(file) {
+  const declared = readFileSync(file, "utf8").match(/= suiteSections\((\[[^\]]*\])\)/);
+  return declared && JSON.parse(declared[1]);
+}
+
+test("a split suite's commands run each of its sections exactly once", () => {
+  const files = new Set(Object.values(INVENTORY).flat().map(({ file }) => file).filter(sectionsOf));
+  assert.ok(files.has("test/workout-finish-boundary.mjs"), "the split suites are found from their own declarations");
+  for (const file of files) {
+    for (const lanes of [SUITES, FULL_SUITES]) {
+      const scheduled = Object.values(lanes).flat().filter((suite) => suite.file === file);
+      if (!scheduled.length) continue;
+      assert.ok(scheduled.every(({ args }) => args.length === 2 && args[0] === "--only"), `${file}: every command names its sections`);
+      assert.deepEqual(scheduled.flatMap(({ args }) => args[1].split(",")).sort(), [...sectionsOf(file)].sort(), `${file}: scheduled sections`);
+    }
+  }
+  const all = suiteSections(["a", "b"], []), one = suiteSections(["a", "b"], ["--only", "b"]);
+  assert.deepEqual([all("a"), all("b"), one("a"), one("b")], [true, true, false, true]);
+  assert.throws(() => suiteSections(["a"], ["--only", "c"]), /Unknown section c/);
+  assert.throws(() => suiteSections(["a"], ["b"]), /Usage/);
+  assert.throws(() => all("c"), /Undeclared section/, "a mistyped guard cannot silently skip its section");
 });
 
 test("browser suites use the shared preview origin and never own fixed-port servers", () => {
