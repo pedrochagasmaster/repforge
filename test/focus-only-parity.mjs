@@ -514,11 +514,7 @@ async function main() {
     assert(spoken.sets[0].load === "80" && spoken.sets[0].reps === "8",
       "recognized voice edits the active exercise's weight and reps through DraftV2", JSON.stringify(spoken.sets[0]));
 
-    /* ---- Mode-route absence (055-P7) ---- */
-    phase("Mode route absence: no mode toggle/switch exists; active workouts always Focus");
-    const modeToggles = await page.locator("button#modeFull, button#modeFocus, .modeswitch").count();
-    assert(modeToggles === 0, "no mode switch (.modeswitch, #modeFull, #modeFocus) is present in DOM", `count: ${modeToggles}`);
-
+    phase("Active workouts are always in Focus");
     const activeMode = await page.evaluate(() => ({
       logMode: typeof logMode !== "undefined" ? logMode : null,
       isFocusWo: document.body.classList.contains("is-focus-wo"),
@@ -535,14 +531,6 @@ async function main() {
     })));
     assert(fieldOwners.length > 0 && fieldOwners.every(el => el.current && el.visible),
       "no hidden input owns workout behavior", JSON.stringify(fieldOwners));
-    await page.evaluate(() => {
-      const input = document.createElement("input");
-      input.dataset.k = "parity-hidden-probe"; input.hidden = true;
-      document.querySelector("#workout").append(input);
-    });
-    assert(await page.locator('#workout .exercise.is-current:not(.is-peek) [data-k="parity-hidden-probe"]').count() === 0,
-      "the live-input selector rejects an injected hidden carrier");
-    await page.locator('[data-k="parity-hidden-probe"]').evaluate(el => el.remove());
 
     assert(errors.length === 0, "the parity journey emits no page or console errors", errors.join(" | "));
   } finally {

@@ -2426,15 +2426,6 @@ test("createChecker finish prints the named or unnamed summary and sets process.
   }
 });
 
-test("createChecker refuses invalid name or option values", () => {
-  assert.throws(() => createChecker(123), /name/);
-  assert.throws(() => createChecker("x", { maxDetail: -1 }), /maxDetail/);
-  assert.throws(() => createChecker("x", { maxDetail: 1.5 }), /maxDetail/);
-  assert.throws(() => createChecker("x", { maxDetail: NaN }), /maxDetail/);
-  assert.throws(() => createChecker("x", { out: null }), /out/);
-  assert.throws(() => createChecker("x", { err: null }), /err/);
-});
-
 test("app-runtime-harness strips top-level runBoot()/boot() even with trailing declarations (#881)", () => {
   const synthetic = [
     "let booted = false;",

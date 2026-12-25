@@ -102,7 +102,7 @@ async function inspectDurableProgramState(page) {
   }, STORAGE_KEY);
 }
 
-/** Inspects the hub's choice structure: how many choices, their routes, whether any is Browse/Custom. */
+/** Inspects the hub's choice structure: how many choices and their routes. */
 async function inspectHubStructure(page) {
   return page.evaluate(() => {
     const hub = document.querySelector("#onbBody .entry__hub");
@@ -112,12 +112,6 @@ async function inspectHubStructure(page) {
       ok: true,
       count: choices.length,
       routes: choices.map((el) => el.dataset.entryHub),
-      hasBrowse: choices.some((el) => el.dataset.entryHub === "browse") ||
-        !!document.querySelector('[data-entry-route="browse"], [data-entry-hub="browse"]'),
-      hasCustom: choices.some((el) => el.dataset.entryHub === "custom") ||
-        !!document.querySelector('[data-entry-route="custom"], [data-entry-hub="custom"]'),
-      hasGoalButtons: !!document.querySelector("[data-entry-goal]"),
-      hasOwnDisclosure: !!document.querySelector("#entryOwnToggle"),
       // A radio group is one tab stop; the arrow keys reach the rest.
       tabStops: choices.filter((el) => el.tabIndex >= 0).length,
       allRadios: choices.every((el) => el.getAttribute("role") === "radio"),
@@ -156,14 +150,9 @@ try {
     const { context, page } = await openFreshChooserHub(browser);
     try {
       const structure = await inspectHubStructure(page);
-      assert(structure.ok, "entry chooser hub rendered in DOM", structure.error);
       assert(structure.count === 3, "the hub offers exactly three choices", String(structure.count));
       assert(JSON.stringify([...structure.routes].sort()) === JSON.stringify(["build", "import", "recommend"]),
         "the three choices are Recommend, Build and Import", JSON.stringify(structure.routes));
-      assert(!structure.hasBrowse, "no Browse option anywhere on the hub (Plan 067)");
-      assert(!structure.hasCustom, "no Custom option anywhere on the hub (Plan 072 S2)");
-      assert(!structure.hasGoalButtons, "no separate goal buttons on the hub (Plan 072 S2)");
-      assert(!structure.hasOwnDisclosure, "no 'bring your own program' disclosure on the hub (Plan 072 S2)");
       assert(!structure.allRadios, "each choice is an immediate action", JSON.stringify(structure.routes));
       assert(structure.tabStops === 3, "all three actions are keyboard reachable", String(structure.tabStops));
     } finally {

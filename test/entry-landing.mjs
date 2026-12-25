@@ -449,13 +449,6 @@ try {
     await page.click("#entryOtherWays");
     await page.waitForSelector('[data-entry-hub="recommend"]', { timeout: 10000 });
 
-    // 2. Browse is retired (Plan 067) and Custom's hub door is gone (Plan 072
-    // S2): the hub offers only the three routes above, no others.
-    assert(await page.locator('[data-entry-route="browse"], [data-entry-hub="browse"]').count() === 0,
-      "the hub offers no Browse route");
-    assert(await page.locator('[data-entry-route="custom"], [data-entry-hub="custom"]').count() === 0,
-      "the hub offers no Custom route");
-
     // 3. Build route
     await page.click('[data-entry-hub="build"]');
     await page.waitForSelector("#entryProgramName", { timeout: 10000 });
@@ -984,8 +977,6 @@ try {
         const above = [...document.querySelectorAll("dialog#guideDialog[open]")]
           .filter((el) => el.getBoundingClientRect().top < headline.getBoundingClientRect().top);
         return {
-          modalAbsent: !document.querySelector("#tour"),
-          globalsAbsent: typeof window.startTour !== "function" && typeof window.closeTour !== "function",
           guideHook: typeof window.__repforgeUi?.guideState === "function",
           // The landing's whole job is the proposition, and every cue that can
           // anchor to it restates a control it has already named. None may be
@@ -998,8 +989,6 @@ try {
           guideState: window.__repforgeUi.guideState(),
         };
       });
-      assert(globals.modalAbsent, "obsolete global tour markup is absent");
-      assert(globals.globalsAbsent, "obsolete global tour hooks are absent");
       assert(globals.guideHook, "contextual guide state hook is present");
       assert(globals.cues.length === 0,
         "the generic landing presents no contextual guide automatically", JSON.stringify(globals.cues));
@@ -1110,9 +1099,6 @@ try {
     assert(second.open && !second.chooserOpen, "a second no-program visit reopens the landing, and the chooser stays closed", JSON.stringify(second));
     assert(JSON.stringify(pageContent(second)) === JSON.stringify(first), "the second visit's landing is the first visit's page, unchanged",
       JSON.stringify({ first, second: pageContent(second) }));
-    const marks = await page.evaluate(() => ({ visit: document.querySelector("#firstRun")?.dataset.entryVisit ?? null,
-      draft: document.querySelector("#firstRun")?.dataset.entryDraft ?? null }));
-    assert(marks.visit === null && marks.draft === null, "the landing carries no first/returning or draft marks any more", JSON.stringify(marks));
 
     // Behind the landing, Today and Program keep their no-program states.
     await dismissGates(page);

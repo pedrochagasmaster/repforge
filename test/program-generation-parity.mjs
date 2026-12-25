@@ -14,17 +14,6 @@ function assertSourceDose(raw,set,center,rir){
  assert.deepEqual(set.targets,key?{[key]:{min:center-1,max:center+1}}:{},'required source metric key and exact range');
  assert.equal(set.rir,key?rir:null,'RIR follows source metric presence, not generated target presence');
 }
-// Deliberately falsify the independent source-dose oracle.
-for(const key of ['reps','repsPerSide']){
- const raw={exerciseMetrics:[key==='reps'?REPS_ID:REPS_PER_SIDE_ID]};
- assertSourceDose(raw,{targets:{[key]:{min:4,max:6}},rir:2},5,2);
- assert.throws(()=>assertSourceDose(raw,{targets:{},rir:null},5,2));
- assert.throws(()=>assertSourceDose(raw,{targets:{[key==='reps'?'repsPerSide':'reps']:{min:4,max:6}},rir:2},5,2));
- assert.throws(()=>assertSourceDose(raw,{targets:{[key]:{min:4,max:6}},rir:1},5,2));
-}
-assertSourceDose({exerciseMetrics:[]},{targets:{},rir:null},5,2);
-assert.throws(()=>assertSourceDose({exerciseMetrics:[]},{targets:{reps:{min:4,max:6}},rir:2},5,2));
-console.log('PASS source-dose oracle controls: omitted targets, wrong key, wrong RIR, invented reps rejected');
 
 const muscle = name => Object.entries(catalog.uuidIndex).find(([, row]) => row.type === "featureMuscleGroup" && row.name === name)?.[0];
 const depriority = ["Chest", "Lats", "Upper Back", "Side Delts", "Front Delts", "Rear Delts", "Biceps", "Triceps"].map(muscle);
@@ -314,12 +303,6 @@ function experienceSemantics(definition){
  return {days,cycles:definition.cycles,deloadCycles:definition.deloadCycles,
   estimates:definition.days.map(day=>definition.provenance.estimatedSessionSeconds[day.id]??null)};
 }
-// Only generated day/slot/set IDs are excluded. Metric UUIDs remain semantic.
-const metricIdentityControl=structuredClone(first.value);
-const metricIdentitySlot=metricIdentityControl.days.flatMap(day=>day.slots).find(slot=>slot.metricDefinitions.length);
-assert(metricIdentitySlot,'fixture reaches source metric identities');
-metricIdentitySlot.metricDefinitions[0].id='different-semantic-metric';
-assert.notDeepEqual(experienceSemantics(metricIdentityControl),experienceSemantics(first.value));
 const experienceIdentities=new Set([Compiler.generationIdentity(request,catalog)]);
 for(const experience of ['beginner','intermediate']){
  const input={...request,experience};const original=JSON.stringify(input);

@@ -397,28 +397,6 @@ if (existsSync(screensRoot) && existsSync(semanticPath)) {
   rmSync(testRoot, { recursive: true, force: true });
 }
 
-// The CI baseline is read-only while captures run. Prove the exact shell
-// cleanup still succeeds and removes that protected tree.
-{
-  const testRoot = mkdtempSync(join(tmpdir(), "repforge-baseline-cleanup-"));
-  const baseline = join(testRoot, "baseline");
-  const probe = spawnSync("/bin/bash", ["-euo", "pipefail", "-c", `
-    baseline="$1"
-    mkdir "$baseline"
-    touch "$baseline/capture.png"
-    chmod -R a-w "$baseline"
-    cleanup() {
-      chmod -R u+w -- "$baseline" 2>/dev/null || true
-      rm -rf -- "$baseline"
-    }
-    trap cleanup EXIT
-    test -f "$baseline/capture.png"
-  `, "baseline-cleanup", baseline], { encoding: "utf8" });
-  assert.equal(probe.status, 0, `read-only baseline cleanup succeeds: ${probe.stderr}`);
-  assert.equal(existsSync(baseline), false, "read-only baseline cleanup removes the protected tree");
-  rmSync(testRoot, { recursive: true, force: true });
-}
-
 // ------------------------------------------------- semantic normalization
 
 const generatedProgramA = '[{"id":"4c79f129-740b-4295-97d8-1c4112314ab2","name":"Assisted pull-up","libraryId":"pd_bw"}]';

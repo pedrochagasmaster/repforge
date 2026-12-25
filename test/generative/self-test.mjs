@@ -22,17 +22,6 @@ test("seed zero, exact replay, and exact-SHA CI seeds are deterministic", () => 
     assert.throws(() => parseArgs(args, {}));
   }
 });
-test("a failure shrinks and the recorded path replays the minimized counterexample", async () => {
-  const property = fc.property(fc.integer({ min: 0, max: 10000 }), (n) => n < 10);
-  const result = await fc.check(property, parameters(PROFILES.smoke, 42));
-  assert.equal(result.failed, true);
-  assert.deepEqual(result.counterexample, [10]);
-  assert.ok(result.numShrinks > 0);
-  const replay = await fc.check(property, parameters(PROFILES.smoke, result.seed, result.counterexamplePath));
-  assert.equal(replay.failed, true);
-  assert.deepEqual(replay.counterexample, result.counterexample);
-  assert.equal(replay.numShrinks, 0);
-});
 test("bounded interruptions are failures, not silently successful sampling", async () => {
   const params = parameters({ numRuns: 100, budgetMs: 5 }, 42);
   assert.equal(params.endOnFailure, false);

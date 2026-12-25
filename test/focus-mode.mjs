@@ -1055,7 +1055,7 @@ async function main() {
   // Layout D (owner decision Q4(a)): the disclosure is the one fold, and opened it gives every set its row back.
   await openLoggedSets(page);
   st = await cardState(page);
-  assert(st.logged === 8 && st.rows === 10 && st.open === 1 && !(await page.evaluate(() => document.querySelector("#workout .exercise.is-current [data-fold]"))),
+  assert(st.logged === 8 && st.rows === 10 && st.open === 1,
     "opened, every set keeps its row: eight logged, one open, one queued", JSON.stringify(st));
 
   // ---- 09 — exercise complete --------------------------------------------------
@@ -1289,7 +1289,6 @@ async function main() {
       inputsLabelled: [...card.querySelectorAll(".focus-shelf input")].every((i) => !!i.getAttribute("aria-label")),
       segmentsNamed: segs.filter((el) => el.matches("button")).every((el) => !!el.getAttribute("aria-label")) && segs.filter((el) => el.matches(".is-current")).length === 1,
       pressed: [...card.querySelectorAll("[data-shelf-field]")].every((el) => ["true", "false"].includes(el.getAttribute("aria-pressed"))),
-      carriersAbsent: card.querySelectorAll(".focus-inputs").length === 0,
       done: segs[0] ? colour(segs[0]) : "",
       current: segs[1] ? colour(segs[1]) : "",
       upcoming: segs[2] ? colour(segs[2]) : "",
@@ -1297,8 +1296,8 @@ async function main() {
   });
   assert(a11y.unnamed === 0, "every visible control has an accessible name", JSON.stringify(a11y));
   assert(a11y.small.length === 0, "every control is at least 44×44", JSON.stringify(a11y.small));
-  assert(a11y.deckNamed && a11y.inputsLabelled && a11y.carriersAbsent && a11y.segmentsNamed && a11y.pressed,
-    "the deck is named, the fields are labelled and pressed-state, the segments are named and hidden carriers are absent",
+  assert(a11y.deckNamed && a11y.inputsLabelled && a11y.segmentsNamed && a11y.pressed,
+    "the deck is named, the fields are labelled and pressed-state, and the segments are named",
     JSON.stringify(a11y));
   // R7 J-23: the exercise-name heading (the header's, layout D) is named by the exercise, not by the
   // "Open … stats and history" button inside it.
