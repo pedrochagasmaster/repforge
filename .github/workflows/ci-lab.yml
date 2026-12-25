@@ -1,0 +1,70 @@
+name: CI lab
+on:
+  push:
+    branches: ["ci-lab/**"]
+permissions:
+  contents: read
+jobs:
+  lab:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "pr 1/5", cmd: "lab/cpu.sh pr-1 node tools/run-tests.mjs shard 1/5 --keep-going" }
+          - { name: "pr 2/5", cmd: "lab/cpu.sh pr-2 node tools/run-tests.mjs shard 2/5 --keep-going" }
+          - { name: "pr 3/5", cmd: "lab/cpu.sh pr-3 node tools/run-tests.mjs shard 3/5 --keep-going" }
+          - { name: "pr 4/5", cmd: "lab/cpu.sh pr-4 node tools/run-tests.mjs shard 4/5 --keep-going" }
+          - { name: "pr 5/5", cmd: "lab/cpu.sh pr-5 node tools/run-tests.mjs shard 5/5 --keep-going" }
+          - { name: "full 1/14", cmd: "lab/cpu.sh full-1 node tools/run-tests.mjs full-shard 1/14 --keep-going" }
+          - { name: "full 2/14", cmd: "lab/cpu.sh full-2 node tools/run-tests.mjs full-shard 2/14 --keep-going" }
+          - { name: "full 3/14", cmd: "lab/cpu.sh full-3 node tools/run-tests.mjs full-shard 3/14 --keep-going" }
+          - { name: "full 4/14", cmd: "lab/cpu.sh full-4 node tools/run-tests.mjs full-shard 4/14 --keep-going" }
+          - { name: "full 5/14", cmd: "lab/cpu.sh full-5 node tools/run-tests.mjs full-shard 5/14 --keep-going" }
+          - { name: "full 6/14", cmd: "lab/cpu.sh full-6 node tools/run-tests.mjs full-shard 6/14 --keep-going" }
+          - { name: "full 7/14", cmd: "lab/cpu.sh full-7 node tools/run-tests.mjs full-shard 7/14 --keep-going" }
+          - { name: "full 8/14", cmd: "lab/cpu.sh full-8 node tools/run-tests.mjs full-shard 8/14 --keep-going" }
+          - { name: "full 9/14", cmd: "lab/cpu.sh full-9 node tools/run-tests.mjs full-shard 9/14 --keep-going" }
+          - { name: "full 10/14", cmd: "lab/cpu.sh full-10 node tools/run-tests.mjs full-shard 10/14 --keep-going" }
+          - { name: "full 11/14", cmd: "lab/cpu.sh full-11 node tools/run-tests.mjs full-shard 11/14 --keep-going" }
+          - { name: "full 12/14", cmd: "lab/cpu.sh full-12 node tools/run-tests.mjs full-shard 12/14 --keep-going" }
+          - { name: "full 13/14", cmd: "lab/cpu.sh full-13 node tools/run-tests.mjs full-shard 13/14 --keep-going" }
+          - { name: "full 14/14", cmd: "lab/cpu.sh full-14 node tools/run-tests.mjs full-shard 14/14 --keep-going" }
+    env:
+      REPFORGE_DIAGNOSTIC_REPLAY: "1"
+      REPFORGE_SUITE_CONCURRENCY: "4"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          filter: blob:none
+          fetch-depth: 0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: test/package-lock.json
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/playwright-apt
+          key: playwright-${{ runner.os }}-${{ hashFiles('test/package-lock.json') }}-apt1
+      - working-directory: test
+        run: |
+          npm ci
+          echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99taurifer-keep-debs >/dev/null
+          if compgen -G "$HOME/.cache/playwright-apt/*.deb" >/dev/null; then sudo cp "$HOME"/.cache/playwright-apt/*.deb /var/cache/apt/archives/; fi
+          npx playwright install --with-deps --only-shell chromium
+      - run: ${{ matrix.cmd }}
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lab-${{ strategy.job-index }}
+          path: |
+            .ci-results/**/results.json
+            .ci-results/**/output.log
+          include-hidden-files: true
+          retention-days: 3
