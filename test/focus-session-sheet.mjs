@@ -152,6 +152,8 @@ async function sessionHubChecks(browser) {
     const label = `${width}px ${lang} ${text === "text200" ? "200%" : "100%"}`;
     try {
       const page = opened.page;
+      const errors = [];
+      page.on("pageerror", (error) => errors.push(error.message));
       // A skipped lift, and a lift that counts bodyweight, so both say so.
       const materialLift = await page.evaluate(async () => {
         const draft = window.__repforgeWorkoutDraft.current(), skip = draft.exerciseOrder[2];
@@ -234,7 +236,7 @@ async function sessionHubChecks(browser) {
           return { under: area.top >= label.bottom - 0.5, left: area.left, labelLeft: label.left, align: getComputedStyle(document.querySelector("#sessionNotes")).textAlign }; });
         assert(notes.under && notes.align === "left" && notes.left <= notes.labelLeft + 0.5, `${label}: once notes has text it reads under its label, left-aligned`, JSON.stringify(notes));
       }
-      assert(opened.errors ? opened.errors.length === 0 : true, `${label}: no page errors`);
+      assert(errors.length === 0, `${label}: no page errors`, errors.join(" | "));
     } finally {
       await opened.context.close();
     }

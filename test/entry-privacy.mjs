@@ -384,18 +384,10 @@ export async function runPrivacy(scope = "all") {
 
       for (const pillar of PRIVACY_PILLARS) {
         const covered = pillar.enMatcher(enRenderedText);
-        const isMissingSeam = [
-          "setup_transport",
-          "telemetry",
-          "export_delete",
-          "limitations",
-        ].includes(pillar.id);
-
         assert(
           covered,
           `EN rendered Privacy sheet covers: ${pillar.name}`,
-          { pillar: pillar.id, covered },
-          isMissingSeam
+          { pillar: pillar.id, covered }
         );
       }
 
@@ -429,18 +421,10 @@ export async function runPrivacy(scope = "all") {
 
       for (const pillar of PRIVACY_PILLARS) {
         const covered = pillar.ptMatcher(ptRenderedText);
-        const isMissingSeam = [
-          "setup_transport",
-          "telemetry",
-          "export_delete",
-          "limitations",
-        ].includes(pillar.id);
-
         assert(
           covered,
           `PT rendered Privacy sheet covers: ${pillar.name}`,
-          { pillar: pillar.id, covered },
-          isMissingSeam
+          { pillar: pillar.id, covered }
         );
       }
 
@@ -469,12 +453,6 @@ export async function runPrivacy(scope = "all") {
           await navigator.serviceWorker.ready;
         }
       });
-
-      // Wait for SW controller or ensure registration completed
-      await page.waitForFunction(
-        () => "serviceWorker" in navigator && (navigator.serviceWorker.controller !== null || true),
-        { timeout: 5000 }
-      );
 
       // Disconnect network
       await context.setOffline(true);
