@@ -23,7 +23,7 @@ import { changedFilesForTests, changedFilesForEdit, changedFilesForPacket, fullL
 import { execute, maybeStartLocalPreview, runLane, shardPlan } from "../tools/run-tests.mjs";
 import { checkRemovedReferences } from "../tools/check-doc-references.mjs";
 import { summarizeBenchmark } from "../tools/benchmark-tests.mjs";
-import { parseArgs as parseRevisionArgs, planRevision, revisionOf } from "../tools/next-revision.mjs";
+import { parseArgs as parseRevisionArgs, planRevision, revisionOf, stateFromTrees } from "../tools/next-revision.mjs";
 import { maskCacheRevision, maskRevisionTokens, parseCacheDeclaration, parseIndexHtml, parseServiceWorker, readReleaseInventory } from "../tools/release-inventory.mjs";
 import { stripAppBootCall } from "../tools/app-runtime-harness.mjs";
 import { mimeType, startStaticServer } from "./lib/static-server.mjs";
@@ -2026,6 +2026,22 @@ test("next-revision: a PR keeps a unique claim and moves off a shared one", () =
 
 test("next-revision: main without a CACHE declaration is an error, not a guess", () => {
   assert.throws(() => planRevision({ main: { sw: "", index: "" } }), /no CACHE revision/);
+});
+
+test("next-revision: one GitHub response gives main and every open PR, and a cut file is an error", () => {
+  const blob = (text, isTruncated = false) => ({ object: { text, isTruncated } });
+  const commit = ({ sw, index }) => ({ sw: blob(sw), index: blob(index) });
+  const pr = (number, headRefName, tree) => ({ number, headRefName, commits: { nodes: [{ commit: tree }] } });
+  const response = (...nodes) => ({ data: { repository: { main: commit(revisionTree(629)), pullRequests: { nodes } } } });
+  const state = stateFromTrees(response(
+    pr(630, "front-1", commit(revisionTree(630, ["app.js", 631]))),
+    pr(12, "before-the-worker", { sw: null, index: null }),
+  ));
+  assert.deepEqual(state.main, revisionTree(629));
+  assert.deepEqual(state.prs[1], { number: 12, branch: "before-the-worker", sw: "", index: "" });
+  assert.deepEqual(planRevision(state).claims, [{ number: 630, branch: "front-1", revision: 631 }]);
+  const cut = pr(640, "cut", { ...commit(revisionTree(640)), index: blob("<script", true) });
+  assert.throws(() => stateFromTrees(response(cut)), /#640 index\.html/);
 });
 
 test("next-revision: the CLI prints the plan from a recorded state without calling gh", () => {
