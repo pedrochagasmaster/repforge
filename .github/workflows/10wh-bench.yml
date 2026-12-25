@@ -1,0 +1,76 @@
+# Throwaway: 10x Win Hunt benchmark runner. Lives only on 10wh-bench/* branches, never on main.
+name: 10WH bench
+on:
+  push:
+    branches: ["10wh-bench/**"]
+permissions:
+  contents: read
+concurrency:
+  group: 10wh-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          filter: blob:none
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /.10wh/
+            /test/package.json
+            /test/package-lock.json
+      - id: spec
+        run: node -e 'const s=JSON.parse(require("fs").readFileSync(".10wh/spec.json","utf8"));require("fs").appendFileSync(process.env.GITHUB_OUTPUT,"base="+s.base+"\nhead="+(s.head||"")+"\nprobe="+s.probe+"\n")'
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          filter: blob:none
+          ref: ${{ steps.spec.outputs.base }}
+          path: base
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/
+      - if: steps.spec.outputs.head != ''
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          filter: blob:none
+          ref: ${{ steps.spec.outputs.head }}
+          path: head
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: test/package-lock.json
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: 10wh-playwright-${{ hashFiles('test/package-lock.json') }}
+      - run: |
+          npm ci --prefix test
+          test/node_modules/.bin/playwright install --only-shell chromium
+          for d in base head; do if [ -d "$d" ]; then rm -rf "$d/test/node_modules"; ln -s "$PWD/test/node_modules" "$d/test/node_modules"; fi; done
+      - name: Probe
+        run: |
+          lscpu | grep -E 'Model name|^CPU\(s\)'
+          mkdir -p out
+          node ".10wh/${{ steps.spec.outputs.probe }}" 2>&1 | tee out/log.txt
+          exit "${PIPESTATUS[0]}"
+        env:
+          BASE_DIR: ${{ github.workspace }}/base
+          HEAD_DIR: ${{ steps.spec.outputs.head != '' && format('{0}/head', github.workspace) || '' }}
+          OUT_DIR: ${{ github.workspace }}/out
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: out
+          path: out/
+          retention-days: 7
