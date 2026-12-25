@@ -296,3 +296,26 @@ test('date credit preserves standing row quality and caps each calendar date at 
   assert.equal(first([...session(0,{effortSource:undefined},2),...session(0,{session:'second',effortSource:undefined},2)]).depthSteps,1);
   assert.equal(first([...session(0,{effortSource:undefined},2),...session(0,{effortSource:undefined},2)]).depthSteps,0.5);
 });
+
+test('each saved set is parsed a fixed number of times, however long the history', () => {
+  const readsPerRow = sessions => {
+    let reads = 0;
+    const rows = history(sessions).map(row => ({ ...row,
+      metricValues: new Proxy(row.metricValues, { get(target, key) { if (key === '0') reads++; return target[key]; } }) }));
+    assert.equal(build(rows).lifts[0].stage, sessions < 64 ? 'long_record' : 'established');
+    return reads / rows.length;
+  };
+  const short = readsPerRow(40), long = readsPerRow(80);
+  assert.ok(short > 0);
+  assert.equal(long, short);
+});
+test('a reader grown session by session reads what one pass over the same history reads', () => {
+  const saved = engineHistory([...history(3), ...check(3), ...session(4, { effortSource: 'unsure' }), ...session(60)]);
+  const reader = Engine.savedLiftReader();
+  for (const [index, added] of saved.entries()) {
+    reader.add(added);
+    const { available, reasons, sessions, standing } = reader.read(lift, { now: added.date });
+    assert.deepEqual({ available, reasons, sessions, standing },
+      Engine.readSavedLift(lift, saved.slice(0, index + 1), { now: added.date }));
+  }
+});

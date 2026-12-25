@@ -5856,8 +5856,9 @@ function enginePerformedRow(row,exerciseId,metricIds){
   // How the effort was entered rides along: a max set's measured 0 is never shifted (Plan 077, OD-18), and its guess
   // is a calibration check.
   return{exerciseId,completed:true,setIndex:row.setIndex,rir,equipmentId:row.equipmentId??null,
-    loadingConvention:row.loadingConvention,metricIds:[...row.metricIds],metricValues:cloneSnapshot(row.metricValues),
-    loadingContext:isPlainStateObject(row.loadingContext)?cloneSnapshot(row.loadingContext):null,
+    // Copied by hand: the values are flat records, and a replay copies every row of the log.
+    loadingConvention:row.loadingConvention,metricIds:[...row.metricIds],metricValues:row.metricValues.map((/** @type {object} */ value)=>({...value})),
+    loadingContext:isPlainStateObject(row.loadingContext)?{...row.loadingContext}:null,
     ...(row.effortSource?{effortSource:row.effortSource}:{}),
     ...(partialCount(row)?{partialReps:row.partialReps}:{}),
     executionMode:executionModeForLogRow(row),

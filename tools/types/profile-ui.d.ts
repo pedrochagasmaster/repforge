@@ -243,7 +243,8 @@ interface ProfileUiHost {
   loadUiPrefs(): { profileScope?: ProfileScopeRecord };
   GuideRegistry: { migrateLegacyTourDone?(prefs: object): object | null | undefined } | undefined;
   EffortCalibration: {
-    ESTIMATOR: { minChecks: number; calibratedSpread: number; bias: number };
+    ESTIMATOR: { minChecks: number; calibratedSpread: number; bias: number; maxAgeDays: number };
+    dayNumber(date: unknown): number;
     eligibility(input: { lookup: (id: string) => unknown; [field: string]: unknown }): ProfileEffortEligibility;
     result(guess: number, did: number | null): { error: number };
   };
@@ -253,6 +254,7 @@ interface ProfileUiHost {
     hitsFrom(sessions: Record<string, ProfileHitSession[]>,
       suggest: (prior: ProfileHitSession[], session: ProfileHitSession, key: string) => unknown[]): unknown[];
     weeksFrom(observations: unknown[], capacity: (load: number, reps: number, rir: number) => number): unknown[];
+    countable(observation: object): unknown;
   };
   readonly state: {
     log: ProfileRecord[];

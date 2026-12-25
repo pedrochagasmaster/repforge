@@ -24,7 +24,10 @@
 
   /** An item's weight from its age: a 90-day-old item counts half. Undated or future items count in full. */
   function decay(date, now) {
-    const at = dayNumber(date), today = dayNumber(now);
+    return weigh(dayNumber(date), dayNumber(now));
+  }
+  /** `decay` for dates already read as day numbers, for a caller that weighs the same rows many times. */
+  function weigh(at, today) {
     if (at == null || today == null) return at == null ? 0 : 1;
     return 0.5 ** (Math.max(0, today - at) / HALF_LIFE_DAYS);
   }
@@ -249,7 +252,7 @@
     };
   }
 
-  const api = Object.freeze({ VERSION, decay, rowQuality, performanceQuality, maxSetComponent,
+  const api = Object.freeze({ VERSION, decay, weigh, dayNumber, countable, rowQuality, performanceQuality, maxSetComponent,
     supporting, pairsFrom, weeksFrom, tapsFrom, historyComponent, hitsFrom, combine, compute });
   if (typeof module === "object" && module.exports) module.exports = api;
   if (root) root.RepForgeCalibrationGauge = api;

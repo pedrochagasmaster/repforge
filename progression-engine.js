@@ -756,77 +756,180 @@
   const emptyStandingEvidence = () => ({ sets: 0, sessions: 0, pairs: 0, agreement: null, gapDays: null,
     checks: 0, spread: null, state: "uncalibrated" });
 
-  /** Standing reads the same comparable rows as selection, without changing the anchor or the solve.
-   *  `settings.now` is an ISO date for historical replay; one local calendar day is shared by a batch by default. */
-  function standingFor(result, prescription, history, loadingContext, settings, now) {
-    // The gauge loads later in the page shell; resolve its pure helpers when a recommendation is requested.
-    const calibration = isPlainObject(settings?.calibration)
-      && settings.calibration.version === CALIBRATION_VERSION ? settings.calibration : null;
-    const evidence = { ...emptyStandingEvidence(),
+  const gauge = () => root?.RepForgeCalibrationGauge ||
+    (typeof require === "function" ? require("./calibration-gauge.js") : null);
+
+  /** A standing with the calibration evidence filled in and nothing read from history yet. */
+  function calibrationEvidence(calibration) {
+    return { ...emptyStandingEvidence(),
       checks: Number.isInteger(calibration?.n) && calibration.n >= 0 ? calibration.n : 0,
       spread: finite(calibration?.spread) && calibration.spread >= 0 ? calibration.spread : null,
       state: ["uncalibrated", "calibrated", "over", "under"].includes(calibration?.state)
         ? calibration.state : "uncalibrated" };
-    const standing = (word, reasons) => ({ version: STANDING_VERSION, word, reasons, evidence });
-    if (!result.historyAnchor || result.status === "configuration_required") return standing("first", ["no_history"]);
+  }
+  const standingOf = (word, reasons, evidence) => ({ version: STANDING_VERSION, word, reasons, evidence });
+  const settingsCalibration = (calibration) => isPlainObject(calibration)
+    && calibration.version === CALIBRATION_VERSION ? calibration : null;
+
+  /** Standing reads the same comparable rows as selection, without changing the anchor or the solve.
+   *  `settings.now` is an ISO date for historical replay; one local calendar day is shared by a batch by default. */
+  function standingFor(result, prescription, history, loadingContext, settings, now) {
+    // The gauge loads later in the page shell; resolve its pure helpers when a recommendation is requested.
+    const calibration = settingsCalibration(settings?.calibration);
+    if (!result.historyAnchor || result.status === "configuration_required") {
+      return standingOf("first", ["no_history"], calibrationEvidence(calibration));
+    }
     const shape = prescriptionShape(prescription);
     const config = currentConfiguration(prescription, shape, loadingContext);
     return standingFromHistory(prescription, history, shape, config, calibration, now, result.historyAnchor.source);
   }
 
   function standingFromHistory(prescription, history, shape, config, calibration, now, source) {
-    const quality = root?.RepForgeCalibrationGauge ||
-      (typeof require === "function" ? require("./calibration-gauge.js") : null);
-    const evidence = { ...emptyStandingEvidence(),
-      checks: Number.isInteger(calibration?.n) && calibration.n >= 0 ? calibration.n : 0,
-      spread: finite(calibration?.spread) && calibration.spread >= 0 ? calibration.spread : null,
-      state: ["uncalibrated", "calibrated", "over", "under"].includes(calibration?.state) ? calibration.state : "uncalibrated" };
-    const standing = (word, reasons) => ({ version: STANDING_VERSION, word, reasons, evidence });
-    const observations = [];
-    let hasHistoryAnchor = false;
-    const day = (date) => Math.floor(Date.parse(date) / 86400000);
+    const ledger = evidenceLedger(prescription, shape, config);
+    for (const session of history) ledger.add(session);
+    return ledger.standing(calibration, now, source);
+  }
+
+  const sessionCapacity = (load, reps, rir) => load * (1 + (reps + rir) / 30);
+
+  /** What one reading configuration makes of a history, gathered one session at a time so that a history read again
+   *  after it grows parses only the new sets. `sessions` holds the comparable ones. */
+  function evidenceLedger(prescription, shape, config) {
+    const quality = gauge();
+    const /** @type {any[]} */ sessions = [], /** @type {any[]} */ observations = [], /** @type {any[]} */ pairs = [];
+    const sessionKeys = new Set();
+    let anchored = false, repeatedSession = false;
+    /** @type {number | null} */
     let latestComparableDay = null;
-    for (const session of history) {
-      if (!isPlainObject(session) || session.completed !== true || !Array.isArray(session.sets)) continue;
+    const day = (date) => Math.floor(Date.parse(date) / 86400000);
+    // A pair carries its own day number: it is weighed on every later read.
+    const pairsOf = (rows) => quality.pairsFrom(rows, sessionCapacity)
+      .map((pair) => ({ ...pair, at: quality.dayNumber(pair.date) }));
+    function add(session) {
+      if (!isPlainObject(session) || session.completed !== true || !Array.isArray(session.sets)) return;
+      const sets = [], found = [];
       for (const value of session.sets) {
         if (!isPlainObject(value) || value.exerciseId !== prescription.exerciseId
           || !Number.isInteger(value.setIndex) || value.setIndex < 0) continue;
         const set = parsePerformedSet(value, shape, prescription, config);
         const comparable = set && set.ok !== false;
-        if (comparable && set.setIndex === 0) hasHistoryAnchor = true;
         const date = value.date ?? session.date;
-        const at = comparable ? day(date) : NaN;
-        if (finite(at)) latestComparableDay = latestComparableDay == null ? at : Math.max(latestComparableDay, at);
-        if (comparable) quality.rowQuality(set);
-        const standingQuality = comparable ? quality.performanceQuality(set) : 0;
-        observations.push({ key: prescription.exerciseId, session: session.sessionId, set: value.setIndex, date,
+        let at = null;
+        if (comparable) {
+          if (set.setIndex === 0) anchored = true;
+          const comparedDay = day(date);
+          if (finite(comparedDay)) {
+            latestComparableDay = latestComparableDay == null ? comparedDay : Math.max(latestComparableDay, comparedDay);
+          }
+          at = quality.dayNumber(date);
+          sets.push({ ...set, date, calibration: value.calibration ?? null, startingLoad: value.startingLoad ?? null });
+        }
+        found.push({ key: prescription.exerciseId, session: session.sessionId, set: value.setIndex, date, at,
           load: comparable ? set.effectiveLoadKg : null, reps: comparable ? set.reps : null, rir: value.rir,
-          q: comparable && quality.decay(date, now) > 0 ? standingQuality : 0 });
+          q: at == null ? 0 : quality.performanceQuality(set) });
       }
+      // Sets sharing a session id pair across calls; that history is re-paired whole when it is read.
+      if (sessionKeys.has(`${session.sessionId}`)) repeatedSession = true;
+      sessionKeys.add(`${session.sessionId}`);
+      // Keep uncountable rows in the sequence so a missing effort cannot join two otherwise separated sets.
+      for (const pair of pairsOf(found)) pairs.push(pair);
+      for (const observation of found) observations.push(observation);
+      if (sets.length) sessions.push({ sessionId: session.sessionId, date: session.date,
+        sets: sets.sort((left, right) => left.setIndex - right.setIndex) });
     }
-    const dated = observations.filter((obs) => obs.q > 0);
-    if (!hasHistoryAnchor && source === "current_session") return standing("first", ["live_only"]);
-    evidence.sets = dated.reduce((sum, obs) => sum + obs.q * quality.decay(obs.date, now), 0);
-    evidence.sessions = new Set(dated.map((obs) => obs.session)).size;
-    // Keep uncountable rows in the sequence so a missing effort cannot join two otherwise separated sets.
-    const pairs = quality.pairsFrom(observations, (load, reps, rir) => load * (1 + (reps + rir) / 30))
-      .filter((pair) => quality.decay(pair.date, now) > 0);
-    evidence.pairs = pairs.length;
-    let pairWeight = 0, agreedWeight = 0;
-    for (const pair of pairs) {
-      const weight = pair.q * quality.decay(pair.date, now);
-      pairWeight += weight;
-      if (pair.agree) agreedWeight += weight;
+    function standing(calibration, now, source) {
+      const evidence = calibrationEvidence(calibration);
+      if (!anchored && source === "current_session") return standingOf("first", ["live_only"], evidence);
+      const today = quality.dayNumber(now);
+      const counted = new Set();
+      let weighted = 0;
+      for (const observation of observations) {
+        if (!(observation.q > 0)) continue;
+        const weight = quality.weigh(observation.at, today);
+        if (!(weight > 0)) continue;
+        weighted += observation.q * weight;
+        counted.add(observation.session);
+      }
+      evidence.sets = weighted;
+      evidence.sessions = counted.size;
+      let pairCount = 0, pairWeight = 0, agreedWeight = 0;
+      for (const pair of repeatedSession ? pairsOf(observations) : pairs) {
+        const age = quality.weigh(pair.at, today);
+        if (!(age > 0)) continue;
+        pairCount += 1;
+        pairWeight += pair.q * age;
+        if (pair.agree) agreedWeight += pair.q * age;
+      }
+      evidence.pairs = pairCount;
+      evidence.agreement = pairWeight > 0 ? agreedWeight / pairWeight : null;
+      if (latestComparableDay != null && finite(day(now))) evidence.gapDays = Math.max(0, day(now) - latestComparableDay);
+      const reasons = [];
+      if (evidence.sets < 6) reasons.push("few_sets");
+      if (evidence.sessions < 2) reasons.push("few_sessions");
+      if (evidence.pairs >= 4 && evidence.agreement < 0.6) reasons.push("disagreement");
+      if (evidence.state === "uncalibrated" && calibration?.reason === "inconsistent") reasons.push("inconsistent_checks");
+      if (evidence.gapDays >= 42) reasons.push("break");
+      return standingOf(reasons.length ? "learning" : "solid", reasons, evidence);
     }
-    evidence.agreement = pairWeight > 0 ? agreedWeight / pairWeight : null;
-    if (latestComparableDay != null && finite(day(now))) evidence.gapDays = Math.max(0, day(now) - latestComparableDay);
-    const reasons = [];
-    if (evidence.sets < 6) reasons.push("few_sets");
-    if (evidence.sessions < 2) reasons.push("few_sessions");
-    if (evidence.pairs >= 4 && evidence.agreement < 0.6) reasons.push("disagreement");
-    if (evidence.state === "uncalibrated" && calibration?.reason === "inconsistent") reasons.push("inconsistent_checks");
-    if (evidence.gapDays >= 42) reasons.push("break");
-    return standing(reasons.length ? "learning" : "solid", reasons);
+    return { add, standing, sessions, get anchored() { return anchored; } };
+  }
+
+  /** A history that is read repeatedly while it grows. Each set is parsed once, and again only when what it is parsed
+   *  against changes. The current bodyweight is part of that only while some set recorded none of its own. */
+  function growingEvidence() {
+    const /** @type {any[]} */ history = [];
+    let borrows = false, signature = "", read = 0;
+    /** @type {any} */
+    let ledger = null;
+    const recordsNoBodyweight = (set) => isPlainObject(set?.loadingContext)
+      && set.loadingContext.bodyweightKg == null && set.loadingContext.bodyweightContributionEnabled !== true;
+    return {
+      history,
+      add(session) {
+        history.push(session);
+        if (!borrows && Array.isArray(session?.sets)) borrows = session.sets.some(recordsNoBodyweight);
+      },
+      /** `select` narrows a session to the sets this reading takes; `selection` names that choice. */
+      ledger(prescription, shape, config, select = (session) => session, selection = null) {
+        const key = JSON.stringify([prescription.exerciseId, prescription.metricIds, shape.kind, shape.semantics,
+          shape.repSemantic, shape.coefficient, config.convention, config.context.equipmentId,
+          config.context.equipmentId === undefined, config.multiplier, config.bodyweightContributionEnabled,
+          borrows ? config.bodyweightKg : null, selection]);
+        if (key !== signature) {
+          signature = key;
+          ledger = evidenceLedger(prescription, shape, config);
+          read = 0;
+        }
+        while (read < history.length) ledger.add(select(history[read++]));
+        return ledger;
+      },
+    };
+  }
+
+  /** The standing `recommendSets` reports for one prescription with no live session, over a history added session by
+   *  session, without solving for a target. `anchored` says whether that solve would find a history anchor. */
+  function standingReader() {
+    const evidence = growingEvidence();
+    return {
+      add: evidence.add,
+      read(prescription, loadingContext, { now, calibration = null } = {}) {
+        const applied = settingsCalibration(calibration);
+        const shape = prescriptionShape(prescription);
+        const config = shape.ok && shape.supported ? currentConfiguration(prescription, shape, loadingContext) : null;
+        let ledger = null;
+        // recommendSets reads the last 1000 sessions.
+        if (config?.ok && evidence.history.length > 1000) {
+          ledger = evidenceLedger(prescription, shape, config);
+          for (const session of evidence.history.slice(-1000)) ledger.add(session);
+        } else if (config?.ok) ledger = evidence.ledger(prescription, shape, config);
+        const anchored = !!ledger?.anchored;
+        return { anchored,
+          get standing() {
+            return anchored ? ledger.standing(applied, now, "history")
+              : standingOf("first", ["no_history"], calibrationEvidence(applied));
+          } };
+      },
+    };
   }
 
   /** Saved evidence has no historical target range. Validate its capacity semantics and captured
@@ -853,31 +956,40 @@
       shape.coefficient, shape.coefficient > 0 ? context.bodyweightContributionEnabled ?? null : false]);
   }
 
-  function readSavedLift(lift, history = [], { now, calibration = null } = {}) {
-    calibration = calibration?.version === CALIBRATION_VERSION ? calibration : null;
-    const shape = savedShape(lift);
-    const unavailable = reasons => ({ available: false, reasons, sessions: [], standing: null });
-    if (!shape) return unavailable(["unsupported_saved_context"]);
-    const descriptor = { ...lift, slotId: lift.slotId || "saved-evidence" };
-    const config = currentConfiguration(descriptor, shape, { bySlotId: { [descriptor.slotId]: lift.context } }, true);
-    if (!config.ok) return unavailable(config.reasons);
-    // The source rows retain their provenance; a warm-up or ramp is never a working observation.
-    const working = history.filter(session => session?.completed === true).map(session => ({ ...session,
-      sets: (session.sets || []).filter(set => set && !set.warmup && set.origin !== "ramp" && set.origin !== "suggested-warmup" && set.work !== false &&
-        (!shape.requiresExecutionMode || set.loadingContext?.executionMode === lift.context.executionMode)) }));
-    const sessions = working.map(session => ({ sessionId: session.sessionId, date: session.date,
-      sets: session.sets.flatMap(raw => {
-        if (shape.requiresExecutionMode && raw.loadingContext?.executionMode !== lift.context.executionMode) return [];
-        const parsed = parsePerformedSet(raw, shape, descriptor, config);
-        return parsed && parsed.ok !== false ? [{ ...parsed, date: raw.date ?? session.date,
-          calibration: raw.calibration ?? null, startingLoad: raw.startingLoad ?? null }] : [];
-      }).sort((a, b) => a.setIndex - b.setIndex),
-    })).filter(session => session.sets.length);
-    const hasAnchor = sessions.some(session => session.sets.some(set => set.setIndex === 0));
-    const standing = hasAnchor
-      ? standingFromHistory(descriptor, working, shape, config, calibration, now, "history")
-      : { version: STANDING_VERSION, word: "first", reasons: ["no_history"], evidence: emptyStandingEvidence() };
-    return { available: true, reasons: [], sessions, standing };
+  /** `readSavedLift` over a history added session by session: the same reading, without parsing earlier sets again.
+   *  The returned `sessions` grow with the reader, and `standing` is worked out only when asked for. */
+  function savedLiftReader() {
+    const evidence = growingEvidence();
+    return {
+      add: evidence.add,
+      read(lift, { now, calibration = null } = {}) {
+        calibration = calibration?.version === CALIBRATION_VERSION ? calibration : null;
+        const shape = savedShape(lift);
+        const unavailable = reasons => ({ available: false, reasons, sessions: [], standing: null });
+        if (!shape) return unavailable(["unsupported_saved_context"]);
+        const descriptor = { ...lift, slotId: lift.slotId || "saved-evidence" };
+        const config = currentConfiguration(descriptor, shape, { bySlotId: { [descriptor.slotId]: lift.context } }, true);
+        if (!config.ok) return unavailable(config.reasons);
+        const mode = shape.requiresExecutionMode ? lift.context.executionMode : null;
+        // The source rows retain their provenance; a warm-up or ramp is never a working observation.
+        const working = session => session?.completed !== true ? session : { ...session,
+          sets: (session.sets || []).filter(set => set && !set.warmup && set.origin !== "ramp" && set.origin !== "suggested-warmup" && set.work !== false &&
+            (!shape.requiresExecutionMode || set.loadingContext?.executionMode === mode)) };
+        const ledger = evidence.ledger(descriptor, shape, config, working, mode);
+        return { available: true, reasons: [], sessions: ledger.sessions,
+          get standing() {
+            return ledger.anchored ? ledger.standing(calibration, now, "history")
+              : standingOf("first", ["no_history"], emptyStandingEvidence());
+          } };
+      },
+    };
+  }
+
+  function readSavedLift(lift, history = [], options = {}) {
+    const reader = savedLiftReader();
+    for (const session of history) reader.add(session);
+    const { available, reasons, sessions, standing } = reader.read(lift, options);
+    return { available, reasons, sessions, standing };
   }
 
   function recommendSets(prescriptions, history = [], currentSession = [], loadingContext = {}, settings = {}) {
@@ -912,7 +1024,8 @@
   }
 
   const api = Object.freeze({ ENGINE_VERSION, STANDING_VERSION, RIR_CREDIT_CAP, CALIBRATION_VERSION, CALIBRATION_STEPS, FORMULA_VERSION, SUPPORTED_SEMANTICS, BODYWEIGHT_MATERIAL_THRESHOLD,
-    effectiveBodyweightCoefficient, partialRepComparison, performanceTrend, recommendSets, savedLiftIdentity, readSavedLift });
+    effectiveBodyweightCoefficient, partialRepComparison, performanceTrend, recommendSets, savedLiftIdentity, readSavedLift,
+    savedLiftReader, standingReader });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.RepForgeProgression = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

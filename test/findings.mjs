@@ -194,4 +194,12 @@ proof('the month starts with a timed working session too',()=>{
   const f=found(build(log,'2026-10-29',program,()=>[]),'month_one');
   assert.equal(f.date,'2026-10-29');assert.equal(f.sessions,1);assert.equal(f.improved,0);assert.equal(f.solid,0);
 });
+proof('a released finding is not read again however far the history grows',()=>{
+  const reads=sessions=>{let count=0;
+    const log=Array.from({length:sessions},(_,i)=>session(`s${i}`,new Date(Date.UTC(2026,0,1+i*3)).toISOString().slice(0,10))).flat();
+    const result=build(log,'2026-12-31',program,(rows,now)=>readings(rows,now).map(fact=>({...fact,get recommendation(){count++;return fact.recommendation}})));
+    assert.ok(found(result,'first_target')&&found(result,'weights_found'));
+    return count};
+  assert.ok(reads(12)>0);assert.equal(reads(40),reads(12));
+});
 console.log(`PASS findings: ${checks} rule, chronology, identity and need proofs`);

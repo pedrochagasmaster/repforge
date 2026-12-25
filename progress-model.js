@@ -732,25 +732,32 @@
       }
       const history = [...sessions.values()];
       // Each original boundary uses its own captured context, including bodyweight. No historical target is needed.
-      const prefix = [], depth = new Map(), transitions = [], checks = [], dates = new Map();
+      const reader = Engine.savedLiftReader(), depth = new Map(), transitions = [], checks = [], dates = new Map();
       let depthSteps = 0;
       let historicalSolid = false, anchor = null, understoodStage = null;
       const add = (stage, date) => transitions.push({ stage, date });
-      const calibrationFor = (read, today) => Calibration.estimate(Calibration.checkErrors({ today,
-        sessions: read.sessions.map(session => ({ date: session.date, checks: session.sets
-          .filter(set => set.effortSource === "failure" && Draft.validCalibration(set.calibration))
-          .map(set => ({ predictedReps: set.calibration.predictedReps, reps: set.reps })) })) }));
+      // The sessions arrive in date order, and the estimator drops any older than its maximum age.
+      const calibrationFor = (read, today) => {
+        const oldest = Calibration.dayNumber(today) - Calibration.ESTIMATOR.maxAgeDays;
+        let from = read.sessions.length;
+        while (from && Calibration.dayNumber(read.sessions[from - 1].date) >= oldest) from--;
+        return Calibration.estimate(Calibration.checkErrors({ today,
+          sessions: read.sessions.slice(from).map(session => ({ date: session.date, checks: session.sets
+            .filter(set => set.effortSource === "failure" && Draft.validCalibration(set.calibration))
+            .map(set => ({ predictedReps: set.calibration.predictedReps, reps: set.reps })) })) }));
+      };
       for (const session of history) {
-        prefix.push(session);
+        reader.add(session);
         const captured = session.sets[0];
         const descriptor = { ...entry.descriptor, context: { ...captured.loadingContext,
           equipmentId: captured.equipmentId, loadingConvention: captured.loadingConvention } };
-        const initial = Engine.readSavedLift(descriptor, prefix, { now: session.date });
+        const initial = reader.read(descriptor, { now: session.date });
         if (!initial.available) continue;
-        const calibration = calibrationFor(initial, session.date);
-        const read = Engine.readSavedLift(descriptor, prefix, { now: session.date, calibration });
-        const saved = read.sessions.find(item => item.sessionId === session.sessionId);
-        for (const set of saved?.sets || []) {
+        // A standing and a calibration only matter until the stages they can unlock are reached.
+        const needsStanding = !historicalSolid || !transitions.length;
+        const calibration = needsStanding || !understoodStage ? calibrationFor(initial, session.date) : null;
+        const saved = initial.sessions.at(-1);
+        for (const set of saved?.sessionId === session.sessionId ? saved.sets : []) {
           if (!anchor) anchor = { date: session.date, load: set.displayLoadKg, opening: set.startingLoad?.openingKg ?? null };
           const q = set.effortSource === "failure" ? 0 : Quality.performanceQuality(set);
           if (q > 0) {
@@ -767,22 +774,21 @@
           depthSteps += step - (depth.get(session.date) || 0);
           depth.set(session.date, step);
         }
-        const standing = read.standing;
+        const standing = needsStanding ? reader.read(descriptor, { now: session.date, calibration }).standing : null;
         if (depth.size && !standing?.unavailable && ["learning", "solid"].includes(standing?.word) && transitions.length === 0)
           add("learning", session.date);
         if (standing?.word === "solid" && !standing.unavailable) historicalSolid = true;
         if (transitions.length === 1 && historicalSolid) add("solid", session.date);
         if (transitions.length === 2 && (checks.length || depthSteps >= 32))
           add(checks.length ? "checked" : "long_record", session.date);
-        const understood = calibration.n >= Calibration.ESTIMATOR.minChecks && calibration.spread <= Calibration.ESTIMATOR.calibratedSpread &&
-          ["calibrated", "under", "over"].includes(calibration.state);
-        if (understood && !understoodStage) understoodStage = calibration.state === "calibrated" ? "calibrated" : "bias_understood";
+        if (!understoodStage && calibration.n >= Calibration.ESTIMATOR.minChecks && calibration.spread <= Calibration.ESTIMATOR.calibratedSpread &&
+          ["calibrated", "under", "over"].includes(calibration.state))
+          understoodStage = calibration.state === "calibrated" ? "calibrated" : "bias_understood";
         if (transitions.length === 3 && (understoodStage || depthSteps >= PROFILE_WEIGHTS.dateCap))
           add(understoodStage || "established", session.date);
       }
-      const initial = Engine.readSavedLift(entry.descriptor, history, { now });
-      const calibration = calibrationFor(initial, now);
-      const current = Engine.readSavedLift(entry.descriptor, history, { now, calibration });
+      const calibration = calibrationFor(reader.read(entry.descriptor, { now }), now);
+      const current = reader.read(entry.descriptor, { now, calibration });
       const stageUnits = transitions.length * PROFILE_WEIGHTS.transition;
       const dateUnits = Math.min(PROFILE_WEIGHTS.dateCap, depthSteps) * PROFILE_WEIGHTS.date;
       projected.push({ key: entry.key, name: entry.descriptor.name || entry.descriptor.exerciseId,
@@ -804,7 +810,10 @@
 
   // `standings(rows, asOf)` replays the authoritative engine on exactly this
   // prefix. Each reading has key/name, recommendation, standing, calibration,
-  // weekly pairs and an observed `improved` fact. Keeping the adapter at
+  // weekly pairs and an observed `improved` fact. A reading may work these out
+  // only when they are read, so they are read before the next call and only
+  // while they can still release something. `anchored`, when given, answers
+  // whether the recommendation has a history anchor. Keeping the adapter at
   // the caller preserves the model's pure boundary and the engine's sole
   // ownership of comparability, standing and effort thresholds.
   function buildFindings(log, program, meta, now, standings = () => []) {
@@ -827,24 +836,22 @@
       if (!sessions.has(id)) sessions.set(id, []);
       sessions.get(id).push(row);
     }
-    const prefix = [], seenKeys = new Set(), checkCounts = new Map();
+    const prefix = [], seenKeys = new Set(), checkCounts = new Map(), openings = new Set();
     const read = (history, date, request) => standings(history.slice(), date, request) || [];
-    const hasAnchor = (fact) => fact.recommendation?.historyAnchor?.source === "history";
-    const weights = (history, facts) => new Set([
-      ...history.filter((row) => row.startingLoad).map(keyOf),
-      ...facts.filter(hasAnchor).map((fact) => fact.key),
-    ]);
+    const hasAnchor = (fact) => fact.anchored ?? (fact.recommendation?.historyAnchor?.source === "history");
+    const weights = (facts) => new Set([...openings, ...facts.filter(hasAnchor).map((fact) => fact.key)]);
     for (const session of sessions.values()) {
       const date = isoDate(session[0].date);
       prefix.push(...session);
       for (const row of session) {
         seenKeys.add(keyOf(row));
+        if (row.startingLoad) openings.add(keyOf(row));
         if (row.effortSource === "failure" && row.calibration) checkCounts.set(keyOf(row), (checkCounts.get(keyOf(row)) || 0) + 1);
       }
       // Released facts never need their historical engine work repeated. Checks
       // cannot produce a reading until three exist; the current and month reads
       // below still refresh every lift at their exact as-of date.
-      const checkingWeights = !released.has("weights_found") && (prefix.some((row) => row.startingLoad) ||
+      const checkingWeights = !released.has("weights_found") && (openings.size > 0 ||
         lifts.length > 0 && lifts.every((lift) => seenKeys.has(lift.key)));
       const recommendation = checkingWeights || ["first_target", "first_solid"].some((id) => !released.has(id));
       const weeks = !released.has("first_trend") && weekStartOf(prefix[0].date) !== weekStartOf(date);
@@ -856,7 +863,7 @@
       }) : [];
       // This saved session can support the next target immediately. Replay
       // only this prefix so no later session can supply its reason or values.
-      const target = after.find((fact) => hasAnchor(fact) && fact.recommendation?.reasonCodes?.includes("history_anchor") &&
+      const target = !released.has("first_target") && after.find((fact) => hasAnchor(fact) && fact.recommendation?.reasonCodes?.includes("history_anchor") &&
         fact.recommendation.status === "recommended");
       if (target) {
         const rec = target.recommendation;
@@ -866,19 +873,21 @@
         if (anchor && (Number.isFinite(load) || rec.loadingAssumptions?.loadingConvention === "bodyweight") && Number.isFinite(reps)) release("first_target", date,
           { key: target.key, lift: target.name, load: load ?? null, loadingConvention: rec.loadingAssumptions?.loadingConvention, reps, becauseDate: isoDate(anchor.date) });
       }
-      const openings = new Set(prefix.filter((row) => row.startingLoad).map(keyOf));
-      const anchors = weights(prefix, after);
-      if (openings.size || (lifts.length && lifts.every((lift) => anchors.has(lift.key)))) {
-        release("weights_found", date, { n: anchors.size });
+      if (!released.has("weights_found")) {
+        const anchors = weights(after);
+        if (openings.size || (lifts.length && lifts.every((lift) => anchors.has(lift.key)))) {
+          release("weights_found", date, { n: anchors.size });
+        }
       }
       const check = session.find((row) => row.effortSource === "failure" && row.calibration &&
         Number.isInteger(row.calibration.predictedReps) && Number(row.reps) > 0);
       if (check) release("first_check", date, { key: keyOf(check), lift: nameOf(check), g: check.calibration.predictedReps, d: Number(check.reps) });
       for (const fact of after) {
-        if (["under", "over", "calibrated"].includes(fact.calibration?.state)) release("effort_read", date,
+        if (!released.has("effort_read") && ["under", "over", "calibrated"].includes(fact.calibration?.state)) release("effort_read", date,
           { key: fact.key, lift: fact.name, state: fact.calibration.state });
-        if (fact.standing?.word === "solid") release("first_solid", date,
+        if (!released.has("first_solid") && fact.standing?.word === "solid") release("first_solid", date,
           { key: fact.key, lift: fact.name, sets: fact.standing.evidence.sets, sessions: fact.standing.evidence.sessions });
+        if (released.has("first_trend")) continue;
         const pair = (fact.weeks || []).slice().sort((a, b) => a.date.localeCompare(b.date))[0];
         if (pair) release("first_trend", pair.date,
           { key: fact.key, lift: fact.name, cap1: pair.before, cap2: pair.after,
@@ -900,7 +909,8 @@
     if (pending) {
       need = { lift: lift.name, key: lift.key };
       if (pending === "weights_found") {
-        need.lifts = lifts.filter((ex) => !weights(rows, current).has(ex.key)).map(ex => ({ key: ex.key, name: ex.name, standing: current.find(fact => fact.key === ex.key)?.standing }));
+        const anchors = weights(current);
+        need.lifts = lifts.filter((ex) => !anchors.has(ex.key)).map(ex => ({ key: ex.key, name: ex.name, standing: current.find(fact => fact.key === ex.key)?.standing }));
         need.m = need.lifts.length;
       }
       if (pending === "effort_read") {

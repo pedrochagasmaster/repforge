@@ -127,62 +127,142 @@
     const recent=rows.filter(row=>sessions.includes(row.session)&&!row.warmup&&row.effortSource&&row.effortSource!=="failure");
     return{n:recent.filter(row=>["effort","rir","reps_left","reps_left_3plus","reps_left_5plus"].includes(row.effortSource)).length,m:recent.length}}
   /** Historical profile readings use the engine and the same comparable history
-   * as Why. No live draft, future session or stored finding enters the replay. */
+   * as Why. No live draft, future session or stored finding enters the replay.
+   * A replay reads the same log as it grows, so each row is read once: rows are
+   * bucketed as they arrive and a plan's sessions and standing extend from the
+   * last reading. A fact's fields are worked out when asked for, and describe
+   * the log of the latest call: read them before the next one. */
   function findingReadings(){
     const compiler=/** @type {any} */ (window).RepForgeProgramCompiler,engine=/** @type {any} */ (window).RepForgeProgression;
     const definition=host.state.programMeta?.programDefinition;
     if(!compiler||!engine||!definition)return()=>[];
-    const /** @type {{ key: string, name: string, slot: ProfileSlot, projection: ProfileLoadingContext }[]} */ plans=[],
+    const /** @type {{ key: string, name: string, slot: ProfileSlot, projection: ProfileLoadingContext, loads?: number[] }[]} */ plans=[],
       /** @type {ProfileMap<number, ProfilePrescription[]>} */ cycles=new Map();
     for(const ex of host.state.program){
       const matched=canonicalPrescriptionSlot(ex),key=String(ex.libraryId||ex.movementId||ex.name||"");
       if(!matched)continue;
       const slot=matched.slot;
       plans.push({key,name:exerciseDisplayName(ex),slot,projection:slotLoadingProjection(slot)})}
+    const newReplay=()=>({/** @type {ProfileRecord[]} */ rows:[],/** @type {ProfileMap<string, ProfileRecord[]>} */ byMovement:new Map(),
+      /** @type {ProfileMap<string, ProfileRecord[]>} */ byKey:new Map(),/** @type {ProfileMap<object, any>} */ plans:new Map(),
+      /** @type {ProfileRecord | null} */ measured:null});
+    let replay=newReplay();
+    const bucket=(/** @type {ProfileMap<string, ProfileRecord[]>} */ map,/** @type {string} */ id,/** @type {ProfileRecord} */ row)=>{
+      const rows=map.get(id);if(rows)rows.push(row);else map.set(id,[row])};
+    const advance=(/** @type {ProfileRecord[]} */ log)=>{
+      if(log.length<replay.rows.length||replay.rows.some((row,i)=>row!==log[i]))replay=newReplay();
+      for(let i=replay.rows.length;i<log.length;i++){
+        const row=log[i];replay.rows.push(row);
+        if(Number(row.loadingContext?.bodyweightKg??row.bodyweight)>0&&(!replay.measured||compareLogChronology(replay.measured,row)<=0))replay.measured=row;
+        bucket(replay.byMovement,String(row.performedLibraryId||row.performedMovementId||""),row);
+        if(!row.warmup&&row.origin!=="ramp")
+          bucket(replay.byKey,String(row.performedLibraryId||row.performedMovementId||row.sourceLibraryId||row.performedName||row.name||""),row)}};
+    const newPlanState=(/** @type {string} */ identity)=>({identity,consumed:0,/** @type {any[]} */ history:[],ids:new Set(),
+      tested:false,reading:engine.standingReader(),read:0,observed:0,/** @type {any[]} */ observations:[],countable:false});
     return(/** @type {ProfileRecord[]} */ log,/** @type {string} */ asOf,/** @type {ProfileReadingRequest} */ request={recommendation:true,weeks:true,calibration:true})=>{
       const elapsed=host.state.programMeta?.started?Math.floor(RepForgeProgressModel.calendarDayDistance(host.state.programMeta.started,asOf)/7)+1:1;
       const cycle=Math.max(1,Math.min(definition.cycles||1,elapsed));
       if(!cycles.has(cycle))cycles.set(cycle,compiler.prescriptionsForCycle(definition,cycle));
-      const measurement=log.filter(row=>Number(row.loadingContext?.bodyweightKg??row.bodyweight)>0).slice().sort(compareLogChronology).at(-1);
+      advance(log);
       /** @type {any} */
-      const bodyweight=Number(measurement?.loadingContext?.bodyweightKg??measurement?.bodyweight)||null;
+      const bodyweight=Number(replay.measured?.loadingContext?.bodyweightKg??replay.measured?.bodyweight)||null;
       return plans.filter(plan=>!request.keys||request.keys.includes(plan.key)).flatMap(plan=>{
-      const{slot,key}=plan,context={...plan.projection,equipmentId:null,availableLoadsKg:availableLoadsKg(slot.exerciseId),
+      const{slot,key}=plan,context={...plan.projection,equipmentId:null,availableLoadsKg:plan.loads??=availableLoadsKg(slot.exerciseId),
         bodyweightKg:bodyweight,bodyweightContributionEnabled:materialBodyweightCoefficient(slot.loadingModel?.bodyweightCoefficient,plan.projection.loadingConvention)>0&&bodyweight>0};
       const first=cycles.get(cycle).find(item=>item.slotId===slot.id);if(!first)return[];
-      const history=progressionHistoryFor(first.exerciseId,first.metricIds,plan.projection,slot.metricDefinitions,log);
-      const calibration=liftCalibration(history,context,slot.metricDefinitions,[],asOf);
-      const recommendation=request.recommendation?engine.recommendSets([first],history,[],{bySlotId:{[slot.id]:context}},
-        {now:asOf,expandRepRange:host.state.settings.expandRepRange!==false,calibration})[0]:null;
-      const compatible=log.filter(row=>String(row.performedLibraryId||row.performedMovementId||row.sourceLibraryId||row.performedName||row.name||"")===key&&
-        !row.warmup&&row.origin!=="ramp");
-      /** @type {ProfileMap<unknown, any>} */
-      const bySession=new Map();
-      for(const row of compatible){if(!bySession.has(row.session))bySession.set(row.session,[]);bySession.get(row.session).push(row)}
-      const sessions=[...bySession.values()];
-      /** @param {ProfileRecord[]} rows */
-      const withEffort=rows=>rows.every(row=>typeof row.rir==="number"&&Number.isFinite(row.rir));
-      const improved=sessions.length>1&&withEffort(sessions[0])&&withEffort(sessions.at(-1))&&compareProjectedSessionOutcome(sessions.at(-1),sessions[0]).status==="improved";
+      const identity=JSON.stringify([first.exerciseId,first.metricIds]);
+      let state=replay.plans.get(plan);
+      if(state?.identity!==identity)replay.plans.set(plan,state=newPlanState(identity));
+      const sessionsOf=/** @returns {any[]} */ (/** @type {ProfileRecord[]} */ rows)=>progressionHistoryFor(first.exerciseId,first.metricIds,plan.projection,slot.metricDefinitions,rows);
+      const history=()=>{
+        const rows=replay.byMovement.get(String(first.exerciseId))||[];
+        if(state.consumed<rows.length){
+          let added=sessionsOf(rows.slice(state.consumed));
+          // Rows that continue a session, or one dated before what is already read, regroup the whole history.
+          if(added.length&&state.history.length&&(added.some(session=>state.ids.has(session.sessionId))||
+            compareLogChronology(state.history.at(-1),added[0])>0)){
+            replay.plans.set(plan,state=newPlanState(identity));added=sessionsOf(rows)}
+          state.consumed=rows.length;
+          for(const session of added){
+            state.history.push(session);state.ids.add(session.sessionId);
+            state.tested||=session.sets.some((/** @type {ProfileRecord} */ set)=>set.effortSource==="failure"&&set.calibration)}}
+        return state.history};
+      /** @type {any} */
+      let calibrated;
+      const calibration=()=>{
+        if(calibrated)return calibrated;
+        const sessions=history();
+        // Without a test set the estimator reads nothing; with one, only sessions within its maximum age can count.
+        let from=sessions.length;
+        if(state.tested){
+          const oldest=EffortCalibration.dayNumber(asOf)-EffortCalibration.ESTIMATOR.maxAgeDays;
+          while(from&&EffortCalibration.dayNumber(sessions[from-1].date)>=oldest)from--}
+        return calibrated=liftCalibration(sessions.slice(from),context,slot.metricDefinitions,[],asOf)};
+      /** @type {any} */
+      let solved;
+      /** @type {any} */
+      let standingRead;
+      const recommendationOf=()=>solved??=engine.recommendSets([first],history(),[],{bySlotId:{[slot.id]:context}},
+        {now:asOf,expandRepRange:host.state.settings.expandRepRange!==false,calibration:calibration()})[0];
+      const reading=()=>{
+        if(standingRead)return standingRead;
+        const sessions=history();
+        while(state.read<sessions.length)state.reading.add(sessions[state.read++]);
+        return standingRead=state.reading.read(first,{bySlotId:{[slot.id]:context}},{now:asOf,calibration:calibration()})};
+      const compatible=()=>replay.byKey.get(key)||[];
+      const bySession=()=>{
+        /** @type {ProfileMap<unknown, any>} */
+        const grouped=new Map();
+        for(const row of compatible()){if(!grouped.has(row.session))grouped.set(row.session,[]);grouped.get(row.session).push(row)}
+        return[...grouped.values()]};
       // W is the gauge's own first-set capacity rule, including its quality and
       // two-week gap. Equipment/convention stays separate, as it does in Why.
-      const observations=compatible.filter(row=>row.strengthComparable!==false&&(row.equipmentId??null)===(context.equipmentId??null)&&row.loadingConvention===context.loadingConvention)
-        .map(row=>({key:`${key}|${row.strengthConvention||"load"}`,session:String(row.session),date:row.date,set:row.setIndex??Number(row.set)-1,
-          load:row.load,reps:row.reps,rir:row.rir,q:CalibrationGauge.rowQuality(row)}));
-      const records=[],past=[];
-      for(const session of request.weeks?sessions:[]){
-        const record=sessionPRs(session,past)[0];
-        if(record){records.push({...record,date:session[0].date});break}
-        past.push(...session)}
-      return[{key,name:plan.name,recommendation,targetEligible:first.status==="ready",standing:recommendation?.standing,nextSetQuality:CalibrationGauge.rowQuality({effortSource:effortStage()==="a"?"effort":"rir"}),calibration,weeks:request.weeks?CalibrationGauge.weeksFrom(observations,capE1rm):[],
-        records,improved}]})}}
-  /** @type {{ key: string, value: any }} */
-  let findingsCache={key:"",value:null};
+      const weeks=()=>{
+        const rows=compatible();
+        while(state.observed<rows.length){
+          const row=rows[state.observed++];
+          if(row.strengthComparable===false||(row.equipmentId??null)!==(context.equipmentId??null)||row.loadingConvention!==context.loadingConvention)continue;
+          const observation={key:`${key}|${row.strengthConvention||"load"}`,session:String(row.session),date:row.date,set:row.setIndex??Number(row.set)-1,
+            load:row.load,reps:row.reps,rir:row.rir,q:CalibrationGauge.rowQuality(row)};
+          state.observations.push(observation);state.countable||=!!CalibrationGauge.countable(observation)}
+        return state.countable?CalibrationGauge.weeksFrom(state.observations,capE1rm):[]};
+      return[{key,name:plan.name,targetEligible:first.status==="ready",nextSetQuality:CalibrationGauge.rowQuality({effortSource:effortStage()==="a"?"effort":"rir"}),
+        get recommendation(){return request.recommendation?recommendationOf():null},
+        get anchored(){return!!request.recommendation&&reading().anchored},
+        get standing(){return request.recommendation?reading().standing:undefined},
+        get calibration(){return calibration()},
+        get weeks(){return request.weeks?weeks():[]},
+        get records(){
+          const past=[];
+          for(const session of request.weeks?bySession():[]){
+            const record=sessionPRs(session,past)[0];
+            if(record)return[{...record,date:session[0].date}];
+            past.push(...session)}
+          return[]},
+        get improved(){
+          const sessions=bySession();
+          /** @param {ProfileRecord[]} rows */
+          const withEffort=rows=>rows.every(row=>typeof row.rir==="number"&&Number.isFinite(row.rir));
+          return sessions.length>1&&withEffort(sessions[0])&&withEffort(sessions.at(-1))&&compareProjectedSessionOutcome(sessions.at(-1),sessions[0]).status==="improved"}}]})}}
+  /* A live log row is never rewritten: a save replaces the state with fresh copies. So the same row objects in the same
+     order are the same log, and comparing them costs a small fraction of serializing it. */
+  function logMemo(){
+    /** @type {{ rows: ProfileRecord[], key: string, value: any } | null} */
+    let held=null;
+    return{clear(){held=null},
+      /** @param {ProfileRecord[]} log @param {unknown[]} inputs everything else the value reads @param {() => any} make */
+      read(log,inputs,make){
+        const key=JSON.stringify(inputs);
+        if(held&&held.key===key&&held.rows.length===log.length&&held.rows.every((row,i)=>row===log[i]))return held.value;
+        const value=make();
+        held={rows:log.slice(),key,value};
+        return value}}}
+  const findingsMemo=logMemo();
   /** @returns {ProfileFindings} */
   function profileFindings(){
-    const key=JSON.stringify([host.state.log,host.state.program,host.state.programMeta,host.state.settings,host.state.calibrationPreferences,today(),I18N.getLang()]);
-    if(findingsCache.key!==key)findingsCache={key,value:RepForgeProgressModel.buildFindings(
-      readLogRows(),host.state.program,host.state.programMeta,today(),findingReadings())};
-    return findingsCache.value}
+    return findingsMemo.read(host.state.log||[],
+      [host.state.program,host.state.programMeta,host.state.settings,host.state.calibrationPreferences,today(),I18N.getLang()],
+      ()=>RepForgeProgressModel.buildFindings(readLogRows(),host.state.program,host.state.programMeta,today(),findingReadings()))}
   /** @param {ProfileFinding} finding */
   function findingText(finding){
     const vars={...finding};
@@ -212,19 +292,24 @@
 
   /* Saved-evidence profile (Plan 084). The projection owns arithmetic; this adapter supplies current
    * canonical capacity descriptors. Neither live drafts nor presentation acknowledgments feed it. */
-  /** @type {{ key: string, value: any }} */
-  let savedProfileCache={key:"",value:null},/** @type {(ProfilePage & { scrollY: number }) | null} */ profilePageState=null;
-  /** @param {ProfileSlot} slot @param {ProfileRecord[]} log */
-  function savedProfileLoadingContext(slot,log){
-    const projection=slotLoadingProjection(slot),coefficient=materialBodyweightCoefficient(slot.loadingModel?.bodyweightCoefficient,projection.loadingConvention);
+  const savedProfileMemo=logMemo();
+  /** @type {(ProfilePage & { scrollY: number }) | null} */
+  let profilePageState=null;
+  /** The bodyweight the latest row that recorded one gives, or the profile's. @param {ProfileRecord[]} log */
+  function savedProfileBodyweight(log){
     const measured=log.filter(row=>Number(row.loadingContext?.bodyweightKg??row.bodyweight)>0).slice().sort(compareLogChronology).at(-1);
-    /** @type {any} */
-    const bodyweight=Number(measured?.loadingContext?.bodyweightKg??measured?.bodyweight)||interpretedProfile(host.state.profile).weightKg||null;
+    return Number(measured?.loadingContext?.bodyweightKg??measured?.bodyweight)||interpretedProfile(host.state.profile).weightKg||null}
+  /** @param {ProfileSlot} slot @param {any} bodyweight */
+  function savedProfileLoadingContext(slot,bodyweight){
+    const projection=slotLoadingProjection(slot),coefficient=materialBodyweightCoefficient(slot.loadingModel?.bodyweightCoefficient,projection.loadingConvention);
     return{...projection,equipmentId:null,bodyweightKg:bodyweight,bodyweightContributionEnabled:coefficient>0&&bodyweight>0}}
   /** @param {ProfileRecord[]} [log] @param {string} [asOf] @returns {SavedProfile} */
   function savedProfile(log=host.state.log,asOf=today()){
-    const key=JSON.stringify([log,host.state.program,host.state.programMeta,host.state.settings,host.state.profile,host.state.calibrationPreferences,asOf,I18N.getLang()]);
-    if(savedProfileCache.key===key)return savedProfileCache.value;
+    return savedProfileMemo.read(log||[],
+      [host.state.program,host.state.programMeta,host.state.settings,host.state.profile,host.state.calibrationPreferences,asOf,I18N.getLang()],
+      ()=>buildSavedProfileOf(log,asOf))}
+  /** @param {ProfileRecord[]} log @param {string} asOf */
+  function buildSavedProfileOf(log,asOf){
     const effectiveLog=host.state.calibrationPreferences&&Object.keys(host.state.calibrationPreferences).length
       ?(log||[]).map(row=>{
         if(!row||row.effortSource!=="failure"||!row.calibration)return row;
@@ -234,12 +319,12 @@
       :log;
     const compiler=/** @type {any} */ (window).RepForgeProgramCompiler,definition=host.state.programMeta?.programDefinition;
     const /** @type {ProfilePrescription[]} */ prescriptions=definition?compiler.prescriptionsForCycle(definition,1):[];
+    const bodyweight=savedProfileBodyweight(effectiveLog||[]);
     const lifts=days().flatMap(day=>host.state.program.filter(ex=>ex.day===day)).map(ex=>{
       const slot=canonicalPrescriptionSlot(ex)?.slot,first=prescriptions.find(item=>item.slotId===slot?.id);
       return{...first,exerciseId:first?.exerciseId||ex.libraryId||ex.id,name:exerciseDisplayName(ex),
-        context:slot?savedProfileLoadingContext(slot,effectiveLog):null}});
-    const value=RepForgeProgressModel.buildSavedProfile({log:effectiveLog,lifts,now:asOf});
-    savedProfileCache={key,value};return value}
+        context:slot?savedProfileLoadingContext(slot,bodyweight):null}});
+    return RepForgeProgressModel.buildSavedProfile({log:effectiveLog,lifts,now:asOf})}
   /** @param {ProfileScopeRecord} record */
   function validProfileScope(record){
     return isPlainStateObject(record)&&Object.keys(record).length===3&&record.v===1&&
@@ -395,7 +480,7 @@
     if(!ok)return false;
     const result=await saveCalibrationReset(movementId);
     if(!(result.localOk||result.idbOk))return false;
-    gaugeCache={key:"",value:null};findingsCache={key:"",value:null};savedProfileCache={key:"",value:null};
+    gaugeCache={key:"",value:null};findingsMemo.clear();savedProfileMemo.clear();
     render();renderProfilePage();
     toast(t("toast.calibration_reset"));
     return true}

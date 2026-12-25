@@ -172,3 +172,28 @@ try {
   else process.env.TZ = previousTimezone;
 }
 console.log("PASS local calendar: Brazil's late evening and explicit replay retain their own days");
+
+// A replay reads standing as the history grows; it must say what a recommendation over each prefix says, including when
+// a bodyweight borrowed by sets that recorded none changes between reads.
+{
+  const bodyweight = cases.find((item) => item.name === "four-sessions").input;
+  const prescription = { ...bodyweight[0][0], loadingModel: { bodyweightCoefficient: 0.65 } };
+  const shared = { ...bodyweight[3].bySlotId[prescription.slotId], bodyweightContributionEnabled: true };
+  const unrecorded = bodyweight[1].map((item) => ({ ...item, sets: item.sets.map((set) => ({ ...set,
+    loadingContext: { ...set.loadingContext, bodyweightCoefficient: 0.65, bodyweightKg: null } })) }));
+  const inputs = [...cases.filter((item) => !["invalid", "live-only"].includes(item.name)).map((item) => item.input),
+    [[prescription], unrecorded, [], { bySlotId: { [prescription.slotId]: shared } }, bodyweight[4]]];
+  for (const [prescriptions, history, , loading, settings] of inputs) {
+    const reader = Engine.standingReader();
+    for (const [index, session] of history.entries()) {
+      reader.add(session);
+      const context = structuredClone(loading);
+      const slot = context.bySlotId?.[prescriptions[0].slotId];
+      if (slot?.bodyweightContributionEnabled) slot.bodyweightKg = 70 + index;
+      const [result] = Engine.recommendSets([prescriptions[0]], history.slice(0, index + 1), [], context, settings);
+      const read = reader.read(prescriptions[0], context, settings);
+      assert.deepEqual(read.standing, result.standing);
+      assert.equal(read.anchored, !!result.historyAnchor);
+    }
+  }
+}
