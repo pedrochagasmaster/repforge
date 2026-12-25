@@ -1,0 +1,42 @@
+# Temporary measurements for the compute audit. Runs only on this branch, which is deleted afterwards.
+name: Compute lab
+on:
+  push:
+    branches: [compute-wins/lab]
+permissions:
+  contents: read
+concurrency:
+  group: compute-lab
+  cancel-in-progress: true
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { filter: "blob:none", fetch-depth: 0 }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: "22" }
+      - run: node lab/replay.mjs
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: replay, path: lab-out/, retention-days: 3 }
+  profile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        run: ["lab/profile-ui-system.mjs 3/14", "lab/profile-sim.mjs"]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: "22", cache: npm, cache-dependency-path: test/package-lock.json }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/playwright-apt
+          key: playwright-${{ runner.os }}-${{ hashFiles('test/package-lock.json') }}-apt1
+      - working-directory: test
+        run: npm ci && npx playwright install --with-deps --only-shell chromium
+      - run: node ${{ matrix.run }}
