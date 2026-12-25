@@ -13459,7 +13459,10 @@
         "progress/overview-profile",
         "progress/overview-profile-first",
         "progress/profile-scope",
-        "session/summary-profile"
+        "session/summary-profile",
+        "library/exercise-detail",
+        "library/exercise-detail-suggested",
+        "library/exercise-detail-glossary"
       ]
     },
     {
@@ -15573,7 +15576,7 @@
           "flat",
           "selected"
         ],
-        "boundary": "required"
+        "boundary": "state-cues"
       },
       "variant": null,
       "facets": [],
@@ -15585,7 +15588,7 @@
         "selected",
         "disabled"
       ],
-      "rationale": "Chooses a closed cause without changing the program.",
+      "rationale": "Chooses a closed cause without changing the program, as the shared filter chip: a quiet pill, the chosen one solid ink.",
       "owner": "plan-082",
       "catalogStates": [
         "progress/review-proposal"

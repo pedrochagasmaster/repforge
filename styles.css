@@ -2674,32 +2674,32 @@ body.is-sheet-open{overflow:hidden}
    while their targets touch. The label is centred by the flex box at line-height 1, not by padding around a line box:
    Plex's ascent and descent differ between platforms, and padding around a 1.4 line box put the label off centre on
    iOS. State paints the pill through the --pchip-* properties: a choice is a quiet pill, the chosen one solid ink. */
-.pchip{
+.pchip,.week-proposal__cause{
   --pchip-bg:var(--control-track);--pchip-boundary:transparent;--pchip-shadow:none;
   position:relative;isolation:isolate;flex:none;display:inline-flex;align-items:center;justify-content:center;
   min-height:var(--control-target);padding:var(--space-12) calc(var(--space-4) + var(--space-12));border:0;border-radius:var(--radius-pill);
   background:none;color:var(--control-selection-ink);font-family:var(--font-language);font-size:var(--font-size-control);font-weight:var(--weight-semibold);line-height:1;
   cursor:pointer;white-space:nowrap;
 }
-.pchip::before{
+.pchip::before,.week-proposal__cause::before{
   content:"";position:absolute;inset:var(--space-4);z-index:-1;border:1px solid var(--pchip-boundary);border-radius:var(--radius-pill);
   background:var(--pchip-bg);box-shadow:var(--pchip-shadow);
 }
 @media (hover: hover) and (pointer: fine){
-.pchip:hover:not(:disabled){--pchip-bg:var(--control-secondary-pressed-bg);color:var(--control-selection-ink)}
+:is(.pchip,.week-proposal__cause):hover:not(:disabled){--pchip-bg:var(--control-secondary-pressed-bg);color:var(--control-selection-ink)}
 }
-.pchip.is-pressed:not(:disabled){--pchip-bg:var(--control-secondary-pressed-bg);color:var(--control-selection-ink);transform:var(--control-pressed-transform)}
-.pchip:focus-visible{outline:var(--control-focus-outline);outline-offset:-2px}
-.pchip.is-active,.pchip.is-active.is-pressed:not(:disabled){--pchip-bg:var(--color-ink);color:var(--bg)}
+:is(.pchip,.week-proposal__cause).is-pressed:not(:disabled){--pchip-bg:var(--control-secondary-pressed-bg);color:var(--control-selection-ink);transform:var(--control-pressed-transform)}
+:is(.pchip,.week-proposal__cause):focus-visible{outline:var(--control-focus-outline);outline-offset:-2px}
+:is(.pchip.is-active,.week-proposal__cause[aria-pressed="true"]),:is(.pchip.is-active,.week-proposal__cause[aria-pressed="true"]).is-pressed:not(:disabled){--pchip-bg:var(--color-ink);color:var(--bg)}
 @media (hover: hover) and (pointer: fine){
-.pchip.is-active:hover:not(:disabled){--pchip-bg:var(--color-ink);color:var(--bg)}
+:is(.pchip.is-active,.week-proposal__cause[aria-pressed="true"]):hover:not(:disabled){--pchip-bg:var(--color-ink);color:var(--bg)}
 }
 /* Wrapping chip groups line their pills up on the content edge: the pill is inset 4px only above and below, so rows
    that touch still show 8px between pills, and the 8px column gap does the same across a row. */
-:is(.custom__form .pick__filters,.pick__reasons-chips,.session-abandon__reasons){gap:0 var(--space-8)}
-:is(.custom__form .pick__filters,.pick__reasons-chips,.session-abandon__reasons) .pchip{padding-inline:var(--space-12)}
-:is(.custom__form .pick__filters,.pick__reasons-chips,.session-abandon__reasons) .pchip::before{inset:var(--space-4) 0}
-.pchip:disabled{--pchip-bg:var(--control-selection-bg);--pchip-boundary:var(--boundary-decorative);--pchip-shadow:none;color:var(--color-disabled-reason);opacity:1;cursor:not-allowed;transform:none}
+:is(.custom__form .pick__filters,.pick__reasons-chips,.session-abandon__reasons,.week-proposal__causes){gap:0 var(--space-8)}
+:is(.custom__form .pick__filters,.pick__reasons-chips,.session-abandon__reasons) .pchip,.week-proposal__cause{padding-inline:var(--space-12)}
+:is(.custom__form .pick__filters,.pick__reasons-chips,.session-abandon__reasons) .pchip::before,.week-proposal__cause::before{inset:var(--space-4) 0}
+:is(.pchip,.week-proposal__cause):disabled{--pchip-bg:var(--control-selection-bg);--pchip-boundary:var(--boundary-decorative);--pchip-shadow:none;color:var(--color-disabled-reason);opacity:1;cursor:not-allowed;transform:none}
 /* Artwork tiles. The empty variant is the same box with nothing in it — no
    glyph, no initials, no shimmer — so illustrated and plain rows line up and a
    missing illustration never looks like a failure. */
@@ -6276,6 +6276,7 @@ body.is-firstrun{overflow:hidden}
    aria-modal screen may be reachable by tab or by a screen reader, and
    `visibility:hidden` takes both away without removing the box. */
 body.is-firstrun main{visibility:hidden}
+#installBtn{margin-left:var(--space-16)}
 body.is-firstrun>nav,body.is-firstrun #installBtn,body.is-firstrun #restBar{display:none}
 .firstrun__inner{--firstrun-pad:clamp(18px,5vw,34px)}
 
@@ -8931,6 +8932,7 @@ body.is-entry-editor #entryProgramName,
 #stats #reviewPanel :is(.review__week,.blockprogress){margin-bottom:var(--space-12);padding:var(--space-14) var(--space-16)}
 #stats #reviewPanel :is(.review__week .section-label,.blockprogress__title){margin:0 0 var(--space-4);font-size:var(--font-size-label);font-weight:var(--weight-semibold);letter-spacing:var(--track-label);text-transform:uppercase;color:var(--color-ink-secondary)}
 #stats #reviewPanel .review__week p:not(.section-label){margin:0;font-weight:var(--weight-medium)}
+#stats #reviewPanel .week-proposal p:not(.section-label){font-weight:var(--weight-regular)}
 #stats #reviewPanel .blockprogress > p{margin:2px 0 0}
 #stats #reviewPanel .blockprogress > p b{font-weight:var(--weight-semibold);color:var(--color-ink)}
 #stats #reviewPanel .blockprogress > p:nth-child(2) b{font-size:var(--font-size-subtitle)}
@@ -10044,9 +10046,7 @@ body:not(.entry-hub-active) .onb__bar .onb__cancel{margin-right:calc(-1 * var(--
 .sheet--effort-choice .sheet__body{flex-direction:column;overflow:auto;overscroll-behavior:contain}
 #effortChoiceScrim{z-index:53}
 #effortChoiceSheet{z-index:54}
-.week-proposal__causes,.week-proposal__actions{display:flex;flex-wrap:wrap;gap:var(--space-8);align-items:center}
-.week-proposal__cause{min-height:44px;padding:var(--space-8) var(--space-12);border:1px solid var(--control-selection-boundary);border-radius:var(--radius-control);background:var(--control-selection-bg);color:var(--control-selection-ink);font:inherit;white-space:normal}
-.week-proposal__causes [aria-pressed="true"]{font-weight:var(--weight-semibold);box-shadow:var(--elevation-selected-shadow);border-color:var(--control-selection-boundary);background:var(--control-selection-active-bg);color:var(--control-selection-ink)}
+.week-proposal__causes,.week-proposal__actions{display:flex;flex-wrap:wrap;align-items:center}
 .week-proposal__causes{margin:var(--space-8) 0 var(--space-16)}
 .week-proposal__actions{margin-top:var(--space-16);gap:var(--space-16)}
 .week-proposal__actions .text-link{min-height:44px}
