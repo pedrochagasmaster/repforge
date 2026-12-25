@@ -1,0 +1,8 @@
+0 {"k":"seed-ex-1_1_metric_2555c6f170d8805cafa6d16d3fdddbaa","m":"2555c6f170d8805cafa6d16d3fdddbaa","t":"text","v":"","cls":"shelf__input"}
+{"k":"seed-ex-1_1_metric_2555c6f170d88072bbf6d9ad3f16ea86","m":"2555c6f170d88072bbf6d9ad3f16ea86","t":"text","v":"","cls":"shelf__input"}
+<button type="button" class="btn btn--cta btn--noarrow saveset" data-save="seed-ex-1_1">Log set 1</button>
+[[{"c":{"completedAt":"2026-12-25T13:03:42.889Z","effortSource":"prefilled"},"role":"working"},{"c":"pending","role":"working"}]]
+13 {"t":"text","v":"25","cls":"shelf__input"}
+{"t":"text","v":"5","cls":"shelf__input"}
+<button type="button" class="btn btn--cta btn--noarrow saveset" data-wu-log="seed-ex-1" data-wu-step="idx:0">Log warm-up · 35 kg next</button>
+[[{"c":"pending","role":"working"},{"c":"pending","role":"working"}]]
