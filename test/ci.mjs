@@ -724,10 +724,10 @@ test("the planner, the gates and the service lane check out the repository witho
   const sparse = jobs.filter((body) => /sparse-checkout: \|/.test(body));
   assert.deepEqual(sparse.map((body) => body.split(":")[0]).sort(), ["ci", "ci-full", "plan", "service"],
     "a job that renders, compares or scans the tree keeps every file");
-  const excluded = ["/docs/ui-screens/screens/", "/docs/design/", "/assets/exercise-gifs/"];
+  const patterns = ["/*", "!/docs/**/*.png", "!/docs/**/*.jpg", "!/docs/**/*.webp", "!/assets/exercise-gifs/"];
   for (const body of sparse) {
-    assert.match(body, new RegExp(`sparse-checkout: \\|\\n\\s+/\\*\\n${excluded.map((path) => `\\s+!${path}\\n`).join("")}\\s+sparse-checkout-cone-mode: false`),
-      "everything else stays, so a new module or fixture never needs an entry here");
+    const listed = body.match(/sparse-checkout: \|\n((?: {12}\S+\n)+) {10}sparse-checkout-cone-mode: false\n/)?.[1];
+    assert.deepEqual(listed?.trim().split(/\s+/), patterns, "only images stay out: the trainer site's tests import a module from docs/design");
   }
 });
 
