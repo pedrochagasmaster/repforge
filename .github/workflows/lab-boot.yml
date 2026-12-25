@@ -1,25 +1,19 @@
 # Temporary measurement for the compute audit. Runs only on this branch, which is deleted afterwards.
-name: Compute lab waits
+name: Compute lab boot
 on:
   push:
-    branches: [compute-wins/lab-waits]
+    branches: [compute-wins/lab-boot]
 permissions:
   contents: read
 concurrency:
-  group: compute-lab-waits
+  group: compute-lab-boot
   cancel-in-progress: true
 jobs:
-  waits:
+  boot:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      max-parallel: 5
-      matrix:
-        shard: ["1/10", "2/10", "3/10", "4/10", "5/10", "6/10", "7/10", "8/10", "9/10", "10/10"]
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
-        with: { filter: "blob:none", fetch-depth: 0 }
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with: { node-version: "22", cache: npm, cache-dependency-path: test/package-lock.json }
       - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
@@ -34,7 +28,7 @@ jobs:
           echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99taurifer-keep-debs >/dev/null
           if compgen -G "$HOME/.cache/playwright-apt/*.deb" >/dev/null; then sudo cp "$HOME"/.cache/playwright-apt/*.deb /var/cache/apt/archives/; fi
           npx playwright install --with-deps --only-shell chromium
-      - run: node lab/run-waits.mjs "${{ matrix.shard }}"
+      - run: node lab/boot.mjs
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: { name: "waits-${{ strategy.job-index }}", path: lab-out/, retention-days: 5 }
+        with: { name: boot, path: lab-out/, retention-days: 5 }
