@@ -33,7 +33,7 @@
     {
       "file": "app.js",
       "code": "TS2345",
-      "count": 19
+      "count": 18
     },
     {
       "file": "app.js",
@@ -89,12 +89,12 @@
     {
       "file": "app.js",
       "code": "TS7005",
-      "count": 558
+      "count": 556
     },
     {
       "file": "app.js",
       "code": "TS7006",
-      "count": 2169
+      "count": 2160
     },
     {
       "file": "app.js",
@@ -127,7 +127,7 @@
     {
       "file": "app.js",
       "code": "TS7034",
-      "count": 105
+      "count": 104
     },
     {
       "file": "app.js",
@@ -853,15 +853,6 @@
       "file": "progress-model.js",
       "code": "TS7006",
       "count": 140
-    },
-    {
-      "file": "progress-model.js",
-      "code": "TS7022",
-      "count": 2
-    },
-    {
-      "file": "progress-model.js",
-      "code": "TS7023"
     },
     {
       "file": "progress-model.js",

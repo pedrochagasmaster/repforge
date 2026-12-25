@@ -1569,7 +1569,7 @@ function partialOptionLabel(n){return t(n===0?"partials.zero":n===1?"partials.on
 /** Read-time workout projection shared by History, Progress, exercise charts and CSV.
  *  It never mutates the saved row; null per-side context stays unknown instead
  *  of becoming an assumed multiplier. */
-function readLogRow(row){
+function projectLogRow(row){
   const source=row&&typeof row==="object"?row:{};
   const sideLoadMetric=source.metricDefinitions?.find(metric=>PER_SIDE_LOAD_SEMANTICS.has(metric?.semantic));
   const totalLoadMetric=source.metricDefinitions?.find(metric=>metric?.semantic==="loadKg");
@@ -1605,6 +1605,16 @@ function readLogRow(row){
     perSideLoad,perSideReps,executionMode:mode,loadMultiplier:multiplier,repetitionsPerformed,tonnage,
     strengthComparable,strengthConvention:convention,e1rm:strengthComparable?e1rm(load,reps):null}}
 function readLogRows(log=state.log){return(Array.isArray(log)?log:[]).map(readLogRow)}
+/* One synchronous render reads the same saved log many times: each card projects the same rows and rebuilds the same
+   series. Inside a read pass each of those is built once. Nothing inside a render replaces or edits the saved log. */
+const renderReads=RepForgeProgressModel.createReadPass();
+/** @param {any} row */
+function readLogRow(row){return renderReads.once(row,()=>projectLogRow(row))}
+/** @template T @param {T[]} rows @param {(row: T) => unknown} keyOf @returns {Map<any, T[]>} */
+function groupRows(rows,keyOf){
+  const groups=new Map();
+  for(const row of rows){const key=keyOf(row),group=groups.get(key);if(group)group.push(row);else groups.set(key,[row])}
+  return groups}
 /* Search-only bridge from a logged row back to what the program calls that
    movement today. History itself never renames what was performed — the row
    keeps its immutable label — but a lifter who renamed a movement still looks
@@ -3520,7 +3530,10 @@ function buildPlainSummary(snapshot){if(!snapshot)return"";
   parts.push(copy.line.replace(/^Recommendation:\s*/i,"").trim());
   return parts.join(" ")}
 // Calendar facts use the same comparison, stall and fatigue owners as Progress.
-function weekReviewFacts(date){
+/** @param {string} date */
+function weekReviewFacts(date){return renderReads.once(`week-facts:${date}`,()=>buildWeekReviewFacts(date))}
+/** @param {string} date */
+function buildWeekReviewFacts(date){
   const Model=window.RepForgeProgressModel,{start,end}=weekRange(date),blockId=snapshotBlockId(state);
   const log=state.log.filter(row=>String(row.date)<=end&&(!blockId||row.blockId===blockId));
   const rows=readLogRows(log),trained=new Set(rows.filter(row=>String(row.date)>=start&&isWork(row)).map(liftKey));
@@ -7136,7 +7149,9 @@ function dayMuscles(d){const seen=[],exs=exercises(d||day);
   for(const e of exs){const m=String(e.primary||"").split(",")[0].trim();if(m&&!seen.includes(m))seen.push(m);if(seen.length>=3)break}
   return seen}
 function formatLongDate(iso){const d=new Date(`${iso}T12:00:00`);if(Number.isNaN(+d))return iso;
-  try{const s=d.toLocaleDateString(I18N?.speechLang?.()||state.settings.lang||"en",{weekday:"long",day:"numeric",month:"long"});
+  try{const locale=I18N?.speechLang?.()||state.settings.lang||"en";
+    // A long history names hundreds of dates in one render; the formatter is the expensive part.
+    const s=renderReads.once(`long-date:${locale}`,()=>new Intl.DateTimeFormat(locale,{weekday:"long",day:"numeric",month:"long"})).format(d);
     return s?s.charAt(0).toUpperCase()+s.slice(1):s}
   catch{return iso}}
 function weekdayLetters(){return isPt()?["S","T","Q","Q","S","S","D"]:["M","T","W","T","F","S","S"]}
@@ -7415,7 +7430,8 @@ async function addFocusWorkingSet(exId, { fromSheet = false } = {}) {
 
 
 // @ci-domain global
-function render(){applyI18n();
+function render(){renderReads.run(renderScreens)}
+function renderScreens(){applyI18n();
   // Auto-resume an in-progress session (page reload mid-workout), but never
   // override an explicit leave — otherwise every tab switch re-hides the nav.
   if(!workoutActive&&!workoutLeft&&draftHasProgress())workoutActive=true;
@@ -9711,7 +9727,8 @@ function strengthChangeText(series){
   if(!comparison||!comparison.absolute)return"";
   return t("stats.evidence.change",{absolute:`${comparison.absolute>0?"+":""}${fmt(toDisplay(comparison.absolute))} ${unitLabel()}`,
     percentage:`${comparison.percentage>0?"+":""}${fmt(comparison.percentage)}`})}
-function renderStrengthDash(){const el=$("#strengthDash");if(!el)return;
+function renderStrengthDash(){renderReads.run(drawStrengthDash)}
+function drawStrengthDash(){const el=$("#strengthDash");if(!el)return;
   const scopeSeg=$("#strengthScopeSeg");
   if(scopeSeg)$$("#strengthScopeSeg button").forEach(b=>{const on=b.dataset.scope===strengthScope;
     b.classList.toggle("active",on);b.setAttribute("aria-pressed",on?"true":"false");
@@ -9820,7 +9837,12 @@ function renderStats(){
 }
 
 // @ci-domain global
-function detectPRs(log,opts={}){
+/** @param {any} log */
+function detectPRs(log){
+  // Each caller gets its own array: the records timeline sorts it in place.
+  return log===state.log?renderReads.once("prs",()=>findPRs(log)).slice():findPRs(log)}
+/** @param {any} log */
+function findPRs(log){
   const rows=(Array.isArray(log)?log:[]).map(row=>({row,reading:readLogRow(row)}))
     .filter(({row,reading})=>isWork(row)&&reading.strengthComparable&&+reading.load>0&&+reading.reps>0)
     .sort((a,b)=>compareLogChronology(a.row,b.row));
@@ -10523,7 +10545,10 @@ window.__repforgeOverviewVolume={pct:overviewBarPct,sorted:overviewVolumeSorted,
 // never from presentation. flat reads as "maintained" in the evidence model.
 // @ci-domain global
 function strengthSessionKey(row){return`${String(row?.session??row?.date)}\u0000${String(row?.blockId??"")}`}
-function strengthEvidenceRows(log=state.log){return readLogRows(log).filter(isWork).map(r=>({exerciseId:liftKey(r),session:r.session,
+function strengthEvidenceRows(log=state.log){
+  return log===state.log?renderReads.once("strength-rows",()=>projectStrengthRows(log)):projectStrengthRows(log)}
+/** @param {any} log */
+function projectStrengthRows(log){return readLogRows(log).filter(isWork).map(r=>({exerciseId:liftKey(r),session:r.session,
   sessionKey:strengthSessionKey(r),date:r.date,created:r.created??null,blockId:r.blockId??null,
   name:displayName(r),day:r.day,primary:r.primary,secondary:r.secondary,
   load:+r.load,reps:+r.reps,...(partialCount(r)?{partialReps:r.partialReps}:{}),rir:r.rirMeasured===false||r.rir==null||r.rir===""?null:+r.rir,work:true,
@@ -10548,27 +10573,30 @@ function compareProgressStrengthSession(ex,currentRows,readerContext){
     row.strengthComparable!==false&&(row.strengthConvention||"load")===convention);
   return compareProjectedSessionOutcome(forPoint(point),forPoint(previousPoint),convention)}
 function strengthEvidenceRecords(scope="current-block",log=state.log,evidenceRows=null){
+  const build=()=>buildStrengthRecords(scope,evidenceRows||strengthEvidenceRows(log));
+  return log===state.log?renderReads.once(`strength-records:${scope}`,build):build()}
+/** @param {string} scope @param {any[]} rows */
+function buildStrengthRecords(scope,rows){
   const Model=RepForgeProgressModel;
   const meta={started:state.programMeta?.started||null,
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
     blockId:snapshotBlockId(state)};
-  const rows=evidenceRows||strengthEvidenceRows(log),programKeys=new Set(prog.exercises.map(ex=>exerciseLiftKey(ex)||`slot:${ex.id}`));
-  const keys=new Set([...programKeys,...rows.map(r=>r.exerciseId)]);
+  const programKeys=new Set(prog.exercises.map(ex=>exerciseLiftKey(ex)||`slot:${ex.id}`));
+  // Each lift is handed only its own sets: scanning the whole log again for every lift and session froze long histories.
+  const rowsByLift=groupRows(rows,row=>row.exerciseId),keys=new Set([...programKeys,...rowsByLift.keys()]);
   const outcomeByStatus={improved:"improved",flat:"maintained",regressed:"declined"},records=[];
   const hasEffort=row=>row?.rir!=null&&row.rir!==""&&Number.isFinite(Number(row.rir));
   for(const key of keys){
-    const series=Model.buildStrengthEvidence(scope,key,rows,meta);
+    const liftRows=rowsByLift.get(key)||[];
+    const series=Model.buildStrengthEvidence(scope,key,liftRows,meta);
     if(!programKeys.has(key)&&series.evidenceCount===0)continue;
     // The model owns scope and chronological point selection. The producer
     // then asks the authoritative paired-exposure comparison for the final
     // outcome; a count alone can never produce a sufficient record.
     const convention=series.comparisonConvention??"load";
-    const pointRows=new Map(series.points.map(point=>[point.sessionKey,
-      rows.filter(row=>row.exerciseId===key&&row.sessionKey===point.sessionKey&&row.strengthComparable!==false&&
-        (row.strengthConvention??"load")===(convention??"load"))]));
-    const latestPoint=series.points.at(-1),previousPoint=series.points.at(-2);
-    const latestRows=latestPoint?pointRows.get(latestPoint.sessionKey)||[]:[];
-    const previousRows=previousPoint?pointRows.get(previousPoint.sessionKey)||[]:[];
+    const pointRows=(/** @type {any} */ point)=>point?liftRows.filter(row=>row.sessionKey===point.sessionKey&&row.strengthComparable!==false&&
+      (row.strengthConvention??"load")===convention):[];
+    const latestRows=pointRows(series.points.at(-1)),previousRows=pointRows(series.points.at(-2));
     let evidenceState="insufficient",reason=series.reason||"untested",outcome;
     if(series.evidenceCount>=2){
       const comparableEffort=[...previousRows,...latestRows].every(hasEffort);
@@ -10588,32 +10616,35 @@ function strengthEvidenceRecords(scope="current-block",log=state.log,evidenceRow
     records.push(record)}
   return Model.normalizeEvidenceRecords(records)}
 function strengthProjection(scope="current-block"){
+  return renderReads.once(`strength-projection:${scope}`,()=>buildStrengthProjection(scope))}
+/** @param {string} scope */
+function buildStrengthProjection(scope){
   const Model=RepForgeProgressModel,meta={started:state.programMeta?.started||null,
     mesocycleLengthWeeks:state.programMeta?.mesocycleLengthWeeks||6,
     blockId:snapshotBlockId(state)};
-  const rows=strengthEvidenceRows(),records=strengthEvidenceRecords(scope,state.log,rows),dashboard=[],keys=new Set();
-  for(const ex of prog.exercises)keys.add(exerciseLiftKey(ex)||`slot:${ex.id}`);
-  const rowsByLift=new Map();
-  for(const row of rows){keys.add(row.exerciseId);
-    const list=rowsByLift.get(row.exerciseId);if(list)list.push(row);else rowsByLift.set(row.exerciseId,[row])}
+  const rows=strengthEvidenceRows(),records=strengthEvidenceRecords(scope,state.log,rows),dashboard=[];
+  const programKeys=new Set(prog.exercises.map(ex=>exerciseLiftKey(ex)||`slot:${ex.id}`));
+  const rowsByLift=groupRows(rows,row=>row.exerciseId),keys=new Set([...programKeys,...rowsByLift.keys()]);
   // The log's PRs are found once and handed to each lift, not re-detected across the whole log per lift.
   let prsByLift=null;
   const liftPrs=key=>{
-    if(!prsByLift){prsByLift=new Map();
-      for(const event of detectPRs(state.log)){const list=prsByLift.get(event.liftKey);if(list)list.push(event);else prsByLift.set(event.liftKey,[event])}}
+    prsByLift||=groupRows(detectPRs(state.log),event=>event.liftKey);
     return prsByLift.get(key)||[]};
-  const series=new Map();
+  const series=new Map(),sessionRows=new Map();
   for(const key of keys){
-    const current=Model.buildStrengthEvidence(scope,key,rows,{...meta,evidenceRecords:records});
-    if(!prog.exercises.some(ex=>(exerciseLiftKey(ex)||`slot:${ex.id}`)===key)&&current.evidenceCount===0)continue;
+    const own=rowsByLift.get(key)||[];
+    const current=Model.buildStrengthEvidence(scope,key,own,{...meta,evidenceRecords:records});
+    if(!programKeys.has(key)&&current.evidenceCount===0)continue;
     const pointKeys=new Set(current.points.map(point=>point.sessionKey));
     const convention=current.comparisonConvention??"load";
-    const liftRows=(rowsByLift.get(key)||[]).filter(row=>pointKeys.has(row.sessionKey)&&row.strengthComparable!==false&&
-      (row.strengthConvention??"load")===(convention??"load"));
+    const liftRows=own.filter(row=>pointKeys.has(row.sessionKey)&&row.strengthComparable!==false&&
+      (row.strengthConvention??"load")===convention);
+    const bySession=groupRows(liftRows,row=>row.sessionKey);
+    sessionRows.set(key,bySession);
     current.perSideLoad=liftRows.length>0&&liftRows.every(row=>row.perSideLoad===true);
     current.perSideReps=liftRows.length>0&&liftRows.every(row=>row.perSideReps===true);
     const liftSessions=current.points.map(point=>{
-      const source=liftRows.filter(row=>row.sessionKey===point.sessionKey);
+      const source=bySession.get(point.sessionKey)||[];
       const topRow=source.slice().sort((a,b)=>b.load-a.load||b.reps-a.reps||bestSetTie(a,b))[0]||point;
       const top=Number(topRow.load),topReps=Number(topRow.reps),volume=source.reduce((n,row)=>n+(Number.isFinite(row.tonnage)?row.tonnage:0),0);
       return{session:point.session,date:point.date,day:source[0]?.day||"",liftKey:key,
@@ -10625,34 +10656,29 @@ function strengthProjection(scope="current-block"){
     const latest=liftSessions.at(-1);
     if(latest){
       const first=liftSessions[0],best=Math.max(...liftSessions.map(session=>session.e1rm));
-      const scopedPrs=liftPrs(key).filter(event=>pointKeys.has(strengthSessionKey(event)));
-      const ex=currentExerciseForLiftKey(key),rec=ex?recommendation(ex):{label:"—"};
       // Keep the historical read-only hook's fields stable while the primary
       // Strength surfaces consume the numeric projection above. `latest` is
       // the compatibility string only; renderers use latestLoad/latestReps
       // and the model's numeric points, so no display value re-enters math.
+      // `prs` and `signal` have no reader on screen and each replays the log, so they are computed when read.
       dashboard.push({key,exercise:latest.name,latestLoad:latest.top,latestReps:latest.topReps,
         latest:`${fmtLoad(latest.top)}×${performedRepsText(latest.topReps,partialCount(latest))}`,best,blockDelta:latest.e1rm-first.e1rm,
-        prs:scopedPrs.length,lastTrained:latest.date,signal:rec.label});
+        get prs(){return liftPrs(key).filter(event=>pointKeys.has(strengthSessionKey(event))).length},
+        lastTrained:latest.date,
+        get signal(){const ex=currentExerciseForLiftKey(key);return ex?recommendation(ex).label:"—"}});
     }
     series.set(key,current)}
-  const sessions=[...series].flatMap(([key,current])=>{
-    const pointKeys=new Set(current.points.map(point=>point.sessionKey));
-    const convention=current.comparisonConvention??"load";
-    const matching=(rowsByLift.get(key)||[]).filter(row=>pointKeys.has(row.sessionKey)&&row.strengthComparable!==false&&
-      (row.strengthConvention??"load")===(convention??"load"));
-    return current.points.map(point=>{
-      const source=matching.filter(row=>row.sessionKey===point.sessionKey);
-      const top=source.slice().sort((a,b)=>b.load-a.load||b.reps-a.reps||bestSetTie(a,b))[0]||point;
-      return{session:point.session,date:point.date,day:source[0]?.day||"",liftKey:key,
-        name:source[0]?.name||currentExerciseForLiftKey(key)?.name||key,top:top.load,topReps:top.reps,...(partialCount(top)?{partialReps:top.partialReps}:{}),
-        reps:source.reduce((n,row)=>n+row.reps,0),rir:avg(source.map(row=>row.rir).filter(value=>Number.isFinite(value))),sets:source.length,
-        volume:source.reduce((n,row)=>n+(Number.isFinite(row.tonnage)?row.tonnage:0),0),
-        perSideLoad:source.length>0&&source.every(row=>row.perSideLoad===true),
-        perSideReps:source.length>0&&source.every(row=>row.perSideReps===true),
-        e1rm:Math.max(...source.map(row=>e1rm(row.load,row.reps))),sessionKey:point.sessionKey};
-    });
-  });
+  const sessions=[...series].flatMap(([key,current])=>current.points.map(point=>{
+    const source=sessionRows.get(key).get(point.sessionKey)||[];
+    const top=source.slice().sort((a,b)=>b.load-a.load||b.reps-a.reps||bestSetTie(a,b))[0]||point;
+    return{session:point.session,date:point.date,day:source[0]?.day||"",liftKey:key,
+      name:source[0]?.name||currentExerciseForLiftKey(key)?.name||key,top:top.load,topReps:top.reps,...(partialCount(top)?{partialReps:top.partialReps}:{}),
+      reps:source.reduce((n,row)=>n+row.reps,0),rir:avg(source.map(row=>row.rir).filter(value=>Number.isFinite(value))),sets:source.length,
+      volume:source.reduce((n,row)=>n+(Number.isFinite(row.tonnage)?row.tonnage:0),0),
+      perSideLoad:source.length>0&&source.every(row=>row.perSideLoad===true),
+      perSideReps:source.length>0&&source.every(row=>row.perSideReps===true),
+      e1rm:Math.max(...source.map(row=>e1rm(row.load,row.reps))),sessionKey:point.sessionKey};
+  }));
   return{keys:new Set(series.keys()),dashboard,sessions,records,series}}
 // The test seam and the legacy fallback both read the same scoped projection
 // as the primary Strength renderer. No caller gets an all-history latest value
@@ -10935,7 +10961,8 @@ function closeExerciseView(){const back=exView?.from||"log",openKey=exView?.open
   focusRoute((sel&&$(sel))||routeHeading(back))}
 function openSettingsView(){showSettings()}
 
-function renderExerciseView(){const el=$("#exDetail");if(!el||!exView)return;
+function renderExerciseView(){renderReads.run(drawExerciseView)}
+function drawExerciseView(){const el=$("#exDetail");if(!el||!exView)return;
   const key=exView.key,tmpl=currentExerciseForLiftKey(key)||exView.exercise||null,sessions=exerciseSessionsDetail(key);
   const latest=sessions.at(-1)?.rows.at(-1);
   const name=latest?exerciseDisplayName(latest):((tmpl&&exerciseDisplayName(tmpl))||key);

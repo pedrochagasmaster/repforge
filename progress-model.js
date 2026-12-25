@@ -476,7 +476,9 @@
     const candidates = scopedRows(log, useBlock ? bounds.start : null, useBlock ? bounds.end : null, useBlock ? meta : null)
       .filter((row) => row && matches(row) && row.strengthComparable !== false);
     const conventionKey = (row) => row?.strengthConvention == null ? null : String(row.strengthConvention);
-    const latestCompatible = candidates.slice().sort(compareChronology).at(-1);
+    // The last of the latest rows, as a stable sort would leave it, without sorting a lift's whole history.
+    const latestCompatible = candidates.reduce((latest, row) =>
+      latest === undefined || compareChronology(row, latest) >= 0 ? row : latest, undefined);
     const comparisonConvention = latestCompatible ? conventionKey(latestCompatible) : null;
     const bySession = new Map();
     const zeroAt = new Map();
@@ -922,7 +924,28 @@
       next: pending ? { id: pending, need } : null };
   }
 
+  // A memo that lasts exactly as long as the outermost `run`, for a synchronous render that reads one saved
+  // snapshot many times. Nothing survives the call, so there is nothing to invalidate.
+  function createReadPass() {
+    /** @type {Map<unknown, unknown> | null} */
+    let memo = null;
+    /** @template T @param {() => T} work @returns {T} */
+    function run(work) {
+      if (memo) return work();
+      memo = new Map();
+      try { return work(); } finally { memo = null; }
+    }
+    /** @template T @param {unknown} key @param {() => T} build @returns {T} */
+    function once(key, build) {
+      if (!memo) return build();
+      if (!memo.has(key)) memo.set(key, build());
+      return /** @type {T} */ (memo.get(key));
+    }
+    return Object.freeze({ run, once });
+  }
+
   const api = {
+    createReadPass,
     PROFILE_WEIGHTS,
     buildSavedProfile,
     FINDINGS_VERSION,

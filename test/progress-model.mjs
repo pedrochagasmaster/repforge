@@ -474,4 +474,46 @@ if (fs.existsSync(modelPath)) {
   console.log("planned: model matrix pending 056-P2 (progress-model.js not present)");
 }
 
+// --- Section C: the render-scale contracts app.js relies on.
+{
+  const model = (await import(pathToFileURL(modelPath).href)).default;
+  const passes = model.createReadPass();
+  let builds = 0;
+  const read = () => passes.once("key", () => ++builds);
+  assert.equal(read() + read(), 3, "outside a pass every read is built again");
+  builds = 0;
+  passes.run(() => { read(); passes.run(read); read(); });
+  assert.equal(builds, 1, "one pass, nested calls included, builds a read once");
+  assert.equal(read(), 2, "nothing outlives the pass");
+  assert.throws(() => passes.run(() => { read(); throw new Error("render failed"); }), /render failed/);
+  assert.equal(read() + 1, read(), "a failed render leaves no memo behind");
+
+  // app.js hands each lift only its own rows. The series must not depend on the other lifts' rows, and the
+  // convention must still be that of the latest row however the rows are ordered.
+  const rows = [];
+  for (let i = 0; i < 240; i++) {
+    rows.push({ exerciseId: `lift-${i % 4}`, session: `s${i % 60}`, date: `2026-0${1 + (i % 9)}-1${i % 10}`,
+      created: i % 7 ? `2026-01-01T00:00:0${i % 10}Z` : null, blockId: i % 3 ? "b1" : null, set: i % 3,
+      load: 20 + (i % 11), reps: 4 + (i % 5), rir: i % 6 ? i % 4 : null, work: true,
+      strengthComparable: i % 13 !== 0, strengthConvention: i % 17 ? "load" : "per-side:m2" });
+  }
+  for (const scope of ["current-block", "all-history"]) {
+    for (const meta of [{}, { started: "2026-03-01", mesocycleLengthWeeks: 6, blockId: "b1" }]) {
+      for (const id of ["lift-0", "lift-1", "lift-2", "lift-3", "lift-none"]) {
+        const own = rows.filter((row) => row.exerciseId === id);
+        const series = model.buildStrengthEvidence(scope, id, rows, meta);
+        assert.deepEqual(model.buildStrengthEvidence(scope, id, own, meta), series, `${scope} ${id}: own rows are enough`);
+        const scoped = own.filter((row) => row.strengthComparable !== false && (!series.points.length ||
+          scope !== "current-block" || !meta.started || row.blockId === meta.blockId));
+        if (series.points.length) {
+          assert.equal(series.comparisonConvention,
+            scoped.filter((row) => scope !== "current-block" || !meta.started ||
+              (row.date >= "2026-03-01" && row.date <= "2026-04-11")).sort(model.compareChronology).at(-1).strengthConvention,
+            `${scope} ${id}: the latest row sets the convention`);
+        }
+      }
+    }
+  }
+}
+
 console.log(`PASS: progress evidence oracles${plannedSections ? " (model matrix planned)" : " incl. model matrix"}`);

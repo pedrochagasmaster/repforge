@@ -169,6 +169,8 @@
     let historySelection=emptyHistorySelection();
     let histMonth=null,histQuery="",histCalDay=null;
     let renderedTableRows=null;
+    /** @type {string | null} */
+    let renderedTableHtml=null;
     let lastHistoryDraftSig=null;
     const historyPendingOperations=new Set();
     const historyOutcome=(action,status)=>{try{if(typeof captureEvent==="function")captureEvent("history_session_outcome",{action,status})}catch{}};
@@ -1263,7 +1265,7 @@ function renderHistory(source=state.log,{searchChanged=false}={}){
     selectionEl.innerHTML=mode==="reading"?historySessionHead(record):mode==="editing"?historyEditHead()
       :`<div class="history-selection__head"><button type="button" class="back-link" data-history-back><span class="chevron" aria-hidden="true"></span>${esc(t("history.title"))}</button>`+
       `<div class="history-selection__date"><h3 data-history-selection-heading tabindex="-1">${esc(longDate)}</h3></div></div>`;
-    $("#sessions").innerHTML=body;historyTable.innerHTML="";renderedTableRows=null;
+    $("#sessions").innerHTML=body;historyTable.innerHTML="";renderedTableRows=renderedTableHtml=null;
     bindHistorySelection();bindHistoryLedgers();return}
   $("#history")?.classList.remove("is-session-page","is-session-edit","is-session-task");
   recent?.classList.remove("hidden");tableDetails?.classList.remove("hidden");
@@ -1291,7 +1293,9 @@ function renderHistory(source=state.log,{searchChanged=false}={}){
   $$("#sessions [data-edit]").forEach(b=>b.onclick=e=>{e.stopPropagation();historyStartReading(b.dataset.edit)});
   // Search changes the session list. The closed set table still has the same rows.
   if(!searchChanged||tableDetails?.open||renderedTableRows!==index.tableRows){
-    historyTable.innerHTML=everySetHtml(index.tableRows);
+    // One row per set ever logged, so the page is only re-parsed when its markup changed.
+    const html=everySetHtml(index.tableRows);
+    if(html!==renderedTableHtml){historyTable.innerHTML=html;renderedTableHtml=html}
     renderedTableRows=index.tableRows}
 }
 

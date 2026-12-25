@@ -1040,6 +1040,32 @@ async function waitForExerciseViewSettled(page) {
   await context.close();
 }
 
+// One render reads the log once per lift: a lift's series is built from its own sets only, and the cards that show
+// the same series share it. Rebuilding it from the whole log for every card froze long histories.
+{
+  const { context, page } = await freshPage();
+  const seen = await page.evaluate(() => {
+    const model = window.RepForgeProgressModel, calls = [];
+    window.RepForgeProgressModel = { ...model, buildStrengthEvidence(scope, key, rows, meta) {
+      calls.push({ scope, key, foreign: rows.filter((row) => row.exerciseId !== key).length });
+      return model.buildStrengthEvidence(scope, key, rows, meta);
+    } };
+    window.__repforgeStatsNav.setStatsSeg("overview");
+    calls.length = 0;
+    render();
+    window.RepForgeProgressModel = model;
+    const perLift = {};
+    for (const call of calls) perLift[call.key] = (perLift[call.key] || 0) + 1;
+    return { calls: calls.length, foreign: calls.reduce((n, call) => n + call.foreign, 0), perLift };
+  });
+  assert.ok(seen.calls > 0, "the render builds strength series");
+  assert.equal(seen.foreign, 0, "no lift is handed another lift's sets");
+  // The current block's records and projection, plus the week facts for last week and this week.
+  assert.ok(Math.max(...Object.values(seen.perLift)) <= 4,
+    `one render builds each lift's series a fixed number of times: ${JSON.stringify(seen.perLift)}`);
+  await context.close();
+}
+
 assert.deepEqual(errors, [], "no page errors during evidence journeys");
 await browser.close();
 console.log("PASS: progress evidence (sparse policy, scopes, periods, drill-ins)");
