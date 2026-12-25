@@ -1,0 +1,56 @@
+name: CI lab
+on:
+  push:
+    branches: ["ci-lab/**"]
+permissions:
+  contents: read
+jobs:
+  lab:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "workout-finish-boundary", cmd: "node tools/run-tests.mjs all --suite test/workout-finish-boundary.mjs --verbose" }
+          - { name: "native-feel", cmd: "node tools/run-tests.mjs all --suite test/native-feel.mjs --verbose" }
+          - { name: "install-transfer-import", cmd: "node tools/run-tests.mjs all --suite test/install-transfer-import.mjs --verbose" }
+          - { name: "program-transition-crash-replay", cmd: "node tools/run-tests.mjs all --suite test/program-transition-crash-replay.mjs --verbose" }
+          - { name: "progress-lifecycle", cmd: "node tools/run-tests.mjs all --suite test/progress-lifecycle.mjs --verbose" }
+    env:
+      REPFORGE_DIAGNOSTIC_REPLAY: "1"
+      REPFORGE_SUITE_CONCURRENCY: "1"
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          filter: blob:none
+          fetch-depth: 0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: test/package-lock.json
+      - uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/playwright-apt
+          key: playwright-${{ runner.os }}-${{ hashFiles('test/package-lock.json') }}-apt1
+      - working-directory: test
+        run: |
+          npm ci
+          echo 'Binary::apt::APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99taurifer-keep-debs >/dev/null
+          if compgen -G "$HOME/.cache/playwright-apt/*.deb" >/dev/null; then sudo cp "$HOME"/.cache/playwright-apt/*.deb /var/cache/apt/archives/; fi
+          npx playwright install --with-deps --only-shell chromium
+      - run: ${{ matrix.cmd }}
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: lab-${{ strategy.job-index }}
+          path: |
+            .ci-results/**/results.json
+            .ci-results/**/output.log
+          include-hidden-files: true
+          retention-days: 3

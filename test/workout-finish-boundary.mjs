@@ -196,6 +196,7 @@ async function softly(name, guard) {
 }
 
 async function restOverrunOffer(browser) {
+  console.log("LAB WFB fn restOverrunOffer");
   // Offered at the live cap: the question opens with its reason line, the rest is ended, nothing saved.
   await softly("Offered at the live cap: the question opens with its reason line, the rest is ended, nothing saved", async () => {
     const { context, page } = await freshWorkout(browser, undefined, { clock: true });
@@ -402,6 +403,7 @@ async function deliverTranscript(page, index, transcript) {
 }
 
 async function voiceProof(browser) {
+  console.log("LAB WFB fn voiceProof");
   const failures = [];
   const expect = (condition, message, detail) => {
     if (condition) return console.log(`  ✓ ${message}`);
@@ -411,6 +413,7 @@ async function voiceProof(browser) {
 
   // A tap while listening stops that recognizer and starts nothing, so the next tap starts cleanly.
   {
+    console.log("LAB WFB 413");
     const { context, page } = await voiceWorkout(browser);
     await tapVoice(page);
     expect(await recognizerCount(page) === 1, "a tap starts one recognizer");
@@ -438,6 +441,7 @@ async function voiceProof(browser) {
 
   // A transcript for a workout that has finished, or been replaced, never reaches the next one.
   {
+    console.log("LAB WFB 440");
     const { context, page } = await voiceWorkout(browser);
     await tapVoice(page);
     const firstIndex = (await recognizerCount(page)) - 1;
@@ -460,6 +464,7 @@ async function voiceProof(browser) {
 
   // Ending the workout without saving also drops the draft, and must abort the recognizer too.
   {
+    console.log("LAB WFB 462");
     const { context, page } = await voiceWorkout(browser);
     await tapVoice(page);
     await page.locator("#sessionSheetBtn").click();
@@ -473,6 +478,7 @@ async function voiceProof(browser) {
   // Opening an exercise page leaves the workout. The recognizer is aborted, a late transcript writes nothing, and
   // returning to the workout does not revive the old operation.
   {
+    console.log("LAB WFB 475");
     const { context, page } = await voiceWorkout(browser);
     await tapVoice(page);
     await page.locator("#woDayTitle [data-exopen]").click();
@@ -494,6 +500,7 @@ async function voiceProof(browser) {
 
   // The dock leaves the workout too. Focus hides the dock, so the proof calls the dock button's own handler.
   {
+    console.log("LAB WFB 496");
     const { context, page } = await voiceWorkout(browser);
     await tapVoice(page);
     await page.evaluate(() => document.querySelector('nav button[data-view="history"]').click());
@@ -509,6 +516,7 @@ async function voiceProof(browser) {
 }
 
 async function pastZero(browser) {
+  console.log("LAB WFB fn pastZero");
   const { context, page } = await freshWorkout(browser, { rirMode: "numeric", effortScale: "reps" });
   try {
     const shelf = page.locator("#workout .exercise.is-current:not(.is-peek) .focus-shelf");
@@ -745,6 +753,7 @@ async function pastZero(browser) {
    in them, and they never count. Edit one, log it, reload, log the rest, work three sets and finish: one observation, work
    numbered 1 to 3, warm-up rows numbered by their own ordinal. */
 async function prelude(browser) {
+  console.log("LAB WFB fn prelude");
   const { context, page } = await freshWorkout(browser, { rirMode: "numeric", effortScale: "reps" });
   try {
     const card = page.locator("#workout .exercise.is-current:not(.is-peek)");
@@ -949,6 +958,7 @@ async function openLegCurl(page) {
 }
 
 async function preludeLearning(browser) {
+  console.log("LAB WFB fn preludeLearning");
   const { context, page } = await freshWorkout(browser, { rirMode: "numeric", effortScale: "reps" });
   try {
     const card = page.locator("#workout .exercise.is-current:not(.is-peek)");
@@ -1007,6 +1017,7 @@ async function preludeLearning(browser) {
 
 /* Existing preparation and Find your weight keep their place: Prelude never takes an exercise that already has either. */
 async function preludePrecedence(browser) {
+  console.log("LAB WFB fn preludePrecedence");
   const { context, page } = await freshWorkout(browser, { rirMode: "numeric", effortScale: "reps" });
   try {
     const card = page.locator("#workout .exercise.is-current:not(.is-peek)");
@@ -1029,6 +1040,7 @@ async function preludePrecedence(browser) {
 
 /* What a lift's cue may show and store: its own movement's steps, bounded so they can be stored, and a bodyweight rule on both sides. */
 async function preludeScopes(browser) {
+  console.log("LAB WFB fn preludeScopes");
   const { context, page } = await freshWorkout(browser, { rirMode: "numeric", effortScale: "reps" });
   try {
     const card = page.locator("#workout .exercise.is-current:not(.is-peek)");
@@ -1111,6 +1123,7 @@ async function preludeScopes(browser) {
 
 /* A dumbbell lift with per-side history: its warm-up offers rungs of the ladder, and its pads follow the value on screen. */
 async function preludeDumbbell(browser) {
+  console.log("LAB WFB fn preludeDumbbell");
   const capture = { flow: "workout", screen: "prelude", viewport: "phone-390", theme: "light", locale: "en", text: "normal", motion: "reduced" };
   const { context, page } = await openPage(browser, loadManifest(), capture, appState("workout/focus-per-side", "en"), { warmups: true });
   try {
@@ -1177,7 +1190,9 @@ try {
 }
 
 async function otherFinishContracts(browser) {
+  console.log("LAB WFB fn otherFinishContracts");
   for (const route of ["close button", "scrim", "Escape", "swipe"]) {
+    console.log("LAB WFB 1180");
     const { context, page } = await freshWorkout(browser);
     const targets = await draftTargets(page);
     const sessionId = await page.evaluate(() => window.__repforgeWorkoutDraft.current().draftId);
@@ -1200,6 +1215,7 @@ async function otherFinishContracts(browser) {
   }
 
   {
+    console.log("LAB WFB 1202");
     const { context, page } = await freshWorkout(browser);
     const [first] = await draftTargets(page);
     await completeSet(page, first.exerciseInstanceId, first.setId);
@@ -1235,6 +1251,7 @@ async function otherFinishContracts(browser) {
   }
 
   {
+    console.log("LAB WFB 1237");
     const { context, page } = await freshWorkout(browser);
     const sessionId = await page.evaluate(() => window.__repforgeWorkoutDraft.current().draftId);
     await beginEarlyFinishPrompt(page);
@@ -1263,6 +1280,7 @@ async function otherFinishContracts(browser) {
   }
 
   {
+    console.log("LAB WFB 1265");
     const { context, page } = await freshWorkout(browser);
     const [first] = await draftTargets(page);
     await completeSet(page, first.exerciseInstanceId, first.setId);
@@ -1297,6 +1315,7 @@ async function otherFinishContracts(browser) {
   }
 
   {
+    console.log("LAB WFB 1299");
     const { context, page } = await freshWorkout(browser);
     const [first] = await draftTargets(page);
     await completeSet(page, first.exerciseInstanceId, first.setId);
@@ -1359,6 +1378,7 @@ async function otherFinishContracts(browser) {
   }
 
   {
+    console.log("LAB WFB 1361");
     const { context, page } = await freshWorkout(browser);
     for (const target of await draftTargets(page)) await completeSet(page, target.exerciseInstanceId, target.setId);
     await page.evaluate(() => document.querySelector("#logForm").requestSubmit());
@@ -1373,6 +1393,7 @@ async function otherFinishContracts(browser) {
   }
 
   {
+    console.log("LAB WFB 1375");
     const { context, page } = await freshWorkout(browser);
     const [first] = await draftTargets(page);
     await completeSet(page, first.exerciseInstanceId, first.setId);
@@ -1407,6 +1428,7 @@ async function otherFinishContracts(browser) {
   }
 
   {
+    console.log("LAB WFB 1409");
     const { context, page } = await freshWorkout(browser);
     const [first] = await draftTargets(page);
     await completeSet(page, first.exerciseInstanceId, first.setId);
@@ -1494,6 +1516,7 @@ async function otherFinishContracts(browser) {
   }
 
   {
+    console.log("LAB WFB 1496");
     const { context, page } = await freshWorkout(browser);
     const [first] = await draftTargets(page);
     await completeSet(page, first.exerciseInstanceId, first.setId);
@@ -1563,6 +1586,7 @@ async function otherFinishContracts(browser) {
   }
 
   {
+    console.log("LAB WFB 1565");
     const { context, page } = await freshWorkout(browser);
     const targets = await draftTargets(page);
     const [first] = targets;
@@ -1639,6 +1663,7 @@ async function otherFinishContracts(browser) {
   }
 
   {
+    console.log("LAB WFB 1641");
     const { context, page } = await freshWorkout(browser);
     const [first] = await draftTargets(page);
     await completeSet(page, first.exerciseInstanceId, first.setId);
@@ -1696,6 +1721,7 @@ async function otherFinishContracts(browser) {
   }
 
   {
+    console.log("LAB WFB 1698");
     const { context, page } = await freshWorkout(browser);
     const [first] = await draftTargets(page);
     await completeSet(page, first.exerciseInstanceId, first.setId);
@@ -1738,6 +1764,7 @@ async function otherFinishContracts(browser) {
   }
 
   {
+    console.log("LAB WFB 1740");
     const { context, page } = await freshWorkout(browser);
     const [first] = await draftTargets(page);
     await completeSet(page, first.exerciseInstanceId, first.setId);
