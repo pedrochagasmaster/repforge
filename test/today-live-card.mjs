@@ -226,9 +226,10 @@ try {
   {
     const { context, page, errors } = await freshPage(browser);
     const r = await reading(page);
-    // #17 (owner, 2026-10-28): with no session running, Today goes from the day title straight to the column heads.
-    assert(!r.card && r.start && r.startText === "Start workout" && !r.label && r.heading && !r.rxHead && r.cols,
-      "Start, the day heading and the column heads, no eyebrow or prescription head, and no live card",
+    // #17 (owner, 2026-10-28): with no session running, Today goes from the day title straight to the rows. Each load
+    // carries its own unit, so the rows have no column heads (2026-12-25).
+    assert(!r.card && r.start && r.startText === "Start workout" && !r.label && r.heading && !r.rxHead && !r.cols && r.figures.length > 4 && r.figures.every(([, target]) => target),
+      "Start, the day heading and the rows with their targets, no eyebrow, prescription head or column heads, and no live card",
       JSON.stringify({ card: r.card, start: r.start, label: r.label, heading: r.heading, head: r.rxHead, cols: r.cols }));
     assert(r.rows.length > 4 && r.rows.every((row) => row.mark !== "rxstat--done" && !row.current),
       "the rows carry their verdicts, with no session marks", JSON.stringify(r.rows));
@@ -249,8 +250,8 @@ try {
     assert(!r.start && !r.label && !r.heading && !r.band,
       "no floating Continue, no session label, no repeated day heading and no in-progress band",
       JSON.stringify({ start: r.start, label: r.label, heading: r.heading, band: r.band }));
-    assert(!r.tally && !r.rxHead && !r.cols && r.figures.length > 4 && r.figures.every(([load, target]) => load && target),
-      "the card leads straight into the rows: no verdict tally, heading row or column heads, and each row keeps its load and target",
+    assert(!r.tally && !r.rxHead && !r.cols && r.figures.length > 4 && r.figures.every(([, target]) => target),
+      "the card leads straight into the rows: no verdict tally, heading row or column heads, and each row keeps its target",
       JSON.stringify({ tally: r.tally, head: r.rxHead, cols: r.cols, figures: r.figures }));
     assert(/^In progress · \d+ min$/.test(r.tag), "the tag reads In progress and the time so far", r.tag);
     assert(r.where === `Exercise 3 of ${s.ids.length - 1} · ${doneSets} of ${total} sets`,

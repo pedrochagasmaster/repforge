@@ -8257,6 +8257,7 @@ async function main() {
     return {
       accent: token("--accent"),
       accentText: token("--accent-deep"),
+      ink: token("--ink"),
       actionText: resolveToken("--color-action-text"),
       inkFaint: token("--ink-faint"),
       bg: token("--bg"),
@@ -8319,14 +8320,15 @@ async function main() {
     "Inspect .btn--cta::after, nav icon, .vrow__fill, :focus-visible"
   );
   assert(
-    contrastAudit.actionText === contrastAudit.accentText &&
-      contrastAudit.backLink.filter(Boolean).every((c) => ["var(--accent-deep)", "var(--color-action-text)"].includes(c)) &&
-      contrastAudit.backLink.some((c) => ["var(--accent-deep)", "var(--color-action-text)"].includes(c)) &&
+    // Text actions are ink (the Focus treatment, 2026-12-25): orange marks what is current, not what can be tapped.
+    contrastAudit.actionText === contrastAudit.ink &&
+      contrastAudit.backLink.filter(Boolean).every((c) => c === "var(--color-action-text)") &&
+      contrastAudit.backLink.some((c) => c === "var(--color-action-text)") &&
       contrastAudit.linkAccent.length > 0 &&
-      contrastAudit.linkAccent.every((c) => ["var(--accent-deep)", "var(--color-action-text)"].includes(c)) &&
+      contrastAudit.linkAccent.every((c) => c === "var(--color-action-text)") &&
       contrastAudit.vrowStatus.every((c) => ["var(--accent-deep)", "var(--color-action-text)"].includes(c)) &&
       contrastAudit.accentTextSels.length >= 8,
-    "C1: accent foreground text uses --accent-deep or its semantic action-text token",
+    "C1: text actions use the ink action-text token; accent foreground text uses --accent-deep",
     JSON.stringify({
       backLink: contrastAudit.backLink,
       linkAccent: contrastAudit.linkAccent,

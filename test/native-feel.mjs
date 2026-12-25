@@ -2212,11 +2212,12 @@ async function editorSheetAndBar(browser) {
     await page.click('nav button[data-view="program"]');
     const read = () => page.evaluate(() => {
       const edit = document.querySelector("#programEditToggle"), r = edit.getBoundingClientRect(), style = getComputedStyle(edit);
-      const probe = document.createElement("span"); probe.style.color = "var(--accent-deep)"; document.body.append(probe);
-      const accent = getComputedStyle(probe).color; probe.remove();
+      const probe = document.createElement("span"); probe.style.color = "var(--ink)"; document.body.append(probe);
+      const ink = getComputedStyle(probe).color; probe.remove();
+      const pill = getComputedStyle(edit, "::before");
       const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       return { top: r.top, bottom: r.bottom, right: window.innerWidth - r.right, height: r.height, decoration: style.textDecorationLine,
-        accent: style.color === accent, hit: hit === edit || edit.contains(hit) };
+        ink: style.color === ink, pill: { height: pill.height, ground: pill.backgroundColor }, hit: hit === edit || edit.contains(hit) };
     });
     const top = await read();
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
@@ -2224,7 +2225,9 @@ async function editorSheetAndBar(browser) {
     const scrolled = await read();
     for (const [label, at] of [["at the top", top], ["scrolled", scrolled]]) {
       assert(at.top >= 0 && at.bottom <= 44 && at.height === 44 && at.hit, `${label}: Edit is a 44pt button in the bar's row, nothing over it`, JSON.stringify(at));
-      assert(at.decoration === "none" && at.accent, `${label}: plain accent text, no underline`, JSON.stringify(at));
+      // The quiet pill every page's side action uses (the Focus treatment, 2026-12-25).
+      assert(at.decoration === "none" && at.ink && at.pill.height === "32px" && at.pill.ground !== "rgba(0, 0, 0, 0)",
+        `${label}: ink on a quiet 32px pill, no underline`, JSON.stringify(at));
     }
     assert(top.top === scrolled.top && top.right === scrolled.right, "it keeps the same place in both states", JSON.stringify({ top, scrolled }));
     await context.close();
@@ -2732,7 +2735,9 @@ async function refreshLayout(browser) {
           };
           const label = textBox(".settings-row__label"), value = textBox(".settings-row__value");
           const mark = preview.querySelector(".rxrow__mark")?.getBoundingClientRect(), name = textBox(".rxrow__name");
-          const gridAligned = !mark || !name || (mark.width > 0 && mark.right <= name.left + 1);
+          // The verdict mark stands with the load it judges (2026-12-25): after the name, or on the line under it at
+          // enlarged text. In an open session the status marker leads the row.
+          const gridAligned = !mark || !name || (mark.width > 0 && (mark.right <= name.left + 1 || mark.left >= name.right - 1 || mark.top >= name.bottom - 1));
           const menu = document.querySelector(".native-context__menu").getBoundingClientRect();
           return { gridAligned, menuSeparated: menu.bottom <= box.top + 1 || menu.top >= box.bottom - 1, contained: texts.every(r => r.left >= box.left - 1 && r.right <= box.right + 1 && r.top >= box.top - 1 && r.bottom <= box.bottom + 1), separated: !label || !value || label.right <= value.left + 1 || label.bottom <= value.top + 1 };
         }

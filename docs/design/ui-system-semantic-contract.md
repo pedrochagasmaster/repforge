@@ -314,16 +314,19 @@ are duplicates first.
 
 ## Type, shape, depth, and color
 
-Plex Sans is for language and controls; Plex Mono is for loads, reps, RIR,
-time, counts, and visible technical IDs. Choose by value, not ancestry.
+Plex Sans is for language, controls, and training data (loads, reps, RIR,
+time, counts), which take tabular figures; Plex Mono is for code and the
+landing's own drawings (amended 2026-12-25, Direction D spec §1.1).
+`--font-training-data` still names the job, `--font-code` the exception.
 Type sizes are `label` 11px, `caption` 12px, `body-small` 14px, `body/control`
 16px, `subtitle` 18px, `metric` 22px, `section-title` 24px,
 `feature-title`/`focal-data` 28px, `title` 30px, and `display` 40px at the
 default root size. `metric` is a prominent numeric value, `section-title`
 names a section or sheet, `feature-title` names a focal exercise, program,
-result, or editorial beat, and `focal-data` is the Mono workout value that
+result, or editorial beat, and `focal-data` is the workout value that
 anchors the current task. The two 28px roles share one scale step but keep
-their content and font-family meanings distinct. These intermediate roles
+their content meanings distinct. A page's totals use `--font-size-stat`: 28px,
+or `metric` under 360px wide. These intermediate roles
 close the gap between the preliminary 18px
 and 30px tiers in the live product; they are general roles, not one-off
 exceptions. Page titles use `title`, and full display statements use
@@ -425,12 +428,15 @@ states own the recipe. P4a's 16px mapping changes their established framing;
 the consumer must use the named tokens.
 
 Control tokens follow intent: primary commits use the CTA ground/ink,
-secondary and adjustment controls use the ordinary surface and required
+secondary and adjustment controls use the quiet fill `--control-track` with no
 boundary, quiet navigation and disclosure use an unfilled surface with legible
-ink, destructive actions use the danger ink with a required boundary when
-their shape carries the affordance, selection uses a required boundary and
-the selected fill/boundary when chosen, and fields use the ordinary surface,
-ink, and required boundary. The featured Plan 054 entry action keeps its
+ink, destructive actions use the danger ink on the same quiet fill
+(`--danger-on-fill`, which holds 4.5:1 there), selection uses a required
+boundary and the selected fill/boundary when chosen, and fields use the
+ordinary surface, ink, and required boundary. Search fields and filter chips
+take the quiet fill: they narrow what is on screen and hold no training data.
+A quiet-filled control is identified by its label at 4.5:1, not by its edge
+(amended 2026-12-25, Direction D spec §1.1). The featured Plan 054 entry action keeps its
 declared accent-outline variant. The first-run creation and import controls
 keep the two selector-exact landing recipes above; the import hairline is a
 required boundary even though the action remains quiet navigation. Focus and
@@ -453,8 +459,9 @@ its pressed wash and `--control-pressed-transform`.
 Brand orange remains action/decorative emphasis. Small accent text uses
 `--accent-deep`; filled accent uses `--accent-ink`.
 `--color-action-text` is a foreground color job shared by differently intended
-controls, not a quiet-navigation variant: existing accent links include Back,
-Edit, and Clear. Improved, declined, maintained, warning, destructive,
+controls, not a quiet-navigation variant: Back, Edit, and Clear among them. It
+resolves to ink (2026-12-25): orange marks what is current, not what can be
+tapped. Improved, declined, maintained, warning, destructive,
 disabled explanation, focus, required
 boundary, decorative separator, surface, and ink hierarchy are separate
 semantic roles even if two currently share a palette value. Required control
@@ -771,9 +778,9 @@ both blocks so each theme block shows the whole set; the spacing lengths are not
   buttons (owner-approved bar-actions mock, 2026-10-23): pinned in its
   trailing slot, above its material, at the same place whether the title is
   large or collapsed, each a 44pt target with no border or fill at rest and
-  the row-pressed wash (`--well`) on press. Program's Edit is plain text in
-  `--accent-deep` at medium weight, the orange budget's "bar-text-button";
-  the icon buttons keep ink. The large title starts below the bar's 44px row,
+  the row-pressed wash (`--well`) on press. Program's Edit is a quiet pill,
+  32px drawn in its 44pt target (2026-12-25; it was accent text); the icon
+  buttons keep ink. The large title starts below the bar's 44px row,
   as on iOS. No role, tier or radius is added; the bar's own
   tokens (`--bar-glass`, `--bar-blur`, `--bar-edge`) are declared in both
   themes beside the dock's equivalent glass tokens.

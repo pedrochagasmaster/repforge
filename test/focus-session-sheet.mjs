@@ -179,7 +179,7 @@ async function sessionHubChecks(browser) {
           endingsPinned: ["#sessionEarlyFinish", "#sessionAbandon"].every((id) => { const el = document.querySelector(id); return !body.contains(el) && el.closest("#sessionEarlySection")?.parentElement === sheet; }),
           note: document.querySelector("#sessionBodyweightNote").classList.contains("hidden") ? "" : document.querySelector("#sessionBodyweightNote").textContent };
       });
-      assert(m.summary.includes(`${m.sets}/${m.total}`) && /Mono/i.test(m.mono), `${label}: the head says the sets logged of the sets planned, in Mono`, JSON.stringify({ summary: m.summary, sets: m.sets, total: m.total }));
+      assert(m.summary.includes(`${m.sets}/${m.total}`) && !/Mono/i.test(m.mono), `${label}: the head says the sets logged of the sets planned, in the language font`, JSON.stringify({ summary: m.summary, sets: m.sets, total: m.total }));
       const cur = m.rows.filter((r) => r.state === "is-current"), skipped = m.rows.filter((r) => r.state === "is-skipped");
       assert(cur.length === 1 && cur[0].note && skipped.length === 1 && skipped[0].note && m.rows.every((r) => r.state),
         `${label}: every row has a state mark, and the current and the skipped lift also say so in words`, JSON.stringify(m.rows.map((r) => [r.state, r.note])));
