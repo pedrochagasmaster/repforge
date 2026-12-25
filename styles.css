@@ -702,7 +702,7 @@ main{
 .firstrun,.firstrun .theme-light{--font-training-data:var(--font-code)}
 
 /* A phone wide enough for three figures side by side. */
-@media (min-width:360px){:root,.theme-light{--font-size-stat:min(var(--font-size-feature-title),var(--large-cap-title))}}
+@media (min-width:360px){:root,.theme-light{--font-size-stat:max(var(--font-size-metric),min(var(--font-size-feature-title),var(--large-cap-title)))}}
 
 /* ---- Typography ---- */
 .page-title{
@@ -813,8 +813,8 @@ body.is-sheet-open .topbar,
    both say it. */
 .segbar{display:flex;gap:var(--space-4);margin:8px 0}
 .segbar__seg{flex:1;box-sizing:border-box;height:4px;border:1px solid var(--boundary-required);border-radius:var(--radius-pill);background:transparent}
-.segbar__seg.is-done{border-color:var(--color-ink);background:var(--color-ink)}
-.segbar__seg.is-current{border-color:var(--accent);background:var(--accent)}
+.segbar__seg.is-done{border-color:transparent;background:var(--color-ink)}
+.segbar__seg.is-current{border-color:transparent;background:var(--accent)}
 
 /* ---- The quiet pill ----
    A small action beside a title or at the end of a line (owner request, 2026-12-25, after Focus's Session, Note and
@@ -4899,7 +4899,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
    between words. */
 .today-rx__grid .rxrow{grid-template-columns:minmax(0,1fr) fit-content(42%);column-gap:var(--space-16);align-items:first baseline;padding-block:var(--space-14)}
 .today-rx--live .rxrow{grid-template-columns:var(--rx-mark) minmax(0,1fr) fit-content(42%);column-gap:var(--space-12)}
-.today-rx__grid .rxrow__name{font-weight:var(--weight-medium);overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto;hyphenate-limit-chars:10 4 4;-webkit-hyphenate-limit-before:4;-webkit-hyphenate-limit-after:4}
+.today-rx__grid .rxrow__name{font-weight:var(--weight-medium);overflow-wrap:break-word}
 .today-rx__grid .rxrow__sub{margin-top:var(--space-4);font-weight:var(--weight-regular);line-height:var(--line-standard);font-variant-numeric:tabular-nums}
 .rxrow__side{min-width:0;text-align:right}
 .rxrow__fig{display:flex;align-items:baseline;justify-content:flex-end}
@@ -4912,8 +4912,10 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .today-rx--live .rxrow__mark{top:0;align-self:start}
 .today-rx--live .rxrow:is([data-lift-status="done"],[data-lift-status="skipped"]) :is(.rxrow__load,.rxrow__target){color:var(--color-ink-secondary)}
 .today-rx--live .rxrow[data-lift-status="skipped"] .rxrow__name{color:var(--color-ink-secondary)}
-/* Enlarged text: the target drops under the name instead of squeezing it into a sliver. */
+/* Enlarged text: the target drops under the name instead of squeezing it into a sliver, and a word too long for the row
+   takes a hyphen. */
 @container (max-width:15rem){
+  .today-rx__grid .rxrow__name{-webkit-hyphens:auto;hyphens:auto;hyphenate-limit-chars:10 4 4;-webkit-hyphenate-limit-before:4;-webkit-hyphenate-limit-after:4}
   .today-rx__grid .rxrow{grid-template-columns:minmax(0,1fr);row-gap:var(--space-8)}
   .today-rx--live .rxrow{grid-template-columns:var(--rx-mark) minmax(0,1fr)}
   .rxrow__side{grid-column:-2 / -1;text-align:left}
@@ -5941,8 +5943,8 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .exrow.is-sel{border-bottom-color:transparent;font-weight:var(--weight-semibold)}
 .exrow:has(+ .exrow.is-sel){border-bottom-color:transparent}
 .exrow.is-sel::before{content:"";position:absolute;z-index:-1;inset:2px var(--space-8);border-radius:var(--radius-surface);background:var(--control-track)}
-.exrow.is-sel > span:first-child{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}
-.exrow.is-sel > span:first-child::before{content:"";flex:none;width:8px;height:8px;border-radius:var(--radius-round);background:var(--accent)}
+.exrow.is-sel > span:first-child{padding-left:14px}
+.exrow.is-sel::after{content:"";position:absolute;grid-area:1/1/2/2;align-self:center;justify-self:start;width:8px;height:8px;border-radius:var(--radius-round);background:var(--accent)}
 .exrow:last-child{border-bottom-color:transparent}
 .exrow.is-old span:first-child{color:var(--color-ink-secondary)}
 
@@ -10074,7 +10076,7 @@ body:not(.entry-hub-active) .onb__bar .onb__cancel{margin-right:calc(-1 * var(--
 .phero__eyebrow{margin:0;font-size:var(--font-size-label);font-weight:var(--weight-semibold);letter-spacing:var(--track-label);text-transform:uppercase;color:var(--color-ink-secondary)}
 /* The block's one figure leads at Focus's size, and its sentence reads on beside it. */
 .phero__headline{display:flex;align-items:center;gap:var(--space-12);margin:var(--space-8) 0 0;font-size:var(--font-size-subtitle);font-weight:var(--weight-medium);line-height:1.25;color:var(--ink);text-wrap:balance}
-.phero__n{flex:none;font-size:min(var(--font-size-focus-figure),var(--large-cap-clock));font-weight:var(--weight-focus-cue);line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.phero__n{flex:none;font-size:min(var(--font-size-focus-figure),var(--large-cap-clock));font-weight:var(--weight-semibold);line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums;color:var(--ink)}
 .phero__n.is-up{color:var(--positive)}
 .phero__stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-12);margin-top:var(--space-18)}
 .phero__stat{display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
