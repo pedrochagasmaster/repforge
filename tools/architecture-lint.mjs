@@ -82,7 +82,15 @@ function hasVarBindingBefore(code, pos) {
   return kw === "const" || kw === "let" || kw === "var";
 }
 
+const functionCache = new Map();
+/** The functions of code-only text. Four rules read every root script, so each script is analysed once. */
 function analyzeFunctions(code) {
+  let analysis = functionCache.get(code);
+  if (!analysis) { analysis = findFunctions(code); functionCache.set(code, analysis); }
+  return analysis;
+}
+
+function findFunctions(code) {
   const { parens, braces } = pairBrackets(code);
   const literalStart = (paramsOpen) => {
     const [word, at] = wordBefore(code, paramsOpen);
