@@ -796,8 +796,8 @@ body.is-sheet-open .topbar,
 }
 .back-link:focus-visible{border-radius:var(--radius-control)}
 /* Back hangs by its chevron's inset, so the drawn edge meets the gutter where the title under it starts (as in Focus). */
-:is(.back-link,.stats-back):has(> .chevron:first-child){margin-left:-5px}
-:is(.back-link,.stats-back) > .chevron:first-child{color:inherit}
+:is(.back-link,.stats-back):has(> .chevron:first-child){margin-left:calc(-1 * var(--space-8))}
+:is(.back-link,.stats-back) > .chevron:first-child{width:var(--control-icon-size);height:var(--control-icon-size);color:inherit}
 .back-link > .chevron:first-child{transform:rotate(180deg)}
 .icon-btn{
   width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;
@@ -5622,20 +5622,20 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .exview-head__title{margin:0;font-size:var(--font-size-subtitle);font-weight:600}
 .exview-head__right{position:absolute;right:0}
 /* A 320px phone keeps Back, the page's name and Close clear of each other on one line. */
-@media (max-width:360px){#library .exview-head__title{font-size:var(--font-size-body)}}
+@media (max-width:360px){:is(#library,#exercisePreview) .exview-head__title{font-size:var(--font-size-body)}}
 /* Let the localized exercise title take its own row when enlarged text
    narrows the container, keeping Back and Close separate. */
 @container (max-width:15em){
-  #library .exview-head{
+  :is(#library,#exercise,#exercisePreview) .exview-head{
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px;row-gap:8px;min-height:0
   }
-  #library .exview-head .back-link{
+  :is(#library,#exercise,#exercisePreview) .exview-head .back-link{
     position:static;left:auto;grid-column:1;grid-row:1;justify-self:start;min-width:0;padding-right:0;white-space:normal;overflow-wrap:anywhere
   }
-  #library .exview-head__title{
+  :is(#library,#exercise,#exercisePreview) .exview-head__title{
     grid-column:1/-1;grid-row:2;justify-self:stretch;min-width:0;max-width:100%;text-align:center;overflow-wrap:anywhere
   }
-  #library .exview-head__right{
+  :is(#library,#exercise,#exercisePreview) .exview-head__right{
     position:static;right:auto;grid-column:2;grid-row:1;justify-self:end;min-width:0
   }
 }
@@ -8752,7 +8752,12 @@ body.is-entry-editor #entryProgramName,
 /* Round 2: sticky head with the route name in the bar, solid footer, quiet
    status tags, filled best-guess Use, icon footers, drawn empty tiles. */
 #importReview .onb__head{position:sticky;top:calc(-1 * (var(--space-12) + env(safe-area-inset-top)));z-index:6;margin:calc(-1 * (var(--space-12) + env(safe-area-inset-top))) calc(-1 * var(--onb-pad-r)) 0 calc(-1 * var(--onb-pad-l));padding:calc(var(--space-12) + env(safe-area-inset-top)) var(--onb-pad-r) var(--space-4) var(--onb-pad-l);background:var(--bg);border-bottom:1px solid var(--boundary-decorative)}
-#importReview .onb__where{position:absolute;left:var(--space-32);right:var(--space-32);top:calc(var(--space-12) + env(safe-area-inset-top));height:var(--control-target);margin:0;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#importReview .onb__where{position:absolute;left:var(--space-32);right:var(--space-32);top:calc(var(--space-12) + env(safe-area-inset-top));height:var(--control-target);margin:0;display:flex;align-items:center;justify-content:center;pointer-events:none;container-type:inline-size;container-name:import-where}
+/* Enlarged text: the route's name has no room between Back and Cancel, and the page's own heading follows. It stays for
+   assistive technology. */
+@container import-where (max-width:13rem){
+  #importReview #importWhere{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
 #importReview #importWhere{max-width:calc(100% - 152px);color:var(--color-ink);font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);text-align:center;line-height:var(--line-tight)}
 #importReview .impreview__head{margin-top:var(--space-18)}
 #importReview .impreview__nav{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none;border-top:1px solid var(--boundary-decorative)}
@@ -10052,7 +10057,7 @@ body:not(.entry-hub-active) .onb__bar .onb__cancel{margin-right:calc(-1 * var(--
    The Summary groups the block on grouped surfaces: the block card, Strength, recent records, sets per muscle and
    the profile. Strength, Records, Volume, Review and the profile are pages pushed from it, each titled with its
    name under Back to Progress. Rows inside a group are separated by a hairline; the group itself is the surface. */
-#stats > .stats-back{display:inline-flex;align-items:center;gap:var(--space-4);margin:var(--space-4) 0 0 -5px;padding:var(--space-8) 0;color:var(--control-quiet-ink)}
+#stats > .stats-back{display:inline-flex;align-items:center;gap:var(--space-4);margin:var(--space-4) 0 0 calc(-1 * var(--space-8));padding:var(--space-8) 0;color:var(--control-quiet-ink)}
 #stats > .stats-back .chevron{transform:rotate(180deg);color:inherit}
 #stats > .stats-back[hidden]{display:none}
 #stats:not([data-page="summary"])>.pagehead{margin-top:var(--space-4);margin-bottom:var(--space-16)}
