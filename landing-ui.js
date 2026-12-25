@@ -719,7 +719,7 @@ function landingFeatureScreens(){
     `<p class="librow__name">${esc(name(id))}</p><p class="librow__meta">${esc([muscles(mus),t("picker.equipment."+eq)].join(" · "))}</p></div>`+
     `<span class="librow__check"></span></div>`;
   const s3=`<div class="firstrun-fx firstrun-fx--library">`+
-    `<div class="exview-head"><span class="back-link">${esc(t("library.back"))}</span><p class="exview-head__title">${esc(t("library.title"))}</p>`+
+    `<div class="exview-head"><span class="back-link"><span class="chevron"></span>${esc(t("library.back"))}</span><p class="exview-head__title">${esc(t("library.title"))}</p>`+
       `<div class="exview-head__right"><span class="link-accent">${esc(t("dialog.close"))}</span></div></div>`+
     `<div class="libstep"><p class="libstep__lab">${esc(t("library.step",{n:1,total:2}))}</p><span class="libstep__bar"></span><span class="libstep__bar"></span></div>`+
     `<div class="pick__search firstrun-fx__search"><span class="firstrun-fx__ring"></span><span class="firstrun-fx__ph">${esc(t("library.search_placeholder"))}</span>`+

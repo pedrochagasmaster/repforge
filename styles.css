@@ -206,7 +206,8 @@
   --shadow-rgb:27,26,23;
   /* Semantic color jobs. These aliases have no consumer change in P3. */
   --color-action:var(--accent);
-  --color-action-text:var(--accent-deep);
+  /* A text action is ink: orange is for the current item, the running session and rest, and the switches that are on. */
+  --color-action-text:var(--ink);
   --color-action-on-fill:var(--accent-ink);
   --color-improved:var(--positive);
   --color-declined:var(--danger);
@@ -786,12 +787,14 @@ body.is-sheet-open .topbar,
 #history:is(.is-session-page,.is-session-edit,.is-session-task) .topbar,
 :is(#program,[data-copy-id="program"]):not(.program-ledger) .topbar{display:none}
 .back-link{
-  background:none;border:0;padding:8px 4px;cursor:pointer;color:var(--accent-deep);
-  font-size:var(--font-size-control);font-weight:500;min-height:44px;display:inline-flex;align-items:center;gap:2px;
+  background:none;border:0;padding:8px 4px 8px 0;cursor:pointer;color:var(--color-action-text);
+  font-size:var(--font-size-control);font-weight:500;min-height:44px;display:inline-flex;align-items:center;gap:var(--space-4);
 }
 .back-link:focus-visible{border-radius:var(--radius-control)}
-/* Back's chevron hangs so its drawn edge meets the gutter, where the title under it starts (as in Focus). */
-.back-link > .chevron:first-child,.stats-back > .chevron:first-child{margin-left:-5px}
+/* Back hangs by its chevron's inset, so the drawn edge meets the gutter where the title under it starts (as in Focus). */
+:is(.back-link,.stats-back):has(> .chevron:first-child){margin-left:-5px}
+:is(.back-link,.stats-back) > .chevron:first-child{color:inherit}
+.back-link > .chevron:first-child{transform:rotate(180deg)}
 .icon-btn{
   width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;
   border:0;background:transparent;cursor:pointer;border-radius:50%;
@@ -883,6 +886,10 @@ input:not(:where([type=checkbox],[type=radio])),select,textarea{
   color:var(--ink);border-radius:var(--radius-control);padding:13px 12px;font-family:var(--font-language);
   font-size:var(--font-size-control);letter-spacing:normal;text-transform:none;transition:border-color .15s ease,box-shadow .15s ease;
 }
+/* A search or filter field is a quiet well: its placeholder and glyph say what it is, and focus draws its edge. Fields
+   that hold data (a load, a date, a name) keep their boundary. */
+input[type="search"]{border-color:transparent;background:var(--control-track)}
+input[type="search"]::placeholder{color:var(--color-ink-secondary);opacity:1}
 /* Boxes and radios keep a full 44px hit area but paint a 22px control inside it:
    the native rendering blown up to 44px is a slab, and shrinking the element to
    the size of the artwork would put the tap target below the thumb-sized floor
@@ -2461,7 +2468,7 @@ body.is-sheet-open{overflow:hidden}
   }
 }
 
-.libwrap{padding:0 16px var(--libbar-clearance,calc(96px + env(safe-area-inset-bottom)))}
+.libwrap{padding:0 0 var(--libbar-clearance,calc(96px + env(safe-area-inset-bottom)))}
 #library #libBack,#exercise #exBack{
   font-family:var(--font-language);font-size:var(--font-size-control);font-weight:var(--weight-medium);line-height:var(--line-standard);color:var(--color-action-text);
 }
@@ -2469,10 +2476,13 @@ body.is-sheet-open{overflow:hidden}
 #library #libClose{min-height:var(--control-target);font-family:var(--font-language);font-size:var(--font-size-control);font-weight:var(--weight-medium);line-height:var(--line-standard);color:var(--color-action-text)}
 #library #libCustom{font-family:var(--font-language);font-size:var(--font-size-control);line-height:var(--line-standard)}
 #library #libCustom:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
-.libstep{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0 18px}
+.libstep{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-8) 4px;margin:12px 0 18px}
 .libstep__lab{grid-column:1/-1;margin:0;font-family:var(--font-language);font-size:var(--font-size-label);font-weight:var(--weight-semibold);letter-spacing:.06em;line-height:var(--line-standard);text-transform:uppercase;color:var(--color-ink-secondary)}
-.libstep__bar{height:3px;border-radius:var(--radius-compact);background:var(--boundary-required)}
-.libstep__bar.is-done{background:var(--color-action)}
+/* The steps are drawn as the shared strip draws a week: done in ink, the one in hand orange, the next an outline. */
+.libstep__bar{box-sizing:border-box;height:4px;border:1px solid var(--boundary-required);border-radius:var(--radius-pill)}
+.libstep__bar.is-done{border-color:var(--color-ink);background:var(--color-ink)}
+.libstep__bar.is-current{border-color:var(--accent);background:var(--accent)}
+.firstrun .libstep__bar{border-color:transparent;background:var(--boundary-required)}
 #libSearch{margin:0 0 12px}
 /* The rails sit a step below the tabs' hairline; their chips draw 4px inside their own 44px targets, so the rows stack
    with no gap and still show 8px between pills. */
@@ -2566,7 +2576,7 @@ body.is-sheet-open{overflow:hidden}
 .libcfg__drop:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
 
 /* ---- Exercise preview ---- */
-.preview{padding:0 16px calc(28px + var(--nav) + env(safe-area-inset-bottom))}
+.preview{padding:0 0 calc(28px + var(--nav) + env(safe-area-inset-bottom))}
 .preview__eyebrow{margin:16px 0 2px;font-family:var(--font-language);font-size:var(--font-size-label);font-weight:var(--weight-semibold);letter-spacing:var(--track-label);line-height:var(--line-standard);text-transform:uppercase;color:var(--color-ink-secondary)}
 .preview__title{margin:0 0 4px;font-family:var(--font-language);font-size:var(--font-size-feature-title);font-weight:var(--weight-semibold);line-height:var(--line-tight);letter-spacing:-.02em;color:var(--color-ink)}
 .preview__sub{margin:0 0 16px;font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
@@ -2603,7 +2613,7 @@ body.is-sheet-open{overflow:hidden}
 .improw__name{margin:0;color:var(--color-ink);font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);line-height:var(--line-reading);overflow-wrap:anywhere}
 .impbadge{display:inline-block;margin-top:4px;color:var(--color-ink-secondary);font-family:var(--font-language);font-size:var(--font-size-label);font-weight:var(--weight-semibold);line-height:var(--line-standard)}
 .impbadge.is-done{color:var(--color-ink-secondary)}
-.impbadge.is-open{color:var(--color-action-text)}
+.impbadge.is-open{color:var(--accent-deep)}
 /* The actions belong to the row above them and wrap under it on a narrow
    screen rather than squeezing the two names into nothing. */
 .improw__acts{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
@@ -2658,9 +2668,9 @@ body.is-sheet-open{overflow:hidden}
 /* A filter chip is a full 44px target with its pill drawn 4px inside it, so neighbouring pills keep 8px between them
    while their targets touch. The label is centred by the flex box at line-height 1, not by padding around a line box:
    Plex's ascent and descent differ between platforms, and padding around a 1.4 line box put the label off centre on
-   iOS. State paints the pill through the --pchip-* properties. */
+   iOS. State paints the pill through the --pchip-* properties: a choice is a quiet pill, the chosen one solid ink. */
 .pchip{
-  --pchip-bg:var(--control-selection-bg);--pchip-boundary:var(--control-selection-boundary);--pchip-shadow:none;
+  --pchip-bg:var(--control-track);--pchip-boundary:transparent;--pchip-shadow:none;
   position:relative;isolation:isolate;flex:none;display:inline-flex;align-items:center;justify-content:center;
   min-height:var(--control-target);padding:var(--space-12) calc(var(--space-4) + var(--space-12));border:0;border-radius:var(--radius-pill);
   background:none;color:var(--control-selection-ink);font-family:var(--font-language);font-size:var(--font-size-control);font-weight:var(--weight-semibold);line-height:1;
@@ -2671,15 +2681,14 @@ body.is-sheet-open{overflow:hidden}
   background:var(--pchip-bg);box-shadow:var(--pchip-shadow);
 }
 @media (hover: hover) and (pointer: fine){
-.pchip:hover:not(:disabled){--pchip-bg:var(--well);--pchip-boundary:var(--control-selection-boundary);color:var(--control-selection-ink)}
+.pchip:hover:not(:disabled){--pchip-bg:var(--control-secondary-pressed-bg);color:var(--control-selection-ink)}
 }
-.pchip.is-pressed:not(:disabled){--pchip-bg:var(--row-pressed-bg);--pchip-boundary:var(--control-selection-boundary);color:var(--control-selection-ink);transform:var(--control-pressed-transform)}
+.pchip.is-pressed:not(:disabled){--pchip-bg:var(--control-secondary-pressed-bg);color:var(--control-selection-ink);transform:var(--control-pressed-transform)}
 .pchip:focus-visible{outline:var(--control-focus-outline);outline-offset:-2px}
-.pchip.is-active{--pchip-bg:var(--control-selection-active-bg);--pchip-boundary:var(--control-selected-boundary);--pchip-shadow:var(--elevation-selected-shadow);color:var(--control-selection-ink)}
+.pchip.is-active,.pchip.is-active.is-pressed:not(:disabled){--pchip-bg:var(--color-ink);color:var(--bg)}
 @media (hover: hover) and (pointer: fine){
-.pchip.is-active:hover:not(:disabled){--pchip-bg:var(--control-selection-active-bg);--pchip-boundary:var(--control-selected-boundary);color:var(--control-selection-ink)}
+.pchip.is-active:hover:not(:disabled){--pchip-bg:var(--color-ink);color:var(--bg)}
 }
-.pchip.is-active.is-pressed:not(:disabled){--pchip-bg:var(--control-selection-active-bg);--pchip-boundary:var(--control-selected-boundary);color:var(--control-selection-ink)}
 /* Wrapping chip groups line their pills up on the content edge: the pill is inset 4px only above and below, so rows
    that touch still show 8px between pills, and the 8px column gap does the same across a row. */
 :is(.custom__form .pick__filters,.pick__reasons-chips,.session-abandon__reasons){gap:0 var(--space-8)}
@@ -2722,11 +2731,11 @@ body.is-sheet-open{overflow:hidden}
 
 .pickrow{
   display:flex;align-items:center;gap:10px;width:100%;
-  padding:11px 2px;border:0;border-bottom:1px solid var(--control-selection-boundary);
+  padding:11px 2px;border:0;border-bottom:1px solid var(--boundary-decorative);
   background:var(--control-selection-bg);font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--control-selection-ink);text-align:left;cursor:pointer;
 }
 @media (hover: hover) and (pointer: fine){
-.pickrow:hover:not(:disabled){background:var(--well);border-bottom-color:var(--control-selection-boundary)}
+.pickrow:hover:not(:disabled){background:var(--well)}
 }
 .pickrow.is-pressed:not(:disabled){background:var(--row-pressed-bg);transform:var(--control-pressed-transform)}
 .pickrow:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
@@ -2798,7 +2807,7 @@ body.is-sheet-open{overflow:hidden}
 }
 #reviewSheet[data-sheet-page] .sheetband__handle{display:none}
 #reviewSheet[data-sheet-page] .sheetband__title{padding-block:0;text-align:center;font-size:var(--font-size-body)}
-#reviewSheet[data-sheet-page] .sheetband__close{align-self:center;color:var(--accent-deep)}
+#reviewSheet[data-sheet-page] .sheetband__close{align-self:center;color:var(--color-action-text)}
 #reviewSheet[data-sheet-page] .sheetband__close::before{content:none}
 #reviewSheet[data-sheet-page] .sheetband__close>.icon-mask{width:20px;height:20px;transform:rotate(180deg)}
 #reviewSheet[data-sheet-page] .sheet__body{padding-top:var(--space-16)}
@@ -2946,7 +2955,7 @@ body.is-sheet-open{overflow:hidden}
 .daypick__chip{flex:none;font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-regular);line-height:var(--line-standard);color:var(--color-ink-secondary)}
 /* The exercise library has static muscle data with the same legacy class name,
    but it is not an interactive Today preview row. Keep its stacked details. */
-#exercisePreview .preview__row{display:flex;flex-direction:column;gap:4px;width:100%;padding:12px 12px;text-align:left;background:none;border:0;border-bottom:1px solid var(--boundary-decorative)}
+#exercisePreview .preview__row{display:flex;flex-direction:column;gap:4px;width:100%;padding:12px 0;text-align:left;background:none;border:0;border-bottom:1px solid var(--boundary-decorative)}
 #exercisePreview .preview__row:last-child{border-bottom:0}
 
 /* ---- Workout sheets (Plan 064 R3d) ----
@@ -3623,7 +3632,7 @@ p.program-editor__metric-composition>span{display:block;margin-bottom:var(--spac
 .program-editor__alternate-move,.program-editor__alternate-remove{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:var(--control-target);height:var(--control-target);padding:0;border:0;border-radius:var(--radius-control);background:transparent;color:var(--control-secondary-ink);cursor:pointer;font-size:var(--control-icon-size);line-height:1}
 .program-editor__alternate-remove{color:var(--color-destructive)}
 .program-editor__alternate-move:disabled{color:var(--color-disabled-reason);cursor:not-allowed}
-.program-editor__add-alternate{display:flex;align-items:center;gap:8px;min-height:var(--control-target);padding:0;border:0;background:transparent;color:var(--accent-deep);cursor:pointer;text-align:left;font-size:var(--font-size-control)}
+.program-editor__add-alternate{display:flex;align-items:center;gap:8px;min-height:var(--control-target);padding:0;border:0;background:transparent;color:var(--color-action-text);cursor:pointer;text-align:left;font-size:var(--font-size-control)}
 .program-editor__add-alternate:disabled{color:var(--color-disabled-reason);cursor:not-allowed}
 .program-editor__alternates .program-editor__hint{margin:0;color:var(--color-ink-secondary);font-size:var(--font-size-body-small);line-height:var(--line-reading)}
 :is(.program-editor__alternate-move,.program-editor__alternate-remove,.program-editor__add-alternate):focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
@@ -3641,7 +3650,7 @@ p.program-editor__metric-composition>span{display:block;margin-bottom:var(--spac
 /* Catalog muscles wrap rather than scroll inside one line. */
 .program-editor__more textarea.program-editor__muscles{resize:none;field-sizing:content;min-height:46px;font-family:inherit;line-height:1.4;overflow-wrap:anywhere;color:var(--ink-soft)}
 /* The exercise's more list is plain action rows (UI kit §5): no box, a hairline between rows, the text action's ink. */
-.program-editor__more button{width:100%;min-height:var(--choice-row-min);padding:var(--space-8) 0;text-align:left;border:0;border-top:1px solid var(--boundary-decorative);border-radius:var(--radius-none);background:transparent;color:var(--accent-deep);cursor:pointer;font:inherit}
+.program-editor__more button{width:100%;min-height:var(--choice-row-min);padding:var(--space-8) 0;text-align:left;border:0;border-top:1px solid var(--boundary-decorative);border-radius:var(--radius-none);background:transparent;color:var(--color-action-text);cursor:pointer;font:inherit}
 .program-editor__more button.is-pressed:not(:disabled){background:var(--row-pressed-bg)}
 .program-editor__add{display:flex;align-items:center;gap:8px;width:100%;min-height:62px;margin:0;padding:12px 16px;border:0;background:var(--surface);color:var(--ink);cursor:pointer;text-align:left;font-size:var(--font-size-control)}
 @media (hover: hover) and (pointer: fine){
@@ -3819,7 +3828,7 @@ body:has(:is(#program,[data-copy-id="program"]).program-editor-installed) nav{di
   display:flex;flex-direction:column;
   height:calc(var(--vvh,100dvh) - env(safe-area-inset-top,0px) - 10px);max-height:none;padding-bottom:0;
 }
-:is(#program,[data-copy-id="program"]).sheet>.pagehead{flex:none;margin:0;padding:4px 10px 12px;border-bottom:1px solid var(--rule)}
+:is(#program,[data-copy-id="program"]).sheet>.pagehead{flex:none;margin:0;padding:4px 12px 12px;border-bottom:1px solid var(--rule)}
 :is(#program,[data-copy-id="program"]).sheet>:is(#programNoProgram,[data-copy-id="programNoProgram"]),:is(#program,[data-copy-id="program"]).sheet>:is(#programOverview,[data-copy-id="programOverview"]),:is(#program,[data-copy-id="program"]).sheet>:is(#programBlockBanner,[data-copy-id="programBlockBanner"]){flex:none}
 :is(#program,[data-copy-id="program"]).sheet>:is(#programEditorWrap,[data-copy-id="programEditorWrap"]){
   flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
@@ -3853,6 +3862,11 @@ body:has(:is(#program,[data-copy-id="program"]).program-editor-installed) nav{di
 .pagehead__cancel{flex:none;margin-top:4px}
 .program-editor-installed .pagehead{align-items:center}
 .program-editor-installed .pagehead__titles{flex:1;min-width:0}
+/* The sheet's bar centres its title between Cancel and Done, whatever their widths. */
+.program-editor-installed .pagehead > :is(.pagehead__cancel,.pagehead__actions){flex:1 1 0;margin-top:0}
+.program-editor-installed .pagehead > .pagehead__cancel{text-align:left}
+.program-editor-installed .pagehead > .pagehead__actions{justify-content:flex-end}
+.program-editor-installed .pagehead > .pagehead__titles{flex:0 1 auto;text-align:center}
 .program-editor-installed .pagehead .page-title{font-size:var(--font-size-body);font-weight:var(--weight-semibold)}
 .program-editor-a{display:flex;flex-direction:column;gap:0}
 .program-editor-a__title{margin:0}
@@ -4277,7 +4291,7 @@ body.is-focus-wo #glossary .glossary__body{font-family:var(--font-language);font
 .sheetband.sharesheet__band .sheetband__title{min-width:0;text-align:center;align-self:center;padding-block:0;font-size:var(--font-size-body);overflow-wrap:anywhere}
 .sheetband.sharesheet__band .sheetband__close{justify-self:end}
 .sharesheet__edit{grid-area:lead;justify-self:start;align-self:center;min-height:var(--control-target);padding:0 8px 0 0;
-  color:var(--accent-deep);font-size:var(--font-size-body);font-weight:var(--weight-medium);text-decoration:none}
+  color:var(--color-action-text);font-size:var(--font-size-body);font-weight:var(--weight-medium);text-decoration:none}
 .sharesheet__edit:not([hidden]){display:inline-flex;align-items:center;gap:6px}
 .sharesheet__edit > .icon-mask{width:18px;height:18px;flex:none}
 .sharesheet__edit[hidden]{display:none}
@@ -4698,6 +4712,8 @@ body:has(#history.view.active.is-session-edit){padding-bottom:env(safe-area-inse
    frame here and only here. */
 .exdet__stats{border-top:0;border-bottom:0;margin-top:4px}
 .exdet__stats .statrow__cell::after{content:none}
+.exdet__stats .statrow__cell{padding-inline:0 var(--space-8);text-align:left}
+@container (min-width:21rem){.exdet__stats.statrow--4 .statrow__val{font-size:var(--font-size-metric)}}
 .exsessions{display:flex;flex-direction:column;gap:0}
 .exsess{background:transparent;border:0;border-bottom:1px solid var(--boundary-decorative);border-radius:var(--radius-none);padding:14px 0}
 .exsess__head{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary)}
@@ -4899,9 +4915,9 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 #todayDash #upNextBtn .listrow__sub{white-space:normal;overflow:visible;text-overflow:clip}
 /* The landing's phone keeps the solid grey strip it was approved with. */
 .firstrun-demo__progress .segbar__seg:not(.is-current){border-color:transparent;background:var(--boundary-required)}
-.text-link{background:none;border:0;color:var(--accent-deep);cursor:pointer;font:inherit;padding:8px 0;font-size:var(--font-size-control)}
+.text-link{background:none;border:0;color:var(--color-action-text);cursor:pointer;font:inherit;padding:8px 0;font-size:var(--font-size-control)}
 .text-link--center{display:block;width:100%;text-align:center;color:var(--ink);margin-top:10px}
-.link-accent{background:none;border:0;color:var(--accent-deep);cursor:pointer;font:inherit;padding:8px 4px;font-size:var(--font-size-control)}
+.link-accent{background:none;border:0;color:var(--color-action-text);cursor:pointer;font:inherit;padding:8px 4px;font-size:var(--font-size-control)}
 .week-letters{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:12px;text-align:center}
 .week-letters__d{font-family:var(--font-language);font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--color-ink-secondary);font-weight:var(--weight-medium)}
 .week-letters__m{margin-top:var(--space-4);display:flex;align-items:center;justify-content:center}
@@ -5038,7 +5054,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .settings-group > .field,.settings-group > .lede,.settings-group > .rirmode{margin-left:var(--settings-inset);margin-right:var(--settings-inset)}
 .settings-group .notifytypes .field--check{margin-left:calc(var(--settings-inset) * -1);margin-right:calc(var(--settings-inset) * -1);padding:2px var(--settings-inset)}
 .settings-group > .lede{padding-bottom:10px}
-.onb__cancel{color:var(--accent-deep)}
+.onb__cancel{color:var(--color-action-text)}
 .onb__title{font-size:var(--font-size-subtitle);font-weight:600;text-align:center}
 /* @ci-domain entry,program */
 .entry__hub{display:flex;flex-direction:column;gap:10px;margin-top:8px}
@@ -5549,7 +5565,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 /* A remove is a quiet text affordance, not a filled button. */
 .entry__remove{
   flex:none;min-height:44px;padding:0 4px;border:0;background:none;cursor:pointer;
-  font:inherit;font-size:var(--font-size-body-small);font-weight:600;color:var(--accent-deep)
+  font:inherit;font-size:var(--font-size-body-small);font-weight:600;color:var(--color-action-text)
 }
 @media (hover: hover) and (pointer: fine){
 .entry__remove:hover{text-decoration:underline;text-underline-offset:3px}
@@ -5582,7 +5598,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .is-entry-editor .pday{padding:16px 0 14px;background:transparent;border:0;border-bottom:1px solid var(--rule);border-radius:0}
 .is-entry-editor .pday__head{margin-bottom:10px}
 .is-entry-editor .pday__empty{margin:4px 0 10px;padding:10px 0;border-top:1px dashed var(--rule-strong);color:var(--ink-soft);font-style:normal}
-.is-entry-editor .pday__add{width:auto;padding:8px 0;border:0;background:transparent;color:var(--accent-deep);text-align:left}
+.is-entry-editor .pday__add{width:auto;padding:8px 0;border:0;background:transparent;color:var(--color-action-text);text-align:left}
 .is-entry-editor .peditor__addday{margin-top:18px}
 @media (prefers-reduced-motion:reduce){
   .entry-body .radio-card{transition:none}
@@ -5591,10 +5607,11 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .exview-head{display:flex;align-items:center;justify-content:center;position:relative;min-height:44px;margin-bottom:14px}
 /* Exercise headers keep their Back action pinned at the left edge. */
 .exview-head .back-link{position:absolute;left:0;display:inline-flex;align-items:center;min-height:44px}
-#exercise #exBack{gap:var(--space-4)}
-#exercise #exBack .chevron{transform:rotate(180deg);color:inherit}
+.exview-head .back-link > .chevron{flex:none}
 .exview-head__title{margin:0;font-size:var(--font-size-subtitle);font-weight:600}
 .exview-head__right{position:absolute;right:0}
+/* A 320px phone keeps Back, the page's name and Close clear of each other on one line. */
+@media (max-width:360px){#library .exview-head__title{font-size:var(--font-size-body)}}
 /* Let the localized exercise title take its own row when enlarged text
    narrows the container, keeping Back and Close separate. */
 @container (max-width:15em){
@@ -5602,7 +5619,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:8px;row-gap:8px;min-height:0
   }
   #library .exview-head .back-link{
-    position:static;left:auto;grid-column:1;grid-row:1;justify-self:start;min-width:0;white-space:normal;overflow-wrap:anywhere
+    position:static;left:auto;grid-column:1;grid-row:1;justify-self:start;min-width:0;padding-right:0;white-space:normal;overflow-wrap:anywhere
   }
   #library .exview-head__title{
     grid-column:1/-1;grid-row:2;justify-self:stretch;min-width:0;max-width:100%;text-align:center;overflow-wrap:anywhere
@@ -6135,12 +6152,9 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
   margin:0;font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-regular);
   letter-spacing:0;line-height:var(--line-standard);color:var(--color-ink-secondary)
 }
-/* A bar button (owner-approved bar-actions mock): the label alone in the accent, medium weight at body size, no
-   underline. It is on the orange budget as the bar's text button (tools/check-direction-d.mjs). */
-:is(#program,[data-copy-id="program"]).program-ledger :is(#programEditToggle,[data-copy-id="programEditToggle"]){
-  color:var(--accent-deep);font-size:var(--font-size-body);font-weight:var(--weight-medium);
-  text-decoration:none;padding:0 8px
-}
+/* A pill in the bar ends on the page's gutter; the bar's icon buttons reach past it by their own inset. */
+.pagehead__actions > .quiet-pill{margin-right:var(--space-8)}
+#programEditDone{font-weight:var(--weight-semibold)}
 :is(#programOverview,[data-copy-id="programOverview"]){container-type:inline-size}
 .prog-overview__name{
   margin:var(--space-8) 0 0;font-family:var(--font-language);font-size:var(--font-size-title);font-weight:var(--weight-semibold);
@@ -6156,7 +6170,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .prog-key{margin:var(--space-14) 0 0;padding:var(--space-12) 0 0;border-top:1px solid var(--boundary-decorative);font-size:var(--font-size-caption);line-height:var(--line-reading);color:var(--color-ink-secondary);text-wrap:pretty}
 .prog-key>span{display:block}
 /* The two 7-day figures share a middot while they fit on one line; on a narrow column each takes its own line. */
-@container (max-width:20em){.prog-sep{display:none}.prog-overview__status{flex-direction:column}.prog-key{margin-top:var(--space-12)}}
+@container (max-width:20em){.prog-overview__status>span{white-space:normal}.prog-sep{display:none}.prog-overview__status{flex-direction:column}.prog-key{margin-top:var(--space-12)}}
 /* Every day shares one set of columns (subgrid): the name and its target take the width, the Next loads line up in
    one right-aligned column from Day 1 to the last day, and the chevron closes each row. One layout at every width. */
 .prog-days{display:grid;grid-template-columns:minmax(0,1fr) auto 16px;column-gap:var(--space-12)}
@@ -6166,19 +6180,19 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .prog-day__meta{margin:0;font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary);overflow-wrap:anywhere}
 .prog-cols{
   grid-column:1 / -1;display:grid;grid-template-columns:subgrid;align-items:end;padding:var(--space-14) 0 var(--space-8);
-  border-bottom:1px solid var(--rule-strong);font-family:var(--font-language);font-size:var(--font-size-label);font-weight:var(--weight-semibold);
-  line-height:var(--line-standard);letter-spacing:var(--track-label);text-transform:uppercase;color:var(--color-ink-secondary);white-space:nowrap
+  border-bottom:1px solid var(--boundary-decorative);font-family:var(--font-language);font-size:var(--font-size-caption);font-weight:var(--weight-medium);
+  line-height:var(--line-standard);color:var(--color-ink-secondary);white-space:nowrap
 }
-.prog-cols>:nth-child(2){text-align:right;margin-right:calc(-1 * var(--track-label))}
+.prog-cols>:nth-child(2){text-align:right}
 :is(#programOverview,[data-copy-id="programOverview"]) .rxrow{
   grid-column:1 / -1;grid-template-columns:subgrid;grid-template-areas:"name load go" "target load go";row-gap:var(--space-4);
-  align-items:center;min-height:52px;padding-block:var(--space-8)
+  align-items:center;min-height:56px;padding-block:var(--space-12)
 }
-:is(#programOverview,[data-copy-id="programOverview"]) .rxrow__name{grid-area:name}
+:is(#programOverview,[data-copy-id="programOverview"]) .rxrow__name{grid-area:name;font-weight:var(--weight-medium)}
 :is(#programOverview,[data-copy-id="programOverview"]) .rxrow__target{grid-area:target;text-align:left}
 :is(#programOverview,[data-copy-id="programOverview"]) .rxrow__load{
   grid-area:load;display:inline-flex;align-items:baseline;justify-content:flex-end;gap:var(--space-4);
-  font-size:var(--font-size-body);font-weight:var(--weight-semibold);line-height:var(--line-standard);color:var(--color-ink)
+  font-size:var(--font-size-metric);font-weight:var(--weight-semibold);line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--color-ink)
 }
 :is(#programOverview,[data-copy-id="programOverview"]) .rxrow__none{color:var(--color-ink-secondary);font-weight:var(--weight-medium)}
 :is(#programOverview,[data-copy-id="programOverview"]) .rxrow__mark{top:0;align-self:center}
@@ -6231,7 +6245,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
   --firstrun-ink-soft:var(--color-ink-secondary);
   --firstrun-rule:var(--boundary-decorative);
   --firstrun-focus:var(--color-focus);
-  --firstrun-accent-text:var(--color-action-text);
+  --firstrun-accent-text:var(--accent-deep);
   --firstrun-cta-bg:var(--band-night-cta-bg);
   --firstrun-cta-ink:var(--band-night-cta-ink);
   --firstrun-cta-mark:var(--band-night-cta-ink);
@@ -9743,15 +9757,6 @@ body.is-entry-editor #entryProgramName,
 }
 #library .picktab.is-active,
 #library .picktab.is-active.is-pressed:not(:disabled){border-bottom-color:var(--boundary-selected-quiet)}
-@media (hover: hover) and (pointer: fine){
-:is(#library,#exPickSheet,#exCustomSheet) .pchip.is-active:hover:not(:disabled){
-  --pchip-bg:var(--well);--pchip-boundary:var(--boundary-selected-quiet);--pchip-shadow:var(--elevation-selected-quiet-shadow)
-}
-}
-:is(#library,#exPickSheet,#exCustomSheet) .pchip.is-active,
-:is(#library,#exPickSheet,#exCustomSheet) .pchip.is-active.is-pressed:not(:disabled){
-  --pchip-bg:var(--row-pressed-bg);--pchip-boundary:var(--boundary-selected-quiet);--pchip-shadow:var(--elevation-selected-quiet-shadow)
-}
 #library .librow__check{position:relative}
 @media (hover: hover) and (pointer: fine){
 #library .librow__check.is-on:hover:not(:disabled)::before{
@@ -9766,20 +9771,19 @@ body.is-entry-editor #entryProgramName,
   -webkit-mask:var(--check) no-repeat center/60%;mask:var(--check) no-repeat center/60%
 }
 #library .librow__edit{color:var(--control-quiet-ink)}
-#library .libstep__bar.is-done{background:var(--color-ink)}
 #library .librow__meta,.pickrow__meta{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 /* The filter rails bleed to the screen edge too, so their two wrappers carry the gutter the same way. */
 #libBrowse,#libFilters{margin-inline:calc(-1 * var(--gut));padding-inline:var(--gut)}
-/* The library page sits two gutters in (the main column's and its own), so its rails reach back by both to meet the
-   screen edge, where they fade, and pad by both less the chip's 4px so the first pill lines up with the search field. */
-#libFilters .pick__filters--row{margin-inline:calc(-2 * var(--gut));padding-inline:calc(2 * var(--gut) - var(--space-4))}
+/* The rails reach back by the gutter to meet the screen edge, where they fade, and pad by it less the chip's 4px so the
+   first pill lines up with the search field. */
+#libFilters .pick__filters--row{margin-inline:calc(-1 * var(--gut));padding-inline:calc(var(--gut) - var(--space-4))}
 /* The illustration field bleeds to the screen edge. Its box carries the gutter, so the bleed stays inside it. */
-#exercise,#exDetail{
+#exercise,#exDetail,#library{
   margin-left:calc(-1 * max(16px,env(safe-area-inset-left)));margin-right:calc(-1 * max(16px,env(safe-area-inset-right)));
   padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))
 }
 /* A page being pushed is pinned to the screen with its own gutter, so it takes no negative margin. */
-#exercise:is(.is-push-over,.is-push-under){margin-left:0;margin-right:0}
+:is(#exercise,#library):is(.is-push-over,.is-push-under){margin-left:0;margin-right:0}
 #exDetail .recblock__lab{color:var(--color-ink-secondary)}
 #exDetail :is(.link-accent,.recblock__why){color:var(--control-quiet-ink);text-decoration:underline;text-underline-offset:.2em}
 /* The block's two links are one kind of link, set like "Why this weight?" (refinement A1). */
@@ -10035,7 +10039,7 @@ body.is-entry-editor #entryProgramName,
    The Summary groups the block on grouped surfaces: the block card, Strength, recent records, sets per muscle and
    the profile. Strength, Records, Volume, Review and the profile are pages pushed from it, each titled with its
    name under Back to Progress. Rows inside a group are separated by a hairline; the group itself is the surface. */
-#stats > .stats-back{display:inline-flex;align-items:center;gap:var(--space-4);margin:var(--space-4) 0 0;padding:var(--space-8) 0;color:var(--control-quiet-ink)}
+#stats > .stats-back{display:inline-flex;align-items:center;gap:var(--space-4);margin:var(--space-4) 0 0 -5px;padding:var(--space-8) 0;color:var(--control-quiet-ink)}
 #stats > .stats-back .chevron{transform:rotate(180deg);color:inherit}
 #stats > .stats-back[hidden]{display:none}
 #stats:not([data-page="summary"])>.pagehead{margin-top:var(--space-4);margin-bottom:var(--space-16)}
@@ -10428,15 +10432,12 @@ body.is-entry-editor #entryProgramName,
 #exPickSheet .sheetband{padding-bottom:var(--space-8)}
 #exPickSheet .pick__tools{position:relative;padding-top:var(--space-4);gap:var(--space-4)}
 #exPickSheet .pick__tools::before{content:"";position:absolute;z-index:1;top:24px;left:calc(16px + var(--space-12));width:20px;height:20px;background:var(--ink-soft);pointer-events:none;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E")}
-#exPickSheet .pick__search{padding:var(--space-12) var(--space-12) var(--space-12) calc(var(--space-12) + 20px + var(--space-8));border:1px solid var(--control-field-boundary);border-radius:var(--radius-control);background:rgba(var(--ink-rgb),.07)}
+#exPickSheet .pick__search{padding:var(--space-12) var(--space-12) var(--space-12) calc(var(--space-12) + 20px + var(--space-8));border:1px solid transparent;border-radius:var(--radius-control);background:rgba(var(--ink-rgb),.07)}
 #exPickSheet .pick__search::placeholder{color:var(--ink-soft);opacity:1}
-#exPickSheet .pick__filters .pchip{--pchip-bg:rgba(var(--ink-rgb),.07);--pchip-boundary:var(--control-selection-boundary);padding-inline:calc(var(--space-4) + var(--space-12));font-size:var(--font-size-body-small)}
-@media (hover: hover) and (pointer: fine){
-#exPickSheet .pick__filters .pchip:not(.is-active):hover:not(:disabled){--pchip-bg:rgba(var(--ink-rgb),.12);--pchip-boundary:var(--control-selection-boundary)}
-}
+#exPickSheet .pick__filters .pchip{padding-inline:calc(var(--space-4) + var(--space-12));font-size:var(--font-size-body-small)}
 #exPickSheet .pick__body{padding-top:var(--space-4)}
 #exPickSheet .pick__section{padding:var(--space-12) 0 var(--space-4);font-size:var(--font-size-body-small);letter-spacing:0;text-transform:none;color:var(--color-ink-secondary)}
-#exPickSheet .pickrow{position:relative;gap:var(--space-12);min-height:68px;padding:var(--space-8) 0;border-bottom:1px solid var(--control-selection-boundary);background-color:transparent;border-radius:var(--radius-none)}
+#exPickSheet .pickrow{position:relative;gap:var(--space-12);min-height:68px;padding:var(--space-8) 0;border-bottom:1px solid var(--boundary-decorative);background-color:transparent;border-radius:var(--radius-none)}
 #exPickSheet .pickrow.is-selected{background-color:transparent}
 #exPickSheet .pickrow .exthumb--sm{flex:none;width:48px;height:48px;outline:1px solid var(--boundary-decorative);outline-offset:-1px;border-radius:var(--radius-control)}
 #exPickSheet .exthumb--empty{position:relative;box-shadow:none}
@@ -10444,9 +10445,8 @@ body.is-entry-editor #entryProgramName,
 #exPickSheet .pickrow__meta{color:var(--color-ink-secondary)}
 #exPickSheet .pickrow__eq{display:inline;padding:0;border:0;border-radius:0;background:none;font-size:inherit;font-weight:var(--weight-semibold);color:var(--color-ink)}
 #exPickSheet .sheet__foot--actions{justify-content:stretch}
-#exPickSheet #exPickCustom{flex:1 1 100%;border:1px solid var(--rule-strong);border-radius:var(--radius-pill);color:var(--color-ink)}
+#exPickSheet #exPickCustom{flex:1 1 100%;border:0;border-radius:var(--radius-pill);color:var(--color-ink)}
 
-:root[data-theme="dark"] #exPickSheet .pick__filters .pchip:not(.is-active){--pchip-bg:rgba(var(--ink-rgb),.1)}
 :root[data-theme="dark"] #exPickSheet .pickrow .exthumb--sm{outline-color:var(--rule-strong)}
 :root[data-theme="dark"] #exPickSheet .pickrow__name,#exPickSheet .pickrow__meta{text-wrap:pretty}
 #exPickSheet .pickrow__meta{font-size:var(--font-size-caption)}
@@ -10463,8 +10463,7 @@ body.is-entry-editor #entryProgramName,
 /* The list fades out over its last 24px rather than slicing a row against the footer. */
 
 #exPickSheet .pick__section{border-bottom:1px solid var(--boundary-decorative);margin-bottom:var(--space-4)}
-#exPickSheet #exPickCustom{background:var(--surface)}
-:root[data-theme="dark"] #exPickSheet #exPickCustom{background:transparent}
+#exPickSheet #exPickCustom{background:var(--control-secondary-bg)}
 :root[data-theme="dark"] #exPickSheet .pick__search{background:rgba(var(--ink-rgb),.13)}
 @media (max-width:360px){
   #exPickSheet .sheetband__title{font-size:var(--font-size-metric)}
@@ -10491,7 +10490,6 @@ body.is-entry-editor #entryProgramName,
 /* Metadata wraps rather than cutting a muscle mid-word (PT runs long). */
 #exPickSheet .pickrow__meta{white-space:normal;overflow:visible;text-overflow:clip;text-wrap:pretty}
 #exPickSheet .pick__section::after{height:var(--space-8)}
-:root[data-theme="dark"] #exPickSheet #exPickCustom{border-color:var(--ink-soft)}
 /* The drawing sits inside its frame (contain, 3px inset) instead of being cropped into the border. */
 #exPickSheet .pickrow img.exthumb--sm{object-fit:contain;padding:3px;box-sizing:border-box;background:var(--surface)}
 
@@ -10502,7 +10500,7 @@ body.is-entry-editor #entryProgramName,
    then equipment and muscles, the divider starting at the text. */
 #library .libsearch{position:relative;margin:0 0 var(--space-12)}
 #library .libsearch::before{content:"";position:absolute;z-index:1;top:50%;left:var(--space-12);width:20px;height:20px;margin-top:-10px;background:var(--ink-soft);pointer-events:none;-webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;-webkit-mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E");mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='6.5'/%3E%3Cline x1='16' y1='16' x2='20' y2='20'/%3E%3C/svg%3E")}
-#library #libSearch{margin:0;padding:var(--space-12) calc(var(--space-8) + 36px) var(--space-12) calc(var(--space-12) + 20px + var(--space-8));border:1px solid var(--control-field-boundary);border-radius:var(--radius-control);background:rgba(var(--ink-rgb),.07)}
+#library #libSearch{margin:0;padding:var(--space-12) calc(var(--space-8) + 36px) var(--space-12) calc(var(--space-12) + 20px + var(--space-8));border:1px solid transparent;border-radius:var(--radius-control);background:rgba(var(--ink-rgb),.07)}
 #library #libSearch::placeholder{color:var(--ink-soft);opacity:1}
 
 :root[data-theme="dark"] #library #libSearch{background:rgba(var(--ink-rgb),.13)}
@@ -10511,11 +10509,7 @@ body.is-entry-editor #entryProgramName,
 #library .pick__clear::before{content:"";position:absolute;z-index:-1;width:22px;height:22px;border-radius:50%;background:rgba(var(--ink-rgb),.14)}
 #library .pick__clear > [aria-hidden]{width:12px;height:12px}
 #library .pick__clear:focus-visible{outline:var(--control-focus-outline);outline-offset:-2px}
-#library .pick__filters .pchip{--pchip-bg:rgba(var(--ink-rgb),.07);--pchip-boundary:var(--control-selection-boundary);padding-inline:calc(var(--space-4) + var(--space-12));font-size:var(--font-size-body-small)}
-:root[data-theme="dark"] #library .pick__filters .pchip:not(.is-active){--pchip-bg:rgba(var(--ink-rgb),.1)}
-@media (hover: hover) and (pointer: fine){
-#library .pick__filters .pchip:not(.is-active):hover:not(:disabled){--pchip-bg:rgba(var(--ink-rgb),.12);--pchip-boundary:var(--control-selection-boundary)}
-}
+#library .pick__filters .pchip{padding-inline:calc(var(--space-4) + var(--space-12));font-size:var(--font-size-body-small)}
 #library .libhead{position:static;background:transparent;padding:var(--space-12) 0 var(--space-4);font-size:var(--font-size-body-small);letter-spacing:0;text-transform:none;color:var(--color-ink-secondary);border-bottom:1px solid var(--boundary-decorative)}
 #library .librow{position:relative;gap:var(--space-12);padding:var(--space-8) 0;border-bottom:0}
 #library .librow::after{content:"";position:absolute;left:calc(56px + var(--space-12));right:0;bottom:0;height:1px;background:var(--boundary-decorative)}
@@ -10529,8 +10523,7 @@ body.is-entry-editor #entryProgramName,
 #library .librow__nb{white-space:nowrap}
 #library .librow__meta{white-space:normal;overflow:visible;text-overflow:clip;text-wrap:pretty}
 #library .librow__eq{font-weight:var(--weight-semibold);color:var(--color-ink)}
-#library #libCustom{display:flex;align-items:center;justify-content:center;width:100%;min-height:var(--control-target);margin:var(--space-16) 0 0;border-radius:var(--radius-pill);background:var(--surface);border:1px solid var(--rule-strong);color:var(--color-ink);font-weight:var(--weight-semibold);text-decoration:none}
-:root[data-theme="dark"] #library #libCustom{background:transparent;border-color:var(--ink-soft)}
+#library #libCustom{display:flex;align-items:center;justify-content:center;width:100%;min-height:var(--control-target);margin:var(--space-16) 0 0;border-radius:var(--radius-pill);background:var(--control-secondary-bg);border:0;color:var(--color-ink);font-weight:var(--weight-semibold);text-decoration:none}
 
 /* Custom exercise: one label style for every field, a filled name field,
    tonal pills whose choice reads in ink, and no gap under the title. */
@@ -10544,17 +10537,12 @@ body.is-entry-editor #entryProgramName,
 
 :root[data-theme="dark"] #exCustomSheet .field input{background:rgba(var(--ink-rgb),.13)}
 
-#exCustomSheet .custom__form .pchip{--pchip-bg:rgba(var(--ink-rgb),.07);--pchip-boundary:var(--control-selection-boundary);padding-inline:var(--space-12);font-size:var(--font-size-body-small)}
+#exCustomSheet .custom__form .pchip{padding-inline:var(--space-12);font-size:var(--font-size-body-small)}
 
-:root[data-theme="dark"] #exCustomSheet .custom__form .pchip:not(.is-active){--pchip-bg:rgba(var(--ink-rgb),.1)}
-@media (hover: hover) and (pointer: fine){
-#exCustomSheet .custom__form .pchip:not(.is-active):hover:not(:disabled){--pchip-bg:rgba(var(--ink-rgb),.12);--pchip-boundary:var(--control-selection-boundary)}
-}
 #library #libSearch{padding-right:var(--space-12)}
 #library .libsearch:has(#libClear:not([hidden])) #libSearch{padding-right:calc(var(--space-8) + 36px)}
 
-/* Round 2: the step in hand reads in ink; the header stays while the list scrolls. */
-#library .libstep__bar.is-current{background:var(--ink)}
+/* Round 2: the header stays while the list scrolls. */
 #library .exview-head{position:sticky;top:0;z-index:3;background:var(--bg)}
 #exCustomSheet .custom__form .pick__filters{gap:0 var(--space-8)}
 #exCustomSheet .custom__form .pchip{min-height:var(--control-target)}
@@ -10574,8 +10562,6 @@ body.is-entry-editor #entryProgramName,
 #exCustomSheet .custom__form{padding-bottom:var(--space-16)}
 #exCustomSheet .sheetband{border-bottom:1px solid var(--boundary-decorative)}
 
-:root[data-theme="dark"] #exCustomSheet .custom__form .pchip:not(.is-active),
-:root[data-theme="dark"] #library .pick__filters .pchip:not(.is-active){--pchip-bg:rgba(var(--ink-rgb),.14)}
 :root[data-theme="dark"] .sheetband__close,:root[data-theme="dark"] #library .pick__clear{color:var(--ink)}
 
 #library .librow.is-selected{background:transparent}
@@ -10619,6 +10605,7 @@ body.is-entry-editor #entryProgramName,
 
 #exCustomSheet .custom__form .pchip.is-taken{--pchip-bg:transparent;--pchip-boundary:var(--control-selection-boundary);color:var(--color-ink-secondary)}
 #exCustomSheet .custom__form .pchip.is-taken::before{border-style:dashed}
+/* The page carries its own gutter (above), so its rails and a field's focus ring are clipped at the screen edge. */
 #library.view{overflow-x:clip}
 #importReview .improw.is-folded .improw__from:not([hidden]){display:inline;margin:0;color:inherit;font:inherit}
 /* The section heading is pinned over the list, so a row brought into view stops below it, not under it. */
