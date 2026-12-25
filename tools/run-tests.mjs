@@ -93,8 +93,8 @@ function writeBrowserEvidence({ suiteDir, row, source }) {
 
 /**
  * Slots shared by every lane of one invocation: up to `limit` commands run at once, the longest first, so a runner's
- * cores are not idle while one browser waits on a timer. A command marked `exclusive` in test/suites.mjs, and every
- * diagnostic replay, waits for the others to finish and then has the machine to itself.
+ * cores are not idle while one browser waits on a timer. An `exclusive` command (a diagnostic replay) waits for the
+ * others to finish and then has the machine to itself.
  */
 export function suiteSlots(limit) {
   if (!Number.isInteger(limit) || limit < 1) throw new Error(`Suite concurrency must be a positive integer, got ${limit}`);
@@ -183,7 +183,7 @@ export async function runLane(lane, entries, {
     }
   };
   const inSlot = async (suite) => {
-    await slots.acquire({ seconds: suiteSeconds(suite), exclusive: Boolean(suite.exclusive) });
+    await slots.acquire({ seconds: suiteSeconds(suite) });
     try { return slots.stopped ? null : await runSuite(suite); } finally { slots.release(); }
   };
   if (slots.limit === 1) {

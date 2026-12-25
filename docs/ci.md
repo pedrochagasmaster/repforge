@@ -224,6 +224,20 @@ concurrent jobs, so a run that overlaps another one queues a few shards for
 about one shard's duration; that is why the count is not simply "as many as
 possible".
 
+Each PR-lane runner works on up to four commands at once
+(`REPFORGE_SUITE_CONCURRENCY` in the `fast` and `browser` jobs). A browser suite
+mostly waits on timers and the page: one at a time, a shard kept 1.33 of the
+runner's four cores busy; four at a time, 3.5 (lab run 51783972171, 2026-12-25).
+Commands start longest-first by `seconds`, so a shard is never shorter than its
+longest command. Every command keeps its own process, browser, artifact
+directory and timeout. `seconds` is a command's time on a runner of its own;
+beside three others the same command takes about 1.4 times as long, so compare
+its job-summary time with that in mind. A diagnostic replay waits until the
+other commands finish and runs alone, so a failure that needs load shows as
+"failed, then passed alone": treat it as a synchronization defect in the test.
+Commands must not write to a path another command reads. Without the variable,
+which is every local run, commands run one at a time.
+
 The counts come from measured data (2026-10-23, runs 40029356354 and
 39951173955; every browser command's `seconds` is the larger of the two). The
 PR lane's browser commands add up to about 1,950 s; five runners hold about
