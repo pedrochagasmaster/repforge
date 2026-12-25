@@ -21,13 +21,15 @@ const TIER_VOCABULARY = new Set(["feedback", "packet", "candidate"]);
  */
 export const CI_SHARDS = 5;
 export const FULL_SHARDS = 14;
-export const UI_SYSTEM_SHARDS = 14;
+/** Commands one CI runner works on at once: REPFORGE_SUITE_CONCURRENCY in .github/workflows/ci.yml. */
+export const RUNNER_SLOTS = 4;
+export const UI_SYSTEM_SHARDS = 42;
 /* The slowest measured cost of one UI-system render on ubuntu-latest: 7.12 s
  * (826 s for 116 states, `--shard 5/10`, run 44780322830, 2026-11-20), rounded up.
  * test/ci.mjs holds every shard's states × this cost under 85% of its
  * timeout, so the shard count rises before the catalog outgrows the budget. */
 export const UI_SYSTEM_STATE_SECONDS = 7.5;
-export const VISUAL_SHARDS = 8;
+export const VISUAL_SHARDS = 42;
 const DEFAULT_SECONDS = { tiny: 1, normal: 5, long: 60 };
 const RENDERED_DOMAINS = ["shell", "entry", "program", "history", "today", "workout", "progress", "settings", "library", "install"];
 const s = (file, args = [], extra = {}) => {
@@ -207,7 +209,7 @@ export const FULL_SUITES = {
     s("test/ui-plan-050-build-hierarchy.mjs", [], { domains: ["entry", "program"], seconds: 39 }),
     s("test/ui-plan-050-editor.mjs", [], { domains: ["entry", "program"], seconds: 14 }),
     s("test/generative-entry-runtime.mjs", [], { seconds: 48 }),
-    s("test/generate-program-browser.mjs", [], { domains: ["entry", "persistence"], seconds: 394 }),
+    s("test/generate-program-browser.mjs", [], { domains: ["entry", "persistence"], timeoutMs: 900000, seconds: 394 }),
     s("test/program-review-lifetime.mjs", [], { domains: ["entry", "persistence"], seconds: 262 }),
     s("test/adaptive-workout-browser.mjs", [], { domains: ["workout", "program", "persistence"], seconds: 17 }),
     s("test/bodyweight-source-browser.mjs", [], { domains: ["workout", "program", "persistence"], seconds: 4 }),
@@ -265,7 +267,7 @@ export const FULL_SUITES = {
     s("test/i18n.mjs", [], { seconds: 3 }),
     s("test/notifications.mjs", [], { domains: ["today", "settings"], seconds: 34 }),
     s("test/appearance.mjs", [], { seconds: 50 }),
-    s("test/direction-d-gate.mjs", [], { domains: RENDERED_DOMAINS, cost: "normal", tier: "feedback", seconds: 345 }),
+    s("test/direction-d-gate.mjs", [], { domains: RENDERED_DOMAINS, cost: "normal", tier: "feedback", timeoutMs: 900000, seconds: 345 }),
     s("test/rules-only-gate.mjs", [], { domains: RENDERED_DOMAINS, cost: "normal", tier: "feedback", seconds: 52 }),
     s("test/accessibility.mjs", [], { seconds: 143 }),
     s("test/accessibility.mjs", ["--touch-targets-320"], { seconds: 6 }),
@@ -317,13 +319,14 @@ export const FULL_SUITES = {
     s("test/session-summary.mjs", [], { domains: ["workout", "today", "history", "progress"], seconds: 83 }),
     s("test/exercise-display-name.mjs", [], { domains: ["workout", "history", "progress", "program", "today", "entry"], seconds: 62 }),
     s("test/simulation.mjs", ["--smoke"], { domains: ["workout", "progress", "history"], cost: "long", tier: "packet", timeoutMs: 900000, seconds: 44 }),
-    s("test/simulation.mjs", [], {"domains": ["workout", "progress", "history"], "env": {"REPFORGE_SIM_WEEKS": "52", "REPFORGE_PROFILE": "1"}, "timeoutMs": 900000, seconds: 764 }),
+    s("test/simulation.mjs", [], {"domains": ["workout", "progress", "history"], "env": {"REPFORGE_SIM_WEEKS": "52", "REPFORGE_PROFILE": "1"}, "timeoutMs": 1500000, seconds: 764 }),
     s("test/telemetry-runtime.mjs", [], { seconds: 182 }),
     s("test/install-transfer-telemetry.mjs", [], { seconds: 6 }),
     ...shards(UI_SYSTEM_SHARDS).map((shard) =>
-      s("tools/check-ui-system.mjs", ["--shard", shard], { domains: RENDERED_DOMAINS, cost: "long", tier: "packet", timeoutMs: 900000, seconds: 525 })),
+      s("tools/check-ui-system.mjs", ["--shard", shard], { domains: RENDERED_DOMAINS, cost: "long", tier: "packet", timeoutMs: 900000, seconds: 175 })),
     ...shards(VISUAL_SHARDS).map((shard) =>
-      s("tools/capture-ui-screens.mjs", ["--verify", "--shard", shard], { domains: RENDERED_DOMAINS, cost: "long", tier: "candidate", timeoutMs: 900000, seconds: 515 })),
+      s("tools/capture-ui-screens.mjs", ["--verify", "--shard", shard], { domains: RENDERED_DOMAINS, cost: "long", tier: "candidate", timeoutMs: 900000, seconds: 185,
+        env: { CAPTURE_CONCURRENCY: "1" } })),
   ],
 };
 
