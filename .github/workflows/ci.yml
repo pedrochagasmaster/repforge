@@ -289,6 +289,7 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.full_shards) }}
     env:
+      REPFORGE_SUITE_CONCURRENCY: "4"
       REPFORGE_DIAGNOSTIC_REPLAY: "1"
       REPFORGE_CI_CAPTURES_DIR: ${{ github.workspace }}/.ci-captures
       REPFORGE_FULL_SELECTION: ${{ needs.plan.outputs.full_selection }}
@@ -357,6 +358,7 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.capture_shards) }}
     env:
+      REPFORGE_SUITE_CONCURRENCY: "4"
       REPFORGE_CI_CAPTURES_DIR: ${{ github.workspace }}/.ci-captures
       REPFORGE_FULL_SELECTION: ${{ needs.plan.outputs.full_selection }}
     steps:
