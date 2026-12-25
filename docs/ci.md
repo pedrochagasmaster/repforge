@@ -248,24 +248,14 @@ persist-credentials: false remains enabled. The planner, service and fast
 jobs stay on shallow checkouts. This changes transfer/setup, not coverage.
 The original efficiency measurements remain in git history.
 
-PR-browser weights were refreshed from complete per-suite timings
-of three successful October 27 CI runs (40489481892, 40491459346,
-40536611865); run 40613851336 is an independent holdout sample.
-The eight largest positive timing mismatches were updated to their
-observed maxima, rounded up. The native gesture gate was underbudgeted:
-188s expected versus 236–290s observed. All 45 browser commands still
-run exactly once, and the five recalibrated shards each budget 431–434s.
-A fixed-duration four-run replay predicts 17–63s less PR-browser
-makespan, including 56s on the holdout. These are simulations, **not
-observed GitHub wall-clock savings**. The original packing measurements remain
-in git history.
-
-Full-lane Focus weights were refreshed from run 43280026294 on November 12:
-`focus-geometry` measured 379.84 s after its expanded dock/guess matrix, so its
-weight is 380 s; `max-set-browser` measured 48.88 s, so its weight is 49 s.
-The twelve bins now estimate 1,342–1,345 s each. Shard 1's cancellation in that
-run came from diagnostic replays of two stale assertions, rather than longer
-initial commands; correcting those assertions removes that replay work.
+Both lanes' weights were refreshed on December 25 from eight green runs
+(51520927516 to 51773510831): each command that had drifted by 5 s and 15 %
+takes the third quartile of its eight timings. The largest drifts were
+`workout-finish-boundary` (70 s budgeted, 310–373 s measured) and
+`progress-lifecycle` (23 s budgeted, 174–192 s measured), which had grown
+without their weights. Replaying the eight runs' own timings through the new
+packing takes the longest PR shard from a median 693 s to 546 s. When a suite's
+job-summary time is well over its `seconds`, update the weight in that PR.
 
 Focus geometry is now scheduled as nine independent `--only` commands (#765):
 `stability`, `large`, `smallest`, `context`, `effort`, `test-set`, `guess`,
@@ -273,9 +263,7 @@ Focus geometry is now scheduled as nine independent `--only` commands (#765):
 checks. The original combined command reached 553s on main and the 600s cap on
 an unrelated History PR. The split keeps every geometry assertion, the existing
 600s per-command cap, shard counts and job budgets. Each command has its own
-planner weight and artifact id, so the planner can distribute the work. Initial
-weights use locked local section timings (13.45–189.14s), rounded up with 15%
-headroom; CI measurements can refine them. A local
+planner weight and artifact id, so the planner can distribute the work. A local
 full run remains available with `node tools/run-tests.mjs full-browser --suite test/focus-geometry.mjs` (all nine commands), or the existing
 `FOCUS_GEOMETRY_ONLY` selector for a direct invocation.
 
