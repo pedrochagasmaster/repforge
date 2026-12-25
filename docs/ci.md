@@ -224,8 +224,9 @@ concurrent jobs, so a run that overlaps another one queues a few shards for
 about one shard's duration; that is why the count is not simply "as many as
 possible".
 
-Each PR-lane runner works on up to four commands at once
-(`REPFORGE_SUITE_CONCURRENCY` in the `fast` and `browser` jobs). A browser suite
+Each runner works on up to four commands at once (`RUNNER_SLOTS` in
+`test/suites.mjs`, `REPFORGE_SUITE_CONCURRENCY` in the `fast`, `browser`,
+`full-browser` and `full-capture` jobs). A browser suite
 mostly waits on timers and the page: one at a time, a shard kept 1.33 of the
 runner's four cores busy; four at a time, 3.5 (lab run 51783972171, 2026-12-25).
 Commands start longest-first by `seconds`, so a shard is never shorter than its
@@ -250,11 +251,14 @@ The full lane was re-measured on 2026-11-20 (runs 44780322830 and 44789053010;
 every full-lane command's `seconds` is the larger of the two). It had grown to
 about 22,200 s, and twelve runners at roughly 1,850 s each ran close enough to
 the 40-minute job limit that slower runners were cancelled four times that day.
-Fourteen runners now hold about 1,590 s each, about 27 minutes with setup. The
-same measurement put one UI-system render at 7.12 s, so `UI_SYSTEM_STATE_SECONDS`
-is 7.5 and the UI-system sweep is split into 12 commands (about 700 s each,
-inside 85% of their 900 s timeout). The catalog verify sweep is split into 8
-commands (about 620 s each). Both browser matrices retain full history (fetch-depth: 0) for migration
+Fourteen runners now hold about 1,600 s of `seconds` each and work through it
+four commands at a time. The same measurement put one UI-system render at
+7.12 s, so `UI_SYSTEM_STATE_SECONDS` is 7.5. Each catalog sweep is split into 42
+stripes, three per runner: one stripe keeps less than one core busy (0.71 for
+UI-system), and four stripes side by side render about three times as many
+states per minute as one (lab run 51783972171, 2026-12-25). A verify stripe
+captures with one browser (`CAPTURE_CONCURRENCY`), so every command counts as one
+slot. Both browser matrices retain full history (fetch-depth: 0) for migration
 tests that read old commit files, but apply filter: blob:none to avoid
 downloading every historical screenshot and other blob on every runner.
 Git fetches missing old blobs on demand; the repository is public and
@@ -292,9 +296,9 @@ split suite as one command against the PR lane's size limit. When a suite passes
 about 150 s, give it sections.
 
 The PR lane keeps five runners within the account's concurrency limit.
-The complete full lane still uses twelve runners with approximately
-1,400s of estimated browser work per runner and remains staged after
-the PR lane.
+The complete full lane uses fourteen and remains staged after the PR lane. A
+targeted full lane gets one runner per `FULL_TARGET_SHARD_SECONDS` (1,200 s) of
+`seconds`, about seven minutes of work with four slots.
 
 The browser jobs cache the Chromium
 shell and its apt packages: the mirror sometimes served the fonts at about
@@ -322,7 +326,7 @@ device-pixel sampling negatives).
 
 Full lane: the two exhaustive catalog sweeps are split into shard commands.
 
-- `tools/check-ui-system.mjs --shard k/14` renders one stripe of the
+- `tools/check-ui-system.mjs --shard k/42` renders one stripe of the
   screen × theme × locale matrix and writes `ui-system-shard.json` beside its
   evidence. `test/ci.mjs` keeps each stripe's renders × `UI_SYSTEM_STATE_SECONDS`
   (the slowest measured per-state cost) under 85% of its timeout; when the
@@ -330,7 +334,7 @@ Full lane: the two exhaustive catalog sweeps are split into shard commands.
   union of all stripes, so the `ci-full` job downloads the shard artifacts and
   runs `node tools/ci-plan.mjs merge-ui-system-full .ci-results/full-shards`
   (browser-free, so the gate installs nothing).
-- `tools/capture-ui-screens.mjs --verify --shard k/8` captures one stripe of the
+- `tools/capture-ui-screens.mjs --verify --shard k/42` captures one stripe of the
   catalog frames into a staging tree. It then compares the complete staged
   catalog with the committed one (`check-ui-screens` registration plus
   `compare-ui-screens` pixels and semantics). The committed frames are the
@@ -350,7 +354,7 @@ Pull-request CI verifies every cell in the explicit representative matrix in `to
 
 To push and take the frames CI rendered:
 
-1. When the critical matrix (`test/ui-system.mjs`) or a catalog verify stripe finds a frame that differs from the committed one, the run publishes the frame it rendered as a `ci-captures-<job>-<index>-<attempt>` artifact, with a `changes-<producer>.json` manifest naming each path, state and reason. The verdict stays red. When a pull request's PR lane is red **only** because critical frames differ (`ci-plan.mjs visual-only`: every failed command is a `test/ui-system.mjs` run marked deterministic, and `fast` and `service` passed), the `full-capture` job runs the targeted verify stripes anyway (`run-tests.mjs full-verify k/n`), so the same run publishes every affected frame and one fetch takes them all. `ci` and `ci-full` stay red until the frames are committed. Where both producers rendered a frame, the verify render is the one placed.
+1. When the critical matrix (`test/ui-system.mjs`) or a catalog verify stripe finds a frame that differs from the committed one, the run publishes the frame it rendered as a `ci-captures-<job>-<index>-<attempt>` artifact, with a `changes-<producer>.json` manifest naming each path, state and reason. The verdict stays red. When a pull request's PR lane is red **only** because critical frames differ (`ci-plan.mjs visual-only`: every failed command is a `test/ui-system.mjs` run marked deterministic, and `fast` and `service` passed), the `full-capture` job runs the targeted verify stripes anyway (`run-tests.mjs full-verify k/n`, four stripes to a runner), so the same run publishes every affected frame and one fetch takes them all. `ci` and `ci-full` stay red until the frames are committed. Where both producers rendered a frame, the verify render is the one placed.
 2. `node tools/fetch-ci-captures.mjs <run-id>` downloads those artifacts, refuses frames rendered from a commit other than your `HEAD` (`--allow-source-mismatch` overrides) and any path that is not a registered catalog frame, and writes them under `docs/ui-screens/screens/`. `--dry-run` lists them.
 3. Review the frames and commit them. Verification stays exactly as strict: the committed frames must match what CI renders on the next run. If entry semantics changed too, recapture those onboarding states locally to refresh `docs/ui-screens/entry-semantics.json`.
 

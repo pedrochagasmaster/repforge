@@ -24,7 +24,7 @@
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
-import { BROWSER_LANES, CI_SHARDS, FULL_SHARDS, UI_SYSTEM_SHARDS, parseShard } from "../test/suites.mjs";
+import { BROWSER_LANES, CI_SHARDS, FULL_SHARDS, RUNNER_SLOTS, UI_SYSTEM_SHARDS, parseShard } from "../test/suites.mjs";
 import { fullLaneEntries, fullShardCount, parseFullSelection, selectFullLane } from "./test-selection.mjs";
 import { captureKey, loadManifest } from "./ui-screens/manifest.mjs";
 import { findShardReports, loadRoleInventory, mergeShardReports, shardCaptures, validateRoleInventory } from "./ui-system-core.mjs";
@@ -118,8 +118,8 @@ export function planOutputs(plan) {
     full_browser: String(browser.length > 0),
     full_shards: JSON.stringify(shardMatrix(fullShardCount(browser))),
     full_selection: JSON.stringify({ mode: full.mode, ids: full.ids, screens: full.screens }),
-    // The verify stripes a visual-only red PR lane runs so CI captures every affected state in one round.
-    capture_shards: JSON.stringify(shardMatrix(entries.filter(({ suite }) => suite.file === "tools/capture-ui-screens.mjs").length)),
+    // The runners for the verify stripes of a visual-only red PR lane, so CI captures every affected state in one round.
+    capture_shards: JSON.stringify(shardMatrix(Math.ceil(entries.filter(({ suite }) => suite.file === "tools/capture-ui-screens.mjs").length / RUNNER_SLOTS))),
   };
 }
 

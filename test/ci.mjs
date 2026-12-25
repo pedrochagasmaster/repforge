@@ -1302,11 +1302,11 @@ test("a visual-only PR lane runs the targeted verify stripes so one fetch takes 
   const selection = { mode: "selected", ids: [], screens };
   const outputs = planOutputs({ run: true, reason: "x", full: selection });
   const verify = fullLaneEntries(selection).filter(({ suite }) => suite.file === "tools/capture-ui-screens.mjs");
-  assert.deepEqual(JSON.parse(outputs.capture_shards), shardMatrix(verify.length));
+  assert.deepEqual(JSON.parse(outputs.capture_shards), shardMatrix(Math.ceil(verify.length / RUNNER_SLOTS)), "each capture runner fills its slots");
   const planned = JSON.parse(outputs.capture_shards).map((shard) => shardPlan(parseShard(shard), FULL_SUITES, selection, { only: "tools/capture-ui-screens.mjs" }).entries);
-  assert.deepEqual(planned.flat().map(({ suite }) => suiteId(suite)).sort(), verify.map(({ suite }) => suiteId(suite)).sort(), "each capture runner verifies one stripe");
+  assert.deepEqual(planned.flat().map(({ suite }) => suiteId(suite)).sort(), verify.map(({ suite }) => suiteId(suite)).sort(), "the capture runners verify every stripe once");
   const complete = planOutputs({ run: true, reason: "x", full: { mode: "all", ids: null, screens: null } });
-  assert.deepEqual(JSON.parse(complete.capture_shards), shardMatrix(VISUAL_SHARDS));
+  assert.deepEqual(JSON.parse(complete.capture_shards), shardMatrix(Math.ceil(VISUAL_SHARDS / RUNNER_SLOTS)));
   const none = planOutputs({ run: true, reason: "x", full: { mode: "none", ids: [], screens: [] } });
   assert.deepEqual(JSON.parse(none.capture_shards), []);
   const fullShards = JSON.stringify(shardMatrix(1));
@@ -1849,7 +1849,7 @@ test("the workflow gives the concurrent jobs the inventory's slot count", () => 
   const jobs = workflow.split(/^jobs:\s*$/m)[1].split(/\n(?= {2}[a-z][a-z0-9-]*:\n)/);
   const slots = Object.fromEntries(jobs.map((job) => [job.match(/^\n? {2}([a-z][a-z0-9-]*):\n/)?.[1], job.match(/REPFORGE_SUITE_CONCURRENCY: "(\d+)"/)?.[1]])
     .filter(([, value]) => value));
-  assert.deepEqual(slots, { fast: String(RUNNER_SLOTS), browser: String(RUNNER_SLOTS) });
+  assert.deepEqual(slots, Object.fromEntries(["fast", "browser", "full-browser", "full-capture"].map((job) => [job, String(RUNNER_SLOTS)])));
 });
 
 test("suite slots start the longest command first, stay within their limit and give an exclusive command the machine", async () => {

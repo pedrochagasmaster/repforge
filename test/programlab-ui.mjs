@@ -27,12 +27,12 @@ else {
   lab = artifactPreview.env.REPFORGE_URL;
   assert.notEqual(new URL(lab).origin, new URL(base).origin, 'packaged lab has a separate origin from production preview');
 }
-async function selectedComparison(page, previousId = null) {
+async function selectedComparison(page, previousId = null, timeout = 30000) {
   if (!await page.locator('#rawDetails').evaluate(element => element.open)) await page.locator('#rawDetails summary').click();
   await page.waitForFunction(previous => {
     try { const value = JSON.parse(document.getElementById('rawResult').textContent); return value.runId && value.runId !== previous; }
     catch { return false; }
-  }, previousId);
+  }, previousId, { timeout });
   return JSON.parse(await page.locator('#rawResult').textContent());
 }
 async function durableLabState(page) {
@@ -174,7 +174,8 @@ async function exerciseCorpus(page, browserVersion, workers) {
   const started = performance.now();
   await page.locator('#run').click();
   await page.locator('#runStatus').filter({ hasText: 'completed' }).waitFor({ timeout: 900000 });
-  const selected = await selectedComparison(page);
+  // The page then measures all 360 cells before it shows a result, which takes longer beside other suites.
+  const selected = await selectedComparison(page, null, 300000);
   const proof = await page.evaluate(async runId => {
     window.__corpusFrames.running = false;
     const { run } = await window.RepForgeProgramLabServices.loadRun(runId);
