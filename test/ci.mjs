@@ -7,7 +7,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import test from "node:test";
-import { BROWSER_LANES, CI_SHARDS, FULL_SHARDS, FULL_SUITES, INVENTORY, SUITES, SUPPORT, UI_SYSTEM_SHARDS, UI_SYSTEM_STATE_SECONDS, VISUAL_SHARDS, browserEntries, commandArgs, inventoryErrors, parseShard, shardSuites, suiteId, suiteSeconds } from "./suites.mjs";
+import { BROWSER_LANES, CI_SHARDS, FULL_SHARDS, FULL_SUITES, INVENTORY, RUNNER_SLOTS, SUITES, SUPPORT, UI_SYSTEM_SHARDS, UI_SYSTEM_STATE_SECONDS, VISUAL_SHARDS, browserEntries, commandArgs, inventoryErrors, parseShard, shardSuites, suiteId, suiteSeconds } from "./suites.mjs";
 import { changedFiles, selectVisuals } from "../tools/ci-selection.mjs";
 import { classifyChange, classifyVisualOnly, gateFullResults, gateResults, mergeFullUiSystemReports, planOutputs, pullRequestFiles, resolvePlan, shardMatrix } from "../tools/ci-plan.mjs";
 import { placeCiCaptures } from "../tools/fetch-ci-captures.mjs";
@@ -1815,6 +1815,14 @@ test("runner continues after failure and cannot replay a failed suite to green",
   assert.equal(report.results[1].status, "passed"); assert.ok(existsSync(join(cwd, "later-ran")));
   assert.equal(JSON.parse(readFileSync(join(cwd, "results/results.json"), "utf8")).failed, 1);
   assert.match(readFileSync(join(cwd, "summary.md"), "utf8"), /diagnostic only/);
+});
+
+test("the workflow gives the concurrent jobs the inventory's slot count", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/ci.yml"), "utf8");
+  const jobs = workflow.split(/^jobs:\s*$/m)[1].split(/\n(?= {2}[a-z][a-z0-9-]*:\n)/);
+  const slots = Object.fromEntries(jobs.map((job) => [job.match(/^\n? {2}([a-z][a-z0-9-]*):\n/)?.[1], job.match(/REPFORGE_SUITE_CONCURRENCY: "(\d+)"/)?.[1]])
+    .filter(([, value]) => value));
+  assert.deepEqual(slots, { fast: String(RUNNER_SLOTS), browser: String(RUNNER_SLOTS) });
 });
 
 test("suite slots start the longest command first, stay within their limit and give an exclusive command the machine", async () => {
