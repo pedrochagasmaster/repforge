@@ -16,12 +16,6 @@
  * takes it to its title), the announcements it made are one and not repeated, the
  * guide that should fire is on screen once (G-62) and the landing is not shown again.
  *
- * Seeded broken hand-offs (the RED proof): REPFORGE_JOURNEYS_FAULT=
- *   focus-lost      the hand-off leaves focus on <body>
- *   guide-not-fired the guide dialog that should have fired is not on screen
- *   landing-reshown the landing comes back over the destination
- * each makes the matching assertions fail.
- *
  * Run: node test/journeys-in.mjs   (requires the app served over HTTP)
  */
 import { answerEffortChoice, chooseRepsLeft, launchChromium, waitForAppBoot, answerRecommend } from "./browser.mjs";
@@ -33,7 +27,6 @@ import { UI_KEY as UIKEY } from "./lib/storage-names.mjs";
 const CATALOG = { en: JSON.parse(readFileSync(new URL("../i18n-en.json", import.meta.url), "utf8")) };
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const FAULT = process.env.REPFORGE_JOURNEYS_FAULT || "";
 const SETUP_DRAFT = "repforge_program_setup_draft_v1";
 const HANDOFF_COOKIE = "repforge_setup_v1";
 
@@ -125,9 +118,6 @@ async function handoff(page, name, want) {
   const { view, focus, guide = null, landing = false, announced = 0, top = true, bodyOk = false } = want;
   await page.waitForFunction((sel) => !sel || document.activeElement?.matches?.(sel), focus, { timeout: 2500 }).catch(() => {});
   if (want.guide) await page.waitForSelector(`dialog#guideDialog[open][data-guide="${want.guide}"]`, { timeout: 2500 }).catch(() => {});
-  if (FAULT === "focus-lost") await page.evaluate(() => document.activeElement?.blur?.());
-  if (FAULT === "guide-not-fired") await page.evaluate(() => document.querySelector("dialog#guideDialog")?.close());
-  if (FAULT === "landing-reshown") await page.evaluate(() => window.openFirstRun?.());
   const s = await page.evaluate(readSurface);
   const matches = await page.evaluate((sel) => !sel || !!document.activeElement?.matches?.(sel), focus);
   const only = Array.isArray(view) ? view : [view];

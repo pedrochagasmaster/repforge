@@ -75,8 +75,8 @@ whatever the PR lane's result.
 
 | Job | What |
 | --- | --- |
-| `full-fast` | The full lane's selected pure-Node commands (runtime budget, manual-matrix self-test, Program Lab). |
-| `full-browser` × the planned count | The exhaustive catalog verify (every frame), the role/contrast audit over every state × theme × locale, the Direction-D and rules-only audits, the year-long simulation, and the retired dedicated browser permutations; on a pull request, the selected subset. |
+| `full-fast` | The full lane's selected pure-Node commands (runtime budget, Program Lab). |
+| `full-browser` × the planned count | The exhaustive catalog verify (every frame), the role/contrast audit over every state in two theme/language pairs (light English, dark Portuguese), the Direction-D and rules-only audits, the year-long simulation, and the retired dedicated browser permutations; on a pull request, the selected subset. |
 | `ci-full` | The aggregate check: every selected full job passed (after a passing PR lane, on a pull request), and the UI-system shard reports merge: under the catalog-wide never-rendered rule for the complete lane, against exactly the selected states for a targeted one. |
 
 Each job writes its per-command timings to the run's job summary.

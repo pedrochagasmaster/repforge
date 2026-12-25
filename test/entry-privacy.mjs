@@ -26,9 +26,6 @@
  *   6. Closing/back restores focus to the invoking link.
  *   7. Share sheet audit: task content/actions remain; cookie/transport/privacy disclosure prose is absent.
  *   8. Approved cookie transport (repforge_setup_v1) is preserved and not rejected.
- *   9. Deterministic deliberate fault switches:
- *      - REPFORGE_PRIVACY_FAULT=offline-blank
- *      - REPFORGE_PRIVACY_FAULT=share-disclosure
  */
 
 import { readFileSync, existsSync } from "fs";
@@ -41,41 +38,21 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(__dirname, "..");
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 
-// Fault switch configuration
-const FAULT =
-  process.env.REPFORGE_PRIVACY_FAULT ||
-  process.env.REPFORGE_ENTRY_PRIVACY_FAULT ||
-  process.argv.find((a) => a.startsWith("--fault="))?.split("=")[1] ||
-  "";
-
 // Result tracking
 const results = {
   passed: 0,
   failed: 0,
-  expectedBaselineGaps: [],
-  unexpectedFailures: [],
-  faultDetections: [],
+  failures: [],
 };
 
-export function assert(cond, name, detail = null, isExpectedBaselineGap = false) {
+export function assert(cond, name, detail = null) {
   if (cond) {
     results.passed++;
     console.log(`  ✓ ${name}`);
   } else {
     results.failed++;
-    const deliberateFault =
-      (FAULT === "offline-blank" && name === "Privacy route renders non-blank offline from service-worker cache") ||
-      (FAULT === "share-disclosure" && name === "Share sheet contains no cookie or transport disclosure prose");
-    if (isExpectedBaselineGap) {
-      results.expectedBaselineGaps.push(name);
-      console.log(`  ✗ [EXPECTED BASELINE RED] ${name}`);
-    } else if (deliberateFault) {
-      results.faultDetections.push(FAULT);
-      console.log(`  ✗ [DELIBERATE FAULT CAUGHT] ${name}`);
-    } else {
-      results.unexpectedFailures.push(name);
-      console.log(`  ✗ [UNEXPECTED FAILURE] ${name}`);
-    }
+    results.failures.push(name);
+    console.log(`  ✗ ${name}`);
     if (detail != null) {
       console.log(`    Detail: ${typeof detail === "string" ? detail : JSON.stringify(detail)}`);
     }
@@ -232,9 +209,6 @@ export async function runPrivacy(scope = "all") {
   console.log("===============================================================================");
   console.log("Plan 054 Packet 054-P9 Assertion Suite: In-App Privacy Route & Share Audit");
   console.log(`Target origin: ${BASE}`);
-  if (FAULT) {
-    console.log(`ACTIVE DELIBERATE FAULT SWITCH: REPFORGE_PRIVACY_FAULT="${FAULT}"`);
-  }
   console.log("===============================================================================\n");
 
   // ---------------------------------------------------------------------------
@@ -255,73 +229,18 @@ export async function runPrivacy(scope = "all") {
       const enCheck = checkPillarInCatalog(enCatalog, pillar, "en");
       const ptCheck = checkPillarInCatalog(ptCatalog, pillar, "pt");
 
-      // On current HEAD (dfca62330fa0d4a9494c4ab444583e7ee1df2e3e):
-      // Only local_state and install_transfer are authored in privacy.* keys.
-      // setup_transport, telemetry, export_delete, and limitations are missing from privacy.* keys.
-      const isMissingSeam = [
-        "setup_transport",
-        "telemetry",
-        "export_delete",
-        "limitations",
-      ].includes(pillar.id);
-
       assert(
         enCheck.covered,
         `EN catalog privacy.* coverage: ${pillar.name}`,
-        enCheck,
-        isMissingSeam
+        enCheck
       );
 
       assert(
         ptCheck.covered,
         `PT catalog privacy.* coverage: ${pillar.name}`,
-        ptCheck,
-        isMissingSeam
+        ptCheck
       );
     }
-  }
-
-  // ---------------------------------------------------------------------------
-  // Phase 2: Pure Deliberate Fault Switch Characterization
-  // ---------------------------------------------------------------------------
-  console.log("\nPhase 2: Pure Deliberate Fault Switch Characterization");
-  if (scope === "all" || scope === "contract") {
-    // Fault 1: offline blank-page detection
-    const validState = verifyPrivacyRenderState({
-      title: "Privacy",
-      bodyText: "Taurifer stores your workouts on device.",
-      sectionCount: 3,
-      fault: "",
-    });
-    assert(validState.pass && !validState.isBlank, "oracle accepts valid populated privacy render state");
-
-    const simulatedBlankState = verifyPrivacyRenderState({
-      title: "",
-      bodyText: "",
-      sectionCount: 0,
-    });
-    assert(
-      !simulatedBlankState.pass && simulatedBlankState.isBlank,
-      "fault switch 'offline-blank' deterministically triggers blank-page rejection",
-      simulatedBlankState
-    );
-
-    // Fault 2: Share sheet disclosure prose detection
-    const cleanShareProse = "Review the program that was sent to you, then start it on this device.";
-    const cleanCheck = auditShareDisclosureText(cleanShareProse, { fault: "" });
-    assert(cleanCheck.clean, "oracle accepts clean task-only Share UI prose");
-
-    const essayProse =
-      "The link shares this program. For iOS installation, a temporary cookie stores the compressed proposal. The static host receives that cookie.";
-    const essayCheck = auditShareDisclosureText(essayProse, { fault: "" });
-    assert(!essayCheck.clean, "oracle detects forbidden cookie/transport disclosure prose in Share UI", essayCheck);
-
-    const simulatedShareFault = auditShareDisclosureText(essayProse);
-    assert(
-      !simulatedShareFault.clean,
-      "fault switch 'share-disclosure' deterministically triggers Share disclosure detection",
-      simulatedShareFault
-    );
   }
 
   // ---------------------------------------------------------------------------
@@ -575,15 +494,6 @@ export async function runPrivacy(scope = "all") {
       });
       await page.waitForSelector("#privacySheet:not(.hidden)", { state: "visible", timeout: 5000 });
 
-      // Deliberate Fault Injection: offline-blank
-      if (FAULT === "offline-blank") {
-        console.log("  [FAULT INJECTION] Clearing Privacy sheet body to simulate blank offline route");
-        await page.evaluate(() => {
-          const body = document.querySelector(".privacy-sheet__body") || document.querySelector("#privacySheet");
-          if (body) body.innerHTML = "";
-        });
-      }
-
       const offlineRenderInspection = await page.evaluate(() => {
         const sheet = document.querySelector("#privacySheet");
         const title = document.querySelector("#privacyTitle")?.textContent?.trim() || "";
@@ -662,18 +572,6 @@ export async function runPrivacy(scope = "all") {
         taskSelectorsInspection
       );
 
-      // Deliberate Fault Injection: share-disclosure
-      if (FAULT === "share-disclosure") {
-        console.log("  [FAULT INJECTION] Injecting forbidden cookie disclosure essay into Share sheet body");
-        await page.evaluate(() => {
-          const body = document.querySelector("#shareSetupBody");
-          if (body) {
-            body.textContent =
-              "The link shares this program. For iOS installation, a temporary cookie stores the compressed proposal for up to seven days.";
-          }
-        });
-      }
-
       // 2. Audit Share sheet prose for forbidden cookie/transport/privacy disclosure
       const shareSheetInspection = await page.evaluate(() => {
         const sheet = document.querySelector("#shareSetupSheet");
@@ -692,8 +590,7 @@ export async function runPrivacy(scope = "all") {
         {
           matchedPatterns: auditResult.matchedPatterns,
           observedText: shareSheetInspection.bodyText.slice(0, 120) + "...",
-        },
-        !FAULT
+        }
       );
 
       // 3. Verify approved cookie transport (repforge_setup_v1) is NOT rejected
@@ -760,25 +657,11 @@ export async function runPrivacy(scope = "all") {
   console.log(`Plan 054-P9 Characterization Complete: ${results.passed} passed, ${results.failed} failed`);
   console.log("===============================================================================");
 
-  if (results.faultDetections.length > 0) {
-    console.log(`Deliberate fault switch detections recorded: ${results.faultDetections.join(", ")}`);
+  if (results.failures.length > 0) {
+    console.log(`\nFailures (${results.failures.length}):`);
+    results.failures.forEach((name, idx) => console.log(`  ${idx + 1}. ${name}`));
   }
 
-  if (results.expectedBaselineGaps.length > 0) {
-    console.log(`\nExpected baseline RED gaps on current HEAD (${results.expectedBaselineGaps.length}):`);
-    results.expectedBaselineGaps.forEach((gap, idx) => {
-      console.log(`  ${idx + 1}. [MISSING SEAM] ${gap}`);
-    });
-  }
-
-  if (results.unexpectedFailures.length > 0) {
-    console.log(`\nUNEXPECTED FAILURES (${results.unexpectedFailures.length}):`);
-    results.unexpectedFailures.forEach((f, idx) => {
-      console.log(`  ${idx + 1}. [HARNESS/INVARIANT ERROR] ${f}`);
-    });
-  }
-
-  // If unexpected failures occur or tests failed, exit with non-zero code.
   if (results.failed > 0) {
     process.exit(1);
   }

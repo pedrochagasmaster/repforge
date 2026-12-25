@@ -14,8 +14,6 @@
  * Run: node test/focus-only-parity.mjs
  * Requires a static server on REPFORGE_URL (default http://localhost:8000/).
  */
-import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { launchChromium } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { finishEarly, openLoggedSets } from "./fixtures/focus-workout.mjs";
@@ -552,13 +550,6 @@ async function main() {
     await browser.close();
   }
 
-  // These suites own the Session, Exercise, reorder and storage-failure rows.
-  // A nonzero child exit fails this parity gate, rather than silently recording a gap.
-  for (const suite of ["focus-session-sheet.mjs", "focus-exercise-actions.mjs", "focus-navigation.mjs"]) {
-    execFileSync(process.execPath, [fileURLToPath(new URL(suite, import.meta.url))], {
-      stdio: "inherit", env: { ...process.env, REPFORGE_URL: BASE },
-    });
-  }
   console.log(`\n${results.passed} passed, ${results.failed} failed, ${results.gaps} recorded gaps`);
   if (results.failed) process.exitCode = 1;
 }

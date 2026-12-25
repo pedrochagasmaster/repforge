@@ -18,14 +18,8 @@
  *                        zero storage change and no setup draft before Start
  *   V5  shared, invalid link     fail-closed landing with the specific reason
  *
- * Proof-first fault switch for the V4 no-persist oracle:
- *   REPFORGE_LANDING_VARIANTS_FAULT=persist-shared
- * writes a setup draft before the oracle runs; the suite must then FAIL, proving
- * the oracle bites (same idea as REPFORGE_ENTRY_LANDING_FAULT in entry-landing.mjs).
- *
- * LANDING_RASTER_FAULT=1 restores the demo ledger's old permanent layer hint.
  * LANDING_VARIANTS_ONLY=capture isolates the full-viewport camera-history proof;
- * with the fault it must fail on the ledger glyphs, without it the held frames must be identical.
+ * the held frames must be identical.
  * LANDING_VARIANTS_ONLY=ground isolates the proof that opening an answer re-reads the dock's ground.
  *
  * Also always on, and Node-only: the engine-truth oracle. The proof's case is
@@ -78,7 +72,6 @@ import { seedDurableState } from "./lib/seed-state.mjs";
 import { STATE_KEY as KEY, DRAFT_KEY as WORKOUT_DRAFT, UI_KEY as UIKEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const FAULT = process.env.REPFORGE_LANDING_VARIANTS_FAULT;
 const require = createRequire(import.meta.url);
 
 const SETUP_DRAFT = "repforge_program_setup_draft_v1";
@@ -518,12 +511,6 @@ async function characterize(browser) {
     assert(s.error.shown === false, `[${lang}] no error line on a valid link`, JSON.stringify(s.error));
 
     // The confirmation gate: nothing durable until Start.
-    if (FAULT === "persist-shared") {
-      console.log("  [FAULT INJECTION] writing a setup draft before the oracle");
-      await page.evaluate((draftKey) => {
-        localStorage.setItem(draftKey, JSON.stringify({ schemaVersion: 1, draftId: "fault-draft-id", revision: 1, ownerId: "fault-owner", state: { route: "shared", result: { candidate: { settings: { restSec: 165 } } } } }));
-      }, SETUP_DRAFT);
-    }
     const atGate = await storageSnapshot(page);
     const writes = await page.evaluate(() => window.__forbiddenWrites || []);
     assert(atGate.setupDraft === null, `[${lang}] no setup draft exists before Start`, atGate.setupDraft);
@@ -1641,7 +1628,6 @@ async function heldCatalogProof(browser) {
     await settle(page);
     // A clipped screenshot changes Chromium's raster choice and hides the old layer-cache defect.
     const capture = () => page.screenshot({ fullPage: false });
-    if (process.env.LANDING_RASTER_FAULT) await page.addStyleTag({ content: ".firstrun-demo__over{will-change:transform,opacity}" });
     const before = await capture();
     await page.evaluate(() => {
       document.querySelector(".firstrun-proof__device").scrollIntoView({ block: "center" });
@@ -1830,7 +1816,7 @@ async function checkPublishedLanding(browser, origin) {
 }
 
 async function main() {
-  console.log(`Landing variants\nTarget: ${BASE}${FAULT ? `\nFault: ${FAULT}` : ""}`);
+  console.log(`Landing variants\nTarget: ${BASE}`);
   engineTruth();
   copyPins();
   const browser = await launchChromium();

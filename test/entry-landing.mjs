@@ -18,10 +18,6 @@
  * (8) repforge_setup_v1 cookie may contain the exact encoded proposal as approved transport and must
  *     not make the semantic durable-state oracle fail.
  *
- * Proof-first fault switch:
- * REPFORGE_ENTRY_LANDING_FAULT=persist-shared injects a payload-derived candidate or durable field
- * before the pre-Start oracle to verify that the isolation assertion fails as intended.
- *
  * Run: node test/entry-landing.mjs
  */
 import { readFileSync } from "node:fs";
@@ -41,7 +37,6 @@ import { STATE_KEY as KEY, UI_KEY as UIKEY } from "./lib/storage-names.mjs";
 import { seedDurableState } from "./lib/seed-state.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const FAULT = process.env.REPFORGE_ENTRY_LANDING_FAULT;
 
 const SETUP_DRAFT = "repforge_program_setup_draft_v1";
 const COOKIE = "repforge_setup_v1";
@@ -234,24 +229,6 @@ function findKeyPaths(value, keyName, path = "$") {
     hits.push(...findKeyPaths(v, keyName, nextPath));
   }
   return hits;
-}
-
-/**
- * Proof-first fault injection for requirement 5 (054-P3): simulates, purely
- * test-side on an already-captured export/decoded-proposal object, the kind
- * of regression a future change could introduce (the device-local landing
- * preference leaking into a durable/shared payload). This never touches
- * production code or adds a production fault hook — it mutates the object
- * the real export/decode routes already produced, immediately before the
- * isolation oracle inspects it, so the same oracle either catches it or not.
- */
-function injectEntryLandingPref(obj) {
-  const clone = JSON.parse(JSON.stringify(obj ?? {}));
-  if (clone && typeof clone === "object") {
-    if (clone.settings && typeof clone.settings === "object") clone.settings.entryLandingSeen = true;
-    else clone.entryLandingSeen = true;
-  }
-  return clone;
 }
 
 /**
@@ -554,7 +531,7 @@ try {
   // ------------------------------------------------------------------------
   // Requirement 3 & 8: Valid shared setup pre-Start isolation and transport cookie
   // ------------------------------------------------------------------------
-  phase("Phase 3: Valid shared setup pre-Start isolation (with proof-first fault switch)");
+  phase("Phase 3: Valid shared setup pre-Start isolation");
   {
     const { context, page } = await openAppPage(browser);
     await dismissGuidesInTheWay(page);
@@ -587,29 +564,6 @@ try {
     // Transport cookie repforge_setup_v1 is populated
     const scopePre = await inspectStorageScope(page);
     assert(scopePre.setupCookie === encoded.value, "repforge_setup_v1 transport cookie holds exact proposal");
-
-    // Deterministic isolated fault injection point
-    if (FAULT === "persist-shared") {
-      console.log("  [FAULT INJECTION] Injecting a non-sentinel shared setting before Start action");
-      await page.evaluate(
-        ({ draftKey }) => {
-          localStorage.setItem(
-            draftKey,
-            JSON.stringify({
-              schemaVersion: 1,
-              draftId: "fault-draft-id",
-              revision: 1,
-              ownerId: "fault-owner",
-              state: {
-                route: "shared",
-                result: { candidate: { settings: { restSec: 165 } } },
-              },
-            })
-          );
-        },
-        { draftKey: SETUP_DRAFT }
-      );
-    }
 
     // Oracle verification BEFORE Start action
     const scope = await inspectStorageScope(page);
@@ -1554,10 +1508,9 @@ try {
   // ------------------------------------------------------------------------
   // Packet 054-P3, requirements 4 & 5: entryLandingSeen is absent from an
   // ordinary backup/export and from every decoded shared setup-link
-  // proposal, recursively at any depth; a narrow test-side fault proves the
-  // oracle actually catches a leak.
+  // proposal, recursively at any depth.
   // ------------------------------------------------------------------------
-  phase("Phase 11: entryLandingSeen absent from export and setup-link proposal, with proof-first fault switch (054-P3)");
+  phase("Phase 11: entryLandingSeen absent from export and setup-link proposal (054-P3)");
   {
     const { context, page } = await openAppPage(browser);
     await dismissGuidesInTheWay(page);
@@ -1582,11 +1535,7 @@ try {
       page.waitForEvent("download", { timeout: 10000 }),
       page.locator("#exportJson").click(),
     ]);
-    let exported = JSON.parse(readFileSync(await download.path(), "utf8"));
-    if (FAULT === "export-entry-pref") {
-      console.log("  [FAULT INJECTION] simulating an entryLandingSeen leak into the exported backup");
-      exported = injectEntryLandingPref(exported);
-    }
+    const exported = JSON.parse(readFileSync(await download.path(), "utf8"));
     const exportHits = findKeyPaths(exported, "entryLandingSeen");
     assert(
       exportHits.length === 0,
@@ -1604,11 +1553,7 @@ try {
     assert(encoded?.ok, "the app's own Share payload encodes for the proposal isolation check", JSON.stringify(encoded));
     const decoded = await decodeSetupLink(page, encoded.value);
     assert(decoded?.ok, "encoded proposal decodes cleanly for inspection", JSON.stringify(decoded));
-    let proposal = decoded.value;
-    if (FAULT === "export-entry-pref") {
-      console.log("  [FAULT INJECTION] simulating an entryLandingSeen leak into the decoded shared proposal");
-      proposal = injectEntryLandingPref(proposal);
-    }
+    const proposal = decoded.value;
     const proposalHits = findKeyPaths(proposal, "entryLandingSeen");
     assert(
       proposalHits.length === 0,

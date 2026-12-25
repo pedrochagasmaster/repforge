@@ -9,7 +9,6 @@
  * program state.
  *
  * Independent expected-route oracle: does not scrape production route constants.
- * Deliberate fault switch: REPFORGE_ENTRY_CHOOSER_FAULT=hide-import.
  *
  * Run: node test/entry-chooser.mjs
  * Or:  REPFORGE_URL=http://localhost:8000/ node test/entry-chooser.mjs
@@ -18,7 +17,6 @@ import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { STATE_KEY as STORAGE_KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const FAULT = process.env.REPFORGE_ENTRY_CHOOSER_FAULT;
 
 const results = { passed: 0, failed: 0, failures: [] };
 
@@ -152,9 +150,6 @@ const browser = await launchChromium();
 try {
   console.log("Entry hub structure & route parity suite (Plan 072 S2)");
   console.log(`Target URL: ${BASE}`);
-  if (FAULT) {
-    console.log(`Active deliberate fault switch: REPFORGE_ENTRY_CHOOSER_FAULT=${FAULT}`);
-  }
 
   phase("Phase 1: the hub is exactly three equal choices, with no Browse, Custom, goal buttons, or disclosure");
   {
@@ -182,10 +177,6 @@ try {
   for (const routeKey of routesToTest) {
     const { context, page } = await openFreshChooserHub(browser, { viaKeyboard: false });
     try {
-      if (routeKey === "import" && FAULT === "hide-import") {
-        assert(false, `Pointer activation reaches ${routeKey} route`, "[FAULT INJECTION] Import unavailable under hide-import");
-        continue;
-      }
       await page.click(`[data-entry-hub="${routeKey}"]`);
 
       const parity = await assertRouteStepParity(page, routeKey);
@@ -209,10 +200,6 @@ try {
   for (const routeKey of routesToTest) {
     const { context, page } = await openFreshChooserHub(browser, { viaKeyboard: true });
     try {
-      if (routeKey === "import" && FAULT === "hide-import") {
-        assert(false, `Keyboard activation reaches ${routeKey} route`, "[FAULT INJECTION] Import unavailable under hide-import");
-        continue;
-      }
       await page.locator(`[data-entry-hub="${routeKey}"]`).focus();
       await page.keyboard.press("Enter");
 

@@ -29,19 +29,13 @@
  * (8) Local time defense: clock reversal never triggers an early prompt or loop;
  * (9) An automatic offer is recorded once and does not loop on repeated launches;
  * (10) UI preferences cadence fields isolate install facts without leaking program or workout facts;
- * (11) Deliberate fault switch: REPFORGE_ENTRY_INSTALL_POLICY_FAULT:
- *      - "unsafe-ios-transfer": makes established-data iOS eligible without Plan 053 gate;
- *      - "loop-offer": ignores recorded offer state and re-offers every launch.
- * (12) Bounded browser projection against live application on REPFORGE_URL:
+ * (11) Bounded browser projection against live application on REPFORGE_URL:
  *      - loads and consumes window.RepForgeInstallPolicy exposing current automatic decision;
  *      - verifies all four cadence keys with safe empty defaults on a clean device.
  *
  * Run:
  *   node test/entry-install-policy.mjs
  *   node tools/run-tests.mjs entry --suite entry-install-policy
- * Deliberate fault runs:
- *   REPFORGE_ENTRY_INSTALL_POLICY_FAULT=unsafe-ios-transfer node tools/run-tests.mjs entry --suite entry-install-policy
- *   REPFORGE_ENTRY_INSTALL_POLICY_FAULT=loop-offer node tools/run-tests.mjs entry --suite entry-install-policy
  */
 import { isDeepStrictEqual } from "node:util";
 import { launchChromium, waitForAsyncCondition } from "./browser.mjs";
@@ -51,13 +45,6 @@ import {
   encodeSharedPayload,
   waitForFirstRun,
 } from "./shared-setup-flow.mjs";
-export {
-  INSTALL_PROMPT_STATES,
-  MONTHLY_COOLDOWN_MS,
-  referenceEvaluateInstallPolicy,
-  referenceRecordInstallOffer,
-  referenceRecordInstallDismissal,
-} from "./entry-install-policy-matrix.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 
@@ -93,14 +80,13 @@ const results = {
   passed: 0,
   failed: 0,
   failures: [],
-  expectedBaselineGaps: [],
 };
 
 function phase(title) {
   console.log(`\n${title}`);
 }
 
-function assert(condition, name, detail, isExpectedBaselineGap = false) {
+function assert(condition, name, detail) {
   if (condition) {
     results.passed++;
     console.log(`  ✓ ${name}`);
@@ -108,12 +94,7 @@ function assert(condition, name, detail, isExpectedBaselineGap = false) {
     results.failed++;
     const message = detail ? `${name} -> ${detail}` : name;
     results.failures.push(message);
-    if (isExpectedBaselineGap) {
-      results.expectedBaselineGaps.push(message);
-      console.log(`  ✗ [EXPECTED BASELINE RED] ${name}`);
-    } else {
-      console.log(`  ✗ ${name}`);
-    }
+    console.log(`  ✗ ${name}`);
     if (detail != null) {
       console.log(`    ${detail}`);
     }
@@ -379,8 +360,7 @@ async function run() {
       assert(
         hookValid,
         "browser projection: app consumes the pure policy and exposes its current automatic decision (chromium-awaiting-value)",
-        JSON.stringify(policyHook),
-        true // Expected baseline RED on current head before P7 production changes
+        JSON.stringify(policyHook)
       );
 
       // Under the new policy, first run Chromium has 0 workouts saved and must NOT show automatic install card
@@ -392,8 +372,7 @@ async function run() {
       assert(
         !installSectionVisible,
         "browser projection: Chromium first-run with 0 saved workouts awaits value and does NOT offer automatic install",
-        JSON.stringify({ installSectionVisible }),
-        true // Expected baseline RED on current head before P7 production changes
+        JSON.stringify({ installSectionVisible })
       );
 
       await context.close();
@@ -683,8 +662,7 @@ async function run() {
           hasAllFourCadenceKeys,
           hasSafeEmptyDefaults,
           hasValidOfferTransition,
-        }),
-        true // Expected baseline RED on current head
+        })
       );
       await context.close();
     }
@@ -693,21 +671,13 @@ async function run() {
   }
 
   // ---------------------------------------------------------------------------
-  // Summary & Failure Classification
+  // Summary
   // ---------------------------------------------------------------------------
   console.log(`\nInstall policy characterization: ${results.passed} passed, ${results.failed} failed`);
 
-  if (results.expectedBaselineGaps.length > 0) {
-    console.log("\nExpected baseline RED gaps (absence of pure install-policy seam & value cadence on current head):");
-    results.expectedBaselineGaps.forEach((gap, idx) => console.log(`  ${idx + 1}. ${gap}`));
-  }
-
-  const unexpectedFailures = results.failures.filter(
-    (f) => !results.expectedBaselineGaps.includes(f)
-  );
-  if (unexpectedFailures.length > 0) {
-    console.log("\nUnexpected failures (test setup or invariant regression):");
-    unexpectedFailures.forEach((f, idx) => console.log(`  ${idx + 1}. ${f}`));
+  if (results.failures.length > 0) {
+    console.log("\nFailures:");
+    results.failures.forEach((failure, idx) => console.log(`  ${idx + 1}. ${failure}`));
   }
 
   if (results.failed > 0) {
