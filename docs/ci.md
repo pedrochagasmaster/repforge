@@ -281,6 +281,16 @@ planner weight and artifact id, so the planner can distribute the work. A local
 full run remains available with `node tools/run-tests.mjs full-browser --suite test/focus-geometry.mjs` (all nine commands), or the existing
 `FOCUS_GEOMETRY_ONLY` selector for a direct invocation.
 
+Five PR suites run the same way, because a shard cannot finish before its longest
+command: `workout-finish-boundary`, `native-feel`, `install-transfer-import`,
+`program-transition-crash-replay` and `progress-lifecycle` took 190 to 370 s each.
+Each declares named sections with `test/lib/sections.mjs`, and `parts(...)` in
+`test/suites.mjs` schedules them as `--only section[,section]` commands.
+`node test/<suite>.mjs` still runs every section. `test/ci.mjs` fails when a
+declared section is missing from the inventory or scheduled twice, and counts a
+split suite as one command against the PR lane's size limit. When a suite passes
+about 150 s, give it sections.
+
 The PR lane keeps five runners within the account's concurrency limit.
 The complete full lane still uses twelve runners with approximately
 1,400s of estimated browser work per runner and remains staged after
