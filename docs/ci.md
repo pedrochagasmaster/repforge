@@ -251,8 +251,8 @@ The original efficiency measurements remain in git history.
 Both lanes' weights were refreshed on December 25 from eight green runs
 (51520927516 to 51773510831): each command that had drifted by 5 s and 15 %
 takes the third quartile of its eight timings. The largest drifts were
-`workout-finish-boundary` (70 s budgeted, 310–373 s measured) and
-`progress-lifecycle` (23 s budgeted, 174–192 s measured), which had grown
+`workout-finish-boundary` (70 s budgeted, 278–400 s measured) and
+`progress-lifecycle` (23 s budgeted, 162–198 s measured), which had grown
 without their weights. Replaying the eight runs' own timings through the new
 packing takes the longest PR shard from a median 693 s to 546 s. When a suite's
 job-summary time is well over its `seconds`, update the weight in that PR.
