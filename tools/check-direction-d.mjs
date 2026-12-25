@@ -112,10 +112,8 @@ export const DIRECTION_D_STATES = [...D_STATE_KEYS, ...D_ADDED_STATE_KEYS].map((
 /** Plan 064 section 8.8 / Direction D spec section 7: the only uses of the accent. */
 export const ORANGE_CATEGORIES = Object.freeze([
   "verdict-glyph", "current-exercise-segment", "timer-drain-bar", "cta-arrow", "active-dock-icon",
-  // Owner-approved bar-actions mock (2026-10-23): a root page's text button in its navigation bar takes the accent.
-  "bar-text-button",
-  // Owner-approved Today mock A (2026-10-23): the live session card's dot, its "In progress" tag and its sets bar, and
-  // the current lift's ring in the rows below it.
+  // Owner-approved Today mock A (2026-10-23): the live session card's dot, its "In progress" tag, and the
+  // current lift's marker in the rows below it.
   "live-session",
   // The rest timer (owner-approved mock, 2026-10-23): the bell's words and check in accent, and End rest.
   "rest-timer",
@@ -142,18 +140,22 @@ export const ORANGE_ALLOWLIST = [
   { category: "current-exercise-segment", selector: "#progressHero .phero__seg.is-current" },
   // The Program overview's week track does the same (Program hill-climb, owner-delegated, 2026-12-02).
   { category: "current-exercise-segment", selector: "#programOverview .segbar__seg.is-current" },
+  // The week letters mark today, and the library's step bar the step in hand, in the same language: done ink, current
+  // orange, to come an outline (the Focus treatment, 2026-12-25).
+  { category: "current-exercise-segment", selector: ".week-letters__dot.is-today" },
+  { category: "current-exercise-segment", selector: ".libstep__bar.is-current" },
   { category: "chart-trend", selector: ".exchart__svg .ch-line" },
   { category: "chart-trend", selector: ".exchart__svg .ex-pt--sel" },
   { category: "chart-trend", selector: ".exchart__marker" },
   { category: "backup-action", selector: ".settings-identity .settings-identity__backup" },
   // The open set's marker on Focus's set rail (owner request, 2026-12-23), in place of the row's tint and leading bar.
   { category: "current-item", selector: ".fcard__ledger .ledgerline--open .ledgerline__idx" },
-  { category: "current-item", selector: ".exrow.is-sel" },
+  // The chart's selected session is a quiet raised row with an orange dot before its date (2026-12-25).
+  { category: "current-item", selector: ".exrow.is-sel", pseudo: "::after" },
   { category: "chart-trend", selector: ".exchart__svg .ex-pt" },
-  // Session details as a hub (#522, owner direction A, 2026-10-28): the map marks the current lift with the accent ring
-  // round a dot beside a semibold name and the word Now, the same marker as the current segment.
+  // Session details as a hub (#522, owner direction A, 2026-10-28): the map marks the current lift with Focus's numbered
+  // marker, solid accent, beside a semibold name and the word Now.
   { category: "current-exercise-segment", selector: ".session-map__row.is-current .session-map__mark" },
-  { category: "current-exercise-segment", selector: ".session-map__row.is-current .session-map__mark", pseudo: "::after" },
   // R3c: Next exercise is a navigation, so its CTA keeps the arrow (the only arrow a Focus state can show).
   { category: "cta-arrow", selector: ".focus-shelf .btn--cta[data-fnext]", pseudo: "::after" },
   // R3c: the up verdict glyph beside the cue.
@@ -183,23 +185,19 @@ export const ORANGE_ALLOWLIST = [
   { category: "active-dock-icon", selector: "nav button.active .nav__icon" },
   { category: "active-dock-icon", selector: "nav button.active > [data-i18n]" },
   { category: "active-dock-icon", selector: "nav button.active" },
-  // The Program page's Edit, in its navigation bar's trailing slot (owner-approved bar-actions mock, 2026-10-23).
-  { category: "bar-text-button", selector: "#program.program-ledger:not(.sheet) #programEditToggle" },
-  // The share sheet (share templates, owner 2026-11-11): Edit in the bar's leading slot, the dot of the card in view,
-  // the chosen background's ring and the orange background's own swatch.
-  { category: "bar-text-button", selector: "#shareCardEdit" },
+  // The share sheet (share templates, owner 2026-11-11): the dot of the card in view, the chosen background's ring and
+  // the orange background's own swatch.
   { category: "finish-share", selector: "#shareDots i.is-on" },
   { category: "finish-share", selector: "#shareGrounds .sharesheet__ground[aria-checked=\"true\"] .sharesheet__swatch", pseudo: "::after" },
   { category: "finish-share", selector: "#shareGrounds .sharesheet__swatch.is-orange" },
   { category: "finish-share", selector: "#sessionSummary .sum-tile__val.is-accent" },
   { category: "finish-share", selector: "#sessionSummary .sum-tile__val.is-accent > span" },
-  // Today's live card (owner-approved mock A, 2026-10-23): the live dot and its pulse, the tag, the sets bar's fill, and
-  // the current lift's status ring.
+  // Today's live card (owner-approved mock A, 2026-10-23): the live dot and its pulse, the tag, and the current lift's
+  // numbered marker.
   { category: "live-session", selector: "#todayLive .today-live__dot" },
   { category: "live-session", selector: "#todayLive .today-live__dot", pseudo: "::after" },
   { category: "live-session", selector: "#todayLive .today-live__tag span" },
   { category: "live-session", selector: "#todayLive .today-live__tag" },
-  { category: "live-session", selector: "#todayLive .today-live__fill" },
   { category: "live-session", selector: "#todayExList .rxstat--current" },
 ];
 /** [{ id, selector }]. Empty on purpose: see GAPS. */

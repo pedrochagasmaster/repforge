@@ -610,9 +610,10 @@ try {
     }
     for (const [alias, target] of [["--control-primary-bg", "--cta"], ["--control-primary-ink", "--cta-ink"],
       ["--control-primary-disabled-bg", "--rule"], ["--control-primary-disabled-ink", "--ink-soft"],
-      ["--control-secondary-bg", "--surface"], ["--control-secondary-boundary", "--boundary-required"],
-      ["--control-destructive-ink", "--danger"],
-      ["--control-destructive-boundary", "--boundary-required"], ["--control-disclosure-ink", "--ink"],
+      // Secondary, destructive and search controls are quiet fills with no outline (the Focus treatment, 2026-12-25).
+      ["--control-secondary-bg", "--control-track"], ["--control-destructive-bg", "--control-secondary-bg"],
+      ["--control-destructive-ink", "--danger-on-fill"], ["--color-action-text", "--ink"],
+      ["--control-disclosure-ink", "--ink"],
       ["--control-selection-bg", "--surface"], ["--control-selection-boundary", "--boundary-required"],
       ["--control-selection-active-bg", "--entry-tint"], ["--control-adjustment-bg", "--control-secondary-bg"],
       ["--control-adjustment-ink", "--control-secondary-ink"], ["--control-adjustment-boundary", "--control-secondary-boundary"],
@@ -621,15 +622,20 @@ try {
       ["--control-error-boundary", "--color-destructive"], ["--color-focus", "--accent"]]) {
       if (value(alias) !== value(target)) errors.push(`${alias} no longer resolves to ${target}`);
     }
+    for (const name of ["--control-secondary-boundary", "--control-destructive-boundary"]) {
+      if (value(name) !== "transparent") errors.push(`${name} draws an outline again`);
+    }
     if (!value("--control-focus-outline").includes("2px solid")) errors.push("focus outline lost its 2px reference area");
-    return { errors, shadow: value("--elevation-modal-shadow"), language: value("--font-language"), data: value("--font-training-data") };
+    return { errors, shadow: value("--elevation-modal-shadow"), language: value("--font-language"), data: value("--font-training-data"),
+      code: value("--font-code") };
   });
   for (const theme of ["light", "dark"]) {
     await opened.page.evaluate((next) => document.documentElement.setAttribute("data-theme", next), theme);
     const contract = await tokenContract();
     assert.deepEqual(contract.errors, [], `${theme} semantic token values resolve and retired aliases stay absent`);
     assert.match(contract.language, /Plex Sans/, "language family remains Plex Sans");
-    assert.match(contract.data, /Plex Mono/, "training data family remains Plex Mono");
+    assert.equal(contract.data, contract.language, "training data is set in the language family");
+    assert.match(contract.code, /Plex Mono/, "code keeps Plex Mono");
     assert.match(contract.shadow, theme === "dark" ? /rgba\(0,0,0/ : /rgba\(27,26,23/,
       `${theme} depth uses the proper shadow channels`);
     const landingColors = await opened.page.evaluate(() => {
@@ -904,6 +910,8 @@ try {
       <div id="uiOwnMarkGood" aria-current="true" style="width:80px;height:44px;background:#fff;color:#111"><span data-state-mark style="display:block;width:24px;height:24px;border-radius:50%;background:#111;color:#fff">1</span></div>
       <div id="uiOwnMarkBad" aria-current="true" style="width:80px;height:44px;background:#fff;color:#111"><span data-state-mark style="display:block;width:24px;height:24px;border-radius:50%;background:#e6e6e6;color:#111">1</span></div>
       <button id="uiSelectedSurface" aria-pressed="true" style="position:relative;isolation:isolate;display:block;width:80px;height:44px;border:0;background:none;color:#111">Pill</button>
+      <button id="uiSurfaceTextGood" class="uiSurfaceTextGood" style="position:relative;isolation:isolate;display:block;width:80px;height:44px;border:0;background:none;color:#fff">Pill</button>
+      <button id="uiSurfaceTextBad" class="uiSurfaceTextBad" style="position:relative;isolation:isolate;display:block;width:80px;height:44px;border:0;background:none;color:#111">Pill</button>
       <button id="uiPseudoGood" role="checkbox" aria-checked="false" style="display:block;width:44px;height:32px;border:0;background:transparent"></button>
       <button id="uiPseudoBad" role="checkbox" aria-checked="false" style="display:block;width:44px;height:32px;border:0;background:transparent"></button>
       <style>
@@ -914,6 +922,7 @@ try {
         #uiSelectedDotGood::before,#uiSelectedDotBad::before{content:"";position:absolute;right:4px;top:4px;width:8px;height:8px;border-radius:50%}
         #uiSelectedDotGood::before{background:#111}
         #uiSelectedDotBad::before{background:#f1f1f1}
+        #uiSurfaceTextGood::before,#uiSurfaceTextBad::before{content:"";position:absolute;inset:4px;z-index:-1;border-radius:999px;background:#1b1a17}
         #uiSelectedSurface::before{content:"";position:absolute;inset:4px;z-index:-1;border:1px solid #111;border-radius:999px;background:#f3f2ef}
       </style>
     </div>`));
@@ -957,6 +966,11 @@ try {
     `a pseudo-element covering the control is its surface, not a state mark: ${JSON.stringify(contextualRoles)}`);
   assert.equal(contextualRoles.find((item) => item.kind === "boundary" && item.selector.includes("uiSelectedSurface"))?.status, "pass",
     `the surface pseudo-element's boundary is what is measured: ${JSON.stringify(contextualRoles)}`);
+  const surfaceText = (await opened.page.evaluate(measureRenderedRoles, { components: [] })).filter((item) => item.kind === "text" && item.selector.includes("uiSurfaceText"));
+  assert.equal(surfaceText.find((item) => item.selector.includes("uiSurfaceTextGood"))?.status, "pass",
+    `a label is measured on the surface drawn behind it: ${JSON.stringify(surfaceText)}`);
+  assert.equal(surfaceText.find((item) => item.selector.includes("uiSurfaceTextBad"))?.status, "fail",
+    `a label lost in the surface drawn behind it is still a failure: ${JSON.stringify(surfaceText)}`);
   await opened.page.evaluate(() => document.querySelector("#uiSystemFaults")?.remove());
   // A heading is read whole (R7 V-05): a line clamp that cuts one short fails the audit; one that only reserves room does not.
   await opened.page.evaluate(() => document.body.insertAdjacentHTML("beforeend", `
@@ -1060,37 +1074,38 @@ try {
         `${sharedCapture.viewport}/${sharedCapture.text}: summary metric text remains inside each item: ${JSON.stringify(geometry)}`);
     } finally { await sharedPage.context.close(); }
   }
-  // R7 V-18: Plex Mono is for values only. On the onboarding review lines (a day's meta and the
-  // Before / Now change grid) the words are set in the language font, every digit run sits in a
-  // `.num` element, and only those carry Mono. The catalogue card's own facts strip
+  // Words and figures share the language font (the Focus treatment, 2026-12-25; R7 V-18 set figures in Mono). On the
+  // onboarding review lines (a day's meta and the Before / Now change grid) every digit run still sits in a `.num`
+  // element, set in tabular figures. The catalogue card's own facts strip
   // (`.entry-prog__facts`/`.entry__facts`) retired with the Browse route.
-  const MONO_LINES = [".onb__dayname > span:not(.onb__daynum)", ".entry__change-grid dd", ".review__daymeta"];
+  const FIGURE_LINES = [".onb__dayname > span:not(.onb__daynum)", ".entry__change-grid dd", ".review__daymeta"];
   for (const locale of ["en", "pt"]) {
     for (const key of ["onboarding-recommend/result-corrected", "onboarding-import/preview", "onboarding-shared/preview"]) {
-      const monoCapture = { flow: key.split("/")[0], screen: key.split("/")[1], viewport: "phone-390", theme: "light", locale, text: "normal", motion: "normal" };
-      const monoPage = await openPage(browser, manifest, monoCapture, onboardingState(key, locale));
+      const figureCapture = { flow: key.split("/")[0], screen: key.split("/")[1], viewport: "phone-390", theme: "light", locale, text: "normal", motion: "normal" };
+      const figurePage = await openPage(browser, manifest, figureCapture, onboardingState(key, locale));
       try {
-        await ONBOARDING_SCENARIOS[key](monoPage.page);
-        await settle(monoPage.page);
-        const lines = await monoPage.page.evaluate((selectors) => {
+        await ONBOARDING_SCENARIOS[key](figurePage.page);
+        await settle(figurePage.page);
+        const lines = await figurePage.page.evaluate((selectors) => {
           const visible = (node) => node.getClientRects().length > 0 && getComputedStyle(node).visibility !== "hidden";
           const mono = (node) => /mono/i.test(getComputedStyle(node).fontFamily);
           return [...document.querySelectorAll(selectors.join(","))].filter(visible).map((node) => {
             const loose = [...node.childNodes].filter((child) => child.nodeType === 3).map((child) => child.textContent).join(" ");
             const figures = [...node.querySelectorAll(".num")];
             return { text: node.textContent.trim(), wordsMono: mono(node), looseDigits: /\d/.test(loose), figures: figures.length,
-              figuresMono: figures.every(mono), figuresText: figures.map((figure) => figure.textContent).join(" ") };
+              figuresMono: figures.some(mono), figuresTabular: figures.every((figure) => getComputedStyle(figure).fontVariantNumeric.includes("tabular-nums")), figuresText: figures.map((figure) => figure.textContent).join(" ") };
           });
-        }, MONO_LINES);
+        }, FIGURE_LINES);
         const at = `${locale} ${key}`;
         assert.ok(lines.length > 0, `${at}: the review lines render`);
         for (const line of lines) {
           assert.equal(line.wordsMono, false, `${at}: the words of "${line.text}" are set in the language font, not Plex Mono`);
           assert.equal(line.looseDigits, false, `${at}: every figure of "${line.text}" is wrapped in .num`);
-          if (/\d/.test(line.text)) assert.ok(line.figures > 0 && line.figuresMono, `${at}: the figures of "${line.text}" (${line.figuresText}) are set in Plex Mono`);
-          else assert.equal(line.figures, 0, `${at}: "${line.text}" has no figure to set in Mono`);
+          if (/\d/.test(line.text)) assert.ok(line.figures > 0 && !line.figuresMono && line.figuresTabular,
+            `${at}: the figures of "${line.text}" (${line.figuresText}) are tabular figures of the language font`);
+          else assert.equal(line.figures, 0, `${at}: "${line.text}" has no figure to set`);
         }
-      } finally { await monoPage.context.close(); }
+      } finally { await figurePage.context.close(); }
     }
   }
   console.log("ui-system: exact import-door and import-subview contracts, preference and radius contracts, shared-preview responsive metrics, live ownership, AA failures, and deliberate contract negatives passed");

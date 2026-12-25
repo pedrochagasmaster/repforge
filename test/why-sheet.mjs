@@ -502,7 +502,7 @@ try {
       load: row.querySelector(".rxrow__load")?.textContent?.trim() || "",
     } : null;
   }, perSideProgram.perSide.rowId);
-  assert(perSideToday?.target === `${perSideTruth.sets} × ${perSideTruth.min}–${perSideTruth.max} · Needs setup` && perSideToday.load === "–",
+  assert(perSideToday?.target === `${perSideTruth.sets} × ${perSideTruth.min}–${perSideTruth.max} · Needs setup` && perSideToday.load === "",
     "P069-S3-CUE: Today shows the Review catalog-picked per-side sets × range without a load suggestion", JSON.stringify(perSideToday));
   const perSideLargeText = await measureLargeTextTodayTarget(perSidePage, perSideProgram.perSide.rowId);
   assert(perSideLargeText?.language === "en" && perSideLargeText.text === perSideToday.target &&
@@ -718,7 +718,7 @@ try {
     } : null;
   }, buildRow.id);
   // The manual target is sets × range alone (owner copy, 2026-10-18).
-  assert(buildToday?.target === `${buildRow.sets} × ${buildRow.min}–${buildRow.max}` && buildToday.load === "–",
+  assert(buildToday?.target === `${buildRow.sets} × ${buildRow.min}–${buildRow.max}` && buildToday.load === "",
     "P069-S1-CUE: Today shows a Build slot's sets × range without a load suggestion", JSON.stringify(buildToday));
   const buildLargeText = await measureLargeTextTodayTarget(buildPage, buildRow.id);
   assert(buildLargeText?.language === "en" && buildLargeText.text === buildToday.target &&

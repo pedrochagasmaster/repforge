@@ -153,7 +153,7 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
 
     await scrollTo(page, "end");
     g = await geometry(page);
-    assert(g.cta && g.week && g.cta.bottom <= g.week.top + 0.5 && g.otherInTitle && g.otherPosition === "static",
+    assert(g.cta && g.week && g.cta.bottom <= g.week.top + 0.5 && g.otherInTitle && ["static", "relative"].includes(g.otherPosition),
       "at the end of Today, Start is back in the flow above This week; Change day stays an ordinary control in the day's title row",
       JSON.stringify({ cta: g.cta, week: g.week, otherInTitle: g.otherInTitle, otherPosition: g.otherPosition }));
     assert(g.cta.bottom <= g.dock.top && (!g.week || g.cta.bottom <= g.week.top) && (!g.last || !g.last.top || g.cta.bottom <= g.last.top),

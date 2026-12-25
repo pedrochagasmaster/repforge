@@ -57,6 +57,32 @@ state model or the setup-link contracts. Code locations in §13 were read at
 | 14 | Rest overrun | After zero the rest line reads "Descanso concluído · +0:15" and keeps counting. |
 | 15 | Copy fixes | "Why this weight" names the logged anchor reps and their RIR; EN pause reads "Pause" (both in the session-outcome commit on #272). |
 
+### 1.1 Focus's treatment on every screen
+
+**Owner request, 2026-12-25; approval is the merge of its pull request.** The instrument pass on Focus (§4.2) sets how
+the app looks; the other screens now follow it. Where an older note in this spec differs, this section wins.
+
+- **State** reads one way everywhere: done is solid ink, the current one is orange, what is still to come is an outline.
+  This covers week tracks, week letters, step bars, status markers and the import meter. An item in hand is a raised or
+  quiet rounded surface, or a 28 px numbered marker. No coloured bar runs down its side.
+- **Figures lead.** A key figure is large semibold Plex Sans with tabular digits, its unit small and muted beside it, its
+  caption small below. Supporting facts are one size down. Nothing separates figures but space.
+- **One typeface in the app.** Plex Mono is left for code (the advanced import field) and the landing's own drawings.
+- **Side actions are quiet pills:** `--control-track`, no outline, 32 px drawn in a 44 px target, no chevron. Secondary,
+  adjustment and destructive buttons, filter chips and search fields use the same fill. A destructive label on it is
+  `--danger-on-fill`. A field that takes data (a load, a date, a name) keeps its required boundary.
+- **Text actions are ink.** Orange marks what is current, not what can be tapped. Kept in orange: a switch that is on,
+  Settings' backup action, the chart's trend, the rest timer, the share cards, the live session's tag and Focus's
+  "Why?".
+- **One gutter.** Page titles, rows, cards and Back's chevron start 16 px from the screen's edge, on pushed pages and in
+  onboarding too. Cards are the surface at 16 px corners with no keyline (a hairline in dark).
+
+It replaces these earlier decisions: Today's column heads (2026-10-28) and regular-weight load (2026-10-24); "Change
+day" as a text link (2026-10-28); the live card's orange sets bar and the current lift's accent ring (2026-10-23, mock
+A); outlined secondary buttons, search fields and filter chips; Edit as orange text in the bars (2026-10-23) and in the
+share sheet (2026-11-11); the selected session's leading bar in the exercise chart (2026-11-10); and Plex Mono for
+figures in History and the other ledgers (2026-11-10).
+
 ## 2. Preconditions
 
 Plan 063 starts only when all of these hold:
@@ -133,6 +159,11 @@ Everything else is the D spec section named.
   `today.done_review`.
 - Draft resume (needs drawing): the existing recovery notice sits above the
   table in D's style. The start button reads `today.continue`.
+
+> **Amended by Focus's treatment (§1.1, 2026-12-25).** A row has no column heads: the name leads, the previous session
+> is under it, and the load stands at the right as the row's figure with its unit and "sets × reps" below. A row with no
+> load shows its target alone, without a dash. In an open session each row starts with the 28 px marker, and the live
+> card's sets bar is ink. The week card's stats are 28 px figures (22 px under 360 px).
 
 ### 4.2 Focus and the shelf (D §5.2, §4)
 
@@ -257,6 +288,9 @@ Everything else is the D spec section named.
 - Hard sets by muscle stay as ranked weighted counts without bars (G-63).
 - The week line (G-64), then "Ver a sessão" and "Concluir".
 
+> **Amended by Focus's treatment (§1.1, 2026-12-25).** Sets are Plex Sans. A lift's name is medium weight and its next
+> target takes the 18 px role.
+
 ### 4.5 Exercise chart (D §5.8)
 
 - The primary series is the shipped Strength metric, top load, drawn as the
@@ -267,6 +301,9 @@ Everything else is the D spec section named.
   row (at least 48 px) selects the same point and is the accessible
   alternative. Readout: date, metric value, source set.
 - No explanation of past load changes; the app does not store one.
+
+> **Amended by Focus's treatment (§1.1, 2026-12-25).** The selected session's row is a quiet rounded surface with an
+> orange dot before its date.
 
 ### 4.6 Progress overview (D §5.7)
 
@@ -282,6 +319,10 @@ Everything else is the D spec section named.
 - The baseline state (`overview-baseline`, needs drawing) keeps G-31's neutral
   baseline copy.
 
+> **Amended by Focus's treatment (§1.1, 2026-12-25).** The block card leads with one figure at Focus's size, its
+> sentence beside it. A group's "see all" is a quiet pill. Volume bars are ink on a quiet track. Review's sections are
+> cards with sentence-case headings, and the profile's lifts are one card.
+
 ### 4.7 History list and session (D §5.9, §5.10)
 
 - The list groups sessions by block week ("Semana 4 · 1 de 3"), newest first,
@@ -295,6 +336,9 @@ Everything else is the D spec section named.
   lift with its outcome, the previous exposure line and the numbered sets.
   Editing keeps G-68 (explicit Edit, Save and Cancel; Delete isolated with a
   confirmation). The edit states are "needs drawing" in D's ledger style.
+
+> **Amended by Focus's treatment (§1.1, 2026-12-25).** The day of the month is the row's figure. On the session page the
+> totals are 28 px figures (22 px under 360 px) and set values take the 18 px role. Edit is a quiet pill.
 
 ### 4.8 History frequency counts (decision 8)
 
@@ -329,6 +373,10 @@ Rules:
   `recommendation()`) in soft mono with the verdict mark. Manual rows show the
   authored load with no mark. One legend line under the first column head.
 - No readiness line (decision 10).
+
+> **Amended by Focus's treatment (§1.1, 2026-12-25).** The next load is a 22 px semibold figure, the exercise name is
+> medium weight, and the column heads are sentence-case captions. Edit is a quiet pill; the editor's Cancel and Done are
+> ink. The Library page and the pickers start at the 16 px gutter.
 
 ## 5. Behavior and state contracts
 
@@ -401,7 +449,7 @@ against the merged contract.
 | Body, rows, controls | `body`/`control` (16) |
 | Secondary lines, previous-set line | `body-small` (14) |
 | Column heads (uppercase) | `label` (11) |
-| Today load, summary totals, shelf values | `metric` (22) in Mono |
+| Today load, summary totals, shelf values | `metric` (22) in tabular Plex Sans; page totals use `--font-size-stat` (28, 22 under 360 px) |
 | Rest clock | the protected rest-clock variant |
 | CTA, shelf fields and pads, secondary buttons | the control radius 058 sets for primary and adjustment controls |
 | Sheets | `modal` radius and elevation |
@@ -410,8 +458,9 @@ against the merged contract.
 | Reading screens | `flat`; groups are hairline bands, never cards |
 
 The orange budget from D §3 becomes a rule in `DESIGN.md` and a check (§10):
-orange marks only an up or down verdict glyph, the current exercise segment, a
-running timer's drain bar, the CTA arrow and the active dock icon. Records use
+orange marks only an up or down verdict glyph, the current segment, step or
+marker, a running timer's drain bar, the CTA arrow and the active dock icon,
+plus the uses §1.1 keeps. Records use
 the positive color; declines are ink. The Focus hero (owner, 2026-10-28) draws
 every verdict glyph in it, hold and down included, in the deep accent, and its
 evidence line's Why? action in the deep accent.

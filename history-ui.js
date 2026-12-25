@@ -865,7 +865,7 @@ function historySessionHead(record){
   return`<div class="histpage__head"><div class="histpage__toolbar"><button type="button" class="back-link" data-history-back><span class="chevron" aria-hidden="true"></span>${esc(t("history.title"))}</button>`+
     `<div class="histpage__tools">${typeof deps.canShareSession==="function"&&deps.canShareSession(sid)?
       `<button type="button" class="icon-btn" data-history-share="${esc(sid)}" aria-label="${esc(t("history.session.share"))}"><span class="icon-mask icon-mask--share" aria-hidden="true"></span></button>`:""}`+
-    `<button type="button" class="text-link" data-history-edit="${esc(sid)}">${esc(t("history.session.edit"))}</button></div></div>`+
+    `<button type="button" class="quiet-pill" data-history-edit="${esc(sid)}">${esc(t("history.session.edit"))}</button></div></div>`+
     `<h2 class="page-title histpage__title" data-history-selection-heading tabindex="-1">${esc(dayLabel(record.day))}</h2>`+
     `<p class="histpage__lede">${esc(longDate)}</p>${historySessionMeta(week,record.session)}${historySameDaySwitcher(record)}</div>`}
 function historyDeleteView(s){

@@ -1750,7 +1750,7 @@
         "focus-visible",
         "disabled"
       ],
-      "rationale": "Change day: a quiet action trailing the day's title (the prototype, owner 2026-10-28), ink with a chevron and a 44px target, that opens the day picker; it wraps under the title when both do not fit one line.",
+      "rationale": "Change day: the shared quiet pill (32px drawn in a 44px target) trailing the day's title, that opens the day picker; it wraps under the title when both do not fit one line.",
       "owner": "today-settings-proto",
       "catalogStates": [
         "catalog-recovery/retry-failed",
@@ -3481,8 +3481,7 @@
       "id": "expicksearch",
       "selector": "#exPickSearch",
       "roles": {
-        "control": "field",
-        "boundary": "required"
+        "control": "field"
       },
       "variant": null,
       "facets": [],
@@ -4858,8 +4857,7 @@
       "id": "libsearch",
       "selector": "#libSearch",
       "roles": {
-        "control": "field",
-        "boundary": "required"
+        "control": "field"
       },
       "variant": null,
       "facets": [],
@@ -5507,7 +5505,7 @@
         "disabled",
         "expanded"
       ],
-      "rationale": "Expands or collapses information; expanded state is separate from navigation.",
+      "rationale": "Edit: the shared quiet pill in the bar's trailing slot, that opens the editor; expanded state is separate from navigation.",
       "owner": "plan-058",
       "catalogStates": [
         "program/editor-alternates",
@@ -9555,7 +9553,7 @@
           "flat",
           "selected"
         ],
-        "boundary": "required"
+        "boundary": "state-cues"
       },
       "variant": null,
       "facets": [],
@@ -9592,7 +9590,7 @@
           "flat",
           "selected"
         ],
-        "boundary": "required"
+        "boundary": "decorative"
       },
       "variant": null,
       "facets": [],
@@ -12753,7 +12751,7 @@
         "selected",
         "disabled"
       ],
-      "rationale": "A table row that selects one session on the chart: the plot, the readout and the row stay in step. The selected row carries a 3px quiet ink rail on its left edge.",
+      "rationale": "A table row that selects one session on the chart: the plot, the readout and the row stay in step. The selected row is a quiet surface with the chart's orange point before its date.",
       "owner": "plan-058",
       "catalogStates": [
         "progress/exercise-chart"
@@ -13414,6 +13412,58 @@
         "progress/sibling-shorter-session"
       ],
       "neverDisabledReason": "The link only renders while the list has more to show."
+    },
+    {
+      "id": "review-group-card",
+      "selector": ".review__week,.review__verdicts,.review__diff,.review__actions",
+      "roles": {
+        "elevation": "flat",
+        "boundary": "decorative"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default"
+      ],
+      "rationale": "Review's grouped surfaces: each period, the outcomes, and a proposal's changes and choices sit on one flat card with the shared hairline shadow in dark.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "progress/recovery-active",
+        "progress/recovery-reassessment",
+        "progress/review",
+        "progress/review-active",
+        "progress/review-complete",
+        "progress/review-evaluated",
+        "progress/review-insufficient",
+        "progress/review-proposal",
+        "progress/sibling-lower-frequency",
+        "progress/sibling-shorter-session",
+        "progress/volume-reduction-preview"
+      ]
+    },
+    {
+      "id": "profile-lifts",
+      "selector": ".profile-lifts",
+      "roles": {
+        "elevation": "flat",
+        "boundary": "decorative"
+      },
+      "variant": null,
+      "facets": [],
+      "states": [
+        "default"
+      ],
+      "rationale": "The profile's lifts: one flat grouped card with the shared hairline shadow in dark.",
+      "owner": "plan-058",
+      "catalogStates": [
+        "progress/overview-profile",
+        "progress/overview-profile-first",
+        "progress/profile-scope",
+        "session/summary-profile",
+        "library/exercise-detail",
+        "library/exercise-detail-suggested",
+        "library/exercise-detail-glossary"
+      ]
     },
     {
       "id": "review-action",
@@ -14722,8 +14772,7 @@
       "id": "entryavoidsearch",
       "selector": "#entryAvoidSearch",
       "roles": {
-        "control": "field",
-        "boundary": "required"
+        "control": "field"
       },
       "variant": null,
       "facets": [],
@@ -14746,8 +14795,7 @@
       "id": "entrymustsearch",
       "selector": "#entryMustSearch",
       "roles": {
-        "control": "field",
-        "boundary": "required"
+        "control": "field"
       },
       "variant": null,
       "facets": [],
@@ -15528,7 +15576,7 @@
           "flat",
           "selected"
         ],
-        "boundary": "required"
+        "boundary": "state-cues"
       },
       "variant": null,
       "facets": [],
@@ -15540,7 +15588,7 @@
         "selected",
         "disabled"
       ],
-      "rationale": "Chooses a closed cause without changing the program.",
+      "rationale": "Chooses a closed cause without changing the program, as the shared filter chip: a quiet pill, the chosen one solid ink.",
       "owner": "plan-082",
       "catalogStates": [
         "progress/review-proposal"
@@ -16919,7 +16967,7 @@
         "focus-visible",
         "disabled"
       ],
-      "rationale": "Session toolbar action beside Back, per the owner phone pass.",
+      "rationale": "Session toolbar action beside Back: the shared quiet pill.",
       "owner": "phone-pass-front-b",
       "catalogStates": [
         "history/session",
@@ -17109,7 +17157,7 @@
         "focus-visible",
         "disabled"
       ],
-      "rationale": "Moves to another view, detail, or dismisses a layer without committing training state. A Summary section's See all / Details, in quiet ink with a chevron: opens that section's page.",
+      "rationale": "Moves to another view, detail, or dismisses a layer without committing training state. A Summary section's See all / Details, as the shared quiet pill: opens that section's page.",
       "owner": "progress-hillclimb",
       "catalogStates": [
         "progress/overview",

@@ -34,7 +34,7 @@
   <link rel="apple-touch-startup-image" href="icons/splash-1668x2224.png" media="screen and (device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="apple-touch-startup-image" href="icons/splash-1536x2048.png" media="screen and (device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="preload" href="fonts/plexsans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=935">
+  <link rel="stylesheet" href="styles.css?v=936">
   <link rel="stylesheet" href="motion-polish.css?v=840">
   <!-- Runs before the first paint, and only reads.
        Theme: app.js owns the Appearance setting, but it is the last script on the
@@ -190,7 +190,7 @@
         <button type="button" class="btn btn--cta" id="startWorkout"><span data-i18n="today.start">Start workout</span></button>
         <!-- "Change day" stands beside the day's title (the prototype, owner 2026-10-28): renderToday moves it into that
              row, and parks it here while Today draws no day. -->
-        <button type="button" class="today-dayaction" id="chooseAnotherDay" aria-haspopup="dialog"><span data-i18n="today.change_day">Change day</span><span class="chevron" aria-hidden="true"></span></button>
+        <button type="button" class="quiet-pill" id="chooseAnotherDay" aria-haspopup="dialog" data-i18n="today.change_day">Change day</button>
         <button type="button" class="btn btn--steel hidden" id="reviewTodaySession"><span data-i18n="today.done_review">View today's session</span><span class="chevron" aria-hidden="true"></span></button>
         <button type="button" class="text-link text-link--center hidden" id="logAnotherSession" data-i18n="today.done_another">Log another session</button>
         <p class="section-label" id="todayWeekLabel" data-i18n="today.this_week">This week</p>
@@ -334,7 +334,7 @@
 
     <section id="exercise" class="view" data-i18n-aria="exercise.aria" aria-label="Exercise detail">
       <div class="exview-head">
-        <button type="button" class="back-link" id="exBack" data-i18n="exercise.back">← Back</button>
+        <button type="button" class="back-link" id="exBack"><span class="chevron" aria-hidden="true"></span><span data-i18n="exercise.back">Back</span></button>
         <div class="exview-head__title" data-i18n="exercise.title">Exercise</div>
         <div class="exview-head__right"></div>
       </div>
@@ -350,7 +350,7 @@
           <h2 class="page-title" id="programTitle" data-i18n="program.title">Program</h2>
         </div>
         <div class="pagehead__actions">
-          <button type="button" class="link-accent" id="programEditToggle" data-action-role="expansion" aria-expanded="false" aria-controls="programEditorWrap" data-i18n="program.edit">Edit</button>
+          <button type="button" class="quiet-pill" id="programEditToggle" data-action-role="expansion" aria-expanded="false" aria-controls="programEditorWrap" data-i18n="program.edit">Edit</button>
           <button type="button" class="link-accent hidden" id="programEditDone" data-i18n="dialog.done">Done</button>
         </div>
       </div>
@@ -387,7 +387,7 @@
 
     <section id="library" class="view" data-i18n-aria="library.aria" aria-label="Exercise library">
       <div class="exview-head">
-        <button type="button" class="back-link" id="libBack" data-i18n="library.back">‹ Back</button>
+        <button type="button" class="back-link" id="libBack"><span class="chevron" aria-hidden="true"></span><span data-i18n="library.back">Back</span></button>
         <h1 class="exview-head__title" id="libTitle" data-i18n="library.title">Add exercises</h1>
         <div class="exview-head__right"><button type="button" class="link-accent" id="libClose" data-i18n="dialog.close">Close</button></div>
       </div>
@@ -418,7 +418,7 @@
 
     <section id="exercisePreview" class="view" data-i18n-aria="preview.aria" aria-label="Exercise details">
       <div class="exview-head">
-        <button type="button" class="back-link" id="previewBack" data-i18n="preview.back">‹ Library</button>
+        <button type="button" class="back-link" id="previewBack"><span class="chevron" aria-hidden="true"></span><span data-i18n="preview.back">Library</span></button>
         <h1 class="exview-head__title" data-i18n="preview.title">Exercise</h1>
         <div class="exview-head__right"></div>
       </div>
@@ -455,7 +455,7 @@
 
     <section id="settings" class="view" data-i18n-aria="settings.aria" aria-label="Settings">
       <div class="settings-head">
-        <button type="button" class="back-link" id="settingsBack" data-i18n="settings.back_today">‹ Today</button>
+        <button type="button" class="back-link" id="settingsBack"><span class="chevron" aria-hidden="true"></span><span data-i18n="settings.back_today">Today</span></button>
         <h1 class="settings-head__title" data-i18n="settings.title">Settings</h1>
         <div></div>
       </div>
@@ -1771,7 +1771,7 @@ Triceps pushdown 3x12-15</pre>
   <script src="posthog-init.js"></script>
   <script src="schedule.js"></script>
   <script src="notify.js"></script>
-  <script src="i18n.js?v=935"></script>
+  <script src="i18n.js?v=936"></script>
   <script src="exercises.js?v=838"></script>
   <script src="generation-identity.js?v=858"></script>
   <script src="exercise-catalog.js?v=838"></script>
@@ -1814,10 +1814,10 @@ Triceps pushdown 3x12-15</pre>
   <script src="state-schema.js?v=932"></script>
   <script src="durable-state.js?v=861"></script>
   <script src="progress-model.js?v=921"></script>
-  <script src="history-ui.js?v=931"></script>
+  <script src="history-ui.js?v=936"></script>
   <script src="share-cards.js?v=854"></script>
   <script src="why-sheet.js?v=931"></script>
-  <script src="landing-ui.js?v=932"></script>
+  <script src="landing-ui.js?v=936"></script>
   <script src="warmup-suggestions.js?v=837"></script>
   <script src="program-import.js?v=847"></script>
   <script src="freeform-import-ui.js?v=876"></script>
@@ -1826,17 +1826,17 @@ Triceps pushdown 3x12-15</pre>
   <script src="settings-ui.js?v=932"></script>
   <script src="device-prefs-ui.js?v=871"></script>
   <script src="entry-ui.js?v=921"></script>
-  <script src="progress-ui.js?v=931"></script>
+  <script src="progress-ui.js?v=936"></script>
   <script src="session-sheet-ui.js?v=909"></script>
   <script src="rest-dial-ui.js?v=918"></script>
   <script src="session-summary-ui.js?v=931"></script>
   <script src="focus-motion-ui.js?v=901"></script>
   <script src="focus-shelf-ui.js?v=935"></script>
   <script src="exercise-actions-ui.js?v=905"></script>
-  <script src="profile-ui.js?v=932"></script>
+  <script src="profile-ui.js?v=936"></script>
   <script src="max-set-ui.js?v=922"></script>
-  <script src="today-ui.js?v=931"></script>
+  <script src="today-ui.js?v=936"></script>
   <script src="warmup-ui.js?v=920"></script>
-  <script src="app.js?v=935"></script>
+  <script src="app.js?v=936"></script>
 </body>
 </html>

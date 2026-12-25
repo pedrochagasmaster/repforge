@@ -264,8 +264,9 @@ The identity colors, anchored here because they are the brand:
 | Positive (PRs, progress) | `#2F7D33` | `--positive` |
 | Danger (destructive) | `#C93A2B` | `--danger` |
 
-Type: **Plex Sans** (variable, 100–700) for display and body; **Plex Mono**
-(400/500/600) for numeric data — weights, reps, timers. Fonts are self-hosted
+Type: **Plex Sans** (variable, 100–700) for display, body and numeric data —
+weights, reps, timers — with tabular figures. **Plex Mono** (400/500/600) is
+for code and the landing's product drawings. Fonts are self-hosted
 woff2 files; no external font services.
 
 Principles the tokens can't express:

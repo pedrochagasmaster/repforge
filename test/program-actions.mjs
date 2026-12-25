@@ -145,14 +145,17 @@ async function contrastSnapshot(page) {
       const match = value.match(/rgba?\(([^)]+)\)/);
       if (!match) return null;
       const parts = match[1].split(",").map((part) => Number.parseFloat(part.trim()));
-      return parts.length >= 3 && (parts[3] === undefined || parts[3] > 0) ? parts.slice(0, 3) : null;
+      return parts.length >= 3 && (parts[3] === undefined || parts[3] > 0) ? parts : null;
     };
+    // A translucent fill (the quiet buttons') is composited over what is behind it.
     const background = (node) => {
+      const layers = [];
       for (let current = node; current; current = current.parentElement) {
         const color = rgb(getComputedStyle(current).backgroundColor);
-        if (color) return color;
+        if (color) layers.push(color);
+        if (color && (color[3] ?? 1) === 1) break;
       }
-      return rgb(getComputedStyle(document.body).backgroundColor) || [255, 255, 255];
+      return layers.reverse().reduce((under, [r, g, b, a = 1]) => [r, g, b].map((value, i) => value * a + under[i] * (1 - a)), [255, 255, 255]);
     };
     return ["light", "dark"].map((theme) => {
       window.__repforgeUi.setTheme(theme);

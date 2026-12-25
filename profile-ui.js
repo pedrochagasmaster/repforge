@@ -429,7 +429,7 @@
         `<small class="calcheck__result">${esc(line)}</small></span></li>`}).join("")
       :`<li class="calcheck calcheck--empty">${esc(t("calib.empty"))}</li>`;
     const lifts=days().flatMap(day=>host.state.program.filter(ex=>ex.day===day)),profile=savedProfile(),totals=profileTotals(profile),change=observeProfileScope(profile);
-    el.innerHTML=(host.sessionSummaryProfileReturn?`<button type="button" class="back-link" id="summaryProfileBack">${esc(t("exercise.back"))}</button>`:"")+
+    el.innerHTML=(host.sessionSummaryProfileReturn?`<button type="button" class="back-link" id="summaryProfileBack"><span class="chevron" aria-hidden="true"></span>${esc(t("exercise.back"))}</button>`:"")+
       `<h3 class="visually-hidden" id="overviewProfileTitle">${esc(t("profile.ring.title"))}</h3><p class="profile-intro">${esc(t("profile.title"))}</p>`+
       (change?profileScopeHtml(profile,change):"")+profileReadingHtml(profile)+`<div class="profile-detail-counts"><span>${esc(tOne("profile.ring.observations",totals.observations))}</span><span>${esc(tOne("profile.ring.transitions",totals.stages))}</span></div>`+
       `<ul class="profile-lifts">${profile.lifts.filter(lift=>lift.active).map(profileLiftButtonHtml).join("")}</ul>`+

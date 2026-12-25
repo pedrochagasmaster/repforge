@@ -1025,7 +1025,7 @@ async function runCatalogMetricFitChecks(browser) {
         const label = `${key} ${lang} ${width}px ${text}`;
         const mustFit = key !== "history/metric-overflow" && (text === "normal" || (width >= 390 && key !== "history/per-side-session"));
         assert(read.length > 0 && read.every(x => !x.problems.length), `${label}: no metric overlaps, clips or wraps and headers align`, JSON.stringify(read));
-        assert(read.every(x => x.valueFont === (text === "text200" ? "32px" : "16px")), `${label}: values retain their enlarged text size`, JSON.stringify(read));
+        assert(read.every(x => x.valueFont === (text === "text200" ? "36px" : "18px")), `${label}: values retain their enlarged text size`, JSON.stringify(read));
         if (width === 390 && text === "text200" && key !== "history/per-side-session" && key !== "history/metric-overflow") assert(read.every(x => x.headers.every(h => h.lines <= 2.05)), `${label}: headings fit in at most two lines`, JSON.stringify(read));
         if (mustFit) assert(read.every(x => x.allVisible), `${label}: every column including reps left is visible without scrolling`, JSON.stringify(read));
         if (key === "history/metric-overflow") assert(read.every(x => x.headers.every(h => h.lines <= 2.05)), `${label}: last-resort scrolling keeps whole-word headings on two lines`, JSON.stringify(read));
@@ -1106,7 +1106,9 @@ async function runSummaryGeometryChecks(browser) {
       assert(!m.badBreaks.length,
         `${label}: the total breaks only after thousands separators and keeps its unit with the last group`, JSON.stringify(m));
       const scale = text === 'text200' ? 2 : 1;
-      assert(m.figures.every(figure => figure.valueFont === `${22 * scale}px` && figure.captionFont === `${14 * scale}px`
+      // --font-size-stat: 28px from 360px wide, 22px below it, and never under the 22px role at enlarged text.
+      const stat = text === 'text200' || width < 360 ? 22 * scale : 28;
+      assert(m.figures.every(figure => figure.valueFont === `${stat}px` && figure.captionFont === `${14 * scale}px`
         && (!figure.unitFont || figure.unitFont === `${14 * scale}px`)),
         `${label}: summary figures, captions and units retain their role sizes`, JSON.stringify(m));
     } finally { await opened.context.close(); }

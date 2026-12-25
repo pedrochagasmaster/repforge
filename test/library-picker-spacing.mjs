@@ -8,7 +8,9 @@
  *     between the two rails, and the first rail clears the tabs' hairline;
  *   - each pill's label is centred in its pill within 1px, both ways;
  *   - a pill is at least 32px tall and its target at least 44px;
- *   - nothing interactive outside the rails touches the screen edge (16px inset);
+ *   - nothing interactive outside the rails is drawn within 16px of the screen edge
+ *     (Back is measured from its chevron: its bare target hangs 8px past the gutter,
+ *     as Focus's does, 2026-12-25);
  *     the rails run to the screen edge, fade there, and start their first pill
  *     on the content edge.
  * The pill is the chip's ::before box (styles.css, .pchip), so the measurements
@@ -51,7 +53,12 @@ function measure() {
   const controls = [...document.querySelectorAll("#library button, #library input, #library [role=tab]")]
     .filter((el) => !insideRail(el) && el.getClientRects().length && getComputedStyle(el).visibility !== "hidden")
     .filter((el) => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < innerHeight; })
-    .map((el) => ({ id: el.id || el.className.split(" ")[0], ...box(el.getBoundingClientRect()) }));
+    .map((el) => {
+      const own = box(el.getBoundingClientRect()), chevron = el.matches(".back-link") && el.querySelector(".chevron")?.getBoundingClientRect();
+      // The 24px chevron icon keeps 8px clear at its side: the stroke, not the bare target, is what stands at the edge.
+      if (chevron) own.l = chevron.left + 8;
+      return { id: el.id || el.className.split(" ")[0], ...own };
+    });
   return { vw, rails, controls, tabs: box(document.querySelector("#libTabs").getBoundingClientRect()),
     search: box(document.querySelector("#libSearch").getBoundingClientRect()) };
 }

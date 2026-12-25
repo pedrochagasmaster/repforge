@@ -3577,8 +3577,8 @@ function renderWeekCard(){
     .map(([key,count])=>t(`review.week.card_facts.${key}`,{[key]:count})).join(" ");
   el.innerHTML=`<p class="section-label">${esc(t("review.week.last"))}</p><p>${esc(summary)}</p>`+
     (detail?`<p>${esc(detail)}</p>`:"")+`<div class="week-card__actions">`+
-    `<button type="button" class="text-link" id="weekCardReview">${esc(t("review.week.open"))}</button>`+
-    `<button type="button" class="text-link" id="weekCardDismiss">${esc(t("review.week.dismiss"))}</button></div>`;
+    `<button type="button" class="quiet-pill" id="weekCardReview">${esc(t("review.week.open"))}</button>`+
+    `<button type="button" class="text-link week-card__dismiss" id="weekCardDismiss">${esc(t("review.week.dismiss"))}</button></div>`;
   $("#weekCardReview").onclick=()=>{setUiPref("weekCardSeen",id);renderWeekCard();navTo("stats");setStatsSeg("review")};
   $("#weekCardDismiss").onclick=()=>{if(setUiPref("weekCardSeen",id)!==false)renderWeekCard()};
 }
@@ -9760,7 +9760,7 @@ function liftChangeHtml(series){
   const text=strengthChangeText(series);
   return text?`<span class="liftrow__delta${series.comparison.absolute>0?" is-up":""}">${esc(text)}</span>`:liftDeltaHtml(series)}
 const summaryHead=(title,page,linkKey)=>`<div class="sumhead"><h3 class="sumhead__title">${esc(title)}</h3>`+
-  (page?`<button type="button" class="sumhead__link" data-open-page="${page}">${esc(t(linkKey))}<span class="chevron" aria-hidden="true"></span></button>`:"")+`</div>`;
+  (page?`<button type="button" class="quiet-pill sumhead__link" data-open-page="${page}">${esc(t(linkKey))}</button>`:"")+`</div>`;
 /** The way into the profile, last on the Summary: its ring and what it needs next. */
 function renderOverviewProfileLink(){const el=$("#overviewProfileLink");if(!el)return;
   if(!hasProgramContent()){el.innerHTML="";return}
@@ -17348,7 +17348,7 @@ function renderOnboarding({pageTransition=null}={}){
   const seg=$("#onbSegbar");
   if(seg){const total=showProgress?progress.total:0,current=progress.n-1;
     seg.innerHTML=question?`<span class="segbar__seg is-current" style="flex:0 0 ${(questionIndex+1)/questionTotal*100}%"></span>`:
-      Array.from({length:total},(_,i)=>`<span class="segbar__seg${i<=current?" is-current":""}${i<current?" is-done":""}"></span>`).join("");
+      Array.from({length:total},(_,i)=>`<span class="segbar__seg${i<current?" is-done":i===current?" is-current":""}"></span>`).join("");
     seg.classList.toggle("hidden",!showProgress)}
   const cancel=$("#onbCancel");if(cancel)cancel.textContent=t("entry.cancel");
   /* The pinned region holds the one primary action. It is out of the way while
@@ -19570,8 +19570,8 @@ function renderSendCard(){
   if(!visible){el.removeAttribute("aria-labelledby");return}
   el.innerHTML=`<p class="section-label" id="todaySendLabel">${esc(t("relay.send.card_label",{name:context.trainer.displayName}))}</p>`+
     `<p>${esc(relaySendCountLine(context.pending.length,context.sent))}</p><div class="week-card__actions">`+
-    `<button type="button" class="text-link" id="sendCardSend">${esc(t("relay.send.card_action",{name:context.first}))}</button>`+
-    `<button type="button" class="text-link" id="sendCardDismiss">${esc(t("relay.send.card_dismiss"))}</button></div>`;
+    `<button type="button" class="quiet-pill" id="sendCardSend">${esc(t("relay.send.card_action",{name:context.first}))}</button>`+
+    `<button type="button" class="text-link week-card__dismiss" id="sendCardDismiss">${esc(t("relay.send.card_dismiss"))}</button></div>`;
   el.setAttribute("aria-labelledby","todaySendLabel");
   $("#sendCardSend").onclick=openRelaySend;
   $("#sendCardDismiss").onclick=()=>{void snoozeSendCard()}}

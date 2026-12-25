@@ -105,15 +105,17 @@
     if(sets.total&&sets.done>=sets.total)return"done";
     return sets.done>0?"partial":"todo"}
   /** The leading mark of a row in an open session (the prototype's status column): always the lift's progress, never a
-   *  verdict (coordinator review, 2026-10-24). A lift not started is an empty ring; a skipped one a dashed ring. */
-  /** @param {TodayRow} row */
-  function todayLiveMarkHtml(row){
+   *  verdict (coordinator review, 2026-10-24). It is Focus's marker with the lift's place in the session: solid ink with a
+   *  check when done, orange when current, an outline when still to come, inked part way round once started. A skipped
+   *  lift is out of the count and has a dashed ring. */
+  /** @param {TodayRow} row @param {number} place */
+  function todayLiveMarkHtml(row,place){
     const{status,sets}=row;
     if(status==="done")return `<span class="rxstat rxstat--done"><span class="icon-mask icon-mask--check icon-mask--sm"></span></span>`;
-    if(status==="partial")return `<span class="rxstat rxstat--partial" style="--rxstat-p:${Math.round(100*sets.done/Math.max(1,sets.total))}%"></span>`;
+    if(status==="partial")return `<span class="rxstat rxstat--partial" style="--rxstat-p:${Math.round(100*sets.done/Math.max(1,sets.total))}%">${place}</span>`;
     if(status==="skipped")return `<span class="rxstat rxstat--skipped"></span>`;
-    if(status==="current")return `<span class="rxstat rxstat--current"></span>`;
-    if(status==="todo")return `<span class="rxstat rxstat--todo"></span>`;
+    if(status==="current")return `<span class="rxstat rxstat--current">${place}</span>`;
+    if(status==="todo")return `<span class="rxstat rxstat--todo">${place}</span>`;
     return""}
   /** @param {TodayRow[]} model */
   function todayTallyHtml(model){
@@ -121,31 +123,34 @@
     const items=TODAY_TALLY_ORDER.filter(g=>counts[g]).map(g=>
       `<li class="today-tally__i">${verdictMarkHtml(g)}<span>${esc(t(TODAY_TALLY_KEYS[g][counts[g]===1?0:1],{n:counts[g]}))}</span></li>`);
     return items.length?`<ul class="today-tally">${items.join("")}</ul>`:""}
-  /** @param {TodayRow} row @param {number} index */
-  function todayRxRowHtml(row,index){
+  /** @param {TodayRow} row @param {number} index @param {number} place */
+  function todayRxRowHtml(row,index,place){
     const{ex,rec,glyph}=row,verdictId=`rxv${index}`,statusId=`rxs${index}`,hasVerdict=!!rec.label&&glyph!=="manual";
     const isSkipped=row.status==="skipped"||host.activeWorkoutDraft?.exercises?.[ex.id]?.status==="skipped";
     const describedBy=[hasVerdict?verdictId:"",isSkipped||row.status?statusId:""].filter(Boolean).join(" ");
-    return `<div class="today-rx__row${isSkipped?" is-skipped":""}${row.status==="current"?" is-current":""}" data-context-row="${esc(ex.id)}" tabindex="-1" role="group" aria-label="${esc(exerciseDisplayName(ex))}" aria-describedby="todayRowActionsHint"><button type="button" class="rxrow${glyph==="manual"?" is-manual":""}" data-exopen="${esc(ex.id)}" data-verdict="${esc(glyph)}" aria-label="${esc(t("log.open_exercise_aria",{name:exerciseDisplayName(ex)}))}"${describedBy?` aria-describedby="${describedBy}"`:""}>`+
-      `<span class="rxrow__mark">${row.status?todayLiveMarkHtml(row):verdictMarkHtml(glyph)}</span>`+
+    return `<div class="today-rx__row${isSkipped?" is-skipped":""}${row.status==="current"?" is-current":""}" data-context-row="${esc(ex.id)}" tabindex="-1" role="group" aria-label="${esc(exerciseDisplayName(ex))}" aria-describedby="todayRowActionsHint"><button type="button" class="rxrow${glyph==="manual"?" is-manual":""}" data-exopen="${esc(ex.id)}" data-verdict="${esc(glyph)}"${row.status?` data-lift-status="${row.status}"`:""} aria-label="${esc(t("log.open_exercise_aria",{name:exerciseDisplayName(ex)}))}"${describedBy?` aria-describedby="${describedBy}"`:""}>`+
+      (row.status?`<span class="rxrow__mark" aria-hidden="true">${todayLiveMarkHtml(row,place)}</span>`:"")+
       `<span class="rxrow__name">${esc(exerciseDisplayName(ex))}<span class="rxrow__sub" id="${statusId}">${partialMarkup(row.sub)}</span></span>`+
-      `<span class="rxrow__load"${row.load!=null?` data-parity-target="${esc(ex.id)}"`:""}>${row.load!=null?esc(fmtLoad(row.load)):"\u2013"}</span>`+
-      `<span class="rxrow__target">${esc(row.target).replace(/\u00d7/g,`<span class="rxrow__op">\u00d7</span>`)}</span>`+
+      // The target reads as Focus's does: the load is the figure, with its verdict mark before it and its unit small after
+      // it, and the sets and reps stand under it. With no load the sets and reps are the target.
+      `<span class="rxrow__side${row.load==null?" rxrow__side--noload":""}">`+
+      (row.load!=null?`<span class="rxrow__fig">${row.status?"":`<span class="rxrow__mark">${verdictMarkHtml(glyph)}</span>`}<span class="rxrow__load" data-parity-target="${esc(ex.id)}">${esc(fmtLoad(row.load))}</span><small class="rxrow__unit">${esc(unitLabel())}</small></span>`:"")+
+      `<span class="rxrow__target">${esc(row.target).replace(/\u00d7/g,`<span class="rxrow__op">\u00d7</span>`)}</span></span>`+
       (hasVerdict?`<span class="visually-hidden" id="${verdictId}">${esc(rec.label)}</span>`:"")+`</button><button type="button" class="native-row-menu visually-hidden" data-row-menu="${esc(ex.id)}" aria-haspopup="menu"${isSkipped?` aria-describedby="${statusId}"`:""} aria-label="${esc(t("program.editor.more"))}: ${esc(exerciseDisplayName(ex))}"><span class="icon-mask icon-mask--overflow" aria-hidden="true"></span></button></div>`}
   /** @param {any[]} exs @param {TodayLive | null} [live] */
   function todayRxHtml(exs,live=null){
     if(!exs.length)return"";
     const model=todayRxModel(exs,live);
-    // During a session the live card leads straight into the status rows (owner-approved mock A): no verdict tally, no
-    // heading row and no column heads; each row keeps its load and target. With no session the day's title line and its
-    // verdict tally lead into the column heads, as the prototype (owner, 2026-10-28): no visible heading or meta. Either
+    // During a session the live card leads straight into the status rows (owner-approved mock A): no verdict tally. With no
+    // session the day's title line and its verdict tally lead into the rows (the prototype, owner 2026-10-28: no visible
+    // heading or meta). Each load carries its unit, so the rows need no column heads (owner request, 2026-12-25). Either
     // way the heading stays for assistive technology, and it names the list.
     const title=`<h3 class="visually-hidden" id="todayRxTitle">${esc(t("today.rx.title"))}</h3>`;
     const head=live?title:todayTallyHtml(model)+title;
     return head+
       `<p class="visually-hidden" id="todayRowActionsHint">${esc(t("today.row_actions_hint"))}</p><div class="today-rx${live?" today-rx--live":""}" id="todayExList" role="group" aria-labelledby="todayRxTitle"><div class="today-rx__grid">`+
-      (live?"":`<div class="today-rx__cols" aria-hidden="true"><span></span><span>${esc(t("stats.exercise"))}</span><span>${esc(unitLabel())}</span><span>${esc(t("ledger.col.target"))}</span></div>`)+
-      model.map(/** @param {TodayRow} row @param {number} index */ (row,index)=>todayRxRowHtml(row,index)).join("")+`</div></div>`}
+      model.map(/** @param {TodayRow} row @param {number} index */ (row,index)=>
+        todayRxRowHtml(row,index,model.slice(0,index).filter(/** @param {TodayRow} before */ before=>before.status!=="skipped").length+1)).join("")+`</div></div>`}
   /* The unfinished-session band (OG-6 `today/draft-resume`, Direction D 4.1): a status line above the prescription that
      says a session is open and where the lifter left it. It reads the draft and never writes it. The position uses the
      Focus position format (`focus.head.day_ex`) over the draft's exercise order, skipped lifts left out the way
@@ -382,7 +387,7 @@
         (isProgramDeloadWeek(mc)?`<div class="today-prog__deload">${esc(t("today.deload_week"))}</div>`:"")+`</div>`+
         (todayEstimateNotice()?`<button type="button" id="todayEstimateInfo" class="icon-btn icon-btn--ghost" aria-haspopup="dialog" aria-label="${esc(findingNeedText(todayEstimateNotice()))}"><span aria-hidden="true">ⓘ</span></button>`:"")+
         `<span class="chevron today-prog__chev" aria-hidden="true"></span>`+
-        `<div class="segbar" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i<Math.min(cur,segs)?" is-done":""}${i===Math.min(cur,segs)-1?" is-current":""}"></span>`).join("")}</div>`}
+        `<div class="segbar" data-progress-dimension="block" data-progress-scope="active-program-week">${Array.from({length:segs},(_,i)=>`<span class="segbar__seg${i<Math.min(cur,segs)-1?" is-done":i===Math.min(cur,segs)-1?" is-current":""}"></span>`).join("")}</div>`}
       else{progEl.classList.add("hidden");progEl.innerHTML=""}}
     // A saved session means today is spent: Today recaps it instead of offering the
     // day again. An unsaved draft still outranks it — that session is not over.
@@ -418,7 +423,7 @@
       const cells=letters.map((lab,i)=>{const d=new Date(`${start}T12:00:00`);d.setDate(d.getDate()+i);
         const iso=localIsoDate(d);
         const isToday=iso===today(),done=trained.has(iso);
-        const mark=done?`<span class="week-letters__check">✓</span>`:`<span class="week-letters__dot${isToday?" is-today":""}"></span>`;
+        const mark=done?`<span class="week-letters__dot is-done"><span class="icon-mask icon-mask--check"></span></span>`:`<span class="week-letters__dot${isToday?" is-today":""}"></span>`;
         return `<div><div class="week-letters__d">${esc(lab)}</div><div class="week-letters__m">${mark}</div></div>`}).join("");
       // A finished day says where the week stands in words alone (OG-6 `today/done`); the weekday strip stays for the days still to train.
       weekEl.innerHTML=`<div class="ov-week-line">${esc(t("today.sessions_done",{done:w.completedDays,planned:w.plannedDays}))}</div>`+

@@ -18,21 +18,25 @@ set, Direction D's layouts and the accent budget all stay. The prototype is buil
 own `tokens.css`; the difference is in how those tokens are combined: fewer outlines, hairlines
 instead of rules, material instead of boxes, icons in menus and rows, one type rhythm.
 
+**Amended 2026-12-25 (owner request; approval is the merge of its pull request).** Focus's treatment applies to every
+screen: [Direction D spec §1.1](direction-d-implementation-spec.md#11-focuss-treatment-on-every-screen). It changes rules
+1 and 4 below, the "control extent" and "selected" lines in §4, and the type and number styling in §8.
+
 ## The five rules
 
 1. **Separation is space, tone or a hairline, never a box.** The prototype draws no 1px outline
    around a surface. Lists are rows with hairlines between them; floating layers are material plus
    shadow plus a 0.5px edge; sheets are surface plus radius plus shadow. A 1px ring appears only on
-   a *control whose extent is the affordance* (secondary button, shelf field, pad, timer pill), and
-   there it uses `--boundary-required` because the contract requires 3:1.
+   a *field that takes data* (a load, a date, a name) or a choice card, and there it uses
+   `--boundary-required` because the contract requires 3:1. Secondary buttons, chips and search are quiet fills.
 2. **Glass only where something scrolls under it.** The dock, the top bar (once content is under
    it), menus, the summary's Done bar and the large-content viewer. Sheets, action sheets and
    dialogs are solid `--surface`. Never glass on glass. `prefers-reduced-transparency` makes all of
    it solid.
 3. **One row anatomy.** Every list, menu, picker and setting is the same row: label left, value or
    chevron or icon right, hairline above, pressed wash on touch-down.
-4. **Numbers are Plex Mono with tabular figures, at one weight per role.** Training data never
-   sits in Plex Sans and never changes weight between neighbouring rows.
+4. **Numbers are Plex Sans with tabular figures, at one weight per role.** Training data never
+   changes weight between neighbouring rows.
 5. **Every control answers touch-down.** No transition on the way in, a spring on the way out.
 
 ## 1. Materials
@@ -105,7 +109,7 @@ them: `.ex__skip`, several `.btn` variants in Progress and Program, the danger r
 | Hairline | 0.5px | `--rule` | between menu items, action-sheet buttons, sheet header when scrolled | decorative |
 | Material edge | 0.5px (as `box-shadow`) | `--bar-edge` | under the bar, around menus, over the summary bar | decorative |
 | Separator on `--surface` | 1px | `--rule-on-surface` (`--rule-strong` in dark) | rows inside sheets | decorative |
-| Control extent | 1px inset `box-shadow` | `--boundary-required` | secondary button, shelf field, pad, timer pill | required, 3:1 |
+| Control extent | 1px | `--boundary-required` | a field that takes data, a choice card | required, 3:1 |
 | Selected | 2px inset | `--boundary-selected-quiet` (ink) | open ledger row, selected shelf field, seg thumb | selected |
 | Switch off | 1.5px inset | `--boundary-required` | switch track | required |
 
@@ -113,8 +117,8 @@ What the kit never draws: a 1px border around a card, a list, a menu, a dialog o
 border *and* a shadow on the same surface; a full-bleed rule between two groups (space does that);
 a separator under the last row of a sheet; a coloured bar down the left of a notice, a quote or a
 block of text (UI audit, 2026-12-23). A notice on paper is a `--well` surface with its glyph and
-title colour; a quote or a note is plain text. The bar is kept for one meaning only: this is the
-row you selected or the set that is open.
+title colour; a quote or a note is plain text. The row you selected or the set that is open is a
+raised or quiet rounded surface with an orange marker, not a bar (2026-12-25).
 
 Rows inset their separator to the text column (Settings already does this with
 `--settings-inset`). Menu separators between *groups* are an 8px band of `rgba(ink,.06)`
@@ -131,7 +135,7 @@ Rows inset their separator to the text column (Settings already does this with
 | Subtitle | `--font-size-caption` 12px, `--ink-soft`, under the label | `.li .sub` |
 | Value | `--font-size-body-small` 14px, `--ink-soft`, right aligned, then the chevron | `.li .val` |
 | Chevron | 16×16 `.chevron` mask, `--ink-soft`; `chev-down` 16px for a pull-down menu | |
-| Leading index | Plex Mono, `--ink-soft`, 1.5–2em column | `.dayopt .n`, `.alt .n` |
+| Leading index | tabular Plex Sans, `--ink-soft`, 1.5–2em column | `.dayopt .n`, `.alt .n` |
 | Check | `icon-mask--check` 24px, `--ink` (not accent), springs in on `pressRelease` | `.dayopt .ck` |
 | Grip | `icon-mask--grip` 18px, `--ink-faint` | `.ed-ex .grip` |
 | Pressed | `--row-pressed-bg` wash, bleeding to the page edges (negative `--gut` margin) | `.row-press.is-pressed` |
@@ -196,7 +200,7 @@ uppercase, `--ink-soft`) 6px above; rows as §5; footnote 12px `--ink-soft` 8px 
 
 ## 8. Type
 
-Plex Sans for language, Plex Mono for training data. The scale is production's; the kit adds
+Plex Sans for language and training data, Plex Mono for code. The scale is production's; the kit adds
 **tracking by role** and **tabular figures everywhere numbers sit in columns**.
 
 | Role | Size token | Weight | Tracking | Line | Kit class |
@@ -209,20 +213,15 @@ Plex Sans for language, Plex Mono for training data. The scale is production's; 
 | Body small, row value | 14 | 400 | 0 | 1.4 | |
 | Caption, row subtitle | 12 | 400 | 0 | 1.4 | `.t-cap` |
 | Group label | `--font-size-label` 11 | 600 | +0.06em, uppercase | | `.t-label` |
-| Metric (ledger load, stats) | `--font-size-metric` 22 | Mono 400 (ledger), 500 (stats, shelf fields) | 0 | 1.15 | |
-| Rest clock | `--font-size-rest-clock` | Mono 600 | −0.02em | | |
+| Metric (ledger load, stats) | `--font-size-metric` 22 | 600 (row figures, stats), 500 (shelf fields) | 0 | 1.15 | |
+| Rest clock | `--font-size-rest-clock` | 600 | −0.02em | | |
 
-**Tabular numerals:** every Plex Mono run gets `font-feature-settings:"tnum"` (`.mono`). Plex Mono
-is already monospaced, so this matters mainly where numbers fall back to Sans (captions such as
-"Last 42.5 × 12, 12", History dates, Progress axis labels) — the kit puts those in Sans with
-`font-variant-numeric: tabular-nums`.
+**Tabular numerals:** the page sets `font-variant-numeric: tabular-nums`, so every figure in Plex Sans lines up in
+columns.
 
-**Number styling in rows** (the owner's context-menu note): the load is Mono 22px regular in `--ink`;
-the target ("2 × 9") is Mono 14px in `--ink-soft`, right aligned in a fixed 4.2em column, with
-spaces around ×. Production renders the load in a heavier Mono and runs the target inline at a
-different size, so the pair reads as one string instead of two columns.
-#485 kept the Today ledger's heavier figures as a Direction D deviation (its deviation 1) for the
-owner to decide; the same styling recurs on Program and onboarding rows, so it is one decision.
+**Number styling in rows** (amended 2026-12-25): the load is the row's figure, 22px semibold in `--ink`, its unit small
+and muted beside it; the target ("2 × 9") is 14px in `--ink-soft` under it, with spaces around ×. Today and Program rows
+share this.
 
 Production has `.t-*`-equivalent sizes but no tracking tokens. **Propose:** `--track-title:-.02em`,
 `--track-heading:-.01em`, `--track-label:.06em` (production's group label uses .08em; align on one).
