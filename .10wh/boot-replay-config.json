@@ -1,0 +1,7 @@
+{"cells":[
+ {"kind":"seed","size":"new","runs":5,"profiled":false},
+ {"kind":"seed","size":"year","runs":5},
+ {"kind":"seed","size":"five","runs":2,"taps":true},
+ {"kind":"generated","size":"year","runs":3},
+ {"kind":"generated","size":"five","runs":2}
+]}
