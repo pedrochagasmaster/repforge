@@ -49,23 +49,42 @@ export function formatPlan(plan) {
   return lines.join("\n");
 }
 
-function gh(args) {
-  return execFileSync("gh", args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
-}
+// One query for main and every open PR. Reading the two files over REST took two calls in turn per open PR.
+const OPEN_TREES = `
+  query($owner: String!, $name: String!) {
+    repository(owner: $owner, name: $name) {
+      main: object(expression: "main") { ...shell }
+      pullRequests(states: OPEN, last: 100) {
+        nodes { number headRefName commits(last: 1) { nodes { commit { ...shell } } } }
+      }
+    }
+  }
+  fragment shell on Commit {
+    sw: file(path: "sw.js") { object { ... on Blob { text isTruncated } } }
+    index: file(path: "index.html") { object { ... on Blob { text isTruncated } } }
+  }`;
 
-function raw(repo, path, ref) {
-  try {
-    return gh(["api", "-H", "Accept: application/vnd.github.raw", `repos/${repo}/contents/${path}?ref=${encodeURIComponent(ref)}`]);
-  } catch { return ""; }
+/** The planRevision state in an OPEN_TREES response. A branch without the file claims nothing; a cut file is an error. */
+export function stateFromTrees({ data: { repository } }) {
+  const text = (entry, label) => {
+    if (entry?.object?.isTruncated) throw new Error(`GitHub cut ${label} short, so its revision is unknown`);
+    return entry?.object?.text ?? "";
+  };
+  const tree = (commit, label) => ({ sw: text(commit?.sw, `${label} sw.js`), index: text(commit?.index, `${label} index.html`) });
+  return {
+    main: tree(repository.main, "main"),
+    prs: repository.pullRequests.nodes.map((pr) => ({
+      number: pr.number, branch: pr.headRefName, ...tree(pr.commits.nodes[0]?.commit, `#${pr.number}`),
+    })),
+  };
 }
 
 function live(repo) {
-  const tree = (ref) => ({ sw: raw(repo, "sw.js", ref), index: raw(repo, "index.html", ref) });
-  const open = JSON.parse(gh(["pr", "list", "-R", repo, "--state", "open", "--limit", "100", "--json", "number,headRefName,headRefOid"]));
-  return {
-    main: tree("main"),
-    prs: open.map((pr) => ({ number: pr.number, branch: pr.headRefName, ...tree(pr.headRefOid) })),
-  };
+  // gh fills {owner} and {repo} from the checkout's own repository.
+  const [owner, name] = repo ? repo.split("/") : ["{owner}", "{repo}"];
+  const response = execFileSync("gh", ["api", "graphql", "-f", `query=${OPEN_TREES}`, "-F", `owner=${owner}`, "-F", `name=${name}`],
+    { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+  return stateFromTrees(JSON.parse(response));
 }
 
 function usage() {
@@ -91,7 +110,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const options = parseArgs(process.argv.slice(2));
     const state = options.input
       ? JSON.parse(readFileSync(options.input, "utf8"))
-      : live(options.repo || JSON.parse(gh(["repo", "view", "--json", "nameWithOwner"])).nameWithOwner);
+      : live(options.repo);
     const plan = planRevision({ ...state, self: options.self });
     console.log(options.json ? JSON.stringify(plan, null, 2) : formatPlan(plan));
   } catch (error) {
