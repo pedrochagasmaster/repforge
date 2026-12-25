@@ -12,7 +12,7 @@
  *                                                rule that already has one: the baseline only shrinks)
  *   node tools/check-architecture.mjs --no-contracts    skip the spawned contract checkers (the rules alone, about 2 s)
  *
- * Beside the rules it runs the static contract checkers of CONTRACT_CHECKERS once each, so a doc, a policy or a fixture
+ * It also runs the static contract checkers of CONTRACT_CHECKERS once each, so a doc, a policy or a fixture
  * that drifts fails the fast lane with that checker's own output.
  *
  * Each rule is a function of a read-only repository model that returns violations
@@ -23,6 +23,7 @@
  */
 import { execFileSync, spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseIndexHtml, parseServiceWorker } from "./release-inventory.mjs";
@@ -989,9 +990,15 @@ function runContractChecker(root, { file, args = [] }) {
   });
 }
 
-/** Runs the checkers side by side, each once: their results in the order given. */
-export function runContractCheckers(root = ROOT, checkers = CONTRACT_CHECKERS) {
-  return Promise.all(checkers.map((checker) => runContractChecker(root, checker)));
+/** Each checker is its own process, so on a small shared machine running them together costs memory and saves no time. */
+const RUNS_SIDE_BY_SIDE = availableParallelism() >= 4;
+
+/** Runs each checker once: their results in the order given. */
+export async function runContractCheckers(root = ROOT, checkers = CONTRACT_CHECKERS, sideBySide = RUNS_SIDE_BY_SIDE) {
+  if (sideBySide) return Promise.all(checkers.map((checker) => runContractChecker(root, checker)));
+  const results = [];
+  for (const checker of checkers) results.push(await runContractChecker(root, checker));
+  return results;
 }
 
 /**
@@ -2040,7 +2047,7 @@ async function main(argv) {
     return 0;
   }
   const rulesOnly = ["--no-contracts", "--record", "--prune"].some((flag) => argv.includes(flag));
-  const contractRuns = rulesOnly ? [] : runContractCheckers(); // started first, so they run while the rules do
+  const early = RUNS_SIDE_BY_SIDE && !rulesOnly ? runContractCheckers() : null; // started first, they run while the rules do
   const { violations, failures, stale } = checkRepository(model, baseline);
   if (argv.includes("--record")) {
     const id = argv[argv.indexOf("--record") + 1];
@@ -2059,7 +2066,7 @@ async function main(argv) {
     return 0;
   }
   for (const v of [...failures, ...stale]) console.error(formatViolation(v));
-  const contracts = await contractRuns;
+  const contracts = rulesOnly ? [] : await (early ?? runContractCheckers());
   for (const result of contracts.filter((item) => !item.ok)) console.error(`${result.file}  contract-checker  failed; its own output:\n${result.output.replace(/^/gm, "    ")}`);
   const perRule = RULES.map((rule) => `${rule.id} ${violations.filter((v) => v.rule === rule.id).length}`).join(", ");
   const contractFailures = contracts.filter((item) => !item.ok).length;
