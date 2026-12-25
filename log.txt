@@ -1,0 +1,428 @@
+month@4x boot: R 162.5ms/33x/2744el (max 59.2/201el) | L 58.1ms/7x/dirty 41 of 270 | forced 83.5ms/5x | PP 5.6 P 10.0 Lz 2.7 C 6.2 | JS 90.1 | task max 534 >50:5 | gap undefined drop undefined/undefined loaf undefinedx max undefined
+      forced 59.2ms/1x/201el R navRect app.js:5643 < sync app.js:5655 < mountDockLens app.js:5677
+      forced 9.7ms/1x/335el R navRect app.js:5643 < sync app.js:5655 < MutationObserver.observe.attributes app.js:5678
+      forced 8.4ms/1x/334el R guardDock app.js:6813
+      forced 5.4ms/1x/203el R mountTopBars app.js:5697 < (anon) app.js:5707
+      recalc 11.6ms/3el (no stack)
+      recalc 8.7ms/142el (no stack)
+      recalc 10.0ms/160el (no stack)
+      recalc 5.2ms/197el (no stack)
+      recalc 59.2ms/201el/F navRect app.js:5643 < sync app.js:5655
+      recalc 5.4ms/203el/F mountTopBars app.js:5697 < (anon) app.js:5707
+      recalc 5.4ms/205el (no stack)
+      recalc 4.7ms/204el (no stack)
+      recalc 8.1ms/206el apply app.js:6788 < trackSheetViewport app.js:6834
+      recalc 10.8ms/201el animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106
+      recalc 10.4ms/334el place motion-layer.js:1833 < (anon) motion-layer.js:1840
+      recalc 9.7ms/335el/F navRect app.js:5643 < sync app.js:5655
+      recalc 8.4ms/334el/F guardDock app.js:6813
+      layout 32.2ms 12/71 forced=false animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+      layout 14.0ms 2/2 forced=false (no stack)
+      layout 10.5ms 3/270 forced=false (no stack)
+month@4x tab-stats: R 36.7ms/36x/858el (max 7.6/373el) | L 21.6ms/5x/dirty 34 of 325 | forced 40.2ms/11x | PP 5.2 P 17.9 Lz 5.9 C 4.7 | JS 233.6 | task max 270 >50:1 | gap 267 drop 15/44 loaf 1x max 283
+      forced 19.2ms/1x/0el L animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+      forced 7.6ms/1x/373el R place motion-layer.js:1833 < (anon) motion-layer.js:1840 < syncNativeControls motion-layer.js:1822
+      forced 7.0ms/1x/373el R restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      recalc 7.6ms/373el/F place motion-layer.js:1833 < (anon) motion-layer.js:1840
+      recalc 7.0ms/373el/F restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      layout 19.2ms 20/71 forced=true animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+   nodes: 4350 total, 224 rendered, scrollHeight 1648
+month@4x scroll-stats: R 5.7ms/22x/47el (max 1.2/3el) | L 0.9ms/3x/dirty 10 of 325 | forced 0.0ms/1x | PP 11.3 P 3.8 Lz 2.0 C 15.9 | JS 21.2 | task max 6 >50:0 | gap 17 drop 0/128 loaf 0x max 0
+month@4x tab-history: R 40.2ms/37x/972el (max 8.4/430el) | L 27.6ms/13x/dirty 59 of 442 | forced 51.3ms/16x | PP 10.8 P 18.2 Lz 7.7 C 3.1 | JS 234.1 | task max 302 >50:1 | gap 300 drop 17/42 loaf 1x max 310
+      forced 25.9ms/2x/0el L animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+      forced 8.4ms/1x/430el R place motion-layer.js:1833 < (anon) motion-layer.js:1840 < syncNativeControls motion-layer.js:1822
+      forced 7.4ms/1x/430el R restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      forced 2.3ms/2x/2el R animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+      recalc 8.4ms/430el/F place motion-layer.js:1833 < (anon) motion-layer.js:1840
+      recalc 7.4ms/430el/F restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      layout 24.2ms 16/53 forced=true animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+   nodes: 4350 total, 1496 rendered, scrollHeight 1880
+month@4x scroll-history: R 5.4ms/24x/51el (max 1.7/3el) | L 3.8ms/3x/dirty 10 of 442 | forced 0.0ms/1x | PP 12.7 P 4.1 Lz 2.1 C 16.8 | JS 15.7 | task max 7 >50:0 | gap 17 drop 0/131 loaf 0x max 0
+      layout 3.1ms 4/442 forced=false (no stack)
+month@4x tab-program: R 36.7ms/38x/880el (max 8.1/383el) | L 27.3ms/6x/dirty 23 of 442 | forced 48.9ms/13x | PP 7.0 P 21.9 Lz 8.8 C 6.9 | JS 209.4 | task max 274 >50:1 | gap 267 drop 15/44 loaf 1x max 283
+      forced 27.3ms/2x/0el L animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+      forced 8.1ms/1x/383el R restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      forced 7.8ms/1x/383el R place motion-layer.js:1833 < (anon) motion-layer.js:1840 < syncNativeControls motion-layer.js:1822
+      recalc 7.8ms/383el/F place motion-layer.js:1833 < (anon) motion-layer.js:1840
+      recalc 8.1ms/383el/F restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      layout 25.1ms 6/67 forced=true animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+   nodes: 4350 total, 227 rendered, scrollHeight 2362
+month@4x scroll-program: R 5.9ms/22x/47el (max 1.6/3el) | L 1.6ms/3x/dirty 10 of 364 | forced 0.0ms/1x | PP 12.3 P 4.2 Lz 3.2 C 18.7 | JS 19.1 | task max 8 >50:0 | gap 17 drop 0/134 loaf 0x max 0
+month@4x tab-log: R 41.5ms/37x/780el (max 10.8/331el) | L 20.6ms/6x/dirty 28 of 364 | forced 45.1ms/12x | PP 6.2 P 15.9 Lz 7.2 C 5.4 | JS 209.2 | task max 256 >50:1 | gap 250 drop 14/42 loaf 1x max 265
+      forced 18.0ms/1x/0el L animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+      forced 10.8ms/1x/331el R place motion-layer.js:1833 < (anon) motion-layer.js:1840 < syncNativeControls motion-layer.js:1822
+      forced 8.9ms/1x/331el R restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      recalc 10.8ms/331el/F place motion-layer.js:1833 < (anon) motion-layer.js:1840
+      recalc 8.9ms/331el/F restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      layout 18.0ms 12/52 forced=true animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+   nodes: 4350 total, 178 rendered, scrollHeight 1464
+month@4x scroll-log: R 10.5ms/23x/49el (max 4.0/3el) | L 1.7ms/3x/dirty 10 of 270 | forced 0.1ms/1x | PP 13.9 P 3.6 Lz 2.4 C 14.7 | JS 21.3 | task max 9 >50:0 | gap 17 drop 0/152 loaf 0x max 0
+      recalc 4.0ms/3el (no stack)
+month@4x push-settings: R 37.6ms/26x/735el (max 24.3/354el) | L 25.1ms/16x/dirty 396 of 314 | forced 62.0ms/22x | PP 6.5 P 10.6 Lz 1.0 C 2.7 | JS 196.1 | task max 278 >50:1 | gap 267 drop 15/41 loaf 1x max 282
+      forced 26.9ms/3x/358el R showSettings app.js:18439 < openSettingsView app.js:10936 < openSettingsBtn.onclick app.js:18659
+      forced 10.0ms/1x/354el R animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+      forced 8.2ms/2x/0el L place motion-layer.js:1833 < (anon) motion-layer.js:1840 < syncNativeControls motion-layer.js:1822
+      forced 8.2ms/1x/0el L canTakeFocus app.js:693 < routeHeading app.js:715 < showSettings app.js:18442
+      forced 6.5ms/3x/0el L showSettings app.js:18439 < openSettingsView app.js:10936 < openSettingsBtn.onclick app.js:18659
+      recalc 24.3ms/354el/F showSettings app.js:18439 < openSettingsView app.js:10936
+      recalc 10.0ms/354el/F animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106
+      layout 8.2ms 8/312 forced=true canTakeFocus app.js:693 < routeHeading app.js:715 < showSettings app.js:18442
+      layout 8.2ms 21/308 forced=true place motion-layer.js:1833 < (anon) motion-layer.js:1840 < syncNativeControls motion-layer.js:1822
+      layout 6.4ms 300/314 forced=true showSettings app.js:18439 < openSettingsView app.js:10936 < openSettingsBtn.onclick app.js:18659
+month@4x scroll-settings: R 0.0ms/0x/0el (max 0.0/0el) | L 0.0ms/0x/dirty 0 of 0 | forced 0.0ms/0x | PP 9.8 P 0.0 Lz 0.4 C 18.2 | JS 20.3 | task max 4 >50:0 | gap 17 drop 0/175 loaf 0x max 0
+month@4x theme-dark: R 20.9ms/22x/398el (max 18.6/356el) | L 0.7ms/3x/dirty 11 of 314 | forced 0.0ms/0x | PP 2.6 P 11.7 Lz 2.4 C 0.9 | JS 1.1 | task max 28 >50:0 | gap 33 drop 1/30 loaf 0x max 0
+      recalc 18.6ms/356el (no stack)
+month@4x theme-light: R 16.7ms/22x/398el (max 13.5/356el) | L 1.0ms/3x/dirty 11 of 314 | forced 0.0ms/0x | PP 2.2 P 14.8 Lz 3.3 C 2.6 | JS 2.5 | task max 22 >50:0 | gap 17 drop 0/30 loaf 0x max 0
+      recalc 13.5ms/356el (no stack)
+month@4x pop-settings: R 18.6ms/20x/679el (max 7.8/331el) | L 18.7ms/2x/dirty 22 of 314 | forced 34.3ms/8x | PP 3.2 P 3.3 Lz 1.2 C 13.5 | JS 192.6 | task max 246 >50:1 | gap 233 drop 13/42 loaf 1x max 250
+      forced 17.9ms/1x/0el L animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+      forced 7.8ms/1x/331el R place motion-layer.js:1833 < (anon) motion-layer.js:1840 < syncNativeControls motion-layer.js:1822
+      forced 6.6ms/1x/331el R restoreTabScroll app.js:10908 < b.onclick app.js:18955 < navTo app.js:18458
+      recalc 7.8ms/331el/F place motion-layer.js:1833 < (anon) motion-layer.js:1840
+      recalc 6.6ms/331el/F restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      layout 17.9ms 17/314 forced=true animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+month@4x push-session FAILED Error: page.evaluate: Error: not visible: #history [data-session]
+month@4x pop-session FAILED Error: page.evaluate: TypeError: Cannot read properties of null (reading 'click')
+month@4x text-200: R 2.0ms/1x/1el (max 2.0/1el) | L 29.5ms/1x/dirty 2 of 270 | forced 0.0ms/0x | PP 2.6 P 4.0 Lz 0.2 C 2.9 | JS 3.3 | task max 40 >50:0 | gap 33 drop 1/29 loaf 0x max 0
+      layout 29.5ms 2/270 forced=false (no stack)
+month@4x text-100: R 1.1ms/1x/1el (max 1.1/1el) | L 22.5ms/1x/dirty 2 of 270 | forced 0.0ms/0x | PP 1.7 P 3.0 Lz 0.5 C 2.8 | JS 0.9 | task max 30 >50:0 | gap 17 drop 0/30 loaf 0x max 0
+      layout 22.5ms 2/270 forced=false (no stack)
+month@4x sheet-open: R 27.8ms/20x/408el (max 24.2/372el) | L 4.7ms/3x/dirty 79 of 341 | forced 0.0ms/0x | PP 2.7 P 3.9 Lz 2.3 C 2.1 | JS 2.9 | task max 36 >50:0 | gap 33 drop 1/32 loaf 0x max 0
+      recalc 24.2ms/372el focusQuietly motion-layer.js:1967 < quietFocus app.js:720
+      layout 4.6ms 74/341 forced=false focusQuietly motion-layer.js:1967 < quietFocus app.js:720 < openModal app.js:1050
+month@4x sheet-drag: R 24.3ms/52x/71el (max 1.3/2el) | L 0.0ms/0x/dirty 0 of 0 | forced 2.4ms/2x | PP 4.1 P 0.8 Lz 10.6 C 8.7 | JS 25.0 | task max 7 >50:0 | gap 17 drop 0/96 loaf 0x max 0
+month@4x sheet-close: R 18.5ms/17x/364el (max 14.2/331el) | L 0.7ms/1x/dirty 3 of 270 | forced 14.9ms/2x | PP 0.8 P 2.7 Lz 1.4 C 5.4 | JS 13.4 | task max 23 >50:0 | gap 17 drop 0/49 loaf 0x max 0
+      forced 14.2ms/1x/331el R canTakeFocus app.js:693 < resolveReturnFocus app.js:701 < finish app.js:1067
+      recalc 14.2ms/331el/F canTakeFocus app.js:693 < resolveReturnFocus app.js:701
+month@4x enter-workout: R 154.7ms/33x/2983el (max 20.8/444el) | L 22.2ms/10x/dirty 498 of 439 | forced 17.0ms/8x | PP 12.1 P 14.9 Lz 7.9 C 9.1 | JS 22.7 | task max 239 >50:1 | gap 250 drop 16/81 loaf 2x max 252
+      forced 12.5ms/3x/304el R guardDock app.js:6813
+      forced 3.6ms/3x/4el R focusQuietly motion-layer.js:1967 < quietFocus app.js:720 < focusRoute app.js:726
+      recalc 18.5ms/276el animatePush motion-layer.js:518 < (anon) app.js:791
+      recalc 20.8ms/444el syncShelfUnder focus-shelf-ui.js:760 < fitFocusLedger focus-shelf-ui.js:772
+      recalc 7.3ms/91el rootTextScaled focus-shelf-ui.js:908 < syncTextScale focus-shelf-ui.js:912
+      recalc 7.2ms/125el tall focus-shelf-ui.js:862 < syncFocusFloor focus-shelf-ui.js:879
+      recalc 6.8ms/125el tall focus-shelf-ui.js:862 < syncFocusFloor focus-shelf-ui.js:882
+      recalc 14.7ms/389el presentWorkoutEntry app.js:7118
+      recalc 6.2ms/151el/F guardDock app.js:6813
+      recalc 6.3ms/151el/F guardDock app.js:6813
+      recalc 6.7ms/151el (no stack)
+      layout 8.2ms 157/171 forced=false animatePush motion-layer.js:518 < (anon) app.js:791 < setWorkoutActive app.js:6535
+      layout 6.6ms 185/439 forced=false syncShelfUnder focus-shelf-ui.js:760 < fitFocusLedger focus-shelf-ui.js:772 < (anon) focus-shelf-ui.js:747
+      layout 5.2ms 121/348 forced=false presentWorkoutEntry app.js:7118
+   nodes: 4542 total, 130 rendered; dialog undefined
+month@4x swipe-1: R 18.3ms/35x/229el (max 7.6/100el) | L 23.2ms/3x/dirty 192 of 368 | forced 35.7ms/7x | PP 11.8 P 4.6 Lz 12.7 C 13.7 | JS 40.6 | task max 93 >50:1 | gap 83 drop 4/104 loaf 1x max 105
+      forced 18.8ms/1x/0el L syncShelfUnder focus-shelf-ui.js:760 < fitFocusLedger focus-shelf-ui.js:772 < (anon) focus-shelf-ui.js:747
+      forced 7.6ms/1x/100el R focusStep app.js:6964 < focusStep motion-layer.js:1033 < focusPointerMove motion-layer.js:1251
+      forced 4.3ms/1x/95el R rootTextScaled focus-shelf-ui.js:908 < syncTextScale focus-shelf-ui.js:912 < sizeFocusCard focus-shelf-ui.js:916
+      forced 4.0ms/1x/0el L focusStep app.js:6964 < focusStep motion-layer.js:1033 < focusPointerMove motion-layer.js:1251
+      recalc 7.6ms/100el/F focusStep app.js:6964 < focusStep motion-layer.js:1033
+      recalc 4.3ms/95el/F rootTextScaled focus-shelf-ui.js:908 < syncTextScale focus-shelf-ui.js:912
+      layout 18.8ms 12/36 forced=true syncShelfUnder focus-shelf-ui.js:760 < fitFocusLedger focus-shelf-ui.js:772 < (anon) focus-shelf-ui.js:747
+      layout 4.0ms 165/368 forced=true focusStep app.js:6964 < focusStep motion-layer.js:1033 < focusPointerMove motion-layer.js:1251
+month@4x swipe-2: R 19.4ms/35x/312el (max 7.1/186el) | L 20.0ms/3x/dirty 331 of 515 | forced 31.2ms/7x | PP 9.5 P 6.6 Lz 16.1 C 10.5 | JS 36.1 | task max 73 >50:1 | gap 67 drop 3/102 loaf 1x max 83
+      forced 13.2ms/1x/0el L syncShelfUnder focus-shelf-ui.js:760 < fitFocusLedger focus-shelf-ui.js:772 < (anon) focus-shelf-ui.js:747
+      forced 7.1ms/1x/186el R focusStep app.js:6964 < focusStep motion-layer.js:1033 < focusPointerMove motion-layer.js:1251
+      forced 6.2ms/1x/0el L focusStep app.js:6964 < focusStep motion-layer.js:1033 < focusPointerMove motion-layer.js:1251
+      forced 3.7ms/1x/91el R rootTextScaled focus-shelf-ui.js:908 < syncTextScale focus-shelf-ui.js:912 < sizeFocusCard focus-shelf-ui.js:916
+      recalc 7.1ms/186el/F focusStep app.js:6964 < focusStep motion-layer.js:1033
+      layout 13.2ms 12/36 forced=true syncShelfUnder focus-shelf-ui.js:760 < fitFocusLedger focus-shelf-ui.js:772 < (anon) focus-shelf-ui.js:747
+      layout 6.2ms 304/515 forced=true focusStep app.js:6964 < focusStep motion-layer.js:1033 < focusPointerMove motion-layer.js:1251
+   (wheel-open: tap did nothing, clicking; top element shelf__fieldbtn)
+month@4x wheel-open: R 41.9ms/31x/764el (max 25.6/701el) | L 24.5ms/6x/dirty 1306 of 1432 | forced 55.3ms/14x | PP 15.2 P 3.6 Lz 5.6 C 34.1 | JS 58.9 | task max 53 >50:1 | gap 50 drop 2/371 loaf 1x max 77
+      forced 26.1ms/3x/703el R focusQuietly motion-layer.js:1967 < quietFocus app.js:720 < openModal app.js:1050
+      forced 11.5ms/1x/0el L focusQuietly motion-layer.js:1967 < quietFocus app.js:720 < openModal app.js:1050
+      forced 9.8ms/1x/0el L rootTextScaled focus-shelf-ui.js:908 < syncTextScale focus-shelf-ui.js:912 < syncFocusFloor focus-shelf-ui.js:860
+      forced 4.3ms/1x/6el R (anon) motion-layer.js:1202 < focusPointerDown motion-layer.js:1202
+      recalc 4.3ms/6el/F (anon) motion-layer.js:1202 < focusPointerDown motion-layer.js:1202
+      recalc 25.6ms/701el/F focusQuietly motion-layer.js:1967 < quietFocus app.js:720
+      layout 11.5ms 1222/1432 forced=true focusQuietly motion-layer.js:1967 < quietFocus app.js:720 < openModal app.js:1050
+      layout 9.8ms 13/164 forced=true rootTextScaled focus-shelf-ui.js:908 < syncTextScale focus-shelf-ui.js:912 < syncFocusFloor focus-shelf-ui.js:860
+month@4x wheel-spin: R 40.9ms/79x/793el (max 1.4/10el) | L 8.5ms/6x/dirty 54 of 1432 | forced 0.0ms/0x | PP 20.7 P 2.6 Lz 33.0 C 24.4 | JS 32.7 | task max 9 >50:0 | gap 17 drop 0/97 loaf 0x max 0
+month@4x wheel-close: R 18.5ms/18x/323el (max 14.8/288el) | L 0.1ms/1x/dirty 3 of 213 | forced 15.1ms/3x | PP 3.3 P 1.8 Lz 1.9 C 4.6 | JS 11.8 | task max 23 >50:0 | gap 17 drop 0/49 loaf 0x max 0
+      forced 14.8ms/1x/288el R canTakeFocus app.js:693 < resolveReturnFocus app.js:701 < finish app.js:1067
+      recalc 14.8ms/288el/F canTakeFocus app.js:693 < resolveReturnFocus app.js:701
+month@4x pad-tap: R 12.5ms/10x/297el (max 8.8/288el) | L 12.4ms/3x/dirty 52 of 213 | forced 10.6ms/5x | PP 2.0 P 1.8 Lz 0.8 C 4.2 | JS 19.4 | task max 29 >50:0 | gap 17 drop 0/48 loaf 0x max 0
+      forced 8.8ms/1x/288el R guardDock app.js:6813
+      recalc 8.8ms/288el/F guardDock app.js:6813
+      layout 10.9ms 20/211 forced=false (no stack)
+month@4x log-set: R 76.7ms/62x/1116el (max 18.0/314el) | L 60.5ms/56x/dirty 1053 of 242 | forced 13.2ms/11x | PP 8.9 P 19.7 Lz 6.1 C 7.3 | JS 43.3 | task max 192 >50:1 | gap 200 drop 11/58 loaf 1x max 203
+      forced 8.5ms/1x/153el R update app.js:18712
+      forced 2.0ms/1x/2el R (anon) motion-layer.js:1202 < focusPointerDown motion-layer.js:1202
+      recalc 18.0ms/314el layoutRestContour rest-dial-ui.js:181 < syncRestTab rest-dial-ui.js:240
+      recalc 7.2ms/117el fitFocusLedger focus-shelf-ui.js:777 < (anon) focus-shelf-ui.js:747
+      recalc 7.2ms/117el rootTextScaled focus-shelf-ui.js:908 < syncTextScale focus-shelf-ui.js:912
+      recalc 8.0ms/153el tall focus-shelf-ui.js:862 < syncFocusFloor focus-shelf-ui.js:879
+      recalc 8.6ms/153el tall focus-shelf-ui.js:862 < syncFocusFloor focus-shelf-ui.js:882
+      recalc 8.5ms/153el/F update app.js:18712
+      layout 15.2ms 9/38 forced=false layoutRestContour rest-dial-ui.js:181 < syncRestTab rest-dial-ui.js:240 < updateFocusChrome app.js:6550
+      layout 11.1ms 26/239 forced=false renderWorkout app.js:8613 < logWarmupStep app.js:7640
+      layout 10.9ms 16/241 forced=false (no stack)
+month@4x idle-resting-3s: R 38.8ms/180x/381el (max 0.9/2el) | L 88.6ms/180x/dirty 3420 of 242 | forced 0.0ms/0x | PP 36.2 P 48.9 Lz 29.1 C 22.4 | JS 86.4 | task max 15 >50:0 | gap undefined drop undefined/undefined loaf undefinedx max undefined
+      layout 12.2ms 16/241 forced=false (no stack)
+      layout 11.9ms 16/241 forced=false (no stack)
+      layout 11.9ms 16/241 forced=false (no stack)
+month@4x rest-open: R 70.7ms/64x/1284el (max 26.3/350el) | L 23.6ms/57x/dirty 1060 of 295 | forced 45.5ms/17x | PP 16.1 P 19.4 Lz 11.5 C 7.6 | JS 49.2 | task max 75 >50:1 | gap 67 drop 3/57 loaf 1x max 82
+      forced 27.5ms/4x/354el R focusQuietly motion-layer.js:1967 < quietFocus app.js:720 < openModal app.js:1050
+      forced 10.1ms/1x/370el R place motion-layer.js:1833 < (anon) motion-layer.js:1840 < syncNativeControls motion-layer.js:1822
+      forced 2.9ms/2x/0el L focusQuietly motion-layer.js:1967 < quietFocus app.js:720 < openModal app.js:1050
+      recalc 26.3ms/350el/F focusQuietly motion-layer.js:1967 < quietFocus app.js:720
+      recalc 10.1ms/370el/F place motion-layer.js:1833 < (anon) motion-layer.js:1840
+      recalc 13.9ms/370el (no stack)
+month@4x rest-close: R 32.7ms/49x/468el (max 13.8/314el) | L 13.8ms/48x/dirty 915 of 295 | forced 14.9ms/7x | PP 9.1 P 18.5 Lz 9.3 C 9.1 | JS 30.2 | task max 18 >50:0 | gap 17 drop 0/54 loaf 0x max 0
+      forced 13.8ms/1x/314el R canTakeFocus app.js:693 < resolveReturnFocus app.js:701 < finish app.js:1067
+      recalc 13.8ms/314el/F canTakeFocus app.js:693 < resolveReturnFocus app.js:701
+month@4x leave-workout: R 62.1ms/53x/1037el (max 13.3/480el) | L 68.0ms/19x/dirty 158 of 495 | forced 26.2ms/13x | PP 16.4 P 23.2 Lz 8.3 C 3.7 | JS 35.1 | task max 154 >50:1 | gap 167 drop 11/48 loaf 1x max 184
+      forced 8.4ms/2x/126el R tall focus-shelf-ui.js:862 < syncFocusFloor focus-shelf-ui.js:879 < (anon) focus-shelf-ui.js:901
+      forced 7.9ms/2x/126el R tall focus-shelf-ui.js:862 < syncFocusFloor focus-shelf-ui.js:882 < (anon) focus-shelf-ui.js:901
+      forced 6.7ms/1x/91el R rootTextScaled focus-shelf-ui.js:908 < syncTextScale focus-shelf-ui.js:912 < sizeFocusCard focus-shelf-ui.js:916
+      recalc 13.3ms/480el animateDisclosure motion-layer.js:682 < renderTodayLive today-ui.js:224
+      recalc 6.7ms/91el/F rootTextScaled focus-shelf-ui.js:908 < syncTextScale focus-shelf-ui.js:912
+      recalc 8.4ms/125el/F tall focus-shelf-ui.js:862 < syncFocusFloor focus-shelf-ui.js:879
+      recalc 7.9ms/125el/F tall focus-shelf-ui.js:862 < syncFocusFloor focus-shelf-ui.js:882
+      recalc 7.4ms/125el (no stack)
+      recalc 4.3ms/7el (no stack)
+      layout 29.9ms 13/214 forced=false animatePush motion-layer.js:518 < (anon) app.js:791 < setWorkoutActive app.js:6535
+      layout 19.6ms 13/319 forced=false animateDisclosure motion-layer.js:678 < renderTodayLive today-ui.js:224 < renderToday today-ui.js:420
+      layout 13.1ms 17/439 forced=false leaveWorkout app.js:7132
+month@4x type-history-search: R 53.6ms/12x/1495el (max 11.7/446el) | L 14.9ms/12x/dirty 136 of 474 | forced 58.7ms/22x | PP 4.1 P 4.5 Lz 3.6 C 9.6 | JS 38.4 | task max 33 >50:0 | gap 17 drop 0/64 loaf 0x max 0
+      forced 44.4ms/11x/1286el R (no stack)
+      forced 14.3ms/11x/0el L (no stack)
+      recalc 11.7ms/446el/F (no stack)
+      recalc 8.1ms/209el/F (no stack)
+      recalc 8.2ms/209el/F (no stack)
+      recalc 7.7ms/209el/F (no stack)
+      recalc 7.4ms/209el/F (no stack)
+      recalc 9.2ms/209el (no stack)
+      layout 9.8ms 6/97 forced=true (no stack)
+-- month@4x done at 56s
+new@4x boot: R 150.3ms/33x/2697el (max 61.9/201el) | L 39.3ms/7x/dirty 41 of 249 | forced 82.9ms/5x | PP 5.3 P 7.2 Lz 3.7 C 3.3 | JS 72.2 | task max 184 >50:3 | gap undefined drop undefined/undefined loaf undefinedx max undefined
+      forced 61.9ms/1x/201el R navRect app.js:5643 < sync app.js:5655 < mountDockLens app.js:5677
+      forced 7.9ms/1x/323el R navRect app.js:5643 < sync app.js:5655 < MutationObserver.observe.attributes app.js:5678
+      forced 7.0ms/1x/322el R guardDock app.js:6813
+      forced 5.6ms/1x/203el R mountTopBars app.js:5697 < (anon) app.js:5707
+      recalc 7.5ms/142el (no stack)
+      recalc 11.7ms/157el (no stack)
+      recalc 4.4ms/189el (no stack)
+      recalc 61.9ms/201el/F navRect app.js:5643 < sync app.js:5655
+      recalc 5.6ms/203el/F mountTopBars app.js:5697 < (anon) app.js:5707
+      recalc 5.8ms/205el (no stack)
+      recalc 5.1ms/204el (no stack)
+      recalc 8.5ms/206el apply app.js:6788 < trackSheetViewport app.js:6834
+      recalc 10.8ms/201el animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106
+      recalc 7.4ms/322el place motion-layer.js:1833 < (anon) motion-layer.js:1840
+      recalc 7.9ms/323el/F navRect app.js:5643 < sync app.js:5655
+      recalc 7.0ms/322el/F guardDock app.js:6813
+      layout 16.9ms 12/71 forced=false animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+      layout 11.3ms 2/2 forced=false (no stack)
+      layout 9.4ms 3/249 forced=false (no stack)
+new@4x tab-stats: R 30.6ms/35x/511el (max 5.8/201el) | L 11.9ms/5x/dirty 33 of 249 | forced 26.0ms/11x | PP 4.0 P 7.2 Lz 7.1 C 6.7 | JS 103.1 | task max 120 >50:1 | gap 117 drop 6/41 loaf 1x max 133
+      forced 10.1ms/1x/0el L animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+      forced 5.8ms/1x/201el R place motion-layer.js:1833 < (anon) motion-layer.js:1840 < syncNativeControls motion-layer.js:1822
+      forced 5.1ms/1x/201el R restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      recalc 5.8ms/201el/F place motion-layer.js:1833 < (anon) motion-layer.js:1840
+      recalc 5.1ms/201el/F restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      layout 10.1ms 19/71 forced=true animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+   nodes: 2744 total, 50 rendered, scrollHeight 844
+new@4x scroll-stats: R 0.0ms/0x/0el (max 0.0/0el) | L 0.0ms/0x/dirty 0 of 0 | forced 0.0ms/0x | PP 4.9 P 0.0 Lz 0.8 C 10.8 | JS 14.0 | task max 4 >50:0 | gap 17 drop 0/122 loaf 0x max 0
+new@4x tab-history: R 30.4ms/38x/487el (max 6.0/184el) | L 16.8ms/7x/dirty 34 of 73 | forced 33.5ms/14x | PP 6.0 P 7.5 Lz 5.9 C 5.2 | JS 94.6 | task max 129 >50:1 | gap 117 drop 6/43 loaf 1x max 137
+      forced 17.3ms/2x/0el L animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+      forced 6.0ms/1x/184el R place motion-layer.js:1833 < (anon) motion-layer.js:1840 < syncNativeControls motion-layer.js:1822
+      forced 5.1ms/1x/184el R restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      forced 2.4ms/2x/6el R navRect app.js:5643 < sync app.js:5655 < MutationObserver.observe.attributes app.js:5678
+      recalc 6.0ms/184el/F place motion-layer.js:1833 < (anon) motion-layer.js:1840
+      recalc 5.1ms/184el/F restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      layout 15.4ms 13/49 forced=true animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+   nodes: 2744 total, 40 rendered, scrollHeight 844
+new@4x scroll-history: R 0.0ms/0x/0el (max 0.0/0el) | L 0.0ms/0x/dirty 0 of 0 | forced 0.0ms/0x | PP 3.2 P 0.0 Lz 0.2 C 7.5 | JS 11.2 | task max 5 >50:0 | gap 17 drop 0/124 loaf 0x max 0
+new@4x tab-program: R 32.4ms/38x/884el (max 7.3/383el) | L 24.0ms/6x/dirty 23 of 364 | forced 44.4ms/13x | PP 9.2 P 18.2 Lz 6.8 C 3.6 | JS 90.1 | task max 133 >50:1 | gap 117 drop 6/42 loaf 1x max 139
+      forced 24.4ms/2x/0el L animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+      forced 7.3ms/1x/383el R restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      forced 7.2ms/1x/383el R place motion-layer.js:1833 < (anon) motion-layer.js:1840 < syncNativeControls motion-layer.js:1822
+      forced 2.4ms/2x/6el R navRect app.js:5643 < sync app.js:5655 < MutationObserver.observe.attributes app.js:5678
+      recalc 7.2ms/383el/F place motion-layer.js:1833 < (anon) motion-layer.js:1840
+      recalc 7.3ms/383el/F restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      layout 23.0ms 6/51 forced=true animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+   nodes: 2744 total, 227 rendered, scrollHeight 2362
+new@4x scroll-program: R 4.6ms/23x/49el (max 0.9/3el) | L 2.5ms/3x/dirty 10 of 364 | forced 0.0ms/1x | PP 11.8 P 3.1 Lz 2.0 C 22.6 | JS 22.2 | task max 6 >50:0 | gap 17 drop 0/162 loaf 0x max 0
+new@4x tab-log: R 33.9ms/36x/754el (max 7.1/319el) | L 14.3ms/5x/dirty 26 of 364 | forced 32.0ms/12x | PP 6.3 P 11.1 Lz 6.4 C 3.9 | JS 82.7 | task max 116 >50:1 | gap 100 drop 5/43 loaf 1x max 123
+      forced 13.0ms/1x/0el L animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+      forced 7.1ms/1x/319el R place motion-layer.js:1833 < (anon) motion-layer.js:1840 < syncNativeControls motion-layer.js:1822
+      forced 6.6ms/1x/319el R restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      forced 2.5ms/2x/6el R navRect app.js:5643 < sync app.js:5655 < MutationObserver.observe.attributes app.js:5678
+      recalc 7.1ms/319el/F place motion-layer.js:1833 < (anon) motion-layer.js:1840
+      recalc 6.6ms/319el/F restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      layout 13.0ms 12/52 forced=true animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+   nodes: 2744 total, 167 rendered, scrollHeight 1371
+new@4x scroll-log: R 10.3ms/23x/49el (max 3.6/3el) | L 1.3ms/3x/dirty 10 of 249 | forced 0.3ms/1x | PP 10.5 P 2.8 Lz 2.7 C 14.0 | JS 17.0 | task max 8 >50:0 | gap 17 drop 0/148 loaf 0x max 0
+new@4x push-settings: R 35.4ms/26x/735el (max 22.6/354el) | L 25.8ms/16x/dirty 396 of 314 | forced 56.9ms/22x | PP 4.6 P 7.3 Lz 0.5 C 3.8 | JS 77.1 | task max 148 >50:1 | gap 133 drop 7/41 loaf 1x max 154
+      forced 23.6ms/3x/358el R showSettings app.js:18439 < openSettingsView app.js:10936 < openSettingsBtn.onclick app.js:18659
+      forced 8.3ms/2x/0el L place motion-layer.js:1833 < (anon) motion-layer.js:1840 < syncNativeControls motion-layer.js:1822
+      forced 7.8ms/1x/0el L canTakeFocus app.js:693 < routeHeading app.js:715 < showSettings app.js:18442
+      forced 7.8ms/1x/354el R animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+      forced 6.2ms/3x/0el L showSettings app.js:18439 < openSettingsView app.js:10936 < openSettingsBtn.onclick app.js:18659
+      recalc 22.6ms/354el/F showSettings app.js:18439 < openSettingsView app.js:10936
+      recalc 7.8ms/354el/F animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106
+      layout 8.3ms 21/308 forced=true place motion-layer.js:1833 < (anon) motion-layer.js:1840 < syncNativeControls motion-layer.js:1822
+      layout 7.8ms 8/312 forced=true canTakeFocus app.js:693 < routeHeading app.js:715 < showSettings app.js:18442
+      layout 5.6ms 300/314 forced=true showSettings app.js:18439 < openSettingsView app.js:10936 < openSettingsBtn.onclick app.js:18659
+new@4x scroll-settings: R 0.0ms/0x/0el (max 0.0/0el) | L 0.0ms/0x/dirty 0 of 0 | forced 0.0ms/0x | PP 5.4 P 0.0 Lz 0.1 C 11.7 | JS 11.7 | task max 6 >50:0 | gap 33 drop 1/124 loaf 0x max 0
+new@4x theme-dark: R 19.0ms/22x/398el (max 17.4/356el) | L 0.2ms/3x/dirty 11 of 314 | forced 0.0ms/0x | PP 4.3 P 8.4 Lz 1.6 C 4.1 | JS 2.3 | task max 25 >50:0 | gap 17 drop 0/31 loaf 0x max 0
+      recalc 17.4ms/356el (no stack)
+new@4x theme-light: R 13.0ms/22x/398el (max 11.3/356el) | L 0.9ms/3x/dirty 11 of 314 | forced 0.0ms/0x | PP 1.3 P 12.4 Lz 4.3 C 2.4 | JS 2.0 | task max 19 >50:0 | gap 17 drop 0/30 loaf 0x max 0
+      recalc 11.3ms/356el (no stack)
+new@4x pop-settings: R 15.9ms/20x/655el (max 7.5/319el) | L 14.6ms/2x/dirty 22 of 314 | forced 28.8ms/8x | PP 4.9 P 5.5 Lz 0.4 C 2.9 | JS 79.9 | task max 118 >50:1 | gap 100 drop 5/41 loaf 1x max 124
+      forced 14.1ms/1x/0el L animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+      forced 7.5ms/1x/319el R place motion-layer.js:1833 < (anon) motion-layer.js:1840 < syncNativeControls motion-layer.js:1822
+      forced 6.4ms/1x/319el R restoreTabScroll app.js:10908 < b.onclick app.js:18955 < navTo app.js:18458
+      recalc 7.5ms/319el/F place motion-layer.js:1833 < (anon) motion-layer.js:1840
+      recalc 6.4ms/319el/F restoreTabScroll app.js:10908 < b.onclick app.js:18955
+      layout 14.1ms 17/314 forced=true animateDisclosure motion-layer.js:678 < setDisclosure app.js:1106 < renderProfileSettings settings-ui.js:214
+new@4x text-200: R 1.8ms/1x/1el (max 1.8/1el) | L 26.4ms/1x/dirty 2 of 249 | forced 0.0ms/0x | PP 3.7 P 3.3 Lz 0.5 C 1.7 | JS 1.1 | task max 36 >50:0 | gap 33 drop 1/29 loaf 0x max 0
+      layout 26.4ms 2/249 forced=false (no stack)
+new@4x text-100: R 1.6ms/1x/1el (max 1.6/1el) | L 19.2ms/1x/dirty 2 of 249 | forced 0.0ms/0x | PP 3.0 P 2.6 Lz 0.7 C 0.9 | JS 0.6 | task max 26 >50:0 | gap 17 drop 0/30 loaf 0x max 0
+      layout 19.2ms 2/249 forced=false (no stack)
+new@4x sheet-open: R 25.5ms/21x/397el (max 21.8/360el) | L 5.6ms/3x/dirty 79 of 320 | forced 0.0ms/0x | PP 3.5 P 3.2 Lz 1.2 C 3.8 | JS 2.2 | task max 35 >50:0 | gap 33 drop 1/32 loaf 0x max 0
+      recalc 21.8ms/360el focusQuietly motion-layer.js:1967 < quietFocus app.js:720
+      layout 5.2ms 74/320 forced=false focusQuietly motion-layer.js:1967 < quietFocus app.js:720 < openModal app.js:1050
+new@4x sheet-drag: R 31.0ms/52x/71el (max 1.3/1el) | L 0.0ms/0x/dirty 0 of 0 | forced 1.7ms/2x | PP 7.6 P 0.1 Lz 11.4 C 9.1 | JS 25.7 | task max 7 >50:0 | gap 17 drop 0/96 loaf 0x max 0
+new@4x sheet-close: R 17.5ms/18x/353el (max 12.7/319el) | L 0.5ms/1x/dirty 3 of 249 | forced 13.9ms/3x | PP 2.0 P 1.2 Lz 0.4 C 18.8 | JS 9.6 | task max 22 >50:0 | gap 17 drop 0/48 loaf 0x max 0
+      forced 12.7ms/1x/319el R canTakeFocus app.js:693 < resolveReturnFocus app.js:701 < finish app.js:1067
+      recalc 12.7ms/319el/F canTakeFocus app.js:693 < resolveReturnFocus app.js:701
+new@4x enter-workout: R 149.5ms/35x/2907el (max 20.0/420el) | L 19.4ms/11x/dirty 424 of 385 | forced 18.3ms/9x | PP 11.0 P 17.2 Lz 8.2 C 9.3 | JS 28.7 | task max 193 >50:1 | gap 217 drop 12/84 loaf 1x max 205
+      forced 14.8ms/4x/284el R guardDock app.js:6813
+      forced 3.0ms/3x/4el R focusQuietly motion-layer.js:1967 < quietFocus app.js:720 < focusRoute app.js:726
+      recalc 17.5ms/264el animatePush motion-layer.js:518 < (anon) app.js:791
+      recalc 20.0ms/420el syncShelfUnder focus-shelf-ui.js:760 < fitFocusLedger focus-shelf-ui.js:772
+      recalc 6.9ms/79el over focus-shelf-ui.js:795 < fitFocusLedger focus-shelf-ui.js:815
+      recalc 7.1ms/113el tall focus-shelf-ui.js:862 < syncFocusFloor focus-shelf-ui.js:879
+      recalc 6.8ms/113el tall focus-shelf-ui.js:862 < syncFocusFloor focus-shelf-ui.js:882
+      recalc 12.3ms/365el presentWorkoutEntry app.js:7118
+      recalc 6.2ms/139el/F guardDock app.js:6813
+      recalc 7.7ms/139el/F guardDock app.js:6813
+      recalc 6.9ms/139el (no stack)
+      layout 8.3ms 152/385 forced=false syncShelfUnder focus-shelf-ui.js:760 < fitFocusLedger focus-shelf-ui.js:772 < (anon) focus-shelf-ui.js:747
+      layout 6.1ms 136/150 forced=false animatePush motion-layer.js:518 < (anon) app.js:791 < setWorkoutActive app.js:6535
+      layout 3.4ms 99/294 forced=false presentWorkoutEntry app.js:7118
+   nodes: 2905 total, 119 rendered; dialog undefined
+new@4x swipe-1: R 30.7ms/36x/464el (max 11.2/275el) | L 19.2ms/8x/dirty 163 of 287 | forced 41.0ms/9x | PP 11.1 P 5.2 Lz 11.6 C 8.7 | JS 37.6 | task max 80 >50:1 | gap 67 drop 3/104 loaf 1x max 92
+      forced 14.4ms/1x/0el L syncShelfUnder focus-shelf-ui.js:760 < fitFocusLedger focus-shelf-ui.js:772 < (anon) focus-shelf-ui.js:747
+      forced 11.2ms/1x/275el R focusOpenRow app.js:8593 < renderWorkout app.js:8610 < focusGo app.js:6951
+      forced 7.5ms/1x/76el R focusStep app.js:6964 < focusStep motion-layer.js:1033 < focusPointerMove motion-layer.js:1251
+      forced 3.5ms/1x/0el L focusStep app.js:6964 < focusStep motion-layer.js:1033 < focusPointerMove motion-layer.js:1251
+      forced 3.3ms/1x/79el R over focus-shelf-ui.js:795 < fitFocusLedger focus-shelf-ui.js:815 < (anon) focus-shelf-ui.js:747
+      recalc 7.5ms/76el/F focusStep app.js:6964 < focusStep motion-layer.js:1033
+      recalc 11.2ms/275el/F focusOpenRow app.js:8593 < renderWorkout app.js:8610
+      layout 14.4ms 12/36 forced=true syncShelfUnder focus-shelf-ui.js:760 < fitFocusLedger focus-shelf-ui.js:772 < (anon) focus-shelf-ui.js:747
+      layout 3.5ms 117/287 forced=true focusStep app.js:6964 < focusStep motion-layer.js:1033 < focusPointerMove motion-layer.js:1251
+new@4x swipe-2: R 28.0ms/36x/538el (max 10.0/276el) | L 16.8ms/8x/dirty 270 of 394 | forced 36.3ms/9x | PP 10.0 P 6.1 Lz 18.1 C 11.4 | JS 33.6 | task max 73 >50:1 | gap 67 drop 3/103 loaf 1x max 84
+      forced 11.8ms/1x/0el L syncShelfUnder focus-shelf-ui.js:760 < fitFocusLedger focus-shelf-ui.js:772 < (anon) focus-shelf-ui.js:747
+      forced 10.0ms/1x/276el R focusOpenRow app.js:8593 < renderWorkout app.js:8610 < focusGo app.js:6951
+      forced 5.7ms/1x/148el R focusStep app.js:6964 < focusStep motion-layer.js:1033 < focusPointerMove motion-layer.js:1251
+      forced 4.0ms/1x/0el L focusStep app.js:6964 < focusStep motion-layer.js:1033 < focusPointerMove motion-layer.js:1251
+      forced 3.5ms/1x/79el R over focus-shelf-ui.js:795 < fitFocusLedger focus-shelf-ui.js:815 < (anon) focus-shelf-ui.js:747
+      recalc 5.7ms/148el/F focusStep app.js:6964 < focusStep motion-layer.js:1033
+      recalc 10.0ms/276el/F focusOpenRow app.js:8593 < renderWorkout app.js:8610
+      layout 11.8ms 12/36 forced=true syncShelfUnder focus-shelf-ui.js:760 < fitFocusLedger focus-shelf-ui.js:772 < (anon) focus-shelf-ui.js:747
+      layout 4.0ms 224/394 forced=true focusStep app.js:6964 < focusStep motion-layer.js:1033 < focusPointerMove motion-layer.js:1251
+new@4x wheel-open: R 35.9ms/27x/745el (max 22.0/689el) | L 13.1ms/5x/dirty 1298 of 1399 | forced 37.5ms/8x | PP 8.5 P 5.1 Lz 3.4 C 4.4 | JS 21.8 | task max 68 >50:1 | gap 50 drop 2/48 loaf 1x max 74
+      forced 22.4ms/3x/691el R focusQuietly motion-layer.js:1967 < quietFocus app.js:720 < openModal app.js:1050
+      forced 9.8ms/1x/0el L focusQuietly motion-layer.js:1967 < quietFocus app.js:720 < openModal app.js:1050
+      forced 3.5ms/1x/6el R (anon) motion-layer.js:1202 < focusPointerDown motion-layer.js:1202
+      recalc 22.0ms/689el/F focusQuietly motion-layer.js:1967 < quietFocus app.js:720
+      layout 9.8ms 1239/1399 forced=true focusQuietly motion-layer.js:1967 < quietFocus app.js:720 < openModal app.js:1050
+new@4x wheel-spin: R 44.1ms/79x/699el (max 1.7/6el) | L 9.5ms/6x/dirty 54 of 1399 | forced 0.0ms/0x | PP 19.3 P 3.2 Lz 35.5 C 20.4 | JS 24.3 | task max 10 >50:0 | gap 17 drop 0/98 loaf 0x max 0
+new@4x wheel-close: R 18.8ms/18x/312el (max 15.5/276el) | L 0.9ms/1x/dirty 17 of 180 | forced 16.6ms/3x | PP 5.2 P 1.4 Lz 1.9 C 4.1 | JS 7.4 | task max 25 >50:0 | gap 17 drop 0/48 loaf 0x max 0
+      forced 15.5ms/1x/276el R canTakeFocus app.js:693 < resolveReturnFocus app.js:701 < finish app.js:1067
+      recalc 15.5ms/276el/F canTakeFocus app.js:693 < resolveReturnFocus app.js:701
+new@4x pad-tap: R 5.3ms/17x/18el (max 1.3/0el) | L 22.9ms/6x/dirty 119 of 180 | forced 24.1ms/10x | PP 3.7 P 2.7 Lz 2.4 C 4.3 | JS 22.7 | task max 32 >50:0 | gap 17 drop 0/49 loaf 0x max 0
+      forced 10.2ms/1x/0el L playBeat focus-motion-ui.js:41 < shelfValueMove focus-motion-ui.js:63 < syncShelfField app.js:8565
+      forced 8.4ms/1x/0el L guardDock app.js:6813
+      layout 10.2ms 20/178 forced=true playBeat focus-motion-ui.js:41 < shelfValueMove focus-motion-ui.js:63 < syncShelfField app.js:8565
+      layout 8.4ms 24/178 forced=true guardDock app.js:6813
+new@4x log-set: R 103.1ms/75x/1901el (max 15.6/308el) | L 95.4ms/67x/dirty 1248 of 216 | forced 17.8ms/17x | PP 12.7 P 17.1 Lz 14.0 C 12.0 | JS 52.2 | task max 244 >50:1 | gap 267 drop 15/56 loaf 1x max 257
+      forced 10.3ms/1x/0el L fitMaxSetBar max-set-ui.js:130 < paintRestTab rest-dial-ui.js:269 < syncRestTab rest-dial-ui.js:249
+      forced 2.1ms/1x/2el R (anon) motion-layer.js:1202 < focusPointerDown motion-layer.js:1202
+      recalc 15.6ms/308el layoutRestContour rest-dial-ui.js:181 < syncRestTab rest-dial-ui.js:240
+      recalc 8.1ms/308el focusOpenRow app.js:8593 < renderWorkout app.js:8610
+      recalc 11.9ms/310el layoutRestContour rest-dial-ui.js:181 < syncRestTab rest-dial-ui.js:240
+      recalc 7.8ms/113el fitFocusLedger focus-shelf-ui.js:777 < (anon) focus-shelf-ui.js:747
+      recalc 7.5ms/113el over focus-shelf-ui.js:795 < fitFocusLedger focus-shelf-ui.js:812
+      recalc 8.1ms/149el tall focus-shelf-ui.js:862 < syncFocusFloor focus-shelf-ui.js:879
+      recalc 8.7ms/149el tall focus-shelf-ui.js:862 < syncFocusFloor focus-shelf-ui.js:882
+      recalc 11.6ms/311el animateIndicator motion-layer.js:359 < travelOutline focus-motion-ui.js:29
+      layout 13.5ms 9/38 forced=false rootTextScaled focus-shelf-ui.js:908 < syncRestTip app.js:6339 < syncRestTab rest-dial-ui.js:231
+      layout 10.3ms 17/215 forced=true fitMaxSetBar max-set-ui.js:130 < paintRestTab rest-dial-ui.js:269 < syncRestTab rest-dial-ui.js:249
+      layout 9.0ms 16/215 forced=false (no stack)
+new@4x idle-resting-3s: R 37.3ms/184x/390el (max 0.9/3el) | L 93.0ms/184x/dirty 3502 of 215 | forced 32.9ms/6x | PP 31.9 P 54.8 Lz 32.8 C 29.4 | JS 103.7 | task max 18 >50:0 | gap undefined drop undefined/undefined loaf undefinedx max undefined
+      forced 32.4ms/3x/0el L fitMaxSetBar max-set-ui.js:130 < paintRestTab rest-dial-ui.js:269 < syncRestTab rest-dial-ui.js:249
+      layout 11.4ms 17/214 forced=true fitMaxSetBar max-set-ui.js:130 < paintRestTab rest-dial-ui.js:269 < syncRestTab rest-dial-ui.js:249
+      layout 10.8ms 17/214 forced=true fitMaxSetBar max-set-ui.js:130 < paintRestTab rest-dial-ui.js:269 < syncRestTab rest-dial-ui.js:249
+      layout 10.2ms 17/214 forced=true fitMaxSetBar max-set-ui.js:130 < paintRestTab rest-dial-ui.js:269 < syncRestTab rest-dial-ui.js:249
+new@4x rest-open: R 66.5ms/63x/1273el (max 23.9/346el) | L 20.1ms/57x/dirty 1047 of 268 | forced 41.8ms/23x | PP 14.7 P 20.9 Lz 10.5 C 10.3 | JS 51.2 | task max 71 >50:1 | gap 67 drop 3/55 loaf 1x max 80
+      forced 25.9ms/4x/350el R focusQuietly motion-layer.js:1967 < quietFocus app.js:720 < openModal app.js:1050
+      forced 9.6ms/1x/366el R place motion-layer.js:1833 < (anon) motion-layer.js:1840 < syncNativeControls motion-layer.js:1822
+      recalc 23.9ms/346el/F focusQuietly motion-layer.js:1967 < quietFocus app.js:720
+      recalc 9.6ms/366el/F place motion-layer.js:1833 < (anon) motion-layer.js:1840
+      recalc 13.4ms/366el (no stack)
+new@4x rest-close: R 29.9ms/49x/472el (max 11.6/310el) | L 14.2ms/48x/dirty 916 of 268 | forced 14.8ms/9x | PP 9.6 P 19.3 Lz 10.0 C 8.3 | JS 29.1 | task max 15 >50:0 | gap 17 drop 0/52 loaf 0x max 0
+      forced 11.6ms/1x/310el R canTakeFocus app.js:693 < resolveReturnFocus app.js:701 < finish app.js:1067
+      recalc 11.6ms/310el/F canTakeFocus app.js:693 < resolveReturnFocus app.js:701
+new@4x leave-workout: R 59.9ms/59x/985el (max 10.8/458el) | L 60.7ms/21x/dirty 173 of 441 | forced 31.6ms/16x | PP 16.1 P 21.0 Lz 10.0 C 5.1 | JS 40.5 | task max 105 >50:1 | gap 117 drop 7/52 loaf 1x max 129
+      forced 8.1ms/2x/116el R tall focus-shelf-ui.js:862 < syncFocusFloor focus-shelf-ui.js:882 < (anon) focus-shelf-ui.js:901
+      forced 7.6ms/2x/116el R tall focus-shelf-ui.js:862 < syncFocusFloor focus-shelf-ui.js:879 < (anon) focus-shelf-ui.js:901
+      forced 7.0ms/2x/82el R over focus-shelf-ui.js:795 < fitFocusLedger focus-shelf-ui.js:812 < (anon) focus-shelf-ui.js:836
+      forced 6.8ms/2x/116el R syncShelfUnder focus-shelf-ui.js:760 < fitFocusLedger focus-shelf-ui.js:772 < (anon) focus-shelf-ui.js:836
+      recalc 10.8ms/458el animateDisclosure motion-layer.js:682 < renderTodayLive today-ui.js:224
+      recalc 7.0ms/81el/F over focus-shelf-ui.js:795 < fitFocusLedger focus-shelf-ui.js:812
+      recalc 7.6ms/115el/F tall focus-shelf-ui.js:862 < syncFocusFloor focus-shelf-ui.js:879
+      recalc 7.3ms/115el/F tall focus-shelf-ui.js:862 < syncFocusFloor focus-shelf-ui.js:882
+      recalc 6.8ms/115el/F syncShelfUnder focus-shelf-ui.js:760 < fitFocusLedger focus-shelf-ui.js:772
+      recalc 4.2ms/4el (no stack)
+      layout 27.8ms 13/181 forced=false animatePush motion-layer.js:518 < (anon) app.js:791 < setWorkoutActive app.js:6535
+      layout 15.2ms 13/281 forced=false animateDisclosure motion-layer.js:678 < renderTodayLive today-ui.js:224 < renderToday today-ui.js:420
+      layout 12.0ms 16/390 forced=false leaveWorkout app.js:7132
+new@4x type-history-search: R 22.7ms/13x/600el (max 10.1/200el) | L 41.8ms/12x/dirty 102 of 89 | forced 58.4ms/24x | PP 4.0 P 3.0 Lz 2.2 C 13.0 | JS 33.2 | task max 26 >50:0 | gap 17 drop 0/65 loaf 0x max 0
+      forced 41.6ms/11x/0el L (no stack)
+      forced 10.6ms/11x/204el R (no stack)
+      forced 6.0ms/1x/198el R miniBarReserve today-ui.js:334 < syncMiniBar today-ui.js:327 < syncEdgeSwipe app.js:819
+      recalc 10.1ms/200el/F (no stack)
+      recalc 6.0ms/198el/F miniBarReserve today-ui.js:334 < syncMiniBar today-ui.js:327
+      recalc 6.1ms/198el (no stack)
+      layout 8.0ms 6/81 forced=true (no stack)
+      layout 7.9ms 6/81 forced=true (no stack)
+      layout 7.9ms 6/81 forced=true (no stack)
+-- new@4x done at 102s
+month@1x boot: R 35.8ms/38x/2596el (max 14.3/201el) | L 14.3ms/6x/dirty 26 of 272 | forced 19.8ms/7x | PP 1.3 P 2.2 Lz 0.6 C 1.0 | JS 24.5 | task max 132 >50:1 | gap undefined drop undefined/undefined loaf undefinedx max undefined
+month@1x tab-stats: R 8.7ms/35x/859el (max 1.9/373el) | L 5.0ms/5x/dirty 34 of 325 | forced 9.7ms/11x | PP 2.1 P 4.3 Lz 2.3 C 1.5 | JS 65.9 | task max 73 >50:1 | gap 50 drop 2/42 loaf 1x max 77
+month@1x scroll-stats: R 1.7ms/23x/49el (max 0.4/3el) | L 0.4ms/3x/dirty 10 of 325 | forced 0.1ms/1x | PP 3.1 P 1.1 Lz 0.6 C 3.9 | JS 7.8 | task max 2 >50:0 | gap 17 drop 0/127 loaf 0x max 0
+month@1x tab-history: R 9.7ms/38x/975el (max 2.0/430el) | L 6.1ms/13x/dirty 59 of 442 | forced 11.6ms/16x | PP 2.4 P 5.8 Lz 2.3 C 1.6 | JS 52.3 | task max 67 >50:1 | gap 50 drop 2/42 loaf 1x max 69
+month@1x scroll-history: R 1.6ms/23x/49el (max 0.4/3el) | L 0.5ms/3x/dirty 10 of 442 | forced 0.1ms/1x | PP 3.1 P 1.1 Lz 0.6 C 3.9 | JS 7.7 | task max 2 >50:0 | gap 17 drop 0/128 loaf 0x max 0
+month@1x tab-program: R 8.8ms/38x/880el (max 2.1/383el) | L 6.5ms/6x/dirty 23 of 442 | forced 11.7ms/13x | PP 2.4 P 5.2 Lz 2.2 C 1.3 | JS 50.0 | task max 65 >50:1 | gap 50 drop 2/43 loaf 1x max 67
+month@1x scroll-program: R 1.4ms/23x/49el (max 0.2/3el) | L 0.4ms/3x/dirty 10 of 364 | forced 0.0ms/1x | PP 2.9 P 1.0 Lz 0.6 C 3.9 | JS 6.9 | task max 2 >50:0 | gap 17 drop 0/126 loaf 0x max 0
+month@1x tab-log: R 8.5ms/38x/781el (max 1.9/331el) | L 5.6ms/6x/dirty 28 of 364 | forced 10.1ms/12x | PP 2.0 P 3.5 Lz 2.2 C 1.5 | JS 50.8 | task max 62 >50:1 | gap 33 drop 1/42 loaf 1x max 64
+month@1x scroll-log: R 3.0ms/24x/51el (max 1.2/3el) | L 0.5ms/3x/dirty 10 of 270 | forced 0.0ms/1x | PP 3.8 P 1.0 Lz 0.7 C 5.3 | JS 7.0 | task max 3 >50:0 | gap 17 drop 0/148 loaf 0x max 0
+month@1x push-settings: R 9.3ms/26x/735el (max 5.7/354el) | L 6.6ms/16x/dirty 396 of 314 | forced 14.9ms/22x | PP 1.3 P 2.5 Lz 0.4 C 1.0 | JS 48.4 | task max 69 >50:1 | gap 50 drop 2/42 loaf 1x max 70
+month@1x scroll-settings: R 0.0ms/0x/0el (max 0.0/0el) | L 0.0ms/0x/dirty 0 of 0 | forced 0.0ms/0x | PP 2.8 P 0.0 Lz 0.2 C 4.3 | JS 6.8 | task max 1 >50:0 | gap 17 drop 0/174 loaf 0x max 0
+month@1x theme-dark: R 5.2ms/22x/398el (max 4.3/356el) | L 0.2ms/3x/dirty 11 of 314 | forced 0.0ms/0x | PP 0.8 P 3.0 Lz 0.6 C 0.8 | JS 0.8 | task max 6 >50:0 | gap 17 drop 0/30 loaf 0x max 0
+month@1x theme-light: R 4.3ms/22x/398el (max 3.3/356el) | L 0.2ms/3x/dirty 11 of 314 | forced 0.0ms/0x | PP 0.8 P 3.6 Lz 1.0 C 0.9 | JS 0.9 | task max 5 >50:0 | gap 17 drop 0/29 loaf 0x max 0
+month@1x pop-settings: R 5.2ms/20x/679el (max 2.2/331el) | L 5.2ms/2x/dirty 22 of 314 | forced 9.5ms/8x | PP 1.3 P 2.0 Lz 0.4 C 1.2 | JS 47.9 | task max 60 >50:1 | gap 33 drop 1/40 loaf 1x max 62
+month@1x push-session FAILED Error: page.evaluate: Error: not visible: #history [data-session]
+month@1x pop-session FAILED Error: page.evaluate: TypeError: Cannot read properties of null (reading 'click')
+month@1x text-200: R 0.4ms/1x/1el (max 0.4/1el) | L 7.6ms/1x/dirty 2 of 270 | forced 0.0ms/0x | PP 0.7 P 1.0 Lz 0.2 C 0.8 | JS 1.0 | task max 10 >50:0 | gap 17 drop 0/30 loaf 0x max 0
+month@1x text-100: R 0.4ms/1x/1el (max 0.4/1el) | L 5.5ms/1x/dirty 2 of 270 | forced 0.0ms/0x | PP 0.7 P 0.7 Lz 0.2 C 0.7 | JS 0.9 | task max 7 >50:0 | gap 17 drop 0/30 loaf 0x max 0
+month@1x sheet-open: R 7.1ms/20x/408el (max 6.0/372el) | L 1.3ms/3x/dirty 79 of 341 | forced 0.0ms/0x | PP 0.9 P 0.9 Lz 0.4 C 0.8 | JS 1.0 | task max 9 >50:0 | gap 17 drop 0/31 loaf 0x max 0
+month@1x sheet-drag: R 6.9ms/52x/72el (max 0.3/2el) | L 0.0ms/0x/dirty 0 of 0 | forced 0.6ms/2x | PP 2.1 P 0.2 Lz 2.3 C 3.3 | JS 8.8 | task max 2 >50:0 | gap 17 drop 0/98 loaf 0x max 0
+month@1x sheet-close: R 4.8ms/17x/364el (max 3.7/331el) | L 0.1ms/1x/dirty 3 of 270 | forced 3.8ms/2x | PP 1.0 P 0.7 Lz 0.4 C 1.3 | JS 3.7 | task max 6 >50:0 | gap 17 drop 0/47 loaf 0x max 0
+month@1x enter-workout: R 62.3ms/41x/4487el (max 4.8/276el) | L 5.6ms/10x/dirty 498 of 439 | forced 6.3ms/9x | PP 4.5 P 5.0 Lz 2.8 C 2.7 | JS 9.7 | task max 56 >50:1 | gap 33 drop 1/92 loaf 1x max 60
+month@1x swipe-1: R 5.3ms/35x/229el (max 2.1/100el) | L 5.5ms/3x/dirty 192 of 368 | forced 8.6ms/7x | PP 2.9 P 1.5 Lz 4.0 C 3.1 | JS 13.6 | task max 20 >50:0 | gap 17 drop 0/101 loaf 0x max 0
+month@1x swipe-2: R 4.5ms/35x/312el (max 1.7/186el) | L 4.5ms/3x/dirty 331 of 515 | forced 7.3ms/7x | PP 2.7 P 1.5 Lz 4.2 C 2.8 | JS 10.9 | task max 16 >50:0 | gap 17 drop 0/100 loaf 0x max 0
+   (wheel-open: tap did nothing, clicking; top element shelf__fieldbtn)
+month@1x wheel-open: R 10.4ms/31x/764el (max 5.8/701el) | L 6.0ms/6x/dirty 1306 of 1432 | forced 13.3ms/14x | PP 5.1 P 1.2 Lz 1.3 C 9.3 | JS 21.4 | task max 17 >50:0 | gap 17 drop 0/368 loaf 0x max 0
+month@1x wheel-spin: R 11.3ms/79x/793el (max 0.3/10el) | L 2.2ms/6x/dirty 54 of 1432 | forced 0.0ms/0x | PP 4.8 P 0.9 Lz 8.7 C 6.9 | JS 12.1 | task max 2 >50:0 | gap 17 drop 0/95 loaf 0x max 0
+month@1x wheel-close: R 4.5ms/18x/323el (max 3.3/288el) | L 0.1ms/1x/dirty 3 of 213 | forced 3.5ms/3x | PP 1.3 P 0.5 Lz 0.6 C 1.6 | JS 3.1 | task max 6 >50:0 | gap 17 drop 0/48 loaf 0x max 0
+month@1x pad-tap: R 2.7ms/10x/297el (max 1.9/288el) | L 3.0ms/3x/dirty 52 of 213 | forced 2.6ms/5x | PP 0.8 P 0.3 Lz 0.3 C 1.3 | JS 5.9 | task max 6 >50:0 | gap 17 drop 0/47 loaf 0x max 0
+month@1x log-set: R 18.0ms/71x/1134el (max 3.8/314el) | L 17.7ms/65x/dirty 1224 of 242 | forced 3.4ms/13x | PP 3.4 P 5.0 Lz 2.5 C 2.3 | JS 14.7 | task max 45 >50:0 | gap 33 drop 1/67 loaf 0x max 0
+month@1x idle-resting-3s: R 11.0ms/181x/385el (max 0.1/3el) | L 21.7ms/181x/dirty 3439 of 242 | forced 0.0ms/0x | PP 9.2 P 13.7 Lz 7.1 C 6.3 | JS 27.0 | task max 4 >50:0 | gap undefined drop undefined/undefined loaf undefinedx max undefined
+month@1x rest-open: R 16.2ms/60x/1274el (max 6.0/350el) | L 5.1ms/53x/dirty 970 of 295 | forced 10.2ms/17x | PP 3.1 P 5.6 Lz 2.6 C 1.9 | JS 12.4 | task max 17 >50:0 | gap 17 drop 0/52 loaf 0x max 0
+month@1x rest-close: R 7.0ms/48x/471el (max 3.1/314el) | L 7.0ms/47x/dirty 896 of 295 | forced 3.6ms/7x | PP 2.7 P 4.1 Lz 2.3 C 1.7 | JS 8.7 | task max 4 >50:0 | gap 17 drop 0/51 loaf 0x max 0
+month@1x leave-workout: R 15.8ms/63x/1054el (max 2.9/480el) | L 21.6ms/21x/dirty 176 of 495 | forced 6.7ms/14x | PP 5.0 P 6.1 Lz 3.0 C 1.6 | JS 9.4 | task max 38 >50:0 | gap 33 drop 1/57 loaf 1x max 58
