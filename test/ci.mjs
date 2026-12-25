@@ -16,7 +16,7 @@ import { deterministicAuditFailure, findShardReports, mergeShardReports, shardCa
 import { mergeUiSystemReports } from "../tools/ci-plan.mjs";
 import { criticalCaptures, deterministicCriticalFailure, validateCriticalReport } from "../tools/critical-ui.mjs";
 import { selectCaptures, verifyCatalog } from "../tools/capture-ui-screens.mjs";
-import { captureKey, capturePath, expandCaptures, loadManifest } from "../tools/ui-screens/manifest.mjs";
+import { captureKey, capturePath, expandCaptures, loadManifest, roleAuditCaptures } from "../tools/ui-screens/manifest.mjs";
 import { domainsForAppDiff, visualDomains } from "../tools/visual-domains.mjs";
 import { stabilizeShareUrlForCapture } from "../tools/ui-screens/screens-app.mjs";
 import { changedFilesForTests, changedFilesForEdit, changedFilesForPacket, fullLaneEntries, fullShardCount, selectAffected, selectEdit, selectFullLane, selectPacket } from "../tools/test-selection.mjs";
@@ -127,6 +127,8 @@ test("inventory schedules each command once and classifies support explicitly", 
     "a command lives in exactly one of the pull-request and full lanes");
   assert.match(inventoryErrors(files, SUITES).join("\n"), /Unclassified test file: test\/simulation\.mjs/,
     "full-lane suites are classified by the full inventory, not by being forgotten");
+  assert.match(inventoryErrors(files, { ...INVENTORY, "full-browser": FULL_SUITES["full-browser"].filter((suite) => suite.file !== "test/focus-geometry.mjs") })
+    .join("\n"), /Good test no longer scheduled: test\/focus-geometry\.mjs \(caught: /, "a test that caught a real mistake cannot leave the lanes unnoticed");
   assert.match(inventoryErrors(files, { hidden: [SUITES.fast[0]] }).join("\n"), /Unknown lane: hidden/,
     "a new inventory lane must not disappear outside the workflow's known execution owners");
   assert.ok(SUITES.fast.some((s) => s.file === "test/shared-setup-unit.mjs"));
@@ -138,38 +140,6 @@ test("inventory schedules each command once and classifies support explicitly", 
   assert.match(inventoryErrors(files, { fast: [{ ...SUITES.fast[0], domains: ["imaginary"] }] }).join("\n"), /Invalid domains/);
   assert.match(inventoryErrors(files, { fast: [{ ...SUITES.fast[0], seconds: -1 }] }).join("\n"), /Invalid seconds/);
   assert.ok(SUITES.fast.some((s) => s.file === "tools/build-i18n.mjs" && s.args.includes("--check")), "generated i18n drift is a CI contract");
-});
-
-test("the ledger places every baseline execution in a lane and records both lanes' counts", () => {
-  const ledger = JSON.parse(readFileSync("docs/test-retirement-ledger.json", "utf8"));
-  assert.match(ledger.baseline, /^[0-9a-f]{40}$/);
-  assert.equal(ledger.entries.length, ledger.baselineCommands);
-  assert.equal(new Set(ledger.entries.map(row => row.baselineCommand)).size, ledger.baselineCommands);
-  const originalFiles = ledger.entries.map(row => row.baselineCommand.split(" ").find(word => word.endsWith(".mjs")));
-  assert.equal(new Set(originalFiles).size, ledger.baselineFiles);
-  const command = (s) => ["node", ...commandArgs(s)].join(" ");
-  const pr = new Set(Object.values(SUITES).flat().map(command));
-  const full = new Set(Object.values(FULL_SUITES).flat().map(command));
-  for (const row of ledger.entries) {
-    assert.ok(["retained", "consolidated", "full"].includes(row.disposition), row.baselineCommand);
-    assert.ok(row.evidence);
-    if (row.disposition === "retained") assert.ok(pr.has(row.baselineCommand), `${row.baselineCommand}: retained but not in the PR lane`);
-    if (row.disposition === "full") {
-      assert.ok(full.has(row.baselineCommand), `${row.baselineCommand}: marked full but not in the full lane`);
-      assert.ok(row.retainedRisk && row.prGuaranteeReduced && row.owners.length);
-    }
-    for (const file of row.owners || []) assert.ok(existsSync(file), `${row.baselineCommand}: missing risk owner ${file}`);
-  }
-  // Nothing the baseline ran disappears: each command is in a lane or consolidated into a named owner.
-  for (const row of ledger.entries) {
-    if (row.disposition === "consolidated") assert.ok(row.owners.every((file) => [...pr, ...full].some((c) => c.includes(file))));
-  }
-  const current = Object.values(SUITES).flat(), fullLane = Object.values(FULL_SUITES).flat();
-  assert.equal(ledger.prCommands, current.length, "the ledger's PR command count matches the inventory");
-  assert.equal(ledger.prFiles, new Set(current.map(s => s.file)).size);
-  assert.equal(ledger.fullCommands, fullLane.length, "the ledger's full-lane command count matches the inventory");
-  assert.equal(ledger.fullFiles, new Set(fullLane.map(s => s.file)).size);
-  assert.ok(current.length <= ledger.baselineCommands / 2, "the PR lane schedules at most half the baseline commands");
 });
 
 test("browser suites use the shared preview origin and never own fixed-port servers", () => {
@@ -380,9 +350,7 @@ test("the entire declared critical matrix is required, with source and failure p
 });
 
 test("each UI-system shard's renders fit under 85% of its timeout at the measured per-state cost (#456)", () => {
-  const manifest = loadManifest();
-  const states = manifest.screens.length * manifest.themes.filter((theme) => ["light", "dark"].includes(theme)).length
-    * Object.keys(manifest.locales).length;
+  const states = roleAuditCaptures(loadManifest()).length;
   for (const suite of FULL_SUITES["full-browser"].filter((entry) => entry.file === "tools/check-ui-system.mjs")) {
     const shard = parseShard(suite.args[1]);
     const renders = shardCaptures(Array.from({ length: states }, (_, i) => i), shard).length;
@@ -398,8 +366,11 @@ test("the full lane splits the two catalog sweeps into commands whose shards cov
   assert.equal(uiSystem.length, UI_SYSTEM_SHARDS);
   assert.deepEqual(uiSystem.map((suite) => suite.args), Array.from({ length: UI_SYSTEM_SHARDS }, (_, i) => ["--shard", `${i + 1}/${UI_SYSTEM_SHARDS}`]));
   const manifestForRoles = loadManifest();
-  const roleStates = manifestForRoles.screens.length * 2 * Object.keys(manifestForRoles.locales).length;
-  const renders = Array.from({ length: roleStates }, (_, i) => ({ i }));
+  const roleKeys = roleAuditCaptures(manifestForRoles).map(captureKey);
+  assert.deepEqual(roleKeys, manifestForRoles.screens.flatMap(({ flow, id }) =>
+    [`${flow}/${id}__phone-390-light-en`, `${flow}/${id}__phone-390-dark-pt`]), "every state is audited in both themes and both locales");
+  assert.equal(roleAuditCaptures(manifestForRoles, { theme: "dark" }).length, manifestForRoles.screens.length * 2, "--theme still renders both locales");
+  const renders = roleKeys.map((_, i) => ({ i }));
   const parts = uiSystem.map((suite) => shardCaptures(renders, parseShard(suite.args[1])));
   assert.deepEqual(parts.flat().map((r) => r.i).sort((a, b) => a - b), renders.map((r) => r.i));
   assert.ok(Math.max(...parts.map((p) => p.length)) - Math.min(...parts.map((p) => p.length)) <= 1, "striping is even");
@@ -446,10 +417,7 @@ test("full-lane UI-system shard reports merge into the catalog-wide never-render
     "a report cannot claim more rendered states than its capture evidence identifies");
   const root = scratch(t);
   const realManifest = loadManifest();
-  const roleCaptureKeys = realManifest.screens.flatMap((screen) => ["light", "dark"].flatMap((theme) =>
-    Object.keys(realManifest.locales).map((locale) => captureKey({
-      flow: screen.flow, screen: screen.id, viewport: "phone-390", theme, locale, text: "normal", motion: "normal",
-    }))));
+  const roleCaptureKeys = roleAuditCaptures(realManifest).map(captureKey);
   const roleKeysByShard = Array.from({ length: UI_SYSTEM_SHARDS }, (_, index) =>
     shardCaptures(roleCaptureKeys, { index: index + 1, count: UI_SYSTEM_SHARDS }));
   const expectedScreens = roleCaptureKeys.length;
@@ -984,7 +952,7 @@ test("targeted catalog sweeps re-stripe only the selected states and the plan si
   const uiSystem = entries.filter(({ suite }) => suite.file === "tools/check-ui-system.mjs");
   const visual = entries.filter(({ suite }) => suite.file === "tools/capture-ui-screens.mjs");
   assert.ok(uiSystem.length >= 1 && uiSystem.length <= UI_SYSTEM_SHARDS && visual.length >= 1 && visual.length <= VISUAL_SHARDS);
-  const roleKeys = screens.length * real.themes.length * Object.keys(real.locales).length;
+  const roleKeys = roleAuditCaptures(real, { screens }).length;
   const roleParts = uiSystem.map(({ suite }) => shardCaptures(Array.from({ length: roleKeys }, (_, i) => i), parseShard(suite.args[1])));
   assert.equal(roleParts.flat().length, roleKeys);
   assert.ok(roleParts.every((part) => part.length), "no targeted UI-system stripe is empty");
@@ -1058,8 +1026,7 @@ test("targeted UI-system reports merge against the selected states without the c
   const screens = ["workout/focus", "workout/rest-running"];
   const selection = { mode: "selected", ids: [], screens };
   const sweeps = fullLaneEntries(selection).filter(({ suite }) => suite.file === "tools/check-ui-system.mjs");
-  const keys = real.screens.filter((screen) => screens.includes(`${screen.flow}/${screen.id}`)).flatMap((screen) => real.themes.flatMap((theme) =>
-    Object.keys(real.locales).map((locale) => captureKey({ flow: screen.flow, screen: screen.id, viewport: "phone-390", theme, locale, text: "normal", motion: "normal" }))));
+  const keys = roleAuditCaptures(real, { screens }).map(captureKey);
   const reports = sweeps.map(({ suite }) => {
     const shard = parseShard(suite.args[1]);
     const captureKeys = shardCaptures(keys, shard);

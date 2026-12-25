@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, extname, normalize, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FULL_SHARDS, FULL_SUITES, SUITES, UI_SYSTEM_SHARDS, VISUAL_SHARDS, commandArgs, parseShard, suiteId, suiteSeconds } from "../test/suites.mjs";
-import { expandCaptures, loadManifest } from "./ui-screens/manifest.mjs";
+import { expandCaptures, loadManifest, roleAuditPairs } from "./ui-screens/manifest.mjs";
 import { screensForDomains, visualDomains } from "./visual-domains.mjs";
 import { maskRevisionTokens } from "./release-inventory.mjs";
 import { isCacheRevisionOnlyServiceWorkerChange } from "./revision-diff.mjs";
@@ -542,7 +542,7 @@ export function fullLaneEntries(selection, { manifest = loadManifest() } = {}) {
   if (!screens.length) return entries;
   const selected = new Set(screens);
   const states = manifest.screens.filter((screen) => selected.has(`${screen.flow}/${screen.id}`));
-  const roleRenders = (count) => count * manifest.themes.length * Object.keys(manifest.locales).length;
+  const roleRenders = (count) => count * roleAuditPairs(manifest).length;
   const frames = expandCaptures(manifest);
   const template = (file) => FULL.find(({ suite }) => suite.file === file).suite;
   return [

@@ -20,7 +20,7 @@ const TIER_VOCABULARY = new Set(["feedback", "packet", "candidate"]);
  */
 export const CI_SHARDS = 5;
 export const FULL_SHARDS = 14;
-export const UI_SYSTEM_SHARDS = 14;
+export const UI_SYSTEM_SHARDS = 7;
 /* The slowest measured cost of one UI-system render on ubuntu-latest: 7.12 s
  * (826 s for 116 states, `--shard 5/10`, run 44780322830, 2026-11-20), rounded up.
  * test/ci.mjs holds every shard's states × this cost under 85% of its
@@ -316,13 +316,13 @@ export const FULL_SUITES = {
     s("test/session-summary.mjs", [], { domains: ["workout", "today", "history", "progress"], seconds: 69 }),
     s("test/exercise-display-name.mjs", [], { domains: ["workout", "history", "progress", "program", "today", "entry"], seconds: 80 }),
     s("test/simulation.mjs", ["--smoke"], { domains: ["workout", "progress", "history"], cost: "long", tier: "packet", timeoutMs: 900000, seconds: 44 }),
-    s("test/simulation.mjs", [], {"domains": ["workout", "progress", "history"], "env": {"REPFORGE_SIM_WEEKS": "52", "REPFORGE_PROFILE": "1"}, "timeoutMs": 900000, seconds: 764 }),
+    s("test/simulation.mjs", [], {"domains": ["workout", "progress", "history"], "env": {"REPFORGE_SIM_WEEKS": "52", "REPFORGE_PROFILE": "1"}, "timeoutMs": 900000, seconds: 390 }),
     s("test/telemetry-runtime.mjs", [], { seconds: 236 }),
     s("test/install-transfer-telemetry.mjs", [], { seconds: 6 }),
     ...shards(UI_SYSTEM_SHARDS).map((shard) =>
-      s("tools/check-ui-system.mjs", ["--shard", shard], { domains: RENDERED_DOMAINS, cost: "long", tier: "packet", timeoutMs: 900000, seconds: 700 })),
+      s("tools/check-ui-system.mjs", ["--shard", shard], { domains: RENDERED_DOMAINS, cost: "long", tier: "packet", timeoutMs: 900000, seconds: 510 })),
     ...shards(VISUAL_SHARDS).map((shard) =>
-      s("tools/capture-ui-screens.mjs", ["--verify", "--shard", shard], { domains: RENDERED_DOMAINS, cost: "long", tier: "candidate", timeoutMs: 900000, seconds: 620 })),
+      s("tools/capture-ui-screens.mjs", ["--verify", "--shard", shard], { domains: RENDERED_DOMAINS, cost: "long", tier: "candidate", timeoutMs: 900000, seconds: 440 })),
   ],
 };
 
@@ -373,6 +373,53 @@ export const SUPPORT = {
   "test/generative/regressions/": "Named regression fixtures imported by the property suites."
 };
 
+/**
+ * Good tests: each caught at least one real mistake, a product bug or broken code on its way to a release, in CI or in an
+ * agent's local run between 2026-11-25 and 2026-12-25. The value says what it caught. `inventoryErrors` fails when one
+ * leaves the lanes, so retiring a good test means deleting its line here on purpose. A suite that is not listed has only
+ * not caught anything in that month; that alone is no reason to delete it.
+ */
+export const GOOD_TESTS = {
+  "tools/check-architecture.mjs": "New type errors, shadowed CSS rules, layer violations and stale file references in the docs.",
+  "test/architecture-check.mjs": "A root parameter that broke a layer rule, and tests that read app source without a reason.",
+  "tools/check-production-syntax.mjs": "New production files missing from the shipped-file list.",
+  "tools/check-test-syntax.mjs": "A duplicate declaration that would have stopped a suite from loading.",
+  "test/asset-revisions.mjs": "guide-registry.js changed without a new ?v=, so installed apps would have kept the old file.",
+  "test/install-transfer-service.mjs": "Trainer studio files changed without a new REVISION, so open studios would have kept the old code. Runs studio/test/.",
+  "test/pages-deploy-boundary.mjs": "A public landing string with no translation.",
+  "test/i18n.mjs": "Unused, undeclared and badly punctuated strings after refactors.",
+  "test/telemetry-unit.mjs": "A new event missing from the declared telemetry list.",
+  "test/appearance.mjs": "A hard-coded #fff that ignored the dark theme.",
+  "test/shared-setup-unit.mjs": "The usual training hour computed wrongly around midnight.",
+  "test/schedule.mjs": "The usual training hour computed wrongly around midnight.",
+  "test/generative/run.mjs": "A rejected draft close that lost its rollback evidence.",
+  "test/generative/self-test.mjs": "Draft cleanup reported as settled after a corrupt journal read. Holds the named regressions.",
+  "test/adversarial-draft-transactions.mjs": "A stale tab that replaced another tab's draft.",
+  "test/history-edit.mjs": "A History edit that lost the typed value when the row rendered again.",
+  "test/install-transfer-import.mjs": "A regression in the import journey, fixed in app.js.",
+  "test/landing-variants.mjs": "The language chosen on the public page was not kept on first run.",
+  "test/install-modes.mjs": "The landing overflowed sideways in Portuguese at 200% text.",
+  "test/program-entry-s4.mjs": "Carried review edits rebuilt the preview into an invalid setup draft.",
+  "test/program-entry-picker-contract.mjs": "Onboarding Next never settled.",
+  "test/program-review-lifetime.mjs": "Onboarding Next stayed disabled.",
+  "test/program-transition-backup.mjs": "The early-finish confirm button was off-screen.",
+  "test/focus-session-sheet.mjs": "The early-finish confirm button sat at 1023 px in a 568 px window.",
+  "test/focus-only-parity.mjs": "The early-finish confirm buttons ran off the window at 200% text.",
+  "test/per-side-engine-browser.mjs": "The early-finish confirm button was off-screen.",
+  "test/native-feel.mjs": "The early-finish confirm button was off-screen, and a shelf layout error.",
+  "test/focus-geometry.mjs": "Headings and rest figures clipped at 390 px and in Portuguese at 200% text.",
+  "test/focus-space-summary.mjs": "The load line and chips cut under the segment bar.",
+  "test/focus-mode.mjs": "A 36 px note control below the 44 px target, and a card head with the wrong height.",
+  "test/accessibility.mjs": "Live buttons on the off-screen neighbour card.",
+  "test/direction-d-gate.mjs": "Live buttons on the off-screen neighbour card.",
+  "test/progress-evidence.mjs": "Review said 'Not enough sessions yet' while the baseline was building.",
+  "test/progress-navigation.mjs": "Volume hidden on the Summary for a period that had not started.",
+  "test/ui-screens.mjs": "A commit without its new screen frames.",
+  "test/ui-system.mjs": "New states and controls with no entry in the role inventory.",
+  "test/ui-system-checker.mjs": "Unapproved colour and size literals in styles.css, and states with no role entry.",
+  "tools/check-ui-system.mjs": "Controls with no role, and wrong roles fixed in app.js.",
+};
+
 export const commandArgs = (suite) => [...(suite.nodeArgs || []), suite.file, ...suite.args];
 export const suiteId = (suite) => [suite.file, ...suite.args].join(" ").replace(/[^a-zA-Z0-9_-]+/g, "-");
 export const BROWSER_LANES = new Set(["state", "entry", "workout", "privacy", "full-browser"]);
@@ -417,7 +464,7 @@ export function browserEntries(suites = SUITES) {
     .flatMap(([lane, entries]) => entries.map((suite) => ({ lane, suite })));
 }
 
-export function inventoryErrors(files, suites = INVENTORY, support = SUPPORT) {
+export function inventoryErrors(files, suites = INVENTORY, support = SUPPORT, good = GOOD_TESTS) {
   const errors = [];
   const commands = new Set();
   const ids = new Set();
@@ -449,6 +496,9 @@ export function inventoryErrors(files, suites = INVENTORY, support = SUPPORT) {
       errors.push(`Unclassified test file: ${file}`);
     }
     if (scheduled.has(file) && reasons.length) errors.push(`Suite also excluded as support: ${file}`);
+  }
+  for (const [file, caught] of Object.entries(good)) {
+    if (!scheduled.has(file)) errors.push(`Good test no longer scheduled: ${file} (caught: ${caught})`);
   }
   return errors;
 }

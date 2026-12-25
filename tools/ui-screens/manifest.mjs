@@ -87,6 +87,29 @@ export function expandCaptures(manifest) {
   return captures;
 }
 
+/**
+ * The theme/locale pairs the role audit renders each state in: light/en and dark/pt.
+ * Contrast depends on the theme and text fit on the locale, so the diagonal sees both
+ * themes and both locales; the crossed pairs only repeated its findings.
+ */
+export function roleAuditPairs({ themes, locales }) {
+  const names = Object.keys(locales);
+  return Array.from({ length: Math.max(themes.length, names.length) }, (_, index) =>
+    ({ theme: themes[index % themes.length], locale: names[index % names.length] }));
+}
+
+/** Every render of the role audit, screen-major; an explicit theme or locale renders its full cross for diagnosis. */
+export function roleAuditCaptures(manifest, { screens = null, theme = null, locale = null } = {}) {
+  const selected = screens ? new Set(screens) : null;
+  const pairs = theme || locale
+    ? (theme ? [theme] : manifest.themes).flatMap((t) => (locale ? [locale] : Object.keys(manifest.locales)).map((l) => ({ theme: t, locale: l })))
+    : roleAuditPairs(manifest);
+  return manifest.screens.filter((screen) => !selected || selected.has(`${screen.flow}/${screen.id}`))
+    .flatMap((screen) => pairs.map((pair) => ({
+      flow: screen.flow, screen: screen.id, viewport: "phone-390", ...pair, text: "normal", motion: "normal",
+    })));
+}
+
 export function screenKey(capture) {
   return `${capture.flow}/${capture.screen}`;
 }

@@ -31,9 +31,9 @@ outright and said that no slow suite would move into an optional lane.
    and is triaged as a main breakage (`docs/ci.md`, "When `ci-full` is red on main").
    This overrides #446's rule that no slow suite moves into another lane: the lane
    is mandatory for `main`. It only stops gating pull requests.
-4. A command lives in exactly one lane. `docs/test-retirement-ledger.json` records,
-   for every command main ran at the baseline, whether it stays in the PR lane, was
-   consolidated into a named owner or moved to the full lane.
+4. A command lives in exactly one lane. A ledger recorded where every baseline
+   command went. It was removed on 2026-12-25, once the move was finished; the
+   rules for deleting a test are in `docs/test-suite-redesign.md`.
 
 ## Consequences
 

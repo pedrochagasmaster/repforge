@@ -41,11 +41,29 @@ below; their commands keep running in the full lane.
 | Offline updates and privacy | Release inventory, routing and telemetry contracts | SW upgrade/error/redirect behavior, offline privacy and hostile telemetry leakage |
 | Critical UI and accessibility | Explicit representative matrix, public role checker and metadata validation | Fresh pixel/semantic observations, live role/contrast/labels/targets, narrow/large text and modal focus behavior |
 
-The canonical executable inventory remains `test/suites.mjs`. The
-[ledger](test-retirement-ledger.json) maps each baseline execution to the PR
-lane, a consolidated owner, or the full lane (with the PR-lane owners that
-cover its risk); it is not a second command runner. Independent reviewers assess risk
-coverage and measurement methodology separately.
+The canonical executable inventory remains `test/suites.mjs`. Independent
+reviewers assess risk coverage and measurement methodology separately.
+
+## Good tests and what may be deleted
+
+`GOOD_TESTS` in `test/suites.mjs` lists the suites that caught a real mistake
+in CI or in an agent's local run between 2026-11-25 and 2026-12-25, and says
+what each one caught. `node tools/run-tests.mjs --check` fails when one leaves
+the lanes. Add a line when a suite catches a product bug or a broken release.
+
+Delete a check when it:
+
+- cannot fail: it compares a value with itself, or only the test's own fixture;
+- repeats what `tools/check-types.mjs` already proves;
+- tests Node, the browser, a library or the test's own helper;
+- only proves that a removed feature is still gone, unless its return would
+  lose or leak a lifter's data;
+- repeats another check that fails for the same mistake.
+
+A suite that has not failed for a month is not on that list for that reason
+alone. The execution ledger that mapped every October command to a lane was
+removed on 2026-12-25: the move it recorded is finished, its counts failed CI
+only when someone forgot to edit them, and it forbade deleting any test.
 
 ## Guarantees moved off pull requests
 
@@ -90,9 +108,7 @@ The retired fast guarantees are DESIGN.md token/prose equality, the historical
 Plan 041 manual-helper self-test, and exact runtime payload/bootstrap shape.
 Pinned runtime integrity and release/offline behavior remain covered.
 
-The [execution ledger](test-retirement-ledger.json) classifies every original
-command exactly once and names retained risk owners separately from explicitly
-retired guarantees. The 21 declared representative frames are authoritative in
+The 21 declared representative frames are authoritative in
 `tools/critical-ui.mjs`; the old exhaustive render executables/modes retire.
 Real entry accessibility still runs through `program-entry-a11y.mjs` inside its
 UI owner. The global gate requires source identity and complete initial reports.

@@ -147,13 +147,6 @@
         "locale": "en",
         "text": "text200",
         "motion": "normal"
-      },
-      {
-        "viewport": "phone-390",
-        "theme": "light",
-        "locale": "en",
-        "text": "normal",
-        "motion": "reduced"
       }
     ],
     "customAccessibility": [
@@ -256,16 +249,60 @@
         "locale": "pt",
         "text": "text200",
         "motion": "normal"
-      },
+      }
+    ],
+    "demandingText": [
       {
         "viewport": "phone-390",
         "theme": "light",
         "locale": "en",
         "text": "normal",
-        "motion": "reduced"
+        "motion": "normal"
+      },
+      {
+        "viewport": "phone-390",
+        "theme": "dark",
+        "locale": "en",
+        "text": "normal",
+        "motion": "normal"
+      },
+      {
+        "viewport": "phone-390",
+        "theme": "light",
+        "locale": "pt",
+        "text": "normal",
+        "motion": "normal"
+      },
+      {
+        "viewport": "phone-320",
+        "theme": "light",
+        "locale": "en",
+        "text": "normal",
+        "motion": "normal"
+      },
+      {
+        "viewport": "phone-430",
+        "theme": "light",
+        "locale": "en",
+        "text": "normal",
+        "motion": "normal"
+      },
+      {
+        "viewport": "phone-390",
+        "theme": "light",
+        "locale": "en",
+        "text": "text200",
+        "motion": "normal"
+      },
+      {
+        "viewport": "phone-390",
+        "theme": "light",
+        "locale": "pt",
+        "text": "text200",
+        "motion": "normal"
       }
     ],
-    "demandingText": [
+    "demandingTextReducedMotion": [
       {
         "viewport": "phone-390",
         "theme": "light",
@@ -365,13 +402,6 @@
         "locale": "en",
         "text": "text200",
         "motion": "normal"
-      },
-      {
-        "viewport": "phone-390",
-        "theme": "light",
-        "locale": "en",
-        "text": "normal",
-        "motion": "reduced"
       },
       {
         "viewport": "phone-390",
@@ -515,13 +545,6 @@
       {
         "viewport": "phone-390",
         "theme": "light",
-        "locale": "en",
-        "text": "normal",
-        "motion": "reduced"
-      },
-      {
-        "viewport": "phone-390",
-        "theme": "light",
         "locale": "pt",
         "text": "text200",
         "motion": "normal"
@@ -643,13 +666,6 @@
       {
         "viewport": "phone-390",
         "theme": "light",
-        "locale": "en",
-        "text": "normal",
-        "motion": "reduced"
-      },
-      {
-        "viewport": "phone-390",
-        "theme": "light",
         "locale": "pt",
         "text": "text200",
         "motion": "normal"
@@ -725,13 +741,6 @@
         "locale": "en",
         "text": "text200",
         "motion": "normal"
-      },
-      {
-        "viewport": "phone-390",
-        "theme": "light",
-        "locale": "en",
-        "text": "normal",
-        "motion": "reduced"
       },
       {
         "viewport": "phone-390",
@@ -843,13 +852,6 @@
       {
         "viewport": "phone-390",
         "theme": "light",
-        "locale": "en",
-        "text": "normal",
-        "motion": "reduced"
-      },
-      {
-        "viewport": "phone-390",
-        "theme": "light",
         "locale": "pt",
         "text": "text200",
         "motion": "normal"
@@ -925,13 +927,6 @@
         "locale": "en",
         "text": "text200",
         "motion": "normal"
-      },
-      {
-        "viewport": "phone-390",
-        "theme": "light",
-        "locale": "en",
-        "text": "normal",
-        "motion": "reduced"
       },
       {
         "viewport": "phone-390",
@@ -1748,7 +1743,7 @@
       "flow": "today",
       "label": "Today — running rest bar",
       "scenario": "A rest running after leaving the workout: the live card's tag counts it down, and no rest pill floats above the dock.",
-      "variants": "demandingText"
+      "variants": "demandingTextReducedMotion"
     },
     {
       "id": "day-picker",
@@ -2035,7 +2030,7 @@
       "flow": "workout",
       "label": "Workout — effort menu",
       "scenario": "The effort field's arrow opened: How you log effort, the two stages with the current one checked, and Not sure for this set under them (Plan 077, OD-2 and OD-4).",
-      "variants": "demandingText"
+      "variants": "demandingTextReducedMotion"
     },
     {
       "id": "stage-tip",
@@ -2063,14 +2058,14 @@
       "flow": "workout",
       "label": "Workout — wheel picker, Load",
       "scenario": "A second tap on the selected Load field opens the wheel: the rail centred on its current value, with the keyboard button and Done in the sheet's bar.",
-      "variants": "demandingText"
+      "variants": "demandingTextReducedMotion"
     },
     {
       "id": "wheel-reps",
       "flow": "workout",
       "label": "Workout — wheel picker, Reps",
       "scenario": "A second tap on the selected Reps field opens the wheel, 1 to 30, with the prescription's target range marked on the rail.",
-      "variants": "demandingText"
+      "variants": "demandingTextReducedMotion"
     },
     {
       "id": "why-this-weight",
@@ -2742,14 +2737,14 @@
       "flow": "settings",
       "label": "Settings language menu",
       "scenario": "Language opened as a native pull-down anchored to its row: English and Português, the current one checked.",
-      "variants": "demandingText"
+      "variants": "demandingTextReducedMotion"
     },
     {
       "id": "effort-menu",
       "flow": "settings",
       "label": "Settings effort logging menu",
       "scenario": "Effort logging opened as a native pull-down anchored to its row: Easy / Hard / Max, Reps left and RIR (a number), the current one checked.",
-      "variants": "demandingText"
+      "variants": "demandingTextReducedMotion"
     },
     {
       "id": "guides",
@@ -3183,14 +3178,14 @@
       "flow": "today",
       "label": "Today row actions",
       "scenario": "A Today exercise lifted above its context menu, opened through its visible actions button.",
-      "variants": "demandingText"
+      "variants": "demandingTextReducedMotion"
     },
     {
       "id": "editor-context-menu",
       "flow": "program",
       "label": "Program row actions",
       "scenario": "An installed editor exercise lifted above Move, Day and Remove actions.",
-      "variants": "demandingText"
+      "variants": "demandingTextReducedMotion"
     },
     {
       "id": "editor-alternate-context-menu",

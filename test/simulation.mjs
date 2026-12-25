@@ -1008,6 +1008,15 @@ function loadCases(unit) {
   ];
 }
 
+// test/exercise-catalog.mjs owns the parser's full input table. The browser keeps every input once in en/kg, and in
+// pt/lb only the inputs whose limit or conversion depends on the unit, plus one refusal for the Portuguese copy.
+const F7_RUNS = [
+  { lang: "en", unit: "kg", names: null },
+  { lang: "pt", unit: "lb", names: new Set(["malformed", "comma-decimal", "exact-limit", "near-over-limit", "over-limit"]) },
+];
+// Finish applies the same rule as Save set, so it needs one refusal of each kind and one value that persists.
+const F7_FINISH = new Set(["malformed", "over-limit", "comma-decimal"]);
+
 async function hideToast(page) {
   await page.evaluate(() => {
     const el = document.querySelector("#toast");
@@ -4167,14 +4176,18 @@ async function main() {
   // A window short enough that the set entry cannot fit at full size still has
   // to hand over a whole commit button.
   await page.setViewportSize({ width: 320, height: 568 });
-  // The resize observers schedule fit work on a later frame. Wait for the
-  // ledger's published shelf overlap to match the shelf at the new size.
+  // The resize observers schedule fit work on a later frame, and the set just
+  // logged raises the rest tab: the app fits the card again when that motion
+  // ends. Wait for the published shelf overlap to match the shelf at the new
+  // size with no motion left in the card, then for the last fit's frame.
   await page.waitForFunction(() => {
     const card = document.querySelector("#workout .exercise.is-current");
     const shelfHeight = card?.querySelector(".focus-shelf")?.getBoundingClientRect().height;
     return shelfHeight > 0 &&
-      card.style.getPropertyValue("--focus-shelf-under") === `${Math.ceil(shelfHeight)}px`;
+      card.style.getPropertyValue("--focus-shelf-under") === `${Math.ceil(shelfHeight)}px` &&
+      card.getAnimations({ subtree: true }).every((a) => a.playState !== "running" || !Number.isFinite(a.effect?.getComputedTiming().endTime));
   }, undefined, { timeout: 5000 });
+  await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   const fitCramped = await fitMetrics();
   assert(
     fitCramped.saveWhole && fitCramped.spill <= 1,
@@ -7950,47 +7963,46 @@ async function main() {
     }
   }
 
-  for (const lang of ["en", "pt"]) {
-    for (const unit of ["kg", "lb"]) {
-      await setLangUnit(page, lang, unit);
-      await nav(page, "log");
-      await selectDay(page, "Day 1");
-      const meta = await getExerciseMeta(page, "Day 1");
-      const exId = meta[0].id;
-      const setKey = `${exId}_1`;
-      const toasts = LOAD_TOAST[lang];
-      const cases = loadCases(unit);
-      const rejects = cases.filter((x) => x.reject);
+  for (const { lang, unit, names } of F7_RUNS) {
+    await setLangUnit(page, lang, unit);
+    await nav(page, "log");
+    await selectDay(page, "Day 1");
+    const meta = await getExerciseMeta(page, "Day 1");
+    const exId = meta[0].id;
+    const setKey = `${exId}_1`;
+    const toasts = LOAD_TOAST[lang];
+    const cases = loadCases(unit).filter((c) => !names || names.has(c.name));
+    const rejects = cases.filter((x) => x.reject);
 
-      await seedF7History(page, 80);
-      await openF7HistoryEdit(page);
+    await seedF7History(page, 80);
+    await openF7HistoryEdit(page);
 
-      for (const c of rejects) {
-        // A metric-backed load field states the load metric's own rule for
-        // every rejected entry, empty or malformed.
-        const expectToast = METRIC_LOAD_TOAST[lang];
-        // A metric load accepts zero external load, and a pound or float value
-        // that rounds to the limit within a millionth of a kilo is the limit.
-        // Those two stay refusals only on the flat History-edit path below.
-        if (!METRIC_ACCEPTS.has(c.name)) {
+    for (const c of rejects) {
+      // A metric-backed load field states the load metric's own rule for
+      // every rejected entry, empty or malformed.
+      const expectToast = METRIC_LOAD_TOAST[lang];
+      // A metric load accepts zero external load, and a pound or float value
+      // that rounds to the limit within a millionth of a kilo is the limit.
+      // Those two stay refusals only on the flat History-edit path below.
+      if (!METRIC_ACCEPTS.has(c.name)) {
+        await resetWorkoutDraft(page);
+        await nav(page, "log");
+        await selectDay(page, "Day 1");
+        await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, c.raw);
+        await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d88072bbf6d9ad3f16ea86"]`, "5");
+        await hideToast(page);
+        const beforeSet = await logJson(page);
+        await clickSaveSet(page, setKey);
+        const toastSet = await readToast(page);
+        const doneCls = await draftSetState(page, `${setKey}`);
+        assert(
+          toastSet === expectToast && !(doneCls || "").done && (await logJson(page)) === beforeSet,
+          `per-set ${lang}/${unit} ${c.name} rejects`,
+          `toast="${toastSet}" class="${doneCls}"`,
+          `Log → type ${c.raw || "(empty)"} → Save set`
+        );
 
-          await resetWorkoutDraft(page);
-          await nav(page, "log");
-          await selectDay(page, "Day 1");
-          await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, c.raw);
-          await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d88072bbf6d9ad3f16ea86"]`, "5");
-          await hideToast(page);
-          const beforeSet = await logJson(page);
-          await clickSaveSet(page, setKey);
-          const toastSet = await readToast(page);
-          const doneCls = await draftSetState(page, `${setKey}`);
-          assert(
-            toastSet === expectToast && !(doneCls || "").done && (await logJson(page)) === beforeSet,
-            `per-set ${lang}/${unit} ${c.name} rejects`,
-            `toast="${toastSet}" class="${doneCls}"`,
-            `Log → type ${c.raw || "(empty)"} → Save set`
-          );
-
+        if (F7_FINISH.has(c.name)) {
           await resetWorkoutDraft(page);
           await nav(page, "log");
           await selectDay(page, "Day 1");
@@ -8007,73 +8019,74 @@ async function main() {
             `toast="${toastSave}"`,
             `Log → type ${c.raw || "(empty)"} on a touched set → Save workout`
           );
-
         }
-
-        await openF7HistoryEdit(page);
-        await fillNamed(page, '.session--edit [data-ek^="load|"]', c.raw);
-        await hideToast(page);
-        const beforeEdit = await logJson(page);
-        await page.locator("[data-edsave]").first().click();
-        // R3j2: the reason stays under the row instead of a toast. The seeded
-        // row is a pre-067 flat row, so its load field keeps the flat weight copy.
-        const reasonEdit = await readHistoryReason(page);
-        const stillSeed = (await getState(page)).log.find((r) => r.session === "f7-edit-seed");
-        assert(
-          reasonEdit === (c.empty ? toasts.empty : toasts.invalid) && (await logJson(page)) === beforeEdit && stillSeed && +stillSeed.load === 80,
-          `history-edit ${lang}/${unit} ${c.name} aborts`,
-          `reason="${reasonEdit}" load=${stillSeed?.load}`,
-          `History → Edit → type ${c.raw || "(empty)"} → Save`
-        );
       }
 
-      for (const c of cases.filter((x) => METRIC_ACCEPTS.has(x.name))) {
-        await resetWorkoutDraft(page);
-        await nav(page, "log");
-        await selectDay(page, "Day 1");
-        await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, c.raw);
-        await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d88072bbf6d9ad3f16ea86"]`, "5");
-        await fillNamed(page, `[data-k="${setKey}_rir"]`, "1");
-        await hideToast(page);
-        await clickSaveSet(page, setKey);
-        await waitForSetDone(page, exId).catch(() => {});
-        const doneOk = (await draftSetState(page, `${setKey}`) || "").done;
-        const before = ((await getState(page)).log || []).length;
-        if (doneOk) await saveWorkout(page, { earlyFinish: true });
-        const after = (await getState(page)).log || [];
-        const saved = after.filter((r) => r.exerciseId === exId).sort((a, b) => String(b.created).localeCompare(String(a.created)))[0];
-        const expectedKg = METRIC_ACCEPTS.get(c.name);
-        assert(
-          doneOk && after.length > before && Math.abs(+saved?.load - expectedKg) < 1e-6,
-          `per-set ${lang}/${unit} ${c.name} saves as ${expectedKg} kg on a metric set`,
-          `done=${doneOk} load=${saved?.load} len ${before}→${after.length}`,
-          `Log → type ${c.raw} → Save set → Save workout`
-        );
-      }
+      await openF7HistoryEdit(page);
+      await fillNamed(page, '.session--edit [data-ek^="load|"]', c.raw);
+      await hideToast(page);
+      const beforeEdit = await logJson(page);
+      await page.locator("[data-edsave]").first().click();
+      // R3j2: the reason stays under the row instead of a toast. The seeded
+      // row is a pre-067 flat row, so its load field keeps the flat weight copy.
+      const reasonEdit = await readHistoryReason(page);
+      const stillSeed = (await getState(page)).log.find((r) => r.session === "f7-edit-seed");
+      assert(
+        reasonEdit === (c.empty ? toasts.empty : toasts.invalid) && (await logJson(page)) === beforeEdit && stillSeed && +stillSeed.load === 80,
+        `history-edit ${lang}/${unit} ${c.name} aborts`,
+        `reason="${reasonEdit}" load=${stillSeed?.load}`,
+        `History → Edit → type ${c.raw || "(empty)"} → Save`
+      );
+    }
 
-      for (const c of cases.filter((x) => !x.reject)) {
-        await resetWorkoutDraft(page);
-        await nav(page, "log");
-        await selectDay(page, "Day 1");
-        await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, c.raw);
-        await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d88072bbf6d9ad3f16ea86"]`, "5");
-        await fillNamed(page, `[data-k="${setKey}_rir"]`, "1");
-        await hideToast(page);
-        await clickSaveSet(page, setKey);
-        // A refused set leaves doneOk false and the assertion below names it.
-        await waitForSetDone(page, exId).catch(() => {});
-        const doneOk = (await draftSetState(page, `${setKey}`) || "").done;
-        const beforePerLen = ((await getState(page)).log || []).length;
-        if (doneOk) await saveWorkout(page, { earlyFinish: true });
-        const afterPer = (await getState(page)).log || [];
-        const savedPer = afterPer.filter((r) => r.exerciseId === exId).sort((a, b) => String(b.created).localeCompare(String(a.created)))[0];
-        assert(
-          doneOk && afterPer.length > beforePerLen && loadMatches(c, savedPer?.load),
-          `per-set ${lang}/${unit} ${c.name} persists`,
-          `done=${doneOk} load=${savedPer?.load} len ${beforePerLen}→${afterPer.length}`,
-          `Log → type ${c.raw} → Save set → Save workout`
-        );
+    for (const c of cases.filter((x) => METRIC_ACCEPTS.has(x.name))) {
+      await resetWorkoutDraft(page);
+      await nav(page, "log");
+      await selectDay(page, "Day 1");
+      await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, c.raw);
+      await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d88072bbf6d9ad3f16ea86"]`, "5");
+      await fillNamed(page, `[data-k="${setKey}_rir"]`, "1");
+      await hideToast(page);
+      await clickSaveSet(page, setKey);
+      await waitForSetDone(page, exId).catch(() => {});
+      const doneOk = (await draftSetState(page, `${setKey}`) || "").done;
+      const before = ((await getState(page)).log || []).length;
+      if (doneOk) await saveWorkout(page, { earlyFinish: true });
+      const after = (await getState(page)).log || [];
+      const saved = after.filter((r) => r.exerciseId === exId).sort((a, b) => String(b.created).localeCompare(String(a.created)))[0];
+      const expectedKg = METRIC_ACCEPTS.get(c.name);
+      assert(
+        doneOk && after.length > before && Math.abs(+saved?.load - expectedKg) < 1e-6,
+        `per-set ${lang}/${unit} ${c.name} saves as ${expectedKg} kg on a metric set`,
+        `done=${doneOk} load=${saved?.load} len ${before}→${after.length}`,
+        `Log → type ${c.raw} → Save set → Save workout`
+      );
+    }
 
+    for (const c of cases.filter((x) => !x.reject)) {
+      await resetWorkoutDraft(page);
+      await nav(page, "log");
+      await selectDay(page, "Day 1");
+      await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, c.raw);
+      await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d88072bbf6d9ad3f16ea86"]`, "5");
+      await fillNamed(page, `[data-k="${setKey}_rir"]`, "1");
+      await hideToast(page);
+      await clickSaveSet(page, setKey);
+      // A refused set leaves doneOk false and the assertion below names it.
+      await waitForSetDone(page, exId).catch(() => {});
+      const doneOk = (await draftSetState(page, `${setKey}`) || "").done;
+      const beforePerLen = ((await getState(page)).log || []).length;
+      if (doneOk) await saveWorkout(page, { earlyFinish: true });
+      const afterPer = (await getState(page)).log || [];
+      const savedPer = afterPer.filter((r) => r.exerciseId === exId).sort((a, b) => String(b.created).localeCompare(String(a.created)))[0];
+      assert(
+        doneOk && afterPer.length > beforePerLen && loadMatches(c, savedPer?.load),
+        `per-set ${lang}/${unit} ${c.name} persists`,
+        `done=${doneOk} load=${savedPer?.load} len ${beforePerLen}→${afterPer.length}`,
+        `Log → type ${c.raw} → Save set → Save workout`
+      );
+
+      if (F7_FINISH.has(c.name)) {
         await resetWorkoutDraft(page);
         await nav(page, "log");
         await selectDay(page, "Day 1");
@@ -8091,111 +8104,111 @@ async function main() {
           `load=${savedFinal?.load} len ${beforeFinalLen}→${afterFinal.length}`,
           `Log → type ${c.raw} on a touched set → Save workout`
         );
-
-        await seedF7History(page, 80);
-        await openF7HistoryEdit(page);
-        await fillNamed(page, '.session--edit [data-ek^="load|"]', c.raw);
-        await hideToast(page);
-        await page.locator("[data-edsave]").first().click();
-        await page.waitForFunction(() => {
-          const el = document.querySelector("#toast");
-          return el && !el.classList.contains("hidden") && /updated|atualizada/i.test(el.textContent || "");
-        }, { timeout: 4000 }).catch(() => {});
-        const edited = (await getState(page)).log.find((r) => r.session === "f7-edit-seed");
-        assert(
-          loadMatches(c, edited?.load),
-          `history-edit ${lang}/${unit} ${c.name} persists`,
-          `load=${edited?.load}`,
-          `History → Edit → type ${c.raw} → Save`
-        );
       }
 
-      if (lang === "en" && unit === "kg") {
-        const wiped = await getState(page);
-        wiped.log = [];
-        await seedDurableState(page, wiped);
-        await reloadApp(page);
-        await resetWorkoutDraft(page);
-        await nav(page, "log");
-        await selectDay(page, "Day 1");
-        await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, "80");
-        await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d88072bbf6d9ad3f16ea86"]`, "5");
-        await fillNamed(page, `[data-k="${setKey}_rir"]`, "1");
-        await clickSaveSet(page, setKey);
-        await waitForSetDone(page, exId);
-        const beforeAtomic = await logJson(page);
-        await fillNamed(page, `[data-k="${exId}_2_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, "1e5");
-        await fillNamed(page, `[data-k="${exId}_2_metric_2555c6f170d88072bbf6d9ad3f16ea86"]`, "5");
-        await hideToast(page);
-        await saveWorkout(page, { expectNewRows: false });
-        const toastAtomic = await readToast(page);
-        assert(
-          toastAtomic === METRIC_LOAD_TOAST[lang] && (await logJson(page)) === beforeAtomic,
-          "final-save aborts atomically when a touched row is invalid",
-          `toast="${toastAtomic}"`,
-          "Commit set 1 at 80 kg, type 1e5 on set 2, Save workout"
-        );
+      await seedF7History(page, 80);
+      await openF7HistoryEdit(page);
+      await fillNamed(page, '.session--edit [data-ek^="load|"]', c.raw);
+      await hideToast(page);
+      await page.locator("[data-edsave]").first().click();
+      await page.waitForFunction(() => {
+        const el = document.querySelector("#toast");
+        return el && !el.classList.contains("hidden") && /updated|atualizada/i.test(el.textContent || "");
+      }, { timeout: 4000 }).catch(() => {});
+      const edited = (await getState(page)).log.find((r) => r.session === "f7-edit-seed");
+      assert(
+        loadMatches(c, edited?.load),
+        `history-edit ${lang}/${unit} ${c.name} persists`,
+        `load=${edited?.load}`,
+        `History → Edit → type ${c.raw} → Save`
+      );
+    }
 
-        await resetWorkoutDraft(page);
-        await nav(page, "log");
-        await selectDay(page, "Day 1");
-        await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, "80");
-        await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d88072bbf6d9ad3f16ea86"]`, "5");
-        await fillNamed(page, `[data-k="${setKey}_rir"]`, "1");
-        await clickSaveSet(page, setKey);
-        await waitForSetDone(page, exId);
-        await fillNamed(page, `[data-k="${exId}_2_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, "");
-        await hideToast(page);
-        const beforeEmpty = await logJson(page);
-        await saveWorkout(page, { expectNewRows: false });
-        const toastEmptyTouched = await readToast(page);
-        assert(
-          toastEmptyTouched === METRIC_LOAD_TOAST[lang] && (await logJson(page)) === beforeEmpty,
-          "final-save empty touched row is refused by the load rule",
-          `toast="${toastEmptyTouched}"`,
-          "Commit set 1, clear set 2 (touched), Save workout"
-        );
+    if (lang === "en" && unit === "kg") {
+      const wiped = await getState(page);
+      wiped.log = [];
+      await seedDurableState(page, wiped);
+      await reloadApp(page);
+      await resetWorkoutDraft(page);
+      await nav(page, "log");
+      await selectDay(page, "Day 1");
+      await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, "80");
+      await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d88072bbf6d9ad3f16ea86"]`, "5");
+      await fillNamed(page, `[data-k="${setKey}_rir"]`, "1");
+      await clickSaveSet(page, setKey);
+      await waitForSetDone(page, exId);
+      const beforeAtomic = await logJson(page);
+      await fillNamed(page, `[data-k="${exId}_2_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, "1e5");
+      await fillNamed(page, `[data-k="${exId}_2_metric_2555c6f170d88072bbf6d9ad3f16ea86"]`, "5");
+      await hideToast(page);
+      await saveWorkout(page, { expectNewRows: false });
+      const toastAtomic = await readToast(page);
+      assert(
+        toastAtomic === METRIC_LOAD_TOAST[lang] && (await logJson(page)) === beforeAtomic,
+        "final-save aborts atomically when a touched row is invalid",
+        `toast="${toastAtomic}"`,
+        "Commit set 1 at 80 kg, type 1e5 on set 2, Save workout"
+      );
 
-        await resetWorkoutDraft(page);
-        await nav(page, "log");
-        await selectDay(page, "Day 1");
-        await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, "80");
-        await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d88072bbf6d9ad3f16ea86"]`, "5");
-        await fillNamed(page, `[data-k="${setKey}_rir"]`, "1");
-        await clickSaveSet(page, setKey);
-        await waitForSetDone(page, exId);
-        await toggleWarmup(page, exId, 2);
-        await fillNamed(page, `[data-k="${exId}_2_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, "abc");
-        await hideToast(page);
-        const beforeWarm = await logJson(page);
-        await saveWorkout(page, { expectNewRows: false });
-        const toastWarm = await readToast(page);
-        assert(
-          toastWarm === METRIC_LOAD_TOAST[lang] && (await logJson(page)) === beforeWarm,
-          "final-save aborts atomically when a warm-up row is invalid",
-          `toast="${toastWarm}"`,
-          "Commit set 1, mark set 2 warm-up with abc, Save workout"
-        );
+      await resetWorkoutDraft(page);
+      await nav(page, "log");
+      await selectDay(page, "Day 1");
+      await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, "80");
+      await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d88072bbf6d9ad3f16ea86"]`, "5");
+      await fillNamed(page, `[data-k="${setKey}_rir"]`, "1");
+      await clickSaveSet(page, setKey);
+      await waitForSetDone(page, exId);
+      await fillNamed(page, `[data-k="${exId}_2_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, "");
+      await hideToast(page);
+      const beforeEmpty = await logJson(page);
+      await saveWorkout(page, { expectNewRows: false });
+      const toastEmptyTouched = await readToast(page);
+      assert(
+        toastEmptyTouched === METRIC_LOAD_TOAST[lang] && (await logJson(page)) === beforeEmpty,
+        "final-save empty touched row is refused by the load rule",
+        `toast="${toastEmptyTouched}"`,
+        "Commit set 1, clear set 2 (touched), Save workout"
+      );
 
-        await resetWorkoutDraft(page);
-        await nav(page, "log");
-        await selectDay(page, "Day 1");
-        await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, "80");
-        await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d88072bbf6d9ad3f16ea86"]`, "5");
-        await fillNamed(page, `[data-k="${setKey}_rir"]`, "1");
-        await clickSaveSet(page, setKey);
-        await waitForSetDone(page, exId);
-        const beforeBlank = ((await getState(page)).log || []).length;
-        await hideToast(page);
-        await saveWorkout(page, { earlyFinish: true });
-        const afterBlank = ((await getState(page)).log || []).filter((r) => r.exerciseId === exId);
-        assert(
-          afterBlank.length === 1 && +afterBlank[0].load === 80,
-          "untouched blank workout rows stay ignorable on final save",
-          `rows=${JSON.stringify(afterBlank.map((r) => ({ set: r.set, load: r.load })))}`,
-          "Commit set 1, leave set 2 untouched, Save workout"
-        );
-      }
+      await resetWorkoutDraft(page);
+      await nav(page, "log");
+      await selectDay(page, "Day 1");
+      await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, "80");
+      await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d88072bbf6d9ad3f16ea86"]`, "5");
+      await fillNamed(page, `[data-k="${setKey}_rir"]`, "1");
+      await clickSaveSet(page, setKey);
+      await waitForSetDone(page, exId);
+      await toggleWarmup(page, exId, 2);
+      await fillNamed(page, `[data-k="${exId}_2_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, "abc");
+      await hideToast(page);
+      const beforeWarm = await logJson(page);
+      await saveWorkout(page, { expectNewRows: false });
+      const toastWarm = await readToast(page);
+      assert(
+        toastWarm === METRIC_LOAD_TOAST[lang] && (await logJson(page)) === beforeWarm,
+        "final-save aborts atomically when a warm-up row is invalid",
+        `toast="${toastWarm}"`,
+        "Commit set 1, mark set 2 warm-up with abc, Save workout"
+      );
+
+      await resetWorkoutDraft(page);
+      await nav(page, "log");
+      await selectDay(page, "Day 1");
+      await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d8805cafa6d16d3fdddbaa"]`, "80");
+      await fillNamed(page, `[data-k="${setKey}_metric_2555c6f170d88072bbf6d9ad3f16ea86"]`, "5");
+      await fillNamed(page, `[data-k="${setKey}_rir"]`, "1");
+      await clickSaveSet(page, setKey);
+      await waitForSetDone(page, exId);
+      const beforeBlank = ((await getState(page)).log || []).length;
+      await hideToast(page);
+      await saveWorkout(page, { earlyFinish: true });
+      const afterBlank = ((await getState(page)).log || []).filter((r) => r.exerciseId === exId);
+      assert(
+        afterBlank.length === 1 && +afterBlank[0].load === 80,
+        "untouched blank workout rows stay ignorable on final save",
+        `rows=${JSON.stringify(afterBlank.map((r) => ({ set: r.set, load: r.load })))}`,
+        "Commit set 1, leave set 2 untouched, Save workout"
+      );
     }
   }
   beginPhase("Phase: presentation audit (F6/F9/F10/C1)");

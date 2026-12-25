@@ -238,9 +238,18 @@ about 22,200 s, and twelve runners at roughly 1,850 s each ran close enough to
 the 40-minute job limit that slower runners were cancelled four times that day.
 Fourteen runners now hold about 1,590 s each, about 27 minutes with setup. The
 same measurement put one UI-system render at 7.12 s, so `UI_SYSTEM_STATE_SECONDS`
-is 7.5 and the UI-system sweep is split into 12 commands (about 700 s each,
-inside 85% of their 900 s timeout). The catalog verify sweep is split into 8
-commands (about 620 s each). Both browser matrices retain full history (fetch-depth: 0) for migration
+is 7.5.
+
+On 2026-12-25 both catalog sweeps lost their repeated frames. The role audit
+renders each state twice, light/English and dark/Portuguese, instead of four
+times: contrast depends on the theme and text fit on the locale. In the 17 red
+runs it had caused in 30 days, the two crossed pairs were never the only ones
+with a finding. The catalog keeps a reduced-motion frame only for the eight
+states that look different with reduced motion; the other 197 repeated the
+normal frame. The role audit is now 7 commands of about 510 s and the catalog
+verify 8 commands of about 440 s.
+
+Both browser matrices retain full history (fetch-depth: 0) for migration
 tests that read old commit files, but apply filter: blob:none to avoid
 downloading every historical screenshot and other blob on every runner.
 Git fetches missing old blobs on demand; the repository is public and
@@ -292,11 +301,10 @@ At `651d5a92` main scheduled 213 commands in 199 files on every PR. The
 adoption put 102 of them in the pull-request inventory (`SUITES`) and the
 other 112 in `FULL_SUITES`, the full lane (below), so nothing main verified
 before is dropped. Program Lab then added 3 PR-lane and 7 full-lane commands.
-`node tools/run-tests.mjs --check` prints the current counts; the ledger
-records them. Scheduling shards and assertions are separate
-measures. The ledger is
-[test-retirement-ledger.json](test-retirement-ledger.json), and the coverage
-contract is in [test-suite-redesign.md](test-suite-redesign.md).
+`node tools/run-tests.mjs --check` prints the current counts. Scheduling shards
+and assertions are separate measures. The coverage contract, the good tests and
+the rules for deleting a test are in
+[test-suite-redesign.md](test-suite-redesign.md).
 
 PR lane: `test/ui-system.mjs` opens the 21 explicitly declared critical frames
 once each. Each settled production frame is shared between a fresh pixel
@@ -310,8 +318,8 @@ device-pixel sampling negatives).
 
 Full lane: the two exhaustive catalog sweeps are split into shard commands.
 
-- `tools/check-ui-system.mjs --shard k/14` renders one stripe of the
-  screen × theme × locale matrix and writes `ui-system-shard.json` beside its
+- `tools/check-ui-system.mjs --shard k/7` renders one stripe of the role
+  matrix, every state in light/English and dark/Portuguese, and writes `ui-system-shard.json` beside its
   evidence. `test/ci.mjs` keeps each stripe's renders × `UI_SYSTEM_STATE_SECONDS`
   (the slowest measured per-state cost) under 85% of its timeout; when the
   catalog outgrows that, raise `UI_SYSTEM_SHARDS` (#456). The rule "every inventory selector rendered somewhere" needs the
