@@ -789,8 +789,11 @@ async function finishEarlyOrRefused(page) {
     return (toast && !toast.classList.contains("hidden") && Boolean(toast.textContent?.trim())) ||
       !document.querySelector("#sessionSummary")?.classList.contains("hidden");
   }, undefined, { timeout: 8000 });
-  const toast = await readToast(page);
-  const saved = await page.evaluate(() => !document.querySelector("#sessionSummary")?.classList.contains("hidden"));
+  // The wait above has settled which one it was; a saved session shows no toast, so a second wait would only run out.
+  const { saved, toast } = await page.evaluate(() => ({
+    saved: !document.querySelector("#sessionSummary")?.classList.contains("hidden"),
+    toast: document.querySelector("#toast:not(.hidden)")?.textContent?.trim() || "",
+  }));
   if (saved) await dismissSessionSummary(page);
   return { saved, toast };
 }
@@ -1030,7 +1033,7 @@ async function readToast(page) {
   await page.waitForFunction(() => {
     const el = document.querySelector("#toast");
     return el && !el.classList.contains("hidden") && (el.textContent || "").trim();
-  }, { timeout: 2500 }).catch(() => {});
+  }, undefined, { timeout: 8000 }).catch(() => {});
   return page.evaluate(() => document.querySelector("#toast:not(.hidden)")?.textContent?.trim() || "");
 }
 
@@ -8096,7 +8099,7 @@ async function main() {
       await page.waitForFunction(() => {
         const el = document.querySelector("#toast");
         return el && !el.classList.contains("hidden") && /updated|atualizada/i.test(el.textContent || "");
-      }, { timeout: 4000 }).catch(() => {});
+      }, undefined, { timeout: 8000 }).catch(() => {});
       const edited = (await getState(page)).log.find((r) => r.session === "f7-edit-seed");
       assert(
         loadMatches(c, edited?.load),
