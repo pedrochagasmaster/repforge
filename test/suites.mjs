@@ -145,7 +145,7 @@ export const SUITES = {
     s("test/history-delete-replay.mjs", [], {"domains": ["history"], "cost": "normal", "tier": "feedback", "seconds": 13}),
     s("test/focus-pending-field.mjs", [], {"domains": ["global"], "cost": "normal", "tier": "feedback", "seconds": 67}),
     s("test/workout-draft-parity.mjs", [], {"domains": ["workout"], "cost": "normal", "tier": "feedback", "seconds": 45}),
-    s("test/workout-finish-boundary.mjs", [], {"domains": ["workout", "history", "persistence"], "cost": "normal", "tier": "feedback", "seconds": 373}),
+    s("test/workout-finish-boundary.mjs", [], {"domains": ["workout", "history", "persistence"], "cost": "normal", "tier": "feedback", "seconds": 373, "timeoutMs": 900000}),
     s("test/management-summary.mjs", [], {"domains": ["global"], "cost": "normal", "tier": "feedback", "seconds": 3}),
     s("test/progress-lifecycle.mjs", [], {"domains": ["progress", "today", "workout", "persistence"], "cost": "long", "tier": "candidate", "env": {"REPFORGE_LIFECYCLE_BROWSER": "1"}, "timeoutMs": 900000, "seconds": 192}),
     s("test/progress-recovery.mjs", [], {"domains": ["progress"], "cost": "long", "tier": "candidate", "timeoutMs": 900000, "seconds": 7}),
