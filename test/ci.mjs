@@ -7,7 +7,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, 
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import test from "node:test";
-import { BROWSER_LANES, CI_SHARDS, FULL_SHARDS, FULL_SUITES, INVENTORY, SUITES, SUPPORT, UI_SYSTEM_SHARDS, UI_SYSTEM_STATE_SECONDS, VISUAL_SHARDS, browserEntries, commandArgs, inventoryErrors, parseShard, shardSuites, suiteId, suiteSeconds } from "./suites.mjs";
+import { BROWSER_LANES, CI_SHARDS, FULL_SHARDS, FULL_SUITES, INVENTORY, RUNNER_SLOTS, SUITES, SUPPORT, UI_SYSTEM_SHARDS, UI_SYSTEM_STATE_SECONDS, VISUAL_SHARDS, browserEntries, commandArgs, inventoryErrors, parseShard, shardSuites, suiteId, suiteSeconds } from "./suites.mjs";
 import { changedFiles, selectVisuals } from "../tools/ci-selection.mjs";
 import { classifyChange, classifyVisualOnly, gateFullResults, gateResults, mergeFullUiSystemReports, planOutputs, pullRequestFiles, resolvePlan, shardMatrix } from "../tools/ci-plan.mjs";
 import { placeCiCaptures } from "../tools/fetch-ci-captures.mjs";
@@ -20,7 +20,7 @@ import { captureKey, capturePath, expandCaptures, loadManifest } from "../tools/
 import { domainsForAppDiff, visualDomains } from "../tools/visual-domains.mjs";
 import { stabilizeShareUrlForCapture } from "../tools/ui-screens/screens-app.mjs";
 import { changedFilesForTests, changedFilesForEdit, changedFilesForPacket, fullLaneEntries, fullShardCount, selectAffected, selectEdit, selectFullLane, selectPacket } from "../tools/test-selection.mjs";
-import { execute, maybeStartLocalPreview, runLane, shardPlan } from "../tools/run-tests.mjs";
+import { execute, maybeStartLocalPreview, runLane, shardPlan, suiteSlots } from "../tools/run-tests.mjs";
 import { checkRemovedReferences } from "../tools/check-doc-references.mjs";
 import { summarizeBenchmark } from "../tools/benchmark-tests.mjs";
 import { parseArgs as parseRevisionArgs, planRevision, revisionOf } from "../tools/next-revision.mjs";
@@ -33,6 +33,7 @@ import * as storageNames from "./lib/storage-names.mjs";
 import { mutateDurableState, readDurableReplicas, seedDurableState } from "./lib/seed-state.mjs";
 import { holdLock, releaseLock, waitForNoPendingLocks, waitForPendingLocks } from "./lib/locks.mjs";
 import { createChecker } from "./lib/check.mjs";
+import { suiteSections } from "./lib/sections.mjs";
 import { acceptedMutations, arrayOf, assertShape, declaredPaths, literal, matchesShape, object, oneOf, record, ShapeError, unseenPaths } from "./lib/shape.mjs";
 
 /** A fixture lane's progress lines stay out of this file's stdout: under node --test that stream is also the runner's
@@ -147,7 +148,9 @@ test("the ledger places every baseline execution in a lane and records both lane
   assert.equal(new Set(ledger.entries.map(row => row.baselineCommand)).size, ledger.baselineCommands);
   const originalFiles = ledger.entries.map(row => row.baselineCommand.split(" ").find(word => word.endsWith(".mjs")));
   assert.equal(new Set(originalFiles).size, ledger.baselineFiles);
-  const command = (s) => ["node", ...commandArgs(s)].join(" ");
+  // A suite whose sections run as several commands (test/lib/sections.mjs) is still the baseline's one command.
+  const split = (s) => s.args[0] === "--only" && sectionsOf(s.file);
+  const command = (s) => ["node", ...commandArgs(split(s) ? { ...s, args: [] } : s)].join(" ");
   const pr = new Set(Object.values(SUITES).flat().map(command));
   const full = new Set(Object.values(FULL_SUITES).flat().map(command));
   for (const row of ledger.entries) {
@@ -169,7 +172,31 @@ test("the ledger places every baseline execution in a lane and records both lane
   assert.equal(ledger.prFiles, new Set(current.map(s => s.file)).size);
   assert.equal(ledger.fullCommands, fullLane.length, "the ledger's full-lane command count matches the inventory");
   assert.equal(ledger.fullFiles, new Set(fullLane.map(s => s.file)).size);
-  assert.ok(current.length <= ledger.baselineCommands / 2, "the PR lane schedules at most half the baseline commands");
+  assert.ok(pr.size <= ledger.baselineCommands / 2, "the PR lane schedules at most half the baseline commands");
+});
+
+/** The sections a suite declares through test/lib/sections.mjs, or null. */
+function sectionsOf(file) {
+  const declared = readFileSync(file, "utf8").match(/= suiteSections\((\[[^\]]*\])\)/);
+  return declared && JSON.parse(declared[1]);
+}
+
+test("a split suite's commands run each of its sections exactly once", () => {
+  const files = new Set(Object.values(INVENTORY).flat().map(({ file }) => file).filter(sectionsOf));
+  assert.ok(files.has("test/workout-finish-boundary.mjs"), "the split suites are found from their own declarations");
+  for (const file of files) {
+    for (const lanes of [SUITES, FULL_SUITES]) {
+      const scheduled = Object.values(lanes).flat().filter((suite) => suite.file === file);
+      if (!scheduled.length) continue;
+      assert.ok(scheduled.every(({ args }) => args.length === 2 && args[0] === "--only"), `${file}: every command names its sections`);
+      assert.deepEqual(scheduled.flatMap(({ args }) => args[1].split(",")).sort(), [...sectionsOf(file)].sort(), `${file}: scheduled sections`);
+    }
+  }
+  const all = suiteSections(["a", "b"], []), one = suiteSections(["a", "b"], ["--only", "b"]);
+  assert.deepEqual([all("a"), all("b"), one("a"), one("b")], [true, true, false, true]);
+  assert.throws(() => suiteSections(["a"], ["--only", "c"]), /Unknown section c/);
+  assert.throws(() => suiteSections(["a"], ["b"]), /Usage/);
+  assert.throws(() => all("c"), /Undeclared section/, "a mistyped guard cannot silently skip its section");
 });
 
 test("browser suites use the shared preview origin and never own fixed-port servers", () => {
@@ -1815,6 +1842,64 @@ test("runner continues after failure and cannot replay a failed suite to green",
   assert.equal(report.results[1].status, "passed"); assert.ok(existsSync(join(cwd, "later-ran")));
   assert.equal(JSON.parse(readFileSync(join(cwd, "results/results.json"), "utf8")).failed, 1);
   assert.match(readFileSync(join(cwd, "summary.md"), "utf8"), /diagnostic only/);
+});
+
+test("the workflow gives the concurrent jobs the inventory's slot count", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/ci.yml"), "utf8");
+  const jobs = workflow.split(/^jobs:\s*$/m)[1].split(/\n(?= {2}[a-z][a-z0-9-]*:\n)/);
+  const slots = Object.fromEntries(jobs.map((job) => [job.match(/^\n? {2}([a-z][a-z0-9-]*):\n/)?.[1], job.match(/REPFORGE_SUITE_CONCURRENCY: "(\d+)"/)?.[1]])
+    .filter(([, value]) => value));
+  assert.deepEqual(slots, { fast: String(RUNNER_SLOTS), browser: String(RUNNER_SLOTS) });
+});
+
+test("suite slots start the longest command first, stay within their limit and give an exclusive command the machine", async () => {
+  const slots = suiteSlots(2), started = [], finish = new Map();
+  let running = 0, peak = 0;
+  const command = async (name, options) => {
+    await slots.acquire(options);
+    started.push(name); running += 1; peak = Math.max(peak, running);
+    if (options.exclusive) assert.equal(running, 1, "an exclusive command runs alone");
+    await new Promise((done) => finish.set(name, done));
+    running -= 1; slots.release();
+  };
+  const settled = Promise.all([command("short", { seconds: 1 }), command("alone", { exclusive: true }),
+    command("long", { seconds: 90 }), command("middle", { seconds: 30 })]);
+  const reaches = async (names) => {
+    while (started.length < names.length) await new Promise((next) => setImmediate(next));
+    assert.deepEqual(started, names);
+  };
+  await reaches(["long", "middle"]);
+  finish.get("middle")();
+  await reaches(["long", "middle", "short"]);
+  finish.get("short")(); finish.get("long")();
+  await reaches(["long", "middle", "short", "alone"]);
+  finish.get("alone")();
+  await settled;
+  assert.equal(peak, 2);
+  for (const limit of [0, -1, 1.5, NaN]) assert.throws(() => suiteSlots(limit), /positive integer/);
+});
+
+test("a concurrent lane runs commands side by side, reports them in inventory order and replays a failure alone", async (t) => {
+  const cwd = scratch(t);
+  // Each half waits for the other's file, so the lane can only pass when both run at once.
+  const half = (mine, other) => `import { existsSync, watch, writeFileSync } from "node:fs";
+    const seen = watch(".", () => { if (existsSync("${other}")) seen.close(); });
+    writeFileSync("${mine}", ""); if (existsSync("${other}")) seen.close();\n`;
+  writeFileSync(join(cwd, "flips.mjs"), 'process.exitCode = process.env.REPFORGE_TRACE === "1" ? 0 : 9;\n');
+  writeFileSync(join(cwd, "left.mjs"), half("left-ran", "right-ran"));
+  writeFileSync(join(cwd, "right.mjs"), half("right-ran", "left-ran"));
+  const entries = [{ file: "flips.mjs", args: [], seconds: 1 }, { file: "left.mjs", args: [], seconds: 2 }, { file: "right.mjs", args: [], seconds: 3 }];
+  const report = await runLane("fixture", entries, {
+    cwd, outputDir: join(cwd, "results"), env: { ...process.env, REPFORGE_TRACE: "0" }, browser: true, diagnosticReplay: true,
+    summaryPath: join(cwd, "summary.md"), source: { head: "fixture-clean-head", dirty: false }, slots: suiteSlots(3), log: quiet,
+  });
+  assert.deepEqual(report.results.map(({ id, status }) => [id, status]),
+    [["flips-mjs", "failed"], ["left-mjs", "passed"], ["right-mjs", "passed"]]);
+  assert.equal(report.results[0].suspectedFlake, true, "a failure keeps its replay and stays red");
+  assert.equal(report.failed, 1); assert.equal(report.notRun, 0);
+  const alone = Date.parse(report.results[0].diagnostic.startedAt);
+  assert.ok(report.results.slice(1).every(({ initial }) => Date.parse(initial.startedAt) + initial.durationMs <= alone + 1),
+    "the replay waits for the other commands");
 });
 
 test("a hung suite is bounded and remains a failure", async (t) => {

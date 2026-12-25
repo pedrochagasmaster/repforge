@@ -16,6 +16,7 @@
  * post-commit divergence recovery remain independently observable gaps.
  */
 import { importInto } from "./fixtures/install-transfer-import.mjs";
+import { suiteSections } from "./lib/sections.mjs";
 import { finishEarly } from "./fixtures/focus-workout.mjs";
 import { webcrypto } from "node:crypto";
 import { createRequire } from "node:module";
@@ -33,6 +34,8 @@ const Transfer = require("../install-transfer.js");
 const Contract = require("../install-transfer-contract.js");
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
+// Every section first builds the same source device and envelope; the sections differ in the destinations they import into.
+const runs = suiteSections(["import", "protection", "claims"]);
 const CONSENT_KEY = "repforge_telemetry_enabled_v1";
 const IDENTITY_KEY = "repforge_telemetry_identity_v1";
 const ENTRY_KEY = "repforge_program_setup_draft_v1";
@@ -2401,90 +2404,10 @@ async function runCanonicalPreferenceImport(browser, envelope) {
   }
 }
 
-async function main() {
-  console.log("Plan 053-P4a/P4b: production-backed install-transfer import oracle");
-  await assertServingApp(BASE);
-
-  // Destinations are fresh devices, and a dismissed guide is the lifter's own state: guides stay as the app leaves
-  // them everywhere but on the source device.
-  const browser = await launchChromium({ guides: "live" });
-  let sourceContext;
+async function runFreshAndMeaningfulDestinations(browser, envelope) {
   let destinationContext;
   let refusalContext;
   try {
-    // The source is a lifter who has trained here, past the first-use guides.
-    sourceContext = await browser.newContext({ guides: "read" });
-    const source = await sourceContext.newPage();
-    source.on("dialog", (dialog) => dialog.dismiss().catch(() => {}));
-    await source.goto(BASE, { waitUntil: "domcontentloaded" });
-    await waitForAppBoot(source, { base: BASE });
-    await clearProfile(source);
-    await source.reload({ waitUntil: "domcontentloaded" });
-    await waitForAppBoot(source, { base: BASE });
-
-    const activation = await activateProgram(source);
-    check(activation.ok, "source program is activated through production compiler/finalization", activation);
-    if (!activation.ok) throw new Error(JSON.stringify(activation));
-    await source.reload({ waitUntil: "domcontentloaded" });
-    await waitForAppBoot(source, { base: BASE });
-    const profile = await seedValidProfile(source);
-    const expectedProfile = {
-      sex: "female", birthDate: "1990-03-10", heightCm: 180, heightUnit: "cm", weightKg: 83, cardioExperience: "1_to_4y",
-    };
-    check(profile.ok && sameValue(profile.stored, expectedProfile),
-      "source stores an explicit valid profile through the production state commit", profile);
-
-    const custom = await addCustomExercise(source);
-    check(custom?.result?.localOk || custom?.result?.idbOk, "custom exercise is saved through the production custom-exercise API", custom);
-    await saveWorkout(source);
-    const transition = await commitChange(source, {
-      change: { kind: "fewer_days", daysPerWeek: 3 },
-      transitionId: "transition-install-transfer-oracle",
-      successorProgramId: "program-install-transfer-oracle-successor",
-    });
-    check(transition.ok, "fewer-days successor is committed through the production transition adapter", transition);
-    if (!transition.ok) throw new Error(JSON.stringify(transition));
-    await source.reload({ waitUntil: "domcontentloaded" });
-    await waitForAppBoot(source, { base: BASE });
-
-    const draft = await createAcknowledgedDraft(source);
-    check(draft.ok && draft.logical?.schemaVersion === 2 && draft.checkpoint?.value?.kind === "committed",
-      "source creates an acknowledged DraftV2 through the production browser seam", draft);
-    if (!draft.ok) throw new Error(JSON.stringify(draft));
-    const candidate = await createCandidate(source);
-    check(candidate.ok && candidate.candidate?.schemaVersion === 1,
-      "source persists a current program-entry candidate through __repforgePersistSetupDraft", candidate);
-    if (!candidate.ok) throw new Error(JSON.stringify(candidate));
-    const device = await setDeviceSections(source);
-    check(device.consent === false && device.identityBefore === device.identityAfter && device.prefs?.theme === "dark" && sameValue(device.prefs?.findingsSeen, ["first_check", "first_target"]),
-      "source sets non-default UI preference, disabled consent, and preserves stable identity", device);
-    await flush(source);
-
-    const sourceObservation = await readLogical(source);
-    const envelope = await buildEnvelope(sourceObservation);
-    if (!envelope) throw new Error("P3 envelope build was unavailable");
-    assertEnvelopeSourceFields(envelope);
-    check(sourceObservation.durableState.log.some(row => row.partialReps === 2 && row.reps === 8),
-      "the source's saved partials remain separate from the full reps",
-      sourceObservation.durableState.log.map(({ exerciseId, set, setIndex, load, reps, rir, effortSource, partialReps, metricIds }) =>
-        ({ exerciseId, set, setIndex, load, reps, rir, effortSource, partialReps, metricIds })));
-    check(sourceObservation.durableState.log.some(row => row.origin === "suggested-warmup" && row.warmupOrdinal === 1) &&
-      Object.keys(sourceObservation.durableState.warmupObservations || {}).length === 1,
-      "the source's saved warm-up row and its learning record are part of the transfer",
-      sourceObservation.durableState.warmupObservations);
-    check(Object.values(envelope.workoutDraft.exercises).some(exercise => exercise.warmupPrelude?.steps?.some(step => step.completion === "pending")),
-      "a pending Prelude step rides in the envelope's DraftV2");
-    check(sameValue(envelope.workoutDraft, sourceObservation.draft.logical), "envelope DraftV2 equals the real production logical clone");
-    check(sameValue(envelope.programEntryDraft, sourceObservation.candidate), "envelope candidate equals the production persisted candidate");
-
-    await runFreshDestinationReloads(browser, envelope);
-    if (process.env.INSTALL_TRANSFER_IMPORT_ONLY === "destination") {
-      await runMeaningfulDestinationMatrix(browser, envelope);
-    } else {
-    await runCanonicalPreferenceImport(browser, envelope);
-    if (process.env.INSTALL_TRANSFER_IMPORT_ONLY !== "preferences") {
-    await runPreBootImportCase(browser, envelope);
-
     destinationContext = await browser.newContext();
     const destination = await destinationContext.newPage();
     destination.on("dialog", (dialog) => dialog.dismiss().catch(() => {}));
@@ -2554,11 +2477,101 @@ async function main() {
       check(sameValue(refusalAfter.local, refusalBefore.local) && sameValue(refusalAfter.idb, refusalBefore.idb),
         "meaningful-destination refusal leaves storage bytes/logical state unchanged");
       await refusal.close();
+    }
+  } finally {
+    await refusalContext?.close().catch(() => {});
+    await destinationContext?.close().catch(() => {});
+  }
+}
+
+async function main() {
+  console.log("Plan 053-P4a/P4b: production-backed install-transfer import oracle");
+  await assertServingApp(BASE);
+
+  // Destinations are fresh devices, and a dismissed guide is the lifter's own state: guides stay as the app leaves
+  // them everywhere but on the source device.
+  const browser = await launchChromium({ guides: "live" });
+  let sourceContext;
+  try {
+    // The source is a lifter who has trained here, past the first-use guides.
+    sourceContext = await browser.newContext({ guides: "read" });
+    const source = await sourceContext.newPage();
+    source.on("dialog", (dialog) => dialog.dismiss().catch(() => {}));
+    await source.goto(BASE, { waitUntil: "domcontentloaded" });
+    await waitForAppBoot(source, { base: BASE });
+    await clearProfile(source);
+    await source.reload({ waitUntil: "domcontentloaded" });
+    await waitForAppBoot(source, { base: BASE });
+
+    const activation = await activateProgram(source);
+    check(activation.ok, "source program is activated through production compiler/finalization", activation);
+    if (!activation.ok) throw new Error(JSON.stringify(activation));
+    await source.reload({ waitUntil: "domcontentloaded" });
+    await waitForAppBoot(source, { base: BASE });
+    const profile = await seedValidProfile(source);
+    const expectedProfile = {
+      sex: "female", birthDate: "1990-03-10", heightCm: 180, heightUnit: "cm", weightKg: 83, cardioExperience: "1_to_4y",
+    };
+    check(profile.ok && sameValue(profile.stored, expectedProfile),
+      "source stores an explicit valid profile through the production state commit", profile);
+
+    const custom = await addCustomExercise(source);
+    check(custom?.result?.localOk || custom?.result?.idbOk, "custom exercise is saved through the production custom-exercise API", custom);
+    await saveWorkout(source);
+    const transition = await commitChange(source, {
+      change: { kind: "fewer_days", daysPerWeek: 3 },
+      transitionId: "transition-install-transfer-oracle",
+      successorProgramId: "program-install-transfer-oracle-successor",
+    });
+    check(transition.ok, "fewer-days successor is committed through the production transition adapter", transition);
+    if (!transition.ok) throw new Error(JSON.stringify(transition));
+    await source.reload({ waitUntil: "domcontentloaded" });
+    await waitForAppBoot(source, { base: BASE });
+
+    const draft = await createAcknowledgedDraft(source);
+    check(draft.ok && draft.logical?.schemaVersion === 2 && draft.checkpoint?.value?.kind === "committed",
+      "source creates an acknowledged DraftV2 through the production browser seam", draft);
+    if (!draft.ok) throw new Error(JSON.stringify(draft));
+    const candidate = await createCandidate(source);
+    check(candidate.ok && candidate.candidate?.schemaVersion === 1,
+      "source persists a current program-entry candidate through __repforgePersistSetupDraft", candidate);
+    if (!candidate.ok) throw new Error(JSON.stringify(candidate));
+    const device = await setDeviceSections(source);
+    check(device.consent === false && device.identityBefore === device.identityAfter && device.prefs?.theme === "dark" && sameValue(device.prefs?.findingsSeen, ["first_check", "first_target"]),
+      "source sets non-default UI preference, disabled consent, and preserves stable identity", device);
+    await flush(source);
+
+    const sourceObservation = await readLogical(source);
+    const envelope = await buildEnvelope(sourceObservation);
+    if (!envelope) throw new Error("P3 envelope build was unavailable");
+    assertEnvelopeSourceFields(envelope);
+    check(sourceObservation.durableState.log.some(row => row.partialReps === 2 && row.reps === 8),
+      "the source's saved partials remain separate from the full reps",
+      sourceObservation.durableState.log.map(({ exerciseId, set, setIndex, load, reps, rir, effortSource, partialReps, metricIds }) =>
+        ({ exerciseId, set, setIndex, load, reps, rir, effortSource, partialReps, metricIds })));
+    check(sourceObservation.durableState.log.some(row => row.origin === "suggested-warmup" && row.warmupOrdinal === 1) &&
+      Object.keys(sourceObservation.durableState.warmupObservations || {}).length === 1,
+      "the source's saved warm-up row and its learning record are part of the transfer",
+      sourceObservation.durableState.warmupObservations);
+    check(Object.values(envelope.workoutDraft.exercises).some(exercise => exercise.warmupPrelude?.steps?.some(step => step.completion === "pending")),
+      "a pending Prelude step rides in the envelope's DraftV2");
+    check(sameValue(envelope.workoutDraft, sourceObservation.draft.logical), "envelope DraftV2 equals the real production logical clone");
+    check(sameValue(envelope.programEntryDraft, sourceObservation.candidate), "envelope candidate equals the production persisted candidate");
+
+    if (runs("import")) {
+      await runFreshDestinationReloads(browser, envelope);
+      await runCanonicalPreferenceImport(browser, envelope);
+      await runPreBootImportCase(browser, envelope);
+      await runFreshAndMeaningfulDestinations(browser, envelope);
       await runFaultMatrix(browser, envelope);
+    }
+    if (runs("protection")) {
       await runProfileDestinationProtection(browser, envelope);
       await runMalformedProfileSettings(browser);
       await runMeaningfulDestinationMatrix(browser, envelope);
       await runRestRecordIsNotDestinationData(browser, envelope);
+    }
+    if (runs("claims")) {
       await runP4cStandaloneClaimCommit(browser, envelope);
       await runP4cConcurrentImport(browser, envelope);
       await runP4cMarkerContract(browser, envelope);
@@ -2575,11 +2588,7 @@ async function main() {
       await runP4cRemoteDeletionClearsMirrors(browser, envelope);
       await runP4cMalformedMarkerPreTelemetryBoundary(browser);
     }
-    }
-    }
   } finally {
-    await refusalContext?.close().catch(() => {});
-    await destinationContext?.close().catch(() => {});
     await sourceContext?.close().catch(() => {});
     await browser.close().catch(() => {});
   }

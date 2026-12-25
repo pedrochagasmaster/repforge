@@ -70,6 +70,8 @@ jobs:
     if: needs.plan.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    env:
+      REPFORGE_SUITE_CONCURRENCY: "4"
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -106,6 +108,8 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     env:
+      # One browser suite keeps about 1.3 of the runner's four cores busy (docs/ci.md, "Shards").
+      REPFORGE_SUITE_CONCURRENCY: "4"
       REPFORGE_DIAGNOSTIC_REPLAY: "1"
       REPFORGE_CI_CAPTURES_DIR: ${{ github.workspace }}/.ci-captures
     steps:
