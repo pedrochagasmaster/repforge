@@ -231,8 +231,8 @@ runner's four cores busy; four at a time, 3.5 (lab run 51783972171, 2026-12-25).
 Commands start longest-first by `seconds`, so a shard is never shorter than its
 longest command. Every command keeps its own process, browser, artifact
 directory and timeout. `seconds` is a command's time on a runner of its own;
-beside three others the same command takes about 1.4 times as long, so compare
-its job-summary time with that in mind. A diagnostic replay waits until the
+beside three others the same command takes about 1.3 times as long (271 commands,
+lab run 51787614089), so compare its job-summary time with that in mind. A diagnostic replay waits until the
 other commands finish and runs alone, so a failure that needs load shows as
 "failed, then passed alone": treat it as a synchronization defect in the test.
 Commands must not write to a path another command reads. Without the variable,
