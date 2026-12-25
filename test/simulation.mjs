@@ -8703,8 +8703,8 @@ async function main() {
   );
   const unitTexts = chartPaint.fillText.filter((x) => /\b(kg|lb)\b/i.test(x.text));
   assert(
-    latestValueText && latestValueText.fillStyle === "#b8410e",
-    "C1: latest-value canvas text uses accent-deep, not brand orange",
+    latestValueText && latestValueText.fillStyle === "#1b1a17",
+    "C1: latest-value canvas text is ink like every figure, not brand orange",
     JSON.stringify(latestValueText || { fillText: chartPaint.fillText }),
     "Exercise page chart → latest-value fillText"
   );

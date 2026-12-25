@@ -5943,7 +5943,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
    item is told by its surface and its orange mark, never by a side bar. */
 .exrow.is-sel{border-bottom-color:transparent;font-weight:var(--weight-semibold)}
 .exrow:has(+ .exrow.is-sel){border-bottom-color:transparent}
-.exrow.is-sel::before{content:"";position:absolute;z-index:-1;inset:2px var(--space-8);border-radius:var(--radius-surface);background:var(--control-track)}
+.exrow.is-sel::before{content:"";position:absolute;z-index:-1;inset:2px var(--space-8);border-radius:var(--radius-surface);background:var(--row-pressed-bg)}
 .exrow.is-sel > span:first-child{padding-left:14px}
 .exrow.is-sel::after{content:"";position:absolute;grid-area:1/1/2/2;align-self:center;justify-self:start;width:8px;height:8px;border-radius:var(--radius-round);background:var(--accent)}
 .exrow:last-child{border-bottom-color:transparent}
