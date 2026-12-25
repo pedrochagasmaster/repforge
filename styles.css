@@ -46,6 +46,8 @@
   --share-card-accent:#F2703B;
   --accent-ink:#FFFFFF;
   --danger:#C93A2B;
+  /* The danger ink on a quiet fill: #C93A2B falls under 4.5:1 there. */
+  --danger-on-fill:#A82A1E;
   /* Channel triplets for the tints, focus rings and washes that need the theme
      colour at partial alpha. Keeping them beside the hex means a theme swap
      carries the translucent surfaces with it. */
@@ -238,9 +240,10 @@
   --control-quiet-bg:transparent;
   --control-quiet-ink:var(--ink);
   --control-quiet-boundary:transparent;
-  --control-destructive-bg:transparent;
-  --control-destructive-ink:var(--color-destructive);
-  --control-destructive-boundary:var(--boundary-required);
+  /* A destructive button is the quiet pill with the danger ink; a destructive row or text action sets its own ground. */
+  --control-destructive-bg:var(--control-secondary-bg);
+  --control-destructive-ink:var(--danger-on-fill);
+  --control-destructive-boundary:transparent;
   --control-disclosure-bg:transparent;
   --control-disclosure-ink:var(--ink);
   --control-disclosure-boundary:transparent;
@@ -479,6 +482,7 @@
   --cta-ink:#161513;
   --accent-ink:#231A14;
   --danger:#FF6670;
+  --danger-on-fill:#FF6670;
   --accent-rgb:242,112,59;
   --positive-rgb:99,194,103;
   --danger-rgb:255,102,112;
@@ -2774,7 +2778,7 @@ body.is-sheet-open{overflow:hidden}
 /* Tagging muscles means reading all nineteen, not swiping a rail to find
    Calves. The form scrolls vertically, so these wrap instead. */
 .custom__form .pick__filters{flex-wrap:wrap;overflow:visible;margin:0;padding:0;-webkit-mask-image:none;mask-image:none}
-.custom__delete{margin-top:22px;width:100%;color:var(--danger)}
+.custom__delete{margin-top:22px;width:100%;color:var(--control-destructive-ink)}
 .custom__note{margin-top:16px;font-size:var(--font-size-body-small);color:var(--ink-faint)}
 .custom__recovery{border-top:1px solid var(--rule);padding:16px 18px 8px}
 .custom__recovery p{margin:0 0 12px;color:var(--ink-soft);font-size:var(--font-size-body-small);line-height:1.45}
@@ -3035,14 +3039,14 @@ textarea.sheetfield__input{
   letter-spacing:var(--track-label);text-transform:uppercase;line-height:var(--line-standard);color:var(--color-ink-secondary);
 }
 .session-sheet__meta .sheetgroup__cap{margin-top:var(--space-26)}
-.session-map{display:flex;flex-direction:column;container-type:inline-size;container-name:session-map}
+.session-map{--map-mark:28px;display:flex;flex-direction:column;container-type:inline-size;container-name:session-map}
 .session-map__row{
   position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:var(--space-4);min-height:56px;
 }
 /* Separators inset to the text column (kit §4), none above the first row. */
-.session-map__row+.session-map__row::before{content:"";position:absolute;top:0;left:calc(22px + var(--space-14));right:0;height:1px;background:var(--rule-on-surface)}
+.session-map__row+.session-map__row::before{content:"";position:absolute;top:0;left:calc(var(--map-mark) + var(--space-14));right:0;height:1px;background:var(--rule-on-surface)}
 .session-map__jump{
-  display:grid;grid-template-columns:22px minmax(0,1fr) auto;align-items:center;column-gap:var(--space-14);min-width:0;min-height:56px;margin:0;
+  display:grid;grid-template-columns:var(--map-mark) minmax(0,1fr) auto;align-items:center;column-gap:var(--space-14);min-width:0;min-height:56px;margin:0;
   padding:var(--space-8) 0;background:var(--control-quiet-bg);color:var(--control-quiet-ink);border:0;border-radius:var(--radius-none);cursor:pointer;text-align:left;
 }
 @media (hover: hover) and (pointer: fine){
@@ -3051,15 +3055,19 @@ textarea.sheetfield__input{
 .session-map__jump.is-pressed:not(:disabled){background:var(--row-pressed-bg);color:var(--control-quiet-ink);transform:var(--control-pressed-transform)}
 .session-map__jump:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
 .session-map__jump:disabled{background:var(--control-quiet-bg);color:var(--color-disabled-reason);opacity:1;cursor:not-allowed;transform:none}
-/* The state mark: a filled check when done, the accent ring round a dot for the lift Focus is on, an empty ring to come,
-   a dashed ring when skipped. The current and skipped rows also say it in words. */
-.session-map__mark{display:grid;place-items:center;width:22px;height:22px;box-sizing:border-box;border-radius:var(--radius-round)}
-.session-map__mark.is-complete{background:var(--color-ink)}
-.session-map__mark.is-complete::after{content:"";width:14px;height:14px;background:var(--color-surface);-webkit-mask:var(--check) no-repeat center/contain;mask:var(--check) no-repeat center/contain}
-.session-map__mark.is-current{border:2px solid var(--accent)}
-.session-map__mark.is-current::after{content:"";width:8px;height:8px;border-radius:var(--radius-round);background:var(--accent)}
-.session-map__mark.is-pending{border:1.5px solid var(--rule-strong)}
-.session-map__mark.is-skipped{border:1.5px dashed var(--ink-faint)}
+/* The state mark is Focus's and Today's: the lift's place in the session, solid ink with a check when done, solid orange for
+   the lift Focus is on, an outline to come, a dashed ring when skipped (a skipped lift takes no place). The current and
+   skipped rows also say it in words. */
+.session-map__mark{
+  display:grid;place-items:center;width:var(--map-mark);height:var(--map-mark);box-sizing:border-box;border:1px solid var(--boundary-required);border-radius:var(--radius-round);
+  font-family:var(--font-language);font-size:min(var(--font-size-focus-meta),var(--large-cap-caption));font-weight:var(--weight-medium);font-variant-numeric:tabular-nums;line-height:1;color:var(--color-ink-secondary);
+}
+.session-map__row:not(:has(.session-map__mark.is-skipped)){counter-increment:session-map}
+.session-map__mark:is(.is-pending,.is-current)::after{content:counter(session-map)}
+.session-map__mark.is-complete{border-color:transparent;background:var(--color-ink)}
+.session-map__mark.is-complete::after{content:"";width:16px;height:16px;background:var(--color-surface);-webkit-mask:var(--check) no-repeat center/contain;mask:var(--check) no-repeat center/contain}
+.session-map__mark.is-current{border-color:transparent;background:var(--accent-deep);font-weight:var(--weight-semibold);color:var(--accent-ink)}
+.session-map__mark.is-skipped{border-style:dashed}
 .session-map__name{
   min-width:0;font-family:var(--font-language);font-size:var(--font-size-body);font-weight:var(--weight-regular);
   line-height:var(--line-standard);color:var(--color-ink);overflow-wrap:break-word;-webkit-hyphens:auto;hyphens:auto;hyphenate-limit-chars:10 4 4;-webkit-hyphenate-limit-before:4;-webkit-hyphenate-limit-after:4;
@@ -3077,8 +3085,8 @@ textarea.sheetfield__input{
    name has the whole row and breaks between words, or with a hyphen where the language allows, not inside one. */
 @container session-map (max-width:16rem){
   .session-map__row{grid-template-columns:minmax(0,1fr)}
-  .session-map__jump{grid-template-columns:22px minmax(0,1fr);row-gap:2px;padding-right:0}
-  .session-map__mark{grid-row:1 / span 2;align-self:start;margin-top:calc((var(--font-size-body) * var(--line-standard) - 22px) / 2)}
+  .session-map__jump{grid-template-columns:var(--map-mark) minmax(0,1fr);row-gap:2px;padding-right:0}
+  .session-map__mark{grid-row:1 / span 2;align-self:start;margin-top:calc((var(--font-size-body) * var(--line-standard) - var(--map-mark)) / 2)}
   .session-map__status{grid-column:2;justify-self:start;min-height:var(--control-target);display:flex;align-items:center}
   /* The grip keeps its 44px target on the count's line, at the row's end. */
   .session-map__grip{position:absolute;right:0;bottom:var(--space-8)}
@@ -3642,7 +3650,7 @@ p.program-editor__metric-composition>span{display:block;margin-bottom:var(--spac
 :is(.program-editor__alternate-move:not(:disabled),.program-editor__alternate-remove).is-pressed{background:transparent;opacity:.4;transform:none}
 .program-editor__exercise-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:18px -16px 0;padding:var(--space-12) 16px;border-top:1px solid var(--rule)}
 .program-editor__exercise-actions button{min-height:62px;padding:8px 0;border:0;background:transparent;cursor:pointer;font-size:var(--font-size-control);font-weight:500}
-.program-editor__remove{color:var(--danger)}
+.program-editor__remove{color:var(--control-destructive-ink)}
 .program-editor__more{display:none;margin:0 -16px;padding:0 16px;border-top:1px solid var(--rule)}
 .program-editor__more[open]{display:block;border-top:0}
 .program-editor__more summary{display:none}
@@ -4208,12 +4216,12 @@ body.is-focus-wo #glossary .glossary__body{font-family:var(--font-language);font
 /* One group per lift: its name and outcome, the sets, a record line, the next target. */
 .sum-grp{padding:var(--space-12) 0;border-bottom:1px solid var(--boundary-decorative)}
 .sum-grp__h{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-12)}
-.sum-grp__n{min-width:0;font-family:var(--font-language);font-size:var(--font-size-body);font-weight:var(--weight-regular);line-height:var(--line-standard);color:var(--color-ink);overflow-wrap:anywhere}
+.sum-grp__n{min-width:0;font-family:var(--font-language);font-size:var(--font-size-body);font-weight:var(--weight-medium);line-height:var(--line-standard);color:var(--color-ink);overflow-wrap:anywhere}
 .sum-grp .sum-outcome,.sum-word{flex:none;font-family:var(--font-language);font-size:var(--font-size-body);font-weight:var(--weight-regular);line-height:var(--line-standard);color:var(--color-ink);text-align:right}
 .sum-grp__sets{margin:var(--space-4) 0 0;font-family:var(--font-training-data);font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary);overflow-wrap:anywhere}
 .sum-pr{display:flex;align-items:baseline;flex-wrap:wrap;gap:var(--space-8);margin:var(--space-4) 0 0}
 .sum-pr__over{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-improved)}
-.sum-grp__next{display:flex;align-items:baseline;gap:var(--space-8);margin:0;font-family:var(--font-language);font-size:var(--font-size-body);font-weight:var(--weight-semibold);line-height:var(--line-standard);color:var(--color-ink);font-variant-numeric:tabular-nums}
+.sum-grp__next{display:flex;align-items:baseline;gap:var(--space-8);margin:0;font-family:var(--font-language);font-size:var(--font-size-subtitle);font-weight:var(--weight-semibold);line-height:var(--line-standard);color:var(--color-ink);font-variant-numeric:tabular-nums}
 .sum-grp__next > .verdictmark{align-self:center}
 /* The lift's ledger (refinement A3): a caption column that names each line's question (how it went against the last
    comparable session, the record, what next time asks) beside its value. The column is sized in em so it grows with
@@ -5023,9 +5031,10 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .settings-identity{display:flex;align-items:flex-start;gap:14px;padding:8px var(--settings-inset) var(--space-32)}
 /* While no backup has been made the identity block is the backup's status card: a warm tint, the note, and the
    action filled in the accent (owner hill-climb, 2026-11-10). */
-.settings-identity:has(#storageBackupNow:not([hidden])){margin-bottom:var(--space-14);padding:var(--space-12);border-radius:var(--radius-surface)}
+.settings-identity:has(#storageBackupNow:not([hidden])){margin-bottom:var(--space-26);padding:var(--space-16);border-radius:var(--radius-prominent)}
 .settings-identity:has(#storageBackupNow:not([hidden])) #storageNote{margin-top:var(--space-8)!important;font-size:var(--font-size-body-small)}
-.settings-identity:has(#storageBackupNow:not([hidden])){display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--space-12);row-gap:2px;align-items:start;background:var(--surface);box-shadow:var(--boundary-card-hairline-shadow)}
+.settings-identity:has(#storageBackupNow:not([hidden])){display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:var(--space-12);row-gap:2px;align-items:start;background:var(--surface)}
+:root[data-theme="dark"] .settings-identity:has(#storageBackupNow:not([hidden])){box-shadow:var(--boundary-card-hairline-shadow)}
 .settings-identity:has(#storageBackupNow:not([hidden])) > div:last-child{display:contents}
 .settings-identity:has(#storageBackupNow:not([hidden])) .settings-identity__mark{grid-row:1 / span 2;align-self:center}
 .settings-identity:has(#storageBackupNow:not([hidden])) .settings-identity__cap{margin-top:0}
@@ -5091,7 +5100,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .entry__notice p{margin:0 0 12px;color:var(--ink-soft);font-size:var(--font-size-body-small);line-height:1.4}
 .btnrow--primary-first{flex-direction:column}
 /* A discard is not a Back button. */
-.btn--destructive{color:var(--danger);border-color:var(--rule)}
+.btn--destructive{color:var(--control-destructive-ink);border-color:transparent}
 /* `.btnrow .btn{flex:1 1 max-content}` sizes the main axis, so in a column that
    became a height rule and stretched each button to fill the row. */
 .btnrow--primary-first .btn{width:100%;flex:0 0 auto}
@@ -5476,6 +5485,8 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .entry-body .onb__opts--reasons .radio-card__title{font-size:var(--font-size-body-small)}
 
 .entry-body .onb__q{margin:0 0 6px;text-wrap:balance;overflow-wrap:anywhere}
+/* A question with no explanation under it keeps the explanation's distance from its answers. */
+.entry-body .onb__q:has(+ .onb__opts){margin-bottom:var(--space-18)}
 .entry-body .onb__explain{margin:0 0 20px;font-size:var(--font-size-control);line-height:1.45;color:var(--ink-soft)}
 .entry-body .onb__explain:last-child{margin-bottom:0}
 .entry-body .entry__hint{margin:0 0 18px}
@@ -7743,14 +7754,14 @@ body.is-firstrun>nav,body.is-firstrun #installBtn,body.is-firstrun #restBar{disp
   color:var(--color-ink-secondary);font-family:var(--font-language);font-size:var(--font-size-label)
 }
 :is(#onbBody.entry-route--recommend, #onbBody.entry-route--custom, #onbBody.entry-route--browse, #onbBody.entry-route--build, #onbBody.entry-route--shared, #onbBody.entry-route--hub) :is(#entryAvoidSearch, #entryMustSearch, #entryExerciseSearch){
-  min-height:var(--control-target);border-color:var(--control-field-boundary);
-  border-radius:var(--radius-control);background:var(--control-field-bg);
+  min-height:var(--control-target);border-color:transparent;
+  border-radius:var(--radius-control);background:var(--control-track);
   color:var(--control-field-ink);font-family:var(--font-language);
   font-size:var(--font-size-control);font-weight:var(--weight-medium)
 }
 @media (hover: hover) and (pointer: fine){
 :is(#onbBody.entry-route--recommend, #onbBody.entry-route--custom, #onbBody.entry-route--browse, #onbBody.entry-route--build, #onbBody.entry-route--shared, #onbBody.entry-route--hub) :is(#entryAvoidSearch, #entryMustSearch, #entryExerciseSearch):hover:not(:disabled){
-  border-color:var(--control-field-boundary)
+  border-color:transparent
 }
 }
 :is(#onbBody.entry-route--recommend, #onbBody.entry-route--custom, #onbBody.entry-route--browse, #onbBody.entry-route--build, #onbBody.entry-route--shared, #onbBody.entry-route--hub) :is(#entryAvoidSearch, #entryMustSearch, #entryExerciseSearch):focus-visible{
@@ -7761,7 +7772,7 @@ body.is-firstrun>nav,body.is-firstrun #installBtn,body.is-firstrun #restBar{disp
   border-color:var(--control-error-boundary);box-shadow:none
 }
 :is(#onbBody.entry-route--recommend, #onbBody.entry-route--custom, #onbBody.entry-route--browse, #onbBody.entry-route--build, #onbBody.entry-route--shared, #onbBody.entry-route--hub) :is(#entryAvoidSearch, #entryMustSearch, #entryExerciseSearch):disabled{
-  background:var(--control-field-bg);color:var(--color-disabled-reason);
+  background:var(--control-track);color:var(--color-disabled-reason);
   border-color:var(--boundary-decorative);opacity:1;cursor:not-allowed
 }
 :is(#onbBody.entry-route--recommend, #onbBody.entry-route--custom, #onbBody.entry-route--browse, #onbBody.entry-route--build, #onbBody.entry-route--shared, #onbBody.entry-route--hub) .entry__remove{
@@ -8700,8 +8711,8 @@ body.is-entry-editor #entryProgramName,
 #importReview .impreview__file{font-size:var(--font-size-caption)}
 #importReview .imp-meter__line{margin:0 0 var(--space-8);color:var(--color-ink);font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-medium);line-height:var(--line-standard)}
 #importReview .imp-meter{display:flex;gap:var(--space-4);height:6px}
-#importReview .imp-meter__seg{flex:1;border-radius:var(--radius-compact);background:rgba(var(--ink-rgb),.12)}
-#importReview .imp-meter__seg.is-done{background:var(--ink)}
+#importReview .imp-meter__seg{flex:1;box-sizing:border-box;border:1px solid var(--boundary-required);border-radius:var(--radius-compact)}
+#importReview .imp-meter__seg.is-done{border-color:var(--ink);background:var(--ink)}
 #importReview .imp-sec{display:flex;gap:var(--space-8);margin:var(--space-26) 0 var(--space-8);padding:0 var(--space-4);color:var(--color-ink-secondary);font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-semibold);line-height:var(--line-standard)}
 #importReview .imp-sec__n{font-family:var(--font-training-data);font-weight:var(--weight-medium)}
 #importReview .imp-useall{display:flex;align-items:center;justify-content:center;gap:var(--space-8);width:100%;min-height:var(--control-target);margin:0 0 var(--space-12);padding:var(--space-8) var(--space-16);border:1px solid var(--control-secondary-boundary);font-family:var(--font-language);font-size:var(--font-size-control);font-weight:var(--weight-semibold);line-height:var(--line-standard);cursor:pointer}
@@ -8777,7 +8788,6 @@ body.is-entry-editor #entryProgramName,
 #importReview .exthumb--empty{box-shadow:none}
 :root[data-theme="dark"] #importReview .exthumb--sm{outline-color:var(--rule-strong)}
 :root[data-theme="dark"] #importReview .onb__head{border-bottom:1px solid var(--rule-strong)}
-:root[data-theme="dark"] #importReview .imp-meter__seg:not(.is-done){background:rgba(var(--ink-rgb),.22)}
 #importReview .imp-useall{border-radius:var(--radius-pill)}
 #importReview .improw.is-open>.improw__acts,#importReview .improw.is-bare>.improw__acts{flex-wrap:wrap;gap:var(--space-8);padding:var(--space-12) var(--space-16) var(--space-14);background:transparent}
 #importRows .improw__btn.imp-esc:not([id]){min-height:var(--control-target);padding:var(--space-8) var(--space-14);border-radius:var(--radius-pill);background:rgba(var(--ink-rgb),.07);white-space:nowrap}
@@ -9109,6 +9119,9 @@ body.is-entry-editor #entryProgramName,
   gap:var(--space-4);color:var(--control-quiet-ink);font-weight:var(--weight-medium)
 }
 .onb__bar .back-link.hidden{display:none}
+/* The chevron's stroke and Cancel's last letter sit on the gutter, as Back does on every other screen. */
+.onb__bar .onb__back,.entry-hub-active .onb__bar .onb__cancel{margin-left:calc(-1 * var(--space-12))}
+body:not(.entry-hub-active) .onb__bar .onb__cancel{margin-right:calc(-1 * var(--space-4))}
 #onbBack::before,.entry-hub-active #onbCancel::before{
   content:"";flex:none;width:var(--control-icon-size);height:var(--control-icon-size);background:currentColor;
   -webkit-mask:no-repeat center/contain;mask:no-repeat center/contain;
@@ -10289,7 +10302,7 @@ body.is-entry-editor #entryProgramName,
 #sessionSheet { display:flex; flex-direction:column; max-height:min(85dvh,var(--sheet-max-height)); }
 #sessionSheet[hidden] { display:none; }
 #sessionSheet #sessionSheetBody { flex:1; min-height:0; padding-bottom:max(40px,env(safe-area-inset-bottom)); }
-#sessionEarlySection { flex:none; padding:8px 16px max(8px, env(safe-area-inset-bottom)); border-top:1px solid var(--boundary-required); max-height:48vh; overflow:visible; margin:0; position:relative; gap:12px; }
+#sessionEarlySection { flex:none; padding:8px 16px max(8px, env(safe-area-inset-bottom)); border-top:1px solid var(--rule-on-surface); max-height:48vh; overflow:visible; margin:0; position:relative; gap:12px; }
 /* An open confirmation takes the room it needs from the list above it, and scrolls only when it is taller than the sheet. */
 #sessionEarlySection:has(.session-early-prompt:not(.hidden)) { flex:0 1 auto; min-height:0; max-height:none; overflow:hidden; }
 /* The question scrolls inside the footer while its two answers stay in view. */
@@ -10301,7 +10314,7 @@ body.is-entry-editor #entryProgramName,
 @media (max-height:650px) {
   #sessionSheet:has(#sessionEarlySection .session-early-prompt:not(.hidden)) #sessionSheetBody { display:none; }
 }
-#sessionEarlySection button { display:flex; align-items:center; gap:12px; min-height:44px; }
+#sessionEarlySection button { display:flex; align-items:center; justify-content:center; gap:12px; min-height:44px; }
 #sessionEarlySection button.hidden { display:none; }
 #sessionEarlySection button[hidden],#exActionsSheet [hidden] { display:none; }
 .is-destructive { color:var(--danger); }
@@ -10420,9 +10433,9 @@ body.is-entry-editor #entryProgramName,
 .fx-actions > span:first-child { font-family:var(--font-language); font-size:var(--font-size-body-small); font-weight:var(--weight-medium); color:var(--color-ink); }
 .fx-actions__label { font-family:var(--font-language); font-size:var(--font-size-body-small); font-weight:var(--weight-medium); color:var(--color-ink); }
 #exActionsWarmupList { display:flex; flex-wrap:wrap; gap:6px; padding:4px 0 12px; border-top:0; border-bottom:1px solid var(--rule-on-surface); }
-.exactions__warm-chip { position:relative; display:flex; align-items:center; justify-content:center; gap:4px; flex:0 0 auto; min-width:var(--control-target); min-height:var(--control-target); padding:var(--space-4) var(--space-12); border:1px solid var(--boundary-required); border-radius:var(--radius-pill); background:transparent; color:var(--color-ink); font-size:var(--font-size-body); font-weight:var(--weight-medium); font-variant-numeric:tabular-nums; }
+.exactions__warm-chip { position:relative; display:flex; align-items:center; justify-content:center; gap:4px; flex:0 0 auto; min-width:var(--control-target); min-height:var(--control-target); padding:var(--space-4) var(--space-12); border:0; border-radius:var(--radius-pill); background:var(--control-secondary-bg); color:var(--color-ink); font-size:var(--font-size-body); font-weight:var(--weight-medium); font-variant-numeric:tabular-nums; }
 .exactions__warm-chip .icon-mask { width:14px; height:14px; }
-.exactions__warm-chip[aria-pressed="true"] { background:var(--ink); color:var(--bg); border-color:var(--boundary-selected-quiet); font-weight:var(--weight-semibold); }
+.exactions__warm-chip[aria-pressed="true"] { background:var(--ink); color:var(--bg); font-weight:var(--weight-semibold); }
 
 /* ---- Exercise picker (library search), hill-climb 2026-12 ----
    One quiet tool row (a filled search field with its glyph, tonal filter
