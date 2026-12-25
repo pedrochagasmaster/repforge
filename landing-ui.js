@@ -688,7 +688,7 @@ function landingFeatureScreens(){
       `<div class="phero__review"><span class="phero__reviewtext"><b>${esc(t("stats.hero.review_last"))}</b>`+
         `<span>${esc(t("stats.hero.last_week",{done:P.perWeek,planned:P.perWeek}))}</span></span><span class="chevron" aria-hidden="true"></span></div></div>`+
     `<div class="sumhead"><p class="sumhead__title">${esc(t("stats.overview.strength"))}</p>`+
-      `<span class="sumhead__link">${esc(t("stats.overview.see_strength"))}<span class="chevron" aria-hidden="true"></span></span></div>`+
+      `<span class="quiet-pill sumhead__link">${esc(t("stats.overview.see_strength"))}</span></div>`+
     `<div class="sumcard firstrun-fx__lifts">${P.shown.map(liftRow).join("")}</div>${tap}</div>`;
   /* 2 · Replace an exercise */
   const sets=(s,a,b)=>`${n(s)} × ${n(a)}–${n(b)}`;

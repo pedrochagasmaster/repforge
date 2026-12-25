@@ -330,7 +330,7 @@
         const detail=volumeDetailTable(m,ev);
         return `<button type="button" class="vrow evrow" data-volume-muscle="${esc(m)}" aria-expanded="false"><span class="vrow__name">${esc(muscleLabel(m))}</span>`+
           `<span class="vrow__bar" data-progress-dimension="${progressDimension}" data-progress-scope="${progressScope}" aria-hidden="true"><span class="vrow__fill${done>=planned&&planned?" is-on":""}" style="width:${planned?Math.min(100,Math.round(done/planned*100)):0}%"></span></span>`+
-          `<span class="vrow__num">${fmt(done)} / ${fmt(planned)}</span>`+
+          `<span class="vrow__num"><b>${fmt(done)}</b> / ${fmt(planned)}</span>`+
           `<span class="vrow__status${inProgress?"":""}">${esc(caption)}</span><span class="chevron" aria-hidden="true"></span></button>`+
           `<div class="evrow__detail" data-volume-detail="${esc(m)}" hidden>${detail}</div>`}).join("");
       el.innerHTML=`<div class="evrows sumcard">${rows}</div>`;

@@ -9760,7 +9760,7 @@ function liftChangeHtml(series){
   const text=strengthChangeText(series);
   return text?`<span class="liftrow__delta${series.comparison.absolute>0?" is-up":""}">${esc(text)}</span>`:liftDeltaHtml(series)}
 const summaryHead=(title,page,linkKey)=>`<div class="sumhead"><h3 class="sumhead__title">${esc(title)}</h3>`+
-  (page?`<button type="button" class="sumhead__link" data-open-page="${page}">${esc(t(linkKey))}<span class="chevron" aria-hidden="true"></span></button>`:"")+`</div>`;
+  (page?`<button type="button" class="quiet-pill sumhead__link" data-open-page="${page}">${esc(t(linkKey))}</button>`:"")+`</div>`;
 /** The way into the profile, last on the Summary: its ring and what it needs next. */
 function renderOverviewProfileLink(){const el=$("#overviewProfileLink");if(!el)return;
   if(!hasProgramContent()){el.innerHTML="";return}

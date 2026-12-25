@@ -69,7 +69,11 @@
   --push-edge-shadow:-10px 0 30px rgba(0,0,0,.12);
   /* Plan 058 semantic scales. Consumers migrate by role in P4–P6. */
   --font-language:"Plex Sans",system-ui,-apple-system,Segoe UI,sans-serif;
-  --font-training-data:"Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+  /* Figures share the face of the words around them, with tabular digits (owner, 2026-11-10 for Focus and Today; every
+     screen since the request of 2026-12-25). Mono is for code (an imported program's JSON) and for the landing, which keeps
+     the look it was approved with. */
+  --font-training-data:var(--font-language);
+  --font-code:"Plex Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
   --font-size-label:.6875rem;
   --font-size-caption:.75rem;
   --font-size-body-small:.875rem;
@@ -689,6 +693,9 @@ main{
 .hidden{display:none!important}
 .visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 
+/* The landing keeps Mono figures, inside its light phone too. */
+.firstrun,.firstrun .theme-light{--font-training-data:var(--font-code)}
+
 /* A phone wide enough for three figures side by side. */
 @media (min-width:360px){:root,.theme-light{--font-size-stat:min(var(--font-size-feature-title),var(--large-cap-title))}}
 
@@ -783,6 +790,8 @@ body.is-sheet-open .topbar,
   font-size:var(--font-size-control);font-weight:500;min-height:44px;display:inline-flex;align-items:center;gap:2px;
 }
 .back-link:focus-visible{border-radius:var(--radius-control)}
+/* Back's chevron hangs so its drawn edge meets the gutter, where the title under it starts (as in Focus). */
+.back-link > .chevron:first-child,.stats-back > .chevron:first-child{margin-left:-5px}
 .icon-btn{
   width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;
   border:0;background:transparent;cursor:pointer;border-radius:50%;
@@ -1623,8 +1632,6 @@ article.exercise--focus .fcard__context > .fx-next{margin-top:auto;min-height:52
   .exercise--focus.is-text-scaled .ledgerline__vals--metrics{column-gap:var(--space-4);font-size:min(var(--font-size-body),var(--large-cap-small))}
   .exercise--focus.is-text-scaled .ledgerline__head .ledgerline__vals--metrics{font-size:inherit;letter-spacing:0}
 }
-/* Focus and Today set their figures in Plex Sans with tabular digits, the face of the sentences around them (owner,
-   2026-11-10); Mono stays in History and the other ledgers. */
 .fcard__ledger .ledgerline__vals,.fcard__ledger .ledgerline__idx{font-family:var(--font-language);font-variant-numeric:tabular-nums}
 button.ledgerline{cursor:pointer;text-align:left;border-top:0;border-inline:0}
 @media (hover: hover) and (pointer: fine){
@@ -3483,7 +3490,7 @@ td{font-size:var(--font-size-body-small);color:var(--ink);font-variant-numeric:t
   -webkit-mask-size:contain;mask-size:contain;transition:transform .2s ease;
 }
 .advanced[open] summary::after{transform:rotate(180deg)}
-.advanced textarea{font-family:var(--font-training-data);font-size:var(--font-size-control)}
+.advanced textarea{font-family:var(--font-code);font-size:var(--font-size-control)}
 .file{display:flex;cursor:pointer;margin-top:10px;text-transform:none}
 .file input{display:none}
 .program__endblock{margin:14px 0}
@@ -5672,17 +5679,21 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .profile-scope-link{display:block;min-height:44px;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .profile-intro{margin:var(--space-4) 0;font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--ink-soft)}
 .profile-caption{margin:var(--space-4) 0;font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--ink-soft);overflow-wrap:anywhere}
-.profile-reading{display:flex;align-items:center;gap:var(--space-12);border-block:1px solid var(--rule);padding:var(--space-12) 0;margin:var(--space-14) 0}
+.profile-reading{display:flex;align-items:center;gap:var(--space-16);padding:0;margin:var(--space-16) 0}
 .profile-reading>div{min-width:0}
-.profile-reading__title{margin:var(--space-4) 0;font-size:var(--font-size-body-small);font-weight:var(--weight-medium);line-height:var(--line-standard)}
+.profile-reading__title{margin:var(--space-4) 0;font-size:var(--font-size-subtitle);font-weight:var(--weight-semibold);line-height:1.25;text-wrap:balance}
 .profile-detail-counts{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-8);padding-bottom:var(--space-8);font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--ink-soft)}
+/* The lifts are one group on a surface, as Strength's are; what each has reached reads under its name. */
+.profile-detail-counts + .profile-lifts,.profile-archive .profile-lifts{padding:0 var(--space-16);border-radius:var(--radius-prominent);background:var(--surface)}
+:root[data-theme="dark"] :is(.profile-detail-counts + .profile-lifts,.profile-archive .profile-lifts){box-shadow:var(--boundary-card-hairline-shadow)}
 .profile-lift--link{padding:0}
+.profile-lift--link:last-child{border-bottom:0}
 .profile-lift--link button{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);min-height:52px;width:100%;padding:var(--space-8) 0;background:none;border:0;color:var(--ink);text-align:left;font-family:var(--font-language);cursor:pointer}
 .profile-lift--link button>span{min-width:0}
-.profile-lift--link .profile-lift__name{font-size:var(--font-size-body-small);line-height:var(--line-standard)}
-.profile-lift--link .profile-lift__standing{font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--ink-soft)}
-.profile-lift__depth{display:flex;align-items:center;gap:var(--space-4);font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--ink-soft);text-align:right}
-.profile-lift__depth .chevron{width:10px;height:10px;flex:none}
+.profile-lift--link .profile-lift__name{margin:0;font-size:var(--font-size-body);font-weight:var(--weight-medium);line-height:var(--line-standard)}
+.profile-lift--link .profile-lift__standing{font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--ink-soft)}
+.profile-lift__depth{flex:none;max-width:40%;display:flex;align-items:center;gap:var(--space-4);font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--ink-soft);text-align:right}
+.profile-lift__depth .chevron{width:14px;height:14px;flex:none}
 #profilePageBack{color:var(--control-quiet-ink)}
 #profilePage{overflow-x:clip;padding-top:var(--space-12)}
 #profilePage h1{margin:var(--space-12) 0 var(--space-4);font-size:var(--font-size-title);font-weight:var(--weight-semibold);line-height:var(--line-tight);letter-spacing:-.02em;overflow-wrap:anywhere}
@@ -5695,7 +5706,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .profile-stage-list{list-style:none;padding:0;margin:0}
 .profile-stage-list li{display:flex;gap:var(--space-12);padding:var(--space-8) 0;min-height:56px}
 .profile-stage-list li>div{min-width:0}
-.profile-stage-mark{display:grid;place-items:center;width:24px;height:24px;flex:none;border:1px solid var(--boundary-required);border-radius:var(--radius-round);font:var(--font-size-caption) var(--font-training-data)}
+.profile-stage-mark{display:grid;place-items:center;width:28px;height:28px;flex:none;border:1px solid var(--boundary-required);border-radius:var(--radius-round);font:var(--font-size-caption) var(--font-training-data)}
 .profile-stage-list [data-attained="true"] .profile-stage-mark{background:var(--ink);color:var(--bg)}
 .profile-stage-list p{margin:var(--space-4) 0 0;font-size:var(--font-size-caption);color:var(--ink-soft);overflow-wrap:anywhere}
 .profile-stage-list [data-attained="false"]{border-top:1px solid var(--rule);margin-top:var(--space-4)}
@@ -5825,6 +5836,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 .exchart__toggles .segpill + .segpill > button[aria-pressed="true"]{background:transparent;box-shadow:none;color:var(--ink);border-bottom-color:var(--boundary-selected-quiet)}
 /* The chart's one statement of a per-side convention (refinement audit A6), under the toggles it qualifies. */
 .exchart__per-side{margin:var(--space-4) 0 0;font-family:var(--font-language);font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--color-ink-secondary)}
+.exchart__card .exchart__figs{border-bottom:0}
 .exchart__figs{
   /* Wrapping items rather than equal columns: the display-size best figure (owner hill-climb) needs more than a third
      at 320 and at 200% text, and an equal column let it run into its neighbour. */
@@ -5886,7 +5898,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
   .exchart__cols span,.exrow span{overflow-wrap:anywhere}
 }
 .exrow{
-  width:100%;min-height:48px;padding:0 var(--space-12);border:0;border-left:0 solid transparent;
+  position:relative;isolation:isolate;width:100%;min-height:48px;padding:var(--space-8) var(--space-12);border:0;
   border-bottom:1px solid var(--boundary-decorative);border-radius:var(--radius-none);
   background:var(--control-quiet-bg);color:var(--color-ink);text-align:left;cursor:pointer;
   font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-standard);
@@ -5896,7 +5908,14 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 }
 .exrow.is-pressed{background:var(--row-pressed-bg);transform:var(--control-pressed-transform)}
 .exrow:focus-visible{outline:var(--control-focus-outline);outline-offset:-2px}
-.exrow.is-sel{padding-left:calc(var(--space-12) - 3px);border-left:3px solid var(--accent);background:rgba(var(--accent-rgb),.05)}
+/* The selected session is a quiet surface inside the group with the chart's own orange point before its date: the current
+   item is told by its surface and its orange mark, never by a side bar. */
+.exrow.is-sel{border-bottom-color:transparent;font-weight:var(--weight-semibold)}
+.exrow:has(+ .exrow.is-sel){border-bottom-color:transparent}
+.exrow.is-sel::before{content:"";position:absolute;z-index:-1;inset:2px var(--space-8);border-radius:var(--radius-surface);background:var(--control-track)}
+.exrow.is-sel > span:first-child{display:flex;flex-wrap:wrap;align-items:center;gap:2px 6px}
+.exrow.is-sel > span:first-child::before{content:"";flex:none;width:8px;height:8px;border-radius:var(--radius-round);background:var(--accent)}
+.exrow:last-child{border-bottom-color:transparent}
 .exrow.is-old span:first-child{color:var(--color-ink-secondary)}
 
 /* @ci-domain history */
@@ -5915,19 +5934,21 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 #history .hist-month{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-4) var(--space-12);margin:var(--space-26) 0 0;font-family:var(--font-language);font-size:var(--font-size-subtitle);font-weight:var(--weight-regular);line-height:var(--line-standard);color:var(--color-ink)}
 #history .hist-month b{font-weight:var(--weight-semibold)}
 #history .hist-month span{font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
-#history .hist-week{margin:var(--space-18) 0 var(--space-8);padding:0 var(--space-16);font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-medium);line-height:var(--line-standard);color:var(--color-ink-secondary)}
+#history .hist-week{margin:var(--space-18) 0 var(--space-8);padding:0;font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-medium);line-height:var(--line-standard);color:var(--color-ink-secondary)}
 #history .hist-month+.hist-weekgroup .hist-week{margin-top:var(--space-12)}
-#history .hist-group,#history .histfreq,#history .hist-empty,#history .hist-tools,#history .histpage__totals,#history .histlift:not(.histedit__lift),#history .histpage__actions .session__del{border-radius:var(--radius-surface);background:var(--surface)}
+#history .hist-group,#history .histfreq,#history .hist-empty,#history .hist-tools,#history .histpage__totals,#history .histlift:not(.histedit__lift),#history .histpage__actions .session__del{border-radius:var(--radius-prominent);background:var(--surface)}
 /* Dark surfaces sit one step above the page; a hairline keeps each group's edge. */
 :root[data-theme="dark"] #history :is(.hist-group,.histfreq,.hist-empty,.hist-tools,.histpage__totals,.histlift:not(.histedit__lift),.histpage__actions .session__del){box-shadow:var(--boundary-card-hairline-shadow)}
-#history .hist-group{padding-left:var(--space-16)}
+#history .hist-group{padding-inline:var(--space-16)}
 #history .hist-row{display:block;min-height:0;padding:0;border:0;cursor:default}
 #history .hist-row+.hist-row{border-top:1px solid var(--boundary-decorative)}
-#history .session__open{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--space-4) var(--space-12);flex:none;width:100%;min-height:56px;margin:0;padding:var(--space-12) var(--space-16) var(--space-12) 0;background:var(--control-quiet-bg);border:0;border-radius:var(--radius-none);cursor:pointer;text-align:left;font-family:var(--font-language);font-size:var(--font-size-body);line-height:var(--line-standard);color:var(--control-quiet-ink)}
-#history .hist-sess__d{flex:0 0 2.5rem;display:flex;flex-direction:column;align-items:flex-start;font-family:var(--font-training-data);font-size:var(--font-size-subtitle);font-weight:var(--weight-medium);line-height:var(--line-tight)}
-#history .hist-sess__d small{font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-regular);line-height:var(--line-standard);color:var(--color-ink-secondary)}
+#history .session__open{display:flex;flex-wrap:nowrap;align-items:center;gap:var(--space-4) var(--space-12);flex:none;width:100%;min-height:56px;margin:0;padding:var(--space-14) 0;background:var(--control-quiet-bg);border:0;border-radius:var(--radius-none);cursor:pointer;text-align:left;font-family:var(--font-language);font-size:var(--font-size-body);line-height:var(--line-standard);color:var(--control-quiet-ink)}
+/* The day is a figure under its small lead. */
+#history .hist-sess__d{flex:0 0 2.5rem;align-self:flex-start;display:flex;flex-direction:column;align-items:flex-start;font-family:var(--font-language);font-size:var(--font-size-section-title);font-variant-numeric:tabular-nums;line-height:1.05}
+#history .hist-sess__d b{font-weight:var(--weight-semibold);letter-spacing:-.02em}
+#history .hist-sess__d small{font-family:var(--font-language);font-size:var(--font-size-caption);font-weight:var(--weight-regular);line-height:var(--line-standard);color:var(--color-ink-secondary)}
 #history .hist-sess__m{flex:1 1 9rem;min-width:0}
-#history .hist-sess__m b{display:block;font-weight:var(--weight-medium);overflow-wrap:anywhere}
+#history .hist-sess__m b{display:block;font-weight:var(--weight-semibold);overflow-wrap:anywhere}
 #history .hist-sess__m small{display:block;font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary);overflow-wrap:anywhere}
 #history .hist-sess__meta{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-4) var(--space-12);margin-top:var(--space-4);font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary)}
 #history .hist-sess__pr{font-weight:var(--weight-medium)}
@@ -5985,7 +6006,6 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 #history .histpage__tools button{min-width:var(--control-target);min-height:var(--control-target);color:var(--control-quiet-ink)}
 #history .histpage__tools button:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
 #history .histpage__head{display:flex;flex-direction:column;align-items:flex-start}
-#history .histpage__head .back-link{margin-left:calc(-1 * var(--space-4))}
 /* The editor, delete and conflict heads share a row with the date: the way back keeps its width and the date wraps under it at large text. */
 #history .history-selection__head{flex-wrap:wrap}
 #history .history-selection__head .back-link{flex:none}
@@ -5994,10 +6014,9 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 #history .histpage__lede{margin:var(--space-8) 0 0;font-family:var(--font-language);font-size:var(--font-size-body);line-height:var(--line-reading);color:var(--color-ink-secondary)}
 #history .histpage__lede.histpage__meta{margin-top:0}
 #history .histpage__totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,5.5rem),1fr));margin-top:var(--space-16)}
-#history .histpage__totals>div{padding:var(--space-12) var(--space-16)}
-#history .histpage__totals>div+div{border-left:1px solid var(--boundary-decorative)}
-#history .histpage__totals b{display:block;font-family:var(--font-language);font-weight:var(--weight-semibold);letter-spacing:-.02em;font-variant-numeric:tabular-nums;font-size:var(--font-size-metric);line-height:var(--line-standard);color:var(--color-ink)}
-#history .histpage__totals>div>span{display:block;font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary)}
+#history .histpage__totals>div{padding:var(--space-14) var(--space-8) var(--space-14) var(--space-16)}
+#history .histpage__totals b{display:block;font-family:var(--font-language);font-weight:var(--weight-semibold);letter-spacing:-.02em;font-variant-numeric:tabular-nums;font-size:var(--font-size-stat);line-height:var(--line-tight);color:var(--color-ink)}
+#history .histpage__totals>div>span{display:block;margin-top:var(--space-4);font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary)}
 #history .histpage__totals>.histpage__total--record b{color:var(--color-improved)}
 #history .histpage__cols{margin-top:var(--space-8);align-items:end}
 /* Share tracks across headings and rows; heading wrapping yields before a value ever has to scroll. */
@@ -6014,7 +6033,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 #history .histpage__cols,#history .histlift__sets,#history .histlift__sets .ledgerline{display:grid;grid-column:1/-1;grid-template-columns:subgrid;column-gap:var(--history-ledger-gap)}
 #history .histpage__cols,#history .histlift__sets .ledgerline{padding-inline:0}
 /* Headings in sentence case at the caption's size, bottom-aligned when one wraps. */
-#history .histpage__cols{padding-block:var(--space-4);border-bottom:0;font-size:var(--font-size-body-small);font-weight:var(--weight-medium);line-height:var(--line-standard);letter-spacing:0;text-transform:none}
+#history .histpage__cols{padding-block:var(--space-4);border-bottom:0;font-size:var(--font-size-caption);font-weight:var(--weight-medium);line-height:var(--line-standard);letter-spacing:0;text-transform:none}
 #history .histpage__cols .ledgerline__vals{align-items:end}
 #history .histpage__cols .ledgerline__vals,#history .histlift__sets .ledgerline__vals{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:var(--space-8)}
 #history .histpage__cols .history-metric-grid,#history .histlift__sets .history-metric-grid{display:grid;grid-column:2/-1;grid-template-columns:subgrid;column-gap:var(--history-ledger-gap);min-width:0}
@@ -6022,6 +6041,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 #history .histpage__cols .ledgerline__vals{font-family:inherit;font-size:inherit;font-weight:inherit;line-height:inherit;letter-spacing:inherit;text-transform:inherit;color:inherit}
 #history .histlift__sets .ledgerline{min-height:0;padding-block:var(--space-8);border-top:1px solid var(--boundary-decorative);border-bottom:0}
 #history .histlift__sets .ledgerline__vals,#history .histlift__sets .ledgerline__idx{font-family:var(--font-language);font-variant-numeric:tabular-nums}
+#history .histlift__sets .ledgerline__vals{font-size:var(--font-size-subtitle);font-weight:var(--weight-medium)}
 #history .histlift:not(.histedit__lift){margin-top:var(--space-12);padding:var(--space-14) var(--space-16) var(--space-12)}
 #history .histlift:not(.histedit__lift) .histlift__head{display:flex;flex-direction:column;align-items:flex-start;gap:var(--space-4)}
 /* The session editor keeps its hairline bands. */
@@ -6034,7 +6054,7 @@ body.is-focus-wo .toast:not(.toast--top){bottom:calc(var(--toast-clear,0px) + va
 /* The outcome is a word, in ink: improved and declined in the same weight, held quieter (owner, 2026-11-01). */
 #history .histlift__tags .verdictmark:not(.verdictmark--record){font-weight:var(--weight-regular)}
 #history .verdictmark.is-insufficient{font-weight:var(--weight-regular);color:var(--color-ink-secondary)}
-#history .histlift__before{margin:var(--space-8) 0 0;padding-top:var(--space-8);border-top:1px solid var(--boundary-decorative);font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
+#history .histlift__before{margin:var(--space-4) 0 0;font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
 #history .histlift__sets .ledgerline__idx{color:var(--color-ink-secondary)}
 /* Delete closes the page as its own group row, after every lift. */
 #history .histpage__actions{display:block;margin-top:var(--space-18)}
@@ -8827,14 +8847,14 @@ body.is-entry-editor #entryProgramName,
 #stats .section-label{font-family:var(--font-language);font-size:var(--font-size-label);font-weight:var(--weight-semibold);letter-spacing:var(--track-label);text-transform:uppercase;color:var(--color-ink-secondary)}
 #stats .lede{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
 #stats .prtl__row{min-height:var(--control-target);border-radius:var(--radius-none);background:var(--control-disclosure-bg);color:var(--control-disclosure-ink);border-bottom-color:var(--control-disclosure-boundary);font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-standard)}
-#stats .vrow__name{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink);font-weight:var(--weight-medium)}
+#stats .vrow__name{font-family:var(--font-language);font-size:var(--font-size-body);line-height:var(--line-standard);color:var(--color-ink);font-weight:var(--weight-medium)}
 #stats .vrow__num{font-family:var(--font-training-data);font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary)}
-#stats .vrow__num b{color:var(--color-ink);font-weight:var(--weight-semibold)}
+#stats .vrow__num b{font-size:var(--font-size-subtitle);color:var(--color-ink);font-weight:var(--weight-semibold)}
 #stats .vrow__status{min-width:0;overflow-wrap:anywhere;font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-action-text)}
 #stats .vrow__status.is-on{color:var(--color-improved)}
-#stats .vrow__bar{border-radius:var(--radius-compact)}
-#stats .vrow__fill{border-radius:var(--radius-compact);background:var(--color-action)}
-#stats .vrow__fill.is-on{background:var(--color-improved)}
+/* Sets done are ink on a quiet track, as the Summary draws them: what is done is ink on every screen. */
+#stats .vrow__bar{border-radius:var(--radius-pill)}
+#stats .vrow__fill{border-radius:var(--radius-pill);background:var(--color-ink)}
 #stats .evrow{min-height:var(--control-target);background:var(--control-disclosure-bg);color:var(--control-disclosure-ink);border-bottom-color:var(--control-disclosure-boundary);border-radius:var(--radius-none);font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-standard)}
 #stats button.vrow{min-width:0;min-height:var(--control-target);background:var(--control-quiet-bg);color:var(--control-quiet-ink)}
 #stats .blockprogress{border-radius:var(--radius-none);font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
@@ -8866,35 +8886,47 @@ body.is-entry-editor #entryProgramName,
 #stats button.vrow:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
 /* Keep the label and value on the first row, with the full status beneath them. */
 #stats button.vrow,#stats button.vrow.evrow{grid-template-columns:minmax(0,1fr) auto 16px}
-#stats button.vrow .vrow__name{grid-row:1;grid-column:1;min-width:0}
+#stats button.vrow .vrow__name{grid-row:1;grid-column:1;min-width:0;overflow-wrap:anywhere;hyphens:auto}
 #stats button.vrow .vrow__num{grid-row:1;grid-column:2;white-space:nowrap}
 #stats button.vrow .vrow__status{grid-row:2;grid-column:1/3;text-align:left}
 #stats button.vrow .vrow__bar{grid-row:3;grid-column:1/-1}
 #stats button.vrow>.chevron{grid-row:1/3;grid-column:3;align-self:center;justify-self:end}
-#volumeDash .vrow__bar{box-sizing:border-box;height:6px;border:1px solid var(--boundary-required)}
+#volumeDash .vrow__bar{height:6px;background:var(--control-track)}
+/* Review sits on the Summary's grouped surfaces: each period is a card under its own small lead, and what follows (the
+   outcomes, the next block's choices, a proposal's changes) is one card under a heading. */
+#stats #reviewPanel :is(.review__week,.blockprogress,.review__verdicts,.review__diff,.review__actions){margin:0;border:0;border-radius:var(--radius-prominent);background:var(--surface)}
+:root[data-theme="dark"] #stats #reviewPanel :is(.review__week,.blockprogress,.review__verdicts,.review__diff,.review__actions){box-shadow:var(--boundary-card-hairline-shadow)}
+#stats #reviewPanel :is(.review__week,.blockprogress){margin-bottom:var(--space-12);padding:var(--space-14) var(--space-16)}
+#stats #reviewPanel :is(.review__week .section-label,.blockprogress__title){margin:0 0 var(--space-4);font-size:var(--font-size-label);font-weight:var(--weight-semibold);letter-spacing:var(--track-label);text-transform:uppercase;color:var(--color-ink-secondary)}
+#stats #reviewPanel .review__week p:not(.section-label){margin:0;font-weight:var(--weight-medium)}
+#stats #reviewPanel .blockprogress > p{margin:2px 0 0}
 #stats #reviewPanel .blockprogress > p b{font-weight:var(--weight-semibold);color:var(--color-ink)}
+#stats #reviewPanel .blockprogress > p:nth-child(2) b{font-size:var(--font-size-subtitle)}
+#stats #reviewPanel .section-label:has(+ :is(.review__outcomes,.review__actions,.review__diff)){margin:var(--space-26) 0 var(--space-8);font-size:var(--font-size-subtitle);letter-spacing:0;line-height:var(--line-standard);text-transform:none;color:var(--color-ink)}
+#stats #reviewPanel > .section-label:first-child{margin-top:0}
 #stats #reviewPanel .review__outcomes{color:var(--color-ink)}
-/* Observed outcomes, one flat group per verdict: a hairline per group, the outcome's word as the group's heading with
-   its count in Mono, and the lifts beneath. An outcome is a word: glyphs belong to the next target alone (owner
+/* Observed outcomes, one group per verdict: a hairline between groups, the outcome's word as the group's heading with
+   its count, and the lifts beneath. An outcome is a word: glyphs belong to the next target alone (owner
    decision, 2026-11-01). */
-#stats #reviewPanel .review__verdicts{margin:0;padding:0;list-style:none;border-bottom:1px solid var(--boundary-decorative)}
-#stats #reviewPanel .review__verdict{padding:var(--space-12) 0 var(--space-14);border-top:1px solid var(--boundary-decorative)}
+#stats #reviewPanel .review__verdicts{padding:0 var(--space-16);list-style:none}
+#stats #reviewPanel .review__verdict{padding:var(--space-12) 0 var(--space-14)}
+#stats #reviewPanel .review__verdict+.review__verdict{border-top:1px solid var(--boundary-decorative)}
 #stats #reviewPanel .review__verdicthead{display:flex;align-items:baseline;gap:var(--space-8);margin:0 0 var(--space-4)}
 #stats #reviewPanel .review__verdictword{font-family:var(--font-language);font-size:var(--font-size-body);font-weight:var(--weight-semibold);line-height:var(--line-standard);color:var(--color-ink)}
-#stats #reviewPanel .review__verdictn{margin-left:auto;font-family:var(--font-training-data);font-size:var(--font-size-body);font-weight:var(--weight-medium);color:var(--color-ink-secondary)}
+#stats #reviewPanel .review__verdictn{margin-left:auto;font-size:var(--font-size-metric);font-weight:var(--weight-semibold);line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--color-ink)}
 #stats #reviewPanel .review__lifts{margin:0;padding:0;list-style:none}
 #stats #reviewPanel .review__lifts li{font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
 #stats #reviewPanel .review__uncompared,#stats #reviewPanel .review__none{margin:var(--space-12) 0 0;font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
 #stats #reviewPanel .review__none{margin:0}
 #stats #reviewPanel .review__more-items{min-height:var(--control-target);padding:0;color:var(--control-quiet-ink);font-size:var(--font-size-body-small);text-decoration:underline;text-underline-offset:.2em}
 /* What a proposal changes, one fact per hairline row; what the next block can be, one row per action. */
-#stats #reviewPanel .review__diff{margin:var(--space-8) 0 0;padding:0;list-style:none;border-bottom:1px solid var(--boundary-decorative)}
-#stats #reviewPanel .review__diff li{padding:var(--space-8) 0;border-top:1px solid var(--boundary-decorative);font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
-/* Kept edits and the changes themselves are one run of rows: one hairline between the two lists, not two. */
-#stats #reviewPanel .review__diff+.review__diff{margin-top:0}
-#stats #reviewPanel .review__diff+.review__diff li:first-child{border-top:0}
-#stats #reviewPanel .review__action{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);width:100%;min-height:56px;padding:var(--space-12) 0;border:0;border-top:1px solid var(--boundary-decorative);border-radius:var(--radius-none);background:var(--control-quiet-bg);color:var(--control-quiet-ink);font-family:var(--font-language);font-size:var(--font-size-body);line-height:var(--line-standard);text-align:left;cursor:pointer}
-#stats #reviewPanel .review__action:last-child{border-bottom:1px solid var(--boundary-decorative)}
+#stats #reviewPanel .review__diff{padding:var(--space-4) var(--space-16);list-style:none}
+#stats #reviewPanel .review__diff li+li{border-top:1px solid var(--boundary-decorative)}
+#stats #reviewPanel .review__diff li{padding:var(--space-8) 0;font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink);overflow-wrap:anywhere}
+#stats #reviewPanel .review__diff+.review__diff{margin-top:var(--space-12)}
+#stats #reviewPanel .review__actions{padding:0 var(--space-16)}
+#stats #reviewPanel .review__action+.review__action{border-top:1px solid var(--boundary-decorative)}
+#stats #reviewPanel .review__action{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);width:100%;min-height:56px;padding:var(--space-12) 0;border:0;border-radius:var(--radius-none);background:var(--control-quiet-bg);color:var(--control-quiet-ink);font-family:var(--font-language);font-size:var(--font-size-body);line-height:var(--line-standard);text-align:left;cursor:pointer}
 #stats #reviewPanel .review__action .chevron{flex:none;color:var(--color-ink-secondary)}
 @media (hover: hover) and (pointer: fine){#stats #reviewPanel .review__action:hover{background:var(--well)}}
 #stats #reviewPanel .review__action.is-pressed{background:var(--row-pressed-bg)}
@@ -9977,9 +10009,7 @@ body.is-entry-editor #entryProgramName,
 .week-card p:nth-child(n+3){font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
 .week-card__actions{display:flex;flex-wrap:wrap;gap:0 var(--space-12);justify-content:space-between;margin-top:var(--space-4)}
 .week-card__actions .week-card__dismiss{min-height:var(--control-target);padding:0 var(--space-4);font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
-#stats #reviewPanel .review__week{padding:var(--space-16) 0;border-bottom:.5px solid var(--boundary-decorative)}
 #stats #reviewPanel .review__week p{line-height:var(--line-reading);overflow-wrap:anywhere}
-#stats #reviewPanel .review__week+.review__week .section-label{margin-top:0}
 
 /* Session zero uses the same cue and shelf, with explicit start and skip actions. */
 .fx-ramp-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-block: 12px; }
@@ -10011,26 +10041,23 @@ body.is-entry-editor #entryProgramName,
 #stats:not([data-page="summary"])>.pagehead{margin-top:var(--space-4);margin-bottom:var(--space-16)}
 #stats .stats-subtitle{margin-top:var(--space-4)}
 .sumcard{
-  display:block;background:var(--surface);border:1px solid var(--rule-on-surface);border-radius:var(--radius-surface);padding:0 var(--space-16);
+  display:block;background:var(--surface);border:0;border-radius:var(--radius-prominent);padding:0 var(--space-16);
 }
-.sumhead{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);margin:var(--space-26) 2px var(--space-4)}
+/* Dark surfaces sit one step above the page; a hairline keeps each group's edge, as in History. */
+:root[data-theme="dark"] .sumcard{box-shadow:var(--boundary-card-hairline-shadow)}
+.sumhead{display:flex;align-items:center;justify-content:space-between;gap:var(--space-12);margin:var(--space-26) 0 var(--space-4)}
 .sumhead__title{margin:0;font-size:var(--font-size-subtitle);font-weight:var(--weight-semibold);line-height:var(--line-standard);color:var(--ink)}
-.sumhead__link{
-  display:inline-flex;align-items:center;gap:2px;flex:none;min-height:var(--control-target);padding:0;border:0;background:none;
-  color:var(--control-quiet-ink);font-family:var(--font-language);font-size:var(--font-size-body-small);font-weight:var(--weight-medium);cursor:pointer;
-}
-.sumhead__link .chevron{color:inherit;width:14px;height:14px}
-.sumhead__link:focus-visible{outline:var(--control-focus-outline);outline-offset:2px;border-radius:var(--radius-compact)}
 
-.phero{margin-top:var(--space-4);padding:var(--space-14) var(--space-16) 0;container-type:inline-size}
+.phero{margin-top:var(--space-4);padding:var(--space-16) var(--space-16) 0;container-type:inline-size}
 .phero__eyebrow{margin:0;font-size:var(--font-size-label);font-weight:var(--weight-semibold);letter-spacing:var(--track-label);text-transform:uppercase;color:var(--color-ink-secondary)}
-.phero__headline{margin:var(--space-4) 0 0;font-size:var(--font-size-subtitle);font-weight:var(--weight-medium);line-height:1.3;color:var(--ink);text-wrap:balance}
-.phero__n{margin-right:2px;font-size:var(--font-size-feature-title);font-weight:var(--weight-semibold);letter-spacing:-.02em;color:var(--ink)}
+/* The block's one figure leads at Focus's size, and its sentence reads on beside it. */
+.phero__headline{display:flex;align-items:center;gap:var(--space-12);margin:var(--space-8) 0 0;font-size:var(--font-size-subtitle);font-weight:var(--weight-medium);line-height:1.25;color:var(--ink);text-wrap:balance}
+.phero__n{flex:none;font-size:min(var(--font-size-focus-figure),var(--large-cap-clock));font-weight:var(--weight-focus-cue);line-height:1;letter-spacing:-.035em;font-variant-numeric:tabular-nums;color:var(--ink)}
 .phero__n.is-up{color:var(--positive)}
-.phero__stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-12);margin-top:var(--space-12)}
+.phero__stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--space-12);margin-top:var(--space-18)}
 .phero__stat{display:flex;flex-direction:column;gap:var(--space-4);min-width:0}
-.phero__val{font-size:var(--font-size-metric);font-weight:var(--weight-semibold);line-height:1.1;color:var(--ink)}
-.phero__of{font-style:normal;font-size:var(--font-size-body-small);font-weight:var(--weight-medium);color:var(--color-ink-secondary)}
+.phero__val{font-size:var(--font-size-section-title);font-weight:var(--weight-semibold);line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--ink)}
+.phero__of{font-style:normal;font-size:var(--font-size-body-small);font-weight:var(--weight-medium);letter-spacing:0;color:var(--color-ink-secondary)}
 .phero__cap{font-size:var(--font-size-caption);line-height:var(--line-standard);color:var(--color-ink-secondary)}
 /* At large text the three stats stack, each value with its caption beside it, so a caption never breaks a word per line. */
 @container (max-width:15em){
@@ -10038,12 +10065,12 @@ body.is-entry-editor #entryProgramName,
   .phero__stat{flex-direction:row;align-items:baseline;gap:var(--space-8)}
   .phero__val{flex:none}
 }
-.phero__week{display:flex;align-items:center;gap:var(--space-12);margin-top:var(--space-14)}
+.phero__week{display:flex;align-items:center;gap:var(--space-12);margin-top:var(--space-16)}
 .phero__weeklabel{flex:none;font-size:var(--font-size-body-small);font-weight:var(--weight-medium);color:var(--ink)}
 .phero__track{flex:1;display:flex;gap:var(--space-4)}
-.phero__seg{flex:1;height:4px;border-radius:var(--radius-pill);background:var(--control-track)}
-.phero__seg.is-done{background:var(--ink)}
-.phero__seg.is-current{background:var(--accent)}
+.phero__seg{flex:1;box-sizing:border-box;height:4px;border:1px solid var(--boundary-required);border-radius:var(--radius-pill)}
+.phero__seg.is-done{border-color:var(--ink);background:var(--ink)}
+.phero__seg.is-current{border-color:var(--accent);background:var(--accent)}
 .phero__review{
   display:flex;align-items:center;gap:var(--space-12);width:100%;min-height:56px;margin-top:var(--space-14);padding:var(--space-12) 0;
   border:0;border-top:1px solid var(--rule-on-surface);background:none;color:var(--ink);text-align:left;font:inherit;cursor:pointer;
@@ -10061,9 +10088,11 @@ body.is-entry-editor #entryProgramName,
 .liftrow--snap{cursor:default}
 .liftrow__body{flex:1;display:flex;flex-direction:column;min-width:0}
 .liftrow__l1,.liftrow__l2{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-12)}
-.liftrow__name{min-width:0;font-weight:var(--weight-medium);overflow-wrap:anywhere}
+/* Enlarged text puts the figure on its own line before a name has to break inside a word. */
+.liftrow__l1,.recrow__l1{flex-wrap:wrap;gap:2px var(--space-12)}
+.liftrow__name{flex:1 1 6.5rem;min-width:0;font-size:var(--font-size-body);font-weight:var(--weight-medium);line-height:var(--line-standard);overflow-wrap:anywhere}
 .liftrow__fig{flex:none;text-align:right;white-space:nowrap}
-.liftrow__val{font-weight:var(--weight-semibold)}
+.liftrow__val{font-size:var(--font-size-metric);font-weight:var(--weight-semibold);line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .liftrow__unit{font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
 .liftrow__fig .per-side{display:block;font-size:var(--font-size-caption);color:var(--color-ink-secondary)}
 .liftrow__l2{margin-top:2px;font-size:var(--font-size-body-small);line-height:var(--line-standard);color:var(--color-ink-secondary)}
@@ -10091,8 +10120,8 @@ body.is-entry-editor #entryProgramName,
 }
 .recrow__body{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0}
 .recrow__l1,.recrow__l2{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-12)}
-.recrow__name{min-width:0;font-weight:var(--weight-medium);overflow-wrap:anywhere}
-.recrow__set{flex:none;font-weight:var(--weight-semibold);white-space:nowrap}
+.recrow__name{flex:1 1 6.5rem;min-width:0;font-size:var(--font-size-body);font-weight:var(--weight-medium);line-height:var(--line-standard);overflow-wrap:anywhere}
+.recrow__set{flex:none;font-size:var(--font-size-subtitle);font-weight:var(--weight-semibold);line-height:1.2;letter-spacing:-.01em;font-variant-numeric:tabular-nums;white-space:nowrap}
 .recrow__l2{font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
 .recrow__recs{min-width:0}
 .recrow__gain{font-weight:var(--weight-medium);color:var(--color-ink-secondary)}
@@ -10100,14 +10129,14 @@ body.is-entry-editor #entryProgramName,
 .recrow__date{flex:none;white-space:nowrap}
 .recrow > .chevron{color:var(--color-ink-secondary)}
 .recrow__detail{padding:0 0 var(--space-12)}
-.recday{margin:var(--space-18) 2px var(--space-8);font-size:var(--font-size-subtitle);font-weight:var(--weight-semibold);line-height:var(--line-standard)}
+.recday{margin:var(--space-18) 0 var(--space-8);font-size:var(--font-size-subtitle);font-weight:var(--weight-semibold);line-height:var(--line-standard)}
 #prTimeline .recday:first-child{margin-top:var(--space-8)}
 
 /* Sets per muscle: a bar toward this week's plan. */
 .musrow{display:flex;flex-direction:column;gap:var(--space-8);padding:var(--space-12) 0}
 .musrow__l{display:flex;align-items:baseline;justify-content:space-between;gap:var(--space-12)}
 .musrow__name{min-width:0;font-weight:var(--weight-medium)}
-.musrow__n{flex:none;font-size:var(--font-size-body-small);color:var(--color-ink-secondary)}
+.musrow__n{flex:none;font-size:var(--font-size-body-small);font-variant-numeric:tabular-nums;color:var(--color-ink-secondary)}
 .musrow__bar{display:block;height:6px;border-radius:var(--radius-pill);background:var(--control-track);overflow:hidden}
 .musrow__fill{display:block;width:var(--fill);height:100%;border-radius:inherit;background:var(--ink)}
 
