@@ -20,6 +20,19 @@ Re-run it when a new mark lands. Never hand-edit or hand-crop the output, and
 never point the gate at `icons/icon.svg` instead: the app icon paints its own
 warm ground, which reads as a tile against the app's paper.
 
+## `social-pt.png`, `social-en.png`
+
+The pictures that chat apps and social networks show beside a shared
+taurifer.com link, 1200×630, one for `/` and one for `/en/`. They are the public
+landing's hero laid out again, drawn by a tool that holds no copy of its own:
+
+```
+node tools/build-social-cards.mjs
+```
+
+Re-run it when the hero's copy, its example or the mark changes. The app never
+loads these files, so `sw.js` does not precache them.
+
 ## Sectioned landing renders (retired)
 
 The Plan 054 landing used 32 renders named `{shot}-{en,pt}-{light,dark}.webp`

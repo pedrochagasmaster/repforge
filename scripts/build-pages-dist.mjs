@@ -53,6 +53,8 @@ const publicPages = {
 // The public pages show illustrations that the app itself no longer loads.
 for (const page of Object.values(publicPages)) {
   for (const [, url] of page.matchAll(/<img src="([^"]+)"/g)) required.add(localPath(url));
+  // Its link preview names the picture by absolute URL, because crawlers need one.
+  for (const [, url] of page.matchAll(/<meta property="og:image" content="([^"]+)"/g)) required.add(new URL(url).pathname.slice(1));
 }
 for (const url of media) {
   const path = localPath(url);

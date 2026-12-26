@@ -9,9 +9,12 @@ const ENTRY_REVISION = 917;
 /* The page opens on a night band in both appearances, so the browser's own bar joins it.
  * landing/entry.js gives the app its colour back. */
 const NIGHT = "#141310";
+/* The picture beside a shared link, one per language. tools/build-social-cards.mjs draws it from this page. */
+export const SOCIAL_CARD = { width: 1200, height: 630 };
 export const publicLandingLocales = {
   pt: {
     lang: "pt-BR",
+    ogLocale: "pt_BR",
     path: "/",
     title: "Taurifer — App de treino com progressão de carga sem conta",
     description: "Monte ou importe sua ficha de musculação, registre séries em segundos e saiba exatamente o peso e as repetições do próximo treino. Grátis, offline e sem conta.",
@@ -19,6 +22,7 @@ export const publicLandingLocales = {
   },
   en: {
     lang: "en",
+    ogLocale: "en_US",
     path: "/en/",
     title: "Taurifer — Free Progressive Overload Workout Tracker (PWA)",
     description: "Build or paste your strength program, log sets in seconds, and get clear next-session weight and rep targets with the reason explained. Free, offline, no account.",
@@ -148,6 +152,9 @@ export function renderPublicLanding(root, language, { appShell } = {}) {
   const alternate = Object.values(publicLandingLocales).map(({ lang, path }) =>
     `  <link rel="alternate" hreflang="${lang}" href="${origin}${path}">`).join("\n");
 
+  const social = Object.values(publicLandingLocales).filter((other) => other !== locale)
+    .map(({ ogLocale }) => `  <meta property="og:locale:alternate" content="${ogLocale}">`).join("\n");
+
   // The workout screen's own table: a header, then one row per set.
   const [[load, reps, rir]] = FIRST_SESSION;
   const before = `<small>${t("focus.prev_line", { load: num(load), reps, rir })}</small>`;
@@ -160,7 +167,8 @@ export function renderPublicLanding(root, language, { appShell } = {}) {
   const aim = t("focus.cue.reps", { reps: today.reps });
   const target = [today.load, today.reps, TARGET_RIR];
 
-  const phone = `<div class="phone" role="img" aria-label="${name("pr_sm")}. ${goUp}, ${aim}."><div class="phone__screen" aria-hidden="true">
+  const phoneLabel = `${name("pr_sm")}. ${goUp}, ${aim}.`;
+  const phone = `<div class="phone" role="img" aria-label="${phoneLabel}"><div class="phone__screen" aria-hidden="true">
             <p class="phone__title">${name("pr_sm")}</p>
             <p class="segments"><i class="is-now"></i><i></i><i></i><i></i><i></i></p>
             <p class="phone__meta">${meta}</p>
@@ -217,6 +225,19 @@ export function renderPublicLanding(root, language, { appShell } = {}) {
   <link rel="canonical" href="${origin}${locale.path}">
 ${alternate}
   <link rel="alternate" hreflang="x-default" href="${origin}/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Taurifer">
+  <meta property="og:url" content="${origin}${locale.path}">
+  <meta property="og:title" content="${escapeHtml(locale.title)}">
+  <meta property="og:description" content="${escapeHtml(locale.description)}">
+  <meta property="og:locale" content="${locale.ogLocale}">
+${social}
+  <meta property="og:image" content="${origin}/assets/brand/social-${language}.png">
+  <meta property="og:image:type" content="image/png">
+  <meta property="og:image:width" content="${SOCIAL_CARD.width}">
+  <meta property="og:image:height" content="${SOCIAL_CARD.height}">
+  <meta property="og:image:alt" content="${t("landing.headline")} ${phoneLabel}">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="stylesheet" href="/landing/public.css?v=${PUBLIC_CSS_REVISION}">
 ${app?.metadata || `  <meta name="theme-color" content="${NIGHT}">
   <link rel="icon" href="/icons/icon.svg" type="image/svg+xml">
