@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { EventEmitter } from "node:events";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
@@ -1977,6 +1977,25 @@ test("release-inventory: the working tree's inventory is read in full", () => {
   assert(live.assets.length > 100 && live.assets.some((a) => a.url === "./index.html"), "the live ASSETS list is read in full", live.assets.length);
   assert(live.scripts.some((s) => s.src.startsWith("app.js?v=") && s.revision > 0) && live.stylesheets.some((s) => s.href.startsWith("styles.css?v=")),
     "the live index.html scripts and stylesheets are read", live.scripts.length);
+});
+
+test("the test syntax gate fails a broken module with node's own message and passes a valid one", () => {
+  const dir = mkdtempSync(join(tmpdir(), "taurifer-syntax-gate-"));
+  const write = (name, source) => { const file = join(dir, name); writeFileSync(file, source); return file; };
+  const good = write("good.mjs", "import data from \"./x.json\" with { type: \"json\" };\nawait data;\nexport const url = import.meta.url;\n");
+  const broken = write("broken.mjs", "const twice = 1;\nlet twice = 2;\n");
+  const badExport = write("bad-export.mjs", "export { missing };\n");
+  const gate = (...files) => spawnSync(process.execPath, ["tools/check-test-syntax.mjs", ...files], { encoding: "utf8" });
+  const passing = gate(good);
+  assert.equal(passing.status, 0, passing.stderr);
+  assert.match(passing.stdout, /1 test\/tool\/script files, 0 failures/);
+  const failing = gate(good, broken, badExport);
+  assert.equal(failing.status, 1);
+  assert.match(failing.stdout, /3 test\/tool\/script files, 2 failures/);
+  assert.ok(failing.stderr.includes(`${broken}:2`) && /already been declared/.test(failing.stderr), "it names the line and the error");
+  assert.ok(failing.stderr.includes(`Syntax failed: ${badExport}`));
+  assert.ok(!failing.stderr.includes("ExperimentalWarning"), "the module flag adds no noise");
+  rmSync(dir, { recursive: true, force: true });
 });
 
 const revisionTree = (cache, ...scripts) => ({
