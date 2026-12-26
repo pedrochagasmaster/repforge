@@ -44,7 +44,8 @@ export function staleRevisions({ read, base }) {
   return problems;
 }
 
-const git = (args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+// app.js is larger than Node's default 1 MiB output buffer.
+const git = (args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
 /** The fork point with main, or null where there is no history to compare with. */
 export function forkPoint(requested) {
   for (const ref of requested ? [requested] : ["origin/main", "main"]) {
@@ -52,10 +53,25 @@ export function forkPoint(requested) {
   }
   return null;
 }
+/** A file's text at `ref`, or null when the ref has no such file. Any other git failure stops the check. */
+export function readAt(ref, file) {
+  try { return git(["show", `${ref}:${file}`]); }
+  catch (error) {
+    if (error.status === 128) return null;
+    throw error;
+  }
+}
+/** The tracked paths `base` and the working copy disagree on. One git process answers for every asset. */
+function changedSince(base) {
+  return new Set(git(["diff", "--name-only", "--no-renames", "--no-ext-diff", "-z", base]).split("\0").filter(Boolean));
+}
+/** Reads files at `base` and in the working copy. An unchanged file is read from disk, so git starts only for the rest.
+ *  An untracked file reads as unchanged; staleRevisions skips it either way, as it had no revision at `base`. */
 export function gitReader(base) {
+  const changed = changedSince(base);
   return (ref, file) => {
-    if (ref === "head") return readFileSync(join(ROOT, file), "utf8");
-    try { return git(["show", `${base}:${file}`]); } catch { return null; }
+    if (ref === "head" || !changed.has(file)) return readFileSync(join(ROOT, file), "utf8");
+    return readAt(base, file);
   };
 }
 
