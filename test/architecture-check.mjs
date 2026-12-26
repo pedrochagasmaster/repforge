@@ -479,16 +479,19 @@ test("tool-inventory: a tools/ or scripts/ module is scheduled, called, or a lis
   assert.equal(inventory({}).filter((v) => v.match === "no known caller").length, 0);
 });
 
-test("contract checkers: each runs once, a failure shows the checker's own output, and a pass is quiet", () => {
+test("contract checkers: each runs once, a failure shows the checker's own output, and a pass is quiet", async () => {
   const dir = mkdtempSync(join(tmpdir(), "architecture-contracts-"));
   try {
     writeFileSync(join(dir, "good.mjs"), 'console.log("pass: all good");');
     writeFileSync(join(dir, "bad.mjs"), 'console.error("FAIL: the doc says X, the code says Y"); process.exit(1);');
     writeFileSync(join(dir, "args.mjs"), 'process.exit(process.argv.includes("--check") ? 0 : 1);');
-    const results = runContractCheckers(dir, [{ file: "good.mjs", args: [] }, { file: "bad.mjs", args: [] }, { file: "args.mjs", args: ["--check"] }, { file: "missing.mjs", args: [] }]);
-    assert.deepEqual(results.map((r) => [r.file, r.ok]), [["good.mjs", true], ["bad.mjs", false], ["args.mjs", true], ["missing.mjs", false]]);
-    assert.match(results[1].output, /FAIL: the doc says X, the code says Y/, "the checker's own output survives");
-    assert.match(results[3].output, /missing\.mjs/);
+    const checkers = [{ file: "good.mjs", args: [] }, { file: "bad.mjs", args: [] }, { file: "args.mjs", args: ["--check"] }, { file: "missing.mjs", args: [] }];
+    for (const sideBySide of [true, false]) {
+      const results = await runContractCheckers(dir, checkers, sideBySide);
+      assert.deepEqual(results.map((r) => [r.file, r.ok]), [["good.mjs", true], ["bad.mjs", false], ["args.mjs", true], ["missing.mjs", false]]);
+      assert.match(results[1].output, /FAIL: the doc says X, the code says Y/, "the checker's own output survives");
+      assert.match(results[3].output, /missing\.mjs/);
+    }
   } finally { rmSync(dir, { recursive: true, force: true }); }
   assert.equal(new Set(CONTRACT_CHECKERS.map((c) => c.file)).size, CONTRACT_CHECKERS.length, "no checker runs twice");
 });
