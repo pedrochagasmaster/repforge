@@ -18,7 +18,7 @@ import { criticalCaptures, deterministicCriticalFailure, validateCriticalReport 
 import { selectCaptures, verifyCatalog } from "../tools/capture-ui-screens.mjs";
 import { captureKey, capturePath, expandCaptures, loadManifest } from "../tools/ui-screens/manifest.mjs";
 import { domainsForAppDiff, visualDomains } from "../tools/visual-domains.mjs";
-import { stabilizeShareUrlForCapture } from "../tools/ui-screens/screens-app.mjs";
+import { resetSheetScroll, stabilizeShareUrlForCapture } from "../tools/ui-screens/screens-app.mjs";
 import { changedFilesForTests, changedFilesForEdit, changedFilesForPacket, fullLaneEntries, fullShardCount, selectAffected, selectEdit, selectFullLane, selectPacket } from "../tools/test-selection.mjs";
 import { execute, maybeStartLocalPreview, runLane, shardPlan, suiteSlots } from "../tools/run-tests.mjs";
 import { checkRemovedReferences } from "../tools/check-doc-references.mjs";
@@ -801,6 +801,13 @@ test("share-link visual fixtures pin random preview origins without changing the
     `http://localhost:8765/index.html${hash}`);
   const production = "https://taurifer.com/index.html#setup=v3.fixture-payload";
   assert.equal(stabilizeShareUrlForCapture(production), production);
+});
+
+test("a captured sheet starts at its top left corner, even after a retried click scrolled it sideways", async () => {
+  const body = { scrollTop: 240, scrollLeft: 16 };
+  const page = { locator: () => ({ evaluate: async (reset) => reset(body) }), evaluate: async () => {} };
+  await resetSheetScroll(page, ".sheet");
+  assert.deepEqual(body, { scrollTop: 0, scrollLeft: 0 });
 });
 
 test("local visual selection ignores non-rendering tests/tools but remains conservative for real inputs", () => {

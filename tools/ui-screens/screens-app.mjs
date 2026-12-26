@@ -1725,8 +1725,9 @@ async function openSettings(page, anchor) {
   await sleep(page, 250);
 }
 
-async function resetSheetScroll(page, selector) {
-  await page.locator(selector).evaluate((element) => { element.scrollTop = 0; });
+/** Both axes: a click Playwright retries can scroll the sheet sideways, and at 200% text some rows are wider than it. */
+export async function resetSheetScroll(page, selector) {
+  await page.locator(selector).evaluate((element) => { element.scrollTop = 0; element.scrollLeft = 0; });
   await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
 }
 
