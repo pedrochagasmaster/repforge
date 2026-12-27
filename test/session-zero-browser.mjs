@@ -3,7 +3,7 @@ import { openProgressPage } from "./browser.mjs";
 import assert from "node:assert/strict";
 import { legacyRelease } from "./fixtures/legacy-release.mjs";
 import {readFileSync} from "node:fs";
-import { launchChromium, waitForAppBoot, waitForAsyncCondition, openShelfField, chooseRepsLeft } from "./browser.mjs";
+import { waitForAppBoot, waitForAsyncCondition, openShelfField, chooseRepsLeft } from "./browser.mjs";
 import { cases as engineFixtures } from "./fixtures/engine-standing.mjs";
 import { installGeneratedProgram, definitionSlot, isWeightRepsSlot, metricLogRow } from "./fixtures/history-metric-rows.mjs";
 import { openActions, exerciseAction, finishEarly } from "./fixtures/focus-workout.mjs";
@@ -156,13 +156,17 @@ async function nextWorking(page,count){
 }
 // Compare the public app adapter, not just unchanged engine arithmetic. The
 // retained release supplies its own shell and every script at the same origin.
-async function nonRampParity(browser){
+export async function nonRampParity(browser){
   const context=await browser.newContext({serviceWorkers:"block"}),page=await context.newPage();
+  const strippedContext=await browser.newContext({serviceWorkers:"block"}),strippedPage=await strippedContext.newPage();
   try{
-    // Recommendations read today's date (evidence decay, gap days). Both captures, before and after the reload into
+    // Recommendations read today's date (evidence decay, gap days). Every capture, before and after the reload into
     // the base release, must see one day: a run that crossed midnight between them reported every case as changed.
-    await page.clock.setFixedTime(new Date());
-    await page.goto(BASE);await waitForAppBoot(page,{base:BASE});
+    const today=new Date();
+    for(const each of [page,strippedPage]){
+      await each.clock.setFixedTime(today);
+      await each.goto(BASE);await waitForAppBoot(each,{base:BASE});
+    }
     const state=await installGeneratedProgram(page),targets=state.program.filter(row=>isWeightRepsSlot(definitionSlot(state.programMeta,row)));
     const foreignEquipment=JSON.parse(readFileSync(new URL("../plans/067/data/gym.json",import.meta.url),"utf8")).equipment[0].equipmentId;
     const fixtures=engineFixtures.map(({name,input})=>({name:`fixture:${name}`,sessions:input[1]}));
@@ -172,7 +176,7 @@ async function nonRampParity(browser){
     const random=limit=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed%limit;};
     for(let trial=0;trial<64;trial++)generated.push({name:`generated:${trial}`,sessions:Array.from({length:random(5)},(_,session)=>({sessionId:`s${session}`,date:`2026-11-0${5+session}`,sets:Array.from({length:1+random(6)},(_,setIndex)=>({setIndex,load:10+random(40)*2.5,reps:1+random(14),rir:random(5),warmup:random(4)===0})).filter(()=>random(4)!==0)}))});
     const datasets=[...fixtures,...generated];
-    async function capture({ stripWarmups = false } = {}){
+    async function capture(page,{ stripWarmups = false } = {}){
       const exactCases=stripWarmups?engineFixtures.map(item=>{
         const [prescriptions,history,current,...rest]=item.input;
         return {...item,input:[prescriptions,history.map(session=>({...session,sets:session.sets.filter(set=>!set.warmup)})),
@@ -206,7 +210,7 @@ async function nonRampParity(browser){
       }
       return{exact,adapted};
     }
-    const head=await capture(),headStripped=await capture({stripWarmups:true});
+    const [head,headStripped]=await Promise.all([capture(page),capture(strippedPage,{stripWarmups:true})]);
     assert.deepEqual(head.exact,headStripped.exact,"engine figures are unchanged when warm-up rows are stripped from its inputs");
     assert.deepEqual(head.adapted,headStripped.adapted,"adapter outputs are unchanged when warm-up rows are stripped from history");
     const previous=legacyRelease("542a457ee2439d28522cc164b8323a7a0f7f7574");
@@ -218,7 +222,7 @@ async function nonRampParity(browser){
       return route.fulfill({body,contentType});
     });
     await page.reload();await waitForAppBoot(page,{base:BASE});
-    const base=await capture({stripWarmups:true});
+    const base=await capture(page,{stripWarmups:true});
     const sameAnchor=(to,from)=>!from&&!to||!!from&&!!to&&
       JSON.stringify({...to,capacityKg:null})===JSON.stringify({...from,capacityKg:null})&&
       to.capacityKg>=from.capacityKg-1e-9&&to.capacityKg<=from.capacityKg*1.15+1e-9;
@@ -244,7 +248,7 @@ async function nonRampParity(browser){
     }
     console.log(`Non-ramp parity: ${engineFixtures.length} exact engine fixtures, ${fixtures.length*targets.length} fixture-adapter comparisons, ${generated.length*targets.length} generated-history comparisons (seed 790728), ${raised} raised anchors, ${differences.length} differences`);
     assert.deepEqual(differences,[],"ordinary history adapter inputs, anchors and eligibility must equal the base release");
-  }finally{await context.close()}
+  }finally{await context.close();await strippedContext.close()}
 }
 async function swapOpening(page,name,{rejected=false}={}){
   const before=await waitForDraft(page);
@@ -390,14 +394,11 @@ async function ratioJourneys(browser){
   check(perSide.target.result.historyAnchor?.displayLoadKg===20,"a per-hand replacement's working set becomes the engine anchor");
   await dumbbells.context.close();
 }
-const browser=await launchChromium();
-try{
-  if(!process.env.REPFORGE_ZERO_SKIP_PARITY)await nonRampParity(browser);
-  if(!process.env.REPFORGE_ZERO_PARITY_ONLY){
+/** Every opening-load journey; nonRampParity is the suite's separate, longer comparison. */
+export async function runSessionZero(browser){
   await openingNoops(browser);
   await openingChanges(browser);
-  if(!process.env.REPFORGE_ZERO_OPENING_CHANGES_ONLY)await ratioJourneys(browser);
-  if(!process.env.REPFORGE_ZERO_RATIOS_ONLY&&!process.env.REPFORGE_ZERO_OPENING_CHANGES_ONLY){
+  await ratioJourneys(browser);
   const swapRestore=await open(browser),sp=swapRestore.page,sid=swapRestore.target.id;
   const originalSwap=await exercise(sp);
   await exerciseAction(sp,sid,"#exActionSubstBtn");
@@ -665,7 +666,5 @@ try{
     check(await planned.page.locator(`${card} .fx-cue.is-ramp`).count()===0,`authored loads skip the ramp, including a load on a later set (${loads})`);
     await planned.context.close();
   }
-  }
   console.log(`Session zero: ${checks} passed, 0 failed`);
-  }
-}finally{await browser.close()}
+}

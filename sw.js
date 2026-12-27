@@ -1,11 +1,11 @@
-const CACHE = "repforge-v936";
+const CACHE = "repforge-v937";
 const MEDIA_CACHE = "repforge-media-v1";
 const ASSETS = [
   "./", "./index.html", "./landing/entry.js?v=917", "./landing/public.css", "./landing/public.css?v=931", "./styles.css", "./styles.css?v=936", "./motion-polish.css", "./motion-polish.css?v=840", "./manifest.webmanifest",
   { url: "./vendor/motion/motion.js", owner: "RepForgeMotion", required: false, immutable: true },
   { url: "./vendor/dnd-kit/dnd-kit.js", owner: "RepForgeDndRuntime", required: false },
   { url: "./vendor/dnd-kit/dnd-kit.runtime.js", owner: "RepForgeDndRuntime", required: false, immutable: true },
-  "./motion-layer.js", "./motion-layer.js?v=931",
+  "./motion-layer.js", "./motion-layer.js?v=937",
   "./telemetry.js", "./telemetry.js?v=820", "./unsupported-workout-grammar.js", { url: "./posthog-config.js", owner: "RepForgeTelemetry", required: false }, "./posthog-init.js", "./schedule.js", "./notify.js", "./i18n.js", "./i18n.js?v=936", "./exercises.js", "./exercises.js?v=838", "./exercise-catalog.js?v=838", "./assets/exercise-catalog.json?v=067", "./exercise-metrics.js?v=825", "./install-transfer-contract.js", "./install-transfer-contract.js?v=772", "./install-transfer.js", "./install-transfer.js?v=825",
   "./generation-identity.js", "./generation-identity.js?v=858", "./generation-candidates.js", "./generation-candidates.js?v=858", "./generation-layout.js", "./engine-policy.js", "./engine-policy.js?v=858", "./generation-layout.js?v=858",
   "./progression-engine.js", "./progression-engine.js?v=932", "./progress-model.js", "./progress-model.js?v=921", "./program-compiler.js", "./program-compiler.js?v=858", "./program-entry.js", "./program-entry.js?v=825", "./program-entry-adapter.js", "./program-entry-adapter.js?v=858", "./program-editor.js", "./program-editor.js?v=931", "./program-review.js", "./program-review.js?v=840",

@@ -1,13 +1,13 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { EventEmitter } from "node:events";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import test from "node:test";
-import { BROWSER_LANES, CI_SHARDS, FULL_SHARDS, FULL_SUITES, INVENTORY, SUITES, SUPPORT, UI_SYSTEM_SHARDS, UI_SYSTEM_STATE_SECONDS, VISUAL_SHARDS, browserEntries, commandArgs, inventoryErrors, parseShard, shardSuites, suiteId, suiteSeconds } from "./suites.mjs";
+import { BROWSER_LANES, CI_SHARDS, FULL_SHARDS, FULL_SUITES, INVENTORY, RUNNER_SLOTS, SUITES, SUPPORT, UI_SYSTEM_SHARDS, UI_SYSTEM_STATE_SECONDS, VISUAL_SHARDS, browserEntries, commandArgs, inventoryErrors, parseShard, shardSuites, suiteId, suiteSeconds } from "./suites.mjs";
 import { changedFiles, selectVisuals } from "../tools/ci-selection.mjs";
 import { classifyChange, classifyVisualOnly, gateFullResults, gateResults, mergeFullUiSystemReports, planOutputs, pullRequestFiles, resolvePlan, shardMatrix } from "../tools/ci-plan.mjs";
 import { placeCiCaptures } from "../tools/fetch-ci-captures.mjs";
@@ -20,10 +20,10 @@ import { captureKey, capturePath, expandCaptures, loadManifest, roleAuditCapture
 import { domainsForAppDiff, visualDomains } from "../tools/visual-domains.mjs";
 import { stabilizeShareUrlForCapture } from "../tools/ui-screens/screens-app.mjs";
 import { changedFilesForTests, changedFilesForEdit, changedFilesForPacket, fullLaneEntries, fullShardCount, selectAffected, selectEdit, selectFullLane, selectPacket } from "../tools/test-selection.mjs";
-import { execute, maybeStartLocalPreview, runLane, shardPlan } from "../tools/run-tests.mjs";
+import { execute, maybeStartLocalPreview, runLane, shardPlan, suiteSlots } from "../tools/run-tests.mjs";
 import { checkRemovedReferences } from "../tools/check-doc-references.mjs";
 import { summarizeBenchmark } from "../tools/benchmark-tests.mjs";
-import { parseArgs as parseRevisionArgs, planRevision, revisionOf } from "../tools/next-revision.mjs";
+import { parseArgs as parseRevisionArgs, planRevision, revisionOf, stateFromTrees } from "../tools/next-revision.mjs";
 import { maskCacheRevision, maskRevisionTokens, parseCacheDeclaration, parseIndexHtml, parseServiceWorker, readReleaseInventory } from "../tools/release-inventory.mjs";
 import { stripAppBootCall } from "../tools/app-runtime-harness.mjs";
 import { mimeType, startStaticServer } from "./lib/static-server.mjs";
@@ -33,6 +33,7 @@ import * as storageNames from "./lib/storage-names.mjs";
 import { mutateDurableState, readDurableReplicas, seedDurableState } from "./lib/seed-state.mjs";
 import { holdLock, releaseLock, waitForNoPendingLocks, waitForPendingLocks } from "./lib/locks.mjs";
 import { createChecker } from "./lib/check.mjs";
+import { suiteSections } from "./lib/sections.mjs";
 import { acceptedMutations, arrayOf, assertShape, declaredPaths, literal, matchesShape, object, oneOf, record, ShapeError, unseenPaths } from "./lib/shape.mjs";
 
 /** A fixture lane's progress lines stay out of this file's stdout: under node --test that stream is also the runner's
@@ -140,6 +141,30 @@ test("inventory schedules each command once and classifies support explicitly", 
   assert.match(inventoryErrors(files, { fast: [{ ...SUITES.fast[0], domains: ["imaginary"] }] }).join("\n"), /Invalid domains/);
   assert.match(inventoryErrors(files, { fast: [{ ...SUITES.fast[0], seconds: -1 }] }).join("\n"), /Invalid seconds/);
   assert.ok(SUITES.fast.some((s) => s.file === "tools/build-i18n.mjs" && s.args.includes("--check")), "generated i18n drift is a CI contract");
+});
+
+/** The sections a suite declares through test/lib/sections.mjs, or null. */
+function sectionsOf(file) {
+  const declared = readFileSync(file, "utf8").match(/= suiteSections\((\[[^\]]*\])\)/);
+  return declared && JSON.parse(declared[1]);
+}
+
+test("a split suite's commands run each of its sections exactly once", () => {
+  const files = new Set(Object.values(INVENTORY).flat().map(({ file }) => file).filter(sectionsOf));
+  assert.ok(files.has("test/workout-finish-boundary.mjs"), "the split suites are found from their own declarations");
+  for (const file of files) {
+    for (const lanes of [SUITES, FULL_SUITES]) {
+      const scheduled = Object.values(lanes).flat().filter((suite) => suite.file === file);
+      if (!scheduled.length) continue;
+      assert.ok(scheduled.every(({ args }) => args.length === 2 && args[0] === "--only"), `${file}: every command names its sections`);
+      assert.deepEqual(scheduled.flatMap(({ args }) => args[1].split(",")).sort(), [...sectionsOf(file)].sort(), `${file}: scheduled sections`);
+    }
+  }
+  const all = suiteSections(["a", "b"], []), one = suiteSections(["a", "b"], ["--only", "b"]);
+  assert.deepEqual([all("a"), all("b"), one("a"), one("b")], [true, true, false, true]);
+  assert.throws(() => suiteSections(["a"], ["--only", "c"]), /Unknown section c/);
+  assert.throws(() => suiteSections(["a"], ["b"]), /Usage/);
+  assert.throws(() => all("c"), /Undeclared section/, "a mistyped guard cannot silently skip its section");
 });
 
 test("browser suites use the shared preview origin and never own fixed-port servers", () => {
@@ -250,13 +275,12 @@ test("shards partition the whole browser inventory deterministically and evenly"
   assert.throws(() => shardSuites(entries, 0), /positive integer/);
 });
 
-test("the PR browser packing isolates the observed long native-gesture bottleneck", () => {
-  const bins = shardSuites(browserEntries(), CI_SHARDS);
-  const native = bins.find(bin => bin.entries.some(({ suite }) => suite.file === "test/native-feel.mjs"));
-  assert.ok(native, "native-feel must remain in the PR inventory");
-  assert.deepEqual(native.entries.filter(({ suite }) => suiteSeconds(suite) >= 60).map(({ suite }) => suite.file),
-    ["test/native-feel.mjs"],
-    "do not co-locate a second long suite with the variable native gesture gate");
+test("the PR browser packing keeps its two longest suites apart and every shard within seconds of the others", () => {
+  const entries = browserEntries();
+  const bins = shardSuites(entries, CI_SHARDS);
+  const [first, second] = [...entries].sort((a, b) => suiteSeconds(b.suite) - suiteSeconds(a.suite));
+  assert.equal(bins.some((bin) => bin.entries.includes(first) && bin.entries.includes(second)), false,
+    `${first.suite.file} and ${second.suite.file} share a shard`);
   const loads = bins.map(bin => bin.seconds);
   assert.ok(Math.max(...loads) - Math.min(...loads) <= 6,
     "calibrated shard loads diverged: " + loads.join(", ") + "; review the measured timings");
@@ -684,6 +708,19 @@ test("runners that compare history use blobless checkout without losing historic
     assert.equal((body.match(/fetch-depth: 0/g) || []).length, 1, `${name} keeps exactly one full-history checkout`);
   }
   assert.doesNotMatch(section("plan"), /filter: blob:none/, "the planner keeps its ordinary shallow checkout");
+});
+
+test("the planner, the gates and the service lane check out the repository without its reviewed images", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/ci.yml"), "utf8");
+  const jobs = workflow.slice(workflow.indexOf("\njobs:\n")).split(/\n  (?=[a-z][a-z0-9-]*:\n)/);
+  const sparse = jobs.filter((body) => /sparse-checkout: \|/.test(body));
+  assert.deepEqual(sparse.map((body) => body.split(":")[0]).sort(), ["ci", "ci-full", "plan", "service"],
+    "a job that renders, compares or scans the tree keeps every file");
+  const patterns = ["/*", "!/docs/**/*.png", "!/docs/**/*.jpg", "!/docs/**/*.webp", "!/assets/exercise-gifs/"];
+  for (const body of sparse) {
+    const listed = body.match(/sparse-checkout: \|\n((?: {12}\S+\n)+) {10}sparse-checkout-cone-mode: false\n/)?.[1];
+    assert.deepEqual(listed?.trim().split(/\s+/), patterns, "only images stay out: the trainer site's tests import a module from docs/design");
+  }
 });
 
 test("the workflow stages the targeted full lane behind a passing PR lane", () => {
@@ -1785,6 +1822,64 @@ test("runner continues after failure and cannot replay a failed suite to green",
   assert.match(readFileSync(join(cwd, "summary.md"), "utf8"), /diagnostic only/);
 });
 
+test("the workflow gives the concurrent jobs the inventory's slot count", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/ci.yml"), "utf8");
+  const jobs = workflow.split(/^jobs:\s*$/m)[1].split(/\n(?= {2}[a-z][a-z0-9-]*:\n)/);
+  const slots = Object.fromEntries(jobs.map((job) => [job.match(/^\n? {2}([a-z][a-z0-9-]*):\n/)?.[1], job.match(/REPFORGE_SUITE_CONCURRENCY: "(\d+)"/)?.[1]])
+    .filter(([, value]) => value));
+  assert.deepEqual(slots, { fast: String(RUNNER_SLOTS), browser: String(RUNNER_SLOTS) });
+});
+
+test("suite slots start the longest command first, stay within their limit and give an exclusive command the machine", async () => {
+  const slots = suiteSlots(2), started = [], finish = new Map();
+  let running = 0, peak = 0;
+  const command = async (name, options) => {
+    await slots.acquire(options);
+    started.push(name); running += 1; peak = Math.max(peak, running);
+    if (options.exclusive) assert.equal(running, 1, "an exclusive command runs alone");
+    await new Promise((done) => finish.set(name, done));
+    running -= 1; slots.release();
+  };
+  const settled = Promise.all([command("short", { seconds: 1 }), command("alone", { exclusive: true }),
+    command("long", { seconds: 90 }), command("middle", { seconds: 30 })]);
+  const reaches = async (names) => {
+    while (started.length < names.length) await new Promise((next) => setImmediate(next));
+    assert.deepEqual(started, names);
+  };
+  await reaches(["long", "middle"]);
+  finish.get("middle")();
+  await reaches(["long", "middle", "short"]);
+  finish.get("short")(); finish.get("long")();
+  await reaches(["long", "middle", "short", "alone"]);
+  finish.get("alone")();
+  await settled;
+  assert.equal(peak, 2);
+  for (const limit of [0, -1, 1.5, NaN]) assert.throws(() => suiteSlots(limit), /positive integer/);
+});
+
+test("a concurrent lane runs commands side by side, reports them in inventory order and replays a failure alone", async (t) => {
+  const cwd = scratch(t);
+  // Each half waits for the other's file, so the lane can only pass when both run at once.
+  const half = (mine, other) => `import { existsSync, watch, writeFileSync } from "node:fs";
+    const seen = watch(".", () => { if (existsSync("${other}")) seen.close(); });
+    writeFileSync("${mine}", ""); if (existsSync("${other}")) seen.close();\n`;
+  writeFileSync(join(cwd, "flips.mjs"), 'process.exitCode = process.env.REPFORGE_TRACE === "1" ? 0 : 9;\n');
+  writeFileSync(join(cwd, "left.mjs"), half("left-ran", "right-ran"));
+  writeFileSync(join(cwd, "right.mjs"), half("right-ran", "left-ran"));
+  const entries = [{ file: "flips.mjs", args: [], seconds: 1 }, { file: "left.mjs", args: [], seconds: 2 }, { file: "right.mjs", args: [], seconds: 3 }];
+  const report = await runLane("fixture", entries, {
+    cwd, outputDir: join(cwd, "results"), env: { ...process.env, REPFORGE_TRACE: "0" }, browser: true, diagnosticReplay: true,
+    summaryPath: join(cwd, "summary.md"), source: { head: "fixture-clean-head", dirty: false }, slots: suiteSlots(3), log: quiet,
+  });
+  assert.deepEqual(report.results.map(({ id, status }) => [id, status]),
+    [["flips-mjs", "failed"], ["left-mjs", "passed"], ["right-mjs", "passed"]]);
+  assert.equal(report.results[0].suspectedFlake, true, "a failure keeps its replay and stays red");
+  assert.equal(report.failed, 1); assert.equal(report.notRun, 0);
+  const alone = Date.parse(report.results[0].diagnostic.startedAt);
+  assert.ok(report.results.slice(1).every(({ initial }) => Date.parse(initial.startedAt) + initial.durationMs <= alone + 1),
+    "the replay waits for the other commands");
+});
+
 test("a hung suite is bounded and remains a failure", async (t) => {
   const cwd = scratch(t);
   writeFileSync(join(cwd, "hang.mjs"), 'setInterval(() => {}, 1000);\n');
@@ -1946,6 +2041,25 @@ test("release-inventory: the working tree's inventory is read in full", () => {
     "the live index.html scripts and stylesheets are read", live.scripts.length);
 });
 
+test("the test syntax gate fails a broken module with node's own message and passes a valid one", () => {
+  const dir = mkdtempSync(join(tmpdir(), "taurifer-syntax-gate-"));
+  const write = (name, source) => { const file = join(dir, name); writeFileSync(file, source); return file; };
+  const good = write("good.mjs", "import data from \"./x.json\" with { type: \"json\" };\nawait data;\nexport const url = import.meta.url;\n");
+  const broken = write("broken.mjs", "const twice = 1;\nlet twice = 2;\n");
+  const badExport = write("bad-export.mjs", "export { missing };\n");
+  const gate = (...files) => spawnSync(process.execPath, ["tools/check-test-syntax.mjs", ...files], { encoding: "utf8" });
+  const passing = gate(good);
+  assert.equal(passing.status, 0, passing.stderr);
+  assert.match(passing.stdout, /1 test\/tool\/script files, 0 failures/);
+  const failing = gate(good, broken, badExport);
+  assert.equal(failing.status, 1);
+  assert.match(failing.stdout, /3 test\/tool\/script files, 2 failures/);
+  assert.ok(failing.stderr.includes(`${broken}:2`) && /already been declared/.test(failing.stderr), "it names the line and the error");
+  assert.ok(failing.stderr.includes(`Syntax failed: ${badExport}`));
+  assert.ok(!failing.stderr.includes("ExperimentalWarning"), "the module flag adds no noise");
+  rmSync(dir, { recursive: true, force: true });
+});
+
 const revisionTree = (cache, ...scripts) => ({
   sw: `const CACHE = "repforge-v${cache}";\nconst ASSETS = [];\n`,
   index: scripts.map(([file, v]) => `<script src="${file}?v=${v}"></script>`).join("\n"),
@@ -1993,6 +2107,22 @@ test("next-revision: a PR keeps a unique claim and moves off a shared one", () =
 
 test("next-revision: main without a CACHE declaration is an error, not a guess", () => {
   assert.throws(() => planRevision({ main: { sw: "", index: "" } }), /no CACHE revision/);
+});
+
+test("next-revision: one GitHub response gives main and every open PR, and a cut file is an error", () => {
+  const blob = (text, isTruncated = false) => ({ object: { text, isTruncated } });
+  const commit = ({ sw, index }) => ({ sw: blob(sw), index: blob(index) });
+  const pr = (number, headRefName, tree) => ({ number, headRefName, commits: { nodes: [{ commit: tree }] } });
+  const response = (...nodes) => ({ data: { repository: { main: commit(revisionTree(629)), pullRequests: { nodes } } } });
+  const state = stateFromTrees(response(
+    pr(630, "front-1", commit(revisionTree(630, ["app.js", 631]))),
+    pr(12, "before-the-worker", { sw: null, index: null }),
+  ));
+  assert.deepEqual(state.main, revisionTree(629));
+  assert.deepEqual(state.prs[1], { number: 12, branch: "before-the-worker", sw: "", index: "" });
+  assert.deepEqual(planRevision(state).claims, [{ number: 630, branch: "front-1", revision: 631 }]);
+  const cut = pr(640, "cut", { ...commit(revisionTree(640)), index: blob("<script", true) });
+  assert.throws(() => stateFromTrees(response(cut)), /#640 index\.html/);
 });
 
 test("next-revision: the CLI prints the plan from a recorded state without calling gh", () => {

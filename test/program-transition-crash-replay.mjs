@@ -56,8 +56,11 @@ import { readFileSync } from "node:fs";
 import { isDeepStrictEqual } from "node:util";
 import { STATE_KEY as KEY, DRAFT_KEY, DRAFT_CHECKPOINT_KEY as CHECKPOINT_KEY, DB_NAME, STATE_WRITE_LOCK as STORAGE_LOCK, PENDING_PREFIX, DRAFT_CLOSE_PREFIX, DRAFT_PENDING_PREFIX } from "./lib/storage-names.mjs";
 import { holdLock, releaseLock, waitForPendingLocks } from "./lib/locks.mjs";
+import { suiteSections } from "./lib/sections.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
+// "boundary" is cases 1-8; "legacy" is case 9, half of the suite's time on its own.
+const runs = suiteSections(["boundary", "legacy"]);
 const RECOVERY_KEY = "repforge_draft_v1:recovery";
 
 const PLAN_DATA = new URL("../plans/067/data/", import.meta.url);
@@ -742,8 +745,8 @@ async function main() {
     // and DraftV2 untouched and zero new archives — then a real confirm retry
     // must still commit one coherent successor/archive at R+1.
     // =========================================================================
-    console.log("\n1. Pre-lock crash: incomplete outgoing journal is discarded, never replayed");
-    {
+    if (runs("boundary")) {
+      console.log("\n1. Pre-lock crash: incomplete outgoing journal is discarded, never replayed");
       const env = await newBootedContext(browser);
       const { locker, writer, survivor, context } = env;
       const setup = await setupPredecessorWithSentinelAndDraft(survivor, "crash1");
@@ -854,8 +857,8 @@ async function main() {
     // is durable in both replicas but before its final state write. Boot must
     // finish the same successor through the shipped stored-transaction path.
     // =========================================================================
-    console.log("\n2. Prepared state before final state finishes the same successor at boot");
-    {
+    if (runs("boundary")) {
+      console.log("\n2. Prepared state before final state finishes the same successor at boot");
       const context = await browser.newContext();
       const survivor = await context.newPage();
       survivor.on("dialog", (d) => d.dismiss().catch(() => {}));
@@ -967,8 +970,8 @@ async function main() {
     // successor, clears only the owned artifacts, and later DraftV2 writes
     // stay unblocked.
     // =========================================================================
-    console.log("\n3. Finalized successor before cleanup is recognized and cleaned at boot");
-    {
+    if (runs("boundary")) {
+      console.log("\n3. Finalized successor before cleanup is recognized and cleaned at boot");
       const context = await browser.newContext();
       const survivor = await context.newPage();
       survivor.on("dialog", (d) => d.dismiss().catch(() => {}));
@@ -1086,8 +1089,8 @@ async function main() {
     // permutations heal through real boot arbitration without a second
     // archive or revision.
     // =========================================================================
-    console.log("\n4. Partial replica healing in both permutations");
-    for (const direction of ["local-successor", "idb-successor"]) {
+    if (runs("boundary")) console.log("\n4. Partial replica healing in both permutations");
+    for (const direction of runs("boundary") ? ["local-successor", "idb-successor"] : []) {
       const context = await browser.newContext();
       const survivor = await context.newPage();
       survivor.on("dialog", (d) => d.dismiss().catch(() => {}));
@@ -1161,8 +1164,8 @@ async function main() {
     // mixed state: predecessor active, zero archives, revision R, and the
     // newer draft retained with exact bytes and no residual artifacts.
     // =========================================================================
-    console.log("\n5. Newer DraftV2 command after journal arm fails closed without mixing");
-    {
+    if (runs("boundary")) {
+      console.log("\n5. Newer DraftV2 command after journal arm fails closed without mixing");
       const env = await newBootedContext(browser);
       const { locker, writer, survivor, context } = env;
       const setup = await setupPredecessorWithSentinelAndDraft(survivor, "draft-arm");
@@ -1254,8 +1257,8 @@ async function main() {
     // rejected by the same integrity boundary. Each negative rewrites the
     // proposal inside the production-armed journal bytes.
     // =========================================================================
-    console.log("\n6. Deliberate malformed/mixed transition journals are rejected");
-    {
+    if (runs("boundary")) {
+      console.log("\n6. Deliberate malformed/mixed transition journals are rejected");
       const env = await newBootedContext(browser);
       const { locker, writer, survivor, context } = env;
       const setup = await setupPredecessorWithSentinelAndDraft(survivor, "negatives");
@@ -1441,8 +1444,8 @@ async function main() {
     // idempotent. The control arms a value-identical settings journal, which
     // must still replay and advance exactly once.
     // =========================================================================
-    console.log("\n7. Inherited transition metadata is compared by value, not identity");
-    {
+    if (runs("boundary")) {
+      console.log("\n7. Inherited transition metadata is compared by value, not identity");
       const env = await newBootedContext(browser);
       const { locker, survivor, context } = env;
       const setup = await setupPredecessorWithSentinelAndDraft(survivor, "poison");
@@ -1613,8 +1616,8 @@ async function main() {
     //    replays to completion at boot, advancing to R+2 with both A->B and
     //    B->C transition records durable in both replicas.
     // =========================================================================
-    console.log("\n8. Chained B->C replacement crash discard and prepared replay");
-    {
+    if (runs("boundary")) {
+      console.log("\n8. Chained B->C replacement crash discard and prepared replay");
       const env = await newBootedContext(browser);
       const { locker, writer, survivor, context } = env;
       const setup = await setupPredecessorWithSentinelAndDraft(survivor, "chain_crash");
@@ -1724,7 +1727,7 @@ async function main() {
     }
 
     // Part 3: Prepared state before final state on B->C
-    {
+    if (runs("boundary")) {
       const context = await browser.newContext();
       const survivor = await context.newPage();
       survivor.on("dialog", (d) => d.dismiss().catch(() => {}));
@@ -1838,8 +1841,8 @@ async function main() {
     //     keeps that row value-identically through a real Plan-052 transition's
     //     prepared and final crash recovery.
     // =========================================================================
-    console.log("\n9. Coherent legacy replacement replays; arbitrary tin stripping stays guarded");
-    {
+    if (runs("legacy")) {
+      console.log("\n9. Coherent legacy replacement replays; arbitrary tin stripping stays guarded");
       // ---- 9a: the real legacy replacement journal replays exactly once ----
       {
         const env = await newBootedContext(browser);
