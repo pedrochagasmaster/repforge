@@ -1345,7 +1345,7 @@ function installReplicaHarness(base) {
 // These cases run the shipped module over the platform's measured quota.
 {
   const QUOTA = 5242880; // Chromium: 10 MB at two bytes a character.
-  const STATE = "repforge_v1", DRAFT = "repforge_draft_v1", JOURNAL = "repforge_pending_v1:";
+  const STATE = "repforge_v1", DRAFT = "repforge_draft_v1", JOURNAL = "repforge_pending_v1:", CLOSING = "repforge_draft_v1:closing:";
   const slots = [0, 1, 2, 3, 4, 5];
   const context = {
     programId: "p", programFingerprint: "heavy-context", durableRevision: 4, dayId: "d", dayLabel: "Day 1",
@@ -1804,6 +1804,78 @@ function installReplicaHarness(base) {
           { path, writes, windows, broken: broken.slice(0, 4) });
       }
     }
+  }
+
+  // Without a journal the closing marker is the first write of a finish. The room for it can go after the room check,
+  // to a save in another tab. Nothing has changed then, so the finish is refused like any other for want of room.
+  const nextDraft = (dev, change) => {
+    const draft = JSON.parse(dev.draftRaw);
+    return JSON.stringify({ ...draft, revision: draft.revision + 1, ...change, writer: { ...draft.writer, operationId: "next" } });
+  };
+  const replaceDraft = dev => dev.tab.api.draftEffectOutcome({ required: true, kind: "replace-draft", expectedRaw: dev.draftRaw,
+    replacementRaw: nextDraft(dev), precondition: "abort-changed" });
+  for (const [label, effect] of [["clears", dev => clearDraft(dev, dev.tab)], ["replaces", replaceDraft]]) {
+    const dev = await device(heavyState(60));
+    const before = storedEntries(dev.platform);
+    dev.platform.armStorageFault({ method: "set", prefix: CLOSING, mode: "quota" });
+    const refused = await run(dev, finish(dev, { effect: effect(dev) }));
+    const untouched = sameEntries(dev.platform, before) && replicas(dev).idb._storageRevision === 1;
+    check(dev.platform.local.hits.length === 1 && refused.kind === "rejected_failure" && refused.code === "journal_failed" &&
+      refused.journalFailed === true && refused.pendingJournalCleanup === false && untouched && dev.tab.health.join() === "--",
+      `No room for the closing marker of a finish that ${label} the draft refuses it as not saved and changes nothing`,
+      { ...summary(dev, refused), untouched, health: dev.tab.health });
+    const retried = await run(dev, finish(dev, { effect: effect(dev) }));
+    check(committedCleanly(dev, retried) && workoutRows(replicas(dev).local) === 18,
+      `Retrying that finish, which ${label} the draft, saves it once there is room`, summary(dev, retried));
+  }
+  {
+    // The journal goes at its rewrite, after another tab staged a set under its id.
+    const dev = await device(heavyState(13)), next = nextDraft(dev);
+    const other = openTab(dev.platform, structuredClone(dev.tab.state));
+    other.api.resetPersistenceBase(other.state);
+    const write = dev.platform.local.storage.setItem;
+    dev.platform.local.storage.setItem = (key, value) => {
+      if (String(key).startsWith(CLOSING)) throw new DOMException("Injected quota", "QuotaExceededError");
+      return write(key, value);
+    };
+    let staged = null;
+    const refused = await run(dev, finish(dev, { preflight: async () => {
+      staged = await other.api.DraftStore.compareAndSwapV2({ expectedRaw: dev.draftRaw, nextRaw: next, operationId: "next" });
+      dev.platform.armStorageFault({ method: "set", prefix: JOURNAL, mode: "quota" });
+      return null;
+    } }));
+    check(staged?.staged === true && refused.journalFailed === true && refused.pendingJournalCleanup === false &&
+      dev.platform.bytes.get(DRAFT) === next && leftovers(dev.platform).length === 0 && replicas(dev).idb._storageRevision === 1,
+      "A finish refused at its closing marker keeps the set another tab staged under its dropped journal",
+      { ...summary(dev, refused), staged: staged?.status, kept: dev.platform.bytes.get(DRAFT) === next });
+  }
+
+  // A finish that is dropped never cleared the draft. While it settles, a workout that another tab starts is based on
+  // the draft as it is, and must not be refused as if it were based on that change.
+  {
+    const dev = await device(heavyState(13)), next = nextDraft(dev, { draftId: "workout-other" });
+    const other = openTab(dev.platform, structuredClone(dev.tab.state));
+    other.api.resetPersistenceBase(other.state);
+    const { draftId, revision } = JSON.parse(dev.draftRaw);
+    const removed = await run(dev, () => other.api.DraftStore.removeV2({ expectedDraftId: draftId, expectedRevision: revision, operationId: "remove" }));
+    let open;
+    const marked = new Promise(resolve => { open = resolve; });
+    const write = dev.platform.bytes.set.bind(dev.platform.bytes);
+    dev.platform.bytes.set = (key, value) => { const out = write(key, value); if (key.startsWith(CLOSING)) open(true); return out; };
+    const dropping = finish(dev, { expectedDraftId: draftId, preflight: () => {
+      dev.platform.armStorageFault({ method: "set", prefix: JOURNAL, mode: "quota" });
+      return null;
+    } });
+    const [dropped, started] = await dev.platform.settle([
+      () => dropping().finally(() => open(false)),
+      async () => ({ marked: await marked, ...await other.api.DraftStore.compareAndSwapV2({ expectedRaw: null, nextRaw: next, operationId: "next" }) }),
+    ], count => count - 1);
+    check(removed.status === "applied" && started.value?.marked === true && started.value.status === "applied" &&
+      dropped.value?.committed === false && dropped.value.draftConflict === true && dropped.value.pendingJournalCleanup === false &&
+      dev.platform.bytes.get(DRAFT) === next && leftovers(dev.platform).length === 0,
+      "A finish dropped after it lost its journal does not refuse a workout another tab starts meanwhile",
+      { removed: removed.status, marked: started.value?.marked, started: started.value?.status ?? String(started.reason),
+        dropped: dropped.value?.code ?? String(dropped.reason), kept: dev.platform.bytes.get(DRAFT) === next, left: leftovers(dev.platform) });
   }
 
   // The write-back leaves localStorage on the earlier state. If nothing lands after it, the outcome says so.
