@@ -9464,7 +9464,8 @@ async function saveWorkoutV2(operation){
         result.issues?.some(issue=>issue.code==="no-work")?"toast.enter_weight_before_save":"validation.load"));
     WorkoutSession.recover(operation,result,capturedRaw);
     if(capturedRaw!=null){
-      const stale=!!result.draftConflict;
+      // A journal that did not fit is a storage failure, which Retry can clear; the draft itself has not moved on.
+      const stale=!!result.draftConflict&&!result.journalFailed;
       draftUiRecovery={kind:stale?"stale":"persist",status:stale?"stale":"save-failed",attempt:null,pendingValue:null,
         copyValue:capturedRaw,copyKind:"data",focus:draftFocusIdentity(),retry:!stale,
         retryKind:"workout-save",retryAction:stale?null:()=>retryWorkoutSave(operation),discard:false};
