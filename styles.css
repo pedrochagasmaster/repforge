@@ -1349,7 +1349,7 @@ article.exercise--focus.is-hero-compact.is-standing-compact .fcard__context > .f
 .wo-head__sub.is-deload{display:block;font-family:var(--font-language);font-size:var(--font-size-body-small);line-height:var(--line-reading);color:var(--color-ink-secondary)}
 .wo-head__end{display:flex;align-items:center;gap:6px;flex:none;position:relative;justify-self:end}
 
-#leaveWorkout,#sessionSheetBtn{
+:is(#leaveWorkout,.firstrun-demo__back),:is(#sessionSheetBtn,.firstrun-demo__session){
   width:var(--control-target);height:var(--control-target);min-width:var(--control-target);min-height:var(--control-target);padding:0;
   background:var(--control-quiet-bg);border:1px solid var(--control-quiet-boundary);border-radius:var(--radius-round);color:var(--control-quiet-ink);
 }
@@ -1359,7 +1359,7 @@ article.exercise--focus.is-hero-compact.is-standing-compact .fcard__context > .f
 #leaveWorkout.is-pressed:not(:disabled),#sessionSheetBtn.is-pressed:not(:disabled){background:var(--row-pressed-bg);border-color:var(--control-quiet-boundary);color:var(--control-quiet-ink);transform:var(--control-pressed-transform)}
 #leaveWorkout:focus-visible,#sessionSheetBtn:focus-visible{outline:var(--control-focus-outline);outline-offset:2px}
 #leaveWorkout:disabled,#sessionSheetBtn:disabled{background:var(--control-quiet-bg);border-color:var(--boundary-decorative);color:var(--color-disabled-reason);opacity:1;cursor:not-allowed;transform:none}
-#leaveWorkout .icon-mask{transform:rotate(90deg)}
+:is(#leaveWorkout,.firstrun-demo__back) .icon-mask{transform:rotate(90deg)}
 /* Exercise progress: one segment per exercise, each a button into that exercise.
    The bar is drawn inside a 44px target. */
 #woProgress{margin:0}
@@ -1980,8 +1980,8 @@ article.exercise--focus > .fx-cue__l1{font-size:min(var(--font-size-feature-titl
 
 /* ---- Focus, the instrument (owner request, 2026-12-23) ----
    One reading order from arm's length: the target as a pair of large figures, the sets as a rail of markers, the shelf
-   as one panel. Scoped to the live card and its header: the landing's proof is its own composition and keeps the shared
-   rules above.
+   as one panel. Scoped to the live card and its header. The landing's proof takes the header; its card is its own composition and
+   keeps the shared rules above.
    State is said the same way in the exercise bar and on the set rail: done is solid ink, the current one is orange,
    what is still to come is an outline. */
 
@@ -1991,13 +1991,13 @@ article.exercise--focus > .fx-cue__l1{font-size:min(var(--font-size-feature-titl
 @media (min-width:360px){
   body.is-workout.is-focus-wo main{padding-top:calc(var(--space-12) + env(safe-area-inset-top,0px) + clamp(0px,env(safe-area-inset-top,0px) - 24px,var(--space-18)))}
 }
-#workoutShell .wo-head{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 var(--space-4)}
+:is(#workoutShell,.firstrun-demo) .wo-head{grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 var(--space-4)}
 /* Back's chevron hangs on the gutter, where the text under it starts, and the name reads on from it. */
-#workoutShell #leaveWorkout{margin-left:calc(-1 * var(--space-14));margin-right:calc(-1 * var(--space-12))}
-#workoutShell .wo-head__center{padding-top:0;text-align:left}
-#workoutShell .wo-head__title{font-size:min(var(--font-size-focus-evidence),var(--bar-title-max));line-height:1.3;letter-spacing:-.01em}
+:is(#workoutShell,.firstrun-demo) :is(#leaveWorkout,.firstrun-demo__back){margin-left:calc(-1 * var(--space-14));margin-right:calc(-1 * var(--space-12))}
+:is(#workoutShell,.firstrun-demo) .wo-head__center{padding-top:0;text-align:left}
+:is(#workoutShell,.firstrun-demo) .wo-head__title{font-size:min(var(--font-size-focus-evidence),var(--bar-title-max));line-height:1.3;letter-spacing:-.01em}
 /* The 44px target is a transparent border above and below the lines, which a clamped third line can't show through. */
-#workoutShell .wo-head__name{
+:is(#workoutShell,.firstrun-demo) .wo-head__name{
   min-height:var(--control-target);margin:calc(-1 * var(--space-12)) 0;padding:0;border:solid transparent;border-width:var(--space-12) 0;
   background-clip:padding-box;text-align:left;text-wrap:balance;-webkit-hyphens:manual;hyphens:manual;
 }
@@ -6655,7 +6655,7 @@ body.is-firstrun>nav,body.is-firstrun #installBtn,body.is-firstrun #restBar{disp
   padding-top:47px;--shelf-numeral-fit:var(--font-size-metric);
 }
 .firstrun-demo__defs{position:absolute}
-.firstrun-demo__head{padding:0 var(--space-8)}
+.firstrun-demo__head{padding:0 var(--space-16)}
 .firstrun-demo__progress{margin:var(--space-8) var(--space-16) 0;gap:var(--space-8)}
 .firstrun-demo__card{padding:0 var(--space-16)}
 .firstrun-demo__card .fx-head{margin:var(--space-16) 0 0}
@@ -6668,7 +6668,6 @@ body.is-firstrun>nav,body.is-firstrun #installBtn,body.is-firstrun #restBar{disp
 .firstrun-demo__over{position:absolute;inset:0;opacity:0;background:var(--bg)}
 /* The open set as Focus draws it at rest: a tint with a 3px accent bar on its leading edge, travelling with the set. */
 .firstrun-demo__ring{inset:0;border-radius:var(--radius-none);border-left:3px solid var(--accent);background:rgba(var(--accent-rgb),.05);box-shadow:none}
-.firstrun-demo__head > .icon-btn:first-child .icon-mask{transform:rotate(90deg)}
 /* Next is Focus's quiet navigation row: a hairline above, the name, and a chevron at its end. */
 .firstrun-demo__next{pointer-events:none;min-height:52px;margin-top:var(--space-26);border-top:1px solid var(--boundary-decorative);border-radius:var(--radius-none);background:transparent;color:var(--color-ink)}
 .firstrun-demo .fcard__ledger+.firstrun-demo__next{margin-top:0}
@@ -10333,7 +10332,7 @@ body:not(.entry-hub-active) .onb__bar .onb__cancel{margin-right:calc(-1 * var(--
 #sessionEarlySection button.hidden { display:none; }
 #sessionEarlySection button[hidden],#exActionsSheet [hidden] { display:none; }
 .is-destructive { color:var(--danger); }
-#sessionSheetBtn { width:auto; flex:none; font-size:var(--font-size-body-small); min-height:44px; border-radius:var(--radius-pill); }
+:is(#sessionSheetBtn,.firstrun-demo__session) { width:auto; flex:none; font-size:var(--font-size-body-small); min-height:44px; border-radius:var(--radius-pill); }
 .fx-actions { align-items:center; justify-content:center; flex:none; }
 .fx-head__row { gap:8px; flex-wrap:nowrap; justify-content:flex-end; align-items:center; }
 #exActionsSheet .exactions__rows { border-top:0; }
@@ -10365,7 +10364,7 @@ body:not(.entry-hub-active) .onb__bar .onb__cancel{margin-right:calc(-1 * var(--
 @media (max-height:650px) {
   #sessionSheet .session-map__name { font-size:var(--font-size-body-small); line-height:1.25; }
 }
-#workoutRestBtn { width:44px; height:44px; color:var(--color-ink); }
+:is(#workoutRestBtn,.firstrun-demo__rest) { width:44px; height:44px; color:var(--color-ink); }
 /* Each chip is a full target, but only its outline is drawn, and shorter: the target's extra height is taken back
    from the line, so the prescription line keeps its own height and the set table keeps its room (#517). */
 .fx-actions,
@@ -10428,14 +10427,14 @@ body:not(.entry-hub-active) .onb__bar .onb__cancel{margin-right:calc(-1 * var(--
 @media (max-height:650px) {
   #sessionMapLabel { margin-top:12px; }
 }
-#sessionSheetBtn { position:relative; isolation:isolate; padding:0 14px; border-color:transparent; background:transparent; color:var(--control-secondary-ink); font-weight:var(--weight-medium); }
-#sessionSheetBtn::before { content:""; position:absolute; z-index:-1; inset:4px 0; background:var(--control-track); border-radius:var(--radius-pill); pointer-events:none; }
+:is(#sessionSheetBtn,.firstrun-demo__session) { position:relative; isolation:isolate; padding:0 14px; border-color:transparent; background:transparent; color:var(--control-secondary-ink); font-weight:var(--weight-medium); }
+:is(#sessionSheetBtn,.firstrun-demo__session)::before { content:""; position:absolute; z-index:-1; inset:4px 0; background:var(--control-track); border-radius:var(--radius-pill); pointer-events:none; }
 @media (max-width:374px) {
   .fx-actions,
   .fx-note-add { padding:0 8px; gap:2px; }
 }
 @media (max-width:374px) {
-  #sessionSheetBtn { padding:0 12px; }
+  :is(#sessionSheetBtn,.firstrun-demo__session) { padding:0 12px; }
 }
 #exActionsSheet #exActionsRepeatSection { margin-top:12px; }
 #exActionsSheet #exActionsSkipSection { margin-top:24px; }

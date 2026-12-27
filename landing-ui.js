@@ -158,7 +158,7 @@ const LANDING_DEMO_KEYS=["focus.exmeta.range","focus.cue.up","focus.cue.reps",
   "focus.prev_line","focus.next_row","focus.metric.load_kg","focus.metric.reps","focus.shelf.pad_load","focus.shelf.log_set",
   "rest.inline.label","rest.inline.done","landing.outcomes.next_label","landing.outcomes.target","landing.outcomes.did_same",
   "maxset.invite_title","maxset.invite_body","maxset.not_now","maxset.bar_label","maxset.bar_label_short","maxset.invite_reason_learning","maxset.guess_q","maxset.guess_from","maxset.fail_rule","maxset.safety","maxset.press_line","maxset.start","maxset.cue_head","maxset.cue_sub","maxset.tag","maxset.guessed","maxset.did","maxset.result_more","maxset.result_fewer","maxset.result_same","maxset.status_wait_one","maxset.status_wait",
-  "dialog.done","log.note"];
+  "dialog.done","log.note","session.sheet.title","ex.actions.open"];
 let landingDemo=null;
 /** The proof's screen, from the "add" case and the engine's answer for it (`add`). */
 function landingDemoHtml(add,testSet){
@@ -243,14 +243,15 @@ function landingDemoHtml(add,testSet){
     `<span class="ledgerline__arrow">→</span><span>${esc(t("maxset.did"))}<b>${esc(landingNum(result.did))}</b></span></span>`+
     `<span class="ledgerline__resline">${esc(diff+" "+status)}</span></span></div>`;
   return `<div class="firstrun-demo">`+filters+
-    `<div class="wo-head firstrun-demo__head">`+button("icon-btn icon-btn--ghost",`<span class="icon-mask icon-mask--chev-down" aria-hidden="true"></span>`)+
+    `<div class="wo-head firstrun-demo__head">`+button("icon-btn icon-btn--ghost firstrun-demo__back",`<span class="icon-mask icon-mask--chev-down" aria-hidden="true"></span>`)+
       `<div class="wo-head__center"><div class="wo-head__title"><span class="wo-head__name">${esc(landingExerciseName(c.ex))}</span></div></div>`+
-      `<div class="wo-head__end">${button("icon-btn icon-btn--ghost",`<span class="icon-mask icon-mask--sheet" aria-hidden="true"></span>`)}`+
-      `${button("icon-btn icon-btn--ghost",`<span class="icon-mask icon-mask--overflow" aria-hidden="true"></span>`)}</div></div>`+
+      `<div class="wo-head__end">${button("icon-btn icon-btn--ghost firstrun-demo__rest",`<span class="icon-mask icon-mask--timer" aria-hidden="true"></span>`)}`+
+      `${button("icon-btn firstrun-demo__session",esc(t("session.sheet.title")))}</div></div>`+
     `<div class="segbar segbar--ex firstrun-demo__progress">${[0,1,2,3,4].map(i=>`<span class="segbar__seg${i?"":" is-current"}"></span>`).join("")}</div>`+
     `<div class="firstrun-demo__card">`+
       `<div class="fx-head"><div class="fx-head__row"><p class="focus-ex__meta">${esc(meta)}</p>`+
-        `<span class="fx-note-add"><span class="icon-mask icon-mask--note" aria-hidden="true"></span><span class="fx-note-add__label">${esc(t("log.note"))}</span></span></div></div>`+
+        `<span class="fx-note-add"><span class="icon-mask icon-mask--note" aria-hidden="true"></span><span class="fx-note-add__label">${esc(t("log.note"))}</span></span>`+
+        `<span class="fx-actions"><span class="icon-mask icon-mask--overflow" aria-hidden="true"></span><span class="fx-actions__label">${esc(t("ex.actions.open"))}</span></span></div></div>`+
       `<div class="fx-cue is-now"><p class="fx-cue__l1 firstrun-demo__l1">${mark}${head1}</p>`+
       `<p class="fx-cue__l2 firstrun-demo__l2">${esc(t("focus.cue.reps",{reps}))}</p>`+
       `<p class="fx-cue__evidence firstrun-demo__ev">${evidence}</p></div>`+
