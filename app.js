@@ -362,9 +362,9 @@ function withStorageLock(io,op){return DurableState.withStorageLock(io,op)}
 /** The last snapshot storage accepted; null before the first one. */
 function acceptedHead(){return mutationBase}
 function applyAcceptedSnapshot(base,snapshot){
-  // Memory wins only for edits no save has carried yet. A difference from `base` that came from an earlier save,
-  // refused or still waiting, is not the lifter's to keep here: the accepted snapshot decides it.
-  const head=acceptedHead(),own=head?rebaseStateChange(head,state,base):state;
+  // Memory wins only for edits no save has carried yet. Under a save built on an earlier open one, `state` also differs
+  // from `base` where that earlier save was refused, and there the accepted snapshot decides.
+  const head=openProposals.some(({stacked})=>stacked)?acceptedHead():null,own=head?rebaseStateChange(head,state,base):state;
   const live=rebaseStateChange(base,snapshot,own,{preferProposal:false});
   live[STORAGE_REV]=readRevision(snapshot);
   state=live;
@@ -4353,7 +4353,7 @@ function missingCustomProgramReference(head,candidate,{replace=false}={}){
   return DurableState.missingCustomProgramReference(head,candidate,{replace})}
 /* `state` shows a save only when that save ends. These are the saves asked for and not ended, oldest first, so a
    second change made meanwhile is built on the first and compared with what was asked, not with what is in memory. */
-/** @type {Array<{from: any, proposal: any, replace: boolean, effect: unknown}>} */
+/** @type {Array<{from: any, proposal: any, replace: boolean, effect: unknown, stacked: boolean}>} */
 const openProposals=[];
 /** The state as the open saves will leave it: `state` itself when none is open. */
 function intendedState(){
@@ -4374,8 +4374,9 @@ async function commitProposedState(proposal,io=storageIO,opts={}){
   const durableProposal=canonicalizeDurableMuscleAttributions(proposal);
   if(!isValidMuscleDomainTree(durableProposal))return invalidMuscleDomainCommit(proposal);
   const{from,replace,effect}=/** @type {{from?: any, replace?: boolean, effect?: unknown}} */(opts);
+  const stacked=!!from&&from!==state;
   let base=cloneSnapshot(acceptedHead()||state),liveBase=cloneSnapshot(state);
-  if(from&&from!==state){
+  if(stacked){
     // The open saves already carry what is in `from`; only the in-place edits of `state` are still uncarried.
     base=rebaseStateChange(state,base,from);
     base[STORAGE_REV]=readRevision(from);
@@ -4408,7 +4409,7 @@ async function commitProposedState(proposal,io=storageIO,opts={}){
     return{...checked,proposal:next};
   };
   // Nothing may be awaited above: the journal is written in the same turn as the tap.
-  const open={from:liveBase,proposal:snapshot,replace:!!replace,effect};
+  const open={from:liveBase,proposal:snapshot,replace:!!replace,effect,stacked};
   openProposals.push(open);
   let result;
   try{result=await enqueueStateChange(base,snapshot,io,durableOpts)}

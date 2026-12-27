@@ -346,6 +346,10 @@
   function reportSettingsChanged(before,after){
     const changed=new Set(SETTINGS_TELEMETRY.filter(([key])=>JSON.stringify(before?.[key])!==JSON.stringify(after?.[key])).map(([,name])=>name));
     for(const setting of changed)captureEvent("settings_changed",{setting})}
+  /** A refused save that is not repainted leaves its controls as they are, so they count as changed again.
+   *  @param {Record<string, string|boolean|undefined>} saved
+   *  @param {Record<string, string|boolean|undefined>} before What was shown when that save was made. */
+  function markUnsaved(saved,before){for(const key of Object.keys(saved))if(shown[key]===saved[key])shown[key]=before[key]}
   /* Converted from the unit the field is really in: an earlier unit save may have been refused. */
   /** @param {string} unit The unit just accepted. */
   function convertBodyweightField(unit){
@@ -382,7 +386,7 @@
     // write still in flight changes the raw, and the effect's abort-if-changed precondition refuses the commit for a retry.
     const modeEffect=newRirMode===kept.rirMode?null:draftRirModeEffect(intendedDraftRaw(),newRirMode);
     if(modeEffect?.status===DRAFT_EFFECT_INVALID){
-      $$('input[name="rirMode"]').forEach(el=>{const r=/** @type {HTMLInputElement} */(el);r.checked=r.value===kept.rirMode});
+      $$('input[name="rirMode"]').forEach(el=>{const r=/** @type {HTMLInputElement} */(el);r.checked=r.value===STAGE_PICK[stageForPick(kept.rirMode)]});
       shown.rirMode=readControls().rirMode;
       toast(t("toast.rir_locked_draft"));
       return{revision:readRevision(state),localOk:false,idbOk:false,cancelled:true}}
@@ -415,17 +419,17 @@
         timer:flag("notifyTimer",kept.notify?.timer!==false),session:flag("notifySession",kept.notify?.session!==false),
         unfinished:flag("notifyUnfinished",kept.notify?.unfinished!==false),missed:flag("notifyMissed",kept.notify?.missed!==false)})});
     // After any control put back above, so that one does not count as changed next time.
-    shown=readControls();
+    const before=shown,saved=readControls();shown={...saved};
     if(!savesRunning++)bodyweightUnit=state.settings.unit;
     let result;
     try{result=await commitProposedState(proposal,storageIO,{effect:unitEffect||modeEffect,from})}
     finally{savesRunning--}
-    if(!(result.localOk||result.idbOk)){if(editRevision===settingsEditRevision)renderSettings();return result}
+    if(!(result.localOk||result.idbOk)){if(editRevision===settingsEditRevision)renderSettings();else markUnsaved(saved,before);return result}
     // Overlapping held steps can retain an earlier completion in live state.
     // Once the latest edit commits, the durable owner supplies the settings to paint.
     if(editRevision===settingsEditRevision)setStateSettings(DurableState.getPersistHead().settings);
     const updated=getState();
-    convertBodyweightField(updated.settings.unit);
+    if(oldUnit!==newUnit)convertBodyweightField(updated.settings.unit);
     syncWakeLock();
     reportSettingsChanged(settingsBefore,updated.settings);
     if(modeEffect)await reloadDraftAfterEffect();

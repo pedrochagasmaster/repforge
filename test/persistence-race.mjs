@@ -920,6 +920,27 @@ try {
         check(allNamed(seen, "Beta"), "the last name wins over a refused save of the same name", seen);
       });
 
+      await scenario("switch refused while a number is typed", async () => {
+        await openRestField();
+        await holdAndRefuseNextSave();
+        await late.click("#keepAwakeToggle");
+        await late.waitForFunction(() => window.__saveHeld === true);
+        // Typing stops the refused save from repainting, so the switch still shows what the lifter chose.
+        await late.locator("#restSec").fill("45");
+        await releaseAndDrain();
+        await checkFirstSaveRefused("switch refused while a number is typed");
+        await late.locator("#restSec").blur();
+        await flushStorage(late);
+        const awake = { ...(await observe(awakeOf)), field: await late.locator("#keepAwake").isChecked() };
+        const rest = { ...(await observe(restOf)), field: await late.locator("#restSec").inputValue() };
+        check(
+          [awake.local, awake.idb, awake.live, awake.field].every((value) => value === false) &&
+            [rest.local, rest.idb, rest.live].every((value) => value === 45) && rest.field === "45",
+          "a refused change that still shows is saved with the next one",
+          { awake, rest }
+        );
+      });
+
       await scenario("switch off, repaint, another switch", async () => {
         await late.click("#openSettings");
         await holdNextSave();
