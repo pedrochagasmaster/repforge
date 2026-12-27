@@ -4362,7 +4362,8 @@ function intendedState(){
   const intended=cloneSnapshot(openProposals.reduce((soFar,{from,proposal,replace})=>
     replace?proposal:rebaseStateChange(from,proposal,soFar),state));
   intended[STORAGE_REV]=readRevision(state);
-  // The receipt of an activation still being saved belongs to that save: boot discards a journal that carries it.
+  // The receipt of an activation still being saved belongs to that save: boot takes a journal that brings it in for the
+  // activation.
   if(state[STORAGE_SETUP_TXN]===undefined)delete intended[STORAGE_SETUP_TXN];
   else intended[STORAGE_SETUP_TXN]=cloneSnapshot(state[STORAGE_SETUP_TXN]);
   return intended}
@@ -12610,7 +12611,8 @@ function renderProgramHeader(){
  *  @param {string} selector @param {string} refused @param {"name"|"started"} key */
 function restoreProgramField(selector,refused,key){
   const input=setupEditorOpen?null:$(selector);
-  if(input&&input.value===refused)input.value=intendedState().programMeta?.[key]||""}
+  // A name is stored without the spaces around it, and the header draws the stored form.
+  if(input&&(input.value===refused||input.value===refused.trim()))input.value=intendedState().programMeta?.[key]||""}
 
 async function commitProgramName(input){
   if(!input?.isConnected||installedProgramEditor?.isCommitting?.())return;

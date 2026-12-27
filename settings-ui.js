@@ -446,8 +446,10 @@
     if(oldRestSec!==updated.settings.restSec)applyRest(getRestTimer().setLength(getRestClock(),0));
     if(oldLang!==updated.settings.lang&&I18N)I18N.setLang(updated.settings.lang);
     // An earlier change refused while this save was open is stored now, before a repaint would drop it.
-    if(editRevision===settingsEditRevision&&refusedStillShown)return commitSettings(silent);
-    if(editRevision===settingsEditRevision)render();
+    const again=editRevision===settingsEditRevision&&refusedStillShown?await commitSettings(silent):null;
+    // That second save draws the app itself, unless it was refused too. This one was stored and must be drawn.
+    if(editRevision===settingsEditRevision&&!(again?.localOk||again?.idbOk))render();
+    if(again)return result;
     if(!silent)toast(t("toast.settings_saved"));
     return result}
   function bumpEditRevision(){return ++settingsEditRevision}
