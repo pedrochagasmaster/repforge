@@ -37,8 +37,8 @@ export function staleRevisions({ read, base }) {
     if (previous == null || previous === read("head", asset.file)) continue;
     const had = before.get(asset.file);
     if (had != null && !(asset.revision > had)) {
-      problems.push(`${asset.file} changed but is still ?v=${asset.revision} (it was ?v=${had} on main): take the next revision ` +
-        `(node tools/next-revision.mjs) for its index.html URL and its sw.js precache URL`);
+      problems.push(`${asset.file} changed but is still ?v=${asset.revision} (it was ?v=${had} on main): its index.html URL, its sw.js precache URL and CACHE ` +
+        `need the next free revision; node tools/bump-revisions.mjs writes all three`);
     }
   }
   return problems;

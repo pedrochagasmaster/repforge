@@ -19,13 +19,13 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { studioFiles } from "../scripts/build-studio-dist.mjs";
 import { ROOT, forkPoint, gitReader, shellAssets } from "./asset-revisions.mjs";
+import { fetchBranches, pushedClaims } from "./next-revision.mjs";
 import { parseCacheDeclaration } from "./release-inventory.mjs";
 import { askedForHelp } from "./usage.mjs";
 
 const STUDIO_ASSETS = "studio/studio-assets.js", STUDIO_TEST = "studio/test/sw.test.mjs";
 const STUDIO_REVISION = /^(\s*REVISION: )(\d+)(,)/m;
 const STUDIO_RECORD = /(const RECORDED = \{ revision: )(\d+)(, sha256: ")([0-9a-f]{64})(" \};)/;
-const RECENT_DAYS = 14;
 
 const git = (args, input) => execFileSync("git", args, { cwd: ROOT, input, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], maxBuffer: 256 * 1024 * 1024 });
 const disk = (file) => readFileSync(join(ROOT, file), "utf8");
@@ -65,23 +65,11 @@ export function moveStudio({ assets, record, mainRevision, sha256 }) {
   return { next, assets: assets.replace(STUDIO_REVISION, `$1${next}$3`), record: record.replace(STUDIO_RECORD, `$1${next}$3${sha256}$5`) };
 }
 
-/** CACHE revisions held by recently pushed branches other than this one. */
-function claims(branch) {
-  const oldest = Date.now() / 1000 - RECENT_DAYS * 86400;
-  const refs = git(["for-each-ref", "--format=%(refname:lstrip=3) %(committerdate:unix) %(objectname)", "refs/remotes/origin"])
-    .trim().split("\n").map((line) => line.split(" ")).filter(([name, date]) => name !== "HEAD" && name !== "main" && name !== branch && Number(date) > oldest);
-  if (!refs.length) return [];
-  const merged = new Set(git(["for-each-ref", "--merged", "origin/main", "--format=%(refname:lstrip=3)", "refs/remotes/origin"]).trim().split("\n"));
-  const blobs = git(["cat-file", "--batch-check=%(objectname)"], refs.filter(([name]) => !merged.has(name)).map(([, , sha]) => `${sha}:sw.js`).join("\n") + "\n")
-    .split("\n").filter((line) => /^[0-9a-f]{40}$/.test(line));
-  return [...new Set(blobs)].map((sha) => parseCacheDeclaration(git(["cat-file", "blob", sha])).cacheRevision).filter(Boolean);
-}
-
 /** What must change: `{ writes: Map(file, text), notes: [line] }`. */
 function plan() {
   const unmerged = git(["diff", "--name-only", "--diff-filter=U"]).trim();
   if (unmerged) throw new Error(`Resolve these conflicts first; on a revision line take either side, this command renumbers it:\n${unmerged}`);
-  try { git(["fetch", "-q", "origin"]); } catch { console.warn("bump-revisions: could not reach origin; using the branches fetched last"); }
+  fetchBranches();
   const base = forkPoint(), read = gitReader(base);
   const index = disk("index.html"), sw = disk("sw.js");
   const assets = shellAssets(index).filter((asset) => asset.revision != null && read(base, asset.file) !== disk(asset.file) && read(base, asset.file) != null);
@@ -89,7 +77,7 @@ function plan() {
   if (assets.length) {
     const main = parseCacheDeclaration(git(["show", "origin/main:sw.js"])).cacheRevision;
     const own = parseCacheDeclaration(sw).cacheRevision;
-    const next = freeRevision({ main, own, others: claims(git(["rev-parse", "--abbrev-ref", "HEAD"]).trim()) });
+    const next = freeRevision({ main, own, others: pushedClaims().map((claim) => claim.revision) });
     const moved = moveShell({ index, sw, assets, next });
     if (moved.index !== index) writes.set("index.html", moved.index);
     if (moved.sw !== sw) writes.set("sw.js", moved.sw);

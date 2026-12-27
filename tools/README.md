@@ -811,14 +811,15 @@ tree's revision is the highest of those numbers, and an open PR claims it only
 when it is above main's.
 
 ```bash
-node tools/next-revision.mjs            # main, every open PR's claim, next free
+node tools/next-revision.mjs            # main, every claim, next free
 node tools/next-revision.mjs --pr 622   # keep #622's claim if no other PR holds it
 node tools/next-revision.mjs --json     # the same plan as JSON
 ```
 
 It reads main and each open PR head through `gh`, so it needs an
-authenticated `gh` and changes nothing. Collisions (two PRs holding the same
-number) are listed. Use the printed `next` for every revision line the PR bumps.
+authenticated `gh` and changes nothing. A new number also skips the branches
+pushed to origin in the last two weeks without a pull request. Collisions (two
+PRs holding the same number) are listed. `bump-revisions.mjs` writes the number.
 `--input state.json` replays a recorded state without `gh`;
 `test/ci.mjs` covers the rules (the "next-revision:" tests).
 

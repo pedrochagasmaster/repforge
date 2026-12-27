@@ -1,9 +1,19 @@
 #!/usr/bin/env node
-/** Print the next free CACHE/script revision above main and every open PR's claim. */
+/**
+ * Print the next free CACHE/script revision above main, every open PR's claim and every recently pushed branch's.
+ *
+ *   node tools/next-revision.mjs [--repo owner/name] [--pr N] [--json] [--input state.json]
+ *
+ * It changes nothing. node tools/bump-revisions.mjs picks the number and writes it where it belongs.
+ */
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { ROOT } from "./asset-revisions.mjs";
 import { parseCacheDeclaration, parseIndexHtml } from "./release-inventory.mjs";
+import { askedForHelp } from "./usage.mjs";
+
+const RECENT_DAYS = 14;
 
 /** The highest revision a tree ships: its sw.js CACHE or any `?v=` in index.html. */
 export function revisionOf({ sw = "", index = "" } = {}) {
@@ -17,8 +27,9 @@ export function revisionOf({ sw = "", index = "" } = {}) {
  * main: { sw, index }; prs: [{ number, branch, sw, index }]; self: the PR asking.
  * A PR claims a revision only when it is above main's. `self` keeps its claim
  * when no other PR holds the same number; otherwise it takes the next free one.
+ * branches: [{ branch, revision }], pushed without a PR. A new number skips theirs; a PR's claim is not lost to one.
  */
-export function planRevision({ main, prs = [], self = null }) {
+export function planRevision({ main, prs = [], branches = [], self = null }) {
   const base = revisionOf(main);
   if (base === null) throw new Error("main has no CACHE revision");
   const claims = prs
@@ -32,8 +43,9 @@ export function planRevision({ main, prs = [], self = null }) {
   const others = claims.filter((claim) => claim.number !== self);
   const own = claims.find((claim) => claim.number === self) || null;
   const keep = own && !others.some((claim) => claim.revision === own.revision);
-  const next = keep ? own.revision : Math.max(base, ...others.map((claim) => claim.revision)) + 1;
-  return { main: base, claims, collisions, self, keep: Boolean(keep), next };
+  const pushed = branches.filter((claim) => claim.revision > base && !claims.some(({ branch }) => branch === claim.branch));
+  const next = keep ? own.revision : Math.max(base, ...[...others, ...pushed].map((claim) => claim.revision)) + 1;
+  return { main: base, claims, pushed, collisions, self, keep: Boolean(keep), next };
 }
 
 export function formatPlan(plan) {
@@ -42,6 +54,7 @@ export function formatPlan(plan) {
     const mark = claim.number === plan.self ? " (this PR)" : "";
     lines.push(`#${claim.number}${claim.branch ? ` ${claim.branch}` : ""}: v${claim.revision}${mark}`);
   }
+  for (const claim of plan.pushed) lines.push(`${claim.branch} (pushed, no PR): v${claim.revision}`);
   for (const collision of plan.collisions) {
     lines.push(`collision: v${collision.revision} is claimed by ${collision.prs.map((n) => `#${n}`).join(", ")}`);
   }
@@ -79,12 +92,31 @@ export function stateFromTrees({ data: { repository } }) {
   };
 }
 
+/** The CACHE revision on each branch pushed to origin in the last two weeks, except main and this checkout's own. */
+export function pushedClaims() {
+  const git = (args, input) => execFileSync("git", args, { cwd: ROOT, input, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
+  const own = git(["rev-parse", "--abbrev-ref", "HEAD"]).trim(), oldest = Date.now() / 1000 - RECENT_DAYS * 86400;
+  const branches = git(["for-each-ref", "--no-merged", "origin/main", "--format=%(refname:lstrip=3) %(committerdate:unix)", "refs/remotes/origin"])
+    .split("\n").filter(Boolean).map((line) => line.split(" ")).filter(([name, date]) => name !== "HEAD" && name !== own && Number(date) > oldest).map(([name]) => name);
+  if (!branches.length) return [];
+  const blobs = git(["cat-file", "--batch-check=%(objectname)"], `${branches.map((name) => `refs/remotes/origin/${name}:sw.js`).join("\n")}\n`).trim().split("\n");
+  const revisions = new Map(blobs.filter((sha) => /^[0-9a-f]{40}$/.test(sha)).map((sha) => [sha, parseCacheDeclaration(git(["cat-file", "blob", sha])).cacheRevision]));
+  return branches.map((branch, index) => ({ branch, revision: revisions.get(blobs[index]) ?? null })).filter((claim) => claim.revision !== null);
+}
+
+/** Brings the pushed branches up to date; without a connection the ones fetched last are used, and the run says so. */
+export function fetchBranches() {
+  try { execFileSync("git", ["fetch", "-q", "--prune", "origin"], { cwd: ROOT, stdio: "ignore" }); }
+  catch { console.warn("could not reach origin; using the branches fetched last"); }
+}
+
 function live(repo) {
   // gh fills {owner} and {repo} from the checkout's own repository.
   const [owner, name] = repo ? repo.split("/") : ["{owner}", "{repo}"];
   const response = execFileSync("gh", ["api", "graphql", "-f", `query=${OPEN_TREES}`, "-F", `owner=${owner}`, "-F", `name=${name}`],
     { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 64 * 1024 * 1024 });
-  return stateFromTrees(JSON.parse(response));
+  if (!repo) fetchBranches();
+  return { ...stateFromTrees(JSON.parse(response)), branches: repo ? [] : pushedClaims() };
 }
 
 function usage() {
@@ -106,6 +138,7 @@ export function parseArgs(argv) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  if (askedForHelp(import.meta.url)) process.exit(0);
   try {
     const options = parseArgs(process.argv.slice(2));
     const state = options.input

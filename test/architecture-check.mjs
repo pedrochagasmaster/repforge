@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { APP_SOURCE_READERS, CONTRACT_CHECKERS, MANUAL_TOOLS, MEMBER_CONTRACT_SKIPPED, RULES, applyBaseline, createModel, moduleMembers, pruneBaseline, readRepository, recordRule,
@@ -533,6 +533,7 @@ test("setup-worktree: one install per lockfile, linked; a real folder is kept an
     const install = (cwd) => { installs++; mkdirSync(join(cwd, "node_modules")); };
     assert.equal(setupWorktree({ root, shared, install }), "linked");
     assert.equal(readlinkSync(target), shared);
+    assert.equal(statSync(shared).mode & 0o222, 0, "nothing writes into the packages every worktree uses");
     assert.equal(setupWorktree({ root, shared, install }), "already linked");
     rmSync(target); symlinkSync(join(dir, "another-worktree"), target);
     assert.equal(setupWorktree({ root, shared, install }), "linked", "a link to another worktree is replaced");

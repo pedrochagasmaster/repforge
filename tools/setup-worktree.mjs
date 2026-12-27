@@ -10,7 +10,7 @@
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, renameSync, rmSync, symlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -38,7 +38,9 @@ function installShared(root, shared, install) {
   try {
     for (const file of MANIFESTS) copyFileSync(join(root, "test", file), join(staging, file));
     install(staging);
-    if (!existsSync(shared)) renameSync(staging, home);
+    if (existsSync(shared)) return;
+    renameSync(staging, home);
+    chmodSync(shared, 0o555); // `ln -s <other> test/node_modules` follows our link and would write into every worktree's packages
   } finally { rmSync(staging, { recursive: true, force: true }); }
 }
 
