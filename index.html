@@ -34,7 +34,7 @@
   <link rel="apple-touch-startup-image" href="icons/splash-1668x2224.png" media="screen and (device-width: 834px) and (device-height: 1112px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="apple-touch-startup-image" href="icons/splash-1536x2048.png" media="screen and (device-width: 768px) and (device-height: 1024px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)">
   <link rel="preload" href="fonts/plexsans.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css?v=936">
+  <link rel="stylesheet" href="styles.css?v=941">
   <link rel="stylesheet" href="motion-polish.css?v=840">
   <!-- Runs before the first paint, and only reads.
        Theme: app.js owns the Appearance setting, but it is the last script on the
@@ -688,24 +688,26 @@
 
     <section id="onboarding" class="view onboarding hidden ph-no-capture" data-i18n-aria="onb.aria" aria-label="Create a program">
       <div class="onb">
-        <div class="onb__head">
-          <div class="onb__bar">
-            <button type="button" class="back-link onb__back" id="onbBack" data-i18n="onb.back">Back</button>
-            <button type="button" class="back-link onb__cancel" id="onbCancel" data-i18n="onb.cancel">Cancel</button>
+        <div class="onb__page">
+          <div class="onb__head">
+            <div class="onb__bar">
+              <button type="button" class="back-link onb__back" id="onbBack" data-i18n="onb.back">Back</button>
+              <button type="button" class="back-link onb__cancel" id="onbCancel" data-i18n="onb.cancel">Cancel</button>
+            </div>
+            <h1 id="onbEditorTitle" class="onb__editor-title" hidden>Build a program</h1>
+            <div class="onb__where">
+              <div class="onb__title hidden" id="onbEyebrow" data-i18n="entry.eyebrow">Create a program</div>
+              <p class="onb__step" id="onbStepLabel" aria-live="polite">Step 1 of 8</p>
+            </div>
+            <div id="onbSegbar" class="segbar" data-progress-dimension="task" data-progress-scope="entry-route-step"></div>
           </div>
-          <h1 id="onbEditorTitle" class="onb__editor-title" hidden>Build a program</h1>
-          <div class="onb__where">
-            <div class="onb__title hidden" id="onbEyebrow" data-i18n="entry.eyebrow">Create a program</div>
-            <p class="onb__step" id="onbStepLabel" aria-live="polite">Step 1 of 8</p>
-          </div>
-          <div id="onbSegbar" class="segbar" data-progress-dimension="task" data-progress-scope="entry-route-step"></div>
+          <h2 id="onbTitle" class="visually-hidden" aria-hidden="true">Create a program</h2>
+          <div id="onbBody" class="onb__body"></div>
         </div>
-        <h2 id="onbTitle" class="visually-hidden" aria-hidden="true">Create a program</h2>
-        <div id="onbBody" class="onb__body"></div>
         <div class="onb__nav">
           <p class="onb__reason" id="onbNextReason" hidden></p>
-          <button type="button" id="onbNext" class="btn btn--cta" data-i18n="onb.next">Continue</button>
           <button type="button" id="onbBuild" class="btn btn--steel" hidden></button>
+          <button type="button" id="onbNext" class="btn btn--cta" data-i18n="onb.next">Continue</button>
           <button type="button" id="onbSkip" class="btn btn--ghost onb__skip" data-i18n="entry.skip" hidden>Skip</button>
         </div>
       </div>
@@ -1837,6 +1839,6 @@ Triceps pushdown 3x12-15</pre>
   <script src="max-set-ui.js?v=922"></script>
   <script src="today-ui.js?v=936"></script>
   <script src="warmup-ui.js?v=920"></script>
-  <script src="app.js?v=939"></script>
+  <script src="app.js?v=941"></script>
 </body>
 </html>

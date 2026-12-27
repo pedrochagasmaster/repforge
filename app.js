@@ -17356,16 +17356,16 @@ function renderOnboarding({pageTransition=null}={}){
   /* The pinned region holds the one primary action. It is out of the way while
      the hub is up, an editor owns the screen, or a dialog is asking something. */
   const hideNext=hub||stepId==="building"||stepId==="preview"||stepId==="result"||stepId==="catalogue"||stepId==="import_source"||stepId==="activation_conflict";
-  const nav=$("#onboarding .onb__nav");if(nav)nav.classList.toggle("hidden",hideNext||isEditor||dialogOpen);
-  if(back){back.classList.toggle("hidden",hub||isEditor);back.textContent=t("entry.back");back.setAttribute("aria-label",t("entry.back"))}
-  const build=$("#onbBuild");
-  if(build){build.hidden=!optionalQuestion;build.textContent=t("entry.build_now")}
   /** @type {Record<string, keyof EntryAnswers | undefined>} */
   const answerKeys={desired_result:"desiredResult",background:"structuredExperience",days_per_week:"daysPerWeek",environment:"environment"};
   const answerKey=answerKeys[stepId];
   // A required single choice has no Continue until it is answered: the tap is the way on. Session length opens on
   // 60 minutes, an answer Continue accepts.
   const unansweredSingle=requiredQuestion&&stepId!=="session_length"&&ENTRY_SINGLE_CHOICE_QUESTIONS.has(stepId)&&!entryEditor&&!(answerKey&&entryState.answers[answerKey]);
+  const nav=$("#onboarding .onb__nav");if(nav)nav.classList.toggle("hidden",hideNext||isEditor||dialogOpen||unansweredSingle);
+  if(back){back.classList.toggle("hidden",hub||isEditor);back.textContent=t("entry.back");back.setAttribute("aria-label",t("entry.back"))}
+  const build=$("#onbBuild");
+  if(build){build.hidden=!optionalQuestion;build.textContent=t("entry.build_now")}
   const reason=$("#onbNextReason");
   if(next){
     next.classList.toggle("hidden",hideNext||isEditor||unansweredSingle);
