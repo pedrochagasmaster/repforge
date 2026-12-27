@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { launchChromium, selectEntryRoute, waitForAppBoot } from "./browser.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 const output = process.env.REPFORGE_ARTIFACT_DIR;
@@ -67,36 +67,41 @@ const readBar = page => page.evaluate(async () => {
   return bar;
 });
 
-/** Continue rests on the bottom edge in one rectangle on every question of a walk. Returns the per-question check. */
+/** Continue rests on the bottom edge in one rectangle on every question of a walk. Returns the per-question check,
+ *  which collects what is wrong so the walk carries on; `assert` fails once, with all of it. */
 function barCheck(page, cell) {
   let first = null, previous = null;
-  const unanswered = [];
+  const unanswered = [], problems = [];
   const check = async step => {
-    const bar = await readBar(page), at = `${cell}: ${step}`;
-    assert.equal(bar.nav !== null, bar.offered.length > 0, `${at}: the bar is visible exactly when it holds a button`);
+    const bar = await readBar(page);
+    const expect = (holds, problem) => { if (!holds) problems.push(`${cell}: ${step}: ${problem}`); };
+    expect((bar.nav !== null) === bar.offered.length > 0,
+      `the bar is visible exactly when it holds a button (visible ${bar.nav !== null}, buttons ${bar.offered.length})`);
     const next = bar.next, build = bar.offered.find(button => button.id === "onbBuild");
     if (next) {
       first ??= next;
-      assert.ok(near(next.bottom, bar.viewport - bar.nav.padding),
-        `${at}: Continue rests at the bottom of the screen (bottom ${next.bottom}, screen ${bar.viewport}, padding ${bar.nav.padding})`);
-      assert.ok(near(next.bottom, first.bottom) && near(next.left, first.left) && near(next.width, first.width),
-        `${at}: Continue keeps its bottom, left and width (${JSON.stringify(next)} against ${JSON.stringify(first)})`);
-      if (next.lines === 1 && first.lines === 1) assert.ok(near(next.height, first.height),
-        `${at}: Continue keeps its height (${next.height} against ${first.height})`);
-      assert.deepEqual(next.covered, [], `${at}: nothing lies over Continue`);
+      expect(near(next.bottom, bar.viewport - bar.nav.padding),
+        `Continue rests at the bottom of the screen (bottom ${next.bottom}, screen ${bar.viewport}, padding ${bar.nav.padding})`);
+      const where = box => `bottom ${box.bottom}, left ${box.left}, width ${box.width}`;
+      expect(near(next.bottom, first.bottom) && near(next.left, first.left) && near(next.width, first.width),
+        `Continue keeps its place (${where(next)} against ${where(first)})`);
+      if (next.lines === 1 && first.lines === 1) expect(near(next.height, first.height),
+        `Continue keeps its height (${next.height} against ${first.height})`);
+      expect(!next.covered.length, `nothing lies over Continue (covered at ${next.covered.join(" ")})`);
     } else unanswered.push({ step, answers: bar.answers });
     if (build) {
-      assert.ok(next && build.bottom <= next.top + .5, `${at}: Build my program sits above Continue`);
-      if (previous) assert.ok(!overlaps(build, previous), `${at}: Build my program is clear of where Continue just was`);
+      expect(next && build.bottom <= next.top + .5, "Build my program sits above Continue");
+      if (previous) expect(!overlaps(build, previous), "Build my program is clear of where Continue just was");
     }
-    if (first) for (const button of bar.offered) if (button.id !== "onbNext") assert.ok(!overlaps(button, first),
-      `${at}: #${button.id} is clear of Continue's place`);
-    assert.ok(bar.end.last <= (bar.end.navTop ?? bar.viewport) + .5,
-      `${at}: the end of the scroll shows the last row whole (${bar.end.last} against ${bar.end.navTop ?? bar.viewport})`);
-    if (!bar.nav) assert.ok(bar.end.beyond <= bar.end.margin + 1,
-      `${at}: with no bar, only the body's margin follows the last row (${bar.end.beyond} against ${bar.end.margin})`);
+    if (first) for (const button of bar.offered) if (button.id !== "onbNext") expect(!overlaps(button, first),
+      `#${button.id} is clear of Continue's place`);
+    expect(bar.end.last <= (bar.end.navTop ?? bar.viewport) + .5,
+      `the end of the scroll shows the last row whole (${bar.end.last} against ${bar.end.navTop ?? bar.viewport})`);
+    if (!bar.nav) expect(bar.end.beyond <= bar.end.margin + 1,
+      `with no bar, only the body's margin follows the last row (${bar.end.beyond} against ${bar.end.margin})`);
     previous = next;
   };
+  check.assert = () => assert.ok(!problems.length, `${problems.length} problems with setup's bar:\n${problems.join("\n")}`);
   // Allowed, and reported: with no Continue yet, an answer may lie where Continue will be.
   check.report = () => {
     const under = unanswered.filter(({ answers }) => answers.some(answer => overlaps(answer, first))).map(({ step }) => step);
@@ -108,7 +113,7 @@ function barCheck(page, cell) {
 /** Walk the fast path (Build on the first optional screen) and the full path
  *  (every optional screen at its default) for each cell, from a fresh device to
  *  the first set screen. Returns the number of walks. */
-export async function verifyApprovedPath(browser, cells = MATRIX) {
+async function verifyApprovedPath(browser, cells) {
   let walks = 0;
   for (const { width, theme, language } of cells) {
     let baseline;
@@ -215,6 +220,7 @@ export async function verifyApprovedPath(browser, cells = MATRIX) {
         assert.equal(taps, full ? 19 : 10, `${cell}: taps to the first set screen`);
         assert.equal(screens.length, full ? 20 : 11, `${cell}: screens to the first set screen`);
         assert.deepEqual(errors, []);
+        checkBar.assert();
         if (output) writeFileSync(join(output, cell, "walk.json"), JSON.stringify({ cell, taps, screens }, null, 2));
         console.log(`${cell}: ${taps} taps, ${screens.length} screens: ${screens.join(", ")}`);
         walks++;
@@ -225,8 +231,8 @@ export async function verifyApprovedPath(browser, cells = MATRIX) {
 }
 
 /** A fresh device answered up to `target`, with motion on: the pushes between questions run. */
-async function onGenerate(browser, target, run) {
-  const context = await browser.newContext({ guides: "live", effortChoice: "live", viewport: { width: 390, height: 844 },
+async function onGenerate(browser, target, run, viewport = { width: 390, height: 844 }) {
+  const context = await browser.newContext({ guides: "live", effortChoice: "live", viewport,
     locale: "en-US", isMobile: true, hasTouch: true, reducedMotion: "no-preference", serviceWorkers: "block" });
   try {
     const page = await context.newPage(), errors = [];
@@ -313,13 +319,52 @@ const verifyDoubleTap = browser => onGenerate(browser, "equipment", async page =
   }
 });
 
+/** With the keyboard up, a bar without Build my program follows the content, so Continue stays above the keys. */
+const verifyKeyboardUp = browser => onGenerate(browser, "desired_result", async page => {
+  await selectEntryRoute(page, "build");
+  await page.waitForFunction(() => window.__repforgeEntryState?.()?.step === "build_setup");
+  await settled(page);
+  await page.locator("#entryProgramName").focus();
+  await page.keyboard.type("Keyboard program");
+  // The keyboard is modelled on the live visual viewport: it shrinks, the layout viewport does not.
+  const keyboard = height => page.evaluate(height => {
+    for (const [key, value] of Object.entries({ height, offsetTop: 0, scale: 1 })) {
+      if (height === null) delete visualViewport[key];
+      else Object.defineProperty(visualViewport, key, { configurable: true, value });
+    }
+    visualViewport.dispatchEvent(new Event("resize"));
+  }, height);
+  const read = () => page.evaluate(() => {
+    const nav = document.querySelector("#onboarding .onb__nav");
+    return { viewport: window.innerHeight, padding: parseFloat(getComputedStyle(nav).paddingBottom),
+      bottom: nav.querySelector("#onbNext").getBoundingClientRect().bottom };
+  });
+  const band = await page.evaluate(() => window.innerHeight - 346);
+  await keyboard(band);
+  await page.waitForFunction(() => document.documentElement.dataset.keyboard === "up");
+  const typing = await read();
+  assert.ok(typing.bottom <= band + .5, `Continue ends above the keyboard (${typing.bottom} against ${band})`);
+  await keyboard(null);
+  await page.locator("#entryProgramName").blur();
+  await page.waitForFunction(() => !document.documentElement.dataset.keyboard);
+  const rest = await read();
+  assert.ok(near(rest.bottom, rest.viewport - rest.padding),
+    `with the keyboard gone Continue rests at the bottom again (${rest.bottom}, screen ${rest.viewport}, padding ${rest.padding})`);
+}, { width: 430, height: 932 });
+
+/** The focused checks (not under `--text200`) and the walks for `cells`. Each runs even when an earlier one failed,
+ *  so one run names every broken contract. Returns the number of walks. */
+export async function verifyOnboarding(browser, cells = MATRIX) {
+  let walks = 0;
+  const failed = [];
+  const checks = [...(text200 ? [] : [verifyDoubleTap, verifyAnswersStayPut, verifyTabOrder, verifyKeyboardUp]),
+    async () => { walks = await verifyApprovedPath(browser, cells); }];
+  for (const check of checks) await check(browser).catch(error => { console.error(error); failed.push(error); });
+  if (failed.length) throw new AggregateError(failed, failed.map(error => error.message).join("\n"));
+  return walks;
+}
+
 if (import.meta.url === `file://${process.argv[1]}`) {
   const browser = await launchChromium({ guides: "live" });
-  // Each check runs even when an earlier one fails, so one run names every broken contract.
-  const checks = [...(text200 ? [] : [verifyDoubleTap, verifyAnswersStayPut, verifyTabOrder]), verifyApprovedPath];
-  const failed = [];
-  try {
-    for (const check of checks) await check(browser).catch(error => { console.error(error); failed.push(error); });
-  } finally { await browser.close(); }
-  if (failed.length) throw new AggregateError(failed, failed.map(error => error.message).join("\n"));
+  try { await verifyOnboarding(browser); } finally { await browser.close(); }
 }
