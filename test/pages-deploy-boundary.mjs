@@ -77,6 +77,35 @@ test("dist/ holds every URL the app precaches or references", () => {
   }
 });
 
+test("each public page's link preview names a published picture of the declared size", () => {
+  try {
+    build();
+    const pictures = new Set();
+    for (const [file, url] of [["index.html", "https://taurifer.com/"], ["en/index.html", "https://taurifer.com/en/"]]) {
+      const head = readFileSync(join(DIST, file), "utf8").split("</head>")[0];
+      const meta = (name) => {
+        const values = [...head.matchAll(new RegExp(`<meta (?:property|name)="${name}" content="([^"]+)">`, "g"))].map((m) => m[1]);
+        assert.equal(values.length, 1, `${file} declares ${name} once`);
+        return values[0];
+      };
+      assert.equal(meta("og:url"), url);
+      assert.equal(meta("og:title"), head.match(/<title>([^<]+)<\/title>/)[1], `${file} shares its own title`);
+      assert.equal(meta("og:description"), meta("description"), `${file} shares its own description`);
+      assert.equal(meta("twitter:card"), "summary_large_image");
+      assert.ok(meta("og:image:alt"));
+      const image = new URL(meta("og:image"));
+      assert.equal(image.origin, "https://taurifer.com", "crawlers need an absolute URL");
+      const png = readFileSync(join(DIST, image.pathname));
+      assert.equal(png.toString("latin1", 1, 4), "PNG");
+      assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [Number(meta("og:image:width")), Number(meta("og:image:height"))]);
+      pictures.add(image.pathname);
+    }
+    assert.equal(pictures.size, 2, "each language has its own picture");
+  } finally {
+    rmSync(DIST, { recursive: true, force: true });
+  }
+});
+
 test("dist/ ships the managed-import service's disabled default", () => {
   // The Worker route on the apex answers this URL once deployed; until then, and on
   // every preview, the static default keeps the probe a quiet 200 instead of a 404.

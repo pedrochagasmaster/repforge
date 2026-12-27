@@ -773,6 +773,22 @@ no longer paints exactly one ground of that colour, because that means the mark
 itself changed. Re-run it when a new mark lands; the output is generated art,
 replaced wholesale and never hand-edited (`docs/brand-guide.md`, "The mark").
 
+## build-social-cards.mjs
+
+Renders `assets/brand/social-pt.png` and `social-en.png`, the 1200×630 pictures
+that `og:image` names on `/` and `/en/`.
+
+```bash
+(cd test && npm ci && npx playwright install chromium)   # once
+node tools/build-social-cards.mjs             # writes assets/brand/
+node tools/build-social-cards.mjs <out-dir>   # writes elsewhere, to compare first
+```
+
+Each card is the public landing's own hero, laid out again at that size: the tool
+renders the page with `scripts/render-public-landing.mjs` and adds a layout
+stylesheet, so it holds no copy and no numbers. Re-run it when the hero's copy,
+its example or the mark changes. No check compares the pictures with the page.
+
 ## next-revision.mjs
 
 Prints the next free `CACHE`/script revision for a PR. Parallel PRs share one
