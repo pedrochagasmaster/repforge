@@ -508,6 +508,49 @@
 
   // ---------- the review screen ----------
 
+  const PRESS_ENDS = ["pointerup", "pointercancel", "contextmenu", "blur"];
+  /* A browser sends no click when the control a mouse press began on has been replaced (#1078). So a redraw that comes
+     during a press waits for its click or, when there is none, for the next frame after the press ends. A menu or another
+     window can take the release away, so they end the press too. A tap needs no wait: its click goes to the control that
+     is there by then. The installed program's editor uses it too (#1086). */
+  /** @param {Document} doc */
+  function holdWhilePressed(doc) {
+    /** @type {(() => void)[]} */
+    const held = [];
+    /** @type {PointerEvent | null} */
+    let press = null;
+    let down = false;
+    function onPressEnd() {
+      const win = /** @type {Window} */ (doc.defaultView), ended = press;
+      down = false;
+      for (const type of PRESS_ENDS) win.removeEventListener(type, onPressEnd);
+      const draw = () => {
+        win.removeEventListener("click", draw);
+        if (press !== ended) return;
+        press = null;
+        for (const drawHeld of held.splice(0)) drawHeld();
+      };
+      win.addEventListener("click", draw);
+      win.requestAnimationFrame(draw);
+    }
+    return {
+      /** The pointerdown listener. @param {PointerEvent} event */
+      onPress(event) {
+        if (event.pointerType !== "mouse" || event.button !== 0) return;
+        press = event;
+        down = true;
+        for (const type of PRESS_ENDS) doc.defaultView?.addEventListener(type, onPressEnd);
+      },
+      /** Keeps `draw` for after the press, when there is one. @param {() => void} draw */
+      defer(draw) {
+        if (press) held.push(draw);
+        return !!press;
+      },
+      /** The button has not come up yet. */
+      isDown: () => down,
+    };
+  }
+
   /*
    * mountProgramReview(host, adapter) draws the recommendation as B's editor
    * and turns every control into one edit above. Like program-editor.js it
@@ -535,6 +578,7 @@
 
   function mountProgramReview(host, adapter) {
     const doc = host.ownerDocument;
+    const pressHold = holdWhilePressed(doc);
     const view = adapter.view || {};
     const esc = adapter.esc;
     const t = adapter.t;
@@ -783,7 +827,7 @@
     /* Draws the review and its open sheet again, which can happen while the lifter is using them: the check of the offers
        ends, or a save does. The focus keeps its place. */
     function redraw({ before = null, focus = null, prescriptionSlotId = null } = {}) {
-      if (press) { held.push(() => redraw({ before, focus, prescriptionSlotId })); return; }
+      if (pressHold.defer(() => redraw({ before, focus, prescriptionSlotId }))) return;
       const area = [host, adapter.sheet().el].find((el) => el.contains(doc.activeElement));
       const place = area && focusPlace(area);
       paint({ before, focus });
@@ -792,33 +836,6 @@
       if (!control) return;
       if (adapter.motion?.focusQuietly) adapter.motion.focusQuietly(control);
       else control.focus({ preventScroll: true });
-    }
-    /* A browser sends no click when the control a mouse press began on has been replaced (#1078). So a redraw that comes
-       during a press waits for its click or, when there is none, for the next frame after the press ends. A menu or another
-       window can take the release away, so they end the press too. A tap needs no wait: its click goes to the control that
-       is there by then. */
-    const PRESS_ENDS = ["pointerup", "pointercancel", "contextmenu", "blur"];
-    /** @type {(() => void)[]} */
-    const held = [];
-    /** @type {PointerEvent | null} */
-    let press = null;
-    /** @param {PointerEvent} event */
-    function onPress(event) {
-      if (event.pointerType !== "mouse" || event.button !== 0) return;
-      press = event;
-      for (const type of PRESS_ENDS) doc.defaultView.addEventListener(type, onPressEnd);
-    }
-    function onPressEnd() {
-      const win = doc.defaultView, ended = press;
-      for (const type of PRESS_ENDS) win.removeEventListener(type, onPressEnd);
-      const draw = () => {
-        win.removeEventListener("click", draw);
-        if (press !== ended) return;
-        press = null;
-        for (const drawHeld of held.splice(0)) drawHeld();
-      };
-      win.addEventListener("click", draw);
-      win.requestAnimationFrame(draw);
     }
     function measure() {
       return new Map([...host.querySelectorAll("[data-id]")].map((row) => [row.dataset.id, row.getBoundingClientRect()]));
@@ -1540,7 +1557,7 @@
     }
 
     const sheetParts = adapter.sheet();
-    for (const el of [host, sheetParts.el]) el.addEventListener("pointerdown", onPress);
+    for (const el of [host, sheetParts.el]) el.addEventListener("pointerdown", pressHold.onPress);
     host.addEventListener("click", onClick);
     host.addEventListener("keydown", onKey);
     host.addEventListener("pointerdown", onPointerDown);
@@ -1562,7 +1579,7 @@
       dispose() {
         disposed = true;
         hideToast();
-        for (const el of [host, sheetParts.el]) el.removeEventListener("pointerdown", onPress);
+        for (const el of [host, sheetParts.el]) el.removeEventListener("pointerdown", pressHold.onPress);
         host.removeEventListener("click", onClick);
         host.removeEventListener("keydown", onKey);
         host.removeEventListener("pointerdown", onPointerDown);
@@ -1582,6 +1599,7 @@
   }
 
   return Object.freeze({
+    holdWhilePressed,
     EDIT_KINDS,
     JOB_KEYS,
     REST_PRESETS,

@@ -1791,6 +1791,17 @@
       return ["role", "id", "day", "delta", "bound", "setIndex"].filter(key => active.dataset[key] != null)
         .map(key => `[data-${key.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)}="${cssEscape(active.dataset[key])}"]`).join("");
     }
+    /** A sheet gives the focus back to the control that opened it, or to its redrawn twin (#1086). A renamed day's controls
+     *  answer to the new name, so they are found as the one control with their role. */
+    function sheetReturnFocus() {
+      const selector = focusSnapshot();
+      if (!selector) return undefined;
+      const role = `[data-role="${cssEscape(host.ownerDocument.activeElement.dataset.role)}"]`;
+      return () => {
+        const twins = host.querySelectorAll(role);
+        return host.querySelector(selector) || (twins.length === 1 ? twins[0] : null);
+      };
+    }
     function restoreLiveEdit(snapshot, scope = host) {
       if (!snapshot || !scope) return false;
       const next = scope.querySelector(snapshot.selector);
@@ -2423,10 +2434,16 @@
       markBusy();
       const runTask = async () => {
         try { return await task(); }
-        finally { busy--; if (!destroyed) render({ redrawSheet }); }
+        finally { busy--; if (!destroyed) drawAfterAct(redrawSheet); }
       };
       reviewQueue = reviewQueue.then(runTask, runTask);
       return reviewQueue;
+    }
+    /** @param {boolean} redrawSheet */
+    function drawAfterAct(redrawSheet) {
+      const draw = () => render({ redrawSheet });
+      // Leaving a changed field commits it while the button is still down on another control (#1086).
+      if (!(pressHold?.isDown() && pressHold.defer(draw))) draw();
     }
     async function revertTo(entry) {
       document = clone(entry.document);
@@ -2616,7 +2633,8 @@
       view.sheet = next;
       paintSheet({ preserveExercise: wasOpen });
       if (!wasOpen) {
-        try { adapter.openSheet?.({ onClose: () => { view.sheet = null; } }); } catch { /* the host has no sheet */ }
+        const returnFocus = sheetReturnFocus();
+        try { adapter.openSheet?.({ returnFocus, onClose: () => { view.sheet = null; } }); } catch { /* the host has no sheet */ }
       }
       const parts = sheetParts();
       const target = focus && parts?.el?.querySelector(focus);
@@ -3424,6 +3442,8 @@
     }
     function onSheetPointerDown(event) {
       const handle = event.target instanceof Element ? event.target.closest('[data-role="day-handle"]') : null;
+      // A day's handle is left out of the held redraw: its release moves the day, and no click waits on that.
+      if (!handle) pressHold?.onPress(event);
       if (!handle || view.sheet?.kind !== "days" || event.button !== 0 || dayDrag) return;
       event.preventDefault();
       // The sheet's drag-to-dismiss listens on the document; a day drag is not a dismiss.
@@ -3477,6 +3497,8 @@
       }, release);
     }
     let reviewSheetEl = null;
+    /** @type {ReturnType<EntryProgramReviewApi["holdWhilePressed"]> | undefined | null} */
+    const pressHold = reviewLayout ? root.RepForgeProgramReview?.holdWhilePressed(host.ownerDocument) : null;
     function mountReviewLayout() {
       host.addEventListener("click", onReviewClick);
       host.addEventListener("keydown", onReviewKey);
