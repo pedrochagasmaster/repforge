@@ -727,12 +727,21 @@ unmatched regions of at least 64 pixels spanning 8 pixels in both axes.
 A second, one-pixel match catches compact digit changes: at least 9 unmatched
 pixels spanning 3 pixels in both axes and covering 70% of their bounding box.
 Long thin fringes and sparse edge flecks do not qualify. Reports include each
-retained region's bounds, pixel count and edge-match radius. These checks catch
-small controls, changed corners, fills, shadows and thin content changes while
-tolerating glyph rasterisation. Default comparisons keep the aggregate
-thresholds above. The self-tests retain the deliberately stale 430 px
-execution-mode control and small RGB glyph crops from CI run 43563575943 in
-`test/fixtures/catalog/`; the crops are test fixtures, not catalog baselines.
+retained region's bounds, pixel count and edge-match radius.
+
+A rule or outline one CSS pixel thick leaves no interior after the erosion, so
+CI also measures straight runs of changed pixels before it. A run of 64 pixels
+(32 CSS pixels) along one row or one column fails, and the report names its
+start, direction and length. The limit sits between the tallest glyph stem seen
+as raster noise (41 pixels) and the shortest real line known to have been
+missed (104 pixels). Both cases are fixtures.
+
+These checks catch small controls, changed corners, fills, shadows and thin
+content changes while tolerating glyph rasterisation. Default comparisons keep
+the aggregate thresholds above. The self-tests retain the deliberately stale
+430 px execution-mode control and small RGB crops of real changes and real
+raster noise in `test/fixtures/catalog/`; the crops are test fixtures, not
+catalog baselines.
 
 ```bash
 baseline="$(mktemp -d)"

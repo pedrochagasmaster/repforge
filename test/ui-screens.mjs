@@ -554,6 +554,11 @@ for (const fixture of JSON.parse(readFileSync(join(root, "test/fixtures/catalog/
   const comparison = comparePngBuffers(fixtureFrame(fixture, "baseline"), fixtureFrame(fixture, "current"), CI_STRICT_THRESHOLDS);
   assert.equal(comparison.ok, true, `real CI raster variation passes: ${fixture.meaning}: ${JSON.stringify(comparison)}`);
 }
+// A rule or outline one CSS pixel thick is lost to the erosion, but it is a long straight run of changed pixels (#1075).
+for (const fixture of JSON.parse(readFileSync(join(root, "test/fixtures/catalog/removed-lines.json"), "utf8"))) {
+  const comparison = comparePngBuffers(fixtureFrame(fixture, "baseline"), fixtureFrame(fixture, "current"), CI_STRICT_THRESHOLDS);
+  assert.equal(comparison.ok, false, `a real thin line fails: ${fixture.meaning}: ${JSON.stringify(comparison)}`);
+}
 // CI must inspect the whole frame, including the corners and the bottom rows beyond the last grid sample.
 for (const [left, top] of [[0, 0], [844, 1848], [418, 1682]]) {
   const blank = rgbPng(860, 1864, () => [239, 239, 239]);
@@ -564,12 +569,14 @@ for (const [left, top] of [[0, 0], [844, 1848], [418, 1682]]) {
   assert.equal(strict.ok, false, `CI rejects a changed interior at (${left}, ${top})`);
   assert.deepEqual(strict.firstChangedInterior, { x: left + 1, y: top + 1 });
 }
-const fringe = rgbPng(192, 256, (x, y) => {
+const fringe = (length) => rgbPng(192, 256, (x, y) => {
   const base = scenePixel(x, y);
-  return x === 95 && y >= 100 && y < 120 ? base.map(c => c - 16) : base;
+  return x === 95 && y >= 100 && y < 100 + length ? base.map(c => c - 16) : base;
 });
-assert.equal(comparePngBuffers(syntheticBaseline, fringe, CI_STRICT_THRESHOLDS).ok, true,
+assert.equal(comparePngBuffers(syntheticBaseline, fringe(20), CI_STRICT_THRESHOLDS).ok, true,
   "CI retains tolerance for isolated one-pixel antialiasing fringes");
+assert.equal(comparePngBuffers(syntheticBaseline, fringe(80), CI_STRICT_THRESHOLDS).ok, false,
+  "a changed vertical rule fails as a horizontal one does");
 assert.equal(comparePngBuffers(syntheticBaseline, syntheticNoise, CI_STRICT_THRESHOLDS).ok, true,
   "CI retains tolerance for small raster noise");
 const dimensionComparison = comparePngBuffers(syntheticBaseline, rgbPng(193, 256, (x, y) => scenePixel(x, y)));
