@@ -562,7 +562,9 @@ async function seededPage(context, settings) {
 async function drawAt(page, width, size) {
   await page.setViewportSize({ width, height: 800 });
   await page.evaluate((fontSize) => { document.documentElement.style.fontSize = fontSize; renderWorkout(); }, size);
-  // The card slides in; a box read on the way is not where it rests.
+  // The card slides in; a box read on the way is not where it rests. The page push is a spring run from script, which
+  // getAnimations() does not list.
+  await page.waitForFunction(() => !document.body.classList.contains("is-pushing"), undefined, { timeout: 5000 });
   await page.evaluate(() => Promise.all(document.getAnimations().map((animation) => animation.finished.catch(() => {}))));
 }
 
