@@ -1,0 +1,25 @@
+# Throwaway: test/trainer-send-browser.mjs on one commit, because the full lane does not start while ci is red. Never on main.
+name: Leftover send
+on:
+  push:
+    branches: ["10wh-bench/leftover-send-**"]
+permissions:
+  contents: read
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false, ref: b0608ef17c88ff6db319e00133389fd6ef6a974b }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: "22", cache: npm, cache-dependency-path: test/package-lock.json }
+      - working-directory: test
+        run: |
+          npm ci
+          npx playwright install --with-deps --only-shell chromium
+      - run: |
+          CF_PAGES_BRANCH= POSTHOG_ENABLE_PREVIEWS=false POSTHOG_PROJECT_TOKEN= node scripts/generate-posthog-config.mjs
+          python3 -m http.server 8000 --bind 127.0.0.1 >/dev/null 2>&1 &
+          sleep 2
+          REPFORGE_URL=http://127.0.0.1:8000/ node test/trainer-send-browser.mjs
