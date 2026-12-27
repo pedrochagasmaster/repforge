@@ -21,6 +21,7 @@
  *                    `local.webkit` set, `quota` is bytes and counts as WebKit
  *                    does: one a character, or two for the whole of any string
  *                    that holds a character above U+00FF.
+ *   replica.refuse   when set, an IndexedDB put whose key it accepts fails.
  *   store hook       each tab exposes `tab.checkFault(point)` for host injection
  *                    as `workoutDraftFault`; `tab.armHook(point)` makes the next
  *                    call with that point report a fault.
@@ -148,6 +149,7 @@ function replicaPlatform(replica) {
             return request;
           },
           put(value, key) {
+            if (replica.refuse?.(key)) throw new Error("Injected IndexedDB write failure");
             const copy = structuredClone(value);
             later(() => { replica.set(key, copy); transaction.oncomplete?.(); });
           },

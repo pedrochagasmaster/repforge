@@ -1731,6 +1731,135 @@ function installReplicaHarness(base) {
       { previous, revisions, hits: platform.local.hits.length });
   }
 
+  // A draft that another tab starts while a finish is closing (#888) must be refused or land after it, never roll the
+  // finish back. The journal used to name the effect in progress; without one, something else has to. The other tab
+  // starts after each storage write of the finish in turn and gets the draft lock as soon as it is free.
+  {
+    const draftAt = (id, revision, operationId) => JSON.stringify({ ...JSON.parse(raceDraft), draftId: id, revision,
+      writer: { ...JSON.parse(raceDraft).writer, operationId } });
+    const { draftRaw: raceDraft } = await device(heavyState(4));
+    const own = JSON.parse(raceDraft), replacement = draftAt(own.draftId, own.revision + 1, "replacement");
+    const clears = { effect: dev => clearDraft(dev, dev.tab), otherSees: null, next: draftAt("workout-other", own.revision, "other") };
+    const replaces = {
+      effect: dev => dev.tab.api.draftEffectOutcome({ required: true, kind: "replace-draft", expectedRaw: dev.draftRaw, replacementRaw: replacement, precondition: "abort-changed" }),
+      otherSees: replacement, next: draftAt(own.draftId, own.revision + 2, "other"),
+    };
+    /** Runs the save with `free` characters left, the other tab starting after write `at`. */
+    async function race(free, { effect, otherSees, next }, at) {
+      const dev = await device(heavyState(4)), { platform } = dev;
+      const other = openTab(platform, structuredClone(dev.tab.state));
+      other.api.resetPersistenceBase(other.state);
+      platform.local.quota = platform.local.used() + free;
+      const refused = quotaRefusals(dev);
+      let writes = 0, preparedUsed = 0, open;
+      const gate = new Promise(resolve => { open = resolve; });
+      for (const map of [platform.bytes, platform.replica]) {
+        for (const method of ["set", "delete"]) {
+          const write = map[method].bind(map);
+          map[method] = (...args) => {
+            const out = write(...args);
+            if (map === platform.bytes && args[0] === STATE && String(args[1]).includes("_storageDraftTransaction")) {
+              const journals = [...platform.bytes].filter(([key]) => key.startsWith(JOURNAL));
+              preparedUsed = platform.local.used() - journals.reduce((total, [key, raw]) => total + key.length + raw.length, 0);
+            }
+            if (writes++ === at) open();
+            return out;
+          };
+        }
+      }
+      const [saved, started] = await platform.settle([
+        () => finish(dev, { effect: effect(dev) })().finally(open),
+        async () => { await gate; return other.api.DraftStore.compareAndSwapV2({ expectedRaw: otherSees, nextRaw: next, operationId: "other" }); },
+      ], count => count - 1);
+      const draft = platform.bytes.get(DRAFT) ?? null, { local, agree } = replicas(dev);
+      return {
+        writes, refused, preparedNeeds: preparedUsed - platform.local.quota + free,
+        inWindow: started.value?.status === "stale" && started.value.raw === otherSees,
+        ok: saved.value?.committed === true && saved.value.settled === true && agree && workoutRows(local) === 18 && leftovers(platform).length === 0 &&
+          (started.value?.status === "applied" ? draft === next : started.value?.status === "stale" && draft === otherSees),
+        seen: { finish: saved.value?.code ?? saved.value?.kind, other: started.value?.status, rows: workoutRows(local) },
+      };
+    }
+    for (const [kind, variant] of [["clears", clears], ["replaces", replaces]]) {
+      const journaled = await race(QUOTA, variant, Infinity);
+      const state = journaled.preparedNeeds;
+      for (const [label, free, reached] of [
+        ["with a journal", QUOTA, run => run.refused.length === 0],
+        ["without a journal", state + 60000, run => run.refused.every(key => key.startsWith(JOURNAL))],
+        ["without a journal, whose intermediate record only just fits", state + 1000, run => run.refused.includes("repforge_draft_v1:v2-checkpoint")],
+        ["without a journal, whose intermediate record does not fit", state - 1000, run => run.refused.includes(STATE)],
+      ]) {
+        const broken = [];
+        let windows = 0, writes = 1, path = true;
+        for (let at = 0; at < writes; at++) {
+          const run = await race(free, variant, at);
+          writes = run.writes;
+          path &&= reached(run) && (free === QUOTA || run.refused[0]?.startsWith(JOURNAL));
+          if (run.inWindow) windows++;
+          if (!run.ok) broken.push({ at, ...run.seen });
+        }
+        check(path && windows > 0 && broken.length === 0,
+          `A draft write in another tab never rolls back a finish that ${kind} the draft ${label}`,
+          { path, writes, windows, broken: broken.slice(0, 4) });
+      }
+    }
+  }
+
+  // The write-back leaves localStorage on the earlier state. If nothing lands after it, the outcome says so.
+  {
+    const dev = await bandDevice(105, 2);
+    const states = [], write = dev.platform.local.storage.setItem;
+    dev.platform.local.storage.setItem = (key, value) => {
+      if (key === STATE && states.push(value.includes("_storageDraftTransaction")) > 2) throw new Error("injected local state failure");
+      return write(key, value);
+    };
+    dev.platform.replica.refuse = key => key === STATE && states.length > 2;
+    const result = await run(dev, finish(dev));
+    const { local, idb } = replicas(dev);
+    check(!local._storageDraftTransaction && !!idb._storageDraftTransaction && result.committed === false && result.settled === false &&
+      result.localOk === false && result.idbOk === true,
+      "A finish that ends after the write-back reports only the replica that holds it",
+      { kind: result.kind, code: result.code, localOk: result.localOk, idbOk: result.idbOk, states });
+  }
+
+  // A page that dies inside the room check leaves its filler. Boot takes it out even when it cannot choose a state.
+  {
+    const dev = await device(heavyState(4));
+    const filler = JOURNAL + "left-behind", bytes = new Map(dev.platform.bytes).set(filler, "Ā".repeat(32768));
+    const replica = new Map(dev.platform.replica);
+    replica.set(STATE, { ...structuredClone(replica.get(STATE)), settings: { rirHigh: 9 } });
+    const platform = createPlatform();
+    platform.local.quota = QUOTA;
+    for (const [key, value] of bytes) platform.bytes.set(key, value);
+    for (const [key, value] of replica) platform.replica.set(key, value);
+    const tab = openTab(platform, heavyState(0));
+    const [decision] = await platform.settle([() => tab.api.resolveBootReplicas()]);
+    check(decision.value?.kind === "unresolved" && !platform.bytes.has(filler),
+      "Boot removes a leftover filler even when it cannot choose a state", { kind: decision.value?.kind, left: platform.bytes.has(filler) });
+  }
+
+  // A custom exercise delete without a journal that reached one replica: the recovery has no journal to look for.
+  for (const [label, usedElsewhere] of [["finishes", false], ["keeps an exercise that another tab started to use", true]]) {
+    const entry = { id: "custom:row", name: "Cable row" };
+    const dev = await device({ ...heavyState(60), customExercises: [entry] });
+    dev.platform.armStorageFault({ method: "set", key: STATE, mode: "throw" });
+    const deleted = await run(dev, save(dev.tab, p => { p.customExercises = []; },
+      { customMutationIntent: { version: 1, operation: "delete", id: entry.id, entry } }));
+    const has = snapshot => (snapshot.customExercises || []).some(e => e.id === entry.id);
+    const settled = await run(dev, () => dev.tab.api.settleCustomExerciseMutation({
+      pendingJournalId: deleted.pendingJournalId,
+      verify: ({ snapshot }) => ({ ok: !usedElsewhere && !has(snapshot) }),
+      recover: ({ snapshot }) => ({ snapshot: { ...snapshot, customExercises: [entry] }, code: "custom_delete_became_used",
+        journalMarker: { version: 1, operation: "delete", id: entry.id }, verify: value => ({ ok: has(value) }) }),
+    }));
+    const { local, idb, agree } = replicas(dev);
+    check(deleted.pendingJournalId === null && deleted.localOk === false && deleted.idbOk === true && agree &&
+      has(local) === usedElsewhere && has(idb) === usedElsewhere && leftovers(dev.platform).length === 0 &&
+      (usedElsewhere ? settled.semanticRecovery === true : settled.committed === true),
+      `60 sessions: recovery of a one-copy custom exercise delete ${label}`,
+      { deleted: deleted.kind, settled: settled.code ?? settled.kind, agree, local: has(local), idb: has(idb) });
+  }
+
   // Storage health: the intermediate write of a finish is not news; the outcome is.
   for (const sessions of [50, 130]) {
     const dev = await device(heavyState(sessions));
