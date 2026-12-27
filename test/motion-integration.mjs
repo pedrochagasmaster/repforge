@@ -2770,6 +2770,19 @@ async function run() {
   assert(!flapped.inlineHeight && !flapped.inlineOverflow,
     "and leaves no inline geometry behind", JSON.stringify(flapped));
 
+  // Two taps before the first frame: the close has not moved, so the reopen has no distance to animate, and it must still
+  // end the close. The second panel starts last and takes longer, so once it settles a leftover close has run its course.
+  await page.evaluate(() => {
+    const row = document.querySelector("#restSecRow");
+    row.click();
+    row.click();
+    document.querySelector("#progressionRow").click();
+  });
+  await disclosureSettled(page, "#progressionDetails", true);
+  const tappedTwice = await page.evaluate(() => window.__disc("#restSecRow", "#restSecPanel"));
+  assert(tappedTwice.expanded === "true" && tappedTwice.open && tappedTwice.height > 40 && !tappedTwice.inlineHeight && !tappedTwice.inlineOverflow,
+    "two taps before the first frame leave the panel open at its full height", JSON.stringify(tappedTwice));
+
   // Seven taps, each faster than the animation they interrupt. A disclosure is
   // a toggle, so the only correct answer is the one the taps add up to — an odd
   // count from open has to end shut, however many animations were cut short.
