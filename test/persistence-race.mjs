@@ -1435,8 +1435,8 @@ try {
         const seen = await languages();
         const chime = await observe(chimeOf);
         check(
-          Object.values(seen).every((lang) => lang === seen.local) && Object.values(chime).every((value) => value === false),
-          `${label}: storage, memory, the row and the drawn page have one language, and the switch is kept`,
+          Object.values(seen).every((lang) => lang === "en") && Object.values(chime).every((value) => value === false),
+          `${label}: the refused language is nowhere, and the switch is kept`,
           { language: seen, chime }
         );
       });
@@ -1588,9 +1588,111 @@ try {
         const chime = await observe(chimeOf);
         check(JSON.stringify(results) === "[true,false,true]", `${label}: only the middle one was refused`, results);
         check(
-          Object.values(rest).every((value) => value === rest.local) && Object.values(chime).every((value) => value === false),
-          `${label}: storage, memory and the field agree, and the third change is kept`,
+          Object.values(rest).every((value) => value === 15) && Object.values(chime).every((value) => value === false),
+          `${label}: storage, memory and the field have the first value, and the third change is kept`,
           { rest, chime }
+        );
+      });
+
+      await scenario("a rest refused under a switch, then another switch", async () => {
+        const label = "a rest refused under a switch, then another switch";
+        await openRestField();
+        await holdAndRefuseNextSave();
+        await enter("#restSec", "15");
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await late.click("#restChimeToggle");
+        await letNextSaveIn();
+        await checkFirstSaveRefused(label);
+        await late.click("#keepAwakeToggle");
+        await releaseAndDrain();
+        const rest = { ...(await observe(restOf)), field: +(await late.locator("#restSec").inputValue()) };
+        const switches = [await observe(chimeOf), await observe(awakeOf)];
+        check(
+          Object.values(rest).every((value) => value === 30) &&
+            switches.every((seen) => Object.values(seen).every((value) => value === false)),
+          `${label}: the refused rest is nowhere, and both switches are kept`,
+          { rest, switches }
+        );
+      });
+
+      await scenario("a unit refused under a switch", async () => {
+        const label = "a unit refused under a switch";
+        await late.click("#openSettings");
+        await holdAndRefuseNextSave();
+        await late.click('#unitSegments [data-value="lb"]');
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await late.click("#restChimeToggle");
+        await releaseAndDrain();
+        await checkFirstSaveRefused(label);
+        const unit = { ...(await observe((snapshot) => snapshot?.settings?.unit)), field: await late.locator("#unit").inputValue() };
+        const chime = await observe(chimeOf);
+        check(
+          Object.values(unit).every((value) => value === "kg") && Object.values(chime).every((value) => value === false),
+          `${label}: the refused unit is nowhere, and the switch is kept`,
+          { unit, chime }
+        );
+      });
+
+      await scenario("notifications on → off → on", async () => {
+        const enabledOf = (snapshot) => snapshot?.settings?.notify?.enabled;
+        const twoTaps = async (first) => {
+          await holdNextSave();
+          await late.click("#notifyToggle");
+          await checkFirstSaveHeld(`notifications ${first ? "off → on → off" : "on → off → on"}`, enabledOf, first, !first);
+          await late.click("#notifyToggle");
+          await releaseAndDrain();
+          await late.waitForFunction(() => document.querySelector("#notifyToggle").getAttribute("aria-busy") === "false");
+          await flushStorage(late);
+          return { ...(await observe(enabledOf)), shown: (await late.getAttribute("#notifyToggle", "aria-pressed")) === "true" };
+        };
+        await late.evaluate(() => {
+          window.__repforgeNotifyAdapter = { permission: () => "granted", request: async () => "granted" };
+        });
+        await late.click("#openSettings");
+        const off = await twoTaps(true);
+        await late.click("#notifyToggle");
+        await waitForAsyncCondition(late, () => window.__repforgeStorage.flush()
+          .then(() => window.__repforgeWorkoutDraft.state().settings.notify.enabled === true));
+        const on = await twoTaps(false);
+        check(
+          Object.values(off).every((value) => value === false) && Object.values(on).every((value) => value === true),
+          "the notifications switch ends where the second tap put it",
+          { off, on }
+        );
+      });
+
+      await scenario("name Beta refused, then Gamma, then Beta", async () => {
+        const label = "name Beta refused, then Gamma, then Beta";
+        await renameOverRefusedSave(label, ["Beta", "Gamma", "Beta"]);
+        const seen = await programNames();
+        check(allNamed(seen, "Beta"), `${label}: the field shows the stored name`, seen);
+      });
+
+      await scenario("the effort menu used twice in a workout", async () => {
+        const label = "the effort menu used twice in a workout";
+        const modeOf = (snapshot) => snapshot?.settings?.rirMode;
+        const pick = async (stage) => {
+          await late.click("#workout .exercise.is-current .focus-shelf [data-effmenu]");
+          await late.click(`#nativeContextMenu [data-menu-value="${stage}"]`);
+          await late.waitForSelector("#nativeContextMenu", { state: "detached" });
+        };
+        await late.evaluate(() => window.__repforgeEnterWorkout({}));
+        await late.locator('[data-k="race-press_1_load"]').fill("60");
+        await late.evaluate(() => window.__repforgeWorkoutDraft.flush());
+        await holdNextSave();
+        await pick("a");
+        await checkFirstSaveHeld(label, modeOf, "effort", "numeric");
+        await pick("c");
+        await late.evaluate(() => window.__releaseHeldSave());
+        const settled = await waitForAsyncCondition(late, (key) => window.__repforgeStorage.flush().then(() =>
+          JSON.parse(localStorage.getItem(key)).settings.rirMode === "numeric" &&
+          window.__repforgeWorkoutDraft.state().settings.rirMode === "numeric" &&
+          window.__repforgeWorkoutDraft.current()?.program.rirMode === "numeric"), KEY, { timeout: 10000 }).then(() => true, () => false);
+        const draft = JSON.parse((await readBoth(late)).draft);
+        check(
+          settled && draft?.program.rirMode === "numeric" && draft?.program.rirMode === modeOf((await readBoth(late)).idb),
+          `${label}: the setting and the workout in progress take the second choice`,
+          { mode: await observe(modeOf), draft: draft?.program.rirMode }
         );
       });
 

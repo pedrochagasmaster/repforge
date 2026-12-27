@@ -295,6 +295,27 @@ async function main() {
     check(row?.sub === "10 sessions since you started this program", "the Program row shows the same count", row);
     await page.locator('nav button[data-view="log"]').click();
 
+    // ---- Not now while the first send is still being saved (#1079) -------------------------------------------------
+    await page.evaluate(() => {
+      const io = window.RepForgeDurableState.storageIO, writeIdb = io.writeIdb;
+      const gate = new Promise((resolve) => { window.__releaseHeldSave = resolve; });
+      io.writeIdb = async (snapshot) => { io.writeIdb = writeIdb; window.__saveHeld = true; await gate; return writeIdb(snapshot); };
+    });
+    await openFromCard(page);
+    await waitSheet(page, "review");
+    await page.locator("#relaySendSend").click();
+    await page.waitForFunction(() => window.__saveHeld === true);
+    await page.locator("#relaySendClose").click();
+    await page.locator("#sendCardDismiss").click();
+    await page.evaluate(() => window.__releaseHeldSave());
+    await page.waitForFunction(() => document.getElementById("todaySendCard")?.classList.contains("hidden"), undefined, { timeout: 10000 });
+    await page.evaluate(() => window.__repforgeStorage.flush());
+    d = await durable(page);
+    check(typeof d.send?.snoozedAt === "string" && d.send.lastSentAt === d.sessions.at(-1).created && typeof d.send.linkCreatedAt === "string",
+      "Not now keeps the time of a send that was still being saved", d.send);
+    relay.records.delete([...relay.records.keys()].at(-1));
+    await rewriteState(page, (state) => { delete state.programMeta.trainerSend; });
+
     // ---- Not now: back at most once a week ----------------------------------------------------------------------------
     await page.locator("#sendCardDismiss").click();
     await page.waitForFunction(() => document.getElementById("todaySendCard")?.classList.contains("hidden"), undefined, { timeout: 10000 });
