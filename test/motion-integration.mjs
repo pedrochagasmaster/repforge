@@ -1901,23 +1901,20 @@ window.__push = {
       const samples = [];
       // Whether any push layer was ever written, even for less than a frame.
       let ever = false;
+      const el = document.querySelector(sel);
+      // The offset the push writes as it mounts its layers is where the ride starts, in either direction. This runs
+      // before the next frame; a frame sample can land well into the ride when the route change or the runner is busy.
       const watch = new MutationObserver((records) => {
         for (const r of records) if (r.target.classList?.contains("is-push-over") || r.target.classList?.contains("is-push-under")) ever = true;
+        if (samples.origin == null && el?.classList.contains("is-push-over"))
+          samples.origin = Math.round(new DOMMatrixReadOnly(el.style.transform).m41 * 10) / 10;
       });
       watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });
-      // The first offset the push writes is where the ride starts. A frame sample can land late when the route
-      // change is heavy (Focus builds its card first), so the origin is read from the write itself.
-      const el = document.querySelector(sel);
-      const originWatch = new MutationObserver(() => {
-        if (samples.origin != null || !el?.style.transform) return;
-        samples.origin = Math.round(new DOMMatrixReadOnly(el.style.transform).m41 * 10) / 10;
-      });
-      if (el) originWatch.observe(el, { attributes: true, attributeFilter: ["style"] });
       const t0 = performance.now();
       const step = () => {
         const t = performance.now() - t0;
         samples.push({ t: Math.round(t * 10) / 10, x: this.x(sel), ...this.frame(), ever, origin: samples.origin ?? null });
-        if (t < ms) requestAnimationFrame(step); else { watch.disconnect(); originWatch.disconnect(); resolve(samples); }
+        if (t < ms) requestAnimationFrame(step); else { watch.disconnect(); resolve(samples); }
       };
       act();
       requestAnimationFrame(step);
@@ -1994,8 +1991,8 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
   if (reduced) {
     assert(opened.never, "reduced motion changes the route and mounts no push layers at all", JSON.stringify(opened.frames));
   } else {
-    assert(opened.frames >= 5 && opened.start >= 300 && opened.start <= 390.5,
-      "the page starts at the right edge", JSON.stringify({ frames: opened.frames, start: opened.start }));
+    assert(opened.frames >= 5 && opened.origin >= 300 && opened.origin <= 390.5,
+      "the page starts at the right edge", JSON.stringify({ frames: opened.frames, origin: opened.origin, start: opened.start }));
     assert(monotone(opened.xs, "in") && opened.min >= -0.6 && opened.xs.at(-1) <= 1,
       "it moves left only, lands on 0 and never overshoots", JSON.stringify(opened.xs));
     assert(opened.mounted && opened.single && opened.layered.every((s) => s.under.includes("log") && s.over.includes("exercise")),
@@ -2013,8 +2010,8 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
   assert(afterClose.focus === "seed-ex-1" || /^seed-ex-/.test(afterClose.focus), "focus is back on the row that opened it", afterClose.focus);
   if (reduced) assert(closed.never, "reduced motion puts it away with no push layers");
   else {
-    assert(closed.frames >= 5 && closed.start <= 40 && monotone(closed.xs, "out") && closed.max <= 390.5,
-      "the page carries off to the right and never past the edge", JSON.stringify(closed.xs));
+    assert(closed.frames >= 5 && closed.origin !== null && closed.origin <= 40 && monotone(closed.xs, "out") && closed.max <= 390.5,
+      "the page carries off to the right and never past the edge", JSON.stringify({ origin: closed.origin, xs: closed.xs }));
     assert(closed.leftover === 0 && closed.single && closed.mounted, "with Today live beneath it and no layers left behind", JSON.stringify({ left: closed.leftover, single: closed.single }));
   }
 
@@ -2073,8 +2070,8 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
   assert(readState.page && readState.ghosts === 1, "the session page is open and the still copy of the list is gone", JSON.stringify(readState));
   if (reduced) assert(read.never, "no push layers under reduced motion");
   else {
-    assert(read.frames >= 5 && read.start >= 300 && monotone(read.xs, "in") && read.xs.at(-1) <= 1 && read.leftover === 0,
-      "the session page rides in from the right and lands on 0", JSON.stringify(read.xs));
+    assert(read.frames >= 5 && read.origin >= 300 && monotone(read.xs, "in") && read.xs.at(-1) <= 1 && read.leftover === 0,
+      "the session page rides in from the right and lands on 0", JSON.stringify({ origin: read.origin, xs: read.xs }));
     assert(read.mounted && read.layered.every((s) => s.under.length === 1), "with the list, still, mounted beneath it", JSON.stringify(read.layered[0]));
   }
   const back = pushRun(await page.evaluate(() => window.__push.run("#history", () => document.querySelector("[data-history-back]").click(), 900)));
@@ -2105,8 +2102,8 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
     dash: !document.querySelector("#todayDash").classList.contains("hidden"), left: document.querySelectorAll(".is-push-over,.is-push-under").length }));
   assert(outFocus.draft && outFocus.dash && outFocus.left === 0, "Back from Focus keeps the draft (G-43) and shows Today", JSON.stringify(outFocus));
   assert(outFocus.focus === "startWorkout" || outFocus.focus === "reviewTodaySession", "focus returns to Today's leading control", outFocus.focus);
-  if (!reduced) assert(exitFocus.frames >= 5 && exitFocus.start <= 40 && monotone(exitFocus.xs, "out") && exitFocus.leftover === 0,
-    "Focus carries off to the right as the reverse push", JSON.stringify(exitFocus.xs));
+  if (!reduced) assert(exitFocus.frames >= 5 && exitFocus.origin !== null && exitFocus.origin <= 40 && monotone(exitFocus.xs, "out") && exitFocus.leftover === 0,
+    "Focus carries off to the right as the reverse push", JSON.stringify({ origin: exitFocus.origin, xs: exitFocus.xs }));
 
   assert(errors.length === 0, `no page errors in the push run${tag}`, errors.join(" | "));
   await context.close();
