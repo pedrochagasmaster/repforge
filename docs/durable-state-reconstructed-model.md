@@ -28,7 +28,7 @@ This document reconstructs the live durable state architecture of RepForge follo
 | `repforge:state-write` | WebLocks (`navigator.locks`) | Mutation serialization | Acquired by all state mutations (`enqueueWrite`) and boot replica resolution (`resolveBootReplicas`). |
 | `repforge_draft_v1` | `localStorage` | Active DraftV2 | Workout draft session state. |
 | `repforge_draft_v1:v2-checkpoint` | `localStorage` | Draft checkpoint | Atomic checkpoint for recovery. |
-| `repforge_draft_v1:closing:<id>` | `localStorage` | Closing barrier | Coordinates draft promotion/discard during transaction close. |
+| `repforge_draft_v1:closing:<id>` | `localStorage` | Closing barrier | Coordinates draft promotion/discard during transaction close. For a transaction without a journal it also holds `provisional.raw`, the draft the transaction leaves behind. |
 | `repforge_draft_v1:pending:<id>` | `localStorage` | Draft sidecar | Staged draft changes linked to a journal transaction ID. |
 | `_storageDraftTransaction` | Snapshot metadata | In-flight marker | Embedded in snapshot during draft-coordinated transactions; stripped upon finalization. |
 | `_storageSetupActivation` | Snapshot metadata | Setup activation marker | `{ version: 1, programId, raw, revision }` embedded to guarantee activation idempotency. |
@@ -108,7 +108,7 @@ This document reconstructs the live durable state architecture of RepForge follo
 
 - `app.js` supplies a host adapter for state rebasing, recovery-carrier validation, the pure WorkoutDraft parser, live-state access, setup-draft observation, recovery retention, and accepted-snapshot adoption. The durable module owns DraftV2 storage ordering. Toasts and other presentation effects stay in `app.js`; one module health event produces one host notification.
 
-- The journal holds three copies of the state, so it stops fitting localStorage long before the state does. When a journal write (the first one, or the preflight or rollback rewrite under the lock) fails for quota, `localStorageHasRoom` checks that the new state and the draft step still fit; if they do, the save runs with no journal record, and otherwise it is refused. A save without a journal that is cut off before its first replica write is lost and not replayed. It was never reported as saved, and an open workout stays open. The next limit is the state itself (#1060).
+- The journal holds three copies of the state, so it stops fitting localStorage long before the state does. When a journal write (the first one, or the preflight or rollback rewrite under the lock) fails for quota, `localStorageHasRoom` checks that the new state and the draft step still fit, with a temporary filler written and removed in one synchronous step (boot removes one that a dead page left, before anything else); if they do, the save runs with no journal record, and otherwise it is refused. A save without a journal that is cut off before its first replica write is lost and not replayed. It was never reported as saved, and an open workout stays open. The next limit is the state itself (#1060).
 
 - Workout finish and program activation complete their presentation workflows only when the durable outcome is both `committed` and `settled`. A one-replica acceptance, deferred DraftV2 finalization, or pending journal cleanup keeps the current input/review surface available for recovery even when the accepted snapshot is already present in a durable replica.
 
