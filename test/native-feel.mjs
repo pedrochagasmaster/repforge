@@ -95,9 +95,10 @@ async function waitForApp(page) {
   });
 }
 
-async function todayPage(browser, { reducedMotion = "no-preference", theme = "light", layer = true } = {}) {
+async function todayPage(browser, { reducedMotion = "no-preference", theme = "light", layer = true, init = null } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion });
   const page = await context.newPage();
+  if (init) await page.addInitScript(init);
   if (!layer) await page.route("**/motion-layer.js*", route => route.abort());
   page.on("dialog", (d) => d.accept());
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
@@ -2108,6 +2109,24 @@ const scrollToEnd = (page) => page.evaluate(() => window.scrollTo(0, document.do
 const waitScrolled = (page, barSel, want = true) => page.waitForFunction(
   ([s, w]) => document.querySelector(s)?.classList.contains("is-scrolled") === w, [barSel, want], { timeout: 3000 }
 ).then(() => true, () => false);
+/** Keeps the crossings of Today's title while `hold()` is on, and hands them over in one call, as a busy page does. */
+const holdTitleCrossings = () => {
+  let held = null;
+  window.IntersectionObserver = class extends window.IntersectionObserver {
+    constructor(callback, options) {
+      super((entries, observer) => {
+        if (!held || !entries[0].target.matches("#log .page-title")) { callback(entries, observer); return; }
+        held.entries.push(...entries);
+        held.deliver = (all) => callback(all, observer);
+      }, options);
+    }
+  };
+  window.__titleCrossings = {
+    hold: () => { held = { entries: [], deliver: null }; },
+    seen: () => held.entries.map((entry) => entry.isIntersecting),
+    release: () => { const { entries, deliver } = held; held = null; deliver(entries); },
+  };
+};
 /** The title's own opacity transition (160ms) runs after the class flips, so
  * a read taken straight after `waitScrolled` can still catch its start value;
  * wait for the transition's end state instead of reading right after the class change. */
@@ -2244,6 +2263,31 @@ async function navigationBars(browser) {
     await page.evaluate(() => window.scrollTo(0, 0));
     const reachedTop = await waitScrolled(page, "#logTopbar", false);
     assert(reachedTop, "scrolling back up clears both again");
+    await context.close();
+  }
+
+  phase("Crossings reported together leave the bar where the last one put the title");
+  {
+    const { context, page } = await todayPage(browser, { init: holdTitleCrossings });
+    const crossed = (want) => page.waitForFunction((w) => window.__titleCrossings.seen().join() === w, want.join(), { timeout: 5000 });
+    const release = () => page.evaluate(() => {
+      window.__titleCrossings.release();
+      return document.querySelector("#logTopbar").classList.contains("is-scrolled");
+    });
+    await page.evaluate(() => window.__titleCrossings.hold());
+    await scrollToEnd(page);
+    await crossed([false]);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await crossed([false, true]);
+    assert(await release() === false, "scrolled away and back at the top: no bar over the title");
+    await scrollToEnd(page);
+    await waitScrolled(page, "#logTopbar", true);
+    await page.evaluate(() => window.__titleCrossings.hold());
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await crossed([true]);
+    await scrollToEnd(page);
+    await crossed([true, false]);
+    assert(await release() === true, "back to the top and scrolled away again: the bar stays");
     await context.close();
   }
 

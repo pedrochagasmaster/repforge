@@ -5700,8 +5700,10 @@ function mountTopBars(){
     .forEach(([viewSel,barSel])=>{
       const bar=$(barSel),title=document.querySelector(`${viewSel} .pagehead .page-title`);
       if(!bar||!title)return;
+      // A busy page reports several crossings in one call, oldest first; the last is where the title is now.
       // A title that isn't laid out (its page is hidden) hasn't scrolled under anything.
-      new IntersectionObserver(([entry])=>{const scrolled=!entry.isIntersecting&&entry.boundingClientRect.height>0;
+      new IntersectionObserver(entries=>{const entry=entries[entries.length-1];
+        const scrolled=!entry.isIntersecting&&entry.boundingClientRect.height>0;
         bar.classList.toggle("is-scrolled",scrolled)},
         {threshold:0,rootMargin}).observe(title)})}
 mountTopBars();
