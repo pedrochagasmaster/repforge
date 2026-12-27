@@ -312,6 +312,16 @@ async function openReviewWithHeldCheck(browser) {
   await page.clock.setFixedTime(START);
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
   await waitForAppBoot(page, { base: BASE });
+  // The app's own request for a redraw, counted, and there for a test to make.
+  await page.evaluate(() => {
+    const Review = window.RepForgeProgramReview;
+    window.__reviewRedraws = 0;
+    window.RepForgeProgramReview = { ...Review, mountProgramReview: (host, adapter) => {
+      const mount = Review.mountProgramReview(host, adapter);
+      window.__redrawReview = () => { mount.refresh(); window.__reviewRedraws++; };
+      return { ...mount, refresh: window.__redrawReview };
+    } };
+  });
   await page.click("#firstRunCreate");
   await answerRecommend(page, { skipBasics: true });
   const offer = page.locator("#entryReview [data-review-confirm-offer-action]").first();
@@ -339,16 +349,14 @@ async function openReviewWithHeldCheck(browser) {
     await page.waitForFunction((workerId) =>
       window.__repforgeOfferWorkerHarness.held.some((held) => held.workerId !== workerId), foreground, { timeout: 15000 });
   };
-  /** Ends the held check and waits until the review has been drawn again. */
+  /** Ends the held check and waits until the app has asked for the redraw that follows. */
   const redraw = async () => {
     await page.evaluate(() => {
-      window.__reviewRedrawn = false;
-      new MutationObserver((_records, observer) => { observer.disconnect(); window.__reviewRedrawn = true; })
-        .observe(document.querySelector("#entryReview"), { childList: true, subtree: true });
+      window.__reviewRedraws = 0;
       window.__repforgeOfferWorkerHarness.hold = false;
       window.__repforgeOfferWorkerHarness.releaseHeld();
     });
-    await page.waitForFunction(() => window.__reviewRedrawn === true, undefined, { timeout: 15000 });
+    await page.waitForFunction(() => window.__reviewRedraws > 0, undefined, { timeout: 15000 });
   };
   return { context, page, offer, exerciseId, undo, confirmAndHoldCheck, redraw };
 }
@@ -445,6 +453,23 @@ async function backgroundRedrawLeavesTheReviewInUse(browser) {
     assert.equal(await field.evaluate((input) => input === document.activeElement), true, "the same field is still there");
   });
   await closeSheet();
+  const openSheet = page.locator("#reviewSheet.is-open");
+  // A sheet gives the focus back to the control that opened it, also when that control has been drawn again (#1077).
+  for (const opener of ["slot", "day-name", "day-menu", "title", "block-edit"]) {
+    await step(`the focus after the sheet of ${opener} closes, by keyboard`, async () => {
+      await page.locator(`#entryReview [data-review-${opener}]`).first().focus();
+      const { control, role, name } = await focused();
+      assert.equal(role, "button");
+      await page.keyboard.press("Enter");
+      await openSheet.waitFor({ state: "visible", timeout: 5000 });
+      await page.evaluate(() => window.__redrawReview());
+      await page.keyboard.press("Escape");
+      await closeSheet();
+      const after = await focused();
+      assert.deepEqual({ control: after.control, role: after.role, name: after.name }, { control, role, name });
+    });
+    await closeSheet();
+  }
   await step("the focus on an exercise that is removed, by keyboard", async () => {
     const row = page.locator("#entryReview [data-review-slot] + [data-review-slot]").first();
     const { removed, above } = await row.evaluate((element) =>
@@ -458,6 +483,24 @@ async function backgroundRedrawLeavesTheReviewInUse(browser) {
     await page.locator(`#entryReview [data-review-slot="${removed}"]`).waitFor({ state: "detached", timeout: 15000 });
     const { control, ring, role } = await focused();
     assert.deepEqual({ control, ring, role }, { control: { reviewSlot: above }, ring: true, role: "button" });
+  });
+  await step("the focus after an exercise's rest time changes, by keyboard", async () => {
+    const row = page.locator("#entryReview [data-review-slot]").first();
+    const slot = await row.getAttribute("data-review-slot");
+    await row.focus();
+    await page.keyboard.press("Enter");
+    const rest = openSheet.locator('[data-review-rest][aria-checked="false"]').first();
+    const seconds = await rest.getAttribute("data-review-rest", { timeout: 5000 });
+    await rest.focus();
+    await page.keyboard.press("Enter");
+    await page.waitForFunction((chosen) => !document.querySelector("#entryReview").hasAttribute("aria-busy") &&
+      document.querySelector(`#reviewSheet [data-review-rest="${chosen}"]`).getAttribute("aria-checked") === "true",
+    seconds, { timeout: 5000 });
+    await openSheet.locator("[data-review-done]").focus();
+    await page.keyboard.press("Enter");
+    await page.locator("#reviewSheet").waitFor({ state: "hidden", timeout: 5000 });
+    const { control, role } = await focused();
+    assert.deepEqual({ control, role }, { control: { reviewSlot: slot }, role: "button" });
   });
   assert.deepEqual(failures, [], "a redraw leaves the review in use");
   await context.close();
