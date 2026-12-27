@@ -668,6 +668,186 @@ try {
       await quotaContext.close();
     }
   }
+
+  console.log("\na second change before the first save ends");
+  {
+    const lateContext = await browser.newContext();
+    const late = await lateContext.newPage();
+    try {
+      await late.goto(BASE, { waitUntil: "domcontentloaded" });
+      await waitForApp(late);
+
+      /** Saves drained, both replicas holding one known state, the app booted from it. */
+      const startFromKnownState = async () => {
+        const known = seededState();
+        known._storageRevision = 70;
+        known.settings.restSec = 30;
+        known.settings.keepAwake = true;
+        known.settings.restAutoStart = true;
+        known.programMeta.name = "Alpha";
+        await putBoth(late, known);
+        await late.reload({ waitUntil: "domcontentloaded" });
+        await waitForApp(late);
+        await flushStorage(late);
+      };
+      /** The next save stops after its localStorage write and before its IndexedDB write. Later writes pass. */
+      const holdNextSave = () =>
+        late.evaluate(() => {
+          const io = window.RepForgeDurableState.storageIO;
+          const writeIdb = io.writeIdb;
+          let release;
+          const gate = new Promise((resolve) => {
+            release = resolve;
+          });
+          window.__saveHeld = false;
+          window.__releaseHeldSave = release;
+          io.writeIdb = async (snapshot) => {
+            io.writeIdb = writeIdb;
+            window.__saveHeld = true;
+            await gate;
+            return writeIdb(snapshot);
+          };
+        });
+      const releaseAndDrain = async () => {
+        await late.evaluate(() => window.__releaseHeldSave());
+        await flushStorage(late);
+      };
+      const observe = async (pick) => {
+        const stored = await readBoth(late);
+        const live = await late.evaluate(() => window.__repforgeWorkoutDraft.state());
+        return { local: pick(stored.local), idb: pick(stored.idb), live: pick(live) };
+      };
+      /** Without this the second change could come after the first save ended, and the scenario would prove nothing. */
+      const checkFirstSaveHeld = async (label, pick, first, old) => {
+        await late.waitForFunction(() => window.__saveHeld === true);
+        const seen = await observe(pick);
+        check(
+          seen.local === first && seen.live === old,
+          `${label}: the first save is held, written to localStorage and not yet in live state`,
+          seen
+        );
+      };
+      const scenario = async (label, run) => {
+        try {
+          await startFromKnownState();
+          await run();
+        } catch (error) {
+          check(false, `${label}: the scenario ran to its end`, String(error?.message || error));
+        } finally {
+          // A save left held would block the next scenario's drain.
+          await late.evaluate(() => window.__releaseHeldSave?.());
+        }
+      };
+
+      const restOf = (snapshot) => snapshot?.settings?.restSec;
+      const awakeOf = (snapshot) => snapshot?.settings?.keepAwake;
+      const nameOf = (snapshot) => snapshot?.programMeta?.name;
+
+      const openRestField = async () => {
+        await late.click("#openSettings");
+        await late.click("#restSecRow");
+        await late.waitForFunction(() => {
+          const panel = document.querySelector("#restSecPanel");
+          return panel.classList.contains("is-open") && panel.style.height === "" && panel.style.overflow === "";
+        });
+      };
+      const enter = async (selector, value) => {
+        await late.locator(selector).fill(value);
+        await late.locator(selector).blur();
+      };
+      const openProgram = () => late.click('nav button[data-view="program"]');
+
+      await scenario("rest 30 → 15 → 30", async () => {
+        await openRestField();
+        await holdNextSave();
+        await enter("#restSec", "15");
+        await checkFirstSaveHeld("rest 30 → 15 → 30", restOf, 15, 30);
+        await enter("#restSec", "30");
+        await releaseAndDrain();
+        const seen = { ...(await observe(restOf)), field: await late.locator("#restSec").inputValue() };
+        check(
+          seen.local === 30 && seen.idb === 30 && seen.live === 30 && seen.field === "30",
+          "a rest default changed and changed back keeps the last value",
+          seen
+        );
+      });
+
+      await scenario("switch off → on", async () => {
+        await late.click("#openSettings");
+        await holdNextSave();
+        await late.click("#keepAwakeToggle");
+        await checkFirstSaveHeld("switch off → on", awakeOf, false, true);
+        await late.click("#keepAwakeToggle");
+        await releaseAndDrain();
+        const seen = {
+          ...(await observe(awakeOf)),
+          field: await late.locator("#keepAwake").isChecked(),
+          pressed: await late.locator("#keepAwakeToggle").getAttribute("aria-pressed"),
+        };
+        check(
+          seen.local === true && seen.idb === true && seen.live === true && seen.field === true && seen.pressed === "true",
+          "a switch tapped twice ends where it started",
+          seen
+        );
+      });
+
+      await scenario("name Alpha → Beta → Alpha", async () => {
+        await openProgram();
+        await holdNextSave();
+        await enter("#programName", "Beta");
+        await checkFirstSaveHeld("name Alpha → Beta → Alpha", nameOf, "Beta", "Alpha");
+        await enter("#programName", "Alpha");
+        await releaseAndDrain();
+        const seen = { ...(await observe(nameOf)), field: await late.locator("#programName").inputValue() };
+        check(
+          seen.local === "Alpha" && seen.idb === "Alpha" && seen.live === "Alpha",
+          "a program name changed and changed back keeps the last value",
+          seen
+        );
+      });
+
+      await scenario("name Alpha → Beta → Gamma", async () => {
+        await openProgram();
+        await holdNextSave();
+        await enter("#programName", "Beta");
+        await checkFirstSaveHeld("name Alpha → Beta → Gamma", nameOf, "Beta", "Alpha");
+        await enter("#programName", "Gamma");
+        await releaseAndDrain();
+        const beforeNextSave = await observe(nameOf);
+        await late.click('nav button[data-view="log"]');
+        await late.click("#openSettings");
+        await late.click("#restAutoStartToggle");
+        await flushStorage(late);
+        const unrelated = await observe((snapshot) => snapshot?.settings?.restAutoStart);
+        const seen = await observe(nameOf);
+        check(
+          unrelated.local === false && unrelated.idb === false &&
+            seen.local === "Gamma" && seen.idb === "Gamma" && seen.live === "Gamma",
+          "a later unrelated save keeps the last program name",
+          { beforeNextSave, afterNextSave: seen, unrelatedSave: unrelated }
+        );
+      });
+
+      await scenario("rest 30 → 15 → 30, then reload", async () => {
+        await openRestField();
+        await holdNextSave();
+        await enter("#restSec", "15");
+        await checkFirstSaveHeld("rest 30 → 15 → 30, then reload", restOf, 15, 30);
+        await enter("#restSec", "30");
+        await late.reload({ waitUntil: "domcontentloaded" });
+        await waitForApp(late);
+        await flushStorage(late);
+        const seen = await observe(restOf);
+        check(
+          seen.local === 30 && seen.idb === 30,
+          "the last rest default survives a reload that comes before the first save ends",
+          seen
+        );
+      });
+    } finally {
+      await lateContext.close();
+    }
+  }
 } finally {
   await context.close();
   await browser.close();
