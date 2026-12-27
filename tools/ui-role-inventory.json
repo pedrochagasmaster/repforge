@@ -5188,8 +5188,6 @@
         "onboarding-recommend/weight",
         "onboarding-recommend/weight-lb",
         "onboarding-recovery/rules-drift",
-        "onboarding-start/hub",
-        "onboarding-start/hub-existing",
         "onboarding-recommend/muscle-priorities-skip",
         "onboarding-recommend/deload-start"
       ]
@@ -10020,8 +10018,6 @@
         "onboarding-recommend/session-length",
         "onboarding-recommend/sex",
         "onboarding-recovery/rules-drift",
-        "onboarding-start/hub",
-        "onboarding-start/hub-existing",
         "progress/schedule-diagnosis",
         "onboarding-recommend/result-block-sheet",
         "onboarding-recommend/result-block-5",
@@ -10061,8 +10057,6 @@
         "onboarding-recommend/session-length",
         "onboarding-recommend/sex",
         "onboarding-recovery/rules-drift",
-        "onboarding-start/hub",
-        "onboarding-start/hub-existing",
         "progress/schedule-diagnosis",
         "onboarding-recommend/result-block-sheet",
         "onboarding-recommend/result-block-5",
@@ -18384,17 +18378,6 @@
       ]
     },
     {
-      "id": "featured-entry-action",
-      "selector": ".entry-card--primary",
-      "role": "primary",
-      "rationale": "Recommendation is the featured entry action, not a user-selected option.",
-      "owner": "plan-054/058",
-      "catalogStates": [
-        "onboarding-start/hub",
-        "onboarding-start/hub-existing"
-      ]
-    },
-    {
       "id": "full-screen-entry-gate",
       "selector": "#firstRun",
       "role": "modal",
@@ -19241,8 +19224,6 @@
       "rationale": "The 1.5px required ring carries the light off-track extent in both themes; the on track keeps its existing fill.",
       "owner": "plan-054/055/057/058",
       "catalogStates": [
-        "onboarding-start/hub",
-        "onboarding-start/hub-existing",
         "program/overview",
         "program/editor-day-name-refused",
         "program/progression-editor",
@@ -19265,8 +19246,6 @@
       "rationale": "The small thumb shadow separates the movable switch affordance from its track; it is part of the existing reversible selection control.",
       "owner": "plan-054/055/057/058",
       "catalogStates": [
-        "onboarding-start/hub",
-        "onboarding-start/hub-existing",
         "program/overview",
         "program/editor-day-name-refused",
         "program/progression-editor",
@@ -19277,21 +19256,6 @@
         "settings/privacy",
         "program/relay-send-row",
         "today/relay-send-nothing"
-      ]
-    },
-    {
-      "id": "accent-keyline-required-boundary",
-      "token": "--control-accent-keyline-shadow",
-      "selectors": [
-        ".entry-card--primary"
-      ],
-      "role": "required boundary",
-      "boundary": "required",
-      "rationale": "One inset keyline reinforces the existing accent boundary on the featured primary card. Entry selections no longer use it: a chosen option takes the quiet ink ring (Q-E, OG-4, --boundary-selected-quiet), so the keyline expresses only the primary role's required boundary and does not alter dimensions or add elevation.",
-      "owner": "plan-054/058",
-      "catalogStates": [
-        "onboarding-start/hub",
-        "onboarding-start/hub-existing"
       ]
     },
     {

@@ -153,7 +153,7 @@
       {
         "file": "styles.css",
         "match": ".entry-card--primary",
-        "reason": "The UI role inventory still records the featured entry action."
+        "reason": "No renderer emits the class and the UI role inventory no longer records it. Removing the rules is a CSS change of its own."
       },
       {
         "file": "styles.css",

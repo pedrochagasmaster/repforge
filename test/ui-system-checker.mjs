@@ -429,7 +429,7 @@ function radiusContractErrors(candidate) {
       JSON.stringify(variant.radiusRecipes) !== JSON.stringify(radiusRecipe)) return ["landing stage radius scope or recipe changed"];
   return [];
 }
-assert.equal(inventory.contextualVariants.length, 17, "the landing recipes (with Track's peer pill, Packet F), radius and headline, the workout shelf and the Focus hero (owner, 2026-10-28) make 17 contextual variants (the summary hero is a title-role consumer, not a variant)");
+assert.equal(inventory.contextualVariants.length, 16, "the landing recipes (with Track's peer pill, Packet F), radius and headline, the workout shelf and the Focus hero (owner, 2026-10-28) make 16 contextual variants (the summary hero is a title-role consumer, not a variant)");
 assert.deepEqual(radiusContractErrors(inventory), [], "the proof's phone plate and its compact plate retain the Plan 054 geometry");
 
 // Owner decision L-1 (PR #295): the ink pill with its arrow and the one floating Build control. Packet F makes Track
