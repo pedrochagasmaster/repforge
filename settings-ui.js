@@ -247,6 +247,7 @@
   function renderSettings(){
     renderProfileSettings();
     renderGuideReplayList();
+    forgetRefused();
     const state={settings:shownSettings()};
     const unitNow=state.settings.unit==="lb"?"lb":"kg";
     const mj=inputEl("#minJump"),rh=inputEl("#rirHigh"),hr=inputEl("#hardRir"),rs=inputEl("#restSec"),un=selectEl("#unit");
@@ -324,9 +325,11 @@
     for(const setting of changed)captureEvent("settings_changed",{setting})}
   /* While a Settings save is open, memory still holds the values from before it. The controls then show what was last
      asked for, and the next save compares with that: it holds only what it changes itself, so a value put back is saved
-     and a refused one is not. Unit and effort are shown from memory: each also rewrites the workout in progress. */
-  /** @type {Map<string, {value: unknown, by: object}>} */
+     and a refused one is not. A refused value stays here, with no save, for as long as a control may still show it.
+     Unit and effort are shown from memory: each also rewrites the workout in progress. */
+  /** @type {Map<string, {value: unknown, by: object|null}>} */
   const asked=new Map();
+  function forgetRefused(){for(const[key,{by}]of asked)if(!by)asked.delete(key)}
   /** @returns {SettingsRecord} */
   function shownSettings(){
     const kept=getState().settings,shown={...kept};
@@ -335,6 +338,7 @@
     return shown}
   /** @param {boolean} [silent] */
   async function commitSettings(silent){
+    if(!silent)forgetRefused(); // The Save button asks for all the controls show, a refused value too.
     const state=getState(),shown=shownSettings();
     const editRevision=settingsEditRevision;const settingsBefore=cloneSnapshot(state.settings);
     /** @param {string} sel
@@ -389,8 +393,8 @@
     const before=DurableState.rebaseStateChange(wanted,shown,state.settings);
     let result;
     try{result=await commitProposedState(proposal,storageIO,{effect:unitEffect||modeEffect,asked:{settings:before}})}
-    finally{for(const[key,last]of asked)if(last.by===proposal)asked.delete(key)}
-    if(!(result.localOk||result.idbOk)){renderSettings();return result}
+    finally{for(const[key,last]of asked)if(last.by===proposal){if(result?.localOk||result?.idbOk)asked.delete(key);else last.by=null}}
+    if(!(result.localOk||result.idbOk)){if(editRevision===settingsEditRevision)renderSettings();return result}
     // Overlapping held steps can retain an earlier completion in live state.
     // Once the latest edit commits, the durable owner supplies the settings to paint.
     if(editRevision===settingsEditRevision)setStateSettings(DurableState.getPersistHead().settings);
