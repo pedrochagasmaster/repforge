@@ -694,7 +694,7 @@ type EntryReviewAdapter = {
   exerciseWord: (n: number) => string;
   exerciseCount: (n: number) => string;
   sheet: () => { el: HTMLElement | null; title: HTMLElement | null; body: HTMLElement | null; foot: HTMLElement | null };
-  openSheet: (options?: { onClose?: () => void }) => void;
+  openSheet: (options?: { onClose?: () => void; returnFocus?: () => Element | null }) => void;
   closeSheet: () => Promise<boolean>;
   pickExercise: (options: EntryReviewPick) => Promise<string | null>;
   confirm: (options: EntryReviewConfirmation) => Promise<boolean>;

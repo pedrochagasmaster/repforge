@@ -772,23 +772,25 @@
       return [...control.attributes].filter(({ name }) => name.startsWith("data-review-"))
         .map(({ name, value }) => `[${name}="${CSS.escape(value)}"]`).join("");
     }
+    /** Remembers which control in `area` has the focus. The function it returns finds that control after a redraw or, when
+     *  it is gone, the nearest one before it (#1073, #1077).
+     *  @param {Element} area */
+    function focusPlace(area) {
+      const controls = [...area.querySelectorAll("button, input, [tabindex]")];
+      const selectors = controls.slice(0, controls.indexOf(doc.activeElement) + 1).reverse().map(controlSelector).filter(Boolean);
+      return () => selectors.map((selector) => area.querySelector(`${selector}:not([disabled])`)).find(Boolean) || null;
+    }
     /* Draws the review and its open sheet again, which can happen while the lifter is using them: the check of the offers
-       ends, or a save does. The focus stays on its control or, when that is gone, moves to the nearest one before it
-       (#1073). */
+       ends, or a save does. The focus keeps its place. */
     function redraw({ before = null, focus = null, prescriptionSlotId = null } = {}) {
-      const focused = doc.activeElement, area = [host, adapter.sheet().el].find((el) => el.contains(focused));
-      const controls = area ? [...area.querySelectorAll("button, input, [tabindex]")] : [];
-      const selectors = controls.slice(0, controls.indexOf(focused) + 1).reverse().map(controlSelector).filter(Boolean);
+      const area = [host, adapter.sheet().el].find((el) => el.contains(doc.activeElement));
+      const place = area && focusPlace(area);
       paint({ before, focus });
       paintSheet({ prescriptionSlotId, again: true });
-      if (!area || doc.activeElement !== doc.body) return;
-      for (const selector of selectors) {
-        const control = area.querySelector(selector);
-        if (!control || control.disabled) continue;
-        if (adapter.motion?.focusQuietly) adapter.motion.focusQuietly(control);
-        else control.focus({ preventScroll: true });
-        return;
-      }
+      const control = doc.activeElement === doc.body ? place?.() : null;
+      if (!control) return;
+      if (adapter.motion?.focusQuietly) adapter.motion.focusQuietly(control);
+      else control.focus({ preventScroll: true });
     }
     function measure() {
       return new Map([...host.querySelectorAll("[data-id]")].map((row) => [row.dataset.id, row.getBoundingClientRect()]));
@@ -1019,8 +1021,9 @@
     }
     function openSheet() {
       const parts = adapter.sheet();
+      const returnFocus = host.contains(doc.activeElement) ? focusPlace(host) : undefined;
       paintSheet();
-      adapter.openSheet({ onClose: () => { sheet = null; } });
+      adapter.openSheet({ returnFocus, onClose: () => { sheet = null; } });
       if (sheet?.kind === "rename") {
         const input = parts.body.querySelector("#reviewRenameInput");
         input?.focus();
