@@ -121,10 +121,8 @@ that did not); the
 coordinator cancels a merged pull request's remaining `ci-full` jobs. Nobody dispatches `ci-full` by hand: the push runs it. Pull requests
 test their head commit, so a red run reproduces with `git checkout <sha>` and
 the printed rerun command.
-This workflow emits an aggregate status check named `ci`. At the time this CI
-change was refreshed, `main` had branch protection disabled and no required
-status contexts. This PR does not change branch protection. If it is enabled in
-a separate change, requiring `ci` is a separate repository configuration step.
+`main` requires the `ci` status check (not strict, no review requirement, admins
+not enforced), set 2026-12-27.
 
 A newer push to the same pull request (or a newer manual run on the same branch)
 cancels the run in progress, both lanes at once; runs on `main` never cancel each

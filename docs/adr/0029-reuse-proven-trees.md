@@ -45,9 +45,9 @@ recommendation".
   saving therefore depends on how pull requests are merged.
 - A flaky browser suite is seen less often on `main`. It is still seen on pull
   requests, where it must be fixed anyway, and in the nightly run.
-- A push that skipped its browser jobs is a green run, so it closes an open `main-red`
-  issue. If the nightly run opened that issue for a cause outside the code, the next
-  pull request or nightly run goes red on it again.
+- A push that skipped a lane says nothing new about it, so it leaves an open `main-red`
+  issue as it is. Only a green run of both lanes closes the issue, which may take until
+  the next nightly run.
 - Pull requests restore the Chromium cache that a browser job on `main` saved. After a
   change to `test/package-lock.json` they may have to download it themselves until
   the next nightly run saves a new one.

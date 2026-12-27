@@ -2045,13 +2045,13 @@ test("fail-fast records unexecuted commands while keep-going runs them", async (
   assert.equal(existsSync(join(cwd, "later-ran")), true);
 });
 
-test("a red main opens or updates one main-red issue and a green main closes it", (t) => {
+test("a red main opens or updates one main-red issue, and only a green run of both browser lanes closes it", (t) => {
   const workflow = readFileSync(join(process.cwd(), ".github/workflows/main-red.yml"), "utf8");
   const ciName = readFileSync(join(process.cwd(), ".github/workflows/ci.yml"), "utf8").match(/^name: (.+)$/m)?.[1];
   assert.match(workflow, new RegExp(`on:\\n  workflow_run:\\n    workflows: \\[${ciName}\\]\\n    types: \\[completed\\]\\n    branches: \\[main\\]\\n`),
     "it follows completed CI runs on main only");
   const permissions = workflow.match(/^permissions:\n((?: {2}\S.*\n)+)/m)?.[1].trim().split("\n").map((line) => line.trim()).sort();
-  assert.deepEqual(permissions, ["actions: read", "issues: write"], "issues to write the alert; actions only to read the failed jobs");
+  assert.deepEqual(permissions, ["actions: read", "issues: write"], "issues to write the alert; actions only to read the run's jobs");
   assert.match(workflow, /if: github\.event\.workflow_run\.head_branch == 'main' && \(github\.event\.workflow_run\.conclusion == 'failure' \|\| github\.event\.workflow_run\.conclusion == 'success'\)/,
     "cancelled or skipped runs change nothing");
   const script = workflow.split("        run: |\n")[1].split("\n").map((line) => line.replace(/^ {10}/, "")).join("\n");
@@ -2064,13 +2064,14 @@ test("a red main opens or updates one main-red issue and a green main closes it"
 args="$*"; printf '%s\\n' "\${args//$'\\n'/ / }" >> "$GH_LOG"
 case "$1 $2" in
   "issue list") [ -n "$OPEN_ISSUE" ] && echo "$OPEN_ISSUE" || true ;;
-  "run view") echo "browser (2/5), full-browser (7/12)" ;;
+  "run view") case "$*" in *'"success"'*) echo "$PASSED_JOBS" ;; *) echo "browser (2/5), full-browser (7/12)" ;; esac ;;
 esac
 `, { mode: 0o755 });
-  const run = (conclusion, open) => {
+  const complete = ["plan", "fast", "browser (1/5)", "service", "ci", "full-fast", "full-browser (1/14)", "ci-full"];
+  const run = (conclusion, open, passed = complete) => {
     const log = join(dir, `log-${conclusion}-${open || "none"}`);
     writeFileSync(log, "");
-    execFileSync("bash", ["-c", script], { env: { PATH: `${dir}:${process.env.PATH}`, GH_LOG: log, OPEN_ISSUE: open || "",
+    execFileSync("bash", ["-c", script], { env: { PATH: `${dir}:${process.env.PATH}`, GH_LOG: log, OPEN_ISSUE: open || "", PASSED_JOBS: passed.join("\n"),
       CONCLUSION: conclusion, RUN_ID: "41", RUN_URL: "https://github.com/o/r/actions/runs/41", HEAD_SHA: "abc1234" } });
     return readFileSync(log, "utf8").trim().split("\n").filter(Boolean);
   };
@@ -2085,6 +2086,11 @@ esac
   const closed = run("success", "17");
   assert.ok(closed.some((call) => call.startsWith("issue comment 17 --body CI is green on main again.")) && closed.includes("issue close 17"),
     "a green main comments and closes the open issue");
+  for (const skipped of [["browser"], ["full-browser"], ["browser", "full-browser"]]) {
+    const left = run("success", "17", complete.filter((name) => !skipped.includes(name.split(" ")[0])));
+    assert.ok(!left.some((call) => /^issue (create|comment|close|reopen)/.test(call)),
+      `a push that skipped its ${skipped.join(" and ")} shards on an earlier proof leaves the issue as it is`);
+  }
   const quiet = run("success", "");
   assert.ok(!quiet.some((call) => /^issue (create|comment|close)/.test(call)), "a green main with nothing open writes nothing");
 });
