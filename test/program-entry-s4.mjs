@@ -464,7 +464,7 @@ async function backgroundRedrawLeavesTheReviewInUse(browser) {
       await openSheet.waitFor({ state: "visible", timeout: 5000 });
       await page.evaluate(() => window.__redrawReview());
       await page.keyboard.press("Escape");
-      await closeSheet();
+      await page.locator("#reviewSheet").waitFor({ state: "hidden", timeout: 5000 });
       const after = await focused();
       assert.deepEqual({ control: after.control, role: after.role, name: after.name }, { control, role, name });
     });
