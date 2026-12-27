@@ -20,6 +20,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { isDeepStrictEqual } from "node:util";
 import DurableState from "../durable-state.js";
+import { createPlatform } from "./generative/model/draft-store-platform.mjs";
 
 const require = createRequire(import.meta.url);
 const WorkoutDraft = require("../workout-draft.js");
@@ -870,7 +871,8 @@ function installReplicaHarness(base) {
   }
 }
 
-// Fault Test D4: A rebased proposal must not commit when its WAL rewrite fails.
+// Fault Test D4: A rebased proposal must not commit when its WAL rewrite fails
+// for any reason but a full storage (that case is D4b, further down).
 {
   mockLocalStorage.clear();
   const base={program:[],log:[],programHistory:[],settings:{},programMeta:{},_storageRevision:7};
@@ -908,7 +910,7 @@ function installReplicaHarness(base) {
       if(failNextPending){
         failNextPending=false;
         injectedSetAttempt=pendingSetAttempts;
-        throw Object.assign(new Error("injected quota"),{name:"QuotaExceededError"})}}
+        throw new Error("injected rebase WAL write failure")}}
     return setItem(key,value)};
   try{
     const outcome=await DurableState.enqueueStateChange(base,proposal,DurableState.storageIO,{
@@ -1636,6 +1638,643 @@ console.log("\nBoot after a setup activation");
   DurableState.clearAllPendingJournal();
   mockLocalStorage.clear();
   replica.restore();
+}
+
+// --- Saves when the pending journal does not fit (#859) ---
+// The journal holds base, liveBase and proposal beside the stored state, so four
+// copies of the state pass localStorage's limit at about 1.3 million characters.
+// These cases run the shipped module over the platform's measured quota.
+{
+  const QUOTA = 5242880; // Chromium: 10 MB at two bytes a character.
+  const STATE = "repforge_v1", DRAFT = "repforge_draft_v1", JOURNAL = "repforge_pending_v1:", CLOSING = "repforge_draft_v1:closing:";
+  const slots = [0, 1, 2, 3, 4, 5];
+  const context = {
+    programId: "p", programFingerprint: "heavy-context", durableRevision: 4, dayId: "d", dayLabel: "Day 1",
+    scheduleDate: "2026-09-12", unit: "kg", rirMode: "numeric",
+    exercises: slots.map(i => ({
+      exerciseInstanceId: `s${i}`, legacyExerciseId: `s${i}`, sourceExerciseId: `src${i}`, displayName: `Exercise ${i}`,
+      sets: 3, setIds: [0, 1, 2].map(k => `s${i}-${k}`), minReps: 6, maxReps: 10, targetRir: 2, primary: "Quads",
+      secondary: "", movementPattern: "squat", notes: "", progressionStrategy: "double_progression",
+      sourceFingerprint: `f${i}`, programmedSets: [0, 1, 2].map(() => ({ suggestedLoad: 20, suggestedReps: 8, targetRir: 2 })),
+    })),
+  };
+  const sessionRows = session => Array.from({ length: 18 }, (_, i) => ({
+    session, date: "2026-09-12", day: "Day 1", name: `Exercise ${i % 6}`, exerciseId: `s${i % 6}`, set: i % 3 + 1,
+    load: 42.5, reps: 8, rir: 2, notes: "", created: "2026-09-12T13:41:24.980Z", primary: "Quads", secondary: "",
+    pad: "x".repeat(1040),
+  }));
+  // About 23,000 characters a session of 18 sets.
+  function heavyState(sessions, { note = "", padding = 0 } = {}) {
+    const log = [];
+    for (let k = 0; k < sessions; k++) log.push(...sessionRows(`session-${String(k).padStart(5, "0")}`));
+    if (note) log[0].notes = note;
+    return {
+      program: context.exercises.map(e => ({ id: e.exerciseInstanceId, day: "Day 1", name: e.displayName, sets: 3 })),
+      log, programHistory: [], settings: { rirHigh: 2, padding: "x".repeat(padding) }, programMeta: { id: "p" }, _storageRevision: 1,
+    };
+  }
+  function openTab(platform, state) {
+    let tab;
+    platform.openTab(opened => {
+      tab = opened;
+      tab.state = state;
+      tab.health = [];
+      tab.api.configureHost({
+        workoutDraft: WorkoutDraft, getLiveState: () => tab.state, workoutParseContext: () => context,
+        workoutDraftFault: tab.checkFault, readSetupDraftRaw: () => null, rebaseSharedSetupSnapshot: s => s,
+        applyAcceptedSnapshot(_base, snapshot) { tab.state = structuredClone(snapshot); },
+        normalizeRecoveryCarrierSnapshot: snapshot => ({ kind: "known", snapshot }), blockStartDraftGuard: () => null,
+      });
+      tab.api.addStorageHealthListener(h => tab.health.push(`${h.localOk ? "L" : "-"}${h.idbOk ? "I" : "-"}`));
+    });
+    return tab;
+  }
+  /** A device that holds `state` in both replicas and an open workout. */
+  async function device(state, { webkit = false } = {}) {
+    const platform = createPlatform();
+    platform.local.quota = QUOTA;
+    platform.local.webkit = webkit;
+    platform.bytes.set(STATE, JSON.stringify(state));
+    platform.replica.set(STATE, structuredClone(state));
+    const tab = openTab(platform, structuredClone(state));
+    tab.api.resetPersistenceBase(tab.state);
+    const now = platform.timestamp();
+    const draft = WorkoutDraft.create(context, {
+      draftId: "workout-live", writer: { installationId: "i", tabId: "t", operationId: "create" }, startedAt: now,
+      updatedAt: now, scheduleDate: "2026-09-12", selectedExerciseId: "s0", bodyweight: null, notes: "",
+    }, Object.fromEntries(context.exercises.map(e => [e.exerciseInstanceId, { exerciseInstanceId: e.exerciseInstanceId, setupNotes: "", sets: [] }])));
+    const draftRaw = JSON.stringify(WorkoutDraft.serialize(draft));
+    const [created] = await platform.settle([() => tab.api.DraftStore.compareAndSwapV2({ expectedRaw: null, nextRaw: draftRaw, operationId: "create" })]);
+    assert.equal(created.value?.status, "applied", "the heavy-state device starts with an open workout");
+    return { platform, tab, draftRaw };
+  }
+  const clearDraft = (dev, tab) => tab.api.draftEffectOutcome({ required: true, kind: "clear-draft", expectedRaw: dev.draftRaw, precondition: "abort-changed" });
+  const save = (tab, change, options = {}) => () => {
+    const base = structuredClone(tab.state), proposal = structuredClone(base);
+    change(proposal);
+    return tab.api.enqueueStateChange(base, proposal, options.io || tab.api.storageIO, { liveBase: base, ...options });
+  };
+  const setting = (dev, { tab = dev.tab, ...options } = {}) => save(tab, p => { p.settings.rirHigh = 7; }, options);
+  const finish = (dev, { tab = dev.tab, ...options } = {}) => () => save(tab, p => { p.log.push(...sessionRows("workout-live")); },
+    { expectedProgramId: "p", reconcileSessionIds: ["workout-live"], effect: clearDraft(dev, tab), ...options })();
+  async function run(dev, operation) {
+    const [settled] = await dev.platform.settle([operation]);
+    if (settled.status === "rejected") throw settled.reason;
+    return settled.value;
+  }
+  const workoutRows = snapshot => snapshot.log.filter(row => row.session === "workout-live").length;
+  function replicas(dev) {
+    const local = JSON.parse(dev.platform.bytes.get(STATE)), idb = dev.platform.replica.get(STATE);
+    return { local, idb, agree: local._storageRevision === idb._storageRevision && JSON.stringify(local) === JSON.stringify(idb) };
+  }
+  const leftovers = platform => [...platform.bytes.keys()].filter(key => /pending|closing/.test(key));
+  const storedEntries = platform => [...platform.bytes].sort(([a], [b]) => a < b ? -1 : 1);
+  const sameEntries = (platform, before) => {
+    const after = storedEntries(platform);
+    return after.length === before.length && after.every(([key, value], i) => key === before[i][0] && value === before[i][1]);
+  };
+  const warned = (tab, text) => tab.logs.some(entry => entry.message.startsWith(text));
+  const summary = (dev, result) => {
+    const { local, idb, agree } = replicas(dev);
+    return {
+      kind: result.kind, code: result.code, agree, rirHigh: [local.settings.rirHigh, idb.settings.rirHigh],
+      rows: [workoutRows(local), workoutRows(idb)], draft: dev.platform.bytes.has(DRAFT), left: leftovers(dev.platform),
+    };
+  };
+  const committedCleanly = (dev, result) => result.kind === "committed" && result.committed === true &&
+    result.settled === true && replicas(dev).agree && leftovers(dev.platform).length === 0;
+  const finishedOnce = (dev, result) => committedCleanly(dev, result) && workoutRows(replicas(dev).local) === 18 && !dev.platform.bytes.has(DRAFT);
+
+  console.log("\nSaves when the pending journal does not fit");
+  {
+    const dev = await device(heavyState(60));
+    const first = await run(dev, setting(dev));
+    check(committedCleanly(dev, first) && replicas(dev).local.settings.rirHigh === 7 && first.pendingJournalId === null,
+      "60 sessions: a setting commits to both replicas and leaves no journal", summary(dev, first));
+    const second = await run(dev, finish(dev));
+    check(finishedOnce(dev, second), "60 sessions: a finish commits to both replicas and clears the workout", summary(dev, second));
+  }
+  for (const [label, change, options, landed] of [
+    ["a recovery transaction", p => { p.settings.rirHigh = 7; }, { recoveryTransaction: true }, s => s.settings.rirHigh === 7],
+    ["a preflight rebase", p => { p.settings.rirHigh = 7; },
+      { preflight: ({ proposal }) => ({ proposal: { ...proposal, settings: { ...proposal.settings, rirHigh: 9 } } }) }, s => s.settings.rirHigh === 9],
+    ["a replacement", p => { p.settings.rirHigh = 5; p.log = p.log.slice(18); }, { replace: true }, s => s.settings.rirHigh === 5 && s.log.length === 59 * 18],
+  ]) {
+    const dev = await device(heavyState(60));
+    const result = await run(dev, save(dev.tab, change, options));
+    check(committedCleanly(dev, result) && landed(replicas(dev).local) && result.pendingJournalId === null,
+      `60 sessions: ${label} commits without a journal`, summary(dev, result));
+  }
+  {
+    const entry = { id: "custom:row", name: "Cable row" };
+    const dev = await device({ ...heavyState(60), customExercises: [entry] });
+    const result = await run(dev, save(dev.tab, p => { p.customExercises = []; },
+      { customMutationIntent: { version: 1, operation: "delete", id: entry.id, entry } }));
+    check(committedCleanly(dev, result) && replicas(dev).local.customExercises.length === 0 && result.pendingJournalId === null,
+      "60 sessions: a custom exercise delete commits without a journal", summary(dev, result));
+  }
+
+  // The journal is rewritten twice under the storage lock; either rewrite can be the one that does not fit.
+  for (const [label, operation, warning] of [
+    ["the rollback rewrite", dev => finish(dev), "pending rollback journal failed"],
+    ["the rollback rewrite of a recovery transaction", dev => setting(dev, { recoveryTransaction: true }), "pending rollback journal failed"],
+    ["the preflight rewrite", dev => setting(dev, { preflight: () => null }), "pending rebase journal failed"],
+    ["the preflight rewrite before a finish", dev => finish(dev, { preflight: () => null }), "pending rebase journal failed"],
+  ]) {
+    const dev = await device(heavyState(13));
+    dev.platform.armStorageFault({ method: "set", prefix: JOURNAL, mode: "quota", skip: 1 });
+    const result = await run(dev, operation(dev));
+    check(warned(dev.tab, warning) && committedCleanly(dev, result),
+      `A full storage at ${label} saves without the journal`, summary(dev, result));
+  }
+  {
+    // Another tab commits first, so the rollback this finish must add is a whole fourth copy that does not fit.
+    const dev = await device(heavyState(48));
+    const other = openTab(dev.platform, structuredClone(dev.tab.state));
+    other.api.resetPersistenceBase(other.state);
+    const theirs = await run(dev, setting(dev, { tab: other }));
+    const result = await run(dev, finish(dev));
+    check(theirs.kind === "committed" && warned(dev.tab, "pending rollback journal failed") && finishedOnce(dev, result) &&
+      replicas(dev).local.settings.rirHigh === 7,
+      "48 sessions, head ahead of base: the rollback rewrite runs out of room and the finish still commits", summary(dev, result));
+  }
+  // D4b: the quota case beside D4's abort.
+  {
+    const dev = await device(heavyState(13));
+    const result = await run(dev, setting(dev, { preflight: ({ proposal }) => {
+      dev.platform.armStorageFault({ method: "set", prefix: JOURNAL, mode: "quota" });
+      return { proposal: { ...proposal, settings: { ...proposal.settings, lang: "pt" } } };
+    } }));
+    check(committedCleanly(dev, result) && replicas(dev).local.settings.lang === "pt" && replicas(dev).local.settings.rirHigh === 7,
+      "D4b: a rebased proposal whose journal rewrite hits the quota commits when the state fits", summary(dev, result));
+  }
+  for (const [label, operation] of [
+    ["the preflight rewrite", dev => setting(dev, { preflight: () => null })],
+    ["the rollback rewrite", dev => finish(dev)],
+  ]) {
+    const dev = await device(heavyState(13));
+    const remove = dev.platform.local.storage.removeItem;
+    dev.platform.local.storage.removeItem = key => {
+      if (String(key).startsWith(JOURNAL)) throw new Error("injected journal removal failure");
+      return remove(key);
+    };
+    dev.platform.armStorageFault({ method: "set", prefix: JOURNAL, mode: "quota", skip: 1 });
+    const result = await run(dev, operation(dev));
+    check(result.journalFailed === true && result.pendingJournalCleanup === true && result.committed === false &&
+      replicas(dev).local._storageRevision === 1 && replicas(dev).idb._storageRevision === 1,
+      `A journal that cannot be removed after ${label} stays pending cleanup`, summary(dev, result));
+  }
+
+  // A refusal leaves every key and value of localStorage as it was.
+  for (const [label, operation] of [["a setting", dev => setting(dev)], ["a finish", dev => finish(dev)]]) {
+    const dev = await device(heavyState(60));
+    dev.platform.local.quota = dev.platform.local.used() + 1000;
+    const before = storedEntries(dev.platform);
+    const result = await run(dev, operation(dev));
+    check(result.kind === "rejected_failure" && result.code === "journal_failed" && sameEntries(dev.platform, before) &&
+      replicas(dev).idb._storageRevision === 1 && dev.platform.bytes.get(DRAFT) === dev.draftRaw,
+      `Full storage refuses ${label} and changes nothing`, summary(dev, result));
+  }
+  for (const [label, preflightJournalPending] of [["preflight rewrite", true], ["rollback rewrite", false]]) {
+    const dev = await device(heavyState(13));
+    const before = storedEntries(dev.platform);
+    const result = await run(dev, finish(dev, { preflightJournalPending, preflight: () => {
+      const journal = [...dev.platform.bytes].find(([key]) => key.startsWith(JOURNAL))[1];
+      dev.platform.local.quota = dev.platform.local.used() - journal.length + 1000;
+      return null;
+    } }));
+    check(result.journalFailed === true && result.pendingJournalCleanup === false && sameEntries(dev.platform, before) &&
+      replicas(dev).idb._storageRevision === 1,
+      `No room after the ${label} refuses the finish and changes nothing`, summary(dev, result));
+  }
+
+  // The filler that measures free space belongs to a full storage only.
+  for (const sessions of [13, 40, 50]) {
+    const dev = await device(heavyState(sessions));
+    const write = dev.platform.local.storage.setItem;
+    let fillers = 0;
+    dev.platform.local.storage.setItem = (key, value) => {
+      if (String(key).startsWith(JOURNAL) && String(value).startsWith("Ā")) fillers++;
+      return write(key, value);
+    };
+    const first = await run(dev, setting(dev));
+    const second = await run(dev, finish(dev));
+    check(first.kind === "committed" && second.kind === "committed" && fillers === 0,
+      `${sessions} sessions: a save whose journal fits writes no filler`, { fillers, first: first.kind, second: second.kind });
+  }
+
+  // A large restore: the journal fits, and the state does not fit beside it.
+  for (const sessions of [120, 200]) {
+    const dev = await device(heavyState(1));
+    const incoming = heavyState(sessions);
+    delete incoming._storageRevision;
+    const base = structuredClone(dev.tab.state);
+    const result = await run(dev, () => dev.tab.api.enqueueStateChange(base, incoming, dev.tab.api.storageIO,
+      { liveBase: base, replace: true, effect: clearDraft(dev, dev.tab) }));
+    const { local, idb } = replicas(dev);
+    check(committedCleanly(dev, result) && local.log.length === sessions * 18 && idb.log.length === sessions * 18 && !dev.platform.bytes.has(DRAFT),
+      `Restoring ${sessions} sessions on a nearly empty device commits to both replicas`,
+      { kind: result.kind, localOk: result.localOk, idbOk: result.idbOk, local: local.log.length, idb: idb.log.length });
+    check(dev.tab.health.length > 0 && dev.tab.health.every(h => h === "LI"),
+      `Restoring ${sessions} sessions never announces a one-copy save`, { health: dev.tab.health });
+  }
+
+  // WebKit counts one byte a character until one character above U+00FF doubles the whole string.
+  {
+    const dev = await device(heavyState(30, { note: "didn’t stop" }), { webkit: true });
+    const first = await run(dev, setting(dev));
+    const second = await run(dev, finish(dev));
+    check(first.kind === "committed" && finishedOnce(dev, second),
+      "WebKit's count, 30 sessions with a ’ in a note: a setting and a finish commit", summary(dev, second));
+  }
+
+  // Stop after every storage write, then boot: the old state or the new one, never a mix.
+  const canonical = value => Array.isArray(value) ? value.map(canonical) : value && typeof value === "object"
+    ? Object.fromEntries(Object.keys(value).sort().map(key => [key, canonical(value[key])])) : value;
+  const programContext = state => JSON.stringify(canonical({ programMetaId: state?.programMeta?.id || null, program: state?.program || [],
+    unit: state?.settings?.unit || "kg", rirMode: state?.settings?.rirMode || "numeric" }));
+  function recordWrites(platform) {
+    const points = [{ bytes: new Map(platform.bytes), replica: new Map(platform.replica), at: "before" }];
+    for (const [map, name] of [[platform.bytes, "localStorage"], [platform.replica, "IndexedDB"]]) {
+      for (const method of ["set", "delete"]) {
+        const write = map[method].bind(map);
+        map[method] = (key, value) => {
+          const unchanged = method === "set" ? map.get(key) === value : !map.has(key);
+          const out = write(key, value);
+          if (!unchanged) points.push({ bytes: new Map(platform.bytes), replica: new Map(platform.replica), at: `${name}.${method} ${key}` });
+          return out;
+        };
+      }
+    }
+    return points;
+  }
+  async function boot(point) {
+    const platform = createPlatform();
+    platform.local.quota = QUOTA;
+    for (const [key, value] of point.bytes) platform.bytes.set(key, value);
+    for (const [key, value] of point.replica) platform.replica.set(key, value);
+    const tab = openTab(platform, heavyState(0));
+    const [decision] = await platform.settle([() => tab.api.resolveBootReplicas()]);
+    if (decision.value?.kind !== "chosen") return { unresolved: decision.value?.reason || String(decision.reason) };
+    const snapshot = decision.value.snapshot;
+    tab.state = snapshot;
+    tab.api.resetPersistenceBase(snapshot);
+    await platform.settle([() => tab.api.DraftStore.promote(null, programContext(snapshot))]);
+    await platform.settle([() => tab.api.reconcileV2Checkpoint(tab.api.DraftStore.readCanonicalStatus(), "Day 1")]);
+    return { rows: workoutRows(snapshot), rirHigh: snapshot.settings.rirHigh, draft: platform.bytes.get(DRAFT) ?? null };
+  }
+  for (const sessions of [60, 130]) {
+    for (const [label, operation, holds] of [
+      ["a setting", dev => setting(dev), (seen, dev) => (seen.rirHigh === 2 || seen.rirHigh === 7) && seen.draft === dev.draftRaw],
+      ["a finish", dev => finish(dev), (seen, dev) => (seen.rows === 18 && seen.draft === null) || (seen.rows === 0 && seen.draft === dev.draftRaw)],
+    ]) {
+      const dev = await device(heavyState(sessions));
+      const points = recordWrites(dev.platform);
+      const result = await run(dev, operation(dev));
+      const broken = [];
+      for (const [index, point] of points.entries()) {
+        const seen = await boot(point);
+        if (seen.unresolved || !holds(seen, dev)) broken.push({ index, at: point.at, ...seen, draft: seen.draft === null ? "gone" : "kept" });
+      }
+      check(result.committed === true && points.length > 2 && broken.length === 0,
+        `${sessions} sessions: stopping after any write of ${label} boots into the old state or the new one`,
+        { kind: result.kind, points: points.length, broken: broken.slice(0, 4) });
+    }
+  }
+  // 13 sessions: the journal is still written, and a stop right after it is replayed.
+  for (const [label, operation, replayed] of [
+    ["a setting", dev => setting(dev), seen => seen.rirHigh === 7],
+    ["a finish", dev => finish(dev), seen => seen.rows === 18 && seen.draft === null],
+  ]) {
+    const dev = await device(heavyState(13));
+    const points = recordWrites(dev.platform);
+    await run(dev, operation(dev));
+    const journaled = points.find(point => point.at.startsWith(`localStorage.set ${JOURNAL}`));
+    const seen = journaled && await boot(journaled);
+    check(!!journaled && replayed(seen), `13 sessions: ${label} is journaled and replayed after a stop`, seen && { rows: seen.rows, rirHigh: seen.rirHigh });
+  }
+
+  // Two tabs, both lock orders.
+  for (const sessions of [60, 130]) {
+    for (const first of [0, 1]) {
+      const dev = await device(heavyState(sessions));
+      const other = openTab(dev.platform, structuredClone(dev.tab.state));
+      other.api.resetPersistenceBase(other.state);
+      let grant = 0;
+      const [finished, changed] = await dev.platform.settle([finish(dev), setting(dev, { tab: other })], () => grant++ === 0 ? first : 0);
+      const { local, agree } = replicas(dev);
+      check(finished.value?.committed === true && changed.value?.committed === true && agree && workoutRows(local) === 18 &&
+        local.settings.rirHigh === 7 && !dev.platform.bytes.has(DRAFT) && leftovers(dev.platform).length === 0,
+        `${sessions} sessions, two tabs, ${first ? "setting" : "finish"} first: both saves land`,
+        { finish: finished.value?.code ?? finished.value?.kind, setting: changed.value?.code ?? changed.value?.kind, agree, rows: workoutRows(local) });
+    }
+  }
+
+  // The band where the intermediate record of a finish (two copies of the state) only just fits, leaving no
+  // room for the draft checkpoint: with a journal near 40 sessions, without one near 105.
+  async function bandDevice(sessions, copies) {
+    const probe = await device(heavyState(sessions));
+    const others = [...probe.platform.bytes].filter(([key]) => key !== STATE).reduce((n, [key, raw]) => n + key.length + raw.length, 0);
+    const workouts = copies === 5 ? 2 : 1;
+    const extra = workouts * (JSON.stringify(sessionRows("workout-live")).length + probe.draftRaw.length * 1.3);
+    const padding = Math.floor((QUOTA - others - extra) / copies) - probe.platform.bytes.get(STATE).length;
+    assert.ok(padding > 0, "the band padding is positive");
+    return device(heavyState(sessions, { padding }));
+  }
+  function quotaRefusals(dev) {
+    const write = dev.platform.local.storage.setItem, keys = [];
+    dev.platform.local.storage.setItem = (key, value) => {
+      try { return write(key, value); }
+      catch (error) { if (error.name === "QuotaExceededError") keys.push(String(key)); throw error; }
+    };
+    return keys;
+  }
+  for (const [path, sessions, copies] of [["with a journal", 40, 5], ["without a journal", 105, 2]]) {
+    const dev = await bandDevice(sessions, copies);
+    const refused = quotaRefusals(dev);
+    const points = recordWrites(dev.platform);
+    const result = await run(dev, finish(dev));
+    check(refused.includes("repforge_draft_v1:v2-checkpoint") && finishedOnce(dev, result),
+      `A finish ${path} whose intermediate record only just fits still commits`, { ...summary(dev, result), refused });
+    const broken = [];
+    for (const [index, point] of points.entries()) {
+      const seen = await boot(point);
+      if (seen.unresolved || !((seen.rows === 18 && seen.draft === null) || (seen.rows === 0 && seen.draft === dev.draftRaw))) {
+        broken.push({ index, at: point.at, ...seen, draft: seen.draft === null ? "gone" : "kept" });
+      }
+    }
+    check(points.length > 2 && broken.length === 0, `Stopping after any write of that finish ${path} boots into the old state or the new one`,
+      { points: points.length, broken: broken.slice(0, 4) });
+  }
+  // At boot the second copy of the intermediate record is assumed, not measured: localStorage may hold the only one.
+  {
+    const dev = await device(heavyState(13));
+    const points = recordWrites(dev.platform);
+    await run(dev, finish(dev));
+    const stopped = points.find(point => JSON.parse(point.bytes.get(STATE))._storageDraftTransaction &&
+      !point.replica.get(STATE)._storageDraftTransaction);
+    assert.ok(stopped, "a stop exists where only localStorage holds the intermediate record");
+    const previous = JSON.parse(stopped.bytes.get(STATE))._storageDraftTransaction.previous._storageRevision;
+    const platform = createPlatform();
+    platform.local.quota = QUOTA;
+    for (const [key, value] of stopped.bytes) platform.bytes.set(key, value);
+    for (const [key, value] of stopped.replica) platform.replica.set(key, value);
+    const tab = openTab(platform, heavyState(0));
+    const revisions = [], write = platform.local.storage.setItem;
+    platform.local.storage.setItem = (key, value) => {
+      if (key === STATE) revisions.push(JSON.parse(value)._storageRevision);
+      return write(key, value);
+    };
+    platform.armStorageFault({ method: "set", key: "repforge_draft_v1:v2-checkpoint", mode: "quota" });
+    await platform.settle([() => tab.api.resolveBootReplicas()]);
+    check(platform.local.hits.length === 1 && !revisions.includes(previous),
+      "A boot whose draft step runs out of room never puts the earlier state over the intermediate record",
+      { previous, revisions, hits: platform.local.hits.length });
+  }
+
+  // A draft that another tab starts while a finish is closing (#888) must be refused or land after it, never roll the
+  // finish back. The journal used to name the effect in progress; without one, something else has to. The other tab
+  // starts after each storage write of the finish in turn and gets the draft lock as soon as it is free.
+  {
+    const draftAt = (id, revision, operationId) => JSON.stringify({ ...JSON.parse(raceDraft), draftId: id, revision,
+      writer: { ...JSON.parse(raceDraft).writer, operationId } });
+    const { draftRaw: raceDraft } = await device(heavyState(4));
+    const own = JSON.parse(raceDraft), replacement = draftAt(own.draftId, own.revision + 1, "replacement");
+    const clears = { effect: dev => clearDraft(dev, dev.tab), otherSees: null, next: draftAt("workout-other", own.revision, "other") };
+    const replaces = {
+      effect: dev => dev.tab.api.draftEffectOutcome({ required: true, kind: "replace-draft", expectedRaw: dev.draftRaw, replacementRaw: replacement, precondition: "abort-changed" }),
+      otherSees: replacement, next: draftAt(own.draftId, own.revision + 2, "other"),
+    };
+    /** Runs the save with `free` characters left, the other tab starting after write `at`. */
+    async function race(free, { effect, otherSees, next }, at) {
+      const dev = await device(heavyState(4)), { platform } = dev;
+      const other = openTab(platform, structuredClone(dev.tab.state));
+      other.api.resetPersistenceBase(other.state);
+      platform.local.quota = platform.local.used() + free;
+      const refused = quotaRefusals(dev);
+      let writes = 0, preparedUsed = 0, open;
+      const gate = new Promise(resolve => { open = resolve; });
+      for (const map of [platform.bytes, platform.replica]) {
+        for (const method of ["set", "delete"]) {
+          const write = map[method].bind(map);
+          map[method] = (...args) => {
+            const out = write(...args);
+            if (map === platform.bytes && args[0] === STATE && String(args[1]).includes("_storageDraftTransaction")) {
+              const journals = [...platform.bytes].filter(([key]) => key.startsWith(JOURNAL));
+              preparedUsed = platform.local.used() - journals.reduce((total, [key, raw]) => total + key.length + raw.length, 0);
+            }
+            if (writes++ === at) open();
+            return out;
+          };
+        }
+      }
+      const [saved, started] = await platform.settle([
+        () => finish(dev, { effect: effect(dev) })().finally(open),
+        async () => { await gate; return other.api.DraftStore.compareAndSwapV2({ expectedRaw: otherSees, nextRaw: next, operationId: "other" }); },
+      ], count => count - 1);
+      const draft = platform.bytes.get(DRAFT) ?? null, { local, agree } = replicas(dev);
+      return {
+        writes, refused, preparedNeeds: preparedUsed - platform.local.quota + free,
+        inWindow: started.value?.status === "stale" && started.value.raw === otherSees,
+        ok: saved.value?.committed === true && saved.value.settled === true && agree && workoutRows(local) === 18 && leftovers(platform).length === 0 &&
+          (started.value?.status === "applied" ? draft === next : started.value?.status === "stale" && draft === otherSees),
+        seen: { finish: saved.value?.code ?? saved.value?.kind, other: started.value?.status, rows: workoutRows(local) },
+      };
+    }
+    for (const [kind, variant] of [["clears", clears], ["replaces", replaces]]) {
+      const journaled = await race(QUOTA, variant, Infinity);
+      // Without a journal the closing marker also names the draft the finish leaves behind.
+      const state = journaled.preparedNeeds + JSON.stringify({ provisional: { raw: variant.otherSees } }).length;
+      for (const [label, free, reached] of [
+        ["with a journal", QUOTA, run => run.refused.length === 0],
+        ["without a journal", state + 60000, run => run.refused.every(key => key.startsWith(JOURNAL))],
+        ["without a journal, whose intermediate record only just fits", state + 1000, run => run.refused.includes("repforge_draft_v1:v2-checkpoint")],
+        ["without a journal, whose intermediate record does not fit", state - 1000, run => run.refused.includes(STATE)],
+      ]) {
+        const broken = [];
+        let windows = 0, writes = 1, path = true;
+        for (let at = 0; at < writes; at++) {
+          const run = await race(free, variant, at);
+          writes = run.writes;
+          path &&= reached(run) && (free === QUOTA || run.refused[0]?.startsWith(JOURNAL));
+          if (run.inWindow) windows++;
+          if (!run.ok) broken.push({ at, ...run.seen });
+        }
+        check(path && windows > 0 && broken.length === 0,
+          `A draft write in another tab never rolls back a finish that ${kind} the draft ${label}`,
+          { path, writes, windows, broken: broken.slice(0, 4) });
+      }
+    }
+  }
+
+  // Without a journal the closing marker is the first write of a finish. The room for it can go after the room check,
+  // to a save in another tab. Nothing has changed then, so the finish is refused like any other for want of room.
+  const nextDraft = (dev, change) => {
+    const draft = JSON.parse(dev.draftRaw);
+    return JSON.stringify({ ...draft, revision: draft.revision + 1, ...change, writer: { ...draft.writer, operationId: "next" } });
+  };
+  const replaceDraft = dev => dev.tab.api.draftEffectOutcome({ required: true, kind: "replace-draft", expectedRaw: dev.draftRaw,
+    replacementRaw: nextDraft(dev), precondition: "abort-changed" });
+  for (const [label, effect] of [["clears", dev => clearDraft(dev, dev.tab)], ["replaces", replaceDraft]]) {
+    const dev = await device(heavyState(60));
+    const before = storedEntries(dev.platform);
+    dev.platform.armStorageFault({ method: "set", prefix: CLOSING, mode: "quota" });
+    const refused = await run(dev, finish(dev, { effect: effect(dev) }));
+    const untouched = sameEntries(dev.platform, before) && replicas(dev).idb._storageRevision === 1;
+    check(dev.platform.local.hits.length === 1 && refused.kind === "rejected_failure" && refused.code === "journal_failed" &&
+      refused.journalFailed === true && refused.pendingJournalCleanup === false && untouched && dev.tab.health.join() === "--",
+      `No room for the closing marker of a finish that ${label} the draft refuses it as not saved and changes nothing`,
+      { ...summary(dev, refused), untouched, health: dev.tab.health });
+    const retried = await run(dev, finish(dev, { effect: effect(dev) }));
+    check(committedCleanly(dev, retried) && workoutRows(replicas(dev).local) === 18,
+      `Retrying that finish, which ${label} the draft, saves it once there is room`, summary(dev, retried));
+  }
+  {
+    // The journal goes at its rewrite, after another tab staged a set under its id.
+    const dev = await device(heavyState(13)), next = nextDraft(dev);
+    const other = openTab(dev.platform, structuredClone(dev.tab.state));
+    other.api.resetPersistenceBase(other.state);
+    const write = dev.platform.local.storage.setItem;
+    dev.platform.local.storage.setItem = (key, value) => {
+      if (String(key).startsWith(CLOSING)) throw new DOMException("Injected quota", "QuotaExceededError");
+      return write(key, value);
+    };
+    let staged = null;
+    const refused = await run(dev, finish(dev, { preflight: async () => {
+      staged = await other.api.DraftStore.compareAndSwapV2({ expectedRaw: dev.draftRaw, nextRaw: next, operationId: "next" });
+      dev.platform.armStorageFault({ method: "set", prefix: JOURNAL, mode: "quota" });
+      return null;
+    } }));
+    check(staged?.staged === true && refused.journalFailed === true && refused.pendingJournalCleanup === false &&
+      dev.platform.bytes.get(DRAFT) === next && leftovers(dev.platform).length === 0 && replicas(dev).idb._storageRevision === 1,
+      "A finish refused at its closing marker keeps the set another tab staged under its dropped journal",
+      { ...summary(dev, refused), staged: staged?.status, kept: dev.platform.bytes.get(DRAFT) === next });
+  }
+
+  // A finish that is dropped never cleared the draft. While it settles, a workout that another tab starts is based on
+  // the draft as it is, and must not be refused as if it were based on that change.
+  {
+    const dev = await device(heavyState(13)), next = nextDraft(dev, { draftId: "workout-other" });
+    const other = openTab(dev.platform, structuredClone(dev.tab.state));
+    other.api.resetPersistenceBase(other.state);
+    const { draftId, revision } = JSON.parse(dev.draftRaw);
+    const removed = await run(dev, () => other.api.DraftStore.removeV2({ expectedDraftId: draftId, expectedRevision: revision, operationId: "remove" }));
+    let open;
+    const marked = new Promise(resolve => { open = resolve; });
+    const write = dev.platform.bytes.set.bind(dev.platform.bytes);
+    dev.platform.bytes.set = (key, value) => { const out = write(key, value); if (key.startsWith(CLOSING)) open(true); return out; };
+    const dropping = finish(dev, { expectedDraftId: draftId, preflight: () => {
+      dev.platform.armStorageFault({ method: "set", prefix: JOURNAL, mode: "quota" });
+      return null;
+    } });
+    const [dropped, started] = await dev.platform.settle([
+      () => dropping().finally(() => open(false)),
+      async () => ({ marked: await marked, ...await other.api.DraftStore.compareAndSwapV2({ expectedRaw: null, nextRaw: next, operationId: "next" }) }),
+    ], count => count - 1);
+    check(removed.status === "applied" && started.value?.marked === true && started.value.status === "applied" &&
+      dropped.value?.committed === false && dropped.value.draftConflict === true && dropped.value.pendingJournalCleanup === false &&
+      dev.platform.bytes.get(DRAFT) === next && leftovers(dev.platform).length === 0,
+      "A finish dropped after it lost its journal does not refuse a workout another tab starts meanwhile",
+      { removed: removed.status, marked: started.value?.marked, started: started.value?.status ?? String(started.reason),
+        dropped: dropped.value?.code ?? String(dropped.reason), kept: dev.platform.bytes.get(DRAFT) === next, left: leftovers(dev.platform) });
+  }
+
+  // The write-back leaves localStorage on the earlier state. If nothing lands after it, the outcome says so.
+  {
+    const dev = await bandDevice(105, 2);
+    const states = [], write = dev.platform.local.storage.setItem;
+    dev.platform.local.storage.setItem = (key, value) => {
+      if (key === STATE && states.push(value.includes("_storageDraftTransaction")) > 2) throw new Error("injected local state failure");
+      return write(key, value);
+    };
+    dev.platform.replica.refuse = key => key === STATE && states.length > 2;
+    const result = await run(dev, finish(dev));
+    const { local, idb } = replicas(dev);
+    check(!local._storageDraftTransaction && !!idb._storageDraftTransaction && result.committed === false && result.settled === false &&
+      result.localOk === false && result.idbOk === true,
+      "A finish that ends after the write-back reports only the replica that holds it",
+      { kind: result.kind, code: result.code, localOk: result.localOk, idbOk: result.idbOk, states });
+  }
+
+  // A page that dies inside the room check leaves its filler. Boot takes it out even when it cannot choose a state.
+  {
+    const dev = await device(heavyState(4));
+    const filler = JOURNAL + "left-behind", bytes = new Map(dev.platform.bytes).set(filler, "Ā".repeat(32768));
+    const replica = new Map(dev.platform.replica);
+    replica.set(STATE, { ...structuredClone(replica.get(STATE)), settings: { rirHigh: 9 } });
+    const platform = createPlatform();
+    platform.local.quota = QUOTA;
+    for (const [key, value] of bytes) platform.bytes.set(key, value);
+    for (const [key, value] of replica) platform.replica.set(key, value);
+    const tab = openTab(platform, heavyState(0));
+    const [decision] = await platform.settle([() => tab.api.resolveBootReplicas()]);
+    check(decision.value?.kind === "unresolved" && !platform.bytes.has(filler),
+      "Boot removes a leftover filler even when it cannot choose a state", { kind: decision.value?.kind, left: platform.bytes.has(filler) });
+  }
+
+  // A custom exercise delete without a journal that reached one replica: the recovery has no journal to look for.
+  for (const [label, usedElsewhere] of [["finishes", false], ["keeps an exercise that another tab started to use", true]]) {
+    const entry = { id: "custom:row", name: "Cable row" };
+    const dev = await device({ ...heavyState(60), customExercises: [entry] });
+    dev.platform.armStorageFault({ method: "set", key: STATE, mode: "throw" });
+    const deleted = await run(dev, save(dev.tab, p => { p.customExercises = []; },
+      { customMutationIntent: { version: 1, operation: "delete", id: entry.id, entry } }));
+    const has = snapshot => (snapshot.customExercises || []).some(e => e.id === entry.id);
+    const settled = await run(dev, () => dev.tab.api.settleCustomExerciseMutation({
+      pendingJournalId: deleted.pendingJournalId,
+      verify: ({ snapshot }) => ({ ok: !usedElsewhere && !has(snapshot) }),
+      recover: ({ snapshot }) => ({ snapshot: { ...snapshot, customExercises: [entry] }, code: "custom_delete_became_used",
+        journalMarker: { version: 1, operation: "delete", id: entry.id }, verify: value => ({ ok: has(value) }) }),
+    }));
+    const { local, idb, agree } = replicas(dev);
+    check(deleted.pendingJournalId === null && deleted.localOk === false && deleted.idbOk === true && agree &&
+      has(local) === usedElsewhere && has(idb) === usedElsewhere && leftovers(dev.platform).length === 0 &&
+      (usedElsewhere ? settled.semanticRecovery === true : settled.committed === true),
+      `60 sessions: recovery of a one-copy custom exercise delete ${label}`,
+      { deleted: deleted.kind, settled: settled.code ?? settled.kind, agree, local: has(local), idb: has(idb) });
+  }
+
+  // Storage health: the intermediate write of a finish is not news; the outcome is.
+  for (const sessions of [50, 130]) {
+    const dev = await device(heavyState(sessions));
+    const result = await run(dev, finish(dev));
+    check(finishedOnce(dev, result) && dev.tab.health.length > 0 && dev.tab.health.every(h => h === "LI"),
+      `${sessions} sessions: a finish never announces a one-copy save`, { kind: result.kind, health: dev.tab.health });
+  }
+  {
+    const dev = await device(heavyState(13));
+    const result = await run(dev, finish(dev, { io: { writeLocal: async () => false, writeIdb: async () => false } }));
+    check(result.kind === "rejected_failure" && dev.tab.health.join() === "--",
+      "A finish that reaches neither replica still announces it", { kind: result.kind, health: dev.tab.health });
+  }
+  {
+    const dev = await device(heavyState(13));
+    dev.platform.armStorageFault({ method: "set", key: STATE, mode: "throw" });
+    const result = await run(dev, setting(dev));
+    check(result.localOk === false && result.idbOk === true && dev.tab.health.join() === "-I",
+      "A one-copy save without a draft transaction still announces it", { kind: result.kind, health: dev.tab.health });
+  }
+  {
+    // An install transfer freezes the tab right after the intermediate record reached IndexedDB only.
+    const dev = await device(heavyState(13));
+    let frozen = false;
+    dev.tab.api.setMutationFreezeCheck(() => frozen);
+    dev.platform.armStorageFault({ method: "set", key: STATE, mode: "throw" });
+    const put = dev.platform.replica.set.bind(dev.platform.replica);
+    dev.platform.replica.set = (key, value) => { const out = put(key, value); if (key === STATE) frozen = true; return out; };
+    const result = await run(dev, finish(dev));
+    check(result.committed === false && dev.tab.health.join() === "-I",
+      "A finish that a transfer freeze stops after one copy still announces it", { kind: result.kind, health: dev.tab.health });
+  }
+  {
+    const entry = { id: "custom:row", name: "Cable row" };
+    const dev = await device({ ...heavyState(13), customExercises: [entry] });
+    dev.platform.armStorageFault({ method: "set", key: STATE, mode: "throw" });
+    const result = await run(dev, save(dev.tab, p => { p.customExercises = []; },
+      { customMutationIntent: { version: 1, operation: "delete", id: entry.id, entry } }));
+    check(result.customMutationPending === true && dev.tab.health.join() === "-I",
+      "A custom delete that keeps its journal after one copy still announces it", { kind: result.kind, health: dev.tab.health });
+  }
 }
 
 if (failures.length > 0) {
