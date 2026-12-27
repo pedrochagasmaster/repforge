@@ -290,6 +290,123 @@ async function readBoth(page) {
   );
 }
 
+/** A program installed by the real setup activation. The setup draft it consumes is a stand-in string. */
+async function activateFromSetup(page) {
+  return page.evaluate(async (definition) => {
+    const draftKey = "repforge_program_setup_draft_v1";
+    const raw = JSON.stringify({ draftId: "replay-setup-draft" });
+    localStorage.setItem(draftKey, raw);
+    const result = await window.__repforgeFinalizeProgramSetup({
+      programDefinition: definition,
+      name: "From setup",
+      answers: {},
+      destination: "log",
+      origin: "settings",
+      draftConfirmed: true,
+      telemetryRoute: "custom",
+      expectedSetupDraftRaw: raw,
+    });
+    // The app removes its draft once the activation is committed.
+    localStorage.removeItem(draftKey);
+    await window.__repforgeStorage.flush();
+    return result;
+  }, seedProgramMeta().programDefinition);
+}
+
+async function openRestField(page) {
+  await page.click("#openSettings");
+  await page.click("#restSecRow");
+  await page.waitForFunction(() => {
+    const panel = document.querySelector("#restSecPanel");
+    return panel.classList.contains("is-open") && panel.style.height === "" && panel.style.overflow === "";
+  });
+}
+
+/** Changes the rest default with its field and reloads once the save has its journal and nothing else. */
+async function reloadBeforeFirstReplicaWrite(page, label) {
+  await openRestField(page);
+  await flushStorage(page);
+  await page.evaluate(() => {
+    window.__saveHeld = false;
+    // Never settles: the reload is what ends this save.
+    window.RepForgeDurableState.storageIO.writeLocal = () => {
+      window.__saveHeld = true;
+      return new Promise(() => {});
+    };
+  });
+  await page.locator("#restSec").fill("15");
+  await page.locator("#restSec").blur();
+  await page.waitForFunction(() => window.__saveHeld === true);
+  const stored = await readBoth(page);
+  const journaled = await page.evaluate(
+    (prefix) =>
+      Object.keys(localStorage)
+        .filter((key) => key.startsWith(prefix))
+        .map((key) => JSON.parse(localStorage.getItem(key)).proposal.settings.restSec),
+    PENDING_PREFIX
+  );
+  check(
+    journaled.length === 1 && journaled[0] === 15 &&
+      stored.local?.settings?.restSec === 30 && stored.idb?.settings?.restSec === 30,
+    `${label}: the save has its journal and neither replica has the new value`,
+    { journaled, local: stored.local?.settings?.restSec, idb: stored.idb?.settings?.restSec }
+  );
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await waitForApp(page);
+  await flushStorage(page);
+}
+
+/** A save made after setup survives a reload that comes before its first replica write (issue #1069). */
+async function checkReplayAfterSetup(browser) {
+  console.log("\na reload before the first replica write, after setup");
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  try {
+    await page.goto(BASE, { waitUntil: "domcontentloaded" });
+    await waitForApp(page);
+    const baseline = seededState();
+    baseline._storageRevision = 80;
+    baseline.settings.restSec = 30;
+    await putBoth(page, baseline);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForApp(page);
+
+    const activation = await activateFromSetup(page);
+    const installed = await readBoth(page);
+    const receipt = installed.local?._storageSetupActivation;
+    check(
+      activation?.committed === true && !!receipt &&
+        receipt.programId === installed.local.programMeta.id &&
+        installed.idb?._storageSetupActivation?.programId === receipt.programId,
+      "a real setup activation leaves its receipt in both replicas",
+      { activation, receipt }
+    );
+
+    const withoutReceipt = { ...installed.local };
+    delete withoutReceipt._storageSetupActivation;
+    for (const [label, snapshot] of [
+      ["with the setup receipt", installed.local],
+      ["without the receipt", withoutReceipt],
+    ]) {
+      await putBoth(page, snapshot);
+      await page.reload({ waitUntil: "domcontentloaded" });
+      await waitForApp(page);
+      await reloadBeforeFirstReplicaWrite(page, label);
+      const stored = await readBoth(page);
+      const live = await page.evaluate(() => window.__repforgeWorkoutDraft.state().settings.restSec);
+      await openRestField(page);
+      const field = await page.locator("#restSec").inputValue();
+      check(
+        stored.local?.settings?.restSec === 15 && stored.idb?.settings?.restSec === 15 && live === 15 && field === "15",
+        `${label}: the reload keeps the new rest default`,
+        { local: stored.local?.settings?.restSec, idb: stored.idb?.settings?.restSec, live, field }
+      );
+    }
+  } finally {
+    await context.close();
+  }
+}
+
 const browser = await launchChromium();
 const context = await browser.newContext();
 const page = await context.newPage();
@@ -569,6 +686,8 @@ try {
     "Delete log removes the seen log without erasing a concurrently accepted workout",
     resetRaceSummary
   );
+
+  await checkReplayAfterSetup(browser);
 
   console.log("\nsynchronous journal failure");
   {
