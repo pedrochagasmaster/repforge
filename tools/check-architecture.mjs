@@ -33,6 +33,7 @@ import {
   maxFunctionLines, maxNestingDepth, maxParams, noConditionalEmptyObjectSpread,
   noEmptyCatch, noRuntimeTypeof, noSilentCatch, noThinWrapper, noTsDirectives, noUselessCatch,
 } from "./architecture-lint.mjs";
+import { askedForHelp } from "./usage.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const BASELINE_PATH = "tools/architecture-baseline.json";
@@ -974,8 +975,12 @@ export const CONTRACT_CHECKERS = [
   { file: "tools/check-transition-mapping-negative-controls.mjs", args: [], proves: "the transition mapping oracle accepts the repaired mapping and rejects each isolated corruption" },
   { file: "tools/check-doc-references.mjs", args: ["--all"], proves: "no living markdown document names a repository path that does not exist" },
   { file: "test/asset-revisions.mjs", args: [], proves: "every changed versioned script or stylesheet bumped its ?v= in index.html, matches sw.js ASSETS, and stays within sw.js CACHE" },
-  { file: "tools/check-types.mjs", args: ["--optional-env"], proves: "handwritten root scripts pass strict TypeScript (--checkJs --strict) without growing past tools/typecheck-baseline.json" },
+  { file: "tools/check-inventories.mjs", args: [], proves: "catalog states have a role inventory row, stylesheets use tokens, the branch's revision is on no other pushed branch, and the trainer site revision matches its files" },
+  { file: "tools/check-types.mjs", args: ["--changed"], proves: "handwritten root scripts pass strict TypeScript (--checkJs --strict) without growing past tools/typecheck-baseline.json; the changed ones locally, all of them in CI" },
 ];
+
+/** What a checker that passed says it could not check here, from its "not run:" line. */
+export const notRun = (result) => /^not run: (.+)$/m.exec(result.output)?.[1] ?? null;
 
 /** Runs one checker from `root`: `{ file, ok, ms, output }` with its stdout and stderr. */
 function runContractChecker(root, { file, args = [] }) {
@@ -1090,7 +1095,21 @@ export function fixedSleeps(code, text = code) {
       found.push({ index: call.index, kind: "sleep helper call" });
     }
   }
+  for (const index of clockWaits(code)) found.push({ index, kind: "waits for the clock to reach a time" });
   return found.sort((a, b) => a.index - b.index);
+}
+
+/** A waitForFunction whose predicate reads only the clock and its own arguments is a sleep written another way. */
+function clockWaits(code) {
+  const found = [], clock = /\b(?:Date|performance)\.now\(\)/g;
+  for (const match of code.matchAll(/\.waitForFunction\s*\(\s*(?:\(([^()]*)\)|([\w$]+))\s*=>\s*([^,;{}\n]+)/g)) {
+    if (!clock.test(match[3])) continue;
+    clock.lastIndex = 0;
+    const known = new Set((match[1] ?? match[2]).split(/[^\w$]+/));
+    const names = match[3].replace(clock, "0").match(/[A-Za-z_$][\w$.]*/g) ?? [];
+    if (/[<>]/.test(match[3]) && names.every((name) => known.has(name))) found.push(match.index);
+  }
+  return found;
 }
 
 function fixedSleepRule(model) {
@@ -1100,7 +1119,7 @@ function fixedSleepRule(model) {
     const text = model.text(file) ?? "", { code } = model.scan(file);
     for (const sleep of fixedSleeps(code, text)) {
       out.push(violation(id, file, lineOf(code, sleep.index), "fixed sleep",
-        `${file} waits a fixed time (${sleep.kind}); wait on an observable state with the helpers in test/browser.mjs instead (hard rule 2 in docs/agents/hard-rules.md: no arbitrary sleeps, no longer timeouts as a fix). A test that waits a guessed duration passes or fails with machine speed`));
+        `${file} waits a fixed time (${sleep.kind}); wait on an observable state with the helpers in test/browser.mjs instead (AGENTS.md: no arbitrary sleeps; a longer timeout is not a fix either). A test that waits a guessed duration passes or fails with machine speed`));
     }
   }
   return out;
@@ -1939,7 +1958,7 @@ export const RULES = [
   { id: "shadowed-css", check: inOrder(shadowedCss) },
   { id: "tool-inventory", check: inOrder(toolInventory), debt: "no known caller: nothing schedules, imports or documents it as a manual tool (Plan 087 T3)" },
   { id: "app-top-level-state", check: inOrder(appTopLevelState), debt: "top-level mutable state belongs behind a module boundary" },
-  { id: "fixed-sleeps", check: inOrder(fixedSleepRule), debt: "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (hard rule 2)" },
+  { id: "fixed-sleeps", check: inOrder(fixedSleepRule), debt: "waits a fixed time; wait on an observable state with the helpers in test/browser.mjs (AGENTS.md: no arbitrary sleeps)" },
   { id: "app-source-scraping", check: inOrder(appSourceScraping) },
   { id: "ui-primitives", check: inOrder(uiPrimitives) },
   { id: "no-direct-smooth-scroll", check: inOrder(noDirectSmoothScroll) },
@@ -2036,6 +2055,7 @@ export function checkRepository(model = readRepository(), baseline = JSON.parse(
 }
 
 async function main(argv) {
+  if (askedForHelp(import.meta.url, argv)) return 0;
   const started = Date.now();
   const model = readRepository();
   const baseline = JSON.parse(model.text(BASELINE_PATH) ?? "{}");
@@ -2080,7 +2100,9 @@ async function main(argv) {
       "and after fixing a baselined violation run node tools/check-architecture.mjs --prune. Never add a new violation to the baseline.");
     return 1;
   }
-  console.log(`architecture: ${RULES.length} rules pass; baselined occurrences: ${perRule}; ${contracts.length} contract checkers pass (${Date.now() - started} ms)`);
+  const skipped = contracts.map(notRun).filter(Boolean);
+  console.log(`architecture: ${RULES.length} rules pass; baselined occurrences: ${perRule}; ${contracts.length - skipped.length} contract checkers pass (${Date.now() - started} ms)`);
+  for (const what of skipped) console.log(`architecture: NOT RUN: ${what}`);
   return 0;
 }
 

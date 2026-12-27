@@ -5,15 +5,22 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { test } from "node:test";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readlinkSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { APP_SOURCE_READERS, CONTRACT_CHECKERS, MANUAL_TOOLS, MEMBER_CONTRACT_SKIPPED, RULES, applyBaseline, createModel, moduleMembers, pruneBaseline, readRepository, recordRule,
-  runContractCheckers, scanSource, uiCatalogReaders }
+  notRun, runContractCheckers, scanSource, uiCatalogReaders }
   from "../tools/check-architecture.mjs";
 import { topLevelState } from "../tools/app-coupling.mjs";
 import { LEGACY_TYPECHECK_BASELINE_FILES, applyTypeBaseline, checkTypeBaselineFiles, loadTypeScript, pruneTypeBaseline, recordTypeBaseline, runTypeCheck }
   from "../tools/check-types.mjs";
+import { freeRevision, moveShell, moveStudio } from "../tools/bump-revisions.mjs";
+import { checkAllDocReferences } from "../tools/check-doc-references.mjs";
+import { claimErrors, cssErrors } from "../tools/check-inventories.mjs";
+import { findSuites } from "../tools/run-tests.mjs";
+import { setupWorktree } from "../tools/setup-worktree.mjs";
+import { headerComment } from "../tools/usage.mjs";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 const run = (id, files) => {
@@ -326,7 +333,7 @@ test("fixed-sleeps: a test file may not wait a fixed time beyond its baseline; o
   const fired = sleeps("await page.waitForTimeout(300);\nawait page.waitForTimeout(50);");
   assert.deepEqual(fired.map((v) => [v.file, v.line, v.match]), [["test/x.mjs", 1, "fixed sleep"], ["test/x.mjs", 2, "fixed sleep"]]);
   assert.match(fired[0].message, /test\/browser\.mjs/, "the message names the helpers");
-  assert.match(fired[0].message, /hard rule 2/);
+  assert.match(fired[0].message, /no arbitrary sleeps/);
   const promised = sleeps("await new Promise((r) => setTimeout(r, 200));\nawait new Promise(resolve=>setTimeout(resolve,400));\nawait new Promise((resolve) => { setTimeout(resolve, ms); });");
   assert.deepEqual(promised.map((v) => v.line), [1, 2, 3], "a promise whose resolver goes straight to setTimeout is a sleep");
   assert.deepEqual(sleeps("await new Promise((resolve) => setTimeout(resolve, 0));\nawait new Promise((r) => setTimeout(r, 0));"), [], "a zero-delay yield is not a guess about timing");
@@ -348,6 +355,11 @@ test("fixed-sleeps: a test file may not wait a fixed time beyond its baseline; o
   assert.deepEqual(applyBaseline(found, entry(2)), { failures: [], stale: [] });
   assert.equal(applyBaseline([...found, ...sleeps("await page.waitForTimeout(3);")], entry(2)).failures.length, 3);
   assert.equal(applyBaseline(found.slice(0, 1), entry(2)).stale.length, 1);
+  const clock = (predicate) => run("fixed-sleeps", { "test/a.mjs": `await page.waitForFunction(${predicate});` }).length;
+  assert.equal(clock("(at) => Date.now() >= at, soon"), 1, "waiting for the clock to reach a time is a sleep");
+  assert.equal(clock("(start) => performance.now() - start > 300, begun"), 1);
+  assert.equal(clock("(at) => document.body.dataset.ready && Date.now() >= at, soon"), 0, "a predicate that also reads the page is not");
+  assert.equal(clock("() => window.__ticks > 2"), 0);
 });
 
 test("app-source-scraping: coordinator and layer 3 source reads require a listed reason", () => {
@@ -494,6 +506,86 @@ test("contract checkers: each runs once, a failure shows the checker's own outpu
     }
   } finally { rmSync(dir, { recursive: true, force: true }); }
   assert.equal(new Set(CONTRACT_CHECKERS.map((c) => c.file)).size, CONTRACT_CHECKERS.length, "no checker runs twice");
+});
+
+test("a check that could not run says so on its own line, and is not counted as a pass", () => {
+  assert.equal(notRun({ output: "not run: strict type check of app.js, because the test packages are not installed" }), "strict type check of app.js, because the test packages are not installed");
+  assert.equal(notRun({ output: "typecheck: app.js adds no type error" }), null);
+});
+
+test("doc references: an installed-packages folder is not a missing file, a missing file still is", () => {
+  const dir = mkdtempSync(join(tmpdir(), "doc-references-"));
+  try {
+    writeFileSync(join(dir, "README.md"), "Installed in `test/node_modules`; read `docs/gone.md`.\n");
+    execFileSync("git", ["init", "-q"], { cwd: dir });
+    execFileSync("git", ["add", "README.md"], { cwd: dir });
+    assert.deepEqual(checkAllDocReferences(dir).problems, ["README.md:1 → docs/gone.md"]);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("setup-worktree: one install per lockfile, linked; a real folder is kept and a borrowed link replaced", () => {
+  const dir = mkdtempSync(join(tmpdir(), "setup-worktree-"));
+  try {
+    const root = join(dir, "checkout"), shared = join(dir, "cache", "abc", "node_modules"), target = join(root, "test", "node_modules");
+    mkdirSync(join(root, "test"), { recursive: true });
+    for (const file of ["package.json", "package-lock.json"]) writeFileSync(join(root, "test", file), "{}");
+    let installs = 0;
+    const install = (cwd) => { installs++; mkdirSync(join(cwd, "node_modules")); };
+    assert.equal(setupWorktree({ root, shared, install }), "linked");
+    assert.equal(readlinkSync(target), shared);
+    assert.equal(statSync(shared).mode & 0o222, 0, "nothing writes into the packages every worktree uses");
+    assert.equal(setupWorktree({ root, shared, install }), "already linked");
+    rmSync(target); symlinkSync(join(dir, "another-worktree"), target);
+    assert.equal(setupWorktree({ root, shared, install }), "linked", "a link to another worktree is replaced");
+    assert.equal(readlinkSync(target), shared);
+    rmSync(target); mkdirSync(target);
+    assert.equal(setupWorktree({ root, shared, install }), "kept");
+    assert.equal(installs, 1);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+test("bump-revisions: the number is free of every other branch, and moves the page, the precache and the trainer site together", () => {
+  assert.equal(freeRevision({ main: 936, own: 936, others: [] }), 937);
+  assert.equal(freeRevision({ main: 936, own: 938, others: [937] }), 938, "a number held alone is kept");
+  assert.equal(freeRevision({ main: 936, own: 937, others: [937, 939] }), 940, "a shared one is left");
+  assert.equal(freeRevision({ main: 940, own: 937, others: [] }), 941, "main passed it");
+  const page = (styles, app) => `<link rel="stylesheet" href="styles.css?v=${styles}"><script src="app.js?v=${app}"></script>`;
+  const worker = (cache, styles, app) => `const CACHE = "repforge-v${cache}";\nconst ASSETS = ["./styles.css?v=${styles}", "./app.js?v=${app}"];`;
+  const move = (index, sw) => moveShell({ index, sw, changed: new Set(["styles.css"]), shipped: new Map([["styles.css", 930], ["app.js", 936]]), next: 937 });
+  // The branch changed styles.css; main moved app.js to v936. A merge may leave main's or the branch's older side anywhere.
+  for (const [index, sw] of [[page(930, 936), worker(936, 930, 936)], [page(936, 930), worker(936, 936, 930)], [page(936, 936), worker(935, 930, 930)]])
+    assert.deepEqual(move(index, sw), { index: page(937, 936), sw: worker(937, 937, 936) });
+  const [old, now] = ["a".repeat(64), "b".repeat(64)];
+  const studio = { assets: "    REVISION: 30,\n", record: `const RECORDED = { revision: 30, sha256: "${old}" };`, mainRevision: 30 };
+  assert.equal(moveStudio({ ...studio, sha256: old }), null);
+  assert.deepEqual(moveStudio({ ...studio, sha256: now }), { next: 31, assets: "    REVISION: 31,\n", record: `const RECORDED = { revision: 31, sha256: "${now}" };` });
+});
+
+test("check-inventories: a revision this branch took that main or another pushed branch holds is named", () => {
+  const other = { branch: "other", revision: 953 };
+  const errors = (state) => claimErrors({ fork: 952, main: 952, claims: [other], ...state }).join();
+  assert.match(errors({ revision: 953 }), /v953 is taken by the pushed branch other; run node tools\/bump-revisions\.mjs/);
+  assert.equal(errors({ revision: 954 }), "");
+  assert.equal(errors({ revision: 952, main: 960 }), "", "a branch that took no revision");
+  assert.match(errors({ revision: 953, main: 953 }), /v953 is taken by main, which is at v953/);
+});
+
+test("check-inventories: names a raw CSS value", () => {
+  assert.deepEqual(cssErrors("s.css", ".a { color:var(--color-ink); }"), []);
+  assert.match(cssErrors("s.css", ".a {\n  color: #fff;\n}").join(), /^s\.css:2 \.a uses a raw value \(color: #fff\); use a token/);
+});
+
+test("run-tests: a suite is found by its path, name or id in whichever lane owns it", () => {
+  const inventory = { fast: [{ file: "test/schedule.mjs", args: [] }], entry: [{ file: "test/a.mjs", args: ["--x"] }, { file: "test/a.mjs", args: ["--y"] }] };
+  for (const name of ["test/schedule.mjs", "schedule.mjs", "schedule", "test-schedule-mjs"]) assert.deepEqual(findSuites(name, inventory).map(({ lane, id }) => [lane, id]), [["fast", "test-schedule-mjs"]], name);
+  assert.equal(findSuites("a", inventory).length, 2, "variants are all returned, so the caller can ask which");
+  assert.equal(findSuites("test-a-mjs---y", inventory).length, 1);
+  assert.deepEqual(findSuites("nothing", inventory), []);
+});
+
+test("--help prints the tool's own header comment", () => {
+  assert.equal(headerComment("#!/usr/bin/env node\n/**\n * Does a thing.\n *\n *   node x.mjs\n */\nimport a;"), "Does a thing.\n\n  node x.mjs");
+  assert.equal(headerComment("// One.\n//   two\nimport a;"), "One.\n  two");
 });
 
 test("the allowed and manual tables name files git tracks", () => {

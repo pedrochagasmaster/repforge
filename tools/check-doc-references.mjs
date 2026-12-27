@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Verify that document removals leave no working-tree references behind (--base),
-// or scan every living markdown document for dead repository path references (--all).
+// node tools/check-doc-references.mjs --base <commit>   verify that document removals leave no working-tree references behind
+// node tools/check-doc-references.mjs --all             scan every living markdown document for dead repository path references
 import { execFileSync } from "node:child_process";
 import { readFileSync, existsSync } from "node:fs";
 import { basename, dirname, join, posix, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { askedForHelp } from "./usage.mjs";
 
 export const ALL_SCAN_EXCLUSIONS = Object.freeze({
   docPrefixes: Object.freeze([
@@ -73,6 +74,7 @@ function isIgnoredReference(ref) {
   if (/^(?:[a-z0-9-]+\.)+(?:com|org|net|io|dev|app|pages\.dev)(?:\/|$)/i.test(ref)) return true;
   if (/^localhost(?::\d+)?(?:\/|$)/i.test(ref)) return true;
   const trimmed = ref.replace(/\/+$/, "");
+  if (trimmed.split("/").includes("node_modules")) return true; // installed packages: absent in a fresh checkout
   if (IGNORED_PATHS.has(ref) || IGNORED_PATHS.has(trimmed)) return true;
   if (trimmed === "dist" || trimmed === "dist-studio" || trimmed === ".ci-results") return true;
   return ALL_SCAN_EXCLUSIONS.ignoredPrefixes.some(
@@ -211,6 +213,7 @@ export function checkAllDocReferences(root) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+  if (askedForHelp(import.meta.url)) process.exit(0);
   if (process.argv.includes("--all")) {
     const result = checkAllDocReferences(root);
     for (const problem of result.problems) console.error(problem);
@@ -222,7 +225,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   } else {
     const base = process.argv[process.argv.indexOf("--base") + 1];
     if (!process.argv.includes("--base") || !base) {
-      throw new Error("Usage: node tools/check-doc-references.mjs --base <commit> | --all");
+      console.error("Usage: node tools/check-doc-references.mjs --base <commit> | --all");
+      process.exit(1);
     }
     const result = checkRemovedReferences(root, base);
     for (const problem of result.problems) console.error(problem);

@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { scanSource } from "./check-architecture.mjs";
+import { askedForHelp } from "./usage.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const TOKEN = /[A-Za-z_$][\w$]*|\d[\w.]*|=>|\.\.\.|\?\.(?!\d)|\+\+|--|[=!]==?|&&=|\|\|=|\?\?=|\*\*=|>>>=|<<=|>>=|[-+*/%&|^]=|[{}()[\];,.:?=<>!+\-*/%&|^~]/g;
@@ -367,6 +368,7 @@ function detail(title, c) {
 }
 
 function main(argv) {
+  if (askedForHelp(import.meta.url, argv)) return 0;
   const ranges = [];
   let file = "app.js", json = false;
   for (let i = 0; i < argv.length; i++) {
@@ -374,9 +376,9 @@ function main(argv) {
     else if (argv[i] === "--file") file = argv[++i];
     else if (argv[i] === "--range") {
       const m = /^(?:(.+)=)?(\d+)-(\d+)$/.exec(argv[++i] ?? "");
-      if (!m) { console.error("--range takes [name=]start-end"); return 2; }
+      if (!m) { console.error("--range takes line numbers, [name=]first-last, for example --range 6000-6400"); return 2; }
       ranges.push({ title: m[1] ?? `${m[2]}-${m[3]}`, start: +m[2], end: +m[3] });
-    } else { console.error(`unknown argument ${argv[i]}`); return 2; }
+    } else { console.error(`unknown argument ${argv[i]}; see --help`); return 2; }
   }
   const model = analyze(readFileSync(resolve(ROOT, file), "utf8"));
   const state = topLevelState(model.text);

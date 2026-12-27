@@ -1,7 +1,11 @@
 /** Shared Chromium launcher. Normal runs do not record traces. */
-import { chromium } from "playwright";
 import { existsSync } from "fs";
 import { instrumentBrowser } from "./browser-artifacts.mjs";
+
+// Many suites need only this file's helpers; without the packages they fail here, so the error says what installs them.
+const { chromium } = await import("playwright").catch((error) => {
+  throw error.code === "ERR_MODULE_NOT_FOUND" ? new Error("The test packages are not installed in this checkout; run node tools/setup-worktree.mjs", { cause: error }) : error;
+});
 
 /**
  * A contextual guide is a modal dialog that holds the page inert until "Got it". Most suites are not about guides,

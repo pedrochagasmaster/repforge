@@ -37,8 +37,8 @@ export function staleRevisions({ read, base }) {
     if (previous == null || previous === read("head", asset.file)) continue;
     const had = before.get(asset.file);
     if (had != null && !(asset.revision > had)) {
-      problems.push(`${asset.file} changed but is still ?v=${asset.revision} (it was ?v=${had} on main): take the next revision ` +
-        `(node tools/next-revision.mjs) for its index.html URL and its sw.js precache URL`);
+      problems.push(`${asset.file} changed but is still ?v=${asset.revision} (it was ?v=${had} on main): its index.html URL, its sw.js precache URL and CACHE ` +
+        `need the next free revision; node tools/bump-revisions.mjs writes all three`);
     }
   }
   return problems;
@@ -46,10 +46,13 @@ export function staleRevisions({ read, base }) {
 
 // app.js is larger than Node's default 1 MiB output buffer.
 const git = (args) => execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
-/** The fork point with main, or null where there is no history to compare with. */
+/** The fork point with main, or null where there is no history to compare with. While a merge is open it is the one
+ *  the finished merge will have, so what main brought in does not read as this branch's change. */
 export function forkPoint(requested) {
   for (const ref of requested ? [requested] : ["origin/main", "main"]) {
-    try { return git(["merge-base", "HEAD", ref]).trim(); } catch {}
+    for (const heads of [["HEAD", "MERGE_HEAD"], ["HEAD"]]) {
+      try { return git(["merge-base", ref, ...heads]).trim(); } catch {}
+    }
   }
   return null;
 }
