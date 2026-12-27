@@ -38,7 +38,7 @@ a changed test/tool input reaches no PR suite. CI does not use it.
 
 **Developers on their own machine** may, during correction, run the exact owning suite, or `node tools/run-tests.mjs edit` when ownership is unclear, and may run `node tools/run-tests.mjs packet --base <packet-start-sha>` in parallel when the local environment can complete it usefully; `packet` is supplemental feedback, not merge evidence. If the environment cannot complete `packet` reliably or within its limits, report that limitation and keep it off the critical path rather than duplicating the complete remote inventory locally.
 
-For a non-prose PR, `ci` runs the pull-request inventory on its pushed head; genuinely prose-only PRs verify the plan and skip test jobs. Every run also runs the full lane behind the separate `ci-full` check, after the PR lane: the complete lane on pushes to `main`, the nightly schedule and manual runs, and on a pull request only the full-lane commands and catalog states its changed files can affect, started only once `ci` passed (ADR 0024). Never dispatch `ci-full` by hand. A red `ci-full` on `main` is a main breakage to triage per "When `ci-full` is red on main" below. Under hard rule 17 (owner 2026-11-29), a pull request merges on a green `ci` check on its final head without waiting for `ci-full`, except changes to the trainer relay, install transfer, or any production configuration, which wait for both `ci` and `ci-full`; after merging, the coordinator cancels the merged pull request's remaining `ci-full` jobs. Focused owning proofs, independent review, and the required green CI check(s) on the final head are completion evidence.
+For a non-prose PR, `ci` runs the pull-request inventory on its pushed head; genuinely prose-only PRs verify the plan and skip test jobs. Every run also runs the full lane behind the separate `ci-full` check, after the PR lane: the complete lane on pushes to `main`, the nightly schedule and manual runs, and on a pull request only the full-lane commands and catalog states its changed files can affect, started only once `ci` passed (ADR 0024). Never dispatch `ci-full` by hand. A red `ci-full` on `main` is a main breakage to triage per "When `ci-full` is red on main" below. Under hard rule 17 (owner 2026-11-29), a pull request merges on a green `ci` check on its final head without waiting for `ci-full`, except changes to catalog frames (`docs/ui-screens/`), the trainer relay, install transfer, or any production configuration, which wait for both `ci` and `ci-full`; after merging, the coordinator cancels the merged pull request's remaining `ci-full` jobs. Focused owning proofs, independent review, and the required green CI check(s) on the final head are completion evidence.
 
 Do **not** run the exhaustive local `candidate` mode as routine handoff evidence; use it, or `shard k/n`, only to reproduce a CI failure or diagnose the verification tooling. `edit` and `packet` are feedback, not completion evidence; `branch` (the old `affected` semantics) is diagnostic. Focus an exact failure with `--suite-id` and use runner `--evidence /tmp/proof.json` on a clean commit when provenance is required. Do not retry a failed Actions run to seek green; diagnostic replay never changes red to green. Inspect retained logs/traces. Do not poll Actions repeatedly while useful independent work remains.
 
@@ -93,9 +93,12 @@ also run CI even when their extension is allowlisted. Any other file, an unknown
 file, a change list the compare API cannot deliver, a push to `main`, the nightly
 schedule or a manual dispatch runs the PR lane. There is no draft/ready distinction and no separate
 remote candidate mode. **The merge gate is a green `ci` check on the PR head**
-without waiting for `ci-full`, except changes to the trainer relay, install
-transfer, or any production configuration, which wait for both `ci` and
-`ci-full` (owner 2026-11-29); the
+without waiting for `ci-full`, except changes to catalog frames
+(`docs/ui-screens/`), the trainer relay, install transfer, or any production
+configuration, which wait for both `ci` and `ci-full` (owner 2026-11-29; the
+frame exception was added on 2026-12-25, because from 2026-11-30 `ci-full`
+failed after a green `ci` on 22 of 39 runs that changed frames and on 11 of 139
+that did not); the
 coordinator cancels a merged pull request's remaining `ci-full` jobs. Nobody dispatches `ci-full` by hand: the push runs it. Pull requests
 test their head commit, so a red run reproduces with `git checkout <sha>` and
 the printed rerun command.
