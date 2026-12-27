@@ -684,6 +684,7 @@ try {
         known.settings.restSec = 30;
         known.settings.keepAwake = true;
         known.settings.restAutoStart = true;
+        known.settings.restChime = true;
         known.programMeta.name = "Alpha";
         await putBoth(late, known);
         await late.reload({ waitUntil: "domcontentloaded" });
@@ -708,6 +709,31 @@ try {
             return writeIdb(snapshot);
           };
         });
+      /** The next save is held the same way and then refused by both replicas. Later writes pass. */
+      const holdAndRefuseNextSave = () =>
+        late.evaluate(() => {
+          const durable = window.RepForgeDurableState;
+          const io = durable.storageIO;
+          const { writeLocal, writeIdb } = io;
+          let release;
+          const gate = new Promise((resolve) => {
+            release = resolve;
+          });
+          window.__saveHeld = false;
+          window.__releaseHeldSave = release;
+          window.__writeResults = [];
+          durable.addStorageHealthListener((result) => window.__writeResults.push(result));
+          io.writeLocal = async () => {
+            io.writeLocal = writeLocal;
+            return false;
+          };
+          io.writeIdb = async () => {
+            io.writeIdb = writeIdb;
+            window.__saveHeld = true;
+            await gate;
+            throw new Error("refused by the test");
+          };
+        });
       const releaseAndDrain = async () => {
         await late.evaluate(() => window.__releaseHeldSave());
         await flushStorage(late);
@@ -726,6 +752,10 @@ try {
           `${label}: the first save is held, written to localStorage and not yet in live state`,
           seen
         );
+      };
+      const checkFirstSaveRefused = async (label) => {
+        const first = await late.evaluate(() => window.__writeResults[0]);
+        check(first?.localOk === false && first?.idbOk === false, `${label}: the first save was refused`, first);
       };
       const scenario = async (label, run) => {
         try {
@@ -842,6 +872,74 @@ try {
           seen.local === 30 && seen.idb === 30,
           "the last rest default survives a reload that comes before the first save ends",
           seen
+        );
+      });
+
+      const programNames = async () => ({
+        ...(await observe(nameOf)),
+        field: await late.locator("#programName").inputValue(),
+      });
+      const allNamed = (seen, name) => [seen.local, seen.idb, seen.live, seen.field].every((value) => value === name);
+      /** `local` still reads "Alpha" while the refused save is held: its localStorage write failed. */
+      const renameOverRefusedSave = async (label, names) => {
+        await openProgram();
+        await holdAndRefuseNextSave();
+        await enter("#programName", names[0]);
+        await late.waitForFunction(() => window.__saveHeld === true);
+        const held = await observe(nameOf);
+        check(
+          held.local === "Alpha" && held.live === "Alpha",
+          `${label}: the first save is held, not in localStorage and not in live state`,
+          held
+        );
+        for (const name of names.slice(1)) await enter("#programName", name);
+        await releaseAndDrain();
+        await checkFirstSaveRefused(label);
+      };
+
+      await scenario("refused name Alpha → Beta → Gamma", async () => {
+        await renameOverRefusedSave("refused name Alpha → Beta → Gamma", ["Beta", "Gamma"]);
+        const beforeNextSave = await programNames();
+        await late.click('nav button[data-view="log"]');
+        await late.click("#openSettings");
+        await late.click("#restAutoStartToggle");
+        await flushStorage(late);
+        const unrelated = await observe((snapshot) => snapshot?.settings?.restAutoStart);
+        const seen = await programNames();
+        check(
+          unrelated.local === false && unrelated.idb === false &&
+            allNamed(beforeNextSave, "Gamma") && allNamed(seen, "Gamma"),
+          "a name entered while a refused save was open is kept",
+          { beforeNextSave, afterNextSave: seen, unrelatedSave: unrelated }
+        );
+      });
+
+      await scenario("refused name Alpha → Beta → Gamma → Beta", async () => {
+        await renameOverRefusedSave("refused name Alpha → Beta → Gamma → Beta", ["Beta", "Gamma", "Beta"]);
+        const seen = await programNames();
+        check(allNamed(seen, "Beta"), "the last name wins over a refused save of the same name", seen);
+      });
+
+      await scenario("switch off, repaint, another switch", async () => {
+        await late.click("#openSettings");
+        await holdNextSave();
+        await late.click("#keepAwakeToggle");
+        await checkFirstSaveHeld("switch off, repaint, another switch", awakeOf, false, true);
+        // The analytics switch repaints Settings at once, from a state that does not hold the first change yet.
+        await late.click("#telemetryToggle");
+        await late.click("#restChimeToggle");
+        await releaseAndDrain();
+        const awake = await observe(awakeOf);
+        const chime = await observe((snapshot) => snapshot?.settings?.restChime);
+        const fields = {
+          awake: await late.locator("#keepAwake").isChecked(),
+          chime: await late.locator("#restChime").isChecked(),
+        };
+        check(
+          [awake.local, awake.idb, awake.live, fields.awake].every((value) => value === false) &&
+            [chime.local, chime.idb, chime.live, fields.chime].every((value) => value === false),
+          "a save made after a repaint does not bring back the old switch",
+          { awake, chime, fields }
         );
       });
     } finally {
