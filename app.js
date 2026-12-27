@@ -8755,7 +8755,7 @@ async function openEffortMenu(key,opener,pick){
     {label:t("focus.effort_menu.unsure"),sub:t("focus.effort_menu.unsure_sub"),value:"unsure",separatorBefore:true}]});
   if(value==="unsure"){await pick(key,"unsure");return}
   if(value!=="a"&&value!=="c")return;
-  await flushStorage(); // A choice still being saved counts: it also rewrites the workout this one starts from.
+  await draftWriteTail;await flushStorage(); // A choice still being saved counts: it also rewrites the workout this one starts from.
   if(value===effortStage())return;
   if(await commitEffortStage(value))toast(t("toast.effort_stage",{stage:t(STAGE_LABEL[value])}),{quiet:true})}
 let skipReasonTarget=null;

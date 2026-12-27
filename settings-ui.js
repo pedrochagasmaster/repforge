@@ -102,7 +102,7 @@
     if(!wanted){
       notifyIntentGen++;
       notifyPending=false;
-      notifySaves++;
+      notifySaves++;paintNotifyControls();
       try{await persistNotifyEnabled(false)}finally{notifySaves--}
       paintNotifyControls();
       return}
@@ -124,7 +124,7 @@
       const granted=result==="granted"&&perm==="granted";
       notifyPending=false;
       if(!granted)notifyWanted=false;
-      notifySaves++;
+      notifySaves++;paintNotifyControls();
       try{await persistNotifyEnabled(granted)}finally{notifySaves--}
       paintNotifyControls()}
     finally{if(notifyRequestInFlight===request)notifyRequestInFlight=null}}
@@ -247,7 +247,7 @@
   function renderSettings(){
     renderProfileSettings();
     renderGuideReplayList();
-    forgetRefused();
+    for(const[key,{by}]of asked)if(!by)asked.delete(key);
     const state={settings:shownSettings()};
     const unitNow=state.settings.unit==="lb"?"lb":"kg";
     const mj=inputEl("#minJump"),rh=inputEl("#rirHigh"),hr=inputEl("#hardRir"),rs=inputEl("#restSec"),un=selectEl("#unit");
@@ -329,34 +329,42 @@
      Unit and effort are shown from memory: each also rewrites the workout in progress. */
   /** @type {Map<string, {value: unknown, by: object|null}>} */
   const asked=new Map();
-  function forgetRefused(){for(const[key,{by}]of asked)if(!by)asked.delete(key)}
   /** @returns {SettingsRecord} */
   function shownSettings(){
     const kept=getState().settings,shown={...kept};
     for(const[key,{value}]of asked)if(key!=="unit"&&key!=="rirMode")shown[key]=value;
     if(asked.has("notify"))shown.notify=normalizeNotify({...shown.notify,enabled:!!kept.notify?.enabled});
     return shown}
+  /** A unit or effort the control already showed at the last save is that save's change. The Save button asks again.
+   *  @param {"unit"|"rirMode"} key
+   *  @param {string} pick
+   *  @param {object} by
+   *  @param {boolean} [silent] */
+  function picked(key,pick,by,silent){
+    const kept=getState().settings[key];
+    if(silent&&pick===(asked.get(key)?.value??kept))return kept;
+    asked.set(key,{value:pick,by});return pick}
   /** @param {boolean} [silent] */
   async function commitSettings(silent){
-    if(!silent)forgetRefused(); // The Save button asks for all the controls show, a refused value too.
     const state=getState(),shown=shownSettings();
     const editRevision=settingsEditRevision;const settingsBefore=cloneSnapshot(state.settings);
     /** @param {string} sel
      *  @param {number} def
      *  @param {number} min */
     const num=(sel,def,min)=>{const n=parseDec(inputEl(sel)?.value);return Number.isFinite(n)&&n>=min?n:def};
-    // A unit or effort that a save still open asked for is that save's change, not one of this save.
-    const oldUnit=state.settings.unit,unitPick=selectEl("#unit")?.value==="lb"?"lb":"kg",
-      newUnit=unitPick===asked.get("unit")?.value?oldUnit:unitPick,oldLang=state.settings.lang,newLang=I18N?.normalizeLang(selectEl("#lang")?.value)||oldLang;
+    const proposal=cloneSnapshot(state);
+    const oldUnit=state.settings.unit,newUnit=picked("unit",selectEl("#unit")?.value==="lb"?"lb":"kg",proposal,silent),
+      oldLang=state.settings.lang,newLang=I18N?.normalizeLang(selectEl("#lang")?.value)||oldLang;
     const stagePick=stageSettings(stageForPick(inputEl('input[name="rirMode"]:checked')?.value));
     // A unit change commits on its own; the stage holds still under it.
-    const{rirMode:newRirMode}=oldUnit===newUnit&&stagePick.rirMode!==asked.get("rirMode")?.value?stagePick:{rirMode:state.settings.rirMode};
+    const newRirMode=oldUnit===newUnit?picked("rirMode",stagePick.rirMode,proposal,silent):state.settings.rirMode;
     // No wait for draft writes here: Settings commits synchronously up to its enqueue, like every other setting. A draft
     // write still in flight changes the raw, and the effect's abort-if-changed precondition refuses the commit for a retry.
     const modeEffect=newRirMode===state.settings.rirMode?null:draftRirModeEffect(readDraftRaw(),newRirMode);
     if(modeEffect?.status===DRAFT_EFFECT_INVALID){
       $$('input[name="rirMode"]').forEach(el=>{const r=/** @type {HTMLInputElement} */(el);r.checked=r.value===STAGE_PICK[effortStage()]});
       toast(t("toast.rir_locked_draft"));
+      for(const[key,last]of asked)if(last.by===proposal)asked.delete(key);
       return{revision:readRevision(state),localOk:false,idbOk:false,cancelled:true}}
     const rsEl=inputEl("#restSec");let restSec;
     const restN=parseDec(rsEl?.value);
@@ -367,7 +375,6 @@
     const oldRestSec=state.settings.restSec;
     const originalDraftRaw=oldUnit===newUnit?null:readDraftRaw();
     const unitEffect=draftUnitConversionEffect(originalDraftRaw,oldUnit,newUnit);
-    const proposal=cloneSnapshot(state);
     const minJumpInput=inputEl("#minJump")?.value;
     const nextMinJump=oldUnit!==newUnit||parseDec(minJumpInput)===displayMinJumpForUnit(shown.minJump,oldUnit)
       ?shown.minJump
@@ -387,10 +394,14 @@
       restChime:restChimeEl?restChimeEl.checked:state.settings.restChime!==false,
       keepAwake:keepAwakeEl?keepAwakeEl.checked:state.settings.keepAwake!==false,
       notify:normalizeNotify({enabled:!!state.settings.notify?.enabled,timer:!!inputEl("#notifyTimer")?.checked,session:!!inputEl("#notifySession")?.checked,unfinished:!!inputEl("#notifyUnfinished")?.checked,missed:!!inputEl("#notifyMissed")?.checked})});
+    // The Save button asks for all the controls show, also where an earlier save is still open or was refused.
+    /** @type {Record<string, unknown>} */
+    const from={...shown};
+    if(!silent)for(const key of asked.keys())if(key==="notify")from.notify={enabled:!!state.settings.notify?.enabled};else if(key!=="unit"&&key!=="rirMode")delete from[key];
     for(const[key,value]of Object.entries(wanted))
-      if(JSON.stringify(value)!==JSON.stringify(shown[key]))asked.set(key,{value,by:proposal});
-    proposal.settings=DurableState.rebaseStateChange(shown,wanted,state.settings);
-    const before=DurableState.rebaseStateChange(wanted,shown,state.settings);
+      if(JSON.stringify(value)!==JSON.stringify(from[key]))asked.set(key,{value,by:proposal});
+    proposal.settings=DurableState.rebaseStateChange(from,wanted,state.settings);
+    const before=DurableState.rebaseStateChange(wanted,from,state.settings);
     let result;
     try{result=await commitProposedState(proposal,storageIO,{effect:unitEffect||modeEffect,asked:{settings:before}})}
     finally{for(const[key,last]of asked)if(last.by===proposal){if(result?.localOk||result?.idbOk)asked.delete(key);else last.by=null}}
@@ -404,7 +415,7 @@
     if(modeEffect)await reloadDraftAfterEffect();
     // A length picked in the timer sheet holds for the session, but a new default
     // in Settings is the lifter saying it plainly — it wins.
-    if(oldRestSec!==updated.settings.restSec||shown.restSec!==updated.settings.restSec)applyRest(getRestTimer().setLength(getRestClock(),0));
+    if(oldRestSec!==updated.settings.restSec||shown.restSec!==wanted.restSec)applyRest(getRestTimer().setLength(getRestClock(),0));
     if(oldUnit!==newUnit){
       const bw=inputEl("#sessionBodyweight");if(bw&&bw.value!==""){const n=parseDec(bw.value);if(Number.isFinite(n))bw.value=fmtPlain(toDisplayUnit(fromDisplayUnit(n,oldUnit),newUnit))}}
     if((oldLang!==updated.settings.lang||shown.lang!==updated.settings.lang)&&I18N)I18N.setLang(updated.settings.lang);
