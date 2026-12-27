@@ -8745,19 +8745,24 @@ function openRowContextMenu({anchor,items,opener=anchor,title=""}){
     quietFocus(panel.querySelector("button:not(:disabled)"));
   });
 }
+// While a stage is being saved the arrow does nothing: the save also rewrites the workout the next one starts from.
+const effortStageSaves=new Set();
 /** The effort field's arrow (Plan 077, OD-2 and OD-4): the two ways to log effort, the app's checked, and "Not sure"
  *  for this set under them. A stage applies app-wide from the next set; "Not sure" is this set's value. */
 async function openEffortMenu(key,opener,pick){
-  const field=opener.closest(".shelf__field");if(!field)return;
+  const field=opener.closest(".shelf__field");if(!field||effortStageSaves.size)return;
   const stage=effortStage();
   const value=await openRowContextMenu({anchor:field,opener,title:t("focus.effort_menu.title"),items:[
     ...["a","c"].map(s=>({label:t(STAGE_LABEL[s]),sub:t(STAGE_SUB[s]),value:s,checked:s===stage})),
     {label:t("focus.effort_menu.unsure"),sub:t("focus.effort_menu.unsure_sub"),value:"unsure",separatorBefore:true}]});
   if(value==="unsure"){await pick(key,"unsure");return}
   if(value!=="a"&&value!=="c")return;
-  await flushStorage(); // A choice still being saved counts: it also rewrites the workout this one starts from.
-  if(value===effortStage())return;
-  if(await commitEffortStage(value))toast(t("toast.effort_stage",{stage:t(STAGE_LABEL[value])}),{quiet:true})}
+  effortStageSaves.add(value);
+  try{
+    await flushStorage(); // A choice made in Settings can still be open.
+    if(value===effortStage())return;
+    if(await commitEffortStage(value))toast(t("toast.effort_stage",{stage:t(STAGE_LABEL[value])}),{quiet:true})}
+  finally{effortStageSaves.clear()}}
 let skipReasonTarget=null;
 const SESSION_SKIP_REASONS=["time","recovery","pain","equipment","schedule","other"];
 function closeSkipReasonSheet(){skipReasonTarget=null;return closeModal($("#skipReasonSheet"))}

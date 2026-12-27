@@ -9980,7 +9980,7 @@ body:not(.entry-hub-active) .onb__bar .onb__cancel{margin-right:calc(-1 * var(--
 .native-stepper__buttons button .icon-mask{width:18px;height:18px}
 /* The capsule draws 36px, as in the prototype; each button still answers a 44px-tall touch. */
 .native-stepper__buttons button::after{content:"";position:absolute;inset:-4px 0}
-.native-stepper__buttons button:disabled{color:var(--color-disabled-reason);cursor:default;opacity:1}
+.native-segments button:disabled,.native-stepper__buttons button:disabled{color:var(--color-disabled-reason);cursor:default;opacity:1}
 .today-rx__row{position:relative;-webkit-touch-callout:none;user-select:none}
 /* As in the prototype, a Today row shows no ⋯: touch and hold, right click or Shift+F10 open its menu. The button
    stays in the tab order for keyboard and screen-reader users and shows itself only while it has keyboard focus. */
