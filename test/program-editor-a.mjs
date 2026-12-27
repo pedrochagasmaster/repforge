@@ -27,7 +27,7 @@
  * Run: node tools/run-tests.mjs entry --suite program-editor-a
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { launchChromium, waitForAppBoot, waitForAsyncCondition } from "./browser.mjs";
 import { installSeedProgram, seedProgram } from "./fixtures/seed-program.mjs";
 import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 import { createChecker } from "./lib/check.mjs";
@@ -1019,7 +1019,7 @@ async function typeWeekEffort(page) {
 async function pressAcrossCommit(page, control) {
   await control.hover();
   await page.mouse.down();
-  await page.waitForFunction(async () => ((await window.__debugProgramEditor()).session?.edits.length || 0) > 0,
+  await waitForAsyncCondition(page, async () => ((await window.__debugProgramEditor()).session?.edits.length || 0) > 0,
     undefined, { timeout: 5000 });
   await page.mouse.up();
 }
