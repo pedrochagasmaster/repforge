@@ -18,6 +18,7 @@
  */
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { isDeepStrictEqual } from "node:util";
 import DurableState from "../durable-state.js";
 import { createPlatform } from "./generative/model/draft-store-platform.mjs";
 
@@ -1337,6 +1338,306 @@ function installReplicaHarness(base) {
     mockLocalStorage.clear();
     restore();
   }
+}
+
+// Boot after a setup activation (issue #1069). The real code writes every journal unless a case says it is edited
+// by hand. A "kill" is the storage exactly as it stood at that moment, put back before the start.
+console.log("\nBoot after a setup activation");
+{
+  const { KEY, PENDING, PENDING_PREFIX, STORAGE_SETUP_TXN: RECEIPT } = DurableState;
+  const SETUP_DRAFT = "repforge_program_setup_draft_v1";
+  const RAW = JSON.stringify({ draftId: "setup-draft" });
+  const replica = installReplicaHarness(null);
+  DurableState.configureHost({
+    normalizeRecoveryCarrierSnapshot(snapshot) { return { kind: "known", snapshot }; },
+    workoutDraft: WorkoutDraft,
+    rebaseSharedSetupSnapshot() {},
+    applyAcceptedSnapshot() {},
+    readSetupDraftRaw: () => mockLocalStorage.getItem(SETUP_DRAFT),
+  });
+
+  const clone = (value) => structuredClone(value);
+  const keys = () => Array.from({ length: mockLocalStorage.length }, (_, i) => mockLocalStorage.key(i)).sort();
+  const journals = () => keys().filter((key) => key === PENDING || key.startsWith(PENDING_PREFIX));
+  const image = () => ({ local: keys().map((key) => [key, mockLocalStorage.getItem(key)]), idb: clone([...replica.idbValues]) });
+  const restore = ({ local, idb }) => {
+    mockLocalStorage.clear();
+    for (const [key, value] of local) mockLocalStorage.setItem(key, value);
+    replica.idbValues.clear();
+    for (const [key, value] of clone(idb)) replica.idbValues.set(key, value);
+  };
+  const stored = () => JSON.parse(mockLocalStorage.getItem(KEY));
+  const view = (s) => ({
+    revision: s?._storageRevision, program: s?.programMeta?.id, block: s?.programMeta?.blockId ?? null,
+    name: s?.programMeta?.name, rows: s?.program.map((r) => r.name), history: s?.programHistory.map((h) => h.id),
+    rest: s?.settings?.restSec, receipt: s?.[RECEIPT]?.programId ?? null,
+  });
+  const reset = (snapshot, { draft = null } = {}) => {
+    mockLocalStorage.clear();
+    replica.idbValues.clear();
+    mockLocalStorage.setItem(KEY, JSON.stringify(snapshot));
+    replica.idbValues.set(KEY, clone(snapshot));
+    if (draft !== null) mockLocalStorage.setItem(SETUP_DRAFT, draft);
+    DurableState.setPersistHead(snapshot);
+    return snapshot;
+  };
+
+  const row = (id, name) => ({ id, name, day: "Day 1", order: 0, sets: 3, min: 8, max: 12, primary: "Chest", secondary: "" });
+  /** The program a lifter already had when starting setup from Settings. */
+  const installed = () => ({
+    program: [row("old-row", "Old press")], log: [], programHistory: [], settings: { restSec: 30 },
+    programMeta: { id: "old-program", blockId: "old-block", name: "Old", onboarded: true }, _storageRevision: 5,
+  });
+  /** What a first start stores before any setup. */
+  const starter = () => ({
+    program: [], log: [], programHistory: [], settings: { restSec: 30 },
+    programMeta: { id: "starter", name: "", onboarded: false }, _storageRevision: 1,
+  });
+  /** The successor finalizeProgramSetup builds: new meta, the old program archived, the receipt when there is a draft. */
+  const successorOf = (live, programId, raw) => {
+    const next = clone(live);
+    next.programMeta = { id: programId, blockId: `${programId}-block-${live._storageRevision}`, name: "Generated", onboarded: true };
+    next.program = [row(`${programId}-row`, "Generated press")];
+    if (live.program.length) {
+      next.programHistory = [...live.programHistory, { id: live.programMeta.id, meta: clone(live.programMeta),
+        program: clone(live.program), completedAt: "2026-09-12T10:00:00.000Z" }];
+    }
+    delete next[RECEIPT];
+    if (raw !== null) next[RECEIPT] = { version: 1, programId, raw };
+    return next;
+  };
+  /**
+   * A setup activation with the options finalizeProgramSetup and commitProgramReplacement really pass. A shared setup
+   * never stores its draft, so it passes a null raw, writes no receipt and pins no storage revision.
+   */
+  const activate = (live, programId, { shared = false } = {}) => {
+    const raw = shared ? null : RAW;
+    return DurableState.enqueueStateChange(live, successorOf(live, programId, raw), DurableState.storageIO, {
+      liveBase: live, replace: shared, expectedFirstRunEmpty: shared, expectedSetupDraftRaw: raw,
+      effect: DurableState.draftEffectOutcome({ required: true, kind: "clear-draft", expectedRaw: null, precondition: "abort-changed" }),
+      expectedProgramId: live.programMeta.id,
+      expectedProgramFingerprint: DurableState.draftProgramFingerprint(live),
+      expectedBlockId: live.programMeta.blockId ?? null,
+      ...(shared ? {} : { expectedStorageRevision: live._storageRevision }),
+    });
+  };
+  /** An ordinary save, as persist() passes it. */
+  const save = (base, proposal) => DurableState.enqueueStateChange(base, proposal, DurableState.storageIO);
+  const edited = (base, edit) => { const next = clone(base); edit(next); return next; };
+  const rest15 = (base) => edited(base, (s) => { s.settings.restSec = 15; });
+
+  /** The journal is written synchronously, so this is the storage before the first replica write. */
+  const killedAfterJournal = async (write) => {
+    const writing = write();
+    const at = image();
+    const result = await writing;
+    return { at, result };
+  };
+  /** Runs a write to its end and returns the last bytes of its journal, to put back as a journal left behind. */
+  const lastJournal = async (write) => {
+    const { setItem } = mockLocalStorage;
+    let journal = null;
+    mockLocalStorage.setItem = (key, value) => {
+      if (key.startsWith(PENDING_PREFIX)) journal = [key, String(value)];
+      setItem(key, value);
+    };
+    try {
+      const result = await write();
+      assert.ok(result.committed && result.settled && journal && journals().length === 0, "the write finished and cleared its journal");
+      return journal;
+    } finally {
+      mockLocalStorage.setItem = setItem;
+    }
+  };
+  /** A state a real setup activation produced. */
+  const fromSetup = async (options) => {
+    reset(installed(), { draft: RAW });
+    await lastJournal(() => activate(installed(), "program-a", options));
+    mockLocalStorage.removeItem(SETUP_DRAFT);
+    return stored();
+  };
+
+  /** Starts twice. Both replicas must hold `expected` with no journal left, and the second start must change nothing. */
+  const bootTwice = async (label, expected) => {
+    await DurableState.resolveBootReplicas();
+    const seen = { local: view(stored()), idb: view(replica.idbValues.get(KEY)), journals: journals() };
+    const after = image();
+    check(isDeepStrictEqual(seen, { local: expected, idb: expected, journals: [] }), label, { expected, seen });
+    await DurableState.resolveBootReplicas();
+    check(isDeepStrictEqual(image(), after), `${label}: a second start changes nothing`);
+  };
+  const scenario = async (label, run) => {
+    try { await run(label); }
+    catch (error) { check(false, `${label}: the scenario ran to its end`, String(error?.stack || error)); }
+  };
+  /** The kill left a journal and the old state: without that the start would have nothing to do. */
+  const restoreKill = (label, at, old, count = 1) => {
+    restore(at);
+    check(journals().length === count && isDeepStrictEqual(view(stored()), view(old)) &&
+      isDeepStrictEqual(view(replica.idbValues.get(KEY)), view(old)),
+      `${label}: the kill left ${count} journal(s) and both replicas old`, { journals: journals(), local: view(stored()) });
+  };
+
+  const replaysOneSave = async (label, { draft }) => {
+    const live = await fromSetup();
+    assert.equal(view(live).receipt, "program-a", "setup left its receipt");
+    if (draft) mockLocalStorage.setItem(SETUP_DRAFT, RAW);
+    const { at } = await killedAfterJournal(() => save(live, rest15(live)));
+    restoreKill(label, at, live);
+    await bootTwice(label, { ...view(live), rest: 15, revision: live._storageRevision + 1 });
+  };
+  await scenario("1. a save after setup, killed before its first write, is replayed", (label) => replaysOneSave(label, { draft: false }));
+  await scenario("2. the same with the finished setup's draft still stored", (label) => replaysOneSave(label, { draft: true }));
+
+  await scenario("3. two waiting saves after setup are both replayed, in order", async (label) => {
+    const live = await fromSetup();
+    // persist() keeps the same base until the first save is accepted.
+    const first = rest15(live);
+    const second = edited(first, (s) => { s.settings.restSec = 45; s.programMeta.name = "Renamed"; });
+    const writing = [save(live, first), save(live, second)];
+    const at = image();
+    await Promise.all(writing);
+    restoreKill(label, at, live, 2);
+    await bootTwice(label, { ...view(live), rest: 45, name: "Renamed", revision: live._storageRevision + 2 });
+  });
+
+  const leftBehind = async (label, { from = installed, shared = false, draft = !shared } = {}) => {
+    reset(from(), { draft: shared ? null : RAW });
+    const journal = await lastJournal(() => activate(from(), "program-a", { shared }));
+    if (!draft) mockLocalStorage.removeItem(SETUP_DRAFT);
+    const finished = view(stored());
+    mockLocalStorage.setItem(...journal);
+    await bootTwice(label, finished);
+  };
+  const appliesOnce = async (label, { from = installed, shared = false } = {}) => {
+    reset(from(), { draft: shared ? null : RAW });
+    const { at, result } = await killedAfterJournal(() => activate(from(), "program-a", { shared }));
+    assert.ok(result.committed && result.settled, "the uninterrupted activation commits");
+    const finished = view(stored());
+    assert.equal(finished.receipt, shared ? null : "program-a", "only a setup with a stored draft leaves a receipt");
+    restoreKill(label, at, from());
+    await bootTwice(label, finished);
+  };
+  await scenario("4. a finished activation is not applied again, setup draft still stored", (label) => leftBehind(label));
+  await scenario("5. a finished activation is not applied again, setup draft gone", (label) => leftBehind(label, { draft: false }));
+  await scenario("6. a rename saved after the activation stays", async (label) => {
+    reset(installed(), { draft: RAW });
+    const journal = await lastJournal(() => activate(installed(), "program-a"));
+    mockLocalStorage.removeItem(SETUP_DRAFT);
+    const live = stored();
+    await lastJournal(() => save(live, edited(live, (s) => { s.programMeta.name = "Renamed"; })));
+    const renamed = view(stored());
+    assert.equal(renamed.name, "Renamed");
+    mockLocalStorage.setItem(...journal);
+    await bootTwice(label, renamed);
+  });
+  await scenario("7. an activation killed before its first write is applied once", (label) => appliesOnce(label));
+  await scenario("8a. first run: a finished activation is not applied again", (label) => leftBehind(label, { from: starter }));
+  await scenario("8b. first run: a killed activation is applied once", (label) => appliesOnce(label, { from: starter }));
+  await scenario("8c. shared setup (no receipt): a finished activation is not applied again", (label) => leftBehind(label, { from: starter, shared: true }));
+  await scenario("8d. shared setup (no receipt): a killed activation is applied once", (label) => appliesOnce(label, { from: starter, shared: true }));
+
+  // The app can write this from a second tab that still holds the state from before the first activation.
+  await scenario("9. a second activation of the same setup draft applies nothing twice", async (label) => {
+    reset(installed(), { draft: RAW });
+    await lastJournal(() => activate(installed(), "program-a"));
+    const finished = view(stored());
+    DurableState.setPersistHead(installed());
+    const { at, result } = await killedAfterJournal(() => activate(installed(), "program-b"));
+    check(result.committed === false, `${label}: the running app refuses it`, result);
+    restore(at);
+    check(journals().length === 1, `${label}: the kill left the second journal`, journals());
+    await bootTwice(label, finished);
+    assert.deepEqual([finished.program, finished.history], ["program-a", ["old-program"]]);
+  });
+  // An activation whose own receipt is already in its base cannot be told from an ordinary save. The app never writes
+  // one, because every activation makes a new program id: persistence-race.mjs, checkSecondActivationIsNew.
+
+  /** A real journal, killed before its first write, then rewritten by hand under `key`. */
+  const handEdited = (at, edit, key = null) => {
+    restore(at);
+    const [written] = journals();
+    const journal = JSON.parse(mockLocalStorage.getItem(written));
+    edit(journal);
+    mockLocalStorage.removeItem(written);
+    mockLocalStorage.setItem(key || written, JSON.stringify(journal));
+  };
+  for (const [label, edit] of [
+    ["10a. a journal without a base is dropped", (j) => { delete j.base; }],
+    ["10b. a journal with base: null is dropped", (j) => { j.base = null; }],
+  ]) {
+    await scenario(label, async () => {
+      const live = await fromSetup();
+      const { at } = await killedAfterJournal(() => save(live, rest15(live)));
+      handEdited(at, edit);
+      await bootTwice(label, view(live));
+    });
+  }
+  for (const [label, committed] of [
+    ["10c. an old single-key activation journal is applied once", false],
+    ["10d. an old single-key activation journal is not applied to the finished activation", true],
+  ]) {
+    await scenario(label, async () => {
+      reset(installed(), { draft: RAW });
+      const { at } = await killedAfterJournal(() => activate(installed(), "program-a"));
+      const finished = stored();
+      handEdited(at, (j) => { assert.equal(j.base[RECEIPT], undefined); assert.ok(j.proposal[RECEIPT]); }, PENDING);
+      if (committed) {
+        mockLocalStorage.setItem(KEY, JSON.stringify(finished));
+        replica.idbValues.set(KEY, clone(finished));
+      }
+      await bootTwice(label, view(finished));
+    });
+  }
+  for (const [label, change] of [
+    ["11a. a base receipt with another raw does not make the save ordinary", { raw: "another-draft" }],
+    ["11b. a base receipt with another programId does not make the save ordinary", { programId: "another-program" }],
+  ]) {
+    await scenario(label, async () => {
+      const live = await fromSetup();
+      const { at } = await killedAfterJournal(() => save(live, rest15(live)));
+      handEdited(at, (j) => { assert.ok(j.base[RECEIPT]); Object.assign(j.base[RECEIPT], change); });
+      await bootTwice(label, view(live));
+    });
+  }
+
+  // In the cases above, what the journal expects of the program, the block and the revision stops a finished activation
+  // as well.
+  await scenario("12. the receipt alone stops a finished activation", async (label) => {
+    reset(installed(), { draft: RAW });
+    const [key, raw] = await lastJournal(() => activate(installed(), "program-a"));
+    mockLocalStorage.removeItem(SETUP_DRAFT);
+    const live = stored();
+    await lastJournal(() => save(live, edited(live, (s) => { s.programMeta.name = "Renamed"; })));
+    const renamed = view(stored());
+    const journal = JSON.parse(raw);
+    for (const pin of ["expectedProgramId", "expectedProgramFingerprint", "expectedBlockId", "expectedStorageRevision"]) {
+      assert.ok(journal[pin] !== undefined && journal[pin] !== null, `the journal had ${pin}`);
+      delete journal[pin];
+    }
+    mockLocalStorage.setItem(key, JSON.stringify(journal));
+    await bootTwice(label, renamed);
+  });
+
+  // "Use this program" pressed again after the activation was stored: the app settles it and clears its journal.
+  await scenario("13. settling a finished activation keeps a waiting save", async (label) => {
+    reset(installed(), { draft: RAW });
+    const activation = await lastJournal(() => activate(installed(), "program-a"));
+    const live = stored();
+    const { at } = await killedAfterJournal(() => save(live, rest15(live)));
+    restoreKill(label, at, live);
+    const [waiting] = journals();
+    mockLocalStorage.setItem(...activation);
+    DurableState.setPersistHead(live);
+    const result = await DurableState.settleCommittedSetupActivation(RAW);
+    check(result.committed && result.settled && isDeepStrictEqual(journals(), [waiting]),
+      `${label}: only the activation's journal is cleared`, { result, journals: journals(), waiting });
+    await bootTwice(label, { ...view(live), rest: 15, revision: live._storageRevision + 1 });
+  });
+
+  DurableState.clearAllPendingJournal();
+  mockLocalStorage.clear();
+  replica.restore();
 }
 
 // --- Saves when the pending journal does not fit (#859) ---
