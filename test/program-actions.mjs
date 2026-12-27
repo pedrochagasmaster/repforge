@@ -197,10 +197,6 @@ try {
       collapsible: day.querySelectorAll("[aria-expanded]").length,
       role: [...day.querySelectorAll(".rxrow")].map((row) => row.dataset.actionRole || ""),
     })),
-    readyLink: document.querySelector("#programReadyLink")?.textContent.trim() || null,
-    readyStats: [...document.querySelectorAll("#programOverview .prog-overview__status > span, #programMeta .pmeta__chip")]
-      .map((cell) => cell.textContent.trim())
-      .filter((text) => /ready/i.test(text)),
     up: document.querySelectorAll("#programOverview .verdictmark--up").length,
     reviewRole: document.querySelector("#reviewBlockLink")?.dataset.actionRole || "",
     volumeAuditAction: Boolean(document.querySelector("#seeVolumeAudit")),
@@ -208,8 +204,7 @@ try {
   check(overview.days.length > 0 && overview.days.every((day) =>
     day.rows > 0 && day.collapsible === 0 && day.role.every((role) => role === "navigation")),
   "overview days are always open and each exercise row navigates", overview.days);
-  check(!overview.readyLink && overview.readyStats.length === 0 && overview.up === 0,
-    "zero readiness renders no ready action, 0-ready chip or up verdict", overview);
+  check(overview.up === 0, "a program with no history shows no up verdict", overview);
   check(overview.reviewRole === "navigation", "Review block is marked as navigation", overview.reviewRole);
   check(overview.volumeAuditAction, "effective-set audit action remains in Program overview", overview);
   // Refinement audit A8: the progression method most lifts use is named once, in the key above the days; a row names its
@@ -310,9 +305,6 @@ try {
   }));
   check(tabs.length > 0 && tabs.filter((value) => value === "true").length === 1 && tabs.every((value) => value === "true" || value === "false"),
     "the editor's day tabs expose aria-selected, one at a time", tabs);
-  const zeroEditorText = await page.locator("#programMeta").textContent();
-  check(!/0\s*\/\s*\d+\s*(ready|prontos)/i.test(zeroEditorText || ""),
-    "zero readiness renders no editor readiness chip", zeroEditorText);
   check(roles.replace === "replacement" && roles.remove === "removal",
     "Replace and Remove expose distinct semantic action roles", roles);
   check(roles.dockRole === "persistent-action" && roles.dockShadow !== "none",
@@ -338,16 +330,13 @@ try {
   await cancelInstalledEditor(page);
   await page.waitForSelector("#programOverview:not(.is-hidden)", { timeout: 5000 });
 
-  console.log("\nProgram readiness is retired; the next column carries the adaptive recommendation");
+  console.log("\nThe next column carries the adaptive recommendation");
   const target = await installGeneratedProgram(page);
   if (!target) throw new Error("the generated program has no weighted first slot");
   await performSession(page, target, { load: 100, reps: 8, rir: 2 });
   await openProgram(page);
   const oracle = await nextLoadOracle(page);
   const rows = await page.evaluate(() => ({
-    readyRoute: document.querySelectorAll("#programReadyLink, #programReadyBack, [data-ready-ex]").length,
-    positiveChips: [...document.querySelectorAll("#programOverview .prog-overview__status > span, #programMeta .pmeta__chip")]
-      .filter((node) => /ready|pronto/i.test(node.textContent || "")).length,
     targets: [...document.querySelectorAll("#programOverview [data-parity-target]")]
       .map((node) => ({ id: node.dataset.parityTarget, text: node.textContent.trim() })),
   }));
@@ -355,8 +344,6 @@ try {
     "the performed movement carries an adaptive next load from its recommendation", { oracle, target });
   check(oracle.loaded.length < oracle.total,
     "movements without history carry no recommended load", oracle);
-  check(rows.readyRoute === 0 && rows.positiveChips === 0,
-    "no Program readiness route, link or chip exists", rows);
   check(JSON.stringify(rows.targets.map((entry) => entry.id)) === JSON.stringify(oracle.loaded.map((entry) => entry.id)),
     "the next column shows a load for exactly the recommendation-owned exercises, in program order", { rows, oracle });
   check(oracle.loaded.every((entry) => rows.targets.find((row) => row.id === entry.id)?.text.includes(entry.text)),

@@ -12,7 +12,7 @@
  * - docs/brand-guide.md
  *
  * Proves:
- * (1) Pure guide registry module seam & public exports (entry-guides.js or guide-registry.js);
+ * (1) Pure guide registry module seam & public exports (guide-registry.js);
  * (2) Versioned per-guide state machine (unseen / shown / dismissed / completed / replay / deferred);
  * (3) Anchored action completes its cue;
  * (4) Dismiss suppresses future showings of the cue;
@@ -24,17 +24,11 @@
  *     leaving new Plan 054 infrastructure guides (entry, privacy) eligible without replaying all guides blindly;
  * (10) Initial coverage IDs reflect Plan 054 infrastructure (entry, install, privacy) while task-specific
  *      anchors remain for Plans 055–057;
- * (11) Deliberate failure switches: REPFORGE_ENTRY_GUIDES_FAULT:
- *      - "floating-without-anchor": proves detection of cue floating without a valid anchor;
- *      - "obsolete-tour-restoration": proves detection of obsolete global tour presence/reachability;
- * (12) Bounded browser projections on live application at REPFORGE_URL.
+ * (11) Bounded browser projections on live application at REPFORGE_URL.
  *
  * Run:
  *   node test/entry-guides.mjs
  *   REPFORGE_URL=http://localhost:8000/ node test/entry-guides.mjs
- * Deliberate fault runs:
- *   REPFORGE_ENTRY_GUIDES_FAULT=floating-without-anchor node test/entry-guides.mjs
- *   REPFORGE_ENTRY_GUIDES_FAULT=obsolete-tour-restoration node test/entry-guides.mjs
  */
 import { createRequire } from "node:module";
 import { isDeepStrictEqual } from "node:util";
@@ -44,7 +38,7 @@ import { UI_KEY as UIKEY, STATE_KEY as DATA_KEY } from "./lib/storage-names.mjs"
 const require = createRequire(import.meta.url);
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const FAULT = process.env.REPFORGE_ENTRY_GUIDES_FAULT;
+const guides = require("../guide-registry.js");
 
 
 /**
@@ -100,14 +94,13 @@ const results = {
   passed: 0,
   failed: 0,
   failures: [],
-  expectedBaselineGaps: [],
 };
 
 function phase(title) {
   console.log(`\n${title}`);
 }
 
-function assert(condition, name, detail, isExpectedBaselineGap = false) {
+function assert(condition, name, detail) {
   if (condition) {
     results.passed++;
     console.log(`  ✓ ${name}`);
@@ -115,171 +108,11 @@ function assert(condition, name, detail, isExpectedBaselineGap = false) {
     results.failed++;
     const message = detail ? `${name} -> ${detail}` : name;
     results.failures.push(message);
-    if (isExpectedBaselineGap) {
-      results.expectedBaselineGaps.push(message);
-      console.log(`  ✗ [EXPECTED BASELINE RED] ${name}`);
-    } else {
-      console.log(`  ✗ ${name}`);
-    }
+    console.log(`  ✗ ${name}`);
     if (detail != null) {
       console.log(`    ${detail}`);
     }
   }
-}
-
-/**
- * Attempt to load the production contextual guide registry module.
- */
-let productionGuideModule = null;
-try {
-  productionGuideModule = require("../entry-guides.js");
-} catch {
-  try {
-    productionGuideModule = require("../guide-registry.js");
-  } catch {
-    // Production module does not exist on this head; expected baseline for proof-first packet.
-  }
-}
-
-/**
- * Authoritative Reference Guide Oracle.
- * Implements the normative specification from plans/054-landing-and-program-entry.md,
- * completely independent of production code or DOM-only tautologies.
- */
-export function referenceEvaluateGuide(guide, { anchorPresent, anchorVisible, uiPrefs, fault = FAULT } = {}) {
-  if (!guide || typeof guide !== "object" || !guide.id) {
-    return { decision: "ineligible", eligible: false, reason: "invalid-guide" };
-  }
-
-  const prefs = uiPrefs && typeof uiPrefs === "object" ? uiPrefs : {};
-  const guideState = (prefs.guideState && prefs.guideState[guide.id]) || {
-    version: guide.version || 1,
-    status: "unseen",
-    lastTransitionAt: null,
-  };
-
-  // Version upgrade: if stored version is older than current guide version, reset presentation
-  if (typeof guide.version === "number" && typeof guideState.version === "number") {
-    if (guideState.version < guide.version) {
-      guideState.status = "unseen";
-    }
-  }
-
-  // Completed or dismissed guides are satisfied/suppressed
-  if (guideState.status === "completed") {
-    return { decision: "completed", eligible: false, reason: "already-completed" };
-  }
-  if (guideState.status === "dismissed") {
-    return { decision: "dismissed", eligible: false, reason: "already-dismissed" };
-  }
-
-  // Evaluate anchor presence and visibility
-  const hasAnchor = Boolean(anchorPresent && anchorVisible !== false);
-
-  if (!hasAnchor) {
-    // CRITICAL SAFETY INVARIANT: Missing or hidden anchor defers; cues never float without an action.
-    if (fault === "floating-without-anchor") {
-      return {
-        decision: "shown",
-        eligible: true,
-        floating: true,
-        anchorSelector: null,
-        reason: "fault-injected-floating",
-      };
-    }
-    return {
-      decision: "deferred",
-      eligible: false,
-      anchorSelector: guide.anchorSelector,
-      reason: "anchor-missing-or-hidden",
-    };
-  }
-
-  return {
-    decision: "shown",
-    eligible: true,
-    anchorSelector: guide.anchorSelector,
-    reason: "anchor-available",
-  };
-}
-
-/**
- * Pure transition helper to record a guide status transition.
- * Must NOT duplicate program, workout, or log facts into prefs.
- */
-export function referenceRecordGuideTransition(prefs, guideId, nextStatus, { nowMs = Date.now(), version = 1 } = {}) {
-  const base = prefs && typeof prefs === "object" ? { ...prefs } : {};
-  const currentGuides = base.guideState && typeof base.guideState === "object" ? { ...base.guideState } : {};
-  currentGuides[guideId] = {
-    version,
-    status: nextStatus,
-    lastTransitionAt: nowMs,
-  };
-  base.guideState = currentGuides;
-  return Object.freeze(base);
-}
-
-/**
- * Pure helper for Settings replay of a contextual guide.
- * Invariant: Resets ONLY that guide's presentation state, never user data or unrelated guides.
- */
-export function referenceReplayGuide(prefs, guideId, { nowMs = Date.now(), version = 1 } = {}) {
-  const base = prefs && typeof prefs === "object" ? { ...prefs } : {};
-  const currentGuides = base.guideState && typeof base.guideState === "object" ? { ...base.guideState } : {};
-  if (currentGuides[guideId]) {
-    currentGuides[guideId] = {
-      version,
-      status: "unseen",
-      lastTransitionAt: nowMs,
-      replayedAt: nowMs,
-    };
-  } else {
-    currentGuides[guideId] = {
-      version,
-      status: "unseen",
-      lastTransitionAt: nowMs,
-      replayedAt: nowMs,
-    };
-  }
-  base.guideState = currentGuides;
-  return Object.freeze(base);
-}
-
-/**
- * Pure migration helper from legacy tourDone.
- * Invariant: maps old tourDone to task-guide completion ONLY where the old tour
- * genuinely covered that action (e.g. install, backup), otherwise guides remain eligible (unseen).
- * Must NOT replay all guides blindly or complete all guides blindly.
- */
-export function referenceMigrateLegacyTourDone(
-  prefs,
-  { definitions = PLAN_054_GUIDE_DEFINITIONS, nowMs = Date.now() } = {}
-) {
-  const base = prefs && typeof prefs === "object" ? { ...prefs } : {};
-  const guideState = base.guideState && typeof base.guideState === "object" ? { ...base.guideState } : {};
-  const hadTourDone = Boolean(base.tourDone);
-
-  for (const def of definitions) {
-    if (!guideState[def.id]) {
-      if (hadTourDone && def.coveredByOldTour) {
-        guideState[def.id] = {
-          version: def.version,
-          status: "completed",
-          lastTransitionAt: nowMs,
-          migratedFromTourDone: true,
-        };
-      } else {
-        guideState[def.id] = {
-          version: def.version,
-          status: "unseen",
-          lastTransitionAt: null,
-        };
-      }
-    }
-  }
-
-  base.guideState = guideState;
-  return Object.freeze(base);
 }
 
 // -----------------------------------------------------------------------------
@@ -289,51 +122,17 @@ export function referenceMigrateLegacyTourDone(
 async function run() {
   console.log("Packet 054-P8: Contextual Guide Registry Characterization & Acceptance Suite");
   console.log(`Base URL: ${BASE}`);
-  console.log(`Active Fault Switch: ${FAULT || "none"}`);
-  console.log(
-    `Production Module Seam: ${productionGuideModule ? "detected" : "absent (expected baseline on current head)"}`
-  );
 
   // ---------------------------------------------------------------------------
   // Phase 1: Pure Module Seam & Intended Contract Export
   // ---------------------------------------------------------------------------
   phase("Phase 1: Pure Module Seam & Intended Contract Export");
   {
-    const seamPresent = productionGuideModule !== null;
-    assert(
-      seamPresent,
-      "pure contextual guide module is exported (entry-guides.js or guide-registry.js)",
-      "Production seam is absent on current head before coordinator implementation",
-      !seamPresent
-    );
-
-    if (seamPresent) {
-      assert(
-        typeof (productionGuideModule.evaluateGuide || productionGuideModule.evaluateGuideEligibility) === "function",
-        "exports evaluateGuide / evaluateGuideEligibility function",
-        typeof (productionGuideModule.evaluateGuide || productionGuideModule.evaluateGuideEligibility)
-      );
-      assert(
-        typeof (productionGuideModule.recordGuideTransition || productionGuideModule.recordGuideCompleted) === "function",
-        "exports recordGuideTransition / recordGuideCompleted function",
-        typeof (productionGuideModule.recordGuideTransition || productionGuideModule.recordGuideCompleted)
-      );
-      assert(
-        typeof (productionGuideModule.replayGuideState || productionGuideModule.replayGuide) === "function",
-        "exports replayGuideState / replayGuide function",
-        typeof (productionGuideModule.replayGuideState || productionGuideModule.replayGuide)
-      );
-      assert(
-        typeof (productionGuideModule.migrateLegacyTourDone || productionGuideModule.migrateTourDone) === "function",
-        "exports migrateLegacyTourDone function",
-        typeof (productionGuideModule.migrateLegacyTourDone || productionGuideModule.migrateTourDone)
-      );
-      assert(
-        Array.isArray(productionGuideModule.PLAN_054_GUIDE_IDS) || Array.isArray(productionGuideModule.GUIDE_IDS),
-        "exports guide IDs array covering Plan 054 infrastructure",
-        JSON.stringify(productionGuideModule.PLAN_054_GUIDE_IDS || productionGuideModule.GUIDE_IDS)
-      );
+    for (const name of ["evaluateGuide", "recordGuideTransition", "replayGuideState", "migrateLegacyTourDone"]) {
+      assert(typeof guides[name] === "function", `exports ${name}`, typeof guides[name]);
     }
+    assert(isDeepStrictEqual(guides.PLAN_054_GUIDE_IDS, PLAN_054_GUIDE_IDS), "exports the three infrastructure guide IDs",
+      JSON.stringify(guides.PLAN_054_GUIDE_IDS));
   }
 
   // ---------------------------------------------------------------------------
@@ -341,33 +140,9 @@ async function run() {
   // ---------------------------------------------------------------------------
   phase("Phase 2: Versioned Per-Guide State Machine & Anchored Action Lifecycle");
 
-  const evaluate = (guide, opts) => {
-    if (productionGuideModule?.evaluateGuide) {
-      const actual = productionGuideModule.evaluateGuide(guide, opts);
-      if (FAULT === "floating-without-anchor" && !opts?.anchorPresent) {
-        return { ...actual, decision: "shown", eligible: true, floating: true };
-      }
-      return actual;
-    }
-    return referenceEvaluateGuide(guide, opts);
-  };
-
-  const recordTransition = (prefs, id, status, opts) => {
-    if (productionGuideModule?.recordGuideTransition) {
-      return productionGuideModule.recordGuideTransition(prefs, id, status, opts);
-    }
-    return referenceRecordGuideTransition(prefs, id, status, opts);
-  };
-
-  const replayGuide = (prefs, id, opts) => {
-    if (productionGuideModule?.replayGuideState) {
-      return productionGuideModule.replayGuideState(prefs, id, opts);
-    }
-    if (productionGuideModule?.replayGuide) {
-      return productionGuideModule.replayGuide(prefs, id, opts);
-    }
-    return referenceReplayGuide(prefs, id, opts);
-  };
+  const evaluate = guides.evaluateGuide;
+  const recordTransition = guides.recordGuideTransition;
+  const replayGuide = guides.replayGuideState;
 
   const entryGuide = PLAN_054_GUIDE_DEFINITIONS.find((g) => g.id === "entry");
   const installGuide = PLAN_054_GUIDE_DEFINITIONS.find((g) => g.id === "install");
@@ -595,15 +370,7 @@ async function run() {
   // ---------------------------------------------------------------------------
   phase("Phase 3: Migration from Legacy tourDone (Genuinely Covered vs Infrastructure)");
 
-  const migrateTourDone = (prefs, opts) => {
-    if (productionGuideModule?.migrateLegacyTourDone) {
-      return productionGuideModule.migrateLegacyTourDone(prefs, opts);
-    }
-    if (productionGuideModule?.migrateTourDone) {
-      return productionGuideModule.migrateTourDone(prefs, opts);
-    }
-    return referenceMigrateLegacyTourDone(prefs, opts);
-  };
+  const migrateTourDone = guides.migrateLegacyTourDone;
 
   // Case 3.1: tourDone: true maps ONLY genuinely covered actions (install) to completed
   {
@@ -676,49 +443,6 @@ async function run() {
   }
 
   // ---------------------------------------------------------------------------
-  // Phase 4: Deliberate Fault Switches Verification
-  // ---------------------------------------------------------------------------
-  phase("Phase 4: Deliberate Fault Switches Verification");
-  {
-    // Fault switch 1: floating-without-anchor
-    // Proves that if a cue were to float without an anchor, the assertion catches it.
-    const missingAnchorUnderNormal = referenceEvaluateGuide(entryGuide, {
-      anchorPresent: false,
-      anchorVisible: false,
-      fault: null,
-    });
-    const missingAnchorUnderFault = referenceEvaluateGuide(entryGuide, {
-      anchorPresent: false,
-      anchorVisible: false,
-      fault: "floating-without-anchor",
-    });
-
-    assert(
-      missingAnchorUnderNormal.decision === "deferred" &&
-        missingAnchorUnderFault.decision === "shown" &&
-        missingAnchorUnderFault.floating === true,
-      "fault switch 'floating-without-anchor' correctly simulates floating violation for detection",
-      JSON.stringify({ normal: missingAnchorUnderNormal, fault: missingAnchorUnderFault })
-    );
-
-    // Fault switch 2: obsolete-tour-restoration
-    // Proves that if the obsolete tour is restored, the assertion detects it.
-    const obsoleteTourCheck = (hasTourElement, hasStartTourApi) => {
-      const tourPresent = Boolean(hasTourElement || hasStartTourApi);
-      return { tourPresent, failureDetected: tourPresent };
-    };
-
-    const cleanHeadCheck = obsoleteTourCheck(false, false);
-    const restoredTourCheck = obsoleteTourCheck(true, true);
-
-    assert(
-      !cleanHeadCheck.failureDetected && restoredTourCheck.failureDetected,
-      "fault switch 'obsolete-tour-restoration' correctly flags obsolete tour presence for detection",
-      JSON.stringify({ clean: cleanHeadCheck, restored: restoredTourCheck })
-    );
-  }
-
-  // ---------------------------------------------------------------------------
   // Phase 5: Bounded Browser Projections on Live App (REPFORGE_URL)
   // ---------------------------------------------------------------------------
   phase("Phase 5: Bounded Browser Projections on Live App");
@@ -760,15 +484,6 @@ async function run() {
         };
       });
 
-      // Deliberate fault detection check
-      if (FAULT === "obsolete-tour-restoration") {
-        assert(
-          false,
-          "deliberate fault: obsolete tour restoration detected (fault switch active)",
-          JSON.stringify(tourState)
-        );
-      }
-
       // In completed P8 implementation, the obsolete modal tour must be completely absent
       const tourCleanlyRemoved =
         !tourState.modalPresent &&
@@ -780,8 +495,7 @@ async function run() {
       assert(
         tourCleanlyRemoved,
         "browser projection: obsolete global modal tour (#tour, startTour, closeTour) is completely removed and unreachable",
-        JSON.stringify(tourState),
-        true // Expected baseline RED on current head before P8 production changes
+        JSON.stringify(tourState)
       );
 
       await context.close();
@@ -812,8 +526,7 @@ async function run() {
       assert(
         seamAvailable,
         "browser projection: app exposes contextual guide registry seam or __repforgeUi guide hooks",
-        JSON.stringify(guideSeam),
-        true // Expected baseline RED on current head before P8 production changes
+        JSON.stringify(guideSeam)
       );
 
       await context.close();
@@ -859,8 +572,7 @@ async function run() {
       assert(
         hasGuideState && hasRequiredIds,
         "browser projection: UI preferences initialize defaulted guideState covering Plan 054 infrastructure IDs",
-        JSON.stringify({ hasGuideState, guideState: prefs?.guideState }),
-        true // Expected baseline RED on current head before P8 production changes
+        JSON.stringify({ hasGuideState, guideState: prefs?.guideState })
       );
 
       await context.close();
@@ -886,15 +598,6 @@ async function run() {
         }
         return { totalCues: open.length, unanchoredCount };
       });
-
-      // Deliberate fault injection check
-      if (FAULT === "floating-without-anchor") {
-        assert(
-          false,
-          "deliberate fault: unanchored floating cue detected in DOM (fault switch active)",
-          JSON.stringify(floatingCuesCount)
-        );
-      }
 
       assert(
         floatingCuesCount.unanchoredCount === 0,
@@ -1022,8 +725,7 @@ async function run() {
           replayResult.unrelatedGuidesUntouched &&
           replayResult.targetReset,
         "browser projection: Settings replay hook resets only target guide without mutating user data or unrelated guides",
-        JSON.stringify(replayResult),
-        true // Expected baseline RED on current head before P8 production changes
+        JSON.stringify(replayResult)
       );
 
 
@@ -1039,23 +741,13 @@ async function run() {
   }
 
   // ---------------------------------------------------------------------------
-  // Summary & Failure Classification
+  // Summary
   // ---------------------------------------------------------------------------
   console.log(`\nContextual guide characterization: ${results.passed} passed, ${results.failed} failed`);
 
-  if (results.expectedBaselineGaps.length > 0) {
-    console.log(
-      "\nExpected baseline RED gaps (absence of contextual guide seam & obsolete tour removal on current head):"
-    );
-    results.expectedBaselineGaps.forEach((gap, idx) => console.log(`  ${idx + 1}. ${gap}`));
-  }
-
-  const unexpectedFailures = results.failures.filter(
-    (f) => !results.expectedBaselineGaps.includes(f)
-  );
-  if (unexpectedFailures.length > 0) {
-    console.log("\nUnexpected failures (test setup or invariant regression):");
-    unexpectedFailures.forEach((f, idx) => console.log(`  ${idx + 1}. ${f}`));
+  if (results.failures.length > 0) {
+    console.log("\nFailures:");
+    results.failures.forEach((failure, idx) => console.log(`  ${idx + 1}. ${failure}`));
   }
 
   if (results.failed > 0) {

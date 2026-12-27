@@ -29,12 +29,7 @@
  * owning suites do that (install-modes, install-transfer-ui, privacy-ui). This
  * suite only holds the hand-off between a screen and those surfaces.
  *
- * Seeded failures. `--seed <name>` serves the page with one production hand-off
- * deliberately broken and the run is expected to fail; `--seeded` runs every
- * seed in turn and passes only when each one is caught by the check family it
- * breaks. That is the RED proof for this file.
- *
- * Run: node test/journeys-out.mjs [--seed name | --seeded]
+ * Run: node test/journeys-out.mjs
  */
 import { readFileSync } from "node:fs";
 import { launchChromium } from "./browser.mjs";
@@ -50,61 +45,12 @@ const TOKEN_SEGMENT = Buffer.alloc(32, 7).toString("base64url");
 const TOKEN = `v1.k1.${TOKEN_SEGMENT}.${TOKEN_SEGMENT}.${TOKEN_SEGMENT}`;
 const EXPIRES_AT = "2099-01-01T01:00:00.000Z";
 
-const argv = process.argv.slice(2);
-const seedArg = argv.includes("--seed") ? argv[argv.indexOf("--seed") + 1] : null;
-const SEEDED = argv.includes("--seeded");
-
-/**
- * Each seed rewrites one production hand-off in the served app.js. `anchor` must
- * occur exactly once, so a refactor that moves the code fails loudly instead of
- * leaving a seed that quietly breaks nothing. `family` is the check family that
- * has to notice.
- */
-const SEEDS = {
-  "focus-lost": {
-    family: "focus-return",
-    anchor: "const target=resolveReturnFocus(rec.returnFocus);",
-    replace: "const target=null;",
-  },
-  "not-inert": {
-    family: "inert",
-    anchor: "    child.inert=true}}",
-    replace: "    child.inert=false}}",
-  },
-  "landing-reshown": {
-    family: "landing",
-    anchor: "      restoreBodyInert(rec.prevInert);\n      if(activeModal===rec)activeModal=null;",
-    replace:
-      "      restoreBodyInert(rec.prevInert);\n      if(activeModal===rec)activeModal=null;\n      if(LandingUi.firstRunPending()&&!hasProgramContent())LandingUi.openFirstRun();",
-  },
-  "scroll-lost": {
-    family: "scroll",
-    anchor: "      restoreBodyInert(rec.prevInert);\n      if(activeModal===rec)activeModal=null;",
-    replace:
-      "      restoreBodyInert(rec.prevInert);\n      if(activeModal===rec)activeModal=null;\n      window.scrollTo({top:0});for(const n of document.querySelectorAll('#firstRun,#settings'))n.scrollTop=0;",
-  },
-  "announce-twice": {
-    family: "announce",
-    anchor: "      restoreBodyInert(rec.prevInert);\n      if(activeModal===rec)activeModal=null;",
-    replace:
-      "      restoreBodyInert(rec.prevInert);\n      if(activeModal===rec)activeModal=null;\n      announce('Closed');announce('Closed');",
-  },
-  "cadence-written": {
-    family: "cadence",
-    anchor: '  $("#iosInstallClose").onclick=closeIosInstallSheet;\n  $("#iosInstallScrim").onclick=closeIosInstallSheet;',
-    replace:
-      '  const closeIosWithCadence=()=>{try{recordInstallPolicyDismissal({milestone:0})}catch{}return closeIosInstallSheet()};\n  $("#iosInstallClose").onclick=closeIosWithCadence;\n  $("#iosInstallScrim").onclick=closeIosWithCadence;',
-  },
-};
-
 // ---- results ---------------------------------------------------------------
 
 const results = { passed: 0, failed: [] };
-let failFast = false;
-class FailFast extends Error {}
 let group = null;
 function flushGroup() {
-  if (group && !failFast && !group.failed) console.log(`  ✓ ${group.name} (${group.passed} checks)`);
+  if (group && !group.failed) console.log(`  ✓ ${group.name} (${group.passed} checks)`);
   group = null;
 }
 function check(family, condition, name, detail) {
@@ -117,10 +63,6 @@ function check(family, condition, name, detail) {
   console.log(`  ✗ [${family}] ${name}`);
   if (detail != null) console.log(`    ${typeof detail === "string" ? detail : JSON.stringify(detail)}`);
 }
-/** A seeded run stops after the hand-off that failed, having seen all of its checks. */
-function settleGroup() {
-  if (failFast && group?.failed) throw new FailFast();
-}
 /** Checks are reported per hand-off: one line when every check held, the failures otherwise. */
 const phase = (name) => {
   flushGroup();
@@ -129,8 +71,7 @@ const phase = (name) => {
 
 // ---- pages -----------------------------------------------------------------
 
-let activeSeed = seedArg;
-async function newContext(browser, { ua = IOS_UA, motion = false, seed = activeSeed, locale = "en-US", routes } = {}) {
+async function newContext(browser, { ua = IOS_UA, motion = false, locale = "en-US", routes } = {}) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 },
     userAgent: ua,
@@ -139,17 +80,6 @@ async function newContext(browser, { ua = IOS_UA, motion = false, seed = activeS
     reducedMotion: motion ? "no-preference" : "reduce",
     serviceWorkers: "block",
   });
-  if (seed) {
-    const spec = SEEDS[seed];
-    if (!spec) throw new Error(`unknown seed ${seed}`);
-    await context.route(/\/app\.js(\?.*)?$/, async (route) => {
-      const response = await route.fetch();
-      const source = await response.text();
-      const parts = source.split(spec.anchor);
-      if (parts.length !== 2) throw new Error(`seed ${seed}: anchor occurs ${parts.length - 1} times in app.js`);
-      await route.fulfill({ response, body: parts.join(spec.replace) });
-    });
-  }
   if (routes) await routes(context);
   return context;
 }
@@ -437,7 +367,6 @@ async function handoff(page, spec) {
     check("cadence", JSON.stringify(after.cadence) === JSON.stringify(before.cadence) && JSON.stringify(after.decision) === JSON.stringify(before.decision),
       `${spec.name}: the install cadence is unchanged by opening and closing`, { before: before.cadence, after: after.cadence });
   }
-  settleGroup();
   return { before, after, watched };
 }
 
@@ -778,41 +707,11 @@ async function runAll(browser) {
 const browser = await launchChromium();
 let exitCode = 0;
 try {
-  if (SEEDED) {
-    // Each seed is served in turn; the run stops at its first failed check and
-    // that failure has to belong to the family the seed breaks.
-    console.log("Journeys out: seeded hand-offs must be caught\n");
-    const missed = [];
-    for (const [name, spec] of Object.entries(SEEDS)) {
-      results.failed = [];
-      failFast = true;
-      activeSeed = name;
-      const log = console.log;
-      console.log = () => {};
-      try {
-        await landingJourney(browser, { returning: false });
-      } catch (error) {
-        if (!(error instanceof FailFast)) {
-          console.log = log;
-          throw error;
-        }
-      } finally {
-        console.log = log;
-      }
-      const caught = results.failed.find((failure) => failure.family === spec.family);
-      console.log(`${caught ? "  ✓" : "  ✗"} seed ${name}: ${caught ? `caught by [${caught.family}] ${caught.name}` : `NOT caught (${results.failed.map((f) => f.family).join(", ") || "no failure"})`}`);
-      if (!caught) missed.push(name);
-    }
-    failFast = false;
-    exitCode = missed.length ? 1 : 0;
-    console.log(missed.length ? `\n${missed.length} seed(s) went unnoticed: ${missed.join(", ")}` : `\nAll ${Object.keys(SEEDS).length} seeded hand-offs were caught.`);
-  } else {
-    console.log(`Journeys out${seedArg ? ` (seed: ${seedArg})` : ""}\nTarget: ${BASE}`);
-    await runAll(browser);
-    flushGroup();
-    console.log(`\n${results.passed} passed, ${results.failed.length} failed`);
-    exitCode = results.failed.length ? 1 : 0;
-  }
+  console.log(`Journeys out\nTarget: ${BASE}`);
+  await runAll(browser);
+  flushGroup();
+  console.log(`\n${results.passed} passed, ${results.failed.length} failed`);
+  exitCode = results.failed.length ? 1 : 0;
 } finally {
   await browser.close();
 }

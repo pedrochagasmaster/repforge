@@ -248,7 +248,6 @@ async function main() {
      * ====================================================================== */
     console.log("\nExercise actions: visible control on Focus card");
     const actionsTrigger = page.locator("#workout [data-ex-actions]");
-    assert(await page.locator("#woOverflowBtn, #workoutActionSheet").count() === 0, "retired overflow menu is absent");
     assert(await actionsTrigger.count() > 0, "the live Focus card provides an Exercise actions trigger");
     await actionsTrigger.click();
 

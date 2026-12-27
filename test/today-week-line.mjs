@@ -46,15 +46,12 @@ try {
       expectedWeekly,
       expectedBlock,
       weeklyNodes: weeklyNodes.map(node => ({ id: node.id, className: node.className, text: node.textContent.trim() })),
-      programDoneVisible: visible(document.querySelector(".today-prog__done")),
-      programDoneText: document.querySelector(".today-prog__done")?.textContent.trim() || "",
       blockText: document.querySelector("#todayProgram .today-prog__week")?.textContent.trim() || "",
       calendarLine: document.querySelector("#todayWeek .ov-week-line")?.textContent.trim() || "",
     };
   });
   assert.equal(observed.weeklyNodes.length, 1, "Today exposes exactly one accessible calendar-week completion line");
   assert.equal(observed.weeklyNodes[0]?.id, "", "the completion line belongs to the calendar-week surface, not the block strip");
-  assert.equal(!!observed.programDoneVisible, false, "the block strip has no duplicate calendar-week sentence");
   assert.equal(observed.calendarLine, observed.expectedWeekly, "the surviving line uses weeklySnapshot calendar values");
   assert.equal(observed.blockText, observed.expectedBlock, "block position remains mesocycle-owned");
   assert.notEqual(observed.expectedBlock, observed.expectedWeekly, "the two week ranges stay distinguishable");

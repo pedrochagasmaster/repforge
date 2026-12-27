@@ -1887,39 +1887,21 @@ async function autoSwipe(browser) {
   phase("a push whose animation never reports arriving still ends");
   await page.evaluate(() => window.closeLibrary?.());
   await page.waitForFunction(() => !document.body.classList.contains("is-library") && !document.body.classList.contains("is-pushing"), undefined, { timeout: 5000 });
-  await page.evaluate(() => {
-    window.__realAnimatePush = window.RepForgeMotion.animatePush;
+  // The deadline is the app's own timer, so it is read on the page's clock: real time also counts how busy the runner is.
+  await page.clock.install();
+  const began = await page.evaluate(() => {
     window.RepForgeMotion.animatePush = () => new Promise(() => {});
-    window.__stalledPushStart = performance.now();
-    // Timed where it happens, so a slow round trip to the page is not counted as part of the push.
-    let pushing = false;
-    new MutationObserver((_, observer) => {
-      if (document.body.classList.contains("is-pushing")) { pushing = true; return; }
-      if (!pushing) return;
-      window.__stalledPushMs = Math.round(performance.now() - window.__stalledPushStart);
-      observer.disconnect();
-    }).observe(document.body, { attributeFilter: ["class"] });
     window.openLibrary();
+    return document.body.classList.contains("is-pushing");
   });
-  let stalled;
-  try {
-    await page.waitForFunction(() => !document.body.classList.contains("is-pushing"), undefined, { timeout: 3000 }).catch(() => {});
-    stalled = await page.evaluate(() => ({
-      pushing: document.body.classList.contains("is-pushing"),
-      library: document.body.classList.contains("is-library"),
-      underInert: !!document.querySelector(".is-push-under"),
-      ms: window.__stalledPushMs ?? null,
-    }));
-  } finally {
-    await page.evaluate(() => {
-      if (window.__realAnimatePush) window.RepForgeMotion.animatePush = window.__realAnimatePush;
-      delete window.__realAnimatePush;
-      delete window.__stalledPushStart;
-      delete window.__stalledPushMs;
-    });
-  }
-  assert(!stalled.pushing && stalled.library && !stalled.underInert && stalled.ms !== null && stalled.ms <= 2000,
-    "a stalled push animation is ended by the route's deadline: the page arrives and nothing beneath stays inert", JSON.stringify(stalled));
+  await page.clock.fastForward(2000);
+  const stalled = await page.evaluate(() => ({
+    pushing: document.body.classList.contains("is-pushing"),
+    library: document.body.classList.contains("is-library"),
+    underInert: !!document.querySelector(".is-push-under"),
+  }));
+  assert(began && !stalled.pushing && stalled.library && !stalled.underInert,
+    "a stalled push animation is ended by the route's deadline: the page arrives and nothing beneath stays inert", JSON.stringify({ began, ...stalled }));
   await context.close();
 }
 

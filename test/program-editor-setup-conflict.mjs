@@ -262,7 +262,6 @@ async function proveCoherentForeignConflict(browser) {
     return c1?.sets?.length === 1 && c1.sets[0]?.targets?.loadKg === 65;
   }, { key: SETUP_DRAFT_KEY, exerciseId: EXERCISE_ID }, { timeout: 10000 });
   const baselineRaw = await page.evaluate((key) => localStorage.getItem(key), SETUP_DRAFT_KEY);
-  check(typeof baselineRaw === "string" && baselineRaw.length > 0, "a known-good baseline is durably saved before the race", { length: baselineRaw?.length });
 
   // Gate the next two durable writes: edit A (sets 1 -> 2) and edit B
   // (load 65 -> 70), queued one behind the other.

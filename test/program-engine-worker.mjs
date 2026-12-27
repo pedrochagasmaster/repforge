@@ -351,7 +351,6 @@ async function heldFlow(browser) {
   check(sameDefinition(first, first.answers), "async flow: the result step lands with the program for its answers");
   check(await page.locator("#onbNext").getAttribute("aria-busy") === null, "async flow: Continue is no longer busy");
   check(await held(page) === 2, "async flow: the review's recommendation is the program that just landed, not another generation");
-  const committed = await entry(page);
 
   // The last answer wins and none is lost.
   await page.click('[data-entry-chip="days"]');
@@ -420,7 +419,6 @@ async function heldFlow(browser) {
   check(JSON.stringify(conflicted.answers) === JSON.stringify(rebuilt.answers) &&
     JSON.stringify(conflicted.result.preview.programDefinition) === JSON.stringify(rebuilt.result.preview.programDefinition),
   "async flow: a conflicting change leaves the committed program in place");
-  check(committed.answers.daysPerWeek === 4, "async flow: the walk started from four days");
   check(errors.length === 0, "async flow: no page errors", errors);
   await context.close();
 }

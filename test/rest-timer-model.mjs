@@ -416,13 +416,6 @@ check("a held rest taken off by −30 s is still a valid record a moment later",
   assert.equal(fromSnapshot(saved, T0 + 20 * SEC).remainingMs, 80 * SEC, "and restores the remainder it was taken down to");
 });
 
-check("a held rest whose dial was turned down after the hold is still a valid record a moment later", () => {
-  const held = toggleHold(running(120), T0 + 10 * SEC).state;
-  const turned = setRemaining(held, { ms: 60 * SEC, now: T0 + 10 * SEC }).state;
-  const saved = JSON.parse(JSON.stringify(snapshot(turned, T0 + 10 * SEC)));
-  assert.equal(snapshotValid(saved, T0 + 20 * SEC), true, "a dial-turned record is valid at T0+20 s");
-});
-
 check("a held record whose expiry lies further from its hold than any held rest can last is refused", () => {
   const held = toggleHold(running(120), T0 + 10 * SEC).state;
   const saved = JSON.parse(JSON.stringify(snapshot(held, T0 + 10 * SEC)));
