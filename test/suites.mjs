@@ -21,6 +21,8 @@ const TIER_VOCABULARY = new Set(["feedback", "packet", "candidate"]);
  */
 export const CI_SHARDS = 5;
 export const FULL_SHARDS = 14;
+/** Commands one CI runner works on at once: REPFORGE_SUITE_CONCURRENCY in .github/workflows/ci.yml. */
+export const RUNNER_SLOTS = 4;
 export const UI_SYSTEM_SHARDS = 14;
 /* The slowest measured cost of one UI-system render on ubuntu-latest: 7.12 s
  * (826 s for 116 states, `--shard 5/10`, run 44780322830, 2026-11-20), rounded up.
@@ -36,6 +38,8 @@ const s = (file, args = [], extra = {}) => {
   return { file, args, domains: domains.length ? domains : ["global"], cost: long ? "long" : "normal",
     tier: long ? "candidate" : "feedback", ...extra };
 };
+/** One command per group of a suite's named sections (test/lib/sections.mjs), with that command's seconds. */
+const parts = (file, groups, extra) => Object.entries(groups).map(([only, seconds]) => s(file, ["--only", only], { ...extra, seconds }));
 const shards = (count) => Array.from({ length: count }, (_, index) => `${index + 1}/${count}`);
 export const SUITES = {
   "fast": [
@@ -112,10 +116,12 @@ export const SUITES = {
     s("test/persistence-race.mjs", [], {"domains": ["persistence"], "cost": "long", "tier": "candidate", "seconds": 10}),
     s("test/thermonuclear-races.mjs", [], {"domains": ["global"], "cost": "long", "tier": "candidate", "seconds": 40}),
     s("test/program-transition-commit.mjs", [], {"domains": ["program", "transition"], "cost": "normal", "tier": "feedback", "seconds": 112}),
-    s("test/program-transition-crash-replay.mjs", [], {"domains": ["program", "transition"], "cost": "normal", "tier": "feedback", "seconds": 250, "timeoutMs": 1200000}),
+    ...parts("test/program-transition-crash-replay.mjs", { "boundary": 115, "legacy": 135 },
+      {"domains": ["program", "transition"], "cost": "normal", "tier": "feedback", "timeoutMs": 1200000}),
     s("test/program-transition-backup.mjs", [], {"domains": ["program", "transition"], "cost": "normal", "tier": "feedback", "seconds": 18}),
     s("test/install-transfer-client-browser.mjs", [], {"domains": ["install"], "cost": "normal", "tier": "feedback", "seconds": 5}),
-    s("test/install-transfer-import.mjs", [], {"domains": ["install"], "cost": "normal", "tier": "feedback", "seconds": 201}),
+    ...parts("test/install-transfer-import.mjs", { "import": 70, "protection": 80, "claims": 90 },
+      {"domains": ["install"], "cost": "normal", "tier": "feedback"}),
     s("test/install-transfer-ui.mjs", [], {"domains": ["install"], "cost": "normal", "tier": "feedback", "seconds": 27}),
     s("test/workout-draft-storage.mjs", [], {"domains": ["workout", "settings", "persistence"], "cost": "normal", "tier": "feedback", "seconds": 83}),
     s("test/draftv2-staged-cas.mjs", [], {"domains": ["persistence"], "cost": "normal", "tier": "feedback", "seconds": 21}),
@@ -140,14 +146,17 @@ export const SUITES = {
   "workout": [
     s("test/ui-system.mjs", [], {"domains": ["shell", "entry", "program", "history", "today", "workout", "progress", "settings", "library", "install"], "cost": "normal", "tier": "feedback", "seconds": 124}),
     s("test/ui-system-checker.mjs", [], {"domains": RENDERED_DOMAINS, "cost": "normal", "tier": "feedback", "seconds": 50}),
-    s("test/native-feel.mjs", [], {"domains": ["shell", "today", "workout"], "cost": "normal", "tier": "feedback", "seconds": 291}),
+    ...parts("test/native-feel.mjs", { "dock,press,per-side": 96, "controls,navigation": 94, "wheel,large": 95 },
+      {"domains": ["shell", "today", "workout"], "cost": "normal", "tier": "feedback"}),
     s("test/guide-modal.mjs", [], {"domains": ["workout", "progress", "settings", "entry"], "cost": "normal", "tier": "feedback", "seconds": 43}),
     s("test/history-delete-replay.mjs", [], {"domains": ["history"], "cost": "normal", "tier": "feedback", "seconds": 13}),
     s("test/focus-pending-field.mjs", [], {"domains": ["global"], "cost": "normal", "tier": "feedback", "seconds": 67}),
     s("test/workout-draft-parity.mjs", [], {"domains": ["workout"], "cost": "normal", "tier": "feedback", "seconds": 45}),
-    s("test/workout-finish-boundary.mjs", [], {"domains": ["workout", "history", "persistence"], "cost": "normal", "tier": "feedback", "seconds": 373}),
+    ...parts("test/workout-finish-boundary.mjs", { "past-zero,prelude,finish,rest-and-voice": 125, "session-zero": 105, "parity": 110 },
+      {"domains": ["workout", "history", "persistence"], "cost": "normal", "tier": "feedback"}),
     s("test/management-summary.mjs", [], {"domains": ["global"], "cost": "normal", "tier": "feedback", "seconds": 3}),
-    s("test/progress-lifecycle.mjs", [], {"domains": ["progress", "today", "workout", "persistence"], "cost": "long", "tier": "candidate", "env": {"REPFORGE_LIFECYCLE_BROWSER": "1"}, "timeoutMs": 900000, "seconds": 192}),
+    ...parts("test/progress-lifecycle.mjs", { "adaptation,schedule-repair": 110, "week-review": 90 },
+      {"domains": ["progress", "today", "workout", "persistence"], "cost": "long", "tier": "candidate", "env": {"REPFORGE_LIFECYCLE_BROWSER": "1"}, "timeoutMs": 900000}),
     s("test/progress-recovery.mjs", [], {"domains": ["progress"], "cost": "long", "tier": "candidate", "timeoutMs": 900000, "seconds": 7}),
   ],
   "privacy": [
