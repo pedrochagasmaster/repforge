@@ -1,4 +1,4 @@
-test/node_modules/
+test/node_modules
 node_modules/
 tools/motion-runtime/node_modules/
 .env

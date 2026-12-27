@@ -181,7 +181,7 @@ before removing an earlier declaration that may act as a fallback.
 
 | `tool-inventory` | Every `tools/*.mjs` and `scripts/*.mjs` is scheduled in `test/suites.mjs`, run by the contract-checker step, imported, spawned or invoked by another tool, test, script, `package.json` or workflow (a `.generated.` file that names its generator is provenance, not a call), or is listed in `MANUAL_TOOLS` with why it is manual and who runs it. A listed tool that gains a caller leaves the table. |
 | `app-top-level-state` | Counts top-level `let` declarations in `app.js` as coordinator debt. New declarations fail; after removing one, run `--prune` to lower the baseline. The coupling report also counts top-level state names. |
-| `fixed-sleeps` | A test file (any `test/` directory; `test/browser.mjs`, which owns the waiting helpers, is exempt) may not wait a fixed time beyond its baseline. It counts `.waitForTimeout(`, a promise whose resolver goes straight to `setTimeout` with a delay other than a literal `0`, and each call of a local helper that wraps one (`const wait = (ms) => new Promise(...)`, a name imported from `node:timers/promises`). It does not count a deadline that rejects, a bare timer, a stubbed `window.setTimeout` or a zero-delay yield. The fix is to wait on an observable state with the helpers in `test/browser.mjs` (hard rule 2). |
+| `fixed-sleeps` | A test file (any `test/` directory; `test/browser.mjs`, which owns the waiting helpers, is exempt) may not wait a fixed time beyond its baseline. It counts `.waitForTimeout(`, a promise whose resolver goes straight to `setTimeout` with a delay other than a literal `0`, and each call of a local helper that wraps one (`const wait = (ms) => new Promise(...)`, a name imported from `node:timers/promises`), and a `waitForFunction` whose predicate only compares the clock with a time. It does not count a deadline that rejects, a bare timer, a stubbed `window.setTimeout` or a zero-delay yield. The fix is to wait on an observable state with the helpers in `test/browser.mjs`, or to install a fake clock and move it. |
 | `app-source-scraping` | Protects coordinator and layer 3 source text using `MODULE_LAYERS`. Checks literal file reads, including lists handed to readers and Git revision paths. Tests drive the app and module interfaces through the runtime loaders. A checker or tool that needs the text has a reason recorded for its target. |
 | `ui-primitives` | In `app.js`, `copyToClipboard` owns the clipboard fallback, `modalShown` owns the modal visibility check, and `openSheet` sets the body marker for the standard sheet sequence. The baseline records sheets with their own opening sequence. |
 | `no-direct-smooth-scroll` | Rejects literal `behavior: "smooth"` / `behavior: 'smooth'` in `app.js`, every handwritten root module in `MODULE_LAYERS`, and `index.html`; smooth scrolling must route through `scrollBehavior()` or a reduced-motion check. |
@@ -216,11 +216,15 @@ policy against the 20 compiler fixtures and its mutation controls),
 `check-canonical-hash-semantics` (an independent serializer against the hash
 helpers), `check-transition-mapping-negative-controls` (the transition oracle
 rejects each isolated corruption), `check-doc-references --all` (no living
-document names a missing path), `test/asset-revisions.mjs`, and
-`check-types.mjs --optional-env` (strict TypeScript `--checkJs --strict`
-ratchet against `tools/typecheck-baseline.json`, always enforced in CI and
-locally when `test/node_modules` is installed). Add a checker to the list; do
-not schedule it as a separate pull-request command (the lane is capped at 106).
+document names a missing path), `test/asset-revisions.mjs`,
+`check-inventories` (catalog states have a role inventory row, stylesheets use
+tokens, the test ledger counts the scheduled commands, the trainer site's
+revision matches its files), and `check-types.mjs --changed` (strict TypeScript
+`--checkJs --strict` ratchet against `tools/typecheck-baseline.json`: the root
+scripts the branch changed locally, every one in CI). A checker that cannot run
+here prints a `not run:` line, and the summary repeats it as `NOT RUN`; that is
+not a pass. Add a checker to the list; do not schedule it as a separate
+pull-request command (the lane is capped at 106).
 
 The typecheck baseline may contain entries only for the frozen
 `LEGACY_TYPECHECK_BASELINE_FILES` list in `tools/check-types.mjs`. New root
@@ -772,6 +776,32 @@ same pinned Chromium as `sample-media-bg.mjs`. It refuses to run if the source
 no longer paints exactly one ground of that colour, because that means the mark
 itself changed. Re-run it when a new mark lands; the output is generated art,
 replaced wholesale and never hand-edited (`docs/brand-guide.md`, "The mark").
+
+## setup-worktree.mjs
+
+Gives a fresh checkout the pinned test packages (TypeScript, Playwright,
+fast-check). `node tools/setup-worktree.mjs` installs them once per
+`test/package-lock.json` in the user cache and links `test/node_modules` to
+that install, so a second worktree takes a moment and no disk. It replaces a
+link to another worktree's folder, which breaks when that worktree is removed,
+and leaves a real `test/node_modules` folder alone.
+
+## bump-revisions.mjs
+
+Moves every revision the branch's changed files need, in one step:
+
+```bash
+node tools/bump-revisions.mjs           # write them
+node tools/bump-revisions.mjs --check   # name what is missing, write nothing
+```
+
+A changed script or stylesheet gets a new `?v=` in `index.html`, the same URL in
+the `sw.js` precache list, and a new `CACHE`. A changed file that the trainer
+site ships moves `REVISION` in `studio/studio-assets.js` and its recorded
+fingerprint in `studio/test/sw.test.mjs`. The number is the next one above main
+and above every branch pushed in the last two weeks, with or without a pull
+request; a number this branch holds alone is kept. After merging main, take
+either side of a conflicting revision line and run it again.
 
 ## next-revision.mjs
 

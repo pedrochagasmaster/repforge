@@ -7,12 +7,16 @@
  *   node tools/check-types.mjs --prune          drop stale entries and lower counts; never adds or raises
  *   node tools/check-types.mjs --record         write the initial baseline (refuses if entries already exist)
  *   node tools/check-types.mjs --file <path>    print every diagnostic for one file (fast local loop)
- *   node tools/check-types.mjs --optional-env   skip with a note locally if test/node_modules is absent; always required in CI
+ *   node tools/check-types.mjs --changed        check only the root scripts this branch changed (seconds, not a minute);
+ *                                               in CI it checks them all. Without test/node_modules it prints "not run:"
  */
+import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
-import { dirname, relative, resolve } from "node:path";
+import { basename, dirname, relative, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { forkPoint } from "./asset-revisions.mjs";
+import { askedForHelp } from "./usage.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const TSCONFIG_PATH = "tools/tsconfig.checkjs.json";
@@ -112,6 +116,15 @@ export function checkTypeBaselineFiles(baseline, legacyFiles = LEGACY_TYPECHECK_
   return errors;
 }
 
+/** The checked root scripts that differ from the fork point with main, or null when there is no fork point to compare with. */
+export function changedScripts({ root = ROOT, base = forkPoint() } = {}) {
+  if (!base) return null;
+  const git = (...args) => execFileSync("git", args, { cwd: root, encoding: "utf8" }).split("\0").filter(Boolean);
+  const changed = new Set([...git("diff", "--name-only", "--diff-filter=d", "-z", base, "--"), ...git("ls-files", "--others", "--exclude-standard", "-z")]);
+  const excluded = new Set(JSON.parse(readFileSync(resolve(root, TSCONFIG_PATH), "utf8")).exclude.map((file) => basename(file)));
+  return [...changed].filter((file) => /^[^/]+\.js$/.test(file) && !excluded.has(file)).sort();
+}
+
 /** Compare diagnostics against baseline `{ entries: [{ file, code, count = 1 }] }`. Baseline may only shrink. */
 export function applyTypeBaseline(diagnostics, baseline, legacyFiles = LEGACY_TYPECHECK_BASELINE_FILES) {
   const contractErrors = checkTypeBaselineFiles(baseline, legacyFiles);
@@ -185,6 +198,7 @@ export function recordTypeBaseline(diagnostics, existing = { entries: [] }) {
 const formatDiag = (d) => `${d.file}:${d.line}  ${d.code}  ${d.message}`;
 
 function main(argv) {
+  if (askedForHelp(import.meta.url, argv)) return 0;
   const started = Date.now();
   const baselineFile = resolve(ROOT, TYPE_BASELINE_PATH);
   const baseline = existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, "utf8")) : { entries: [] };
@@ -193,14 +207,31 @@ function main(argv) {
     for (const error of contractErrors) console.error(`typecheck: ${error}`);
     return 1;
   }
+  const scope = argv.includes("--changed") && !process.env.CI ? changedScripts() : null;
+  if (scope && !scope.length) {
+    console.log("typecheck: no root script changed");
+    return 0;
+  }
   const ts = loadTypeScript(ROOT);
   if (!ts) {
-    if (argv.includes("--optional-env") && !process.env.CI) {
-      console.log("typecheck: skipped locally (run `npm ci --prefix test` to enable tsc --checkJs --strict)");
+    if (scope) {
+      console.log(`not run: strict type check of ${scope.join(", ")}, because the test packages are not installed. Run node tools/setup-worktree.mjs, then this check again; CI fails on a new type error`);
       return 0;
     }
-    console.error("typecheck: test/node_modules/typescript is missing; run `npm ci --prefix test`");
+    console.error("typecheck: test/node_modules/typescript is missing; run node tools/setup-worktree.mjs");
     return 1;
+  }
+  if (scope) {
+    const inScope = new Set(scope);
+    const { failures, stale } = applyTypeBaseline(runTypeCheck({ root: ROOT, filterFiles: scope, ts }),
+      { entries: baseline.entries.filter((entry) => inScope.has(entry.file)) }, LEGACY_TYPECHECK_BASELINE_FILES.filter((file) => inScope.has(file)));
+    for (const item of [...failures, ...stale]) console.error(formatDiag(item));
+    if (failures.length || stale.length) {
+      console.error(`typecheck: ${failures.length} new diagnostic(s) and ${stale.length} stale baseline entries in ${scope.join(", ")}. Fix new ones, never raise the baseline; --prune drops stale entries.`);
+      return 1;
+    }
+    console.log(`typecheck: ${scope.join(", ")} add no type error (${Date.now() - started} ms)`);
+    return 0;
   }
 
   const fileFlag = argv.indexOf("--file");
