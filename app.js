@@ -311,6 +311,7 @@ async function readIdbStatus(){return DurableState.readIdbStatus()}
 function chooseSnapshot(local,idb){return DurableState.chooseSnapshot(local,idb)}
 const storageIO=DurableState.storageIO;
 const {DRAFT_PRECONDITION_ABORT_CHANGED,DRAFT_PRECONDITION_ABORT_SAME_DAY,DRAFT_EFFECT_VALID,DRAFT_EFFECT_INVALID}=StateSchema;
+/** The last snapshot storage accepted. @type {any} */
 let mutationBase=null;
 let storageDegradedToast=false;
 /* Counts writes that reached neither replica; each has already said so (toast.storage_full). */
@@ -360,7 +361,9 @@ function syncAppSurfaceHint(){
 async function refreshPersistenceHead(){return DurableState.refreshPersistenceHead()}
 function withStorageLock(io,op){return DurableState.withStorageLock(io,op)}
 function applyAcceptedSnapshot(base,snapshot){
-  const live=rebaseStateChange(base,snapshot,state,{preferProposal:false});
+  // Another save ended after this one was asked for. What it put in memory is stored, so it is not an unsaved edit.
+  const own=readRevision(base)<readRevision(state)?rebaseStateChange(mutationBase,state,base):state;
+  const live=rebaseStateChange(base,snapshot,own,{preferProposal:false});
   live[STORAGE_REV]=readRevision(snapshot);
   state=live;
   prog=makeProgram(state.program,null,state.programMeta);state.program=prog.toJSON();
@@ -3240,7 +3243,7 @@ async function mergeImportedLog(incoming,io=storageIO){
   const result=await commitProposedState(proposal,io);
   result.added=added;
   return result}
-async function persistProgramMeta(partial={}){
+async function persistProgramMeta(partial={},asked={}){
   const proposal=cloneSnapshot(state);
   if(!proposal.programMeta)proposal.programMeta=defaultProgramMeta(proposal.log);
   if(partial.name!==undefined)proposal.programMeta.name=String(partial.name??"").trim();
@@ -3255,7 +3258,7 @@ async function persistProgramMeta(partial={}){
   if(partial.mesocycleStatus!==undefined)proposal.programMeta.mesocycleStatus=partial.mesocycleStatus;
   if(partial.onboarded!==undefined)proposal.programMeta.onboarded=partial.onboarded;
   proposal.programMeta.updated=new Date().toISOString();
-  return commitProposedState(proposal)}
+  return commitProposedState(proposal,storageIO,{asked:{programMeta:{...state.programMeta,...asked}}})}
 /* Creates or edits one of the lifter's own movements. Returns the stored entry
    so a caller can drop it straight into a program slot — creating a custom
    exercise is almost always the first half of "put this in my program". */
@@ -4345,6 +4348,8 @@ function persist(opts={}){
 // Program identity must resolve inside the candidate's own custom library.
 function missingCustomProgramReference(head,candidate,{replace=false}={}){
   return DurableState.missingCustomProgramReference(head,candidate,{replace})}
+/* `opts.asked` is what a save still open last asked for, for the callers that know it. Memory does not hold that yet, so
+   a value put back to the stored one would look unchanged; next to what was asked for, it is a change and is written. */
 async function commitProposedState(proposal,io=storageIO,opts={}){
   requireAdapter(io,"commitProposedState");
   const durableProposal=canonicalizeDurableMuscleAttributions(proposal);
@@ -4352,6 +4357,7 @@ async function commitProposedState(proposal,io=storageIO,opts={}){
   const base=cloneSnapshot(mutationBase||state);
   const liveBase=cloneSnapshot(state);
   const snapshot=cloneSnapshot(durableProposal);
+  for(const[key,asked]of Object.entries(/** @type {{asked?:object}} */(opts).asked||{}))base[key]=rebaseStateChange(snapshot[key],base[key]||{},asked);
   snapshot.programMeta=snapshot.programMeta||defaultProgramMeta(snapshot.log);
   // A lock-held preflight may replace the optimistic proposal with a compiler
   // successor. Normalize that returned successor at the same boundary as the
@@ -12562,17 +12568,27 @@ function renderProgramHeader(){
   // the whole snapshot to both replicas. A page hidden mid-edit flushes it (flushProgramName).
   nameInp.onchange=()=>commitProgramName(nameInp);
   startInp.onchange=async()=>{if(installedProgramEditor?.isCommitting?.())return;
-    const captured=startInp.value,result=await persistProgramMeta({started:captured||null});
+    const captured=startInp.value,before=startInp.defaultValue;
+    startInp.defaultValue=captured;
+    const result=await persistProgramMeta({started:captured||null},{started:before||null});
     if(result.localOk||result.idbOk)renderProgramOverview();
-    else if(startInp.value===captured)startInp.value=state.programMeta?.started||""};
+    else restoreProgramField(startInp,captured,state.programMeta?.started)};
 }
+/* The `defaultValue` of the name and the start date is what was last painted or asked for: memory is behind it while a
+   save is open. A refused change goes back to the stored value, unless a later change was asked for. */
+/** @param {HTMLInputElement} input @param {string} refused @param {string|null|undefined} kept */
+function restoreProgramField(input,refused,kept){
+  if(input.defaultValue!==refused)return;
+  if(input.value===refused)input.value=kept||"";
+  input.defaultValue=kept||""}
 
 async function commitProgramName(input){
   if(!input?.isConnected||installedProgramEditor?.isCommitting?.())return;
-  const captured=input.value;
-  if(captured.trim()===String(state.programMeta?.name??""))return;
-  const result=await persistProgramMeta({name:captured});
-  if(!(result.localOk||result.idbOk)&&input.value===captured)input.value=state.programMeta?.name||""}
+  const captured=input.value,before=input.defaultValue.trim();
+  if(captured.trim()===before)return;
+  input.defaultValue=captured;
+  const result=await persistProgramMeta({name:captured},{name:before});
+  if(!(result.localOk||result.idbOk))restoreProgramField(input,captured,state.programMeta?.name)}
 function flushProgramName(){
   if(setupEditorOpen)return;
   const input=$("#programName");
