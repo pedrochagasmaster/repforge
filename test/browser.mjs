@@ -19,6 +19,7 @@ function readGuidesByDefault(browser, liveByDefault) {
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async ({ guides, effortChoice, warmups, ...options } = {}) => {
     const context = await newContext(options);
+    context.on("page", waitForSavesByNote);
     // Suggested warm-ups (Plan 085) take the shelf of any lift with history. Suites that are not about them start without them;
     // `warmups: "live"` opts in.
     if (warmups !== "live") await context.addInitScript(() => { globalThis.__repforgePreludeOff = true; });
@@ -60,6 +61,34 @@ function readGuidesByDefault(browser, liveByDefault) {
     const page = await context.newPage();
     page.on("close", () => context.close().catch(() => {}));
     return page;
+  };
+}
+
+const FLUSH = String.raw`window\.__repforge(?:WorkoutDraft|Storage)\??\.flush(?:\?\.)?\(\)`;
+/** An evaluate that does nothing but wait for saves: `() => window.__repforgeStorage.flush()` and its longer spellings. */
+const ONLY_WAITS_FOR_SAVES = new RegExp(String.raw`^(?:async )?\(\) => (?:${FLUSH}|\{ (?:await ${FLUSH}; )+\})$`);
+let saveWaits = 0;
+
+/**
+ * Chromium can lose its answer to an evaluate that waits on a promise ("Promise was collected"). Playwright then reports
+ * "Execution context was destroyed, most likely because of a navigation", although the save ended and no page moved. So a
+ * wait for saves leaves a note on the page when the save ends, and the test waits for the note.
+ */
+function waitForSavesByNote(page) {
+  const evaluate = page.evaluate.bind(page);
+  page.evaluate = async (wait, arg) => {
+    if (typeof wait !== "function" || !ONLY_WAITS_FOR_SAVES.test(wait.toString())) return evaluate(wait, arg);
+    const id = ++saveWaits;
+    await evaluate(`(() => {
+      const note = (window.__saveWaits ??= {})[${id}] = {};
+      (async () => (${wait})())().then(() => { note.ended = true; }, (error) => { note.error = String(error?.stack || error); });
+    })()`);
+    await page.waitForFunction((key) => {
+      const note = window.__saveWaits?.[key];
+      if (!note) throw new Error("The page was replaced while the test waited for its saves");
+      if (note.error) throw new Error(note.error);
+      return note.ended;
+    }, id, { timeout: 60000 });
   };
 }
 
