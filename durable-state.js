@@ -665,10 +665,10 @@
     /** @param {string} id */
     isClosing(id) { const r = lsGet(DRAFT_CLOSE_PREFIX + id); return r.ok && r.raw != null; },
     /** `provisional` names the draft a transaction without a journal leaves behind: no other record of its effect lasts until the close.
-     *  @param {string} id @param {{ raw: string | null } | null} [provisional] */
+     *  @param {string | null} id @param {{ raw: string | null } | null} [provisional] @returns {{ ok: boolean, quota?: boolean }} */
     beginClose(id, provisional = null) {
-      return !isMutationFrozen() && nonEmptyStr(id) &&
-        lsSet(DRAFT_CLOSE_PREFIX + id, JSON.stringify({ version: 1, transactionId: id, writer: pendingJournalWriterId, ...(provisional ? { provisional } : null) })).ok;
+      if (isMutationFrozen() || !nonEmptyStr(id)) return { ok: false };
+      return lsSet(DRAFT_CLOSE_PREFIX + id, JSON.stringify({ version: 1, transactionId: id, writer: pendingJournalWriterId, ...(provisional ? { provisional } : null) }));
     },
     /** @param {string} id */
     transactionOwned(id) {
@@ -1714,12 +1714,16 @@
     const txn = prepared ? schema.pendingDraftTransaction(prepared) : null, id = txn?.id || transactionId;
     const ctx = txn ? draftContextFingerprint(txn.previous) : (record?.journal ? draftContextFingerprint(record.journal.liveBase) : null);
     const coordinated = schema.draftEffectRequiresCoordination(effectOutcome);
-    const provisional = record ? null : provisionalDraft(effectOutcome.effect);
+    // A discarded save never applied its effect, so its marker names no draft.
+    const provisional = record || discard ? null : provisionalDraft(effectOutcome.effect);
+    /** @param {boolean} restoreEffect @param {boolean} [allowWrites] */
+    const settle = (restoreEffect, allowWrites = false) =>
+      withDraftWriteLock(() => settlePendingDraftRecord(record, { transactionId: id, effect: effectOutcome, restoreEffect, allowWrites, contextFingerprint: ctx }));
     /** @param {boolean} restoreEffect @param {boolean} [allowWrites] */
     const close = async (restoreEffect, allowWrites = false) => {
       if (!id) return { settled: clearPendingJournal(record), hadWrites: false };
-      if (!DraftStore.beginClose(id, provisional)) return { settled: false, hadWrites: false, closeFailed: true };
-      return withDraftWriteLock(() => settlePendingDraftRecord(record, { transactionId: id, effect: effectOutcome, restoreEffect, allowWrites, contextFingerprint: ctx }));
+      if (!DraftStore.beginClose(id, provisional).ok) return { settled: false, hadWrites: false, closeFailed: true };
+      return settle(restoreEffect, allowWrites);
     };
     if (discard) {
       const closed = await close(false, true);
@@ -1729,8 +1733,13 @@
     }
     const adapter = requireAdapter(io, "executeDraftTransaction");
     if (!prepared || !snapshot) throw new TypeError("executeDraftTransaction requires prepared and final snapshots");
-    if (coordinated && (!id || !DraftStore.beginClose(id, provisional))) {
-      return { kind: "close-failed", accepted: false, rejected: false, settled: false, closeFailed: true, snapshot: prepared, result: preparedResult };
+    const marked = coordinated ? DraftStore.beginClose(id, provisional) : null;
+    if (marked && !marked.ok) {
+      // Another tab can take the room after the room check. Without a journal nothing is written yet, so the save ends here;
+      // what other tabs staged under its dropped journal still has to land.
+      const noRoom = !record && writePrepared && !!marked.quota;
+      const settled = noRoom && (await settle(false, true)).settled;
+      return { kind: "close-failed", accepted: false, rejected: false, settled, noRoom, closeFailed: true, snapshot: prepared, result: preparedResult };
     }
     const preState = pendingJournalEffectState(effectOutcome), prePending = pendingDraftRelatedState(effectOutcome, id, ctx);
     if (writePrepared && (preState.status === "conflict" || prePending.entries.length || prePending.invalid.length)) {
@@ -1833,7 +1842,11 @@
     const rev = readRevision(head);
     switch (ex.kind) {
       case "discarded": return { revision: rev, localOk: false, idbOk: false, conflict: true };
-      case "close-failed": return { revision: rev, localOk: false, idbOk: false, draftConflict: true, closeFailed: true, pendingJournalCleanup: !ex.settled, pendingJournalId: cid };
+      case "close-failed": {
+        const failed = { revision: rev, localOk: false, idbOk: false, journalFailed: ex.noRoom, draftConflict: true, closeFailed: true, pendingJournalCleanup: !ex.settled, pendingJournalId: cid };
+        if (ex.noRoom) noteWriteHealth(failed);
+        return failed;
+      }
       case "precondition-rejected": return { revision: rev, localOk: false, idbOk: false, draftConflict: true, pendingJournalCleanup: !ex.settled, pendingJournalId: cid };
       case "write-failed": return Object.assign({}, ex.result, { pendingJournalCleanup: !ex.settled, pendingJournalId: cid });
       case "write-partial-retained": return Object.assign({}, ex.result, { pendingJournalCleanup: true, pendingJournalId: cid, customMutationPending: true });
