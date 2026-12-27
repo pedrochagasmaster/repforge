@@ -12,7 +12,6 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        kind: [rest, sim]
         job: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -35,10 +34,11 @@ jobs:
           npm ci
           if compgen -G "$HOME/.cache/playwright-apt/*.deb" >/dev/null; then sudo cp "$HOME"/.cache/playwright-apt/*.deb /var/cache/apt/archives/; fi
           npx playwright install --with-deps --only-shell chromium
-      - name: Prepare both trees
+      - name: Prepare the trees
         run: |
-          cp main/test/native-feel.mjs /tmp/native-feel.main.mjs; mkdir -p /tmp/maintree/test; cp main/test/native-feel.mjs /tmp/maintree/test/
-          for d in main head; do
+          cp -r main mainframe; cp -r head inline; cp -r head nopaint; node .10wh/variants.mjs
+          mkdir -p /tmp/maintree/test; cp main/test/native-feel.mjs /tmp/maintree/test/
+          for d in main head mainframe inline nopaint; do
             rm -rf "$d/test/node_modules"; ln -s "$PWD/test/node_modules" "$d/test/node_modules"
             node .10wh/patch.mjs "$d" /tmp/maintree
             (cd "$d" && CF_PAGES_BRANCH= POSTHOG_ENABLE_PREVIEWS=false POSTHOG_PROJECT_TOKEN= node scripts/generate-posthog-config.mjs)
@@ -47,8 +47,8 @@ jobs:
       - name: Bench
         run: node .10wh/run.mjs
         env:
-          BENCH_KIND: ${{ matrix.kind }}
-          BENCH_MINUTES: ${{ matrix.kind == 'rest' && '8' || '12' }}
+          BENCH_JOB: ${{ matrix.job }}
+          BENCH_MINUTES: '14'
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: { name: "flush-${{ matrix.kind }}-${{ matrix.job }}", path: out/, retention-days: 7 }
+        with: { name: "flush-${{ matrix.job }}", path: out/, retention-days: 7 }
