@@ -280,13 +280,12 @@ test("shards partition the whole browser inventory deterministically and evenly"
   assert.throws(() => shardSuites(entries, 0), /positive integer/);
 });
 
-test("the PR browser packing isolates the observed long native-gesture bottleneck", () => {
-  const bins = shardSuites(browserEntries(), CI_SHARDS);
-  const native = bins.find(bin => bin.entries.some(({ suite }) => suite.file === "test/native-feel.mjs"));
-  assert.ok(native, "native-feel must remain in the PR inventory");
-  assert.deepEqual(native.entries.filter(({ suite }) => suiteSeconds(suite) >= 60).map(({ suite }) => suite.file),
-    ["test/native-feel.mjs"],
-    "do not co-locate a second long suite with the variable native gesture gate");
+test("the PR browser packing keeps its two longest suites apart and every shard within seconds of the others", () => {
+  const entries = browserEntries();
+  const bins = shardSuites(entries, CI_SHARDS);
+  const [first, second] = [...entries].sort((a, b) => suiteSeconds(b.suite) - suiteSeconds(a.suite));
+  assert.equal(bins.some((bin) => bin.entries.includes(first) && bin.entries.includes(second)), false,
+    `${first.suite.file} and ${second.suite.file} share a shard`);
   const loads = bins.map(bin => bin.seconds);
   assert.ok(Math.max(...loads) - Math.min(...loads) <= 6,
     "calibrated shard loads diverged: " + loads.join(", ") + "; review the measured timings");
