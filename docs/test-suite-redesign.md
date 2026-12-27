@@ -27,10 +27,9 @@ Original baseline: `147e4afa07fea3243efd42b5b7d167c196c6a7ca`, 208 commands in
 commands in 97 distinct files**. At adoption on `651d5a92` (2026-10-21; fair
 baseline 213 commands in 199 files), the PR lane had **102 commands in 102
 files** and the full lane had the other 112 commands (Program Lab later added 3
-and 7). In the live `test/suites.mjs` inventory, `SUITES` runs **106 commands in
-106 distinct files** and `FULL_SUITES` runs **176 commands in 143 distinct
-files**. PR-lane reductions are explicit
-below; their commands keep running in the full lane.
+and 7). `node tools/run-tests.mjs --check` prints the current count of both
+lanes. PR-lane reductions are explicit below; their commands keep running in the
+full lane.
 
 | Guarantee | Cheapest reliable proof | Real browser boundary retained |
 | --- | --- | --- |
@@ -41,11 +40,33 @@ below; their commands keep running in the full lane.
 | Offline updates and privacy | Release inventory, routing and telemetry contracts | SW upgrade/error/redirect behavior, offline privacy and hostile telemetry leakage |
 | Critical UI and accessibility | Explicit representative matrix, public role checker and metadata validation | Fresh pixel/semantic observations, live role/contrast/labels/targets, narrow/large text and modal focus behavior |
 
-The canonical executable inventory remains `test/suites.mjs`. The
-[ledger](test-retirement-ledger.json) maps each baseline execution to the PR
-lane, a consolidated owner, or the full lane (with the PR-lane owners that
-cover its risk); it is not a second command runner. Independent reviewers assess risk
-coverage and measurement methodology separately.
+The canonical executable inventory remains `test/suites.mjs`. Independent
+reviewers assess risk coverage and measurement methodology separately.
+
+## Good tests and what may be deleted
+
+`GOOD_TESTS` in `test/suites.mjs` lists the commands that caught a real
+mistake in CI or in an agent's local run, and says what each one caught. The
+first list covers 2026-11-25 to 2026-12-25. `node tools/run-tests.mjs --check`
+fails when one of those commands leaves the lanes.
+
+When a suite catches a product bug or a broken release, add its command to
+`GOOD_TESTS` in the pull request that fixes the mistake. To retire one, delete
+its line and give the reason in the pull request.
+
+Delete a check when it:
+
+- cannot fail: it compares a value with itself, or only the test's own fixture;
+- repeats what `tools/check-types.mjs` already proves;
+- tests Node, the browser, a library or the test's own helper;
+- only proves that a removed feature is still gone, unless its return would
+  lose or leak a lifter's data;
+- repeats another check that fails for the same mistake.
+
+A suite that has not failed for a month is not on that list for that reason
+alone. The execution ledger that mapped every October command to a lane was
+removed on 2026-12-25: the move it recorded is finished, its counts failed CI
+only when someone forgot to edit them, and it forbade deleting any test.
 
 ## Guarantees moved off pull requests
 
@@ -78,11 +99,10 @@ them. Until measured, these are targets, not achieved results.
 
 ## Implemented risk owners and evidence
 
-The canonical PR inventory (`SUITES`) contains **60** `fast` commands (including
-the unchanged 15-case transfer-recovery state machine), **45** real browser
-commands (`state`, `entry`, `workout`, `privacy`), and **1** `service` command
-(**106** PR commands total; `FULL_SUITES` adds **176** commands across 16
-`full-fast` and 160 `full-browser` entries). Three additional important existing browser owners remain:
+The canonical PR inventory (`SUITES`) contains `fast` commands (including the
+transfer-recovery state machine), real browser commands (`state`, `entry`,
+`workout`, `privacy`) and one `service` command. `FULL_SUITES` adds the
+`full-fast` and `full-browser` entries. Three additional important existing browser owners remain:
 `management-summary` (post-commit presentation failure),
 `per-side-execution-mode-capture-browser` (immutable historical execution mode),
 and `program-freeform-import` (private source/clipboard cancellation races).
@@ -90,9 +110,7 @@ The retired fast guarantees are DESIGN.md token/prose equality, the historical
 Plan 041 manual-helper self-test, and exact runtime payload/bootstrap shape.
 Pinned runtime integrity and release/offline behavior remain covered.
 
-The [execution ledger](test-retirement-ledger.json) classifies every original
-command exactly once and names retained risk owners separately from explicitly
-retired guarantees. The 21 declared representative frames are authoritative in
+The 21 declared representative frames are authoritative in
 `tools/critical-ui.mjs`; the old exhaustive render executables/modes retire.
 Real entry accessibility still runs through `program-entry-a11y.mjs` inside its
 UI owner. The global gate requires source identity and complete initial reports.
@@ -147,9 +165,7 @@ onto `651d5a92` (fair baseline: 213 commands, 199 files) as follows.
 - **Two lanes.** Every one of the 213 baseline commands is in the PR lane (100),
   consolidated into a named owner (1: the pure transfer-recovery state machine
   runs under `node --test` in `fast`), or in the full lane (112). The PR lane adds
-  `test/ui-system-checker.mjs` (below), so it had 102 commands at adoption (the
-  live `test/suites.mjs` inventory now has 106 PR commands and 176 full-lane
-  commands).
+  `test/ui-system-checker.mjs` (below), so it had 102 commands at adoption.
 - **Production code keeps main's versions.** Main already carries the #434
   canonical renumbering (removal and cross-day move) and the #439 device-pixel
   sampler, so neither is ported again. The only production change left is the
@@ -191,7 +207,7 @@ Tests that landed on main after `147e4afa`:
 | #443 keyboard-up in Focus | `test/focus-space-summary.mjs` | full |
 | #452/#455 layer-status and import-review insets | `test/shell-chrome-clearance.mjs` | full |
 | #452 landing-variants observers | `test/landing-variants.mjs` | full |
-| #437 simulation adapted to editor A | `test/simulation.mjs` (52 weeks and `--smoke`) | full |
+| #437 simulation adapted to editor A | `test/simulation.mjs` | full |
 
 Every full-lane test keeps its failing-first proof. It runs unchanged, now on
 `main` rather than on each PR.

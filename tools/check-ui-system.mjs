@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Live Plan 058 role inventory. Existing CSS literals are debt until P6. */
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { ROOT, captureKey, loadManifest, screenKey } from "./ui-screens/manifest.mjs";
+import { ROOT, captureKey, loadManifest, roleAuditCaptures, screenKey } from "./ui-screens/manifest.mjs";
 import { parseShard } from "../test/suites.mjs";
 import { deterministicAuditFailure, loadRoleInventory, validateRoleInventory, renderedFindingExemption, renderedHolds, cssLiteralDebt, cssCompatibilityAliasDebt, requiredBoundaryExceptionRequests, SHARD_REPORT, neverRenderedProblems, shardCaptures, uninventoriedSharedComponents } from "./ui-system-core.mjs";
 import { APP_CLOCK, APP_SCENARIOS, APP_USER_AGENT, appState, cleanupProgramLabCapture } from "./ui-screens/screens-app.mjs";
@@ -227,19 +227,14 @@ export async function auditCatalog({ allowProgressDebt = false, flow = null, sta
   if (stateKey && !manifest.screens.some((screen) => `${screen.flow}/${screen.id}` === stateKey)) problems.push(`unknown catalog state ${stateKey}`);
   if (flow && stateKey && !stateKey.startsWith(`${flow}/`)) problems.push(`catalog state ${stateKey} is outside flow ${flow}`);
   for (const key of screens || []) if (!manifest.screens.some((screen) => `${screen.flow}/${screen.id}` === key)) problems.push(`unknown catalog state ${key}`);
-  const locales = locale ? [locale] : Object.keys(manifest.locales);
-  const themes = theme ? [theme] : manifest.themes;
-  for (const value of locales) if (!manifest.locales[value]) problems.push(`unknown catalog locale ${value}`);
-  for (const value of themes) if (!manifest.themes.includes(value) || !["light", "dark"].includes(value)) problems.push(`unknown catalog theme ${value}`);
+  if (locale && !manifest.locales[locale]) problems.push(`unknown catalog locale ${locale}`);
+  if (theme && !manifest.themes.includes(theme)) problems.push(`unknown catalog theme ${theme}`);
   if (problems.length) return { problems, screens: 0, captureKeys: [], matched: [] };
   const scenarios = { ...APP_SCENARIOS, ...ONBOARDING_SCENARIOS };
   const selected = screens ? new Set(screens) : null;
-  const captures = shardCaptures(manifest.screens.filter((screen) => (!flow || screen.flow === flow) && (!stateKey || `${screen.flow}/${screen.id}` === stateKey)
-    && (!selected || selected.has(`${screen.flow}/${screen.id}`)))
-    .flatMap((screen) => themes.flatMap((captureTheme) => locales.map((captureLocale) => ({
-      flow: screen.flow, screen: screen.id, viewport: "phone-390", theme: captureTheme, locale: captureLocale,
-      text: "normal", motion: "normal",
-    })))), shard);
+  const captures = shardCaptures(roleAuditCaptures(manifest, { theme, locale })
+    .filter((capture) => (!flow || capture.flow === flow) && (!stateKey || screenKey(capture) === stateKey)
+      && (!selected || selected.has(screenKey(capture)))), shard);
   const preview = await maybeStartLocalPreview([{ lane: "state" }], { cwd: ROOT });
   setCaptureBase(preview.env.REPFORGE_URL);
   let browser = await launchChromium();

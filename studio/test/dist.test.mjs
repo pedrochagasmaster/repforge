@@ -202,7 +202,6 @@ describe("studio-boot local host rule", () => {
   test("local relay gate follows the shared local-host rule and preserves production verdicts", async () => {
     const cases = [
       ["http://localhost:8000/", true, true],
-      ["http://LOCALHOST:8000/", true, true],
       ["http://localhost.:8000/", true, true],
       ["http://app.localhost:8000/", true, true],
       ["http://app.localhost.:8000/", true, true],

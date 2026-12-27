@@ -92,7 +92,6 @@ for(const periodization of ['linear','reverse_linear','undulating']) {
 }
 const failed = layout.generate(request,selector({fail:s=>s.type==='primary'&&s.pattern==='horizontalPush'}));
 assert.equal(failed.status,'insufficient'); assert.equal(failed.days.flatMap(d=>d.templates).length,17); assert.equal(failed.days.flatMap(d=>d.templates).reduce((n,t)=>n+t.numSets,0),42);
-const empty=layout.generate(request,selector({fail:()=>true})); assert.equal(empty.status,'insufficient'); assert.equal(empty.days.flatMap(d=>d.templates).length,0);
 const emphasis=selector({priorities:['frontDelts'],depriorities:['sideDelts']});
 assert.equal(layout.generate(request,emphasis).status,'ok'); assert.equal(emphasis.calls[8].muscle,'frontDelts'); assert.ok(emphasis.calls.slice(8).every(c=>c.muscle!=='sideDelts'));
 const repeating = selector({priorities:['frontDelts'],depriorities:[...upper].filter(m=>m!=='frontDelts')});

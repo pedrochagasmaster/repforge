@@ -13,7 +13,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { basename, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
-import { spawnSync } from "node:child_process";
 import { deflateSync, inflateSync } from "node:zlib";
 import { replaceCatalog } from "../tools/capture-ui-screens.mjs";
 import { compareCatalog, comparePngBuffers, CI_STRICT_THRESHOLDS } from "../tools/compare-ui-screens.mjs";
@@ -394,28 +393,6 @@ if (existsSync(screensRoot) && existsSync(semanticPath)) {
   }));
   assert.equal(readFileSync(join(target, "new.png"), "utf8"), "new");
   assert.equal(readFileSync(join(backup, "old.png"), "utf8"), "old");
-  rmSync(testRoot, { recursive: true, force: true });
-}
-
-// The CI baseline is read-only while captures run. Prove the exact shell
-// cleanup still succeeds and removes that protected tree.
-{
-  const testRoot = mkdtempSync(join(tmpdir(), "repforge-baseline-cleanup-"));
-  const baseline = join(testRoot, "baseline");
-  const probe = spawnSync("/bin/bash", ["-euo", "pipefail", "-c", `
-    baseline="$1"
-    mkdir "$baseline"
-    touch "$baseline/capture.png"
-    chmod -R a-w "$baseline"
-    cleanup() {
-      chmod -R u+w -- "$baseline" 2>/dev/null || true
-      rm -rf -- "$baseline"
-    }
-    trap cleanup EXIT
-    test -f "$baseline/capture.png"
-  `, "baseline-cleanup", baseline], { encoding: "utf8" });
-  assert.equal(probe.status, 0, `read-only baseline cleanup succeeds: ${probe.stderr}`);
-  assert.equal(existsSync(baseline), false, "read-only baseline cleanup removes the protected tree");
   rmSync(testRoot, { recursive: true, force: true });
 }
 

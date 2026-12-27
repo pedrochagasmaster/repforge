@@ -254,10 +254,6 @@ async function main() {
       JSON.stringify(state.program.filter((e) => !idsBefore.has(e.id)).map((e) => e.name))
     );
 
-    // Draft fields and ordering keep the structural id. Performed history uses
-    // the library movement id and is covered by performed-attribution.mjs.
-    assert(swapped.id === slotId, "the structural slot keeps its id across a replacement", `${swapped.id} vs ${slotId}`);
-
     // ---- a catalog movement keeps its catalog name (ADR 0021 decision 5) ----
     await openEditor(page);
     await openDetails(page, slotId);

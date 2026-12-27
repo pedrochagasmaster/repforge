@@ -14,8 +14,6 @@
  * Run: node test/focus-only-parity.mjs
  * Requires a static server on REPFORGE_URL (default http://localhost:8000/).
  */
-import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { launchChromium } from "./browser.mjs";
 import { seedProgram, seedProgramMeta } from "./fixtures/seed-program.mjs";
 import { finishEarly, openLoggedSets } from "./fixtures/focus-workout.mjs";
@@ -516,11 +514,7 @@ async function main() {
     assert(spoken.sets[0].load === "80" && spoken.sets[0].reps === "8",
       "recognized voice edits the active exercise's weight and reps through DraftV2", JSON.stringify(spoken.sets[0]));
 
-    /* ---- Mode-route absence (055-P7) ---- */
-    phase("Mode route absence: no mode toggle/switch exists; active workouts always Focus");
-    const modeToggles = await page.locator("button#modeFull, button#modeFocus, .modeswitch").count();
-    assert(modeToggles === 0, "no mode switch (.modeswitch, #modeFull, #modeFocus) is present in DOM", `count: ${modeToggles}`);
-
+    phase("Active workouts are always in Focus");
     const activeMode = await page.evaluate(() => ({
       logMode: typeof logMode !== "undefined" ? logMode : null,
       isFocusWo: document.body.classList.contains("is-focus-wo"),
@@ -537,14 +531,6 @@ async function main() {
     })));
     assert(fieldOwners.length > 0 && fieldOwners.every(el => el.current && el.visible),
       "no hidden input owns workout behavior", JSON.stringify(fieldOwners));
-    await page.evaluate(() => {
-      const input = document.createElement("input");
-      input.dataset.k = "parity-hidden-probe"; input.hidden = true;
-      document.querySelector("#workout").append(input);
-    });
-    assert(await page.locator('#workout .exercise.is-current:not(.is-peek) [data-k="parity-hidden-probe"]').count() === 0,
-      "the live-input selector rejects an injected hidden carrier");
-    await page.locator('[data-k="parity-hidden-probe"]').evaluate(el => el.remove());
 
     assert(errors.length === 0, "the parity journey emits no page or console errors", errors.join(" | "));
   } finally {
@@ -552,13 +538,6 @@ async function main() {
     await browser.close();
   }
 
-  // These suites own the Session, Exercise, reorder and storage-failure rows.
-  // A nonzero child exit fails this parity gate, rather than silently recording a gap.
-  for (const suite of ["focus-session-sheet.mjs", "focus-exercise-actions.mjs", "focus-navigation.mjs"]) {
-    execFileSync(process.execPath, [fileURLToPath(new URL(suite, import.meta.url))], {
-      stdio: "inherit", env: { ...process.env, REPFORGE_URL: BASE },
-    });
-  }
   console.log(`\n${results.passed} passed, ${results.failed} failed, ${results.gaps} recorded gaps`);
   if (results.failed) process.exitCode = 1;
 }

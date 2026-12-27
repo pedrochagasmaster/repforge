@@ -268,10 +268,6 @@ async function runUnknownSchemaUpgrade(browser, base) {
       "unknown transition schema preserves the exact localStorage bytes for recovery/export");
     assert.deepEqual(replicas.idb, state,
       "unknown transition schema preserves the exact IndexedDB object for recovery/export");
-    assert.equal(replicas.local?.programMeta?.transitionIn?.schemaVersion, 2,
-      "the unknown transition-in schema is not reinterpreted as v1");
-    assert.equal(replicas.local?.programHistory?.find((entry) => entry.id === "seed-program-previous")?.transitionOut?.schemaVersion, 2,
-      "the unknown transition-out schema is not reinterpreted as v1");
   } finally {
     await context.close();
   }

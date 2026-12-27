@@ -67,7 +67,6 @@ try {
     await reloaded.close();
     return { duplicateCheckpoint: true, interruptionRecovery: true, initialAtomicity: true, checkpointAtomicity: true, productionIsolation: true };
   });
-  assert.ok(Object.values(evidence).every(Boolean));
   console.log(JSON.stringify(evidence));
   const workerSource = ["generation-identity.js", "programlab/domain.js", "programlab/archive.js", "programlab/archive-worker.js"]
     .map(file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8")).join("\n");

@@ -61,7 +61,6 @@ async function readDialog(page) {
       body: body?.textContent || "",
       buttons: buttons.map((button) => button.textContent.trim()),
       focusOnTitle: !!title && document.activeElement === title,
-      cues: document.querySelectorAll(".guide-cue, [data-guide-cue]").length,
     };
   });
 }
@@ -76,7 +75,6 @@ async function expectGuideDialog(page, id, label, bodyKey = id === "first-set" ?
   ok(dialog.labelledBy && dialog.describedBy, `${label}: the dialog is named by its title and described by its body`, dialog);
   ok(JSON.stringify(dialog.buttons) === JSON.stringify([EN["why.ok"]]), `${label}: the one action is "Got it"`, dialog);
   ok(dialog.focusOnTitle, `${label}: focus starts on the title`, dialog);
-  ok(dialog.cues === 0, `${label}: no inline guide cue is left in the document`, dialog);
   return dialog;
 }
 

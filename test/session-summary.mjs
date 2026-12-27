@@ -319,15 +319,12 @@ const readSummary = (page) =>
       // The finish row (share templates, 2026-11-11): the Highlight and Numbers cards, drawn by the share renderer.
       cards: [...body.querySelectorAll(".sum-cards .sharecard")].map((card) => ({ template: card.dataset.template,
         label: card.getAttribute("aria-label"), role: card.tagName === "FIGURE" && card.querySelector("canvas.sharecard__img")?.getAttribute("aria-hidden") === "true" ? "figure" : "?" })),
-      overflowLine: !!body.querySelector(".sum-more"),
-      chips: txt(".sum-chip"),
       outcomeRoles: [...body.querySelectorAll(".sum-outcome")].map((row) => ({
         exerciseId: row.dataset.exerciseId,
         outcome: row.dataset.outcome,
         text: row.textContent.trim(),
       })),
       baseline: body.querySelector(".sum-baseline")?.textContent.trim() || "",
-      muscles: txt(".sum-muscles .vrow__name"),
       week: body.querySelector(".sum-week")?.textContent.trim() || "",
       weekDone: body.querySelectorAll(".sum-segbar .segbar__seg.is-done").length,
       weekSegs: body.querySelectorAll(".sum-segbar .segbar__seg").length,
@@ -440,8 +437,6 @@ async function run() {
     "repeating last session's numbers sets no record",
     JSON.stringify(s.prNames)
   );
-  assert(!s.overflowLine, "every record is shown on its own lift, so there is no 'and N more' line");
-
   assert(s.outcomeRoles.filter((row) => row.outcome === "improved").length === 2,
     "canonical lift outcomes are on the screen", JSON.stringify(s.outcomeRoles));
   assert(s.lifts.length === 3 && s.lifts.every((lift) => lift.name && lift.word && lift.sets),
@@ -449,8 +444,6 @@ async function run() {
   assert(s.lifts.filter((lift) => lift.record).length === s.prNames.length,
     "each record sits on its own lift's row", JSON.stringify(s.lifts));
   assert(!s.baseline, "a session with history is not called a baseline", s.baseline);
-  assert(!s.muscles.length, "the hard-sets-by-muscle list left the finish screen (owner decisions, 2026-11-05); Progress keeps the volume view",
-    JSON.stringify(s.muscles));
   assert(/1 of 2 sessions/.test(s.week), "the week says where the session leaves it", s.week);
   assert(s.weekSegs === 2 && s.weekDone === 1, "the week bar fills the session just logged", JSON.stringify({ segs: s.weekSegs, done: s.weekDone }));
   assert(s.next === "Day 2", "the next training day is named", s.next);
@@ -606,7 +599,6 @@ async function run() {
     "the screen says what a first session is instead",
     s.baseline
   );
-  assert(!s.chips.length, "a baseline is not also counted as a new lift", JSON.stringify(s.chips));
   assert(!s.outcomeRoles.length, "a baseline has no sufficient outcome rows", JSON.stringify(s.outcomeRoles));
   assert(s.tiles.map((tile) => tile.id).join() === "sets,reps,volume" && s.tiles[0].value === "1",
     "a first session has no gain or record to show, so the fallbacks stand in and nothing reads zero", JSON.stringify(s.tiles));

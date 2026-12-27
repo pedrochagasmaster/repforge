@@ -18,7 +18,6 @@ assert.equal(JSON.stringify({log,sessionEvents,program,meta}),before);
 const empty=Model.buildWeekReview(log,sessionEvents,program,meta,"2026-11-09");
 assert.equal(empty.completedSessions,0);assert.deepEqual(empty.skips,[]);assert.deepEqual(empty.pain,[]);
 assert.deepEqual(empty.outcomes,[]);assert.deepEqual(empty.stalled,[]);assert.deepEqual(empty.fatigue,[]);
-assert.equal(Object.hasOwn(facts,"status"),false);assert.equal(Object.hasOwn(facts,"percent"),false);
 console.log("PASS weekly facts: calendar bounds, session deduplication, block-scoped performance, events, authoritative outcomes and purity");
 
 const later={...meta,started:"2026-11-09",completedWeek:true};

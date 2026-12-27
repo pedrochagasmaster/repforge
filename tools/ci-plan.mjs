@@ -26,7 +26,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { BROWSER_LANES, CI_SHARDS, FULL_SHARDS, RUNNER_SLOTS, UI_SYSTEM_SHARDS, parseShard } from "../test/suites.mjs";
 import { fullLaneEntries, fullShardCount, parseFullSelection, selectFullLane } from "./test-selection.mjs";
-import { captureKey, loadManifest } from "./ui-screens/manifest.mjs";
+import { captureKey, loadManifest, roleAuditCaptures } from "./ui-screens/manifest.mjs";
 import { findShardReports, loadRoleInventory, mergeShardReports, shardCaptures, validateRoleInventory } from "./ui-system-core.mjs";
 
 const PROSE = /(?:^|\/)(?:[^/]+\.(?:md|txt)|\.gitignore|LICENSE)$/;
@@ -186,12 +186,7 @@ import { mergeCriticalReports as mergeUiSystemReports } from "./critical-ui.mjs"
 export function mergeFullUiSystemReports(root, { inventory = loadRoleInventory(), manifest = loadManifest(), selection = null } = {}) {
   const problems = validateRoleInventory(inventory, manifest);
   const targeted = Boolean(selection && selection.mode !== "all");
-  const selected = targeted ? new Set(selection.screens || []) : null;
-  const captureKeys = manifest.screens.filter((screen) => !selected || selected.has(`${screen.flow}/${screen.id}`))
-    .flatMap((screen) => manifest.themes.flatMap((theme) =>
-      Object.keys(manifest.locales).map((locale) => captureKey({
-        flow: screen.flow, screen: screen.id, viewport: "phone-390", theme, locale, text: "normal", motion: "normal",
-      }))));
+  const captureKeys = roleAuditCaptures(manifest, { screens: targeted ? selection.screens || [] : null }).map(captureKey);
   const stripes = targeted
     ? fullLaneEntries(selection, { manifest }).filter(({ suite }) => suite.file === "tools/check-ui-system.mjs").map(({ suite }) => parseShard(suite.args[1]))
     : Array.from({ length: UI_SYSTEM_SHARDS }, (_, index) => ({ index: index + 1, count: UI_SYSTEM_SHARDS }));

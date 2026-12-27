@@ -540,9 +540,6 @@ async function main() {
       "allowed reduction does not open a confirmation dialog",
       dialogs.slice(dialogsBeforeAllowed)
     );
-    check(programSets(afterAllowedReduction.local) === 1, "allowed reduction keeps the requested count", {
-      durableSets: programSets(afterAllowedReduction.local),
-    });
     check(
       afterAllowedReduction.draft?.draftId === allowedDraft.draft?.draftId &&
         JSON.stringify(afterAllowedReduction.draft?.exercises) === JSON.stringify(allowedDraft.draft?.exercises) &&

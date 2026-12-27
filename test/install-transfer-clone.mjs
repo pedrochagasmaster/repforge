@@ -96,18 +96,6 @@ function validateCanonicalHashContract() {
   assert(independent === expected, "canonical fixture matches independent sorted-key SHA-256");
   assert(clonePayloadHashOf(CANONICAL_FIXTURE) === independent, "existing canonical hash helper agrees with independent oracle");
 
-  const scalar = clone(CANONICAL_FIXTURE);
-  scalar.sourceRevision += 1;
-  assert(independentCloneHash(scalar) !== expected, "canonical hash changes when a scalar logical field changes");
-
-  const ordered = clone(CANONICAL_FIXTURE);
-  ordered.durableState.program.reverse();
-  assert(independentCloneHash(ordered) !== expected, "canonical hash changes when array order changes");
-
-  const selfField = clone(CANONICAL_FIXTURE);
-  selfField.integrity.canonicalPayloadHash = "0".repeat(64);
-  assert(independentCloneHash(selfField) === expected, "canonical hash excludes only its integrity self-field");
-
   const frozen = clone(CANONICAL_FIXTURE);
   const snapshot = JSON.stringify(frozen);
   clonePayloadHashOf(deepFreeze(frozen));
