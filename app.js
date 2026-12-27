@@ -4357,7 +4357,7 @@ async function commitProposedState(proposal,io=storageIO,opts={}){
   const base=cloneSnapshot(mutationBase||state);
   const liveBase=cloneSnapshot(state);
   const snapshot=cloneSnapshot(durableProposal);
-  for(const[key,asked]of Object.entries(/** @type {{asked?:object}} */(opts).asked||{}))base[key]=rebaseStateChange(snapshot[key],base[key],asked);
+  for(const[key,asked]of Object.entries(/** @type {{asked?:object}} */(opts).asked||{}))base[key]=rebaseStateChange(snapshot[key],base[key]||{},asked);
   snapshot.programMeta=snapshot.programMeta||defaultProgramMeta(snapshot.log);
   // A lock-held preflight may replace the optimistic proposal with a compiler
   // successor. Normalize that returned successor at the same boundary as the

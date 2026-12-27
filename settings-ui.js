@@ -320,23 +320,22 @@
   /* While a Settings save is open, memory still holds the values from before it. The controls then show what was last
      asked for, and the next save compares with that, so a value put back is saved too. Unit and effort stay with memory:
      each also rewrites the workout in progress. */
-  /** @type {Partial<SettingsRecord>} */
-  let asked={};
-  let openSaves=0;
+  /** @type {Map<string, {value: unknown, by: object}>} */
+  const asked=new Map();
   /** @returns {SettingsRecord} */
   function shownSettings(){
-    const kept=getState().settings,shown={...kept,...asked};
-    if(asked.notify)shown.notify=normalizeNotify({...asked.notify,enabled:!!kept.notify?.enabled});
+    const kept=getState().settings,shown={...kept};
+    for(const[key,{value}]of asked)shown[key]=value;
+    if(asked.has("notify"))shown.notify=normalizeNotify({...shown.notify,enabled:!!kept.notify?.enabled});
     return shown}
   /** @param {SettingsAppState} wanted
    *  @param {Record<string, unknown>} opts */
   async function saveSettings(wanted,opts){
     const shown=shownSettings();
     for(const[key,value]of Object.entries(wanted.settings))
-      if(key!=="unit"&&key!=="rirMode"&&JSON.stringify(value)!==JSON.stringify(shown[key]))asked[key]=value;
-    openSaves++;
+      if(key!=="unit"&&key!=="rirMode"&&JSON.stringify(value)!==JSON.stringify(shown[key]))asked.set(key,{value,by:wanted});
     try{return await commitProposedState(wanted,storageIO,{...opts,asked:{settings:shown}})}
-    finally{if(!--openSaves)asked={}}}
+    finally{for(const[key,last]of asked)if(last.by===wanted)asked.delete(key)}}
   /** @param {boolean} [silent] */
   async function commitSettings(silent){
     const state=getState(),shown=shownSettings();
