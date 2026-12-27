@@ -772,23 +772,53 @@
       return [...control.attributes].filter(({ name }) => name.startsWith("data-review-"))
         .map(({ name, value }) => `[${name}="${CSS.escape(value)}"]`).join("");
     }
+    /** Remembers which control in `area` has the focus. The function it returns finds that control after a redraw or, when
+     *  it is gone, the nearest one before it (#1073, #1077).
+     *  @param {Element} area */
+    function focusPlace(area) {
+      const controls = [...area.querySelectorAll("button, input, [tabindex]")];
+      const selectors = controls.slice(0, controls.indexOf(doc.activeElement) + 1).reverse().map(controlSelector).filter(Boolean);
+      return () => selectors.map((selector) => area.querySelector(`${selector}:not([disabled])`)).find(Boolean) || null;
+    }
     /* Draws the review and its open sheet again, which can happen while the lifter is using them: the check of the offers
-       ends, or a save does. The focus stays on its control or, when that is gone, moves to the nearest one before it
-       (#1073). */
+       ends, or a save does. The focus keeps its place. */
     function redraw({ before = null, focus = null, prescriptionSlotId = null } = {}) {
-      const focused = doc.activeElement, area = [host, adapter.sheet().el].find((el) => el.contains(focused));
-      const controls = area ? [...area.querySelectorAll("button, input, [tabindex]")] : [];
-      const selectors = controls.slice(0, controls.indexOf(focused) + 1).reverse().map(controlSelector).filter(Boolean);
+      if (press) { held.push(() => redraw({ before, focus, prescriptionSlotId })); return; }
+      const area = [host, adapter.sheet().el].find((el) => el.contains(doc.activeElement));
+      const place = area && focusPlace(area);
       paint({ before, focus });
       paintSheet({ prescriptionSlotId, again: true });
-      if (!area || doc.activeElement !== doc.body) return;
-      for (const selector of selectors) {
-        const control = area.querySelector(selector);
-        if (!control || control.disabled) continue;
-        if (adapter.motion?.focusQuietly) adapter.motion.focusQuietly(control);
-        else control.focus({ preventScroll: true });
-        return;
-      }
+      const control = doc.activeElement === doc.body ? place?.() : null;
+      if (!control) return;
+      if (adapter.motion?.focusQuietly) adapter.motion.focusQuietly(control);
+      else control.focus({ preventScroll: true });
+    }
+    /* A browser sends no click when the control a mouse press began on has been replaced (#1078). So a redraw that comes
+       during a press waits for its click or, when there is none, for the next frame after the press ends. A menu or another
+       window can take the release away, so they end the press too. A tap needs no wait: its click goes to the control that
+       is there by then. */
+    const PRESS_ENDS = ["pointerup", "pointercancel", "contextmenu", "blur"];
+    /** @type {(() => void)[]} */
+    const held = [];
+    /** @type {PointerEvent | null} */
+    let press = null;
+    /** @param {PointerEvent} event */
+    function onPress(event) {
+      if (event.pointerType !== "mouse" || event.button !== 0) return;
+      press = event;
+      for (const type of PRESS_ENDS) doc.defaultView.addEventListener(type, onPressEnd);
+    }
+    function onPressEnd() {
+      const win = doc.defaultView, ended = press;
+      for (const type of PRESS_ENDS) win.removeEventListener(type, onPressEnd);
+      const draw = () => {
+        win.removeEventListener("click", draw);
+        if (press !== ended) return;
+        press = null;
+        for (const drawHeld of held.splice(0)) drawHeld();
+      };
+      win.addEventListener("click", draw);
+      win.requestAnimationFrame(draw);
     }
     function measure() {
       return new Map([...host.querySelectorAll("[data-id]")].map((row) => [row.dataset.id, row.getBoundingClientRect()]));
@@ -1013,14 +1043,17 @@
     }
     // ----- sheets -----
     function exerciseSheet(slotId) {
+      // A press can end on a row whose exercise is gone, when the redraw that takes the row away waits for the press.
+      if (!findSlot(read().definition, slotId)) return;
       // The rep range's shared stepper adjusts the minimum first (#520); the choice lasts while this sheet is open.
       sheet = { kind: "exercise", slotId, showAll: false, bound: "min" };
       openSheet();
     }
     function openSheet() {
       const parts = adapter.sheet();
+      const returnFocus = host.contains(doc.activeElement) ? focusPlace(host) : undefined;
       paintSheet();
-      adapter.openSheet({ onClose: () => { sheet = null; } });
+      adapter.openSheet({ returnFocus, onClose: () => { sheet = null; } });
       if (sheet?.kind === "rename") {
         const input = parts.body.querySelector("#reviewRenameInput");
         input?.focus();
@@ -1507,6 +1540,7 @@
     }
 
     const sheetParts = adapter.sheet();
+    for (const el of [host, sheetParts.el]) el.addEventListener("pointerdown", onPress);
     host.addEventListener("click", onClick);
     host.addEventListener("keydown", onKey);
     host.addEventListener("pointerdown", onPointerDown);
@@ -1528,6 +1562,7 @@
       dispose() {
         disposed = true;
         hideToast();
+        for (const el of [host, sheetParts.el]) el.removeEventListener("pointerdown", onPress);
         host.removeEventListener("click", onClick);
         host.removeEventListener("keydown", onKey);
         host.removeEventListener("pointerdown", onPointerDown);
