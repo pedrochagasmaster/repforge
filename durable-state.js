@@ -19,6 +19,7 @@
   const DRAFT_V2_CHECKPOINT = "repforge_draft_v1:v2-checkpoint";
   const DRAFT_PENDING_PREFIX = "repforge_draft_v1:pending:";
   const DRAFT_CLOSE_PREFIX = "repforge_draft_v1:closing:";
+  const ROOM_FILLER = "\u0100";
   const DRAFT_WRITE_TRANSACTION = "draft-write";
   const SETUP_MARKER_MAX_RAW = 70000;
   const FROZEN_RESULT = Object.freeze({ status: "transfer-frozen", code: "install-transfer-frozen" });
@@ -384,6 +385,12 @@
     });
   }
 
+  /** The draft an effect leaves until its transaction settles; null when it changes nothing. @param {DraftEffect | null} effect @returns {{ raw: string | null } | null} */
+  function provisionalDraft(effect) {
+    const raw = effect?.kind === "clear-draft" ? null : (effect?.replacementRaw ?? null);
+    return effect && effect.expectedRaw !== raw ? { raw } : null;
+  }
+
   /** @param {{ expectedRaw?: string | null, expectedDraftId?: string, expectedRevision?: number, nextRaw: string, operationId: string }} args @param {ParsedV2Draft} candidateDraft @param {{ id: string }} target */
   function stageV2Write({ expectedRaw, expectedDraftId, expectedRevision, nextRaw, operationId }, candidateDraft, target) {
     if (isMutationFrozen()) return FROZEN_RESULT;
@@ -657,8 +664,12 @@
     closingIds() { return lsKeys((k) => k.startsWith(DRAFT_CLOSE_PREFIX) && k.length > DRAFT_CLOSE_PREFIX.length).map((k) => k.slice(DRAFT_CLOSE_PREFIX.length)).sort(); },
     /** @param {string} id */
     isClosing(id) { const r = lsGet(DRAFT_CLOSE_PREFIX + id); return r.ok && r.raw != null; },
-    /** @param {string} id */
-    beginClose(id) { return !isMutationFrozen() && nonEmptyStr(id) && lsSet(DRAFT_CLOSE_PREFIX + id, JSON.stringify({ version: 1, transactionId: id, writer: pendingJournalWriterId })).ok; },
+    /** `provisional` names the draft a transaction without a journal leaves behind: no other record of its effect lasts until the close.
+     *  @param {string} id @param {{ raw: string | null } | null} [provisional] */
+    beginClose(id, provisional = null) {
+      return !isMutationFrozen() && nonEmptyStr(id) &&
+        lsSet(DRAFT_CLOSE_PREFIX + id, JSON.stringify({ version: 1, transactionId: id, writer: pendingJournalWriterId, ...(provisional ? { provisional } : null) })).ok;
+    },
     /** @param {string} id */
     transactionOwned(id) {
       if (this.isClosing(id)) return true;
@@ -672,7 +683,10 @@
       const txn = local.status === "valid" ? stateSchema().pendingDraftTransaction(local.parsed) : null;
       return this.closingIds().some((id) => {
         const eff = txn?.id === id ? txn.effect : journals.find((r) => r.journal.id === id)?.journal.effect;
-        return !!eff && eff.expectedRaw !== raw && (eff.kind === "clear-draft" ? null : eff.replacementRaw) === raw;
+        if (eff) return provisionalDraft(eff)?.raw === raw;
+        const read = lsGet(DRAFT_CLOSE_PREFIX + id), marker = read.ok && read.raw ? parseJson(read.raw) : null;
+        const provisional = marker?.ok && isPlainStateObject(marker.value) ? marker.value.provisional : null;
+        return isPlainStateObject(provisional) && provisional.raw === raw;
       });
     },
     /** @returns {{ id: string } | null} */
@@ -1523,7 +1537,7 @@
 
   /** Whether localStorage can still take `proposal` and the draft step of its save. Ask only after a journal did not fit.
    *  localStorage cannot report free space, so this writes a filler of the size needed and takes it out again, with no
-   *  await between. Under the pending prefix, a filler that a dead page leaves behind is an invalid journal to boot.
+   *  await between. Under the pending prefix, a filler that a dead page leaves behind is an invalid journal to any build.
    *  @param {DurableSnapshot} proposal @param {DraftEffectOutcome} outcome @returns {boolean} */
   function localStorageHasRoom(proposal, outcome) {
     const stored = lsGet(KEY);
@@ -1534,8 +1548,16 @@
     const { expectedRaw, replacementRaw } = outcome.effect || {};
     const draftStep = 3 * (JSON.stringify(expectedRaw ?? null).length + JSON.stringify(replacementRaw ?? null).length) + 16384;
     const key = PENDING_PREFIX + pendingJournalUuid();
-    const fits = lsSet(key, "\u0100".repeat(growth + draftStep)).ok;
+    const fits = lsSet(key, ROOM_FILLER.repeat(growth + draftStep)).ok;
     return lsDel(key) && fits;
+  }
+
+  /** A page that dies inside `localStorageHasRoom` leaves its filler, and boot can stop before it clears invalid journals. */
+  function clearRoomFillers() {
+    for (const key of lsKeys((k) => k.startsWith(PENDING_PREFIX))) {
+      const read = lsGet(key);
+      if (read.ok && read.raw?.startsWith(ROOM_FILLER)) lsDel(key);
+    }
   }
 
   /** @param {DurableSnapshot | null} head @param {DurableSnapshot} proposal @param {unknown} expectedRaw */
@@ -1632,13 +1654,16 @@
     const schema = stateSchema(), txn = schema.pendingDraftTransaction(prepared), txnId = txn?.id || null;
     const ctx = txn ? draftContextFingerprint(txn.previous) : null;
     const applyEffect = () => withDraftWriteLock(() => applyPendingJournalEffect(effect));
-    let applied = await applyEffect();
+    let applied = await applyEffect(), held = provisionalResult;
     // The two copies in `prepared` can leave localStorage no room for the draft checkpoint. When this call saw both
     // replicas accept `prepared`, localStorage can go back to the one earlier copy while IndexedDB keeps `prepared`.
-    // At boot `provisionalResult` is assumed, not measured, and localStorage may hold the only prepared copy.
+    // When boot finishes a stored transaction, `provisionalResult` is assumed, and localStorage may hold the only prepared copy.
     if (applied.status === "failed" && applied.reason === "checkpoint-write" && isQuotaError(storageHealth.lastError) &&
       txn && wrotePrepared && provisionalResult.localOk && provisionalResult.idbOk && io === storageIO && !isMutationFrozen() &&
-      await io.writeLocal(txn.previous)) applied = await applyEffect();
+      await io.writeLocal(txn.previous)) {
+      held = { ...provisionalResult, localOk: false };
+      applied = await applyEffect();
+    }
     const effectAccepted = effect.status !== DRAFT_EFFECT_INVALID &&
       (effect.status === DRAFT_EFFECT_NONE || !schema.draftEffectRequiresCoordination(effect) ||
         (checked.status !== "conflict" && pendingDraftSettlementAccepted(effect, txnId, ctx)));
@@ -1651,7 +1676,7 @@
     if (!(result.localOk || result.idbOk)) {
       const comp = await compensatePendingDraftTransaction(prepared, io, txnId, effect, oneCopy);
       if (comp.settled) return { accepted: false, rejected: true, settled: true, snapshot: comp.snapshot, result: comp.result };
-      return { accepted: true, rejected: false, deferred: true, settled: false, snapshot: prepared, result: provisionalResult, finalizationResult: result, applied };
+      return { accepted: true, rejected: false, deferred: true, settled: false, snapshot: prepared, result: held, finalizationResult: result, applied };
     }
     if (!pendingDraftSettlementAccepted(effect, txnId, ctx)) {
       const comp = await compensatePendingDraftTransaction(prepared, io, txnId, effect, oneCopy);
@@ -1689,10 +1714,11 @@
     const txn = prepared ? schema.pendingDraftTransaction(prepared) : null, id = txn?.id || transactionId;
     const ctx = txn ? draftContextFingerprint(txn.previous) : (record?.journal ? draftContextFingerprint(record.journal.liveBase) : null);
     const coordinated = schema.draftEffectRequiresCoordination(effectOutcome);
+    const provisional = record ? null : provisionalDraft(effectOutcome.effect);
     /** @param {boolean} restoreEffect @param {boolean} [allowWrites] */
     const close = async (restoreEffect, allowWrites = false) => {
       if (!id) return { settled: clearPendingJournal(record), hadWrites: false };
-      if (!DraftStore.beginClose(id)) return { settled: false, hadWrites: false, closeFailed: true };
+      if (!DraftStore.beginClose(id, provisional)) return { settled: false, hadWrites: false, closeFailed: true };
       return withDraftWriteLock(() => settlePendingDraftRecord(record, { transactionId: id, effect: effectOutcome, restoreEffect, allowWrites, contextFingerprint: ctx }));
     };
     if (discard) {
@@ -1703,7 +1729,7 @@
     }
     const adapter = requireAdapter(io, "executeDraftTransaction");
     if (!prepared || !snapshot) throw new TypeError("executeDraftTransaction requires prepared and final snapshots");
-    if (coordinated && (!id || !DraftStore.beginClose(id))) {
+    if (coordinated && (!id || !DraftStore.beginClose(id, provisional))) {
       return { kind: "close-failed", accepted: false, rejected: false, settled: false, closeFailed: true, snapshot: prepared, result: preparedResult };
     }
     const preState = pendingJournalEffectState(effectOutcome), prePending = pendingDraftRelatedState(effectOutcome, id, ctx);
@@ -2038,6 +2064,7 @@
 
   /** @param {SnapshotDecision | null} [candidate] @returns {Promise<SnapshotDecision>} */
   async function resolveBootReplicasLocked(candidate = null) {
+    clearRoomFillers();
     const local = readLocalStatus(), idb = await readIdbStatus();
     let decision = chooseSnapshot(local, idb);
     if (decision.kind === "unresolved") {
@@ -2215,9 +2242,10 @@
       ownedRecord = current.journal.customMutationIntent ? current : rewritePendingJournalProposal(current, candidate, recovery.journalMarker);
       if (!ownedRecord) return unresolved("custom_recovery_journal_rewrite_failed", snapshot);
     } else {
-      ownedRecord = writePendingJournal(snapshot, snapshot, candidate, { customMutationRecovery: recovery.journalMarker }).record;
-      if (!ownedRecord) return unresolved("custom_recovery_journal_write_failed", snapshot);
-      setJournalId(ownedRecord.journal.id);
+      const journaled = writePendingJournal(snapshot, snapshot, candidate, { customMutationRecovery: recovery.journalMarker });
+      ownedRecord = journaled.record;
+      if (ownedRecord) setJournalId(ownedRecord.journal.id);
+      else if (!journaled.quota || !localStorageHasRoom(candidate, schema.normalizeDraftEffectOutcome(null))) return unresolved("custom_recovery_journal_write_failed", snapshot);
     }
     if (!(await ensureBothReplicasHold(candidate)).ok) return unresolved("custom_recovery_replica_write_failed", candidate);
     let repairedOk = true;

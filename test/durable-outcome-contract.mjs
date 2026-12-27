@@ -1782,7 +1782,8 @@ function installReplicaHarness(base) {
     }
     for (const [kind, variant] of [["clears", clears], ["replaces", replaces]]) {
       const journaled = await race(QUOTA, variant, Infinity);
-      const state = journaled.preparedNeeds;
+      // Without a journal the closing marker also names the draft the finish leaves behind.
+      const state = journaled.preparedNeeds + JSON.stringify({ provisional: { raw: variant.otherSees } }).length;
       for (const [label, free, reached] of [
         ["with a journal", QUOTA, run => run.refused.length === 0],
         ["without a journal", state + 60000, run => run.refused.every(key => key.startsWith(JOURNAL))],
