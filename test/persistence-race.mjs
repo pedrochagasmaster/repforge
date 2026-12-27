@@ -875,20 +875,20 @@ try {
       const awakeOf = (snapshot) => snapshot?.settings?.keepAwake;
       const nameOf = (snapshot) => snapshot?.programMeta?.name;
 
-      const openPanel = async (row, panel) => {
-        await late.click(row);
-        await late.waitForFunction((selector) => {
+      const openPanel = async (row, panel, page = late) => {
+        await page.click(row);
+        await page.waitForFunction((selector) => {
           const el = document.querySelector(selector);
           return el.classList.contains("is-open") && el.style.height === "" && el.style.overflow === "";
         }, panel);
       };
-      const openRestField = async () => {
-        await late.click("#openSettings");
-        await openPanel("#restSecRow", "#restSecPanel");
+      const openRestField = async (page = late) => {
+        await page.click("#openSettings");
+        await openPanel("#restSecRow", "#restSecPanel", page);
       };
-      const enter = async (selector, value) => {
-        await late.locator(selector).fill(value);
-        await late.locator(selector).blur();
+      const enter = async (selector, value, page = late) => {
+        await page.locator(selector).fill(value);
+        await page.locator(selector).blur();
       };
       const openProgram = () => late.click('nav button[data-view="program"]');
 
@@ -1125,19 +1125,21 @@ try {
         );
       };
 
+      const langOf = (snapshot) => snapshot?.settings?.lang;
+      const languages = async () => ({
+        ...(await observe(langOf)),
+        field: await late.locator("#lang").inputValue(),
+        drawn: await late.evaluate(() => document.documentElement.lang),
+      });
+
       await scenario("language en → pt → en", async () => {
-        const langOf = (snapshot) => snapshot?.settings?.lang;
         await late.click("#openSettings");
         await holdNextSave();
         await pickLanguage("pt");
         await checkFirstSaveHeld("language en → pt → en", langOf, "pt", "en");
         await pickLanguage("en");
         await releaseAndDrain();
-        const seen = {
-          ...(await observe(langOf)),
-          field: await late.locator("#lang").inputValue(),
-          drawn: await late.evaluate(() => document.documentElement.lang),
-        };
+        const seen = await languages();
         check(Object.values(seen).every((lang) => lang === "en"), "a language changed and changed back keeps the last one", seen);
       });
 
@@ -1246,6 +1248,62 @@ try {
         );
       });
 
+      await scenario("a refused language, then a switch while it is open", async () => {
+        const label = "a refused language, then a switch while it is open";
+        await late.click("#openSettings");
+        await holdAndRefuseNextSave();
+        await pickLanguage("pt");
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await late.click("#restChimeToggle");
+        await releaseAndDrain();
+        await checkFirstSaveRefused(label);
+        const seen = await languages();
+        const chime = await observe(chimeOf);
+        check(
+          Object.values(seen).every((lang) => lang === seen.local) && Object.values(chime).every((value) => value === false),
+          `${label}: storage, memory, the row and the drawn page have one language, and the switch is kept`,
+          { language: seen, chime }
+        );
+      });
+
+      await scenario("another tab's rest, then three switches here", async () => {
+        const label = "another tab's rest, then three switches here";
+        const other = await lateContext.newPage();
+        try {
+          await other.goto(BASE, { waitUntil: "domcontentloaded" });
+          await waitForApp(other);
+          await openRestField(other);
+          await enter("#restSec", "60", other);
+          await flushStorage(other);
+        } finally {
+          await other.close();
+        }
+        const before = await observe(restOf);
+        check(before.local === 60 && before.live === 30, `${label}: this tab has not seen the other tab's value`, before);
+        await late.click("#openSettings");
+        await holdNextSave();
+        await late.click("#restChimeToggle");
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await late.click("#keepAwakeToggle");
+        // The second save is held before the first one ends, so one save is open all the time.
+        await late.evaluate(() => { window.__releaseFirst = window.__releaseHeldSave; });
+        await holdNextSave();
+        await late.evaluate(() => window.__releaseFirst());
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await late.click("#telemetryToggle");
+        const repainted = await late.locator("#restSec").inputValue();
+        await late.click("#restAutoStartToggle");
+        await releaseAndDrain();
+        const rest = { ...(await observe(restOf)), field: +(await late.locator("#restSec").inputValue()) };
+        const switches = await observe(({ settings }) => [settings.restChime, settings.keepAwake, settings.restAutoStart]);
+        check(
+          repainted === "60" && Object.values(rest).every((value) => value === 60) &&
+            Object.values(switches).flat().every((value) => value === false),
+          `${label}: the other tab's rest stays, and all three switches are kept`,
+          { repainted, rest, switches }
+        );
+      });
+
       await scenario("three saves, the middle one refused", async () => {
         const label = "three saves, the middle one refused";
         await openRestField();
@@ -1314,24 +1372,19 @@ try {
         );
       });
 
-      await scenario("a start with no stored state and one waiting save", async () => {
-        const label = "a start with no stored state and one waiting save";
+      /** The first save (rest 15) loses its journal, every stored state is deleted, and the second save is all that waits. */
+      const startFromOneWaitingSave = (label, saveAgain, expected) => scenario(label, async () => {
         await openRestField();
         await holdNextSave();
         await enter("#restSec", "15");
         await checkFirstSaveHeld(label, restOf, 15, 30);
-        await late.evaluate(() => {
-          const proposal = structuredClone(window.__repforgeWorkoutDraft.state());
-          proposal.programMeta.name = "Beta";
-          void window.__repforgeCommitProposedState(proposal);
-        });
-        const waiting = await openJournals(({ proposal }) => proposal.programMeta.name);
+        await saveAgain();
+        const waiting = await openJournals(({ proposal }) => [proposal.settings.restSec, proposal.programMeta.name]);
         check(waiting.length === 2, `${label}: both saves are waiting`, waiting);
-        // The first save's journal is gone, and so is every stored state.
         await late.evaluate(
           ({ prefix, stateKey }) => {
             for (const key of Object.keys(localStorage)) {
-              if (key.startsWith(prefix) && JSON.parse(localStorage.getItem(key)).proposal.programMeta.name === "Alpha") localStorage.removeItem(key);
+              if (key.startsWith(prefix) && JSON.parse(localStorage.getItem(key)).proposal.settings.restSec === 15) localStorage.removeItem(key);
             }
             localStorage.removeItem(stateKey);
           },
@@ -1356,11 +1409,20 @@ try {
         await flushStorage(late);
         const seen = { rest: await observe(restOf), name: await observe(nameOf) };
         check(
-          Object.values(seen.rest).every((value) => value === 30) && Object.values(seen.name).every((value) => value === "Beta"),
+          Object.values(seen.rest).every((value) => value === expected.rest) &&
+            Object.values(seen.name).every((value) => value === expected.name),
           `${label}: only that save's own change is stored`,
           seen
         );
       });
+      await startFromOneWaitingSave("a start with no stored state and one waiting name", () =>
+        late.evaluate(() => {
+          const proposal = structuredClone(window.__repforgeWorkoutDraft.state());
+          proposal.programMeta.name = "Beta";
+          void window.__repforgeCommitProposedState(proposal);
+        }), { rest: 30, name: "Beta" });
+      await startFromOneWaitingSave("a start with no stored state and one waiting rest put back", () =>
+        enter("#restSec", "30"), { rest: 30, name: "Alpha" });
 
       // Last: it leaves a workout in progress.
       await scenario("unit changed in a workout, then a repaint and a switch", async () => {
