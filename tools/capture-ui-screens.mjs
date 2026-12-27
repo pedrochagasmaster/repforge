@@ -21,6 +21,9 @@
  *   --verify         compare a fresh capture against the committed catalog and
  *                    leave the working tree untouched; the full lane (ci-full)
  *                    runs it over every frame, PR CI over the critical matrix
+ *   --without-role-frames
+ *                    with --verify: leave out the frames the full lane compares
+ *                    inside the role audit (check-ui-system.mjs --frames)
  *
  * A filtered run merges into a copy of the committed catalog, so the folder on
  * disk is always complete. Nothing replaces committed evidence until every
@@ -31,7 +34,7 @@ import { execFileSync } from "node:child_process";
 import { basename, dirname, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
-import { ROOT, capturePath, captureKey, expandCaptures, loadManifest, screenKey, variantSlug } from "./ui-screens/manifest.mjs";
+import { ROOT, capturePath, captureKey, expandCaptures, loadManifest, roleAuditFrames, screenKey, variantSlug } from "./ui-screens/manifest.mjs";
 import { dismissChrome, launchChromium, openPage, settle, setCaptureBase } from "./ui-screens/session.mjs";
 import { APP_CLOCK, APP_SCENARIOS, APP_USER_AGENT, appState, cleanupProgramLabCapture } from "./ui-screens/screens-app.mjs";
 import { ONBOARDING_SCENARIOS, focusOnboardingSubject, onboardingState } from "./ui-screens/screens-onboarding.mjs";
@@ -57,7 +60,7 @@ const README_PATH = join(ROOT, "docs", "ui-screens", "README.md");
 
 const SCENARIOS = { ...APP_SCENARIOS, ...ONBOARDING_SCENARIOS };
 const BROWSER_RECYCLE_EVERY = Number(process.env.CAPTURE_RECYCLE_EVERY || 40);
-const CAPTURE_ATTEMPTS = Number(process.env.CAPTURE_ATTEMPTS || 3);
+export const CAPTURE_ATTEMPTS = Number(process.env.CAPTURE_ATTEMPTS || 3);
 /*
  * A frame spends most of its life waiting rather than computing: opening the
  * context, booting the app and settling the surface are about 1.5s of the
@@ -84,6 +87,7 @@ function parseArgs(argv) {
     else if (argv[i] === "--keep-going") options.keepGoing = true;
     else if (argv[i] === "--verify") options.verify = true;
     else if (argv[i] === "--shard") options.shard = parseShard(argv[++i]);
+    else if (argv[i] === "--without-role-frames") options.withoutRoleFrames = true;
     else if (argv[i] === "--affected") options.affected = true;
     else if (argv[i] === "--list-affected") options.listAffected = true;
     else if (argv[i] === "--accept-visual-change") options.acceptVisualChange = true;
@@ -96,6 +100,7 @@ function parseArgs(argv) {
   if (options.verify && (options.affected || options.listAffected || options.acceptVisualChange || options.keepGoing)) {
     throw new Error("--verify compares against the committed catalog and cannot be combined with --affected, --accept-visual-change or --keep-going");
   }
+  if (options.withoutRoleFrames && !options.verify) throw new Error("--without-role-frames only narrows --verify; a capture writes every frame");
   return options;
 }
 
@@ -116,6 +121,10 @@ export function selectCaptures(options, manifest = MANIFEST) {
       c.viewport === "phone-390" && c.theme === "light" && c.locale === "en"
       && c.text === "normal" && c.motion === "normal");
   }
+  if (options.withoutRoleFrames) {
+    const shared = roleAuditFrames(manifest);
+    captures = captures.filter((c) => !shared.has(captureKey(c)));
+  }
   // Stripe rather than chunk: the expansion is screen-major, so every shard
   // gets a similar mix of cheap and expensive screens and their variants.
   if (options.shard) captures = captures.filter((_, index) => index % options.shard.count === options.shard.index - 1);
@@ -123,11 +132,33 @@ export function selectCaptures(options, manifest = MANIFEST) {
 }
 
 /**
+ * Keep each failing frame and its baseline beside the runner's evidence when it provides a directory, so a red run can
+ * be inspected without recapturing, and publish the frames CI rendered. `failures` are { path, reasons } under both roots.
+ */
+export function keepFailingFrames(failures, { stagingRoot, baselineRoot = ARTIFACT_ROOT, artifactDir = process.env.REPFORGE_ARTIFACT_DIR, manifest = MANIFEST, captures = {}, semanticChanged = false }) {
+  if (artifactDir) {
+    for (const failure of failures) {
+      for (const [label, root] of [["baseline", baselineRoot], ["current", stagingRoot]]) {
+        const source = join(root, failure.path);
+        if (!existsSync(source)) continue;
+        const target = join(artifactDir, "visual-failures", label, failure.path);
+        mkdirSync(dirname(target), { recursive: true });
+        cpSync(source, target);
+      }
+    }
+  }
+  const published = recordCiCaptures({ ...captures, frames: failures
+    .filter((failure) => existsSync(join(stagingRoot, failure.path)))
+    .map((failure) => ({ path: `${manifest.artifactRoot}/${failure.path.replaceAll("\\", "/")}`, file: join(stagingRoot, failure.path),
+      state: failure.path.split(/[\\/]/).slice(0, 2).join("/").replace(/__.*$/, ""), reasons: failure.reasons })),
+    semanticChanged });
+  if (published) console.error(`CI published the changed frames it rendered (${published}); fetch them with node tools/fetch-ci-captures.mjs <run-id>.`);
+}
+
+/**
  * The CI gate. A fresh capture (or the requested shard of one) is compared in
  * its staging tree against the committed catalog; nothing under docs/ is
  * rewritten, so the committed frames are the immutable baseline by construction.
- * Failing frames are copied beside the runner's evidence when it provides a
- * directory, so a red run can be inspected without recapturing.
  */
 export function verifyCatalog({ stagingRoot, semanticArtifact, artifactDir = process.env.REPFORGE_ARTIFACT_DIR, manifest = MANIFEST,
   baselineRoot = ARTIFACT_ROOT, baselineSemanticPath = SEMANTIC_PATH, captures = {} } = {}) {
@@ -146,15 +177,6 @@ export function verifyCatalog({ stagingRoot, semanticArtifact, artifactDir = pro
     for (const reason of (comparison.semantic.reasons || []).slice(0, 12)) console.log(`  - ${reason}`);
     if (artifactDir) {
       const failures = join(artifactDir, "visual-failures");
-      for (const failure of comparison.failures) {
-        for (const [label, root] of [["baseline", baselineRoot], ["current", stagingRoot]]) {
-          const source = join(root, failure.path);
-          if (!existsSync(source)) continue;
-          const target = join(failures, label, failure.path);
-          mkdirSync(dirname(target), { recursive: true });
-          cpSync(source, target);
-        }
-      }
       if (!comparison.semantic.ok) {
         mkdirSync(failures, { recursive: true });
         cpSync(currentSemanticPath, join(failures, "current-entry-semantics.json"));
@@ -164,12 +186,7 @@ export function verifyCatalog({ stagingRoot, semanticArtifact, artifactDir = pro
     }
     if (!ok) {
       markDeterministicFailure(`${comparison.failures.length} catalog frame(s) differ${registration.length ? `, ${registration.length} registration problem(s)` : ""}${comparison.semantic.ok ? "" : ", entry semantics differ"}`, { dir: artifactDir });
-      const published = recordCiCaptures({ ...captures, frames: comparison.failures
-        .filter((failure) => existsSync(join(stagingRoot, failure.path)))
-        .map((failure) => ({ path: `${manifest.artifactRoot}/${failure.path.replaceAll("\\", "/")}`, file: join(stagingRoot, failure.path),
-          state: failure.path.split(/[\\/]/).slice(0, 2).join("/").replace(/__.*$/, ""), reasons: failure.reasons })),
-        semanticChanged: !comparison.semantic.ok });
-      if (published) console.error(`CI published the changed frames it rendered (${published}); fetch them with node tools/fetch-ci-captures.mjs <run-id>.`);
+      keepFailingFrames(comparison.failures, { stagingRoot, baselineRoot, artifactDir, manifest, captures, semanticChanged: !comparison.semantic.ok });
       console.error("\nThe committed catalog no longer matches the app. Regenerate and review it:");
       console.error("  node tools/capture-ui-screens.mjs --affected --accept-visual-change");
     }
@@ -402,6 +419,34 @@ export async function observeCatalogFrame(page, capture, { out, semanticByKey = 
   }
 }
 
+/**
+ * Take one frame. Returns null on success or the failure reason, so the caller can retry a capture that lost a race
+ * rather than failing the run on contention. A scenario that is genuinely broken fails every attempt.
+ */
+export async function captureFrame(browser, capture, { out, semanticByKey }) {
+  const key = screenKey(capture);
+  let context;
+  try {
+    const opened = await openPage(browser, MANIFEST, capture, stateFor(capture), {
+      catalog: true,
+      userAgent: APP_USER_AGENT[key],
+      now: APP_CLOCK[key],
+    });
+    context = opened.context;
+    // The tour and the install banner are drawn over the app and swallow
+    // clicks. Onboarding scenarios open their own gate and must keep it.
+    if (!isOnboarding(capture)) await dismissChrome(opened.page);
+    await SCENARIOS[key](opened.page);
+    await settle(opened.page);
+    await observeCatalogFrame(opened.page, capture, { out, semanticByKey });
+    return null;
+  } catch (error) {
+    return error.message.split("\n")[0];
+  } finally {
+    await context?.close();
+  }
+}
+
 async function main(options = parseArgs(process.argv.slice(2))) {
   if (CATALOG_METADATA_ERRORS.length) {
     console.error(`catalog contract metadata failed: ${CATALOG_METADATA_ERRORS.join("; ")}`);
@@ -425,48 +470,6 @@ async function main(options = parseArgs(process.argv.slice(2))) {
   try {
     if (filtered && existsSync(ARTIFACT_ROOT)) cpSync(ARTIFACT_ROOT, stagingRoot, { recursive: true });
     let done = 0;
-
-    /**
-     * Take one frame. Returns null on success or the failure reason, so the
-     * caller can retry a capture that lost a race rather than failing the run
-     * on contention. A scenario that is genuinely broken fails both attempts.
-     */
-    async function capture1(browser, capture, key, out) {
-      let context;
-      let whyGeometry = null;
-      let chartGeometry = null;
-      const sameWhyViewport = (first, second) => JSON.stringify([
-        first?.scroll, first?.geometry?.article, first?.geometry?.context, first?.geometry?.heading,
-        first?.geometry?.cue, first?.geometry?.why,
-      ]) === JSON.stringify([
-        second?.scroll, second?.geometry?.article, second?.geometry?.context, second?.geometry?.heading,
-        second?.geometry?.cue, second?.geometry?.why,
-      ]);
-      const sameChartViewport = (first, second) => JSON.stringify([
-        first?.route, first?.scroll, first?.metricSelected, first?.viewport, first?.geometry,
-      ]) === JSON.stringify([
-        second?.route, second?.scroll, second?.metricSelected, second?.viewport, second?.geometry,
-      ]);
-      try {
-        const opened = await openPage(browser, MANIFEST, capture, stateFor(capture), {
-          catalog: true,
-          userAgent: APP_USER_AGENT[key],
-          now: APP_CLOCK[key],
-        });
-        context = opened.context;
-        // The tour and the install banner are drawn over the app and swallow
-        // clicks. Onboarding scenarios open their own gate and must keep it.
-        if (!isOnboarding(capture)) await dismissChrome(opened.page);
-        await SCENARIOS[key](opened.page);
-        await settle(opened.page);
-        await observeCatalogFrame(opened.page, capture, { out, semanticByKey });
-        return null;
-      } catch (error) {
-        return error.message.split("\n")[0];
-      } finally {
-        await context?.close();
-      }
-    }
 
     const work = [];
     for (const capture of captures) {
@@ -500,7 +503,7 @@ async function main(options = parseArgs(process.argv.slice(2))) {
             sinceRestart = 0;
           }
           sinceRestart += 1;
-          const reason = await capture1(browser, item.capture, item.key, item.out);
+          const reason = await captureFrame(browser, item.capture, { out: item.out, semanticByKey });
           if (reason) {
             pending.push({ ...item, reason });
             console.warn(`… ${item.key} ${variantSlug(item.capture)}: ${reason} (will retry)`);
@@ -534,7 +537,7 @@ async function main(options = parseArgs(process.argv.slice(2))) {
               sinceRestart = 0;
             }
             sinceRestart += 1;
-            const reason = await capture1(retryBrowser, item.capture, item.key, item.out);
+            const reason = await captureFrame(retryBrowser, item.capture, { out: item.out, semanticByKey });
             if (reason) {
               if (attempt === CAPTURE_ATTEMPTS - 1) {
                 failures.push({ key: item.key, variant: variantSlug(item.capture), error: reason });

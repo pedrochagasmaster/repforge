@@ -1,7 +1,11 @@
 #!/usr/bin/env node
 /** Live Plan 058 role inventory. Existing CSS literals are debt until P6. */
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { ROOT, captureKey, loadManifest, roleAuditCaptures, screenKey } from "./ui-screens/manifest.mjs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { ROOT, captureKey, capturePath, loadManifest, roleAuditCaptures, roleAuditFrames, screenKey } from "./ui-screens/manifest.mjs";
+import { CAPTURE_ATTEMPTS, captureFrame, keepFailingFrames, observeCatalogFrame } from "./capture-ui-screens.mjs";
+import { compareFrame } from "./compare-ui-screens.mjs";
+import { sourceHead } from "./critical-ui.mjs";
 import { parseShard } from "../test/suites.mjs";
 import { deterministicAuditFailure, loadRoleInventory, validateRoleInventory, renderedFindingExemption, renderedHolds, cssLiteralDebt, cssCompatibilityAliasDebt, requiredBoundaryExceptionRequests, SHARD_REPORT, neverRenderedProblems, shardCaptures, uninventoriedSharedComponents } from "./ui-system-core.mjs";
 import { APP_CLOCK, APP_SCENARIOS, APP_USER_AGENT, appState, cleanupProgramLabCapture } from "./ui-screens/screens-app.mjs";
@@ -10,7 +14,7 @@ import { setCaptureBase, launchChromium, openPage, dismissChrome, settle } from 
 import { maybeStartLocalPreview } from "./local-preview.mjs";
 import { markDeterministicFailure } from "./ci-captures.mjs";
 import { measureClampedHeadings, measureRenderedRoles, renderedRoleProblems } from "./ui-system-rendered.mjs";
-import { join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 
 export function inspectRoleCoverage({ key, components, exceptions, progressCandidateSelectors, allowProgressDebt = false }) {
   const progressSelectors = [...new Set([...progressCandidateSelectors, "progress", "[role='progressbar']"])];
@@ -218,7 +222,43 @@ export async function auditFocusRoles(page, { key, components, pixels }) {
   return { problems, measurements };
 }
 
-export async function auditCatalog({ allowProgressDebt = false, flow = null, stateKey = null, theme = null, locale = null, shard = null, screens = null, onProgress = () => {} } = {}) {
+/**
+ * `--frames`: compare the catalog frame of each state the audit has just rendered. The verify stripes leave these frames
+ * out (capture-ui-screens --without-role-frames), so the full lane renders them once. Same page setup, frame contract,
+ * comparison and number of tries as a verify stripe.
+ */
+export function roleFrames(manifest, { shard = null, baselineRoot = join(ROOT, manifest.artifactRoot), observe = observeCatalogFrame, retake = captureFrame } = {}) {
+  const shared = roleAuditFrames(manifest);
+  const stagingRoot = mkdtempSync(join(tmpdir(), "repforge-role-frames-"));
+  const failures = [];
+  return {
+    async check(browser, page, capture) {
+      const key = captureKey(capture);
+      if (!shared.has(key)) return [];
+      const out = capturePath(manifest, capture, stagingRoot);
+      mkdirSync(dirname(out), { recursive: true });
+      let reason = await observe(page, capture, { out }).then(() => null, (error) => error.message.split("\n")[0]);
+      for (let attempt = 1; reason && attempt < CAPTURE_ATTEMPTS; attempt++) {
+        console.warn(`… ${key}: ${reason} (will retry)`);
+        reason = await retake(browser, capture, { out });
+      }
+      if (reason) return [`${key}: scenario failed: ${reason}`];
+      const result = compareFrame(manifest, capture, { baselineRoot, currentRoot: stagingRoot });
+      if (result.ok) return [];
+      failures.push({ path: relative(stagingRoot, out), reasons: result.reasons });
+      return [`${key}: catalog frame differs: ${result.reasons.join("; ")}`];
+    },
+    finish() {
+      if (failures.length) {
+        keepFailingFrames(failures, { stagingRoot, baselineRoot, manifest,
+          captures: { producer: shard ? `verify-roles-${shard.index}-${shard.count}` : "verify-roles", source: sourceHead() } });
+      }
+      rmSync(stagingRoot, { recursive: true, force: true });
+    },
+  };
+}
+
+export async function auditCatalog({ allowProgressDebt = false, flow = null, stateKey = null, theme = null, locale = null, shard = null, screens = null, frames = false, onProgress = () => {} } = {}) {
   const manifest = loadManifest();
   const inventory = loadRoleInventory();
   const problems = validateRoleInventory(inventory, manifest);
@@ -238,6 +278,7 @@ export async function auditCatalog({ allowProgressDebt = false, flow = null, sta
   const preview = await maybeStartLocalPreview([{ lane: "state" }], { cwd: ROOT });
   setCaptureBase(preview.env.REPFORGE_URL);
   let browser = await launchChromium();
+  const frameCheck = frames ? roleFrames(manifest, { shard }) : null;
   const matched = new Set(), matchedExceptions = new Set();
   const measurements = { total: 0, pass: 0, fail: 0, unsupported: 0, missing: 0, exempt: 0 };
   try {
@@ -252,6 +293,7 @@ export async function auditCatalog({ allowProgressDebt = false, flow = null, sta
         if (!isOnboarding) await dismissChrome(opened.page);
         await scenarios[key](opened.page);
         await settle(opened.page);
+        if (frameCheck) problems.push(...await frameCheck.check(browser, opened.page, capture));
         const renderedImage = await opened.page.screenshot({ animations: "disabled" });
         const result = await opened.page.evaluate(inspectRoleCoverage, {
           key, components: inventory.components, exceptions: inventory.exceptions,
@@ -311,7 +353,7 @@ export async function auditCatalog({ allowProgressDebt = false, flow = null, sta
       onProgress(index + 1, captures.length);
       if ((index + 1) % 25 === 0) { await browser.close(); browser = await launchChromium(); }
     }
-  } finally { await browser.close(); await cleanupProgramLabCapture(); preview.cleanup(); }
+  } finally { await browser.close(); await cleanupProgramLabCapture(); preview.cleanup(); frameCheck?.finish(); }
   // A partial sweep cannot know what the other shards rendered; `ci-plan.mjs merge-ui-system` applies this rule over all of them.
   if (!flow && !stateKey && !shard) problems.push(...neverRenderedProblems(inventory, matched, matchedExceptions));
   return { problems, screens: captures.length, captureKeys: captures.map(captureKey), matched: [...matched], matchedExceptions: [...matchedExceptions], measurements };
@@ -360,6 +402,7 @@ if (process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).
     // A targeted full lane (tools/test-selection.mjs) restricts each stripe to its selected states.
     const screens = process.env.REPFORGE_CATALOG_SCREENS ? process.env.REPFORGE_CATALOG_SCREENS.split(",").filter(Boolean) : null;
     const result = await auditCatalog({ allowProgressDebt: process.argv.includes("--allow-progress-debt"), flow, stateKey, theme, locale, shard, screens,
+      frames: process.argv.includes("--frames"),
       onProgress: (done, total) => { if (done % 25 === 0 || done === total) console.log(`  rendered ${done}/${total}`); } });
     console.log(`Rendered-role checks: ${result.measurements?.total || 0}; passes ${result.measurements?.pass || 0}; failures ${result.measurements?.fail || 0}; unsupported ${result.measurements?.unsupported || 0}; missing ${result.measurements?.missing || 0}; exempt ${result.measurements?.exempt || 0}.`);
     metadata.push(...result.problems);

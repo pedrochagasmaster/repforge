@@ -280,7 +280,7 @@ the 40-minute job limit that slower runners were cancelled four times that day.
 Fourteen runners now hold about 1,230 s of `seconds` each and work through it
 several commands at a time. The same measurement put one UI-system render at
 7.12 s, so `UI_SYSTEM_STATE_SECONDS` is 7.5. The sweeps are split into fine
-stripes, 21 for the role audit and 36 for the catalog verify: one stripe keeps
+stripes, 21 for the role audit and 31 for the catalog verify: one stripe keeps
 less than one core busy (0.71 for UI-system), and four stripes side by side
 render about three times as many states per minute as one (lab run 51783972171,
 2026-12-25). A verify stripe captures with one browser (`CAPTURE_CONCURRENCY`),
@@ -293,6 +293,13 @@ runs it had caused in 30 days, the two crossed pairs were never the only ones
 with a finding. The catalog keeps a reduced-motion frame only for the eight
 states that look different with reduced motion; the other 197 repeated the
 normal frame.
+
+On 2026-12-27 the two sweeps stopped rendering the same frame twice. The role
+audit's renders include 247 app frames that the catalog also holds, so the audit
+compares them itself (`--frames`) and the verify stripes leave them out
+(`--without-role-frames`), which brought them from 36 to 31. The 93 onboarding
+frames that both sweeps render stay with verify, because taking one scrolls the
+page.
 
 Both browser matrices retain full history (fetch-depth: 0) for migration
 tests that read old commit files, but apply filter: blob:none to avoid
@@ -368,16 +375,18 @@ device-pixel sampling negatives).
 
 Full lane: the two exhaustive catalog sweeps are split into shard commands.
 
-- `tools/check-ui-system.mjs --shard k/21` renders one stripe of the role
+- `tools/check-ui-system.mjs --shard k/21 --frames` renders one stripe of the role
   matrix, every state in light/English and dark/Portuguese, and writes `ui-system-shard.json` beside its
-  evidence. `test/ci.mjs` keeps each stripe's renders × `UI_SYSTEM_STATE_SECONDS`
+  evidence. It also compares the app frames among those renders with the committed
+  catalog, under the same rules as a verify stripe.
+  `test/ci.mjs` keeps each stripe's renders × `UI_SYSTEM_STATE_SECONDS`
   (the slowest measured per-state cost) under 85% of its timeout; when the
   catalog outgrows that, raise `UI_SYSTEM_SHARDS` (#456). The rule "every inventory selector rendered somewhere" needs the
   union of all stripes, so the `ci-full` job downloads the shard artifacts and
   runs `node tools/ci-plan.mjs merge-ui-system-full .ci-results/full-shards`
   (browser-free, so the gate installs nothing).
-- `tools/capture-ui-screens.mjs --verify --shard k/36` captures one stripe of the
-  catalog frames into a staging tree. It then compares the complete staged
+- `tools/capture-ui-screens.mjs --verify --shard k/31 --without-role-frames` captures
+  one stripe of the other catalog frames into a staging tree. It then compares the complete staged
   catalog with the committed one (`check-ui-screens` registration plus
   `compare-ui-screens` pixels and semantics). The committed frames are the
   immutable baseline; the working tree is never rewritten. Failing frames and

@@ -13,13 +13,14 @@ import { classifyChange, classifyVisualOnly, findProof, gateFullResults, gateRes
 import { placeCiCaptures } from "../tools/fetch-ci-captures.mjs";
 import { markDeterministicFailure, recordCiCaptures } from "../tools/ci-captures.mjs";
 import { deterministicAuditFailure, findShardReports, mergeShardReports, shardCaptures } from "../tools/ui-system-core.mjs";
+import { roleFrames } from "../tools/check-ui-system.mjs";
 import { mergeUiSystemReports } from "../tools/ci-plan.mjs";
 import { criticalCaptures, deterministicCriticalFailure, validateCriticalReport } from "../tools/critical-ui.mjs";
 import { selectCaptures, verifyCatalog } from "../tools/capture-ui-screens.mjs";
-import { captureKey, capturePath, expandCaptures, loadManifest, roleAuditCaptures } from "../tools/ui-screens/manifest.mjs";
+import { captureKey, capturePath, expandCaptures, loadManifest, roleAuditCaptures, roleAuditFrames } from "../tools/ui-screens/manifest.mjs";
 import { domainsForAppDiff, visualDomains } from "../tools/visual-domains.mjs";
 import { resetSheetScroll, stabilizeShareUrlForCapture } from "../tools/ui-screens/screens-app.mjs";
-import { changedFilesForTests, changedFilesForEdit, changedFilesForPacket, fullLaneEntries, fullShardCount, selectAffected, selectEdit, selectFullLane, selectPacket } from "../tools/test-selection.mjs";
+import { captureStripes, changedFilesForTests, changedFilesForEdit, changedFilesForPacket, fullLaneEntries, fullShardCount, selectAffected, selectEdit, selectFullLane, selectPacket } from "../tools/test-selection.mjs";
 import { execute, maybeStartLocalPreview, runLane, shardPlan, suiteSlots } from "../tools/run-tests.mjs";
 import { checkRemovedReferences } from "../tools/check-doc-references.mjs";
 import { summarizeBenchmark } from "../tools/benchmark-tests.mjs";
@@ -393,7 +394,7 @@ test("each UI-system shard's renders fit under 85% of its timeout at the measure
 test("the full lane splits the two catalog sweeps into commands whose shards cover every render once", () => {
   const uiSystem = FULL_SUITES["full-browser"].filter((suite) => suite.file === "tools/check-ui-system.mjs");
   assert.equal(uiSystem.length, UI_SYSTEM_SHARDS);
-  assert.deepEqual(uiSystem.map((suite) => suite.args), Array.from({ length: UI_SYSTEM_SHARDS }, (_, i) => ["--shard", `${i + 1}/${UI_SYSTEM_SHARDS}`]));
+  assert.deepEqual(uiSystem.map((suite) => suite.args), Array.from({ length: UI_SYSTEM_SHARDS }, (_, i) => ["--shard", `${i + 1}/${UI_SYSTEM_SHARDS}`, "--frames"]));
   const manifestForRoles = loadManifest();
   const roleKeys = roleAuditCaptures(manifestForRoles).map(captureKey);
   assert.deepEqual(roleKeys, manifestForRoles.screens.flatMap(({ flow, id }) =>
@@ -409,11 +410,14 @@ test("the full lane splits the two catalog sweeps into commands whose shards cov
 
   const visual = FULL_SUITES["full-browser"].filter((suite) => suite.file === "tools/capture-ui-screens.mjs");
   assert.equal(visual.length, VISUAL_SHARDS);
-  assert.ok(visual.every((suite) => suite.args[0] === "--verify" && suite.args[1] === "--shard"), "every visual command verifies a shard");
+  assert.ok(visual.every((suite) => suite.args[0] === "--verify" && suite.args[1] === "--shard" && suite.args[3] === "--without-role-frames"),
+    "every visual command verifies a shard of the frames the role audit does not compare");
   const frames = expandCaptures(loadManifest());
-  const captured = visual.map((suite) => selectCaptures({ shard: parseShard(suite.args[2]) }));
-  assert.equal(captured.flat().length, frames.length);
-  assert.equal(new Set(captured.flat().map((c) => JSON.stringify(c))).size, frames.length);
+  const captured = visual.map((suite) => selectCaptures({ shard: parseShard(suite.args[2]), withoutRoleFrames: true }));
+  const shared = roleAuditFrames(manifestForRoles);
+  assert.ok(shared.size > 0 && [...shared].every((key) => !key.startsWith("onboarding")), "onboarding frames stay with verify");
+  assert.deepEqual([...captured.flat().map(captureKey), ...roleKeys.filter((key) => shared.has(key))].sort(), frames.map(captureKey).sort(),
+    "every committed frame is compared once: by the audit stripe that renders it, or by one verify stripe");
   assert.ok(Math.max(...captured.map((c) => c.length)) - Math.min(...captured.map((c) => c.length)) <= 1);
   assert.ok(captured.every((part) => part.length > 0), "no visual shard is empty for the committed frame catalog");
   assert.equal(selectCaptures({}).length, frames.length);
@@ -532,7 +536,7 @@ test("catalog verify rejects the stale 430 execution-mode endpoint control (#779
   const victim = frames.find(c => captureKey(c) === "onboarding-recommend/review-sheet-execution-mode__phone-430-light-en");
   assert.ok(victim, "the 430 EN variant is registered");
   const visual = FULL_SUITES["full-browser"].filter(s => s.file === "tools/capture-ui-screens.mjs");
-  assert.equal(visual.flatMap(s => selectCaptures({ shard: parseShard(s.args[2]) }))
+  assert.equal(visual.flatMap(s => selectCaptures({ shard: parseShard(s.args[2]), withoutRoleFrames: true }))
     .filter(c => captureKey(c) === captureKey(victim)).length, 1, "exactly one verify shard renders this variant");
   for (const frame of frames) {
     for (const targetRoot of [baselineRoot, stagingRoot]) {
@@ -1005,8 +1009,10 @@ test("targeted catalog sweeps re-stripe only the selected states and the plan si
   const roleParts = uiSystem.map(({ suite }) => shardCaptures(Array.from({ length: roleKeys }, (_, i) => i), parseShard(suite.args[1])));
   assert.equal(roleParts.flat().length, roleKeys);
   assert.ok(roleParts.every((part) => part.length), "no targeted UI-system stripe is empty");
-  const frames = visual.map(({ suite }) => selectCaptures({ screens, shard: parseShard(suite.args[2]) }));
-  assert.equal(frames.flat().length, selectCaptures({ screens }).length);
+  const frames = visual.map(({ suite }) => selectCaptures({ screens, shard: parseShard(suite.args[2]), withoutRoleFrames: true }));
+  const shared = roleAuditFrames(real);
+  assert.deepEqual([...frames.flat().map(captureKey), ...roleAuditCaptures(real, { screens }).map(captureKey).filter((key) => shared.has(key))].sort(),
+    selectCaptures({ screens }).map(captureKey).sort(), "the role audit and the verify stripes compare every selected frame once");
   assert.ok(frames.every((part) => part.length), "no targeted verify stripe is empty");
   // A targeted stripe never costs more than a full one; it costs the same when the selection is exactly one full
   // stripe's worth of states (the workout flow's 32 states against 224 / 7, 2026-10-24).
@@ -1422,12 +1428,18 @@ test("a visual-only PR lane runs the targeted verify stripes so one fetch takes 
   const screens = real.screens.filter((screen) => screen.flow === "workout").map((screen) => `${screen.flow}/${screen.id}`);
   const selection = { mode: "selected", ids: [], screens };
   const outputs = planOutputs({ run: true, reason: "x", full: selection });
-  const verify = fullLaneEntries(selection).filter(({ suite }) => suite.file === "tools/capture-ui-screens.mjs");
+  const verify = captureStripes(selection);
+  assert.deepEqual(verify.flatMap(({ suite }) => {
+    assert.ok(!suite.args.includes("--without-role-frames") && suite.env.REPFORGE_CATALOG_SCREENS === screens.join(","));
+    return selectCaptures({ screens, shard: parseShard(suite.args[2]) }).map(captureKey);
+  }).sort(), selectCaptures({ screens }).map(captureKey).sort(), "no role audit runs there, so the stripes take its frames too");
   assert.deepEqual(JSON.parse(outputs.capture_shards), shardMatrix(Math.ceil(verify.length / RUNNER_SLOTS)), "each capture runner fills its slots");
-  const planned = JSON.parse(outputs.capture_shards).map((shard) => shardPlan(parseShard(shard), FULL_SUITES, selection, { only: "tools/capture-ui-screens.mjs" }).entries);
+  const planned = JSON.parse(outputs.capture_shards).map((shard) => shardPlan(parseShard(shard), FULL_SUITES, selection, { capture: true }).entries);
   assert.deepEqual(planned.flat().map(({ suite }) => suiteId(suite)).sort(), verify.map(({ suite }) => suiteId(suite)).sort(), "the capture runners verify every stripe once");
   const complete = planOutputs({ run: true, reason: "x", full: { mode: "all", ids: null, screens: null } });
   assert.deepEqual(JSON.parse(complete.capture_shards), shardMatrix(Math.ceil(VISUAL_SHARDS / RUNNER_SLOTS)));
+  assert.ok(captureStripes(null).every(({ suite }) => !suite.args.includes("--without-role-frames") && !suite.env.REPFORGE_CATALOG_SCREENS), "a complete capture run takes the whole catalog");
+  assert.deepEqual(captureStripes({ mode: "selected", ids: [], screens: ["no/such-state"] }), [], "a stripe without frames is never planned");
   const none = planOutputs({ run: true, reason: "x", full: { mode: "none", ids: [], screens: [] } });
   assert.deepEqual(JSON.parse(none.capture_shards), []);
   const fullShards = JSON.stringify(shardMatrix(1));
@@ -1463,6 +1475,37 @@ test("every plan or job output the workflow reads is declared and published", ()
   const published = Object.keys(planOutputs({ run: true, reason: "x", full: { mode: "all", ids: null, screens: null } }));
   assert.deepEqual([...declared("plan")].filter((key) => key !== "reason" && key !== "run" && key !== "shards").sort(),
     published.filter((key) => !["reason", "run", "shards"].includes(key)).sort(), "the plan job maps every output tools/ci-plan.mjs publishes");
+});
+
+test("the role audit compares the catalog frames it renders, with the tries and the evidence of a verify stripe", async (t) => {
+  const real = loadManifest(), dir = scratch(t);
+  const env = { REPFORGE_ARTIFACT_DIR: join(dir, "evidence"), REPFORGE_CI_CAPTURES_DIR: join(dir, "published") };
+  const before = Object.keys(env).map((name) => [name, process.env[name]]);
+  Object.assign(process.env, env);
+  t.after(() => before.forEach(([name, value]) => { if (value === undefined) delete process.env[name]; else process.env[name] = value; }));
+  const captures = roleAuditCaptures(real), shared = roleAuditFrames(real);
+  const [same, other] = captures.filter((capture) => shared.has(captureKey(capture)));
+  let retakes = 0;
+  const audit = roleFrames(real, { shard: { index: 2, count: 21 },
+    observe: async (page, _capture, { out }) => { if (!page) throw new Error("viewport moved"); cpSync(page, out); },
+    retake: async (_browser, capture, { out }) => { if (++retakes === 1) return "viewport moved"; cpSync(capturePath(real, capture), out); return null; } });
+  assert.deepEqual(await audit.check(null, null, captures.find(({ flow }) => flow.startsWith("onboarding"))), [], "verify keeps the onboarding frames");
+  assert.deepEqual(await audit.check(null, capturePath(real, same), same), []);
+  assert.deepEqual(await audit.check(null, null, same), [], "a frame that lost a race is taken again");
+  assert.equal(retakes, 2);
+  const [changed] = await audit.check(null, capturePath(real, same), other);
+  assert.ok(changed.startsWith(`${captureKey(other)}: catalog frame differs: `), changed);
+  assert.ok(deterministicAuditFailure([changed]), "a replay would only repeat a changed frame");
+  audit.finish();
+  const published = JSON.parse(readFileSync(join(env.REPFORGE_CI_CAPTURES_DIR, "changes-verify-roles-2-21.json"), "utf8"));
+  assert.deepEqual(published.frames.map(({ path }) => path), [relative(process.cwd(), capturePath(real, other)).replaceAll("\\", "/")]);
+  for (const label of ["baseline", "current"]) assert.ok(existsSync(capturePath(real, other, join(env.REPFORGE_ARTIFACT_DIR, "visual-failures", label))), `the ${label} frame is kept as evidence`);
+
+  const broken = roleFrames(real, { observe: async () => { throw new Error("no route"); }, retake: async () => "no route" });
+  const [problem] = await broken.check(null, null, same);
+  broken.finish();
+  assert.match(problem, /scenario failed: no route/);
+  assert.equal(deterministicAuditFailure([problem]), null, "a broken scenario keeps its diagnostic replay");
 });
 
 test("frames rendered by both the critical matrix and a verify stripe resolve to the verify render", (t) => {

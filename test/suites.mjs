@@ -30,7 +30,7 @@ export const UI_SYSTEM_SHARDS = 21;
  * test/ci.mjs holds every shard's states × this cost under 85% of its
  * timeout, so the shard count rises before the catalog outgrows the budget. */
 export const UI_SYSTEM_STATE_SECONDS = 7.5;
-export const VISUAL_SHARDS = 36;
+export const VISUAL_SHARDS = 31;
 const DEFAULT_SECONDS = { tiny: 1, normal: 5, long: 60 };
 const RENDERED_DOMAINS = ["shell", "entry", "program", "history", "today", "workout", "progress", "settings", "library", "install"];
 const s = (file, args = [], extra = {}) => {
@@ -327,9 +327,9 @@ export const FULL_SUITES = {
     s("test/telemetry-runtime.mjs", [], { seconds: 182 }),
     s("test/install-transfer-telemetry.mjs", [], { seconds: 6 }),
     ...shards(UI_SYSTEM_SHARDS).map((shard) =>
-      s("tools/check-ui-system.mjs", ["--shard", shard], { domains: RENDERED_DOMAINS, cost: "long", tier: "packet", timeoutMs: 900000, seconds: 175 })),
+      s("tools/check-ui-system.mjs", ["--shard", shard, "--frames"], { domains: RENDERED_DOMAINS, cost: "long", tier: "packet", timeoutMs: 900000, seconds: 175 })),
     ...shards(VISUAL_SHARDS).map((shard) =>
-      s("tools/capture-ui-screens.mjs", ["--verify", "--shard", shard], { domains: RENDERED_DOMAINS, cost: "long", tier: "candidate", timeoutMs: 900000, seconds: 185,
+      s("tools/capture-ui-screens.mjs", ["--verify", "--shard", shard, "--without-role-frames"], { domains: RENDERED_DOMAINS, cost: "long", tier: "candidate", timeoutMs: 900000, seconds: 185,
         env: { CAPTURE_CONCURRENCY: "1" } })),
   ],
 };
@@ -431,7 +431,7 @@ export const GOOD_TESTS = {
   "test/ui-screens.mjs": "A commit without its new screen frames.",
   "test/ui-system.mjs": "New states and controls with no entry in the role inventory.",
   "test/ui-system-checker.mjs": "Unapproved colour and size literals in styles.css, and states with no role entry.",
-  "tools/check-ui-system.mjs": "Controls with no role, and wrong roles fixed in app.js.",
+  "tools/check-ui-system.mjs --frames": "Controls with no role, and wrong roles fixed in app.js.",
 };
 
 export const commandArgs = (suite) => [...(suite.nodeArgs || []), suite.file, ...suite.args];
@@ -479,7 +479,7 @@ export function browserEntries(suites = SUITES) {
 }
 
 /** A command with its stripe or section removed: a split suite is one good test. */
-const wholeCommand = (suite) => [suite.file, ...suite.args].join(" ").replace(/ --(?:shard|only) \S+$/, "");
+const wholeCommand = (suite) => [suite.file, ...suite.args].join(" ").replace(/ --(?:shard|only) \S+/, "");
 
 export function inventoryErrors(files, suites = INVENTORY, support = SUPPORT, good = GOOD_TESTS) {
   const errors = [];

@@ -5,7 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, extname, normalize, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { FULL_SHARDS, FULL_SUITES, SUITES, UI_SYSTEM_SHARDS, VISUAL_SHARDS, commandArgs, parseShard, suiteId, suiteSeconds } from "../test/suites.mjs";
-import { expandCaptures, loadManifest, roleAuditPairs } from "./ui-screens/manifest.mjs";
+import { captureKey, expandCaptures, loadManifest, roleAuditFrames, roleAuditPairs } from "./ui-screens/manifest.mjs";
 import { screensForDomains, visualDomains } from "./visual-domains.mjs";
 import { maskRevisionTokens } from "./release-inventory.mjs";
 import { isCacheRevisionOnlyServiceWorkerChange } from "./revision-diff.mjs";
@@ -521,15 +521,31 @@ export function selectFullLane(files, { cwd = ROOT, patches = {}, sources = {}, 
   return { mode: "selected", ids, screens: states, reasons };
 }
 
-function catalogStripes(file, defaultCount, captures, totalCaptures, template, screens) {
+function catalogStripes(defaultCount, captures, totalCaptures, template, screens) {
+  if (!captures) return [];
   const perDefault = totalCaptures / defaultCount;
   const count = Math.max(1, Math.min(defaultCount, captures, Math.ceil(captures / perDefault)));
   const seconds = Math.max(30, Math.ceil(suiteSeconds(template) * (captures / count) / perDefault));
   return Array.from({ length: count }, (_, index) => {
     const shard = `${index + 1}/${count}`;
     const args = template.args.map((arg) => /^\d+\/\d+$/.test(arg) ? shard : arg);
-    return { lane: "full-browser", suite: { ...template, args, seconds, env: { ...template.env, REPFORGE_CATALOG_SCREENS: screens.join(",") } } };
+    return { lane: "full-browser", suite: { ...template, args, seconds, env: { ...template.env, ...(screens && { REPFORGE_CATALOG_SCREENS: screens.join(",") }) } } };
   });
+}
+
+const catalogSweep = (file) => FULL.find(({ suite }) => suite.file === file).suite;
+
+/**
+ * The verify stripes for the full-capture job of a visual-only red PR lane. No role audit runs there, so these stripes
+ * take every frame of the selected states, the ones the role audit normally compares included.
+ */
+export function captureStripes(selection, { manifest = loadManifest() } = {}) {
+  if (selection?.mode === "none") return [];
+  const screens = selection && selection.mode !== "all" ? selection.screens || [] : null;
+  const frames = expandCaptures(manifest);
+  const taken = screens ? frames.filter((capture) => screens.includes(`${capture.flow}/${capture.screen}`)) : frames;
+  const verify = catalogSweep("tools/capture-ui-screens.mjs");
+  return catalogStripes(VISUAL_SHARDS, taken.length, frames.length, { ...verify, args: verify.args.filter((arg) => arg !== "--without-role-frames") }, screens);
 }
 
 /** The exact commands a full-lane selection runs; the plan, every runner and the gate derive them alike. */
@@ -543,12 +559,13 @@ export function fullLaneEntries(selection, { manifest = loadManifest() } = {}) {
   const selected = new Set(screens);
   const states = manifest.screens.filter((screen) => selected.has(`${screen.flow}/${screen.id}`));
   const roleRenders = (count) => count * roleAuditPairs(manifest).length;
-  const frames = expandCaptures(manifest);
-  const template = (file) => FULL.find(({ suite }) => suite.file === file).suite;
+  // The role audit compares the frames it renders anyway; the verify stripes share out the others.
+  const shared = roleAuditFrames(manifest);
+  const frames = expandCaptures(manifest).filter((capture) => !shared.has(captureKey(capture)));
   return [
     ...entries,
-    ...catalogStripes("tools/check-ui-system.mjs", UI_SYSTEM_SHARDS, roleRenders(states.length), roleRenders(manifest.screens.length), template("tools/check-ui-system.mjs"), screens),
-    ...catalogStripes("tools/capture-ui-screens.mjs", VISUAL_SHARDS, frames.filter((capture) => selected.has(`${capture.flow}/${capture.screen}`)).length, frames.length, template("tools/capture-ui-screens.mjs"), screens),
+    ...catalogStripes(UI_SYSTEM_SHARDS, roleRenders(states.length), roleRenders(manifest.screens.length), catalogSweep("tools/check-ui-system.mjs"), screens),
+    ...catalogStripes(VISUAL_SHARDS, frames.filter((capture) => selected.has(`${capture.flow}/${capture.screen}`)).length, frames.length, catalogSweep("tools/capture-ui-screens.mjs"), screens),
   ];
 }
 

@@ -843,10 +843,11 @@ PRs holding the same number) are listed. `bump-revisions.mjs` writes the number.
 
 Pull requests verify rendering through the 21-cell matrix in `critical-ui.mjs`,
 executed by `test/ui-system.mjs`. It shares one production frame between
-pixel/semantic comparison and live role checks. The exhaustive sweeps,
-`capture-ui-screens --verify` over every frame and `check-ui-system --shard k/n`
-over every state × theme × locale, run in the full lane (`ci-full`) on every
-push to main, nightly and on demand; a pull request runs them over the states
+pixel/semantic comparison and live role checks. The exhaustive sweeps run in the
+full lane (`ci-full`) on every push to main, nightly and on demand:
+`check-ui-system --shard k/n --frames` audits every state in light/English and
+dark/Portuguese and compares the app frames it renders, and `capture-ui-screens
+--verify --shard k/n --without-role-frames` compares all the others; a pull request runs them over the states
 its change can affect (`REPFORGE_CATALOG_SCREENS`, set by the targeted full
 lane in `docs/ci.md`). See `docs/test-suite-redesign.md` and its ledger.
 

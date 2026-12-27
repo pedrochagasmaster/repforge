@@ -6,7 +6,7 @@ import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readFileSyn
 import { dirname, join, resolve, relative, isAbsolute } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { SUITES, FULL_SUITES, INVENTORY, BROWSER_LANES, browserEntries, commandArgs, inventoryErrors, parseShard, shardSuites, suiteId, suiteSeconds } from "../test/suites.mjs";
-import { changedFilesForTests, changedFilesForEdit, changedFilesForPacket, formatAffected, fullLaneEntries, parseFullSelection, selectBranch, selectPacket, selectEdit } from "./test-selection.mjs";
+import { changedFilesForTests, changedFilesForEdit, changedFilesForPacket, captureStripes, formatAffected, fullLaneEntries, parseFullSelection, selectBranch, selectPacket, selectEdit } from "./test-selection.mjs";
 import { maybeStartLocalPreview } from "./local-preview.mjs";
 import { DETERMINISTIC_MARKER } from "./ci-captures.mjs";
 export { maybeStartLocalPreview } from "./local-preview.mjs";
@@ -324,7 +324,7 @@ async function main() {
     const plan = target === "candidate"
       ? { mode: "all", entries: Object.entries(SUITES).filter(([lane]) => lane !== "service").flatMap(([lane, suites]) => suites.map((suite) => ({ lane, suite }))), files: [], reasons: ["Complete local candidate gate; service requires its external environment."] }
       : target === "full-verify"
-      ? shardPlan(shard, FULL_SUITES, plannedFullSelection(), { only: "tools/capture-ui-screens.mjs" })
+      ? shardPlan(shard, FULL_SUITES, plannedFullSelection(), { capture: true })
       : target === "shard" || target === "full-shard"
       ? shardPlan(shard, target === "full-shard" ? FULL_SUITES : SUITES, target === "full-shard" ? plannedFullSelection() : null)
       : (target === "edit" ? selectEdit : target === "packet" ? selectPacket : selectBranch)(changed.files, { cwd: ROOT, base: selectionBase });
@@ -403,10 +403,10 @@ async function main() {
  * One CI shard: deterministic from the committed inventory (and, for a targeted
  * full lane, the plan's published selection), so every runner computes the same split.
  */
-export function shardPlan({ index, count }, suites = SUITES, selection = null, { only = null } = {}) {
+export function shardPlan({ index, count }, suites = SUITES, selection = null, { capture = false } = {}) {
   const targeted = Boolean(selection && selection.mode !== "all");
-  const all = (targeted ? fullLaneEntries(selection).filter(({ lane }) => BROWSER_LANES.has(lane)) : browserEntries(suites))
-    .filter(({ suite }) => !only || suite.file === only);
+  const all = capture ? captureStripes(selection)
+    : targeted ? fullLaneEntries(selection).filter(({ lane }) => BROWSER_LANES.has(lane)) : browserEntries(suites);
   const bins = shardSuites(all, count);
   const { entries, seconds } = bins[index - 1];
   return { mode: "shard", entries, files: [],

@@ -526,6 +526,19 @@ export function compareSemanticFiles(baselinePath, currentPath) {
   return compareSemanticBuffers(readFileSync(baselinePath), readFileSync(currentPath));
 }
 
+/** One fresh frame against its committed one: pixels, then the size its viewport must have. */
+export function compareFrame(manifest, capture, { baselineRoot, currentRoot, thresholds = CI_STRICT_THRESHOLDS }) {
+  const result = comparePngFiles(capturePath(manifest, capture, baselineRoot), capturePath(manifest, capture, currentRoot), thresholds);
+  const viewport = manifest.viewports[capture.viewport];
+  const expectedWidth = viewport.width * manifest.deviceScaleFactor;
+  const expectedHeight = viewport.height * manifest.deviceScaleFactor;
+  if (result.ok && (result.width !== expectedWidth || result.height !== expectedHeight)) {
+    result.ok = false;
+    result.reasons = [`dimensions are ${result.width}\u00d7${result.height}, expected ${expectedWidth}\u00d7${expectedHeight}`];
+  }
+  return result;
+}
+
 /**
  * Compare every frame the manifest registers, not one favoured subtree. The
  * previous gate diffed only docs/ui-screens/program-entry, which is how the
@@ -548,18 +561,8 @@ export function compareCatalog({
   const failures = [];
   let compared = 0;
   for (const capture of captures) {
-    const baselinePath = capturePath(manifest, capture, baselineRoot);
-    const currentPath = capturePath(manifest, capture, currentRoot);
-    const label = relative(currentRoot, currentPath);
-    const result = comparePngFiles(baselinePath, currentPath, thresholds);
-    const viewport = manifest.viewports[capture.viewport];
-    const expectedWidth = viewport.width * manifest.deviceScaleFactor;
-    const expectedHeight = viewport.height * manifest.deviceScaleFactor;
-    if (result.ok && (result.width !== expectedWidth || result.height !== expectedHeight)) {
-      result.ok = false;
-      result.reasons = [`dimensions are ${result.width}\u00d7${result.height}, expected ${expectedWidth}\u00d7${expectedHeight}`];
-    }
-    if (!result.ok) failures.push({ path: label, reasons: result.reasons });
+    const result = compareFrame(manifest, capture, { baselineRoot, currentRoot, thresholds });
+    if (!result.ok) failures.push({ path: relative(currentRoot, capturePath(manifest, capture, currentRoot)), reasons: result.reasons });
     else compared++;
   }
   return { ok: failures.length === 0 && semantic.ok, expected: captures.length, compared, failures, semantic };

@@ -110,6 +110,17 @@ export function roleAuditCaptures(manifest, { screens = null, theme = null, loca
     })));
 }
 
+/**
+ * The catalog frames the role audit renders anyway, by captureKey: the same state, theme, language and phone. The full
+ * lane compares them inside the audit (check-ui-system --frames) and leaves them out of the verify stripes
+ * (capture-ui-screens --without-role-frames), so each is rendered once. Onboarding frames stay with verify: taking one
+ * scrolls to its subject, which would change what the audit measures.
+ */
+export function roleAuditFrames(manifest) {
+  const frames = new Set(expandCaptures(manifest).map(captureKey));
+  return new Set(roleAuditCaptures(manifest).filter(({ flow }) => !flow.startsWith("onboarding")).map(captureKey).filter((key) => frames.has(key)));
+}
+
 export function screenKey(capture) {
   return `${capture.flow}/${capture.screen}`;
 }
