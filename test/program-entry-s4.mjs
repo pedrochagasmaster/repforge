@@ -470,6 +470,59 @@ async function backgroundRedrawLeavesTheReviewInUse(browser) {
     });
     await closeSheet();
   }
+  // A browser sends no click when the control a mouse press began on has been replaced (#1078).
+  const firstRow = page.locator("#entryReview [data-review-slot]").first();
+  const redrawNow = () => page.evaluate(() => window.__redrawReview());
+  const pressThrough = async (redrawing, control) => {
+    await control.hover();
+    await page.mouse.down();
+    await redrawing();
+    await page.mouse.up();
+  };
+  await step("a mouse press on an exercise", async () => {
+    await confirmAndHoldCheck(() => offer.click());
+    await pressThrough(redraw, firstRow);
+    await openSheet.waitFor({ state: "visible", timeout: 5000 });
+  });
+  await closeSheet();
+  await step("a mouse press on a button in the open sheet", async () => {
+    await firstRow.click();
+    await openSheet.waitFor({ state: "visible", timeout: 5000 });
+    await pressThrough(redrawNow, openSheet.locator("[data-review-done]"));
+    await page.locator("#reviewSheet").waitFor({ state: "hidden", timeout: 5000 });
+  });
+  await closeSheet();
+  await step("a mouse press on an offer's button", async () => {
+    await undo.click();
+    await offer.waitFor({ state: "visible", timeout: 15000 });
+    await pressThrough(redrawNow, offer);
+    await undo.waitFor({ state: "visible", timeout: 15000 });
+  });
+  const shownDay = await page.locator('#entryReview [data-review-tab][aria-selected="true"]').getAttribute("data-review-tab");
+  await step("a mouse press on a day tab", async () => {
+    const other = page.locator('#entryReview [data-review-tab][aria-selected="false"]').first();
+    const day = await other.getAttribute("data-review-tab");
+    await pressThrough(redrawNow, other);
+    await page.locator(`#entryReview [data-review-tab="${day}"][aria-selected="true"]`).waitFor({ state: "visible", timeout: 5000 });
+  });
+  await page.locator(`#entryReview [data-review-tab="${shownDay}"]`).click();
+  await step("a mouse press released elsewhere, and a touch, still let the review be drawn", async () => {
+    const pressed = await firstRow.elementHandle();
+    await firstRow.hover();
+    await page.mouse.down();
+    await redrawNow();
+    await page.mouse.move(1, 1);
+    await page.mouse.up();
+    await page.waitForFunction((row) => !row.isConnected, pressed, { timeout: 5000 });
+    assert.equal(await page.locator("#reviewSheet").isVisible(), false);
+    assert.equal(await firstRow.evaluate((row) => {
+      const touch = (type, target) => target.dispatchEvent(new PointerEvent(type, { pointerId: 9, pointerType: "touch", isPrimary: true, bubbles: true }));
+      touch("pointerdown", row);
+      window.__redrawReview();
+      touch("pointercancel", document.querySelector("#entryReview"));
+      return row.isConnected;
+    }), false, "a redraw does not wait for a touch");
+  });
   await step("the focus on an exercise that is removed, by keyboard", async () => {
     const row = page.locator("#entryReview [data-review-slot] + [data-review-slot]").first();
     const { removed, above } = await row.evaluate((element) =>
