@@ -8754,7 +8754,9 @@ async function openEffortMenu(key,opener,pick){
     ...["a","c"].map(s=>({label:t(STAGE_LABEL[s]),sub:t(STAGE_SUB[s]),value:s,checked:s===stage})),
     {label:t("focus.effort_menu.unsure"),sub:t("focus.effort_menu.unsure_sub"),value:"unsure",separatorBefore:true}]});
   if(value==="unsure"){await pick(key,"unsure");return}
-  if(value!=="a"&&value!=="c"||value===stage)return;
+  if(value!=="a"&&value!=="c")return;
+  await flushStorage(); // A choice still being saved counts: it also rewrites the workout this one starts from.
+  if(value===effortStage())return;
   if(await commitEffortStage(value))toast(t("toast.effort_stage",{stage:t(STAGE_LABEL[value])}),{quiet:true})}
 let skipReasonTarget=null;
 const SESSION_SKIP_REASONS=["time","recovery","pain","equipment","schedule","other"];
@@ -12568,27 +12570,28 @@ function renderProgramHeader(){
   // the whole snapshot to both replicas. A page hidden mid-edit flushes it (flushProgramName).
   nameInp.onchange=()=>commitProgramName(nameInp);
   startInp.onchange=async()=>{if(installedProgramEditor?.isCommitting?.())return;
-    const captured=startInp.value,before=startInp.defaultValue;
-    startInp.defaultValue=captured;
+    const captured=startInp.value,before=startInp.defaultValue,ask={};
+    startInp.defaultValue=captured;lastFieldAsk.set(startInp,ask);
     const result=await persistProgramMeta({started:captured||null},{started:before||null});
     if(result.localOk||result.idbOk)renderProgramOverview();
-    else restoreProgramField(startInp,captured,state.programMeta?.started)};
+    else restoreProgramField(startInp,captured,ask,state.programMeta?.started)};
 }
 /* The `defaultValue` of the name and the start date is what was last painted or asked for: memory is behind it while a
-   save is open. A refused change goes back to the stored value, unless a later change was asked for. */
-/** @param {HTMLInputElement} input @param {string} refused @param {string|null|undefined} kept */
-function restoreProgramField(input,refused,kept){
-  if(input.defaultValue!==refused)return;
+   save is open. A refused change goes back to the stored value, unless a later change was asked for, also of the same value. */
+const lastFieldAsk=new WeakMap();
+/** @param {HTMLInputElement} input @param {string} refused @param {object} ask @param {string|null|undefined} kept */
+function restoreProgramField(input,refused,ask,kept){
+  if(lastFieldAsk.get(input)!==ask)return;
   if(input.value===refused)input.value=kept||"";
   input.defaultValue=kept||""}
 
 async function commitProgramName(input){
   if(!input?.isConnected||installedProgramEditor?.isCommitting?.())return;
-  const captured=input.value,before=input.defaultValue.trim();
+  const captured=input.value,before=input.defaultValue.trim(),ask={};
   if(captured.trim()===before)return;
-  input.defaultValue=captured;
+  input.defaultValue=captured;lastFieldAsk.set(input,ask);
   const result=await persistProgramMeta({name:captured},{name:before});
-  if(!(result.localOk||result.idbOk))restoreProgramField(input,captured,state.programMeta?.name)}
+  if(!(result.localOk||result.idbOk))restoreProgramField(input,captured,ask,state.programMeta?.name)}
 function flushProgramName(){
   if(setupEditorOpen)return;
   const input=$("#programName");
@@ -19628,6 +19631,7 @@ async function commitTrainerSend(change){
   return !!(result?.localOk||result?.idbOk)}
 /** Not now: the card comes back at most once a week. The Program row stays. */
 async function snoozeSendCard(){
+  await flushStorage(); // The record of a send still being saved.
   if(await commitTrainerSend({snoozedAt:new Date().toISOString()}))refreshRelaySendEntries()}
 function relaySendListHtml(items,icon){
   return items.map(item=>`<li><span class="icon-mask icon-mask--${icon}" aria-hidden="true"></span><span>${esc(item)}</span></li>`).join("")}

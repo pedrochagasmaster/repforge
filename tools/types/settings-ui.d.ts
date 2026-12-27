@@ -127,6 +127,7 @@ type SettingsGuideRegistry = {
 };
 
 type SettingsDurableState = {
+  rebaseStateChange: (base: SettingsRecord, proposal: SettingsRecord, target: SettingsRecord) => SettingsRecord;
   getStorageHealth: () => { degraded?: boolean };
   getPersistHead: () => { settings: SettingsRecord };
 };
