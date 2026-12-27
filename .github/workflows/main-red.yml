@@ -1,7 +1,9 @@
 # One open issue, labelled main-red, while CI on main is failing.
 #  - CI on main completes with failure: open the issue, or comment on the open one,
 #    with the run link, the failing jobs and the head SHA.
-#  - CI on main completes with success: comment and close the open issue.
+#  - CI on main completes with success and ran both browser lanes: comment and close
+#    the open issue. A push that skipped one on an earlier proof (ADR 0029) says
+#    nothing new about it, so it leaves the issue as it is.
 #  - Cancelled or skipped runs (a newer push superseded them) change nothing.
 # Event values reach the script through env, never interpolated into the shell.
 name: Main red alert
@@ -13,7 +15,7 @@ on:
     branches: [main]
 
 # issues: write to open, comment on and close the issue (and create its label);
-# actions: read only to name the failed run's failing jobs.
+# actions: read only to read the run's jobs.
 permissions:
   issues: write
   actions: read
@@ -49,6 +51,12 @@ jobs:
               gh issue create --title "CI is failing on main" --label main-red --body "$body"
             fi
           elif [ -n "$open" ]; then
-            gh issue comment "$open" --body "$(printf 'CI is green on main again.\n\n- Run: %s\n- Head: %s\n' "$RUN_URL" "$HEAD_SHA")"
-            gh issue close "$open"
+            # A shard that ran is listed as "browser (1/5)"; a skipped lane has no such job.
+            passed=$(gh run view "$RUN_ID" --json jobs --jq '.jobs[] | select(.conclusion == "success") | .name')
+            if grep -q '^browser (' <<<"$passed" && grep -q '^full-browser (' <<<"$passed"; then
+              gh issue comment "$open" --body "$(printf 'CI is green on main again.\n\n- Run: %s\n- Head: %s\n' "$RUN_URL" "$HEAD_SHA")"
+              gh issue close "$open"
+            else
+              echo "Run $RUN_ID skipped browser jobs that had already passed on its tree, so issue $open stays open."
+            fi
           fi

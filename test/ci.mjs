@@ -9,7 +9,7 @@ import { dirname, join, relative } from "node:path";
 import test from "node:test";
 import { BROWSER_LANES, CI_SHARDS, FULL_SHARDS, FULL_SUITES, INVENTORY, RUNNER_SLOTS, SUITES, SUPPORT, UI_SYSTEM_SHARDS, UI_SYSTEM_STATE_SECONDS, VISUAL_SHARDS, browserEntries, commandArgs, inventoryErrors, parseShard, shardSuites, suiteId, suiteSeconds } from "./suites.mjs";
 import { changedFiles, selectVisuals } from "../tools/ci-selection.mjs";
-import { classifyChange, classifyVisualOnly, gateFullResults, gateResults, mergeFullUiSystemReports, planOutputs, pullRequestFiles, resolvePlan, shardMatrix } from "../tools/ci-plan.mjs";
+import { classifyChange, classifyVisualOnly, findProof, gateFullResults, gateResults, mergeFullUiSystemReports, planOutputs, proofName, pullRequestFiles, resolvePlan, shardMatrix } from "../tools/ci-plan.mjs";
 import { placeCiCaptures } from "../tools/fetch-ci-captures.mjs";
 import { markDeterministicFailure, recordCiCaptures } from "../tools/ci-captures.mjs";
 import { deterministicAuditFailure, findShardReports, mergeShardReports, shardCaptures } from "../tools/ui-system-core.mjs";
@@ -1049,6 +1049,137 @@ test("the plan publishes the targeted full lane for pull requests and the comple
   assert.equal(JSON.parse(broken.full_selection).mode, "all", "an unknown change list runs everything");
 });
 
+const TREE = "a".repeat(40);
+const GREEN = { conclusion: "success", run_attempt: 1 };
+/** The Actions API as findProof reads it: artifacts by name, then the run that uploaded one. */
+const actionsApi = (artifacts, runs = {}, asked = []) => async (url) => {
+  asked.push(url);
+  const name = /artifacts\?name=([\w-]+)/.exec(url)?.[1];
+  return { ok: true, json: async () => (name ? { artifacts: artifacts.filter((artifact) => artifact.name === name) } : runs[/\/actions\/runs\/(\d+)$/.exec(url)[1]]) };
+};
+const proofOf = (lane, id, extra = {}) => ({ name: `proven-${lane}-${TREE}`, expired: false, workflow_run: { id, repository_id: 1, head_repository_id: 1 }, ...extra });
+const planFor = async (event, artifacts = [], asked = []) => planOutputs(await resolvePlan(
+  { GITHUB_EVENT_NAME: event, GITHUB_SHA: "m".repeat(40), GITHUB_REPOSITORY: "o/r", GITHUB_API_URL: "https://api.example" },
+  { tree: TREE, fetchImpl: actionsApi(artifacts, { 7: GREEN, 8: GREEN }, asked) }));
+/** Both gates over a plan whose browser jobs ended as given (skipped where the plan skipped them), and the proofs they record. */
+const gateProofs = (event, outputs, { browser = "success", full = "success" } = {}) => {
+  const plan = { result: "success", outputs }, passed = { result: "success" }, log = () => {};
+  const ended = (selected, result) => ({ result: selected === "true" ? result : "skipped" });
+  const pr = { plan, fast: passed, service: passed, browser: ended(outputs.browser, browser) };
+  const complete = { plan, ci: passed, "full-fast": ended(outputs.full_fast, "success"), "full-browser": ended(outputs.full_browser, full) };
+  gateResults(pr, { event, log });
+  gateFullResults(complete, { event, log });
+  return [proofName("ci", pr), proofName("ci-full", complete)];
+};
+const BOTH = [`proven-ci-${TREE}`, `proven-ci-full-${TREE}`];
+
+test("only a finished, green, first-attempt run of this repository proves a tree", async () => {
+  const find = (run, extra, lane = "ci-full") => findProof(lane, TREE, { apiUrl: "https://api.example", repository: "o/r", token: "t",
+    fetchImpl: actionsApi([proofOf("ci-full", 7, extra)], { 7: run }) });
+  assert.equal(await find(GREEN), 7);
+  for (const [why, run] of [
+    ["a cancelled run, even if this lane had already passed", { conclusion: "cancelled", run_attempt: 1 }],
+    ["a red run, even if this lane had already passed", { conclusion: "failure", run_attempt: 1 }],
+    ["a run that has not finished", { conclusion: null, run_attempt: 1 }],
+    ["a run that went green when it was re-run", { conclusion: "success", run_attempt: 2 }],
+  ]) assert.equal(await find(run), null, `${why} is no proof`);
+  assert.equal(await find(GREEN, { expired: true }), null, "a proof ages out with its artifact");
+  assert.equal(await find(GREEN, { workflow_run: { id: 7, repository_id: 1, head_repository_id: 2 } }), null, "a fork's pull request can upload any artifact name");
+  assert.equal(await find(GREEN, { workflow_run: null }), null);
+  assert.equal(await find(GREEN, {}, "ci"), null, "each lane needs its own proof");
+  const two = actionsApi([proofOf("ci", 7), proofOf("ci", 8)], { 7: { conclusion: "failure", run_attempt: 1 }, 8: GREEN });
+  assert.equal(await findProof("ci", TREE, { apiUrl: "https://api.example", repository: "o/r", fetchImpl: two }), 8, "another run may still prove it");
+  await assert.rejects(findProof("ci", TREE, { apiUrl: "x", repository: "o/r", fetchImpl: async () => ({ ok: false, status: 403 }) }), /HTTP 403/);
+});
+
+test("a targeted full lane never proves the complete one", async (t) => {
+  const eventPath = join(scratch(t), "event.json");
+  writeFileSync(eventPath, JSON.stringify({ pull_request: { base: { sha: "b".repeat(40) }, head: { sha: "h".repeat(40) } } }));
+  const pullRequest = async (files) => planOutputs(await resolvePlan(
+    { GITHUB_EVENT_NAME: "pull_request", GITHUB_EVENT_PATH: eventPath, GITHUB_REPOSITORY: "o/r", GITHUB_API_URL: "https://api.example" },
+    { tree: TREE, fetchImpl: async () => ({ ok: true, json: async () => ({ files }) }) }));
+  const targeted = await pullRequest([{ filename: "test/history.mjs", patch: "@@ -1 +1 @@\n-a\n+b" }]);
+  assert.equal(JSON.parse(targeted.full_selection).mode, "selected");
+  assert.deepEqual(gateProofs("pull_request", targeted), [BOTH[0], ""], "it passed its gate, and proves only the PR lane");
+  assert.deepEqual(gateProofs("pull_request", await pullRequest([{ filename: "tools/ci-plan.mjs", patch: "@@ -1 +1 @@\n-a\n+b" }])), BOTH,
+    "a pull request that ran the complete full lane proves both");
+  const push = await planFor("push", [proofOf("ci", 7)]);
+  assert.deepEqual([push.browser, push.full_browser, push.proven_full], ["false", "true", ""], "so the push to main skips only the PR lane's browser jobs");
+  assert.deepEqual(JSON.parse(push.full_shards), shardMatrix(FULL_SHARDS), "and runs every full-lane shard");
+});
+
+test("a push to main skips only the browser jobs its exact tree already passed", async () => {
+  const proven = await planFor("push", [proofOf("ci", 7), proofOf("ci-full", 8)]);
+  assert.deepEqual([proven.tree, proven.proven_ci, proven.proven_full], [TREE, "7", "8"]);
+  assert.deepEqual([proven.browser, proven.full_browser], ["false", "false"]);
+  assert.deepEqual([proven.run, proven.full_run, proven.full_fast], ["true", "true", "true"],
+    "the Node lanes still run: the generative suite draws new cases from each commit");
+  assert.equal(JSON.parse(proven.full_selection).mode, "all", "the selection itself never narrows");
+  const unproven = await planFor("push");
+  assert.deepEqual([unproven.browser, unproven.full_browser], ["true", "true"]);
+  for (const event of ["schedule", "workflow_dispatch"]) {
+    const asked = [], complete = await planFor(event, [proofOf("ci", 7), proofOf("ci-full", 8)], asked);
+    assert.deepEqual([complete.browser, complete.full_browser, complete.proven_ci, complete.proven_full], ["true", "true", "", ""], `${event} always runs everything`);
+    assert.deepEqual(asked, [], `${event} does not even look for a proof`);
+  }
+  const offline = planOutputs(await resolvePlan({ GITHUB_EVENT_NAME: "push", GITHUB_REPOSITORY: "o/r" }, { tree: TREE, fetchImpl: async () => { throw new Error("offline"); } }));
+  assert.deepEqual([offline.browser, offline.full_browser, offline.proven_ci], ["true", "true", ""], "an unanswered question runs everything");
+});
+
+test("every proof is a real run: a skipped, cancelled, failed or replayed lane records none", async (t) => {
+  assert.deepEqual(gateProofs("schedule", await planFor("schedule")), BOTH, "a green nightly run may prove a later push");
+  const push = await planFor("push");
+  assert.deepEqual(gateProofs("push", push), BOTH, "so may a push that ran everything");
+  assert.deepEqual(gateProofs("push", await planFor("push", [proofOf("ci", 7), proofOf("ci-full", 8)])), ["", ""], "a push that skipped them may not");
+  for (const result of ["cancelled", "failure", "skipped"]) {
+    assert.throws(() => gateProofs("push", push, { browser: result }), new RegExp(`browser: expected success, got ${result}`));
+    assert.throws(() => gateProofs("push", push, { full: result }), new RegExp(`full-browser: expected success, got ${result}`));
+  }
+  const cwd = scratch(t);
+  writeFileSync(join(cwd, "flips.mjs"), 'process.exitCode = process.env.REPFORGE_TRACE === "1" ? 0 : 9;\n');
+  const shard = await runLane("fixture", [{ file: "flips.mjs", args: [] }], { cwd, outputDir: join(cwd, "results"), env: { ...process.env, REPFORGE_TRACE: "0" },
+    browser: true, diagnosticReplay: true, source: { head: "fixture-clean-head", dirty: false }, log: quiet });
+  assert.deepEqual([shard.results[0].diagnostic.exitCode, shard.failed], [0, 1], "a suite that passes only on its replay leaves its shard failed");
+});
+
+test("the gates accept a skipped browser lane only on a push with a proof", () => {
+  const log = () => {};
+  const shards = JSON.stringify(shardMatrix(CI_SHARDS));
+  const pr = (outputs, browser) => ({ plan: { result: "success", outputs: { run: "true", shards, ...outputs } }, fast: { result: "success" }, browser: { result: browser }, service: { result: "success" } });
+  assert.doesNotThrow(() => gateResults(pr({ browser: "false", proven_ci: "7" }, "skipped"), { event: "push", log }));
+  assert.throws(() => gateResults(pr({ browser: "false", proven_ci: "" }, "skipped"), { event: "push", log }), /browser: expected success, got skipped/);
+  assert.throws(() => gateResults(pr({ browser: "false", proven_ci: "7" }, "failure"), { event: "push", log }), /browser: expected skipped, got failure/);
+  assert.throws(() => gateResults({ ...pr({ browser: "false", proven_ci: "7" }, "skipped"), fast: { result: "skipped" } }, { event: "push", log }), /fast: expected success/);
+  assert.throws(() => gateResults(pr({ browser: "false", proven_ci: "yes" }, "skipped"), { event: "push", log }), /cannot reuse proof/);
+  const full = { full_run: "true", full_fast: "true", full_shards: JSON.stringify(shardMatrix(FULL_SHARDS)), full_selection: '{"mode":"all","ids":null,"screens":null}' };
+  const main = (outputs, browser) => ({ plan: { result: "success", outputs: { ...full, ...outputs } }, ci: { result: "success" }, "full-fast": { result: "success" }, "full-browser": { result: browser } });
+  assert.doesNotThrow(() => gateFullResults(main({ full_browser: "false", proven_full: "8" }, "skipped"), { event: "push", log }));
+  assert.throws(() => gateFullResults(main({ full_browser: "false", proven_full: "" }, "skipped"), { event: "push", log }), /full_browser output disagrees/);
+  assert.throws(() => gateFullResults(main({ full_browser: "true", proven_full: "8" }, "success"), { event: "push", log }), /full_browser output disagrees/);
+  for (const event of ["pull_request", "schedule", "workflow_dispatch"]) {
+    assert.throws(() => gateResults(pr({ browser: "false", proven_ci: "7" }, "skipped"), { event, log }), /cannot reuse proof/);
+    assert.throws(() => gateFullResults(main({ full_browser: "false", proven_full: "8" }, "skipped"), { event, log }), /cannot reuse proof/);
+  }
+});
+
+test("the workflow records the proof a gate names, after the lane's last check", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/ci.yml"), "utf8");
+  const jobsSection = workflow.split(/^jobs:\s*$/m)[1] || "";
+  const job = (name) => jobsSection.slice(jobsSection.indexOf(`\n  ${name}:\n`) + 1).split(/\n  (?=[a-z][a-z0-9-]*:\n)/)[0];
+  for (const [name, gate, last] of [["ci", "gate", "merge-ui-system"], ["ci-full", "gate-full", "merge-ui-system-full"]]) {
+    const steps = job(name).split(/\n(?=      - )/).slice(1).map((step) => step.replace(/\n\s+#.*/g, ""));
+    const at = (pattern) => steps.findIndex((step) => pattern.test(step));
+    const upload = at(/name: \$\{\{ steps\.gate\.outputs\.proof \}\}/);
+    assert.match(steps[at(new RegExp(`ci-plan\\.mjs ${gate}$`, "m"))], /^ {6}- id: gate\n/);
+    assert.ok(at(new RegExp(`ci-plan\\.mjs ${last} `)) > 0 && upload > at(new RegExp(`ci-plan\\.mjs ${last} `)), `${name} records its proof after its last check`);
+    assert.match(steps[upload], /^ {6}- if: steps\.gate\.outputs\.proof != ''\n {8}continue-on-error: true\n/, "a failed upload is not a red gate");
+    assert.match(steps[upload], /\n {10}retention-days: 7(?:\n|$)/, "a proof lives seven days");
+  }
+  assert.match(job("browser"), /if: needs\.plan\.outputs\.run == 'true' && needs\.plan\.outputs\.browser != 'false'\n/);
+  assert.match(job("plan"), /permissions:\n\s+contents: read\n(?:\s+#.*\n)*\s+actions: read\n/);
+  assert.equal((workflow.match(/actions: read/g) || []).length, 1, "only the planner reads other runs");
+});
+
 test("the full gate is staged behind the PR lane and accepts only what the plan skipped", () => {
   const selection = { mode: "selected", ids: [suiteId(FULL_SUITES["full-browser"].find((suite) => suite.file === "test/history.mjs"))], screens: [] };
   const plan = (outputs) => ({ result: "success", outputs: { full_run: "true", full_fast: "false", full_browser: "true", full_shards: '["1/1"]', full_selection: JSON.stringify(selection), ...outputs } });
@@ -1914,13 +2045,13 @@ test("fail-fast records unexecuted commands while keep-going runs them", async (
   assert.equal(existsSync(join(cwd, "later-ran")), true);
 });
 
-test("a red main opens or updates one main-red issue and a green main closes it", (t) => {
+test("a red main opens or updates one main-red issue, and only a green run of both browser lanes closes it", (t) => {
   const workflow = readFileSync(join(process.cwd(), ".github/workflows/main-red.yml"), "utf8");
   const ciName = readFileSync(join(process.cwd(), ".github/workflows/ci.yml"), "utf8").match(/^name: (.+)$/m)?.[1];
   assert.match(workflow, new RegExp(`on:\\n  workflow_run:\\n    workflows: \\[${ciName}\\]\\n    types: \\[completed\\]\\n    branches: \\[main\\]\\n`),
     "it follows completed CI runs on main only");
   const permissions = workflow.match(/^permissions:\n((?: {2}\S.*\n)+)/m)?.[1].trim().split("\n").map((line) => line.trim()).sort();
-  assert.deepEqual(permissions, ["actions: read", "issues: write"], "issues to write the alert; actions only to read the failed jobs");
+  assert.deepEqual(permissions, ["actions: read", "issues: write"], "issues to write the alert; actions only to read the run's jobs");
   assert.match(workflow, /if: github\.event\.workflow_run\.head_branch == 'main' && \(github\.event\.workflow_run\.conclusion == 'failure' \|\| github\.event\.workflow_run\.conclusion == 'success'\)/,
     "cancelled or skipped runs change nothing");
   const script = workflow.split("        run: |\n")[1].split("\n").map((line) => line.replace(/^ {10}/, "")).join("\n");
@@ -1933,13 +2064,14 @@ test("a red main opens or updates one main-red issue and a green main closes it"
 args="$*"; printf '%s\\n' "\${args//$'\\n'/ / }" >> "$GH_LOG"
 case "$1 $2" in
   "issue list") [ -n "$OPEN_ISSUE" ] && echo "$OPEN_ISSUE" || true ;;
-  "run view") echo "browser (2/5), full-browser (7/12)" ;;
+  "run view") case "$*" in *'"success"'*) echo "$PASSED_JOBS" ;; *) echo "browser (2/5), full-browser (7/12)" ;; esac ;;
 esac
 `, { mode: 0o755 });
-  const run = (conclusion, open) => {
+  const complete = ["plan", "fast", "browser (1/5)", "service", "ci", "full-fast", "full-browser (1/14)", "ci-full"];
+  const run = (conclusion, open, passed = complete) => {
     const log = join(dir, `log-${conclusion}-${open || "none"}`);
     writeFileSync(log, "");
-    execFileSync("bash", ["-c", script], { env: { PATH: `${dir}:${process.env.PATH}`, GH_LOG: log, OPEN_ISSUE: open || "",
+    execFileSync("bash", ["-c", script], { env: { PATH: `${dir}:${process.env.PATH}`, GH_LOG: log, OPEN_ISSUE: open || "", PASSED_JOBS: passed.join("\n"),
       CONCLUSION: conclusion, RUN_ID: "41", RUN_URL: "https://github.com/o/r/actions/runs/41", HEAD_SHA: "abc1234" } });
     return readFileSync(log, "utf8").trim().split("\n").filter(Boolean);
   };
@@ -1954,6 +2086,11 @@ esac
   const closed = run("success", "17");
   assert.ok(closed.some((call) => call.startsWith("issue comment 17 --body CI is green on main again.")) && closed.includes("issue close 17"),
     "a green main comments and closes the open issue");
+  for (const skipped of [["browser"], ["full-browser"], ["browser", "full-browser"]]) {
+    const left = run("success", "17", complete.filter((name) => !skipped.includes(name.split(" ")[0])));
+    assert.ok(!left.some((call) => /^issue (create|comment|close|reopen)/.test(call)),
+      `a push that skipped its ${skipped.join(" and ")} shards on an earlier proof leaves the issue as it is`);
+  }
   const quiet = run("success", "");
   assert.ok(!quiet.some((call) => /^issue (create|comment|close)/.test(call)), "a green main with nothing open writes nothing");
 });
