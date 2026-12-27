@@ -459,8 +459,8 @@ async function restStepperRelease(page) {
         && document.querySelector('#restSec').value === '30'
         && !document.querySelector('[data-step-input="restSec"][data-step-delta="-1"]').disabled);
       // Keep the first held step pending until the next one has been queued.
-      await page.evaluate(() => window.__repforgeStorage.flush());
-      await page.evaluate(() => {
+      await page.evaluate(async () => {
+        await window.__repforgeStorage.flush();
         const io = window.RepForgeDurableState.storageIO;
         const writeIdb = io.writeIdb;
         let release;
@@ -477,8 +477,10 @@ async function restStepperRelease(page) {
       console.log("Rest hold before release:", iteration, JSON.stringify(await restStepperBoundary(page)));
       await page.mouse.up();
       console.log("Rest hold after release:", iteration, JSON.stringify(await restStepperBoundary(page)));
-      await page.evaluate(() => window.__releaseRestWrite());
-      await page.evaluate(() => window.__repforgeStorage.flush());
+      await page.evaluate(async () => {
+        window.__releaseRestWrite();
+        await window.__repforgeStorage.flush();
+      });
       assert(await shorter.isDisabled(), "a hold repeats down to zero, then disables Shorter", await page.locator("#restSec").inputValue());
       await page.waitForFunction(() => JSON.parse(localStorage.getItem('repforge_v1')).settings.restSec === 0);
       // One activation with no pointer held: a real pointer click on a loaded machine can last past the hold delay

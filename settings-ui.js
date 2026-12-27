@@ -328,14 +328,6 @@
     for(const[key,{value}]of asked)shown[key]=value;
     if(asked.has("notify"))shown.notify=normalizeNotify({...shown.notify,enabled:!!kept.notify?.enabled});
     return shown}
-  /** @param {SettingsAppState} wanted
-   *  @param {Record<string, unknown>} opts */
-  async function saveSettings(wanted,opts){
-    const shown=shownSettings();
-    for(const[key,value]of Object.entries(wanted.settings))
-      if(key!=="unit"&&key!=="rirMode"&&JSON.stringify(value)!==JSON.stringify(shown[key]))asked.set(key,{value,by:wanted});
-    try{return await commitProposedState(wanted,storageIO,{...opts,asked:{settings:shown}})}
-    finally{for(const[key,last]of asked)if(last.by===wanted)asked.delete(key)}}
   /** @param {boolean} [silent] */
   async function commitSettings(silent){
     const state=getState(),shown=shownSettings();
@@ -384,7 +376,11 @@
       restChime:restChimeEl?restChimeEl.checked:state.settings.restChime!==false,
       keepAwake:keepAwakeEl?keepAwakeEl.checked:state.settings.keepAwake!==false,
       notify:normalizeNotify({enabled:!!state.settings.notify?.enabled,timer:!!inputEl("#notifyTimer")?.checked,session:!!inputEl("#notifySession")?.checked,unfinished:!!inputEl("#notifyUnfinished")?.checked,missed:!!inputEl("#notifyMissed")?.checked})});
-    const result=await saveSettings(proposal,{effect:unitEffect||modeEffect});
+    for(const[key,value]of Object.entries(proposal.settings))
+      if(key!=="unit"&&key!=="rirMode"&&JSON.stringify(value)!==JSON.stringify(shown[key]))asked.set(key,{value,by:proposal});
+    let result;
+    try{result=await commitProposedState(proposal,storageIO,{effect:unitEffect||modeEffect,asked:{settings:shown}})}
+    finally{for(const[key,last]of asked)if(last.by===proposal)asked.delete(key)}
     if(!(result.localOk||result.idbOk)){if(editRevision===settingsEditRevision)renderSettings();return result}
     // Overlapping held steps can retain an earlier completion in live state.
     // Once the latest edit commits, the durable owner supplies the settings to paint.
