@@ -875,13 +875,16 @@ try {
       const awakeOf = (snapshot) => snapshot?.settings?.keepAwake;
       const nameOf = (snapshot) => snapshot?.programMeta?.name;
 
+      const openPanel = async (row, panel) => {
+        await late.click(row);
+        await late.waitForFunction((selector) => {
+          const el = document.querySelector(selector);
+          return el.classList.contains("is-open") && el.style.height === "" && el.style.overflow === "";
+        }, panel);
+      };
       const openRestField = async () => {
         await late.click("#openSettings");
-        await late.click("#restSecRow");
-        await late.waitForFunction(() => {
-          const panel = document.querySelector("#restSecPanel");
-          return panel.classList.contains("is-open") && panel.style.height === "" && panel.style.overflow === "";
-        });
+        await openPanel("#restSecRow", "#restSecPanel");
       };
       const enter = async (selector, value) => {
         await late.locator(selector).fill(value);
@@ -1158,8 +1161,8 @@ try {
         await late.click('#unitSegments [data-value="lb"]');
         await flushStorage(late);
         await late.waitForFunction(() => document.querySelector("#minJumpUnit").textContent === "lb");
-        await late.click("#minJumpRow");
-        await late.waitForFunction(() => document.querySelector("#minJumpPanel").classList.contains("is-open"));
+        await openPanel("#progressionRow", "#progressionDetails");
+        await openPanel("#minJumpRow", "#minJumpPanel");
         const before = await observe(jumpOf);
         const shown = await late.locator("#minJump").inputValue();
         await holdNextSave();
