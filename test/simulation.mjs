@@ -617,6 +617,17 @@ async function chooseLang(page, lang) {
   await page.evaluate(async () => { await window.__repforgeStorage?.flush?.(); });
 }
 
+/** Choose how effort is logged in Settings' pull-down and wait for the row to show it. The choice is saved only after
+ *  the menu's closing animation, so a flush straight after the click could run before that save was queued, and the save
+ *  then made the next program replacement stale (#797). */
+async function chooseEffortLogging(page, mode) {
+  const before = await page.textContent("#rirModeDisplay");
+  await page.click("#rirModeRow");
+  await page.click(`#nativeContextMenu [data-menu-value="${mode}"]`);
+  await page.waitForFunction((shown) => !document.querySelector("#nativeContextMenu")
+    && document.querySelector("#rirModeDisplay")?.textContent !== shown, before, { timeout: 10000 });
+}
+
 async function fillExerciseSets(page, exId, sets, load, reps, rir) {
   await page.evaluate(
     async ({ exId, sets, load, reps, rir, weight, repsMetric }) => {
@@ -3318,13 +3329,7 @@ async function main() {
   await clearDraftFixture(page);
   await reloadApp(page);
   await nav(page, "settings");
-  // RIR logging is a pull-down anchored to its row (the prototype, owner 2026-10-28).
-  const rirBefore = await page.textContent("#rirModeDisplay");
-  await page.click("#rirModeRow");
-  await page.click('#nativeContextMenu [data-menu-value="effort"]');
-  // The menu closes, then the choice commits and Settings redraws; wait for the row to show it.
-  await page.waitForFunction((before) => !document.querySelector("#nativeContextMenu")
-    && document.querySelector("#rirModeDisplay")?.textContent !== before, rirBefore);
+  await chooseEffortLogging(page, "effort");
   await nav(page, "log");
   await selectDay(page, "Day 1");
   const effMeta = await getExerciseMeta(page, "Day 1");
@@ -3619,8 +3624,7 @@ async function main() {
 
   await nav(page, "settings");
   await assertEffortLegend(page);
-  await page.click("#rirModeRow");
-  await page.click('#nativeContextMenu [data-menu-value="numeric"]');
+  await chooseEffortLogging(page, "numeric");
   // Replacement captures both state and draft preconditions; finish the ordinary preceding edits before capturing them.
   const beginnerPublication = await page.evaluate(async () => {
     const revision = () => ({ projected: window.__repforgeWorkoutDraft.current()?.revision ?? null,

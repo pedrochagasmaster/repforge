@@ -235,8 +235,9 @@ runner's four cores busy; four at a time, 3.5 (lab run 51783972171, 2026-12-25).
 Commands start longest-first by `seconds`, so a shard is never shorter than its
 longest command. Every command keeps its own process, browser, artifact
 directory and timeout. `seconds` is a command's time on a runner of its own;
-beside three others the same command takes about 1.3 times as long (271 commands,
-lab run 51787614089), so compare its job-summary time with that in mind. A diagnostic replay waits until the
+beside three others the same command takes longer, about 1.4 times in the full
+lane and 1.8 times in the PR lane (December 27 below), so compare its job-summary
+time with that in mind. A diagnostic replay waits until the
 other commands finish and runs alone, so a failure that needs load shows as
 "failed, then passed alone": treat it as a synchronization defect in the test.
 Commands must not write to a path another command reads. Without the variable,
@@ -287,6 +288,13 @@ takes the third quartile of its eight timings. The largest drifts were
 without their weights. Replaying the eight runs' own timings through the new
 packing takes the longest PR shard from a median 693 s to 546 s. When a suite's
 job-summary time is well over its `seconds`, update the weight in that PR.
+
+On December 27 they were checked against the first runs with four commands side by
+side (52036284522, 52036578404, 52042120788, 52042400884 and 52043376785). Each
+command's median time, divided by its lane's own stretch (1.37 and 1.81), replaced
+a weight that was off by 8 s and 15 %. A command this change had trimmed counts
+only the run that has the trim. The PR lane's browser commands now add up to about
+2,900 s, 579 s on each of the five runners.
 
 Focus geometry is now scheduled as nine independent `--only` commands (#765):
 `stability`, `large`, `smallest`, `context`, `effort`, `test-set`, `guess`,
