@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Packet 1.3 production journey: review deload edit → activation → Today/Focus. */
 import { verifyEffortChoice } from "./effort-choice.mjs";
-import { verifyApprovedPath } from "./onboarding-approved-path.mjs";
+import { verifyOnboarding } from "./onboarding-approved-path.mjs";
 import assert from "node:assert/strict";
 import { answerRecommend, launchChromium, waitForAppBoot } from "./browser.mjs";
 
@@ -303,14 +303,176 @@ async function activationWaitsForPendingAnswerRebuild(browser) {
   await context.close();
 }
 
+/* A setup review with an offer. The check of the offers, which ends in the background and draws the review again, ends
+   when the test says so. */
+async function openReviewWithHeldCheck(browser) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "UTC" });
+  const page = await context.newPage();
+  await installOfferWorkerHarness(page);
+  await page.clock.setFixedTime(START);
+  await page.goto(BASE, { waitUntil: "domcontentloaded" });
+  await waitForAppBoot(page, { base: BASE });
+  await page.click("#firstRunCreate");
+  await answerRecommend(page, { skipBasics: true });
+  const offer = page.locator("#entryReview [data-review-confirm-offer-action]").first();
+  await offer.waitFor({ state: "visible", timeout: 15000 });
+  const exerciseId = await offer.evaluate((button) =>
+    button.closest("[data-review-confirm-offer]").dataset.reviewOfferExerciseId);
+  const undo = page.locator(`#entryReview [data-review-confirmation-undo="${exerciseId}"]`);
+  const foreground = await page.evaluate(() =>
+    window.__repforgeOfferWorkerHarness.requests.findLast((request) => request.step === "building").workerId);
+
+  /** Confirms the offer and stops when the focus is on its Undo and the check of the new result is still running. */
+  const confirmAndHoldCheck = async (confirm) => {
+    if (await undo.count()) {
+      await undo.click();
+      await undo.waitFor({ state: "detached", timeout: 15000 });
+    }
+    await offer.waitFor({ state: "visible", timeout: 15000 });
+    await page.evaluate(() => { window.__repforgeOfferWorkerHarness.hold = true; });
+    await confirm();
+    const rebuilt = await page.waitForFunction((workerId) =>
+      window.__repforgeOfferWorkerHarness.held.find((held) => held.workerId === workerId)?.id, foreground, { timeout: 15000 });
+    await page.evaluate(({ workerId, id }) => window.__repforgeOfferWorkerHarness.releaseOne(workerId, id),
+      { workerId: foreground, id: await rebuilt.jsonValue() });
+    await page.waitForFunction((id) => document.activeElement?.dataset?.reviewConfirmationUndo === id, exerciseId, { timeout: 15000 });
+    await page.waitForFunction((workerId) =>
+      window.__repforgeOfferWorkerHarness.held.some((held) => held.workerId !== workerId), foreground, { timeout: 15000 });
+  };
+  /** Ends the held check and waits until the review has been drawn again. */
+  const redraw = async () => {
+    await page.evaluate(() => {
+      window.__reviewRedrawn = false;
+      new MutationObserver((_records, observer) => { observer.disconnect(); window.__reviewRedrawn = true; })
+        .observe(document.querySelector("#entryReview"), { childList: true, subtree: true });
+      window.__repforgeOfferWorkerHarness.hold = false;
+      window.__repforgeOfferWorkerHarness.releaseHeld();
+    });
+    await page.waitForFunction(() => window.__reviewRedrawn === true, undefined, { timeout: 15000 });
+  };
+  return { context, page, offer, exerciseId, undo, confirmAndHoldCheck, redraw };
+}
+
+/* A browser sends no click when the button a press began on has been replaced (#1071). */
+async function backgroundRedrawKeepsAPress(browser) {
+  const { context, page, offer, confirmAndHoldCheck, redraw } = await openReviewWithHeldCheck(browser);
+  await confirmAndHoldCheck(() => offer.click());
+  await page.locator("#entryActivate").hover();
+  await page.mouse.down();
+  await redraw();
+  await page.mouse.up();
+  await page.waitForFunction(() => window.__repforgeWorkoutDraft.state()?.programMeta?.onboarded === true,
+    undefined, { timeout: 10000 });
+  await context.close();
+}
+
+/* Whatever the lifter is doing when the review is drawn again goes on (#1073): the focus stays on its control, a name
+   being typed keeps its field, nothing scrolls. */
+async function backgroundRedrawLeavesTheReviewInUse(browser) {
+  const { context, page, offer, exerciseId, undo, confirmAndHoldCheck, redraw } = await openReviewWithHeldCheck(browser);
+  const cdp = await context.newCDPSession(page);
+  /** The focused control as the page, the focus ring and a screen reader have it. */
+  const focused = async () => {
+    const { nodes } = await cdp.send("Accessibility.getFullAXTree");
+    const spoken = nodes.find((node) => node.role?.value !== "RootWebArea" &&
+      node.properties?.some(({ name, value }) => name === "focused" && value?.value === true));
+    return { ...await page.evaluate(() => {
+      const element = document.activeElement;
+      let scrolled = 0;
+      for (let el = element; el; el = el.parentElement) scrolled += el.scrollTop;
+      return { control: Object.fromEntries(Object.entries({ ...element?.dataset }).filter(([key]) => key.startsWith("review"))),
+        ring: element?.matches(":focus-visible:not([data-quiet-focus])") ?? null, scrolled };
+    }), role: spoken?.role?.value ?? null, name: spoken?.name?.value ?? null };
+  };
+  /** Scrolls the review, so that a jump to its top would show. */
+  const scrollTo = (locator) => locator.evaluate((element) => element.scrollIntoView({ block: "start", behavior: "instant" }));
+
+  const closeSheet = async () => {
+    const sheet = page.locator("#reviewSheet");
+    if (await sheet.isVisible()) await sheet.locator("[data-review-sheet-close]").click();
+    await sheet.waitFor({ state: "hidden", timeout: 5000 });
+  };
+
+  const failures = [];
+  const step = async (label, run) => {
+    try { await run(); }
+    catch (error) { failures.push(`${label}: ${String(error?.message || error).split("\n").slice(0, 12).join(" ")}`); }
+  };
+  await step("the focus on Undo, by keyboard", async () => {
+    await confirmAndHoldCheck(async () => { await offer.focus(); await page.keyboard.press("Enter"); });
+    await scrollTo(undo);
+    const before = await focused();
+    assert.deepEqual([before.control, before.ring, before.role, before.name],
+      [{ reviewConfirmationUndo: exerciseId }, true, "button", "Undo"]);
+    assert.ok(before.scrolled > 0, "the review is scrolled");
+    await redraw();
+    assert.deepEqual(await focused(), before);
+    await page.keyboard.press("Enter");
+    await undo.waitFor({ state: "detached", timeout: 5000 });
+  });
+  await step("the focus on Undo, by mouse", async () => {
+    await confirmAndHoldCheck(() => offer.click());
+    const before = await focused();
+    await redraw();
+    assert.deepEqual(await focused(), before);
+  });
+  await step("the focus on a control in the exercise sheet", async () => {
+    await confirmAndHoldCheck(() => offer.click());
+    await page.locator("#entryReview [data-review-slot]").first().click();
+    const search = page.locator("#reviewSheet.is-open [data-review-search]");
+    await search.waitFor({ state: "visible", timeout: 5000 });
+    await search.focus();
+    await scrollTo(search);
+    const before = await focused();
+    assert.deepEqual([before.control, before.role], [{ reviewSearch: "" }, "button"]);
+    assert.ok(before.scrolled > 0, "the sheet is scrolled");
+    await redraw();
+    assert.deepEqual(await focused(), before);
+  });
+  await closeSheet();
+  await step("a program name being typed", async () => {
+    await confirmAndHoldCheck(() => offer.click());
+    await page.locator("#entryReview [data-review-title]").click();
+    await page.locator("#reviewSheet.is-open #reviewRenameInput").waitFor({ state: "visible", timeout: 5000 });
+    await page.locator("#reviewRenameInput").fill("Alpha");
+    await page.keyboard.press("ArrowLeft");
+    await page.keyboard.press("ArrowLeft");
+    const field = await page.locator("#reviewRenameInput").elementHandle();
+    await redraw();
+    await page.keyboard.type("X");
+    assert.equal(await page.locator("#reviewRenameInput").inputValue(), "AlpXha");
+    // A phone closes its keyboard when the field it types into goes away.
+    assert.equal(await field.evaluate((input) => input === document.activeElement), true, "the same field is still there");
+  });
+  await closeSheet();
+  await step("the focus on an exercise that is removed, by keyboard", async () => {
+    const row = page.locator("#entryReview [data-review-slot] + [data-review-slot]").first();
+    const { removed, above } = await row.evaluate((element) =>
+      ({ removed: element.dataset.reviewSlot, above: element.previousElementSibling.dataset.reviewSlot }));
+    await row.focus();
+    await page.keyboard.press("Enter");
+    const remove = page.locator("#reviewSheet.is-open [data-review-remove]");
+    await remove.waitFor({ state: "visible", timeout: 5000 });
+    await remove.focus();
+    await page.keyboard.press("Enter");
+    await page.locator(`#entryReview [data-review-slot="${removed}"]`).waitFor({ state: "detached", timeout: 15000 });
+    const { control, ring, role } = await focused();
+    assert.deepEqual({ control, ring, role }, { control: { reviewSlot: above }, ring: true, role: "button" });
+  });
+  assert.deepEqual(failures, [], "a redraw leaves the review in use");
+  await context.close();
+}
+
 const browser = await launchChromium();
 try {
   console.log(`${await verifyEffortChoice(browser)} effort-choice assertions passed`);
   // The approved Generate path in one cell; the full lane walks every width, theme and language.
-  console.log(`${await verifyApprovedPath(browser, [{ width: 390, theme: "light", language: "en" }])} approved-path walks passed`);
+  console.log(`${await verifyOnboarding(browser, [{ width: 390, theme: "light", language: "en" }])} approved-path walks passed`);
   await sameStateAnswerRebuild(browser);
   await returnToCommittedAnswerWhileRebuildPending(browser);
   await activationWaitsForPendingAnswerRebuild(browser);
+  await backgroundRedrawLeavesTheReviewInUse(browser);
+  await backgroundRedrawKeepsAPress(browser);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "UTC" });
   const page = await context.newPage();
   await installOfferWorkerHarness(page);

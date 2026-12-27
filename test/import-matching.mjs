@@ -52,7 +52,6 @@ try {
         `got ${got.candidateIds.length}`);
     }
   }
-  assert(true, "no row offers more than three candidates");
 } finally {
   await browser.close();
 }

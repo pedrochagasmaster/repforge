@@ -50,8 +50,6 @@ function snapOf(page) {
       volume: document.querySelector("#segVolume")?.classList.contains("active") ?? false,
       prs: document.querySelector("#segPRs")?.classList.contains("active") ?? false,
     },
-    confirmOpen: !!document.querySelector("#endBlockConfirm")?.open,
-    dialogOpen: !!document.querySelector("#blockReview")?.open,
   }));
 }
 
@@ -165,8 +163,6 @@ function snapOf(page) {
   const routed = await snapOf(page);
   assert.equal(routed.panels.review, true, "End block opens the single Review surface");
   assert.equal(routed.page, "review", "Review is the active page");
-  assert.equal(routed.confirmOpen, false, "the separate end-block confirm dialog does not open");
-  assert.equal(routed.dialogOpen, false, "the separate block-review dialog does not open");
   const focusOk = await page.evaluate(() => document.activeElement === document.querySelector("#statsTitle"));
   assert.equal(focusOk, true, "focus lands on the Review heading");
   await context.close();

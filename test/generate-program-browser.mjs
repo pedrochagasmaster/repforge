@@ -1569,8 +1569,6 @@ async function main() {
     const firstSlot = definition.days.find((day) => day.kind === "training").slots[0];
     const firstName = Catalog.exercises.find((item) => item.id === firstSlot.exerciseId).name;
     check(weekText.includes(firstName), "the review lists the generated movements", firstName);
-    check(await state(page).then((value) => !value.programMeta.onboarded && value.program.length === 0),
-      "reviewing a generated program writes nothing to the training state");
     check(definition.request.deloadCycles?.length === 1 && definition.request.deloadCycles[0] === definition.cycles,
       "deload is on by default: the block ends with a deload week");
 

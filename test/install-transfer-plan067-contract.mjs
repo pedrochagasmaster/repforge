@@ -357,7 +357,7 @@ const legacyClone = (() => {
   return envelope;
 })();
 const legacyBefore = JSON.stringify(legacyClone);
-const refusedLegacy = await Contract.validateEnvelopeIntegrity(structuredClone(legacyClone), webcrypto);
+const refusedLegacy = await Contract.validateEnvelopeIntegrity(legacyClone, webcrypto);
 assert.equal(refusedLegacy.ok, false,
   "old family/blueprint clones without authoritative ProgramDefinition are refused as unsupported data");
 assert.notEqual(refusedLegacy.code, Contract.ERROR_CODES.INTEGRITY_MISMATCH,

@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { suiteSections } from "./lib/sections.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const { default: model } = await import(`${pathToFileURL(path.join(root, "progress-model.js")).href}?p=${fs.statSync(path.join(root, "progress-model.js")).mtimeMs}`);
@@ -76,11 +77,17 @@ console.log("PASS: progress lifecycle (active read-only and evidence-valid actio
 // generated programs and real successor proposals; a change the generator
 // cannot make stages guided editing of the live definition and never archives.
 const BROWSER = process.env.REPFORGE_LIFECYCLE_BROWSER === "1";
-if (BROWSER) {
+const runs = suiteSections(["adaptation", "week-review", "schedule-repair"]);
+if (BROWSER && (runs("adaptation") || runs("week-review"))) {
+  const { launchChromium } = await import("./browser.mjs");
+  const browser = await launchChromium();
+  await (await import("./week-review-browser.mjs")).runWeekReviewBrowser(browser, runs);
+  await browser.close();
+}
+if (BROWSER && runs("schedule-repair")) {
   const { launchChromium, waitForAppBoot } = await import("./browser.mjs");
   const base = process.env.REPFORGE_URL || "http://localhost:8000/";
   const browser = await launchChromium();
-  await (await import("./week-review-browser.mjs")).runWeekReviewBrowser(browser);
   const errors = [];
   const DAY = 86400000;
   const START = Date.parse("2026-03-02T09:00:00.000Z");

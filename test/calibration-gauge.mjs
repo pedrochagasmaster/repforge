@@ -134,16 +134,5 @@ console.log("\nThe H replay");
   assert(offLoad.length === 0, "a set done at another load than suggested does not count");
 }
 
-console.log("\nTest-set frequency is independent of the retired gauge (Plan 080)");
-{
-  const Calibration = require("../effort-calibration.js");
-  const history = [{ exerciseKey: "other", date: daysAgo(20) }];
-  const open = Calibration.frequencyAllows({ history, today: NOW, exerciseKey: "lift" });
-  const full = Calibration.frequencyAllows({ history, today: NOW, exerciseKey: "lift", gaugeFull: true });
-  const later = Calibration.frequencyAllows({ history: [{ exerciseKey: "other", date: daysAgo(30) }], today: NOW, exerciseKey: "lift", gaugeFull: true });
-  assert(open.ok && full.ok && later.ok && JSON.stringify(open) === JSON.stringify(full),
-    "a full gauge adds no monthly ceiling to the unchanged test-set frequency limits", { open, full, later });
-}
-
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

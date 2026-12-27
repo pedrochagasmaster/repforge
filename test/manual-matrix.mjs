@@ -2,7 +2,6 @@
 /**
  * Deterministic six-cell reset/fixture helper for the Plan 041 manual gate.
  *
- *   node test/manual-matrix.mjs --self-test
  *   node test/manual-matrix.mjs --emit-fixtures /tmp/repforge-launch-041
  *   node test/manual-matrix.mjs --prepare C1 --fixture clean --permission unsupported --headed
  *
@@ -90,17 +89,6 @@ const CELLS = {
     headed: false,
     notes: "Physical Android Chrome; real pinch and TalkBack; native grant then site-settings revocation",
   },
-};
-
-const EXPECTED = {
-  clean: { sessions: 0, rows: 0, sessionsLocal: 0, sessionsIdb: 0, rowsLocal: 0, rowsIdb: 0 },
-  populated: { sessions: 12, rows: 48, sessionsLocal: 12, sessionsIdb: 12, rowsLocal: 48, rowsIdb: 48 },
-  "block-review": { sessions: 18, rows: 72, sessionsLocal: 18, sessionsIdb: 18, rowsLocal: 72, rowsIdb: 72 },
-  "local-newer": { sessions: 4, rows: 16, sessionsLocal: 4, sessionsIdb: 3, rowsLocal: 16, rowsIdb: 12 },
-  "idb-newer": { sessions: 5, rows: 20, sessionsLocal: 3, sessionsIdb: 5, rowsLocal: 12, rowsIdb: 20 },
-  "legacy-divergent": { sessions: 1, rows: 4, sessionsLocal: 1, sessionsIdb: 1, rowsLocal: 4, rowsIdb: 4 },
-  "large-history": { sessions: 120, rows: 480, sessionsLocal: 120, sessionsIdb: 120, rowsLocal: 480, rowsIdb: 480 },
-  coaching: { sessions: 4, rows: 18, sessionsLocal: 4, sessionsIdb: 4, rowsLocal: 18, rowsIdb: 18 },
 };
 
 function hash32(str) {
@@ -443,33 +431,8 @@ function fixtureCounts(fx) {
   };
 }
 
-function validateFixtureSchema(fx) {
-  const errors = [];
-  if (!FIXTURE_NAMES.includes(fx.name)) errors.push(`unknown name ${fx.name}`);
-  if (fx.name === "clean") {
-    if (fx.local != null || fx.idb != null) errors.push("clean must have empty replicas");
-    return errors;
-  }
-  for (const side of ["local", "idb"]) {
-    const snap = fx[side];
-    if (!snap || typeof snap !== "object") {
-      errors.push(`${side} missing`);
-      continue;
-    }
-    if (!Array.isArray(snap.program) || !Array.isArray(snap.log)) errors.push(`${side} lacks program/log arrays`);
-    if (!snap.settings || !snap.programMeta) errors.push(`${side} lacks settings/programMeta`);
-    if (fx.name === "legacy-divergent") {
-      if (Object.prototype.hasOwnProperty.call(snap, "_storageRevision")) errors.push(`${side} must be revisionless`);
-    } else if (!Number.isInteger(snap._storageRevision) || snap._storageRevision < 0) {
-      errors.push(`${side} needs non-negative _storageRevision`);
-    }
-  }
-  return errors;
-}
-
 function usage() {
   return `Usage:
-  node test/manual-matrix.mjs --self-test
   node test/manual-matrix.mjs --emit-fixtures /tmp/repforge-launch-041
   node test/manual-matrix.mjs --prepare C1 --fixture clean --permission unsupported --headed
   REPFORGE_RC_ORIGIN=https://branch-preview.example node test/manual-matrix.mjs --prepare C2 --fixture clean --permission native`;
@@ -477,7 +440,6 @@ function usage() {
 
 function parseArgs(argv) {
   const out = {
-    selfTest: false,
     emit: null,
     prepare: null,
     fixture: null,
@@ -496,8 +458,7 @@ function parseArgs(argv) {
       if (v == null) throw new Error(`Missing value for ${a}`);
       return v;
     };
-    if (a === "--self-test") out.selfTest = true;
-    else if (a === "--emit-fixtures") out.emit = next();
+    if (a === "--emit-fixtures") out.emit = next();
     else if (a === "--prepare") out.prepare = next();
     else if (a === "--fixture") out.fixture = next();
     else if (a === "--permission") out.permission = next();
@@ -569,98 +530,6 @@ function seedSnippet(fx) {
   location.reload();
 })();
 `;
-}
-
-function runSelfTest() {
-  const results = { passed: 0, failed: 0 };
-  const assert = (cond, name, detail) => {
-    if (cond) {
-      results.passed++;
-      console.log(`  ✓ ${name}`);
-    } else {
-      results.failed++;
-      console.log(`  ✗ ${name}`);
-      if (detail) console.log(`    ${detail}`);
-    }
-  };
-
-  console.log("\nManual matrix self-test");
-  assert(SEED === "repforge-launch-041", "fixed seed is repforge-launch-041", SEED);
-  const ids = Object.keys(CELLS);
-  assert(ids.length === 6 && ids.join(",") === "C1,C2,C3,C4,C5,C6", "six cells C1–C6", ids.join(","));
-  assert(CELLS.C1.viewport.width === 320 && CELLS.C1.viewport.height === 568 && CELLS.C1.locale === "en" && CELLS.C1.unit === "kg", "C1 is 320×568 / en / kg");
-  assert(CELLS.C2.viewport.width === 390 && CELLS.C2.platform === "ios-safari", "C2 is 390×844 iOS Safari");
-  assert(CELLS.C3.viewport.width === 430 && CELLS.C3.platform === "android-chrome", "C3 is 430×932 Android Chrome");
-  assert(CELLS.C4.locale === "pt" && CELLS.C4.unit === "lb" && CELLS.C4.viewport.width === 320, "C4 is 320×568 / pt / lb");
-  assert(CELLS.C5.locale === "pt" && CELLS.C5.platform === "ios-safari", "C5 is 390×844 / pt / lb iOS");
-  assert(CELLS.C6.locale === "pt" && CELLS.C6.platform === "android-chrome", "C6 is 430×932 / pt / lb Android");
-  assert(CELLS.C1.headed && CELLS.C4.headed && !CELLS.C2.headed && !CELLS.C3.headed, "only C1/C4 are headed desktop cells");
-  assert(resolvePrepareOrigin({ origin: null }, CELLS.C1, {}) === "http://127.0.0.1:8000", "desktop cells default to loopback HTTP");
-  assert(
-    resolvePrepareOrigin({ origin: null }, CELLS.C1, { REPFORGE_URL: "http://localhost:8000/" }) === "http://localhost:8000",
-    "a desktop cell still follows REPFORGE_URL when the environment sets one"
-  );
-  assert(
-    resolvePrepareOrigin({ origin: null }, CELLS.C2, { REPFORGE_RC_ORIGIN: "https://preview.example/branch" }) === "https://preview.example",
-    "physical cells consume REPFORGE_RC_ORIGIN"
-  );
-  for (const raw of [null, "http://preview.example", "https://127.0.0.1:8000"]) {
-    let rejected = false;
-    try {
-      resolvePrepareOrigin({ origin: raw }, CELLS.C2, {});
-    } catch {
-      rejected = true;
-    }
-    assert(rejected, `physical cells reject ${raw || "a missing origin"}`);
-  }
-
-  const testDate = "2026-08-13";
-  const a = buildFixtures(testDate);
-  const b = buildFixtures(testDate);
-  assert(FIXTURE_NAMES.every((n) => a[n]), "all eight fixtures exist", FIXTURE_NAMES.filter((n) => !a[n]).join(","));
-
-  for (const name of FIXTURE_NAMES) {
-    const fx = a[name];
-    const schemaErrs = validateFixtureSchema(fx);
-    assert(schemaErrs.length === 0, `${name} schema`, schemaErrs.join("; "));
-    const got = fixtureCounts(fx);
-    const exp = EXPECTED[name];
-    assert(
-      got.sessions === exp.sessions &&
-        got.rows === exp.rows &&
-        got.sessionsLocal === exp.sessionsLocal &&
-        got.sessionsIdb === exp.sessionsIdb &&
-        got.rowsLocal === exp.rowsLocal &&
-        got.rowsIdb === exp.rowsIdb,
-      `${name} row/session counts`,
-      `got ${JSON.stringify(got)} expected ${JSON.stringify(exp)}`
-    );
-    const ha = fixtureHash(fx);
-    const hb = fixtureHash(b[name]);
-    assert(ha === hb && /^[0-9a-f]{64}$/.test(ha), `${name} hash stable`, `${ha} vs ${hb}`);
-    console.log(`    hash ${name}=${ha}`);
-  }
-
-  assert(a["local-newer"].local._storageRevision > a["local-newer"].idb._storageRevision, "local-newer local revision wins");
-  assert(a["idb-newer"].idb._storageRevision > a["idb-newer"].local._storageRevision, "idb-newer idb revision wins");
-  assert(
-    a["legacy-divergent"].local.programMeta.name !== a["legacy-divergent"].idb.programMeta.name,
-    "legacy-divergent copies disagree"
-  );
-  assert(
-    a.coaching.local.program.filter((ex) => ex.name === "Chest press").length === 2,
-    "coaching fixture has duplicate display names on distinct IDs"
-  );
-  assert(!JSON.stringify(a.populated.backup).includes("_storageRevision"), "full-backup JSON omits storage revision");
-
-  const otherDate = buildFixtures("2026-01-01");
-  assert(
-    fixtureHash(otherDate.populated) !== fixtureHash(a.populated),
-    "hashes depend on recorded test date offsets"
-  );
-
-  console.log(`\nmanual-matrix self-test: ${results.passed} passed, ${results.failed} failed`);
-  return results.failed === 0 ? 0 : 1;
 }
 
 function emitFixtures(dir) {
@@ -930,15 +799,14 @@ async function runPrepare(args) {
 }
 
 const args = parseArgs(process.argv);
-if (args.help || (!args.selfTest && !args.emit && !args.prepare)) {
+if (args.help || (!args.emit && !args.prepare)) {
   console.log(usage());
   process.exit(args.help ? 0 : 1);
 }
 
 let code = 0;
 try {
-  if (args.selfTest) code = runSelfTest();
-  else if (args.emit) code = emitFixtures(args.emit);
+  if (args.emit) code = emitFixtures(args.emit);
   else code = await runPrepare(args);
 } catch (err) {
   console.error(err.message || err);

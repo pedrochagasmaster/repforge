@@ -38,7 +38,7 @@ a changed test/tool input reaches no PR suite. CI does not use it.
 
 **Developers on their own machine** may, during correction, run the exact owning suite, or `node tools/run-tests.mjs edit` when ownership is unclear, and may run `node tools/run-tests.mjs packet --base <packet-start-sha>` in parallel when the local environment can complete it usefully; `packet` is supplemental feedback, not merge evidence. If the environment cannot complete `packet` reliably or within its limits, report that limitation and keep it off the critical path rather than duplicating the complete remote inventory locally.
 
-For a non-prose PR, `ci` runs the pull-request inventory on its pushed head; genuinely prose-only PRs verify the plan and skip test jobs. Every run also runs the full lane behind the separate `ci-full` check, after the PR lane: the complete lane on pushes to `main`, the nightly schedule and manual runs, and on a pull request only the full-lane commands and catalog states its changed files can affect, started only once `ci` passed (ADR 0024). Never dispatch `ci-full` by hand. A red `ci-full` on `main` is a main breakage to triage per "When `ci-full` is red on main" below. Since the owner's decision of 2026-11-29, a pull request merges on a green `ci` check on its final head without waiting for `ci-full`, except changes to the trainer relay, install transfer, or any production configuration, which wait for both `ci` and `ci-full`; after merging, the coordinator cancels the merged pull request's remaining `ci-full` jobs. Focused owning proofs, independent review, and the required green CI check(s) on the final head are completion evidence.
+For a non-prose PR, `ci` runs the pull-request inventory on its pushed head; genuinely prose-only PRs verify the plan and skip test jobs. Every run also runs the full lane behind the separate `ci-full` check, after the PR lane: the complete lane on pushes to `main`, the nightly schedule and manual runs, and on a pull request only the full-lane commands and catalog states its changed files can affect, started only once `ci` passed (ADR 0024). Never dispatch `ci-full` by hand. A red `ci-full` on `main` is a main breakage to triage per "When `ci-full` is red on main" below. Since the owner's decision of 2026-11-29, a pull request merges on a green `ci` check on its final head without waiting for `ci-full`, except changes to catalog frames (`docs/ui-screens/`), the trainer relay, install transfer, or any production configuration, which wait for both `ci` and `ci-full`; after merging, the coordinator cancels the merged pull request's remaining `ci-full` jobs. Focused owning proofs, independent review, and the required green CI check(s) on the final head are completion evidence.
 
 Do **not** run the exhaustive local `candidate` mode as routine handoff evidence; use it, or `shard k/n`, only to reproduce a CI failure or diagnose the verification tooling. `edit` and `packet` are feedback, not completion evidence; `branch` (the old `affected` semantics) is diagnostic. Focus an exact failure with `--suite-id` and use runner `--evidence /tmp/proof.json` on a clean commit when provenance is required. Do not retry a failed Actions run to seek green; diagnostic replay never changes red to green. Inspect retained logs/traces. Do not poll Actions repeatedly while useful independent work remains.
 
@@ -75,8 +75,8 @@ whatever the PR lane's result.
 
 | Job | What |
 | --- | --- |
-| `full-fast` | The full lane's selected pure-Node commands (runtime budget, manual-matrix self-test, Program Lab). |
-| `full-browser` × the planned count | The exhaustive catalog verify (every frame), the role/contrast audit over every state × theme × locale, the Direction-D and rules-only audits, the year-long simulation, and the retired dedicated browser permutations; on a pull request, the selected subset. |
+| `full-fast` | The full lane's selected pure-Node commands (runtime budget, Program Lab). |
+| `full-browser` × the planned count | The exhaustive catalog verify (every frame), the role/contrast audit over every state in two theme/language pairs (light English, dark Portuguese), the Direction-D and rules-only audits, the year-long simulation, and the retired dedicated browser permutations; on a pull request, the selected subset. |
 | `ci-full` | The aggregate check: every selected full job passed (after a passing PR lane, on a pull request), and the UI-system shard reports merge: under the catalog-wide never-rendered rule for the complete lane, against exactly the selected states for a targeted one. |
 
 Each job writes its per-command timings to the run's job summary.
@@ -93,9 +93,12 @@ also run CI even when their extension is allowlisted. Any other file, an unknown
 file, a change list the compare API cannot deliver, a push to `main`, the nightly
 schedule or a manual dispatch runs the PR lane. There is no draft/ready distinction and no separate
 remote candidate mode. **The merge gate is a green `ci` check on the PR head**
-without waiting for `ci-full`, except changes to the trainer relay, install
-transfer, or any production configuration, which wait for both `ci` and
-`ci-full` (owner 2026-11-29); the
+without waiting for `ci-full`, except changes to catalog frames
+(`docs/ui-screens/`), the trainer relay, install transfer, or any production
+configuration, which wait for both `ci` and `ci-full` (owner 2026-11-29; the
+frame exception was added on 2026-12-25, because from 2026-11-30 `ci-full`
+failed after a green `ci` on 22 of 39 runs that changed frames and on 11 of 139
+that did not); the
 coordinator cancels a merged pull request's remaining `ci-full` jobs. Nobody dispatches `ci-full` by hand: the push runs it. Pull requests
 test their head commit, so a red run reproduces with `git checkout <sha>` and
 the printed rerun command.
@@ -224,6 +227,26 @@ concurrent jobs, so a run that overlaps another one queues a few shards for
 about one shard's duration; that is why the count is not simply "as many as
 possible".
 
+Each runner works on up to three commands at once (`RUNNER_SLOTS` in
+`test/suites.mjs`, `REPFORGE_SUITE_CONCURRENCY` in the `fast`, `browser`,
+`full-browser` and `full-capture` jobs). Three is temporary. With four, three of
+the first nine full-lane runs went red on tests that then passed alone (runs
+52042120788, 52042400884 and 52049884908, 2026-12-27). Go back to four when the
+known timing tests are fixed and ten consecutive full-lane runs have finished
+without a test that failed and then passed on its replay. A browser suite
+mostly waits on timers and the page: one at a time, a shard kept 1.33 of the
+runner's four cores busy; four at a time, 3.5 (lab run 51783972171, 2026-12-25).
+Commands start longest-first by `seconds`, so a shard is never shorter than its
+longest command. Every command keeps its own process, browser, artifact
+directory and timeout. `seconds` is a command's time on a runner of its own;
+beside three others the same command took longer, about 1.4 times in the full
+lane and 1.8 times in the PR lane (December 27 below), so compare its job-summary
+time with that in mind. A diagnostic replay waits until the
+other commands finish and runs alone, so a failure that needs load shows as
+"failed, then passed alone": treat it as a synchronization defect in the test.
+Commands must not write to a path another command reads. Without the variable,
+which is every local run, commands run one at a time.
+
 The counts come from measured data (2026-10-23, runs 40029356354 and
 39951173955; every browser command's `seconds` is the larger of the two). The
 PR lane's browser commands add up to about 1,950 s; five runners hold about
@@ -236,11 +259,24 @@ The full lane was re-measured on 2026-11-20 (runs 44780322830 and 44789053010;
 every full-lane command's `seconds` is the larger of the two). It had grown to
 about 22,200 s, and twelve runners at roughly 1,850 s each ran close enough to
 the 40-minute job limit that slower runners were cancelled four times that day.
-Fourteen runners now hold about 1,590 s each, about 27 minutes with setup. The
-same measurement put one UI-system render at 7.12 s, so `UI_SYSTEM_STATE_SECONDS`
-is 7.5 and the UI-system sweep is split into 12 commands (about 700 s each,
-inside 85% of their 900 s timeout). The catalog verify sweep is split into 8
-commands (about 620 s each). Both browser matrices retain full history (fetch-depth: 0) for migration
+Fourteen runners now hold about 1,230 s of `seconds` each and work through it
+several commands at a time. The same measurement put one UI-system render at
+7.12 s, so `UI_SYSTEM_STATE_SECONDS` is 7.5. The sweeps are split into fine
+stripes, 21 for the role audit and 36 for the catalog verify: one stripe keeps
+less than one core busy (0.71 for UI-system), and four stripes side by side
+render about three times as many states per minute as one (lab run 51783972171,
+2026-12-25). A verify stripe captures with one browser (`CAPTURE_CONCURRENCY`),
+so every command counts as one slot.
+
+On 2026-12-25 both catalog sweeps lost their repeated frames. The role audit
+renders each state twice, light/English and dark/Portuguese, instead of four
+times: contrast depends on the theme and text fit on the locale. In the 17 red
+runs it had caused in 30 days, the two crossed pairs were never the only ones
+with a finding. The catalog keeps a reduced-motion frame only for the eight
+states that look different with reduced motion; the other 197 repeated the
+normal frame.
+
+Both browser matrices retain full history (fetch-depth: 0) for migration
 tests that read old commit files, but apply filter: blob:none to avoid
 downloading every historical screenshot and other blob on every runner.
 Git fetches missing old blobs on demand; the repository is public and
@@ -248,24 +284,21 @@ persist-credentials: false remains enabled. The planner, service and fast
 jobs stay on shallow checkouts. This changes transfer/setup, not coverage.
 The original efficiency measurements remain in git history.
 
-PR-browser weights were refreshed from complete per-suite timings
-of three successful October 27 CI runs (40489481892, 40491459346,
-40536611865); run 40613851336 is an independent holdout sample.
-The eight largest positive timing mismatches were updated to their
-observed maxima, rounded up. The native gesture gate was underbudgeted:
-188s expected versus 236–290s observed. All 45 browser commands still
-run exactly once, and the five recalibrated shards each budget 431–434s.
-A fixed-duration four-run replay predicts 17–63s less PR-browser
-makespan, including 56s on the holdout. These are simulations, **not
-observed GitHub wall-clock savings**. The original packing measurements remain
-in git history.
+Both lanes' weights were refreshed on December 25 from eight green runs
+(51520927516 to 51773510831): each command that had drifted by 5 s and 15 %
+takes the third quartile of its eight timings. The largest drifts were
+`workout-finish-boundary` (70 s budgeted, 278–400 s measured) and
+`progress-lifecycle` (23 s budgeted, 162–198 s measured), which had grown
+without their weights. Replaying the eight runs' own timings through the new
+packing takes the longest PR shard from a median 693 s to 546 s. When a suite's
+job-summary time is well over its `seconds`, update the weight in that PR.
 
-Full-lane Focus weights were refreshed from run 43280026294 on November 12:
-`focus-geometry` measured 379.84 s after its expanded dock/guess matrix, so its
-weight is 380 s; `max-set-browser` measured 48.88 s, so its weight is 49 s.
-The twelve bins now estimate 1,342–1,345 s each. Shard 1's cancellation in that
-run came from diagnostic replays of two stale assertions, rather than longer
-initial commands; correcting those assertions removes that replay work.
+On December 27 they were checked against the first runs with four commands side by
+side (52036284522, 52036578404, 52042120788, 52042400884 and 52043376785). Each
+command's median time, divided by its lane's own stretch (1.37 and 1.81), replaced
+a weight that was off by 8 s and 15 %. A command this change had trimmed counts
+only the run that has the trim. The PR lane's browser commands now add up to about
+2,900 s, 579 s on each of the five runners.
 
 Focus geometry is now scheduled as nine independent `--only` commands (#765):
 `stability`, `large`, `smallest`, `context`, `effort`, `test-set`, `guess`,
@@ -273,16 +306,24 @@ Focus geometry is now scheduled as nine independent `--only` commands (#765):
 checks. The original combined command reached 553s on main and the 600s cap on
 an unrelated History PR. The split keeps every geometry assertion, the existing
 600s per-command cap, shard counts and job budgets. Each command has its own
-planner weight and artifact id, so the planner can distribute the work. Initial
-weights use locked local section timings (13.45–189.14s), rounded up with 15%
-headroom; CI measurements can refine them. A local
+planner weight and artifact id, so the planner can distribute the work. A local
 full run remains available with `node tools/run-tests.mjs full-browser --suite test/focus-geometry.mjs` (all nine commands), or the existing
 `FOCUS_GEOMETRY_ONLY` selector for a direct invocation.
 
+Five PR suites run the same way, because a shard cannot finish before its longest
+command: `workout-finish-boundary`, `native-feel`, `install-transfer-import`,
+`program-transition-crash-replay` and `progress-lifecycle` took 190 to 370 s each.
+Each declares named sections with `test/lib/sections.mjs`, and `parts(...)` in
+`test/suites.mjs` schedules them as `--only section[,section]` commands.
+`node test/<suite>.mjs` still runs every section. `test/ci.mjs` fails when a
+declared section is missing from the inventory or scheduled twice, and counts a
+split suite as one command against the PR lane's size limit. When a suite passes
+about 150 s, give it sections.
+
 The PR lane keeps five runners within the account's concurrency limit.
-The complete full lane still uses twelve runners with approximately
-1,400s of estimated browser work per runner and remains staged after
-the PR lane.
+The complete full lane uses fourteen and remains staged after the PR lane. A
+targeted full lane gets one runner per `FULL_TARGET_SHARD_SECONDS` (1,200 s) of
+`seconds`, about seven minutes of work with four slots.
 
 The browser jobs cache the Chromium
 shell and its apt packages: the mirror sometimes served the fonts at about
@@ -292,11 +333,10 @@ At `651d5a92` main scheduled 213 commands in 199 files on every PR. The
 adoption put 102 of them in the pull-request inventory (`SUITES`) and the
 other 112 in `FULL_SUITES`, the full lane (below), so nothing main verified
 before is dropped. Program Lab then added 3 PR-lane and 7 full-lane commands.
-`node tools/run-tests.mjs --check` prints the current counts; the ledger
-records them. Scheduling shards and assertions are separate
-measures. The ledger is
-[test-retirement-ledger.json](test-retirement-ledger.json), and the coverage
-contract is in [test-suite-redesign.md](test-suite-redesign.md).
+`node tools/run-tests.mjs --check` prints the current counts. Scheduling shards
+and assertions are separate measures. The coverage contract, the good tests and
+the rules for deleting a test are in
+[test-suite-redesign.md](test-suite-redesign.md).
 
 PR lane: `test/ui-system.mjs` opens the 21 explicitly declared critical frames
 once each. Each settled production frame is shared between a fresh pixel
@@ -310,15 +350,15 @@ device-pixel sampling negatives).
 
 Full lane: the two exhaustive catalog sweeps are split into shard commands.
 
-- `tools/check-ui-system.mjs --shard k/14` renders one stripe of the
-  screen × theme × locale matrix and writes `ui-system-shard.json` beside its
+- `tools/check-ui-system.mjs --shard k/21` renders one stripe of the role
+  matrix, every state in light/English and dark/Portuguese, and writes `ui-system-shard.json` beside its
   evidence. `test/ci.mjs` keeps each stripe's renders × `UI_SYSTEM_STATE_SECONDS`
   (the slowest measured per-state cost) under 85% of its timeout; when the
   catalog outgrows that, raise `UI_SYSTEM_SHARDS` (#456). The rule "every inventory selector rendered somewhere" needs the
   union of all stripes, so the `ci-full` job downloads the shard artifacts and
   runs `node tools/ci-plan.mjs merge-ui-system-full .ci-results/full-shards`
   (browser-free, so the gate installs nothing).
-- `tools/capture-ui-screens.mjs --verify --shard k/8` captures one stripe of the
+- `tools/capture-ui-screens.mjs --verify --shard k/36` captures one stripe of the
   catalog frames into a staging tree. It then compares the complete staged
   catalog with the committed one (`check-ui-screens` registration plus
   `compare-ui-screens` pixels and semantics). The committed frames are the
@@ -338,7 +378,7 @@ Pull-request CI verifies every cell in the explicit representative matrix in `to
 
 To push and take the frames CI rendered:
 
-1. When the critical matrix (`test/ui-system.mjs`) or a catalog verify stripe finds a frame that differs from the committed one, the run publishes the frame it rendered as a `ci-captures-<job>-<index>-<attempt>` artifact, with a `changes-<producer>.json` manifest naming each path, state and reason. The verdict stays red. When a pull request's PR lane is red **only** because critical frames differ (`ci-plan.mjs visual-only`: every failed command is a `test/ui-system.mjs` run marked deterministic, and `fast` and `service` passed), the `full-capture` job runs the targeted verify stripes anyway (`run-tests.mjs full-verify k/n`), so the same run publishes every affected frame and one fetch takes them all. `ci` and `ci-full` stay red until the frames are committed. Where both producers rendered a frame, the verify render is the one placed.
+1. When the critical matrix (`test/ui-system.mjs`) or a catalog verify stripe finds a frame that differs from the committed one, the run publishes the frame it rendered as a `ci-captures-<job>-<index>-<attempt>` artifact, with a `changes-<producer>.json` manifest naming each path, state and reason. The verdict stays red. When a pull request's PR lane is red **only** because critical frames differ (`ci-plan.mjs visual-only`: every failed command is a `test/ui-system.mjs` run marked deterministic, and `fast` and `service` passed), the `full-capture` job runs the targeted verify stripes anyway (`run-tests.mjs full-verify k/n`, four stripes to a runner), so the same run publishes every affected frame and one fetch takes them all. `ci` and `ci-full` stay red until the frames are committed. Where both producers rendered a frame, the verify render is the one placed.
 2. `node tools/fetch-ci-captures.mjs <run-id>` downloads those artifacts, refuses frames rendered from a commit other than your `HEAD` (`--allow-source-mismatch` overrides) and any path that is not a registered catalog frame, and writes them under `docs/ui-screens/screens/`. `--dry-run` lists them.
 3. Review the frames and commit them. Verification stays exactly as strict: the committed frames must match what CI renders on the next run. If entry semantics changed too, recapture those onboarding states locally to refresh `docs/ui-screens/entry-semantics.json`.
 
@@ -370,6 +410,20 @@ their evidence directory (`markDeterministicFailure` in `tools/ci-captures.mjs`)
 and replaying them would only render the same frames again. A scenario error, a
 live role finding in the critical matrix, a protocol assertion or any other
 browser failure keeps its replay, so flakes are still labelled.
+
+"Execution context was destroyed, most likely because of a navigation" does not
+prove that a page moved: Playwright gives that text for any browser error it
+does not know. In December 2026 it hid "Promise was collected", where Chromium
+lost its answer to an `evaluate` that waited for a save that had ended.
+`launchChromium` in `test/browser.mjs` therefore waits for
+`__repforgeStorage.flush()` and `__repforgeWorkoutDraft.flush()` through a note
+on the page. Tests keep writing `page.evaluate(() => window.__repforgeStorage.flush())`.
+The note covers only an `evaluate` that does nothing but wait. One that also does
+something else can still lose its answer, and app code changes how often: with one
+more async function around the Settings save, a bench lost about 7% of such waits
+(0 without it), and the saves had still ended. If the error appears on one branch
+only, compare it with main side by side before you call it a flake.
+
 Successful runs pay no tracing cost. For a targeted local trace:
 
 ```sh
@@ -400,7 +454,7 @@ After editing cached files, hard-reload or clear/unregister the service worker t
 
 ## Test-authoring policy
 
-Verification is risk-based (`docs/test-suite-redesign.md`). Prove algorithms, parsers, canonicalization and combinatorial boundaries through shipped production-module interfaces; reserve real browser journeys for browser state, durability, cross-tab/worker/service-worker protocols and important user flows. Write a failing focused proof before changing behavior. Never scrape private app helpers or recreate production normalization in a fake. Do not preserve redundant historical executables merely for their existence. Moving an important regression out of the pull-request lane requires an explicit retained owner there; exhaustive, permutation and presentation checks run in the full lane (`FULL_SUITES`, ADR 0022) and the ledger records where each went. Substantive browser runs retain source/command/seed/outcome evidence through `tools/run-tests.mjs` and `REPFORGE_ARTIFACT_DIR`.
+Verification is risk-based (`docs/test-suite-redesign.md`). Prove algorithms, parsers, canonicalization and combinatorial boundaries through shipped production-module interfaces; reserve real browser journeys for browser state, durability, cross-tab/worker/service-worker protocols and important user flows. Write a failing focused proof before changing behavior. Never scrape private app helpers or recreate production normalization in a fake. Do not preserve redundant historical executables merely for their existence. Moving an important regression out of the pull-request lane requires an explicit retained owner there; exhaustive, permutation and presentation checks run in the full lane (`FULL_SUITES`, ADR 0022). Substantive browser runs retain source/command/seed/outcome evidence through `tools/run-tests.mjs` and `REPFORGE_ARTIFACT_DIR`.
 
 ## Test retention and limits
 

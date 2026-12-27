@@ -17,7 +17,7 @@ import { LEGACY_TYPECHECK_BASELINE_FILES, applyTypeBaseline, checkTypeBaselineFi
   from "../tools/check-types.mjs";
 import { freeRevision, moveShell, moveStudio } from "../tools/bump-revisions.mjs";
 import { checkAllDocReferences } from "../tools/check-doc-references.mjs";
-import { cssErrors, ledgerErrors } from "../tools/check-inventories.mjs";
+import { cssErrors } from "../tools/check-inventories.mjs";
 import { findSuites } from "../tools/run-tests.mjs";
 import { setupWorktree } from "../tools/setup-worktree.mjs";
 import { headerComment } from "../tools/usage.mjs";
@@ -491,16 +491,19 @@ test("tool-inventory: a tools/ or scripts/ module is scheduled, called, or a lis
   assert.equal(inventory({}).filter((v) => v.match === "no known caller").length, 0);
 });
 
-test("contract checkers: each runs once, a failure shows the checker's own output, and a pass is quiet", () => {
+test("contract checkers: each runs once, a failure shows the checker's own output, and a pass is quiet", async () => {
   const dir = mkdtempSync(join(tmpdir(), "architecture-contracts-"));
   try {
     writeFileSync(join(dir, "good.mjs"), 'console.log("pass: all good");');
     writeFileSync(join(dir, "bad.mjs"), 'console.error("FAIL: the doc says X, the code says Y"); process.exit(1);');
     writeFileSync(join(dir, "args.mjs"), 'process.exit(process.argv.includes("--check") ? 0 : 1);');
-    const results = runContractCheckers(dir, [{ file: "good.mjs", args: [] }, { file: "bad.mjs", args: [] }, { file: "args.mjs", args: ["--check"] }, { file: "missing.mjs", args: [] }]);
-    assert.deepEqual(results.map((r) => [r.file, r.ok]), [["good.mjs", true], ["bad.mjs", false], ["args.mjs", true], ["missing.mjs", false]]);
-    assert.match(results[1].output, /FAIL: the doc says X, the code says Y/, "the checker's own output survives");
-    assert.match(results[3].output, /missing\.mjs/);
+    const checkers = [{ file: "good.mjs", args: [] }, { file: "bad.mjs", args: [] }, { file: "args.mjs", args: ["--check"] }, { file: "missing.mjs", args: [] }];
+    for (const sideBySide of [true, false]) {
+      const results = await runContractCheckers(dir, checkers, sideBySide);
+      assert.deepEqual(results.map((r) => [r.file, r.ok]), [["good.mjs", true], ["bad.mjs", false], ["args.mjs", true], ["missing.mjs", false]]);
+      assert.match(results[1].output, /FAIL: the doc says X, the code says Y/, "the checker's own output survives");
+      assert.match(results[3].output, /missing\.mjs/);
+    }
   } finally { rmSync(dir, { recursive: true, force: true }); }
   assert.equal(new Set(CONTRACT_CHECKERS.map((c) => c.file)).size, CONTRACT_CHECKERS.length, "no checker runs twice");
 });
@@ -555,10 +558,7 @@ test("bump-revisions: the number is free of every other branch, and moves the pa
   assert.deepEqual(moveStudio({ ...studio, sha256: now }), { next: 31, assets: "    REVISION: 31,\n", record: `const RECORDED = { revision: 31, sha256: "${now}" };` });
 });
 
-test("check-inventories: names a stale ledger count and a raw CSS value", () => {
-  const lanes = { pr: [{ file: "test/a.mjs" }, { file: "test/a.mjs" }], full: [{ file: "test/b.mjs" }] };
-  assert.deepEqual(ledgerErrors({ prCommands: 2, prFiles: 1, fullCommands: 1, fullFiles: 1 }, lanes), []);
-  assert.match(ledgerErrors({ prCommands: 1, prFiles: 1, fullCommands: 1, fullFiles: 1 }, lanes).join(), /prCommands is 1 but test\/suites\.mjs schedules 2/);
+test("check-inventories: names a raw CSS value", () => {
   assert.deepEqual(cssErrors("s.css", ".a { color:var(--color-ink); }"), []);
   assert.match(cssErrors("s.css", ".a {\n  color: #fff;\n}").join(), /^s\.css:2 \.a uses a raw value \(color: #fff\); use a token/);
 });

@@ -67,6 +67,7 @@ import { measureRenderedRoles } from "../tools/ui-system-rendered.mjs";
 import { installSeedProgram } from "./fixtures/seed-program.mjs";
 import { openCatalogState } from "./fixtures/catalog-state.mjs";
 import { metricLogRow } from "./fixtures/history-metric-rows.mjs";
+import { suiteSections } from "./lib/sections.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
 
@@ -94,9 +95,10 @@ async function waitForApp(page) {
   });
 }
 
-async function todayPage(browser, { reducedMotion = "no-preference", theme = "light", layer = true } = {}) {
+async function todayPage(browser, { reducedMotion = "no-preference", theme = "light", layer = true, init = null } = {}) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion });
   const page = await context.newPage();
+  if (init) await page.addInitScript(init);
   if (!layer) await page.route("**/motion-layer.js*", route => route.abort());
   page.on("dialog", (d) => d.accept());
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
@@ -1885,30 +1887,21 @@ async function autoSwipe(browser) {
   phase("a push whose animation never reports arriving still ends");
   await page.evaluate(() => window.closeLibrary?.());
   await page.waitForFunction(() => !document.body.classList.contains("is-library") && !document.body.classList.contains("is-pushing"), undefined, { timeout: 5000 });
-  await page.evaluate(() => {
-    window.__realAnimatePush = window.RepForgeMotion.animatePush;
+  // The deadline is the app's own timer, so it is read on the page's clock: real time also counts how busy the runner is.
+  await page.clock.install();
+  const began = await page.evaluate(() => {
     window.RepForgeMotion.animatePush = () => new Promise(() => {});
-    window.__stalledPushStart = performance.now();
     window.openLibrary();
+    return document.body.classList.contains("is-pushing");
   });
-  let stalled;
-  try {
-    await page.waitForFunction(() => !document.body.classList.contains("is-pushing"), undefined, { timeout: 3000 }).catch(() => {});
-    stalled = await page.evaluate(() => ({
-      pushing: document.body.classList.contains("is-pushing"),
-      library: document.body.classList.contains("is-library"),
-      underInert: !!document.querySelector(".is-push-under"),
-      ms: Math.round(performance.now() - window.__stalledPushStart),
-    }));
-  } finally {
-    await page.evaluate(() => {
-      if (window.__realAnimatePush) window.RepForgeMotion.animatePush = window.__realAnimatePush;
-      delete window.__realAnimatePush;
-      delete window.__stalledPushStart;
-    });
-  }
-  assert(!stalled.pushing && stalled.library && !stalled.underInert && stalled.ms <= 2000,
-    "a stalled push animation is ended by the route's deadline: the page arrives and nothing beneath stays inert", JSON.stringify(stalled));
+  await page.clock.fastForward(2000);
+  const stalled = await page.evaluate(() => ({
+    pushing: document.body.classList.contains("is-pushing"),
+    library: document.body.classList.contains("is-library"),
+    underInert: !!document.querySelector(".is-push-under"),
+  }));
+  assert(began && !stalled.pushing && stalled.library && !stalled.underInert,
+    "a stalled push animation is ended by the route's deadline: the page arrives and nothing beneath stays inert", JSON.stringify({ began, ...stalled }));
   await context.close();
 }
 
@@ -2116,6 +2109,24 @@ const scrollToEnd = (page) => page.evaluate(() => window.scrollTo(0, document.do
 const waitScrolled = (page, barSel, want = true) => page.waitForFunction(
   ([s, w]) => document.querySelector(s)?.classList.contains("is-scrolled") === w, [barSel, want], { timeout: 3000 }
 ).then(() => true, () => false);
+/** Keeps the crossings of Today's title while `hold()` is on, and hands them over in one call, as a busy page does. */
+const holdTitleCrossings = () => {
+  let held = null;
+  window.IntersectionObserver = class extends window.IntersectionObserver {
+    constructor(callback, options) {
+      super((entries, observer) => {
+        if (!held || !entries[0].target.matches("#log .page-title")) { callback(entries, observer); return; }
+        held.entries.push(...entries);
+        held.deliver = (all) => callback(all, observer);
+      }, options);
+    }
+  };
+  window.__titleCrossings = {
+    hold: () => { held = { entries: [], deliver: null }; },
+    seen: () => held.entries.map((entry) => entry.isIntersecting),
+    release: () => { const { entries, deliver } = held; held = null; deliver(entries); },
+  };
+};
 /** The title's own opacity transition (160ms) runs after the class flips, so
  * a read taken straight after `waitScrolled` can still catch its start value;
  * wait for the transition's end state instead of reading right after the class change. */
@@ -2252,6 +2263,31 @@ async function navigationBars(browser) {
     await page.evaluate(() => window.scrollTo(0, 0));
     const reachedTop = await waitScrolled(page, "#logTopbar", false);
     assert(reachedTop, "scrolling back up clears both again");
+    await context.close();
+  }
+
+  phase("Crossings reported together leave the bar where the last one put the title");
+  {
+    const { context, page } = await todayPage(browser, { init: holdTitleCrossings });
+    const crossed = (want) => page.waitForFunction((w) => window.__titleCrossings.seen().join() === w, want.join(), { timeout: 5000 });
+    const release = () => page.evaluate(() => {
+      window.__titleCrossings.release();
+      return document.querySelector("#logTopbar").classList.contains("is-scrolled");
+    });
+    await page.evaluate(() => window.__titleCrossings.hold());
+    await scrollToEnd(page);
+    await crossed([false]);
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await crossed([false, true]);
+    assert(await release() === false, "scrolled away and back at the top: no bar over the title");
+    await scrollToEnd(page);
+    await waitScrolled(page, "#logTopbar", true);
+    await page.evaluate(() => window.__titleCrossings.hold());
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await crossed([true]);
+    await scrollToEnd(page);
+    await crossed([true, false]);
+    assert(await release() === true, "back to the top and scrolled away again: the bar stays");
     await context.close();
   }
 
@@ -2894,16 +2930,19 @@ async function dockGuard(browser) {
   } finally { await context.close(); }
 }
 
-// NATIVE_FEEL_ONLY=dock runs the viewport guard regression; =press runs the held scroller-press regression, =rest runs the ten-cycle held Settings probe, =large runs just phase 5, =shelf just its addendum, =wheel just the wheel picker and =swipe just the
-// history and back-swipe phases, =appearance just Appearance control behaviour, =controls all native controls, =refresh just the catalog layout regressions, and =core the remaining phases.
-// dock + refresh + core + large covers the complete suite, including the shelf addendum, within separate runner limits; CI runs everything.
-const ONLY = process.env.NATIVE_FEEL_ONLY || "";
+// --only names sections; CI runs them as separate commands. NATIVE_FEEL_ONLY=rest is a local probe of ten held Settings
+// cycles, and =appearance runs only the Appearance control.
+const runs = suiteSections(["dock", "press", "controls", "wheel", "navigation", "large", "per-side"]);
+const PROBE = process.env.NATIVE_FEEL_ONLY || "";
+if (!["", "rest", "appearance"].includes(PROBE)) throw new Error(`Unknown NATIVE_FEEL_ONLY probe ${PROBE}; use --only for a section`);
+const wants = (section) => !PROBE && runs(section);
 const browser = await launchChromium();
 try {
- if (!ONLY || ONLY === "dock") await dockGuard(browser);
- if (ONLY === "press") await scrollerPress(browser);
- if (!ONLY || ONLY === "refresh") await refreshLayout(browser);
- if (!ONLY || ONLY === "core") {
+ if (wants("dock")) {
+  await dockGuard(browser);
+  await refreshLayout(browser);
+ }
+ if (wants("press")) {
   phase("A primary action is pressed on touch-down");
   {
     const { context, page, touch } = await todayPage(browser);
@@ -3059,6 +3098,8 @@ try {
     await context.close();
   }
 
+ }
+ if (wants("controls")) {
   await controlsWithoutMotionLayer(browser);
   await nativeEditorControls(browser);
   await reducedMotionSheets(browser);
@@ -3066,8 +3107,12 @@ try {
   await detents(browser);
   await dayPickerCommits(browser);
   await libraryOverEditorSheet(browser);
+ }
+ if (wants("wheel")) {
   await wheelPicker(browser);
   await wheelPhysics(browser);
+ }
+ if (wants("navigation")) {
   await routeHistory(browser);
   await autoSwipe(browser);
   await standaloneSwipe(browser);
@@ -3075,30 +3120,22 @@ try {
   await editorSheetTab(browser);
   await navigationBars(browser);
   await editorSheetAndBar(browser);
-  await perSideOverflow(browser);
  }
-  if (ONLY === "rest") {
-    const { context, page } = await todayPage(browser);
-    await page.click("#openSettings");
-    await restStepperRelease(page);
-    await context.close();
-  }
-  if (ONLY === "appearance") await nativeControls(browser, { appearanceOnly: true });
-  if (ONLY === "controls") await nativeControls(browser);
-  if (ONLY === "wheel") {
-    await wheelPicker(browser);
-    await wheelPhysics(browser);
-  }
-  if (!ONLY || ONLY === "large") {
-    await largeTextFocus(browser);
-    await largeTextDock(browser);
-  }
-  if (ONLY === "swipe") {
-    await routeHistory(browser);
-    await autoSwipe(browser);
-    await standaloneSwipe(browser);
-  }
-  if (!["dock", "wheel", "swipe", "rest", "refresh", "press", "core", "appearance", "controls"].includes(ONLY)) await concentricShelf(browser);
+ if (wants("large")) {
+  await largeTextFocus(browser);
+  await largeTextDock(browser);
+ }
+ if (wants("per-side")) {
+  await perSideOverflow(browser);
+  await concentricShelf(browser);
+ }
+ if (PROBE === "rest") {
+  const { context, page } = await todayPage(browser);
+  await page.click("#openSettings");
+  await restStepperRelease(page);
+  await context.close();
+ }
+ if (PROBE === "appearance") await nativeControls(browser, { appearanceOnly: true });
 } finally {
   await browser.close();
 }

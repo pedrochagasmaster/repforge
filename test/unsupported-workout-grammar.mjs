@@ -33,6 +33,5 @@ assert.equal(index.match(/<script src="unsupported-workout-grammar\.js"><\/scrip
   "index.html loads the measurement module exactly once, without a query revision");
 assert.ok(index.indexOf('src="telemetry.js"') < index.indexOf('src="unsupported-workout-grammar.js"'),
   "the measurement module loads after telemetry.js");
-assert.doesNotMatch(worker, /const SHELL\s*=/, "the retired SHELL set is not reintroduced");
 
 console.log("unsupported workout grammar: canonical categories normalize safely");

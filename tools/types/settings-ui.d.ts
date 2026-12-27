@@ -154,7 +154,7 @@ type SettingsHost = {
   commitProposedState: (
     proposal: SettingsAppState,
     io?: unknown,
-    opts?: { effect?: SettingsDraftEffect | null }
+    opts?: { asked?: { settings: SettingsRecord }; effect?: SettingsDraftEffect | null }
   ) => Promise<SettingsCommitResult>;
   reloadDraftAfterEffect: () => Promise<unknown>;
   applyRest: (result: unknown) => void;

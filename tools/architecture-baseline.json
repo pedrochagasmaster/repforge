@@ -997,13 +997,8 @@
       {
         "file": "test/entry-landing.mjs",
         "match": "closeTour",
-        "count": 3,
+        "count": 2,
         "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
-      },
-      {
-        "file": "test/entry-landing.mjs",
-        "match": "startTour",
-        "reason": "calls startTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
       },
       {
         "file": "test/exercise-display-name.mjs",
@@ -1196,13 +1191,8 @@
       {
         "file": "test/simulation.mjs",
         "match": "closeTour",
-        "count": 5,
+        "count": 4,
         "reason": "calls closeTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
-      },
-      {
-        "file": "test/simulation.mjs",
-        "match": "startTour",
-        "reason": "calls startTour, which no root script defines any more (closeTour was removed in dfca62330), so the guarded call passes and does nothing; recorded when the rule was added (Plan 088 W20), removal is a separate cleanup"
       },
       {
         "file": "test/slot-alternates.mjs",

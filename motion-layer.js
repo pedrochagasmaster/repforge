@@ -680,9 +680,8 @@
     panel.classList.toggle(COLLAPSING, !open);
     panel.style.height = "";
     const to = open ? panel.getBoundingClientRect().height : 0;
-    if (Math.abs(to - from) < 1) {
-      disclosureRuns.get(panel)?.abandon?.();
-      disclosureRuns.delete(panel);
+    // A live run goes on painting its own height, so only another run can end it.
+    if (Math.abs(to - from) < 1 && !disclosureRuns.has(panel)) {
       panel.classList.remove(COLLAPSING);
       panel.style.height = "";
       panel.style.overflow = "";
@@ -724,9 +723,7 @@
     apply();
     slot.style.height = "";
     const to = slot.getBoundingClientRect().height;
-    if (Math.abs(to - from) < 1) {
-      disclosureRuns.get(slot)?.abandon?.();
-      disclosureRuns.delete(slot);
+    if (Math.abs(to - from) < 1 && !disclosureRuns.has(slot)) {
       slot.style.overflow = "";
       slot.style.height = "";
       hint(slot, null);
