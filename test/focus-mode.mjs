@@ -1142,7 +1142,9 @@ async function main() {
   const x = Math.round(box.x + box.width - 24);
   await page.mouse.move(x, y);
   await page.mouse.down();
-  for (const step of [-40, -110, -190]) {
+  // Past half a card (the deck ignores the first 10 px): the measurements below hold the pointer still, and after 100 ms
+  // the app gives a still release no momentum, so a shorter drag advanced only when they ran fast enough.
+  for (const step of [-40, -110, -190, -240]) {
     await page.mouse.move(x + step, y);
     await nextFrame(page);
   }

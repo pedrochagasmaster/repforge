@@ -322,7 +322,7 @@ export const FULL_SUITES = {
     s("test/motion-integration.mjs", [], { seconds: 171 }),
     s("test/session-summary.mjs", [], { domains: ["workout", "today", "history", "progress"], seconds: 83 }),
     s("test/exercise-display-name.mjs", [], { domains: ["workout", "history", "progress", "program", "today", "entry"], seconds: 62 }),
-    s("test/simulation.mjs", [], {"domains": ["workout", "progress", "history"], "env": {"REPFORGE_SIM_WEEKS": "52", "REPFORGE_PROFILE": "1"}, "timeoutMs": 1200000, seconds: 454 }),
+    s("test/simulation.mjs", [], {"domains": ["workout", "progress", "history"], "env": {"REPFORGE_SIM_WEEKS": "52", "REPFORGE_PROFILE": "1"}, "timeoutMs": 900000, seconds: 311 }),
     s("test/telemetry-runtime.mjs", [], { seconds: 182 }),
     s("test/install-transfer-telemetry.mjs", [], { seconds: 6 }),
     ...shards(UI_SYSTEM_SHARDS).map((shard) =>
