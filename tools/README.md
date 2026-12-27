@@ -800,8 +800,14 @@ the `sw.js` precache list, and a new `CACHE`. A changed file that the trainer
 site ships moves `REVISION` in `studio/studio-assets.js` and its recorded
 fingerprint in `studio/test/sw.test.mjs`. The number is the next one above main
 and above every branch pushed in the last two weeks, with or without a pull
-request; a number this branch holds alone is kept. After merging main, take
-either side of a conflicting revision line and run it again.
+request; a number this branch holds alone is kept. To use an assigned number,
+write it in `CACHE` first. After merging main, take either side of a conflicting
+revision line and run it again: files only main changed get main's revision.
+
+Two branches that choose before either is pushed take the same number. Once both
+are pushed, `check-inventories.mjs` fails in each; the first to run this command
+moves, and the other keeps its number. CI does not check this, so run
+`next-revision.mjs --pr <n>` before a merge.
 
 ## next-revision.mjs
 
