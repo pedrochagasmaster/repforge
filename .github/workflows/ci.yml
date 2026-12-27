@@ -11,6 +11,8 @@
 #    lane never spends a full run and the two lanes do not compete for runners.
 #    The merge gate is both checks green. A failure on main is a red check on
 #    main (triage: docs/ci.md).
+# A push to main does not repeat a lane's browser jobs when a run passed that whole
+# lane on exactly the same tree in the last seven days (ADR 0029).
 # Browser work is split across balanced shards (CI_SHARDS, and FULL_SHARDS or a
 # targeted count from the plan); the account allows 20 concurrent jobs.
 name: CI
@@ -42,9 +44,17 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      # To find a run that already passed on exactly the tree pushed to main.
+      actions: read
     outputs:
       run: ${{ steps.plan.outputs.run }}
       reason: ${{ steps.plan.outputs.reason }}
+      tree: ${{ steps.plan.outputs.tree }}
+      proven_ci: ${{ steps.plan.outputs.proven_ci }}
+      proven_full: ${{ steps.plan.outputs.proven_full }}
+      browser: ${{ steps.plan.outputs.browser }}
       shards: ${{ steps.plan.outputs.shards }}
       full_run: ${{ steps.plan.outputs.full_run }}
       full_fast: ${{ steps.plan.outputs.full_fast }}
@@ -107,7 +117,8 @@ jobs:
 
   browser:
     needs: plan
-    if: needs.plan.outputs.run == 'true'
+    # The planner of an older branch does not publish `browser`; its shards run.
+    if: needs.plan.outputs.run == 'true' && needs.plan.outputs.browser != 'false'
     runs-on: ubuntu-latest
     # Full-history checkout can take 10 minutes. Keep time for the suites and artifacts.
     timeout-minutes: 30
@@ -249,7 +260,7 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"
-      - if: needs.plan.outputs.run == 'true'
+      - if: needs.plan.outputs.run == 'true' && needs.browser.result != 'skipped'
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: shard-*
@@ -261,13 +272,26 @@ jobs:
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: node tools/ci-plan.mjs visual-only .ci-results/shards
-      - name: Require every selected job to pass
+      - id: gate
+        name: Require every selected job to pass
         env:
           NEEDS: ${{ toJSON(needs) }}
         run: node tools/ci-plan.mjs gate
-      - if: needs.plan.outputs.run == 'true'
+      - if: needs.plan.outputs.run == 'true' && needs.browser.result != 'skipped'
         name: Validate the complete critical UI report
         run: node tools/ci-plan.mjs merge-ui-system .ci-results/shards
+      # The lane is green. If the gate names a proof, a push of exactly this tree to
+      # main can skip the browser shards (findProof in tools/ci-plan.mjs).
+      - if: steps.gate.outputs.proof != ''
+        name: Record that this tree passed the PR lane
+        run: echo "$CI_SOURCE_SHA passed ci in run $GITHUB_RUN_ID" > proven.txt
+      - if: steps.gate.outputs.proof != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.gate.outputs.proof }}
+          path: proven.txt
+          retention-days: 7
 
   # ------------------------------------------------------------ full lane
   # Staged behind the PR lane on pull requests (needs.ci); on main, nightly and
@@ -457,7 +481,8 @@ jobs:
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: "22"
-      - name: Require every selected full-lane job to pass
+      - id: gate
+        name: Require every selected full-lane job to pass
         env:
           NEEDS: ${{ toJSON(needs) }}
           EVENT: ${{ github.event_name }}
@@ -472,3 +497,14 @@ jobs:
         env:
           REPFORGE_FULL_SELECTION: ${{ needs.plan.outputs.full_selection }}
         run: node tools/ci-plan.mjs merge-ui-system-full .ci-results/full-shards
+      # The same record for the full lane; the gate names none for a targeted one.
+      - if: steps.gate.outputs.proof != ''
+        name: Record that this tree passed the complete full lane
+        run: echo "$CI_SOURCE_SHA passed ci-full in run $GITHUB_RUN_ID" > proven.txt
+      - if: steps.gate.outputs.proof != ''
+        continue-on-error: true
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ${{ steps.gate.outputs.proof }}
+          path: proven.txt
+          retention-days: 7
