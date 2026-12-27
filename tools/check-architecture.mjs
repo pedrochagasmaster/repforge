@@ -12,7 +12,7 @@
  *                                                rule that already has one: the baseline only shrinks)
  *   node tools/check-architecture.mjs --no-contracts    skip the spawned contract checkers (the rules alone, about 2 s)
  *
- * After the rules it runs the static contract checkers of CONTRACT_CHECKERS once each, so a doc, a policy or a fixture
+ * It also runs the static contract checkers of CONTRACT_CHECKERS once each, so a doc, a policy or a fixture
  * that drifts fails the fast lane with that checker's own output.
  *
  * Each rule is a function of a read-only repository model that returns violations
@@ -21,8 +21,9 @@
  * the number of occurrences it allows; the baseline may only shrink. test/architecture-check.mjs holds the negative
  * controls: each rule fires on a minimal violating input and stays quiet on a conforming one.
  */
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
+import { availableParallelism } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseIndexHtml, parseServiceWorker } from "./release-inventory.mjs";
@@ -40,6 +41,67 @@ export const SEAM_MANIFEST_PATH = "tools/test-seams.json";
 // ------------------------------------------------------------------------------------------------ lexical scanning
 
 const REGEX_PREFIX_WORDS = new Set(["return", "typeof", "case", "do", "else", "in", "of", "new", "delete", "void", "throw", "instanceof", "yield", "await"]);
+const REGEX_PREFIX_CHARS = "(,=:[!&|?{};+-*%<>~^";
+const NEWLINE = 10, DOUBLE = 34, DOLLAR = 36, SINGLE = 39, STAR = 42, SLASH = 47, SQUARE_OPEN = 91, BACKSLASH = 92, SQUARE_CLOSE = 93, BACKTICK = 96, BRACE_OPEN = 123, BRACE_CLOSE = 125;
+// The scanner reads tens of megabytes per run, so it classifies character codes by table: 1 starts a name, 2 continues one, 3 is a space.
+const NAME_START = 1, NAME_PART = 2, SPACE = 3;
+const CHAR_CLASS = Uint8Array.from({ length: 128 }, (_, code) => {
+  const c = String.fromCharCode(code);
+  if (/[A-Za-z_$]/.test(c)) return NAME_START;
+  if (/\d/.test(c)) return NAME_PART;
+  return /\s/.test(c) ? SPACE : 0;
+});
+const isSpaceCode = (code) => (code < 128 ? CHAR_CLASS[code] === SPACE : /\s/.test(String.fromCharCode(code)));
+const isNameStart = (code) => code < 128 && CHAR_CLASS[code] === NAME_START;
+const isNamePart = (code) => code < 128 && (CHAR_CLASS[code] === NAME_START || CHAR_CLASS[code] === NAME_PART);
+const isLetter = (code) => (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+
+/** Copies a source except the ranges it is told to blank, which become spaces with their newlines kept. Ranges only move forward. */
+function blankingCopy(text) {
+  const pieces = [];
+  let copied = 0, newline = text.indexOf("\n");
+  return {
+    blank(from, end) {
+      const to = Math.min(end, text.length);
+      if (to <= from) return;
+      pieces.push(text.slice(copied, from));
+      let k = from;
+      while (newline >= 0 && newline < to) {
+        if (newline >= k) { pieces.push(" ".repeat(newline - k), "\n"); k = newline + 1; }
+        newline = text.indexOf("\n", newline + 1);
+      }
+      pieces.push(" ".repeat(to - k));
+      copied = to;
+    },
+    finish: () => { pieces.push(text.slice(copied)); return pieces.join(""); },
+  };
+}
+
+/** The end of a regex literal's body that opens at `open`: the closing slash, or the line's end when it has none. */
+function regexEnd(text, open) {
+  let j = open + 1, inClass = false;
+  for (; j < text.length; j++) {
+    const code = text.charCodeAt(j);
+    if (code === NEWLINE || (code === SLASH && !inClass)) break;
+    if (code === BACKSLASH) j++;
+    else if (code === SQUARE_OPEN) inClass = true;
+    else if (code === SQUARE_CLOSE) inClass = false;
+  }
+  return j;
+}
+
+/** Reads quoted text from `start` until `stops(code, index)`: `{ end, value }`, with each escape reduced to its character. */
+function quotedText(text, start, stops) {
+  let value = "", from = start, j = start;
+  while (j < text.length) {
+    const code = text.charCodeAt(j);
+    if (stops(code, j)) break;
+    if (code !== BACKSLASH) { j++; continue; }
+    value += text.slice(from, j) + (text[j + 1] ?? "");
+    j += 2; from = j;
+  }
+  return { end: j, value: value + text.slice(from, j) };
+}
 
 /**
  * `code` is the source with comments and the contents of strings, templates and regexes replaced by spaces (newlines
@@ -48,75 +110,58 @@ const REGEX_PREFIX_WORDS = new Set(["return", "typeof", "case", "do", "else", "i
  */
 export function scanSource(source) {
   const text = String(source ?? "");
-  const out = text.split("");
-  const strings = [];
-  const regexes = [];
-  const comments = [];
-  const blank = (from, to) => { for (let k = from; k < to; k++) if (out[k] !== "\n") out[k] = " "; };
+  const out = blankingCopy(text);
+  const strings = [], regexes = [], comments = [];
   const templateDepth = []; // brace depth at which each open `${` returns to its template
-  let depth = 0;
-  let last = ""; // last significant code character, for the regex/division decision
-  let lastWord = "";
-  let i = 0;
-  const readTemplateChunk = (start) => {
-    let j = start, value = "";
-    while (j < text.length) {
-      const c = text[j];
-      if (c === "\\") { value += text[j + 1] ?? ""; j += 2; continue; }
-      if (c === "`") { if (value) strings.push({ value, index: start, kind: "template" }); blank(start, j); return { end: j + 1, open: false }; }
-      if (c === "$" && text[j + 1] === "{") { if (value) strings.push({ value, index: start, kind: "template" }); blank(start, j); return { end: j + 2, open: true }; }
-      value += c; j++;
-    }
-    blank(start, j);
-    return { end: j, open: false };
+  let depth = 0, i = 0;
+  let last = 0; // code of the last significant character, for the regex/division decision; a name or a literal counts as "a"
+  let wordFrom = 0, wordTo = 0; // the last name, when nothing significant followed it
+  const operand = () => { last = 97; wordTo = wordFrom = 0; };
+  const comment = (stop) => { comments.push({ value: text.slice(i, stop), index: i }); out.blank(i, stop); i = stop; };
+  const templateChunk = (start) => {
+    const { end, value } = quotedText(text, start, (code, j) => code === BACKTICK || (code === DOLLAR && text.charCodeAt(j + 1) === BRACE_OPEN));
+    if (value && end < text.length) strings.push({ value, index: start, kind: "template" });
+    out.blank(start, end);
+    if (end < text.length && text.charCodeAt(end) === DOLLAR) { templateDepth.push(depth); depth++; last = BRACE_OPEN; i = end + 2; }
+    else { last = 97; i = end < text.length ? end + 1 : end; }
+    wordTo = wordFrom = 0;
   };
+  const startsRegex = () => !last || REGEX_PREFIX_CHARS.includes(String.fromCharCode(last)) || (wordTo > wordFrom && REGEX_PREFIX_WORDS.has(text.slice(wordFrom, wordTo)));
   while (i < text.length) {
-    const c = text[i];
-    if (c === "/" && text[i + 1] === "/") { const end = text.indexOf("\n", i); const stop = end < 0 ? text.length : end; comments.push({ value: text.slice(i, stop), index: i }); blank(i, stop); i = stop; continue; }
-    if (c === "/" && text[i + 1] === "*") { const end = text.indexOf("*/", i + 2); const stop = end < 0 ? text.length : end + 2; comments.push({ value: text.slice(i, stop), index: i }); blank(i, stop); i = stop; continue; }
-    if (c === '"' || c === "'") {
-      let j = i + 1, value = "";
-      while (j < text.length && text[j] !== c && text[j] !== "\n") { if (text[j] === "\\") { value += text[j + 1] ?? ""; j += 2; } else value += text[j++]; }
+    const code = text.charCodeAt(i);
+    if (isNameStart(code)) {
+      let j = i + 1; while (isNamePart(text.charCodeAt(j))) j++;
+      operand(); wordFrom = i; wordTo = j; i = j; continue;
+    }
+    if (isSpaceCode(code)) { i++; continue; }
+    if (code === SLASH) {
+      const next = text.charCodeAt(i + 1);
+      if (next === SLASH) { const end = text.indexOf("\n", i); comment(end < 0 ? text.length : end); continue; }
+      if (next === STAR) { const end = text.indexOf("*/", i + 2); comment(end < 0 ? text.length : end + 2); continue; }
+      if (startsRegex()) {
+        const end = regexEnd(text, i);
+        regexes.push({ value: text.slice(i + 1, end), index: i });
+        out.blank(i + 1, end);
+        i = end + 1;
+        while (isLetter(text.charCodeAt(i))) i++;
+        operand(); continue;
+      }
+    }
+    if (code === DOUBLE || code === SINGLE) {
+      const { end, value } = quotedText(text, i + 1, (c) => c === code || c === NEWLINE);
       strings.push({ value, index: i, kind: "string" });
-      blank(i + 1, j); i = j + 1; last = "a"; lastWord = ""; continue;
+      out.blank(i + 1, end); i = end + 1; operand(); continue;
     }
-    if (c === "`") {
-      const chunk = readTemplateChunk(i + 1);
-      if (chunk.open) { templateDepth.push(depth); depth++; last = "{"; } else last = "a";
-      i = chunk.end; lastWord = ""; continue;
-    }
-    if (c === "/" && (!last || "(,=:[!&|?{};+-*%<>~^".includes(last) || REGEX_PREFIX_WORDS.has(lastWord))) {
-      let j = i + 1, inClass = false;
-      while (j < text.length && text[j] !== "\n") {
-        if (text[j] === "\\") { j += 2; continue; }
-        if (text[j] === "[") inClass = true; else if (text[j] === "]") inClass = false;
-        else if (text[j] === "/" && !inClass) break;
-        j++;
-      }
-      regexes.push({ value: text.slice(i + 1, j), index: i });
-      blank(i + 1, j);
-      i = j + 1;
-      while (/[a-z]/i.test(text[i] ?? "")) i++;
-      last = "a"; lastWord = ""; continue;
-    }
-    if (c === "{") depth++;
-    if (c === "}") {
-      if (templateDepth.length && templateDepth[templateDepth.length - 1] === depth - 1) {
-        templateDepth.pop(); depth--;
-        const chunk = readTemplateChunk(i + 1);
-        if (chunk.open) { templateDepth.push(depth); depth++; last = "{"; } else last = "a";
-        i = chunk.end; lastWord = ""; continue;
-      }
+    if (code === BACKTICK) { templateChunk(i + 1); continue; }
+    if (code === BRACE_OPEN) depth++;
+    if (code === BRACE_CLOSE) {
       depth--;
+      if (templateDepth.length && templateDepth[templateDepth.length - 1] === depth) { templateDepth.pop(); templateChunk(i + 1); continue; }
     }
-    if (/[A-Za-z_$]/.test(c)) {
-      let j = i; while (/[\w$]/.test(text[j] ?? "")) j++;
-      lastWord = text.slice(i, j); last = "a"; i = j; continue;
-    }
-    if (!/\s/.test(c)) { last = c; lastWord = ""; }
+    last = code; wordTo = wordFrom = 0;
     i++;
   }
-  return { code: out.join(""), strings, regexes, comments };
+  return { code: out.finish(), strings, regexes, comments };
 }
 
 const lineStarts = new Map();
@@ -932,14 +977,28 @@ export const CONTRACT_CHECKERS = [
   { file: "tools/check-types.mjs", args: ["--optional-env"], proves: "handwritten root scripts pass strict TypeScript (--checkJs --strict) without growing past tools/typecheck-baseline.json" },
 ];
 
-/** Runs each checker once from the repository root: `{ file, ok, ms, output }` with its stdout and stderr. */
-export function runContractCheckers(root = ROOT, checkers = CONTRACT_CHECKERS) {
-  return checkers.map(({ file, args = [] }) => {
-    const started = Date.now();
-    const run = spawnSync(process.execPath, [file, ...args], { cwd: root, encoding: "utf8", maxBuffer: 16 * 1024 * 1024 });
-    const output = `${run.stdout ?? ""}${run.stderr ?? ""}${run.error ? `${run.error.message}\n` : ""}`.trim();
-    return { file, ok: run.status === 0 && !run.error, ms: Date.now() - started, output };
+/** Runs one checker from `root`: `{ file, ok, ms, output }` with its stdout and stderr. */
+function runContractChecker(root, { file, args = [] }) {
+  const started = Date.now();
+  return new Promise((settle) => {
+    const run = spawn(process.execPath, [file, ...args], { cwd: root, stdio: ["ignore", "pipe", "pipe"] });
+    const output = { stdout: "", stderr: "" };
+    for (const stream of ["stdout", "stderr"]) run[stream].setEncoding("utf8").on("data", (text) => { output[stream] += text; });
+    const finish = (ok, note = "") => settle({ file, ok, ms: Date.now() - started, output: `${output.stdout}${output.stderr}${note}`.trim() });
+    run.on("error", (error) => finish(false, `${error.message}\n`));
+    run.on("close", (status) => finish(status === 0));
   });
+}
+
+/** Each checker is its own process, so on a small shared machine running them together costs memory and saves no time. */
+const RUNS_SIDE_BY_SIDE = availableParallelism() >= 4;
+
+/** Runs each checker once: their results in the order given. */
+export async function runContractCheckers(root = ROOT, checkers = CONTRACT_CHECKERS, sideBySide = RUNS_SIDE_BY_SIDE) {
+  if (sideBySide) return Promise.all(checkers.map((checker) => runContractChecker(root, checker)));
+  const results = [];
+  for (const checker of checkers) results.push(await runContractChecker(root, checker));
+  return results;
 }
 
 /**
@@ -1976,7 +2035,7 @@ export function checkRepository(model = readRepository(), baseline = JSON.parse(
   return { violations, ...applyBaseline(violations, baseline) };
 }
 
-function main(argv) {
+async function main(argv) {
   const started = Date.now();
   const model = readRepository();
   const baseline = JSON.parse(model.text(BASELINE_PATH) ?? "{}");
@@ -1987,6 +2046,8 @@ function main(argv) {
     console.log(`architecture: ${SEAM_MANIFEST_PATH} lists ${seams.length} seam(s)`);
     return 0;
   }
+  const rulesOnly = ["--no-contracts", "--record", "--prune"].some((flag) => argv.includes(flag));
+  const early = RUNS_SIDE_BY_SIDE && !rulesOnly ? runContractCheckers() : null; // started first, they run while the rules do
   const { violations, failures, stale } = checkRepository(model, baseline);
   if (argv.includes("--record")) {
     const id = argv[argv.indexOf("--record") + 1];
@@ -2005,7 +2066,7 @@ function main(argv) {
     return 0;
   }
   for (const v of [...failures, ...stale]) console.error(formatViolation(v));
-  const contracts = argv.includes("--no-contracts") ? [] : runContractCheckers();
+  const contracts = rulesOnly ? [] : await (early ?? runContractCheckers());
   for (const result of contracts.filter((item) => !item.ok)) console.error(`${result.file}  contract-checker  failed; its own output:\n${result.output.replace(/^/gm, "    ")}`);
   const perRule = RULES.map((rule) => `${rule.id} ${violations.filter((v) => v.rule === rule.id).length}`).join(", ");
   const contractFailures = contracts.filter((item) => !item.ok).length;
@@ -2023,4 +2084,4 @@ function main(argv) {
   return 0;
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) process.exit(main(process.argv.slice(2)));
+if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) process.exit(await main(process.argv.slice(2)));

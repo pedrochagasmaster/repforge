@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { EventEmitter } from "node:events";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
@@ -23,7 +23,7 @@ import { changedFilesForTests, changedFilesForEdit, changedFilesForPacket, fullL
 import { execute, maybeStartLocalPreview, runLane, shardPlan, suiteSlots } from "../tools/run-tests.mjs";
 import { checkRemovedReferences } from "../tools/check-doc-references.mjs";
 import { summarizeBenchmark } from "../tools/benchmark-tests.mjs";
-import { parseArgs as parseRevisionArgs, planRevision, revisionOf } from "../tools/next-revision.mjs";
+import { parseArgs as parseRevisionArgs, planRevision, revisionOf, stateFromTrees } from "../tools/next-revision.mjs";
 import { maskCacheRevision, maskRevisionTokens, parseCacheDeclaration, parseIndexHtml, parseServiceWorker, readReleaseInventory } from "../tools/release-inventory.mjs";
 import { stripAppBootCall } from "../tools/app-runtime-harness.mjs";
 import { mimeType, startStaticServer } from "./lib/static-server.mjs";
@@ -742,6 +742,19 @@ test("runners that compare history use blobless checkout without losing historic
     assert.equal((body.match(/fetch-depth: 0/g) || []).length, 1, `${name} keeps exactly one full-history checkout`);
   }
   assert.doesNotMatch(section("plan"), /filter: blob:none/, "the planner keeps its ordinary shallow checkout");
+});
+
+test("the planner, the gates and the service lane check out the repository without its reviewed images", () => {
+  const workflow = readFileSync(join(process.cwd(), ".github/workflows/ci.yml"), "utf8");
+  const jobs = workflow.slice(workflow.indexOf("\njobs:\n")).split(/\n  (?=[a-z][a-z0-9-]*:\n)/);
+  const sparse = jobs.filter((body) => /sparse-checkout: \|/.test(body));
+  assert.deepEqual(sparse.map((body) => body.split(":")[0]).sort(), ["ci", "ci-full", "plan", "service"],
+    "a job that renders, compares or scans the tree keeps every file");
+  const patterns = ["/*", "!/docs/**/*.png", "!/docs/**/*.jpg", "!/docs/**/*.webp", "!/assets/exercise-gifs/"];
+  for (const body of sparse) {
+    const listed = body.match(/sparse-checkout: \|\n((?: {12}\S+\n)+) {10}sparse-checkout-cone-mode: false\n/)?.[1];
+    assert.deepEqual(listed?.trim().split(/\s+/), patterns, "only images stay out: the trainer site's tests import a module from docs/design");
+  }
 });
 
 test("the workflow stages the targeted full lane behind a passing PR lane", () => {
@@ -2070,6 +2083,25 @@ test("release-inventory: the working tree's inventory is read in full", () => {
     "the live index.html scripts and stylesheets are read", live.scripts.length);
 });
 
+test("the test syntax gate fails a broken module with node's own message and passes a valid one", () => {
+  const dir = mkdtempSync(join(tmpdir(), "taurifer-syntax-gate-"));
+  const write = (name, source) => { const file = join(dir, name); writeFileSync(file, source); return file; };
+  const good = write("good.mjs", "import data from \"./x.json\" with { type: \"json\" };\nawait data;\nexport const url = import.meta.url;\n");
+  const broken = write("broken.mjs", "const twice = 1;\nlet twice = 2;\n");
+  const badExport = write("bad-export.mjs", "export { missing };\n");
+  const gate = (...files) => spawnSync(process.execPath, ["tools/check-test-syntax.mjs", ...files], { encoding: "utf8" });
+  const passing = gate(good);
+  assert.equal(passing.status, 0, passing.stderr);
+  assert.match(passing.stdout, /1 test\/tool\/script files, 0 failures/);
+  const failing = gate(good, broken, badExport);
+  assert.equal(failing.status, 1);
+  assert.match(failing.stdout, /3 test\/tool\/script files, 2 failures/);
+  assert.ok(failing.stderr.includes(`${broken}:2`) && /already been declared/.test(failing.stderr), "it names the line and the error");
+  assert.ok(failing.stderr.includes(`Syntax failed: ${badExport}`));
+  assert.ok(!failing.stderr.includes("ExperimentalWarning"), "the module flag adds no noise");
+  rmSync(dir, { recursive: true, force: true });
+});
+
 const revisionTree = (cache, ...scripts) => ({
   sw: `const CACHE = "repforge-v${cache}";\nconst ASSETS = [];\n`,
   index: scripts.map(([file, v]) => `<script src="${file}?v=${v}"></script>`).join("\n"),
@@ -2117,6 +2149,22 @@ test("next-revision: a PR keeps a unique claim and moves off a shared one", () =
 
 test("next-revision: main without a CACHE declaration is an error, not a guess", () => {
   assert.throws(() => planRevision({ main: { sw: "", index: "" } }), /no CACHE revision/);
+});
+
+test("next-revision: one GitHub response gives main and every open PR, and a cut file is an error", () => {
+  const blob = (text, isTruncated = false) => ({ object: { text, isTruncated } });
+  const commit = ({ sw, index }) => ({ sw: blob(sw), index: blob(index) });
+  const pr = (number, headRefName, tree) => ({ number, headRefName, commits: { nodes: [{ commit: tree }] } });
+  const response = (...nodes) => ({ data: { repository: { main: commit(revisionTree(629)), pullRequests: { nodes } } } });
+  const state = stateFromTrees(response(
+    pr(630, "front-1", commit(revisionTree(630, ["app.js", 631]))),
+    pr(12, "before-the-worker", { sw: null, index: null }),
+  ));
+  assert.deepEqual(state.main, revisionTree(629));
+  assert.deepEqual(state.prs[1], { number: 12, branch: "before-the-worker", sw: "", index: "" });
+  assert.deepEqual(planRevision(state).claims, [{ number: 630, branch: "front-1", revision: 631 }]);
+  const cut = pr(640, "cut", { ...commit(revisionTree(640)), index: blob("<script", true) });
+  assert.throws(() => stateFromTrees(response(cut)), /#640 index\.html/);
 });
 
 test("next-revision: the CLI prints the plan from a recorded state without calling gh", () => {
