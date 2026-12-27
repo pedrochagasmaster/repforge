@@ -238,6 +238,11 @@
     if(!(Number.isFinite(n)&&n>0))return DEFAULTS.minJump;
     if(unit!=="lb")return n;
     return Math.max(0.05,Math.round(fromDisplayUnit(n,"lb")*1000)/1000)}
+  /** The number is in the unit it was drawn in: a unit save that ends while a person types elsewhere does not redraw it.
+   *  @param {SettingsRecord} shown */
+  function minJumpFromField(shown){
+    const field=inputEl("#minJump"),unit=field?.dataset.unit||shown.unit;
+    return parseDec(field?.value)===displayMinJumpForUnit(shown.minJump,unit)?shown.minJump:storedMinJumpFromDisplay(field?.value,unit)}
   /** @param {string} toggleSel
    *  @param {string} inputSel
    *  @param {boolean} on */
@@ -380,16 +385,11 @@
     const oldRestSec=state.settings.restSec;
     const originalDraftRaw=oldUnit===newUnit?null:readDraftRaw();
     const unitEffect=draftUnitConversionEffect(originalDraftRaw,oldUnit,newUnit);
-    // The number is in the unit it was drawn in: a unit save that ends while a person types elsewhere does not redraw it.
-    const minJumpInput=inputEl("#minJump")?.value,jumpUnit=inputEl("#minJump")?.dataset.unit||oldUnit;
-    const nextMinJump=oldUnit!==newUnit||parseDec(minJumpInput)===displayMinJumpForUnit(shown.minJump,jumpUnit)
-      ?shown.minJump
-      :storedMinJumpFromDisplay(minJumpInput,jumpUnit);
     const maxSetEl=inputEl("#maxSetPrompts"),slowRepEl=inputEl("#slowRepTaps"),warmupEl=inputEl("#warmupSuggestions"),
       expandEl=inputEl("#expandRepRange"),restAutoEl=inputEl("#restAutoStart"),
       restChimeEl=inputEl("#restChime"),keepAwakeEl=inputEl("#keepAwake");
     const wanted=normalizeSettings({
-      jumpPct:state.settings.jumpPct,minJump:nextMinJump,rirHigh:num("#rirHigh",2,0),hardRir:num("#hardRir",4,0),restSec,
+      jumpPct:state.settings.jumpPct,minJump:oldUnit!==newUnit?shown.minJump:minJumpFromField(shown),rirHigh:num("#rirHigh",2,0),hardRir:num("#hardRir",4,0),restSec,
       lastExport:state.settings.lastExport,unit:newUnit,lang:newLang,rirMode:newRirMode,
       voiceInputEnabled:!!inputEl("#voiceInputEnabled")?.checked,
       maxSetPrompts:maxSetEl?maxSetEl.checked:state.settings.maxSetPrompts!==false,
