@@ -957,7 +957,7 @@ const focusedControl = (page) => page.evaluate(() => ({ role: document.activeEle
   id: document.activeElement?.dataset.id ?? null, tag: document.activeElement?.tagName }));
 
 /** The sheet is gone and the editor behind it has drawn its last change. */
-async function sheetClosed(page) {
+async function editorBack(page) {
   await page.locator(SHEET).waitFor({ state: "hidden", timeout: 5000 });
   await settled(page);
 }
@@ -974,7 +974,7 @@ async function sheetFocusJourneys(browser) {
     await page.locator(`${EDITOR} [data-role="changes-count"]`).waitFor({ state: "attached", timeout: 5000 });
     await settled(page);
     await enterOn(page, `${SHEET} [data-role="sheet-done"]`);
-    await sheetClosed(page);
+    await editorBack(page);
     const after = await focusedControl(page);
     check(after.role === "exercise-row" && after.id === SLOT, "#1086: after a rest change, the focus returns to the exercise row", after);
   }));
@@ -985,7 +985,7 @@ async function sheetFocusJourneys(browser) {
       await openSheetView(page);
       await page.locator(`${SHEET} [data-role="rename-input"]`).fill("Renamed by keyboard");
       await page.keyboard.press("Enter");
-      await sheetClosed(page);
+      await editorBack(page);
       await page.locator(`${EDITOR} [data-role="${role}"]`, { hasText: "Renamed by keyboard" }).waitFor({ timeout: 5000 });
       const after = await focusedControl(page);
       check(after.role === role, `#1086: after the ${label} changes, the focus returns to the control that opened the sheet`, after);
@@ -1001,7 +1001,7 @@ async function sheetFocusJourneys(browser) {
     await page.locator(`${EDITOR} [data-role="changes-count"]`).waitFor({ state: "attached", timeout: 5000 });
     await settled(page);
     await enterOn(page, `${SHEET} [data-role="sheet-done"]`);
-    await sheetClosed(page);
+    await editorBack(page);
     const after = await focusedControl(page);
     check(after.role === "day-menu", "#1086: after a day moves in Training days, the focus returns to the day menu button", after);
   }));
