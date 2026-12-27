@@ -16850,8 +16850,8 @@ function syncEntryAdjustFooter(){
 function entryAdjustSheet(){
   const el=$("#reviewSheet");
   return{el,title:$("#reviewSheetTitle"),body:$("#reviewSheetBody"),foot:$("#reviewSheetFoot")}}
-/** @param {{onClose?: () => void}} [options] */
-function openEntryAdjustSheet({onClose}={}){
+/** @param {{onClose?: () => void, returnFocus?: () => Element | null}} [options] */
+function openEntryAdjustSheet({onClose,returnFocus}={}){
   const sheet=$("#reviewSheet"),scrim=$("#reviewSheetScrim");
   if(!sheet)return;
   entryAdjustSheetClose=onClose||null;
@@ -16863,7 +16863,7 @@ function openEntryAdjustSheet({onClose}={}){
   if(close){close.onclick=()=>closeEntryAdjustSheet();close.setAttribute("aria-label",t(page?"entry.back":"dialog.close"));
     close.querySelector(".icon-mask")?.setAttribute("class",`icon-mask icon-mask--${page?"chev-right":"close"}`)}
   if(scrim)scrim.onclick=()=>closeEntryAdjustSheet();
-  openSheet(sheet,{initialFocus:sheet.querySelector("#reviewRenameInput")||sheet,onEscape:closeEntryAdjustSheet,scrim})}
+  openSheet(sheet,{initialFocus:sheet.querySelector("#reviewRenameInput")||sheet,returnFocus,onEscape:closeEntryAdjustSheet,scrim})}
 function closeEntryAdjustSheet(){
   const sheet=$("#reviewSheet");
   const onClose=entryAdjustSheetClose;entryAdjustSheetClose=null;

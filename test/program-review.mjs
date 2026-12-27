@@ -370,6 +370,8 @@ console.log("program-review: alternates");
       addEventListener: (name, listener) => listeners.set(name, listener),
       removeEventListener: name => listeners.delete(name),
       querySelector: () => null,
+      contains: () => false,
+      ownerDocument: {},
       setAttribute: noop,
       removeAttribute: noop,
       click: (attribute, property, value) => listeners.get("click")({ target: new Control(attribute, property, value) }),
