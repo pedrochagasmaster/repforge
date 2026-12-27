@@ -236,7 +236,7 @@ async function main() {
   }
   // `shard k/n` is the PR CI unit: the whole pull-request browser inventory, balanced
   // across n runners. `full-shard k/n` is the same unit for the full lane's browser commands.
-  // `full-verify k/n` is one catalog verify stripe of the planned full-lane selection: the capture run a
+  // `full-verify k/n` is one runner's share of the catalog verify stripes in the planned full-lane selection: the capture run a
   // visual-only red PR lane gets, so one fetch takes every affected frame.
   const shard = ["shard", "full-shard", "full-verify"].includes(target) ? parseShard(argv.shift()) : null;
   let list = false, explain = false, verbose = false, filter, filterId, ids, base, failurePolicy, evidence;
