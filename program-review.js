@@ -783,6 +783,7 @@
     /* Draws the review and its open sheet again, which can happen while the lifter is using them: the check of the offers
        ends, or a save does. The focus keeps its place. */
     function redraw({ before = null, focus = null, prescriptionSlotId = null } = {}) {
+      if (press) { held.push(() => redraw({ before, focus, prescriptionSlotId })); return; }
       const area = [host, adapter.sheet().el].find((el) => el.contains(doc.activeElement));
       const place = area && focusPlace(area);
       paint({ before, focus });
@@ -791,6 +792,33 @@
       if (!control) return;
       if (adapter.motion?.focusQuietly) adapter.motion.focusQuietly(control);
       else control.focus({ preventScroll: true });
+    }
+    /* A browser sends no click when the control a mouse press began on has been replaced (#1078). So a redraw that comes
+       during a press waits for its click or, when there is none, for the next frame after the press ends. A menu or another
+       window can take the release away, so they end the press too. A tap needs no wait: its click goes to the control that
+       is there by then. */
+    const PRESS_ENDS = ["pointerup", "pointercancel", "contextmenu", "blur"];
+    /** @type {(() => void)[]} */
+    const held = [];
+    /** @type {PointerEvent | null} */
+    let press = null;
+    /** @param {PointerEvent} event */
+    function onPress(event) {
+      if (event.pointerType !== "mouse" || event.button !== 0) return;
+      press = event;
+      for (const type of PRESS_ENDS) doc.defaultView.addEventListener(type, onPressEnd);
+    }
+    function onPressEnd() {
+      const win = doc.defaultView, ended = press;
+      for (const type of PRESS_ENDS) win.removeEventListener(type, onPressEnd);
+      const draw = () => {
+        win.removeEventListener("click", draw);
+        if (press !== ended) return;
+        press = null;
+        for (const drawHeld of held.splice(0)) drawHeld();
+      };
+      win.addEventListener("click", draw);
+      win.requestAnimationFrame(draw);
     }
     function measure() {
       return new Map([...host.querySelectorAll("[data-id]")].map((row) => [row.dataset.id, row.getBoundingClientRect()]));
@@ -1015,6 +1043,8 @@
     }
     // ----- sheets -----
     function exerciseSheet(slotId) {
+      // A press can end on a row whose exercise is gone, when the redraw that takes the row away waits for the press.
+      if (!findSlot(read().definition, slotId)) return;
       // The rep range's shared stepper adjusts the minimum first (#520); the choice lasts while this sheet is open.
       sheet = { kind: "exercise", slotId, showAll: false, bound: "min" };
       openSheet();
@@ -1510,6 +1540,7 @@
     }
 
     const sheetParts = adapter.sheet();
+    for (const el of [host, sheetParts.el]) el.addEventListener("pointerdown", onPress);
     host.addEventListener("click", onClick);
     host.addEventListener("keydown", onKey);
     host.addEventListener("pointerdown", onPointerDown);
@@ -1531,6 +1562,7 @@
       dispose() {
         disposed = true;
         hideToast();
+        for (const el of [host, sheetParts.el]) el.removeEventListener("pointerdown", onPress);
         host.removeEventListener("click", onClick);
         host.removeEventListener("keydown", onKey);
         host.removeEventListener("pointerdown", onPointerDown);
