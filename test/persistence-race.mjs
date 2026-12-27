@@ -1698,6 +1698,32 @@ try {
         });
       }
 
+      await scenario("unit dragged to lb and back", async () => {
+        const label = "unit dragged to lb and back";
+        const moveTo = async (unit) => {
+          const box = await late.locator(`#unitSegments [data-value="${unit}"]`).boundingBox();
+          await late.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+        };
+        await late.click("#openSettings");
+        await late.locator("#unitSegments").scrollIntoViewIfNeeded();
+        await holdNextSave();
+        await moveTo("kg");
+        await late.mouse.down();
+        await moveTo("lb");
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await moveTo("kg");
+        await late.mouse.up();
+        const during = await unitControls();
+        await releaseAndDrain();
+        const after = await unitControls();
+        const unit = { ...(await observe(unitOf)), field: after.field, drawn: after.drawn };
+        check(
+          everywhere(unit, during.field) && during.drawn === during.field && after.usable === LOCKABLE.length,
+          `${label}: what the control showed last is stored`,
+          { during, after, unit }
+        );
+      });
+
       await scenario("unit changed with the arrow keys", async () => {
         const label = "unit changed with the arrow keys";
         await late.click("#openSettings");
