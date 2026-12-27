@@ -920,17 +920,37 @@ try {
         check(allNamed(seen, "Beta"), "the last name wins over a refused save of the same name", seen);
       });
 
-      await scenario("refused name, header drawn again", async () => {
+      // A phone keyboard adds a space after a suggested word; the header is drawn again with the trimmed name.
+      for (const typed of ["Beta", "Beta "]) {
+        const label = `refused name ${JSON.stringify(typed)}, header drawn again`;
+        await scenario(label, async () => {
+          await openProgram();
+          await holdAndRefuseNextSave();
+          await enter("#programName", typed);
+          await late.waitForFunction(() => window.__saveHeld === true);
+          await late.click('nav button[data-view="log"]');
+          await openProgram();
+          const redrawn = await late.locator("#programName").inputValue();
+          check(redrawn === "Beta", `${label}: the header shows the name being saved`, redrawn);
+          await releaseAndDrain();
+          await checkFirstSaveRefused(label);
+          const seen = await programNames();
+          check(allNamed(seen, "Alpha"), `${label}: the refused name does not stay on screen`, seen);
+        });
+      }
+
+      await scenario("a name typed on while its save is refused", async () => {
+        const label = "a name typed on while its save is refused";
         await openProgram();
         await holdAndRefuseNextSave();
         await enter("#programName", "Beta");
         await late.waitForFunction(() => window.__saveHeld === true);
-        await late.click('nav button[data-view="log"]');
-        await openProgram();
+        await late.locator("#programName").press("End");
+        await late.locator("#programName").pressSequentially(" ");
         await releaseAndDrain();
-        await checkFirstSaveRefused("refused name, header drawn again");
-        const seen = await programNames();
-        check(allNamed(seen, "Alpha"), "a refused name does not stay on screen", seen);
+        await checkFirstSaveRefused(label);
+        const field = await late.locator("#programName").inputValue();
+        check(field === "Beta ", `${label}: the field is left to the person typing`, field);
       });
 
       await scenario("rest refused, a switch while it was open", async () => {
@@ -994,6 +1014,160 @@ try {
             [chime.local, chime.idb, chime.live, fields.chime].every((value) => value === false),
           "a save made after a repaint does not bring back the old switch",
           { awake, chime, fields }
+        );
+      });
+
+      /** With one save held: the next save passes, and the one after it is refused by both replicas. */
+      const refuseSaveAfterNext = () =>
+        late.evaluate(() => {
+          const io = window.RepForgeDurableState.storageIO;
+          const { writeLocal, writeIdb } = io;
+          let localWrites = 0;
+          let idbWrites = 0;
+          io.writeLocal = async (snapshot) => {
+            if (++localWrites === 1) return writeLocal(snapshot);
+            io.writeLocal = writeLocal;
+            return false;
+          };
+          io.writeIdb = async (snapshot) => {
+            if (++idbWrites === 1) return writeIdb(snapshot);
+            io.writeIdb = writeIdb;
+            throw new Error("refused by the test");
+          };
+        });
+      /** The saves asked for and not ended, as their journals hold them. */
+      const openJournals = async (pick) => {
+        const journals = await late.evaluate(
+          (prefix) => Object.keys(localStorage).filter((key) => key.startsWith(prefix)).map((key) => JSON.parse(localStorage.getItem(key))),
+          PENDING_PREFIX
+        );
+        return journals.map(pick);
+      };
+      const startSetup = (raw = null) =>
+        late.evaluate(
+          ({ definition, setupDraft }) => {
+            if (setupDraft !== null) localStorage.setItem("repforge_program_setup_draft_v1", setupDraft);
+            void window.__repforgeFinalizeProgramSetup({
+              programDefinition: definition,
+              name: "From setup",
+              answers: {},
+              destination: "log",
+              origin: "settings",
+              draftConfirmed: true,
+              telemetryRoute: "custom",
+              expectedSetupDraftRaw: setupDraft ?? undefined,
+            });
+          },
+          { definition: seedProgramMeta().programDefinition, setupDraft: raw }
+        );
+
+      await scenario("a setting changed while a setup is being stored", async () => {
+        const label = "a setting changed while a setup is being stored";
+        await openRestField();
+        await holdNextSave();
+        await startSetup(JSON.stringify({ draftId: "late-setup-draft" }));
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await enter("#restSec", "15");
+        const journals = await openJournals(({ base, proposal }) => ({
+          rest: proposal.settings.restSec,
+          inBase: base._storageSetupActivation?.programId ?? null,
+          inProposal: proposal._storageSetupActivation?.programId ?? null,
+        }));
+        const setup = journals.find(({ rest }) => rest === 30);
+        const setting = journals.find(({ rest }) => rest === 15);
+        check(
+          journals.length === 2 && !!setup?.inProposal && !!setting && setting.inBase === null && setting.inProposal === null,
+          `${label}: only the setup's own journal carries the setup receipt`,
+          journals
+        );
+        await releaseAndDrain();
+        // The app removes its draft once the setup is stored.
+        await late.evaluate(() => localStorage.removeItem("repforge_program_setup_draft_v1"));
+        const both = await readBoth(late);
+        const seen = [both.local, both.idb].map((snapshot) => ({
+          rest: restOf(snapshot),
+          name: nameOf(snapshot),
+          receiptIsThePrograms: snapshot?._storageSetupActivation?.programId === snapshot?.programMeta?.id,
+        }));
+        check(
+          seen.every(({ rest, name, receiptIsThePrograms }) => rest === 15 && name === "From setup" && receiptIsThePrograms),
+          `${label}: both are stored, with the setup's receipt`,
+          seen
+        );
+      });
+
+      await scenario("rest refused twice around a change of language", async () => {
+        const label = "rest refused twice around a change of language";
+        await openRestField();
+        await holdAndRefuseNextSave();
+        await enter("#restSec", "15");
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await refuseSaveAfterNext();
+        await late.click("#langRow");
+        await late.click('#nativeContextMenu [data-menu-value="pt"]');
+        await late.waitForFunction(
+          () => !document.querySelector("#nativeContextMenu") && document.querySelector("#lang").value === "pt"
+        );
+        await releaseAndDrain();
+        await late.waitForFunction(() => window.__writeResults.length >= 3);
+        const results = await late.evaluate(() => window.__writeResults.map(({ localOk, idbOk }) => !!(localOk || idbOk)));
+        check(
+          JSON.stringify(results) === "[false,true,false]",
+          `${label}: the language is stored between two refusals`,
+          results
+        );
+        const lang = await observe((snapshot) => snapshot?.settings?.lang);
+        const rest = { ...(await observe(restOf)), field: await late.locator("#restSec").inputValue() };
+        const drawn = await late.evaluate(() => ({
+          label: document.querySelector("#unitLabel").textContent,
+          portuguese: window.RepForgeI18n.t("settings.units"),
+          language: document.documentElement.lang,
+        }));
+        check(
+          [lang.local, lang.idb, lang.live].every((value) => value === "pt") && drawn.label === drawn.portuguese &&
+            drawn.language.toLowerCase().startsWith("pt"),
+          `${label}: the app is drawn in the stored language`,
+          { lang, drawn }
+        );
+        check(
+          [rest.local, rest.idb, rest.live].every((value) => value === 30) && rest.field === "30",
+          `${label}: the refused rest default does not stay on screen`,
+          rest
+        );
+      });
+
+      // Last: it leaves a workout in progress.
+      await scenario("effort changed while a refused setup was open", async () => {
+        const label = "effort changed while a refused setup was open";
+        await late.evaluate(() => window.__repforgeEnterWorkout({}));
+        await late.locator('[data-k="race-press_1_load"]').fill("60");
+        await late.locator('[data-k="race-press_1_reps"]').fill("10");
+        await chooseRepsLeft(late, "1");
+        await flushFieldBearingDraft(late, { load: "60", reps: "10", rir: "1" });
+        await late.evaluate(() => window.__repforgeShowSettings());
+        await holdAndRefuseNextSave();
+        await startSetup();
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await late.click("#rirModeRow");
+        await late.click('#nativeContextMenu [data-menu-value="effort"]');
+        await late.waitForFunction(
+          () => !document.querySelector("#nativeContextMenu") && document.querySelector('input[name="rirMode"][value="effort"]').checked
+        );
+        const modes = await openJournals(({ proposal }) => proposal.settings.rirMode);
+        check(
+          modes.length === 2 && modes.includes("effort"),
+          `${label}: the effort change was asked for while the setup was open`,
+          modes
+        );
+        await releaseAndDrain();
+        await checkFirstSaveRefused(label);
+        const seen = await observe((snapshot) => snapshot?.settings?.rirMode);
+        const draft = (await readBoth(late)).draft;
+        const draftMode = draft === null ? null : JSON.parse(draft).program.rirMode;
+        check(
+          draftMode !== null && [seen.local, seen.idb, seen.live].every((mode) => mode === draftMode),
+          `${label}: the setting and the workout in progress keep one mode`,
+          { ...seen, draftMode }
         );
       });
     } finally {
