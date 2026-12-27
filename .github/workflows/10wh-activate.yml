@@ -1,0 +1,73 @@
+# Throwaway: finds out why a setup activation was never stored in simulation.mjs:7180. Lives only on 10wh-bench/activate-*, never on main.
+name: 10WH press bench
+on:
+  push:
+    branches: ["10wh-bench/activate-press-**"]
+permissions:
+  contents: read
+concurrency:
+  group: 10wh-activate
+  cancel-in-progress: false
+env:
+  BASE_REF: c6e9248ddf62aa031d8b4c1895c754082bb2a4b4
+  HEAD_REF: a036077108b456222513eabf86b199bcbfe3110e
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps: &steps
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false, filter: "blob:none", ref: "${{ env.BASE_REF }}", path: base }
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+          filter: blob:none
+          ref: ${{ env.HEAD_REF }}
+          path: head
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/docs/
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: "22", cache: npm, cache-dependency-path: test/package-lock.json }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/playwright-apt
+          key: playwright-${{ runner.os }}-${{ hashFiles('test/package-lock.json') }}-apt1
+      - name: Install the pinned test dependencies and Chromium
+        working-directory: test
+        run: |
+          npm ci
+          if compgen -G "$HOME/.cache/playwright-apt/*.deb" >/dev/null; then sudo cp "$HOME"/.cache/playwright-apt/*.deb /var/cache/apt/archives/; fi
+          npx playwright install --with-deps --only-shell chromium
+      - name: Prepare both trees
+        run: |
+          for d in base head; do
+            rm -rf "$d/test/node_modules"; ln -s "$PWD/test/node_modules" "$d/test/node_modules"
+            node .10wh/patch-app.mjs "$d/app.js"
+            cp .10wh/bench-activate.mjs "$d/test/bench-activate.mjs"
+            (cd "$d" && CF_PAGES_BRANCH= POSTHOG_ENABLE_PREVIEWS=false POSTHOG_PROJECT_TOKEN= node scripts/generate-posthog-config.mjs)
+          done
+      - name: Bench
+        run: node .10wh/run-bench.mjs
+        env:
+          BASE_DIR: ${{ github.workspace }}/base
+          HEAD_DIR: ${{ github.workspace }}/head
+          OUT_DIR: ${{ github.workspace }}/out
+          BENCH_JOB: ${{ matrix.job || 0 }}
+          BENCH_SMOKE: ${{ github.job == 'smoke' && '1' || '' }}
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: "activate-${{ github.job }}-${{ matrix.job || 0 }}", path: out/, retention-days: 14 }
+  rounds:
+    needs: smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: { job: [1, 2, 3, 4, 5, 6] }
+    steps: *steps
