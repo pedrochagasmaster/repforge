@@ -1143,9 +1143,9 @@
     notifyHealthListeners(result);
   }
 
-  /** `interim`: another write follows in the same call, so a one-copy result here is not reported as storage health.
-   *  @param {DurableSnapshot} snapshot @param {StorageAdapter} [io] @param {{ interim?: boolean }} [opts] @returns {Promise<WriteResult>} */
-  async function writeSnapshot(snapshot, io = storageIO, { interim = false } = {}) {
+  /** With `oneCopy`, a result that reached one replica is held there and not reported: the caller reports the last one when it ends.
+   *  @param {DurableSnapshot} snapshot @param {StorageAdapter} [io] @param {{ result: WriteResult | null } | null} [oneCopy] @returns {Promise<WriteResult>} */
+  async function writeSnapshot(snapshot, io = storageIO, oneCopy = null) {
     const adapter = requireAdapter(io, "writeSnapshot"), target = cloneSnapshot(snapshot), revision = readRevision(target);
     if (!stateSchema().isValidStateShape(target)) return { revision, localOk: false, idbOk: false, conflict: true, stateInvalid: true, code: "invalid-state" };
     if (adapter === storageIO && isMutationFrozen()) return { revision, localOk: false, idbOk: false, conflict: true, transferFrozen: true, code: "install-transfer-frozen" };
@@ -1157,7 +1157,8 @@
     const result = transferFrozen
       ? { revision, localOk, idbOk, conflict: true, transferFrozen: true, code: "install-transfer-frozen" }
       : { revision, localOk, idbOk, ...(localQuota ? { localQuota } : null) };
-    if (!(interim && !transferFrozen && localOk !== idbOk)) noteWriteHealth(result);
+    if (oneCopy) oneCopy.result = localOk !== idbOk ? result : null;
+    if (!oneCopy?.result) noteWriteHealth(result);
     return result;
   }
 
@@ -1614,20 +1615,20 @@
     return snapshot;
   }
 
-  /** @param {DurableSnapshot} snapshot @param {StorageAdapter} io @param {string | null} txnId @param {unknown} effect */
-  async function compensatePendingDraftTransaction(snapshot, io, txnId, effect) {
+  /** @param {DurableSnapshot} snapshot @param {StorageAdapter} io @param {string | null} txnId @param {unknown} effect @param {{ result: WriteResult | null }} oneCopy */
+  async function compensatePendingDraftTransaction(snapshot, io, txnId, effect, oneCopy) {
     const txn = stateSchema().pendingDraftTransaction(snapshot);
     const ctx = txn ? draftContextFingerprint(txn.previous) : null;
     const rollback = txn ? Object.assign(cloneSnapshot(txn.previous), { [STORAGE_REV]: readRevision(snapshot) + 1 }) : null;
     if (rollback) delete rollback[STORAGE_DRAFT_TXN];
-    const result = rollback ? await writeSnapshot(rollback, io) : { revision: readRevision(snapshot), localOk: false, idbOk: false };
+    const result = rollback ? await writeSnapshot(rollback, io, oneCopy) : { revision: readRevision(snapshot), localOk: false, idbOk: false };
     const durable = !!(result.localOk || result.idbOk);
     const restored = durable && txnId ? await withDraftWriteLock(() => DraftStore.restoreEffect(txnId, effect, ctx)) : { settled: false };
     return { settled: durable && restored.settled, snapshot: rollback, result };
   }
 
-  /** @param {{ prepared: DurableSnapshot, finalized: DurableSnapshot, effect: DraftEffectOutcome, checked: { status: string }, io: StorageAdapter, provisionalResult: WriteResult, forceFinalization: boolean, wrotePrepared: boolean }} args @returns {Promise<AppliedSettlementResult>} */
-  async function settleAppliedDraftTransaction({ prepared, finalized, effect, checked, io, provisionalResult, forceFinalization, wrotePrepared }) {
+  /** @param {{ prepared: DurableSnapshot, finalized: DurableSnapshot, effect: DraftEffectOutcome, checked: { status: string }, io: StorageAdapter, provisionalResult: WriteResult, forceFinalization: boolean, wrotePrepared: boolean, oneCopy: { result: WriteResult | null } }} args @returns {Promise<AppliedSettlementResult>} */
+  async function settleAppliedDraftTransaction({ prepared, finalized, effect, checked, io, provisionalResult, forceFinalization, wrotePrepared, oneCopy }) {
     const schema = stateSchema(), txn = schema.pendingDraftTransaction(prepared), txnId = txn?.id || null;
     const ctx = txn ? draftContextFingerprint(txn.previous) : null;
     const applyEffect = () => withDraftWriteLock(() => applyPendingJournalEffect(effect));
@@ -1642,32 +1643,48 @@
       (effect.status === DRAFT_EFFECT_NONE || !schema.draftEffectRequiresCoordination(effect) ||
         (checked.status !== "conflict" && pendingDraftSettlementAccepted(effect, txnId, ctx)));
     if (applied.status === "failed" || !effectAccepted) {
-      const comp = await compensatePendingDraftTransaction(prepared, io, txnId, effect);
+      const comp = await compensatePendingDraftTransaction(prepared, io, txnId, effect, oneCopy);
       return { accepted: false, rejected: true, settled: comp.settled, snapshot: comp.snapshot, result: comp.result };
     }
     if (!txn && !forceFinalization) return { accepted: true, rejected: false, settled: false, snapshot: finalized, result: null };
-    const result = await writeSnapshot(finalized, io);
+    const result = await writeSnapshot(finalized, io, oneCopy);
     if (!(result.localOk || result.idbOk)) {
-      const comp = await compensatePendingDraftTransaction(prepared, io, txnId, effect);
+      const comp = await compensatePendingDraftTransaction(prepared, io, txnId, effect, oneCopy);
       if (comp.settled) return { accepted: false, rejected: true, settled: true, snapshot: comp.snapshot, result: comp.result };
       return { accepted: true, rejected: false, deferred: true, settled: false, snapshot: prepared, result: provisionalResult, finalizationResult: result, applied };
     }
     if (!pendingDraftSettlementAccepted(effect, txnId, ctx)) {
-      const comp = await compensatePendingDraftTransaction(prepared, io, txnId, effect);
+      const comp = await compensatePendingDraftTransaction(prepared, io, txnId, effect, oneCopy);
       return { accepted: false, rejected: true, settled: comp.settled, snapshot: comp.snapshot, result: comp.result };
     }
     return { accepted: true, rejected: false, settled: true, snapshot: finalized, result };
   }
 
+  /** Reports a one-copy result once, for the last write. With `retryLocal`, a commit that localStorage had no room for while
+   *  the journal was there gets one more try now that the journal is gone (a large restore).
+   *  @param {DraftTransactionRequest} [request] @returns {Promise<DraftExecutionResult>} */
+  async function executeDraftTransaction(request = {}) {
+    /** @type {{ result: WriteResult | null }} */
+    const oneCopy = { result: null };
+    const execution = await runDraftTransaction(request, oneCopy);
+    if (request.retryLocal && request.io && request.snapshot && execution.kind === "committed" && execution.result?.localQuota && execution.result.idbOk &&
+      !isMutationFrozen() && await request.io.writeLocal(request.snapshot)) {
+      execution.result = oneCopy.result = { revision: execution.result.revision, localOk: true, idbOk: true };
+    }
+    if (oneCopy.result) noteWriteHealth(oneCopy.result);
+    return execution;
+  }
+
   /**
-   * @param {{ record?: PendingJournalRecord | null, transactionId?: string | null, effect?: unknown, prepared?: DurableSnapshot | null, snapshot?: DurableSnapshot | null, io?: StorageAdapter | null, writePrepared?: boolean, preparedResult?: WriteResult | null, retainRecordOnWriteFailure?: boolean, retainRecordOnReplicaPartial?: boolean, discard?: boolean, forceFinalization?: boolean }} [opts]
-   * @returns {Promise<DraftExecutionResult>}
+   * @typedef {{ record?: PendingJournalRecord | null, transactionId?: string | null, effect?: unknown, prepared?: DurableSnapshot | null, snapshot?: DurableSnapshot | null, io?: StorageAdapter | null, writePrepared?: boolean, preparedResult?: WriteResult | null, retainRecordOnWriteFailure?: boolean, retainRecordOnReplicaPartial?: boolean, discard?: boolean, forceFinalization?: boolean, retryLocal?: boolean }} DraftTransactionRequest
    */
-  async function executeDraftTransaction({
+
+  /** @param {DraftTransactionRequest} request @param {{ result: WriteResult | null }} oneCopy @returns {Promise<DraftExecutionResult>} */
+  async function runDraftTransaction({
     record = null, transactionId = record?.journal?.id || null, effect = null, prepared = null, snapshot = null,
     io = null, writePrepared = true, preparedResult = null, retainRecordOnWriteFailure = false,
     retainRecordOnReplicaPartial = false, discard = false, forceFinalization = false,
-  } = {}) {
+  }, oneCopy) {
     const schema = stateSchema(), effectOutcome = schema.normalizeDraftEffectOutcome(effect);
     const txn = prepared ? schema.pendingDraftTransaction(prepared) : null, id = txn?.id || transactionId;
     const ctx = txn ? draftContextFingerprint(txn.previous) : (record?.journal ? draftContextFingerprint(record.journal.liveBase) : null);
@@ -1696,8 +1713,7 @@
     }
     let result = preparedResult;
     if (writePrepared) {
-      // A draft transaction's intermediate record is written over next, by the final state or by the rollback.
-      result = await writeSnapshot(prepared, adapter, { interim: !!txn && !retainRecordOnReplicaPartial });
+      result = await writeSnapshot(prepared, adapter, oneCopy);
       if (retainRecordOnReplicaPartial && result.localOk !== result.idbOk) {
         return { kind: "write-partial-retained", accepted: false, rejected: false, settled: false, snapshot: prepared, result };
       }
@@ -1712,14 +1728,14 @@
       prepared, snapshot, effectOutcome, io: adapter, id, ctx, coordinated, close, result, wrotePrepared: writePrepared,
       checked: writePrepared ? pendingJournalEffectState(effectOutcome) : preState,
       provisionalResult: result || { revision: readRevision(prepared), localOk: !writePrepared, idbOk: !writePrepared },
-      forceFinalization,
+      forceFinalization, oneCopy,
     });
   }
 
-  /** @param {{ prepared: DurableSnapshot, snapshot: DurableSnapshot, effectOutcome: DraftEffectOutcome, io: StorageAdapter, id: string | null, ctx: string | null, coordinated: boolean, close: (r: boolean, a?: boolean) => Promise<DraftCloseResult>, checked: { status: string }, result: WriteResult | null, provisionalResult: WriteResult, forceFinalization: boolean, wrotePrepared: boolean }} args @returns {Promise<DraftExecutionResult>} */
-  async function finalizeDraftTransaction({ prepared, snapshot, effectOutcome, io, id, ctx, coordinated, close, checked, result, provisionalResult, forceFinalization, wrotePrepared }) {
+  /** @param {{ prepared: DurableSnapshot, snapshot: DurableSnapshot, effectOutcome: DraftEffectOutcome, io: StorageAdapter, id: string | null, ctx: string | null, coordinated: boolean, close: (r: boolean, a?: boolean) => Promise<DraftCloseResult>, checked: { status: string }, result: WriteResult | null, provisionalResult: WriteResult, forceFinalization: boolean, wrotePrepared: boolean, oneCopy: { result: WriteResult | null } }} args @returns {Promise<DraftExecutionResult>} */
+  async function finalizeDraftTransaction({ prepared, snapshot, effectOutcome, io, id, ctx, coordinated, close, checked, result, provisionalResult, forceFinalization, wrotePrepared, oneCopy }) {
     const settlement = await settleAppliedDraftTransaction({
-      prepared, finalized: snapshot, effect: effectOutcome, checked, io, provisionalResult, wrotePrepared,
+      prepared, finalized: snapshot, effect: effectOutcome, checked, io, provisionalResult, wrotePrepared, oneCopy,
       forceFinalization: forceFinalization && provisionalResult.localOk && provisionalResult.idbOk,
     });
     if (!settlement.accepted) {
@@ -1734,7 +1750,7 @@
     }
     const closed = await close(false);
     if (coordinated && (closed.hadWrites || !pendingDraftSettlementAccepted(effectOutcome, id, ctx))) {
-      const comp = await compensatePendingDraftTransaction(prepared, io, id, effectOutcome);
+      const comp = await compensatePendingDraftTransaction(prepared, io, id, effectOutcome, oneCopy);
       if (comp.settled) {
         const restored = await close(true);
         return { kind: "compensated", accepted: false, rejected: true, settled: restored.settled, closed, restored, snapshot: comp.snapshot, result: comp.result };
@@ -1885,13 +1901,8 @@
       record: pendingRecord, transactionId: schema.pendingDraftTransaction(prepared)?.id || cid, effect: frozenEffectOutcome,
       prepared, snapshot, io: adapter, writePrepared: true,
       retainRecordOnReplicaPartial: !!pendingRecord?.journal.customMutationIntent, forceFinalization: options.recoveryTransaction,
+      retryLocal: !!pendingRecord,
     });
-    // A journal that fitted can still have left no room for the state (a large restore). It is gone now: try once more.
-    if (execution.kind === "committed" && pendingRecord && execution.result?.localQuota && execution.result.idbOk &&
-      !isMutationFrozen() && await adapter.writeLocal(snapshot)) {
-      execution.result = { revision: execution.result.revision, localOk: true, idbOk: true };
-      noteWriteHealth(execution.result);
-    }
     return mapDraftExecutionToOutcome(execution, { head, frozenLiveBase, snapshot, prepared, cid: pendingRecord?.journal.id || null });
   }
 
