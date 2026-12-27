@@ -93,24 +93,21 @@ export function stateFromTrees({ data: { repository } }) {
 }
 
 /**
- * The CACHE revision on each branch pushed to origin in the last two weeks and not merged. `own` marks this checkout's:
- * the branch of the same name, its upstream, and any branch HEAD already contains.
+ * The CACHE revision on each branch other sessions pushed to origin in the last two weeks and main has not merged. This
+ * checkout's own are left out: the branch of the same name, its upstream, and any branch HEAD already contains.
  */
-export function claimsOnOrigin() {
+export function pushedClaims() {
   const git = (...args) => { try { return execFileSync("git", args, { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return ""; } };
-  const pushed = (...filter) => git("for-each-ref", "--no-merged", "origin/main", ...filter, "--format=%(refname:lstrip=3) %(committerdate:unix)", "refs/remotes/origin")
-    .split("\n").filter(Boolean).map((line) => line.split(" "));
-  const own = new Set([git("branch", "--show-current"), git("rev-parse", "--abbrev-ref", "@{upstream}").replace(/^origin\//, ""), ...pushed("--merged", "HEAD").map(([name]) => name)]);
-  const oldest = Date.now() / 1000 - RECENT_DAYS * 86400, refs = pushed().filter(([, date]) => Number(date) > oldest).map(([name]) => `origin/${name}`);
+  const own = new Set([git("branch", "--show-current"), git("rev-parse", "--abbrev-ref", "@{upstream}").replace(/^origin\//, "")]);
+  const oldest = Date.now() / 1000 - RECENT_DAYS * 86400;
+  const refs = git("for-each-ref", "--no-merged", "origin/main", "--no-merged", "HEAD", "--format=%(refname:lstrip=3) %(committerdate:unix)", "refs/remotes/origin")
+    .split("\n").filter(Boolean).map((line) => line.split(" ")).filter(([name, date]) => !own.has(name) && Number(date) > oldest).map(([name]) => `origin/${name}`);
   // One process reads the line of every branch: `origin/<branch>:sw.js:const CACHE = "repforge-v<n>";`
   return (refs.length ? git("grep", "-E", "^const CACHE = ", ...refs, "--", "sw.js") : "").split("\n").filter(Boolean).map((line) => {
     const [, branch, declaration] = /^origin\/(.+?):sw\.js:(.*)$/.exec(line);
-    return { branch, revision: parseCacheDeclaration(declaration).cacheRevision, own: own.has(branch) };
+    return { branch, revision: parseCacheDeclaration(declaration).cacheRevision };
   }).filter((claim) => claim.revision !== null);
 }
-
-/** What the branches of other sessions hold. */
-export const pushedClaims = () => claimsOnOrigin().filter((claim) => !claim.own).map(({ branch, revision }) => ({ branch, revision }));
 
 /** Brings the pushed branches up to date; without a connection the ones fetched last are used, and the run says so. */
 export function fetchBranches() {

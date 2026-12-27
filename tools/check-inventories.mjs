@@ -15,7 +15,7 @@ import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import { ROOT, forkPoint, readAt } from "./asset-revisions.mjs";
 import { moveStudio, studioFingerprint } from "./bump-revisions.mjs";
-import { claimsOnOrigin } from "./next-revision.mjs";
+import { pushedClaims } from "./next-revision.mjs";
 import { parseCacheDeclaration } from "./release-inventory.mjs";
 import { loadManifest } from "./ui-screens/manifest.mjs";
 import { cssCompatibilityAliasDebt, cssLiteralDebt, loadRoleInventory, validateRoleInventory } from "./ui-system-core.mjs";
@@ -30,11 +30,11 @@ export function cssErrors(file, css, exceptions = []) {
   ];
 }
 
-/** The revision a branch took since its `fork` point, when main has shipped it since or another branch pushed it first. */
+/** The revision a branch took since its `fork` point, when main has shipped it since or another pushed branch holds it. */
 export function claimErrors({ revision, fork, main, claims }) {
   if (revision === fork) return [];
-  const holders = claims.filter((claim) => claim.revision === revision);
-  const taker = revision <= main ? `main, which is at v${main}` : holders.length && !holders.some((claim) => claim.own) ? `the pushed branch ${holders.map(({ branch }) => branch).join(", ")}` : null;
+  const holders = claims.filter((claim) => claim.revision === revision).map(({ branch }) => branch);
+  const taker = revision <= main ? `main, which is at v${main}` : holders.length ? `the pushed branch ${holders.join(", ")}` : null;
   return taker ? [`sw.js: v${revision} is taken by ${taker}; run node tools/bump-revisions.mjs, which takes a free one`] : [];
 }
 
@@ -42,7 +42,7 @@ export function claimErrors({ revision, fork, main, claims }) {
 function localClaimErrors() {
   const at = (ref) => parseCacheDeclaration(readAt(ref, "sw.js")).cacheRevision, revision = parseCacheDeclaration(read("sw.js")).cacheRevision;
   const main = at("origin/main"), fork = main === null ? null : at(forkPoint());
-  return main === null || revision === fork ? [] : claimErrors({ revision, fork, main, claims: claimsOnOrigin() });
+  return main === null || revision === fork ? [] : claimErrors({ revision, fork, main, claims: pushedClaims() });
 }
 
 export function inventoryErrors() {

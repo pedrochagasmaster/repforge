@@ -549,21 +549,22 @@ test("bump-revisions: the number is free of every other branch, and moves the pa
   assert.equal(freeRevision({ main: 936, own: 938, others: [937] }), 938, "a number held alone is kept");
   assert.equal(freeRevision({ main: 936, own: 937, others: [937, 939] }), 940, "a shared one is left");
   assert.equal(freeRevision({ main: 940, own: 937, others: [] }), 941, "main passed it");
-  const moved = moveShell({ next: 937, assets: [{ file: "styles.css", url: "styles.css?v=936" }],
-    index: '<link href="styles.css?v=936"><script src="app.js?v=930"></script>', sw: 'const CACHE = "repforge-v936";\nconst ASSETS = ["./styles.css?v=936", "./app.js?v=930"];' });
-  assert.equal(moved.index, '<link href="styles.css?v=937"><script src="app.js?v=930"></script>');
-  assert.equal(moved.sw, 'const CACHE = "repforge-v937";\nconst ASSETS = ["./styles.css?v=937", "./app.js?v=930"];');
+  const page = (styles, app) => `<link rel="stylesheet" href="styles.css?v=${styles}"><script src="app.js?v=${app}"></script>`;
+  const worker = (cache, styles, app) => `const CACHE = "repforge-v${cache}";\nconst ASSETS = ["./styles.css?v=${styles}", "./app.js?v=${app}"];`;
+  const move = (index, sw) => moveShell({ index, sw, changed: new Set(["styles.css"]), shipped: new Map([["styles.css", 930], ["app.js", 936]]), next: 937 });
+  // The branch changed styles.css; main moved app.js to v936. A merge may leave main's or the branch's older side anywhere.
+  for (const [index, sw] of [[page(930, 936), worker(936, 930, 936)], [page(936, 930), worker(936, 936, 930)], [page(936, 936), worker(935, 930, 930)]])
+    assert.deepEqual(move(index, sw), { index: page(937, 936), sw: worker(937, 937, 936) });
   const [old, now] = ["a".repeat(64), "b".repeat(64)];
   const studio = { assets: "    REVISION: 30,\n", record: `const RECORDED = { revision: 30, sha256: "${old}" };`, mainRevision: 30 };
   assert.equal(moveStudio({ ...studio, sha256: old }), null);
   assert.deepEqual(moveStudio({ ...studio, sha256: now }), { next: 31, assets: "    REVISION: 31,\n", record: `const RECORDED = { revision: 31, sha256: "${now}" };` });
 });
 
-test("check-inventories: a new revision that another pushed branch holds is named; the branch that pushed it first keeps it", () => {
-  const other = { branch: "other", revision: 953, own: false };
+test("check-inventories: a revision this branch took that main or another pushed branch holds is named", () => {
+  const other = { branch: "other", revision: 953 };
   const errors = (state) => claimErrors({ fork: 952, main: 952, claims: [other], ...state }).join();
   assert.match(errors({ revision: 953 }), /v953 is taken by the pushed branch other; run node tools\/bump-revisions\.mjs/);
-  assert.equal(errors({ revision: 953, claims: [other, { branch: "mine", revision: 953, own: true }] }), "");
   assert.equal(errors({ revision: 954 }), "");
   assert.equal(errors({ revision: 952, main: 960 }), "", "a branch that took no revision");
   assert.match(errors({ revision: 953, main: 953 }), /v953 is taken by main, which is at v953/);

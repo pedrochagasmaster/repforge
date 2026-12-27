@@ -37,12 +37,15 @@ export function freeRevision({ main, own, others }) {
   return Math.max(main, ...taken) + 1;
 }
 
-/** index.html and sw.js with the changed assets and CACHE at `next`. `assets` are the index's changed versioned assets. */
-export function moveShell({ index, sw, assets, next }) {
-  for (const asset of assets) {
-    const url = `${asset.file}?v=${next}`;
-    index = index.replaceAll(`"${asset.url}"`, `"${url}"`);
-    sw = sw.replaceAll(`"./${asset.url}"`, `"./${url}"`);
+/**
+ * index.html and sw.js with every versioned asset at its right URL: `next` for the `changed` files, main's for the ones
+ * this branch left alone (`shipped`, file to revision). A merge can leave either side of any of these lines.
+ */
+export function moveShell({ index, sw, changed, shipped, next }) {
+  for (const { file, url, revision } of shellAssets(index).filter((asset) => asset.revision != null)) {
+    const right = `${file}?v=${changed.has(file) ? next : shipped.get(file) ?? revision}`;
+    index = index.replaceAll(`"${url}"`, `"${right}"`);
+    sw = sw.replace(new RegExp(`"\\./${file.replace(/[.]/g, "\\.")}\\?v=\\d+"`, "g"), `"./${right}"`);
   }
   return { index, sw: sw.replace(/^const CACHE = "repforge-v\d+";/m, `const CACHE = "repforge-v${next}";`) };
 }
@@ -71,18 +74,16 @@ function plan() {
   if (unmerged) throw new Error(`Resolve these conflicts first; on a revision line take either side, this command renumbers it:\n${unmerged}`);
   fetchBranches();
   const base = forkPoint(), read = gitReader(base);
-  const index = disk("index.html"), sw = disk("sw.js");
-  const assets = shellAssets(index).filter((asset) => asset.revision != null && read(base, asset.file) !== disk(asset.file) && read(base, asset.file) != null);
-  const writes = new Map(), notes = [];
-  if (assets.length) {
-    const main = parseCacheDeclaration(git(["show", "origin/main:sw.js"])).cacheRevision;
-    const own = parseCacheDeclaration(sw).cacheRevision;
-    const next = freeRevision({ main, own, others: pushedClaims().map((claim) => claim.revision) });
-    const moved = moveShell({ index, sw, assets, next });
-    if (moved.index !== index) writes.set("index.html", moved.index);
-    if (moved.sw !== sw) writes.set("sw.js", moved.sw);
-    notes.push(`app v${next} (main is v${main}): ${assets.map((asset) => asset.file).join(", ")}`);
-  }
+  const index = disk("index.html"), sw = disk("sw.js"), before = shellAssets(read(base, "index.html"));
+  const shipped = new Map(before.filter((asset) => asset.revision != null).map((asset) => [asset.file, asset.revision]));
+  const changed = new Set(shellAssets(index).map(({ file }) => file).filter((file) => shipped.has(file) && read(base, file) !== disk(file)));
+  const main = parseCacheDeclaration(git(["show", "origin/main:sw.js"])).cacheRevision, own = parseCacheDeclaration(sw).cacheRevision;
+  // A branch that changed no versioned asset keeps its number, but a merge must not leave it below main's.
+  const next = changed.size ? freeRevision({ main, own, others: pushedClaims().map((claim) => claim.revision) }) : Math.max(own, parseCacheDeclaration(read(base, "sw.js")).cacheRevision);
+  const writes = new Map(), notes = changed.size ? [`app v${next} (main is v${main}): ${[...changed].join(", ")}`] : [];
+  const moved = moveShell({ index, sw, changed, shipped, next });
+  if (moved.index !== index) writes.set("index.html", moved.index);
+  if (moved.sw !== sw) writes.set("sw.js", moved.sw);
   const studio = moveStudio({ assets: disk(STUDIO_ASSETS), record: disk(STUDIO_TEST), sha256: studioFingerprint(),
     mainRevision: Number(STUDIO_REVISION.exec(git(["show", `origin/main:${STUDIO_ASSETS}`]))[2]) });
   if (studio) {
