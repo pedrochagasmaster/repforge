@@ -1599,6 +1599,40 @@ console.log("\nBoot after a setup activation");
     });
   }
 
+  // In the cases above, what the journal expects of the program, the block and the revision stops a finished activation
+  // as well.
+  await scenario("12. the receipt alone stops a finished activation", async (label) => {
+    reset(installed(), { draft: RAW });
+    const [key, raw] = await lastJournal(() => activate(installed(), "program-a"));
+    mockLocalStorage.removeItem(SETUP_DRAFT);
+    const live = stored();
+    await lastJournal(() => save(live, edited(live, (s) => { s.programMeta.name = "Renamed"; })));
+    const renamed = view(stored());
+    const journal = JSON.parse(raw);
+    for (const pin of ["expectedProgramId", "expectedProgramFingerprint", "expectedBlockId", "expectedStorageRevision"]) {
+      assert.ok(journal[pin] !== undefined && journal[pin] !== null, `the journal had ${pin}`);
+      delete journal[pin];
+    }
+    mockLocalStorage.setItem(key, JSON.stringify(journal));
+    await bootTwice(label, renamed);
+  });
+
+  // "Use this program" pressed again after the activation was stored: the app settles it and clears its journal.
+  await scenario("13. settling a finished activation keeps a waiting save", async (label) => {
+    reset(installed(), { draft: RAW });
+    const activation = await lastJournal(() => activate(installed(), "program-a"));
+    const live = stored();
+    const { at } = await killedAfterJournal(() => save(live, rest15(live)));
+    restoreKill(label, at, live);
+    const [waiting] = journals();
+    mockLocalStorage.setItem(...activation);
+    DurableState.setPersistHead(live);
+    const result = await DurableState.settleCommittedSetupActivation(RAW);
+    check(result.committed && result.settled && isDeepStrictEqual(journals(), [waiting]),
+      `${label}: only the activation's journal is cleared`, { result, journals: journals(), waiting });
+    await bootTwice(label, { ...view(live), rest: 15, revision: live._storageRevision + 1 });
+  });
+
   DurableState.clearAllPendingJournal();
   mockLocalStorage.clear();
   replica.restore();
