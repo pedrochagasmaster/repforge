@@ -1596,8 +1596,9 @@ function installReplicaHarness(base) {
       for (const method of ["set", "delete"]) {
         const write = map[method].bind(map);
         map[method] = (key, value) => {
+          const unchanged = method === "set" ? map.get(key) === value : !map.has(key);
           const out = write(key, value);
-          points.push({ bytes: new Map(platform.bytes), replica: new Map(platform.replica), at: `${name}.${method} ${key}` });
+          if (!unchanged) points.push({ bytes: new Map(platform.bytes), replica: new Map(platform.replica), at: `${name}.${method} ${key}` });
           return out;
         };
       }
@@ -1664,6 +1665,68 @@ function installReplicaHarness(base) {
         `${sessions} sessions, two tabs, ${first ? "setting" : "finish"} first: both saves land`,
         { finish: finished.value?.code ?? finished.value?.kind, setting: changed.value?.code ?? changed.value?.kind, agree, rows: workoutRows(local) });
     }
+  }
+
+  // The band where the intermediate record of a finish (two copies of the state) only just fits, leaving no
+  // room for the draft checkpoint: with a journal near 40 sessions, without one near 105.
+  async function bandDevice(sessions, copies) {
+    const probe = await device(heavyState(sessions));
+    const others = [...probe.platform.bytes].filter(([key]) => key !== STATE).reduce((n, [key, raw]) => n + key.length + raw.length, 0);
+    const workouts = copies === 5 ? 2 : 1;
+    const extra = workouts * (JSON.stringify(sessionRows("workout-live")).length + probe.draftRaw.length * 1.3);
+    const padding = Math.floor((QUOTA - others - extra) / copies) - probe.platform.bytes.get(STATE).length;
+    assert.ok(padding > 0, "the band padding is positive");
+    return device(heavyState(sessions, { padding }));
+  }
+  function quotaRefusals(dev) {
+    const write = dev.platform.local.storage.setItem, keys = [];
+    dev.platform.local.storage.setItem = (key, value) => {
+      try { return write(key, value); }
+      catch (error) { if (error.name === "QuotaExceededError") keys.push(String(key)); throw error; }
+    };
+    return keys;
+  }
+  for (const [path, sessions, copies] of [["with a journal", 40, 5], ["without a journal", 105, 2]]) {
+    const dev = await bandDevice(sessions, copies);
+    const refused = quotaRefusals(dev);
+    const points = recordWrites(dev.platform);
+    const result = await run(dev, finish(dev));
+    check(refused.includes("repforge_draft_v1:v2-checkpoint") && finishedOnce(dev, result),
+      `A finish ${path} whose intermediate record only just fits still commits`, { ...summary(dev, result), refused });
+    const broken = [];
+    for (const [index, point] of points.entries()) {
+      const seen = await boot(point);
+      if (seen.unresolved || !((seen.rows === 18 && seen.draft === null) || (seen.rows === 0 && seen.draft === dev.draftRaw))) {
+        broken.push({ index, at: point.at, ...seen, draft: seen.draft === null ? "gone" : "kept" });
+      }
+    }
+    check(points.length > 2 && broken.length === 0, `Stopping after any write of that finish ${path} boots into the old state or the new one`,
+      { points: points.length, broken: broken.slice(0, 4) });
+  }
+  // At boot the second copy of the intermediate record is assumed, not measured: localStorage may hold the only one.
+  {
+    const dev = await device(heavyState(13));
+    const points = recordWrites(dev.platform);
+    await run(dev, finish(dev));
+    const stopped = points.find(point => JSON.parse(point.bytes.get(STATE))._storageDraftTransaction &&
+      !point.replica.get(STATE)._storageDraftTransaction);
+    assert.ok(stopped, "a stop exists where only localStorage holds the intermediate record");
+    const previous = JSON.parse(stopped.bytes.get(STATE))._storageDraftTransaction.previous._storageRevision;
+    const platform = createPlatform();
+    platform.local.quota = QUOTA;
+    for (const [key, value] of stopped.bytes) platform.bytes.set(key, value);
+    for (const [key, value] of stopped.replica) platform.replica.set(key, value);
+    const tab = openTab(platform, heavyState(0));
+    const revisions = [], write = platform.local.storage.setItem;
+    platform.local.storage.setItem = (key, value) => {
+      if (key === STATE) revisions.push(JSON.parse(value)._storageRevision);
+      return write(key, value);
+    };
+    platform.armStorageFault({ method: "set", key: "repforge_draft_v1:v2-checkpoint", mode: "quota" });
+    await platform.settle([() => tab.api.resolveBootReplicas()]);
+    check(platform.local.hits.length === 1 && !revisions.includes(previous),
+      "A boot whose draft step runs out of room never puts the earlier state over the intermediate record",
+      { previous, revisions, hits: platform.local.hits.length });
   }
 
   // Storage health: the intermediate write of a finish is not news; the outcome is.
