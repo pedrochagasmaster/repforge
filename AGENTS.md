@@ -7,7 +7,7 @@ Local-first mobile PWA (static classic scripts, no root build step or root depen
 - **Owner approval required** for product behavior, visual design, or EN/PT copy changes.
 - **Phase 1 scope:** static PWA plus authorized validation services (`docs/backlog.md`). No native shells, accounts, cloud sync, or hosted workout history.
 - **Generated files:** never hand-edit `i18n.js`, `exercises.js`, `assets/exercise-catalog.json`, or `vendor/*`; regenerate from `tools/`.
-- **Asset revisions:** editing a query-versioned script/stylesheet in `index.html` requires bumping its `?v=` in `index.html`, updating the matching `./<file>?v=<n>` and `CACHE` in `sw.js`, and passing `node test/asset-revisions.mjs`.
+- **Asset revisions:** after editing a script, stylesheet or other shipped file, and after merging main, run `node tools/bump-revisions.mjs`. It moves every app and trainer-site revision; do not number them by hand.
 - **Install-transfer deployment:** Before merging changes to a validator, the draft or profile shape, or `services/install-transfer/`, redeploy the Workers from the exact green PR head. Follow [the install-transfer runbook](services/install-transfer/RUNBOOK.md).
 - **Finished means on a pull request:** when a change the owner asked for is done, commit, push and open or update its PR without asking. When the approach changes, rewrite the PR title and body to match.
 - **A reported defect is one example:** search for the same mistake elsewhere; fix each place or name it in your report.
