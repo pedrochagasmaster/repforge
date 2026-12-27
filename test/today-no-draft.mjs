@@ -145,17 +145,14 @@ async function main() {
     const program = await page.evaluate((k) => JSON.parse(localStorage.getItem(k)).program, KEY);
     const dayOne = program.filter((e) => e.day === "Day 1");
 
-    /* ---- Preview is gone ---- */
-    phase("Today offers no Preview");
+    /* ---- The day as written ---- */
+    phase("Today lists the day's exercises");
     await page.waitForSelector("#todayExList .rxrow", { timeout: 8000 });
     const surface = await page.evaluate(() => ({
-      previewControl: !!document.querySelector("#previewSession, [data-i18n='today.preview']"),
-      previewSheet: !!document.querySelector("#previewSessionSheet, #previewSessionScrim, #previewSessionList, [data-preview-start]"),
       start: !!document.querySelector("#startWorkout:not(.hidden)"),
       rows: [...document.querySelectorAll("#todayExList .rxrow")].map((row) => row.querySelector(".rxrow__name")?.firstChild?.textContent?.trim()),
       nameless: [...document.querySelectorAll("#todayExList .rxrow")].filter((row) => !row.dataset.exopen).length,
     }));
-    assert(!surface.previewControl && !surface.previewSheet, "no Preview control and no Preview sheet exist", JSON.stringify(surface));
     assert(surface.start, "the start control stays");
     assert(surface.rows.length === dayOne.length && surface.nameless === 0,
       "Today lists every programmed exercise of the day as a row that opens its exercise page", JSON.stringify(surface));

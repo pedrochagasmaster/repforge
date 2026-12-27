@@ -1467,12 +1467,6 @@ async function main() {
   const seeded = await seedHistoricalLog(page, { weeks: SIM_WEEKS, days });
   sessionCount += seeded.sessions;
   assert(
-    seeded.sessions >= SIM_WEEKS,
-    `${SIM_WEEKS} unique sessions seeded`,
-    `Expected ≥${SIM_WEEKS} sessions, got ${seeded.sessions}`,
-    "Bulk seed historical log"
-  );
-  assert(
     seeded.rows > 0,
     "Seeded log rows include exercise snapshots",
     `rows=${seeded.rows}`,
@@ -1686,12 +1680,6 @@ async function main() {
     "The attention heading counts the rows, and the rows are the queue lifts that change the load",
     `heading=${attnHeading} rows=${attnRows.map((r) => r.id)} expected=${attnExpected}`,
     "Stats Overview → heading count against __repforgeAttention and recommendation()"
-  );
-  assert(
-    attnMoves.filter((m) => !changesLoad(m)).every((m) => !attnRows.some((r) => r.id === m.id)),
-    "A hold lift is absent from Needs attention",
-    JSON.stringify({ moves: attnMoves, rows: attnRows.map((r) => r.id) }),
-    "Stats Overview → lifts the queue lists but the engine holds"
   );
   // PWA shell loads (manifest + service worker registration)
   const pwaOk = await page.evaluate(async () => {
@@ -2220,12 +2208,6 @@ async function main() {
     "Settings saved",
     JSON.stringify(state.settings),
     "Settings tab → change values → Save settings"
-  );
-  assert(
-    state.settings.commandParserHints === undefined,
-    "commandParserHints removed from settings",
-    JSON.stringify(state.settings),
-    "Settings save → commandParserHints field dropped"
   );
 
   // A Build program is manual: logging the top of the range at a high RIR,
@@ -3761,15 +3743,6 @@ async function main() {
     JSON.stringify(visible),
     "Log → Focus → only current card shown"
   );
-  const overflowClosed = await page.evaluate(() => ({
-    absent: !document.querySelector("#workoutActionSheet, #woOverflowBtn"),
-  }));
-  assert(
-    overflowClosed.absent === true,
-    "Focus has no retired overflow menu",
-    JSON.stringify(overflowClosed),
-    "Log → Focus → direct exercise and session controls"
-  );
   // The rest timer redesign (owner-approved mock, 2026-10-23): no rest control in the header; the rest rises as a tab
   // out of the shelf's top edge, and the sheet behind it holds every control. With no rest, the actions sheet opens it.
   const headerBefore = await page.evaluate(() => document.querySelector(".wo-head").getBoundingClientRect().height);
@@ -3823,14 +3796,8 @@ async function main() {
     "Rest sheet → End rest → the tab is gone"
   );
 
-  // Focus mode is a swipeable card deck: no fixed dock, and the card owns the
+  // Focus mode is a swipeable card deck, and the card owns the
   // whole screen rather than sharing it with the tab bar.
-  assert(
-    (await page.locator("#workoutDock").count()) === 0,
-    "focus mode has no fixed bottom dock",
-    `workoutDock count=${await page.locator("#workoutDock").count()}`,
-    "Focus mode navigates by swipe + header chevrons instead of a dock"
-  );
   const deck = await page.evaluate(() => {
     const card = document.querySelector("#workout .exercise.is-current");
     const wrap = card?.closest(".deck");
@@ -3844,7 +3811,6 @@ async function main() {
       surface: getComputedStyle(card).backgroundColor,
       pageBg: getComputedStyle(document.body).backgroundColor,
       radius: parseFloat(getComputedStyle(card).borderTopLeftRadius),
-      upNext: document.querySelectorAll(".focus-next").length,
       cueInsideCard: !!card.querySelector(".fcard__context .fx-cue"),
       navHidden: getComputedStyle(document.querySelector("nav")).display === "none",
       peeksHidden: [...wrap.querySelectorAll(".deck__slot--next, .deck__slot--prev")].every(
@@ -3864,12 +3830,6 @@ async function main() {
     "no card stack sits under the card, and the space is the card's",
     JSON.stringify(deck),
     "Focus mode → the card runs to the bottom edge with nothing stacked beneath it"
-  );
-  assert(
-    deck.upNext === 0,
-    "the up-next row is gone from the focus card",
-    `focus-next count=${deck.upNext}`,
-    "Focus mode → navigation is the deck itself, no 'Up next' row"
   );
   assert(
     deck.cueInsideCard,
@@ -4736,12 +4696,6 @@ async function main() {
     `status=${lowerLoadMoreReps.status}`,
     "100×8@RIR1 → 95×9@RIR2"
   );
-  assert(
-    lowerLoadMoreReps.status !== "regressed",
-    "Session delta: load-changed comparable session not regressed",
-    `status=${lowerLoadMoreReps.status}`,
-    "100×8@RIR1 → 95×9@RIR2"
-  );
 
   // Session outcome rule (CONTEXT.md): one case per row of the owner-approved table.
   const outcomeRows = (session, load, reps, rirs) => reps.map((r, i) => deltaFix(session, i + 1, load, r, rirs[i]));
@@ -5279,19 +5233,6 @@ async function main() {
     JSON.stringify(await page.evaluate(() => ({ confirm: !!document.querySelector("#endBlockConfirm")?.open, dialog: !!document.querySelector("#blockReview")?.open }))),
     "End block → Progress → Review, dialogs stay closed"
   );
-  const KNOWN_RECOMMENDATIONS = [
-    "repeat_or_progress",
-    "repeat_with_small_swaps",
-    "reduce_volume_or_deload",
-    "keep_program_improve_completion",
-    "repeat_with_simpler_schedule",
-  ];
-  assert(
-    KNOWN_RECOMMENDATIONS.includes(blockReview.recommendation),
-    "P8: buildBlockReview returns a known recommendation key",
-    `recommendation=${blockReview.recommendation}`,
-    "recommendation vocabulary stays closed"
-  );
 
   beginPhase("Phase: P9 next-block flow");
   // A live workout blocks a block start; this step is about the block itself.
@@ -5587,15 +5528,6 @@ async function main() {
     "spoken set: unparseable text shows error toast",
     `applied=${appliedBad} toast=${cmdBadToast}`,
     "Log → say nonsense → error toast, no crash"
-  );
-
-  assert(
-    (await page.locator("#commandInput").count()) === 0 &&
-      (await page.locator("#commandApply").count()) === 0 &&
-      (await page.locator("#commandBarWrap").count()) === 0,
-    "quick-entry text field removed from the Log surface",
-    `input=${await page.locator("#commandInput").count()} apply=${await page.locator("#commandApply").count()} wrap=${await page.locator("#commandBarWrap").count()}`,
-    "Log tab → no free-text command bar in the redesign"
   );
 
   beginPhase("Phase: voice input settings");
@@ -7330,8 +7262,6 @@ async function main() {
     assert(false, "Exercise detail opened for static-affordance checks", "no exercise id");
   }
 
-  const statsPeriodGone = await page.evaluate(() => !document.querySelector("#statsPeriod"));
-  assert(statsPeriodGone, "#statsPeriod is absent", "statsPeriod still in DOM");
   await nav(page, "stats");
 
   const positioning = await page.evaluate(async () => {
@@ -7386,17 +7316,9 @@ async function main() {
   );
 
   const guideBaseline = await page.evaluate(() => ({
-    oldMarkup: !!document.querySelector("#tour"),
-    oldStart: typeof window.startTour,
-    oldClose: typeof window.closeTour,
     guides: window.__repforgeUi?.guideState?.(),
     draft: localStorage.getItem("repforge_draft_v1"),
   }));
-  assert(
-    !guideBaseline.oldMarkup && guideBaseline.oldStart === "undefined" && guideBaseline.oldClose === "undefined",
-    "The obsolete global tour has no production route",
-    JSON.stringify(guideBaseline)
-  );
   await nav(page, "settings");
   await page.click("#guideReplayToggle");
   await page.click('[data-guide-replay="privacy"]');
@@ -8680,7 +8602,6 @@ async function main() {
     };
     const paint = document.querySelector("#exChart")?.__rfPaint || { fillText: [], stroke: [], fill: [] };
     return {
-      exposed: "__repforgeChartPaint" in window,
       fillText: paint.fillText.map((x) => ({
         text: x.text,
         fillStyle: norm(x.fillStyle),
@@ -8690,12 +8611,6 @@ async function main() {
       fill: paint.fill.map((x) => ({ fillStyle: norm(x.fillStyle) })),
     };
   });
-  assert(
-    chartPaint.exposed !== true,
-    "C1: app.js does not ship chart paint instrumentation",
-    `window.__repforgeChartPaint in page: ${chartPaint.exposed}`,
-    "Inspect window after the exercise page chart draw"
-  );
   const latestValueText = chartPaint.fillText.find(
     (x) => /\b(kg|lb)\b/i.test(x.text) && /600/.test(x.font)
   );

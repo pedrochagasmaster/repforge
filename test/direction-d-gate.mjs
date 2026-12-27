@@ -112,7 +112,6 @@ if (process.argv.includes("--progress-reader-only")) {
 // ---------------------------------------------------------------- the list
 console.log("\nD-owned state list");
 {
-  const listed = DIRECTION_D_STATES.map((item) => item.key);
   const built = ["workout/focus", "workout/focus-glossary", "workout/correction", "workout/rest-running", "workout/rest-done",
     "workout/session", "workout/early-finish", "workout/exercise-note", "workout/warmup-actions",
     "workout/reorder", "workout/skipped-actions", "workout/substituted-actions", "history/list", "history/session",

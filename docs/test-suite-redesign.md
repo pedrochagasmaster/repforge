@@ -45,10 +45,14 @@ reviewers assess risk coverage and measurement methodology separately.
 
 ## Good tests and what may be deleted
 
-`GOOD_TESTS` in `test/suites.mjs` lists the suites that caught a real mistake
-in CI or in an agent's local run between 2026-11-25 and 2026-12-25, and says
-what each one caught. `node tools/run-tests.mjs --check` fails when one leaves
-the lanes. Add a line when a suite catches a product bug or a broken release.
+`GOOD_TESTS` in `test/suites.mjs` lists the commands that caught a real
+mistake in CI or in an agent's local run, and says what each one caught. The
+first list covers 2026-11-25 to 2026-12-25. `node tools/run-tests.mjs --check`
+fails when one of those commands leaves the lanes.
+
+When a suite catches a product bug or a broken release, add its command to
+`GOOD_TESTS` in the pull request that fixes the mistake. To retire one, delete
+its line and give the reason in the pull request.
 
 Delete a check when it:
 

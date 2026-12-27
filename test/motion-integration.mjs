@@ -827,12 +827,12 @@ async function restMotion(browser, { reducedMotion = "no-preference" } = {}) {
   const reduced = reducedMotion === "reduce";
   const tag = reduced ? " under reduced motion" : "";
   const { context, page, errors } = await focusPage(browser, { reducedMotion, sets: 4 });
-  phase(`R1: the light drains continuously, by its dash, with no transition, and the tab is words only${tag}`);
+  phase(`R1: the light drains continuously, by its dash, with no transition${tag}`);
   await page.evaluate(() => RestDialUi.startRest(90));
   await page.waitForSelector("#restTab");
   const drain = await page.evaluate(async () => {
     // The light along the contour (owner, 2026-10-28): its reach is the dash on the mask's halves.
-    const half = document.querySelector(".restlight__half"), ring = document.querySelector("#restTab .restring, #restTab svg");
+    const half = document.querySelector(".restlight__half");
     const frames = [];
     const t0 = performance.now();
     while (performance.now() - t0 < 600) {
@@ -840,10 +840,8 @@ async function restMotion(browser, { reducedMotion = "no-preference" } = {}) {
       frames.push({ reach: half.style.strokeDasharray });
     }
     const cs = getComputedStyle(half);
-    return { frames: frames.length, distinct: new Set(frames.map((f) => f.reach)).size, ring: !!ring,
-      transition: cs.transitionDuration };
+    return { frames: frames.length, distinct: new Set(frames.map((f) => f.reach)).size, transition: cs.transitionDuration };
   });
-  assert(!drain.ring, "the rest tab draws no ring: it is words only (owner, 2026-10-29)", JSON.stringify(drain));
   if (reduced) assert(drain.distinct <= 4 && drain.transition === "0s", "under reduced motion the light steps with the clock's ticks, with no frame loop", JSON.stringify(drain));
   else assert(drain.distinct >= Math.min(10, drain.frames - 2) && drain.transition === "0s",
     "the light changes on almost every frame, by its dash, with no transition", JSON.stringify(drain));

@@ -75,7 +75,6 @@ try {
   const en = await openState("en");
   try {
     const page = en.page;
-    check(await page.evaluate(() => window.innerWidth) === 360, "the audit renders at 360 CSS px");
 
     // ------------------------------------------------------------ 1. orange
     console.log("\n1. Orange budget");

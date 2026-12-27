@@ -130,6 +130,11 @@ test("inventory schedules each command once and classifies support explicitly", 
     "full-lane suites are classified by the full inventory, not by being forgotten");
   assert.match(inventoryErrors(files, { ...INVENTORY, "full-browser": FULL_SUITES["full-browser"].filter((suite) => suite.file !== "test/focus-geometry.mjs") })
     .join("\n"), /Good test no longer scheduled: test\/focus-geometry\.mjs \(caught: /, "a test that caught a real mistake cannot leave the lanes unnoticed");
+  assert.match(inventoryErrors(files, { ...INVENTORY, "full-browser": FULL_SUITES["full-browser"].filter((suite) => !suite.args.includes("--touch-targets-320")) })
+    .join("\n"), /Good test no longer scheduled: test\/accessibility\.mjs --touch-targets-320 /, "nor can one of its argument variants");
+  const variant = { ...FULL_SUITES["full-browser"].find((suite) => suite.file === "test/accessibility.mjs"), args: ["--new-pass"] };
+  assert.match(inventoryErrors(files, { ...INVENTORY, "full-browser": [...FULL_SUITES["full-browser"], variant] }).join("\n"),
+    /Command of a good test without a line in GOOD_TESTS: test\/accessibility\.mjs --new-pass/, "a new variant is listed too");
   assert.match(inventoryErrors(files, { hidden: [SUITES.fast[0]] }).join("\n"), /Unknown lane: hidden/,
     "a new inventory lane must not disappear outside the workflow's known execution owners");
   assert.ok(SUITES.fast.some((s) => s.file === "test/shared-setup-unit.mjs"));

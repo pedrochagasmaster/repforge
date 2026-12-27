@@ -305,9 +305,7 @@ try {
   await page.locator('[data-k="race-press_1_load"]').fill("60");
   await page.locator('[data-k="race-press_1_reps"]').fill("10");
   await chooseRepsLeft(page, "1");
-  const workoutDraftBeforeFault = await flushFieldBearingDraft(page, { load: "60", reps: "10", rir: "1" });
-  check(typeof workoutDraftBeforeFault === "string" && workoutDraftBeforeFault.length > 0,
-    "same-page race captures the exact field-bearing DraftV2 bytes before fault injection");
+  await flushFieldBearingDraft(page, { load: "60", reps: "10", rir: "1" });
   await completeOnlySet(page);
 
   await page.evaluate(

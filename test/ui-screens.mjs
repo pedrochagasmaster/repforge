@@ -13,7 +13,6 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, w
 import { basename, join, resolve } from "node:path";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
-import { spawnSync } from "node:child_process";
 import { deflateSync, inflateSync } from "node:zlib";
 import { replaceCatalog } from "../tools/capture-ui-screens.mjs";
 import { compareCatalog, comparePngBuffers, CI_STRICT_THRESHOLDS } from "../tools/compare-ui-screens.mjs";

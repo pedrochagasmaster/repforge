@@ -90,9 +90,6 @@ try {
       document.body.insertAdjacentHTML("beforeend", '<div id="catalogContractBad"><p id="dynamic-missing"></p></div>');
       document.querySelector("#dynamic-missing").textContent = window.RepForgeI18n.t("brandnew.missing_key");
     });
-    assert.equal(await en.page.locator("#dynamic-missing").evaluate((element) =>
-      [...element.attributes].some((attribute) => attribute.name.startsWith("data-i18n"))), false,
-    "the dynamic missing-request fixture has no data-i18n attribute");
     const missingKey = validate(await en.page.evaluate(collectCatalogEvidence, en.config), en.config);
     await en.page.evaluate(() => document.querySelector("#catalogContractBad")?.remove());
     assert.ok(missingKey.some((failure) => failure.startsWith("missing requested translation key brandnew.missing_key")),

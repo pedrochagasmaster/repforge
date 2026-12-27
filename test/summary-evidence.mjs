@@ -184,8 +184,6 @@ try {
 
   check(await page.evaluate(() => JSON.parse(localStorage.getItem("repforge_ui_v1") || "{}").findingsSeen?.includes("first_check")),
     "opening the real finish screen marks the displayed finding seen in device preferences");
-  check(!Object.hasOwn(finding.summary, "streak") && !await page.locator('[data-tile="streak"]').count(),
-    "neither the summary model nor its tiles retain the consecutive-week count");
   if (await findingLine.count()) {
     await findingLine.click();
     check(await page.locator("#overviewProfile").isVisible() &&

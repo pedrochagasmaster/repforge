@@ -121,8 +121,6 @@ const answersFor = (overrides = {}) => ({
   primaryMuscles: [], deEmphasizedMuscles: [], ignoredMuscles: [], exerciseConstraints: [], mustHaveExercises: [],
   ...overrides,
 });
-const equipmentFlag = (flag) => Object.keys(Catalog.uuidIndex)
-  .filter((id) => Catalog.uuidIndex[id].type === "equipment" && Catalog.uuidIndex[id][flag] === 1).sort();
 const muscleId = (name) => Object.keys(Catalog.uuidIndex)
   .find((id) => Catalog.uuidIndex[id].type === "featureMuscleGroup" && Catalog.uuidIndex[id].name === name);
 

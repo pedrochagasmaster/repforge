@@ -3,7 +3,7 @@ import test from "node:test";
 import { readdirSync } from "node:fs";
 import fc from "fast-check";
 import { createHarness, runDraftStoreJourney } from "./model/workout-draft-store.mjs";
-import { fnv1a, parseArgs, parameters, PROFILES, SUITE_FILES } from "./run.mjs";
+import { fnv1a, parseArgs, parameters, SUITE_FILES } from "./run.mjs";
 import { runDraftStoreModel } from "./model/draft-store-model.mjs";
 import { KNOWN_FAILURES } from "./regressions/draft-store-known-failures.mjs";
 

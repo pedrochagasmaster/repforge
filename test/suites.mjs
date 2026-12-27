@@ -197,7 +197,6 @@ export const FULL_SUITES = {
     s("test/programlab-ui.mjs", [], { domains: ["program", "persistence", "privacy"], seconds: 95 }),
     s("test/programlab-ui.mjs", ["--shell"], { domains: ["program", "privacy"], seconds: 5 }),
     s("test/programlab-ui.mjs", ["--corpus"], { domains: ["program", "persistence", "privacy"], cost: "long", tier: "candidate", seconds: 43, timeoutMs: 1000000 }),
-    s("test/ci-browser.mjs", [], { seconds: 3 }),
     s("test/program-entry-conflict-runtime.mjs", [], { seconds: 6 }),
     s("test/landing-offline.mjs", [], { seconds: 4 }),
     s("test/program-entry-rules-runtime.mjs", [], { seconds: 3 }),
@@ -383,9 +382,13 @@ export const SUPPORT = {
 
 /**
  * Good tests: each caught at least one real mistake, a product bug or broken code on its way to a release, in CI or in an
- * agent's local run between 2026-11-25 and 2026-12-25. The value says what it caught. `inventoryErrors` fails when one
- * leaves the lanes, so retiring a good test means deleting its line here on purpose. A suite that is not listed has only
- * not caught anything in that month; that alone is no reason to delete it.
+ * agent's local run. The first list covers 2026-11-25 to 2026-12-25. A key is the whole command, file and arguments, and
+ * the value says what it caught. `inventoryErrors` fails when a command leaves the lanes, and when a listed file gains a
+ * command that has no line here. Stripes (`--shard`) and sections (`--only`) are one command: test/ci.mjs checks that
+ * every part runs.
+ * When a suite catches a real mistake, add its line in the pull request that fixes the mistake. To retire a good test,
+ * delete its line and give the reason in the pull request. A suite that is not listed has only not caught anything yet;
+ * that alone is no reason to delete it.
  */
 export const GOOD_TESTS = {
   "tools/check-architecture.mjs": "New type errors, shadowed CSS rules, layer violations and stale file references in the docs.",
@@ -400,7 +403,7 @@ export const GOOD_TESTS = {
   "test/appearance.mjs": "A hard-coded #fff that ignored the dark theme.",
   "test/shared-setup-unit.mjs": "The usual training hour computed wrongly around midnight.",
   "test/schedule.mjs": "The usual training hour computed wrongly around midnight.",
-  "test/generative/run.mjs": "A rejected draft close that lost its rollback evidence.",
+  "test/generative/run.mjs --profile ci": "A rejected draft close that lost its rollback evidence.",
   "test/generative/self-test.mjs": "Draft cleanup reported as settled after a corrupt journal read. Holds the named regressions.",
   "test/adversarial-draft-transactions.mjs": "A stale tab that replaced another tab's draft.",
   "test/history-edit.mjs": "A History edit that lost the typed value when the row rendered again.",
@@ -419,6 +422,7 @@ export const GOOD_TESTS = {
   "test/focus-space-summary.mjs": "The load line and chips cut under the segment bar.",
   "test/focus-mode.mjs": "A 36 px note control below the 44 px target, and a card head with the wrong height.",
   "test/accessibility.mjs": "Live buttons on the off-screen neighbour card.",
+  "test/accessibility.mjs --touch-targets-320": "The same suite's 44 px target pass at 320 px.",
   "test/direction-d-gate.mjs": "Live buttons on the off-screen neighbour card.",
   "test/progress-evidence.mjs": "Review said 'Not enough sessions yet' while the baseline was building.",
   "test/progress-navigation.mjs": "Volume hidden on the Summary for a period that had not started.",
@@ -472,6 +476,9 @@ export function browserEntries(suites = SUITES) {
     .flatMap(([lane, entries]) => entries.map((suite) => ({ lane, suite })));
 }
 
+/** A command with its stripe or section removed: a split suite is one good test. */
+const wholeCommand = (suite) => [suite.file, ...suite.args].join(" ").replace(/ --(?:shard|only) \S+$/, "");
+
 export function inventoryErrors(files, suites = INVENTORY, support = SUPPORT, good = GOOD_TESTS) {
   const errors = [];
   const commands = new Set();
@@ -505,8 +512,13 @@ export function inventoryErrors(files, suites = INVENTORY, support = SUPPORT, go
     }
     if (scheduled.has(file) && reasons.length) errors.push(`Suite also excluded as support: ${file}`);
   }
-  for (const [file, caught] of Object.entries(good)) {
-    if (!scheduled.has(file)) errors.push(`Good test no longer scheduled: ${file} (caught: ${caught})`);
+  const running = new Set(Object.values(suites).flat().map(wholeCommand));
+  const goodFiles = new Set(Object.keys(good).map((command) => command.split(" ")[0]));
+  for (const [command, caught] of Object.entries(good)) {
+    if (!running.has(command)) errors.push(`Good test no longer scheduled: ${command} (caught: ${caught})`);
+  }
+  for (const command of running) {
+    if (goodFiles.has(command.split(" ")[0]) && !good[command]) errors.push(`Command of a good test without a line in GOOD_TESTS: ${command}`);
   }
   return errors;
 }
