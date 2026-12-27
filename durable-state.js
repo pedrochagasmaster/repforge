@@ -1572,6 +1572,16 @@
       current.programId === proposed.programId;
   }
 
+  /**
+   * True for a save made after setup: the receipt it carries was already in the state it was built on. An activation
+   * never has its own receipt in its base, because each one makes a new program id (persistence-race.mjs, checkSecondActivationIsNew).
+   * @param {PendingJournalRecord["journal"]} journal
+   */
+  function inheritsSetupReceipt({ base, proposal }) {
+    const schema = stateSchema(), receipt = proposal?.[STORAGE_SETUP_TXN];
+    return schema.setupActivationMatches(base?.[STORAGE_SETUP_TXN], receipt?.raw, receipt?.programId, SETUP_MARKER_MAX_RAW, schema.isDraftRecord);
+  }
+
   // --- Snapshot Derivation & Draft Transactions ---
 
   /** @param {DurableSnapshot} snapshot @param {DurableSnapshot} previous @param {unknown} effect @param {string} [id] */
@@ -1999,7 +2009,8 @@
       }
       let pendingJournalCleanup = false;
       for (const record of readPendingJournal().entries) {
-        if (setupActivationAlreadyCommitted(head, record.journal.proposal, raw) && !(await discardJournal(record)).settled) pendingJournalCleanup = true;
+        if (!inheritsSetupReceipt(record.journal) && setupActivationAlreadyCommitted(head, record.journal.proposal, raw) &&
+          !(await discardJournal(record)).settled) pendingJournalCleanup = true;
       }
       if (!(await settleOrphanDraftArtifacts(head)).settled) pendingJournalCleanup = true;
       return normalizeDurableOutcome({ revision: readRevision(head), localOk: true, idbOk: true, alreadyCommitted: true, pendingJournalCleanup });
@@ -2045,7 +2056,7 @@
     if (j.customMutationIntent) return { kind: "custom-intent" };
     if (j.preflightPending) return { kind: "discard", failReason: "preflight-pending-journal", draftConflict: true };
     if (j.effectOutcome.status === DRAFT_EFFECT_INVALID) return { kind: "discard", failReason: "pending-transaction", draftConflict: true };
-    if (setupActivationAlreadyCommitted(head, j.proposal, j.proposal?.[STORAGE_SETUP_TXN]?.raw) ||
+    if ((!inheritsSetupReceipt(j) && setupActivationAlreadyCommitted(head, j.proposal, j.proposal?.[STORAGE_SETUP_TXN]?.raw)) ||
       isAmbiguousLegacyRecoveryJournalMutation(j) ||
       (isRecoveryJournalAttempt(j) && (!j.rollback || hostCallback("blockStartDraftGuard")(head))) ||
       j.transitionPayloadMalformed) return { kind: "discard", failReason: "pending-transaction", draftConflict: false };
