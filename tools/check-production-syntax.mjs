@@ -7,9 +7,10 @@
  * their own gate; the generated, ignored PostHog config is checked after its
  * build step by the config contract.
  */
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import { MODULE_LAYERS, expectedRootModules, readRepository } from "./check-architecture.mjs";
 
 const files = execFileSync("git", ["ls-files", "-z", "--", "*.js"], { encoding: "utf8" })
@@ -25,9 +26,15 @@ if (missing.length || unexpected.length) {
   console.error(JSON.stringify({ missing, unexpected, files }, null, 2));
   process.exit(1);
 }
+// Parsed here as the classic scripts the browser loads. `node --check` cost one Node start per file, and it accepts a
+// file with a top-level export or await by re-reading it as a module, which a <script> tag refuses.
 for (const file of files) {
-  const result = spawnSync(process.execPath, ["--check", file], { stdio: "inherit" });
-  if (result.status !== 0) process.exit(result.status || 1);
+  try { new vm.Script(readFileSync(file, "utf8"), { filename: file }); }
+  catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    console.error(error.stack);
+    process.exit(1);
+  }
 }
 console.log(`production syntax: ${files.length} modules pass`);
 

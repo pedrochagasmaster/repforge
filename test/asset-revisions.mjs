@@ -15,7 +15,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseCacheDeclaration } from "../tools/release-inventory.mjs";
-import { ROOT, forkPoint, gitReader, shellAssets, staleRevisions } from "../tools/asset-revisions.mjs";
+import { ROOT, forkPoint, gitReader, readAt, shellAssets, staleRevisions } from "../tools/asset-revisions.mjs";
 
 let passed = 0, failed = 0;
 function assert(cond, name, detail) {
@@ -56,6 +56,9 @@ const base = forkPoint();
 if (base) {
   const problems = staleRevisions({ read: gitReader(base), base });
   assert(problems.length === 0, `every versioned asset this branch changed moved its revision since ${base.slice(0, 8)}`, problems);
+  // A failed read once counted as "not on main", so the check skipped app.js from the day it passed 1 MiB.
+  assert(readAt(base, "app.js")?.length > 1024 * 1024, "app.js, larger than a default output buffer, is read whole at the fork point");
+  assert(readAt(base, "no-such-asset.js") === null, "a file main does not have reads as absent");
 } else if (process.env.CI) {
   assert(false, "CI has the history to compare with main");
 } else console.log("  - no fork point with main here; the branch comparison runs in CI");
