@@ -14,6 +14,9 @@ at their original coordinates and frame dimensions before comparison.
   dimming scrim, and on a filled CTA. Raster variation must pass.
 - `changed-size-glyph.json`: the backup-size label changed from 162 KB to
   163 KB. That content change must fail, despite its small size.
+- `removed-lines.json`: two rules and one button outline, each one CSS pixel
+  thick, that disappeared from the app. Each must fail. The outline, with a
+  straight run of 104 pixels, is the shortest line known to have been missed.
 
 The glyph crops come from CI run 43563575943 on
 2bd8c4a9b72a64030c3dd28eed4f972fa65bfdd6 and its committed baselines. The
