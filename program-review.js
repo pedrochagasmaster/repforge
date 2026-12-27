@@ -1513,10 +1513,15 @@
       rows.forEach((item) => { item.style.transform = ""; });
       row.classList.remove("is-lifted");
       if (event.type === "pointercancel" || event.type === "lostpointercapture" || to === from) return;
-      const day = read().definition.days[view.tab];
-      const ids = day.slots.map((slot) => slot.id);
-      ids.splice(to, 0, ...ids.splice(from, 1));
-      apply({ kind: "reorder", dayId: day.id, slotIds: ids }, { flip: true });
+      // The screen can be behind the program while a save is pending, so the drop is read by id, not by place (#1085).
+      const dragged = row.dataset.id, onto = rows[to].dataset.id, dayId = read().definition.days[view.tab].id;
+      apply((/** @type {{ definition: object }} */ state) => {
+        const ids = dayById(state.definition, dayId)?.slots.map((/** @type {{ id: string }} */ slot) => slot.id) || [];
+        const at = ids.indexOf(dragged), target = ids.indexOf(onto);
+        if (at < 0 || target < 0 || at === target) return null;
+        ids.splice(target, 0, ...ids.splice(at, 1));
+        return { kind: "reorder", dayId, slotIds: ids };
+      }, { flip: true });
     }
     /* A horizontal swipe on the day moves between days, as in the prototype. */
     let swipe = null;
