@@ -20,10 +20,14 @@
  * returns to the sheet with the edit intact.
  * P075-2B-REDUCED-MOTION: it cross-fades open and closed with no transform travel.
  *
+ * #1086: a change made in a sheet draws the editor again. By keyboard, closing
+ * the sheet still returns the focus to the control that opened it. With a mouse,
+ * a press that leaves a changed field, which redraws the sheet, still clicks.
+ *
  * Run: node tools/run-tests.mjs entry --suite program-editor-a
  */
 import { readFileSync, writeFileSync } from "node:fs";
-import { launchChromium, waitForAppBoot } from "./browser.mjs";
+import { launchChromium, waitForAppBoot, waitForAsyncCondition } from "./browser.mjs";
 import { installSeedProgram, seedProgram } from "./fixtures/seed-program.mjs";
 import { STATE_KEY as KEY } from "./lib/storage-names.mjs";
 import { createChecker } from "./lib/check.mjs";
@@ -928,6 +932,114 @@ async function journey(name, run) {
   try { await run(); } catch (error) { failures.push(`${name}: ${error.message}`); console.error(`  ✗ ${name} stopped: ${error.message}`); }
 }
 
+/** A fresh browser with the seed program and its editor open, for one #1086 step. */
+async function withEditor(browser, run) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: "block" });
+  try {
+    const page = await context.newPage();
+    await page.goto(BASE, { waitUntil: "domcontentloaded" });
+    await waitForApp(page);
+    await installSeedProgram(page, { key: KEY, waitFor: waitForApp });
+    await openEditor(page);
+    await run(page);
+  } finally {
+    await context.close();
+  }
+}
+
+/** Press Enter on a control, as a keyboard or screen-reader user does. */
+async function enterOn(page, selector) {
+  await page.locator(selector).focus();
+  await page.keyboard.press("Enter");
+}
+
+const focusedControl = (page) => page.evaluate(() => ({ role: document.activeElement?.dataset.role ?? null,
+  id: document.activeElement?.dataset.id ?? null, tag: document.activeElement?.tagName }));
+
+/** The sheet is gone and the editor behind it has drawn its last change. */
+async function editorBack(page) {
+  await page.locator(SHEET).waitFor({ state: "hidden", timeout: 5000 });
+  await settled(page);
+}
+
+async function sheetFocusJourneys(browser) {
+  console.log("#1086-FOCUS");
+  const openSheetView = (page) => page.locator(`${SHEET}.is-open`).waitFor({ state: "visible", timeout: 5000 });
+  const row = `${EDITOR} [data-role="exercise-row"][data-id="${SLOT}"]`;
+
+  await journey("#1086 exercise sheet focus", () => withEditor(browser, async (page) => {
+    await enterOn(page, row);
+    await openSheetView(page);
+    await enterOn(page, `${SHEET} [data-role="rest-preset"][aria-checked="false"] >> nth=0`);
+    await page.locator(`${EDITOR} [data-role="changes-count"]`).waitFor({ state: "attached", timeout: 5000 });
+    await settled(page);
+    await enterOn(page, `${SHEET} [data-role="sheet-done"]`);
+    await editorBack(page);
+    const after = await focusedControl(page);
+    check(after.role === "exercise-row" && after.id === SLOT, "#1086: after a rest change, the focus returns to the exercise row", after);
+  }));
+
+  for (const [role, label] of [["program-name-edit", "program name"], ["day-name-edit", "day name"]]) {
+    await journey(`#1086 ${label} sheet focus`, () => withEditor(browser, async (page) => {
+      await enterOn(page, `${EDITOR} [data-role="${role}"]`);
+      await openSheetView(page);
+      await page.locator(`${SHEET} [data-role="rename-input"]`).fill("Renamed by keyboard");
+      await page.keyboard.press("Enter");
+      await editorBack(page);
+      await page.locator(`${EDITOR} [data-role="${role}"]`, { hasText: "Renamed by keyboard" }).waitFor({ timeout: 5000 });
+      const after = await focusedControl(page);
+      check(after.role === role, `#1086: after the ${label} changes, the focus returns to the control that opened the sheet`, after);
+    }));
+  }
+
+  await journey("#1086 day menu and training days focus", () => withEditor(browser, async (page) => {
+    await enterOn(page, `${EDITOR} [data-role="day-menu"]`);
+    await openSheetView(page);
+    await enterOn(page, `${SHEET} [data-role="day-action"][data-action="days"]`);
+    await page.locator(`${SHEET} [data-pe-sheet="days"]`).waitFor({ timeout: 5000 });
+    await enterOn(page, `${SHEET} [data-role="day-move"][data-day="Day 3"][data-delta="-1"]`);
+    await page.locator(`${EDITOR} [data-role="changes-count"]`).waitFor({ state: "attached", timeout: 5000 });
+    await settled(page);
+    await enterOn(page, `${SHEET} [data-role="sheet-done"]`);
+    await editorBack(page);
+    const after = await focusedControl(page);
+    check(after.role === "day-menu", "#1086: after a day moves in Training days, the focus returns to the day menu button", after);
+  }));
+}
+
+/** Weeks, week 7, its first set's effort typed and not yet committed: leaving the field commits it. */
+async function typeWeekEffort(page) {
+  await openSheet(page);
+  await page.locator(`${SHEET} [data-role="weeks-open"]`).click();
+  await page.locator(`${SHEET} [data-role="week-row"][data-cycle-index="7"]`).click();
+  await page.locator(`${SHEET} [data-role="prescription-field"][data-cycle-index="7"][data-set-index="1"][data-field="rir"]`).fill("4");
+}
+
+/** Holds the mouse down on `control` until the edit its press commits is staged. */
+async function pressAcrossCommit(page, control) {
+  await control.hover();
+  await page.mouse.down();
+  await waitForAsyncCondition(page, async () => ((await window.__debugProgramEditor()).session?.edits.length || 0) > 0,
+    undefined, { timeout: 5000 });
+  await page.mouse.up();
+}
+
+async function sheetPressJourneys(browser) {
+  console.log("#1086-PRESS");
+  await journey("#1086 press on Done", () => withEditor(browser, async (page) => {
+    await typeWeekEffort(page);
+    await pressAcrossCommit(page, page.locator(`${SHEET} [data-role="sheet-done"]`));
+    await page.locator(SHEET).waitFor({ state: "hidden", timeout: 5000 });
+    check(true, "#1086: a mouse press on Done that commits a typed value still closes the sheet");
+  }));
+  await journey("#1086 press on Back", () => withEditor(browser, async (page) => {
+    await typeWeekEffort(page);
+    await pressAcrossCommit(page, page.locator(`${SHEET} [data-role="weeks-back"]`));
+    await page.locator(`${SHEET} [data-pe-sheet="exercise"][data-id="${SLOT}"]`).waitFor({ timeout: 5000 });
+    check(true, "#1086: a mouse press on Back that commits a typed value still goes back");
+  }));
+}
+
 async function main() {
   console.log("Plan 074 S1: the Program editor in candidate A");
   const browser = await launchChromium();
@@ -950,6 +1062,8 @@ async function main() {
     await journey("P074-S1-HELD-APPLY", () => heldApplyJourney(browser));
     await journey("P074-S1-HELD-BACK", () => heldApplyBackJourney(browser));
     await journey("P074-S1-RELOAD", () => unsavedReloadJourney(browser));
+    await sheetFocusJourneys(browser);
+    await sheetPressJourneys(browser);
     check(!errors.length, "no page errors", errors);
   } catch (error) {
     failures.push(String(error?.stack || error));

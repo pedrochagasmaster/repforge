@@ -706,6 +706,9 @@ type EntryReviewAdapter = {
 };
 
 type EntryProgramReviewApi = {
+  holdWhilePressed: (doc: Document) => {
+    onPress: (event: PointerEvent) => void; defer: (draw: () => void) => boolean; isDown: () => boolean;
+  };
   replay: (baseline: EntryProgramDefinition | undefined, edits: unknown[], ctx: EntryReviewContext) =>
     | { ok: true; definition: EntryProgramDefinition | undefined }
     | { ok: false; failedAt: number; code: string; definition: EntryProgramDefinition | undefined };
