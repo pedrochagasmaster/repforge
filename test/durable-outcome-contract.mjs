@@ -1574,6 +1574,8 @@ function installReplicaHarness(base) {
     check(committedCleanly(dev, result) && local.log.length === sessions * 18 && idb.log.length === sessions * 18 && !dev.platform.bytes.has(DRAFT),
       `Restoring ${sessions} sessions on a nearly empty device commits to both replicas`,
       { kind: result.kind, localOk: result.localOk, idbOk: result.idbOk, local: local.log.length, idb: idb.log.length });
+    check(dev.tab.health.length > 0 && dev.tab.health.every(h => h === "LI"),
+      `Restoring ${sessions} sessions never announces a one-copy save`, { health: dev.tab.health });
   }
 
   // WebKit counts one byte a character until one character above U+00FF doubles the whole string.
@@ -1748,6 +1750,18 @@ function installReplicaHarness(base) {
     const result = await run(dev, setting(dev));
     check(result.localOk === false && result.idbOk === true && dev.tab.health.join() === "-I",
       "A one-copy save without a draft transaction still announces it", { kind: result.kind, health: dev.tab.health });
+  }
+  {
+    // An install transfer freezes the tab right after the intermediate record reached IndexedDB only.
+    const dev = await device(heavyState(13));
+    let frozen = false;
+    dev.tab.api.setMutationFreezeCheck(() => frozen);
+    dev.platform.armStorageFault({ method: "set", key: STATE, mode: "throw" });
+    const put = dev.platform.replica.set.bind(dev.platform.replica);
+    dev.platform.replica.set = (key, value) => { const out = put(key, value); if (key === STATE) frozen = true; return out; };
+    const result = await run(dev, finish(dev));
+    check(result.committed === false && dev.tab.health.join() === "-I",
+      "A finish that a transfer freeze stops after one copy still announces it", { kind: result.kind, health: dev.tab.health });
   }
   {
     const entry = { id: "custom:row", name: "Cable row" };
