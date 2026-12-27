@@ -17,12 +17,11 @@ they do not need to choose a new role vocabulary.
 | `persistent-action` | Actions/navigation kept reachable while content scrolls | Shallow edge and depth; no second raised card inside | Main nav and Program edit dock, summary Done bar |
 
 The first-run gate and full-screen summary are modal by interaction, even
-without a visible modal card shadow. The orange outlined recommendation card
-is a featured **primary action**, not a selected choice. The normal nav is a
-floating capsule; Program edit uses a flush dock variant of the same
-`persistent-action` role. A selected child may live inside an elevated layer;
-a second outward shadow may not, except for a true positioned overlay. Brand
-artwork plates are the exact exceptions in the inventory.
+without a visible modal card shadow. The normal nav is a floating capsule;
+Program edit uses a flush dock variant of the same `persistent-action` role. A
+selected child may live inside an elevated layer; a second outward shadow may
+not, except for a true positioned overlay. Brand artwork plates are the exact
+exceptions in the inventory.
 
 ## Controls
 
@@ -166,7 +165,6 @@ they do not create new roles.
 | Deliberate Program stepper | `button[data-role="adjust"]` | adjustment |
 | Floating navigation capsule | `nav` | persistent-action |
 | Flush Program edit dock | `body:has(#program.program-editor-installed) nav` | persistent-action |
-| Featured entry action | `.entry-card--primary` | primary |
 | Accent-filled first-run start | `#firstRunCreate`, `#firstRunCreateClose`, `#firstRunSharedStart` | primary |
 | Bordered first-run import route | `#firstRunImport`, `#firstRunImportClose` | quiet-navigation |
 | First-run device-stage radius | `.firstrun-stage` (including `.firstrun-stage--signature-crop`) | radius:landing-device-stage |
@@ -187,8 +185,6 @@ control intent or color treatment. The recipe selectors name all five IDs
 exactly: creation and import in `onboarding-start/first-run` and
 `onboarding-shared/invalid`, plus received-program Start in
 `onboarding-shared/gate`.
-The existing featured entry action is an outlined recommendation card on the
-subsequent chooser, so it cannot supply either landing recipe.
 
 | State | `landing-accent-primary` | `landing-bordered-navigation` |
 | --- | --- | --- |
@@ -210,20 +206,20 @@ in dark. Disabled labels retain at least 4.5:1 without opacity, while the
 separate reason keeps the shared disabled-reason treatment. No new palette
 value or global control recipe is needed.
 
-### Entry hub import doors
+### Entry hub choices
 
-In `onboarding-start/hub-own-open`, `#entryFreeformStart` and the secondary
-`[data-entry-route="import"]` card both enter the `import` route. Each sets
-`uiPrefs.importSourceMode` so the route opens on the subview named by that
-card and can resume with the last-used source. This device-only preference is
-route context; it does not commit a program or leave either hub card selected.
-The file path retains its confirmation before discarding staged freeform work.
-Both cards are `quiet-navigation` with the existing `entry-alternative`
-component variant, no facet, and default, hover, pressed, focus-visible, and
-disabled states. `#entryFreeformStart` keeps its exact selector because its ID
-excludes it from `.entry-card.entry-card--secondary:not([id])`, which owns the
-file card and the other secondary route cards. No selected state or new recipe
-is implied by remembering the source.
+The entry hub (`onboarding-start/hub`, `hub-existing` and `hub-guide`) shows
+Recommend, Build and Import as three equal `.entry-hub__choice` cards. None is
+the featured or `primary` action, and `#onbNext` is hidden on the hub. Each card
+is a flat `quiet-navigation` control that opens its route on the tap. It has
+default, hover, pressed, focus-visible, and disabled states and no lasting
+selection.
+
+The Import card opens the `import` route on the File subview. The landing's
+import doors (`#firstRunImport`, `#firstRunImportClose`) open the same route on
+Freeform. Both paths call `setImportSourceMode()`, which records
+`uiPrefs.importSourceMode` as device-only route context and does not commit a
+program.
 
 ### Import-mode subview switches
 
