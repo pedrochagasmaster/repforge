@@ -302,6 +302,19 @@ try {
       await page.locator("#shareEditSize").fill("0.8");
       s = await state(page);
       check(Math.abs(s.editor.edits.scale - 0.8) < 0.001, "the size slider resizes it too", s.editor.edits.scale);
+      // The editor is dark in both themes, so its button can't take the light theme's dark ink (#1090).
+      const reset = await page.evaluate(() => {
+        const rgba = (value) => { const [r, g, b, a = 1] = value.match(/[\d.]+/g).map(Number); return { rgb: [r, g, b], a }; };
+        const over = (top, ground) => top.rgb.map((v, i) => v * top.a + ground[i] * (1 - top.a));
+        const luminance = (rgb) => rgb.map((v) => v / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
+          .reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const button = getComputedStyle(document.querySelector("#shareEditReset"));
+        const fill = over(rgba(button.backgroundColor), rgba(getComputedStyle(document.querySelector("#shareEditor")).backgroundColor).rgb);
+        const [hi, lo] = [luminance(over(rgba(button.color), fill)), luminance(fill)].sort((a, b) => b - a);
+        return { theme: document.documentElement.dataset.theme, disabled: document.querySelector("#shareEditReset").disabled,
+          ink: button.color, fill: button.backgroundColor, contrast: Math.round((hi + 0.05) / (lo + 0.05) * 100) / 100 };
+      });
+      check(reset.theme === "light" && !reset.disabled && reset.contrast >= 4.5, "Reset can be read on the dark editor in the light theme", reset);
       await page.click("#shareEditReset");
       s = await state(page);
       check(s.editor.edits.scale === 1 && !s.editor.edits.offset.x && !s.editor.edits.offset.y, "Reset puts it back", s.editor.edits);
