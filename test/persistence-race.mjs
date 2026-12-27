@@ -1711,34 +1711,6 @@ try {
         check(allNamed(seen, "Beta"), `${label}: the field shows the stored name`, seen);
       });
 
-      await scenario("the effort menu used twice in a workout", async () => {
-        const label = "the effort menu used twice in a workout";
-        const modeOf = (snapshot) => snapshot?.settings?.rirMode;
-        const pick = async (stage) => {
-          await late.click("#workout .exercise.is-current .focus-shelf [data-effmenu]");
-          await late.click(`#nativeContextMenu [data-menu-value="${stage}"]`);
-          await late.waitForSelector("#nativeContextMenu", { state: "detached" });
-        };
-        await late.evaluate(() => window.__repforgeEnterWorkout({}));
-        await late.locator('[data-k="race-press_1_load"]').fill("60");
-        await late.evaluate(() => window.__repforgeWorkoutDraft.flush());
-        await holdNextSave();
-        await pick("a");
-        await checkFirstSaveHeld(label, modeOf, "effort", "numeric");
-        await pick("c");
-        await late.evaluate(() => window.__releaseHeldSave());
-        const settled = await waitForAsyncCondition(late, (key) => window.__repforgeStorage.flush().then(() =>
-          JSON.parse(localStorage.getItem(key)).settings.rirMode === "numeric" &&
-          window.__repforgeWorkoutDraft.state().settings.rirMode === "numeric" &&
-          window.__repforgeWorkoutDraft.current()?.program.rirMode === "numeric"), KEY, { timeout: 10000 }).then(() => true, () => false);
-        const draft = JSON.parse((await readBoth(late)).draft);
-        check(
-          settled,
-          `${label}: the setting and the workout in progress take the second choice`,
-          { mode: await observe(modeOf), draft: draft?.program.rirMode }
-        );
-      });
-
       await scenario("a first save refused, the page gone before the second is written", async () => {
         const label = "a first save refused, the page gone before the second is written";
         await openRestField();
@@ -1824,7 +1796,35 @@ try {
       await startFromOneWaitingSave("a start with no stored state and one waiting rest put back", () =>
         enter("#restSec", "30"), { rest: 30, name: "Alpha" });
 
-      // Last: it leaves a workout in progress.
+      // Last: these two leave a workout in progress.
+      await scenario("the effort menu used twice in a workout", async () => {
+        const label = "the effort menu used twice in a workout";
+        const modeOf = (snapshot) => snapshot?.settings?.rirMode;
+        const pick = async (stage) => {
+          await late.click("#workout .exercise.is-current .focus-shelf [data-effmenu]");
+          await late.click(`#nativeContextMenu [data-menu-value="${stage}"]`);
+          await late.waitForSelector("#nativeContextMenu", { state: "detached" });
+        };
+        await late.evaluate(() => window.__repforgeEnterWorkout({}));
+        await late.locator('[data-k="race-press_1_load"]').fill("60");
+        await late.evaluate(() => window.__repforgeWorkoutDraft.flush());
+        await holdNextSave();
+        await pick("a");
+        await checkFirstSaveHeld(label, modeOf, "effort", "numeric");
+        await pick("c");
+        await late.evaluate(() => window.__releaseHeldSave());
+        const settled = await waitForAsyncCondition(late, (key) => window.__repforgeStorage.flush().then(() =>
+          JSON.parse(localStorage.getItem(key)).settings.rirMode === "numeric" &&
+          window.__repforgeWorkoutDraft.state().settings.rirMode === "numeric" &&
+          window.__repforgeWorkoutDraft.current()?.program.rirMode === "numeric"), KEY, { timeout: 10000 }).then(() => true, () => false);
+        const draft = JSON.parse((await readBoth(late)).draft);
+        check(
+          settled,
+          `${label}: the setting and the workout in progress take the second choice`,
+          { mode: await observe(modeOf), draft: draft?.program.rirMode }
+        );
+      });
+
       await scenario("unit changed in a workout, then a repaint and a switch", async () => {
         const label = "unit changed in a workout, then a repaint and a switch";
         const unitOf = (snapshot) => snapshot?.settings?.unit;
