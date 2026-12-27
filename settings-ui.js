@@ -360,6 +360,17 @@
     const bw=inputEl("#sessionBodyweight");
     if(bw&&bw.value!==""){const n=parseDec(bw.value);if(Number.isFinite(n))bw.value=fmtPlain(toDisplayUnit(fromDisplayUnit(n,bodyweightUnit),unit))}
     bodyweightUnit=unit}
+  /* The rest length to store. A fraction is refused and the field goes back to the kept length. */
+  /** @param {number} keptRest
+   *  @param {boolean} fieldChanged */
+  function restSecFromField(keptRest,fieldChanged){
+    const field=inputEl("#restSec"),n=parseDec(field?.value),usable=Number.isFinite(n)&&n>=0;
+    if(fieldChanged&&usable&&!Number.isInteger(n)){
+      if(field){field.value=String(keptRest);field.setAttribute("aria-invalid","true");field.focus?.()}
+      toast(t("validation.rest_frac"));return keptRest}
+    field?.removeAttribute("aria-invalid");
+    if(!fieldChanged)return keptRest;
+    return usable?n:120}
   /* A save carries only the controls the lifter changed; every other setting comes from the intended state. A control
      can show an older value than that: it is painted from `state`, which an open save has not reached yet. */
   /** @param {boolean} [silent] */
@@ -393,13 +404,7 @@
       shown.rirMode=readControls().rirMode;
       toast(t("toast.rir_locked_draft"));
       return{revision:readRevision(state),localOk:false,idbOk:false,cancelled:true}}
-    const rsEl=inputEl("#restSec");let restSec;
-    const restN=parseDec(rsEl?.value);
-    if(changed("restSec")&&Number.isFinite(restN)&&restN>=0&&!Number.isInteger(restN)){
-      if(rsEl){rsEl.value=String(kept.restSec);rsEl.setAttribute("aria-invalid","true");rsEl.focus?.()}
-      toast(t("validation.rest_frac"));restSec=kept.restSec}
-    else{rsEl?.removeAttribute("aria-invalid");restSec=num("restSec","#restSec",120,0,kept.restSec)}
-    const oldRestSec=kept.restSec;
+    const oldRestSec=kept.restSec,restSec=restSecFromField(oldRestSec,changed("restSec"));
     const originalDraftRaw=oldUnit===newUnit?null:intendedDraftRaw();
     const unitEffect=draftUnitConversionEffect(originalDraftRaw,oldUnit,newUnit);
     const proposal=cloneSnapshot(from);
