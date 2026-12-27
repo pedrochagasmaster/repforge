@@ -16832,12 +16832,17 @@ async function commitEntryAdjust({definition,edits,name}){
     if(!shared)writeEntryAdjustLog({draftId:review.draftId,fingerprint:base.fingerprint,edits:review.edits});
     syncEntryAdjustFooter()}
   return{ok:true,current}}
-/* The pinned footer follows the review without re-rendering the screen. */
+/* The pinned footer follows the review without re-rendering the screen. It is replaced only when it changes: a browser
+   sends no click when the button a press began on has been replaced (#1071). */
 function syncEntryAdjustFooter(){
   const pinned=$("#entryCandidateReview .entry__pinned");
   if(!pinned)return;
-  pinned.outerHTML=renderEntryPinned({progressionIssue:entryPreviewHasProgressionIssue(activeEntryResult().preview),
+  const drawing=document.createElement("template");
+  drawing.innerHTML=renderEntryPinned({progressionIssue:entryPreviewHasProgressionIssue(activeEntryResult().preview),
     configurationIssue:entryNeedsMetricConfiguration(),reviewIssue:entryAdjustIssue()});
+  const drawn=/** @type {Element} */(drawing.content.firstElementChild);
+  if(pinned.textContent===drawn.textContent&&!pinned.querySelector("[disabled]")===!drawn.querySelector("[disabled]"))return;
+  pinned.replaceWith(drawn);
   const activate=$("#entryActivate");if(activate)activate.onclick=()=>activateEntryPreview()}
 function entryAdjustSheet(){
   const el=$("#reviewSheet");
