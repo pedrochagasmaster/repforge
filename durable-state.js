@@ -1625,11 +1625,18 @@
     return { settled: durable && restored.settled, snapshot: rollback, result };
   }
 
-  /** @param {{ prepared: DurableSnapshot, finalized: DurableSnapshot, effect: DraftEffectOutcome, checked: { status: string }, io: StorageAdapter, provisionalResult: WriteResult, forceFinalization: boolean }} args @returns {Promise<AppliedSettlementResult>} */
-  async function settleAppliedDraftTransaction({ prepared, finalized, effect, checked, io, provisionalResult, forceFinalization }) {
+  /** @param {{ prepared: DurableSnapshot, finalized: DurableSnapshot, effect: DraftEffectOutcome, checked: { status: string }, io: StorageAdapter, provisionalResult: WriteResult, forceFinalization: boolean, wrotePrepared: boolean }} args @returns {Promise<AppliedSettlementResult>} */
+  async function settleAppliedDraftTransaction({ prepared, finalized, effect, checked, io, provisionalResult, forceFinalization, wrotePrepared }) {
     const schema = stateSchema(), txn = schema.pendingDraftTransaction(prepared), txnId = txn?.id || null;
     const ctx = txn ? draftContextFingerprint(txn.previous) : null;
-    const applied = await withDraftWriteLock(() => applyPendingJournalEffect(effect));
+    const applyEffect = () => withDraftWriteLock(() => applyPendingJournalEffect(effect));
+    let applied = await applyEffect();
+    // The two copies in `prepared` can leave localStorage no room for the draft checkpoint. When this call saw both
+    // replicas accept `prepared`, localStorage can go back to the one earlier copy while IndexedDB keeps `prepared`.
+    // At boot `provisionalResult` is assumed, not measured, and localStorage may hold the only prepared copy.
+    if (applied.status === "failed" && applied.reason === "checkpoint-write" && isQuotaError(storageHealth.lastError) &&
+      txn && wrotePrepared && provisionalResult.localOk && provisionalResult.idbOk && io === storageIO && !isMutationFrozen() &&
+      await io.writeLocal(txn.previous)) applied = await applyEffect();
     const effectAccepted = effect.status !== DRAFT_EFFECT_INVALID &&
       (effect.status === DRAFT_EFFECT_NONE || !schema.draftEffectRequiresCoordination(effect) ||
         (checked.status !== "conflict" && pendingDraftSettlementAccepted(effect, txnId, ctx)));
@@ -1700,17 +1707,17 @@
       }
     }
     return finalizeDraftTransaction({
-      prepared, snapshot, effectOutcome, io: adapter, id, ctx, coordinated, close, result,
+      prepared, snapshot, effectOutcome, io: adapter, id, ctx, coordinated, close, result, wrotePrepared: writePrepared,
       checked: writePrepared ? pendingJournalEffectState(effectOutcome) : preState,
       provisionalResult: result || { revision: readRevision(prepared), localOk: !writePrepared, idbOk: !writePrepared },
       forceFinalization,
     });
   }
 
-  /** @param {{ prepared: DurableSnapshot, snapshot: DurableSnapshot, effectOutcome: DraftEffectOutcome, io: StorageAdapter, id: string | null, ctx: string | null, coordinated: boolean, close: (r: boolean, a?: boolean) => Promise<DraftCloseResult>, checked: { status: string }, result: WriteResult | null, provisionalResult: WriteResult, forceFinalization: boolean }} args @returns {Promise<DraftExecutionResult>} */
-  async function finalizeDraftTransaction({ prepared, snapshot, effectOutcome, io, id, ctx, coordinated, close, checked, result, provisionalResult, forceFinalization }) {
+  /** @param {{ prepared: DurableSnapshot, snapshot: DurableSnapshot, effectOutcome: DraftEffectOutcome, io: StorageAdapter, id: string | null, ctx: string | null, coordinated: boolean, close: (r: boolean, a?: boolean) => Promise<DraftCloseResult>, checked: { status: string }, result: WriteResult | null, provisionalResult: WriteResult, forceFinalization: boolean, wrotePrepared: boolean }} args @returns {Promise<DraftExecutionResult>} */
+  async function finalizeDraftTransaction({ prepared, snapshot, effectOutcome, io, id, ctx, coordinated, close, checked, result, provisionalResult, forceFinalization, wrotePrepared }) {
     const settlement = await settleAppliedDraftTransaction({
-      prepared, finalized: snapshot, effect: effectOutcome, checked, io, provisionalResult,
+      prepared, finalized: snapshot, effect: effectOutcome, checked, io, provisionalResult, wrotePrepared,
       forceFinalization: forceFinalization && provisionalResult.localOk && provisionalResult.idbOk,
     });
     if (!settlement.accepted) {
