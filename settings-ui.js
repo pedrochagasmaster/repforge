@@ -7,7 +7,6 @@
   const {
     // state readers
     getState,getRestClock,getNotify,getTelemetry,getMotion,getRestTimer,
-    intendedState,intendedDraftRaw,
     // commands
     setStateSettings,commitProposedState,reloadDraftAfterEffect,applyRest,syncWakeLock,
     render,toast,captureEvent,updateVoiceBtn,setDisclosure,download,shareFile,
@@ -29,32 +28,6 @@
   /** @param {string} sel */
   const selectEl=sel=>/** @type {HTMLSelectElement|null} */($(sel));
 
-  /* The controls a Settings save reads, by what each one carries. */
-  const CONTROLS=Object.freeze({unit:"#unit",lang:"#lang",rirMode:'input[name="rirMode"]:checked',restSec:"#restSec",
-    minJump:"#minJump",rirHigh:"#rirHigh",hardRir:"#hardRir",voiceInputEnabled:"#voiceInputEnabled",
-    maxSetPrompts:"#maxSetPrompts",slowRepTaps:"#slowRepTaps",warmupSuggestions:"#warmupSuggestions",
-    expandRepRange:"#expandRepRange",restAutoStart:"#restAutoStart",restChime:"#restChime",keepAwake:"#keepAwake",
-    notifyTimer:"#notifyTimer",notifySession:"#notifySession",notifyUnfinished:"#notifyUnfinished",notifyMissed:"#notifyMissed"});
-  const NOTIFY_CONTROLS=Object.freeze(["notifyTimer","notifySession","notifyUnfinished","notifyMissed"]);
-  /** The raw value of every control, unparsed.
-   *  @returns {Record<string, string|boolean|undefined>} */
-  function readControls(){
-    return Object.fromEntries(Object.entries(CONTROLS).map(([key,sel])=>{
-      const el=inputEl(sel);
-      return[key,el?(el.type==="checkbox"?el.checked:el.value):undefined]}))}
-  /** What the controls last showed: as painted, or as last saved. A save carries only the controls that differ.
-   *  @type {Record<string, string|boolean|undefined>} */
-  let shown={};
-  /** The unit the smallest load change was painted in.
-   *  @type {string|undefined} */
-  let paintedJumpUnit;
-  /** A refused change still shows in its control and no save carries it yet. */
-  let refusedStillShown=false;
-  /** @type {number} */
-  let savesRunning=0;
-  /** The unit the session bodyweight field is written in while Settings saves run.
-   *  @type {string} */
-  let bodyweightUnit="kg";
   /** @type {number} */
   let settingsEditRevision=0;
   /** @type {number} */
@@ -73,10 +46,10 @@
   function isNotifyPending(){return notifyPending}
   /** @param {boolean} enabled */
   function persistNotifyEnabled(enabled){
-    const from=intendedState(),proposal=cloneSnapshot(from);
+    const proposal=cloneSnapshot(getState());
     if(!proposal.settings.notify)proposal.settings.notify=normalizeNotify();
     proposal.settings.notify=normalizeNotify({...proposal.settings.notify,enabled:!!enabled});
-    return commitProposedState(proposal,storageIO,{from})}
+    return commitProposedState(proposal)}
   function notifyStatusText(){
     const perm=notifyPermission();
     if(notifyPending)return t("settings.notifications.status.pending");
@@ -100,8 +73,6 @@
     const ns=inputEl("#notifySession");if(ns)ns.checked=n.session!==false;
     const nu=inputEl("#notifyUnfinished");if(nu)nu.checked=n.unfinished!==false;
     const nm=inputEl("#notifyMissed");if(nm)nm.checked=n.missed!==false;
-    // Only the four painted here: reading every control would take a number still being typed as already shown.
-    const now=readControls();for(const key of NOTIFY_CONTROLS)shown[key]=now[key];
     $$("#notifyTypes input").forEach(el=>{/** @type {HTMLInputElement} */(el).disabled=!effective});
     const ps=$("#notifyPermStatus");if(ps)ps.textContent=notifyStatusText()}
   function reconcileNotifyPermission(){
@@ -280,7 +251,6 @@
       mj.dataset.stepSize=unitNow==="lb"?"2.5":"0.5";
       mj.dataset.stepMin=unitNow==="lb"?"1":"0.5";
       mj.dataset.stepMax=unitNow==="lb"?"25":"10"}
-    paintedJumpUnit=unitNow;
     const jumpUnit=$("#minJumpUnit");if(jumpUnit)jumpUnit.textContent=unitNow;
     if(rh)rh.value=String(state.settings.rirHigh);if(hr)hr.value=String(state.settings.hardRir);
     if(rs)rs.value=String(state.settings.restSec);if(un)un.value=unitNow;
@@ -335,7 +305,6 @@
     const deg=$("#storageDegraded");
     if(deg){const on=!!DurableState.getStorageHealth().degraded;deg.textContent=on?t("settings.storage.degraded"):"";deg.classList.toggle("hidden",!on);deg.hidden=!on}
     const sz=$("#storageSize");if(sz){try{const bytes=new Blob([localStorage.getItem(KEY)||""]).size;sz.textContent=bytes>1048576?`${fmt(+(bytes/1048576).toFixed(1))} MB`:`${Math.max(1,Math.round(bytes/1024))} KB`}catch{sz.textContent="—"}}
-    shown=readControls();refusedStillShown=false;
   }
 
   /* Which settings a save changed (Plan 071 §5.5): names only, never values. */
@@ -348,108 +317,70 @@
   function reportSettingsChanged(before,after){
     const changed=new Set(SETTINGS_TELEMETRY.filter(([key])=>JSON.stringify(before?.[key])!==JSON.stringify(after?.[key])).map(([,name])=>name));
     for(const setting of changed)captureEvent("settings_changed",{setting})}
-  /** A refused save that is not repainted leaves its controls as they are, so they count as changed again.
-   *  @param {Record<string, string|boolean|undefined>} saved
-   *  @param {Record<string, string|boolean|undefined>} before What was shown when that save was made. */
-  function markUnsaved(saved,before){
-    for(const key of Object.keys(saved))if(saved[key]!==before[key]&&shown[key]===saved[key]){shown[key]=before[key];refusedStillShown=true}}
-  /* Converted from the unit the field is really in: an earlier unit save may have been refused. */
-  /** @param {string} unit The unit just accepted. */
-  function convertBodyweightField(unit){
-    if(bodyweightUnit===unit)return;
-    const bw=inputEl("#sessionBodyweight");
-    if(bw&&bw.value!==""){const n=parseDec(bw.value);if(Number.isFinite(n))bw.value=fmtPlain(toDisplayUnit(fromDisplayUnit(n,bodyweightUnit),unit))}
-    bodyweightUnit=unit}
-  /* The rest length to store. A fraction is refused and the field goes back to the kept length. */
-  /** @param {number} keptRest
-   *  @param {boolean} fieldChanged */
-  function restSecFromField(keptRest,fieldChanged){
-    const field=inputEl("#restSec"),n=parseDec(field?.value),usable=Number.isFinite(n)&&n>=0;
-    if(fieldChanged&&usable&&!Number.isInteger(n)){
-      if(field){field.value=String(keptRest);field.setAttribute("aria-invalid","true");field.focus?.()}
-      toast(t("validation.rest_frac"));return keptRest}
-    field?.removeAttribute("aria-invalid");
-    if(!fieldChanged)return keptRest;
-    return usable?n:120}
-  /* A save carries only the controls the lifter changed; every other setting comes from the intended state. A control
-     can show an older value than that: it is painted from `state`, which an open save has not reached yet. */
   /** @param {boolean} [silent] */
   async function commitSettings(silent){
-    const state=getState(),from=intendedState(),kept=from.settings,now=readControls();
-    const editRevision=settingsEditRevision;const settingsBefore=cloneSnapshot(kept);
-    /** @param {string} key */
-    const changed=key=>now[key]!==shown[key];
-    /** @param {string} key
-     *  @param {string} sel
+    const state=getState();
+    const editRevision=settingsEditRevision;const settingsBefore=cloneSnapshot(state.settings);
+    /** @param {string} sel
      *  @param {number} def
-     *  @param {number} min
-     *  @param {number} unchanged */
-    const num=(key,sel,def,min,unchanged)=>{
-      if(!changed(key))return unchanged;
-      const n=parseDec(inputEl(sel)?.value);return Number.isFinite(n)&&n>=min?n:def};
-    /** @param {string} key
-     *  @param {unknown} unchanged */
-    const flag=(key,unchanged)=>changed(key)?!!now[key]:!!unchanged;
-    const oldUnit=kept.unit,newUnit=changed("unit")?(now.unit==="lb"?"lb":"kg"):oldUnit,
-      oldLang=kept.lang,newLang=changed("lang")?I18N?.normalizeLang(selectEl("#lang")?.value)||oldLang:oldLang;
+     *  @param {number} min */
+    const num=(sel,def,min)=>{const n=parseDec(inputEl(sel)?.value);return Number.isFinite(n)&&n>=min?n:def};
+    const oldUnit=state.settings.unit,newUnit=selectEl("#unit")?.value==="lb"?"lb":"kg",oldLang=state.settings.lang,newLang=I18N?.normalizeLang(selectEl("#lang")?.value)||oldLang;
+    const stagePick=stageSettings(stageForPick(inputEl('input[name="rirMode"]:checked')?.value));
     // A unit change commits on its own; the stage holds still under it.
-    const newRirMode=changed("rirMode")&&oldUnit===newUnit
-      ?stageSettings(stageForPick(inputEl('input[name="rirMode"]:checked')?.value)).rirMode
-      :kept.rirMode;
+    const{rirMode:newRirMode}=oldUnit===newUnit?stagePick:{rirMode:state.settings.rirMode};
     // No wait for draft writes here: Settings commits synchronously up to its enqueue, like every other setting. A draft
     // write still in flight changes the raw, and the effect's abort-if-changed precondition refuses the commit for a retry.
-    const modeEffect=newRirMode===kept.rirMode?null:draftRirModeEffect(intendedDraftRaw(),newRirMode);
+    const modeEffect=newRirMode===state.settings.rirMode?null:draftRirModeEffect(readDraftRaw(),newRirMode);
     if(modeEffect?.status===DRAFT_EFFECT_INVALID){
-      $$('input[name="rirMode"]').forEach(el=>{const r=/** @type {HTMLInputElement} */(el);r.checked=r.value===STAGE_PICK[stageForPick(kept.rirMode)]});
-      shown.rirMode=readControls().rirMode;
+      $$('input[name="rirMode"]').forEach(el=>{const r=/** @type {HTMLInputElement} */(el);r.checked=r.value===STAGE_PICK[effortStage()]});
       toast(t("toast.rir_locked_draft"));
       return{revision:readRevision(state),localOk:false,idbOk:false,cancelled:true}}
-    const oldRestSec=kept.restSec,restSec=restSecFromField(oldRestSec,changed("restSec"));
-    const originalDraftRaw=oldUnit===newUnit?null:intendedDraftRaw();
+    const rsEl=inputEl("#restSec");let restSec;
+    const restN=parseDec(rsEl?.value);
+    if(Number.isFinite(restN)&&restN>=0&&!Number.isInteger(restN)){
+      if(rsEl){rsEl.value=String(state.settings.restSec);rsEl.setAttribute("aria-invalid","true");rsEl.focus?.()}
+      toast(t("validation.rest_frac"));restSec=state.settings.restSec}
+    else{rsEl?.removeAttribute("aria-invalid");restSec=rsEl?num("#restSec",120,0):state.settings.restSec}
+    const oldRestSec=state.settings.restSec;
+    const originalDraftRaw=oldUnit===newUnit?null:readDraftRaw();
     const unitEffect=draftUnitConversionEffect(originalDraftRaw,oldUnit,newUnit);
-    const proposal=cloneSnapshot(from);
-    const nextMinJump=oldUnit!==newUnit||!changed("minJump")
-      ?kept.minJump
-      :storedMinJumpFromDisplay(inputEl("#minJump")?.value,paintedJumpUnit||oldUnit);
+    const proposal=cloneSnapshot(state);
+    const minJumpInput=inputEl("#minJump")?.value;
+    const nextMinJump=oldUnit!==newUnit||parseDec(minJumpInput)===displayMinJumpForUnit(state.settings.minJump,oldUnit)
+      ?state.settings.minJump
+      :storedMinJumpFromDisplay(minJumpInput,oldUnit);
+    const maxSetEl=inputEl("#maxSetPrompts"),slowRepEl=inputEl("#slowRepTaps"),warmupEl=inputEl("#warmupSuggestions"),
+      expandEl=inputEl("#expandRepRange"),restAutoEl=inputEl("#restAutoStart"),
+      restChimeEl=inputEl("#restChime"),keepAwakeEl=inputEl("#keepAwake");
     proposal.settings=normalizeSettings({
-      jumpPct:kept.jumpPct,minJump:nextMinJump,rirHigh:num("rirHigh","#rirHigh",2,0,kept.rirHigh),
-      hardRir:num("hardRir","#hardRir",4,0,kept.hardRir),restSec,
-      lastExport:kept.lastExport,unit:newUnit,lang:newLang,rirMode:newRirMode,
-      voiceInputEnabled:flag("voiceInputEnabled",kept.voiceInputEnabled),
-      maxSetPrompts:flag("maxSetPrompts",kept.maxSetPrompts!==false),
-      slowRepTaps:flag("slowRepTaps",kept.slowRepTaps!==false),
-      warmupSuggestions:flag("warmupSuggestions",kept.warmupSuggestions!==false),
-      expandRepRange:flag("expandRepRange",kept.expandRepRange!==false),
-      restAutoStart:flag("restAutoStart",kept.restAutoStart!==false),
-      restChime:flag("restChime",kept.restChime!==false),
-      keepAwake:flag("keepAwake",kept.keepAwake!==false),
-      notify:normalizeNotify({enabled:!!kept.notify?.enabled,
-        timer:flag("notifyTimer",kept.notify?.timer!==false),session:flag("notifySession",kept.notify?.session!==false),
-        unfinished:flag("notifyUnfinished",kept.notify?.unfinished!==false),missed:flag("notifyMissed",kept.notify?.missed!==false)})});
-    // After any control put back above, so that one does not count as changed next time.
-    const before=shown,saved=readControls();shown={...saved};refusedStillShown=false;
-    if(!savesRunning++)bodyweightUnit=state.settings.unit;
-    let result;
-    try{result=await commitProposedState(proposal,storageIO,{effect:unitEffect||modeEffect,from})}
-    finally{savesRunning--}
-    if(!(result.localOk||result.idbOk)){if(editRevision===settingsEditRevision)renderSettings();else markUnsaved(saved,before);return result}
+      jumpPct:state.settings.jumpPct,minJump:nextMinJump,rirHigh:num("#rirHigh",2,0),hardRir:num("#hardRir",4,0),restSec,
+      lastExport:state.settings.lastExport,unit:newUnit,lang:newLang,rirMode:newRirMode,
+      voiceInputEnabled:!!inputEl("#voiceInputEnabled")?.checked,
+      maxSetPrompts:maxSetEl?maxSetEl.checked:state.settings.maxSetPrompts!==false,
+      slowRepTaps:slowRepEl?slowRepEl.checked:state.settings.slowRepTaps!==false,
+      warmupSuggestions:warmupEl?warmupEl.checked:state.settings.warmupSuggestions!==false,
+      expandRepRange:expandEl?expandEl.checked:state.settings.expandRepRange!==false,
+      restAutoStart:restAutoEl?restAutoEl.checked:state.settings.restAutoStart!==false,
+      restChime:restChimeEl?restChimeEl.checked:state.settings.restChime!==false,
+      keepAwake:keepAwakeEl?keepAwakeEl.checked:state.settings.keepAwake!==false,
+      notify:normalizeNotify({enabled:!!state.settings.notify?.enabled,timer:!!inputEl("#notifyTimer")?.checked,session:!!inputEl("#notifySession")?.checked,unfinished:!!inputEl("#notifyUnfinished")?.checked,missed:!!inputEl("#notifyMissed")?.checked})});
+    const result=await commitProposedState(proposal,storageIO,{effect:unitEffect||modeEffect});
+    if(!(result.localOk||result.idbOk)){if(editRevision===settingsEditRevision)renderSettings();return result}
     // Overlapping held steps can retain an earlier completion in live state.
     // Once the latest edit commits, the durable owner supplies the settings to paint.
     if(editRevision===settingsEditRevision)setStateSettings(DurableState.getPersistHead().settings);
     const updated=getState();
-    if(oldUnit!==newUnit)convertBodyweightField(updated.settings.unit);
     syncWakeLock();
     reportSettingsChanged(settingsBefore,updated.settings);
     if(modeEffect)await reloadDraftAfterEffect();
     // A length picked in the timer sheet holds for the session, but a new default
     // in Settings is the lifter saying it plainly — it wins.
     if(oldRestSec!==updated.settings.restSec)applyRest(getRestTimer().setLength(getRestClock(),0));
+    if(oldUnit!==newUnit){
+      const bw=inputEl("#sessionBodyweight");if(bw&&bw.value!==""){const n=parseDec(bw.value);if(Number.isFinite(n))bw.value=fmtPlain(toDisplayUnit(fromDisplayUnit(n,oldUnit),newUnit))}}
     if(oldLang!==updated.settings.lang&&I18N)I18N.setLang(updated.settings.lang);
-    // An earlier change refused while this save was open is stored now, before a repaint would drop it.
-    const again=editRevision===settingsEditRevision&&refusedStillShown?await commitSettings(silent):null;
-    // That second save draws the app itself, unless it was refused too. This one was stored and must be drawn.
-    if(editRevision===settingsEditRevision&&!(again?.localOk||again?.idbOk))render();
-    if(again)return result;
+    if(editRevision===settingsEditRevision)render();
     if(!silent)toast(t("toast.settings_saved"));
     return result}
   function bumpEditRevision(){return ++settingsEditRevision}
@@ -568,8 +499,7 @@
       telemetry?.setEnabled?.(!(telemetry?.isEnabled?.()!==false));
       renderSettings()};
     const notifyTog=$("#notifyToggle");if(notifyTog)notifyTog.onclick=()=>{
-      // What was last asked for, which an open save has not painted yet.
-      const on=notifyPending||(!!intendedState().settings.notify?.enabled&&notifyPermission()==="granted");
+      const on=notifyPending||notifyEffective();
       setNotificationsEnabled(!on)};
     const saveBtn=$("#saveSettings");if(saveBtn)saveBtn.onclick=()=>commitSettings(false);
     ["#minJump","#rirHigh","#hardRir","#restSec","#unit","#lang"].forEach(sel=>{const el=$(sel);if(el)el.onchange=commitChangedSettings});

@@ -359,13 +359,8 @@ function syncAppSurfaceHint(){
   catch{/* Called before the UI prefs exist (early boot): the next accepted snapshot writes it. */}}
 async function refreshPersistenceHead(){return DurableState.refreshPersistenceHead()}
 function withStorageLock(io,op){return DurableState.withStorageLock(io,op)}
-/** The last snapshot storage accepted; null before the first one. */
-function acceptedHead(){return mutationBase}
 function applyAcceptedSnapshot(base,snapshot){
-  // Memory wins only for edits no save has carried yet. Under a save built on an earlier open one, `state` also differs
-  // from `base` where that earlier save was refused, and there the accepted snapshot decides.
-  const head=openProposals.some(({stacked})=>stacked)?acceptedHead():null,own=head?rebaseStateChange(head,state,base):state;
-  const live=rebaseStateChange(base,snapshot,own,{preferProposal:false});
+  const live=rebaseStateChange(base,snapshot,state,{preferProposal:false});
   live[STORAGE_REV]=readRevision(snapshot);
   state=live;
   prog=makeProgram(state.program,null,state.programMeta);state.program=prog.toJSON();
@@ -2916,8 +2911,7 @@ const stageSettings=stage=>({rirMode:stage==="a"?"effort":"numeric"});
 /** The draft side of a mode change: a live DraftV2 takes `setRirMode` in the settings commit, so the two never
  *  disagree. No draft needs nothing; a draft that refuses (one that is finishing) blocks the change. */
 function draftRirModeEffect(expectedRaw,newMode){
-  // A draft that an open save is to clear must be gone when this one is stored, or the two would disagree.
-  if(expectedRaw==null)return readDraftRaw()==null?null:destructiveDraftClearEffect(null);
+  if(expectedRaw==null)return null;
   const parsed=WorkoutDraft?.parse(expectedRaw);
   if(parsed?.kind!=="valid")return{status:DRAFT_EFFECT_INVALID,effect:null,reason:"v2-rir-mode"};
   if(parsed.draft.program.rirMode===newMode)return null;
@@ -2934,15 +2928,14 @@ async function reloadDraftAfterEffect(){
   if(loaded.status==="ready")hydrateDraftCollections(WorkoutSession.projection(),{restoreSelection:false})}
 /** Store a stage chosen outside Settings (the shelf's arrow menu). */
 async function commitEffortStage(stage){
+  if(stage===effortStage())return true;
   const next=stageSettings(stage);
   await draftWriteTail;
-  const from=intendedState();
-  if(stage===stageForPick(from.settings.rirMode))return true;
-  const effect=next.rirMode===from.settings.rirMode?null:draftRirModeEffect(intendedDraftRaw(),next.rirMode);
+  const effect=next.rirMode===state.settings.rirMode?null:draftRirModeEffect(readDraftRaw(),next.rirMode);
   if(effect?.status===DRAFT_EFFECT_INVALID){toast(t("toast.rir_locked_draft"));return false}
-  const settingsBefore=cloneSnapshot(from.settings),proposal=cloneSnapshot(from);
-  proposal.settings=normalizeSettings({...from.settings,...next});
-  const result=await commitProposedState(proposal,storageIO,{effect,from});
+  const settingsBefore=cloneSnapshot(state.settings),proposal=cloneSnapshot(state);
+  proposal.settings=normalizeSettings({...state.settings,...next});
+  const result=await commitProposedState(proposal,storageIO,{effect});
   if(!(result.localOk||result.idbOk))return false;
   reportSettingsChanged(settingsBefore,state.settings);
   if(effect)await reloadDraftAfterEffect();
@@ -3248,7 +3241,7 @@ async function mergeImportedLog(incoming,io=storageIO){
   result.added=added;
   return result}
 async function persistProgramMeta(partial={}){
-  const from=intendedState(),proposal=cloneSnapshot(from);
+  const proposal=cloneSnapshot(state);
   if(!proposal.programMeta)proposal.programMeta=defaultProgramMeta(proposal.log);
   if(partial.name!==undefined)proposal.programMeta.name=String(partial.name??"").trim();
   if(partial.started!==undefined){const v=partial.started;proposal.programMeta.started=v&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v:null}
@@ -3262,7 +3255,7 @@ async function persistProgramMeta(partial={}){
   if(partial.mesocycleStatus!==undefined)proposal.programMeta.mesocycleStatus=partial.mesocycleStatus;
   if(partial.onboarded!==undefined)proposal.programMeta.onboarded=partial.onboarded;
   proposal.programMeta.updated=new Date().toISOString();
-  return commitProposedState(proposal,storageIO,{from})}
+  return commitProposedState(proposal)}
 /* Creates or edits one of the lifter's own movements. Returns the stored entry
    so a caller can drop it straight into a program slot — creating a custom
    exercise is almost always the first half of "put this in my program". */
@@ -4352,40 +4345,12 @@ function persist(opts={}){
 // Program identity must resolve inside the candidate's own custom library.
 function missingCustomProgramReference(head,candidate,{replace=false}={}){
   return DurableState.missingCustomProgramReference(head,candidate,{replace})}
-/* `state` shows a save only when that save ends. These are the saves asked for and not ended, oldest first, so a
-   second change made meanwhile is built on the first and compared with what was asked, not with what is in memory. */
-/** @type {Array<{from: any, proposal: any, replace: boolean, effect: unknown, stacked: boolean}>} */
-const openProposals=[];
-/** The state as the open saves will leave it: `state` itself when none is open. */
-function intendedState(){
-  if(!openProposals.length)return state;
-  const intended=cloneSnapshot(openProposals.reduce((soFar,{from,proposal,replace})=>
-    replace?proposal:rebaseStateChange(from,proposal,soFar),state));
-  intended[STORAGE_REV]=readRevision(state);
-  // The receipt of an activation still being saved belongs to that save: boot takes a journal that brings it in for the
-  // activation.
-  if(state[STORAGE_SETUP_TXN]===undefined)delete intended[STORAGE_SETUP_TXN];
-  else intended[STORAGE_SETUP_TXN]=cloneSnapshot(state[STORAGE_SETUP_TXN]);
-  return intended}
-/** The draft as the open saves will leave it. */
-function intendedDraftRaw(){
-  for(let i=openProposals.length-1;i>=0;i--){
-    const{status,effect}=StateSchema.normalizeDraftEffectOutcome(openProposals[i].effect);
-    if(status===DRAFT_EFFECT_VALID)return effect.kind==="clear-draft"?null:effect.replacementRaw}
-  return readDraftRaw()}
-/** `opts.from` is the snapshot the caller built `proposal` from, when that is `intendedState()`. */
 async function commitProposedState(proposal,io=storageIO,opts={}){
   requireAdapter(io,"commitProposedState");
   const durableProposal=canonicalizeDurableMuscleAttributions(proposal);
   if(!isValidMuscleDomainTree(durableProposal))return invalidMuscleDomainCommit(proposal);
-  const{from,replace,effect}=/** @type {{from?: any, replace?: boolean, effect?: unknown}} */(opts);
-  const stacked=!!from&&from!==state;
-  let base=cloneSnapshot(acceptedHead()||state),liveBase=cloneSnapshot(state);
-  if(stacked){
-    // The open saves already carry what is in `from`; only the in-place edits of `state` are still uncarried.
-    base=rebaseStateChange(state,base,from);
-    base[STORAGE_REV]=readRevision(from);
-    liveBase=cloneSnapshot(from)}
+  const base=cloneSnapshot(mutationBase||state);
+  const liveBase=cloneSnapshot(state);
   const snapshot=cloneSnapshot(durableProposal);
   snapshot.programMeta=snapshot.programMeta||defaultProgramMeta(snapshot.log);
   // A lock-held preflight may replace the optimistic proposal with a compiler
@@ -4393,7 +4358,6 @@ async function commitProposedState(proposal,io=storageIO,opts={}){
   // optimistic proposal so boot never has to perform a second, revisionful
   // migration of a valid committed state.
   const durableOpts=Object.assign({},opts,{liveBase});
-  delete /** @type {{from?: unknown}} */(durableOpts).from;
   const callerPreflight=opts.preflight;
   durableOpts.preflightJournalPending=typeof callerPreflight==="function";
   durableOpts.preflight=async context=>{
@@ -4413,12 +4377,7 @@ async function commitProposedState(proposal,io=storageIO,opts={}){
     if(!checked?.proposal)return checked;
     return{...checked,proposal:next};
   };
-  // Nothing may be awaited above: the journal is written in the same turn as the tap.
-  const open={from:liveBase,proposal:snapshot,replace:!!replace,effect,stacked};
-  openProposals.push(open);
-  let result;
-  try{result=await enqueueStateChange(base,snapshot,io,durableOpts)}
-  finally{openProposals.splice(openProposals.indexOf(open),1)}
+  const result=await enqueueStateChange(base,snapshot,io,durableOpts);
   if(result.draftConflict&&!result.journalFailed)toast(t("toast.draft_conflict_retry"),{assertive:true});
   return result}
 function installTransferReadJson(key){
@@ -8784,7 +8743,7 @@ function openRowContextMenu({anchor,items,opener=anchor,title=""}){
  *  for this set under them. A stage applies app-wide from the next set; "Not sure" is this set's value. */
 async function openEffortMenu(key,opener,pick){
   const field=opener.closest(".shelf__field");if(!field)return;
-  const stage=stageForPick(intendedState().settings.rirMode);
+  const stage=effortStage();
   const value=await openRowContextMenu({anchor:field,opener,title:t("focus.effort_menu.title"),items:[
     ...["a","c"].map(s=>({label:t(STAGE_LABEL[s]),sub:t(STAGE_SUB[s]),value:s,checked:s===stage})),
     {label:t("focus.effort_menu.unsure"),sub:t("focus.effort_menu.unsure_sub"),value:"unsure",separatorBefore:true}]});
@@ -9505,7 +9464,8 @@ async function saveWorkoutV2(operation){
         result.issues?.some(issue=>issue.code==="no-work")?"toast.enter_weight_before_save":"validation.load"));
     WorkoutSession.recover(operation,result,capturedRaw);
     if(capturedRaw!=null){
-      const stale=!!result.draftConflict;
+      // A journal that did not fit is a storage failure, which Retry can clear; the draft itself has not moved on.
+      const stale=!!result.draftConflict&&!result.journalFailed;
       draftUiRecovery={kind:stale?"stale":"persist",status:stale?"stale":"save-failed",attempt:null,pendingValue:null,
         copyValue:capturedRaw,copyKind:"data",focus:draftFocusIdentity(),retry:!stale,
         retryKind:"workout-save",retryAction:stale?null:()=>retryWorkoutSave(operation),discard:false};
@@ -12591,7 +12551,7 @@ function renderProgramHeader(){
       else $("#entryEditorStatus")?.focus?.()};
     const activate=$("#entryEditorActivate");if(activate)activate.onclick=()=>activateEntryPreview();
     return}
-  const intended=intendedState(),meta=intended.programMeta||defaultProgramMeta(intended.log);
+  const meta=state.programMeta||defaultProgramMeta(state.log);
   el.innerHTML=
     `<div class="pmeta__row">`+
       `<label class="pmeta__name">${esc(t("program.name"))}<input id="programName" type="text" value="${esc(meta.name)}" maxlength="80" placeholder="${esc(t("program.name.placeholder"))}" aria-label="${esc(t("program.name_aria"))}"></label>`+
@@ -12604,22 +12564,15 @@ function renderProgramHeader(){
   startInp.onchange=async()=>{if(installedProgramEditor?.isCommitting?.())return;
     const captured=startInp.value,result=await persistProgramMeta({started:captured||null});
     if(result.localOk||result.idbOk)renderProgramOverview();
-    else restoreProgramField("#programStarted",captured,"started")};
+    else if(startInp.value===captured)startInp.value=state.programMeta?.started||""};
 }
-/** A refused name or date goes back to what the lifter last asked for, in the field on screen now: the header may have
- *  been drawn again since.
- *  @param {string} selector @param {string} refused @param {"name"|"started"} key */
-function restoreProgramField(selector,refused,key){
-  const input=setupEditorOpen?null:$(selector);
-  // A name is stored without the spaces around it, and the header draws the stored form.
-  if(input&&(input.value===refused||input.value===refused.trim()))input.value=intendedState().programMeta?.[key]||""}
 
 async function commitProgramName(input){
   if(!input?.isConnected||installedProgramEditor?.isCommitting?.())return;
   const captured=input.value;
-  if(captured.trim()===String(intendedState().programMeta?.name??""))return;
+  if(captured.trim()===String(state.programMeta?.name??""))return;
   const result=await persistProgramMeta({name:captured});
-  if(!(result.localOk||result.idbOk))restoreProgramField("#programName",captured,"name")}
+  if(!(result.localOk||result.idbOk)&&input.value===captured)input.value=state.programMeta?.name||""}
 function flushProgramName(){
   if(setupEditorOpen)return;
   const input=$("#programName");
@@ -12866,7 +12819,7 @@ const SettingsUi=window.TauriferSettingsUi.create({
   // pure helpers
   $,$$,t,esc,fmt,fmtPlain,fmtClock,today,parseDec,cloneSnapshot,
   normalizeNotify,normalizeSettings,normalizeRestSec,normHardRir,
-  readDraftRaw,intendedState,intendedDraftRaw,draftRirModeEffect,draftUnitConversionEffect,readRevision,
+  readDraftRaw,draftRirModeEffect,draftUnitConversionEffect,readRevision,
   isPt,toDisplay,toDisplayUnit,fromDisplayUnit,unitLabel,entryCardioSub,
   currentTheme:()=>currentTheme(),effortStage,stageSettings,stageForPick,installPolicyDecision:source=>installPolicyDecision(source),installMode:()=>installMode(),
   readLogRow,exerciseLabel,isWork,e1rm,rowMuscles,isMeasuredHardRir,partialCount,exportableState,

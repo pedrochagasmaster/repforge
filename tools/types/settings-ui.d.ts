@@ -149,14 +149,12 @@ type SettingsHost = {
   getTelemetry: () => SettingsTelemetryService | undefined;
   getMotion: () => SettingsMotionService | undefined;
   getRestTimer: () => SettingsRestTimerService;
-  intendedState: () => SettingsAppState;
-  intendedDraftRaw: () => string | null;
   // commands
   setStateSettings: (settings: SettingsRecord) => void;
   commitProposedState: (
     proposal: SettingsAppState,
     io?: unknown,
-    opts?: { effect?: SettingsDraftEffect | null; from?: SettingsAppState }
+    opts?: { effect?: SettingsDraftEffect | null }
   ) => Promise<SettingsCommitResult>;
   reloadDraftAfterEffect: () => Promise<unknown>;
   applyRest: (result: unknown) => void;

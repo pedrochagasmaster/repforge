@@ -97,6 +97,28 @@ function loggedState(revision = 30) {
   return snapshot;
 }
 
+/** 60 sessions of 18 sets, about 1.4 million characters: the pending journal's three copies no longer fit beside it. */
+function heavyState() {
+  const snapshot = seededState();
+  snapshot._storageRevision = 40;
+  const row = loggedState().log[0];
+  for (let k = 0; k < 60; k++) {
+    const date = new Date(Date.UTC(2026, 3, 1 + k * 2, 12)).toISOString();
+    for (let set = 1; set <= 18; set++) {
+      snapshot.log.push({ ...row, session: `heavy-${k}`, date: date.slice(0, 10), created: date, set, notes: "x".repeat(1040) });
+    }
+  }
+  return snapshot;
+}
+
+async function enterAndCompleteOnlySet(page) {
+  await page.evaluate(() => window.__repforgeEnterWorkout({}));
+  await page.locator('[data-k="race-press_1_load"]').fill("60");
+  await page.locator('[data-k="race-press_1_reps"]').fill("10");
+  await chooseRepsLeft(page, "1");
+  await completeOnlySet(page);
+}
+
 async function waitForApp(page) {
   await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 15000 });
   await page.waitForFunction(
@@ -669,6 +691,86 @@ try {
     }
   }
 
+  console.log("\nlarge saved state");
+  {
+    const heavyContext = await browser.newContext();
+    const lifter = await heavyContext.newPage();
+    const warnings = [];
+    lifter.on("console", (message) => { if (message.type() === "warning") warnings.push(message.text()); });
+    const added = (snapshot) => [...new Set((snapshot?.log || []).map((row) => row.session))].filter((id) => !id.startsWith("heavy-"));
+    const openSeeded = async () => {
+      await putBoth(lifter, heavyState());
+      await lifter.reload({ waitUntil: "domcontentloaded" });
+      await waitForApp(lifter);
+    };
+    try {
+      await lifter.goto(BASE, { waitUntil: "domcontentloaded" });
+      await waitForApp(lifter);
+      await openSeeded();
+      await enterAndCompleteOnlySet(lifter);
+      const saved = await lifter.evaluate(async () => {
+        const result = await window.__repforgeSaveWorkout();
+        await window.__repforgeStorage.flush();
+        const toast = document.querySelector("#toast")?.textContent.trim() || "";
+        return {
+          committed: result?.committed, localOk: result?.localOk, idbOk: result?.idbOk,
+          degraded: window.__repforgeStorage.health().degraded,
+          banner: document.querySelector("#storageDegraded")?.textContent || "",
+          warned: ["toast.storage_full", "toast.storage_degraded"].some((key) => toast === window.RepForgeI18n.t(key)),
+        };
+      });
+      check(warnings.some((text) => text.startsWith("pending state journal failed")),
+        "large state precondition: the pending journal did not fit", warnings);
+      check(saved.committed === true && saved.localOk && saved.idbOk && !saved.degraded && !saved.banner && !saved.warned,
+        "a finish on a large saved state commits to both replicas with no storage warning", saved);
+      await lifter.reload({ waitUntil: "domcontentloaded" });
+      await waitForApp(lifter);
+      const after = await readBoth(lifter);
+      const [session] = added(after.local);
+      await lifter.evaluate(() => document.querySelector('nav button[data-view="history"]').click());
+      await lifter.locator(`#sessions article.session[data-sess="${session}"]`).waitFor({ state: "visible", timeout: 15000 });
+      check(added(after.local).length === 1 && added(after.idb)[0] === session && after.draft === null,
+        "the saved workout is in history after a reload, in both replicas", { local: added(after.local), idb: added(after.idb) });
+
+      await openSeeded();
+      await enterAndCompleteOnlySet(lifter);
+      const refused = await lifter.evaluate(async () => {
+        let ballast = 0;
+        for (let size = 1 << 22; size >= 1;) {
+          try { localStorage.setItem(`ballast_${ballast}`, "x".repeat(size)); ballast++; }
+          catch { size >>= 1; }
+        }
+        const result = await window.__repforgeSaveWorkout();
+        return { journalFailed: result?.journalFailed, committed: result?.committed };
+      });
+      await lifter.locator("#draftRecovery").waitFor({ state: "visible", timeout: 15000 });
+      const recovery = await lifter.evaluate(() => ({
+        title: document.querySelector("#draftRecoveryTitle").textContent,
+        body: document.querySelector("#draftRecoveryBody").textContent,
+        wantTitle: window.RepForgeI18n.t("draft.recovery.persist.title"),
+        wantBody: window.RepForgeI18n.t("draft.recovery.persist.body"),
+      }));
+      const untouched = await readBoth(lifter);
+      check(refused.journalFailed === true && refused.committed === false && recovery.title === recovery.wantTitle &&
+        recovery.body === recovery.wantBody && await lifter.locator("#draftRecoveryRetry").isVisible() &&
+        !(await lifter.locator("#draftRecoveryReload").isVisible()) &&
+        added(untouched.local).length === 0 && added(untouched.idb).length === 0 && untouched.draft !== null,
+        "with storage full, the finish is refused as not saved yet, with Retry", { refused, recovery });
+
+      await lifter.evaluate(() => {
+        for (const key of Object.keys(localStorage)) if (key.startsWith("ballast_")) localStorage.removeItem(key);
+      });
+      await lifter.locator("#draftRecoveryRetry").click();
+      await lifter.locator("#draftRecovery").waitFor({ state: "hidden", timeout: 15000 });
+      await flushStorage(lifter);
+      const retried = await readBoth(lifter);
+      check(added(retried.local).length === 1 && added(retried.idb).length === 1 && retried.draft === null,
+        "Retry saves the workout once storage has room again", { local: added(retried.local), idb: added(retried.idb) });
+    } finally {
+      await heavyContext.close();
+    }
+  }
+
   console.log("\na second change before the first save ends");
   {
     const lateContext = await browser.newContext();
@@ -914,83 +1016,16 @@ try {
         );
       });
 
-      await scenario("refused name Alpha → Beta → Gamma → Beta", async () => {
-        await renameOverRefusedSave("refused name Alpha → Beta → Gamma → Beta", ["Beta", "Gamma", "Beta"]);
-        const seen = await programNames();
-        check(allNamed(seen, "Beta"), "the last name wins over a refused save of the same name", seen);
-      });
-
-      // A phone keyboard adds a space after a suggested word; the header is drawn again with the trimmed name.
-      for (const typed of ["Beta", "Beta "]) {
-        const label = `refused name ${JSON.stringify(typed)}, header drawn again`;
-        await scenario(label, async () => {
-          await openProgram();
-          await holdAndRefuseNextSave();
-          await enter("#programName", typed);
-          await late.waitForFunction(() => window.__saveHeld === true);
-          await late.click('nav button[data-view="log"]');
-          await openProgram();
-          const redrawn = await late.locator("#programName").inputValue();
-          check(redrawn === "Beta", `${label}: the header shows the name being saved`, redrawn);
-          await releaseAndDrain();
-          await checkFirstSaveRefused(label);
-          const seen = await programNames();
-          check(allNamed(seen, "Alpha"), `${label}: the refused name does not stay on screen`, seen);
-        });
-      }
-
-      await scenario("a name typed on while its save is refused", async () => {
-        const label = "a name typed on while its save is refused";
-        await openProgram();
-        await holdAndRefuseNextSave();
+      await scenario("refused name Alpha → Beta, then Beta again", async () => {
+        await renameOverRefusedSave("refused name Alpha → Beta, then Beta again", ["Beta"]);
+        const refused = await programNames();
         await enter("#programName", "Beta");
-        await late.waitForFunction(() => window.__saveHeld === true);
-        await late.locator("#programName").press("End");
-        await late.locator("#programName").pressSequentially(" ");
-        await releaseAndDrain();
-        await checkFirstSaveRefused(label);
-        const field = await late.locator("#programName").inputValue();
-        check(field === "Beta ", `${label}: the field is left to the person typing`, field);
-      });
-
-      await scenario("rest refused, a switch while it was open", async () => {
-        await openRestField();
-        await holdAndRefuseNextSave();
-        await enter("#restSec", "15");
-        await late.waitForFunction(() => window.__saveHeld === true);
-        await late.click("#restChimeToggle");
-        await releaseAndDrain();
-        await checkFirstSaveRefused("rest refused, a switch while it was open");
-        // The switch's save is followed by one that carries the refused rest.
         await flushStorage(late);
-        const rest = { ...(await observe(restOf)), field: await late.locator("#restSec").inputValue() };
-        const chime = await observe((snapshot) => snapshot?.settings?.restChime);
+        const seen = await programNames();
         check(
-          [rest.local, rest.idb, rest.live].every((value) => value === 15) && rest.field === "15" &&
-            [chime.local, chime.idb, chime.live].every((value) => value === false),
-          "a refused change is not lost to a change made while it was open",
-          { rest, chime }
-        );
-      });
-
-      await scenario("switch refused while a number is typed", async () => {
-        await openRestField();
-        await holdAndRefuseNextSave();
-        await late.click("#keepAwakeToggle");
-        await late.waitForFunction(() => window.__saveHeld === true);
-        // Typing stops the refused save from repainting, so the switch still shows what the lifter chose.
-        await late.locator("#restSec").fill("45");
-        await releaseAndDrain();
-        await checkFirstSaveRefused("switch refused while a number is typed");
-        await late.locator("#restSec").blur();
-        await flushStorage(late);
-        const awake = { ...(await observe(awakeOf)), field: await late.locator("#keepAwake").isChecked() };
-        const rest = { ...(await observe(restOf)), field: await late.locator("#restSec").inputValue() };
-        check(
-          [awake.local, awake.idb, awake.live, awake.field].every((value) => value === false) &&
-            [rest.local, rest.idb, rest.live].every((value) => value === 45) && rest.field === "45",
-          "a refused change that still shows is saved with the next one",
-          { awake, rest }
+          allNamed(refused, "Alpha") && allNamed(seen, "Beta"),
+          "a refused name leaves the field, and is stored when it is entered again",
+          { refused, seen }
         );
       });
 
@@ -1017,24 +1052,6 @@ try {
         );
       });
 
-      /** With one save held: the next save passes, and the one after it is refused by both replicas. */
-      const refuseSaveAfterNext = () =>
-        late.evaluate(() => {
-          const io = window.RepForgeDurableState.storageIO;
-          const { writeLocal, writeIdb } = io;
-          let localWrites = 0;
-          let idbWrites = 0;
-          io.writeLocal = async (snapshot) => {
-            if (++localWrites === 1) return writeLocal(snapshot);
-            io.writeLocal = writeLocal;
-            return false;
-          };
-          io.writeIdb = async (snapshot) => {
-            if (++idbWrites === 1) return writeIdb(snapshot);
-            io.writeIdb = writeIdb;
-            throw new Error("refused by the test");
-          };
-        });
       /** The saves asked for and not ended, as their journals hold them. */
       const openJournals = async (pick) => {
         const journals = await late.evaluate(
@@ -1096,78 +1113,276 @@ try {
         );
       });
 
-      await scenario("rest refused twice around a change of language", async () => {
-        const label = "rest refused twice around a change of language";
+      const chimeOf = (snapshot) => snapshot?.settings?.restChime;
+      const pickLanguage = async (value) => {
+        await late.click("#langRow");
+        await late.click(`#nativeContextMenu [data-menu-value="${value}"]`);
+        await late.waitForFunction(
+          (lang) => !document.querySelector("#nativeContextMenu") && document.querySelector("#lang").value === lang, value
+        );
+      };
+
+      await scenario("language en → pt → en", async () => {
+        const langOf = (snapshot) => snapshot?.settings?.lang;
+        await late.click("#openSettings");
+        await holdNextSave();
+        await pickLanguage("pt");
+        await checkFirstSaveHeld("language en → pt → en", langOf, "pt", "en");
+        await pickLanguage("en");
+        await releaseAndDrain();
+        const seen = {
+          ...(await observe(langOf)),
+          field: await late.locator("#lang").inputValue(),
+          drawn: await late.evaluate(() => document.documentElement.lang),
+        };
+        check(Object.values(seen).every((lang) => lang === "en"), "a language changed and changed back keeps the last one", seen);
+      });
+
+      await scenario("start date changed and changed back", async () => {
+        const startedOf = (snapshot) => snapshot?.programMeta?.started;
+        // Filling a date field also sends its change event.
+        const enterDate = (value) => late.locator("#programStarted").fill(value);
+        await openProgram();
+        await holdNextSave();
+        await enterDate("2026-08-15");
+        await checkFirstSaveHeld("start date changed and changed back", startedOf, "2026-08-15", "2026-08-01");
+        await enterDate("2026-08-01");
+        await releaseAndDrain();
+        const seen = { ...(await observe(startedOf)), field: await late.locator("#programStarted").inputValue() };
+        check(Object.values(seen).every((date) => date === "2026-08-01"), "a start date changed and changed back keeps the last one", seen);
+      });
+
+      await scenario("smallest jump in lb changed and changed back", async () => {
+        const jumpOf = (snapshot) => snapshot?.settings?.minJump;
+        await late.click("#openSettings");
+        await late.click('#unitSegments [data-value="lb"]');
+        await flushStorage(late);
+        await late.waitForFunction(() => document.querySelector("#minJumpUnit").textContent === "lb");
+        await late.click("#minJumpRow");
+        await late.waitForFunction(() => document.querySelector("#minJumpPanel").classList.contains("is-open"));
+        const before = await observe(jumpOf);
+        const shown = await late.locator("#minJump").inputValue();
+        await holdNextSave();
+        await enter("#minJump", "10");
+        await late.waitForFunction(() => window.__saveHeld === true);
+        const first = await observe(jumpOf);
+        await enter("#minJump", shown);
+        await releaseAndDrain();
+        const after = { ...(await observe(jumpOf)), field: await late.locator("#minJump").inputValue() };
+        // Typed back in lb, the value is stored again from what the field shows, so it may move by a rounding.
+        check(
+          first.local > 4 && first.live === before.live &&
+            [after.local, after.idb, after.live].every((kg) => Math.abs(kg - before.live) < 0.15) && after.field === shown,
+          "a smallest jump typed in lb and typed back keeps the last value",
+          { before, shown, first, after }
+        );
+      });
+
+      await scenario("a notification type off → on", async () => {
+        const timerOf = (snapshot) => snapshot?.settings?.notify?.timer;
+        // The switch is greyed out until the browser allows notifications, which this run does not depend on.
+        const flip = () =>
+          late.evaluate(() => {
+            const box = document.querySelector("#notifyTimer");
+            box.checked = !box.checked;
+            box.dispatchEvent(new Event("change", { bubbles: true }));
+          });
+        await late.click("#openSettings");
+        await holdNextSave();
+        await flip();
+        await checkFirstSaveHeld("a notification type off → on", timerOf, false, true);
+        await flip();
+        await releaseAndDrain();
+        const seen = { ...(await observe(timerOf)), field: await late.locator("#notifyTimer").isChecked() };
+        check(Object.values(seen).every((on) => on === true), "a notification type turned off and on again stays on", seen);
+      });
+
+      // From here on: what already held before, and must not break.
+      const restoreBackup = () => {
+        const backup = seededState();
+        backup.programMeta.name = "Backup";
+        backup.settings.restSec = 45;
+        return late.evaluate((incoming) => {
+          window.__restore = window.__repforgeStorage.replaceImport(incoming, window.RepForgeDurableState.storageIO);
+        }, backup);
+      };
+      const restoreResult = () => late.evaluate(() => window.__restore.then(({ localOk, idbOk }) => !!(localOk && idbOk)));
+
+      await scenario("a switch while a backup is being restored", async () => {
+        await late.click("#openSettings");
+        await holdNextSave();
+        await restoreBackup();
+        await checkFirstSaveHeld("a switch while a backup is being restored", nameOf, "Backup", "Alpha");
+        await late.click("#restChimeToggle");
+        await releaseAndDrain();
+        const restored = await restoreResult();
+        const seen = { name: await observe(nameOf), rest: await observe(restOf), chime: await observe(chimeOf) };
+        check(
+          restored && Object.values(seen.name).every((value) => value === "Backup") &&
+            Object.values(seen.rest).every((value) => value === 45) && Object.values(seen.chime).every((value) => value === false),
+          "the backup and the switch are both kept",
+          { restored, seen }
+        );
+      });
+
+      await scenario("a backup restored while a name is being stored", async () => {
+        const label = "a backup restored while a name is being stored";
+        await openProgram();
+        await holdNextSave();
+        await enter("#programName", "Beta");
+        await checkFirstSaveHeld(label, nameOf, "Beta", "Alpha");
+        await restoreBackup();
+        await releaseAndDrain();
+        const restored = await restoreResult();
+        const seen = { name: await observe(nameOf), rest: await observe(restOf) };
+        check(
+          !restored && Object.values(seen.name).every((value) => value === "Beta") &&
+            Object.values(seen.rest).every((value) => value === 30),
+          `${label}: the backup is refused, because the program changed under it`,
+          { restored, seen }
+        );
+      });
+
+      await scenario("three saves, the middle one refused", async () => {
+        const label = "three saves, the middle one refused";
+        await openRestField();
+        await holdNextSave();
+        await enter("#restSec", "15");
+        await checkFirstSaveHeld(label, restOf, 15, 30);
+        await late.evaluate(() => {
+          const durable = window.RepForgeDurableState;
+          const io = durable.storageIO;
+          const { writeLocal, writeIdb } = io;
+          window.__writeResults = [];
+          durable.addStorageHealthListener((result) => window.__writeResults.push(!!(result.localOk || result.idbOk)));
+          io.writeLocal = async () => {
+            io.writeLocal = writeLocal;
+            return false;
+          };
+          io.writeIdb = async () => {
+            io.writeIdb = writeIdb;
+            throw new Error("refused by the test");
+          };
+        });
+        await enter("#restSec", "45");
+        await late.click("#restChimeToggle");
+        await releaseAndDrain();
+        const results = await late.evaluate(() => window.__writeResults);
+        const rest = { ...(await observe(restOf)), field: +(await late.locator("#restSec").inputValue()) };
+        const chime = await observe(chimeOf);
+        check(JSON.stringify(results) === "[true,false,true]", `${label}: only the middle one was refused`, results);
+        check(
+          Object.values(rest).every((value) => value === rest.local) && Object.values(chime).every((value) => value === false),
+          `${label}: storage, memory and the field agree, and the third change is kept`,
+          { rest, chime }
+        );
+      });
+
+      await scenario("a first save refused, the page gone before the second is written", async () => {
+        const label = "a first save refused, the page gone before the second is written";
         await openRestField();
         await holdAndRefuseNextSave();
         await enter("#restSec", "15");
         await late.waitForFunction(() => window.__saveHeld === true);
-        await refuseSaveAfterNext();
-        await late.click("#langRow");
-        await late.click('#nativeContextMenu [data-menu-value="pt"]');
-        await late.waitForFunction(
-          () => !document.querySelector("#nativeContextMenu") && document.querySelector("#lang").value === "pt"
-        );
-        await releaseAndDrain();
-        await late.waitForFunction(() => window.__writeResults.length >= 3);
-        const results = await late.evaluate(() => window.__writeResults.map(({ localOk, idbOk }) => !!(localOk || idbOk)));
+        await enter("#restSec", "30");
+        await late.click("#restChimeToggle");
+        await late.evaluate(() => {
+          const io = window.RepForgeDurableState.storageIO;
+          const releaseFirst = window.__releaseHeldSave;
+          window.__saveHeld = false;
+          io.writeLocal = async () => {
+            window.__saveHeld = true;
+            return new Promise(() => {});
+          };
+          releaseFirst();
+        });
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await checkFirstSaveRefused(label);
+        const waiting = await openJournals(({ proposal }) => [proposal.settings.restSec, proposal.settings.restChime]);
+        check(waiting.length === 2 && waiting.every(([rest]) => rest === 30), `${label}: the two later saves are waiting`, waiting);
+        await late.reload({ waitUntil: "domcontentloaded" });
+        await waitForApp(late);
+        await flushStorage(late);
+        const seen = { rest: await observe(restOf), chime: await observe(chimeOf) };
         check(
-          JSON.stringify(results) === "[false,true,false]",
-          `${label}: the language is stored between two refusals`,
-          results
+          Object.values(seen.rest).every((value) => value === 30) && Object.values(seen.chime).every((value) => value === false),
+          `${label}: the next start stores both, and not the refused value`,
+          seen
         );
-        const lang = await observe((snapshot) => snapshot?.settings?.lang);
-        const rest = { ...(await observe(restOf)), field: await late.locator("#restSec").inputValue() };
-        const drawn = await late.evaluate(() => ({
-          label: document.querySelector("#unitLabel").textContent,
-          portuguese: window.RepForgeI18n.t("settings.units"),
-          language: document.documentElement.lang,
-        }));
-        check(
-          [lang.local, lang.idb, lang.live].every((value) => value === "pt") && drawn.label === drawn.portuguese &&
-            drawn.language.toLowerCase().startsWith("pt"),
-          `${label}: the app is drawn in the stored language`,
-          { lang, drawn }
+      });
+
+      await scenario("a start with no stored state and one waiting save", async () => {
+        const label = "a start with no stored state and one waiting save";
+        await openRestField();
+        await holdNextSave();
+        await enter("#restSec", "15");
+        await checkFirstSaveHeld(label, restOf, 15, 30);
+        await late.evaluate(() => {
+          const proposal = structuredClone(window.__repforgeWorkoutDraft.state());
+          proposal.programMeta.name = "Beta";
+          void window.__repforgeCommitProposedState(proposal);
+        });
+        const waiting = await openJournals(({ proposal }) => proposal.programMeta.name);
+        check(waiting.length === 2, `${label}: both saves are waiting`, waiting);
+        // The first save's journal is gone, and so is every stored state.
+        await late.evaluate(
+          ({ prefix, stateKey }) => {
+            for (const key of Object.keys(localStorage)) {
+              if (key.startsWith(prefix) && JSON.parse(localStorage.getItem(key)).proposal.programMeta.name === "Alpha") localStorage.removeItem(key);
+            }
+            localStorage.removeItem(stateKey);
+          },
+          { prefix: PENDING_PREFIX, stateKey: KEY }
         );
+        await late.evaluate(
+          ({ db, store, key }) =>
+            new Promise((resolve, reject) => {
+              const open = indexedDB.open(db, 1);
+              open.onerror = () => reject(open.error);
+              open.onsuccess = () => {
+                const tx = open.result.transaction(store, "readwrite");
+                tx.objectStore(store).delete(key);
+                tx.oncomplete = () => { open.result.close(); resolve(); };
+                tx.onerror = () => reject(tx.error);
+              };
+            }),
+          { db: DB, store: STORE, key: KEY }
+        );
+        await late.reload({ waitUntil: "domcontentloaded" });
+        await waitForApp(late);
+        await flushStorage(late);
+        const seen = { rest: await observe(restOf), name: await observe(nameOf) };
         check(
-          [rest.local, rest.idb, rest.live].every((value) => value === 30) && rest.field === "30",
-          `${label}: the refused rest default does not stay on screen`,
-          rest
+          Object.values(seen.rest).every((value) => value === 30) && Object.values(seen.name).every((value) => value === "Beta"),
+          `${label}: only that save's own change is stored`,
+          seen
         );
       });
 
       // Last: it leaves a workout in progress.
-      await scenario("effort changed while a refused setup was open", async () => {
-        const label = "effort changed while a refused setup was open";
+      await scenario("unit changed in a workout, then a repaint and a switch", async () => {
+        const label = "unit changed in a workout, then a repaint and a switch";
+        const unitOf = (snapshot) => snapshot?.settings?.unit;
         await late.evaluate(() => window.__repforgeEnterWorkout({}));
         await late.locator('[data-k="race-press_1_load"]').fill("60");
         await late.locator('[data-k="race-press_1_reps"]').fill("10");
         await chooseRepsLeft(late, "1");
         await flushFieldBearingDraft(late, { load: "60", reps: "10", rir: "1" });
         await late.evaluate(() => window.__repforgeShowSettings());
-        await holdAndRefuseNextSave();
-        await startSetup();
+        await holdNextSave();
+        await late.click('#unitSegments [data-value="lb"]');
         await late.waitForFunction(() => window.__saveHeld === true);
-        await late.click("#rirModeRow");
-        await late.click('#nativeContextMenu [data-menu-value="effort"]');
-        await late.waitForFunction(
-          () => !document.querySelector("#nativeContextMenu") && document.querySelector('input[name="rirMode"][value="effort"]').checked
-        );
-        const modes = await openJournals(({ proposal }) => proposal.settings.rirMode);
-        check(
-          modes.length === 2 && modes.includes("effort"),
-          `${label}: the effort change was asked for while the setup was open`,
-          modes
-        );
+        await late.click("#telemetryToggle");
+        await late.click("#restChimeToggle");
         await releaseAndDrain();
-        await checkFirstSaveRefused(label);
-        const seen = await observe((snapshot) => snapshot?.settings?.rirMode);
-        const draft = (await readBoth(late)).draft;
-        const draftMode = draft === null ? null : JSON.parse(draft).program.rirMode;
+        const unit = await observe(unitOf);
+        const chime = await observe(chimeOf);
+        const draft = JSON.parse((await readBoth(late)).draft);
         check(
-          draftMode !== null && [seen.local, seen.idb, seen.live].every((mode) => mode === draftMode),
-          `${label}: the setting and the workout in progress keep one mode`,
-          { ...seen, draftMode }
+          Object.values(unit).every((value) => value === "lb") && draft?.program.unit === "lb" &&
+            Object.values(chime).every((value) => value === false),
+          `${label}: the setting and the workout in progress keep the new unit`,
+          { unit, chime, draft: draft?.program.unit }
         );
       });
     } finally {

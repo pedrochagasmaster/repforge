@@ -154,6 +154,7 @@ type WriteResult = {
   stateInvalid?: boolean;
   transferFrozen?: boolean;
   code?: string;
+  localQuota?: boolean;
 };
 
 interface StorageAdapter {
@@ -220,7 +221,7 @@ type AppliedSettlementResult =
 
 type DraftExecutionResult =
   | { kind: "discarded"; accepted: false; rejected: false; settled: boolean; closed: DraftCloseResult; snapshot: null; result: null }
-  | { kind: "close-failed"; accepted: false; rejected: false; settled: false; closeFailed?: boolean; closed?: DraftCloseResult; snapshot: DurableSnapshot | null; result: WriteResult | null }
+  | { kind: "close-failed"; accepted: false; rejected: false; settled: boolean; noRoom?: boolean; closeFailed?: boolean; closed?: DraftCloseResult; snapshot: DurableSnapshot | null; result: WriteResult | null }
   | { kind: "precondition-rejected"; accepted: false; rejected: true; settled: boolean; closed: DraftCloseResult; snapshot: null; result: null }
   | { kind: "write-partial-retained"; accepted: false; rejected: false; settled: false; snapshot: DurableSnapshot; result: WriteResult }
   | { kind: "write-failed"; accepted: false; rejected: false; settled: boolean; closed: DraftCloseResult | null; snapshot: DurableSnapshot; result: WriteResult }
