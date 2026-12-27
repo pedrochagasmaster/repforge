@@ -38,7 +38,7 @@ a changed test/tool input reaches no PR suite. CI does not use it.
 
 **Developers on their own machine** may, during correction, run the exact owning suite, or `node tools/run-tests.mjs edit` when ownership is unclear, and may run `node tools/run-tests.mjs packet --base <packet-start-sha>` in parallel when the local environment can complete it usefully; `packet` is supplemental feedback, not merge evidence. If the environment cannot complete `packet` reliably or within its limits, report that limitation and keep it off the critical path rather than duplicating the complete remote inventory locally.
 
-For a non-prose PR, `ci` runs the pull-request inventory on its pushed head; genuinely prose-only PRs verify the plan and skip test jobs. Every run also runs the full lane behind the separate `ci-full` check, after the PR lane: the complete lane on pushes to `main`, the nightly schedule and manual runs, and on a pull request only the full-lane commands and catalog states its changed files can affect, started only once `ci` passed (ADR 0024). Never dispatch `ci-full` by hand. A red `ci-full` on `main` is a main breakage to triage per "When `ci-full` is red on main" below. Under hard rule 17 (owner 2026-11-29), a pull request merges on a green `ci` check on its final head without waiting for `ci-full`, except changes to catalog frames (`docs/ui-screens/`), the trainer relay, install transfer, or any production configuration, which wait for both `ci` and `ci-full`; after merging, the coordinator cancels the merged pull request's remaining `ci-full` jobs. Focused owning proofs, independent review, and the required green CI check(s) on the final head are completion evidence.
+For a non-prose PR, `ci` runs the pull-request inventory on its pushed head; genuinely prose-only PRs verify the plan and skip test jobs. Every run also runs the full lane behind the separate `ci-full` check, after the PR lane: the complete lane on pushes to `main` (less any browser work that exact tree already passed, ADR 0029), the nightly schedule and manual runs, and on a pull request only the full-lane commands and catalog states its changed files can affect, started only once `ci` passed (ADR 0024). Never dispatch `ci-full` by hand. A red `ci-full` on `main` is a main breakage to triage per "When `ci-full` is red on main" below. Under hard rule 17 (owner 2026-11-29), a pull request merges on a green `ci` check on its final head without waiting for `ci-full`, except changes to catalog frames (`docs/ui-screens/`), the trainer relay, install transfer, or any production configuration, which wait for both `ci` and `ci-full`; after merging, the coordinator cancels the merged pull request's remaining `ci-full` jobs. Focused owning proofs, independent review, and the required green CI check(s) on the final head are completion evidence.
 
 Do **not** run the exhaustive local `candidate` mode as routine handoff evidence; use it, or `shard k/n`, only to reproduce a CI failure or diagnose the verification tooling. `edit` and `packet` are feedback, not completion evidence; `branch` (the old `affected` semantics) is diagnostic. Focus an exact failure with `--suite-id` and use runner `--evidence /tmp/proof.json` on a clean commit when provenance is required. Do not retry a failed Actions run to seek green; diagnostic replay never changes red to green. Inspect retained logs/traces. Do not poll Actions repeatedly while useful independent work remains.
 
@@ -73,6 +73,24 @@ PR lane; on a pull request they start only if `ci` passed, so a red PR lane neve
 spends a full run and the two lanes never compete for runners. On `main` they run
 whatever the PR lane's result.
 
+**A push to `main` does not repeat a tree that already passed**
+([ADR 0029](adr/0029-reuse-proven-trees.md)). A squash merge of an up-to-date branch
+gives `main` exactly the tree its pull request passed. When a lane passes, its gate
+uploads an artifact named `proven-ci-<tree>` or, for the complete full lane,
+`proven-ci-full-<tree>`, which GitHub deletes after seven days. A push to `main`
+looks for both. For each one that counts, that lane's browser shards are skipped, and
+the gate names the run that passed them. The `ci` and `ci-full` checks still run and
+report, and so do `fast`, `service` and `full-fast`: the generative suite draws new
+cases from every commit. The nightly run, manual runs and pull requests never skip
+anything this way.
+
+A proof counts only when its whole run finished green at its first attempt, in this
+repository. A cancelled run or a re-run proves nothing, not even a lane that had
+passed. Neither does a run in which a suite passed only on its diagnostic replay:
+that run is red. A targeted full lane does not prove the complete one. A push that
+skipped a lane records no proof for it, so every proof is a real run. A green nightly
+run is proof for a later push of the same tree.
+
 | Job | What |
 | --- | --- |
 | `full-fast` | The full lane's selected pure-Node commands (runtime budget, Program Lab). |
@@ -91,8 +109,9 @@ and `tools/README.md` are verification inputs, so changes to them run CI despite
 their Markdown extension. Files in `fixture`, `fixtures` or `__fixtures__` paths
 also run CI even when their extension is allowlisted. Any other file, an unknown
 file, a change list the compare API cannot deliver, a push to `main`, the nightly
-schedule or a manual dispatch runs the PR lane. There is no draft/ready distinction and no separate
-remote candidate mode. **The merge gate is a green `ci` check on the PR head**
+schedule or a manual dispatch runs the PR lane (a push, less the browser shards its
+exact tree already passed, above). There is no draft/ready distinction and no
+separate remote candidate mode. **The merge gate is a green `ci` check on the PR head**
 without waiting for `ci-full`, except changes to catalog frames
 (`docs/ui-screens/`), the trainer relay, install transfer, or any production
 configuration, which wait for both `ci` and `ci-full` (owner 2026-11-29; the
@@ -102,10 +121,8 @@ that did not); the
 coordinator cancels a merged pull request's remaining `ci-full` jobs. Nobody dispatches `ci-full` by hand: the push runs it. Pull requests
 test their head commit, so a red run reproduces with `git checkout <sha>` and
 the printed rerun command.
-This workflow emits an aggregate status check named `ci`. At the time this CI
-change was refreshed, `main` had branch protection disabled and no required
-status contexts. This PR does not change branch protection. If it is enabled in
-a separate change, requiring `ci` is a separate repository configuration step.
+`main` requires the `ci` status check (not strict, no review requirement, admins
+not enforced), set 2026-12-27.
 
 A newer push to the same pull request (or a newer manual run on the same branch)
 cancels the run in progress, both lanes at once; runs on `main` never cancel each
@@ -199,7 +216,8 @@ catch. Treat it as a main breakage, not as a flake:
    shard's `.ci-results/` artifact for logs, traces and `visual-failures/`.
 2. File an issue titled `ci-full: <command>` with the failing command, the first red
    commit (a push run names it; for a nightly run, bisect with the rerun command
-   over the commits since the last green `ci-full`), and the evidence.
+   over the commits since the last green `ci-full`), and the evidence. A green
+   `ci-full` whose browser shards were skipped names the run that tested that tree.
 3. The owner of the PR that introduced it fixes forward with a failing-first
    proof. If the defect is one the PR lane should have caught, add that proof to
    the PR lane (a new or strengthened owner in `SUITES`) as well. If the PR's

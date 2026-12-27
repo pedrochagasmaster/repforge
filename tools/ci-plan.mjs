@@ -20,7 +20,12 @@
  * compare API's file list and patches, and starts only after the PR lane
  * passed. An unknown file, an unmappable diff, an API failure, a push to main,
  * the nightly schedule and a manual run all get the complete full lane.
+ *
+ * A push to main does not repeat browser work that a run passed on exactly the
+ * same tree in the last seven days (findProof, ADR 0029). The nightly schedule
+ * and a manual run always run everything.
  */
+import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -89,12 +94,55 @@ export async function pullRequestFiles({ apiUrl, repository, base, head, token, 
   return files;
 }
 
-export async function resolvePlan(env = process.env, { fetchImpl } = {}) {
+const RUN_ID = /^[1-9]\d*$/;
+
+/**
+ * The run that already passed `lane` ("ci" or "ci-full", complete) on exactly `tree`, or null. That lane's gate uploaded
+ * an artifact under its proofName; GitHub deletes it after seven days, and the proof with it. The whole run must have
+ * finished green at its first attempt: a cancelled, red, unfinished or re-run one proves nothing. A fork's pull request
+ * can upload any name, so only runs of this repository count.
+ */
+export async function findProof(lane, tree, { apiUrl, repository, token, fetchImpl = globalThis.fetch }) {
+  const get = async (path) => {
+    const response = await fetchImpl(`${apiUrl}/repos/${repository}/actions/${path}`, {
+      headers: { accept: "application/vnd.github+json", ...(token ? { authorization: "Bearer " + token } : {}) },
+      signal: AbortSignal.timeout(20000),
+    });
+    if (!response.ok) throw new Error("Actions API answered HTTP " + response.status);
+    return response.json();
+  };
+  const name = `proven-${lane}-${tree}`;
+  const { artifacts } = await get(`artifacts?name=${name}&per_page=20`);
+  for (const { name: found, expired, workflow_run: source } of artifacts) {
+    if (found !== name || expired !== false || !source?.id || source.head_repository_id !== source.repository_id) continue;
+    const run = await get(`runs/${source.id}`);
+    if (run.conclusion === "success" && run.run_attempt === 1) return source.id;
+  }
+  return null;
+}
+
+const checkedOutTree = () => execFileSync("git", ["rev-parse", "HEAD^{tree}"], { encoding: "utf8" }).trim();
+
+export async function resolvePlan(env = process.env, { fetchImpl, tree = checkedOutTree() } = {}) {
   const event = env.GITHUB_EVENT_NAME || "workflow_dispatch";
   const payload = env.GITHUB_EVENT_PATH ? JSON.parse(readFileSync(env.GITHUB_EVENT_PATH, "utf8")) : {};
   const head = payload.pull_request?.head?.sha || env.GITHUB_SHA || null;
-  if (event !== "pull_request") return { event, head, ...classifyChange(null), reason: `${event} runs the complete inventory.`, files: null,
-    full: { mode: "all", ids: null, screens: null, reasons: [`${event} runs the complete full lane.`] } };
+  if (event !== "pull_request") {
+    const proven = {}, reasons = [`${event} runs the complete full lane.`];
+    if (event === "push" && env.GITHUB_REPOSITORY) {
+      for (const lane of ["ci", "ci-full"]) {
+        try {
+          proven[lane] = await findProof(lane, tree, { apiUrl: env.GITHUB_API_URL || "https://api.github.com",
+            repository: env.GITHUB_REPOSITORY, token: env.GITHUB_TOKEN, fetchImpl });
+        } catch (error) {
+          console.warn(`Could not look for a finished ${lane} run of this tree (${error.message}); running it.`);
+        }
+        if (proven[lane]) reasons.push(`Run ${proven[lane]} already passed ${lane} on this exact tree (${tree}), so its browser jobs do not run again.`);
+      }
+    }
+    return { event, head, tree, proven, ...classifyChange(null), reason: `${event} runs the complete inventory.`, files: null,
+      full: { mode: "all", ids: null, screens: null, reasons } };
+  }
   let files = null;
   const patches = {};
   try {
@@ -103,7 +151,7 @@ export async function resolvePlan(env = process.env, { fetchImpl } = {}) {
   } catch (error) {
     console.warn(`Could not list changed files (${error.message}); running everything.`);
   }
-  return { event, head, files, ...classifyChange(files), full: selectFullLane(files, { patches }) };
+  return { event, head, tree, files, ...classifyChange(files), full: selectFullLane(files, { patches }) };
 }
 
 /** The plan job's outputs: the PR lane decision and the full lane's runners and selection. */
@@ -111,11 +159,15 @@ export function planOutputs(plan) {
   const full = plan.full || { mode: "all", ids: null, screens: null };
   const entries = fullLaneEntries(full);
   const browser = entries.filter(({ lane }) => BROWSER_LANES.has(lane));
+  const proven = plan.proven || {};
   return {
     run: String(plan.run), reason: plan.reason.replaceAll("\n", " "), shards: JSON.stringify(shardMatrix()),
+    // The tree under test, and the runs that already passed each lane on it (empty when none did).
+    tree: plan.tree || "", proven_ci: String(proven.ci || ""), proven_full: String(proven["ci-full"] || ""),
+    browser: String(plan.run && !proven.ci),
     full_run: String(entries.length > 0),
     full_fast: String(entries.some(({ lane }) => lane === "full-fast")),
-    full_browser: String(browser.length > 0),
+    full_browser: String(browser.length > 0 && !proven["ci-full"]),
     full_shards: JSON.stringify(shardMatrix(fullShardCount(browser))),
     full_selection: JSON.stringify({ mode: full.mode, ids: full.ids, screens: full.screens }),
     // The runners for the verify stripes of a visual-only red PR lane, so CI captures every affected state in one round.
@@ -123,8 +175,30 @@ export function planOutputs(plan) {
   };
 }
 
-/** The aggregate: every job the plan selected must have succeeded, and nothing selected may have been skipped. */
-export function gateResults(needs, { log = console.log } = {}) {
+/**
+ * The proof a passed gate records for its lane, or "". The lane's browser jobs must have run and passed in this very
+ * run, so a push that skipped them records none and every proof is a real run. A targeted full lane never proves the
+ * complete one.
+ */
+export function proofName(lane, needs) {
+  const { tree, full_selection: selection } = needs.plan.outputs;
+  const ran = needs[lane === "ci" ? "browser" : "full-browser"].result === "success";
+  const complete = lane === "ci" || parseFullSelection(selection).mode === "all";
+  return tree && ran && complete ? `proven-${lane}-${tree}` : "";
+}
+
+/** The run id that lets a push to main skip a lane's browser jobs, or null. Anything but a run id on a push is a broken plan. */
+function acceptedProof(value, event, gate) {
+  if (!value) return null;
+  if (event !== "push" || !RUN_ID.test(value)) throw new Error(`${gate}: ${event} cannot reuse proof ${JSON.stringify(value)}`);
+  return value;
+}
+
+/**
+ * The aggregate: every job the plan selected must have succeeded, and nothing selected may have been skipped. The
+ * browser shards may be skipped only on a push whose tree already passed them.
+ */
+export function gateResults(needs, { event = "workflow_dispatch", log = console.log } = {}) {
   const requiredJobs = ["plan", "fast", "browser", "service"];
   if (!needs || typeof needs !== "object" || Array.isArray(needs)) throw new Error("CI gate: needs must be an object");
   for (const name of requiredJobs) {
@@ -145,11 +219,13 @@ export function gateResults(needs, { log = console.log } = {}) {
     throw new Error(`CI gate: plan shards output must exactly match ${JSON.stringify(expectedShards)}`);
   }
   const run = runOutput === "true";
+  const proof = acceptedProof(plan.outputs?.proven_ci, event, "CI gate");
   const failures = [];
   for (const [name, job] of Object.entries(needs)) {
     if (name === "plan") continue;
-    const expected = run ? "success" : "skipped";
-    log(`${name}: ${job.result}${run ? " (required)" : " (not selected)"}`);
+    const proven = Boolean(run && proof && name === "browser");
+    const expected = run && !proven ? "success" : "skipped";
+    log(`${name}: ${job.result}${proven ? ` (run ${proof} passed it on this exact tree)` : run ? " (required)" : " (not selected)"}`);
     if (job.result !== expected) failures.push(`${name}: expected ${expected}, got ${job.result}`);
   }
   if (failures.length) throw new Error(`CI gate failed: ${failures.join("; ")}`);
@@ -224,7 +300,8 @@ export function classifyVisualOnly(needs, root) {
  * The full aggregate. Every job the plan selected must pass and nothing selected
  * may be skipped. On a pull request the full lane is staged behind the PR lane,
  * so a PR lane that did not pass fails this check too. Pushes to main, the
- * nightly schedule and manual runs accept only the complete lane.
+ * nightly schedule and manual runs accept only the complete lane; a push may
+ * skip its browser jobs, but only for a tree that already passed all of them.
  */
 export function gateFullResults(needs, { event = "workflow_dispatch", log = console.log } = {}) {
   if (!needs || typeof needs !== "object" || Array.isArray(needs)) throw new Error("CI full gate: needs must be an object");
@@ -244,7 +321,8 @@ export function gateFullResults(needs, { event = "workflow_dispatch", log = cons
   if (event !== "pull_request" && selection.mode !== "all") throw new Error(`CI full gate: ${event} must run the complete full lane, got ${selection.mode}`);
   const entries = fullLaneEntries(selection);
   const browser = entries.filter(({ lane }) => BROWSER_LANES.has(lane));
-  const expected = { full_run: entries.length > 0, full_fast: entries.some(({ lane }) => lane === "full-fast"), full_browser: browser.length > 0 };
+  const proof = acceptedProof(outputs.proven_full, event, "CI full gate");
+  const expected = { full_run: entries.length > 0, full_fast: entries.some(({ lane }) => lane === "full-fast"), full_browser: browser.length > 0 && !proof };
   for (const [name, value] of Object.entries(expected)) {
     if (outputs[name] !== String(value)) throw new Error(`CI full gate: plan ${name} output disagrees with its selection`);
   }
@@ -261,7 +339,7 @@ export function gateFullResults(needs, { event = "workflow_dispatch", log = cons
   for (const [name, output] of [["full-fast", "full_fast"], ["full-browser", "full_browser"]]) {
     const required = outputs[output] === "true";
     const want = required ? "success" : "skipped";
-    log(`${name}: ${needs[name].result}${required ? " (required)" : " (not selected)"}`);
+    log(`${name}: ${needs[name].result}${required ? " (required)" : proof && name === "full-browser" ? ` (run ${proof} passed it on this exact tree)` : " (not selected)"}`);
     if (needs[name].result !== want) failures.push(`${name}: expected ${want}, got ${needs[name].result}`);
   }
   if (failures.length) throw new Error(`CI full gate failed: ${failures.join("; ")}`);
@@ -271,7 +349,9 @@ export function gateFullResults(needs, { event = "workflow_dispatch", log = cons
 
 async function main(argv) {
   if (argv[0] === "gate") {
-    gateResults(JSON.parse(process.env.NEEDS || "{}"));
+    const needs = JSON.parse(process.env.NEEDS || "{}");
+    gateResults(needs, { event: process.env.GITHUB_EVENT_NAME });
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `proof=${proofName("ci", needs)}\n`);
     return;
   }
   if (argv[0] === "visual-only") {
@@ -281,7 +361,9 @@ async function main(argv) {
     return;
   }
   if (argv[0] === "gate-full") {
-    gateFullResults(JSON.parse(process.env.NEEDS || "{}"), { event: process.env.EVENT || process.env.GITHUB_EVENT_NAME });
+    const needs = JSON.parse(process.env.NEEDS || "{}");
+    gateFullResults(needs, { event: process.env.EVENT || process.env.GITHUB_EVENT_NAME });
+    if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `proof=${proofName("ci-full", needs)}\n`);
     return;
   }
   if (argv[0] === "merge-ui-system-full") {
