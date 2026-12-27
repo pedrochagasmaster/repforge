@@ -374,6 +374,54 @@ async function backgroundRedrawKeepsAPress(browser) {
   await context.close();
 }
 
+/* #1085: the order in memory moves ahead of the save, so the screen still shows the old order while a reorder is
+   being written. A drag made then moves the row the lifter took, to the place of the row they dropped it on. */
+async function dragDuringPendingReorder(browser) {
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "UTC" });
+  const page = await context.newPage();
+  await page.clock.setFixedTime(START);
+  await page.goto(BASE, { waitUntil: "domcontentloaded" });
+  await waitForAppBoot(page, { base: BASE });
+  await page.click("#firstRunCreate");
+  await answerRecommend(page, { skipBasics: true });
+  await page.locator("#entryReview [data-review-day-menu]").click();
+  await page.locator('#reviewSheet [data-review-day-action="reorder"]').click();
+  await page.locator("#reviewSheet").waitFor({ state: "hidden", timeout: 5000 });
+  const rows = page.locator("#entryReview .review__ro");
+  const screenOrder = () => rows.evaluateAll((list) => list.map((row) => row.dataset.id));
+  const [a, b, c, ...rest] = await screenOrder();
+  assert.ok(c, "the day has at least three exercises");
+
+  // Holds the lock every durable write takes, so the arrow's save stays pending until released.
+  await page.evaluate(() => new Promise((held) => {
+    navigator.locks.request("repforge:state-write", () => new Promise((release) => {
+      window.__releaseSave = release;
+      held();
+    }));
+  }));
+  await page.locator(`#entryReview [data-review-reorder-move="${a}:1"]`).click();
+  await page.waitForFunction(({ a, b }) => window.__repforgeEntryState().result.preview.programDefinition.days
+    .some((day) => day.slots?.[0]?.id === b && day.slots[1]?.id === a), { a, b }, { timeout: 10000 });
+  assert.deepEqual(await screenOrder(), [a, b, c, ...rest], "the save is pending: the screen still shows the old order");
+
+  // The lifter drags the first row they see down onto the third.
+  const handle = page.locator(`#entryReview [data-review-handle="${a}"]`);
+  await handle.hover();
+  const box = await handle.boundingBox();
+  const rowHeight = await rows.first().evaluate((row) => row.offsetHeight);
+  const x = box.x + box.width / 2, y = box.y + box.height / 2;
+  await page.mouse.down();
+  await page.mouse.move(x, y + 2 * rowHeight, { steps: 4 });
+  await page.mouse.up();
+
+  await page.evaluate(() => window.__releaseSave());
+  await page.waitForFunction(() => !document.querySelector("#entryReview").hasAttribute("aria-busy"),
+    undefined, { timeout: 15000 });
+  assert.deepEqual(await screenOrder(), [b, c, a, ...rest],
+    "the dragged exercise is the one that moves, to the place of the row it was dropped on");
+  await context.close();
+}
+
 /* Whatever the lifter is doing when the review is drawn again goes on (#1073): the focus stays on its control, a name
    being typed keeps its field, nothing scrolls. */
 async function backgroundRedrawLeavesTheReviewInUse(browser) {
@@ -569,6 +617,7 @@ try {
   await activationWaitsForPendingAnswerRebuild(browser);
   await backgroundRedrawLeavesTheReviewInUse(browser);
   await backgroundRedrawKeepsAPress(browser);
+  await dragDuringPendingReorder(browser);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "UTC" });
   const page = await context.newPage();
   await installOfferWorkerHarness(page);
