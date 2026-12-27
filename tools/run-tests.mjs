@@ -155,7 +155,7 @@ export async function runLane(lane, entries, {
     if (row.status === "failed" && !verbose && row.initial.tail.trim()) {
       console.error(`--- failure excerpt (full log: ${join(suiteDir, "initial/output.log")}) ---\n${row.initial.tail.trim()}\n--- end excerpt ---`);
       if (row.initial.tail.includes("ERR_MODULE_NOT_FOUND") && !existsSync(join(cwd, "test", "node_modules"))) {
-        console.error("Hint: test/node_modules is not installed in this checkout. Run pure-Node suites directly (e.g. node tools/check-architecture.mjs, node test/<suite>.mjs) or install test deps (`npm ci --prefix test`) before running the full fast/browser lanes.");
+        console.error("Hint: the test packages are not installed in this checkout; run node tools/setup-worktree.mjs.");
       }
     }
     if (row.initial.interrupted || (failFast && row.status === "failed")) slots.stopped = true;
@@ -222,17 +222,50 @@ function repositoryFiles() {
 }
 
 
+const USAGE = `usage: node tools/run-tests.mjs <suite file, name or id>          run one suite in the lane that owns it
+       node tools/run-tests.mjs fast|state|entry|workout|privacy|service|full-fast|full-browser|all [--suite <file or name> | --suite-id <id>]
+       node tools/run-tests.mjs edit|packet|branch|affected|candidate [--base <ref>]
+       node tools/run-tests.mjs shard|full-shard|full-verify <k/n>
+       node tools/run-tests.mjs --check                             reconcile the inventory
+options: --list --explain --verbose --fail-fast --keep-going --evidence <path>`;
+
+/** A mistake in the command line: main prints it without a stack trace. */
+class UsageError extends Error {}
+
+/** Every scheduled command a person may mean by `name`: its id, its file, its file name or its stem, with or without "test-". */
+export function findSuites(name, inventory = INVENTORY) {
+  const plain = (value) => value.toLowerCase().replace(/^(?:\.\/)?(?:test[/-])?/, "").replace(/[.-]mjs$/, "");
+  const all = Object.entries(inventory).flatMap(([lane, suites]) => suites.map((suite) => ({ lane, suite, id: suiteId(suite) })));
+  const exact = all.filter(({ id }) => id === name);
+  return exact.length ? exact : all.filter(({ suite, id }) => plain(suite.file) === plain(name) || plain(id) === plain(name) || suite.file.split("/").at(-1) === name);
+}
+
+const rerun = ({ lane, id }) => `  node tools/run-tests.mjs ${lane} --suite-id ${id}`;
+function unknownSuite(name) {
+  const found = findSuites(name);
+  if (found.length) return new UsageError(`${JSON.stringify(name)} names ${found.length} commands; run one:\n${found.map(rerun).join("\n")}`);
+  const words = name.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 3 && word !== "test");
+  const near = Object.entries(INVENTORY).flatMap(([lane, suites]) => suites.map((suite) => ({ lane, id: suiteId(suite) }))).filter(({ id }) => words.some((word) => id.includes(word)));
+  return new UsageError(`No suite matches ${JSON.stringify(name)}.${near.length ? ` Close names:\n${near.slice(0, 8).map(rerun).join("\n")}` : " List them with node tools/run-tests.mjs all --list"}`);
+}
+
 async function main() {
   const argv = process.argv.slice(2);
+  if (argv.includes("--help") || argv.includes("-h")) { console.log(USAGE); return; }
   if (argv.length === 1 && argv[0] === "--check") {
     const errors = inventoryErrors(repositoryFiles());
     if (errors.length) throw new Error(errors.join("\n"));
     console.log(`Inventory: ${Object.values(SUITES).flat().length} pull-request and ${Object.values(FULL_SUITES).flat().length} full-lane commands; every test script classified.`);
     return;
   }
-  const target = argv.shift();
+  let target = argv.shift();
+  if (target && !target.startsWith("-") && !Object.hasOwn(INVENTORY, target)) {
+    const found = findSuites(target);
+    if (found.length > 1) throw unknownSuite(target);
+    if (found.length) { target = found[0].lane; argv.unshift("--suite-id", found[0].id); }
+  }
   if (!["all", "affected", "edit", "packet", "branch", "candidate", "shard", "full-shard", "full-verify"].includes(target) && !Object.hasOwn(INVENTORY, target || "")) {
-    throw new Error("Usage: node tools/run-tests.mjs fast|state|entry|workout|privacy|service|full-fast|full-browser|all|edit|packet|branch|candidate|shard <k/n>|full-shard <k/n>|full-verify <k/n>|affected [--list] [--explain] [--suite file-or-stem] [--base ref] [--fail-fast|--keep-going] [--verbose], or --check");
+    throw new UsageError(`${target ? `Unknown lane or suite ${JSON.stringify(target)}.\n` : ""}${USAGE}`);
   }
   // `shard k/n` is the PR CI unit: the whole pull-request browser inventory, balanced
   // across n runners. `full-shard k/n` is the same unit for the full lane's browser commands.
@@ -251,7 +284,17 @@ async function main() {
     else if (arg === "--suite-ids" && argv[0] && !argv[0].startsWith("--")) ids = argv.shift().split(",").filter(Boolean);
     else if (arg === "--base" && argv[0] && !argv[0].startsWith("--")) base = argv.shift();
     else if (arg === "--evidence" && argv[0] && !argv[0].startsWith("--")) evidence = resolve(argv.shift());
-    else throw new Error(`Unknown or incomplete argument: ${arg}`);
+    else throw new UsageError(`Unknown or incomplete argument: ${arg}\n${USAGE}`);
+  }
+
+  // A suite named by its path, or under a lane that does not own it, still means that one suite.
+  const named = filterId || filter;
+  const direct = (suite) => (filterId ? suiteId(suite) === named : suite.file === named || suite.file.endsWith(`/${named}.mjs`));
+  if (named && INVENTORY[target] && !INVENTORY[target].some(direct)) {
+    const found = findSuites(named);
+    if (found.length !== 1) throw unknownSuite(named);
+    if (found[0].lane !== target) console.log(`${named} runs in the ${found[0].lane} lane`);
+    target = found[0].lane; filterId = found[0].id; filter = undefined;
   }
 
   let groups;
@@ -271,7 +314,7 @@ async function main() {
     if (sourceBefore.status) throw new Error("--evidence requires a clean source worktree");
   }
   if (["affected", "branch", "edit", "packet", "candidate", "shard", "full-shard", "full-verify"].includes(target)) {
-    if (filter || filterId) throw new Error(`${target} already selects suites; use a lane plus --suite-id for one explicit rerun`);
+    if (filter || filterId) throw new UsageError(`${target} already selects suites. For one suite: node tools/run-tests.mjs ${filter || filterId}`);
     if (target === "affected") console.warn("affected is the branch-wide compatibility alias; use edit or packet for local feedback.");
     const changed = target === "edit" ? changedFilesForEdit({ cwd: ROOT })
       : target === "packet" ? changedFilesForPacket({ cwd: ROOT, base: base || process.env.REPFORGE_PACKET_BASE })
@@ -319,7 +362,7 @@ async function main() {
       : !filter || suite.file === filter || suite.file.split("/").at(-1).replace(/\.mjs$/, "") === filter)]);
   const selected = groups.reduce((sum, [, entries]) => sum + entries.length, 0);
   if (ids && (selected !== ids.length || new Set(ids).size !== ids.length)) throw new Error("--suite-ids must resolve uniquely to commands in this lane");
-  if (!selected) throw new Error(`No suite matches ${JSON.stringify(filterId || filter)}`);
+  if (!selected) throw unknownSuite(named);
   if (evidence && selected !== 1) throw new Error("--evidence requires exactly one inventory command; use --suite-id for variants");
   if (list) {
     for (const [lane, entries] of groups) for (const suite of entries) console.log(`${lane}\tnode ${commandArgs(suite).join(" ")}`);
@@ -417,5 +460,5 @@ async function runGroups(groups, { verbose, env = process.env, failFast = false,
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
-  main().catch((error) => { console.error(error.stack || error); process.exitCode = 1; });
+  main().catch((error) => { console.error(error instanceof UsageError ? error.message : error.stack || error); process.exitCode = 1; });
 }

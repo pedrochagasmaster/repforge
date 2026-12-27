@@ -96,7 +96,9 @@ async function waitForApp(page) {
 }
 
 async function todayPage(browser, { reducedMotion = "no-preference", theme = "light", layer = true, init = null } = {}) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion });
+  // The worker fetches the layer past the page's route, and serves it on the reload if it has installed by then.
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion,
+    ...(layer ? {} : { serviceWorkers: "block" }) });
   const page = await context.newPage();
   if (init) await page.addInitScript(init);
   if (!layer) await page.route("**/motion-layer.js*", route => route.abort());

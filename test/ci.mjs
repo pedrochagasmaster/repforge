@@ -2247,11 +2247,19 @@ test("next-revision: a PR keeps a unique claim and moves off a shared one", () =
   assert.deepEqual(planRevision({ main, prs, self: 1 }), {
     main: 629, self: 1, keep: true, next: 630,
     claims: [{ number: 1, branch: null, revision: 630 }, { number: 2, branch: null, revision: 631 }, { number: 3, branch: null, revision: 631 }],
-    collisions: [{ revision: 631, prs: [2, 3] }],
+    pushed: [], collisions: [{ revision: 631, prs: [2, 3] }],
   });
   assert.equal(planRevision({ main, prs, self: 3 }).next, 632);
   assert.equal(planRevision({ main, prs, self: 3 }).keep, false);
   assert.equal(planRevision({ main, prs, self: 9 }).next, 632, "a PR with no claim yet takes the next free one");
+});
+
+test("next-revision: a new number skips a pushed branch without a PR, and a PR's own claim is not lost to one", () => {
+  const main = revisionTree(629), prs = [{ number: 1, branch: "one", ...revisionTree(630) }];
+  const branches = [{ branch: "one", revision: 630 }, { branch: "no-pr", revision: 631 }, { branch: "merged", revision: 629 }];
+  const plan = planRevision({ main, prs, branches });
+  assert.deepEqual([plan.pushed, plan.next], [[{ branch: "no-pr", revision: 631 }], 632]);
+  assert.equal(planRevision({ main, prs, branches: [{ branch: "copy", revision: 630 }], self: 1 }).next, 630);
 });
 
 test("next-revision: main without a CACHE declaration is an error, not a guess", () => {
