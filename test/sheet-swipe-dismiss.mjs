@@ -501,6 +501,30 @@ async function run() {
   phase("a committed sheet throw stays under the finger and can be caught before exit");
   await openProgramText(page);
   const throwRail = await grip(page, "#programTextSheet");
+  // The sheet is moving, so the page catches it itself: two frames after the release, at the place the head has then.
+  // A press sent from here arrives late, where the head was, and lands on the dimmed page instead.
+  await page.evaluate(() => {
+    window.__caughtExit = new Promise((resolve) => {
+      window.addEventListener("pointerup", async () => {
+        const nextFrame = () => new Promise(requestAnimationFrame);
+        await nextFrame();
+        await nextFrame();
+        const leaving = window.__sheet("#programTextSheet");
+        const head = document.querySelector("#programTextSheet :is(.sheet__head, .sheetband)").getBoundingClientRect();
+        const x = Math.round(head.x + head.width / 2), y = Math.round(head.y + head.height / 2);
+        const at = (dy) => ({ pointerId: 7, pointerType: "touch", isPrimary: true, clientX: x, clientY: y + dy, bubbles: true });
+        document.elementFromPoint(x, y).dispatchEvent(new PointerEvent("pointerdown", at(0)));
+        for (const dy of [-60, -120, -180]) {
+          window.dispatchEvent(new PointerEvent("pointermove", at(dy)));
+          await nextFrame();
+        }
+        window.dispatchEvent(new PointerEvent("pointerup", at(-180)));
+        // Synthetic PointerEvents emit no trailing browser click to discharge swallowNextClick().
+        window.releaseSwallowedClick?.();
+        resolve(leaving);
+      }, { once: true, capture: true });
+    });
+  });
   await page.mouse.move(throwRail.x, throwRail.y);
   await page.mouse.down();
   for (const dy of [50, 125, 190]) {
@@ -508,16 +532,9 @@ async function run() {
     await frame(page);
   }
   await page.mouse.up();
-  const leaving = await page.evaluate(() => window.__sheet("#programTextSheet"));
+  const leaving = await page.evaluate(() => window.__caughtExit);
   assert(leaving.open && !leaving.hidden && !!leaving.inline,
     "a throw keeps the sheet mounted while its velocity-seeded spring exits", JSON.stringify(leaving));
-  if (!leaving.open) await openProgramText(page);
-  const movingRail = await grip(page, "#programTextSheet");
-  await page.mouse.move(movingRail.x, movingRail.y);
-  await page.mouse.down();
-  await page.mouse.move(movingRail.x, movingRail.y - 180);
-  await frame(page);
-  await page.mouse.up();
   await page.waitForFunction(() => {
     const sheet = window.__sheet("#programTextSheet");
     return !sheet.inline && Math.abs(sheet.y) < 1;
