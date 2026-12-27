@@ -318,8 +318,20 @@ try {
   }, rowId);
   check(second.engineStatus === "recommended" && Number(second.load) > 60 && second.cue.includes(String(second.load)),
     "the next session shows the engine's adaptive target on Focus", second);
-  await page.locator("#workout .exercise.is-current [data-why]").first().click();
-  await page.waitForSelector("#whySheet.is-open", { timeout: 5000 });
+  const whyLink = page.locator("#workout .exercise.is-current [data-why]").first();
+  // This sheet once stayed shut on CI with no trace of why, so a failure says where the press landed.
+  await whyLink.evaluate((link) => {
+    const press = window.__whyPress = [];
+    for (const type of ["pointerdown", "pointerup", "click"]) window.addEventListener(type, (event) => press.push({
+      type, target: event.target.id || event.target.className || event.target.nodeName,
+      onLink: link.contains(event.target), linkInPage: link.isConnected,
+      sliding: document.body.classList.contains("is-pushing"),
+    }), { capture: true, once: true });
+  });
+  await whyLink.click();
+  await page.waitForSelector("#whySheet.is-open", { timeout: 5000 }).catch(async (error) => {
+    throw new Error(`${error.message} ${JSON.stringify({ press: await page.evaluate(() => window.__whyPress), pageErrors })}`);
+  });
   const why = await page.locator("#whyBody").innerText();
   check(!why.includes("does not suggest a load") && why.includes(String(second.load)),
     "Why explains the same engine target instead of the manual copy", why);
