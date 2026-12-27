@@ -69,7 +69,7 @@ export function loadTypeScript(root = ROOT) {
  * `{ file, line, column, code, message }`.
  */
 export function runTypeCheck({ root = ROOT, tsconfigPath = TSCONFIG_PATH, files = null, filterFiles = null, ts = loadTypeScript(root) } = {}) {
-  if (!ts) throw new Error("TypeScript is not installed under test/node_modules; run `npm ci --prefix test`");
+  if (!ts) throw new Error("TypeScript is not installed under test/node_modules; run node tools/setup-worktree.mjs");
   const configFile = resolve(root, tsconfigPath);
   const parsed = ts.readConfigFile(configFile, ts.sys.readFile);
   if (parsed.error) throw new Error(ts.flattenDiagnosticMessageText(parsed.error.messageText, "\n"));

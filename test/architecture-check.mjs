@@ -17,7 +17,7 @@ import { LEGACY_TYPECHECK_BASELINE_FILES, applyTypeBaseline, checkTypeBaselineFi
   from "../tools/check-types.mjs";
 import { freeRevision, moveShell, moveStudio } from "../tools/bump-revisions.mjs";
 import { checkAllDocReferences } from "../tools/check-doc-references.mjs";
-import { cssErrors } from "../tools/check-inventories.mjs";
+import { claimErrors, cssErrors } from "../tools/check-inventories.mjs";
 import { findSuites } from "../tools/run-tests.mjs";
 import { setupWorktree } from "../tools/setup-worktree.mjs";
 import { headerComment } from "../tools/usage.mjs";
@@ -557,6 +557,16 @@ test("bump-revisions: the number is free of every other branch, and moves the pa
   const studio = { assets: "    REVISION: 30,\n", record: `const RECORDED = { revision: 30, sha256: "${old}" };`, mainRevision: 30 };
   assert.equal(moveStudio({ ...studio, sha256: old }), null);
   assert.deepEqual(moveStudio({ ...studio, sha256: now }), { next: 31, assets: "    REVISION: 31,\n", record: `const RECORDED = { revision: 31, sha256: "${now}" };` });
+});
+
+test("check-inventories: a new revision that another pushed branch holds is named; the branch that pushed it first keeps it", () => {
+  const other = { branch: "other", revision: 953, own: false };
+  const errors = (state) => claimErrors({ fork: 952, main: 952, claims: [other], ...state }).join();
+  assert.match(errors({ revision: 953 }), /v953 is taken by the pushed branch other; run node tools\/bump-revisions\.mjs/);
+  assert.equal(errors({ revision: 953, claims: [other, { branch: "mine", revision: 953, own: true }] }), "");
+  assert.equal(errors({ revision: 954 }), "");
+  assert.equal(errors({ revision: 952, main: 960 }), "", "a branch that took no revision");
+  assert.match(errors({ revision: 953, main: 953 }), /v953 is taken by main, which is at v953/);
 });
 
 test("check-inventories: names a raw CSS value", () => {

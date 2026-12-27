@@ -155,7 +155,7 @@ export async function runLane(lane, entries, {
     if (row.status === "failed" && !verbose && row.initial.tail.trim()) {
       console.error(`--- failure excerpt (full log: ${join(suiteDir, "initial/output.log")}) ---\n${row.initial.tail.trim()}\n--- end excerpt ---`);
       if (row.initial.tail.includes("ERR_MODULE_NOT_FOUND") && !existsSync(join(cwd, "test", "node_modules"))) {
-        console.error("Hint: test/node_modules is not installed in this checkout. Run pure-Node suites directly (e.g. node tools/check-architecture.mjs, node test/<suite>.mjs) or install test deps (`npm ci --prefix test`) before running the full fast/browser lanes.");
+        console.error("Hint: the test packages are not installed in this checkout; run node tools/setup-worktree.mjs.");
       }
     }
     if (row.initial.interrupted || (failFast && row.status === "failed")) slots.stopped = true;

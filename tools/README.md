@@ -218,7 +218,8 @@ helpers), `check-transition-mapping-negative-controls` (the transition oracle
 rejects each isolated corruption), `check-doc-references --all` (no living
 document names a missing path), `test/asset-revisions.mjs`,
 `check-inventories` (catalog states have a role inventory row, stylesheets use
-tokens, the trainer site's revision matches its files), and `check-types.mjs --changed` (strict TypeScript
+tokens, the revision this branch took is on no other pushed branch, the trainer
+site's revision matches its files), and `check-types.mjs --changed` (strict TypeScript
 `--checkJs --strict` ratchet against `tools/typecheck-baseline.json`: the root
 scripts the branch changed locally, every one in CI). A checker that cannot run
 here prints a `not run:` line, and the summary repeats it as `NOT RUN`; that is

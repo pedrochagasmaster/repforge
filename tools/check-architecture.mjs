@@ -975,7 +975,7 @@ export const CONTRACT_CHECKERS = [
   { file: "tools/check-transition-mapping-negative-controls.mjs", args: [], proves: "the transition mapping oracle accepts the repaired mapping and rejects each isolated corruption" },
   { file: "tools/check-doc-references.mjs", args: ["--all"], proves: "no living markdown document names a repository path that does not exist" },
   { file: "test/asset-revisions.mjs", args: [], proves: "every changed versioned script or stylesheet bumped its ?v= in index.html, matches sw.js ASSETS, and stays within sw.js CACHE" },
-  { file: "tools/check-inventories.mjs", args: [], proves: "catalog states have a role inventory row, stylesheets use tokens, and the trainer site revision matches its files" },
+  { file: "tools/check-inventories.mjs", args: [], proves: "catalog states have a role inventory row, stylesheets use tokens, the branch's revision is on no other pushed branch, and the trainer site revision matches its files" },
   { file: "tools/check-types.mjs", args: ["--changed"], proves: "handwritten root scripts pass strict TypeScript (--checkJs --strict) without growing past tools/typecheck-baseline.json; the changed ones locally, all of them in CI" },
 ];
 
