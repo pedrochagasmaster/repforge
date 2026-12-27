@@ -120,7 +120,6 @@ async function exerciseHistoricalArchives(page) {
   await page.locator('#fatalError').filter({ hasText: /canonical|request|scenario/i }).waitFor();
   assert.equal((await selectedComparison(page)).runId, historical.runId, 'failed current-catalog validation preserves the archived run');
   assert.equal(await page.locator('#savedExperiments option').count(), before);
-  await page.screenshot({ path: path.join(artifacts, 'historical-unknown-id.png'), fullPage: true });
   console.log('Program Lab historical archives: fingerprint mismatch, read-only identity, new-build attempt and unknown catalog IDs through the shared structural boundary passed.');
 }
 async function exerciseStorageFailure(browser) {
@@ -155,7 +154,6 @@ async function exerciseStorageFailure(browser) {
     const restored = await selectedComparison(page);
     assert.equal(restored.completed, 0, 'reload never promotes the rejected checkpoint to committed data');
     assert.equal(restored.status, 'interrupted');
-    await page.screenshot({ path: path.join(artifacts, 'interrupted-checkpoint.png'), fullPage: true });
     console.log('Program Lab storage failure: actual worker result, explicit checkpoint cause, unsaved export and honest interrupted reload passed.');
   } finally { await context.close(); }
 }
@@ -245,10 +243,8 @@ async function exerciseModes(page) {
   assert.equal(sweep.candidate.resultJSON, single.candidate.resultJSON, 'single/batch/sweep exact results agree');
   assert.equal(await page.locator('#resultCase option').count(), 4, 'complete two-case/two-value sweep is planned');
   assert.equal(await page.locator('#aggregateSummary .result-table tbody tr').count(), 2, 'sweep renders one row per declared value');
-  await page.screenshot({ path: path.join(artifacts, 'sweep-wide.png'), fullPage: true });
   await page.setViewportSize({ width: 390, height: 900 });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'real results and sweep table fit narrow layout');
-  await page.screenshot({ path: path.join(artifacts, 'sweep-narrow.png'), fullPage: true });
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.locator('[data-mode="batch"]').click();
   await page.locator('#fixture').selectOption('compiler-corpus');
@@ -356,12 +352,10 @@ try {
       assert.deepEqual(labels, [], 'all shell controls have accessible labels');
       await page.keyboard.press('Tab');
       assert.equal(await page.locator('.skip').evaluate(element => element === document.activeElement), width === 1440, 'keyboard skip link is reachable');
-      await page.screenshot({ path: path.join(artifacts, `shell-${width}.png`), fullPage: true });
     }
     await page.setViewportSize({ width: 1440, height: 1000 });
     await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'shell supports 200% enlarged text without page overflow');
-    await page.screenshot({ path: path.join(artifacts, 'shell-text-200.png'), fullPage: true });
     await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
     await page.locator('.skip').focus();
     await page.keyboard.press('Enter');
@@ -375,7 +369,6 @@ try {
     assert.equal(await page.locator('#run').textContent(), 'Executar comparação');
     assert.equal(await page.locator('#experimentName').inputValue(), 'Keep this draft / manter rascunho', 'language change preserves the name draft');
     assert.equal(await page.locator('#canonicalRequest').inputValue(), '{"pending":true}', 'language change preserves unapplied JSON');
-    await page.screenshot({ path: path.join(artifacts, 'shell-pt.png'), fullPage: true });
     assert.match(await page.locator('#fatalError').textContent(), /módulos compartilhados/);
     await page.reload();
     await page.locator('html[lang="pt"]').waitFor();
@@ -384,7 +377,6 @@ try {
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'real results remain usable with 200% enlarged text');
   assert(await page.locator('#policyControls input:visible').evaluateAll(controls => controls.every(control => control.getBoundingClientRect().width >= 44)), 'enlarged policy inputs retain an editable target');
-  await page.screenshot({ path: path.join(artifacts, 'real-text-200.png'), fullPage: true });
   await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
   assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('repforge'))), [], 'language preference never touches production keys');
     await page.locator('#language').selectOption('en');
@@ -492,20 +484,17 @@ try {
   assert.equal(await control.getAttribute('aria-invalid'), 'true');
   assert.match(await page.locator('#validation').textContent(), /RIR|rir/);
   assert.equal(await page.locator('#candidateProgram').textContent(), actual);
-  await page.screenshot({ path: path.join(artifacts, 'wide.png'), fullPage: true });
   for (const width of [720, 390]) {
     await page.setViewportSize({ width, height: 900 });
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `no page overflow at ${width}px / zoom-equivalent layout`);
     await page.locator('#experimentName').focus();
     await page.keyboard.press('Tab');
     assert(await page.evaluate(() => document.activeElement !== document.body), 'keyboard focus remains in controls');
-    await page.screenshot({ path: path.join(artifacts, `width-${width}.png`), fullPage: true });
   }
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'real results remain usable with 200% enlarged text');
   assert(await page.locator('#policyControls input:visible').evaluateAll(controls => controls.every(control => control.getBoundingClientRect().width >= 44)), 'enlarged policy inputs retain an editable target');
-  await page.screenshot({ path: path.join(artifacts, 'real-text-200.png'), fullPage: true });
   await page.evaluate(() => { document.documentElement.style.fontSize = ''; });
   assert.deepEqual(await page.evaluate(() => Object.keys(localStorage).filter(key => key.startsWith('repforge'))), [], 'lab never writes production localStorage');
   assert.equal(await page.evaluate(async () => (await navigator.serviceWorker.getRegistrations()).length), 0, 'lab never registers production worker');
@@ -529,7 +518,8 @@ try {
     for (const page of pages) {
       if (!await page.locator('#runStatus').count()) continue;
       console.error(await page.locator('#runStatus').textContent({ timeout: 1000 }), await page.locator('#fatalError').textContent({ timeout: 1000 }));
-      await page.screenshot({ path: path.join(artifacts, 'failure.png'), fullPage: true, timeout: 5000 });
+      // The viewport only: the whole results page is over 16,000 px tall, and drawing it takes a busy runner 20 s or more.
+      await page.screenshot({ path: path.join(artifacts, 'failure.png'), timeout: 5000 });
       break;
     }
   } catch (captureError) { console.error('Failure capture unavailable:', String(captureError)); }
