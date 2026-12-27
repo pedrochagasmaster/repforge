@@ -59,7 +59,7 @@
     if(perm==="granted")return t("settings.notifications.permission",{status:t("settings.notifications.status.granted")});
     return t("settings.notifications.permission",{status:perm})}
   function paintNotifyControls(){
-    const n=getState().settings.notify||normalizeNotify();
+    const n=shownSettings().notify||normalizeNotify();
     const effective=notifyEffective();
     const ne=inputEl("#notifyEnabled");if(ne)ne.checked=effective||notifyPending;
     const ntog=$("#notifyToggle");
@@ -242,7 +242,7 @@
   function renderSettings(){
     renderProfileSettings();
     renderGuideReplayList();
-    const state=getState();
+    const state={settings:shownSettings()};
     const unitNow=state.settings.unit==="lb"?"lb":"kg";
     const mj=inputEl("#minJump"),rh=inputEl("#rirHigh"),hr=inputEl("#hardRir"),rs=inputEl("#restSec"),un=selectEl("#unit");
     const shownJump=displayMinJumpForUnit(state.settings.minJump,unitNow);
@@ -317,9 +317,29 @@
   function reportSettingsChanged(before,after){
     const changed=new Set(SETTINGS_TELEMETRY.filter(([key])=>JSON.stringify(before?.[key])!==JSON.stringify(after?.[key])).map(([,name])=>name));
     for(const setting of changed)captureEvent("settings_changed",{setting})}
+  /* While a Settings save is open, memory still holds the values from before it. The controls then show what was last
+     asked for, and the next save compares with that, so a value put back is saved too. Unit and effort stay with memory:
+     each also rewrites the workout in progress. */
+  /** @type {Partial<SettingsRecord>} */
+  let asked={};
+  let openSaves=0;
+  /** @returns {SettingsRecord} */
+  function shownSettings(){
+    const kept=getState().settings,shown={...kept,...asked};
+    if(asked.notify)shown.notify=normalizeNotify({...asked.notify,enabled:!!kept.notify?.enabled});
+    return shown}
+  /** @param {SettingsAppState} wanted
+   *  @param {Record<string, unknown>} opts */
+  async function saveSettings(wanted,opts){
+    const shown=shownSettings();
+    for(const[key,value]of Object.entries(wanted.settings))
+      if(key!=="unit"&&key!=="rirMode"&&JSON.stringify(value)!==JSON.stringify(shown[key]))asked[key]=value;
+    openSaves++;
+    try{return await commitProposedState(wanted,storageIO,{...opts,asked:{settings:shown}})}
+    finally{if(!--openSaves)asked={}}}
   /** @param {boolean} [silent] */
   async function commitSettings(silent){
-    const state=getState();
+    const state=getState(),shown=shownSettings();
     const editRevision=settingsEditRevision;const settingsBefore=cloneSnapshot(state.settings);
     /** @param {string} sel
      *  @param {number} def
@@ -339,16 +359,16 @@
     const rsEl=inputEl("#restSec");let restSec;
     const restN=parseDec(rsEl?.value);
     if(Number.isFinite(restN)&&restN>=0&&!Number.isInteger(restN)){
-      if(rsEl){rsEl.value=String(state.settings.restSec);rsEl.setAttribute("aria-invalid","true");rsEl.focus?.()}
-      toast(t("validation.rest_frac"));restSec=state.settings.restSec}
+      if(rsEl){rsEl.value=String(shown.restSec);rsEl.setAttribute("aria-invalid","true");rsEl.focus?.()}
+      toast(t("validation.rest_frac"));restSec=shown.restSec}
     else{rsEl?.removeAttribute("aria-invalid");restSec=rsEl?num("#restSec",120,0):state.settings.restSec}
     const oldRestSec=state.settings.restSec;
     const originalDraftRaw=oldUnit===newUnit?null:readDraftRaw();
     const unitEffect=draftUnitConversionEffect(originalDraftRaw,oldUnit,newUnit);
     const proposal=cloneSnapshot(state);
     const minJumpInput=inputEl("#minJump")?.value;
-    const nextMinJump=oldUnit!==newUnit||parseDec(minJumpInput)===displayMinJumpForUnit(state.settings.minJump,oldUnit)
-      ?state.settings.minJump
+    const nextMinJump=oldUnit!==newUnit||parseDec(minJumpInput)===displayMinJumpForUnit(shown.minJump,oldUnit)
+      ?shown.minJump
       :storedMinJumpFromDisplay(minJumpInput,oldUnit);
     const maxSetEl=inputEl("#maxSetPrompts"),slowRepEl=inputEl("#slowRepTaps"),warmupEl=inputEl("#warmupSuggestions"),
       expandEl=inputEl("#expandRepRange"),restAutoEl=inputEl("#restAutoStart"),
@@ -365,7 +385,7 @@
       restChime:restChimeEl?restChimeEl.checked:state.settings.restChime!==false,
       keepAwake:keepAwakeEl?keepAwakeEl.checked:state.settings.keepAwake!==false,
       notify:normalizeNotify({enabled:!!state.settings.notify?.enabled,timer:!!inputEl("#notifyTimer")?.checked,session:!!inputEl("#notifySession")?.checked,unfinished:!!inputEl("#notifyUnfinished")?.checked,missed:!!inputEl("#notifyMissed")?.checked})});
-    const result=await commitProposedState(proposal,storageIO,{effect:unitEffect||modeEffect});
+    const result=await saveSettings(proposal,{effect:unitEffect||modeEffect});
     if(!(result.localOk||result.idbOk)){if(editRevision===settingsEditRevision)renderSettings();return result}
     // Overlapping held steps can retain an earlier completion in live state.
     // Once the latest edit commits, the durable owner supplies the settings to paint.
@@ -376,10 +396,10 @@
     if(modeEffect)await reloadDraftAfterEffect();
     // A length picked in the timer sheet holds for the session, but a new default
     // in Settings is the lifter saying it plainly — it wins.
-    if(oldRestSec!==updated.settings.restSec)applyRest(getRestTimer().setLength(getRestClock(),0));
+    if(oldRestSec!==updated.settings.restSec||shown.restSec!==updated.settings.restSec)applyRest(getRestTimer().setLength(getRestClock(),0));
     if(oldUnit!==newUnit){
       const bw=inputEl("#sessionBodyweight");if(bw&&bw.value!==""){const n=parseDec(bw.value);if(Number.isFinite(n))bw.value=fmtPlain(toDisplayUnit(fromDisplayUnit(n,oldUnit),newUnit))}}
-    if(oldLang!==updated.settings.lang&&I18N)I18N.setLang(updated.settings.lang);
+    if((oldLang!==updated.settings.lang||shown.lang!==updated.settings.lang)&&I18N)I18N.setLang(updated.settings.lang);
     if(editRevision===settingsEditRevision)render();
     if(!silent)toast(t("toast.settings_saved"));
     return result}
