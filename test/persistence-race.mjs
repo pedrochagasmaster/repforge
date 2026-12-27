@@ -1795,6 +1795,29 @@ try {
         );
       });
 
+      for (const stay of [false, true]) {
+        const label = `Settings closed during a unit save, ${stay ? "opened again before it ends" : "opened again later"}`;
+        await scenario(label, async () => {
+          await late.click("#openSettings");
+          await holdUnitChange("lb");
+          await late.click("#settingsBack");
+          let during = null;
+          if (stay) {
+            await late.click("#openSettings");
+            during = await unitControls();
+          }
+          await releaseAndDrain();
+          if (!stay) await late.click("#openSettings");
+          const after = await unitControls();
+          const unit = { ...(await observe(unitOf)), field: after.field, drawn: after.drawn };
+          check(
+            (!during || (during.usable === 0 && during.field === "lb")) && after.usable === LOCKABLE.length && everywhere(unit, "lb"),
+            `${label}: the unit is kept, and its control can be used again`,
+            { during, after, unit }
+          );
+        });
+      }
+
       for (const typing of [false, true]) {
         const label = typing ? "a unit refused while a rest is typed" : "a unit refused";
         await scenario(label, async () => {
