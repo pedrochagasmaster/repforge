@@ -1,6 +1,6 @@
 # ADR 0024: A targeted full lane, staged behind the PR lane, on every pull request
 
-- **Status:** Accepted, 2026-10-23 (owner)
+- **Status:** Accepted, 2026-10-23 (owner); amended by [ADR 0029](0029-reuse-proven-trees.md), 2026-12-27
 - **Decision owner:** Product owner
 - **Amends:** [ADR 0022](0022-fast-pr-full-main-verification.md), decision 2 ("it never runs on pull requests")
 - **Affects:** `.github/workflows/ci.yml`, `tools/ci-plan.mjs`, `tools/test-selection.mjs`,

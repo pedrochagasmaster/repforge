@@ -39,8 +39,11 @@ export const DEFAULT_THRESHOLDS = Object.freeze({
 // CI keeps the existing zero-changed-cell gate and scans the full-resolution image for coherent changed regions.
 // A 3×3 difference alone is not structural: DPR-2 glyph fringes can be that wide. Retain connected interiors only
 // when they cover at least 128 pixels and span 8 pixels in both axes (4 CSS pixels in the phone catalog).
+// A rule or outline is thinner than that and leaves no interior, so a straight run of changed pixels counts on its
+// own (#1075). The tallest glyph stem seen as raster noise is 41 pixels, and the shortest real line missed was 104.
 export const CI_STRICT_THRESHOLDS = Object.freeze({ ...DEFAULT_THRESHOLDS, maxChangedCellRatio: 0,
   changedPixelDelta: 8, minChangedRegionPixels: 128, minChangedRegionSpan: 8, maxChangedInteriorPixels: 0,
+  minChangedLineLength: 64,
   edgeMatchRadius: 3, minChangedEdgeRegionPixels: 64, maxUnmatchedEdgePixels: 0 });
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -317,25 +320,32 @@ function compareFeatures(first, second, thresholds = DEFAULT_THRESHOLDS) {
 // Erode the difference mask by one pixel to discard raster fringes, then measure each connected interior separately.
 // Summing disconnected glyph edges would turn a long paragraph into a structural failure. Coherent regions retain
 // small controls, changed corner shapes, fills and shadows even when the sampled grid misses them (#779).
+// The erosion also discards every rule and outline up to two pixels thick, so measure straight runs before it.
 function compareInteriors(first, second, thresholds) {
   const { width, height } = first;
   const { changedPixelDelta, minChangedRegionPixels, minChangedRegionSpan } = thresholds;
   const rows = Array.from({ length: 3 }, () => new Uint8Array(width));
   const mask = new Uint8Array(width * height);
+  const down = new Uint32Array(width);
+  let longestChangedLine = { length: 0 };
   let rasterInteriorPixels = 0;
   for (let y = 0; y < height; y++) {
     const row = rows[y % 3];
-    let run = 0;
+    let run = 0, across = 0;
     for (let x = 0; x < width; x++) {
       const i = (y * width + x) * 3;
       row[x] = Math.max(Math.abs(first.pixels[i] - second.pixels[i]),
         Math.abs(first.pixels[i + 1] - second.pixels[i + 1]), Math.abs(first.pixels[i + 2] - second.pixels[i + 2])) > changedPixelDelta ? 1 : 0;
+      across = row[x] ? across + 1 : 0;
+      down[x] = row[x] ? down[x] + 1 : 0;
+      if (across > longestChangedLine.length) longestChangedLine = { x: x - across + 1, y, length: across, direction: "across" };
+      if (down[x] > longestChangedLine.length) longestChangedLine = { x, y: y - down[x] + 1, length: down[x], direction: "down" };
       run = y >= 2 && rows[0][x] && rows[1][x] && rows[2][x] ? run + 1 : 0;
       if (run >= 3) { mask[(y - 1) * width + x - 1] = 1; rasterInteriorPixels++; }
     }
   }
   const result = measureRegions(mask, width, minChangedRegionPixels, minChangedRegionSpan);
-  return { changedInteriorPixels: result.pixels, firstChangedInterior: result.first, changedInteriorRegions: result.regions, rasterInteriorPixels };
+  return { changedInteriorPixels: result.pixels, firstChangedInterior: result.first, changedInteriorRegions: result.regions, rasterInteriorPixels, longestChangedLine };
 }
 
 function measureRegions(mask, width, minChangedRegionPixels, minChangedRegionSpan, minDensity = 0) {
@@ -488,6 +498,11 @@ export function comparePngBuffers(baselineBuffer, currentBuffer, thresholds = DE
   if (interiors.changedInteriorPixels > effectiveThresholds.maxChangedInteriorPixels) {
     const { x, y } = interiors.firstChangedInterior;
     features.reasons.push(`${interiors.changedInteriorPixels} full-resolution structural interior pixels changed; first at (${x}, ${y})`);
+    features.ok = false;
+  }
+  if (interiors.longestChangedLine?.length >= effectiveThresholds.minChangedLineLength) {
+    const { x, y, length, direction } = interiors.longestChangedLine;
+    features.reasons.push(`a straight line of ${length} full-resolution pixels changed, ${direction} from (${x}, ${y})`);
     features.ok = false;
   }
   return {

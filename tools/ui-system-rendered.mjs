@@ -522,8 +522,8 @@ export async function measureRenderedRoles(input) {
         else if (item.roles?.boundary !== "required") results.push(measure(node, `${item.selector}:${label(node)}`, "boundary"));
       }
       // One primary label size: the contract's `control` role (R7 V-17, owner decision #295 comment 5965828337), whichever
-      // surface draws it. The featured entry card is a card, not a label, and has its own recipe.
-      if (!disabled && item.roles?.control === "primary" && item.variant !== "featured-entry-action") {
+      // surface draws it.
+      if (!disabled && item.roles?.control === "primary") {
         const labelSize = Number.parseFloat(getComputedStyle(node).fontSize);
         const sizeProbe = document.createElement("span");
         sizeProbe.style.cssText = "position:absolute;visibility:hidden;font-size:var(--font-size-control)";
