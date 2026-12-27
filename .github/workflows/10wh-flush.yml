@@ -1,0 +1,54 @@
+# Throwaway: does #1068 make Chromium lose the answer to a wait for a Settings save? Lives only on 10wh-bench/settings-flush, never on main.
+name: 10WH settings flush
+on:
+  push:
+    branches: ["10wh-bench/settings-flush-**"]
+permissions:
+  contents: read
+jobs:
+  rounds:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        kind: [rest, sim]
+        job: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false, filter: "blob:none", ref: 4b9744ea32f655d0f4d2e374724b9d66c862d7dc, path: main }
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false, filter: "blob:none", ref: 9bdbf33867f01ad943f6d7812781e1b1d2fe03d9, path: head }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: "22", cache: npm, cache-dependency-path: test/package-lock.json }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/playwright-apt
+          key: playwright-${{ runner.os }}-${{ hashFiles('test/package-lock.json') }}-apt1
+      - name: Install the pinned test dependencies and Chromium
+        working-directory: test
+        run: |
+          npm ci
+          if compgen -G "$HOME/.cache/playwright-apt/*.deb" >/dev/null; then sudo cp "$HOME"/.cache/playwright-apt/*.deb /var/cache/apt/archives/; fi
+          npx playwright install --with-deps --only-shell chromium
+      - name: Prepare both trees
+        run: |
+          cp main/test/native-feel.mjs /tmp/native-feel.main.mjs; mkdir -p /tmp/maintree/test; cp main/test/native-feel.mjs /tmp/maintree/test/
+          for d in main head; do
+            rm -rf "$d/test/node_modules"; ln -s "$PWD/test/node_modules" "$d/test/node_modules"
+            node .10wh/patch.mjs "$d" /tmp/maintree
+            (cd "$d" && CF_PAGES_BRANCH= POSTHOG_ENABLE_PREVIEWS=false POSTHOG_PROJECT_TOKEN= node scripts/generate-posthog-config.mjs)
+            node --check "$d/test/native-feel.mjs"
+          done
+      - name: Bench
+        run: node .10wh/run.mjs
+        env:
+          BENCH_KIND: ${{ matrix.kind }}
+          BENCH_MINUTES: ${{ matrix.kind == 'rest' && '8' || '12' }}
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: "flush-${{ matrix.kind }}-${{ matrix.job }}", path: out/, retention-days: 7 }
