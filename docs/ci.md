@@ -418,6 +418,11 @@ lost its answer to an `evaluate` that waited for a save that had ended.
 `launchChromium` in `test/browser.mjs` therefore waits for
 `__repforgeStorage.flush()` and `__repforgeWorkoutDraft.flush()` through a note
 on the page. Tests keep writing `page.evaluate(() => window.__repforgeStorage.flush())`.
+The note covers only an `evaluate` that does nothing but wait. One that also does
+something else can still lose its answer, and app code changes how often: with one
+more async function around the Settings save, a bench lost about 7% of such waits
+(0 without it), and the saves had still ended. If the error appears on one branch
+only, compare it with main side by side before you call it a flake.
 
 Successful runs pay no tracing cost. For a targeted local trace:
 

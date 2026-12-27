@@ -303,12 +303,11 @@ async function activationWaitsForPendingAnswerRebuild(browser) {
   await context.close();
 }
 
-/* The check of the offers ends in the background and draws the review again (#1073). Whatever the lifter is doing at that
-   moment goes on: the focus stays on its control, a name being typed keeps its field, nothing scrolls. */
-async function backgroundRedrawLeavesTheReviewInUse(browser) {
+/* A setup review with an offer. The check of the offers, which ends in the background and draws the review again, ends
+   when the test says so. */
+async function openReviewWithHeldCheck(browser) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "UTC" });
   const page = await context.newPage();
-  const cdp = await context.newCDPSession(page);
   await installOfferWorkerHarness(page);
   await page.clock.setFixedTime(START);
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
@@ -351,6 +350,27 @@ async function backgroundRedrawLeavesTheReviewInUse(browser) {
     });
     await page.waitForFunction(() => window.__reviewRedrawn === true, undefined, { timeout: 15000 });
   };
+  return { context, page, offer, exerciseId, undo, confirmAndHoldCheck, redraw };
+}
+
+/* A browser sends no click when the button a press began on has been replaced (#1071). */
+async function backgroundRedrawKeepsAPress(browser) {
+  const { context, page, offer, confirmAndHoldCheck, redraw } = await openReviewWithHeldCheck(browser);
+  await confirmAndHoldCheck(() => offer.click());
+  await page.locator("#entryActivate").hover();
+  await page.mouse.down();
+  await redraw();
+  await page.mouse.up();
+  await page.waitForFunction(() => window.__repforgeWorkoutDraft.state()?.programMeta?.onboarded === true,
+    undefined, { timeout: 10000 });
+  await context.close();
+}
+
+/* Whatever the lifter is doing when the review is drawn again goes on (#1073): the focus stays on its control, a name
+   being typed keeps its field, nothing scrolls. */
+async function backgroundRedrawLeavesTheReviewInUse(browser) {
+  const { context, page, offer, exerciseId, undo, confirmAndHoldCheck, redraw } = await openReviewWithHeldCheck(browser);
+  const cdp = await context.newCDPSession(page);
   /** The focused control as the page, the focus ring and a screen reader have it. */
   const focused = async () => {
     const { nodes } = await cdp.send("Accessibility.getFullAXTree");
@@ -452,6 +472,7 @@ try {
   await returnToCommittedAnswerWhileRebuildPending(browser);
   await activationWaitsForPendingAnswerRebuild(browser);
   await backgroundRedrawLeavesTheReviewInUse(browser);
+  await backgroundRedrawKeepsAPress(browser);
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, timezoneId: "UTC" });
   const page = await context.newPage();
   await installOfferWorkerHarness(page);
