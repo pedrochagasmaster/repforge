@@ -356,6 +356,33 @@ async function reloadBeforeFirstReplicaWrite(page, label) {
   await flushStorage(page);
 }
 
+/** Boot tells an activation from an ordinary save by its receipt: only a save that inherited the receipt has it in its
+ *  base too. That holds because every activation, a repeated one as well, makes a new program id (issue #1069). */
+async function checkSecondActivationIsNew(page) {
+  const written = await page.evaluate(async ({ definition, prefix }) => {
+    const receipt = JSON.parse(localStorage.getItem("repforge_v1"))._storageSetupActivation;
+    localStorage.setItem("repforge_program_setup_draft_v1", receipt.raw);
+    // Never settles: this activation is only asked for, and the page is closed after the check.
+    window.RepForgeDurableState.storageIO.writeLocal = () => new Promise(() => {});
+    // The hook skips the app's own check for a finished activation. The journal is written before the call returns.
+    void window.__repforgeFinalizeProgramSetup({
+      programDefinition: definition, name: "From setup", answers: {}, destination: "log", origin: "settings",
+      draftConfirmed: true, telemetryRoute: "custom", expectedSetupDraftRaw: receipt.raw,
+    });
+    return Object.keys(localStorage).filter((key) => key.startsWith(prefix)).map((key) => {
+      const { base, proposal } = JSON.parse(localStorage.getItem(key));
+      return { base: base._storageSetupActivation, proposal: proposal._storageSetupActivation, programId: proposal.programMeta.id };
+    });
+  }, { definition: seedProgramMeta().programDefinition, prefix: PENDING_PREFIX });
+  const [second] = written;
+  check(
+    written.length === 1 && !!second.base?.programId && second.proposal?.raw === second.base.raw &&
+      second.proposal.programId === second.programId && second.programId !== second.base.programId,
+    "a second activation of the same setup carries a receipt that is not the one in its base",
+    written
+  );
+}
+
 /** A save made after setup survives a reload that comes before its first replica write (issue #1069). */
 async function checkReplayAfterSetup(browser) {
   console.log("\na reload before the first replica write, after setup");
@@ -402,6 +429,11 @@ async function checkReplayAfterSetup(browser) {
         { local: stored.local?.settings?.restSec, idb: stored.idb?.settings?.restSec, live, field }
       );
     }
+
+    await putBoth(page, installed.local);
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await waitForApp(page);
+    await checkSecondActivationIsNew(page);
   } finally {
     await context.close();
   }

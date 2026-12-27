@@ -1548,15 +1548,8 @@ console.log("\nBoot after a setup activation");
     await bootTwice(label, finished);
     assert.deepEqual([finished.program, finished.history], ["program-a", ["old-program"]]);
   });
-  // By hand: a second activation from the committed state, given the first one's program id. The app cannot write it.
-  await scenario("10. a second journal whose base holds the same receipt applies nothing twice", async (label) => {
-    const live = await fromSetup();
-    mockLocalStorage.setItem(SETUP_DRAFT, RAW);
-    const { at } = await killedAfterJournal(() => activate(live, "program-a"));
-    restore(at);
-    check(journals().length === 1, `${label}: the kill left the second journal`, journals());
-    await bootTwice(label, view(live));
-  });
+  // An activation whose own receipt is already in its base cannot be told from an ordinary save. The app never writes
+  // one, because every activation makes a new program id: persistence-race.mjs, checkSecondActivationIsNew.
 
   /** A real journal, killed before its first write, then rewritten by hand under `key`. */
   const handEdited = (at, edit, key = null) => {
@@ -1568,8 +1561,8 @@ console.log("\nBoot after a setup activation");
     mockLocalStorage.setItem(key || written, JSON.stringify(journal));
   };
   for (const [label, edit] of [
-    ["11a. a journal without a base is dropped", (j) => { delete j.base; }],
-    ["11b. a journal with base: null is dropped", (j) => { j.base = null; }],
+    ["10a. a journal without a base is dropped", (j) => { delete j.base; }],
+    ["10b. a journal with base: null is dropped", (j) => { j.base = null; }],
   ]) {
     await scenario(label, async () => {
       const live = await fromSetup();
@@ -1579,8 +1572,8 @@ console.log("\nBoot after a setup activation");
     });
   }
   for (const [label, committed] of [
-    ["11c. an old single-key activation journal is applied once", false],
-    ["11d. an old single-key activation journal is not applied to the finished activation", true],
+    ["10c. an old single-key activation journal is applied once", false],
+    ["10d. an old single-key activation journal is not applied to the finished activation", true],
   ]) {
     await scenario(label, async () => {
       reset(installed(), { draft: RAW });
@@ -1595,8 +1588,8 @@ console.log("\nBoot after a setup activation");
     });
   }
   for (const [label, change] of [
-    ["12a. a base receipt with another raw does not make the save ordinary", { raw: "another-draft" }],
-    ["12b. a base receipt with another programId does not make the save ordinary", { programId: "another-program" }],
+    ["11a. a base receipt with another raw does not make the save ordinary", { raw: "another-draft" }],
+    ["11b. a base receipt with another programId does not make the save ordinary", { programId: "another-program" }],
   ]) {
     await scenario(label, async () => {
       const live = await fromSetup();
