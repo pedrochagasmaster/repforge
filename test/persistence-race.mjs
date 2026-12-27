@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { seedProgramMeta } from "./fixtures/seed-program.mjs";
 /** Deterministic repro for an accepted workout racing an ordinary Settings persist. */
-import { chooseRepsLeft, launchChromium } from "./browser.mjs";
+import { chooseRepsLeft, launchChromium, waitForAsyncCondition } from "./browser.mjs";
 import {
   clearPersistenceArtifacts,
   inventoryPersistenceArtifacts,
@@ -775,6 +775,22 @@ try {
   {
     const lateContext = await browser.newContext();
     const late = await lateContext.newPage();
+    // A start whose saves are all refused, as with a full disk, until the test accepts them again.
+    await late.addInitScript((stateKey) => {
+      if (sessionStorage.getItem("refuse-saves") === null) return;
+      sessionStorage.removeItem("refuse-saves");
+      const { setItem } = Storage.prototype, { put } = IDBObjectStore.prototype;
+      const full = () => new DOMException("refused by the test", "QuotaExceededError");
+      Storage.prototype.setItem = function (key, value) {
+        if (key === stateKey) throw full();
+        return setItem.call(this, key, value);
+      };
+      IDBObjectStore.prototype.put = () => { throw full(); };
+      window.__acceptSaves = () => {
+        Storage.prototype.setItem = setItem;
+        IDBObjectStore.prototype.put = put;
+      };
+    }, KEY);
     try {
       await late.goto(BASE, { waitUntil: "domcontentloaded" });
       await waitForApp(late);
@@ -836,6 +852,13 @@ try {
             throw new Error("refused by the test");
           };
         });
+      /** Ends the held save and holds the one waiting behind it, so that one save is open all the time. */
+      const letNextSaveIn = async () => {
+        await late.evaluate(() => { window.__releaseFirst = window.__releaseHeldSave; });
+        await holdNextSave();
+        await late.evaluate(() => window.__releaseFirst());
+        await late.waitForFunction(() => window.__saveHeld === true);
+      };
       const releaseAndDrain = async () => {
         await late.evaluate(() => window.__releaseHeldSave());
         await flushStorage(late);
@@ -1129,7 +1152,8 @@ try {
       const languages = async () => ({
         ...(await observe(langOf)),
         field: await late.locator("#lang").inputValue(),
-        drawn: await late.evaluate(() => document.documentElement.lang),
+        // The page says "pt-BR" where the setting says "pt".
+        drawn: await late.evaluate(() => document.documentElement.lang.slice(0, 2)),
       });
 
       await scenario("language en → pt → en", async () => {
@@ -1285,11 +1309,7 @@ try {
         await late.click("#restChimeToggle");
         await late.waitForFunction(() => window.__saveHeld === true);
         await late.click("#keepAwakeToggle");
-        // The second save is held before the first one ends, so one save is open all the time.
-        await late.evaluate(() => { window.__releaseFirst = window.__releaseHeldSave; });
-        await holdNextSave();
-        await late.evaluate(() => window.__releaseFirst());
-        await late.waitForFunction(() => window.__saveHeld === true);
+        await letNextSaveIn();
         await late.click("#telemetryToggle");
         const repainted = await late.locator("#restSec").inputValue();
         await late.click("#restAutoStartToggle");
@@ -1301,6 +1321,90 @@ try {
             Object.values(switches).flat().every((value) => value === false),
           `${label}: the other tab's rest stays, and all three switches are kept`,
           { repainted, rest, switches }
+        );
+      });
+
+      await scenario("rest set here, then in another tab", async () => {
+        const label = "rest set here, then in another tab";
+        const other = await lateContext.newPage();
+        try {
+          await other.goto(BASE, { waitUntil: "domcontentloaded" });
+          await waitForApp(other);
+          await openRestField(other);
+          await openRestField();
+          await holdNextSave();
+          await enter("#restSec", "15");
+          await checkFirstSaveHeld(label, restOf, 15, 30);
+          await late.click("#restChimeToggle");
+          await letNextSaveIn();
+          await enter("#restSec", "60", other);
+          await waitForAsyncCondition(late, async (lock) =>
+            (await navigator.locks.query()).pending.some(({ name }) => name === lock), STORAGE_LOCK);
+          await late.click("#keepAwakeToggle");
+          // The other tab's save comes before the one held now.
+          await letNextSaveIn();
+          await late.click("#restAutoStartToggle");
+          await letNextSaveIn();
+          const learned = await observe(restOf);
+          await late.click("#telemetryToggle");
+          const repainted = await late.locator("#restSec").inputValue();
+          await late.click("#restChimeToggle");
+          await releaseAndDrain();
+          const rest = { ...(await observe(restOf)), field: +(await late.locator("#restSec").inputValue()) };
+          check(
+            learned.live === 60 && repainted === "60" && Object.values(rest).every((value) => value === 60),
+            `${label}: the other tab's later value is shown and stays`,
+            { learned, repainted, rest }
+          );
+        } finally {
+          await other.close();
+        }
+      });
+
+      await scenario("a stored state without settings, and its upgrade refused", async () => {
+        const label = "a stored state without settings, and its upgrade refused";
+        const known = seededState();
+        known._storageRevision = 71;
+        delete known.settings;
+        await putBoth(late, known);
+        await late.evaluate(() => sessionStorage.setItem("refuse-saves", "1"));
+        await late.reload({ waitUntil: "domcontentloaded" });
+        await waitForApp(late);
+        await late.evaluate(() => window.__acceptSaves());
+        const before = await observe((snapshot) => snapshot?.settings?.unit ?? null);
+        await openRestField();
+        await enter("#restSec", "45");
+        await flushStorage(late);
+        const rest = await observe(restOf);
+        check(
+          before.local === null && before.idb === null && before.live === "kg" && Object.values(rest).every((value) => value === 45),
+          `${label}: a setting changed later is stored`,
+          { before, rest }
+        );
+      });
+
+      await scenario("a name redrawn while it is stored, then the app is left from its field", async () => {
+        const label = "a name redrawn while it is stored, then the app is left from its field";
+        await openProgram();
+        await holdNextSave();
+        await enter("#programName", "Beta");
+        await checkFirstSaveHeld(label, nameOf, "Beta", "Alpha");
+        await late.click('nav button[data-view="log"]');
+        await openProgram();
+        const redrawn = await late.locator("#programName").inputValue();
+        await releaseAndDrain();
+        await late.locator("#programName").focus();
+        await late.evaluate(() => {
+          Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });
+          document.dispatchEvent(new Event("visibilitychange"));
+          delete document.visibilityState;
+        });
+        await flushStorage(late);
+        const name = await observe(nameOf);
+        check(
+          redrawn === "Alpha" && Object.values(name).every((value) => value === "Beta"),
+          `${label}: the new name stays`,
+          { redrawn, name }
         );
       });
 
