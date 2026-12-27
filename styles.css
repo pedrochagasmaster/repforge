@@ -169,6 +169,8 @@
   --share-editor-bg:#0E0D0B;--share-editor-ink:#F4F1EC;--share-editor-ink-secondary:#B9B3A9;
   --share-editor-switch-off:rgba(150,144,134,.34);--share-editor-checker-a:#3A3733;--share-editor-checker-b:#2A2825;
   --elevation-share-editor-frame-shadow:0 0 0 .5px rgba(255,255,255,.12);
+  /* Its buttons are the dark theme's in both themes, as the ground they sit on. */
+  --share-editor-btn-ink:#F2EFE9;--share-editor-btn-bg:rgba(242,239,233,.07);--share-editor-btn-pressed-bg:rgba(242,239,233,.14);
   --share-editor-box-edge:rgba(255,255,255,.85);--elevation-share-editor-box-shadow:0 0 0 1px rgba(0,0,0,.3);
   --switch-on-track:var(--accent-deep);
   /* The wheel picker's selection band: ink at 7%, as the prototype draws it, in either theme. */
@@ -4362,6 +4364,8 @@ body.is-focus-wo #glossary .glossary__body{font-family:var(--font-language);font
 .sharedit{position:absolute;inset:0;z-index:2;display:flex;flex-direction:column;border-radius:inherit;background:var(--share-editor-bg);color:var(--share-editor-ink);
   --color-ink:var(--share-editor-ink);--color-ink-secondary:var(--share-editor-ink-secondary);--switch-off-track:var(--share-editor-switch-off);
   --share-checker-a:var(--share-editor-checker-a);--share-checker-b:var(--share-editor-checker-b);
+  --ink:var(--share-editor-btn-ink);--control-secondary-ink:var(--share-editor-btn-ink);
+  --control-secondary-bg:var(--share-editor-btn-bg);--control-secondary-pressed-bg:var(--share-editor-btn-pressed-bg);
   transform:translateY(100%);transition:transform .34s cubic-bezier(.2,.8,.2,1)}
 .sharedit.is-open{transform:none}
 @media (prefers-reduced-motion: reduce){.sharedit,.sharesheet__slide{transition:none}}
