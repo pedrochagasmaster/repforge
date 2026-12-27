@@ -24,7 +24,7 @@ This document reconstructs the live durable state architecture of RepForge follo
 |---|---|---|---|
 | `repforge_v1` | `localStorage` | Primary synchronous mirror | Canonical JSON snapshot of user state; `_storageRevision` integer. |
 | `repforge` / `kv` (`repforge_v1`) | `IndexedDB` | Primary durable mirror | Canonical object snapshot; same revision as `localStorage`. |
-| `repforge_pending_v1:<uuid>` | `localStorage` | Write-Ahead Log (WAL) | Pre-commit journal with base, liveBase, proposal, replace flag, preconditions, rollback snapshot, and effect. |
+| `repforge_pending_v1:<uuid>` | `localStorage` | Write-Ahead Log (WAL) | Pre-commit journal with base, liveBase, proposal, replace flag, preconditions, rollback snapshot, and effect. A save goes without it when only the journal does not fit localStorage's quota (#859). |
 | `repforge:state-write` | WebLocks (`navigator.locks`) | Mutation serialization | Acquired by all state mutations (`enqueueWrite`) and boot replica resolution (`resolveBootReplicas`). |
 | `repforge_draft_v1` | `localStorage` | Active DraftV2 | Workout draft session state. |
 | `repforge_draft_v1:v2-checkpoint` | `localStorage` | Draft checkpoint | Atomic checkpoint for recovery. |
@@ -44,7 +44,7 @@ This document reconstructs the live durable state architecture of RepForge follo
 | **Rejected Conflict** | `kind: "rejected_conflict"` | `status: "rejected"`; includes stale revision/block, draft conflict, setup-draft conflict, ineligibility, and transfer freeze. | The proposal is not adopted and the state's content stays as it was. The caller chooses the domain refusal or UI consequence. | Rejected proposal does not become the durable head. Its journal is discarded before the outcome settles. A rejection after a draft-coordinated write rolls back by writing the previous state content again at the next revision (`rejectedDraftTransactionSnapshot`), so the revision advances though the content does not. Rollback and cleanup also write draft bytes to protect the draft; see the settlement rules below. |
 | **Deferred Pending** | `kind: "deferred_pending"` | `status: "deferred"` for explicit finalization/compensation work, or `status: "partial"` for an unaccepted one-replica write; `committed: false`, `settled: false`. | An explicitly accepted prepared snapshot may be adopted, but no caller may relabel it as fully committed. | WAL, transaction marker, or replica repair remains authoritative. |
 | **Degraded Committed** | `kind: "degraded_committed"` | The workflow explicitly permits one-replica acceptance: `accepted: true`, `committed: false`, `status: "partial"`, `recoveryPending: true`. | The host may complete that workflow while displaying degraded storage health. | One replica has the accepted revision; boot or a later write heals the peer. |
-| **Rejected Failure** | `kind: "rejected_failure"` | Both replica flags are false, `status: "failed"`, `accepted: false`, `committed: false`; includes journal failure and total write failure. | Live state and the actionable workflow input remain unchanged. The host presents the existing destructive persistence failure. | Rejected proposal is not retained as the durable head. |
+| **Rejected Failure** | `kind: "rejected_failure"` | Both replica flags are false, `status: "failed"`, `accepted: false`, `committed: false`; includes total write failure and a journal failure the save cannot go on without. | Live state and the actionable workflow input remain unchanged. The host presents the existing destructive persistence failure. | Rejected proposal is not retained as the durable head. |
 
 ---
 
@@ -57,7 +57,7 @@ This document reconstructs the live durable state architecture of RepForge follo
 [commitProgramReplacement / commitProposedState / persist]
        │
        ▼
-[enqueueStateChange] ─── (pre-lock checks, WAL journal write)
+[enqueueStateChange] ─── (pre-lock checks, WAL journal write; no journal when only it does not fit)
        │
        ▼
 [withStorageLock("repforge:state-write")]
@@ -107,6 +107,8 @@ This document reconstructs the live durable state architecture of RepForge follo
   - Transaction engine: `executeDraftTransaction`, `enqueueStateChange`
 
 - `app.js` supplies a host adapter for state rebasing, recovery-carrier validation, the pure WorkoutDraft parser, live-state access, setup-draft observation, recovery retention, and accepted-snapshot adoption. The durable module owns DraftV2 storage ordering. Toasts and other presentation effects stay in `app.js`; one module health event produces one host notification.
+
+- The journal holds three copies of the state, so it stops fitting localStorage long before the state does. When a journal write (the first one, or the preflight or rollback rewrite under the lock) fails for quota, `localStorageHasRoom` checks that the new state and the draft step still fit; if they do, the save runs with no journal record, and otherwise it is refused. A save without a journal that is cut off before its first replica write is lost and not replayed. It was never reported as saved, and an open workout stays open. The next limit is the state itself (#1060).
 
 - Workout finish and program activation complete their presentation workflows only when the durable outcome is both `committed` and `settled`. A one-replica acceptance, deferred DraftV2 finalization, or pending journal cleanup keeps the current input/review surface available for recovery even when the accepted snapshot is already present in a durable replica.
 

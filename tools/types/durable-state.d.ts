@@ -154,6 +154,7 @@ type WriteResult = {
   stateInvalid?: boolean;
   transferFrozen?: boolean;
   code?: string;
+  localQuota?: boolean;
 };
 
 interface StorageAdapter {
