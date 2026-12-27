@@ -227,6 +227,20 @@ concurrent jobs, so a run that overlaps another one queues a few shards for
 about one shard's duration; that is why the count is not simply "as many as
 possible".
 
+Each PR-lane runner works on up to four commands at once
+(`REPFORGE_SUITE_CONCURRENCY` in the `fast` and `browser` jobs). A browser suite
+mostly waits on timers and the page: one at a time, a shard kept 1.33 of the
+runner's four cores busy; four at a time, 3.5 (lab run 51783972171, 2026-12-25).
+Commands start longest-first by `seconds`, so a shard is never shorter than its
+longest command. Every command keeps its own process, browser, artifact
+directory and timeout. `seconds` is a command's time on a runner of its own;
+beside three others the same command takes about 1.3 times as long (271 commands,
+lab run 51787614089), so compare its job-summary time with that in mind. A diagnostic replay waits until the
+other commands finish and runs alone, so a failure that needs load shows as
+"failed, then passed alone": treat it as a synchronization defect in the test.
+Commands must not write to a path another command reads. Without the variable,
+which is every local run, commands run one at a time.
+
 The counts come from measured data (2026-10-23, runs 40029356354 and
 39951173955; every browser command's `seconds` is the larger of the two). The
 PR lane's browser commands add up to about 1,950 s; five runners hold about
@@ -251,24 +265,14 @@ persist-credentials: false remains enabled. The planner, service and fast
 jobs stay on shallow checkouts. This changes transfer/setup, not coverage.
 The original efficiency measurements remain in git history.
 
-PR-browser weights were refreshed from complete per-suite timings
-of three successful October 27 CI runs (40489481892, 40491459346,
-40536611865); run 40613851336 is an independent holdout sample.
-The eight largest positive timing mismatches were updated to their
-observed maxima, rounded up. The native gesture gate was underbudgeted:
-188s expected versus 236–290s observed. All 45 browser commands still
-run exactly once, and the five recalibrated shards each budget 431–434s.
-A fixed-duration four-run replay predicts 17–63s less PR-browser
-makespan, including 56s on the holdout. These are simulations, **not
-observed GitHub wall-clock savings**. The original packing measurements remain
-in git history.
-
-Full-lane Focus weights were refreshed from run 43280026294 on November 12:
-`focus-geometry` measured 379.84 s after its expanded dock/guess matrix, so its
-weight is 380 s; `max-set-browser` measured 48.88 s, so its weight is 49 s.
-The twelve bins now estimate 1,342–1,345 s each. Shard 1's cancellation in that
-run came from diagnostic replays of two stale assertions, rather than longer
-initial commands; correcting those assertions removes that replay work.
+Both lanes' weights were refreshed on December 25 from eight green runs
+(51520927516 to 51773510831): each command that had drifted by 5 s and 15 %
+takes the third quartile of its eight timings. The largest drifts were
+`workout-finish-boundary` (70 s budgeted, 278–400 s measured) and
+`progress-lifecycle` (23 s budgeted, 162–198 s measured), which had grown
+without their weights. Replaying the eight runs' own timings through the new
+packing takes the longest PR shard from a median 693 s to 546 s. When a suite's
+job-summary time is well over its `seconds`, update the weight in that PR.
 
 Focus geometry is now scheduled as nine independent `--only` commands (#765):
 `stability`, `large`, `smallest`, `context`, `effort`, `test-set`, `guess`,
@@ -276,11 +280,19 @@ Focus geometry is now scheduled as nine independent `--only` commands (#765):
 checks. The original combined command reached 553s on main and the 600s cap on
 an unrelated History PR. The split keeps every geometry assertion, the existing
 600s per-command cap, shard counts and job budgets. Each command has its own
-planner weight and artifact id, so the planner can distribute the work. Initial
-weights use locked local section timings (13.45–189.14s), rounded up with 15%
-headroom; CI measurements can refine them. A local
+planner weight and artifact id, so the planner can distribute the work. A local
 full run remains available with `node tools/run-tests.mjs full-browser --suite test/focus-geometry.mjs` (all nine commands), or the existing
 `FOCUS_GEOMETRY_ONLY` selector for a direct invocation.
+
+Five PR suites run the same way, because a shard cannot finish before its longest
+command: `workout-finish-boundary`, `native-feel`, `install-transfer-import`,
+`program-transition-crash-replay` and `progress-lifecycle` took 190 to 370 s each.
+Each declares named sections with `test/lib/sections.mjs`, and `parts(...)` in
+`test/suites.mjs` schedules them as `--only section[,section]` commands.
+`node test/<suite>.mjs` still runs every section. `test/ci.mjs` fails when a
+declared section is missing from the inventory or scheduled twice, and counts a
+split suite as one command against the PR lane's size limit. When a suite passes
+about 150 s, give it sections.
 
 The PR lane keeps five runners within the account's concurrency limit.
 The complete full lane still uses twelve runners with approximately

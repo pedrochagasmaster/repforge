@@ -472,10 +472,14 @@ async function runImmediatePainCases(browser,manifest){
   console.log(`PASS immediate pain: ${passed} browser cases`);
 }
 
-export async function runWeekReviewBrowser(browser) {
+/** `runs` picks the "adaptation" cases, the "week-review" cases or both (test/progress-lifecycle.mjs). */
+export async function runWeekReviewBrowser(browser, runs) {
   const manifest=loadManifest();
-  await runImmediatePainCases(browser,manifest);
-  await runAdaptationCases(browser,manifest);
+  if(runs("adaptation")){
+    await runImmediatePainCases(browser,manifest);
+    await runAdaptationCases(browser,manifest);
+  }
+  if(!runs("week-review"))return;
   await runCatalogWeekCardCases(browser,manifest);
   await runRoundFourCases(browser,manifest);
   await runRoundThreeCases(browser,manifest);
