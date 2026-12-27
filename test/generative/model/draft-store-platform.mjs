@@ -16,8 +16,11 @@
  *                    the stored bytes stay intact). `skip` lets that many
  *                    matching calls through first. A fault fires once.
  *   quota            the storage refuses a write that would take the total
- *                    size above `quota` code units (key plus value, as the
- *                    browser counts them).
+ *                    size above `quota` code units (key plus value). That is
+ *                    Chromium's count: two bytes a character. With
+ *                    `local.webkit` set, `quota` is bytes and counts as WebKit
+ *                    does: one a character, or two for the whole of any string
+ *                    that holds a character above U+00FF.
  *   store hook       each tab exposes `tab.checkFault(point)` for host injection
  *                    as `workoutDraftFault`; `tab.armHook(point)` makes the next
  *                    call with that point report a fault.
@@ -48,7 +51,8 @@ export const CORRUPT_READ = "{injected corrupt read";
 const macrotask = () => new Promise(resolve => setImmediate(resolve));
 
 function storagePlatform(bytes) {
-  const platform = { fault: null, hits: [], quota: 256 * 1024 };
+  const platform = { fault: null, hits: [], quota: 256 * 1024, webkit: false };
+  const size = text => platform.webkit && /[^\u0000-\u00ff]/.test(text) ? text.length * 2 : text.length;
   function inject(method, key) {
     const fault = platform.fault;
     if (!fault || fault.method !== method) return undefined;
@@ -60,8 +64,8 @@ function storagePlatform(bytes) {
     if (fault.mode === "quota") throw new DOMException("Injected quota", "QuotaExceededError");
     throw new Error(`Injected ${method} failure for ${key}`);
   }
-  const used = except => [...bytes].reduce((size, [key, raw]) =>
-    key === except ? size : size + key.length + raw.length, 0);
+  const used = except => [...bytes].reduce((total, [key, raw]) =>
+    key === except ? total : total + size(key) + size(raw), 0);
   platform.used = () => used(null);
   platform.storage = {
     get length() { return bytes.size; },
@@ -74,7 +78,7 @@ function storagePlatform(bytes) {
     setItem(key, value) {
       key = String(key); value = String(value);
       inject("set", key);
-      if (used(key) + key.length + value.length > platform.quota)
+      if (used(key) + size(key) + size(value) > platform.quota)
         throw new DOMException("Storage capacity exceeded", "QuotaExceededError");
       bytes.set(key, value);
     },
