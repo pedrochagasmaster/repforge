@@ -568,8 +568,7 @@
       if (disposed) return;
       if (clearToast) hideToast();
       if (clearReorder) view.reorder = null;
-      paint({ before, focus });
-      paintSheet({ prescriptionSlotId });
+      redraw({ before, focus, prescriptionSlotId });
       if (toast) showToast(toast);
       else if (announcement) adapter.announce(announcement);
     }
@@ -767,6 +766,30 @@
       if (target) target.focus({ preventScroll: true });
       adapter.changed?.();
     }
+    /** @param {Element} control A selector that finds the same control after a redraw. */
+    function controlSelector(control) {
+      if (control.id) return `#${CSS.escape(control.id)}`;
+      return [...control.attributes].filter(({ name }) => name.startsWith("data-review-"))
+        .map(({ name, value }) => `[${name}="${CSS.escape(value)}"]`).join("");
+    }
+    /* Draws the review and its open sheet again, which can happen while the lifter is using them: the check of the offers
+       ends, or a save does. The focus stays on its control or, when that is gone, moves to the nearest one before it
+       (#1073). */
+    function redraw({ before = null, focus = null, prescriptionSlotId = null } = {}) {
+      const focused = doc.activeElement, area = [host, adapter.sheet().el].find((el) => el.contains(focused));
+      const controls = area ? [...area.querySelectorAll("button, input, [tabindex]")] : [];
+      const selectors = controls.slice(0, controls.indexOf(focused) + 1).reverse().map(controlSelector).filter(Boolean);
+      paint({ before, focus });
+      paintSheet({ prescriptionSlotId, again: true });
+      if (!area || doc.activeElement !== doc.body) return;
+      for (const selector of selectors) {
+        const control = area.querySelector(selector);
+        if (!control || control.disabled) continue;
+        if (adapter.motion?.focusQuietly) adapter.motion.focusQuietly(control);
+        else control.focus({ preventScroll: true });
+        return;
+      }
+    }
     function measure() {
       return new Map([...host.querySelectorAll("[data-id]")].map((row) => [row.dataset.id, row.getBoundingClientRect()]));
     }
@@ -845,7 +868,7 @@
         // Observation follows the durable result; an expired task still cannot paint the screen.
         observeCommit(saved, "edit", edit.kind);
         if (!matchesCandidate(pinned)) return false;
-        if (!saved?.ok) { observe("save_failed", edit.kind); adapter.announce(t("entry.review.save_failed")); paint(); paintSheet(); return FAILED_EDIT; }
+        if (!saved?.ok) { observe("save_failed", edit.kind); adapter.announce(t("entry.review.save_failed")); redraw(); return FAILED_EDIT; }
         const count = changes(read().baseline, read().definition).count;
         present({ before: disposed ? null : before, toast,
           prescriptionSlotId: PRESCRIPTION_EDITS.has(edit.kind) ? edit.slotId : null,
@@ -1009,7 +1032,7 @@
       sheet = null;
       await adapter.closeSheet();
     }
-    function paintSheet({ prescriptionSlotId = null } = {}) {
+    function paintSheet({ prescriptionSlotId = null, again = false } = {}) {
       if (!sheet || disposed) return;
       const parts = adapter.sheet();
       const state = read(), definition = state.definition;
@@ -1111,6 +1134,8 @@
         const isDay = sheet.target === "day";
         const value = isDay ? dayName(definition, definition.days[view.tab]) : state.name;
         const inputValue = sheet.inputValue ?? value;
+        // A name being typed keeps its field, and with it the caret and the phone's keyboard.
+        if (again && parts.body.querySelector("#reviewRenameInput")?.value === inputValue) return;
         const errorAttrs = sheet.error ? ' aria-invalid="true" aria-describedby="reviewRenameError"' : "";
         parts.title.textContent = t(isDay ? "entry.review.day_menu.rename" : "entry.review.rename_program");
         parts.body.innerHTML = `<label class="field review-sheet__field"><span class="field__lab">${esc(t(isDay ? "entry.review.day_name" : "entry.review.program_name"))}</span>` +
@@ -1499,7 +1524,7 @@
 
     return {
       present: presentHere,
-      refresh: () => { subsCache.clear(); paint(); paintSheet(); },
+      refresh: () => { subsCache.clear(); redraw(); },
       dispose() {
         disposed = true;
         hideToast();
