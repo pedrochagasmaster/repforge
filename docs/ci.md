@@ -410,6 +410,15 @@ their evidence directory (`markDeterministicFailure` in `tools/ci-captures.mjs`)
 and replaying them would only render the same frames again. A scenario error, a
 live role finding in the critical matrix, a protocol assertion or any other
 browser failure keeps its replay, so flakes are still labelled.
+
+"Execution context was destroyed, most likely because of a navigation" does not
+prove that a page moved: Playwright gives that text for any browser error it
+does not know. In December 2026 it hid "Promise was collected", where Chromium
+lost its answer to an `evaluate` that waited for a save that had ended.
+`launchChromium` in `test/browser.mjs` therefore waits for
+`__repforgeStorage.flush()` and `__repforgeWorkoutDraft.flush()` through a note
+on the page. Tests keep writing `page.evaluate(() => window.__repforgeStorage.flush())`.
+
 Successful runs pay no tracing cost. For a targeted local trace:
 
 ```sh
