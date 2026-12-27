@@ -247,7 +247,8 @@
   function renderSettings(){
     renderProfileSettings();
     renderGuideReplayList();
-    for(const[key,{by}]of asked)if(!by)asked.delete(key);
+    // The unit and effort controls go back to memory here, so a pick after this is a new one.
+    for(const[key,{by}]of asked)if(!by||key==="unit"||key==="rirMode")asked.delete(key);
     const state={settings:shownSettings()};
     const unitNow=state.settings.unit==="lb"?"lb":"kg";
     const mj=inputEl("#minJump"),rh=inputEl("#rirHigh"),hr=inputEl("#hardRir"),rs=inputEl("#restSec"),un=selectEl("#unit");
