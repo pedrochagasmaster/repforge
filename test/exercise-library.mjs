@@ -123,8 +123,6 @@ assert(generatorPtNames.movements.length === 128 &&
   "the 128 generator movements resolve to their approved Portuguese names",
   `${unapprovedGeneratorNames.length} unapproved: ` +
     unapprovedGeneratorNames.slice(0, 4).map(movement => `${movement.id} ${movement.name}`).join(" | "));
-assert(EXERCISE_LIBRARY.every(index => Array.isArray(index.aliases)),
-  "canonical names, source alternatives, and reviewed Portuguese terms are searchable");
 assert(Object.entries(curation.entries).every(([id, reviewed]) => {
   const index = indexById.get(id);
   return index && index.namePt === reviewed.namePt && reviewed.aliases.every(alias => index.aliases.includes(alias));

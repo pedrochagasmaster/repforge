@@ -827,12 +827,12 @@ async function restMotion(browser, { reducedMotion = "no-preference" } = {}) {
   const reduced = reducedMotion === "reduce";
   const tag = reduced ? " under reduced motion" : "";
   const { context, page, errors } = await focusPage(browser, { reducedMotion, sets: 4 });
-  phase(`R1: the light drains continuously, by its dash, with no transition, and the tab is words only${tag}`);
+  phase(`R1: the light drains continuously, by its dash, with no transition${tag}`);
   await page.evaluate(() => RestDialUi.startRest(90));
   await page.waitForSelector("#restTab");
   const drain = await page.evaluate(async () => {
     // The light along the contour (owner, 2026-10-28): its reach is the dash on the mask's halves.
-    const half = document.querySelector(".restlight__half"), ring = document.querySelector("#restTab .restring, #restTab svg");
+    const half = document.querySelector(".restlight__half");
     const frames = [];
     const t0 = performance.now();
     while (performance.now() - t0 < 600) {
@@ -840,10 +840,8 @@ async function restMotion(browser, { reducedMotion = "no-preference" } = {}) {
       frames.push({ reach: half.style.strokeDasharray });
     }
     const cs = getComputedStyle(half);
-    return { frames: frames.length, distinct: new Set(frames.map((f) => f.reach)).size, ring: !!ring,
-      transition: cs.transitionDuration };
+    return { frames: frames.length, distinct: new Set(frames.map((f) => f.reach)).size, transition: cs.transitionDuration };
   });
-  assert(!drain.ring, "the rest tab draws no ring: it is words only (owner, 2026-10-29)", JSON.stringify(drain));
   if (reduced) assert(drain.distinct <= 4 && drain.transition === "0s", "under reduced motion the light steps with the clock's ticks, with no frame loop", JSON.stringify(drain));
   else assert(drain.distinct >= Math.min(10, drain.frames - 2) && drain.transition === "0s",
     "the light changes on almost every frame, by its dash, with no transition", JSON.stringify(drain));
@@ -1903,23 +1901,20 @@ window.__push = {
       const samples = [];
       // Whether any push layer was ever written, even for less than a frame.
       let ever = false;
+      const el = document.querySelector(sel);
+      // The offset the push writes as it mounts its layers is where the ride starts, in either direction. This runs
+      // before the next frame; a frame sample can land well into the ride when the route change or the runner is busy.
       const watch = new MutationObserver((records) => {
         for (const r of records) if (r.target.classList?.contains("is-push-over") || r.target.classList?.contains("is-push-under")) ever = true;
+        if (samples.origin == null && el?.classList.contains("is-push-over"))
+          samples.origin = Math.round(new DOMMatrixReadOnly(el.style.transform).m41 * 10) / 10;
       });
       watch.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });
-      // The first offset the push writes is where the ride starts. A frame sample can land late when the route
-      // change is heavy (Focus builds its card first), so the origin is read from the write itself.
-      const el = document.querySelector(sel);
-      const originWatch = new MutationObserver(() => {
-        if (samples.origin != null || !el?.style.transform) return;
-        samples.origin = Math.round(new DOMMatrixReadOnly(el.style.transform).m41 * 10) / 10;
-      });
-      if (el) originWatch.observe(el, { attributes: true, attributeFilter: ["style"] });
       const t0 = performance.now();
       const step = () => {
         const t = performance.now() - t0;
         samples.push({ t: Math.round(t * 10) / 10, x: this.x(sel), ...this.frame(), ever, origin: samples.origin ?? null });
-        if (t < ms) requestAnimationFrame(step); else { watch.disconnect(); originWatch.disconnect(); resolve(samples); }
+        if (t < ms) requestAnimationFrame(step); else { watch.disconnect(); resolve(samples); }
       };
       act();
       requestAnimationFrame(step);
@@ -1962,6 +1957,21 @@ function pushRun(samples) {
     leftover: samples.at(-1).over.length + samples.at(-1).under.length + (samples.at(-1).pushing ? 1 : 0),
   };
 }
+/**
+ * Runs `record` with the page's clock stopped and moved on one 16 ms frame at a time. The push and its recorder then
+ * see every frame of the ride. In real time a busy runner drops frames, so the first and the last sample can land mid-ride.
+ */
+async function frameByFrame(page, record) {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now() + 5000));
+  let done = false;
+  const run = page.evaluate(record).finally(() => { done = true; });
+  try {
+    while (!done) await page.clock.runFor(16);
+    return await run;
+  } finally {
+    await page.clock.resume();
+  }
+}
 const monotone = (xs, dir) => xs.every((x, i) => i === 0 || (dir === "in" ? x <= xs[i - 1] + 0.6 : x >= xs[i - 1] - 0.6));
 
 async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
@@ -1972,6 +1982,7 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e.message)));
   await page.addInitScript(PUSH_PROBE);
+  await page.clock.install();
   await page.goto(BASE, { waitUntil: "domcontentloaded" });
   await settle(page);
   await page.evaluate((rows) => {
@@ -1984,7 +1995,7 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
   await motionDone(page);
 
   phase(`N4: a Today row pushes the exercise page in from the right${tag}`);
-  const opened = pushRun(await page.evaluate(() => window.__push.run("#exercise", () => document.querySelector("#todayExList [data-exopen]").click())));
+  const opened = pushRun(await frameByFrame(page, () => window.__push.run("#exercise", () => document.querySelector("#todayExList [data-exopen]").click())));
   const afterOpen = await page.evaluate(() => ({
     views: [...document.querySelectorAll(".view.active")].map((v) => v.id), transform: document.querySelector("#exercise").style.transform,
     hint: document.querySelector("#exercise").style.willChange, focus: document.activeElement?.className || "", scroll: Math.round(scrollY),
@@ -1996,8 +2007,8 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
   if (reduced) {
     assert(opened.never, "reduced motion changes the route and mounts no push layers at all", JSON.stringify(opened.frames));
   } else {
-    assert(opened.frames >= 5 && opened.start >= 300 && opened.start <= 390.5,
-      "the page starts at the right edge", JSON.stringify({ frames: opened.frames, start: opened.start }));
+    assert(opened.frames >= 5 && opened.origin >= 300 && opened.origin <= 390.5,
+      "the page starts at the right edge", JSON.stringify({ frames: opened.frames, origin: opened.origin, start: opened.start }));
     assert(monotone(opened.xs, "in") && opened.min >= -0.6 && opened.xs.at(-1) <= 1,
       "it moves left only, lands on 0 and never overshoots", JSON.stringify(opened.xs));
     assert(opened.mounted && opened.single && opened.layered.every((s) => s.under.includes("log") && s.over.includes("exercise")),
@@ -2007,7 +2018,7 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
   }
 
   phase(`N4: Back is the same push run the other way${tag}`);
-  const closed = pushRun(await page.evaluate(() => window.__push.run("#exercise", () => document.querySelector("#exBack").click())));
+  const closed = pushRun(await frameByFrame(page, () => window.__push.run("#exercise", () => document.querySelector("#exBack").click())));
   const afterClose = await page.evaluate(() => ({
     views: [...document.querySelectorAll(".view.active")].map((v) => v.id), focus: document.activeElement?.dataset?.exopen || document.activeElement?.id || "",
     transform: document.querySelector("#exercise").style.transform, hidden: !document.querySelector("#exercise").classList.contains("active") }));
@@ -2015,14 +2026,14 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
   assert(afterClose.focus === "seed-ex-1" || /^seed-ex-/.test(afterClose.focus), "focus is back on the row that opened it", afterClose.focus);
   if (reduced) assert(closed.never, "reduced motion puts it away with no push layers");
   else {
-    assert(closed.frames >= 5 && closed.start <= 40 && monotone(closed.xs, "out") && closed.max <= 390.5,
-      "the page carries off to the right and never past the edge", JSON.stringify(closed.xs));
+    assert(closed.frames >= 5 && closed.origin !== null && closed.origin <= 40 && monotone(closed.xs, "out") && closed.max <= 390.5,
+      "the page carries off to the right and never past the edge", JSON.stringify({ origin: closed.origin, xs: closed.xs }));
     assert(closed.leftover === 0 && closed.single && closed.mounted, "with Today live beneath it and no layers left behind", JSON.stringify({ left: closed.leftover, single: closed.single }));
   }
 
   if (!reduced) {
     phase("N4: a push is interruptible: Back mid-flight reverses from where the page is");
-    const flip = await page.evaluate(() => window.__push.run("#exercise", () => {
+    const flip = await frameByFrame(page, () => window.__push.run("#exercise", () => {
       document.querySelector("#todayExList [data-exopen]").click();
       setTimeout(() => document.querySelector("#exBack").click(), 90);
     }, 900));
@@ -2038,7 +2049,7 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
   await page.click('nav button[data-view="program"]');
   await page.waitForSelector("#program.view.active", { timeout: 5000 });
   await motionDone(page);
-  const lib = pushRun(await page.evaluate(() => window.__push.run("#library", () => window.__repforgeOpenLibrary({}))));
+  const lib = pushRun(await frameByFrame(page, () => window.__push.run("#library", () => window.__repforgeOpenLibrary({}))));
   const libState = await page.evaluate(() => ({ views: [...document.querySelectorAll(".view.active")].map((v) => v.id), focus: document.activeElement?.id }));
   assert(libState.views.join() === "library" && libState.focus === "libSearch", "the library is the active view with its search focused", JSON.stringify(libState));
   if (reduced) assert(lib.never, "no push layers under reduced motion");
@@ -2057,11 +2068,11 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
       "the preview travels from the right edge to rest before its held completion releases the layers",
       JSON.stringify({ xs: preview.xs }));
   }
-  const previewBack = pushRun(await page.evaluate(() => window.__push.run("#exercisePreview", () => document.querySelector("#previewBack").click())));
+  const previewBack = pushRun(await frameByFrame(page, () => window.__push.run("#exercisePreview", () => document.querySelector("#previewBack").click())));
   const toLibrary = await page.evaluate(() => [...document.querySelectorAll(".view.active")].map((v) => v.id).join());
   assert(toLibrary === "library", "Back from the preview returns to the library", toLibrary);
   if (!reduced) assert(previewBack.frames >= 5 && previewBack.leftover === 0, "as the reverse push", JSON.stringify({ frames: previewBack.frames }));
-  const libOut = pushRun(await page.evaluate(() => window.__push.run("#library", () => document.querySelector("#libBack").click())));
+  const libOut = pushRun(await frameByFrame(page, () => window.__push.run("#library", () => document.querySelector("#libBack").click())));
   assert(await page.evaluate(() => document.querySelector("#program").classList.contains("active")), "and Back from the library returns to Program");
   if (!reduced) assert(libOut.frames >= 5 && libOut.leftover === 0, "as the reverse push", JSON.stringify({ frames: libOut.frames }));
 
@@ -2069,17 +2080,17 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
   await page.click('nav button[data-view="history"]');
   await page.waitForSelector("#sessions [data-edit]", { timeout: 5000 });
   await motionDone(page);
-  const read = pushRun(await page.evaluate(() => window.__push.run("#history", () => document.querySelector("#sessions [data-edit]").click())));
+  const read = pushRun(await frameByFrame(page, () => window.__push.run("#history", () => document.querySelector("#sessions [data-edit]").click())));
   const readState = await page.evaluate(() => ({ page: document.querySelector("#history").classList.contains("is-session-page"),
     ghosts: document.querySelectorAll("#history").length, focus: document.activeElement?.hasAttribute("data-history-selection-heading") || document.activeElement?.className || "" }));
   assert(readState.page && readState.ghosts === 1, "the session page is open and the still copy of the list is gone", JSON.stringify(readState));
   if (reduced) assert(read.never, "no push layers under reduced motion");
   else {
-    assert(read.frames >= 5 && read.start >= 300 && monotone(read.xs, "in") && read.xs.at(-1) <= 1 && read.leftover === 0,
-      "the session page rides in from the right and lands on 0", JSON.stringify(read.xs));
+    assert(read.frames >= 5 && read.origin >= 300 && monotone(read.xs, "in") && read.xs.at(-1) <= 1 && read.leftover === 0,
+      "the session page rides in from the right and lands on 0", JSON.stringify({ origin: read.origin, xs: read.xs }));
     assert(read.mounted && read.layered.every((s) => s.under.length === 1), "with the list, still, mounted beneath it", JSON.stringify(read.layered[0]));
   }
-  const back = pushRun(await page.evaluate(() => window.__push.run("#history", () => document.querySelector("[data-history-back]").click(), 900)));
+  const back = pushRun(await frameByFrame(page, () => window.__push.run("#history", () => document.querySelector("[data-history-back]").click(), 900)));
   const listState = await page.evaluate(() => ({ page: document.querySelector("#history").classList.contains("is-session-page"), ghosts: document.querySelectorAll("#history").length }));
   assert(!listState.page && listState.ghosts === 1, "Back returns to the list and leaves no copy behind", JSON.stringify(listState));
   if (!reduced) assert(back.frames >= 5 && back.leftover === 0 && back.layered.every((s) => s.over.length === 1), "as the reverse push", JSON.stringify({ frames: back.frames, left: back.leftover }));
@@ -2088,7 +2099,7 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
   await page.click('nav button[data-view="log"]');
   await page.waitForSelector("#startWorkout", { state: "visible", timeout: 5000 });
   await motionDone(page);
-  const enter = pushRun(await page.evaluate(() => window.__push.run("#workoutShell", () => document.querySelector("#startWorkout").click(), 1000)));
+  const enter = pushRun(await frameByFrame(page, () => window.__push.run("#workoutShell", () => document.querySelector("#startWorkout").click(), 2000)));
   const inFocus = await page.evaluate(() => ({ focus: document.activeElement?.id, draft: !!window.__repforgeWorkoutDraft.current(),
     dash: document.querySelector("#todayDash").classList.contains("hidden"), transform: document.querySelector("#workoutShell").style.transform,
     left: document.querySelectorAll(".is-push-over,.is-push-under").length }));
@@ -2102,13 +2113,13 @@ async function pageMotion(browser, { reducedMotion = "no-preference" } = {}) {
       "with Today mounted beneath it for the whole run", JSON.stringify(enter.layered[0]));
     console.log(`  · measured Focus push settle: ${enter.ms} ms`);
   }
-  const exitFocus = pushRun(await page.evaluate(() => window.__push.run("#workoutShell", () => document.querySelector("#leaveWorkout").click(), 1000)));
+  const exitFocus = pushRun(await frameByFrame(page, () => window.__push.run("#workoutShell", () => document.querySelector("#leaveWorkout").click(), 2000)));
   const outFocus = await page.evaluate(() => ({ focus: document.activeElement?.id, draft: !!window.__repforgeWorkoutDraft.current(),
     dash: !document.querySelector("#todayDash").classList.contains("hidden"), left: document.querySelectorAll(".is-push-over,.is-push-under").length }));
   assert(outFocus.draft && outFocus.dash && outFocus.left === 0, "Back from Focus keeps the draft (G-43) and shows Today", JSON.stringify(outFocus));
   assert(outFocus.focus === "startWorkout" || outFocus.focus === "reviewTodaySession", "focus returns to Today's leading control", outFocus.focus);
-  if (!reduced) assert(exitFocus.frames >= 5 && exitFocus.start <= 40 && monotone(exitFocus.xs, "out") && exitFocus.leftover === 0,
-    "Focus carries off to the right as the reverse push", JSON.stringify(exitFocus.xs));
+  if (!reduced) assert(exitFocus.frames >= 5 && exitFocus.origin !== null && exitFocus.origin <= 40 && monotone(exitFocus.xs, "out") && exitFocus.leftover === 0,
+    "Focus carries off to the right as the reverse push", JSON.stringify({ origin: exitFocus.origin, xs: exitFocus.xs }));
 
   assert(errors.length === 0, `no page errors in the push run${tag}`, errors.join(" | "));
   await context.close();

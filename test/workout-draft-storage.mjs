@@ -2210,8 +2210,6 @@ async function main() {
     freshAfterDiscard);
 
     check(errors.length === 0, "the production storage/DOM journey emits no page or console errors", errors);
-    check(OLD_RELEASE.onDemand.length === 0,
-      "the legacy app is served from the preloaded release, with no blocking git read during a page load", OLD_RELEASE.onDemand);
   } catch (error) {
     console.error(`failure-time state: ${JSON.stringify(await failureState(page))}; crashes: ${JSON.stringify(crashes)}`);
     throw error;

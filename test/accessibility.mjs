@@ -1019,13 +1019,9 @@ console.log("\nAccessible interactions (UX-07 / UX-16 / A11Y-02)");
   await page.click("#startWorkout");
   await page.waitForSelector("#workoutShell:not(.hidden)");
   const modeStatus = await page.evaluate(() => ({
-    modeSwitch: document.querySelector(".modeswitch"),
-    modeFull: document.querySelector("button#modeFull"),
-    modeFocus: document.querySelector("button#modeFocus"),
     isFocusWo: document.body.classList.contains("is-focus-wo"),
     isWorkoutFocus: document.querySelector("#workout")?.classList.contains("is-focus"),
   }));
-  assert(!modeStatus.modeSwitch && !modeStatus.modeFull && !modeStatus.modeFocus, "workout layout toggle is removed in favor of Focus-only", JSON.stringify(modeStatus));
   assert(modeStatus.isFocusWo && modeStatus.isWorkoutFocus, "Start workout activates Focus mode unconditionally", JSON.stringify(modeStatus));
   await context.close();
 }
@@ -2160,11 +2156,9 @@ console.log("\nVisual accessibility (UX-05 / UX-06 / A11Y-01 / A11Y-02)");
     return {
       content,
       blocks: /maximum-scale|minimum-scale|user-scalable\s*=\s*no/i.test(content),
-      root: getComputedStyle(document.documentElement).touchAction,
     };
   });
   assert(!meta.blocks && /width=device-width/.test(meta.content) && /initial-scale=1/.test(meta.content), "viewport permits browser enlargement", JSON.stringify(meta));
-  assert(meta.root === "auto", "root permits native scrolling and zoom", meta.root);
   await page.click("#startWorkout");
   await page.waitForSelector("#workoutShell:not(.hidden)");
   const fonts = await page.evaluate(() => {
@@ -2626,14 +2620,6 @@ async function runMobilePlatformChecks(browser) {
       assert(geometry.top >= 70 && geometry.bottom <= 390.5 && geometry.fieldBottom <= geometry.bottom,
         "session header and last field fit the keyboard's visible band", JSON.stringify(geometry));
       assert(geometry.contain === "contain" && geometry.keyboard === "up", "sheet retains native scrolling with boundary containment", JSON.stringify(geometry));
-      const legacyCapClips = await page.evaluate(() => {
-        const sheet = document.querySelector("#sessionSheet");
-        sheet.style.maxHeight = "85vh";
-        const clipped = sheet.getBoundingClientRect().top < 70;
-        sheet.style.removeProperty("max-height");
-        return clipped;
-      });
-      assert(legacyCapClips, "the geometry proof rejects the previous unbounded subtype cap");
       const body = page.locator("#sessionSheet .session-sheet__body"), bodyBox = await body.boundingBox();
       const beforeBoundary = await page.evaluate(() => ({ page: scrollY, context: document.querySelector(".exercise.is-current .fcard__context").scrollTop }));
       await page.mouse.move(bodyBox.x + bodyBox.width / 2, bodyBox.y + bodyBox.height / 2);

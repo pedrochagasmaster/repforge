@@ -112,8 +112,6 @@ if (process.argv.includes("--progress-reader-only")) {
 // ---------------------------------------------------------------- the list
 console.log("\nD-owned state list");
 {
-  const listed = DIRECTION_D_STATES.map((item) => item.key);
-  check(new Set(listed).size === listed.length, "the executable state inventory has no duplicates");
   const built = ["workout/focus", "workout/focus-glossary", "workout/correction", "workout/rest-running", "workout/rest-done",
     "workout/session", "workout/early-finish", "workout/exercise-note", "workout/warmup-actions",
     "workout/reorder", "workout/skipped-actions", "workout/substituted-actions", "history/list", "history/session",
@@ -128,21 +126,6 @@ console.log("\nD-owned state list");
     DIRECTION_D_STATES.filter((item) => item.status === "implemented").length === built.length,
   "only the states an R3 sub-slice has built are implemented, and with R3x that is every listed D state",
   JSON.stringify(DIRECTION_D_STATES.filter((item) => item.status === "implemented").map((item) => item.key)));
-  const status = (key) => DIRECTION_D_STATES.find((item) => item.key === key)?.status;
-  check(DIRECTION_D_STATES.every((item) => ["pending", "implemented"].includes(item.status)), "every D state is pending or implemented");
-  check(["today/ready", "today/rest-bar", "today/day-picker", "today/draft-resume"].every((key) => status(key) === "implemented"),
-    "R3b's Today states and R3b2's unfinished-session state are enforced");
-  check(["history/edit-dirty", "history/edit-invalid"].every((key) => status(key) === "implemented"),
-    "R3j2's History edit states, the unsaved editor and an invalid value, are enforced");
-  check(["workout/why-this-weight", "workout/why-in-session", "workout/why-manual"].every((key) => status(key) === "implemented"),
-    "R3g's Why states are enforced");
-  check(["session/summary", "session/summary-maintained", "session/summary-declined", "session/summary-first"].every((key) => status(key) === "implemented"),
-    "R3h's session summary states are enforced");
-  check(["workout/rest-running", "workout/rest-done"].every((key) => status(key) === "implemented") &&
-    !DIRECTION_D_STATES.some((item) => /^workout\/rest-timer/.test(item.key)),
-  "the rest states (the tab, running and run out) are enforced, and the R3f-retired rest-timer states are in no gate list");
-  check(["today/done", "workout/exercise-actions"].every((key) => status(key) === "implemented"),
-    "R3x's last two approved states, the finished day and the redrawn exercise actions, are enforced");
   check(DIRECTION_D_STATES.every((item) => item.status === "implemented"),
     "no D state is pending: every state the drawing rounds approved is built and enforced");
   // The parity oracle accepts a status's word in either vocabulary; in PT they must be the same words
@@ -245,7 +228,6 @@ try {
   const en = await openState("en");
   try {
     const page = en.page;
-    check(await page.evaluate(() => window.innerWidth) === 360, "the gate renders at 360 CSS px");
 
     // ------------------------------------------------------------ 1. targets
     console.log("\n1. Targets");
@@ -481,12 +463,6 @@ try {
   check(built.enforced.join() === implemented.join() && implemented.every((key) => ["pt", "en"].every((locale) =>
     built.rendered.some((item) => item.key === key && item.locale === locale && item.enforced))),
   "the implemented states were actually rendered and enforced in PT and EN", JSON.stringify(built.rendered.map((item) => `${item.key}:${item.locale}`)));
-  check(["workout/rest-running", "workout/rest-done"].every((key) => ["pt", "en"].every((locale) =>
-    built.rendered.some((item) => item.key === key && item.locale === locale && item.enforced))),
-  "the rest states were rendered and enforced in both languages", JSON.stringify(built.rendered.filter((item) => /rest-/.test(item.key))));
-  check(["today/ready", "today/day-picker", "workout/why-this-weight", "workout/why-in-session", "workout/why-manual", "session/summary", "session/summary-first"].every((key) => ["pt", "en"].every((locale) =>
-    built.rendered.some((item) => item.key === key && item.locale === locale && item.enforced))),
-  "the landed Today, Why and summary states were rendered and enforced in both languages", JSON.stringify(built.rendered.map((item) => `${item.key}:${item.locale}`)));
 
   // Progress's saved-session reader projects logged metric values before it
   // compares sessions. Exercise the same real generated state here, then

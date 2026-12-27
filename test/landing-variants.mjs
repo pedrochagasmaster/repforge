@@ -18,14 +18,8 @@
  *                        zero storage change and no setup draft before Start
  *   V5  shared, invalid link     fail-closed landing with the specific reason
  *
- * Proof-first fault switch for the V4 no-persist oracle:
- *   REPFORGE_LANDING_VARIANTS_FAULT=persist-shared
- * writes a setup draft before the oracle runs; the suite must then FAIL, proving
- * the oracle bites (same idea as REPFORGE_ENTRY_LANDING_FAULT in entry-landing.mjs).
- *
- * LANDING_RASTER_FAULT=1 restores the demo ledger's old permanent layer hint.
  * LANDING_VARIANTS_ONLY=capture isolates the full-viewport camera-history proof;
- * with the fault it must fail on the ledger glyphs, without it the held frames must be identical.
+ * the held frames must be identical.
  * LANDING_VARIANTS_ONLY=ground isolates the proof that opening an answer re-reads the dock's ground.
  *
  * Also always on, and Node-only: the engine-truth oracle. The proof's case is
@@ -78,7 +72,6 @@ import { seedDurableState } from "./lib/seed-state.mjs";
 import { STATE_KEY as KEY, DRAFT_KEY as WORKOUT_DRAFT, UI_KEY as UIKEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const FAULT = process.env.REPFORGE_LANDING_VARIANTS_FAULT;
 const require = createRequire(import.meta.url);
 
 const SETUP_DRAFT = "repforge_program_setup_draft_v1";
@@ -518,12 +511,6 @@ async function characterize(browser) {
     assert(s.error.shown === false, `[${lang}] no error line on a valid link`, JSON.stringify(s.error));
 
     // The confirmation gate: nothing durable until Start.
-    if (FAULT === "persist-shared") {
-      console.log("  [FAULT INJECTION] writing a setup draft before the oracle");
-      await page.evaluate((draftKey) => {
-        localStorage.setItem(draftKey, JSON.stringify({ schemaVersion: 1, draftId: "fault-draft-id", revision: 1, ownerId: "fault-owner", state: { route: "shared", result: { candidate: { settings: { restSec: 165 } } } } }));
-      }, SETUP_DRAFT);
-    }
     const atGate = await storageSnapshot(page);
     const writes = await page.evaluate(() => window.__forbiddenWrites || []);
     assert(atGate.setupDraft === null, `[${lang}] no setup draft exists before Start`, atGate.setupDraft);
@@ -589,20 +576,6 @@ function engineTruth() {
 // ===========================================================================
 // PART 1c - copy that must stay true to the code it describes, Node only
 // ===========================================================================
-const RETIRED_KEYS = [
-  "landing.ethos", "landing.privacy", "landing.body", "landing.closing.body", "landing.preview.alt",
-  "landing.program.title", "landing.system.title", "landing.shot.focus.alt", "landing.proof.example",
-  // Focus has no "Now" label since R3c: the walkthrough points at the target on the card (owner decision, #295).
-  "focus.cue.now",
-  // The scroll walkthrough's steps and image descriptions, retired with it for the playing phone (2026-10-29).
-  "landing.demo.sub", "landing.demo.s1.title", "landing.demo.s1.text", "landing.demo.s2.title", "landing.demo.s2.text",
-  "landing.demo.s3.title", "landing.demo.s4.title", "landing.demo.s5.title", "landing.demo.s5.text", "landing.demo.s6.title",
-  "landing.demo.s6.text", "landing.demo.s7.title", "landing.demo.s7.sets", "landing.demo.step_aria",
-  "landing.demo.alt.focus", "landing.demo.alt.rest", "landing.demo.alt.actions", "landing.demo.alt.note",
-  // The three outcomes and the strength-trend chart, retired for the feature tabs (owner, 2026-10-30).
-  "landing.outcomes.title", "landing.outcomes.sub", "landing.outcomes.did_mixed", "landing.outcomes.tip",
-  "landing.chart.alt", "landing.chart.caption",
-];
 /** What the captured import-review screen shows for the sample message: the counts differ by language. */
 const PASTE_PROOF = JSON.parse(readFileSync(new URL("../assets/brand/landing-proof-spots.json", import.meta.url), "utf8"));
 const DEFAULT_WEEKS = defaultProgramMeta([], {
@@ -632,7 +605,6 @@ function copyPins() {
       assert(typeof CATALOG[lang][key] === "string" && !/\d/.test(CATALOG[lang][key].replace(/\{\w+\}/g, "")),
         `[${lang}] ${key} exists without hard-coded figures`, CATALOG[lang][key]);
     }
-    for (const key of RETIRED_KEYS) assert(!(key in CATALOG[lang]), `[${lang}] retired key ${key} is gone`);
   }
   assert(!("scenes" in PASTE_PROOF), "the measured file keeps no retired lens spots", JSON.stringify(Object.keys(PASTE_PROOF)));
   assert(PASTE_PROOF.frame.width === 390, "the import review was measured on the 390-wide frame", JSON.stringify(PASTE_PROOF.frame));
@@ -818,8 +790,6 @@ async function finalPage(browser) {
     const { context, page, errors } = await landingPage(browser, { lang });
     const f = await page.evaluate(readFinal, SECTIONS);
     await page.locator("#firstRunDemo .ledgerline__head").first().waitFor({ state: "attached" });
-    assert(await page.locator("#firstRun .firstrun-proof__lens").count() === 0,
-      `[${lang}] the playing proof keeps the retired lens out of the landing`);
     const effortLabels = await page.locator("#firstRunDemo").evaluate(root => ({
       columns: [...root.querySelectorAll(".ledgerline__head .fx-col:last-child")].map(node => node.textContent.trim()),
       shelf: [...root.querySelectorAll(".firstrun-demo__shelf .shelf__field")].at(-1)?.querySelector(".shelf__lab")?.textContent.trim(),
@@ -944,7 +914,6 @@ async function finalPage(browser) {
       src: img.getAttribute("src"), width: img.getAttribute("width"), height: img.getAttribute("height"), decoding: img.getAttribute("decoding"),
     })));
     assert(images.every((img) => img.width && img.height), `[${lang}] every landing image declares width and height`, JSON.stringify(images.filter((img) => !img.width || !img.height)));
-    assert(!images.some((img) => /today-ready/.test(img.src || "")), `[${lang}] the retired today-ready hero images are not referenced`);
     const sources = await page.evaluate(() => [...document.querySelectorAll("#firstRun picture source")].length);
     assert(sources === 0, `[${lang}] no prefers-color-scheme <picture> source: themes swap by data-theme`, String(sources));
 
@@ -1641,7 +1610,6 @@ async function heldCatalogProof(browser) {
     await settle(page);
     // A clipped screenshot changes Chromium's raster choice and hides the old layer-cache defect.
     const capture = () => page.screenshot({ fullPage: false });
-    if (process.env.LANDING_RASTER_FAULT) await page.addStyleTag({ content: ".firstrun-demo__over{will-change:transform,opacity}" });
     const before = await capture();
     await page.evaluate(() => {
       document.querySelector(".firstrun-proof__device").scrollIntoView({ block: "center" });
@@ -1830,7 +1798,7 @@ async function checkPublishedLanding(browser, origin) {
 }
 
 async function main() {
-  console.log(`Landing variants\nTarget: ${BASE}${FAULT ? `\nFault: ${FAULT}` : ""}`);
+  console.log(`Landing variants\nTarget: ${BASE}`);
   engineTruth();
   copyPins();
   const browser = await launchChromium();

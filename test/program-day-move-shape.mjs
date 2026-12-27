@@ -56,6 +56,7 @@ const keys = (value) => Array.isArray(value) ? value.map(keys)
 
 console.log("Plan 074 S2: a day move keeps the program definition's shape");
 const before = seed.programMeta.programDefinition;
+const untouched = JSON.stringify(before);
 const training = before.days.filter((day) => day.kind === "training").map((day) => day.name);
 check(training.join() === "Day 1,Day 2,Day 3", "the seed program trains Day 1, Day 2 and Day 3", training);
 const moved = moveDays(before, ["Day 3", "Day 1", "Day 2"]);
@@ -66,8 +67,7 @@ check(moved.days.map((day) => day.order).join() === before.days.map((_, index) =
 const byId = (definition) => new Map(definition.days.map((day) => [day.id, day]));
 check([...byId(before)].every(([id, day]) => JSON.stringify({ ...day, order: 0 }) === JSON.stringify({ ...byId(moved).get(id), order: 0 })),
   "each day keeps its identity and every field but its order");
-check(JSON.stringify(before.days.map((day) => day.order)) === JSON.stringify(seed.programMeta.programDefinition.days.map((day) => day.order)),
-  "the move does not write into the definition it was given");
+check(JSON.stringify(before) === untouched, "the move does not write into the definition it was given");
 
 const rest = before.days.find((day) => day.kind !== "training")?.name;
 for (const [label, wanted] of [

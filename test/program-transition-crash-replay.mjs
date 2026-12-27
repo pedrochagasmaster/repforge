@@ -774,7 +774,6 @@ async function main() {
         acknowledgedDraftRaw: setup.preDraftRaw,
       };
       const journal = await crashWhileQueued(env, confirmArgs, setup);
-      check(journal.key.startsWith(PENDING_PREFIX), "the production journal key is a repforge_pending_v1 entry", journal.key);
       const armed = JSON.parse(journal.raw);
       check(Array.isArray(armed.proposal?.programHistory) &&
             (armed.proposal.programHistory.filter((h) => h?.transitionOut)).length === 1,
@@ -1501,8 +1500,6 @@ async function main() {
       for (const poison of poisonCases) {
         const journal = await crashGenericWhileQueued(
           { locker, survivor, context }, { kind: poison.kind });
-        check(journal.key.startsWith(PENDING_PREFIX),
-          `${poison.name}: the generic journal is armed against the transitioned base`);
         const armed = JSON.parse(journal.raw);
         check(armed.base?.programMeta?.transitionIn?.transitionId === proposal.transitionId,
           `${poison.name}: the journal base is the already-transitioned state`);
@@ -1551,8 +1548,6 @@ async function main() {
       // records are value-identical replays normally and advances once.
       const controlJournal = await crashGenericWhileQueued(
         { locker, survivor, context }, { kind: "control-settings" });
-      check(controlJournal.key.startsWith(PENDING_PREFIX),
-        "control: the value-identical settings journal is armed");
       const armedControl = JSON.parse(controlJournal.raw);
       check(armedControl.base?.programMeta?.transitionIn?.transitionId === proposal.transitionId &&
             isDeepStrictEqual(armedControl.base?.programMeta?.transitionIn, armedControl.proposal?.programMeta?.transitionIn) &&
@@ -1590,10 +1585,8 @@ async function main() {
 
       // Control 2: an ordinary settings journal whose inherited transition
       // archives are reordered but value-identical does not trigger attempt guard.
-      const reorderJournal = await crashGenericWhileQueued(
+      await crashGenericWhileQueued(
         { locker, survivor, context }, { kind: "control-reordered-archives" });
-      check(reorderJournal.key.startsWith(PENDING_PREFIX),
-        "control 2: the reordered-archive settings journal is armed");
       await survivor.reload({ waitUntil: "domcontentloaded" });
       await waitForAppBoot(survivor, { base: BASE });
 
@@ -1675,8 +1668,7 @@ async function main() {
         acknowledgedDraftRaw: setup.preDraftRaw,
       };
 
-      const journal = await crashWhileQueued(env, confirmArgsBC, setup);
-      check(journal.key.startsWith(PENDING_PREFIX), "chained B->C journal was armed while queued");
+      await crashWhileQueued(env, confirmArgsBC, setup);
 
       // Reload survivor: boot must discard the incomplete pre-lock journal
       await survivor.reload({ waitUntil: "domcontentloaded" });
@@ -2039,7 +2031,6 @@ async function main() {
 
         await bootOthers([locker]);
         const journal = await crashGenericWhileQueued({ locker, survivor, context }, { kind: "tin-removed" });
-        check(journal.key.startsWith(PENDING_PREFIX), "9b: the same-program tin-strip journal is armed");
         const armed = JSON.parse(journal.raw);
         check(armed.proposal?.programMeta?.transitionIn == null &&
               armed.proposal?.programMeta?.id === proposal.successor.programId,

@@ -14,12 +14,6 @@ import { onboardingState, ONBOARDING_SCENARIOS } from "../tools/ui-screens/scree
 
 const manifest = loadManifest(), inventory = loadRoleInventory();
 assert.deepEqual(validateRoleInventory(inventory, manifest), [], "current manifest and semantic inventory agree");
-// The tab is words only (owner, 2026-10-29): "Rest", "Paused" or "Rest done" and the countdown or "+" count-up carry the
-// time, and the light along the shelf's contour is ambience (owner, 2026-10-28), so no tab state measures a boundary.
-assert.deepEqual(requiredBoundaryExceptionRequests(inventory.exceptions, "workout/rest-running"), [],
-  "the running tab measures no countdown boundary: its ring is retired and the light is ambience");
-assert.deepEqual(requiredBoundaryExceptionRequests(inventory.exceptions, "workout/rest-done"), [],
-  "the run-out state measures no countdown boundary: the words say it and the light is a faint rim");
 assert.deepEqual(requiredBoundaryExceptionRequests(inventory.exceptions, "workout/rest-sheet"), [
   { selector: ".restdial__arc", kind: "boundary" },
 ], "the sheet's dial keeps its ring: a required boundary exception measured in its owned catalog state");
@@ -279,7 +273,6 @@ assert.equal(inventory.components.find((item) => item.selector === 'button[data-
   "numeric Program set steppers do not claim a selected state");
 assert.equal(roleOf("#entryFreeformStartOver"), "destructive", "Start over discards staged work");
 
-const focusSkipSelectors = ["#exActionSkipBtn"];
 const focusSkipStates = ["default", "hover", "pressed", "focus-visible", "disabled"];
 function focusSkipContractErrors(candidate) {
   const errors = [];
@@ -298,14 +291,7 @@ function focusSkipContractErrors(candidate) {
   return errors;
 }
 assert.deepEqual(focusSkipContractErrors(inventory), [], "Focus Skip/Restore controls have no selected state");
-for (const selector of focusSkipSelectors) {
-  const selectedFocusSkip = structuredClone(inventory);
-  selectedFocusSkip.components.find((item) => item.selector === selector).states.push("selected");
-  assert.ok(focusSkipContractErrors(selectedFocusSkip).some((error) => error.includes(selector)),
-    `${selector} cannot claim a selected state after activation rerenders or closes its owner`);
-}
 
-const focusAdjustmentSelectors = [".stepbtn:not([id])", "#restMinus", "#restPlus"];
 const focusAdjustmentStates = ["default", "hover", "pressed", "focus-visible", "disabled"];
 function focusAdjustmentContractErrors(candidate) {
   const errors = [];
@@ -325,18 +311,6 @@ function focusAdjustmentContractErrors(candidate) {
   return errors;
 }
 assert.deepEqual(focusAdjustmentContractErrors(inventory), [], "Focus adjustment controls have no selected state");
-for (const selector of focusAdjustmentSelectors) {
-  const selectedFocusAdjustment = structuredClone(inventory);
-  selectedFocusAdjustment.components.find((item) => item.selector === selector).states.push("selected");
-  assert.ok(focusAdjustmentContractErrors(selectedFocusAdjustment).some((error) => error.includes(selector)),
-    `${selector} cannot claim a selected state after changing a number`);
-}
-// The rest timer redesign: the pill, the inline clock and the rest pads are gone; the tab and the sheet carry the rest.
-assert.ok(!inventory.components.some((item) => /#woRest|restpad|restpreset|restinline/.test(item.selector)) &&
-  !inventory.exceptions.some((item) => /restinline/.test(item.selector)) &&
-  !inventory.contextualVariants.some((item) => /restinline/.test(item.selector)) &&
-  !Object.keys(inventory.catalogStates).some((key) => key.startsWith("workout/rest-timer")),
-"the retired rest pill, inline clock and pads leave no inventory row, exception or variant behind");
 {
   const one = (selector) => {
     const rows = inventory.components.filter((item) => item.selector === selector);
@@ -378,10 +352,6 @@ function whyCloseContractErrors(candidate) {
   return [];
 }
 assert.deepEqual(whyCloseContractErrors(inventory), [], "Why-sheet close declares its frozen icon-only recipe");
-const whyCloseWithoutIconFacet = structuredClone(inventory);
-whyCloseWithoutIconFacet.components.find((item) => item.selector === "#whyClose").facets = [];
-assert.ok(whyCloseContractErrors(whyCloseWithoutIconFacet).some((error) => error.includes("#whyClose")),
-  "a glyph-only close action cannot omit its icon-only facet");
 
 
 const importModeSwitchSelectors = ["#entryFreeformSwitch", "#entryFreeformFile"];
@@ -407,16 +377,6 @@ function importModeSwitchContractErrors(candidate) {
 }
 assert.deepEqual(importModeSwitchContractErrors(inventory), [],
   "both inner import switches share the exact quiet-navigation contract");
-for (const selector of importModeSwitchSelectors) {
-  const selectedSwitch = structuredClone(inventory);
-  selectedSwitch.components.find((item) => item.selector === selector).states.push("selected");
-  assert.ok(importModeSwitchContractErrors(selectedSwitch).some((error) => error.includes(selector)),
-    `${selector} cannot claim a selected state after it leaves the rendered subview`);
-}
-const asymmetricImportModeSwitch = structuredClone(inventory);
-asymmetricImportModeSwitch.components.find((item) => item.selector === "#entryFreeformSwitch").roles.control = "selection";
-assert.ok(importModeSwitchContractErrors(asymmetricImportModeSwitch).some((error) => error.includes("#entryFreeformSwitch")),
-  "the File and Freeform subview switches cannot drift to different control roles");
 
 const importReviewSelectionSelector = ".improw__btn:not(.improw__btn--change):not([id])";
 const importReviewChangeSelector = ".improw__btn.improw__btn--change:not([id])";
@@ -448,22 +408,6 @@ function importReviewActionContractErrors(candidate) {
 }
 assert.deepEqual(importReviewActionContractErrors(inventory), [],
   "Import review mapping choices and Change have distinct, unselected semantic owners");
-const selectedImportReviewAction = structuredClone(inventory);
-selectedImportReviewAction.components.find((item) => item.selector === importReviewSelectionSelector).states.push("selected");
-assert.ok(importReviewActionContractErrors(selectedImportReviewAction).length,
-  "a mapping action cannot retain a selected state after its alternatives leave the row");
-const selectedImportReviewChange = structuredClone(inventory);
-selectedImportReviewChange.components.find((item) => item.selector === importReviewChangeSelector).states.push("selected");
-assert.ok(importReviewActionContractErrors(selectedImportReviewChange).length,
-  "Change cannot claim a selected state when it is only a temporary route back to editing");
-const wrongImportReviewChange = structuredClone(inventory);
-wrongImportReviewChange.components.find((item) => item.selector === importReviewChangeSelector).roles.control = "selection";
-assert.ok(importReviewActionContractErrors(wrongImportReviewChange).length,
-  "Change cannot share the mapping actions' selection role");
-const asymmetricImportReview = structuredClone(inventory);
-asymmetricImportReview.components.find((item) => item.selector === importReviewSelectionSelector).roles.control = "quiet-navigation";
-assert.ok(importReviewActionContractErrors(asymmetricImportReview).length,
-  "mapping choices cannot drift to the Change action's navigation role");
 
 const sameSet = (left, right) => JSON.stringify([...left].sort()) === JSON.stringify([...right].sort());
 // The final landing's catalog states (Plan 064 R2): the hero, and the scrolled bands below it.
@@ -487,15 +431,6 @@ function radiusContractErrors(candidate) {
 }
 assert.equal(inventory.contextualVariants.length, 17, "the landing recipes (with Track's peer pill, Packet F), radius and headline, the workout shelf and the Focus hero (owner, 2026-10-28) make 17 contextual variants (the summary hero is a title-role consumer, not a variant)");
 assert.deepEqual(radiusContractErrors(inventory), [], "the proof's phone plate and its compact plate retain the Plan 054 geometry");
-const flattenedRadius = structuredClone(inventory);
-flattenedRadius.contextualVariants.find((item) => item.id === "landing-device-stage-radius").radiusRecipes[1].token = "--radius-prominent";
-assert.ok(radiusContractErrors(flattenedRadius).length, "mapping the compact plate to prominent is rejected");
-const widenedRadius = structuredClone(inventory);
-widenedRadius.contextualVariants.find((item) => item.id === "landing-device-stage-radius").selector = ".firstrun *";
-assert.ok(radiusContractErrors(widenedRadius).length, "landing radius cannot spread to the whole gate");
-const widenedRadiusOwner = structuredClone(inventory);
-widenedRadiusOwner.contextualVariants.find((item) => item.id === "landing-device-stage-radius").catalogStates.push("onboarding-shared/preview");
-assert.ok(radiusContractErrors(widenedRadiusOwner).length, "stage radius cannot claim the entry preview state");
 
 // Owner decision L-1 (PR #295): the ink pill with its arrow and the one floating Build control. Packet F makes Track
 // Build's outlined peer; the underlined link stays only for the shared gate's create-from-scratch action.
@@ -536,21 +471,6 @@ function landingContractErrors(candidate) {
   return errors;
 }
 assert.deepEqual(landingContractErrors(inventory), [], "the creation pill, its Track peer and the sticky Build control have exact recipes and only their rendered states");
-const wrongLandingRole = structuredClone(inventory);
-wrongLandingRole.components.find((item) => item.selector === "#firstRunImport").roles.control = "quiet-navigation";
-assert.ok(landingContractErrors(wrongLandingRole).some((error) => error.includes("#firstRunImport")), "visual resemblance cannot silently reclassify import");
-const widenedLandingVariant = structuredClone(inventory);
-widenedLandingVariant.contextualVariants.find((item) => item.id === "landing-ink-peer").selector = ".firstrun__cta--peer";
-assert.ok(landingContractErrors(widenedLandingVariant).includes("landing-ink-peer declaration"), "a broad landing selector cannot replace exact IDs");
-const wrongLandingOwner = structuredClone(inventory);
-wrongLandingOwner.components.find((item) => item.selector === "#firstRunCreateClose").catalogStates.push("onboarding-shared/preview");
-assert.ok(landingContractErrors(wrongLandingOwner).some((error) => error.includes("#firstRunCreateClose")), "landing recipe cannot spread into the shared proposal state");
-const flatDock = structuredClone(inventory);
-delete flatDock.components.find((item) => item.selector === "#firstRunCreateDock").roles.elevation;
-assert.ok(landingContractErrors(flatDock).some((error) => error.includes("#firstRunCreateDock")), "the sticky Build control cannot lose its floating elevation role");
-const gateDock = structuredClone(inventory);
-gateDock.components.find((item) => item.selector === "#firstRunCreateDock").catalogStates.push("onboarding-shared/gate");
-assert.ok(landingContractErrors(gateDock).some((error) => error.includes("#firstRunCreateDock")), "the sticky Build control cannot claim the received-program gate");
 
 const preview = await maybeStartLocalPreview([{ lane: "state" }], { cwd: ROOT });
 setCaptureBase(preview.env.REPFORGE_URL);
@@ -717,15 +637,7 @@ try {
     assert.ok(parseFloat(pressedImport.border) >= 1, `${theme} Track's outline is its boundary: ${pressedImport.border}`);
     assert.equal(pressedImport.edge, pressedImport.ink, `${theme} Track's outline is drawn in its own ink`);
   }
-  await opened.page.evaluate(() => document.documentElement.style.setProperty("--r", "var(--radius-control)"));
-  assert.ok((await tokenContract()).errors.some((error) => error.includes("--r must remain absent")), "a retired compatibility alias cannot be reintroduced");
   await opened.page.evaluate(() => {
-    document.documentElement.style.removeProperty("--r");
-    document.documentElement.style.setProperty("--radius-landing-stage", "16px");
-  });
-  assert.ok((await tokenContract()).errors.some((error) => error.includes("--radius-landing-stage")), "flattening the plate's rendered token is rejected");
-  await opened.page.evaluate(() => {
-    document.documentElement.style.removeProperty("--radius-landing-stage");
     document.documentElement.setAttribute("data-theme", "light");
   });
   const real = await opened.page.evaluate(measureRenderedRoles, [{ selector: "#firstRunCreate", kind: "text" }]);

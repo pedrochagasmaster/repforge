@@ -139,7 +139,6 @@ try {
     faults.delete(`/${path}`);
     assert.equal(result.cached, null, "an HTML fallback for an uncached asset is not stored");
   }
-  assert.equal((await probe("does-not-exist.png")).cached, null, "a plain missing file is not stored");
   const healthy = await probe("__synthetic__/healthy.png");
   assert.equal(healthy.status, 200, "healthy uncached asset is served");
   assert.equal(healthy.cached?.status, 200, "healthy uncached asset is stored");

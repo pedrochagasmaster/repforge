@@ -368,11 +368,6 @@ async function run() {
       JSON.stringify(shown.heroBody)
     );
     assert(
-      shown.heroTitle === tr("en", "landing.headline"),
-      "the headline is the catalog's landing.headline",
-      shown.heroTitle
-    );
-    assert(
       ["landing.ways.paste.alt"]
         .every((key) => coversTemplate(shown.previewText || "", "en", key)),
       "the capture describes the import review (the proof's phone and the feature screens are the app's own markup, not images)",

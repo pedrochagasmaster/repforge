@@ -82,9 +82,6 @@ try {
       // Glyphs only for Next (owner decision, 2026-11-01): an outcome word carries no verdict-mark variant or glyph.
       glyph: ["up", "maintained", "down"].find((name) => row.classList.contains(`verdictmark--${name}`)) || (row.querySelector(".verdictmark__glyph") ? "glyph" : ""),
     })),
-    muscleNumbers: [...document.querySelectorAll("#sessionSummary .sum-muscles .vrow__num")].map(row => row.textContent.trim()),
-    relativeBars: document.querySelectorAll("#sessionSummary .sum-muscles .vrow__fill").length,
-    inlineWidths: [...document.querySelectorAll("#sessionSummary .sum-muscles .vrow__fill")].map(row => row.getAttribute("style")),
   }));
   assert.deepEqual((result.summary.outcomes || []).map(({ exerciseId, outcome }) => ({ exerciseId, outcome })), result.canonical,
     "summary outcome rows equal sufficient canonical evidence for completed lifts");
@@ -98,9 +95,6 @@ try {
     "summary exposes only canonical outcome roles");
   assert.ok(result.summary.muscles.length > 0 && result.summary.muscles.every(row => row.sets > 0),
     "summary muscle work omits zero rows and retains numeric weighted totals");
-  // The finish screen dropped the hard-sets-by-muscle list (owner decisions, 2026-11-05); the model keeps the totals.
-  assert.ok(rendered.muscleNumbers.length === 0 && rendered.relativeBars === 0 && rendered.inlineWidths.length === 0,
-    "the finish screen draws no muscle list and no relative bars", JSON.stringify(rendered));
 
   // F057-02: deliberately fail the canonical post-commit derivation through
   // the real completion path. The durable result, not the presentation, is

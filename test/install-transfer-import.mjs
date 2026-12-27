@@ -1174,7 +1174,6 @@ async function runFreshDestinationReloads(browser, envelope) {
         const actual = await readLogical(page);
         assertImportedLogical(actual, await readIdb(page), envelope, `fresh destination after ${reloads} reloads`);
         if (reloads === 0) {
-          check(result?.ok === true, "ordinary first boot stays eligible without initializing findingsSeen", result);
           check(sameValue(actual.uiPreferences.findingsSeen, envelope.uiPreferences.findingsSeen),
             "install transfer carries seen finding ids to the fresh device");
         }

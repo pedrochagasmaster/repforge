@@ -607,6 +607,12 @@ async function runConcurrentPreferences(browser) {
           }, operation);
         }
         if (test.first[0] === "setTheme") assert(await themeOf(a) === "dark", "Appearance paints immediately while the state lock is held");
+        // Each tab is its own renderer, so the other tab's write reaches this one shortly after it lands. The lock stays
+        // held until this tab sees both, which is what the check below claims.
+        await a.waitForFunction(({ key, changes }) => {
+          const prefs = JSON.parse(localStorage.getItem(key));
+          return Object.entries(changes).every(([name, value]) => JSON.stringify(prefs[name]) === JSON.stringify(value));
+        }, { key: UIKEY, changes: test.changes }, { timeout: 5000 }).catch(() => {});
         const held = await read();
         const settled = await Promise.all([a, b].map(page => page.evaluate(() => window.__prefSettled)));
         assert(Object.entries(test.changes).every(([key, value]) => JSON.stringify(held[key]) === JSON.stringify(value)) && settled.every(Boolean),

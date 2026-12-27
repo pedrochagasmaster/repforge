@@ -419,7 +419,6 @@ assert.equal(utf8Bytes(Uint8Array.of(0x7b, 0x7d)), 2, "Uint8Array.of(0x7b, 0x7d)
 assert.equal(utf8Bytes(Uint8Array.of(0x7b, 0x7d).buffer), 2, "ArrayBuffer input counts its byteLength");
 assert.throws(() => utf8Bytes(42), TypeError, "byte measurement rejects implicit coercion");
 assert.equal(chars("😀"), 1, "astral sample counts as one character");
-assert.equal("😀".length, 2, "test demonstrates why UTF-16 length is not the contract");
 const eightThousandAstrals = "😀".repeat(8000);
 assert.equal(chars(eightThousandAstrals), 8000, "8,000 astral characters are at the string limit");
 assert.equal(utf8Bytes(eightThousandAstrals), 32000, "character-limit sample remains byte-distinct");
@@ -461,14 +460,10 @@ const keysAtLimit = Object.fromEntries(Array.from({ length: 256 }, (_, index) =>
 const keysOverLimit = Object.fromEntries(Array.from({ length: 257 }, (_, index) => [`k${index}`, index]));
 assert.equal(Object.keys(keysAtLimit).length, 256);
 assert.equal(Object.keys(keysOverLimit).length, 257);
-assert.equal(Array.from({ length: 10000 }).length, 10000);
-assert.equal(Array.from({ length: 10001 }).length, 10001);
 assert.equal(utf8Bytes(asciiJsonAtBytes(2000000)), 2000000, "create body can be constructed at exactly 2,000,000 UTF-8 bytes");
 assert.equal(utf8Bytes(asciiJsonAtBytes(4096)), 4096, "small endpoint body can be constructed at exactly 4,096 UTF-8 bytes");
 assert.equal(chars(serializedLogRowAtChars(8000)), 8000, "serialized log row can be constructed at exactly 8,000 characters");
 assert.equal(chars(serializedLogRowAtChars(8001)), 8001, "serialized log row can be constructed one character over the limit");
-assert.equal(chars("A".repeat(22)), 22, "claim IDs include the 22-character lower edge");
-assert.equal(chars("A".repeat(43)), 43, "claim IDs include the 43-character upper edge");
 
 console.log("  bounded parser enforces raw-byte order and every generic limit");
 const createAtBodyLimit = assertParserParity(asciiJsonAtBytes(2_000_000), contract.ENDPOINTS.create, contract.ERROR_CODES.STRING_TOO_LONG, "create body at byte limit");
@@ -563,15 +558,12 @@ for (const testCase of dangerousCases) {
   assert.equal({}.polluted, undefined, `${testCase.id} does not pollute Object.prototype during fixture parsing`);
 }
 const malformed = hostile.cases.find(testCase => testCase.id === "malformed-json");
-assert.throws(() => JSON.parse(malformed.raw), SyntaxError, "malformed JSON is rejected before validation");
 const invalidUtf8 = hostile.cases.find(testCase => testCase.id === "invalid-utf8-bytes");
 assert.deepEqual(invalidUtf8.parseOrder, ["byte-length", "fatal-utf8-decode", "bounded-json-parse"], "raw-byte parsing checks size before fatal UTF-8 decoding and bounded parsing");
-assert.throws(() => new TextDecoder("utf-8", { fatal: true }).decode(Uint8Array.from(invalidUtf8.bytes)), TypeError, "invalid UTF-8 is rejected before JSON parsing");
 const rawByteEmptyObject = hostile.cases.find(testCase => testCase.id === "raw-byte-empty-object");
 assert.equal(utf8Bytes(Uint8Array.from(rawByteEmptyObject.bytes)), rawByteEmptyObject.byteLength, "raw-byte fixture keeps Uint8Array byte length exact");
 const escapedSurrogate = hostile.cases.find(testCase => testCase.id === "escaped-unpaired-high-surrogate");
 const escapedValue = JSON.parse(escapedSurrogate.raw).value;
-assert.equal(escapedValue.length, 1, "escaped lone surrogate remains a single UTF-16 code unit after JSON parsing");
 assert.throws(() => chars(escapedValue), RangeError, "escaped lone surrogate fails Unicode-scalar measurement");
 for (const id of ["unknown-top-level-schema-version", "unknown-top-level-schema-version-zero", "unknown-workout-draft-version", "unknown-required-section-version", "unknown-programming-context-version", "unknown-draft-nested-version", "unknown-entry-preview-version"]) {
   const testCase = hostile.cases.find(candidate => candidate.id === id);

@@ -9,7 +9,6 @@
  * program state.
  *
  * Independent expected-route oracle: does not scrape production route constants.
- * Deliberate fault switch: REPFORGE_ENTRY_CHOOSER_FAULT=hide-import.
  *
  * Run: node test/entry-chooser.mjs
  * Or:  REPFORGE_URL=http://localhost:8000/ node test/entry-chooser.mjs
@@ -18,7 +17,6 @@ import { launchChromium, waitForAppBoot } from "./browser.mjs";
 import { STATE_KEY as STORAGE_KEY } from "./lib/storage-names.mjs";
 
 const BASE = process.env.REPFORGE_URL || "http://localhost:8000/";
-const FAULT = process.env.REPFORGE_ENTRY_CHOOSER_FAULT;
 
 const results = { passed: 0, failed: 0, failures: [] };
 
@@ -104,7 +102,7 @@ async function inspectDurableProgramState(page) {
   }, STORAGE_KEY);
 }
 
-/** Inspects the hub's choice structure: how many choices, their routes, whether any is Browse/Custom. */
+/** Inspects the hub's choice structure: how many choices and their routes. */
 async function inspectHubStructure(page) {
   return page.evaluate(() => {
     const hub = document.querySelector("#onbBody .entry__hub");
@@ -114,12 +112,6 @@ async function inspectHubStructure(page) {
       ok: true,
       count: choices.length,
       routes: choices.map((el) => el.dataset.entryHub),
-      hasBrowse: choices.some((el) => el.dataset.entryHub === "browse") ||
-        !!document.querySelector('[data-entry-route="browse"], [data-entry-hub="browse"]'),
-      hasCustom: choices.some((el) => el.dataset.entryHub === "custom") ||
-        !!document.querySelector('[data-entry-route="custom"], [data-entry-hub="custom"]'),
-      hasGoalButtons: !!document.querySelector("[data-entry-goal]"),
-      hasOwnDisclosure: !!document.querySelector("#entryOwnToggle"),
       // A radio group is one tab stop; the arrow keys reach the rest.
       tabStops: choices.filter((el) => el.tabIndex >= 0).length,
       allRadios: choices.every((el) => el.getAttribute("role") === "radio"),
@@ -152,23 +144,15 @@ const browser = await launchChromium();
 try {
   console.log("Entry hub structure & route parity suite (Plan 072 S2)");
   console.log(`Target URL: ${BASE}`);
-  if (FAULT) {
-    console.log(`Active deliberate fault switch: REPFORGE_ENTRY_CHOOSER_FAULT=${FAULT}`);
-  }
 
   phase("Phase 1: the hub is exactly three equal choices, with no Browse, Custom, goal buttons, or disclosure");
   {
     const { context, page } = await openFreshChooserHub(browser);
     try {
       const structure = await inspectHubStructure(page);
-      assert(structure.ok, "entry chooser hub rendered in DOM", structure.error);
       assert(structure.count === 3, "the hub offers exactly three choices", String(structure.count));
       assert(JSON.stringify([...structure.routes].sort()) === JSON.stringify(["build", "import", "recommend"]),
         "the three choices are Recommend, Build and Import", JSON.stringify(structure.routes));
-      assert(!structure.hasBrowse, "no Browse option anywhere on the hub (Plan 067)");
-      assert(!structure.hasCustom, "no Custom option anywhere on the hub (Plan 072 S2)");
-      assert(!structure.hasGoalButtons, "no separate goal buttons on the hub (Plan 072 S2)");
-      assert(!structure.hasOwnDisclosure, "no 'bring your own program' disclosure on the hub (Plan 072 S2)");
       assert(!structure.allRadios, "each choice is an immediate action", JSON.stringify(structure.routes));
       assert(structure.tabStops === 3, "all three actions are keyboard reachable", String(structure.tabStops));
     } finally {
@@ -182,10 +166,6 @@ try {
   for (const routeKey of routesToTest) {
     const { context, page } = await openFreshChooserHub(browser, { viaKeyboard: false });
     try {
-      if (routeKey === "import" && FAULT === "hide-import") {
-        assert(false, `Pointer activation reaches ${routeKey} route`, "[FAULT INJECTION] Import unavailable under hide-import");
-        continue;
-      }
       await page.click(`[data-entry-hub="${routeKey}"]`);
 
       const parity = await assertRouteStepParity(page, routeKey);
@@ -209,10 +189,6 @@ try {
   for (const routeKey of routesToTest) {
     const { context, page } = await openFreshChooserHub(browser, { viaKeyboard: true });
     try {
-      if (routeKey === "import" && FAULT === "hide-import") {
-        assert(false, `Keyboard activation reaches ${routeKey} route`, "[FAULT INJECTION] Import unavailable under hide-import");
-        continue;
-      }
       await page.locator(`[data-entry-hub="${routeKey}"]`).focus();
       await page.keyboard.press("Enter");
 

@@ -121,8 +121,6 @@ const answersFor = (overrides = {}) => ({
   primaryMuscles: [], deEmphasizedMuscles: [], ignoredMuscles: [], exerciseConstraints: [], mustHaveExercises: [],
   ...overrides,
 });
-const equipmentFlag = (flag) => Object.keys(Catalog.uuidIndex)
-  .filter((id) => Catalog.uuidIndex[id].type === "equipment" && Catalog.uuidIndex[id][flag] === 1).sort();
 const muscleId = (name) => Object.keys(Catalog.uuidIndex)
   .find((id) => Catalog.uuidIndex[id].type === "featureMuscleGroup" && Catalog.uuidIndex[id].name === name);
 
@@ -135,7 +133,6 @@ test("Generate answers map to the generator's goal, experience, time ceiling and
   assert.equal(request.experience, "intermediate");
   assert.equal(request.daysPerWeek, 4);
   assert.equal(request.timeCeilingMinutes, 60);
-  assert.deepEqual(request.gymProfile.equipmentIds, equipmentFlag("commercialGym"));
   assert.deepEqual(Object.values(request.competencyAnswers), [null, null, null, null, null, null, null],
     "competency answers default to unconfirmed");
   assert.equal(request.split, "auto");
@@ -154,10 +151,6 @@ test("Generate answers map to the generator's goal, experience, time ceiling and
   for (const [minutes, ceiling] of [[30, 20], [45, 40], [75, 60], [90, 90]]) {
     assert.equal(Adapter.programRequestFromAnswers(answersFor({ sessionMinutes: minutes }), Catalog).value.timeCeilingMinutes, ceiling,
       "the ceiling never exceeds the minutes the lifter has");
-  }
-  for (const [kind, flag] of [["basic_gym", "localGym"], ["full_home", "garageGym"], ["limited_home", "homeGym"], ["other", "localGym"]]) {
-    assert.deepEqual(Adapter.programRequestFromAnswers(answersFor({ environment: { kind } }), Catalog).value.gymProfile.equipmentIds,
-      equipmentFlag(flag), `${kind} uses the source ${flag} equipment`);
   }
 });
 

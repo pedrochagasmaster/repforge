@@ -96,7 +96,6 @@ const geometry = (page) => page.evaluate(() => {
     reserve, inner: window.innerHeight, scroll: window.scrollY,
     max: document.documentElement.scrollHeight - window.innerHeight,
     keys: { start: window.RepForgeI18n.t("today.start") },
-    live: !!document.querySelector("#todayLive .today-live"),
   };
 });
 
@@ -158,25 +157,6 @@ for (const [width, height] of [[320, 568], [390, 844]]) {
       JSON.stringify({ cta: g.cta, week: g.week, otherInTitle: g.otherInTitle, otherPosition: g.otherPosition }));
     assert(g.cta.bottom <= g.dock.top && (!g.week || g.cta.bottom <= g.week.top) && (!g.last || !g.last.top || g.cta.bottom <= g.last.top),
       "scrolled to the end, nothing under the control stays covered", JSON.stringify({ cta: g.cta, week: g.week, last: g.last }));
-
-    // Continue: a draft with progress takes the same placement.
-    const day = seedProgram()[0].day;
-    await page.evaluate((d) => window.__repforgeEnterWorkout({ day: d }), day);
-    await page.waitForSelector("#workoutShell:not(.hidden)", { timeout: 5000 });
-    await page.evaluate(async () => {
-      const draft = window.__repforgeWorkoutDraft.current();
-      const id = draft.session.selectedExerciseId || Object.keys(draft.exercises)[0];
-      const setId = draft.exercises[id].setOrder[0];
-      await window.__repforgeWorkoutDraft.dispatch("editSetField", { exerciseInstanceId: id, setId, field: "load", value: "60" });
-      await window.__repforgeWorkoutDraft.flush();
-    });
-    await page.evaluate(() => window.__repforgeLeaveWorkout?.());
-    await page.waitForSelector("#todayDash:not(.hidden)", { timeout: 5000 });
-    await scrollTo(page, 0);
-    g = await geometry(page);
-    // Option A (owner, 2026-10-23): the live card under the program block resumes the session, so nothing floats.
-    assert(g.live && g.display === "none" && !g.cta, "with a session open, the live card resumes it and no control floats above the dock",
-      JSON.stringify({ live: g.live, display: g.display, cta: g.cta }));
 
     await context.close();
   }

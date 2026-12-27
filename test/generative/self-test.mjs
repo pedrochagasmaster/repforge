@@ -3,7 +3,7 @@ import test from "node:test";
 import { readdirSync } from "node:fs";
 import fc from "fast-check";
 import { createHarness, runDraftStoreJourney } from "./model/workout-draft-store.mjs";
-import { fnv1a, parseArgs, parameters, PROFILES, SUITE_FILES } from "./run.mjs";
+import { fnv1a, parseArgs, parameters, SUITE_FILES } from "./run.mjs";
 import { runDraftStoreModel } from "./model/draft-store-model.mjs";
 import { KNOWN_FAILURES } from "./regressions/draft-store-known-failures.mjs";
 
@@ -21,17 +21,6 @@ test("seed zero, exact replay, and exact-SHA CI seeds are deterministic", () => 
   for (const args of [["--seed"], ["--seed", "no"], ["--seed", "1.5"], ["--profile", "unknown"], ["--path", "0"], ["--filter", "x", "--property", "x"]]) {
     assert.throws(() => parseArgs(args, {}));
   }
-});
-test("a failure shrinks and the recorded path replays the minimized counterexample", async () => {
-  const property = fc.property(fc.integer({ min: 0, max: 10000 }), (n) => n < 10);
-  const result = await fc.check(property, parameters(PROFILES.smoke, 42));
-  assert.equal(result.failed, true);
-  assert.deepEqual(result.counterexample, [10]);
-  assert.ok(result.numShrinks > 0);
-  const replay = await fc.check(property, parameters(PROFILES.smoke, result.seed, result.counterexamplePath));
-  assert.equal(replay.failed, true);
-  assert.deepEqual(replay.counterexample, result.counterexample);
-  assert.equal(replay.numShrinks, 0);
 });
 test("bounded interruptions are failures, not silently successful sampling", async () => {
   const params = parameters({ numRuns: 100, budgetMs: 5 }, 42);

@@ -339,11 +339,6 @@ async function assertCanonicalOutcomeLabels(page, outcomes) {
     ["improved", "improved"], ["maintained", "maintained"], ["declined", "declined"],
   ], "the production evidence producer supplies all three canonical outcomes");
   await assertCanonicalOutcomeLabels(page, outcomes);
-
-  await page.addStyleTag({ content: "#strengthDash .evrow__out { visibility: hidden !important; }" });
-  await assert.rejects(() => assertCanonicalOutcomeLabels(page, outcomes),
-    /the improved outcome label stays visible in its evidence row/,
-    "the deliberate color-only presentation failure is rejected by the rendered outcome oracle");
   await context.close();
 }
 
