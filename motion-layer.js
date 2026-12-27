@@ -1839,7 +1839,7 @@
       segmentedMounts.add(group);
       const choose = (option, focus = false) => {
         const input = getInput();
-        if (!input || !option || !group.contains(option)) return;
+        if (!input || !option || option.disabled || !group.contains(option)) return;
         input.value = option.dataset.value; place(true);
         if (focus) option.focus({ preventScroll: true });
         input.dispatchEvent(new Event("change", { bubbles: true }));

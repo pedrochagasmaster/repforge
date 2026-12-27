@@ -238,6 +238,11 @@
     if(!(Number.isFinite(n)&&n>0))return DEFAULTS.minJump;
     if(unit!=="lb")return n;
     return Math.max(0.05,Math.round(fromDisplayUnit(n,"lb")*1000)/1000)}
+  /** The number is in the unit it was drawn in: a unit save that ends while a person types elsewhere does not redraw it.
+   *  @param {SettingsRecord} shown */
+  function minJumpFromField(shown){
+    const field=inputEl("#minJump"),unit=field?.dataset.unit||shown.unit;
+    return parseDec(field?.value)===displayMinJumpForUnit(shown.minJump,unit)?shown.minJump:storedMinJumpFromDisplay(field?.value,unit)}
   /** @param {string} toggleSel
    *  @param {string} inputSel
    *  @param {boolean} on */
@@ -247,23 +252,22 @@
   function renderSettings(){
     renderProfileSettings();
     renderGuideReplayList();
-    // The unit and effort controls go back to memory here, so a pick after this is a new one.
-    for(const[key,{by}]of asked)if(!by||key==="unit"||key==="rirMode")asked.delete(key);
+    for(const[key,{by}]of asked)if(!by)asked.delete(key);
     const state={settings:shownSettings()};
     const unitNow=state.settings.unit==="lb"?"lb":"kg";
-    const mj=inputEl("#minJump"),rh=inputEl("#rirHigh"),hr=inputEl("#hardRir"),rs=inputEl("#restSec"),un=selectEl("#unit");
+    const mj=inputEl("#minJump"),rh=inputEl("#rirHigh"),hr=inputEl("#hardRir"),rs=inputEl("#restSec");
     const shownJump=displayMinJumpForUnit(state.settings.minJump,unitNow);
     if(mj){
-      mj.value=String(shownJump);
+      mj.value=String(shownJump);mj.dataset.unit=unitNow;
       mj.dataset.stepSize=unitNow==="lb"?"2.5":"0.5";
       mj.dataset.stepMin=unitNow==="lb"?"1":"0.5";
       mj.dataset.stepMax=unitNow==="lb"?"25":"10"}
     const jumpUnit=$("#minJumpUnit");if(jumpUnit)jumpUnit.textContent=unitNow;
     if(rh)rh.value=String(state.settings.rirHigh);if(hr)hr.value=String(state.settings.hardRir);
-    if(rs)rs.value=String(state.settings.restSec);if(un)un.value=unitNow;
+    if(rs)rs.value=String(state.settings.restSec);
     const langSel=selectEl("#lang");if(langSel){langSel.value=state.settings.lang;[...langSel.options].forEach(o=>{o.textContent=t("settings.lang."+o.value)})}
     const themeSel=selectEl("#theme");if(themeSel){themeSel.value=currentTheme();[...themeSel.options].forEach(o=>{o.textContent=t("settings.appearance."+o.value)})}
-    $$('input[name="rirMode"]').forEach(el=>{const r=/** @type {HTMLInputElement} */(el);r.checked=r.value===STAGE_PICK[effortStage()]});
+    paintUnitAndEffort();
     paintSettingsToggle("#voiceToggle","#voiceInputEnabled",!!state.settings.voiceInputEnabled);
     paintSettingsToggle("#maxSetToggle","#maxSetPrompts",state.settings.maxSetPrompts!==false);
     paintSettingsToggle("#slowRepToggle","#slowRepTaps",state.settings.slowRepTaps!==false);
@@ -327,24 +331,30 @@
   /* While a Settings save is open, memory still holds the values from before it. The controls then show what was last
      asked for, and the next save compares with that: it holds only what it changes itself, so a value put back is saved
      and a refused one is not. A refused value stays here, with no save, for as long as a control may still show it.
-     Unit and effort are shown from memory: each also rewrites the workout in progress. */
+     A unit or effort save also rewrites the workout in progress, so no second one starts while one is open: both
+     controls and the Save button are disabled until it ends, and then show what is stored. */
   /** @type {Map<string, {value: unknown, by: object|null}>} */
   const asked=new Map();
   /** @returns {SettingsRecord} */
   function shownSettings(){
     const kept=getState().settings,shown={...kept};
-    for(const[key,{value}]of asked)if(key!=="unit"&&key!=="rirMode")shown[key]=value;
+    for(const[key,{value}]of asked)shown[key]=value;
     if(asked.has("notify"))shown.notify=normalizeNotify({...shown.notify,enabled:!!kept.notify?.enabled});
     return shown}
-  /** A unit or effort the control already showed at the last save is that save's change. The Save button asks again.
-   *  @param {"unit"|"rirMode"} key
-   *  @param {string} pick
-   *  @param {object} by
-   *  @param {boolean} [silent] */
-  function picked(key,pick,by,silent){
-    const kept=getState().settings[key];
-    if(silent&&pick===(asked.get(key)?.value??kept))return kept;
-    asked.set(key,{value:pick,by});return pick}
+  const LOCKED='#unit,#unitSegments button,input[name="rirMode"],#rirModeRow,#saveSettings';
+  const rewriteOpen=()=>asked.has("unit")||asked.has("rirMode");
+  function paintUnitAndEffort(){
+    const{unit,rirMode}=shownSettings(),un=selectEl("#unit"),locked=rewriteOpen();
+    if(un)un.value=unit==="lb"?"lb":"kg";
+    $$('input[name="rirMode"]').forEach(el=>{const r=/** @type {HTMLInputElement} */(el);r.checked=r.value===(rirMode==="effort"?"effort":"numeric")});
+    $$(LOCKED).forEach(el=>{/** @type {HTMLButtonElement} */(el).disabled=locked})}
+  /** The end of a unit or effort save. A control that lost focus because it was disabled gets it back.
+   *  @param {Element|null} held */
+  function endRewrite(held){
+    asked.delete("unit");asked.delete("rirMode");
+    paintUnitAndEffort();
+    const motion=getMotion();motion?.syncNativeControls?.($("#unitSegments"));
+    if(held?.matches(LOCKED)&&(!document.activeElement||document.activeElement===document.body))motion?.focusQuietly?.(held)}
   /** @param {boolean} [silent] */
   async function commitSettings(silent){
     const state=getState(),shown=shownSettings();
@@ -354,18 +364,17 @@
      *  @param {number} min */
     const num=(sel,def,min)=>{const n=parseDec(inputEl(sel)?.value);return Number.isFinite(n)&&n>=min?n:def};
     const proposal=cloneSnapshot(state);
-    const oldUnit=state.settings.unit,newUnit=picked("unit",selectEl("#unit")?.value==="lb"?"lb":"kg",proposal,silent),
+    const locked=rewriteOpen(),oldUnit=shown.unit,newUnit=locked?oldUnit:selectEl("#unit")?.value==="lb"?"lb":"kg",
       oldLang=state.settings.lang,newLang=I18N?.normalizeLang(selectEl("#lang")?.value)||oldLang;
     const stagePick=stageSettings(stageForPick(inputEl('input[name="rirMode"]:checked')?.value));
     // A unit change commits on its own; the stage holds still under it.
-    const newRirMode=oldUnit===newUnit?picked("rirMode",stagePick.rirMode,proposal,silent):state.settings.rirMode;
+    const newRirMode=locked||oldUnit!==newUnit?shown.rirMode:stagePick.rirMode;
     // No wait for draft writes here: Settings commits synchronously up to its enqueue, like every other setting. A draft
     // write still in flight changes the raw, and the effect's abort-if-changed precondition refuses the commit for a retry.
-    const modeEffect=newRirMode===state.settings.rirMode?null:draftRirModeEffect(readDraftRaw(),newRirMode);
+    const modeEffect=newRirMode===shown.rirMode?null:draftRirModeEffect(readDraftRaw(),newRirMode);
     if(modeEffect?.status===DRAFT_EFFECT_INVALID){
-      $$('input[name="rirMode"]').forEach(el=>{const r=/** @type {HTMLInputElement} */(el);r.checked=r.value===STAGE_PICK[effortStage()]});
+      paintUnitAndEffort();
       toast(t("toast.rir_locked_draft"));
-      for(const[key,last]of asked)if(last.by===proposal)asked.delete(key);
       return{revision:readRevision(state),localOk:false,idbOk:false,cancelled:true}}
     const rsEl=inputEl("#restSec");let restSec;
     const restN=parseDec(rsEl?.value);
@@ -376,15 +385,11 @@
     const oldRestSec=state.settings.restSec;
     const originalDraftRaw=oldUnit===newUnit?null:readDraftRaw();
     const unitEffect=draftUnitConversionEffect(originalDraftRaw,oldUnit,newUnit);
-    const minJumpInput=inputEl("#minJump")?.value;
-    const nextMinJump=oldUnit!==newUnit||parseDec(minJumpInput)===displayMinJumpForUnit(shown.minJump,oldUnit)
-      ?shown.minJump
-      :storedMinJumpFromDisplay(minJumpInput,oldUnit);
     const maxSetEl=inputEl("#maxSetPrompts"),slowRepEl=inputEl("#slowRepTaps"),warmupEl=inputEl("#warmupSuggestions"),
       expandEl=inputEl("#expandRepRange"),restAutoEl=inputEl("#restAutoStart"),
       restChimeEl=inputEl("#restChime"),keepAwakeEl=inputEl("#keepAwake");
     const wanted=normalizeSettings({
-      jumpPct:state.settings.jumpPct,minJump:nextMinJump,rirHigh:num("#rirHigh",2,0),hardRir:num("#hardRir",4,0),restSec,
+      jumpPct:state.settings.jumpPct,minJump:oldUnit!==newUnit?shown.minJump:minJumpFromField(shown),rirHigh:num("#rirHigh",2,0),hardRir:num("#hardRir",4,0),restSec,
       lastExport:state.settings.lastExport,unit:newUnit,lang:newLang,rirMode:newRirMode,
       voiceInputEnabled:!!inputEl("#voiceInputEnabled")?.checked,
       maxSetPrompts:maxSetEl?maxSetEl.checked:state.settings.maxSetPrompts!==false,
@@ -398,14 +403,19 @@
     // The Save button asks for all the controls show, also where an earlier save is still open or was refused.
     /** @type {Record<string, unknown>} */
     const from={...shown};
-    if(!silent)for(const key of asked.keys())if(key==="notify")from.notify={enabled:!!state.settings.notify?.enabled};else if(key!=="unit"&&key!=="rirMode")delete from[key];
+    if(!silent)for(const key of asked.keys())if(key==="notify")from.notify={enabled:!!state.settings.notify?.enabled};else delete from[key];
     for(const[key,value]of Object.entries(wanted))
       if(JSON.stringify(value)!==JSON.stringify(from[key]))asked.set(key,{value,by:proposal});
     proposal.settings=DurableState.rebaseStateChange(from,wanted,state.settings);
     const before=DurableState.rebaseStateChange(wanted,from,state.settings);
+    const rewrites=oldUnit!==newUnit||newRirMode!==shown.rirMode,held=document.activeElement;
     let result;
-    try{result=await commitProposedState(proposal,storageIO,{effect:unitEffect||modeEffect,asked:{settings:before}})}
-    finally{for(const[key,last]of asked)if(last.by===proposal){if(result?.localOk||result?.idbOk)asked.delete(key);else last.by=null}}
+    try{
+      if(rewrites)paintUnitAndEffort();
+      result=await commitProposedState(proposal,storageIO,{effect:unitEffect||modeEffect,asked:{settings:before}})}
+    finally{
+      if(rewrites)endRewrite(held);
+      for(const[key,last]of asked)if(last.by===proposal){if(result?.localOk||result?.idbOk)asked.delete(key);else last.by=null}}
     if(!(result.localOk||result.idbOk)){if(editRevision===settingsEditRevision)renderSettings();return result}
     // Overlapping held steps can retain an earlier completion in live state.
     // Once the latest edit commits, the durable owner supplies the settings to paint.

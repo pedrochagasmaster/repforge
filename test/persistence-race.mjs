@@ -1653,36 +1653,234 @@ try {
         );
       });
 
-      await scenario("a unit refused, put back and picked again", async () => {
-        const label = "a unit refused, put back and picked again";
+      const unitOf = (snapshot) => snapshot?.settings?.unit;
+      const pickUnit = (unit) => late.click(`#unitSegments [data-value="${unit}"]`);
+      /** A finger lands on a control whether the control takes the tap or not. */
+      const tap = (selector) => late.locator(selector).click({ force: true });
+      const LOCKABLE = ['#unitSegments [data-value="kg"]', '#unitSegments [data-value="lb"]', "#rirModeRow", "#saveSettings"];
+      const unitControls = () => late.evaluate((selectors) => ({
+        field: document.querySelector("#unit").value,
+        drawn: document.querySelector('#unitSegments [aria-checked="true"]').dataset.value,
+        usable: selectors.filter((selector) => !document.querySelector(selector).disabled).length,
+      }), LOCKABLE);
+      const openUnitControls = async () => {
         await late.click("#openSettings");
-        await holdAndRefuseNextSave();
-        await late.click('#unitSegments [data-value="lb"]');
+        await openPanel("#progressionRow", "#progressionDetails");
+      };
+      const holdUnitChange = async (unit) => {
+        await holdNextSave();
+        await pickUnit(unit);
         await late.waitForFunction(() => window.__saveHeld === true);
-        await late.click('#unitSegments [data-value="kg"]');
-        await late.click('#unitSegments [data-value="lb"]');
+      };
+      const everywhere = (seen, value) => Object.values(seen).every((one) => one === value);
+
+      for (const pressSave of [false, true]) {
+        const label = pressSave ? "unit kg → lb → kg, then Save settings" : "unit kg → lb → kg";
+        await scenario(label, async () => {
+          await openUnitControls();
+          await holdUnitChange("lb");
+          await tap('#unitSegments [data-value="kg"]');
+          if (pressSave) await tap("#saveSettings");
+          const during = await unitControls();
+          await releaseAndDrain();
+          const after = await unitControls();
+          const unit = { ...(await observe(unitOf)), field: after.field, drawn: after.drawn };
+          check(during.usable === 0, `${label}: unit, effort and Save hold still while the unit is being saved`, during);
+          check(
+            everywhere(unit, during.field) && during.drawn === during.field,
+            `${label}: what the control showed last is stored`,
+            { during, unit }
+          );
+          await pickUnit("kg");
+          await flushStorage(late);
+          const back = { ...(await observe(unitOf)), field: (await unitControls()).field };
+          check(after.usable === LOCKABLE.length && everywhere(back, "kg"), `${label}: after it, kg can be picked again`, { after, back });
+        });
+      }
+
+      await scenario("unit dragged to lb and back", async () => {
+        const label = "unit dragged to lb and back";
+        const moveTo = async (unit) => {
+          const box = await late.locator(`#unitSegments [data-value="${unit}"]`).boundingBox();
+          await late.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 4 });
+        };
+        await late.click("#openSettings");
+        await late.locator("#unitSegments").scrollIntoViewIfNeeded();
+        await holdNextSave();
+        await moveTo("kg");
+        await late.mouse.down();
+        await moveTo("lb");
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await moveTo("kg");
+        await late.mouse.up();
+        const during = await unitControls();
         await releaseAndDrain();
-        await checkFirstSaveRefused(label);
-        const unit = { ...(await observe((snapshot) => snapshot?.settings?.unit)), field: await late.locator("#unit").inputValue() };
-        check(Object.values(unit).every((value) => value === "lb"), `${label}: the last pick is kept`, unit);
+        const after = await unitControls();
+        const unit = { ...(await observe(unitOf)), field: after.field, drawn: after.drawn };
+        check(
+          everywhere(unit, during.field) && during.drawn === during.field && after.usable === LOCKABLE.length,
+          `${label}: what the control showed last is stored`,
+          { during, after, unit }
+        );
       });
 
-      await scenario("a unit refused, redrawn and picked again", async () => {
-        const label = "a unit refused, redrawn and picked again";
+      await scenario("unit changed with the arrow keys", async () => {
+        const label = "unit changed with the arrow keys";
         await late.click("#openSettings");
-        await holdAndRefuseNextSave();
-        await late.click('#unitSegments [data-value="lb"]');
+        await late.locator('#unitSegments [data-value="kg"]').focus();
+        await holdNextSave();
+        await late.keyboard.press("ArrowRight");
         await late.waitForFunction(() => window.__saveHeld === true);
-        await late.click("#telemetryToggle");
-        const redrawn = await late.locator("#unit").inputValue();
-        await late.click('#unitSegments [data-value="lb"]');
         await releaseAndDrain();
-        await checkFirstSaveRefused(label);
-        const unit = { ...(await observe((snapshot) => snapshot?.settings?.unit)), field: await late.locator("#unit").inputValue() };
+        const focused = await late.evaluate(() => document.activeElement?.dataset?.value ?? document.activeElement?.tagName);
+        check(everywhere(await observe(unitOf), "lb") && focused === "lb", `${label}: the control still has focus after the save`, { focused });
+      });
+
+      await scenario("a bodyweight filled in, then a unit change and Save settings", async () => {
+        const label = "a bodyweight filled in, then a unit change and Save settings";
+        await openUnitControls();
+        await late.evaluate(() => { document.querySelector("#sessionBodyweight").value = "80"; });
+        await holdUnitChange("lb");
+        await tap("#saveSettings");
+        await releaseAndDrain();
+        const shown = await late.evaluate(() => Number(document.querySelector("#sessionBodyweight").value));
+        check(Math.abs(shown - 176.37) < 0.01, `${label}: the bodyweight is converted once`, { shown });
+      });
+
+      for (const [from, to] of [["kg", "lb"], ["lb", "kg"]]) {
+        const label = `unit ${from} → ${to} while a rest is typed`;
+        await scenario(label, async () => {
+          const jumpOf = (snapshot) => snapshot?.settings?.minJump;
+          await openRestField();
+          if (from === "lb") {
+            await pickUnit("lb");
+            await flushStorage(late);
+            await late.waitForFunction(() => document.querySelector("#minJumpUnit").textContent === "lb");
+          }
+          const before = await observe(jumpOf);
+          await holdUnitChange(to);
+          await late.locator("#restSec").fill("9");
+          await releaseAndDrain();
+          await late.locator("#restSec").pressSequentially("0");
+          await late.locator("#restSec").blur();
+          await flushStorage(late);
+          const jump = await observe(jumpOf);
+          const rest = await observe(restOf);
+          const unit = await observe(unitOf);
+          check(
+            before.live === 2.5 && everywhere(jump, 2.5) && everywhere(rest, 90) && everywhere(unit, to),
+            `${label}: the smallest jump keeps its weight`,
+            { before, jump, rest, unit }
+          );
+        });
+      }
+
+      await scenario("a unit change, a repaint, then a rest typed", async () => {
+        const label = "a unit change, a repaint, then a rest typed";
+        await openRestField();
+        await holdUnitChange("lb");
+        await late.click("#telemetryToggle");
+        const repainted = await unitControls();
+        await late.locator("#restSec").fill("9");
+        await releaseAndDrain();
+        const after = await unitControls();
+        await late.locator("#restSec").pressSequentially("0");
+        await late.locator("#restSec").blur();
+        await flushStorage(late);
+        const unit = { ...(await observe(unitOf)), field: (await unitControls()).field };
         check(
-          redrawn === "kg" && Object.values(unit).every((value) => value === "lb"),
-          `${label}: the second pick is kept`,
-          { redrawn, unit }
+          repainted.field === "lb" && repainted.usable === 0 && after.usable === LOCKABLE.length && everywhere(unit, "lb"),
+          `${label}: the unit is kept, and its control can be used again`,
+          { repainted, after, unit }
+        );
+      });
+
+      for (const stay of [false, true]) {
+        const label = `Settings closed during a unit save, ${stay ? "opened again before it ends" : "opened again later"}`;
+        await scenario(label, async () => {
+          await late.click("#openSettings");
+          await holdUnitChange("lb");
+          await late.click("#settingsBack");
+          let during = null;
+          if (stay) {
+            await late.click("#openSettings");
+            during = await unitControls();
+          }
+          await releaseAndDrain();
+          if (!stay) await late.click("#openSettings");
+          const after = await unitControls();
+          const unit = { ...(await observe(unitOf)), field: after.field, drawn: after.drawn };
+          check(
+            (!during || (during.usable === 0 && during.field === "lb")) && after.usable === LOCKABLE.length && everywhere(unit, "lb"),
+            `${label}: the unit is kept, and its control can be used again`,
+            { during, after, unit }
+          );
+        });
+      }
+
+      for (const typing of [false, true]) {
+        const label = typing ? "a unit refused while a rest is typed" : "a unit refused";
+        await scenario(label, async () => {
+          await openRestField();
+          await holdAndRefuseNextSave();
+          await pickUnit("lb");
+          await late.waitForFunction(() => window.__saveHeld === true);
+          if (typing) await late.locator("#restSec").fill("9");
+          await releaseAndDrain();
+          await checkFirstSaveRefused(label);
+          const after = await unitControls();
+          check(
+            after.field === "kg" && after.drawn === "kg" && after.usable === LOCKABLE.length,
+            `${label}: the control is back on the stored unit and can be used again`,
+            after
+          );
+          await pickUnit("lb");
+          await flushStorage(late);
+          const unit = await observe(unitOf);
+          check(everywhere(unit, "lb"), `${label}: picked again, it is stored`, unit);
+        });
+      }
+
+      await scenario("a unit save that throws", async () => {
+        const label = "a unit save that throws";
+        await late.click("#openSettings");
+        await late.evaluate(() => {
+          navigator.locks.request = () => {
+            delete navigator.locks.request;
+            window.__lockThrew = true;
+            return Promise.reject(new Error("no lock, by the test"));
+          };
+        });
+        await pickUnit("lb");
+        await late.waitForFunction(() => window.__lockThrew === true && !document.querySelector("#saveSettings").disabled);
+        const after = await unitControls();
+        check(
+          after.field === "kg" && after.drawn === "kg" && after.usable === LOCKABLE.length,
+          `${label}: the control is back on the stored unit and can be used again`,
+          after
+        );
+      });
+
+      await scenario("the effort changed while its save is open", async () => {
+        const label = "the effort changed while its save is open";
+        const modeOf = (snapshot) => snapshot?.settings?.rirMode;
+        const effort = () => late.evaluate(() => document.querySelector('input[name="rirMode"]:checked').value);
+        await openUnitControls();
+        await holdNextSave();
+        await late.click("#rirModeRow");
+        await late.click('#nativeContextMenu [data-menu-value="effort"]');
+        await late.waitForSelector("#nativeContextMenu", { state: "detached" });
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await tap("#rirModeRow");
+        const during = { ...(await unitControls()), effort: await effort(), menus: await late.locator("#nativeContextMenu").count() };
+        if (during.menus) await late.keyboard.press("Escape");
+        await releaseAndDrain();
+        const after = { ...(await unitControls()), effort: await effort() };
+        check(
+          during.menus === 0 && during.usable === 0 && during.effort === "effort" &&
+            after.usable === LOCKABLE.length && after.effort === "effort" && everywhere(await observe(modeOf), "effort"),
+          `${label}: no second menu opens, and the choice is kept`,
+          { during, after }
         );
       });
 
@@ -1851,12 +2049,13 @@ try {
       await startFromOneWaitingSave("a start with no stored state and one waiting rest put back", () =>
         enter("#restSec", "30"), { rest: 30, name: "Alpha" });
 
-      // Last: these two leave a workout in progress.
+      // Last: these leave a workout in progress.
       await scenario("the effort menu used twice in a workout", async () => {
         const label = "the effort menu used twice in a workout";
         const modeOf = (snapshot) => snapshot?.settings?.rirMode;
+        const arrow = "#workout .exercise.is-current .focus-shelf [data-effmenu]";
         const pick = async (stage) => {
-          await late.click("#workout .exercise.is-current .focus-shelf [data-effmenu]");
+          await late.click(arrow);
           await late.click(`#nativeContextMenu [data-menu-value="${stage}"]`);
           await late.waitForSelector("#nativeContextMenu", { state: "detached" });
         };
@@ -1866,8 +2065,15 @@ try {
         await holdNextSave();
         await pick("a");
         await checkFirstSaveHeld(label, modeOf, "effort", "numeric");
-        await pick("c");
+        await late.click(arrow);
+        const menus = await late.locator("#nativeContextMenu").count();
+        check(menus === 0, `${label}: the arrow does nothing while the first choice is being saved`, { menus });
+        if (menus) await late.keyboard.press("Escape");
+        await late.waitForSelector("#nativeContextMenu", { state: "detached" });
         await late.evaluate(() => window.__releaseHeldSave());
+        await waitForAsyncCondition(late, () => window.__repforgeStorage.flush().then(() =>
+          window.__repforgeWorkoutDraft.current()?.program.rirMode === "effort"), null, { timeout: 10000 });
+        await pick("c");
         const settled = await waitForAsyncCondition(late, (key) => window.__repforgeStorage.flush().then(() =>
           JSON.parse(localStorage.getItem(key)).settings.rirMode === "numeric" &&
           window.__repforgeWorkoutDraft.state().settings.rirMode === "numeric" &&
@@ -1880,9 +2086,24 @@ try {
         );
       });
 
+      await scenario("unit changed in a workout, then Save settings", async () => {
+        const label = "unit changed in a workout, then Save settings";
+        await late.evaluate(() => window.__repforgeEnterWorkout({}));
+        await late.locator('[data-k="race-press_1_load"]').fill("60");
+        await late.evaluate(() => window.__repforgeWorkoutDraft.flush());
+        await late.evaluate(() => window.__repforgeShowSettings());
+        await openPanel("#progressionRow", "#progressionDetails");
+        await holdUnitChange("lb");
+        await tap("#saveSettings");
+        await releaseAndDrain();
+        const refused = await late.evaluate(() => document.querySelector("#toast").textContent === window.RepForgeI18n.t("toast.draft_conflict_retry"));
+        const draft = JSON.parse((await readBoth(late)).draft);
+        const unit = { ...(await observe(unitOf)), field: (await unitControls()).field, draft: draft?.program.unit };
+        check(!refused && everywhere(unit, "lb"), `${label}: no second save is refused, and the workout has the new unit`, { refused, unit });
+      });
+
       await scenario("unit changed in a workout, then a repaint and a switch", async () => {
         const label = "unit changed in a workout, then a repaint and a switch";
-        const unitOf = (snapshot) => snapshot?.settings?.unit;
         await late.evaluate(() => window.__repforgeEnterWorkout({}));
         await late.locator('[data-k="race-press_1_load"]').fill("60");
         await late.locator('[data-k="race-press_1_reps"]').fill("10");

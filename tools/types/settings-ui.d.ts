@@ -112,6 +112,7 @@ type SettingsTelemetryService = {
 type SettingsMotionService = {
   syncNativeControls?: (root: HTMLElement | null) => void;
   reducedMotion?: () => boolean;
+  focusQuietly?: (node: Element) => void;
 };
 
 type SettingsRestTimerService = {
