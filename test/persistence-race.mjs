@@ -1667,6 +1667,25 @@ try {
         check(Object.values(unit).every((value) => value === "lb"), `${label}: the last pick is kept`, unit);
       });
 
+      await scenario("a unit refused, redrawn and picked again", async () => {
+        const label = "a unit refused, redrawn and picked again";
+        await late.click("#openSettings");
+        await holdAndRefuseNextSave();
+        await late.click('#unitSegments [data-value="lb"]');
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await late.click("#telemetryToggle");
+        const redrawn = await late.locator("#unit").inputValue();
+        await late.click('#unitSegments [data-value="lb"]');
+        await releaseAndDrain();
+        await checkFirstSaveRefused(label);
+        const unit = { ...(await observe((snapshot) => snapshot?.settings?.unit)), field: await late.locator("#unit").inputValue() };
+        check(
+          redrawn === "kg" && Object.values(unit).every((value) => value === "lb"),
+          `${label}: the second pick is kept`,
+          { redrawn, unit }
+        );
+      });
+
       await scenario("a rest refused while a unit change is open", async () => {
         const label = "a rest refused while a unit change is open";
         await openRestField();
