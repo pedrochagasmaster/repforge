@@ -227,15 +227,19 @@ concurrent jobs, so a run that overlaps another one queues a few shards for
 about one shard's duration; that is why the count is not simply "as many as
 possible".
 
-Each runner works on up to four commands at once (`RUNNER_SLOTS` in
+Each runner works on up to three commands at once (`RUNNER_SLOTS` in
 `test/suites.mjs`, `REPFORGE_SUITE_CONCURRENCY` in the `fast`, `browser`,
-`full-browser` and `full-capture` jobs). A browser suite
+`full-browser` and `full-capture` jobs). Three is temporary. With four, three of
+the first nine full-lane runs went red on tests that then passed alone (runs
+52042120788, 52042400884 and 52049884908, 2026-12-27). Go back to four when the
+known timing tests are fixed and ten consecutive full-lane runs have finished
+without a test that failed and then passed on its replay. A browser suite
 mostly waits on timers and the page: one at a time, a shard kept 1.33 of the
 runner's four cores busy; four at a time, 3.5 (lab run 51783972171, 2026-12-25).
 Commands start longest-first by `seconds`, so a shard is never shorter than its
 longest command. Every command keeps its own process, browser, artifact
 directory and timeout. `seconds` is a command's time on a runner of its own;
-beside three others the same command takes longer, about 1.4 times in the full
+beside three others the same command took longer, about 1.4 times in the full
 lane and 1.8 times in the PR lane (December 27 below), so compare its job-summary
 time with that in mind. A diagnostic replay waits until the
 other commands finish and runs alone, so a failure that needs load shows as
@@ -256,7 +260,7 @@ every full-lane command's `seconds` is the larger of the two). It had grown to
 about 22,200 s, and twelve runners at roughly 1,850 s each ran close enough to
 the 40-minute job limit that slower runners were cancelled four times that day.
 Fourteen runners now hold about 1,230 s of `seconds` each and work through it
-four commands at a time. The same measurement put one UI-system render at
+several commands at a time. The same measurement put one UI-system render at
 7.12 s, so `UI_SYSTEM_STATE_SECONDS` is 7.5. The sweeps are split into fine
 stripes, 21 for the role audit and 36 for the catalog verify: one stripe keeps
 less than one core busy (0.71 for UI-system), and four stripes side by side
