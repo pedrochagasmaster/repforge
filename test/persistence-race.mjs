@@ -830,7 +830,7 @@ try {
         await releaseAndDrain();
         const seen = { ...(await observe(nameOf)), field: await late.locator("#programName").inputValue() };
         check(
-          seen.local === "Alpha" && seen.idb === "Alpha" && seen.live === "Alpha",
+          seen.local === "Alpha" && seen.idb === "Alpha" && seen.live === "Alpha" && seen.field === "Alpha",
           "a program name changed and changed back keeps the last value",
           seen
         );
@@ -918,6 +918,39 @@ try {
         await renameOverRefusedSave("refused name Alpha → Beta → Gamma → Beta", ["Beta", "Gamma", "Beta"]);
         const seen = await programNames();
         check(allNamed(seen, "Beta"), "the last name wins over a refused save of the same name", seen);
+      });
+
+      await scenario("refused name, header drawn again", async () => {
+        await openProgram();
+        await holdAndRefuseNextSave();
+        await enter("#programName", "Beta");
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await late.click('nav button[data-view="log"]');
+        await openProgram();
+        await releaseAndDrain();
+        await checkFirstSaveRefused("refused name, header drawn again");
+        const seen = await programNames();
+        check(allNamed(seen, "Alpha"), "a refused name does not stay on screen", seen);
+      });
+
+      await scenario("rest refused, a switch while it was open", async () => {
+        await openRestField();
+        await holdAndRefuseNextSave();
+        await enter("#restSec", "15");
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await late.click("#restChimeToggle");
+        await releaseAndDrain();
+        await checkFirstSaveRefused("rest refused, a switch while it was open");
+        // The switch's save is followed by one that carries the refused rest.
+        await flushStorage(late);
+        const rest = { ...(await observe(restOf)), field: await late.locator("#restSec").inputValue() };
+        const chime = await observe((snapshot) => snapshot?.settings?.restChime);
+        check(
+          [rest.local, rest.idb, rest.live].every((value) => value === 15) && rest.field === "15" &&
+            [chime.local, chime.idb, chime.live].every((value) => value === false),
+          "a refused change is not lost to a change made while it was open",
+          { rest, chime }
+        );
       });
 
       await scenario("switch refused while a number is typed", async () => {

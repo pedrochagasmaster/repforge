@@ -2916,7 +2916,8 @@ const stageSettings=stage=>({rirMode:stage==="a"?"effort":"numeric"});
 /** The draft side of a mode change: a live DraftV2 takes `setRirMode` in the settings commit, so the two never
  *  disagree. No draft needs nothing; a draft that refuses (one that is finishing) blocks the change. */
 function draftRirModeEffect(expectedRaw,newMode){
-  if(expectedRaw==null)return null;
+  // A draft that an open save is to clear must be gone when this one is stored, or the two would disagree.
+  if(expectedRaw==null)return readDraftRaw()==null?null:destructiveDraftClearEffect(null);
   const parsed=WorkoutDraft?.parse(expectedRaw);
   if(parsed?.kind!=="valid")return{status:DRAFT_EFFECT_INVALID,effect:null,reason:"v2-rir-mode"};
   if(parsed.draft.program.rirMode===newMode)return null;
@@ -4361,6 +4362,9 @@ function intendedState(){
   const intended=cloneSnapshot(openProposals.reduce((soFar,{from,proposal,replace})=>
     replace?proposal:rebaseStateChange(from,proposal,soFar),state));
   intended[STORAGE_REV]=readRevision(state);
+  // The receipt of an activation still being saved belongs to that save: boot discards a journal that carries it.
+  if(state[STORAGE_SETUP_TXN]===undefined)delete intended[STORAGE_SETUP_TXN];
+  else intended[STORAGE_SETUP_TXN]=cloneSnapshot(state[STORAGE_SETUP_TXN]);
   return intended}
 /** The draft as the open saves will leave it. */
 function intendedDraftRaw(){
@@ -12599,15 +12603,21 @@ function renderProgramHeader(){
   startInp.onchange=async()=>{if(installedProgramEditor?.isCommitting?.())return;
     const captured=startInp.value,result=await persistProgramMeta({started:captured||null});
     if(result.localOk||result.idbOk)renderProgramOverview();
-    else if(startInp.value===captured)startInp.value=intendedState().programMeta?.started||""};
+    else restoreProgramField("#programStarted",captured,"started")};
 }
+/** A refused name or date goes back to what the lifter last asked for, in the field on screen now: the header may have
+ *  been drawn again since.
+ *  @param {string} selector @param {string} refused @param {"name"|"started"} key */
+function restoreProgramField(selector,refused,key){
+  const input=setupEditorOpen?null:$(selector);
+  if(input&&input.value===refused)input.value=intendedState().programMeta?.[key]||""}
 
 async function commitProgramName(input){
   if(!input?.isConnected||installedProgramEditor?.isCommitting?.())return;
   const captured=input.value;
   if(captured.trim()===String(intendedState().programMeta?.name??""))return;
   const result=await persistProgramMeta({name:captured});
-  if(!(result.localOk||result.idbOk)&&input.value===captured)input.value=intendedState().programMeta?.name||""}
+  if(!(result.localOk||result.idbOk))restoreProgramField("#programName",captured,"name")}
 function flushProgramName(){
   if(setupEditorOpen)return;
   const input=$("#programName");

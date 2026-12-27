@@ -48,6 +48,8 @@
   /** The unit the smallest load change was painted in.
    *  @type {string|undefined} */
   let paintedJumpUnit;
+  /** A refused change still shows in its control and no save carries it yet. */
+  let refusedStillShown=false;
   /** @type {number} */
   let savesRunning=0;
   /** The unit the session bodyweight field is written in while Settings saves run.
@@ -333,7 +335,7 @@
     const deg=$("#storageDegraded");
     if(deg){const on=!!DurableState.getStorageHealth().degraded;deg.textContent=on?t("settings.storage.degraded"):"";deg.classList.toggle("hidden",!on);deg.hidden=!on}
     const sz=$("#storageSize");if(sz){try{const bytes=new Blob([localStorage.getItem(KEY)||""]).size;sz.textContent=bytes>1048576?`${fmt(+(bytes/1048576).toFixed(1))} MB`:`${Math.max(1,Math.round(bytes/1024))} KB`}catch{sz.textContent="—"}}
-    shown=readControls();
+    shown=readControls();refusedStillShown=false;
   }
 
   /* Which settings a save changed (Plan 071 §5.5): names only, never values. */
@@ -349,7 +351,8 @@
   /** A refused save that is not repainted leaves its controls as they are, so they count as changed again.
    *  @param {Record<string, string|boolean|undefined>} saved
    *  @param {Record<string, string|boolean|undefined>} before What was shown when that save was made. */
-  function markUnsaved(saved,before){for(const key of Object.keys(saved))if(shown[key]===saved[key])shown[key]=before[key]}
+  function markUnsaved(saved,before){
+    for(const key of Object.keys(saved))if(saved[key]!==before[key]&&shown[key]===saved[key]){shown[key]=before[key];refusedStillShown=true}}
   /* Converted from the unit the field is really in: an earlier unit save may have been refused. */
   /** @param {string} unit The unit just accepted. */
   function convertBodyweightField(unit){
@@ -419,7 +422,7 @@
         timer:flag("notifyTimer",kept.notify?.timer!==false),session:flag("notifySession",kept.notify?.session!==false),
         unfinished:flag("notifyUnfinished",kept.notify?.unfinished!==false),missed:flag("notifyMissed",kept.notify?.missed!==false)})});
     // After any control put back above, so that one does not count as changed next time.
-    const before=shown,saved=readControls();shown={...saved};
+    const before=shown,saved=readControls();shown={...saved};refusedStillShown=false;
     if(!savesRunning++)bodyweightUnit=state.settings.unit;
     let result;
     try{result=await commitProposedState(proposal,storageIO,{effect:unitEffect||modeEffect,from})}
@@ -437,6 +440,8 @@
     // in Settings is the lifter saying it plainly — it wins.
     if(oldRestSec!==updated.settings.restSec)applyRest(getRestTimer().setLength(getRestClock(),0));
     if(oldLang!==updated.settings.lang&&I18N)I18N.setLang(updated.settings.lang);
+    // An earlier change refused while this save was open is stored now, before a repaint would drop it.
+    if(editRevision===settingsEditRevision&&refusedStillShown)return commitSettings(silent);
     if(editRevision===settingsEditRevision)render();
     if(!silent)toast(t("toast.settings_saved"));
     return result}
