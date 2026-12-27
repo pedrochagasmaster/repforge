@@ -1,0 +1,43 @@
+# Throwaway: shows which new scenarios fail on older code. Lives only on 10wh-bench/red-*, never on main.
+name: 10WH red proof
+on:
+  push:
+    branches: ["10wh-bench/red-**"]
+permissions:
+  contents: read
+jobs:
+  red:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false, filter: "blob:none", ref: a036077108b456222513eabf86b199bcbfe3110e, path: head, sparse-checkout-cone-mode: false, sparse-checkout: "/*\n!/docs/\n" }
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false, filter: "blob:none", ref: 7f0a47060bbb626e474f5c595069788168dffc13, path: first, sparse-checkout-cone-mode: false, sparse-checkout: "/*\n!/docs/\n" }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: "22", cache: npm, cache-dependency-path: test/package-lock.json }
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/playwright-apt
+          key: playwright-${{ runner.os }}-${{ hashFiles('test/package-lock.json') }}-apt1
+      - working-directory: test
+        run: |
+          npm ci
+          if compgen -G "$HOME/.cache/playwright-apt/*.deb" >/dev/null; then sudo cp "$HOME"/.cache/playwright-apt/*.deb /var/cache/apt/archives/; fi
+          npx playwright install --with-deps --only-shell chromium
+      - run: |
+          port=8101
+          for d in head first; do
+            rm -rf "$d/test/node_modules"; ln -s "$PWD/test/node_modules" "$d/test/node_modules"
+            cp .10wh/persistence-race.mjs "$d/test/persistence-race.mjs"
+            (cd "$d" && CF_PAGES_BRANCH= POSTHOG_ENABLE_PREVIEWS=false POSTHOG_PROJECT_TOKEN= node scripts/generate-posthog-config.mjs)
+            python3 -m http.server $port --bind 127.0.0.1 --directory "$d" >/dev/null 2>&1 &
+            sleep 1
+            echo "=== $d"
+            (cd "$d" && REPFORGE_URL="http://127.0.0.1:$port/" node test/persistence-race.mjs) 2>&1 || true
+            port=$((port+1))
+          done
