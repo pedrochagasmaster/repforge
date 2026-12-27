@@ -1633,6 +1633,40 @@ try {
         );
       });
 
+      await scenario("a number typed, then Save settings", async () => {
+        const label = "a number typed, then Save settings";
+        await late.click("#openSettings");
+        await openPanel("#progressionRow", "#progressionDetails");
+        const hardOf = (snapshot) => snapshot?.settings?.hardRir;
+        const before = await observe(hardOf);
+        await holdAndRefuseNextSave();
+        await late.locator("#hardRir").fill("3");
+        await late.click("#saveSettings");
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await releaseAndDrain();
+        await checkFirstSaveRefused(label);
+        const seen = { ...(await observe(hardOf)), field: +(await late.locator("#hardRir").inputValue()) };
+        check(
+          before.local !== 3 && Object.values(seen).every((value) => value === 3),
+          `${label}: the button saves the number, though the save before it was refused`,
+          { before, seen }
+        );
+      });
+
+      await scenario("a unit refused, put back and picked again", async () => {
+        const label = "a unit refused, put back and picked again";
+        await late.click("#openSettings");
+        await holdAndRefuseNextSave();
+        await late.click('#unitSegments [data-value="lb"]');
+        await late.waitForFunction(() => window.__saveHeld === true);
+        await late.click('#unitSegments [data-value="kg"]');
+        await late.click('#unitSegments [data-value="lb"]');
+        await releaseAndDrain();
+        await checkFirstSaveRefused(label);
+        const unit = { ...(await observe((snapshot) => snapshot?.settings?.unit)), field: await late.locator("#unit").inputValue() };
+        check(Object.values(unit).every((value) => value === "lb"), `${label}: the last pick is kept`, unit);
+      });
+
       await scenario("a rest refused while a unit change is open", async () => {
         const label = "a rest refused while a unit change is open";
         await openRestField();
@@ -1682,6 +1716,8 @@ try {
           await holdNextSave();
           await late.click("#notifyToggle");
           await checkFirstSaveHeld(`notifications ${first ? "off → on → off" : "on → off → on"}`, enabledOf, first, !first);
+          const shown = (await late.getAttribute("#notifyToggle", "aria-pressed")) === "true";
+          check(shown === first, `the notifications switch shows ${first ? "on" : "off"} while that save is open`, { shown });
           await late.click("#notifyToggle");
           await releaseAndDrain();
           await late.waitForFunction(() => document.querySelector("#notifyToggle").getAttribute("aria-busy") === "false");
