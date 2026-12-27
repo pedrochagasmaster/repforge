@@ -419,7 +419,7 @@ const FULL_INPUT_RULES = [
 // Shared rendering, runtime and verification foundations: no reviewed owner can bound them.
 const FULL_FOUNDATION = /^(?:motion-layer\.js|motion-polish\.css|index\.html|sw\.js|manifest\.webmanifest|vendor\/|fonts\/|icons\/|assets\/|i18n(?:-(?:en|pt)\.json|\.js)|exercises\.js|\.github\/|test\/browser\.mjs|test\/suites\.mjs|tools\/ui-screens\/|tools\/(?:test-selection|run-tests|ci-plan|ci-captures|local-preview|visual-domains|critical-ui|ui-system-core|ui-system-rendered|compare-ui-screens|check-ui-screens)\.mjs$|docs\/ui-screens\/(?:manifest|entry-semantics)\.json$|tools\/ui-role-inventory\.json$)/;
 const SUITE_DOMAIN_FOR_VISUAL = { session: "workout" };
-export const FULL_TARGET_SHARD_SECONDS = 480;
+export const FULL_TARGET_SHARD_SECONDS = 1200;
 
 const ALL_FULL = (reason) => ({ mode: "all", ids: null, screens: null, reasons: [reason] });
 
@@ -552,7 +552,7 @@ export function fullLaneEntries(selection, { manifest = loadManifest() } = {}) {
   ];
 }
 
-/** Full-lane runners for these browser commands: the complete lane keeps FULL_SHARDS, a targeted one about eight minutes each. */
+/** Full-lane runners for these browser commands: the complete lane keeps FULL_SHARDS, a targeted one FULL_TARGET_SHARD_SECONDS of work each. */
 export function fullShardCount(browser) {
   if (!browser.length) return 1;
   if (browser.length === FULL.filter(({ lane }) => lane === "full-browser").length
