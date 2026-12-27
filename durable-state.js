@@ -1143,8 +1143,9 @@
     notifyHealthListeners(result);
   }
 
-  /** @param {DurableSnapshot} snapshot @param {StorageAdapter} [io] @returns {Promise<WriteResult>} */
-  async function writeSnapshot(snapshot, io = storageIO) {
+  /** `interim`: another write follows in the same call, so a one-copy result here is not reported as storage health.
+   *  @param {DurableSnapshot} snapshot @param {StorageAdapter} [io] @param {{ interim?: boolean }} [opts] @returns {Promise<WriteResult>} */
+  async function writeSnapshot(snapshot, io = storageIO, { interim = false } = {}) {
     const adapter = requireAdapter(io, "writeSnapshot"), target = cloneSnapshot(snapshot), revision = readRevision(target);
     if (!stateSchema().isValidStateShape(target)) return { revision, localOk: false, idbOk: false, conflict: true, stateInvalid: true, code: "invalid-state" };
     if (adapter === storageIO && isMutationFrozen()) return { revision, localOk: false, idbOk: false, conflict: true, transferFrozen: true, code: "install-transfer-frozen" };
@@ -1156,7 +1157,7 @@
     const result = transferFrozen
       ? { revision, localOk, idbOk, conflict: true, transferFrozen: true, code: "install-transfer-frozen" }
       : { revision, localOk, idbOk, ...(localQuota ? { localQuota } : null) };
-    noteWriteHealth(result);
+    if (!(interim && !transferFrozen && localOk !== idbOk)) noteWriteHealth(result);
     return result;
   }
 
@@ -1695,7 +1696,8 @@
     }
     let result = preparedResult;
     if (writePrepared) {
-      result = await writeSnapshot(prepared, adapter);
+      // A draft transaction's intermediate record is written over next, by the final state or by the rollback.
+      result = await writeSnapshot(prepared, adapter, { interim: !!txn && !retainRecordOnReplicaPartial });
       if (retainRecordOnReplicaPartial && result.localOk !== result.idbOk) {
         return { kind: "write-partial-retained", accepted: false, rejected: false, settled: false, snapshot: prepared, result };
       }

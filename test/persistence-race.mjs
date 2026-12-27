@@ -97,6 +97,28 @@ function loggedState(revision = 30) {
   return snapshot;
 }
 
+/** 60 sessions of 18 sets, about 1.4 million characters: the pending journal's three copies no longer fit beside it. */
+function heavyState() {
+  const snapshot = seededState();
+  snapshot._storageRevision = 40;
+  const row = loggedState().log[0];
+  for (let k = 0; k < 60; k++) {
+    const date = new Date(Date.UTC(2026, 3, 1 + k * 2, 12)).toISOString();
+    for (let set = 1; set <= 18; set++) {
+      snapshot.log.push({ ...row, session: `heavy-${k}`, date: date.slice(0, 10), created: date, set, notes: "x".repeat(1040) });
+    }
+  }
+  return snapshot;
+}
+
+async function enterAndCompleteOnlySet(page) {
+  await page.evaluate(() => window.__repforgeEnterWorkout({}));
+  await page.locator('[data-k="race-press_1_load"]').fill("60");
+  await page.locator('[data-k="race-press_1_reps"]').fill("10");
+  await chooseRepsLeft(page, "1");
+  await completeOnlySet(page);
+}
+
 async function waitForApp(page) {
   await page.waitForFunction(() => window.__repforgeBooted === true, undefined, { timeout: 15000 });
   await page.waitForFunction(
@@ -668,6 +690,86 @@ try {
       await writer.evaluate(() => window.__restoreJournalQuotaPatch?.());
     } finally {
       await quotaContext.close();
+    }
+  }
+
+  console.log("\nlarge saved state");
+  {
+    const heavyContext = await browser.newContext();
+    const lifter = await heavyContext.newPage();
+    const warnings = [];
+    lifter.on("console", (message) => { if (message.type() === "warning") warnings.push(message.text()); });
+    const added = (snapshot) => [...new Set((snapshot?.log || []).map((row) => row.session))].filter((id) => !id.startsWith("heavy-"));
+    const openSeeded = async () => {
+      await putBoth(lifter, heavyState());
+      await lifter.reload({ waitUntil: "domcontentloaded" });
+      await waitForApp(lifter);
+    };
+    try {
+      await lifter.goto(BASE, { waitUntil: "domcontentloaded" });
+      await waitForApp(lifter);
+      await openSeeded();
+      await enterAndCompleteOnlySet(lifter);
+      const saved = await lifter.evaluate(async () => {
+        const result = await window.__repforgeSaveWorkout();
+        await window.__repforgeStorage.flush();
+        const toast = document.querySelector("#toast")?.textContent.trim() || "";
+        return {
+          committed: result?.committed, localOk: result?.localOk, idbOk: result?.idbOk,
+          degraded: window.__repforgeStorage.health().degraded,
+          banner: document.querySelector("#storageDegraded")?.textContent || "",
+          warned: ["toast.storage_full", "toast.storage_degraded"].some((key) => toast === window.RepForgeI18n.t(key)),
+        };
+      });
+      check(warnings.some((text) => text.startsWith("pending state journal failed")),
+        "large state precondition: the pending journal did not fit", warnings);
+      check(saved.committed === true && saved.localOk && saved.idbOk && !saved.degraded && !saved.banner && !saved.warned,
+        "a finish on a large saved state commits to both replicas with no storage warning", saved);
+      await lifter.reload({ waitUntil: "domcontentloaded" });
+      await waitForApp(lifter);
+      const after = await readBoth(lifter);
+      const [session] = added(after.local);
+      await lifter.evaluate(() => document.querySelector('nav button[data-view="history"]').click());
+      await lifter.locator(`#sessions article.session[data-sess="${session}"]`).waitFor({ state: "visible", timeout: 15000 });
+      check(added(after.local).length === 1 && added(after.idb)[0] === session && after.draft === null,
+        "the saved workout is in history after a reload, in both replicas", { local: added(after.local), idb: added(after.idb) });
+
+      await openSeeded();
+      await enterAndCompleteOnlySet(lifter);
+      const refused = await lifter.evaluate(async () => {
+        let ballast = 0;
+        for (let size = 1 << 22; size >= 1;) {
+          try { localStorage.setItem(`ballast_${ballast}`, "x".repeat(size)); ballast++; }
+          catch { size >>= 1; }
+        }
+        const result = await window.__repforgeSaveWorkout();
+        return { journalFailed: result?.journalFailed, committed: result?.committed };
+      });
+      await lifter.locator("#draftRecovery").waitFor({ state: "visible", timeout: 15000 });
+      const recovery = await lifter.evaluate(() => ({
+        title: document.querySelector("#draftRecoveryTitle").textContent,
+        body: document.querySelector("#draftRecoveryBody").textContent,
+        wantTitle: window.RepForgeI18n.t("draft.recovery.persist.title"),
+        wantBody: window.RepForgeI18n.t("draft.recovery.persist.body"),
+      }));
+      const untouched = await readBoth(lifter);
+      check(refused.journalFailed === true && refused.committed === false && recovery.title === recovery.wantTitle &&
+        recovery.body === recovery.wantBody && await lifter.locator("#draftRecoveryRetry").isVisible() &&
+        !(await lifter.locator("#draftRecoveryReload").isVisible()) &&
+        added(untouched.local).length === 0 && added(untouched.idb).length === 0 && untouched.draft !== null,
+        "with storage full, the finish is refused as not saved yet, with Retry", { refused, recovery });
+
+      await lifter.evaluate(() => {
+        for (const key of Object.keys(localStorage)) if (key.startsWith("ballast_")) localStorage.removeItem(key);
+      });
+      await lifter.locator("#draftRecoveryRetry").click();
+      await lifter.locator("#draftRecovery").waitFor({ state: "hidden", timeout: 15000 });
+      await flushStorage(lifter);
+      const retried = await readBoth(lifter);
+      check(added(retried.local).length === 1 && added(retried.idb).length === 1 && retried.draft === null,
+        "Retry saves the workout once storage has room again", { local: added(retried.local), idb: added(retried.idb) });
+    } finally {
+      await heavyContext.close();
     }
   }
 } finally {
