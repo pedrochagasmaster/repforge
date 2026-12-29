@@ -27,8 +27,8 @@ the sets and the sessions. Orange marks the rest running, reps beyond the predic
 
 ## Draw the load, not the exercise
 
-The library has 1,345 movements and 228 kinds of equipment. Drawing each movement well is not feasible, and most of that
-work would not help during a set. What the lifter needs to see is the load, and loads are few objects.
+The library has 1,345 movements and 228 kinds of equipment. During a set, what the lifter needs to
+see is the load, and loads are few objects.
 
 ![Barbell in the dark theme, weight stack, dumbbells](render/4-objects.png)
 
@@ -48,16 +48,45 @@ several kinds of equipment is counted once, under the first match, so they show 
 
 **How the parts work.** Each part is a 3D model with real proportions, lit and rendered once in Blender by the same
 orthographic camera. That camera has no perspective, so the page can place a plate anywhere along the bar and it lands
-where the real one would. Seven plates in two colors therefore make every load. The 31 pictures weigh about 360 KB.
-Models and lighting are in `source/`, which needs Blender's Python module and a bold IBM Plex Sans file saved as
-`plex700.ttf` in the parent folder. Pictures are in `parts/`.
+where the real one would. Seven plates in two colors make every load. Enamel is worn at the edges, steel is knurled
+where hands go, and the pictures are in `parts/`.
 
 - The view is one side of the bar, large, because one side is what the lifter loads.
-- Plates that were not on the bar before are orange. They slide on from the free end.
-- A stack shows the pin and the plates it lifts. Real stacks differ, so the drawing carries no numbers of its own.
-- Dumbbells carry their weight on the cap, and heavier ones are larger.
-- Rest is a dial of 60 marks, and one turn is the whole rest.
-- Motion is off when the phone asks for reduced motion.
+- Plates that were not on the bar at the start of the exercise are orange.
+- A stack shows the pin and the numbers on its plates. Real stacks differ, so the numbers are an example.
+- Dumbbells stay on their rack, sized by weight, and the view walks along it.
+
+## The load behaves like a load
+
+![A plate change, frame by frame; numbers are milliseconds](render/5-motion.png)
+
+The page draws the parts on a canvas and moves them with a small simulation instead of animations. The rules:
+
+- **Order is real.** To change an inner plate, the outer ones come off first, over the free end of the sleeve. New
+  plates enter only after the old ones have left the screen.
+- **Nothing passes through anything.** Each plate is stopped by the one before it. The pin leaves its hole before it
+  moves and enters only when it faces the next hole. The extra 2.5 kg weight comes down its rod and lands on the stack.
+- **Mass shows.** Heavier plates start and move more slowly. Iron meets iron and stops: no bounce, no overshoot. On
+  phones that support it, contact gives a short vibration that grows with the mass.
+- **Changing your mind is safe.** A tap in mid-movement turns the parts around from where they are.
+- **The object keeps its place** on the screen before the set, while confirming and during rest.
+- With reduced motion the load changes at once.
+
+`node source/scene.test.mjs source/scene.js` runs hundreds of random and interrupted changes and checks every frame
+for overlap, jumps, parts that appear or vanish in view, and movement after contact.
+
+## A flat body holding the real object
+
+![Four exercises as flat silhouettes holding rendered equipment](render/6-figures.png)
+
+These replace the older generated movement pictures. The body is a flat silhouette, the working muscle is orange, and
+the equipment is the same rendered object as on the stage. A small one opens the exercise's figure from the header.
+
+- They are made by code: a posed body, a mask per muscle and the equipment models. No image generator is involved.
+- The body starts from the MakeHuman base mesh, which is in the public domain (CC0), from the `anny` Python package.
+- The code closes each finger until it touches the bar.
+- Four exercises exist. Each new one needs its own pose, and machines need their own model. Muscle areas and technique
+  need checking by a professional before use. The plates in a figure are an example, not the lifter's load.
 
 **Before this can ship**
 
@@ -69,8 +98,7 @@ Models and lighting are in `source/`, which needs Blender's Python module and a 
 - Have an experienced lifter check every object against real equipment.
 
 The stage band, the dial and rendered objects go further than today's brand guide, which keeps pages flat and orange
-sparse. Adopting them needs the owner's approval and an update to that guide. Movement pictures are left out of this
-screen: they cover only part of the library and come in different styles.
+sparse. Adopting them needs the owner's approval and an update to that guide.
 
 ## Helpful at each moment
 
@@ -101,3 +129,6 @@ screen: they cover only part of the library and come in different styles.
 This version leaves out warm-ups, timed and distance work, test sets, many sets and large text. An earlier study,
 [details.html](details.html), drew those; they need redrawing in this language. The "···" menu only lists the functions
 it would hold. Not checked: a real phone, a screen reader, a save failure and English text.
+
+`source/` holds the models, the figures and the scene. The renders need Blender's Python module, NumPy, Pillow, a bold
+IBM Plex Sans file saved as `plex700.ttf` in the working folder, and for the figures the `anny` package's mesh.
