@@ -5,7 +5,7 @@
 **Scope:** The Focus screen, from the first set of an exercise to the end of the session
 
 Open [the prototype](prototype.html) from a static server at the repository root. Its copy is Portuguese only and its
-workouts and calculations are examples. It loads three illustrations from `assets/exercises/`.
+workouts and calculations are examples. It loads its pictures from `parts/`.
 
 ## The essence
 
@@ -25,28 +25,52 @@ loop at a time, says one thing and offers one main action.
 One visual rule carries all of it: **filled is what you did, hollow is what Taurifer predicts.** It holds for the reps,
 the sets and the sessions. Orange marks the rest running, reps beyond the prediction and the next step.
 
-## Material, not decoration
+## Draw the load, not the exercise
 
-An earlier version had the same words on a blank page and felt unfinished. Every element added since shows something the
-lifter needs, in the black and burnt orange of the illustrations in
-`assets/exercises/`.
+The library has 1,345 movements and 228 kinds of equipment. Drawing each movement well is not feasible, and most of that
+work would not help during a set. What the lifter needs to see is the load, and loads are few objects.
 
-- **The bar is loaded for you.** It shows the plates on each side, heaviest inside. When the load changes, the plates that
-  were not on the bar before are orange, so the lifter sees what to pick up. The EZ bar has its own shape, and a machine
-  shows its stack with the pin in place.
-- **The stage** is one band in the illustrations' paper color. It holds the number of the moment. What Taurifer says sits
-  below it, on the app's page color.
-- **Rest is a dial** of 60 marks. One turn is the whole rest.
-- **The movement** appears beside the exercise name, on the button to the next exercise and at the end of the session.
-- **Motion explains.** Digits roll to the new load, plates slide on from their own side, and the reps count in. All of it
-  is off when the phone asks for reduced motion. Logging a set and answering give a short vibration where supported.
+![Barbell in the dark theme, weight stack, dumbbells](render/4-objects.png)
 
-The band and the dial go further than today's brand guide, which keeps pages flat and orange sparse. Adopting them needs
-the owner's approval and an update to that guide.
+| Object | Movements |
+| --- | --- |
+| Sleeve with plates, on a bar | 231 |
+| Sleeve with plates, on a machine | 187 |
+| Weight stack with a pin (machines and cables) | 318 |
+| Dumbbells | 245 |
+| Kettlebell | 59 |
+| Loose plate | 13 |
+| No load: bodyweight, time or distance | 244 |
+| Not covered: bands, vests and rare items | 48 |
 
-The artwork is an open question. These illustrations are the 96 in `assets/exercises/`. The library now shows Gym visual
-stills on a white ground instead, and most movements have no illustration in this style. Shipping this needs more artwork
-or a layout without it; the bar, the stack and the dial are drawn in code and do not depend on it.
+These counts come from each movement's equipment and metrics in `assets/exercise-catalog.json`. A movement that allows
+several kinds of equipment is counted once, under the first match, so they show the scale and are not final assignments.
+
+**How the parts work.** Each part is a 3D model with real proportions, lit and rendered once in Blender by the same
+orthographic camera. That camera has no perspective, so the page can place a plate anywhere along the bar and it lands
+where the real one would. Seven plates in two colors therefore make every load. The 31 pictures weigh about 360 KB.
+Models and lighting are in `source/`, which needs Blender's Python module and a bold IBM Plex Sans file saved as
+`plex700.ttf` in the parent folder. Pictures are in `parts/`.
+
+- The view is one side of the bar, large, because one side is what the lifter loads.
+- Plates that were not on the bar before are orange. They slide on from the free end.
+- A stack shows the pin and the plates it lifts. Real stacks differ, so the drawing carries no numbers of its own.
+- Dumbbells carry their weight on the cap, and heavier ones are larger.
+- Rest is a dial of 60 marks, and one turn is the whole rest.
+- Motion is off when the phone asks for reduced motion.
+
+**Before this can ship**
+
+- Model the other bars (trap, safety, Swiss and similar), the remaining dumbbell and kettlebell weights, pound plates,
+  bands and vests.
+- Decide what a movement with no object shows. Bodyweight, time and distance have no design yet.
+- Know the equipment. 189 movements list both pin and plate machines, so the app must use the lifter's choice.
+- Show plates only where the bar's weight is known. The app knows the 20 kg barbell today, not other bars.
+- Have an experienced lifter check every object against real equipment.
+
+The stage band, the dial and rendered objects go further than today's brand guide, which keeps pages flat and orange
+sparse. Adopting them needs the owner's approval and an update to that guide. Movement pictures are left out of this
+screen: they cover only part of the library and come in different styles.
 
 ## Helpful at each moment
 

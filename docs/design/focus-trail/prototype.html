@@ -53,8 +53,25 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 .foco .pip.alem{border:2.5px solid var(--laranja)}
 .foco.escuro .redondo,.foco.escuro .chip{background:#352E27}
 .foco{container:foco/size}
-@container foco (max-height:790px){.foco .palco{transform:scale(.8);transform-origin:50% 0;margin-bottom:-24px!important;margin-top:10px!important}.foco .anel{height:180px!important;flex-basis:180px!important}.foco .anel .conta{font-size:56px!important}.foco .barro{padding:8px 0!important}.foco .voz{min-height:0!important;padding:12px 20px!important}.foco .pips{margin-top:12px!important}.foco .chip{height:60px}.foco .friso{height:150px!important}}
+@container foco (max-height:790px){.foco .palco{transform:scale(.74);transform-origin:50% 0;margin-bottom:-54px!important;margin-top:2px!important}.foco .anel{height:148px!important;flex-basis:148px!important}.foco .anel .conta{font-size:48px!important}.foco .barro{padding:8px 0!important}.foco .voz{min-height:0!important;padding:12px 20px!important}.foco .pips{margin-top:12px!important}.foco .chip{height:60px}.foco .friso{height:150px!important}}
 @container foco (max-height:690px){.foco .palco,.foco .pips{display:none!important}.foco .conta{font-size:64px!important}.foco .topo{padding-top:4px!important}.foco .topo+div{padding-top:4px!important}.foco .fila{padding-top:8px!important;padding-bottom:8px!important}.foco .anel{height:150px!important;flex-basis:150px!important}.foco .anel .conta{font-size:46px!important}.foco .redondo{width:52px;height:52px;line-height:52px}.foco .friso{height:96px!important}.foco .caminho{zoom:.72;margin-top:8px!important}.foco .voz p{font-size:17px!important}.foco .voz p+p{font-size:15px!important}.foco .principal{height:56px!important}.foco .linhaFim{padding:9px 0!important}.foco .principal .arte{display:none}}
+.foco .peca{position:absolute;background-repeat:no-repeat;background-size:100% 100%;transition:left .38s cubic-bezier(.2,.85,.2,1),top .38s cubic-bezier(.2,.85,.2,1),clip-path .38s cubic-bezier(.2,.85,.2,1)}
+.foco .peca.sobre{filter:drop-shadow(2px 2px 3px rgba(0,0,0,.42))}
+.foco .chao{position:absolute;border-radius:50%;transform:rotate(8deg)}
+.foco .e0{animation:e0 .46s cubic-bezier(.16,.9,.24,1)}
+@keyframes e0{from{transform:translate(120px,19px);opacity:0}40%{opacity:1}to{transform:none;opacity:1}}
+.foco .e1{animation:e1 .46s cubic-bezier(.16,.9,.24,1)}
+@keyframes e1{from{transform:translate(120px,19px);opacity:0}40%{opacity:1}to{transform:none;opacity:1}}
+.foco .e2{animation:e2 .46s cubic-bezier(.16,.9,.24,1)}
+@keyframes e2{from{transform:translate(120px,19px);opacity:0}40%{opacity:1}to{transform:none;opacity:1}}
+.foco .e3{animation:e3 .46s cubic-bezier(.16,.9,.24,1)}
+@keyframes e3{from{transform:translate(120px,19px);opacity:0}40%{opacity:1}to{transform:none;opacity:1}}
+.foco .e4{animation:e4 .46s cubic-bezier(.16,.9,.24,1)}
+@keyframes e4{from{transform:translate(120px,19px);opacity:0}40%{opacity:1}to{transform:none;opacity:1}}
+.foco .e5{animation:e5 .46s cubic-bezier(.16,.9,.24,1)}
+@keyframes e5{from{transform:translate(120px,19px);opacity:0}40%{opacity:1}to{transform:none;opacity:1}}
+.foco .e6{animation:e6 .46s cubic-bezier(.16,.9,.24,1)}
+@keyframes e6{from{transform:translate(120px,19px);opacity:0}40%{opacity:1}to{transform:none;opacity:1}}
 .foco .traco{animation:revela .9s cubic-bezier(.3,.7,.2,1) backwards}
 .foco .miolo{scrollbar-width:none}
 .foco .troca0{animation:troca0 .32s cubic-bezier(.2,.8,.2,1)}
@@ -77,7 +94,6 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 
   <div class="topo" style="flex: none; display: flex; align-items: center; padding: 14px 10px 0 6px">
     <button type="button" aria-label="Voltar para Hoje" onClick="{{ v.voltar }}" style="flex: none; width: 44px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
-    <sc-if value="{{ v.temArte }}" hint-placeholder-val="{{ true }}"><span class="arte" role="img" aria-label="{{ v.arteRot }}" style="width: 46px; height: 46px; border-radius: 12px; background-image: {{ v.arte }}; background-size: {{ v.arteTam }}; background-position: {{ v.artePos }}"></span></sc-if>
     <div style="flex: 1 1 0; min-width: 0; padding: 0 12px"><h1 style="margin: 0; font-size: 18px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance">{{ v.nome }}</h1><p style="margin: 2px 0 0; font-size: 14px; line-height: 1.3; color: var(--suave)">{{ v.lugar }}</p></div>
     <button type="button" aria-label="Mais opções" onClick="{{ v.abrirMais }}" style="flex: none; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
   </div>
@@ -88,10 +104,6 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
       <div class="fila" style="flex: none; display: flex; gap: 6px; padding: 12px 20px 14px">
         <sc-for list="{{ v.trilha }}" as="f" hint-placeholder-count="3"><div class="{{ f.classe }}" aria-label="{{ f.aria }}" role="img"><span>{{ f.txt }}</span></div></sc-for>
       </div>
-    </sc-if>
-
-    <sc-if value="{{ v.temFriso }}" hint-placeholder-val="{{ false }}">
-      <div class="barro" style="flex: none; display: flex; margin-top: 16px"><sc-for list="{{ v.lista }}" as="r" hint-placeholder-count="3"><span class="arte friso" style="flex: 1 1 0; height: 186px; background-image: {{ r.arte }}; background-size: auto 138%; background-position: {{ r.frisoPos }}"></span></sc-for></div>
     </sc-if>
 
     <sc-if value="{{ v.temBarro }}" hint-placeholder-val="{{ true }}">
@@ -109,20 +121,8 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
         <sc-if value="{{ v.temLegenda }}" hint-placeholder-val="{{ true }}"><p style="margin: 6px 0 0; font-size: 17px; line-height: 1.4; color: var(--suave)"><span style="font-weight: 600; color: var(--tinta)">{{ v.unidade }}</span>{{ v.legenda }}</p></sc-if>
       </div>
 
-      <sc-if value="{{ v.temBarra }}" hint-placeholder-val="{{ true }}">
-        <div class="palco" role="img" aria-label="{{ v.barraRot }}" style="flex: none; position: relative; width: {{ v.palcoW }}; height: 122px; margin-top: {{ v.palcoCima }}">
-          <span style="position: absolute; left: 10px; width: {{ v.mangaE }}; top: 55px; height: 12px; border-radius: 3px; background: var(--ferro); z-index: 1"></span><span style="position: absolute; left: {{ v.mangaD }}; right: 10px; top: 55px; height: 12px; border-radius: 6px 3px 3px 6px; background: var(--ferro); box-shadow: 0 0 0 1px var(--barro); z-index: 90; transition: left .3s cubic-bezier(.2,.8,.2,1)"></span>
-          <sc-if value="{{ v.reta }}" hint-placeholder-val="{{ true }}"><span style="position: absolute; left: {{ v.eixoE }}; width: {{ v.eixoW }}; top: 58px; height: 6px; background: var(--ferro); z-index: 40"></span></sc-if>
-          <sc-if value="{{ v.ondulada }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" viewBox="0 0 150 40" preserveAspectRatio="none" style="position: absolute; left: {{ v.eixoE }}; width: {{ v.eixoW }}; top: 41px; height: 40px; z-index: 41"><path d="M0 20H18L40 31L62 10H88L110 31L132 20H150" fill="none" stroke="var(--ferro)" stroke-width="6" stroke-linejoin="round"></path></svg></sc-if>
-          <sc-for list="{{ v.discos }}" as="d" hint-placeholder-count="6"><span class="{{ d.classe }}" style="left: {{ d.x }}; width: {{ d.w }}; height: {{ d.h }}; border-radius: {{ d.raio }}; z-index: {{ d.z }}"><span class="face" style="width: {{ d.face }}; border-radius: 50%"><i></i><b></b></span><sc-if value="{{ d.temSelo }}" hint-placeholder-val="{{ true }}"><span class="selo" style="width: {{ d.selo }}">{{ d.kg }}</span></sc-if></span></sc-for>
-        </div>
-      </sc-if>
-      <sc-if value="{{ v.temPilha }}" hint-placeholder-val="{{ false }}">
-        <div class="palco" role="img" aria-label="{{ v.barraRot }}" style="flex: none; position: relative; width: 150px; height: 132px; margin-top: {{ v.palcoCima }}">
-          <span style="position: absolute; left: 34px; width: 4px; top: 0; bottom: 0; background: var(--ferro)"></span><span style="position: absolute; right: 34px; width: 4px; top: 0; bottom: 0; background: var(--ferro)"></span>
-          <sc-for list="{{ v.pilha }}" as="d" hint-placeholder-count="12"><span class="placa" style="top: {{ d.y }}; opacity: {{ d.op }}"></span></sc-for>
-          <sc-if value="{{ v.temExtra }}" hint-placeholder-val="{{ false }}"><span class="placa" style="top: -9px; left: 48px; right: 48px; height: 7px; background: var(--laranja)"></span></sc-if><span class="pino" style="top: {{ v.pinoY }}"></span>
-        </div>
+      <sc-if value="{{ v.temPalco }}" hint-placeholder-val="{{ true }}">
+        <div class="palco" role="img" aria-label="{{ v.barraRot }}" style="flex: none; position: relative; width: {{ v.palcoW }}; height: 206px; margin-top: {{ v.palcoCima }}"><sc-for list="{{ v.pecas }}" as="p" hint-placeholder-count="6"><span class="{{ p.classe }}" style="left: {{ p.x }}; top: {{ p.y }}; width: {{ p.w }}; height: {{ p.h }}; background-image: {{ p.img }}; clip-path: {{ p.corte }}"></span></sc-for></div>
       </sc-if>
 
       <sc-if value="{{ v.pergunta }}" hint-placeholder-val="{{ false }}">
@@ -153,7 +153,7 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
     <sc-if value="{{ v.temLista }}" hint-placeholder-val="{{ false }}">
       <div class="{{ v.troca }}" style="padding: 22px 20px 0">
         <h2 style="margin: 0 0 12px; font-size: 21px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance">O que hoje mudou na próxima sessão</h2>
-        <sc-for list="{{ v.lista }}" as="r" hint-placeholder-count="3"><div class="linhaFim" style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 0; border-top: 1px solid var(--fio)"><span style="display: flex; flex-direction: column"><span style="font-size: 18px; font-weight: 600; line-height: 1.3">{{ r.nome }}</span><span style="font-size: 16px; line-height: 1.4; color: {{ r.cor }}">{{ r.porque }}</span></span><span style="flex: none; font-size: 28px; font-weight: 600; letter-spacing: -0.02em">{{ r.carga }}</span></div></sc-for>
+        <sc-for list="{{ v.lista }}" as="r" hint-placeholder-count="3"><div class="linhaFim barroLinha" style="display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--fio)"><span class="barro mini" aria-hidden="true" style="flex: none; width: 92px; height: 76px; border-radius: 14px"><sc-for list="{{ r.pecas }}" as="p" hint-placeholder-count="6"><span class="{{ p.classe }}" style="left: {{ p.x }}; top: {{ p.y }}; width: {{ p.w }}; height: {{ p.h }}; background-image: {{ p.img }}; clip-path: {{ p.corte }}"></span></sc-for></span><span style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 17px; font-weight: 600; line-height: 1.3">{{ r.nome }}</span><span style="font-size: 16px; line-height: 1.4; color: {{ r.cor }}">{{ r.porque }}</span></span><span style="flex: none; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">{{ r.carga }}</span></div></sc-for>
       </div>
     </sc-if>
   </div>
@@ -163,7 +163,7 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
       <p style="margin: 20px 0 14px; font-size: 21px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em">Quantas reps sobraram?</p>
       <div style="display: flex; gap: 6px"><sc-for list="{{ v.opcoes }}" as="o" hint-placeholder-count="6"><button type="button" class="chip" aria-label="{{ o.aria }}" onClick="{{ o.escolher }}"><span style="line-height: 1">{{ o.rot }}</span><span class="mini" aria-hidden="true"><sc-for list="{{ o.pontos }}" as="k" hint-placeholder-count="1"><span></span></sc-for></span></button></sc-for></div>
     </sc-if>
-    <sc-if value="{{ v.temBotao }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{ v.botaoClasse }} principal" onClick="{{ v.principal }}" style="height: 66px; border-radius: 18px; font-size: 20px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 12px"><sc-if value="{{ v.temProx }}" hint-placeholder-val="{{ false }}"><span class="arte" aria-hidden="true" style="width: 46px; height: 46px; border-radius: 10px; background-image: {{ v.proxArte }}; background-size: {{ v.proxTam }}; background-position: {{ v.proxPos }}"></span></sc-if><span>{{ v.principalTxt }}</span></button></sc-if>
+    <sc-if value="{{ v.temBotao }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{ v.botaoClasse }} principal" onClick="{{ v.principal }}" style="height: 66px; border-radius: 18px; font-size: 20px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 12px"><span>{{ v.principalTxt }}</span></button></sc-if>
     <div style="height: 48px; display: flex; align-items: center; justify-content: center"><sc-if value="{{ v.temSegunda }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ v.segunda }}" style="min-height: 44px; padding: 0 16px; font-size: 16px; color: var(--suave)">{{ v.segundaTxt }}</button></sc-if></div>
   </div>
 
@@ -187,9 +187,10 @@ class Component extends DCLogic {
   /* Example data. forca: estimated one-rep strength in kg; cansaco: share of it lost with each set; hist: load of each past session. */
   lista() {
     return [
-      { id: 'agacha', nome: 'Agachamento livre com barra', barra: 20, kg: 102.5, passo: 2.5, forca: 102.5 * (1 + 8 / 30), cansaco: 0.0265, mira: 6, n: 3, descanso: 120, arte: '../../../assets/exercises/sq_bb.webp', tam: '205%', pos: '1% 36%', friso: '0% 47%', hist: [95, 97.5, 97.5, 100] },
-      { id: 'flexora', nome: 'Cadeira flexora', kg: 45, passo: 2.5, forca: 45 * (1 + 12 / 30), cansaco: 0.022, mira: 10, n: 2, descanso: 90, pilha: true, arte: '../../../assets/exercises/lc_mc.webp', tam: '185%', pos: '3% 42%', friso: '4% 48%', hist: [40, 42.5, 42.5, 45] },
-      { id: 'rosca', nome: 'Rosca direta com barra W', barra: 10, ondulada: true, arte: '../../../assets/exercises/cu_ez.webp', tam: '200%', pos: '9% 24%', friso: '8% 30%', kg: 20, passo: 2.5, forca: null, cansaco: 0.03, mira: 6, reps: 10, n: 3, descanso: 90, hist: [] }
+      { id: 'agacha', nome: 'Agachamento livre com barra', barra: 20, kg: 102.5, passo: 2.5, forca: 102.5 * (1 + 8 / 30), cansaco: 0.0265, mira: 6, n: 3, descanso: 120, hist: [95, 97.5, 97.5, 100] },
+      { id: 'flexora', nome: 'Cadeira flexora', kg: 45, passo: 2.5, forca: 45 * (1 + 12 / 30), cansaco: 0.022, mira: 10, n: 2, descanso: 90, pilha: true, hist: [40, 42.5, 42.5, 45] },
+      { id: 'rosca', nome: 'Rosca direta com barra W', barra: 10, ondulada: true, escala: 1.3, kg: 20, passo: 2.5, forca: null, cansaco: 0.03, mira: 6, reps: 10, n: 3, descanso: 90, hist: [] },
+      { id: 'desenv', nome: 'Desenvolvimento com halteres', halter: true, kg: 22, passo: 2, forca: 22 * (1 + 10 / 30), cansaco: 0.03, mira: 7, n: 3, descanso: 90, hist: [18, 20, 20, 22] }
     ];
   }
   /* Everything is worked out again from the logged sets, so correcting one corrects what follows. */
@@ -218,6 +219,7 @@ class Component extends DCLogic {
   comeco() {
     const b = { ex: 0, feitos: {}, kg: null, conf: null, modo: 'antes', resto: null, total: 120, folha: null, aviso: null }, L = this.lista(), i = this.props.inicio ?? 'antes';
     const faz = (e, sobras) => { const f = []; sobras.forEach((s, k) => { const p = this.prever(e, f, k); f.push({ kg: p.kg, reps: p.reps, sobra: s }); }); return f; };
+    if (i === 'maquina' || i === 'halteres') return { ...b, ex: i === 'maquina' ? 1 : 3 };
     const poe = (x, sobras, m) => Object.assign(b, { ex: x, feitos: { ...b.feitos, [L[x].id]: faz(L[x], sobras) } }, m);
     if (i === 'carga') b.kg = 105;
     if (i === 'conferir') poe(0, [null], { modo: 'conferir', conf: 0, resto: 114 });
@@ -227,7 +229,7 @@ class Component extends DCLogic {
     if (i === 'fecho') poe(0, [1, 1, 1], { modo: 'fecho', resto: 71 });
     if (i === 'nova') b.ex = 2;
     if (i === 'aprendeu') poe(2, [3], { modo: 'descanso', resto: 60, total: 90 });
-    if (i === 'fim') { poe(0, [1, 1, 1], {}); poe(1, [1, 1], {}); poe(2, [3, 1, 1], { modo: 'fim' }); }
+    if (i === 'fim') { poe(0, [1, 1, 1], {}); poe(1, [1, 1], {}); poe(2, [3, 1, 1], {}); poe(3, [1, 1, 1], { modo: 'fim' }); }
     return b;
   }
   est() { if (!this._base) this._base = this.comeco(); return { ...this._base, ...(this.state || {}) }; }
@@ -247,18 +249,36 @@ class Component extends DCLogic {
     return p.length ? p.join(' + ') + ' de cada lado' : 'barra vazia';
   }
   soma(e, kg) { let r = (kg - e.barra) / 2; const p = []; [25, 20, 15, 10, 5, 2.5, 1.25].forEach((x) => { while (r >= x - 0.001) { p.push(x); r -= x; } }); return p; }
-  /* Plates as you would load them: heaviest inside. Those that were not on the bar for the reference load are marked. */
-  montar(e, kg, ref, W) {
-    const D = { 25: [22, 118], 20: [20, 112], 15: [18, 98], 10: [16, 82], 5: [12, 62], 2.5: [10, 48], 1.25: [8, 38] }, ps = this.soma(e, kg), sobra = ref == null ? null : this.soma(e, ref), meio = 66, out = [];
-    let dist = meio;
-    ps.forEach((p, i) => {
-      const [t, H] = D[p], rx = Math.round(H * 0.11); let novo = false;
-      if (sobra) { const k = sobra.indexOf(p); if (k < 0) novo = true; else sobra.splice(k, 1); }
-      const base = { w: t + 2 * rx + 'px', h: H + 'px', raio: rx + 'px / 50%', face: 2 * rx + 'px', kg: this.num(p), temSelo: t >= 16, selo: t + 'px' };
-      out.push({ ...base, x: W / 2 + dist - rx + 'px', z: 50 + i, classe: 'disco dir' + (novo ? ' novo' : '') });
-      out.push({ ...base, x: W / 2 - dist - t - rx + 'px', z: 30 - i, classe: 'disco esq' + (novo ? ' novo' : '') });
-      dist += t + 2;
+  /* The load, drawn from rendered parts. Every part was shot by the same orthographic camera, so a part placed along the
+     bar's projected axis lands exactly where the real one would. px holds each picture's size and the pixel of its origin. */
+  soltas(e, kg, ref, k, ox, oy) {
+    const PX = {"manga":[486,145,28.0,38.0],"reta":[841,209,800.0,152.0],"w":[841,232,800.0,175.0],"placa":[370,77,185.0,39.0],"pino":[60,60,-17.0,12.0],"hastes":[224,1262,112.0,631.0],"extra":[148,42,74.0,21.0],"halter16":[460,278,230.0,139.0],"halter18":[472,288,236.0,144.0],"halter20":[486,298,243.0,149.0],"halter22":[496,307,248.0,153.0],"halter24":[508,316,254.0,158.0],"halter26":[518,324,259.0,162.0],"halter28":[528,331,264.0,165.0],"halter30":[538,338,269.0,169.0],"p25-preta":[532,679,242.0,336.0],"p25-laranja":[532,679,242.0,336.0],"p20-preta":[523,678,242.0,336.0],"p20-laranja":[523,678,242.0,336.0],"p15-preta":[465,602,215.0,298.0],"p15-laranja":[465,602,215.0,298.0],"p10-preta":[390,505,180.0,250.0],"p10-laranja":[390,505,180.0,250.0],"p5-preta":[280,362,128.0,179.0],"p5-laranja":[280,362,128.0,179.0],"p2.5-preta":[221,287,101.0,142.0],"p2.5-laranja":[221,287,101.0,142.0],"p1.25-preta":[183,238,84.0,118.0],"p1.25-laranja":[183,238,84.0,118.0]}, U = {"manga":"parts/manga.webp","reta":"parts/reta.webp","w":"parts/w.webp","placa":"parts/placa.webp","pino":"parts/pino.webp","hastes":"parts/hastes.webp","extra":"parts/extra.webp","halter16":"parts/halter16.webp","halter18":"parts/halter18.webp","halter20":"parts/halter20.webp","halter22":"parts/halter22.webp","halter24":"parts/halter24.webp","halter26":"parts/halter26.webp","halter28":"parts/halter28.webp","halter30":"parts/halter30.webp","p25-preta":"parts/p25-preta.webp","p25-laranja":"parts/p25-laranja.webp","p20-preta":"parts/p20-preta.webp","p20-laranja":"parts/p20-laranja.webp","p15-preta":"parts/p15-preta.webp","p15-laranja":"parts/p15-laranja.webp","p10-preta":"parts/p10-preta.webp","p10-laranja":"parts/p10-laranja.webp","p5-preta":"parts/p5-preta.webp","p5-laranja":"parts/p5-laranja.webp","p2.5-preta":"parts/p2.5-preta.webp","p2.5-laranja":"parts/p2.5-laranja.webp","p1.25-preta":"parts/p1.25-preta.webp","p1.25-laranja":"parts/p1.25-laranja.webp"}, A = 1.5 * Math.cos(0.80285) * k, B = 1.5 * Math.sin(0.80285) * Math.sin(0.15708) * k, V = 1.5 * Math.cos(0.15708) * k, out = [], f = (v) => v.toFixed(1) + 'px';
+    const poe = (n, x, y, classe = '', corte = 'none') => { const [w, h, ax, ay] = PX[n]; out.push({ img: 'url(' + U[n] + ')', x: f(x - ax * k), y: f(y - ay * k), w: f(w * k), h: f(h * k), classe: 'peca ' + classe, corte }); };
+    const chao = (x, y, w, h) => out.push({ img: 'radial-gradient(closest-side,rgba(0,0,0,.36),rgba(0,0,0,.13) 55%,transparent)', x: f(x - w / 2), y: f(y - h / 2), w: f(w), h: f(h), classe: 'chao', corte: 'none' });
+    if (e.halter) {
+      const n = 'halter' + Math.min(30, Math.max(16, kg)), j = 1.28 * k; k = j;
+      chao(ox - 4 * j, oy + 6 * j, 600 * j, 150 * j); chao(ox + 74 * j, oy + 168 * j, 620 * j, 150 * j); poe(n, ox - 36 * j, oy - 92 * j); poe(n, ox + 44 * j, oy + 62 * j); return out;
+    }
+    if (e.pilha) {
+      const T = 12, n = Math.floor(kg / 5 + 0.001), q = 27 * V, vao = 20 * k / 0.28, base = oy + 6.4 * q; chao(ox, base + 10 * k / 0.28, 460 * k, 130 * k);
+      const y = (i) => base - i * q - (i >= T - n ? vao : 0), haste = (ate) => { const [w, h, , ay] = PX.hastes, topo = y(T - 1) - ay * k; poe('hastes', ox, y(T - 1), '', 'inset(' + f(Math.max(0, ay * k - 22 * k / 0.28 - (y(T - 1) < base - (T - 1) * q ? 0 : 0))) + ' 0 ' + f(h * k - (ate - topo)) + ' 0)'); };
+      for (let i = 0; i < T - n; i++) poe('placa', ox, y(i)); haste(y(T - n - 1) - 9 * k);
+      for (let i = T - n; i < T; i++) poe('placa', ox, y(i)); haste(y(T - 1) - 9 * k);
+      if (kg - n * 5 > 0.01) poe('extra', ox - 4 * k, y(T - 1) - 22 * k, 'sobre e0'); poe('pino', ox, y(T - n)); return out;
+    }
+    const E = { 25: 46, 20: 38, 15: 34, 10: 29, 5: 23, 2.5: 18, 1.25: 14 }, L = [25, 20, 15, 10, 5, 2.5, 1.25], sobra = ref == null ? null : this.soma(e, ref); let d = 0;
+    poe(e.ondulada ? 'w' : 'reta', ox, oy); poe('manga', ox, oy);
+    this.soma(e, kg).forEach((p, i) => {
+      let novo = false; if (sobra) { const z = sobra.indexOf(p); if (z < 0) novo = true; else sobra.splice(z, 1); }
+      poe('p' + p + (novo ? '-laranja' : '-preta'), ox + d * A, oy + d * B, (i ? 'sobre' : '') + (novo ? ' e' + L.indexOf(p) : '')); d += E[p];
     });
+    /* The free end of the sleeve again, on top, cut along the hole of the outermost plate. */
+    if (d) {
+      const [, , ax, ay] = PX.manga, X = ax * k + (d + 2) * A, Y = ay * k + (d + 2) * B, a = Math.atan2(B, A), rx = 37.5 * k * Math.sin(0.80285), ry = 37.5 * k + 0.4, P = [];
+      for (let t = 90; t <= 270; t += 12) { const u = rx * Math.cos(t * Math.PI / 180), v = ry * Math.sin(t * Math.PI / 180); P.push([X + u * Math.cos(a) - v * Math.sin(a), Y + u * Math.sin(a) + v * Math.cos(a)]); }
+      const g = P[P.length - 1], z = P[0]; P.push([g[0] + 400, g[1] + 400 * B / A], [z[0] + 400, z[1] + 400 * B / A]);
+      poe('manga', ox, oy, '', 'polygon(' + P.map((c) => f(c[0]) + ' ' + f(c[1])).join(',') + ')');
+    }
     return out;
   }
   casas(t) { return t.split('').map((c) => c >= '0' && c <= '9' ? { w: '.58em', y: -c + 'em', itens: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] } : { w: c === ':' ? '.32em' : '.27em', y: '0em', itens: [c] }); }
@@ -284,7 +304,7 @@ class Component extends DCLogic {
     let voz = '', base = '', pips = [], pipsRot = '', sobre = '', principalTxt = '', principal = () => {}, botaoClasse = 'cheio', segundaTxt = '', segunda = () => {}, caminho = [], lista = [], linhaD = 'M0 0', areaD = 'M0 0', futuroD = 'M0 0', proxEx = null;
     const p = this.prever(e, f, f.length, antes ? s.kg : null), st = this.estado(e, f), k = f.length;
     if (antes) {
-      numero = n(p.kg); unidade = 'kg'; const pl = this.placas(e, p.kg); legenda = pl ? ', ' + pl : e.pilha ? ' na pilha' : ''; ajusta = true;
+      numero = n(p.kg); unidade = 'kg'; const pl = this.placas(e, p.kg); legenda = pl ? ', ' + pl : e.pilha ? ' na pilha' : e.halter ? ' em cada mão' : ''; ajusta = true;
       menos = () => this.setState({ kg: Math.max(e.passo, p.kg - e.passo) }); mais = () => this.setState({ kg: p.kg + e.passo }); menosRot = 'Menos ' + n(e.passo) + ' kg'; maisRot = 'Mais ' + n(e.passo) + ' kg';
       if (p.lim == null) { voz = 'Faça ' + p.reps + ' e sinta quantas sobram.'; base = 'Primeira vez aqui. Esta série mostra a sua carga.'; pips = pip(p.reps, 0, 0); pipsRot = p.reps + ' reps'; }
       else {
@@ -328,25 +348,24 @@ class Component extends DCLogic {
       segundaTxt = 'Corrigir série ' + k; segunda = () => this.setState({ modo: 'conferir', conf: k - 1 });
     }
     if (fim) {
-      lista = L.filter((x) => (s.feitos[x.id] || []).length).map((x) => { const q = this.proxima(x, s.feitos[x.id]); return { arte: 'url(' + x.arte + ')', frisoPos: x.friso, cor: q.dif > 0 || !x.hist.length ? 'var(--link)' : 'var(--suave)', nome: x.nome, carga: n(q.kg) + ' kg', porque: !x.hist.length ? 'carga encontrada hoje' : q.dif > 0 ? 'sobe ' + n(q.dif) + ' kg' : q.dif < 0 ? 'desce ' + n(-q.dif) + ' kg' : 'mantém' }; });
+      lista = L.filter((x) => (s.feitos[x.id] || []).length).map((x) => { const q = this.proxima(x, s.feitos[x.id]); return { pecas: this.soltas(x, q.kg, null, x.pilha ? 0.108 : x.halter ? 0.112 : x.escala ? 0.155 : 0.11, x.barra ? 38 : 46, x.barra ? 35 : x.pilha ? 41 : 34), cor: q.dif > 0 || !x.hist.length ? 'var(--link)' : 'var(--suave)', nome: x.nome, carga: n(q.kg) + ' kg', porque: !x.hist.length ? 'carga encontrada hoje' : q.dif > 0 ? 'sobe ' + n(q.dif) + ' kg' : q.dif < 0 ? 'desce ' + n(-q.dif) + ' kg' : 'mantém' }; });
       principalTxt = 'Finalizar'; principal = () => { this.setState({ ...this.comeco(), folha: null }); this.avisa('Aqui abre o resumo. O protótipo recomeçou.'); };
     }
     const trilha = Array.from({ length: e.n }, (_, i) => { const d = f[i], agora = !d && i === k, t = d || this.prever(e, f, i, agora && antes ? s.kg : antes && s.kg != null ? s.kg : null); return { txt: n(t.kg) + ' × ' + t.reps, classe: 'serie' + (d ? ' feita' : agora && (antes || desc) ? ' agora' : ''), enche: agora && (desc || conf), aria: 'Série ' + (i + 1) + (d ? ' feita, ' : ' prevista, ') + n(t.kg) + ' kg, ' + t.reps + ' reps' }; });
     const forca = st.forca == null ? '' : n(Math.round(st.forca));
     const porque = p.lim == null ? ['Ainda não há séries suas neste exercício.', 'Comece por esta carga. O que você fizer já define a próxima.'] : [k ? 'Suas séries de hoje mostram uma força de cerca de ' + forca + ' kg para uma rep.' : 'Suas últimas ' + e.hist.length + ' sessões mostram uma força de cerca de ' + forca + ' kg para uma rep.', 'Com ' + n(p.kg) + ' kg, isso dá ' + p.lim + ' reps' + (k ? ', já contando o cansaço' : '') + '.', 'Parar na ' + p.reps + ' deixa 1 rep sobrando: esforço suficiente para evoluir e chegar bem na próxima série.'];
     const W = this.props.largura || 390, kgPalco = fecho ? this.proxima(e, f).kg : conf ? f[s.conf].kg : p.kg, ref = antes ? (s.kg != null ? st.kg : k ? f[k - 1].kg : null) : desc ? f[k - 1].kg : null;
-    const palco = antes || desc || conf, passoPilha = 5, nPilha = Math.floor(kgPalco / passoPilha + 0.001), extra = kgPalco - nPilha * passoPilha > 0.01;
+    const palco = antes || desc || conf;
     const total = f.length, seg = L.map((x) => ({ w: ((s.feitos[x.id] || []).length / x.n * 100).toFixed(0) + '%' }));
     const v = {
-      temArte: !fim, arte: 'url(' + e.arte + ')', arteTam: e.tam, artePos: e.pos, arteRot: 'Ilustração: ' + e.nome, lugar: fim ? L.length + ' exercícios, ' + L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0) + ' séries' : 'Exercício ' + (s.ex + 1) + ' de ' + L.length, passos: seg.map((g, i) => i < s.ex ? { w: '100%' } : g), passosRot: 'Exercício ' + (s.ex + 1) + ' de ' + L.length + ', ' + total + ' de ' + e.n + ' séries feitas',
-      temFriso: fim, temBarro: !fim, casas: this.casas(numero), nivelNum: s.resto == null ? 0 : (Math.ceil(60 - s.resto / s.total * 60) / 60 * 100).toFixed(2), temAnel: desc, anelClasse: desc ? 'anel' : '', anelFlex: desc ? '0 0 212px' : '1 1 0', anelAlto: desc ? '212px' : '92px', temLegenda: !desc,
-      temBarra: palco && !!e.barra, reta: !e.ondulada, ondulada: !!e.ondulada, palcoW: W + 'px', mangaE: W / 2 - 76 + 'px', mangaD: W / 2 + 66 + (e.barra ? this.soma(e, kgPalco).reduce((t, p) => t + ({ 25: 22, 20: 20, 15: 18, 10: 16, 5: 12, 2.5: 10, 1.25: 8 })[p] + 2, -2) : 0) + 'px', palcoCima: desc ? '12px' : '18px', eixoE: W / 2 - 66 + 'px', eixoW: '132px', discos: palco && e.barra ? this.montar(e, kgPalco, ref, W) : [], barraRot: e.barra ? 'Barra com ' + this.placas(e, kgPalco) : 'Pilha de pesos em ' + n(kgPalco) + ' kg',
-      temPilha: palco && !!e.pilha, pilha: Array.from({ length: 12 }, (_, i) => ({ y: i * 11 + 'px', op: i < nPilha ? '1' : '.22' })), temExtra: extra, pinoY: (nPilha - 1) * 11 + 1 + 'px',
-      vozAlto: antes ? '172px' : '132px', linha: linhaD, area: areaD, futuro: futuroD, temProx: !!proxEx, proxArte: proxEx ? 'url(' + proxEx.arte + ')' : 'none', proxTam: proxEx ? proxEx.tam : 'auto', proxPos: proxEx ? proxEx.pos : '0 0',
-      classe: 'foco' + (this.props.escuro ? ' escuro' : ''), largura: (this.props.largura || 390) + 'px', altura: (this.props.altura || 844) + 'px',
+      lugar: fim ? L.length + ' exercícios, ' + L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0) + ' séries' : 'Exercício ' + (s.ex + 1) + ' de ' + L.length, passos: seg.map((g, i) => i < s.ex ? { w: '100%' } : g), passosRot: 'Exercício ' + (s.ex + 1) + ' de ' + L.length + ', ' + total + ' de ' + e.n + ' séries feitas',
+      temBarro: !fim, casas: this.casas(numero), nivelNum: s.resto == null ? 0 : (Math.ceil(60 - s.resto / s.total * 60) / 60 * 100).toFixed(2), temAnel: desc, anelClasse: desc ? 'anel' : '', anelFlex: desc ? '0 0 180px' : '1 1 0', anelAlto: desc ? '180px' : '92px', temLegenda: !desc,
+      temPalco: palco, palcoW: W + 'px', palcoCima: desc ? '4px' : '12px', pecas: palco ? this.soltas(e, kgPalco, ref, 0.29 * (e.escala || 1), e.barra ? W * (e.ondulada ? 0.4 : 0.45) : W / 2, e.barra ? 98 : 108) : [],
+      barraRot: e.barra ? 'Barra com ' + this.placas(e, kgPalco) : e.halter ? 'Dois halteres de ' + n(kgPalco) + ' kg' : 'Pilha de pesos em ' + n(kgPalco) + ' kg',
+      vozAlto: antes ? '172px' : '132px', linha: linhaD, area: areaD, futuro: futuroD, classe: 'foco' + (this.props.escuro ? ' escuro' : ''), largura: (this.props.largura || 390) + 'px', altura: (this.props.altura || 844) + 'px',
       nome: fim ? 'Sessão concluída' : e.nome, temTrilha: !fim, trilha, nivel: s.resto == null ? '0%' : Math.min(100, 100 - s.resto / s.total * 100).toFixed(1) + '%',
       troca: 'troca' + (k * 2 + (antes || fecho ? 0 : 1) + (conf ? 0 : desc ? 1 : 0) + s.ex) % 2,
-      temSobre: !!sobre, sobre, temNumero: !fim, numero, tamanho: desc ? '66px' : numero.length > 4 ? '78px' : '92px', unidade, legenda, ajusta, menos, mais, menosTxt, maisTxt, menosRot, maisRot, sinal,
+      temSobre: !!sobre, sobre, temNumero: !fim, numero, tamanho: desc ? '58px' : numero.length > 4 ? '78px' : '92px', unidade, legenda, ajusta, menos, mais, menosTxt, maisTxt, menosRot, maisRot, sinal,
       temReps: antes, reps: String(p.reps), temPips: pips.length > 0 && !conf, pips, pipsRot, temCaminho: fecho, caminho, caminhoRot: fecho ? 'Cargas das últimas sessões, de hoje e da próxima' : '', temLista: fim, lista,
       temVoz: !!voz, voz, base, temPorque: antes, abrirPorque: () => this.setState({ folha: 'porque' }),
       pergunta: conf, opcoes: [0, 1, 2, 3, 4, 5].map((x) => ({ pontos: Array.from({ length: x }, (_, i) => i), rot: x === 5 ? '5+' : String(x), aria: x === 5 ? '5 ou mais' : String(x), escolher: () => this.responde(x) })),
@@ -360,7 +379,7 @@ class Component extends DCLogic {
 const q = new URLSearchParams(location.search), props = { largura: Math.min(innerWidth, 430), altura: Math.min(innerHeight, 900) };
 for (const k of ['escuro', 'grande', 'palavras', 'parado']) if (q.get(k)) props[k] = true;
 for (const k of ['largura', 'altura']) if (+q.get(k)) props[k] = +q.get(k);
-if (["antes","carga","conferir","reacao","previsto","segunda","fecho","nova","aprendeu","fim"].includes(q.get('inicio'))) props.inicio = q.get('inicio');
+if (["antes","maquina","halteres","carga","conferir","reacao","previsto","segunda","fecho","nova","aprendeu","fim"].includes(q.get('inicio'))) props.inicio = q.get('inicio');
 const app = new Component(props), tela = document.getElementById('tela'), modelo = document.getElementById('modelo').content;
 const le = (c, e) => c.trim().split('.').reduce((o, k) => o?.[k], e);
 const preenche = (t, e) => { const so = t.match(/^\{\{([^}]*)\}\}$/); return so ? le(so[1], e) : t.replace(/\{\{([^}]*)\}\}/g, (_, c) => le(c, e) ?? ''); };
