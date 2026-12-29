@@ -9,31 +9,65 @@
 <style>
 @font-face{font-family:"Plex Sans";src:url(../../../fonts/plexsans.woff2) format("woff2");font-weight:100 700}
 body{margin:0;display:flex;justify-content:center;background:#8883}
-.foco{--papel:#F4F2EF;--folha:#FFFFFF;--tinta:#1B1A17;--suave:#635F58;--fio:#E4E1DA;--laranja:#E04E14;--link:#A93B0C;--botao:#161513;--botao-tinta:#FFFFFF;--toque:rgba(27,26,23,.07);--calor:rgba(224,78,20,.2);--veu:rgba(27,26,23,.42);--perigo:#A82A1E}
-.foco.escuro{--papel:#141310;--folha:#1E1C18;--tinta:#F2EFE9;--suave:#ADA79D;--fio:#2E2B26;--laranja:#F2703B;--link:#FF8A3D;--botao:#F2EFE9;--botao-tinta:#161513;--toque:rgba(242,239,233,.10);--calor:rgba(242,112,59,.34);--veu:rgba(0,0,0,.62);--perigo:#FF6670}
+.foco{--barro:#EFE4D7;--veio:rgba(27,26,23,.13);--ferro:#1D1B18;--risco:#EFE4D7;--aro:rgba(27,26,23,.2);--papel:#F4F2EF;--folha:#FFFFFF;--tinta:#1B1A17;--suave:#635F58;--fio:#E4E1DA;--laranja:#E04E14;--link:#A93B0C;--botao:#161513;--botao-tinta:#FFFFFF;--toque:rgba(27,26,23,.07);--calor:rgba(224,78,20,.2);--veu:rgba(27,26,23,.42);--perigo:#A82A1E}
+.foco.escuro{--barro:#211D18;--veio:rgba(242,239,233,.1);--ferro:#D8CCBC;--risco:#211D18;--aro:rgba(242,239,233,.2);--papel:#141310;--folha:#1E1C18;--tinta:#F2EFE9;--suave:#ADA79D;--fio:#2E2B26;--laranja:#F2703B;--link:#FF8A3D;--botao:#F2EFE9;--botao-tinta:#161513;--toque:rgba(242,239,233,.10);--calor:rgba(242,112,59,.34);--veu:rgba(0,0,0,.62);--perigo:#FF6670}
 .foco button{font:inherit;color:inherit;background:none;border:0;margin:0;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .foco button:focus-visible{outline:2px solid var(--tinta);outline-offset:2px}
-.foco .redondo{width:64px;height:64px;border-radius:50%;background:var(--toque);flex:none;font-size:32px;line-height:64px}
-.foco .redondo:active,.foco .chip:active{transform:scale(.95)}
-.foco .chip{flex:1 1 0;min-width:0;height:60px;border-radius:16px;background:var(--folha);font-size:20px;font-weight:600}
+.foco .redondo{width:60px;height:60px;border-radius:50%;background:var(--folha);box-shadow:inset 0 0 0 1px var(--veio);flex:none;font-size:30px;line-height:60px;transition:transform .12s}
+.foco .redondo:active,.foco .chip:active{transform:scale(.93)}
+.foco .chip{flex:1 1 0;min-width:0;height:68px;border-radius:18px;background:var(--folha);box-shadow:inset 0 0 0 1px var(--veio);font-size:21px;font-weight:600;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:transform .12s}
+.foco .chip .mini{display:flex;gap:2px;height:6px}
+.foco .chip .mini span{width:6px;height:6px;box-sizing:border-box;border-radius:50%;border:1.5px solid var(--laranja)}
+.foco .cheio,.foco .contorno{transition:transform .12s}
+.foco .cheio:active,.foco .contorno:active{transform:scale(.98)}
 .foco .cheio{background:var(--botao);color:var(--botao-tinta)}
 .foco .contorno{box-shadow:inset 0 0 0 2px var(--tinta)}
-.foco .serie{position:relative;overflow:hidden;flex:1 1 0;min-width:0;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:16px;white-space:nowrap;box-sizing:border-box;box-shadow:inset 0 0 0 1.5px var(--fio);color:var(--suave)}
+.foco .serie{flex:1 1 0;min-width:0;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;gap:6px;font-size:16px;white-space:nowrap;box-sizing:border-box;box-shadow:inset 0 0 0 1.5px var(--fio);color:var(--suave);transition:background-color .3s,color .3s}
 .foco .serie.agora{box-shadow:inset 0 0 0 2px var(--tinta);color:var(--tinta);font-weight:600}
 .foco .serie.feita{background:var(--botao);color:var(--botao-tinta);box-shadow:none;font-weight:600}
-.foco .nivel{position:absolute;left:0;bottom:0;height:4px;background:var(--laranja);transition:width 1s linear}
-.foco .pip{box-sizing:border-box;border-radius:50%;flex:none}
+.foco .passo{flex:1 1 0;height:3px;border-radius:2px;background:var(--fio);overflow:hidden}
+.foco .passo span{display:block;height:3px;background:var(--tinta);transition:width .5s cubic-bezier(.2,.8,.2,1)}
+.foco .arte{flex:none;background-color:#EFE4D7;background-repeat:no-repeat}
+.foco .barro{position:relative;overflow:hidden;background:var(--barro);box-shadow:inset 0 1px 0 var(--veio),inset 0 -1px 0 var(--veio)}
+.foco .casa{position:relative;display:inline-block;height:1em;overflow:hidden;line-height:1}
+.foco .casa .rolo{display:block;transition:transform .42s cubic-bezier(.2,.9,.25,1)}
+.foco .casa .rolo span{display:block;height:1em}
+.foco .disco{position:absolute;top:50%;transform:translateY(-50%);background:var(--ferro);transition:height .3s cubic-bezier(.2,.8,.2,1),width .3s cubic-bezier(.2,.8,.2,1),left .3s cubic-bezier(.2,.8,.2,1),background-color .25s}
+.foco .disco .face{position:absolute;right:0;top:0;bottom:0;background:inherit;box-shadow:inset 0 0 0 1px var(--risco)}
+.foco .disco .face i{position:absolute;left:18%;right:18%;top:18%;bottom:18%;border-radius:50%;box-shadow:inset 0 0 0 1px var(--risco);opacity:.75}
+.foco .disco .face b{position:absolute;left:34%;right:34%;top:38%;bottom:38%;border-radius:50%;background:var(--risco);opacity:.9}
+.foco .disco .selo{position:absolute;left:0;top:50%;transform:translateY(-50%) rotate(-90deg);font-size:11px;font-weight:600;line-height:1;color:var(--risco);text-align:center}
+.foco .disco.novo{background:var(--laranja)}
+.foco .disco.dir{animation:encaixaD .42s cubic-bezier(.2,.9,.25,1)}
+.foco .disco.esq{animation:encaixaE .42s cubic-bezier(.2,.9,.25,1)}
+.foco .placa{position:absolute;left:0;right:0;height:9px;border-radius:2px;background:var(--ferro);transition:background-color .25s,opacity .25s}
+.foco .pino{position:absolute;right:-34px;width:40px;height:7px;border-radius:4px;background:var(--laranja);transition:top .35s cubic-bezier(.2,.9,.25,1)}
+@property --p{syntax:"<number>";inherits:true;initial-value:0}
+.foco .anel{position:relative;border-radius:50%;transition:--p 1s linear}
+.foco .anel::before,.foco .anel::after{content:"";position:absolute;inset:0;border-radius:50%}
+.foco .anel::before{background:repeating-conic-gradient(from -.9deg,var(--aro) 0 1.8deg,transparent 1.4deg 6deg);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 16px),#000 calc(100% - 15px));mask:radial-gradient(closest-side,transparent calc(100% - 16px),#000 calc(100% - 15px))}
+.foco .anel::after{background:conic-gradient(from -3deg,var(--laranja) calc(var(--p)*1%),transparent 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 16px),#000 calc(100% - 15px)),repeating-conic-gradient(from -.9deg,#000 0 1.8deg,transparent 1.8deg 6deg);-webkit-mask-composite:source-in;mask:radial-gradient(closest-side,transparent calc(100% - 16px),#000 calc(100% - 15px)),repeating-conic-gradient(from -.9deg,#000 0 1.8deg,transparent 1.8deg 6deg);mask-composite:intersect}
+.foco .pip{box-sizing:border-box;border-radius:50%;flex:none;animation:conta .3s cubic-bezier(.2,1.3,.4,1) backwards}
 .foco .pip.sim{background:var(--tinta)}
 .foco .pip.nao{border:2px solid var(--suave)}
 .foco .pip.alem{border:2.5px solid var(--laranja)}
+.foco.escuro .redondo,.foco.escuro .chip{background:#352E27}
+.foco{container:foco/size}
+@container foco (max-height:790px){.foco .palco{transform:scale(.8);transform-origin:50% 0;margin-bottom:-24px!important;margin-top:10px!important}.foco .anel{height:180px!important;flex-basis:180px!important}.foco .anel .conta{font-size:56px!important}.foco .barro{padding:8px 0!important}.foco .voz{min-height:0!important;padding:12px 20px!important}.foco .pips{margin-top:12px!important}.foco .chip{height:60px}.foco .friso{height:150px!important}}
+@container foco (max-height:690px){.foco .palco,.foco .pips{display:none!important}.foco .conta{font-size:64px!important}.foco .topo{padding-top:4px!important}.foco .topo+div{padding-top:4px!important}.foco .fila{padding-top:8px!important;padding-bottom:8px!important}.foco .anel{height:150px!important;flex-basis:150px!important}.foco .anel .conta{font-size:46px!important}.foco .redondo{width:52px;height:52px;line-height:52px}.foco .friso{height:96px!important}.foco .caminho{zoom:.72;margin-top:8px!important}.foco .voz p{font-size:17px!important}.foco .voz p+p{font-size:15px!important}.foco .principal{height:56px!important}.foco .linhaFim{padding:9px 0!important}.foco .principal .arte{display:none}}
+.foco .traco{animation:revela .9s cubic-bezier(.3,.7,.2,1) backwards}
 .foco .miolo{scrollbar-width:none}
-.foco .troca0{animation:troca0 .28s cubic-bezier(.2,.8,.2,1)}
-.foco .troca1{animation:troca1 .28s cubic-bezier(.2,.8,.2,1)}
-.foco .sobe{animation:sobe .24s cubic-bezier(.2,.8,.2,1)}
+.foco .troca0{animation:troca0 .32s cubic-bezier(.2,.8,.2,1)}
+.foco .troca1{animation:troca1 .32s cubic-bezier(.2,.8,.2,1)}
+.foco .sobe{animation:sobe .28s cubic-bezier(.2,.8,.2,1)}
 @keyframes troca0{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
 @keyframes troca1{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
 @keyframes sobe{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
-@media (prefers-reduced-motion:reduce){.foco .troca0,.foco .troca1,.foco .sobe{animation:none}.foco .nivel{transition:none}}
+@keyframes conta{from{transform:scale(0)}to{transform:none}}
+@keyframes encaixaD{from{transform:translate(70px,-50%);opacity:0}to{transform:translate(0,-50%);opacity:1}}
+@keyframes encaixaE{from{transform:translate(-70px,-50%);opacity:0}to{transform:translate(0,-50%);opacity:1}}
+@keyframes revela{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
+@media (prefers-reduced-motion:reduce){.foco *,.foco .anel{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
@@ -41,58 +75,95 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 <template id="modelo">
 <div class="{{ v.classe }}" style="position: relative; width: {{ v.largura }}; height: {{ v.altura }}; box-sizing: border-box; overflow: hidden; display: flex; flex-direction: column; font-family: 'Plex Sans', system-ui, sans-serif; font-variant-numeric: tabular-nums; color: var(--tinta); background: var(--papel); user-select: none">
 
-  <div style="flex: none; display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; padding: 14px 10px 0">
-    <button type="button" aria-label="Voltar para Hoje" onClick="{{ v.voltar }}" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
-    <h1 style="margin: 0; font-size: 18px; font-weight: 600; line-height: 1.25; text-align: center; text-wrap: balance">{{ v.nome }}</h1>
-    <button type="button" aria-label="Mais opções" onClick="{{ v.abrirMais }}" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
+  <div class="topo" style="flex: none; display: flex; align-items: center; padding: 14px 10px 0 6px">
+    <button type="button" aria-label="Voltar para Hoje" onClick="{{ v.voltar }}" style="flex: none; width: 44px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg></button>
+    <sc-if value="{{ v.temArte }}" hint-placeholder-val="{{ true }}"><span class="arte" role="img" aria-label="{{ v.arteRot }}" style="width: 46px; height: 46px; border-radius: 12px; background-image: {{ v.arte }}; background-size: {{ v.arteTam }}; background-position: {{ v.artePos }}"></span></sc-if>
+    <div style="flex: 1 1 0; min-width: 0; padding: 0 12px"><h1 style="margin: 0; font-size: 18px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance">{{ v.nome }}</h1><p style="margin: 2px 0 0; font-size: 14px; line-height: 1.3; color: var(--suave)">{{ v.lugar }}</p></div>
+    <button type="button" aria-label="Mais opções" onClick="{{ v.abrirMais }}" style="flex: none; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="12" r="2"></circle><circle cx="19" cy="12" r="2"></circle></svg></button>
   </div>
+  <div role="img" aria-label="{{ v.passosRot }}" style="flex: none; display: flex; gap: 4px; padding: 10px 20px 0"><sc-for list="{{ v.passos }}" as="g" hint-placeholder-count="3"><div class="passo"><span style="width: {{ g.w }}"></span></div></sc-for></div>
 
   <div class="miolo" style="flex: 1 1 0; min-height: 0; overflow-y: auto; display: flex; flex-direction: column">
     <sc-if value="{{ v.temTrilha }}" hint-placeholder-val="{{ true }}">
-      <div style="flex: none; display: flex; gap: 6px; padding: 12px 20px 0">
-        <sc-for list="{{ v.trilha }}" as="f" hint-placeholder-count="3"><div class="{{ f.classe }}" aria-label="{{ f.aria }}" role="img"><sc-if value="{{ f.enche }}" hint-placeholder-val="{{ false }}"><span class="nivel" style="width: {{ v.nivel }}"></span></sc-if><span>{{ f.txt }}</span></div></sc-for>
+      <div class="fila" style="flex: none; display: flex; gap: 6px; padding: 12px 20px 14px">
+        <sc-for list="{{ v.trilha }}" as="f" hint-placeholder-count="3"><div class="{{ f.classe }}" aria-label="{{ f.aria }}" role="img"><span>{{ f.txt }}</span></div></sc-for>
       </div>
     </sc-if>
 
-    <div class="{{ v.troca }}" style="flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px 20px; text-align: center">
-      <sc-if value="{{ v.temSobre }}" hint-placeholder-val="{{ false }}"><p style="margin: 0 0 4px; font-size: 18px; line-height: 1.4; color: var(--suave)">{{ v.sobre }}</p></sc-if>
-      <sc-if value="{{ v.temNumero }}" hint-placeholder-val="{{ true }}">
+    <sc-if value="{{ v.temFriso }}" hint-placeholder-val="{{ false }}">
+      <div class="barro" style="flex: none; display: flex; margin-top: 16px"><sc-for list="{{ v.lista }}" as="r" hint-placeholder-count="3"><span class="arte friso" style="flex: 1 1 0; height: 186px; background-image: {{ r.arte }}; background-size: auto 138%; background-position: {{ r.frisoPos }}"></span></sc-for></div>
+    </sc-if>
+
+    <sc-if value="{{ v.temBarro }}" hint-placeholder-val="{{ true }}">
+    <div class="barro" style="flex: 1 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 14px 0; text-align: center">
+      <div class="{{ v.troca }}" style="width: 100%; box-sizing: border-box; padding: 0 20px; display: flex; flex-direction: column; align-items: center">
+        <sc-if value="{{ v.temSobre }}" hint-placeholder-val="{{ false }}"><p style="margin: 0 0 6px; font-size: 17px; line-height: 1.4; color: var(--suave)">{{ v.sobre }}</p></sc-if>
         <div style="width: 100%; display: flex; align-items: center; justify-content: space-between">
           <sc-if value="{{ v.ajusta }}" hint-placeholder-val="{{ true }}"><button type="button" class="redondo" aria-label="{{ v.menosRot }}" onClick="{{ v.menos }}" style="font-size: {{ v.sinal }}">{{ v.menosTxt }}</button></sc-if>
-          <div style="flex: 1 1 0; min-width: 0; height: 96px; font-size: {{ v.tamanho }}; font-weight: 600; line-height: 96px; letter-spacing: -0.045em; white-space: nowrap">{{ v.numero }}</div>
+          <div class="{{ v.anelClasse }} palcoNum" style="--p: {{ v.nivelNum }}; flex: {{ v.anelFlex }}; min-width: 0; height: {{ v.anelAlto }}; display: flex; flex-direction: column; align-items: center; justify-content: center">
+            <div class="conta" role="img" aria-label="{{ v.numero }}" style="font-size: {{ v.tamanho }}; font-weight: 600; line-height: 1; white-space: nowrap; display: flex; justify-content: center"><sc-for list="{{ v.casas }}" as="c" hint-placeholder-count="4"><span class="casa" aria-hidden="true" style="width: {{ c.w }}"><span class="rolo" style="transform: translateY({{ c.y }})"><sc-for list="{{ c.itens }}" as="d" hint-placeholder-count="1"><span>{{ d }}</span></sc-for></span></span></sc-for></div>
+            <sc-if value="{{ v.temAnel }}" hint-placeholder-val="{{ false }}"><p style="margin: 8px 0 0; font-size: 16px; line-height: 1.3; color: var(--suave)">de descanso</p></sc-if>
+          </div>
           <sc-if value="{{ v.ajusta }}" hint-placeholder-val="{{ true }}"><button type="button" class="redondo" aria-label="{{ v.maisRot }}" onClick="{{ v.mais }}" style="font-size: {{ v.sinal }}">{{ v.maisTxt }}</button></sc-if>
         </div>
-        <p style="margin: 2px 0 0; font-size: 17px; line-height: 1.4; color: var(--suave)"><span style="font-weight: 600; color: var(--tinta)">{{ v.unidade }}</span>{{ v.legenda }}</p>
-      </sc-if>
-      <sc-if value="{{ v.temReps }}" hint-placeholder-val="{{ true }}"><p style="margin: 26px 0 0; font-size: 52px; font-weight: 600; line-height: 1; letter-spacing: -0.03em">{{ v.reps }}<span style="font-size: 24px; letter-spacing: 0"> reps</span></p></sc-if>
-      <sc-if value="{{ v.temPips }}" hint-placeholder-val="{{ true }}">
-        <div role="img" aria-label="{{ v.pipsRot }}" style="display: flex; justify-content: center; gap: 7px; min-height: 18px; margin-top: 18px">
-          <sc-for list="{{ v.pips }}" as="p" hint-placeholder-count="8"><span class="{{ p.classe }}" style="width: {{ p.tam }}; height: {{ p.tam }}"></span></sc-for>
+        <sc-if value="{{ v.temLegenda }}" hint-placeholder-val="{{ true }}"><p style="margin: 6px 0 0; font-size: 17px; line-height: 1.4; color: var(--suave)"><span style="font-weight: 600; color: var(--tinta)">{{ v.unidade }}</span>{{ v.legenda }}</p></sc-if>
+      </div>
+
+      <sc-if value="{{ v.temBarra }}" hint-placeholder-val="{{ true }}">
+        <div class="palco" role="img" aria-label="{{ v.barraRot }}" style="flex: none; position: relative; width: {{ v.palcoW }}; height: 122px; margin-top: {{ v.palcoCima }}">
+          <span style="position: absolute; left: 10px; width: {{ v.mangaE }}; top: 55px; height: 12px; border-radius: 3px; background: var(--ferro); z-index: 1"></span><span style="position: absolute; left: {{ v.mangaD }}; right: 10px; top: 55px; height: 12px; border-radius: 6px 3px 3px 6px; background: var(--ferro); box-shadow: 0 0 0 1px var(--barro); z-index: 90; transition: left .3s cubic-bezier(.2,.8,.2,1)"></span>
+          <sc-if value="{{ v.reta }}" hint-placeholder-val="{{ true }}"><span style="position: absolute; left: {{ v.eixoE }}; width: {{ v.eixoW }}; top: 58px; height: 6px; background: var(--ferro); z-index: 40"></span></sc-if>
+          <sc-if value="{{ v.ondulada }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" viewBox="0 0 150 40" preserveAspectRatio="none" style="position: absolute; left: {{ v.eixoE }}; width: {{ v.eixoW }}; top: 41px; height: 40px; z-index: 41"><path d="M0 20H18L40 31L62 10H88L110 31L132 20H150" fill="none" stroke="var(--ferro)" stroke-width="6" stroke-linejoin="round"></path></svg></sc-if>
+          <sc-for list="{{ v.discos }}" as="d" hint-placeholder-count="6"><span class="{{ d.classe }}" style="left: {{ d.x }}; width: {{ d.w }}; height: {{ d.h }}; border-radius: {{ d.raio }}; z-index: {{ d.z }}"><span class="face" style="width: {{ d.face }}; border-radius: 50%"><i></i><b></b></span><sc-if value="{{ d.temSelo }}" hint-placeholder-val="{{ true }}"><span class="selo" style="width: {{ d.selo }}">{{ d.kg }}</span></sc-if></span></sc-for>
         </div>
+      </sc-if>
+      <sc-if value="{{ v.temPilha }}" hint-placeholder-val="{{ false }}">
+        <div class="palco" role="img" aria-label="{{ v.barraRot }}" style="flex: none; position: relative; width: 150px; height: 132px; margin-top: {{ v.palcoCima }}">
+          <span style="position: absolute; left: 34px; width: 4px; top: 0; bottom: 0; background: var(--ferro)"></span><span style="position: absolute; right: 34px; width: 4px; top: 0; bottom: 0; background: var(--ferro)"></span>
+          <sc-for list="{{ v.pilha }}" as="d" hint-placeholder-count="12"><span class="placa" style="top: {{ d.y }}; opacity: {{ d.op }}"></span></sc-for>
+          <sc-if value="{{ v.temExtra }}" hint-placeholder-val="{{ false }}"><span class="placa" style="top: -9px; left: 48px; right: 48px; height: 7px; background: var(--laranja)"></span></sc-if><span class="pino" style="top: {{ v.pinoY }}"></span>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ v.pergunta }}" hint-placeholder-val="{{ false }}">
+        <div class="pips" role="img" aria-label="{{ v.pipsRot }}" style="display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; max-width: 330px; margin-top: 22px"><sc-for list="{{ v.pips }}" as="p" hint-placeholder-count="7"><span class="{{ p.classe }}" style="width: 22px; height: 22px; animation-delay: {{ p.atraso }}"></span></sc-for></div>
       </sc-if>
       <sc-if value="{{ v.temCaminho }}" hint-placeholder-val="{{ false }}">
-        <div role="img" aria-label="{{ v.caminhoRot }}" style="position: relative; width: 280px; height: 104px; margin-top: 30px">
-          <sc-for list="{{ v.caminho }}" as="c" hint-placeholder-count="6"><span class="{{ c.classe }}" style="position: absolute; left: {{ c.x }}; top: {{ c.y }}; width: 14px; height: 14px"></span><span style="position: absolute; left: {{ c.tx }}; top: 82px; width: 80px; text-align: center; font-size: 15px; color: var(--suave)">{{ c.rot }}</span></sc-for>
+        <div class="caminho" role="img" aria-label="{{ v.caminhoRot }}" style="position: relative; width: 340px; height: 150px; margin-top: 22px">
+          <svg class="traco" aria-hidden="true" width="340" height="150" viewBox="0 0 340 150" style="position: absolute; left: 0; top: 0"><path d="M0 30.5H340M0 70.5H340M0 110.5H340" stroke="var(--veio)" fill="none"></path><path d="{{ v.area }}" fill="var(--tinta)" opacity=".07"></path><path d="{{ v.linha }}" fill="none" stroke="var(--tinta)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"></path><path d="{{ v.futuro }}" fill="none" stroke="var(--laranja)" stroke-width="2.5" stroke-dasharray="2 6" stroke-linecap="round"></path></svg>
+          <sc-for list="{{ v.caminho }}" as="c" hint-placeholder-count="6"><span class="{{ c.classe }}" style="position: absolute; left: {{ c.x }}; top: {{ c.y }}; width: 14px; height: 14px; animation-delay: {{ c.atraso }}; background-color: {{ c.fundo }}"></span><span style="position: absolute; left: {{ c.tx }}; top: 124px; width: 80px; text-align: center; font-size: 15px; font-weight: {{ c.peso }}; color: {{ c.cor }}">{{ c.rot }}</span></sc-for>
         </div>
-      </sc-if>
-      <sc-if value="{{ v.temLista }}" hint-placeholder-val="{{ false }}">
-        <div style="width: 100%; margin-top: 18px; display: flex; flex-direction: column">
-          <sc-for list="{{ v.lista }}" as="r" hint-placeholder-count="3"><div style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 18px 0; border-top: 1px solid var(--fio); text-align: left"><span style="display: flex; flex-direction: column"><span style="font-size: 18px; font-weight: 600; line-height: 1.3">{{ r.nome }}</span><span style="font-size: 16px; line-height: 1.4; color: var(--suave)">{{ r.porque }}</span></span><span style="flex: none; font-size: 26px; font-weight: 600; letter-spacing: -0.02em">{{ r.carga }}</span></div></sc-for>
-        </div>
-      </sc-if>
-      <sc-if value="{{ v.temVoz }}" hint-placeholder-val="{{ true }}">
-        <p style="margin: 22px 0 0; max-width: 330px; font-size: 21px; font-weight: 600; line-height: 1.35; letter-spacing: -0.01em; text-wrap: balance">{{ v.voz }}</p>
-        <p style="margin: 6px 0 0; max-width: 320px; font-size: 16px; line-height: 1.45; color: var(--suave); text-wrap: balance">{{ v.base }} <sc-if value="{{ v.temPorque }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ v.abrirPorque }}" style="font-weight: 600; color: var(--link); padding: 10px 2px; margin: -10px 0">Por quê?</button></sc-if></p>
       </sc-if>
     </div>
+    </sc-if>
+
+    <sc-if value="{{ v.temVoz }}" hint-placeholder-val="{{ true }}">
+    <div class="{{ v.troca }} voz" style="flex: none; min-height: {{ v.vozAlto }}; box-sizing: border-box; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px 20px 18px; text-align: center">
+      <sc-if value="{{ v.temPips }}" hint-placeholder-val="{{ true }}">
+        <div style="display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 14px">
+          <sc-if value="{{ v.temReps }}" hint-placeholder-val="{{ true }}"><p style="margin: 0; font-size: 40px; font-weight: 600; line-height: 1; letter-spacing: -0.03em; white-space: nowrap">{{ v.reps }}<span style="font-size: 19px; letter-spacing: 0"> reps</span></p></sc-if>
+          <div role="img" aria-label="{{ v.pipsRot }}" style="display: flex; gap: 6px"><sc-for list="{{ v.pips }}" as="p" hint-placeholder-count="8"><span class="{{ p.classe }}" style="width: {{ p.tam }}; height: {{ p.tam }}; animation-delay: {{ p.atraso }}"></span></sc-for></div>
+        </div>
+      </sc-if>
+      <p style="margin: 0; max-width: 350px; font-size: 21px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance">{{ v.voz }}</p>
+      <p style="margin: 5px 0 0; max-width: 330px; font-size: 16px; line-height: 1.4; color: var(--suave); text-wrap: balance">{{ v.base }} <sc-if value="{{ v.temPorque }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ v.abrirPorque }}" style="font-weight: 600; color: var(--link); padding: 10px 2px; margin: -10px 0">Por quê?</button></sc-if></p>
+    </div>
+    </sc-if>
+
+    <sc-if value="{{ v.temLista }}" hint-placeholder-val="{{ false }}">
+      <div class="{{ v.troca }}" style="padding: 22px 20px 0">
+        <h2 style="margin: 0 0 12px; font-size: 21px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em; text-wrap: balance">O que hoje mudou na próxima sessão</h2>
+        <sc-for list="{{ v.lista }}" as="r" hint-placeholder-count="3"><div class="linhaFim" style="display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 15px 0; border-top: 1px solid var(--fio)"><span style="display: flex; flex-direction: column"><span style="font-size: 18px; font-weight: 600; line-height: 1.3">{{ r.nome }}</span><span style="font-size: 16px; line-height: 1.4; color: {{ r.cor }}">{{ r.porque }}</span></span><span style="flex: none; font-size: 28px; font-weight: 600; letter-spacing: -0.02em">{{ r.carga }}</span></div></sc-for>
+      </div>
+    </sc-if>
   </div>
 
   <div style="flex: none; padding: 0 20px 8px; display: flex; flex-direction: column; text-align: center">
     <sc-if value="{{ v.pergunta }}" hint-placeholder-val="{{ false }}">
-      <p style="margin: 0 0 14px; font-size: 21px; font-weight: 600; line-height: 1.35">Quantas reps sobraram?</p>
-      <div style="display: flex; gap: 6px; height: 66px"><sc-for list="{{ v.opcoes }}" as="o" hint-placeholder-count="6"><button type="button" class="chip" aria-label="{{ o.aria }}" onClick="{{ o.escolher }}">{{ o.rot }}</button></sc-for></div>
+      <p style="margin: 20px 0 14px; font-size: 21px; font-weight: 600; line-height: 1.3; letter-spacing: -0.01em">Quantas reps sobraram?</p>
+      <div style="display: flex; gap: 6px"><sc-for list="{{ v.opcoes }}" as="o" hint-placeholder-count="6"><button type="button" class="chip" aria-label="{{ o.aria }}" onClick="{{ o.escolher }}"><span style="line-height: 1">{{ o.rot }}</span><span class="mini" aria-hidden="true"><sc-for list="{{ o.pontos }}" as="k" hint-placeholder-count="1"><span></span></sc-for></span></button></sc-for></div>
     </sc-if>
-    <sc-if value="{{ v.temBotao }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{ v.botaoClasse }}" onClick="{{ v.principal }}" style="height: 66px; border-radius: 18px; font-size: 20px; font-weight: 600">{{ v.principalTxt }}</button></sc-if>
+    <sc-if value="{{ v.temBotao }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{ v.botaoClasse }} principal" onClick="{{ v.principal }}" style="height: 66px; border-radius: 18px; font-size: 20px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 12px"><sc-if value="{{ v.temProx }}" hint-placeholder-val="{{ false }}"><span class="arte" aria-hidden="true" style="width: 46px; height: 46px; border-radius: 10px; background-image: {{ v.proxArte }}; background-size: {{ v.proxTam }}; background-position: {{ v.proxPos }}"></span></sc-if><span>{{ v.principalTxt }}</span></button></sc-if>
     <div style="height: 48px; display: flex; align-items: center; justify-content: center"><sc-if value="{{ v.temSegunda }}" hint-placeholder-val="{{ false }}"><button type="button" onClick="{{ v.segunda }}" style="min-height: 44px; padding: 0 16px; font-size: 16px; color: var(--suave)">{{ v.segundaTxt }}</button></sc-if></div>
   </div>
 
@@ -116,9 +187,9 @@ class Component extends DCLogic {
   /* Example data. forca: estimated one-rep strength in kg; cansaco: share of it lost with each set; hist: load of each past session. */
   lista() {
     return [
-      { id: 'agacha', nome: 'Agachamento livre com barra', barra: 20, kg: 102.5, passo: 2.5, forca: 102.5 * (1 + 8 / 30), cansaco: 0.0265, mira: 6, n: 3, descanso: 120, hist: [95, 97.5, 97.5, 100] },
-      { id: 'flexora', nome: 'Cadeira flexora', kg: 45, passo: 2.5, forca: 45 * (1 + 12 / 30), cansaco: 0.022, mira: 10, n: 2, descanso: 90, hist: [40, 42.5, 42.5, 45] },
-      { id: 'triceps', nome: 'Tríceps testa com barra W', kg: 20, passo: 2.5, forca: null, cansaco: 0.03, mira: 6, reps: 10, n: 3, descanso: 90, hist: [] }
+      { id: 'agacha', nome: 'Agachamento livre com barra', barra: 20, kg: 102.5, passo: 2.5, forca: 102.5 * (1 + 8 / 30), cansaco: 0.0265, mira: 6, n: 3, descanso: 120, arte: '../../../assets/exercises/sq_bb.webp', tam: '205%', pos: '1% 36%', friso: '0% 47%', hist: [95, 97.5, 97.5, 100] },
+      { id: 'flexora', nome: 'Cadeira flexora', kg: 45, passo: 2.5, forca: 45 * (1 + 12 / 30), cansaco: 0.022, mira: 10, n: 2, descanso: 90, pilha: true, arte: '../../../assets/exercises/lc_mc.webp', tam: '185%', pos: '3% 42%', friso: '4% 48%', hist: [40, 42.5, 42.5, 45] },
+      { id: 'rosca', nome: 'Rosca direta com barra W', barra: 10, ondulada: true, arte: '../../../assets/exercises/cu_ez.webp', tam: '200%', pos: '9% 24%', friso: '8% 30%', kg: 20, passo: 2.5, forca: null, cansaco: 0.03, mira: 6, reps: 10, n: 3, descanso: 90, hist: [] }
     ];
   }
   /* Everything is worked out again from the logged sets, so correcting one corrects what follows. */
@@ -175,26 +246,45 @@ class Component extends DCLogic {
     [25, 20, 15, 10, 5, 2.5, 1.25].forEach((x) => { while (r >= x - 0.001) { p.push(this.num(x)); r -= x; } });
     return p.length ? p.join(' + ') + ' de cada lado' : 'barra vazia';
   }
+  soma(e, kg) { let r = (kg - e.barra) / 2; const p = []; [25, 20, 15, 10, 5, 2.5, 1.25].forEach((x) => { while (r >= x - 0.001) { p.push(x); r -= x; } }); return p; }
+  /* Plates as you would load them: heaviest inside. Those that were not on the bar for the reference load are marked. */
+  montar(e, kg, ref, W) {
+    const D = { 25: [22, 118], 20: [20, 112], 15: [18, 98], 10: [16, 82], 5: [12, 62], 2.5: [10, 48], 1.25: [8, 38] }, ps = this.soma(e, kg), sobra = ref == null ? null : this.soma(e, ref), meio = 66, out = [];
+    let dist = meio;
+    ps.forEach((p, i) => {
+      const [t, H] = D[p], rx = Math.round(H * 0.11); let novo = false;
+      if (sobra) { const k = sobra.indexOf(p); if (k < 0) novo = true; else sobra.splice(k, 1); }
+      const base = { w: t + 2 * rx + 'px', h: H + 'px', raio: rx + 'px / 50%', face: 2 * rx + 'px', kg: this.num(p), temSelo: t >= 16, selo: t + 'px' };
+      out.push({ ...base, x: W / 2 + dist - rx + 'px', z: 50 + i, classe: 'disco dir' + (novo ? ' novo' : '') });
+      out.push({ ...base, x: W / 2 - dist - t - rx + 'px', z: 30 - i, classe: 'disco esq' + (novo ? ' novo' : '') });
+      dist += t + 2;
+    });
+    return out;
+  }
+  casas(t) { return t.split('').map((c) => c >= '0' && c <= '9' ? { w: '.58em', y: -c + 'em', itens: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] } : { w: c === ':' ? '.32em' : '.27em', y: '0em', itens: [c] }); }
+  toque(ms) { try { if (!this.props.parado && navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* no haptics here */ } }
   avisa(t) { clearTimeout(this._a); this.setState({ aviso: t, folha: null }); this._a = setTimeout(() => this.setState({ aviso: null }), 2600); }
   registrar() {
+    this.toque(18);
     const s = this.est(), e = this.lista()[s.ex], f = s.feitos[e.id] || [], p = this.prever(e, f, f.length, s.kg);
     this.setState({ feitos: { ...s.feitos, [e.id]: f.concat([{ kg: p.kg, reps: p.reps, sobra: null }]) }, kg: null, conf: f.length, modo: 'conferir', resto: e.descanso, total: e.descanso });
   }
   muda(p) { const s = this.est(), e = this.lista()[s.ex], f = s.feitos[e.id].slice(); f[s.conf] = { ...f[s.conf], ...p }; return { ...s.feitos, [e.id]: f }; }
   responde(v) {
+    this.toque(10);
     const s = this.est(), e = this.lista()[s.ex], fim = s.feitos[e.id].length >= e.n;
     this.setState({ feitos: this.muda({ sobra: v }), modo: fim ? 'fecho' : s.resto ? 'descanso' : 'antes', kg: null });
   }
   renderVals() {
     const s = this.est(), L = this.lista(), e = L[s.ex], f = s.feitos[e.id] || [], n = this.num.bind(this);
     const antes = s.modo === 'antes', conf = s.modo === 'conferir', desc = s.modo === 'descanso', fecho = s.modo === 'fecho', fim = s.modo === 'fim';
-    const pip = (cheios, vazios, alem) => { const t = cheios + vazios, tam = Math.min(18, Math.floor(330 / t) - 7) + 'px'; return Array.from({ length: t }, (_, i) => ({ tam, classe: 'pip ' + (i < cheios ? 'sim' : i < t - alem ? 'nao' : 'alem') })); };
+    const pip = (cheios, vazios, alem) => { const t = cheios + vazios, tam = Math.min(18, Math.floor((antes ? 212 : 330) / t) - 6) + 'px'; return Array.from({ length: t }, (_, i) => ({ tam, atraso: i * 28 + 'ms', classe: 'pip ' + (i < cheios ? 'sim' : i < t - alem ? 'nao' : 'alem') })); };
     const reps = (x) => x + (x === 1 ? ' rep' : ' reps');
     let numero = '', unidade = '', legenda = '', ajusta = false, menos = () => {}, mais = () => {}, menosTxt = '−', maisTxt = '+', menosRot = '', maisRot = '', sinal = '32px';
-    let voz = '', base = '', pips = [], pipsRot = '', sobre = '', principalTxt = '', principal = () => {}, botaoClasse = 'cheio', segundaTxt = '', segunda = () => {}, caminho = [], lista = [];
+    let voz = '', base = '', pips = [], pipsRot = '', sobre = '', principalTxt = '', principal = () => {}, botaoClasse = 'cheio', segundaTxt = '', segunda = () => {}, caminho = [], lista = [], linhaD = 'M0 0', areaD = 'M0 0', futuroD = 'M0 0', proxEx = null;
     const p = this.prever(e, f, f.length, antes ? s.kg : null), st = this.estado(e, f), k = f.length;
     if (antes) {
-      numero = n(p.kg); unidade = 'kg'; const pl = this.placas(e, p.kg); legenda = pl ? ', ' + pl : ''; ajusta = true;
+      numero = n(p.kg); unidade = 'kg'; const pl = this.placas(e, p.kg); legenda = pl ? ', ' + pl : e.pilha ? ' na pilha' : ''; ajusta = true;
       menos = () => this.setState({ kg: Math.max(e.passo, p.kg - e.passo) }); mais = () => this.setState({ kg: p.kg + e.passo }); menosRot = 'Menos ' + n(e.passo) + ' kg'; maisRot = 'Mais ' + n(e.passo) + ' kg';
       if (p.lim == null) { voz = 'Faça ' + p.reps + ' e sinta quantas sobram.'; base = 'Primeira vez aqui. Esta série mostra a sua carga.'; pips = pip(p.reps, 0, 0); pipsRot = p.reps + ' reps'; }
       else {
@@ -213,14 +303,14 @@ class Component extends DCLogic {
     }
     if (desc) {
       const i = k - 1, x = f[i], ant = this.prever(e, f.slice(0, i), i, x.kg), sabe = typeof x.sobra === 'number', dif = sabe && ant.lim != null ? x.reps + x.sobra - ant.lim : 0;
-      numero = this.rel(s.resto); legenda = 'de descanso'; ajusta = true; menosTxt = '−30'; maisTxt = '+30'; sinal = '18px'; menosRot = 'Tirar 30 segundos'; maisRot = 'Somar 30 segundos';
+      numero = this.rel(s.resto); legenda = ''; ajusta = true; menosTxt = '−30'; maisTxt = '+30'; sinal = '17px'; menosRot = 'Tirar 30 segundos'; maisRot = 'Somar 30 segundos';
       menos = () => this.setState({ resto: Math.max(1, s.resto - 30) }); mais = () => this.setState({ resto: s.resto + 30, total: Math.max(s.total, s.resto + 30) });
       const carga = n(p.kg) + ' kg', pl = this.placas(e, p.kg);
-      if (!sabe) { voz = 'A próxima segue o plano.'; base = carga + ' para ' + p.reps + ' reps.'; }
-      else if (ant.lim == null) { voz = st.motivo === 'sobe' ? 'Dá para mais. A próxima é com ' + carga + '.' : st.motivo === 'desce' ? 'Pesou. A próxima é com ' + carga + '.' : 'Boa carga. A próxima é igual.'; base = 'O Taurifer já tem a sua primeira previsão aqui.'; }
+      if (!sabe) { voz = 'A\u00a0próxima segue o plano.'; base = carga + ' para ' + p.reps + ' reps.'; }
+      else if (ant.lim == null) { voz = st.motivo === 'sobe' ? 'Dá para mais. A\u00a0próxima é com ' + carga + '.' : st.motivo === 'desce' ? 'Pesou. A\u00a0próxima é com ' + carga + '.' : 'Boa carga. A\u00a0próxima é igual.'; base = 'O Taurifer já tem a sua primeira previsão aqui.'; }
       else {
         voz = dif === 0 ? 'Como previsto.' : Math.abs(dif) + (Math.abs(dif) === 1 ? ' rep ' : ' reps ') + (dif > 0 ? 'além' : 'abaixo') + ' do previsto.';
-        base = p.kg > x.kg ? 'A próxima sobe para ' + carga + '.' + (pl ? ' Monte ' + pl + '.' : '') : p.kg < x.kg ? 'A próxima desce para ' + carga + '.' + (pl ? ' Monte ' + pl + '.' : '') : 'Mesma carga, agora ' + p.reps + ' reps.';
+        base = p.kg > x.kg ? 'A\u00a0próxima sobe para ' + carga + '.' + (pl ? ' Monte ' + pl + '.' : '') : p.kg < x.kg ? 'A\u00a0próxima desce para ' + carga + '.' + (pl ? ' Monte ' + pl + '.' : '') : 'Mesma carga, agora ' + p.reps + ' reps.';
       }
       if (sabe) { pips = pip(x.reps, x.sobra, ant.lim == null ? 0 : Math.min(x.sobra, Math.max(0, dif))); pipsRot = x.reps + ' reps feitas, ' + x.sobra + ' sobrando'; }
       principalTxt = 'Já fiz a série ' + (k + 1); principal = () => this.registrar(); botaoClasse = 'contorno';
@@ -230,26 +320,36 @@ class Component extends DCLogic {
       const q = this.proxima(e, f); sobre = 'Na próxima vez'; numero = n(q.kg); unidade = 'kg'; legenda = ' para ' + q.reps + ' reps';
       voz = q.dif > 0 ? 'Hora de subir ' + n(q.dif) + ' kg.' : q.dif < 0 ? 'Um passo atrás para voltar a subir.' : 'Mais uma vez nessa carga.';
       base = q.dif > 0 ? 'Suas séries de hoje mostram força para isso.' : q.dif < 0 ? 'Hoje pesou mais que o previsto.' : 'Falta pouco para a próxima subida.';
-      const pts = e.hist.concat([f[0].kg, q.kg]), a = Math.min(...pts), z = Math.max(...pts) - a || 1;
-      caminho = pts.map((v, i) => { const x = 20 + i * (226 / (pts.length - 1)); return { x: x + 'px', tx: (x - 33) + 'px', y: (58 - (v - a) / z * 52) + 'px', classe: 'pip ' + (i === pts.length - 1 ? 'alem' : 'sim'), rot: i === pts.length - 1 ? '' : i === pts.length - 2 ? 'hoje' : i === 0 ? n(v) + ' kg' : '' }; });
-      const prox = L[s.ex + 1]; principalTxt = prox ? 'Ir para ' + prox.nome.split(' com ')[0] : 'Concluir sessão'; principal = () => this.setState(prox ? { ex: s.ex + 1, modo: 'antes', kg: null, conf: null, resto: null } : { modo: 'fim', resto: null });
+      const pts = e.hist.concat([f[0].kg, q.kg]), a = Math.min(...pts), z = Math.max(...pts) - a || 1, ult = pts.length - 1;
+      const P = pts.map((v, i) => [22 + i * (296 / ult), pts.every((w) => w === a) ? 70 : 104 - (v - a) / z * 84]), poli = P.slice(0, ult).map((c) => c[0].toFixed(1) + ' ' + c[1].toFixed(1)).join('L');
+      linhaD = 'M' + poli; areaD = 'M' + poli + 'L' + P[ult - 1][0].toFixed(1) + ' 112L22 112Z'; futuroD = 'M' + P[ult - 1].map((x) => x.toFixed(1)).join(' ') + 'L' + P[ult].map((x) => x.toFixed(1)).join(' ');
+      caminho = pts.map((v, i) => ({ x: P[i][0] - 7 + 'px', y: P[i][1] - 7 + 'px', tx: P[i][0] - 40 + 'px', atraso: 80 + i * 110 + 'ms', classe: 'pip ' + (i === ult ? 'alem' : 'sim'), fundo: i === ult ? 'var(--barro)' : 'var(--tinta)', rot: i === ult || i === ult - 1 || i === 0 ? n(v) : '', peso: i === ult ? 600 : 400, cor: i === ult ? 'var(--link)' : 'var(--suave)' }));
+      const prox = L[s.ex + 1]; proxEx = prox; principalTxt = prox ? 'Ir para ' + prox.nome.split(' com ')[0] : 'Concluir sessão'; principal = () => this.setState(prox ? { ex: s.ex + 1, modo: 'antes', kg: null, conf: null, resto: null } : { modo: 'fim', resto: null });
       segundaTxt = 'Corrigir série ' + k; segunda = () => this.setState({ modo: 'conferir', conf: k - 1 });
     }
     if (fim) {
-      lista = L.filter((x) => (s.feitos[x.id] || []).length).map((x) => { const q = this.proxima(x, s.feitos[x.id]); return { nome: x.nome, carga: n(q.kg) + ' kg', porque: !x.hist.length ? 'carga encontrada hoje' : q.dif > 0 ? 'sobe ' + n(q.dif) + ' kg' : q.dif < 0 ? 'desce ' + n(-q.dif) + ' kg' : 'mantém' }; });
-      sobre = 'O que hoje mudou na próxima sessão'; principalTxt = 'Finalizar'; principal = () => { this.setState({ ...this.comeco(), folha: null }); this.avisa('Aqui abre o resumo. O protótipo recomeçou.'); };
+      lista = L.filter((x) => (s.feitos[x.id] || []).length).map((x) => { const q = this.proxima(x, s.feitos[x.id]); return { arte: 'url(' + x.arte + ')', frisoPos: x.friso, cor: q.dif > 0 || !x.hist.length ? 'var(--link)' : 'var(--suave)', nome: x.nome, carga: n(q.kg) + ' kg', porque: !x.hist.length ? 'carga encontrada hoje' : q.dif > 0 ? 'sobe ' + n(q.dif) + ' kg' : q.dif < 0 ? 'desce ' + n(-q.dif) + ' kg' : 'mantém' }; });
+      principalTxt = 'Finalizar'; principal = () => { this.setState({ ...this.comeco(), folha: null }); this.avisa('Aqui abre o resumo. O protótipo recomeçou.'); };
     }
     const trilha = Array.from({ length: e.n }, (_, i) => { const d = f[i], agora = !d && i === k, t = d || this.prever(e, f, i, agora && antes ? s.kg : antes && s.kg != null ? s.kg : null); return { txt: n(t.kg) + ' × ' + t.reps, classe: 'serie' + (d ? ' feita' : agora && (antes || desc) ? ' agora' : ''), enche: agora && (desc || conf), aria: 'Série ' + (i + 1) + (d ? ' feita, ' : ' prevista, ') + n(t.kg) + ' kg, ' + t.reps + ' reps' }; });
     const forca = st.forca == null ? '' : n(Math.round(st.forca));
     const porque = p.lim == null ? ['Ainda não há séries suas neste exercício.', 'Comece por esta carga. O que você fizer já define a próxima.'] : [k ? 'Suas séries de hoje mostram uma força de cerca de ' + forca + ' kg para uma rep.' : 'Suas últimas ' + e.hist.length + ' sessões mostram uma força de cerca de ' + forca + ' kg para uma rep.', 'Com ' + n(p.kg) + ' kg, isso dá ' + p.lim + ' reps' + (k ? ', já contando o cansaço' : '') + '.', 'Parar na ' + p.reps + ' deixa 1 rep sobrando: esforço suficiente para evoluir e chegar bem na próxima série.'];
+    const W = this.props.largura || 390, kgPalco = fecho ? this.proxima(e, f).kg : conf ? f[s.conf].kg : p.kg, ref = antes ? (s.kg != null ? st.kg : k ? f[k - 1].kg : null) : desc ? f[k - 1].kg : null;
+    const palco = antes || desc || conf, passoPilha = 5, nPilha = Math.floor(kgPalco / passoPilha + 0.001), extra = kgPalco - nPilha * passoPilha > 0.01;
+    const total = f.length, seg = L.map((x) => ({ w: ((s.feitos[x.id] || []).length / x.n * 100).toFixed(0) + '%' }));
     const v = {
+      temArte: !fim, arte: 'url(' + e.arte + ')', arteTam: e.tam, artePos: e.pos, arteRot: 'Ilustração: ' + e.nome, lugar: fim ? L.length + ' exercícios, ' + L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0) + ' séries' : 'Exercício ' + (s.ex + 1) + ' de ' + L.length, passos: seg.map((g, i) => i < s.ex ? { w: '100%' } : g), passosRot: 'Exercício ' + (s.ex + 1) + ' de ' + L.length + ', ' + total + ' de ' + e.n + ' séries feitas',
+      temFriso: fim, temBarro: !fim, casas: this.casas(numero), nivelNum: s.resto == null ? 0 : (Math.ceil(60 - s.resto / s.total * 60) / 60 * 100).toFixed(2), temAnel: desc, anelClasse: desc ? 'anel' : '', anelFlex: desc ? '0 0 212px' : '1 1 0', anelAlto: desc ? '212px' : '92px', temLegenda: !desc,
+      temBarra: palco && !!e.barra, reta: !e.ondulada, ondulada: !!e.ondulada, palcoW: W + 'px', mangaE: W / 2 - 76 + 'px', mangaD: W / 2 + 66 + (e.barra ? this.soma(e, kgPalco).reduce((t, p) => t + ({ 25: 22, 20: 20, 15: 18, 10: 16, 5: 12, 2.5: 10, 1.25: 8 })[p] + 2, -2) : 0) + 'px', palcoCima: desc ? '12px' : '18px', eixoE: W / 2 - 66 + 'px', eixoW: '132px', discos: palco && e.barra ? this.montar(e, kgPalco, ref, W) : [], barraRot: e.barra ? 'Barra com ' + this.placas(e, kgPalco) : 'Pilha de pesos em ' + n(kgPalco) + ' kg',
+      temPilha: palco && !!e.pilha, pilha: Array.from({ length: 12 }, (_, i) => ({ y: i * 11 + 'px', op: i < nPilha ? '1' : '.22' })), temExtra: extra, pinoY: (nPilha - 1) * 11 + 1 + 'px',
+      vozAlto: antes ? '172px' : '132px', linha: linhaD, area: areaD, futuro: futuroD, temProx: !!proxEx, proxArte: proxEx ? 'url(' + proxEx.arte + ')' : 'none', proxTam: proxEx ? proxEx.tam : 'auto', proxPos: proxEx ? proxEx.pos : '0 0',
       classe: 'foco' + (this.props.escuro ? ' escuro' : ''), largura: (this.props.largura || 390) + 'px', altura: (this.props.altura || 844) + 'px',
       nome: fim ? 'Sessão concluída' : e.nome, temTrilha: !fim, trilha, nivel: s.resto == null ? '0%' : Math.min(100, 100 - s.resto / s.total * 100).toFixed(1) + '%',
       troca: 'troca' + (k * 2 + (antes || fecho ? 0 : 1) + (conf ? 0 : desc ? 1 : 0) + s.ex) % 2,
-      temSobre: !!sobre, sobre, temNumero: !fim, numero, tamanho: numero.length > 4 ? '74px' : '92px', unidade, legenda, ajusta, menos, mais, menosTxt, maisTxt, menosRot, maisRot, sinal,
-      temReps: antes, reps: String(p.reps), temPips: pips.length > 0, pips, pipsRot, temCaminho: fecho, caminho, caminhoRot: fecho ? 'Cargas das últimas sessões, de hoje e da próxima' : '', temLista: fim, lista,
+      temSobre: !!sobre, sobre, temNumero: !fim, numero, tamanho: desc ? '66px' : numero.length > 4 ? '78px' : '92px', unidade, legenda, ajusta, menos, mais, menosTxt, maisTxt, menosRot, maisRot, sinal,
+      temReps: antes, reps: String(p.reps), temPips: pips.length > 0 && !conf, pips, pipsRot, temCaminho: fecho, caminho, caminhoRot: fecho ? 'Cargas das últimas sessões, de hoje e da próxima' : '', temLista: fim, lista,
       temVoz: !!voz, voz, base, temPorque: antes, abrirPorque: () => this.setState({ folha: 'porque' }),
-      pergunta: conf, opcoes: [0, 1, 2, 3, 4, 5].map((x) => ({ rot: x === 5 ? '5+' : String(x), aria: x === 5 ? '5 ou mais' : String(x), escolher: () => this.responde(x) })),
+      pergunta: conf, opcoes: [0, 1, 2, 3, 4, 5].map((x) => ({ pontos: Array.from({ length: x }, (_, i) => i), rot: x === 5 ? '5+' : String(x), aria: x === 5 ? '5 ou mais' : String(x), escolher: () => this.responde(x) })),
       temBotao: !conf, botaoClasse, principal, principalTxt, temSegunda: !!segundaTxt, segundaTxt, segunda,
       temFolha: !!s.folha, fechar: () => this.setState({ folha: null }), folhaTitulo: s.folha === 'porque' ? 'Por que ' + n(p.kg) + ' kg × ' + p.reps : 'Mais opções', folhaItens: s.folha === 'porque' ? porque : ['Tabela completa, histórico e recordes', 'Substituir, pular ou adicionar série', 'Nota, dor ou desconforto', 'Timer e modo de registrar esforço', 'Sessão: exercícios, data, peso e notas'],
       abrirMais: () => this.setState({ folha: 'mais' }), voltar: () => this.avisa('Volta para Hoje. A sessão continua guardada.'), temAviso: !!s.aviso, aviso: s.aviso || ''

@@ -5,7 +5,7 @@
 **Scope:** The Focus screen, from the first set of an exercise to the end of the session
 
 Open [the prototype](prototype.html) from a static server at the repository root. Its copy is Portuguese only and its
-workouts and calculations are examples.
+workouts and calculations are examples. It loads three illustrations from `assets/exercises/`.
 
 ## The essence
 
@@ -24,6 +24,29 @@ loop at a time, says one thing and offers one main action.
 
 One visual rule carries all of it: **filled is what you did, hollow is what Taurifer predicts.** It holds for the reps,
 the sets and the sessions. Orange marks the rest running, reps beyond the prediction and the next step.
+
+## Material, not decoration
+
+An earlier version had the same words on a blank page and felt unfinished. Every element added since shows something the
+lifter needs, in the black and burnt orange of the illustrations in
+`assets/exercises/`.
+
+- **The bar is loaded for you.** It shows the plates on each side, heaviest inside. When the load changes, the plates that
+  were not on the bar before are orange, so the lifter sees what to pick up. The EZ bar has its own shape, and a machine
+  shows its stack with the pin in place.
+- **The stage** is one band in the illustrations' paper color. It holds the number of the moment. What Taurifer says sits
+  below it, on the app's page color.
+- **Rest is a dial** of 60 marks. One turn is the whole rest.
+- **The movement** appears beside the exercise name, on the button to the next exercise and at the end of the session.
+- **Motion explains.** Digits roll to the new load, plates slide on from their own side, and the reps count in. All of it
+  is off when the phone asks for reduced motion. Logging a set and answering give a short vibration where supported.
+
+The band and the dial go further than today's brand guide, which keeps pages flat and orange sparse. Adopting them needs
+the owner's approval and an update to that guide.
+
+The artwork is an open question. These illustrations are the 96 in `assets/exercises/`. The library now shows Gym visual
+stills on a white ground instead, and most movements have no illustration in this style. Shipping this needs more artwork
+or a layout without it; the bar, the stack and the dial are drawn in code and do not depend on it.
 
 ## Helpful at each moment
 
