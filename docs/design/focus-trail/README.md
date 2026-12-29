@@ -1,68 +1,56 @@
-# Focus trail: a simpler workout screen
+# Focus: every set is a prediction about you
 
 **Date:** 2026-12-29\
-**Status:** Proposal for owner review, not an approved implementation specification. The app is unchanged.\
-**Scope:** The Focus screen: doing a set, resting, effort, correction and warm-ups
-
-The goal is that the lifter always sees one thing to do, and that every function Focus has today stays within reach.
+**Status:** Exploration for owner review, not an approved implementation specification. The app is unchanged.\
+**Scope:** The Focus screen, from the first set of an exercise to the end of the session
 
 Open [the prototype](prototype.html) from a static server at the repository root. Its copy is Portuguese only and its
-workouts are examples. `?inicio=descanso` starts it at a given moment; the comment at the top of the file lists the
-other parameters.
+workouts and calculations are examples.
 
-## The problem
+## The essence
 
-On the first set of an exercise, the load appears eight times: in the target, in three rows, in three "last time"
-lines and in the input field. Effort is also filled in before the set happens, so an untouched value is stored as
-`effortSource: "prefilled"` rather than as something the lifter reported.
+The engine already estimates how strong the lifter is on an exercise, how much they tire from one set to the next and
+which load comes next. Today's screen reduces that to "Manter 102,5 kg". Here it is the screen.
 
-## The idea
+Each set is a short loop: **Taurifer predicts, you lift, it learns, the plan moves.** The screen shows one step of the
+loop at a time, says one thing and offers one main action.
 
-One row of sets, the **trail**, sits under the exercise name. Each set is a cell and stays in place while its content
-changes. Everything that would otherwise need its own element happens inside a cell.
+![Predict, ask, react, and show the plan](render/1-loop.png)
 
-![A set, the rest, the answer changing the next set, and the end of the exercise](render/1-session.png)
+1. **Predict.** "Você deve aguentar 8. Pare na 7." It explains the effort target without a term to learn.
+2. **Ask.** After "Feito", the screen shows the reps and asks how many were left.
+3. **React.** "3 reps além do previsto. A próxima sobe para 105 kg." The lifter sees that their answer did something.
+4. **Show the plan.** The exercise ends with the next session's load, beside the loads that led to it.
 
-| Moment | What the trail does | What it replaces |
-|---|---|---|
-| Doing a set | The current cell is outlined and follows the large numbers | Target, open row and input fields |
-| Resting | A bar fills along the foot of the next cell | A separate rest bar |
-| Effort asked after the set | The finished cell reads "sobrou ?" until answered | The prefilled effort field |
-| The answer changes the plan | The next cell reads "subiu 2,5 kg", and the screen says which plates to load | A repeated "next" line |
-| Correcting | Tap a finished cell | A "Corrigir" link |
-| Last set done | A + cell adds another set | A "Mais uma série" button |
-| Warming up | Warm-ups are the first cells, then leave the row | A separate warm-up state |
+One visual rule carries all of it: **filled is what you did, hollow is what Taurifer predicts.** It holds for the reps,
+the sets and the sessions. Orange marks the rest running, reps beyond the prediction and the next step.
 
-![Warm-up, five sets, eight sets, and adjusting a coming set](render/2-sets.png)
+## Helpful at each moment
 
-With more than three sets, the current cell keeps load and reps, and the others keep reps only. The row never holds
-more than five set cells, or four on a 320 px phone: earlier sets fold into "✓ 3 feitas" and later ones into "+2 séries".
-Tapping a folded cell, or pulling the trail down, opens the full table with last time and today.
+![Changing the load, fatigue, a first time, and a first prediction](render/2-helpful.png)
 
-![Distance, dark theme, text at 200% and a 320 px phone](render/3-hard-cases.png)
+- Change the load and the reps follow: "Com 105 kg, você deve aguentar 7. Pare na 6."
+- Later sets account for the lifter's own fatigue: "Aqui você costuma perder 1 rep por série."
+- On a new exercise it says that it does not know yet, and what the first set will give it.
+- The session ends with what today changed in the next one.
 
-## Decisions for the owner
+![End of session, dark theme, and a set that went as predicted](render/3-end.png)
 
-The owner has agreed to ask effort during the rest and to keep the sets on screen as a trail. These are still open:
+## Nothing to learn or remember
 
-1. **Adjusting a coming set is new.** Focus shows coming sets today but does not let the lifter change them.
-2. **Correcting has no written link.** The finished cell is the button. That is quieter, but harder to discover.
-3. **The trail replaces the ledger rows.** This changes the earlier decisions to show logged sets in place
-   (2026-10-28) and to list the open and all coming sets (2026-11-22).
-4. **All new copy** needs approval in Portuguese, and English has not been written.
+- The row of sets only informs. Nothing in it responds to a tap, so the lifter cannot get lost between sets.
+- Reps are corrected where they are confirmed, right after the set. If a mistake shows up later, "Corrigir série 1" is
+  written on the screen and opens that same step.
+- The reps have no buttons before the set, because the lifter only knows them afterwards.
 
-## What building it would need
+## Limits to keep
 
-- An effort edit after the set is saved, with the next load recalculated during the rest. An unanswered set still needs
-  a rule: today's prefilled value is the simplest.
-- A place in the workout draft for a coming set's adjusted values, if decision 1 is accepted.
-- New reference captures for every workout state in `docs/ui-screens/`.
+- The tone is a quiet training partner. It never calls itself a coach, and it does not celebrate.
+- A sentence appears only when the engine has the evidence for it. With little history it says so.
+- The effort question never shows the predicted answer, so the prediction cannot steer it.
 
-## What was checked
+## Not covered yet
 
-The prototype was used by touch emulation in Chromium: a whole session, changing the load, answering effort, correcting,
-adjusting a coming set and pulling the trail open. Cell text fits in 19 states at 390 px, at 320 px, with effort in
-words and with text at 200%. At 200% the middle of the screen scrolls while the main button stays in place. At 320 px,
-correcting a set also scrolls.
-
-Not checked: a real phone, a screen reader, a save failure shown over this screen, and English text lengths.
+This version leaves out warm-ups, timed and distance work, test sets, many sets and large text. An earlier study,
+[details.html](details.html), drew those; they need redrawing in this language. The "···" menu only lists the functions
+it would hold. Not checked: a real phone, a screen reader, a save failure and English text.
