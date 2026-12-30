@@ -26,31 +26,41 @@ loop at a time, says one thing and offers one main action.
 One visual rule carries all of it: **filled is what you did, hollow is what Taurifer predicts.** It holds for the reps,
 the sets and the sessions. Orange marks the rest running, reps beyond the prediction and the next step.
 
-## An interface with the weight of the objects
+## Two planes
 
-![Rest in light and dark: the white slab, the steel wheel and its glass lens](render/7-rest.webp)
+The screen has a cream ground, where the load lives, and one white sheet floating over it, where Taurifer speaks and the
+lifter answers. An earlier version gave every surface thickness, grooves and shine. It looked dated and competed with the
+plates, so the surfaces are flat again and only the load looks real.
 
-The white tabs over cream stay. What changed is that every surface is now a thing, lit from above by one light:
+- **No borders, bevels, gradients or painted materials.** The sheet has one faint ambient shadow. Depth comes from what
+  passes behind what.
+- **One sheet, always in the same place.** The sentence, its reason and the main action are together, and the main button
+  never moves. A secondary action sits above it.
+- **One number, always in the same place.** Load, reps, time and next load take turns in one position at one size.
+- **The row of sets needs no box.** Done is a black capsule, current is a white one, and the ones to come are plain text.
 
-- **Slabs.** The header and the panel at the bottom are thick pieces resting on the cream surface. Content slides
-  under them.
-- **Seated, raised, engraved.** Sets sit in a groove. A done set is a black piece seated in it, the current one is a
-  raised white key, and the ones to come are only engraved.
-- **Reps are studs and holes.** A rep done is a stud. A rep predicted is an empty hole.
-- **Keys travel.** Buttons have a side you can see, and they go down when pressed.
-- **Glass appears once,** as the lens over the rest wheel, where it has a job: it magnifies the time under it.
+## The weight is in the movement
 
-The dark theme is the same set in graphite, not the light one with its colors inverted.
+![Tapping Feito and then 4, frame by frame; numbers are milliseconds](render/7-steps.webp)
 
-## Rest is a wheel
+From one step to the next, things become other things instead of being replaced:
 
-A ring around the time looked like one more plate beside the plates. Rest is now a knurled steel wheel that rolls out
-from under the header when a set ends and goes back when the rest is over.
+- "Feito" splits into the six answers. The answer that is tapped opens into the next button.
+- The rep dots are the same dots throughout. They leave the sheet to be confirmed and return to it with the result, and
+  the reps still left come out of the answer.
+- The white marker slides from the set that is done to the next one, and the sheet changes height with a spring.
+- When an exercise ends, its load leaves to one side and the next one comes in from the other.
+- With reduced motion the steps change at once.
 
-- The orange band is the rest still to go. It shortens toward the needle as the wheel turns.
-- Turn it with a thumb to change the rest. It stops on the nearest 5 seconds. The −30 and +30 keys turn the same wheel,
-  and the arrow keys work when it has focus.
-- The time takes the place where the load was, in the same size, so the eye does not move.
+## Rest is a ruler of time
+
+A ring around the time looked like one more plate, and a steel wheel was one more object. Rest is now a row of marks with
+no housing, in the space above the number.
+
+- One mark is 5 seconds. Orange marks are the rest still to go, and they run out toward the point in the middle.
+- Drag it to change the rest. The marks rise under the thumb, and it stops on the nearest 5 seconds. The −30 and +30
+  buttons move the same ruler, and so do the arrow keys when it has focus.
+- It opens from the middle when a set ends and closes when the rest is over.
 
 ## Draw the load, not the exercise
 
@@ -133,8 +143,8 @@ Technique and muscle areas need checking by a professional before use.
 - Show plates only where the bar's weight is known. The app knows the 20 kg barbell today, not other bars.
 - Have an experienced lifter check every object against real equipment.
 
-The material surfaces, the wheel and rendered objects go further than today's brand guide, which keeps pages flat and
-orange sparse. Adopting them needs the owner's approval and an update to that guide.
+The surfaces are flat, as today's brand guide asks. The rendered objects, the floating sheet and this use of orange still go
+further than the guide. Adopting them needs the owner's approval and an update to it.
 
 ## Helpful at each moment
 
@@ -145,7 +155,7 @@ orange sparse. Adopting them needs the owner's approval and an update to that gu
 - On a new exercise it says that it does not know yet, and what the first set will give it.
 - The session ends with what today changed in the next one.
 
-![End of session, dark theme, and a set that went as predicted](render/3-end.webp)
+![End of session in light and dark, and a set that went as predicted](render/3-end.webp)
 
 ## Nothing to learn or remember
 
@@ -166,6 +176,6 @@ This version leaves out warm-ups, timed and distance work, test sets, many sets 
 [details.html](details.html), drew those; they need redrawing in this language. The "···" menu only lists the functions
 it would hold. Not checked: a real phone, a screen reader, a save failure and English text.
 
-`source/` holds the scene, the rest wheel, the figures and the object models. The two pages carry their own copy of that
-code. The renders need Blender's Python module, NumPy, Pillow and a bold IBM Plex Sans file saved as `plex700.ttf` in
+`source/` holds the scene, the ruler, the steps, the figures and the object models. The two pages carry their own copy of
+that code. The renders need Blender's Python module, NumPy, Pillow and a bold IBM Plex Sans file saved as `plex700.ttf` in
 the working folder.
