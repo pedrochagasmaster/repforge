@@ -127,5 +127,5 @@ const Cena = (() => {
     c.peca = c.fatia = (n, x, y) => { const [w, h, ax, ay, r] = MAPA[n]; c.drawImage(img[n], x - ax / r, y - ay / r, w / r, h / r); };
     cena.desenha(c); return true;
   };
-  return { Barra, Pilha, Rack, mostra, carrega, olha, ESP, RAIO, MANGA, PESOS, PASSO, LIVRE, FORA, GAVETA, PLACAS };
+  return { Barra, Pilha, Rack, imagens: img, mostra, carrega, olha, ESP, RAIO, MANGA, PESOS, PASSO, LIVRE, FORA, GAVETA, PLACAS };
 })();

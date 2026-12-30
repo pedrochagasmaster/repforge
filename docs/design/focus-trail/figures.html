@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Foco: figuras por receita</title>
+<!-- Design prototype, not app code. See README.md. -->
+<style>
+body{margin:0}
+.mural{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:26px 22px}
+.ficha{border-radius:26px;padding:9px 9px 0;background:linear-gradient(#FFF,#FBF8F4);box-shadow:inset 0 1.5px 0 #FFF,0 0 0 .5px rgba(90,60,30,.12),0 5px 0 #D8CAB8,0 9px 9px rgba(74,44,14,.2),0 18px 30px rgba(74,44,14,.12)}
+.ficha div{position:relative;aspect-ratio:1;border-radius:18px;background:radial-gradient(90% 90% at 50% 34%,#F7EEE3,#EBDFD0);box-shadow:inset 0 2px 6px rgba(74,44,14,.26),0 1px 0 #FFF;overflow:hidden}
+.ficha canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ficha p{margin:0;padding:12px 8px 16px;min-height:52px;font-size:16px;font-weight:600;line-height:1.25}
+</style>
+</head>
+<body>
+<div style="min-height: 100vh; box-sizing: border-box; padding: 32px 20px; background: #EBDFD0; color: #1B1A17; font-family: 'Plex Sans', system-ui, sans-serif">
+<h1 style="margin: 0; font-size: 34px; font-weight: 600; line-height: 1.1; letter-spacing: -0.025em">24 exercícios, um desenho</h1>
+<p style="margin: 14px 0 40px; max-width: 1900px; font-size: 17px; line-height: 1.45; color: #5F5A52">O corpo é sempre o mesmo código. Cada exercício é uma linha de cerca de 310 caracteres: onde ficam quadril, pés e mãos no começo e na volta. Sem dedos, sem render por exercício. Estes 24 passam por 18 dos 42 padrões de movimento do catálogo, que reúnem 1.074 dos 1.345 exercícios.</p><div class="mural"><div class="ficha"><div role="img" aria-label="Agachamento livre com barra"><canvas data-mural="agacha"></canvas></div><p>Agachamento livre com barra</p></div><div class="ficha"><div role="img" aria-label="Levantamento terra"><canvas data-mural="terra"></canvas></div><p>Levantamento terra</p></div><div class="ficha"><div role="img" aria-label="Supino reto com barra"><canvas data-mural="supino"></canvas></div><p>Supino reto com barra</p></div><div class="ficha"><div role="img" aria-label="Supino inclinado com halteres"><canvas data-mural="inclinado"></canvas></div><p>Supino inclinado com halteres</p></div><div class="ficha"><div role="img" aria-label="Desenvolvimento com halteres"><canvas data-mural="desenv"></canvas></div><p>Desenvolvimento com halteres</p></div><div class="ficha"><div role="img" aria-label="Remada curvada com barra"><canvas data-mural="remada"></canvas></div><p>Remada curvada com barra</p></div><div class="ficha"><div role="img" aria-label="Rosca direta com barra W"><canvas data-mural="rosca"></canvas></div><p>Rosca direta com barra W</p></div><div class="ficha"><div role="img" aria-label="Elevação lateral"><canvas data-mural="lateral"></canvas></div><p>Elevação lateral</p></div><div class="ficha"><div role="img" aria-label="Barra fixa"><canvas data-mural="fixa"></canvas></div><p>Barra fixa</p></div><div class="ficha"><div role="img" aria-label="Puxada alta"><canvas data-mural="puxada"></canvas></div><p>Puxada alta</p></div><div class="ficha"><div role="img" aria-label="Tríceps na polia"><canvas data-mural="pushdown"></canvas></div><p>Tríceps na polia</p></div><div class="ficha"><div role="img" aria-label="Cadeira flexora"><canvas data-mural="flexora"></canvas></div><p>Cadeira flexora</p></div><div class="ficha"><div role="img" aria-label="Cadeira extensora"><canvas data-mural="extensora"></canvas></div><p>Cadeira extensora</p></div><div class="ficha"><div role="img" aria-label="Afundo com halteres"><canvas data-mural="afundo"></canvas></div><p>Afundo com halteres</p></div><div class="ficha"><div role="img" aria-label="Flexão de braço"><canvas data-mural="flexao"></canvas></div><p>Flexão de braço</p></div><div class="ficha"><div role="img" aria-label="Elevação pélvica"><canvas data-mural="ponte"></canvas></div><p>Elevação pélvica</p></div><div class="ficha"><div role="img" aria-label="Stiff com barra"><canvas data-mural="stiff"></canvas></div><p>Stiff com barra</p></div><div class="ficha"><div role="img" aria-label="Rosca martelo"><canvas data-mural="martelo"></canvas></div><p>Rosca martelo</p></div><div class="ficha"><div role="img" aria-label="Elevação frontal"><canvas data-mural="frontal"></canvas></div><p>Elevação frontal</p></div><div class="ficha"><div role="img" aria-label="Crucifixo com halteres"><canvas data-mural="crucifixo"></canvas></div><p>Crucifixo com halteres</p></div><div class="ficha"><div role="img" aria-label="Panturrilha em pé com halteres"><canvas data-mural="panturrilha"></canvas></div><p>Panturrilha em pé com halteres</p></div><div class="ficha"><div role="img" aria-label="Abdominal no solo"><canvas data-mural="abdominal"></canvas></div><p>Abdominal no solo</p></div><div class="ficha"><div role="img" aria-label="Prancha"><canvas data-mural="prancha"></canvas></div><p>Prancha</p></div><div class="ficha"><div role="img" aria-label="Agachamento búlgaro"><canvas data-mural="afundoTras"></canvas></div><p>Agachamento búlgaro</p></div></div>
+</div>
+<script>
+class DCLogic {}
+const MAPA = {"p25-preta":[530,678,241.5,335.25,1.5],"p20-preta":[522,677,241.5,335.25,1.5],"p15-preta":[464,602,214.5,298.5,1.5],"p10-preta":[467,606,216.0,299.7,1.8],"p5-preta":[336,435,153.9,215.1,1.8]};
+const SALAS = {"banco":[565,312,282.6,271.2,0.54],"inclinado":[538,604,241.8,567.6,0.54],"puxada":[562,1264,196.8,1234.2,0.54],"torre":[415,1239,50.4,1234.2,0.54],"cadeira":[522,728,185.4,699.0,0.54],"fixa":[806,1334,403.2,1270.2,0.54]};
+const URLS = {"p25-preta": "parts/p25-preta.webp", "p20-preta": "parts/p20-preta.webp", "p15-preta": "parts/p15-preta.webp", "p10-preta": "parts/p10-preta.webp", "p5-preta": "parts/p5-preta.webp", "halteres": "parts/halteres.webp", "sala-banco": "parts/sala-banco.webp", "sala-inclinado": "parts/sala-inclinado.webp", "sala-puxada": "parts/sala-puxada.webp", "sala-torre": "parts/sala-torre.webp", "sala-cadeira": "parts/sala-cadeira.webp", "sala-fixa": "parts/sala-fixa.webp"};
+/* The load as a small physical scene, drawn from rendered parts.
+   One orthographic camera took every picture, so a point given in millimetres always lands on the right pixel, at rest or moving.
+   Nothing fades, swaps or overshoots: a part is pushed, has mass, touches the next part and stops there. */
+const Cena = (() => {
+  const PSI = 46 * Math.PI / 180, PIT = 9 * Math.PI / 180, sp = Math.sin(PSI), cp = Math.cos(PSI), st = Math.sin(PIT), ct = Math.cos(PIT);
+  const olha = (x, y, z) => [x * cp + y * sp, x * sp * st - y * cp * st - z * ct];                       /* mm in the room to mm on the screen */
+  const ESP = { 25: 46, 20: 38, 15: 34, 10: 29, 5: 23, 2.5: 18, 1.25: 14 }, RAIO = { 25: 225, 20: 225, 15: 200, 10: 167.5, 5: 120, 2.5: 95, 1.25: 79 };
+  const MANGA = 415, FURO = 25;                                                                         /* sleeve: length and radius */
+  const ROT = -22 * Math.PI / 180, eixo = [Math.cos(ROT), Math.sin(ROT)], lado = [-Math.sin(ROT), Math.cos(ROT)], PLACA = 27, PLACAS = 12, FACE = 46, LIVRE = 84, FORA = 104, GAVETA = 82;
+  const PESOS = [14, 16, 18, 20, 22, 24, 26, 28, 30, 32], PASSO = 620;
+  /* A hand moves a mass toward a goal: limited push, limited speed, and it arrives still moving a little, so contact is felt. */
+  const empurra = (o, alvo, acel, vmax, toque, dt) => {
+    const d = alvo - o.x, s = Math.sign(d), livre = Math.sqrt(toque * toque + 2 * acel * 1.15 * Math.abs(d)), quer = s * Math.min(vmax, livre);
+    o.v += Math.max(-acel * dt * (o.v * s > Math.abs(quer) ? 3 : 1), Math.min(acel * dt * (o.v * s < 0 ? 3 : 1), quer - o.v));
+    const x = o.x + o.v * dt;
+    if (d === 0 || (alvo - x) * s <= 0 && o.v * s >= 0) { const bateu = d !== 0; o.x = alvo; o.v = 0; return bateu; }
+    o.x = x; return false;
+  };
+  const maos = (kg) => { const m = Math.sqrt(kg); return { acel: 9000 / (1 + m * 0.42), vmax: 2300 / (1 + m * 0.2), toque: 420 / (1 + m * 0.3) }; };   /* mm/s², mm/s, mm/s */
+
+  /* ---- bar: plates are beads on a sleeve; x is the inner face of each one, measured from the collar */
+  class Barra {
+    constructor(o) { this.tipo = 'barra'; this.w = !!o.ondulada; this.base = o.base; this.entrada = o.entrada || 900; this.alvo = []; this.tem = []; }
+    pinta(kg, quantas) { return quantas > this.base.filter((p) => p === kg).length; }
+    fixa(L) { this.alvo = L.slice(); let x = 0; const n = {}; this.tem = L.map((kg) => { n[kg] = (n[kg] || 0) + 1; const p = { kg, nova: this.pinta(kg, n[kg]), x, v: 0 }; x += ESP[kg]; return p; }); }
+    quer(L) { this.alvo = L.slice(); }
+    passo(dt) {
+      const T = this.tem, A = this.alvo; let ok = 0; while (ok < T.length && ok < A.length && T[ok].kg === A[ok]) ok++;
+      const obra = T.length - ok + A.length - ok, h = dt * (1 + 0.22 * Math.max(0, Math.min(5, obra - 2))); let ev = 0, assento = 0;
+      if (T.length === ok && ok < A.length) {
+        const kg = A[ok], u = T[ok - 1], x0 = this.entrada + RAIO[kg];
+        if (!u || u.x + ESP[u.kg] + 60 < x0) { T.push({ kg, nova: this.pinta(kg, A.slice(0, ok + 1).filter((p) => p === kg).length), x: x0, v: 0 }); ok++; }
+      }
+      const seat = []; T.forEach((p) => { seat.push(assento); assento += ESP[p.kg]; });
+      for (let i = T.length - 1; i >= 0; i--) {                                                       /* the outermost first: it opens the way */
+        const p = T[i], m = maos(p.kg), prox = T[i + 1];
+        if (i < ok) continue;
+        if (!prox || prox.x - p.x > ESP[p.kg] + 40 || p.v !== 0) empurra(p, this.entrada + RAIO[p.kg] + 400, m.acel, m.vmax, m.vmax, h);
+        if (prox && p.x + ESP[p.kg] > prox.x) { p.x = prox.x - ESP[p.kg]; p.v = Math.min(p.v, prox.v); }
+      }
+      for (let i = 0; i < ok; i++) {                                                                  /* then the ones going in, each stopped by the one before */
+        const p = T[i], m = maos(p.kg), a = T[i - 1], chao = a ? a.x + ESP[a.kg] : 0;
+        if (p.x === seat[i] && p.v === 0) continue;
+        if (empurra(p, seat[i], m.acel, m.vmax, m.toque, h)) ev = Math.max(ev, p.kg);
+        if (p.x < chao) { p.x = chao; p.v = Math.max(0, a ? a.v : 0); }
+      }
+      while (T.length > ok && T[T.length - 1].x >= this.entrada + RAIO[T[T.length - 1].kg]) T.pop();
+      return ev;
+    }
+    parada() { let x = 0; return this.tem.length === this.alvo.length && this.tem.every((p, i) => { const b = p.kg === this.alvo[i] && p.x === x && p.v === 0; x += ESP[p.kg]; return b; }); }
+    desenha(c) {
+      const T = this.tem, tira = (de) => {                                                          /* the sleeve from `de` outward, cut along the plate's round hole */
+        c.save(); c.beginPath(); const [ex, ey] = olha(de, 0, 0), [fx, fy] = olha(1000, 0, 0); let ini;
+        for (let t = 0; t <= 24; t++) { const a = Math.PI * (t / 24) + this.giro, q = olha(de, FURO * 1.02 * Math.cos(a), FURO * 1.02 * Math.sin(a)); t ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1]); if (!t) ini = q; if (t === 24) { c.lineTo(q[0] + fx - ex, q[1] + fy - ey); c.lineTo(ini[0] + fx - ex, ini[1] + fy - ey); } }
+        c.closePath(); c.clip(); c.peca('manga', 0, 0);
+        const [gx, gy] = olha(de + 34, 0, 0), g = c.createLinearGradient(ex, ey, gx, gy); g.addColorStop(0, 'rgba(8,6,4,.62)'); g.addColorStop(0.35, 'rgba(8,6,4,.26)'); g.addColorStop(1, 'rgba(8,6,4,0)');
+        if (de < MANGA - 40) { c.globalCompositeOperation = 'source-atop'; c.fillStyle = g; c.fillRect(ex - 60, ey - 60, 160, 160); }
+        c.restore();
+      };
+      c.peca(this.w ? 'w' : 'reta', 0, 0); tira(0);
+      T.forEach((p, i) => {
+        const [x, y] = olha(p.x, 0, 0), f = p.x + ESP[p.kg]; c.peca('p' + p.kg + (p.nova ? '-laranja' : '-preta'), x, y);
+        const q = T[i + 1]; if (q) this.sombra(c, f, RAIO[p.kg], q.x - f, RAIO[q.kg]);
+        if (f < MANGA) tira(f);
+      });
+    }
+    /* What the next plate shades on this face: tight and dark at contact, wide and faint as the gap grows. */
+    sombra(c, x, R, vao, r) {
+      if (vao > 420) return; c.save(); const [ox, oy] = olha(x, 0, 0), [ax, ay] = olha(0, 1, 0), [bx, by] = olha(0, 0, 1);
+      c.transform(ax, ay, bx, by, ox, oy); c.beginPath(); c.arc(0, 0, R - 1.5, 0, 7); c.arc(0, 0, FURO + 1, 0, 7, true); c.clip();
+      const cy = -0.34 * vao, cz = -0.62 * vao, borda = 7 + vao * 0.5, forca = 0.62 / (1 + vao / 70), g = c.createRadialGradient(cy, cz - 3, Math.max(0, r - borda), cy, cz - 3, r + borda + 5);
+      g.addColorStop(0, 'rgba(6,4,3,' + forca.toFixed(3) + ')'); g.addColorStop(0.5, 'rgba(6,4,3,' + (forca * 0.62).toFixed(3) + ')'); g.addColorStop(1, 'rgba(6,4,3,0)'); c.fillStyle = g; c.fillRect(-300, -300, 600, 600); c.restore();
+    }
+  }
+  Barra.prototype.giro = Math.PI / 2;
+
+  /* ---- weight stack: the pin has to leave one hole before it can reach another */
+  class Pilha {
+    constructor() { this.tipo = 'pilha'; this.fora = { x: 0, v: 0 }; this.y = { x: 0, v: 0 }; this.extra = { x: GAVETA, v: 0 }; this.n = 1; this.mais = false; }
+    furo(n) { return (PLACAS - n + 0.5) * PLACA; }
+    fixa(kg) { this.quer(kg); this.y.x = this.furo(this.n); this.fora.x = 0; this.extra.x = this.mais ? 0 : GAVETA; this.y.v = this.fora.v = this.extra.v = 0; }
+    quer(kg) { this.n = Math.max(1, Math.min(PLACAS, Math.floor(kg / 5 + 0.001))); this.mais = kg - this.n * 5 > 0.01; }
+    passo(dt) {
+      const no = this.furo(this.n), la = this.y.x === no && this.y.v === 0; let ev = 0;
+      if (la) { if (empurra(this.fora, 0, 6200, 900, 260, dt)) ev = 3; } else { empurra(this.fora, FORA, 5200, 800, 0, dt); if (this.fora.x >= LIVRE) empurra(this.y, no, 5200, 900, 0, dt); }
+      if (this.fora.x < 0 || this.fora.x > FORA) { this.fora.x = Math.max(0, Math.min(FORA, this.fora.x)); this.fora.v = 0; }
+      if (empurra(this.extra, this.mais ? 0 : GAVETA, this.mais ? 3600 : 3000, 420, this.mais ? 150 : 40, dt)) ev = Math.max(ev, 2.5);
+      if (this.extra.x < 0 || this.extra.x > GAVETA) { this.extra.x = Math.max(0, Math.min(GAVETA, this.extra.x)); this.extra.v = 0; }      /* metal on metal: nothing goes past */
+      return ev;
+    }
+    parada() { return this.fora.x === 0 && this.y.x === this.furo(this.n) && this.y.v === 0 && this.extra.x === (this.mais ? 0 : GAVETA); }
+    desenha(c) {
+      const p3 = (a, b, z) => olha(eixo[0] * a + lado[0] * b, eixo[1] * a + lado[1] * b, z), topo = PLACAS * PLACA;
+      c.peca('pilha', 0, 0);
+      { const vao = this.extra.x, [x, y] = p3(0, 0, topo), g = c.createRadialGradient(0, 0, 10, 0, 0, 62), f = 0.55 / (1 + vao / 14); c.save(); c.transform(1, 0, 0, 0.17, x, y); g.addColorStop(0, `rgba(0,0,0,${f})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.beginPath(); c.rect(-80, -70, 160, 140); c.clip(); c.fillRect(-80, -80, 160, 160); c.restore(); }
+      const z = topo + 7 + this.extra.x, [ex, ey] = p3(0, 0, z); c.peca('extra', ex, ey);
+      { const [sx, sy] = p3(0, 0, z + 20.2); c.save(); c.beginPath(); c.rect(sx - 12.2, sy - 400, 24.4, 400); c.ellipse(sx, sy, 12.2, 12.2 * st, 0, 0, Math.PI); c.clip(); c.beginPath(); const [, ty] = p3(0, 0, topo + 124); c.rect(sx - 13, ty, 26, sy - ty + 4); c.clip(); c.peca('pilha', 0, 0); c.restore(); }
+      const o = this.fora.x, y = this.y.x, plano = (a) => { const [ox, oy] = p3(a, 0, y), [ax, ay] = p3(0, 1, 0), [bx, by] = p3(0, 0, 1); c.transform(ax, ay, bx, by, ox, oy); };
+      c.save(); { const [ox, oy] = p3(FACE, 0, 0), [ax, ay] = p3(0, 1, 0), [bx, by] = p3(0, 0, 1); c.transform(ax, ay, bx, by, ox, oy); } c.beginPath(); c.rect(-114, 1, 228, topo - 2); c.clip();
+      { const d = o + 14, cx = -0.25 * d, cz = y - 0.55 * d, r = 19, b = 5 + d * 0.32, f = 0.75 / (1 + d / 60), g = c.createRadialGradient(cx, cz, Math.max(0, r - b), cx, cz, r + b); g.addColorStop(0, `rgba(0,0,0,${f})`); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(-120, 0, 240, topo); } c.restore();
+      /* only what is outside the plate shows: the shaft slides into its hole */
+      c.save(); { const [ox, oy] = p3(FACE, 0, y), [ax, ay] = p3(0, 1, 0), [bx, by] = p3(0, 0, 1), P = []; for (let t = 0; t <= 16; t++) { const a = Math.PI * t / 16 + Math.PI / 2, u = 5.6 * Math.cos(a), w = 5.6 * Math.sin(a); P.push([ox + ax * u + bx * w, oy + ay * u + by * w]); }
+        const [fx, fy] = p3(400, 0, 0); c.beginPath(); P.forEach((q, i) => i ? c.lineTo(q[0], q[1]) : c.moveTo(q[0], q[1])); if (o < LIVRE) { c.lineTo(P[16][0], P[16][1] + 90); c.lineTo(P[16][0] + fx, P[16][1] + 90 + fy); c.lineTo(P[0][0] + fx, P[0][1] - 90 + fy); c.lineTo(P[0][0], P[0][1] - 90); c.closePath(); c.clip(); } }
+      const [px, py] = p3(FACE + o, 0, y); c.peca('pino', px, py); c.restore();
+    }
+  }
+
+  /* ---- dumbbells: they stay on the rack; you walk along it to the next pair */
+  class Rack {
+    constructor() { this.tipo = 'rack'; this.c = { x: 0, v: 0 }; this.q = 0; this.v = 0; }
+    fixa(kg) { this.quer(kg); this.c.x = this.q; this.c.v = this.v = 0; }
+    quer(kg) { this.q = Math.max(0, PESOS.indexOf(kg)) * PASSO; }
+    passo(dt) { empurra(this.c, this.q, 5200, 1900, 0, dt); return 0; }
+    parada() { return this.c.x === this.q && this.c.v === 0; }
+    desenha(c) { const [x, y] = olha(0, -this.c.x, 0), i = Math.round(this.c.x / PASSO); for (let k = Math.min(PESOS.length - 1, i + 2); k >= Math.max(0, i - 2); k--) { const [a, b] = olha(0, k * PASSO, 0); c.fatia('rack-' + k, x + a, y + b); } }
+  }
+
+  const pontos = { barra: (w) => w ? ['w', 'manga'] : ['reta', 'manga'] }, img = {};
+  const carrega = (url, n, feito) => { let i = img[n]; if (!i) { i = img[n] = new Image(); i.fila = new Set(); i.onload = () => { i.ok = true; const l = [...i.fila]; i.fila.clear(); l.forEach((f) => f()); }; i.src = url; } if (!i.ok && feito) i.fila.add(feito); return i.ok; };
+  /* draws a scene on a canvas: k is CSS px per mm, (ox, oy) the CSS px where the scene's origin sits */
+  const mostra = (tela, cena, MAPA, URLS, k, ox, oy, L, A, refaz) => {
+    const usa = cena.tipo === 'barra' ? [cena.w ? 'w' : 'reta', 'manga', ...new Set(cena.tem.map((p) => 'p' + p.kg + (p.nova ? '-laranja' : '-preta')))] : cena.tipo === 'pilha' ? ['pilha', 'pino', 'extra'] : PESOS.map((_, i) => 'rack-' + i);
+    if (cena.tipo === 'barra') ['25', '20', '15', '10', '5', '2.5', '1.25'].forEach((p) => ['preta', 'laranja'].forEach((x) => carrega(URLS['p' + p + '-' + x], 'p' + p + '-' + x)));   // ready before a change needs them
+    if (usa.map((n) => carrega(URLS[n], n, refaz)).some((x) => !x)) return false;
+    const d = Math.min(3, globalThis.devicePixelRatio || 1), W = Math.round(L * d), H = Math.round(A * d); if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; }
+    const c = tela.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.imageSmoothingQuality = 'high'; c.setTransform(k * d, 0, 0, k * d, ox * d, oy * d);
+    c.peca = c.fatia = (n, x, y) => { const [w, h, ax, ay, r] = MAPA[n]; c.drawImage(img[n], x - ax / r, y - ay / r, w / r, h / r); };
+    cena.desenha(c); return true;
+  };
+  return { Barra, Pilha, Rack, imagens: img, mostra, carrega, olha, ESP, RAIO, MANGA, PESOS, PASSO, LIVRE, FORA, GAVETA, PLACAS };
+})();
+
+/* A flat figure that lifts the real load.
+   A recipe says where the hips, feet and hands are at the start and at the end of a rep. Everything else is worked out:
+   joints by two-bone reach, the body as one cut-paper shape, the load from the same rendered parts as the stage.
+   Hands and feet are contacts, so they never slide; a hand is a plain mitt, with no fingers to draw. */
+const Boneco = (() => {
+  const { olha } = Cena, V = (x, y, z) => [x, y, z], mais = (a, b, k = 1) => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k], menos = (a, b) => mais(a, b, -1);
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], tam = (a) => Math.hypot(...a), uni = (a) => { const t = tam(a) || 1; return [a[0] / t, a[1] / t, a[2] / t]; }, lerp = (a, b, t) => mais(a, menos(b, a), t);
+  const CAM = [Math.sin(0.8029) * Math.cos(0.1571), -Math.cos(0.8029) * Math.cos(0.1571), Math.sin(0.1571)], perto = (p) => dot(p, CAM);
+  const G = Math.PI / 180, OSSO = { tronco: 505, ombro: 186, quadril: 90, braco: 292, ante: 330, coxa: 432, canela: 408 };   /* mm; the forearm runs to the grip */
+
+  /* two bones that must reach a point, bending toward `polo` */
+  const alcanca = (a, b, l1, l2, polo) => {
+    let d = menos(b, a), t = tam(d); const max = (l1 + l2) * 0.998, u = uni(d); if (t > max) { b = mais(a, u, max); t = max; }
+    const c = (l1 * l1 + t * t - l2 * l2) / (2 * t), h = Math.sqrt(Math.max(0, l1 * l1 - c * c)), p = uni(mais(polo, u, -dot(polo, u)));
+    return [mais(mais(a, u, c), p, h), b];
+  };
+  /* convex outline around round slices: a chain of them is a limb */
+  const casco = (C, P) => {
+    const q = []; C.forEach(([p, r]) => { const [x, y] = olha(...p); for (let i = 0; i < 28; i++) { const a = i / 28 * 2 * Math.PI; q.push([x + r * Math.cos(a), y + r * Math.sin(a)]); } });
+    q.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const meia = (L) => { const h = []; for (const p of L) { while (h.length > 1 && (h[h.length - 1][0] - h[h.length - 2][0]) * (p[1] - h[h.length - 2][1]) - (h[h.length - 1][1] - h[h.length - 2][1]) * (p[0] - h[h.length - 2][0]) <= 0) h.pop(); h.push(p); } h.pop(); return h; };
+    const H = meia(q).concat(meia(q.reverse())); H.forEach((p, i) => i ? P.lineTo(p[0], p[1]) : P.moveTo(p[0], p[1])); P.closePath();
+  };
+  const cadeia = (L, folga = 0) => { const P = new Path2D(); for (let i = 0; i < L.length - 1; i++) casco([...L[i], ...L[i + 1]].map(([p, r]) => [p, r + folga]), P); return P; };
+  const membro = (a, b, R) => R.map(([t, r]) => [[lerp(a, b, t), r]]);
+
+  const FORMA = {
+    braco: [[0, 68], [0.2, 67], [0.45, 60], [0.75, 51], [1, 43]], ante: [[0, 43], [0.22, 49], [0.45, 43], [0.7, 33], [0.86, 29]],
+    coxa: [[0, 97], [0.2, 100], [0.5, 87], [0.8, 65], [1, 57]], canela: [[0, 56], [0.25, 63], [0.45, 56], [0.75, 38], [1, 33]]
+  };
+  /* turns the numbers of a recipe, at moment u of the rep, into joints in the room */
+  const pose = (r, u) => {
+    const m = (a, b) => a == null ? a : Array.isArray(a) ? a.map((x, i) => m(x, (b ?? a)[i])) : typeof a === 'number' ? a + ((b ?? a) - a) * u : a, k = { ...r.a }; Object.keys(r.a).forEach((n) => { k[n] = m(r.a[n], r.b[n]); });
+    const f = r.costas ? 1 : -1, W = (x, fr, z) => V(x, f * fr, z), th = k.tronco * G, th2 = (k.tronco + (k.arco || 0)) * G, S = W(0, Math.sin(th), Math.cos(th)), S2 = W(0, Math.sin(th2), Math.cos(th2)), N = W(0, Math.cos(th), -Math.sin(th)), N2 = W(0, Math.cos(th2), -Math.sin(th2));
+    const P = W(0, ...k.quadril), meio = mais(P, S, OSSO.tronco * 0.45), O = mais(meio, S2, OSSO.tronco * 0.55), cab = (k.tronco + (k.arco || 0) + (k.cabeca || 0)) * G, SC = W(0, Math.sin(cab), Math.cos(cab)), NC = W(0, Math.cos(cab), -Math.sin(cab)), J = { P, meio, O, S, S2, N, N2, SC, NC, f, k };
+    J.barra = k.barra && W(0, ...k.barra); if (k.nasCostas) J.barra = mais(mais(O, N2, -92), S2, 40); if (k.noQuadril) J.barra = mais(P, N, 128);
+    [1, -1].forEach((l) => {
+      const e = l > 0 ? 'L' : 'R', q = k.quadrilX ?? OSSO.quadril, pe = k['pe' + e] || k.pe, mao = k['mao' + e] || k.mao, ps = mais(P, V(l * q, 0, 0));
+      const alvoP = W(l * pe[0], pe[1], pe[2]), [jo, to] = alcanca(ps, alvoP, OSSO.coxa, OSSO.canela, W(l * (k.joelho?.[0] ?? 0.35), k.joelho?.[1] ?? 1, k.joelho?.[2] ?? 0.25)); const pit = (k['ponta' + e] ?? k.ponta ?? 0) * G;
+      const g = J.barra ? mais(J.barra, V(l * mao[0], 0, 0)) : W(l * mao[0], mao[1], mao[2]), alto = Math.max(0, Math.min(1, (dot(menos(g, O), S2)) / 500)), om = mais(mais(O, V(l * (OSSO.ombro - 12 * alto), 0, 0)), S2, 48 * alto - 22), [co, gr] = alcanca(om, g, OSSO.braco, OSSO.ante, W(l * (k.cotovelo?.[0] ?? 0.4), k.cotovelo?.[1] ?? -0.4, k.cotovelo?.[2] ?? -1));
+      J[e] = { l, om, co, gr, ps, jo, to, pit, eixo: k.eixo ? uni(V(l * k.eixo[0], f * k.eixo[1], k.eixo[2])) : V(1, 0, 0) };
+    });
+    return J;
+  };
+
+  const tronco = (J, folga) => {
+    const s = (t) => t < 0.45 ? mais(J.P, J.S, OSSO.tronco * t) : mais(J.meio, J.S2, OSSO.tronco * (t - 0.45)), nivel = ([t, w, r, d]) => [1, -1].map((l) => [mais(mais(s(t), V(l * w, 0, 0)), t < 0.45 ? J.N : J.N2, d), r]);
+    const P = cadeia([[-0.05, 68, 96, -8], [0.08, 74, 99, -10], [0.3, 58, 91, 0], [0.42, 62, 93, 3], [0.62, 90, 107, 7], [0.8, 112, 107, 9], [0.93, 122, 80, 0]].map(nivel), folga);
+    const o = J.O, n = mais(o, J.SC, 92); casco([[J.L.om, 50 + folga], [J.R.om, 50 + folga], [mais(o, J.S2, 4), 74 + folga]], P); casco([[mais(J.L.om, V(-60, 0, 0)), 46 + folga], [mais(J.R.om, V(60, 0, 0)), 46 + folga], [n, 54 + folga]], P); return P;
+  };
+  const cabeca = (J, folga) => { const c = mais(J.O, J.SC, 212), P = new Path2D(); casco([[mais(J.O, J.SC, 40), 56 + folga], [mais(J.O, J.SC, 130), 50 + folga]], P); casco([[mais(c, J.NC, -12), 83 + folga], [mais(mais(c, J.SC, 26), J.NC, -4), 80 + folga], [mais(mais(c, J.SC, -56), J.NC, 34), 50 + folga]], P); return P; };
+  const pe = (q, f, folga) => { const c = Math.cos(q.pit), s = Math.sin(q.pit), D = (fr, z, r) => [mais(q.to, V(q.l * fr * 0.18, f * (fr * c + z * s), z * c - fr * s)), r + folga]; return cadeia([[D(0, 0, 32)], [D(-22, -34, 34), D(30, -22, 36)], [D(110, -44, 26), D(-22, -36, 32)], [D(172, -50, 20), D(100, -46, 24)]], 0); };
+
+  /* the working muscle: a spindle laid on one side of its limb, or a pad on the trunk, always cut by the body's own outline */
+  const fuso = (a, b, de, ate, lado, r, fora = 26) => [0, 0.2, 0.5, 0.8, 1].map((t, i) => [[mais(lerp(a, b, de + (ate - de) * t), lado, [0.6, 0.95, 1, 0.9, 0.5][i] * fora), r * [0.45, 0.86, 1, 0.8, 0.36][i]]]);
+  const MUSCULO = {
+    quadriceps: (J, q) => ['coxa', fuso(q.ps, q.jo, 0.16, 0.95, uni(menos(q.jo, lerp(q.ps, q.to, 0.5))), 70, 40)],
+    posterior: (J, q) => ['coxa', fuso(q.ps, q.jo, 0.12, 0.92, uni(menos(lerp(q.ps, q.to, 0.5), q.jo)), 64, 58)],
+    panturrilha: (J, q) => ['canela', fuso(q.jo, q.to, 0.06, 0.62, uni(menos(lerp(q.ps, q.to, 0.5), q.jo)), 50)],
+    biceps: (J, q) => ['braco', fuso(q.om, q.co, 0.24, 0.98, uni(menos(lerp(q.om, q.gr, 0.5), q.co)), 45)],
+    triceps: (J, q) => ['braco', fuso(q.om, q.co, 0.16, 0.92, uni(menos(q.co, lerp(q.om, q.gr, 0.5))), 46)],
+    deltoide: (J, q) => ['braco', [[[mais(q.om, V(q.l * 4, 0, 8)), 66]], [[lerp(q.om, q.co, 0.26), 54]], [[lerp(q.om, q.co, 0.5), 20]]]],
+    peito: (J, q) => ['tronco', [[[ponto(J, 0.74, q.l * 52, 84), 42]], [[ponto(J, 0.79, q.l * 88, 78), 50]], [[ponto(J, 0.9, q.l * 158, 40), 26]]], 1],
+    dorsal: (J, q) => ['tronco', [[[ponto(J, 0.86, q.l * 150, -40), 30]], [[ponto(J, 0.7, q.l * 108, -76), 54]], [[ponto(J, 0.48, q.l * 62, -84), 38]], [[ponto(J, 0.24, q.l * 34, -84), 14]]], -1],
+    trapezio: (J, q) => ['tronco', [[[ponto(J, 1.06, q.l * 40, -30), 26]], [[ponto(J, 0.94, q.l * 74, -70), 40]], [[ponto(J, 0.72, q.l * 28, -86), 22]]], -1],
+    abdomen: (J, q) => ['tronco', [[[ponto(J, 0.58, q.l * 26, 92), 24]], [[ponto(J, 0.36, q.l * 28, 88), 27]], [[ponto(J, 0.1, q.l * 18, 88), 18]]], 1],
+    gluteo: (J, q) => ['gluteo', [[[mais(mais(J.P, V(q.l * 74, 0, 0)), J.N, -46), 74]], [[mais(lerp(q.ps, q.jo, 0.16), J.N, -34), 62]]], -1]
+  };
+  function ponto(J, t, x, d) { const c = t < 0.45 ? mais(J.P, J.S, OSSO.tronco * t) : mais(J.meio, J.S2, OSSO.tronco * (t - 0.45)); return mais(mais(c, V(x, 0, 0)), t < 0.45 ? J.N : J.N2, d); }
+
+  /* ---- metal drawn in place: any straight round bar */
+  const tubo = (c, a, b, r, claro = 1) => {
+    const [x0, y0] = olha(...a), [x1, y1] = olha(...b), L = Math.hypot(x1 - x0, y1 - y0) || 1, g = c.createLinearGradient(0, -r, 0, r), T = claro ? ['#6f6a63', '#e9e4dc', '#a8a299', '#4b4741'] : ['#2c2925', '#4a4640', '#25221f', '#131110'];
+    T.forEach((q, i) => g.addColorStop([0, 0.3, 0.62, 1][i], q)); c.save(); c.translate(x0, y0); c.rotate(Math.atan2(y1 - y0, x1 - x0)); c.fillStyle = g; c.beginPath(); c.roundRect(0, -r, L, 2 * r, Math.min(r, 6)); c.fill(); c.restore();
+  };
+  const cabo = (c, a, b) => { const [x0, y0] = olha(...a), [x1, y1] = olha(...b); c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.lineWidth = 9; c.strokeStyle = '#2a2723'; c.stroke(); };
+  const META = 655, ESP = Cena.ESP;
+  const EQ = {
+    /* a barbell loaded with the lifter's own plates; far side first, then the shaft, then the near side */
+    barra(J, r, o) {
+      const B = J.barra, m = (x) => mais(B, V(x, 0, 0)), L = o.placas, W = r.ondulada, x0 = W ? 330 : META, ms = W ? 330 : 415; let longe = 0; L.forEach((k) => { longe += ESP[k]; });
+      return [[-9e3, (c) => { tubo(c, m(-x0), m(-x0 - ms), 25); let x = longe; for (let i = L.length - 1; i >= 0; i--) { x -= ESP[L[i]]; o.peca(c, 'p' + L[i] + '-preta', ...olha(...m(-x0 - x - ESP[L[i]]))); } }],
+        [perto(B), (c) => { if (!W) { tubo(c, m(-x0), m(x0), 15); return; } const P = [[-330, 0], [-215, 0], [-150, 44], [-72, 0], [72, 0], [150, 44], [215, 0], [330, 0]]; c.lineJoin = 'round'; [['#4b4741', 30, 0], ['#a8a299', 23, -2], ['#e9e4dc', 9, -6]].forEach(([cor, w, d]) => { c.beginPath(); P.forEach(([x, z], i) => { const q = olha(...mais(m(x), V(0, 0, -z + 14))); i ? c.lineTo(q[0], q[1] + d) : c.moveTo(q[0], q[1] + d); }); c.strokeStyle = cor; c.lineWidth = w; c.stroke(); }); }],
+        [9e3, (c) => { let x = 0; tubo(c, m(x0 - 14), m(x0 + 10), 36); L.forEach((k) => { o.peca(c, 'p' + k + '-preta', ...olha(...m(x0 + x))); x += ESP[k]; }); tubo(c, m(x0 + x), m(x0 + ms), 25); const [ex, ey] = olha(...m(x0 + ms)); c.beginPath(); c.ellipse(ex, ey, 25 * Math.sin(0.8029), 25, 0, 0, 7); c.fillStyle = '#cfc9bf'; c.fill(); }]];
+    },
+    halteres(J, r, o) { return ['L', 'R'].map((e) => [perto(J[e].gr) - 6, (c) => o.halter(c, J[e].gr, J[e].eixo)]); },
+    /* a machine lever: turns about the knee and always rests on the shins */
+    alavanca(J, r) {
+      const K = lerp(J.L.jo, J.R.jo, 0.5), T = lerp(J.L.to, J.R.to, 0.5), v = uni(menos(T, K)), n = uni([0, v[2] * J.f, -v[1] * J.f]), k = r.alavanca, A = mais(mais(T, v, -62), n, k * 92), X = (p, x) => mais(p, V(x, 0, 0)), e = mais(K, v, 0);
+      const rolo = (c) => { tubo(c, X(A, -205), X(A, 205), 50, 0); const [x, y] = olha(...X(A, 205)); c.beginPath(); c.ellipse(x, y, 50 * Math.sin(0.8029), 50, 0, 0, 7); c.fillStyle = '#35312c'; c.fill(); };
+      return [[k > 0 ? 9e3 : -1.9e3, rolo], [k > 0 ? 8.9e3 : -1.95e3, (c) => tubo(c, X(A, 195), X(A, 300), 13)], [9.1e3, (c) => { tubo(c, X(e, 296), X(A, 296), 19, 0); const [x, y] = olha(...X(e, 312)); c.beginPath(); c.ellipse(x, y, 44 * Math.sin(0.8029), 44, 0, 0, 7); c.fillStyle = '#c9c3b9'; c.fill(); c.beginPath(); c.ellipse(x, y, 15 * Math.sin(0.8029), 15, 0, 0, 7); c.fillStyle = '#5b564f'; c.fill(); }]];
+    },
+    haste(J, r) { const a = r.haste || 480; return [[perto(J.barra), (c) => { tubo(c, mais(J.barra, V(-a, 0, 0)), mais(J.barra, V(a, 0, 0)), 14); }], [perto(J.barra) - 2, (c) => { if (r.polia) cabo(c, V(0, 0, 2130), J.barra); }]]; }
+  };
+
+  const suave = (t) => t * t * t * (10 - 15 * t + 6 * t * t);
+  /* the rep: lower with control, a short stop, lift, a short stop */
+  const momento = (r, seg) => { const [d, p, s, q] = r.ritmo || [1.9, 0.25, 1.15, 0.55], T = d + p + s + q; let t = seg % T; if (t < d) return suave(t / d); t -= d; if (t < p) return 1; t -= p; if (t < s) return 1 - suave(t / s); return 0; };
+
+  /* o: {cor, laranja, folga (mm), placas, peca, halter, sala} */
+  const desenha = (c, r, u, o) => {
+    const J = pose(r, u), f = J.f, itens = [], corpo = (z, forma, folga, liga) => itens.push([z, (x) => { if (folga) { x.save(); x.globalCompositeOperation = 'destination-out'; x.fill(folga); x.restore(); } x.fillStyle = o.cor; x.fill(forma); (liga || []).forEach((p) => x.fill(p)); }]);
+    const g = o.folga, zt = perto(J.meio), alvo = r.musculos || [], pinta = (nome, dono, clip, q, z) => { const [onde, L, face] = MUSCULO[nome](J, q); if (onde !== dono) return; if (face && dot(face > 0 ? J.N2 : mais(J.N2, [0, 0, 0], 1), CAM) * face < -0.12) return; const P = cadeia(L); itens.push([z, (x) => { x.save(); x.clip(clip); x.fillStyle = o.laranja; x.fill(P); x.restore(); }]); };
+    const T = tronco(J, 0), H = cabeca(J, 0), zh = perto(mais(J.O, J.SC, 200)), frenteCab = zh > zt; corpo(zt, T, tronco(J, g)); alvo.forEach((m) => [J.L, J.R].forEach((q) => { pinta(m, 'tronco', T, q, zt + 1); pinta(m, 'gluteo', T, q, zt + 1); }));
+    corpo(frenteCab ? zh : zt + 0.5, H, null);
+    [J.R, J.L].forEach((q) => {
+      const A = membro(q.om, q.co, FORMA.braco), B = membro(q.co, q.gr, FORMA.ante), bra = cadeia(A), ant = cadeia(B), zb = perto(lerp(q.om, q.co, 0.7)), za = perto(lerp(q.co, q.gr, 0.6)), frente = zb > zt - 40;
+      if (!frente) { corpo(zt - 60, bra, null); itens.push([zt + 0.2, (x) => { x.fillStyle = o.cor; x.fill(cadeia(A.slice(0, 2))); }]); } else corpo(Math.max(zt + 2, zb), bra, cadeia(A.slice(2), g));
+      const zB = frente ? Math.max(zt + 2, zb) : zt - 60; alvo.forEach((m) => pinta(m, 'braco', bra, q, frente ? zB + 0.1 : zt + 0.3));
+      const zA = Math.max(frente ? zB + 0.2 : -1e9, za > zt - 40 ? Math.max(za, zt + 3) : za); corpo(zA, ant, cadeia(B.slice(1), g), [cadeia([[[q.co, 43]], [[q.co, 42.9]]])]);
+      const e = q.eixo, m = [[[mais(q.gr, e, -36), 34]], [[mais(q.gr, e, 36), 34]]], z = Math.max(zA, perto(q.gr)) + 45; itens.push([z, (x) => { x.save(); x.globalCompositeOperation = 'destination-out'; x.fill(cadeia(m, g * 0.8)); x.restore(); x.fillStyle = o.cor; x.fill(cadeia(m)); x.fill(cadeia([[[lerp(q.co, q.gr, 0.8), 27]], [[lerp(q.co, q.gr, 0.95), 28]]])); }]);
+      const C = membro(q.ps, q.jo, FORMA.coxa), D = membro(q.jo, q.to, FORMA.canela), cx = cadeia(C), cn = cadeia(D), zc = perto(q.jo), fr = zc > perto(q.ps) + 30, zC = fr ? Math.max(zt + 4, zc - 90) : zt + 0.05; corpo(zC, cx, fr || q.l > 0 ? cadeia(C.slice(2), g) : null, fr ? null : [cadeia(D.slice(0, 2))]); alvo.forEach((k) => { pinta(k, 'coxa', cx, q, Math.max(zC, zt) + 0.4); pinta(k, 'gluteo', cx, q, Math.max(zC, zt) + 0.5); });
+      const zD = perto(lerp(q.jo, q.to, 0.5)), acima = zD > zc - 200 && fr ? Math.max(zC + 0.6, zD) : Math.min(zC - 0.02, Math.max(zD, zt + 0.02)); corpo(acima, cn, cadeia(D.slice(1), g), [cadeia([[[q.jo, 57]], [[q.jo, 56.9]]])]); alvo.forEach((k) => pinta(k, 'canela', cn, q, acima + 0.1)); corpo(acima + 0.2, pe(q, f, 0), null);
+    });
+    (r.pecas || []).forEach((n) => itens.push(...EQ[n](J, r, o))); (r.sala || []).forEach(([n, z, dy]) => itens.push([z, (x) => { x.save(); const [a, b] = olha(0, dy || 0, 0); x.translate(a, b); o.sala(x, n); x.restore(); }]));
+    itens.map((i, k) => [i[0], k, i[1]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach((i) => i[2](c)); return J;
+  };
+  return { desenha, pose, momento, olha, OSSO };
+})();
+
+/* One line of posture per exercise. mm; [across, forward, up] from the middle of the feet. a: start of the rep, b: turning point. */
+const RECEITAS = (() => {
+  const pe = [175, 20, 76], alto = { quadril: [-10, 905], tronco: 3 };
+  return {
+    agacha: { nome: 'Agachamento livre com barra', pecas: ['barra'], musculos: ['quadriceps'], a: { ...alto, pe, nasCostas: 1, mao: [330], cotovelo: [0.35, -0.5, -1], joelho: [0.42, 1, 0.1] }, b: { quadril: [-235, 455], tronco: 36, cabeca: -26 } },
+    terra: { nome: 'Levantamento terra', pecas: ['barra'], musculos: ['posterior', 'gluteo', 'dorsal'], costas: 1, ritmo: [1.6, 0.3, 1.5, 0.7], a: { quadril: [-15, 905], tronco: 2, pe: [120, 0, 76], barra: [110, 745], mao: [235], joelho: [0.2, 1, 0], cotovelo: [1, -0.2, 0], cabeca: 0 }, b: { quadril: [-300, 610], tronco: 57, barra: [62, 225], cabeca: -34 } },
+    supino: { nome: 'Supino reto com barra', pecas: ['barra'], musculos: ['peito', 'triceps'], sala: [['banco', -2e3]], a: { quadril: [230, 530], tronco: -90, pe: [230, 500, 76], barra: [-265, 1030], mao: [330], cotovelo: [1, 0.25, -0.6], joelho: [0.25, 0.4, 1], cabeca: 6 }, b: { barra: [-215, 660] } },
+    inclinado: { nome: 'Supino inclinado com halteres', pecas: ['halteres'], musculos: ['peito', 'deltoide'], sala: [['inclinado', -2e3]], a: { quadril: [230, 540], tronco: -50, pe: [230, 600, 76], mao: [150, -120, 1385], cotovelo: [1, 0.3, -0.7], joelho: [0.25, 0.5, 1], cabeca: 14 }, b: { mao: [350, 30, 965] } },
+    desenv: { nome: 'Desenvolvimento com halteres', pecas: ['halteres'], musculos: ['deltoide', 'triceps'], a: { ...alto, pe: [150, 10, 76], mao: [165, 30, 1955], cotovelo: [1, 0.35, -0.5] }, b: { mao: [330, 50, 1530] } },
+    remada: { nome: 'Remada curvada com barra', pecas: ['barra'], musculos: ['dorsal', 'trapezio'], costas: 1, ritmo: [1.5, 0.2, 1, 0.4], a: { quadril: [-235, 800], tronco: 58, pe: [150, 0, 76], barra: [150, 545], mao: [290], cotovelo: [0.35, -1, 0.5], cabeca: -30, joelho: [0.25, 1, 0] }, b: { barra: [55, 830] } },
+    rosca: { nome: 'Rosca direta com barra W', pecas: ['barra'], ondulada: 1, musculos: ['biceps'], ritmo: [1.1, 0.25, 1.8, 0.4], a: { ...alto, pe: [130, 10, 76], barra: [170, 835], mao: [180], cotovelo: [0.15, -1, -0.6] }, b: { barra: [250, 1310], tronco: 0 } },
+    lateral: { nome: 'Elevação lateral', pecas: ['halteres'], musculos: ['deltoide'], ritmo: [1.1, 0.2, 1.8, 0.4], a: { ...alto, pe: [120, 10, 76], mao: [255, 40, 815], eixo: [0, 1, 0], cotovelo: [0.5, -1, 0] }, b: { mao: [755, 90, 1440], cotovelo: [0.2, -1, 0.3] } },
+    fixa: { nome: 'Barra fixa', pecas: [], musculos: ['dorsal', 'biceps'], costas: 1, sala: [['fixa', -2e3]], ritmo: [1.2, 0.25, 1.9, 0.4], a: { quadril: [0, 1105], tronco: 3, pe: [70, -210, 330], ponta: 62, barra: [0, 2250], mao: [330], cotovelo: [0.8, 0.5, -1], joelho: [0.2, 1, 0], cabeca: -4 }, b: { quadril: [15, 1460], tronco: -10, pe: [70, -170, 680], cabeca: -8 } },
+    puxada: { nome: 'Puxada alta', pecas: ['haste'], haste: 520, polia: 1, musculos: ['dorsal', 'biceps'], costas: 1, sala: [['puxada', -3e3]], ritmo: [1.1, 0.25, 1.8, 0.4], a: { quadril: [-60, 575], tronco: -4, pe: [170, 330, 76], barra: [0, 1720], mao: [400], cotovelo: [0.8, 0.4, -1], joelho: [0.2, 0.6, 1], cabeca: 0 }, b: { tronco: -14, barra: [90, 1190], cabeca: 6 } },
+    pushdown: { nome: 'Tríceps na polia', pecas: ['haste'], haste: 190, polia: 1, musculos: ['triceps'], costas: 1, sala: [['torre', -3e3]], ritmo: [1, 0.3, 1.6, 0.3], a: { quadril: [-330, 890], tronco: 12, pe: [120, -300, 76], barra: [30, 1190], mao: [140], cotovelo: [0.15, -1, -0.5] }, b: { barra: [-20, 800] } },
+    flexora: { nome: 'Cadeira flexora', pecas: ['alavanca'], alavanca: -1, musculos: ['posterior'], sala: [['cadeira', -2e3]], ritmo: [1.2, 0.3, 1.9, 0.4], a: { quadril: [-250, 590], tronco: -17, pe: [105, 500, 380], ponta: -30, mao: [262, 20, 625], cotovelo: [0.5, -1, 0], joelho: [0.1, 0.4, 1], cabeca: 14 }, b: { pe: [105, 40, 120], ponta: 15 } },
+    extensora: { nome: 'Cadeira extensora', pecas: ['alavanca'], alavanca: 1, musculos: ['quadriceps'], sala: [['cadeira', -2e3]], ritmo: [1.1, 0.3, 1.9, 0.4], a: { quadril: [-250, 590], tronco: -17, pe: [105, 140, 130], ponta: -10, mao: [262, 20, 625], cotovelo: [0.5, -1, 0], joelho: [0.1, 0.4, 1], cabeca: 14 }, b: { pe: [105, 540, 470], ponta: -50 } },
+    afundo: { nome: 'Afundo com halteres', pecas: ['halteres'], musculos: ['quadriceps', 'gluteo'], a: { quadril: [0, 850], tronco: 4, peL: [110, 330, 76], peR: [110, -330, 105], pontaR: 38, mao: [245, 0, 760], eixo: [0, 1, 0], cotovelo: [0.4, -1, 0], joelho: [0.1, 1, 0] }, b: { quadril: [0, 500], tronco: 8, mao: [245, 10, 420], peR: [110, -400, 130], pontaR: 62 } },
+    flexao: { nome: 'Flexão de braço', pecas: [], musculos: ['peito', 'triceps'], a: { quadril: [-120, 560], tronco: 72, pe: [70, -900, 130], ponta: 72, mao: [290, 420, 34], cotovelo: [1, -0.7, 0.2], joelho: [0, 0.2, -1], cabeca: -8 }, b: { quadril: [-90, 235], tronco: 86, pe: [70, -900, 130] } },
+    ponte: { nome: 'Elevação pélvica', pecas: ['barra'], musculos: ['gluteo', 'posterior'], sala: [['banco', -2e3, 760]], a: { quadril: [150, 270], tronco: -62, pe: [170, 560, 76], noQuadril: 1, mao: [330], cotovelo: [1, -0.6, 0], joelho: [0.2, 0.5, 1], cabeca: 40 }, b: { quadril: [150, 505], tronco: -87 } },
+    stiff: { nome: 'Stiff com barra', pecas: ['barra'], musculos: ['posterior', 'gluteo'], costas: 1, ritmo: [1.9, 0.3, 1.4, 0.5], a: { quadril: [-15, 905], tronco: 2, pe: [110, 0, 76], barra: [110, 745], mao: [235], joelho: [0.2, 1, 0], cotovelo: [1, -0.2, 0], cabeca: 0 }, b: { quadril: [-270, 830], tronco: 74, barra: [60, 430], cabeca: -26 } },
+    martelo: { nome: 'Rosca martelo', pecas: ['halteres'], musculos: ['biceps'], ritmo: [1.1, 0.25, 1.8, 0.4], a: { ...alto, pe: [130, 10, 76], mao: [255, 60, 815], eixo: [0, 1, 0], cotovelo: [0.2, -1, -0.4] }, b: { mao: [235, 250, 1300], eixo: [0, 0.35, 1], tronco: 0 } },
+    frontal: { nome: 'Elevação frontal', pecas: ['halteres'], musculos: ['deltoide'], ritmo: [1.1, 0.2, 1.8, 0.4], a: { ...alto, pe: [120, 10, 76], mao: [205, 120, 815], cotovelo: [0.6, -1, 0] }, b: { mao: [205, 640, 1420], cotovelo: [1, -0.2, -0.4] } },
+    crucifixo: { nome: 'Crucifixo com halteres', pecas: ['halteres'], musculos: ['peito'], sala: [['banco', -2e3]], a: { quadril: [230, 530], tronco: -90, pe: [230, 500, 76], mao: [120, -265, 1070], eixo: [0, 1, 0], cotovelo: [1, 0, -0.3], joelho: [0.25, 0.4, 1], cabeca: 6 }, b: { mao: [660, -255, 660] } },
+    panturrilha: { nome: 'Panturrilha em pé com halteres', pecas: ['halteres'], musculos: ['panturrilha'], costas: 1, ritmo: [1, 0.5, 1.6, 0.4], a: { ...alto, pe: [110, 0, 76], mao: [255, 0, 815], eixo: [0, 1, 0], cotovelo: [0.5, -1, 0] }, b: { quadril: [15, 985], pe: [110, 30, 158], ponta: 34, mao: [255, 20, 895] } },
+    abdominal: { nome: 'Abdominal no solo', pecas: [], musculos: ['abdomen'], ritmo: [1.1, 0.3, 1.7, 0.3], a: { quadril: [0, 105], tronco: -90, pe: [110, 560, 76], mao: [120, -640, 175], cotovelo: [1, 0, 0.5], joelho: [0.1, 0.3, 1], cabeca: 10 }, b: { tronco: -72, arco: 34, mao: [120, -430, 500], cabeca: 24 } },
+    prancha: { nome: 'Prancha', pecas: [], musculos: ['abdomen'], a: { quadril: [-120, 330], tronco: 84, pe: [80, -930, 130], ponta: 72, mao: [170, 640, 40], cotovelo: [0, -1, -1], joelho: [0, 0.2, -1], cabeca: -8 }, b: {} },
+    afundoTras: { nome: 'Agachamento búlgaro', pecas: ['halteres'], musculos: ['quadriceps', 'gluteo'], sala: [['banco', -2e3, 620]], a: { quadril: [-60, 860], tronco: 8, peL: [110, 160, 76], peR: [110, -560, 500], pontaR: 95, mao: [245, -60, 770], eixo: [0, 1, 0], cotovelo: [0.4, -1, 0], joelho: [0.1, 1, 0] }, b: { quadril: [-130, 560], tronco: 20, mao: [245, -20, 480] } }
+  };
+})();
+
+/* paints a recipe on a canvas; fits the whole movement, so the frame never shifts during a rep */
+const Figura = (() => {
+  const caixa = {}, HALTER = 208;
+  const quadro = (r, so) => caixa[r.nome + (so ?? '')] ||= (() => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; const P = (p, m) => { const [x, y] = Boneco.olha(...p); a = Math.min(a, x - m); b = Math.max(b, x + m); c = Math.min(c, y - m); d = Math.max(d, y + m); };
+    (so == null ? [0, 0.5, 1] : [so]).forEach((u) => { const J = Boneco.pose(r, u); [J.L, J.R].forEach((q) => { P(q.gr, r.pecas.includes('halteres') ? 170 : 50); P(q.to, 90); P(q.co, 50); P(q.jo, 60); }); P([J.O[0] + J.SC[0] * 215, J.O[1] + J.SC[1] * 215, J.O[2] + J.SC[2] * 215], 105); P(J.P, 110); if (so == null && J.barra && r.pecas.includes('barra')) { const k = r.ondulada ? 540 : 880; P([J.barra[0] + k, J.barra[1], J.barra[2]], r.ondulada ? 130 : 225); P([J.barra[0] - k, J.barra[1], J.barra[2]], r.ondulada ? 130 : 225); } });
+    if (so == null) (r.sala || []).forEach(([n, , dy]) => { const [w, h, ax, ay, q] = SALAS[n], [x, y] = Boneco.olha(0, dy || 0, 0); a = Math.min(a, x - ax / q); b = Math.max(b, x + (w - ax) / q); c = Math.min(c, y - ay / q); d = Math.max(d, y + (h - ay) / q); }); return [a, b, c, d]; })();
+  const nomes = (r, placas) => [...new Set(r.pecas.includes('barra') ? placas.map((k) => 'p' + k + '-preta') : []), ...(r.pecas.includes('halteres') ? ['halteres'] : []), ...(r.sala || []).map(([n]) => 'sala-' + n)];
+  const mostra = (tela, r, u, o) => {
+    const N = nomes(r, o.placas); if (N.map((n) => Cena.carrega(URLS[n], n, o.refaz)).some((x) => !x)) return false;
+    const d = Math.min(3, globalThis.devicePixelRatio || 1), W = Math.round(o.W * d), H = Math.round(o.H * d); if (tela.width !== W || tela.height !== H) { tela.width = W; tela.height = H; }
+    const [a, b, t, e] = quadro(r, o.perto ? u : null), m = o.margem ?? 0.05, k = Math.min(W * (1 - 2 * m) / (b - a), H * (1 - 2 * m) / (e - t), H / (o.perto ? 1250 : 1900)), c = tela.getContext('2d'), img = Cena.imagens;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H); c.imageSmoothingQuality = 'high'; c.setTransform(k, 0, 0, k, W / 2 - k * (a + b) / 2, H / 2 - k * (t + e) / 2);
+    Boneco.desenha(c, r, u, { cor: o.cor, laranja: o.laranja, folga: Math.max(7, 1.5 * d / k), placas: o.placas,
+      peca: (c, n, x, y) => { const [w, h, ax, ay, q] = MAPA[n]; c.drawImage(img[n], x - ax / q, y - ay / q, w / q, h / q); },
+      halter: (c, p, v) => { const [x, y] = Boneco.olha(...p), s = HALTER / 0.55 * Math.cbrt((o.kg || 22) / 22); let az = Math.atan2(v[1], v[0]) * 180 / Math.PI, el = Math.asin(Math.max(-1, Math.min(1, v[2]))) * 180 / Math.PI; if (el < 0) { el = -el; az += 180; } az = (az % 360 + 360) % 360; let j = Math.round(el / 15), i = Math.round(az / 15) % 24; if (i > 11) i -= 12; if (j === 6) i = 0; c.drawImage(img.halteres, i * HALTER, j * HALTER, HALTER, HALTER, x - s / 2, y - s / 2, s, s); },
+      sala: (c, n) => { const [w, h, ax, ay, q] = SALAS[n]; c.drawImage(img['sala-' + n], -ax / q, -ay / q, w / q, h / q); } });
+    return true;
+  };
+  return { mostra };
+})();
+
+class Component extends DCLogic {
+  componentDidMount() {
+    this._viva = true; const L = Object.entries(RECEITAS), quieto = globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches; let i = 0;
+    const um = (k, r, u) => { const t = document.querySelector('[data-mural="' + k + '"]'), W = t?.parentNode.offsetWidth; return !!W && Figura.mostra(t, r, u, { W, H: W, margem: 0.07, cor: '#CDB79F', laranja: '#E04E14', placas: r.ondulada ? [5] : [20, 15], kg: 22, refaz: () => {} }); };
+    /* each frame draws as many figures as fit in a few milliseconds, so the wall never stalls the page */
+    const quadro = (agora) => { if (!this._viva) return; const fim = performance.now() + 7; let n = 0, tudo = true; while (n++ < L.length && performance.now() < fim) { const [k, r] = L[i++ % L.length]; tudo = um(k, r, quieto ? r.mini ?? 1 : Boneco.momento(r, agora / 1000 + i % L.length * 0.37)) && tudo; } if (!quieto || !tudo || n < L.length) requestAnimationFrame(quadro); };
+    requestAnimationFrame(quadro);
+  }
+  componentWillUnmount() { this._viva = false; }
+  renderVals() { return {}; }
+}
+
+new Component().componentDidMount();
+</script>
+</body>
+</html>
