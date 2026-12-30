@@ -192,6 +192,73 @@ pictures, never a body sliding through the floor.
   than four sets, the header adds "série 5 de 8", and tapping the row opens the full list, where a finished set can be
   corrected.
 
+## When something changes
+
+![What changed, can't do it now, done first, swapped; pain, little time, one more set, today's workout](render/10-something-changed.webp)
+
+Today's screen puts its less common functions in two sheets and expects the lifter to know their names. Here "···" asks
+one question, **"O que mudou?"**, and the lifter says what happened. Taurifer answers with a plan already worked out.
+
+- **"Não dá para fazer este agora."** The first answer is the next exercise, with this one right after it. Under it are
+  three exercises that can replace it, each with its figure and its predicted load. "Pular hoje" and the full list come
+  last.
+- **"Algo está doendo."** It records the pain at once and suggests stopping this exercise. The lifter can swap it, go to the
+  next one, end the workout or continue. "Não era nada" removes the record.
+- **"Estou com pouco tempo."** Tap how many minutes are left and the sets that do not fit shrink to a point.
+- **"Quero mais uma série."** The new set enters the row with its load and reps already predicted.
+
+**These changes ask for no confirmation, because each has a way back.** The sheet keeps one quiet link, such as "Voltar
+para Agachamento", "Tirar essa série" or "Voltar ao treino inteiro", until the next set is done. Only two things ask
+first: ending early, which closes the workout, and deleting it, which cannot be undone.
+
+The same sheet leads to today's workout, where exercises are dragged into another order, and to notes, bodyweight and date.
+
+## Only when it is needed
+
+![Typing reps, partial reps, a slow last rep, a warm-up; a paused rest, an hour idle, a set not saved, ending early](render/11-only-when-needed.webp)
+
+The other functions have no button of their own until the moment they make sense.
+
+- **Tap the number to type it.** The keypad takes the place of the sheet, a load is rounded to what can be loaded, and the
+  dots follow the reps. The microphone is beside it. During rest, tapping the number pauses it.
+- **Partial reps** are offered after the answer 0, and each one is half a dot.
+- **"A última rep foi lenta?"** is asked at the end of the exercise, while the lifter rests, and can be ignored.
+- **"Foi aquecimento"** appears when the set was much lighter than planned.
+- **"Dois exercícios caíram na última sessão"** appears before the first set, and one tap keeps only the essential.
+- **An hour without a set** changes the number to the minutes since the last one and offers to end the workout.
+- **A set that was not saved** stays hollow in the row, because filled means recorded. The numbers stay on the screen.
+
+![Changing exercise, typing reps and dragging an exercise, frame by frame](render/12-change-steps.webp)
+
+Changing exercise slides the whole floor, so one load leaves as the other arrives and they never cross. Going back slides
+the other way.
+
+### Where each function of today went
+
+| Today | Here |
+| --- | --- |
+| Suggested load and reps, target effort, "Por quê?" | The number, the dots and one sentence |
+| Type a value, voice input | Tap the number |
+| Log a set, reps left, effort in words, "Não sei" | "Feito", then one question |
+| Correct a set | "Corrigir série 1", or the list of sets |
+| Partial reps, slow last rep, mark a warm-up | A link that appears at that moment |
+| Rest, ±30 s, pause, end | The ruler, its number, and starting the next set |
+| Warm-up steps, skip warm-up, test set | The same screen, one step at a time |
+| Swap, restore the original, skip, pain | "O que mudou?" and the way back |
+| Add a set | "Quero mais uma série" |
+| Repeat the last sets | "Por quê?", then "Fazer igual à última vez" |
+| Trim after fatigue | Offered before the first set; "Estou com pouco tempo" at any time |
+| Setup note, "in place of" | Under the exercise name, before the first set |
+| History, record, exercise note | The small figure in the header |
+| Exercise list, reorder, hidden today | "Treino de hoje" |
+| Workout notes, bodyweight, date | "Notas, peso e data" |
+| Finish, finish early, end without saving, idle for an hour | "Encerrar o treino", or offered after an hour |
+| Rest length for one exercise | Proposed: the same change twice becomes the new default. Not built |
+
+**Not drawn yet:** a load that Taurifer cannot suggest because the setup is incomplete or the exercise is on Manual, the
+first-use guides, the optional reason for ending without saving, restarting the rest, and recovering an unfinished
+session. They need a place before this replaces today's screen.
+
 ## Helpful at each moment
 
 ![Changing the load, fatigue, a first time, and a first prediction](render/2-helpful.webp)
@@ -220,9 +287,10 @@ pictures, never a body sliding through the floor.
 ## Not covered yet
 
 Large text still needs drawing in this language. An earlier study, [details.html](details.html), has a version of it.
-The "···" menu only lists the functions it would hold. Not checked: a real phone, a screen reader, a save failure and
-English text.
+The functions without a place yet are listed [above](#where-each-function-of-today-went). Not checked: a real phone, a
+screen reader and English text. The swap candidates, the minutes per set and the sentences are examples: the app would need
+to provide the first two, and the owner to approve the third.
 
-`source/` holds the scene, the body on the stage, the ruler, the steps, the figures and the object models. The two pages
-carry their own copy of that code, and the figures page keeps the first 24 recipes. The renders need Blender's Python
-module, NumPy, Pillow and a bold IBM Plex Sans file saved as `plex700.ttf` in the working folder.
+`source/` holds the scene, the body on the stage, the ruler, the steps, the changes, the figures and the object models.
+The two pages carry their own copy of that code, and the figures page keeps the first 24 recipes. The renders need
+Blender's Python module, NumPy, Pillow and a bold IBM Plex Sans file saved as `plex700.ttf` in the working folder.

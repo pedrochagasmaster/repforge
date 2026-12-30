@@ -80,8 +80,10 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 .foco .voz{margin:0 auto;max-width:346px;font-size:21px;font-weight:600;line-height:1.3;letter-spacing:-.01em;text-wrap:balance}
 .foco .base{margin:4px auto 0;max-width:330px;font-size:16px;line-height:1.4;color:var(--suave);text-wrap:balance}
 .foco .segunda{align-self:center;min-height:44px;padding:0 16px;margin-top:2px;font-size:16px;font-weight:500;color:var(--suave)}
+.foco .links{display:flex;justify-content:center;align-items:center;margin-top:2px}.foco .links .segunda{margin-top:0}
+.foco .lenta{font-size:16px;color:var(--suave);padding-right:8px}.foco .segunda.sn{padding:0 14px;color:var(--tinta);font-weight:600}
 .foco .acao{margin-top:18px;height:60px;display:flex;gap:6px}
-.foco .segunda+.acao{margin-top:6px}
+.foco .links+.acao{margin-top:6px}
 .foco .papel.so{padding-top:12px}.foco .papel.so .acao{margin-top:0}
 .foco .principal{flex:1 1 0;height:60px;border-radius:30px;font-size:19px;font-weight:600;display:flex;align-items:center;justify-content:center}
 .foco .cheio{background:var(--tinta);color:var(--chao)}
@@ -90,6 +92,15 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 .foco .mini{display:flex;gap:2px;height:5px}
 .foco .mini span{width:5px;height:5px;border-radius:50%;background:var(--laranja)}
 .foco .fantasmas{position:absolute;inset:0;z-index:3;pointer-events:none}
+/* the keypad stands where the sheet speaks; the number being typed is the one on the screen */
+.foco .teclado{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:-6px}.foco .teclado+.acao{margin-top:6px}
+.foco .tecla{height:54px;border-radius:24px;font-size:26px!important;font-weight:500!important;display:flex;align-items:center;justify-content:center}.foco .tecla:active{background:var(--toque)}
+.foco .tecla.vazia{visibility:hidden}
+.foco .falar{flex:none;width:60px;height:60px;border-radius:50%;background:var(--toque)!important;display:flex;align-items:center;justify-content:center}
+.foco .conta{position:relative}.foco .tocaNum{position:absolute;inset:0;width:100%;border-radius:28px}
+.foco .chip.palavra{font-size:18px}
+.foco .pip.meia{box-shadow:inset 0 0 0 1.75px var(--tinta);background:linear-gradient(90deg,var(--tinta) 50%,transparent 50%)}
+.foco .serie{animation:nasce .5s var(--mola)}.foco .novo .serie{animation:none}
 /* the end of the session: one white list on the ground */
 .foco .lista{margin:0 8px;padding:5px 18px 5px 10px;border-radius:32px;background:var(--branco)}
 .foco .linhaFim{display:flex;align-items:center;gap:12px;padding:5px 0}
@@ -102,6 +113,35 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 .foco .fila .pip{animation:none}
 .foco .veu{position:absolute;z-index:5;inset:0;width:100%;height:100%;background:var(--veu);animation:veu .3s}
 .foco .folha{position:absolute;z-index:6;left:8px;right:8px;bottom:8px;max-height:86%;overflow-y:auto;box-sizing:border-box;border-radius:36px;background:var(--branco);padding:24px 12px 12px;animation:sobe .55s var(--mola)}
+.foco .folha::-webkit-scrollbar{display:none}.foco .folha{scrollbar-width:none;overscroll-behavior:contain}
+.foco .texto{margin:-4px 12px 14px;font-size:17px;line-height:1.45;color:var(--suave);text-wrap:pretty}
+.foco .linhas{position:relative}
+.foco .opcao{position:relative;display:flex;align-items:center;border-radius:22px}
+.foco .opcao .vai{flex:1 1 0;min-width:0;min-height:58px;padding:7px 12px;border-radius:22px;display:flex;align-items:center;gap:14px;text-align:left}
+.foco .opcao .vai:active{background:var(--toque)}
+.foco .opcao .diz{flex:1 1 0;min-width:0;display:flex;flex-direction:column}
+.foco .opcao .nomeL{font-size:19px;font-weight:600;line-height:1.25;letter-spacing:-.01em;text-wrap:balance}.foco .opcao .subL{font-size:16px;line-height:1.35;color:var(--suave);margin-top:1px}
+.foco .opcao.quieta .nomeL{font-weight:500}.foco .opcao.corte{margin-top:14px}.foco .opcao.corte::before{content:"";position:absolute;left:12px;right:12px;top:-7px;height:1px;background:var(--toque)}
+.foco .opcao .retrato{width:56px;height:56px;background:var(--chao)}
+.foco .comFoto .vai{padding:5px 8px}.foco .comFoto .nomeL{font-size:18px}
+.foco .grupo{padding:12px 12px 4px}.foco .grupo h3{margin:0;font-size:16px;font-weight:400;color:var(--suave)}
+.foco .pega{display:none;flex:none;width:48px;height:58px;align-items:center;justify-content:center;color:var(--suave);cursor:grab;touch-action:none}
+.foco .opcao .pega.tem{display:flex}.foco .pega:focus-visible{outline:2px solid var(--tinta);border-radius:20px}
+.foco .ex{background:var(--branco)}
+.foco .aqui::after{content:"";position:absolute;left:-4px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:var(--laranja)}
+.foco .some .nomeL,.foco .some .subL{color:var(--suave);font-weight:400}.foco .some .retrato{opacity:.45}
+.foco .naMao{z-index:2;box-shadow:0 10px 34px rgba(74,44,14,.16)}.foco .ex.abre{transition:transform .32s var(--mola)}.foco .naMao.pousa{transition:transform .22s var(--mola),box-shadow .22s;box-shadow:0 0 0 rgba(74,44,14,0)}
+.foco .plano .vai{min-height:44px;padding:4px 12px;pointer-events:none}.foco .plano .nomeL{font-size:18px;font-weight:500;transition:color .25s}
+.foco .plano .cabem{display:flex;gap:6px}.foco .plano .pip{width:16px;height:16px;animation:none;transition:transform .45s var(--mola),background-color .3s}.foco .plano .pip.nao{box-shadow:inset 0 0 0 1.75px var(--tinta)}.foco .plano .pip.corta{transform:scale(.35);box-shadow:none;background:var(--vago)}
+.foco .tempoTem{margin:2px 0 14px}.foco .chip.escolhido{background:var(--tinta);color:var(--chao)}
+.foco .links.pe{margin:6px 0 0}.foco .folha .links+.acao{margin-top:8px}
+.foco .campos{display:flex;flex-direction:column;gap:16px;padding:0 12px 6px}.foco .campos label{display:flex;flex-direction:column;gap:7px;font-size:16px;color:var(--suave)}
+.foco .campos textarea,.foco .campos input{font:inherit;font-size:18px;line-height:1.4;color:var(--tinta);background:var(--toque);border:0;border-radius:18px;padding:12px 16px;resize:none;outline:0;user-select:text;-webkit-user-select:text}.foco .campos ::placeholder{color:var(--suave);opacity:.8}
+.foco .campos textarea:focus-visible,.foco .campos input:focus-visible{box-shadow:0 0 0 2px var(--tinta)}
+.foco .campos .curto{flex-direction:row;align-items:center;gap:10px}.foco .campos .curto span:first-child{flex:1 1 0;text-wrap:balance}.foco .campos .data{width:158px!important;padding:12px 10px 12px 14px;color-scheme:light}.foco.escuro .campos .data{color-scheme:dark}.foco .campos input{width:84px;box-sizing:border-box;text-align:center;font-weight:600}
+.foco .dados{margin:16px 12px 4px}.foco .dados div{display:flex;gap:14px;padding:6px 0;font-size:17px;line-height:1.35}.foco .dados dt{flex:none;width:92px;color:var(--suave)}.foco .dados dd{margin:0;flex:1 1 0;font-weight:500}
+.foco .palco .cena,.foco .fantasmas>canvas{--lados:linear-gradient(90deg,transparent 0,#000 12%,#000 88%,transparent);-webkit-mask-image:var(--lados);mask-image:var(--lados)}
+.foco .saindo{position:absolute;inset:0;z-index:6;overflow:hidden;pointer-events:none}.foco .saindo:empty{display:none}
 .foco .aviso{position:absolute;left:20px;right:20px;top:66px;margin:0;padding:14px 20px;z-index:7;border-radius:26px;background:var(--tinta);color:var(--chao);font-size:16px;line-height:1.4;text-align:center;animation:veu .3s}
 .foco .traco{animation:revela .9s var(--mola) backwards}
 .foco .troca0{animation:surge .46s}.foco .troca1{animation:surge2 .46s}
@@ -111,11 +151,12 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
 @keyframes sobe{from{transform:translateY(calc(100% + 8px))}}
 @keyframes conta{from{transform:scale(0)}}
 @keyframes enche{from{transform:scale(0)}to{transform:scale(1)}}
+@keyframes nasce{from{scale:0}}
 @keyframes revela{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}
-@container foco (max-height:790px){.foco .topo{padding-top:4px;height:60px}.foco .trilho{margin-top:9px}.foco .faixa{height:46px}.foco .conta{height:74px}.foco .palco{transform:scale(.76);transform-origin:50% 0;margin:0 0 -72px}.foco .papel{padding-top:16px}.foco .linhaPips{margin-bottom:8px}.foco .acao{margin-top:12px}.foco .segunda+.acao{margin-top:0}}
+@container foco (max-height:790px){.foco .topo{padding-top:4px;height:60px}.foco .trilho{margin-top:9px}.foco .faixa{height:46px}.foco .conta{height:74px}.foco .palco{transform:scale(.76);transform-origin:50% 0;margin:0 0 -72px}.foco .papel{padding-top:16px}.foco .linhaPips{margin-bottom:8px}.foco .acao{margin-top:12px}.foco .links+.acao{margin-top:0}}
 @container foco (max-width:375px){.foco .voz{font-size:19.5px}.foco .conta{font-size:70px}.foco .linhaNum{padding:0 16px}}
 @container foco (max-width:340px){.foco .linhaFim{gap:9px}.foco .linhaFim span{font-size:16px!important}.foco .linhaFim>span:last-child{font-size:20px!important}.foco .lista{padding:5px 14px 5px 7px}}
-@container foco (max-height:690px){.foco .topo .retrato{display:none}.foco .passos{padding-top:2px}.foco .palco,.foco .miolo .pips{display:none}.foco .conta{font-size:60px;height:60px}.foco .redondo{width:52px;height:52px}.foco .caminho{zoom:.68;margin-top:6px!important}.foco .voz{font-size:18px}.foco .base{font-size:15px}.foco .linhaFim{padding:3px 0}.foco .amostra{zoom:.74}}
+@container foco (max-height:690px){.foco .topo .retrato{display:none}.foco .passos{padding-top:2px}.foco .palco,.foco .miolo .pips{display:none}.foco .conta{font-size:60px;height:60px}.foco .redondo{width:52px;height:52px}.foco .caminho{zoom:.68;margin-top:6px!important}.foco .voz{font-size:18px}.foco .base{font-size:15px}.foco .linhaFim{padding:3px 0}.foco .amostra{zoom:.74}.foco .tecla{height:43px}.foco .retrato.grande{aspect-ratio:1.45}.foco .opcao .vai{min-height:52px}}
 @media (prefers-reduced-motion:reduce){.foco *:not(.enche),.foco *::before{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -146,7 +187,7 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
       </div>
       <div class="linhaNum">
         <sc-if value="{{ v.ajusta }}" hint-placeholder-val="{{ true }}"><button type="button" class="redondo toca" aria-label="{{ v.menosRot }}" onClick="{{ v.menos }}" style="font-size: {{ v.sinal }}">{{ v.menosTxt }}</button></sc-if>
-        <div class="{{ v.contaClasse }}" role="img" aria-label="{{ v.numero }}" style="flex: 1 1 0; min-width: 0"><sc-for list="{{ v.casas }}" as="c" hint-placeholder-count="4"><span class="casa" aria-hidden="true" style="width: {{ c.w }}; overflow: {{ c.corta }}"><span class="rolo" style="transform: translateY({{ c.y }})"><sc-for list="{{ c.itens }}" as="d" hint-placeholder-count="1"><span>{{ d }}</span></sc-for></span></span></sc-for></div>
+        <div class="{{ v.contaClasse }}" role="group" aria-label="{{ v.numero }}" style="flex: 1 1 0; min-width: 0"><sc-for list="{{ v.casas }}" as="c" hint-placeholder-count="4"><span class="casa" aria-hidden="true" style="width: {{ c.w }}; overflow: {{ c.corta }}"><span class="rolo" style="transform: translateY({{ c.y }})"><sc-for list="{{ c.itens }}" as="d" hint-placeholder-count="1"><span>{{ d }}</span></sc-for></span></span></sc-for><sc-if value="{{ v.temToca }}" hint-placeholder-val="{{ true }}"><button type="button" class="tocaNum" aria-label="{{ v.tocaNum }}" onClick="{{ v.toca }}"></button></sc-if></div>
         <sc-if value="{{ v.ajusta }}" hint-placeholder-val="{{ true }}"><button type="button" class="redondo toca" aria-label="{{ v.maisRot }}" onClick="{{ v.mais }}" style="font-size: {{ v.sinal }}">{{ v.maisTxt }}</button></sc-if>
       </div>
       <p class="{{ v.troca }}" style="margin: 0; font-size: 17px; line-height: 1.4; color: var(--suave)"><span style="font-weight: 600; color: var(--tinta)">{{ v.unidade }}</span>{{ v.legenda }}</p>
@@ -169,6 +210,7 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
       <div class="{{ v.troca }}" style="padding: 30px 0 24px">
         <h2 style="margin: 0 20px 16px; font-size: 24px; font-weight: 600; line-height: 1.25; letter-spacing: -0.015em; text-wrap: balance">O que hoje mudou na próxima sessão</h2>
         <div class="lista"><sc-for list="{{ v.lista }}" as="r" hint-placeholder-count="3"><div class="linhaFim"><span class="amostra" aria-hidden="true"><canvas class="cena" data-cena="{{ r.cid }}"></canvas></span><span style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column"><span style="font-size: 17px; font-weight: 600; line-height: 1.3; text-wrap: balance">{{ r.nome }}</span><span style="font-size: 16px; line-height: 1.4; color: {{ r.cor }}">{{ r.porque }}</span></span><span style="flex: none; font-size: 24px; font-weight: 600; letter-spacing: -0.02em">{{ r.carga }}</span></div></sc-for></div>
+        <sc-if value="{{ v.temResta }}" hint-placeholder-val="{{ false }}"><p style="margin: 14px 20px 0; font-size: 16px; line-height: 1.4; color: var(--suave); text-wrap: pretty">Ficou para outro dia: {{ v.resta }}.</p></sc-if>
       </div>
     </sc-if>
   </div>
@@ -183,23 +225,35 @@ body{margin:0;display:flex;justify-content:center;background:#8883}
     </sc-if>
     <sc-if value="{{ v.temVoz }}" hint-placeholder-val="{{ true }}">
       <div class="{{ v.troca }}"><p class="voz">{{ v.voz }}</p>
-      <sc-if value="{{ v.temBase }}" hint-placeholder-val="{{ true }}"><p class="base">{{ v.base }} <sc-if value="{{ v.temPorque }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ v.abrirPorque }}" style="font-weight: 600; color: var(--link); padding: 10px 2px; margin: -10px 0">Por quê?</button></sc-if></p></sc-if></div>
+      <sc-if value="{{ v.temBase }}" hint-placeholder-val="{{ true }}"><p class="base">{{ v.base }} <sc-if value="{{ v.temElo }}" hint-placeholder-val="{{ true }}"><button type="button" onClick="{{ v.elo }}" style="font-weight: 600; color: var(--link); padding: 10px 2px; margin: -10px 0">{{ v.eloTxt }}</button></sc-if></p></sc-if></div>
     </sc-if>
-    <sc-if value="{{ v.temSegunda }}" hint-placeholder-val="{{ false }}"><button type="button" class="segunda toca {{ v.troca }}" onClick="{{ v.segunda }}">{{ v.segundaTxt }}</button></sc-if>
+    <sc-if value="{{ v.temLinks }}" hint-placeholder-val="{{ false }}"><div class="links {{ v.troca }}"><sc-if value="{{ v.temSegunda }}" hint-placeholder-val="{{ true }}"><button type="button" class="segunda toca" onClick="{{ v.segunda }}">{{ v.segundaTxt }}</button></sc-if><sc-if value="{{ v.temSegunda2 }}" hint-placeholder-val="{{ false }}"><button type="button" class="segunda toca" onClick="{{ v.segunda2 }}">{{ v.segunda2Txt }}</button></sc-if></div></sc-if>
+    <sc-if value="{{ v.temLenta }}" hint-placeholder-val="{{ false }}"><div class="links {{ v.troca }}"><span class="lenta">A última rep foi lenta?</span><button type="button" class="segunda sn toca" aria-label="Sim, a última rep foi lenta" onClick="{{ v.lentaSim }}">Sim</button><button type="button" class="segunda sn toca" aria-label="Não foi lenta" onClick="{{ v.lentaNao }}">Não</button></div></sc-if>
+    <sc-if value="{{ v.temTeclado }}" hint-placeholder-val="{{ false }}"><div class="teclado"><sc-for list="{{ v.teclas }}" as="t" hint-placeholder-count="12"><button type="button" class="{{ t.classe }}" aria-label="{{ t.aria }}" onClick="{{ t.bate }}">{{ t.rot }}<sc-if value="{{ t.apaga }}" hint-placeholder-val="{{ false }}"><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6-7z"></path><path d="M12 9.5l5 5M17 9.5l-5 5"></path></svg></sc-if></button></sc-for></div></sc-if>
     <div class="acao">
       <sc-if value="{{ v.pergunta }}" hint-placeholder-val="{{ false }}"><sc-for list="{{ v.opcoes }}" as="o" hint-placeholder-count="6"><button type="button" class="{{ o.classe }}" aria-label="{{ o.aria }}" onClick="{{ o.escolher }}"><span style="line-height: 1">{{ o.rot }}</span><span class="mini" aria-hidden="true"><sc-for list="{{ o.pontos }}" as="k" hint-placeholder-count="1"><span></span></sc-for></span></button></sc-for></sc-if>
+      <sc-if value="{{ v.temTeclado }}" hint-placeholder-val="{{ false }}"><button type="button" class="falar toca" aria-label="Falar em vez de digitar" onClick="{{ v.falar }}"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"></path></svg></button></sc-if>
       <sc-if value="{{ v.temBotao }}" hint-placeholder-val="{{ true }}"><button type="button" class="{{ v.botaoClasse }} principal toca" onClick="{{ v.principal }}"><span>{{ v.principalTxt }}</span></button></sc-if>
     </div>
   </section>
   <div class="fantasmas" aria-hidden="true"></div>
+  <div class="saindo" aria-hidden="true"></div>
 
   <sc-if value="{{ v.temFolha }}" hint-placeholder-val="{{ false }}">
     <button type="button" class="veu" aria-label="Fechar" onClick="{{ v.fechar }}"></button>
-    <section class="folha">
-      <h2 style="margin: 0 12px 14px; font-size: 23px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em">{{ v.folhaTitulo }}</h2>
+    <section class="folha" data-folha="{{ v.folhaId }}">
+      <h2 style="margin: 0 12px 14px; font-size: 23px; font-weight: 600; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance">{{ v.folhaTitulo }}</h2>
       <sc-if value="{{ v.temFigura }}" hint-placeholder-val="{{ false }}"><span class="retrato grande" role="img" aria-label="{{ v.nome }}"><canvas data-filme="{{ v.cid }}"></canvas></span></sc-if>
       <sc-if value="{{ v.temSeries }}" hint-placeholder-val="{{ false }}"><div style="padding-bottom: 8px"><sc-for list="{{ v.series }}" as="q" hint-placeholder-count="3"><button type="button" class="{{ q.classe }}" aria-label="{{ q.aria }}" onClick="{{ q.abrir }}"><span class="num">{{ q.num }}</span><span class="feito">{{ q.txt }}</span><span class="nota">{{ q.nota }}</span><span class="cabem" aria-hidden="true"><sc-for list="{{ q.pips }}" as="p" hint-placeholder-count="4"><span class="{{ p.classe }}" style="width: 11px; height: 11px"></span></sc-for></span></button></sc-for></div></sc-if>
       <sc-for list="{{ v.folhaItens }}" as="t" hint-placeholder-count="3"><p style="margin: 0 12px; padding: 0 0 16px; font-size: 18px; line-height: 1.5">{{ t }}</p></sc-for>
+      <sc-if value="{{ v.temDados }}" hint-placeholder-val="{{ false }}"><dl class="dados"><sc-for list="{{ v.dados }}" as="d" hint-placeholder-count="3"><div><dt>{{ d.a }}</dt><dd>{{ d.b }}</dd></div></sc-for></dl></sc-if>
+      <sc-if value="{{ v.temTexto }}" hint-placeholder-val="{{ false }}"><p class="texto">{{ v.texto }}</p></sc-if>
+      <sc-if value="{{ v.temTexto2 }}" hint-placeholder-val="{{ false }}"><p class="texto">{{ v.texto2 }}</p></sc-if>
+      <sc-if value="{{ v.temChips }}" hint-placeholder-val="{{ false }}"><div class="acao tempoTem"><sc-for list="{{ v.chipsF }}" as="o" hint-placeholder-count="6"><button type="button" class="{{ o.classe }}" aria-label="{{ o.aria }}" onClick="{{ o.escolher }}"><span style="line-height: 1">{{ o.rot }}</span></button></sc-for></div></sc-if>
+      <sc-if value="{{ v.temLinhas }}" hint-placeholder-val="{{ false }}"><div class="linhas"><sc-for list="{{ v.linhas }}" as="r" hint-placeholder-count="4"><div class="{{ r.classe }}"><sc-if value="{{ r.temGrupo }}" hint-placeholder-val="{{ false }}"><h3>{{ r.nome }}</h3></sc-if><sc-if value="{{ r.temVai }}" hint-placeholder-val="{{ true }}"><button type="button" class="vai" aria-label="{{ r.abrirRot }}" onClick="{{ r.abrir }}"><sc-if value="{{ r.temFoto }}" hint-placeholder-val="{{ false }}"><span class="retrato" aria-hidden="true"><canvas data-foto="{{ r.foto }}"></canvas></span></sc-if><span class="diz"><span class="nomeL">{{ r.nome }}</span><sc-if value="{{ r.temSub }}" hint-placeholder-val="{{ false }}"><span class="subL">{{ r.sub }}</span></sc-if></span><sc-if value="{{ r.temPips }}" hint-placeholder-val="{{ false }}"><span class="cabem" aria-hidden="true"><sc-for list="{{ r.pips }}" as="p" hint-placeholder-count="3"><span class="{{ p.classe }}"></span></sc-for></span></sc-if></button></sc-if><span class="{{ r.pegaClasse }}" data-pega="{{ r.pega }}" role="button" tabindex="0" aria-label="{{ r.pegaRot }}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M5 9.5h14M5 14.5h14"></path></svg></span></div></sc-for></div></sc-if>
+      <sc-if value="{{ v.temCampos }}" hint-placeholder-val="{{ false }}"><div class="campos"><label>Neste exercício<textarea data-campo="ex.nota" rows="2" placeholder="Altura do banco, pegada, ajuste da máquina"></textarea></label><label>Sobre o treino de hoje<textarea data-campo="dia.nota" rows="2" placeholder="Como você está se sentindo"></textarea></label><label class="curto"><span>{{ v.pesoRot }}</span><input data-campo="peso.kg" inputmode="decimal" autocomplete="off"><span>kg</span></label><label class="curto"><span>Dia do treino</span><input class="data" type="date" data-campo="data.dia"></label></div></sc-if>
+      <sc-if value="{{ v.temLinkF }}" hint-placeholder-val="{{ false }}"><div class="links pe"><button type="button" class="segunda toca" onClick="{{ v.vaiLinkF }}">{{ v.linkF }}</button><sc-if value="{{ v.temLinkF2 }}" hint-placeholder-val="{{ false }}"><button type="button" class="segunda toca" onClick="{{ v.vaiLinkF2 }}">{{ v.linkF2 }}</button></sc-if></div></sc-if>
+      <sc-if value="{{ v.temBotaoF }}" hint-placeholder-val="{{ false }}"><div class="acao"><button type="button" class="cheio principal toca" onClick="{{ v.vaiBotaoF }}"><span>{{ v.botaoF }}</span></button></div></sc-if>
     </section>
   </sc-if>
   <sc-if value="{{ v.temAviso }}" hint-placeholder-val="{{ false }}"><p class="aviso" role="status">{{ v.aviso }}</p></sc-if>
@@ -212,8 +266,8 @@ class DCLogic {
   setState(p) { this.state = { ...this.state, ...p }; desenha(); }
 }
 const MAPA = {"manga":[582,175,33.3,45.9,1.8],"reta":[1060,246,1016.8,184.8,1.6],"w":[1015,278,966.6,209.7,1.8],"pilha":[431,776,215.6,686.0,1.4],"pino":[88,59,46.9,25.2,1.4],"extra":[146,48,72.8,37.8,1.4],"rack-0":[761,506,380.0,326.0,1.7],"rack-1":[761,528,380.18,348.46,1.7],"rack-2":[761,548,380.37,367.93,1.7],"rack-3":[761,565,379.55,385.39,1.7],"rack-4":[761,578,379.74,398.85,1.7],"rack-5":[761,592,379.92,412.32,1.7],"rack-6":[761,603,380.1,423.78,1.7],"rack-7":[761,615,380.29,435.24,1.7],"rack-8":[761,624,380.47,444.71,1.7],"rack-9":[761,582,379.66,402.17,1.7],"p25-preta":[530,678,241.5,335.25,1.5],"p25-laranja":[530,678,241.5,335.25,1.5],"p20-preta":[522,677,241.5,335.25,1.5],"p20-laranja":[522,677,241.5,335.25,1.5],"p15-preta":[464,602,214.5,298.5,1.5],"p15-laranja":[464,602,214.5,298.5,1.5],"p10-preta":[467,606,216.0,299.7,1.8],"p10-laranja":[466,606,215.1,299.7,1.8],"p5-preta":[336,435,153.9,215.1,1.8],"p5-laranja":[336,435,153.9,215.1,1.8],"p2.5-preta":[266,344,121.5,170.1,1.8],"p2.5-laranja":[265,344,121.5,170.1,1.8],"p1.25-preta":[219,285,100.8,141.3,1.8],"p1.25-laranja":[219,285,100.8,141.3,1.8]};
-const SALAS = {"cadeira":[522,728,185.4,699.0,0.54],"fixa":[806,1334,403.2,1270.2,0.54],"banco":[565,312,282.6,271.2,0.54]};
-const URLS = {"manga":"parts/manga.webp","reta":"parts/reta.webp","w":"parts/w.webp","pilha":"parts/pilha.webp","pino":"parts/pino.webp","extra":"parts/extra.webp","rack-0":"parts/rack-0.webp","rack-1":"parts/rack-1.webp","rack-2":"parts/rack-2.webp","rack-3":"parts/rack-3.webp","rack-4":"parts/rack-4.webp","rack-5":"parts/rack-5.webp","rack-6":"parts/rack-6.webp","rack-7":"parts/rack-7.webp","rack-8":"parts/rack-8.webp","rack-9":"parts/rack-9.webp","p25-preta":"parts/p25-preta.webp","p25-laranja":"parts/p25-laranja.webp","p20-preta":"parts/p20-preta.webp","p20-laranja":"parts/p20-laranja.webp","p15-preta":"parts/p15-preta.webp","p15-laranja":"parts/p15-laranja.webp","p10-preta":"parts/p10-preta.webp","p10-laranja":"parts/p10-laranja.webp","p5-preta":"parts/p5-preta.webp","p5-laranja":"parts/p5-laranja.webp","p2.5-preta":"parts/p2.5-preta.webp","p2.5-laranja":"parts/p2.5-laranja.webp","p1.25-preta":"parts/p1.25-preta.webp","p1.25-laranja":"parts/p1.25-laranja.webp","halteres":"parts/halteres.webp","sala-cadeira":"parts/sala-cadeira.webp","sala-fixa":"parts/sala-fixa.webp","sala-banco":"parts/sala-banco.webp"};
+const SALAS = {"cadeira":[522,728,185.4,699.0,0.54],"fixa":[806,1334,403.2,1270.2,0.54],"banco":[565,312,282.6,271.2,0.54],"inclinado":[538,604,241.8,567.6,0.54],"puxada":[562,1264,196.8,1234.2,0.54]};
+const URLS = {"manga":"parts/manga.webp","reta":"parts/reta.webp","w":"parts/w.webp","pilha":"parts/pilha.webp","pino":"parts/pino.webp","extra":"parts/extra.webp","rack-0":"parts/rack-0.webp","rack-1":"parts/rack-1.webp","rack-2":"parts/rack-2.webp","rack-3":"parts/rack-3.webp","rack-4":"parts/rack-4.webp","rack-5":"parts/rack-5.webp","rack-6":"parts/rack-6.webp","rack-7":"parts/rack-7.webp","rack-8":"parts/rack-8.webp","rack-9":"parts/rack-9.webp","p25-preta":"parts/p25-preta.webp","p25-laranja":"parts/p25-laranja.webp","p20-preta":"parts/p20-preta.webp","p20-laranja":"parts/p20-laranja.webp","p15-preta":"parts/p15-preta.webp","p15-laranja":"parts/p15-laranja.webp","p10-preta":"parts/p10-preta.webp","p10-laranja":"parts/p10-laranja.webp","p5-preta":"parts/p5-preta.webp","p5-laranja":"parts/p5-laranja.webp","p2.5-preta":"parts/p2.5-preta.webp","p2.5-laranja":"parts/p2.5-laranja.webp","p1.25-preta":"parts/p1.25-preta.webp","p1.25-laranja":"parts/p1.25-laranja.webp","halteres":"parts/halteres.webp","sala-cadeira":"parts/sala-cadeira.webp","sala-fixa":"parts/sala-fixa.webp","sala-banco":"parts/sala-banco.webp","sala-inclinado":"parts/sala-inclinado.webp","sala-puxada":"parts/sala-puxada.webp"};
 /* The load as a small physical scene, drawn from rendered parts.
    One orthographic camera took every picture, so a point given in millimetres always lands on the right pixel, at rest or moving.
    Nothing fades, swaps or overshoots: a part is pushed, has mass, touches the next part and stops there. */
@@ -481,10 +535,14 @@ const RECEITAS = (() => {
   return {
     agacha: { nome: 'Agachamento livre com barra', pecas: ['barra'], musculos: ['quadriceps'], a: { ...alto, pe, nasCostas: 1, mao: [330], cotovelo: [0.35, -0.5, -1], joelho: [0.42, 1, 0.1] }, b: { quadril: [-235, 455], tronco: 36, cabeca: -26 } },
     supino: { nome: 'Supino reto com barra', pecas: ['barra'], musculos: ['peito', 'triceps'], sala: [['banco', -2e3]], a: { quadril: [230, 530], tronco: -90, pe: [230, 500, 76], barra: [-265, 1030], mao: [330], cotovelo: [1, 0.25, -0.6], joelho: [0.25, 0.4, 1], cabeca: 6 }, b: { barra: [-215, 660] } },
+    inclinado: { nome: 'Supino inclinado com halteres', pecas: ['halteres'], musculos: ['peito', 'deltoide'], sala: [['inclinado', -2e3]], a: { quadril: [230, 540], tronco: -50, pe: [230, 600, 76], mao: [150, -120, 1385], cotovelo: [1, 0.3, -0.7], joelho: [0.25, 0.5, 1], cabeca: 14 }, b: { mao: [350, 30, 965] } },
     desenv: { nome: 'Desenvolvimento com halteres', pecas: ['halteres'], musculos: ['deltoide', 'triceps'], a: { ...alto, pe: [150, 10, 76], mao: [165, 30, 1955], cotovelo: [1, 0.35, -0.5] }, b: { mao: [330, 50, 1530] } },
     rosca: { nome: 'Rosca direta com barra W', pecas: ['barra'], ondulada: 1, musculos: ['biceps'], ritmo: [1.1, 0.25, 1.8, 0.4], a: { ...alto, pe: [130, 10, 76], barra: [170, 835], mao: [180], cotovelo: [0.15, -1, -0.6] }, b: { barra: [250, 1310], tronco: 0 } },
     fixa: { nome: 'Barra fixa', pecas: [], musculos: ['dorsal', 'biceps'], costas: 1, sala: [['fixa', -2e3]], ritmo: [1.2, 0.25, 1.9, 0.4], a: { quadril: [0, 1105], tronco: 3, pe: [70, -210, 330], ponta: 62, barra: [0, 2250], mao: [330], cotovelo: [0.8, 0.5, -1], joelho: [0.2, 1, 0], cabeca: -4 }, b: { quadril: [15, 1460], tronco: -10, pe: [70, -170, 680], cabeca: -8 } },
+    puxada: { nome: 'Puxada alta', pecas: ['haste'], haste: 520, polia: 1, musculos: ['dorsal', 'biceps'], costas: 1, sala: [['puxada', -3e3]], ritmo: [1.1, 0.25, 1.8, 0.4], a: { quadril: [-60, 575], tronco: -4, pe: [170, 330, 76], barra: [0, 1720], mao: [400], cotovelo: [0.8, 0.4, -1], joelho: [0.2, 0.6, 1], cabeca: 0 }, b: { tronco: -14, barra: [90, 1190], cabeca: 6 } },
     flexora: { nome: 'Cadeira flexora', pecas: ['alavanca'], alavanca: -1, musculos: ['posterior'], sala: [['cadeira', -2e3]], ritmo: [1.2, 0.3, 1.9, 0.4], a: { quadril: [-250, 590], tronco: -17, pe: [105, 500, 380], ponta: -30, mao: [262, 20, 625], cotovelo: [0.5, -1, 0], joelho: [0.1, 0.4, 1], cabeca: 14 }, b: { pe: [105, 40, 120], ponta: 15 } },
+    extensora: { nome: 'Cadeira extensora', pecas: ['alavanca'], alavanca: 1, musculos: ['quadriceps'], sala: [['cadeira', -2e3]], ritmo: [1.1, 0.3, 1.9, 0.4], a: { quadril: [-250, 590], tronco: -17, pe: [105, 140, 130], ponta: -10, mao: [262, 20, 625], cotovelo: [0.5, -1, 0], joelho: [0.1, 0.4, 1], cabeca: 14 }, b: { pe: [105, 540, 470], ponta: -50 } },
+    afundo: { nome: 'Afundo com halteres', pecas: ['halteres'], musculos: ['quadriceps', 'gluteo'], a: { quadril: [0, 850], tronco: 4, peL: [110, 330, 76], peR: [110, -330, 105], pontaR: 38, mao: [245, 0, 760], eixo: [0, 1, 0], cotovelo: [0.4, -1, 0], joelho: [0.1, 1, 0] }, b: { quadril: [0, 500], tronco: 8, mao: [245, 10, 420], peR: [110, -400, 130], pontaR: 62 } },
     fixaPeso: { nome: 'Barra fixa com peso', pecas: ['cinto'], musculos: ['dorsal', 'biceps'], sala: [['fixa', -2e3]], ritmo: [1.2, 0.25, 1.9, 0.4], a: { quadril: [0, 1105], tronco: 3, pe: [120, -150, 330], ponta: 62, barra: [0, 2250], mao: [330], cotovelo: [0.8, 0.5, -1], joelho: [0.5, 1, 0], cabeca: -4 }, b: { quadril: [15, 1460], tronco: -10, pe: [120, -110, 680], cabeca: -8 } },
     isometrico: { nome: 'Afundo isométrico', pecas: [], musculos: ['quadriceps', 'gluteo'], a: { quadril: [0, 500], tronco: 6, peL: [110, 330, 76], peR: [110, -400, 130], pontaR: 62, mao: [150, 60, 545], cotovelo: [1, -0.6, 0.1], joelho: [0.1, 1, 0] }, b: {} },
     carrega: { nome: 'Caminhada do fazendeiro', pecas: ['halteres'], musculos: ['trapezio'], volta: 1.25, mini: 0.02, ciclo: (u) => { const L = anda(u), R = anda(u + 0.5), s = Math.cos(u * 4 * Math.PI); return { quadril: [0, 868 - 14 * s], tronco: 3, peL: [80, L[0], L[1]], peR: [80, R[0], R[1]], pontaL: L[2], pontaR: R[2], mao: [262, 25, 792 - 14 * s], eixo: [0, 1, 0], cotovelo: [0.5, -1, 0], joelho: [0.1, 1, 0] }; } },
@@ -492,7 +550,12 @@ const RECEITAS = (() => {
     sentado: { nome: 'Descanso no chão', pecas: [], musculos: [], a: { quadril: [-230, 105], tronco: 9, arco: 20, pe: [150, 330, 76], mao: [120, 215, 445], cotovelo: [1, -0.4, -0.2], joelho: [0.25, 0.4, 1], cabeca: 6 }, b: {} },
     emPe: { nome: 'Descanso em pé', pecas: [], musculos: [], a: { ...alto, pe: [150, 10, 76], mao: [270, 40, 790], cotovelo: [0.5, -1, 0], cabeca: 6 }, b: {} },
     flexao: { nome: 'Flexão de braço', pecas: [], musculos: ['peito', 'triceps'], a: { eixo: [0.25, 1, -0.12], quadril: [-120, 560], tronco: 72, pe: [70, -900, 130], ponta: 72, mao: [290, 420, 34], cotovelo: [1, -0.7, 0.2], joelho: [0, 0.2, -1], cabeca: -8 }, b: { quadril: [-90, 235], tronco: 86, pe: [70, -900, 130] } },
+    ponte: { nome: 'Elevação pélvica', pecas: ['barra'], musculos: ['gluteo', 'posterior'], sala: [['banco', -2e3, 760]], a: { quadril: [150, 270], tronco: -62, pe: [170, 560, 76], noQuadril: 1, mao: [330], cotovelo: [1, -0.6, 0], joelho: [0.2, 0.5, 1], cabeca: 40 }, b: { quadril: [150, 505], tronco: -87 } },
+    stiff: { nome: 'Stiff com barra', pecas: ['barra'], musculos: ['posterior', 'gluteo'], costas: 1, ritmo: [1.9, 0.3, 1.4, 0.5], a: { quadril: [-15, 905], tronco: 2, pe: [110, 0, 76], barra: [110, 745], mao: [235], joelho: [0.2, 1, 0], cotovelo: [1, -0.2, 0], cabeca: 0 }, b: { quadril: [-270, 830], tronco: 74, barra: [60, 430], cabeca: -26 } },
+    martelo: { nome: 'Rosca martelo', pecas: ['halteres'], musculos: ['biceps'], ritmo: [1.1, 0.25, 1.8, 0.4], a: { ...alto, pe: [130, 10, 76], mao: [255, 60, 815], eixo: [0, 1, 0], cotovelo: [0.2, -1, -0.4] }, b: { mao: [235, 250, 1300], eixo: [0, 0.35, 1], tronco: 0 } },
+    abdominal: { nome: 'Abdominal no solo', pecas: [], musculos: ['abdomen'], ritmo: [1.1, 0.3, 1.7, 0.3], a: { quadril: [0, 105], tronco: -90, pe: [110, 560, 76], mao: [120, -640, 175], cotovelo: [1, 0, 0.5], joelho: [0.1, 0.3, 1], cabeca: 10 }, b: { tronco: -72, arco: 34, mao: [120, -430, 500], cabeca: 24 } },
     prancha: { nome: 'Prancha', pecas: [], musculos: ['obliquo'], a: { quadril: [-120, 330], tronco: 84, pe: [80, -930, 130], ponta: 72, mao: [170, 640, 40], cotovelo: [0, -1, -1], joelho: [0, 0.2, -1], cabeca: -8 }, b: {} },
+    afundoTras: { nome: 'Agachamento búlgaro', pecas: ['halteres'], musculos: ['quadriceps', 'gluteo'], sala: [['banco', -2e3, 620]], a: { quadril: [-60, 860], tronco: 8, peL: [110, 160, 76], peR: [110, -560, 500], pontaR: 95, mao: [245, -60, 770], eixo: [0, 1, 0], cotovelo: [0.4, -1, 0], joelho: [0.1, 1, 0] }, b: { quadril: [-130, 560], tronco: 20, mao: [245, -20, 480] } }
   };
 })();
 
@@ -558,8 +621,8 @@ const Passagem = (() => {
   /* where a thing is laid out, whatever it is doing right now */
   const lugar = (el, raiz) => { let x = 0, y = 0; for (let e = el; e && e !== raiz; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
   const mede = (raiz, fixo) => { const r = raiz.getBoundingClientRect(), z = r.width / raiz.offsetWidth || 1, um = (s) => { const e = raiz.querySelector(s); return e && (fixo ? lugar(e, raiz) : caixa(e, r, z)); }, L = (s) => [...raiz.querySelectorAll(s)].map((e) => fixo ? lugar(e, raiz) : caixa(e, r, z)); return { papel: um('.papel'), botao: um('.principal'), chips: L('.chip'), pips: L('.papel .pip,.pips .pip'), um: (e) => caixa(e, r, z) }; };
-  const foto = (raiz, escolha) => { const f = mede(raiz); f.passo = raiz.dataset.passo; f.cor = f.botao && getComputedStyle(raiz.querySelector('.principal')).backgroundColor; f.escolha = escolha; if (escolha != null) { const el = raiz.querySelectorAll('.chip')[escolha]; f.mini = el ? [...el.querySelectorAll('.mini span')].map(f.um) : []; f.clones = [...raiz.querySelectorAll('.chip')].map((e) => e.cloneNode(true)); } const q = raiz.querySelector('.conta'); if (q) { f.num = q.getAttribute('aria-label'); f.conta = [q.cloneNode(true), f.um(q)]; } const c = raiz.querySelector('.palco .cena'); if (c && c.width) { const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; k.getContext('2d').drawImage(c, 0, 0); f.cena = [k, f.um(c)]; } return f; };
-  const anima = (raiz, f) => {
+  const foto = (raiz, escolha) => { const f = mede(raiz); f.passo = raiz.dataset.passo; f.teclado = !!raiz.querySelector('.teclado'); f.cor = f.botao && getComputedStyle(raiz.querySelector('.principal')).backgroundColor; f.escolha = escolha; if (escolha != null) { const el = raiz.querySelectorAll('.chip')[escolha]; f.mini = el ? [...el.querySelectorAll('.mini span')].map(f.um) : []; f.clones = [...raiz.querySelectorAll('.chip')].map((e) => e.cloneNode(true)); } const q = raiz.querySelector('.conta'); if (q) { f.num = q.getAttribute('aria-label'); f.conta = [q.cloneNode(true), f.um(q)]; } const c = raiz.querySelector('.palco .cena'); if (c && c.width) { const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; k.getContext('2d').drawImage(c, 0, 0); f.cena = [k, f.um(c)]; } return f; };
+  const anima = (raiz, f, rumo = 1) => {
     const n = mede(raiz, true), E = suave(), T = 560, tinta = getComputedStyle(raiz).getPropertyValue('--tinta').trim(), sobra = raiz.querySelector('.fantasmas');
     if (f.papel && n.papel && Math.abs(f.papel.y - n.papel.y) > 0.5) raiz.querySelector('.papel').animate([{ top: f.papel.y - n.papel.y + 'px' }, { top: '0px' }], { duration: T, easing: E, pseudoElement: '::before' });
     if (!f.pips.length && f.papel && n.papel && f.papel.y - n.papel.y > 8) raiz.querySelector('.linhaPips')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: 440 });   /* new dots wait for the sheet to reach them */
@@ -568,8 +631,9 @@ const Passagem = (() => {
     if (mesmo) feitas.forEach((el, i) => { const b = n.pips[i], a = i < f.pips.length ? f.pips[i] : f.mini?.[i - f.pips.length]; if (!a) return; el.animate([{ transform: `translate(${a.x + a.w / 2 - b.x - b.w / 2}px,${a.y + a.h / 2 - b.y - b.h / 2}px) scale(${a.w / b.w})` }, { transform: 'none' }], { duration: i < f.pips.length ? T : 460, delay: i < f.pips.length ? i * 9 : 0, easing: E, fill: 'backwards' }); });
     const some = (k, q, fim, ms) => { if (!sobra) return; k.style.cssText += `;position:absolute;box-sizing:border-box;left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px;flex:none;margin:0`; sobra.appendChild(k); k.animate([{ opacity: 1 }, { opacity: 0, ...fim }], { duration: ms, fill: 'forwards', easing: 'ease-out' }).onfinish = () => k.remove(); };
     const conta = raiz.querySelector('.conta');
-    if (conta && f.conta && conta.getAttribute('aria-label') !== f.num) { some(...f.conta, { transform: 'translateY(-22px)' }, 150); conta.animate([{ opacity: 0, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 40, easing: E, fill: 'backwards' }); }
-    const trilho = raiz.querySelector('.trilho'); if (trilho && !mesmo) trilho.animate([{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'none' }], { duration: T, easing: E, fill: 'backwards' });
+    if (conta && f.conta && conta.getAttribute('aria-label') !== f.num) { some(...f.conta, { transform: 'translateY(-22px)' }, 120); conta.animate([{ opacity: 0, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }], { duration: 460, delay: 100, easing: E, fill: 'backwards' }); }
+    raiz.querySelectorAll('.teclado .tecla').forEach((el, i) => { if (!f.teclado) el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.12 + Math.floor(i / 3) * 0.12 }, { opacity: 1 }], { duration: 420 }); });
+    const trilho = raiz.querySelector('.trilho'); if (trilho && !mesmo) trilho.animate([{ opacity: 0, transform: `translateX(${60 * rumo}px)` }, { opacity: 1, transform: 'none' }], { duration: T, easing: E, fill: 'backwards' });
     const chips = raiz.querySelectorAll('.chip'), botao = raiz.querySelector('.principal');
     if (chips.length && f.botao) chips.forEach((el, i) => {
       const b = n.chips[i], w = f.botao.w / chips.length, x = f.botao.x + w * i, r = '30px';
@@ -586,35 +650,57 @@ const Passagem = (() => {
       }
       botao.firstElementChild?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], { duration: 400 });
     }
-    /* the load leaves when the exercise ends, and the next one comes in from the side you are walking to */
-    const palco = raiz.querySelector('.palco');
-    if (f.cena && (!palco || !mesmo) && sobra) { const [k, q] = f.cena; k.style.cssText = `position:absolute;left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px`; sobra.style.zIndex = 1; sobra.appendChild(k); k.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateX(-50px)' }], { duration: 260, fill: 'forwards', easing: 'ease-in' }).onfinish = () => { k.remove(); sobra.style.zIndex = ''; }; }
-    if (palco && (!f.cena || !mesmo)) palco.firstElementChild.animate([{ opacity: 0, transform: 'translateX(90px)' }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 60, easing: E, fill: 'backwards' });
+    /* the load leaves when the exercise ends, and the next one comes in from the side you are walking to. When both are there, the whole floor slides: they never cross */
+    const palco = raiz.querySelector('.palco'), troca = palco && f.cena && !mesmo;
+    if (f.cena && (!palco || !mesmo) && sobra) {
+      const [k, q] = f.cena; k.style.cssText = `position:absolute;left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px`; sobra.style.zIndex = 1; sobra.appendChild(k);
+      k.animate(troca ? [{ transform: 'none' }, { transform: `translateX(${-q.w * rumo}px)` }] : [{ opacity: 1 }, { opacity: 0, transform: `translateX(${-50 * rumo}px)` }], { duration: troca ? 700 : 260, fill: 'forwards', easing: troca ? E : 'ease-in' }).onfinish = () => { k.remove(); sobra.style.zIndex = ''; };
+    }
+    if (troca) palco.firstElementChild.animate([{ transform: `translateX(${f.cena[1].w * rumo}px)` }, { transform: 'none' }], { duration: 700, easing: E, fill: 'backwards' });
+    else if (palco && !f.cena) palco.firstElementChild.animate([{ opacity: 0, transform: `translateX(${90 * rumo}px)` }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 60, easing: E, fill: 'backwards' });
   };
-  return { foto, anima };
+  return { foto, anima, mola: suave };
 })();
 
 class Component extends DCLogic {
   /* Example data. forca: estimated one-rep strength in kg; cansaco: share of it lost with each set; hist: each past session.
      tipo says what a dot is worth: one rep, 5 seconds (tempo), 5 metres (distancia) or one minute (longo).
      corpo: bodyweight that counts toward the load; without any load it is 1, so the body itself is the whole load. */
+  treino() {
+    const chave = (this.props.inicio || '') + '/' + (this.props.treino || ''); if (this._dia?.chave !== chave) this._dia = { chave, ...this.monta() }; return this._dia.L;
+  }
+  fichas() { this.treino(); return this._dia.E; }
   lista() {
+    const de = (k) => this.state && k in this.state ? this.state[k] : this._base?.[k], P = de('plano'), ig = de('igual') || {};
+    return (P ? P.filter((p) => !p.fora).map((p) => ({ ...this.ficha(p.id), n: p.n, noLugar: p.noLugar })) : this.treino()).map((e) => ig[e.id] ? { ...e, igual: true } : e);
+  }
+  monta() {
     const i = this.props.inicio || '', eh = (...p) => p.some((x) => i.startsWith(x)), t = eh('corpo', 'ajuda', 'cinto', 'tempo', 'lado', 'dist', 'corr') ? 'corpo' : eh('aquece', 'teste', 'muitas') ? 'longo' : this.props.treino || 'base';
     const E = {
-      agacha: { id: 'agacha', nome: 'Agachamento livre com barra', barra: 20, kg: 102.5, passo: 2.5, forca: 102.5 * (1 + 8 / 30), cansaco: 0.0265, mira: 6, n: 3, descanso: 120, hist: [95, 97.5, 97.5, 100] },
-      flexora: { id: 'flexora', nome: 'Cadeira flexora', kg: 45, passo: 2.5, forca: 45 * (1 + 12 / 30), cansaco: 0.022, mira: 10, n: 2, descanso: 90, pilha: true, hist: [40, 42.5, 42.5, 45] },
-      rosca: { id: 'rosca', nome: 'Rosca direta com barra W', barra: 10, ondulada: true, escala: 1.3, kg: 20, passo: 2.5, forca: null, cansaco: 0.03, mira: 6, reps: 10, n: 3, descanso: 90, hist: [] },
-      desenv: { id: 'desenv', nome: 'Desenvolvimento com halteres', halter: true, kg: 22, passo: 2, forca: 22 * (1 + 10 / 30), cansaco: 0.03, mira: 7, n: 3, descanso: 90, hist: [18, 20, 20, 22] },
-      supino: { id: 'supino', nome: 'Supino reto com barra', barra: 20, kg: 80, passo: 2.5, forca: 80 * (1 + 4.6 / 30), cansaco: 0.0005, mira: 3, n: 8, descanso: 120, hist: [72.5, 75, 77.5, 77.5] },
-      flexao: { id: 'flexao', nome: 'Flexão de braço', tipo: 'corpo', corpo: 1, corpo2d: true, kg: 0, passo: 0, forca: 1 + 14 / 30, cansaco: 0.027, n: 3, descanso: 60, hist: [10, 11, 11, 12] },
-      ajuda: { id: 'ajuda', fig: 'fixa', nome: 'Barra fixa com ajuda da máquina', ajuda: true, corpo: 78, kg: 20, passo: 5, pilha: true, forca: 58 * (1 + 9 / 30), cansaco: 0.022, mira: 5, n: 3, descanso: 90, hist: [35, 30, 25, 25] },
-      cinto: { id: 'cinto', fig: 'fixaPeso', nome: 'Barra fixa com peso', cinto: true, corpo: 78, corpo2d: true, kg: 10, passo: 2.5, forca: 88 * (1 + 8 / 30), cansaco: 0.022, mira: 6, n: 3, descanso: 120, hist: [5, 7.5, 7.5, 7.5] },
-      prancha: { id: 'prancha', nome: 'Prancha', tipo: 'tempo', corpo: 1, corpo2d: true, kg: 0, passo: 0, forca: 1 + 10 / 30, cansaco: 0.022, n: 3, descanso: 60, hist: [6, 7, 8, 8] },
-      lado: { id: 'lado', fig: 'isometrico', nome: 'Afundo isométrico', tipo: 'tempo', lado: true, corpo: 1, corpo2d: true, kg: 0, passo: 0, forca: 1 + 7 / 30, cansaco: 0.02, n: 2, descanso: 60, hist: [4, 5, 5, 5] },
+      agacha: { id: 'agacha', nome: 'Agachamento livre com barra', barra: 20, kg: 102.5, passo: 2.5, forca: 102.5 * (1 + 8 / 30), cansaco: 0.0265, mira: 6, n: 3, descanso: 120, hist: [95, 97.5, 97.5, 100], ultima: { kg: 100, reps: [8, 7, 6] }, parecidos: ['afundoTras', 'extensora', 'afundo'] },
+      flexora: { id: 'flexora', nome: 'Cadeira flexora', kg: 45, passo: 2.5, forca: 45 * (1 + 12 / 30), cansaco: 0.022, mira: 10, n: 2, descanso: 90, pilha: true, hist: [40, 42.5, 42.5, 45], ultima: { kg: 45, reps: [11, 10] }, nota: 'Encosto no furo 3', parecidos: ['stiff', 'ponte'], caiu: true },
+      rosca: { id: 'rosca', nome: 'Rosca direta com barra W', barra: 10, ondulada: true, escala: 1.3, kg: 20, passo: 2.5, forca: null, cansaco: 0.03, mira: 6, reps: 10, n: 3, descanso: 90, hist: [], parecidos: ['martelo'] },
+      desenv: { id: 'desenv', nome: 'Desenvolvimento com halteres', halter: true, kg: 22, passo: 2, forca: 22 * (1 + 10 / 30), cansaco: 0.03, mira: 7, n: 3, descanso: 90, hist: [18, 20, 20, 22], ultima: { kg: 22, reps: [9, 8, 7] }, parecidos: ['inclinado'], caiu: true },
+      supino: { id: 'supino', nome: 'Supino reto com barra', barra: 20, kg: 80, passo: 2.5, forca: 80 * (1 + 4.6 / 30), cansaco: 0.0005, mira: 3, n: 8, descanso: 120, hist: [72.5, 75, 77.5, 77.5], ultima: { kg: 77.5, reps: [4, 4, 4, 3, 3, 3, 3, 3] }, parecidos: ['inclinado'] },
+      flexao: { id: 'flexao', nome: 'Flexão de braço', tipo: 'corpo', corpo: 1, corpo2d: true, kg: 0, passo: 0, forca: 1 + 14 / 30, cansaco: 0.027, n: 3, descanso: 60, hist: [10, 11, 11, 12], ultima: { kg: 0, reps: [12, 11, 10] }, parecidos: ['supino', 'inclinado'] },
+      ajuda: { id: 'ajuda', fig: 'fixa', nome: 'Barra fixa com ajuda da máquina', ajuda: true, corpo: 78, kg: 20, passo: 5, pilha: true, forca: 58 * (1 + 9 / 30), cansaco: 0.022, mira: 5, n: 3, descanso: 90, hist: [35, 30, 25, 25], parecidos: ['puxada'] },
+      cinto: { id: 'cinto', fig: 'fixaPeso', nome: 'Barra fixa com peso', cinto: true, corpo: 78, corpo2d: true, kg: 10, passo: 2.5, forca: 88 * (1 + 8 / 30), cansaco: 0.022, mira: 6, n: 3, descanso: 120, hist: [5, 7.5, 7.5, 7.5], parecidos: ['puxada'] },
+      prancha: { id: 'prancha', nome: 'Prancha', tipo: 'tempo', corpo: 1, corpo2d: true, kg: 0, passo: 0, forca: 1 + 10 / 30, cansaco: 0.022, n: 3, descanso: 60, hist: [6, 7, 8, 8], parecidos: ['abdominal'] },
+      lado: { id: 'lado', fig: 'isometrico', nome: 'Afundo isométrico', tipo: 'tempo', lado: true, corpo: 1, corpo2d: true, kg: 0, passo: 0, forca: 1 + 7 / 30, cansaco: 0.02, n: 2, descanso: 60, hist: [4, 5, 5, 5], parecidos: ['afundo'] },
       dist: { id: 'dist', fig: 'carrega', nome: 'Caminhada do fazendeiro', tipo: 'distancia', halter: true, kg: 24, passo: 2, forca: 24 * (1 + 9 / 30), cansaco: 0.022, mira: 7, n: 3, descanso: 90, hist: [20, 22, 22, 24] },
-      corr: { id: 'corr', fig: 'corrida', nome: 'Corrida', tipo: 'longo', corpo: 1, corpo2d: true, kg: 0, passo: 0, forca: 1, cansaco: 0, alvo: 20, km: 3.3, n: 1, descanso: 0, hist: [2.9, 3, 3.2, 3.2], meio: 0.02 }
+      corr: { id: 'corr', fig: 'corrida', nome: 'Corrida', tipo: 'longo', corpo: 1, corpo2d: true, kg: 0, passo: 0, forca: 1, cansaco: 0, alvo: 20, km: 3.3, n: 1, descanso: 0, hist: [2.9, 3, 3.2, 3.2], meio: 0.02 },
+      /* what can take the place of another */
+      afundoTras: { id: 'afundoTras', nome: 'Agachamento búlgaro', halter: true, kg: 18, passo: 2, forca: 18 * (1 + 11 / 30), cansaco: 0.025, mira: 8, n: 3, descanso: 90, hist: [16, 16, 18] },
+      afundo: { id: 'afundo', nome: 'Afundo com halteres', halter: true, kg: 20, passo: 2, forca: null, cansaco: 0.025, mira: 8, reps: 10, n: 3, descanso: 90, hist: [] },
+      extensora: { id: 'extensora', nome: 'Cadeira extensora', pilha: true, kg: 50, passo: 2.5, forca: 50 * (1 + 13 / 30), cansaco: 0.022, mira: 10, n: 3, descanso: 90, hist: [45, 47.5, 47.5, 50] },
+      stiff: { id: 'stiff', nome: 'Stiff com barra', barra: 20, kg: 70, passo: 2.5, forca: 70 * (1 + 10 / 30), cansaco: 0.022, mira: 8, n: 3, descanso: 120, hist: [60, 65, 67.5, 70] },
+      ponte: { id: 'ponte', nome: 'Elevação pélvica', barra: 20, kg: 80, passo: 2.5, forca: null, cansaco: 0.02, mira: 8, reps: 10, n: 3, descanso: 120, hist: [] },
+      martelo: { id: 'martelo', nome: 'Rosca martelo', halter: true, kg: 16, passo: 2, forca: 16 * (1 + 10 / 30), cansaco: 0.03, mira: 8, n: 3, descanso: 90, hist: [14, 14, 16] },
+      inclinado: { id: 'inclinado', nome: 'Supino inclinado com halteres', halter: true, kg: 26, passo: 2, forca: 26 * (1 + 10 / 30), cansaco: 0.025, mira: 8, n: 3, descanso: 90, hist: [22, 24, 24, 26] },
+      puxada: { id: 'puxada', nome: 'Puxada alta', pilha: true, kg: 55, passo: 2.5, forca: 55 * (1 + 11 / 30), cansaco: 0.022, mira: 8, n: 3, descanso: 90, hist: [50, 52.5, 52.5, 55] },
+      abdominal: { id: 'abdominal', nome: 'Abdominal no solo', tipo: 'corpo', corpo: 1, corpo2d: true, kg: 0, passo: 0, forca: 1 + 19 / 30, cansaco: 0.02, n: 3, descanso: 60, hist: [16, 18, 18] }
     };
-    return { base: ['agacha', 'flexora', 'rosca', 'desenv'], corpo: ['flexao', 'ajuda', 'cinto', 'prancha', 'lado', 'dist', 'corr'], longo: ['agacha', 'supino', 'flexora'] }[t].map((k) => t !== 'longo' ? E[k] : k === 'agacha' ? { ...E[k], aquec: [{ kg: 20, reps: 8 }, { kg: 57.5, reps: 5 }, { kg: 82.5, reps: 2 }] } : k === 'flexora' ? { ...E[k], n: 3, teste: true } : E[k]);
+    const L = { base: ['agacha', 'flexora', 'rosca', 'desenv'], corpo: ['flexao', 'ajuda', 'cinto', 'prancha', 'lado', 'dist', 'corr'], longo: ['agacha', 'supino', 'flexora'] }[t].map((k) => t !== 'longo' ? E[k] : k === 'agacha' ? { ...E[k], aquec: [{ kg: 20, reps: 8 }, { kg: 57.5, reps: 5 }, { kg: 82.5, reps: 2 }] } : k === 'flexora' ? { ...E[k], n: 3, teste: true } : E[k]); return { E, L };
   }
   /* What a dot is worth, and how each quantity is written. */
   por(e) { return { tempo: 5, distancia: 5 }[e.tipo] || 1; }
@@ -627,17 +713,18 @@ class Component extends DCLogic {
   estado(e, f) {
     let forca = e.forca, kg = e.kg, motivo = '';
     f.forEach((x, i) => {
-      kg = x.kg; motivo = '';
+      kg = !e.ajuda && e.passo && x.kg < 0.75 * e.kg ? e.kg : x.kg; motivo = '';   /* a very light set was a warm-up, whatever it was called */
       if (typeof x.sobra !== 'number') return;
       const obs = x.reps + x.sobra, dif = forca == null ? x.sobra - 1 : Math.round(obs - this.limite(forca, e, i, x.kg)), s = e.ajuda ? -1 : 1;
       if (dif >= 2) { kg += s * e.passo; motivo = 'sobe'; } else if (dif <= -2) { kg -= s * e.passo; motivo = 'desce'; }
       forca = this.peso(e, x.kg) * (1 + obs / 30) / (1 - e.cansaco * i);
     });
-    return { forca, kg, motivo };
+    return { forca, kg, motivo, kg0: e.kg };
   }
   limite(forca, e, i, kg) { return Math.max(2, Math.floor(30 * (forca * (1 - e.cansaco * i) / this.peso(e, kg) - 1) + 0.15)); }
   prever(e, f, i, kg) {
-    const st = this.estado(e, f), c = kg ?? st.kg;
+    const st = this.estado(e, f), igual = e.igual && kg == null && e.ultima, c = kg ?? (igual ? e.ultima.kg : st.kg);
+    if (igual) { const r = e.ultima.reps[Math.min(i, e.ultima.reps.length - 1)]; return { kg: c, reps: r, lim: st.forca == null ? null : Math.max(r + 1, this.limite(st.forca, e, i, c)) }; }
     if (e.tipo === 'longo') return { kg: 0, reps: e.alvo, lim: e.alvo };
     if (st.forca == null) return { kg: c, reps: e.reps, lim: null };
     const lim = this.limite(st.forca, e, i, c); return { kg: c, reps: lim - 1, lim };
@@ -652,7 +739,7 @@ class Component extends DCLogic {
     return { kg, reps: this.limite(st.forca ?? 0, e, 0, kg) - 1, dif: s * (kg - hoje) };
   }
   comeco() {
-    const b = { ex: 0, feitos: {}, kg: null, conf: null, modo: 'antes', resto: null, total: 120, folha: null, aviso: null, aq: {}, prova: {}, lado: 0, t0: null, fixo: null }, L = this.lista(), i = this.props.inicio ?? 'antes', onde = (id) => L.findIndex((x) => x.id === id);
+    const b = { ex: 0, feitos: {}, kg: null, conf: null, modo: 'antes', resto: null, total: 120, aviso: null, lado: 0, t0: null, fixo: null, ...this.zera(), nota: {}, notaDia: '', pesoCorpo: 78 }, L = this.lista(), i = this.props.inicio ?? 'antes', onde = (id) => L.findIndex((x) => x.id === id);
     const faz = (e, sobras) => { const f = []; sobras.forEach((s, k) => { const p = this.prever(e, f, k); f.push({ kg: p.kg, reps: p.reps, sobra: s, ...(e.km ? { km: e.km } : {}) }); }); return f; };
     if (i === 'maquina' || i === 'halteres') return { ...b, ex: i === 'maquina' ? 1 : 3 };
     const poe = (x, sobras, m) => { x = typeof x === 'string' ? onde(x) : x; Object.assign(b, { ex: x, feitos: { ...b.feitos, [L[x].id]: faz(L[x], sobras) } }, m); };
@@ -697,23 +784,53 @@ class Component extends DCLogic {
     if (i === 'muitas') poe('supino', [1, 1, 1, 1], {});
     if (i === 'muitasDescanso') poe('supino', [1, 1, 1, 1], { modo: 'descanso', resto: 84 });
     if (i === 'muitasSeries') poe('supino', [1, 1, 1, 1], { modo: 'descanso', resto: 84, folha: 'series' });
-    if (onde('agacha') === 0 && b.ex > 0) b.aq = { agacha: 9 };
+    /* when the session does not go as planned */
+    const fora = (id, m) => L.map((x) => ({ id: x.id, n: x.n, ...(x.id === id ? m : {}) }));
+    if (i === 'mais') b.folha = 'mais';
+    if (i === 'ocupado') b.folha = 'trocar';
+    if (i === 'depois') { const p = fora(); b.plano = [p[1], p[0], p[2], p[3]]; b.volta = { txt: 'Voltar para Agachamento', antes: { ...b, plano: null } }; }
+    if (i === 'trocado') { b.plano = fora('agacha', { id: 'afundoTras', noLugar: 'agacha' }); b.volta = { txt: 'Voltar para Agachamento', antes: { ...b, plano: null } }; }
+    if (i === 'dor') poe(0, [1], { folha: 'dor', dor: { agacha: true } });
+    if (i === 'pouco') poe(0, [1, 1, 1], { modo: 'fecho', resto: 71, folha: 'tempo' });
+    if (i === 'poucoEscolhe') poe(0, [1, 1, 1], { modo: 'fecho', resto: 71, folha: 'tempo', min: 15 });
+    if (i === 'poucoFeito') { poe(0, [1, 1, 1], { modo: 'fecho', resto: 0 }); b.plano = [{ id: 'agacha', n: 3 }, { id: 'flexora', n: 2 }, { id: 'rosca', n: 1 }, { id: 'desenv', n: 1 }]; b.volta = { txt: 'Voltar ao treino inteiro', diz: 'Agora cabe em cerca de 14 minutos.', antes: { ...b, plano: null } }; }
+    if (i === 'maisUma') { poe(0, [1, 1, 2], { modo: 'descanso', resto: 71 }); b.plano = fora('agacha', { n: 4 }); b.volta = { txt: 'Tirar essa série', antes: { ...b, plano: null, modo: 'fecho' } }; }
+    if (i === 'treinoHoje' || i === 'arrasta') poe(0, [1, 1, 1], { ex: 1, folha: 'treino' });
+    if (i === 'notas') Object.assign(b, { ex: 1, folha: 'notas' });
+    if (i === 'encerrar' || i === 'encerrarSem') { poe(0, [1, 1, 1], {}); poe(1, [1, 1], { modo: 'fecho', resto: 40, folha: 'encerrar', joga: i === 'encerrarSem' }); }
+    if (i === 'encerrado') { poe(0, [1, 1, 1], {}); poe(1, [1, 1], { modo: 'fim' }); }
+    if (i === 'parciais') poe(0, [1, 0], { modo: 'descanso', resto: 84 });
+    if (i === 'parciaisQuantas') poe(0, [1, 0], { modo: 'descanso', resto: 84, parc: true });
+    if (i === 'parciaisFeitas') { poe(0, [1, 0], { modo: 'descanso', resto: 80 }); b.feitos.agacha[1].parc = 2; }
+    if (i === 'teclado') Object.assign(b, { digita: '' });
+    if (i === 'tecladoReps') poe(0, [null], { modo: 'conferir', conf: 0, resto: 114, digita: '10' });
+    if (i === 'pausado') poe(0, [1], { modo: 'descanso', resto: 84, pausa: true });
+    if (i === 'umaHora') poe(0, [1, 1], { hora: true });
+    if (i === 'naoSalvou') poe(0, [null], { modo: 'conferir', conf: 0, resto: 114, falha: true });
+    if (i === 'igual') b.igual = { agacha: true };
+    if (i === 'fadiga') b.fadiga = true;
+    if (i === 'exercicio') Object.assign(b, { ex: 1, folha: 'figura' });
+    if (i === 'leveDemais') { poe(0, [null], { modo: 'conferir', conf: 0, resto: 114 }); b.feitos.agacha[0].kg = 60; b.feitos.agacha[0].reps = 8; }
+    if (i === 'palavras') poe(0, [null], { modo: 'conferir', conf: 0, resto: 114 });
+    if (onde('agacha') === 0 && b.ex > 0 && !b.plano) b.aq = { agacha: 9 };
     return b;
   }
   /* A step of the loop: remember where everything is, change the state, then let each thing travel to its new place. */
   passa(p, escolha) {
     const raiz = document.querySelector('[data-raiz="' + this._id + '"]'), quieto = this.props.parado || globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches;
     if (raiz && !quieto && globalThis.MutationObserver) {
-      const f = Passagem.foto(raiz, escolha), o = new MutationObserver(() => { if (raiz.dataset.passo === f.passo) return; o.disconnect(); Passagem.anima(raiz, f); });
+      const rumo = this._rumo || 1, f = Passagem.foto(raiz, escolha), o = new MutationObserver(() => { if (raiz.dataset.passo === f.passo) return; o.disconnect(); Passagem.anima(raiz, f, rumo); });
       o.observe(raiz, { attributes: true, attributeFilter: ['data-passo'] }); setTimeout(() => o.disconnect(), 600);
     }
-    this._salto = Date.now() + 90; this._seq = (this._seq || 0) + 1; this.setState(p);   /* digits roll only while they count the same thing */
+    this._rumo = 0;
+    if ('folha' in p && !p.folha) this.sai(); if (!('volta' in p) && ('feitos' in p || 'aq' in p || p.modo === 'valendo' || p.modo === 'conferir')) p = { ...p, volta: null };   /* the way back lasts until something new is done */
+    this._salto = Date.now() + 90; this._seq = (this._seq || 0) + 1; this.setState(p); if (raiz) this.pinta();   /* digits roll only while they count the same thing */
   }
   est() { if (!this._base) this._base = this.comeco(); return { ...this._base, ...(this.state || {}) }; }
-  componentDidMount() { if (!this.props.parado) { this._t = setInterval(() => this.segundo(), 1000); this._h = setInterval(() => this.cronometro(), 100); const s = this.est(); if (s.fixo != null) this.setState({ t0: Date.now() - s.fixo * 1000, fixo: null }); } }
+  componentDidMount() { setTimeout(() => Object.keys(URLS).forEach((n) => (n.startsWith('sala-') || n === 'halteres') && Cena.carrega(URLS[n], n, () => {})), 400); if (!this.props.parado) { this._t = setInterval(() => this.segundo(), 1000); this._h = setInterval(() => this.cronometro(), 100); const s = this.est(); if (s.fixo != null) this.setState({ t0: Date.now() - s.fixo * 1000, fixo: null }); } }
   componentWillUnmount() { clearInterval(this._t); clearInterval(this._h); clearTimeout(this._a); }
   segundo() {
-    const s = this.est(); if (s.resto == null || this._vol?.mao) return;
+    const s = this.est(); if (s.hora || s.pausa) return; if (this._quando && Date.now() - this._quando > 36e5 && (s.modo === 'descanso' || s.modo === 'antes')) { this._quando = 0; this.passa({ hora: true, resto: null, folha: null, digita: null }); return; } if (s.resto == null || this._vol?.mao) return;
     const resto = s.resto - 1;
     if (resto <= 0 && s.modo === 'descanso') this.passa({ resto: null, modo: 'antes', kg: null }); else this.setState({ resto: resto <= 0 && s.modo === 'antes' ? null : Math.max(0, resto) });
   }
@@ -745,6 +862,7 @@ class Component extends DCLogic {
     const acha = (id) => document.querySelector('[data-cena="' + id + '"]'), acha2 = (k, id) => document.querySelector('[data-' + k + '="' + id + '"]'), refaz = this._refaz ||= () => { if (this._pede) return; this._pede = true; requestAnimationFrame(() => { this._pede = false; this.pinta(); }); };
     (s.lista || []).forEach((q) => { const t = acha(q.cid); if (t && q.e.corpo2d) this.boneco(t, q.e, { W: 92, H: 76, u: q.e.meio ?? 0.5, perto: true, menor: 1500, margem: 0.08, refaz }); else if (t) { const [k, ox, oy, L, A] = this.palcoDe(q.e, 92, true); Cena.mostra(t, this.arma(q.e, q.kg, q.kg, 92, true), MAPA, URLS, k, ox, oy, L, A, refaz); } });
     if (s.fig) { const t = acha2('figura', s.cid), g = acha2('filme', s.cid); if (t) this.retrato(t, RECEITAS[s.fig.fig || s.fig.id].mini ?? 1, refaz, 0.02, true); if (g) { if (parado) this.retrato(g, RECEITAS[s.fig.fig || s.fig.id].mini ?? 1, refaz, 0.06); else { this.retrato(g, 0, refaz, 0.06); this.filma(); } } }
+    (s.fotos || []).forEach((q) => { const t = acha2('foto', q.cid); if (t) this.mini(t, q.e, refaz); }); this.arrasta();
     this.regua(parado); if (!s.e) return;
     const t = acha(s.cid); if (!t) { if (tenta < 20) requestAnimationFrame(() => this.pinta(tenta + 1)); return; }
     if (s.corpo) { this.corpo(t, refaz, parado); return; } this._corpo = null;
@@ -803,6 +921,7 @@ class Component extends DCLogic {
     const q = this._quadro, r = RECEITAS[q.fig.fig || q.fig.id], a = tela.parentNode.getBoundingClientRect(), z = a.width / (tela.parentNode.offsetWidth || a.width) || 1, esc = this.props.escuro;
     return Figura.mostra(tela, r, u, { W: a.width / z, H: a.height / z, margem, perto, cor: esc ? '#CDB79F' : '#CBB398', laranja: esc ? '#F2703B' : '#E04E14', placas: q.fig.barra ? this.soma(q.fig, q.figKg) : [], cinto: { placas: q.fig.cinto ? this.noCinto(q.figKg) : [], giro: 0 }, kg: q.figKg, refaz });
   }
+  mini(t, e, refaz) { const r = RECEITAS[e.fig || e.id], esc = this.props.escuro; return Figura.mostra(t, r, r.mini ?? 1, { W: 56, H: 56, margem: 0.02, perto: true, cor: esc ? '#CDB79F' : '#CBB398', laranja: esc ? '#F2703B' : '#E04E14', placas: e.barra ? this.soma(e, e.kg) : [], cinto: { placas: e.cinto ? this.noCinto(e.kg) : [], giro: 0 }, kg: e.kg, refaz }); }
   filma() {
     if (this._filma) return; this._filma = true; let t0 = 0;
     const quadro = (t) => { const q = this._quadro, tela = document.querySelector('[data-filme="' + q.cid + '"]'); if (!tela || !q.fig) { this._filma = false; return; } if (!t0) t0 = t; this.retrato(tela, Boneco.momento(RECEITAS[q.fig.fig || q.fig.id], (t - t0) / 1000), () => {}, 0.06); requestAnimationFrame(quadro); };
@@ -824,9 +943,15 @@ class Component extends DCLogic {
   }
   casas(t) { return t.split('').map((c) => c >= '0' && c <= '9' ? { w: '.58em', y: -c + 'em', corta: 'hidden', itens: ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'] } : { w: c === ':' ? '.32em' : '.27em', y: '0em', corta: 'visible', itens: [c] }); }
   toque(ms) { try { if (!this.props.parado && navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* no haptics here */ } }
-  avisa(t) { clearTimeout(this._a); this.setState({ aviso: t, folha: null }); this._a = setTimeout(() => this.setState({ aviso: null }), 2600); }
+  avisa(t) { clearTimeout(this._a); this.sai(); this.setState({ aviso: t, folha: null }); this._a = setTimeout(() => this.setState({ aviso: null }), 2600); }
+  /* a sheet leaves the way it came */
+  sai() {
+    const raiz = document.querySelector('[data-raiz="' + this._id + '"]'), f = raiz?.querySelector(':scope > .folha'), v = raiz?.querySelector(':scope > .veu'), cx = raiz?.querySelector('.saindo'); if (!f || !cx || this.props.parado || globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches) return;
+    const leva = (el, k, ms) => { const c = el.cloneNode(true), de = el.querySelectorAll('canvas'); c.style.animation = 'none'; [...c.querySelectorAll('canvas')].forEach((x, i) => { x.width = de[i].width; x.height = de[i].height; if (x.width) x.getContext('2d').drawImage(de[i], 0, 0); }); c.querySelectorAll('[data-pega],[data-campo],[data-foto],[data-filme]').forEach((x) => ['pega', 'campo', 'foto', 'filme'].forEach((n) => delete x.dataset[n])); cx.appendChild(c); c.scrollTop = el.scrollTop; c.animate(k, { duration: ms, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards' }).onfinish = () => c.remove(); };
+    if (v) leva(v, [{ opacity: 1 }, { opacity: 0 }], 260); leva(f, [{ transform: 'none' }, { transform: 'translateY(calc(100% + 8px))' }], 260);
+  }
   registrar() {
-    this.toque(18);
+    this._quando = Date.now(); this.toque(18);
     const s = this.est(), e = this.lista()[s.ex], f = s.feitos[e.id] || [], p = this.prever(e, f, f.length, s.kg), g = f.length === e.n - 1 ? s.prova[e.id] : null;
     this.passa({ feitos: { ...s.feitos, [e.id]: f.concat([{ kg: p.kg, reps: g || p.reps, sobra: g ? 0 : null, ...(g ? { palpite: g } : {}) }]) }, kg: null, conf: f.length, modo: 'conferir', resto: e.descanso, total: e.descanso });
   }
@@ -861,11 +986,135 @@ class Component extends DCLogic {
     let livre = W - g * (n - 1); itens.forEach((x, i) => { if (!S.has(i)) livre -= ponto(x); }); const w = livre / S.size; let x = 0;
     return itens.map((q, i) => { const t = S.has(i), l = t ? w : ponto(q), r = { ...q, x: x.toFixed(1) + 'px', w: l.toFixed(1) + 'px', h: t ? '40px' : l + 'px', classe: 'serie' + (t ? '' : ' ponto') + (q.leve ? ' leve' : '') + (q.feita ? ' feita' : '') + (q.agora ? ' agora' : '') }; x += l + g; return r; });
   }
+  /* When something changes. The lifter says what happened, not which function they want, and Taurifer answers with a plan that
+     is already done. Nothing asks for confirmation: the way back stays on the sheet until the next set. */
+  plano() { return this.est().plano || this.treino().map((e) => ({ id: e.id, n: e.n })); }
+  ficha(id) { return this.treino().find((e) => e.id === id) || this.fichas()[id]; }
+  curto(e) { return e.nome.split(' com ')[0].replace(' livre', ''); }
+  muda2(plano, id, volta, { diz, ...m } = {}) {
+    const { volta: _, aviso: __, ...antes } = this.est(), L = plano.filter((p) => !p.fora); this.toque(12);
+    if (m.modo && antes.modo === 'conferir' && !m.feitos) { const x = antes.feitos[this.lista()[antes.ex].id][antes.conf]; if (x.sobra == null) m.feitos = this.muda({ sobra: 'nao-sei' }); } if (m.modo) m = { lado: 0, t0: null, fixo: null, ...m };
+    this.passa({ plano, ex: Math.max(0, L.findIndex((p) => p.id === id)), folha: null, ...(m.modo ? { kg: null, conf: null } : {}), digita: null, min: null, volta: { txt: volta, diz, antes: { ...antes, folha: null } }, ...m });
+  }
+  desfaz() { const v = this.est().volta; this.toque(12); if (v) { this._rumo = -1; this.passa({ ...v.antes, volta: null }); } }
+  /* what comes next: the first exercise with sets to do, from here on and then from the top */
+  seguinte(L, s, deixa) { const falta = (e) => e.id !== deixa && (s.feitos[e.id] || []).length < e.n, i = L.findIndex((e, j) => j > s.ex && falta(e)); return i >= 0 ? i : L.findIndex(falta); }
+  chega(e, s) { return (s.feitos[e.id] || []).length >= e.n ? { modo: 'fecho', resto: null } : { modo: 'antes' }; }
+  depois() {
+    const s = this.est(), L = this.lista(), e = L[s.ex], i = this.seguinte(L, s, e.id); if (i < 0) return;
+    const P = this.plano().slice(), a = P.findIndex((p) => p.id === e.id), [x] = P.splice(a, 1); P.splice(P.findIndex((p) => p.id === L[i].id) + 1, 0, x);
+    this.muda2(P, L[i].id, 'Voltar para ' + this.curto(e), { modo: 'antes', resto: s.modo === 'descanso' ? s.resto : null });
+  }
+  troca(id) {
+    const s = this.est(), e = this.lista()[s.ex], k = (s.feitos[e.id] || []).length, P = [];
+    this.plano().forEach((p) => { if (p.id !== e.id) { if (p.id !== id) P.push(p); return; } if (k) P.push({ ...p, n: k }); P.push({ id, n: Math.max(1, p.n - k), noLugar: e.noLugar || e.id }); });
+    this.muda2(P, id, 'Voltar para ' + this.curto(e), { modo: 'antes', resto: s.modo === 'descanso' ? s.resto : null });
+  }
+  pula(id, motivo) {
+    const s = this.est(), L = this.lista(), k = (s.feitos[id] || []).length, i = this.seguinte(L, s, id), prox = L[i];
+    const P = this.plano().map((p) => p.id !== id ? p : k ? { ...p, n: k } : { ...p, fora: motivo || 'pulado' });
+    this.muda2(P, prox ? prox.id : id, 'Voltar para ' + this.curto(this.ficha(id)), prox ? { ...this.chega(prox, s), resto: null } : { modo: 'fim', resto: null });
+  }
+  maisUma() { const s = this.est(), e = this.lista()[s.ex], P = this.plano().map((p) => p.id === e.id ? { ...p, n: p.n + 1 } : p); this.muda2(P, e.id, 'Tirar essa série', s.modo === 'fecho' ? { modo: s.resto ? 'descanso' : 'antes' } : {}); }
+  vaiPara(id) { const s = this.est(), O = this.plano(); this._rumo = O.findIndex((p) => p.id === id) < O.findIndex((p) => p.id === this.lista()[s.ex].id) ? -1 : 1; const L = this.plano().map((p) => p.id === id ? { ...p, fora: undefined } : p), e = this.ficha(id); this.muda2(L, id, 'Voltar para ' + this.curto(this.lista()[s.ex]), { ...this.chega({ ...e, n: L.find((p) => p.id === id).n }, s), resto: null }); }
+  /* Little time: a set less from whoever has the most, starting from the end of the session; then whole exercises, last one first. */
+  dura(e, r) { return r ? r * ((e.tipo === 'longo' ? e.alvo * 60 : e.tipo === 'tempo' ? 50 * (e.lado ? 2 : 1) : 40) + e.descanso) + 60 : 0; }
+  cabe(min) {
+    const s = this.est(), L = this.lista().map((e, i) => ({ e, k: (s.feitos[e.id] || []).length, i })), r = L.map((x) => Math.max(0, x.e.n - x.k)), soma = () => L.reduce((t, x, i) => t + this.dura(x.e, r[i]), 0), tudo = soma();
+    if (min != null) while (soma() > min * 60) { const m = Math.max(...r); if (m > 1) r[r.lastIndexOf(m)]--; else { const u = r.lastIndexOf(1); if (u < 0 || r.filter(Boolean).length === 1) break; r[u] = 0; } }
+    return { L, r, tudo: Math.round(tudo / 60), usa: Math.round(soma() / 60) };
+  }
+  encurta() {
+    const s = this.est(), c = this.cabe(s.min), P = this.plano().map((p) => { const i = c.L.findIndex((x) => x.e.id === p.id); if (i < 0) return p; const n = c.L[i].k + c.r[i]; return n ? { ...p, n } : { ...p, fora: 'tempo' }; });
+    const id = this.lista()[s.ex].id, fica = P.find((p) => p.id === id && !p.fora) ? id : P.find((p) => !p.fora).id, e = { ...this.ficha(fica), n: P.find((p) => p.id === fica).n };
+    this.muda2(P, fica, 'Voltar ao treino inteiro', { diz: 'Agora cabe em cerca de ' + c.usa + ' minutos.', ...((s.feitos[fica] || []).length >= e.n ? { modo: 'fecho', resto: null } : {}) });
+  }
+  /* The keypad takes the place of the sheet; the number being typed is the one on the screen. */
+  tecla(t) { const d = this.est().digita ?? ''; this.toque(6); this._salto = Date.now() + 90; this.setState({ digita: t === 'apaga' ? d.slice(0, -1) : t === ',' ? d.includes(',') ? d : (d || '0') + ',' : (d + t).replace(/^0(\d)/, '$1').slice(0, d.includes(',') ? 6 : 3) }); }
+  digitou(v) {
+    const s = this.est(), e = this.lista()[s.ex]; if (!(v > 0)) { this.passa({ digita: null }); return; }
+    if (s.modo === 'conferir') { this.passa({ digita: null, feitos: this.muda(e.tipo === 'longo' ? { km: v } : { reps: Math.max(1, v / this.por(e)) }) }); return; }
+    const [de, ate] = this.faixa(e), kg = Math.max(de, Math.min(ate, de + Math.round((v - de) / e.passo) * e.passo)); this.passa({ digita: null, kg });
+    if (Math.abs(kg - v) > 0.01) this.avisa('O mais perto que dá para montar é ' + this.num(kg) + ' kg.');
+  }
+  faixa(e) { return e.pilha ? [5, 62.5] : e.halter ? [16, 30] : e.cinto ? [2.5, 40] : [e.barra, e.barra + 300]; }
+  /* one sheet becomes the next: it keeps its place at the bottom and changes height */
+  abre(folha, m = {}) {
+    const raiz = document.querySelector('[data-raiz="' + this._id + '"]'), h = raiz?.querySelector(':scope > .folha')?.offsetHeight, quieto = this.props.parado || globalThis.matchMedia?.('(prefers-reduced-motion:reduce)').matches;
+    if (h && !quieto && globalThis.MutationObserver) {
+      const o = new MutationObserver(() => { o.disconnect(); const b = raiz.querySelector(':scope > .folha'), n = b?.offsetHeight; if (!b) return; b.scrollTop = 0; b.getAnimations().forEach((a) => a.cancel()); b.style.animation = 'none'; b.animate([{ height: h + 'px', overflow: 'hidden' }, { height: n + 'px', overflow: 'hidden' }], { duration: 520, easing: Passagem.mola() }); [...b.children].forEach((k) => k.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 200, easing: 'ease-out' })); });
+      o.observe(raiz, { subtree: true, attributes: true, attributeFilter: ['data-folha'] }); setTimeout(() => o.disconnect(), 600);
+    }
+    this.setState({ folha, ...m, vez: (this.est().vez || 0) + 1 }); if (raiz) this.pinta();
+  }
+  /* what each sheet says */
+  folhas(s, L, e) {
+    const n = this.num.bind(this), fecha = () => this.setState({ folha: null, min: null }), vazio = { titulo: '', texto: '', linhas: [], chips: [], botao: null, link: null, campos: false }, k = (s.feitos[e.id] || []).length;
+    const linha = (nome, abrir, o = {}) => ({ nome, abrir, sub: '', classe: 'opcao', foto: '', pips: [], pega: '', pegaRot: '', ...o });
+    const carga = (x) => { const p = this.prever(x, s.feitos[x.id] || [], (s.feitos[x.id] || []).length); return this.semCarga(x) ? this.tx(x, p.reps) : n(p.kg) + ' kg' + (x.ajuda ? ' de ajuda' : '') + (x.tipo === 'distancia' ? ' por ' : ' × ') + (x.tipo === 'distancia' ? this.tx(x, p.reps) : p.reps); };
+    const foto = (x) => this._id + '-' + x.id, prox = L[this.seguinte(L, s, e.id)], F = this.fichas(), jaTem = (id) => this.plano().some((p) => p.id === id), iguais = (e.parecidos || []).filter((id) => !jaTem(id)).map((id) => F[id]);
+    const trocas = iguais.map((x) => linha(x.nome, () => this.troca(x.id), { classe: 'opcao comFoto', foto: foto(x), e: x, sub: x.hist.length ? carga(x) : 'primeira vez, comece com ' + (this.semCarga(x) ? this.tx(x, x.reps) : n(x.kg) + ' kg') }));
+    const separa = (nome) => linha(nome, () => {}, { classe: 'grupo' });
+    if (s.folha === 'mais') {
+      const fim = s.modo === 'fim', feitos = L.filter((x) => (s.feitos[x.id] || []).length >= x.n).length, nota = s.nota[e.id] ?? e.nota;
+      return { ...vazio, titulo: fim ? 'Sessão' : 'O que mudou?', linhas: [...(fim ? [] : [linha('Não dá para fazer este agora', () => this.abre('trocar')), linha('Algo está doendo', () => this.abre('dor', { dor: { ...s.dor, [e.id]: true } })), linha('Estou com pouco tempo', () => this.abre('tempo', { min: null })), linha('Quero mais uma série', () => this.maisUma())]),
+        linha('Treino de hoje', () => this.abre('treino'), { classe: 'opcao quieta' + (fim ? '' : ' corte'), sub: feitos + ' de ' + L.length + ' exercícios feitos' }), linha('Notas, peso e data', () => this.abre('notas'), { classe: 'opcao quieta', sub: nota || '' }), ...(fim ? [] : [linha('Encerrar o treino', () => this.abre('encerrar'), { classe: 'opcao quieta' })])] };
+    }
+    if (s.folha === 'trocar') return { ...vazio, titulo: s.dor[e.id] ? 'Trocar ' + this.curto(e) : 'Tudo bem. O que fazemos?', linhas: [
+      ...(e.noLugar ? [linha('Voltar para ' + this.curto(this.ficha(e.noLugar)), () => this.troca(e.noLugar), { classe: 'opcao comFoto', foto: foto(this.ficha(e.noLugar)), e: this.ficha(e.noLugar), sub: 'o exercício do seu treino' })] : []),
+      ...(prox && !s.dor[e.id] ? [linha(this.curto(prox) + ' primeiro', () => this.depois(), { classe: 'opcao comFoto', foto: foto(prox), e: prox, sub: 'e ' + this.curto(e).toLowerCase() + ' logo depois' })] : []),
+      ...(trocas.length ? [separa('Ou trocar por'), ...trocas] : [])], link: ['Pular hoje', () => this.pula(e.id, 'pulado')], link2: ['Ver todos', () => this.avisa('Aqui abre a biblioteca, com os 1.345 exercícios.')] };
+    if (s.folha === 'dor') return { ...vazio, titulo: 'Melhor parar este exercício.', texto: 'Anotei, e lembro você na próxima vez. Se a dor for forte ou não passar, procure um profissional de saúde.', linhas: [
+      ...(trocas.length ? [linha('Trocar por outro exercício', () => this.abre('trocar'))] : []), ...(prox ? [linha('Ir para ' + this.curto(prox), () => this.pula(e.id, 'dor'))] : []), linha('Encerrar o treino', () => this.abre('encerrar'))], link: ['Vou continuar', fecha], link2: ['Não era nada', () => { const d = { ...s.dor }; delete d[e.id]; this._base.dor = {}; this.setState({ dor: d, folha: null }); }] };
+    if (s.folha === 'tempo') {
+      const c = this.cabe(s.min), passo = c.tudo > 36 ? 10 : 5, foi = s.min != null, fora = c.L.filter((x, i) => !c.r[i] && !x.k);
+      return { ...vazio, titulo: 'Quanto tempo você tem?', texto: foi ? (c.usa >= c.tudo ? 'Cabe tudo: cerca de ' + c.usa + ' minutos.' : 'Fica em cerca de ' + c.usa + ' minutos' + (fora.length ? ', sem ' + fora.map((x) => this.curto(x.e).toLowerCase()).join(' e ') : '') + '.') : 'O treino inteiro ainda leva cerca de ' + c.tudo + ' minutos.',
+        linhas: c.L.filter((x) => x.k < x.e.n).map((x) => { const i = x.i; return linha(this.curto(x.e), () => {}, { classe: 'opcao plano' + (c.r[i] || x.k ? '' : ' some'), pips: Array.from({ length: x.e.n }, (_, j) => ({ classe: 'pip ' + (j < x.k ? 'sim' : 'nao') + (j >= x.k + c.r[i] ? ' corta' : '') })) }); }),
+        chips: [1, 2, 3, 4, 5, 6].map((v) => ({ rot: String(v * passo), aria: v * passo + ' minutos', classe: 'chip toca so' + (s.min === v * passo ? ' escolhido' : ''), escolher: () => { this.toque(8); this.setState({ min: v * passo }); } })), unidade: 'minutos',
+        botao: foi ? ['Fazer assim', () => this.encurta()] : null, link: ['Encerrar agora', () => this.abre('encerrar')] };
+    }
+    if (s.folha === 'treino') {
+      const P = this.plano(), atual = e.id;
+      return { ...vazio, titulo: 'Treino de hoje', linhas: P.map((p) => { const x = { ...this.ficha(p.id), n: p.n }, f = (s.feitos[p.id] || []).length, feito = f >= p.n, aqui = p.id === atual && s.modo !== 'fim', solto = !p.fora && !feito && !aqui;
+        return linha(x.nome, () => aqui ? fecha() : this.vaiPara(p.id), { classe: 'opcao comFoto ex' + (p.fora ? ' some' : '') + (aqui ? ' aqui' : ''), foto: foto(x), e: x, pega: solto ? p.id : '', pegaRot: 'Mover ' + x.nome, sub: p.fora ? 'fora de hoje, toque para voltar' : aqui ? 'agora, série ' + Math.min(f + 1, p.n) + ' de ' + p.n : feito ? (f === 1 ? '1 série feita' : f + ' séries feitas') : (f ? f + ' de ' : '') + p.n + (p.n === 1 ? ' série, ' : ' séries, ') + (x.hist.length || !x.reps ? carga(x) : n(x.kg) + ' kg × ' + x.reps) }); }), link: ['Encerrar o treino', () => this.abre('encerrar')] };
+    }
+    if (s.folha === 'notas') return { ...vazio, titulo: 'Notas', campos: true, botao: ['Pronto', fecha] };
+    if (s.folha === 'encerrar') {
+      const T = L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0), falta = L.filter((x) => (s.feitos[x.id] || []).length < x.n).map((x) => this.curto(x).toLowerCase()), nomes = falta.join(', ').replace(/, ([^,]*)$/, ' e $1');
+      if (s.joga) return { ...vazio, titulo: 'Apagar o treino de hoje?', texto: (T === 1 ? 'A série que você fez some' : 'As ' + T + ' séries que você fez somem') + ' do histórico. Isso não tem volta.', botao: ['Continuar treinando', () => this.setState({ folha: null, joga: false })], link: ['Apagar tudo', () => { this.passa({ ...this.zera() }); this.avisa('Treino apagado. O protótipo recomeçou.'); }] };
+      return { ...vazio, titulo: T ? 'Encerrar por hoje?' : 'Encerrar sem nenhuma série?', texto: T ? (T === 1 ? 'A série que você fez fica salva' : 'As ' + T + ' séries que você fez ficam salvas') + (falta.length ? ' e já contam para a próxima vez. ' + (falta.length === 1 ? 'Ficou para depois: ' : 'Ficaram para depois: ') + nomes + '.' : '.') : 'Não há nada para salvar ainda.', botao: T ? ['Salvar e encerrar', () => this.passa({ modo: 'fim', resto: null, folha: null, conf: null, kg: null })] : ['Encerrar', () => this.avisa('Volta para Hoje.')], link: T ? ['Encerrar sem salvar', () => this.abre('encerrar', { joga: true })] : null };
+    }
+    return vazio;
+  }
+  zera() { return { ex: 0, feitos: {}, kg: null, conf: null, modo: 'antes', resto: null, folha: null, aq: {}, prova: {}, plano: null, volta: null, digita: null, parc: false, dor: {}, min: null, joga: false, hora: false, fadiga: false }; }
+  /* a row picked up by its handle: it lifts, the others make room, and it lands where the gap is */
+  arrasta() {
+    document.querySelectorAll('[data-raiz="' + this._id + '"] [data-pega]').forEach((g) => {
+      if (g._liga) return; g._liga = true; let y0 = 0, R = null, i = 0, j = 0;
+      const pos = () => { R.forEach((r, k) => { if (k !== i) r.el.style.transform = k > i && k <= j ? `translateY(${-R[i].h}px)` : k < i && k >= j ? `translateY(${R[i].h}px)` : ''; }); };
+      const move = (a, b) => { const P = this.plano().slice(), [x] = P.splice(a, 1); P.splice(b, 0, x); const id = this.lista()[this.est().ex].id; this.setState({ plano: P, ex: P.filter((p) => !p.fora).findIndex((p) => p.id === id) }); };
+      const solto = (r) => !!r.el.querySelector('[data-pega]:not([data-pega=""])');
+      g.addEventListener('pointerdown', (ev) => { if (!g.dataset.pega) return; ev.preventDefault(); try { g.setPointerCapture(ev.pointerId); } catch (e) { /* synthetic pointer */ } R = [...g.closest('.linhas').querySelectorAll('.ex')].map((el) => ({ el, y: el.offsetTop, h: el.offsetHeight })); i = j = R.findIndex((r) => r.el.contains(g)); y0 = ev.clientY; R[i].el.classList.add('naMao'); R.forEach((r, k) => { if (k !== i) r.el.classList.add('abre'); }); this.toque(8); });
+      g.addEventListener('pointermove', (ev) => {
+        if (!R) return; const z = g.getBoundingClientRect().width / g.offsetWidth || 1, a = R.findIndex(solto), b = R.length - 1 - [...R].reverse().findIndex(solto), d = Math.max(R[a].y - R[i].y, Math.min(R[b].y + R[b].h - R[i].y - R[i].h, (ev.clientY - y0) / z)), meio = R[i].y + R[i].h / 2 + d, de = j;
+        R[i].el.style.transform = `translateY(${d}px)`; j = i; for (let k = i + 1; k <= b; k++) if (solto(R[k]) && meio > R[k].y + R[k].h / 2 - R[i].h / 2 + 6) j = k; for (let k = i - 1; k >= a; k--) if (solto(R[k]) && meio < R[k].y + R[k].h / 2 + R[i].h / 2 - 6) j = k; if (de !== j) this.toque(5); pos();
+      });
+      const larga = () => {
+        if (!R) return; const Q = R, a = i, b = j, d = b > a ? Q.slice(a + 1, b + 1).reduce((t, r) => t + r.h, 0) : -Q.slice(b, a).reduce((t, r) => t + r.h, 0), el = Q[a].el; R = null; el.classList.add('pousa'); el.style.transform = `translateY(${d}px)`;
+        setTimeout(() => { Q.forEach((r) => { r.el.classList.remove('naMao', 'pousa', 'abre'); r.el.style.transform = ''; }); if (a !== b) { this.toque(10); move(a, b); } }, 230);
+      };
+      g.addEventListener('pointerup', larga); g.addEventListener('pointercancel', larga);
+      g.addEventListener('keydown', (ev) => { const d = { ArrowUp: -1, ArrowDown: 1 }[ev.key]; if (!d || !g.dataset.pega) return; ev.preventDefault(); const l = [...g.closest('.linhas').querySelectorAll('.ex')], a = l.findIndex((x) => x.contains(g)), v = l[a + d]?.querySelector('[data-pega]'); if (v?.dataset.pega) { move(a, a + d); v.focus(); } });
+    });
+    /* the notes: plain fields, written straight into the session */
+    document.querySelectorAll('[data-raiz="' + this._id + '"] [data-campo]').forEach((c) => { const s = this.est(), e = this.lista()[s.ex], [de, id] = c.dataset.campo.split('.'); if (document.activeElement !== c) c.value = de === 'ex' ? s.nota[e.id] ?? e.nota ?? '' : de === 'dia' ? s.notaDia || '' : de === 'data' ? s.data || new Date(Date.now() - new Date().getTimezoneOffset() * 6e4).toISOString().slice(0, 10) : this.num(s.pesoCorpo); if (c._liga) return; c._liga = true; c.addEventListener('input', () => { const t = this.est(), x = this.lista()[t.ex]; this.setState(de === 'ex' ? { nota: { ...t.nota, [x.id]: c.value } } : de === 'dia' ? { notaDia: c.value } : de === 'data' ? { data: c.value } : { pesoCorpo: parseFloat(c.value.replace(',', '.')) || t.pesoCorpo }); }); });
+  }
   renderVals() {
     const s = this.est(), L = this.lista(), e = L[s.ex], f = s.feitos[e.id] || [], n = this.num.bind(this), W = this.props.largura || 390, k = f.length;
     const antes = s.modo === 'antes', conf = s.modo === 'conferir', desc = s.modo === 'descanso', fecho = s.modo === 'fecho', fim = s.modo === 'fim', vale = s.modo === 'valendo';
     const tempo = e.tipo === 'tempo', longo = e.tipo === 'longo', nua = this.semCarga(e), dist = e.tipo === 'distancia', U = this.por(e), porLado = e.lado ? ' de cada lado' : '';
     const j = s.aq[e.id] || 0, degraus = e.aquec || [], aquece = antes && !k && j < degraus.length, degrau = aquece ? degraus[j] : null, palpite = k === e.n - 1 ? s.prova[e.id] : null, convite = desc && e.teste && k === e.n - 1 && palpite === undefined, prova = conf && f[s.conf].palpite;
+    const digita = s.digita != null, dv = digita && s.digita ? parseFloat(s.digita.replace(',', '.')) : null, hora = s.hora && (antes || desc), falha = conf && s.falha, fadiga = antes && s.fadiga && !k; let elo = null, segunda2 = null, lenta = false, tocaNum = '', toca = () => {};
     const soPips = nua || vale || !antes || palpite;
     const pip = (cheios, vazios, alem, o = {}) => { const t = cheios + vazios, tam = (conf ? Math.max(6, Math.min(22, Math.floor((W - 36) / Math.max(o.base || 0, t)) - (Math.max(o.base || 0, t) > 14 ? 6 : 9))) : Math.max(8, Math.min(18, Math.floor((soPips ? W - 74 - (o.vao ? 14 : 0) : W - 194) / Math.max(o.base || 0, t)) - 6))) + 'px'; return Array.from({ length: t }, (_, i) => ({ tam, vao: '0px', d: '0s', f: 0, atraso: i * 28 + 'ms', classe: 'pip ' + (i < cheios ? o.leve ? 'leve' : 'sim' : i < t - alem ? 'nao' : 'alem') })); };
     const tx = (q) => this.tx(e, q), nq = (q) => this.med(e, q) + (dist ? ' m' : tempo && q * 5 < 60 ? ' s' : ''), reps = (x) => x + (x === 1 ? ' rep' : ' reps'), kg = (x) => n(x) + ' kg' + (e.ajuda ? ' de ajuda' : '');
@@ -892,10 +1141,13 @@ class Component extends DCLogic {
         const mudou = s.kg != null && s.kg !== st.kg;
         voz = (mudou ? 'Com ' + kg(p.kg) + ', você' : 'Você') + ' deve aguentar ' + nq(p.lim) + '. Pare ' + (tempo ? 'nos ' + this.med(e, p.reps) : dist ? 'nos ' + this.med(e, p.reps) : 'na ' + p.reps) + '.';
         const perde = k ? this.limite(st.forca, e, k - 1, p.kg) - p.lim : 0;
-        base = montando || (mudou ? (dist ? 'A distância acompanha a carga.' : 'As reps acompanham a carga.') : st.motivo ? 'Ajustado pela série que você acabou de fazer.' : k === 0 ? 'Previsão pelas suas últimas ' + e.hist.length + ' sessões.' : e.hist.length && perde > 0 ? 'Aqui você costuma perder ' + tx(perde) + ' por série.' : 'Já contando o cansaço.');
+        if (e.igual && !mudou) voz = 'Da última vez você fez ' + nq(p.reps) + ' aqui.';
+        base = montando || (e.igual && !mudou ? 'Hoje você escolheu repetir.' : mudou ? (dist ? 'A distância acompanha a carga.' : 'As reps acompanham a carga.') : st.motivo ? 'Ajustado pela série que você acabou de fazer.' : k === 0 ? 'Previsão pelas suas últimas ' + e.hist.length + ' sessões.' : e.hist.length && perde > 0 ? 'Aqui você costuma perder ' + tx(perde) + ' por série.' : 'Já contando o cansaço.');
         pips = e.lado ? ladoB([...pip(p.reps, 1, 0, { base: 2 * p.lim, vao: 1 }), ...pip(p.reps, 1, 0, { base: 2 * p.lim, vao: 1 })]) : pip(p.reps, 1, 0); pipsRot = 'Faça ' + tx(p.reps) + ' de ' + tx(p.lim) + ' previstos'; if (!nua) tituloReps = this.med(e, p.reps);
       }
       if (tempo || longo) pips = pips.map((x) => ({ ...x, classe: 'pip nao' }));   /* here the screen fills them, so before it starts they are all empty */
+      if (!palpite && !montando) elo = ['Por quê?', () => this.setState({ folha: 'porque' })];
+      if (!nua) { tocaNum = 'Digitar a carga'; toca = () => this.passa({ digita: '' }); }
       principalTxt = aquece || !(tempo || longo) ? 'Feito' : 'Começar'; principal = () => aquece ? this.aqueceu() : tempo || longo ? this.comecar() : this.registrar();
     }
     if (vale) {
@@ -909,19 +1161,23 @@ class Component extends DCLogic {
       pipsRot = Math.max(0, v) + ' de ' + alvo + ' segundos'; principalTxt = v < 0 ? 'Cancelar' : longo ? 'Terminei' : 'Parei'; botaoClasse = v < 0 ? 'contorno' : 'cheio'; principal = () => this.parar();
     }
     if (conf) {
-      const x = f[s.conf], q = x.reps, muda = (y) => this.setState({ feitos: this.muda(y) }); ajusta = true; sobre = 'Você fez'; menosRot = 'Menos ' + tx(1); maisRot = 'Mais ' + tx(1);
+      const x = dv > 0 && dv < 1000 ? { ...f[s.conf], ...(longo ? { km: dv } : { reps: Math.max(1, dv / U) }) } : f[s.conf], q = x.reps, muda = (y) => this.setState({ feitos: this.muda(y) }); ajusta = true; sobre = 'Você fez'; menosRot = 'Menos ' + tx(1); maisRot = 'Mais ' + tx(1);
       numero = longo ? n(x.km) : this.med(e, q); unidade = longo ? 'km' : this.un(e, q); legenda = longo ? ' em ' + q + ' minutos' : nua ? porLado : ' com ' + kg(x.kg);
       menos = () => muda(longo ? { km: Math.max(0.1, Math.round(x.km * 10 - 1) / 10) } : { reps: Math.max(1, Math.ceil(q) - 1) }); mais = () => muda(longo ? { km: Math.round(x.km * 10 + 1) / 10 } : { reps: Math.floor(q) + 1 });
       if (longo) { voz = 'Confira a distância.'; base = 'Ela aparece no painel da esteira ou no relógio.'; menosRot = 'Menos 0,1 km'; maisRot = 'Mais 0,1 km'; pips = pip(q, 0, 0); pipsRot = q + ' minutos'; }
       else if (prova) {
         const g = x.palpite, d = q - g; pips = pip(Math.min(q, g), Math.max(0, g - q), 0, { base: Math.max(q, g) }).concat(pip(0, Math.max(0, d), 0, { base: Math.max(q, g) }).map((y) => ({ ...y, classe: 'pip mais' }))); pipsRot = q + ' reps, palpite de ' + g;
         voz = d === 0 ? 'Bem no seu palpite.' : reps(Math.abs(d)) + (d > 0 ? ' a mais que o seu palpite.' : ' a menos que o seu palpite.'); base = d === 0 ? 'Você conhece bem o seu limite aqui.' : 'Depois de três testes aqui, passo a corrigir as suas respostas.';
-      } else { voz = 'Quant' + (tempo || dist ? 'os ' : 'as ') + (tempo ? 'segundos' : dist ? 'metros' : 'reps') + ' sobraram?'; pips = pip(Math.floor(q + 0.01), 0, 0); if (q % 1 > 0.05) pips.push({ ...pips[0], classe: 'pip nao medido', f: (q % 1).toFixed(2) }); pipsRot = tx(q) + ' feitos'; segundaTxt = 'Não sei'; segunda = () => this.responde('nao-sei'); }
+      } else { voz = 'Quant' + (tempo || dist ? 'os ' : 'as ') + (tempo ? 'segundos' : dist ? 'metros' : 'reps') + ' sobraram?'; pips = pip(Math.floor(q + 0.01), 0, 0); if (q % 1 > 0.05) pips.push({ ...pips[0], classe: 'pip nao medido', f: (q % 1).toFixed(2) }); pipsRot = tx(q) + ' feitos'; segundaTxt = 'Não sei'; segunda = () => this.responde('nao-sei');
+        const leve = !nua && !e.ajuda && x.kg < 0.75 * st.kg0; if (leve || typeof x.sobra === 'number') segunda2 = ['Foi aquecimento', () => { const y = f.slice(); y.splice(s.conf, 1); this.muda2(this.plano(), e.id, 'Contar como série', { feitos: { ...s.feitos, [e.id]: y }, modo: 'antes', resto: s.resto }); }]; }
+      tocaNum = longo ? 'Digitar a distância' : 'Digitar ' + (tempo ? 'os segundos' : dist ? 'os metros' : 'as reps'); toca = () => this.passa({ digita: '' });
       if (longo || prova) { principalTxt = 'É isso'; principal = () => this.responde(longo ? 1 : 0); } else opcoes = [0, 1, 2, 3, 4, 5].map((v) => ({ pontos: Array.from({ length: v }, (_, i) => i), classe: 'chip toca', rot: v * U + (v === 5 ? '+' : ''), aria: v === 5 ? v * U + ' ou mais' : String(v * U), escolher: () => this.responde(v) }));
+      if (opcoes && this.props.inicio === 'palavras') { voz = 'Como foi essa série?'; opcoes = [['Máxima', 0], ['Difícil', 1], ['Fácil', 4]].map(([r, v]) => ({ pontos: [], classe: 'chip toca so palavra', rot: r, aria: r, escolher: () => this.responde(v) })); }
+      if (falha) { opcoes = null; voz = 'Esta série ainda não foi salva.'; base = 'O celular não deixou gravar. Os números continuam aqui.'; principalTxt = 'Tentar de novo'; principal = () => { this.toque(12); this.passa({ falha: false }); }; segundaTxt = ''; segunda2 = null; }
     }
     if (desc) {
       const i = k - 1, x = f[i], ant = this.prever(e, f.slice(0, i), i, x.kg), sabe = typeof x.sobra === 'number', dif = sabe && ant.lim != null ? Math.round(x.reps + x.sobra - ant.lim) : 0;
-      numero = this.rel(s.resto); unidade = ''; legenda = 'de descanso'; ajusta = true; menosTxt = '−30'; maisTxt = '+30'; sinal = '16px'; menosRot = 'Tirar 30 segundos'; maisRot = 'Somar 30 segundos';
+      numero = this.rel(s.resto); unidade = ''; legenda = s.pausa ? 'parado, toque para seguir' : 'de descanso'; if (s.pausa) ao = ' leve'; tocaNum = s.pausa ? 'Continuar o descanso' : 'Parar o descanso'; toca = () => { this.toque(10); this.setState({ pausa: !s.pausa }); }; ajusta = true; menosTxt = '−30'; maisTxt = '+30'; sinal = '16px'; menosRot = 'Tirar 30 segundos'; maisRot = 'Somar 30 segundos';
       menos = () => this.setState({ resto: Math.max(1, s.resto - 30) }); mais = () => this.setState({ resto: s.resto + 30, total: Math.max(s.total, s.resto + 30) });
       const carga = kg(p.kg), monte = pl ? ' Monte ' + pl + '.' : '', sobe = this.peso(e, p.kg) > this.peso(e, x.kg);
       if (convite) {
@@ -934,8 +1190,12 @@ class Component extends DCLogic {
         voz = dif === 0 ? 'Como previsto.' : tx(Math.abs(dif)).replace(/ s$/, ' segundos').replace(/ m$/, ' metros') + (dif > 0 ? ' além' : ' abaixo') + ' do previsto.';
         base = nua ? 'Agora, ' + tx(p.reps).replace(/ s$/, ' segundos') + porLado + '.' : p.kg !== x.kg ? (e.ajuda ? 'A\u00a0próxima é com ' + (sobe ? 'menos' : 'mais') + ' ajuda: ' + n(p.kg) + ' kg.' : 'A\u00a0próxima ' + (sobe ? 'sobe' : 'desce') + ' para ' + carga + '.' + monte) : 'Mesma ' + (e.ajuda ? 'ajuda' : 'carga') + ', agora ' + tx(p.reps) + '.';
       }
-      if (sabe && !convite && !palpite) { const c = Math.floor(x.reps + 0.01); pips = pip(c, x.sobra, ant.lim == null ? 0 : Math.min(x.sobra, Math.max(0, dif))); pipsRot = tx(x.reps) + ' feitos, ' + tx(x.sobra) + ' sobrando'; }
-      if (!convite) { principalTxt = tempo ? 'Começar série ' + (k + 1) : palpite ? 'Já fiz o teste' : 'Já fiz a série ' + (k + 1); principal = () => tempo ? this.comecar() : this.registrar(); botaoClasse = 'contorno'; if (palpite) { segundaTxt = 'Mudar palpite'; segunda = () => { const q = { ...s.prova }; delete q[e.id]; this._base.prova = {}; this.passa({ prova: q }); }; } else { segundaTxt = 'Corrigir série ' + k; segunda = () => this.passa({ modo: 'conferir', conf: i }); } }
+      if (sabe && !convite && !palpite) { const c = Math.floor(x.reps + 0.01); pips = pip(c, x.sobra, ant.lim == null ? 0 : Math.min(x.sobra, Math.max(0, dif))); pipsRot = tx(x.reps) + ' feitos, ' + tx(x.sobra) + ' sobrando'; if (x.parc) { pips = pip(c + x.parc, 0, 0).map((y, i) => i < c ? y : { ...y, classe: 'pip meia' }); pipsRot += ', ' + x.parc + ' parciais'; } }
+      const quantas = x.sobra === 0 && !e.tipo && !x.palpite && x.parc === undefined; if (quantas && !s.parc) elo = ['Fiz parciais', () => this.passa({ parc: true })];
+      if (quantas && s.parc) {
+        const diz = (v) => { this.toque(10); const y = f.slice(); y[i] = { ...x, parc: v }; this.passa({ feitos: { ...s.feitos, [e.id]: y }, parc: false }, v ? v - 1 : null); };
+        voz = 'Quantas parciais?'; base = 'Elas ficam no histórico e não mudam a previsão.'; opcoes = [1, 2, 3, 4, 5].map((v) => ({ pontos: [], classe: 'chip toca so', rot: v + (v === 5 ? '+' : ''), aria: v + ' parciais', escolher: () => diz(v) })); segundaTxt = 'Nenhuma'; segunda = () => diz(0);
+      } else if (!convite) { principalTxt = tempo ? 'Começar série ' + (k + 1) : palpite ? 'Já fiz o teste' : 'Já fiz a série ' + (k + 1); principal = () => tempo ? this.comecar() : this.registrar(); botaoClasse = 'contorno'; if (palpite) { segundaTxt = 'Mudar palpite'; segunda = () => { const q = { ...s.prova }; delete q[e.id]; this._base.prova = {}; this.passa({ prova: q }); }; } else { segundaTxt = 'Corrigir série ' + k; segunda = () => this.passa({ modo: 'conferir', conf: i }); } }
     }
     if (fecho) {
       const q = this.proxima(e, f), d = q.dif; sobre = 'Na próxima vez';
@@ -946,16 +1206,30 @@ class Component extends DCLogic {
       const P = alt.map((v, i) => [22 + i * (296 / ult), alt.every((w) => w === a) ? 70 : 104 - (v - a) / z * 84]), poli = P.slice(0, ult).map((c) => c[0].toFixed(1) + ' ' + c[1].toFixed(1)).join('L');
       linhaD = 'M' + poli; futuroD = 'M' + P[ult - 1].map((x) => x.toFixed(1)).join(' ') + 'L' + P[ult].map((x) => x.toFixed(1)).join(' ');
       caminho = pts.map((v, i) => ({ x: P[i][0] - 7 + 'px', y: P[i][1] - 7 + 'px', tx: P[i][0] - 40 + 'px', atraso: 80 + i * 110 + 'ms', classe: 'pip ' + (i === ult ? 'alem' : 'sim'), fundo: i === ult ? 'var(--chao)' : 'var(--tinta)', rot: i === ult || i === ult - 1 || i === 0 ? rot(v) : '', peso: i === ult ? 600 : 400, cor: i === ult ? 'var(--link)' : 'var(--suave)' }));
-      const prox = L[s.ex + 1]; principalTxt = prox ? 'Ir para ' + prox.nome.split(' com ')[0] : 'Concluir sessão'; principal = () => this.passa(prox ? { ex: s.ex + 1, modo: 'antes', kg: null, conf: null, resto: null } : { modo: 'fim', resto: null });
+      const u = f[k - 1], prox = L[this.seguinte(L, s, e.id)]; lenta = !e.tipo && u && !u.palpite && u.lenta === undefined && s.resto > 0; if (u && u.sobra === 0 && !e.tipo && !u.palpite && u.parc === undefined) elo = ['Fiz parciais', () => this.passa({ parc: true })];
+      principalTxt = prox ? 'Ir para ' + prox.nome.split(' com ')[0] : 'Concluir sessão'; principal = () => this.passa(prox ? { ex: L.indexOf(prox), modo: 'antes', kg: null, conf: null, resto: null, volta: null } : { modo: 'fim', resto: null });
       segundaTxt = longo ? 'Corrigir distância' : 'Corrigir série ' + k; segunda = () => this.passa({ modo: 'conferir', conf: k - 1 });
+      if (s.parc) { const diz = (v) => { this.toque(10); const y = f.slice(); y[k - 1] = { ...u, parc: v }; this.passa({ feitos: { ...s.feitos, [e.id]: y }, parc: false }, v ? v - 1 : null); }; elo = null; lenta = false; voz = 'Quantas parciais?'; base = 'Elas ficam no histórico e não mudam a previsão.'; opcoes = [1, 2, 3, 4, 5].map((v) => ({ pontos: [], classe: 'chip toca so', rot: v + (v === 5 ? '+' : ''), aria: v + ' parciais', escolher: () => diz(v) })); segundaTxt = 'Nenhuma'; segunda = () => diz(0); }
     }
     if (fim) {
       lista = L.filter((x) => (s.feitos[x.id] || []).length).map((x) => { const q = this.proxima(x, s.feitos[x.id]), d = q.dif, km = x.tipo === 'longo', nu = this.semCarga(x), mais = km ? n(d) + ' km' : this.tx(x, d || 1).replace(/ s$/, ' segundos'); return { cid: this._id + x.id, x, kg: q.kg, cor: d > 0 || !x.hist.length ? 'var(--link)' : 'var(--suave)', nome: x.nome, carga: km ? n(q.km) + ' km' : nu ? this.tx(x, q.reps) : n(q.kg) + ' kg', porque: !x.hist.length ? 'carga encontrada hoje' : d === 0 ? 'mantém' : nu ? (d > 0 ? mais + ' a mais' : this.tx(x, -d) + ' a menos') : x.ajuda ? n(Math.abs(d)) + ' kg de ajuda a ' + (d > 0 ? 'menos' : 'mais') : (d > 0 ? 'sobe ' : 'desce ') + n(Math.abs(d)) + ' kg' }; });
+      if (L.some((x) => (s.feitos[x.id] || []).length < x.n)) { segundaTxt = 'Voltar ao treino'; segunda = () => { const i = this.seguinte(L, { ...s, ex: -1 }); this.passa({ modo: 'antes', ex: i, volta: null }); }; }
       principalTxt = 'Finalizar'; principal = () => { this.passa({ ...this.comeco(), folha: null }); this.avisa('Aqui abre o resumo. O protótipo recomeçou.'); };
     }
+    if (fadiga) {
+      const c = L.filter((x) => x.caiu); voz = ['', 'Um', 'Dois', 'Três', 'Quatro'][Math.min(4, c.length)] + (c.length === 1 ? ' exercício caiu' : ' exercícios caíram') + ' na última sessão.'; base = 'Quer deixar ' + c.map((x) => this.curto(x).toLowerCase()).join(' e ') + ' para outro dia?'; pips = []; tituloReps = ''; elo = null;
+      principalTxt = 'Fazer só o essencial'; botaoClasse = 'contorno'; principal = () => this.muda2(this.plano().map((p) => c.some((x) => x.id === p.id) ? { ...p, fora: 'fadiga' } : p), e.id, 'Voltar ao treino inteiro', { fadiga: false }); segundaTxt = 'Treinar tudo'; segunda = () => this.passa({ fadiga: false });
+    }
+    if (hora) {
+      numero = '64'; unidade = 'minutos'; legenda = ' desde a última série'; ajusta = false; tocaNum = ''; pips = []; tituloReps = ''; elo = null; opcoes = null; voz = 'Terminou por hoje?'; base = 'As séries que você fez já estão salvas.'; botaoClasse = 'cheio';
+      principalTxt = 'Encerrar o treino'; principal = () => this.passa({ modo: 'fim', hora: false, resto: null }); segundaTxt = 'Continuar treinando'; segunda = () => this.passa({ hora: false, modo: 'antes', resto: null });
+    }
+    if (s.volta && !conf && !vale && !hora && !s.parc && !fadiga) { if (aquece) segunda2 = ['Desfazer', () => this.desfaz()]; else { segundaTxt = s.volta.txt; segunda = () => this.desfaz(); } lenta = false; }
+    if (digita) { opcoes = null; voz = ''; base = ''; elo = null; segundaTxt = ''; segunda2 = null; ajusta = false; tituloReps = ''; if (!conf) pips = []; tocaNum = ''; numero = s.digita || numero; ao = s.digita ? '' : ' leve'; botaoClasse = 'cheio'; principalTxt = 'Pronto'; principal = () => { this.toque(10); this.digitou(dv); }; }
+    if (lenta) segundaTxt = ''; if (s.volta?.diz && base && !digita) base = s.volta.diz;
     /* the row of sets */
     const escreve = (t, teste) => nua ? tx(t.reps) : n(t.kg) + ' × ' + (teste ? 'máx' : dist ? tx(t.reps) : t.reps), falada = (t) => (nua ? '' : kg(t.kg) + ', ') + tx(t.reps);
-    const series = Array.from({ length: e.n }, (_, i) => { const d = f[i], agora = !d && i === k && !aquece, t = d || this.prever(e, f, i, aquece ? null : agora && antes ? s.kg : antes && s.kg != null ? s.kg : null); return { txt: escreve(t, !d && i === e.n - 1 && s.prova[e.id]), feita: !!d, agora: agora && (antes || desc || vale), aria: 'Série ' + (i + 1) + (d ? ' feita, ' : ' prevista, ') + falada(t), t, i }; });
+    const series = Array.from({ length: e.n }, (_, i) => { const d = f[i], agora = !d && i === k && !aquece, t = d || this.prever(e, f, i, aquece ? null : agora && antes ? s.kg : antes && s.kg != null ? s.kg : null); return { txt: escreve(t, !d && i === e.n - 1 && s.prova[e.id]), feita: !!d && !(falha && i === s.conf), agora: agora && (antes || desc || vale) || falha && i === s.conf, aria: 'Série ' + (i + 1) + (d ? ' feita, ' : ' prevista, ') + falada(t), t, i }; });
     const passos = degraus.map((x, i) => ({ txt: n(i === j && aquece ? p.kg : x.kg) + ' × ' + x.reps, leve: true, feita: i < j, agora: aquece && i === j, aria: 'Aquecimento ' + (i + 1) }));
     const itens = aquece ? passos.concat(series) : series, onde = aquece ? j : Math.min(conf ? s.conf : k, e.n - 1), fila = this.trilho(itens, onde, W - 32), trilha = fila.map((x) => ({ ...x, kk: x.aria })), g = fila[onde];
     const forca = st.forca == null ? '' : n(Math.round(st.forca)), hoje = k ? 'Suas séries de hoje mostram' : 'Suas últimas ' + e.hist.length + ' sessões mostram';
@@ -969,20 +1243,29 @@ class Component extends DCLogic {
     const corpo = !e.corpo2d ? null : vale ? 'segura' : conf || (desc && s.resto > 5) ? 'descansa' : 'faz';
     this._quadro = { fig: fim ? null : e, figKg: kgPalco, resto: desc || (antes && s.resto != null) ? s.resto : null, conferindo: conf, e: palco ? e : null, corpo, feitas: k, alvo: p.reps * 5, kg: kgPalco, base: k ? f[0].kg : aquece ? ultimo ?? e.barra : degraus.length && ultimo ? ultimo : st.kg, segura: conf, W, cid: this._id, lista: fim ? lista.map((x) => ({ cid: x.cid, e: x.x, kg: x.kg })) : null };
     clearTimeout(this._p); this._p = setTimeout(() => this.pinta(), 0);
+    const nada = { titulo: '', texto: '', linhas: [], chips: [], botao: null, link: null, link2: null, campos: false }, F = { ...nada, ...(s.folha ? this.folhas(s, L, e) : {}) }, ult = e.ultima, foi = ult && (nua ? '' : n(ult.kg) + ' kg × ') + ult.reps.join(', ');
+    if (s.folha === 'porque' && ult && !k && !aquece) { F.texto2 = 'Da última vez: ' + foi + '.'; F.link = e.igual ? ['Usar a previsão', () => { const g = { ...s.igual }; delete g[e.id]; this._base.igual = {}; this.passa({ igual: g, kg: null, folha: null }); }] : ['Fazer igual à última vez', () => this.passa({ igual: { ...s.igual, [e.id]: true }, kg: null, folha: null })]; }
+    if (s.folha === 'figura') { F.dados = [['Hoje', e.n + (e.n === 1 ? ' série' : ' séries') + (p.lim == null || longo ? '' : ', deixando ' + tx(1))], ...(ult ? [['Última vez', foi]] : []), ...(e.hist.length ? [['Recorde', nua ? tx(Math.max(...e.hist)) : n(e.ajuda ? Math.min(...e.hist) : Math.max(...e.hist)) + ' kg' + (e.ajuda ? ' de ajuda' : '') + (ult ? ' × ' + ult.reps[0] : '')]] : []), ...(s.nota[e.id] ?? e.nota ? [['Nota', s.nota[e.id] ?? e.nota]] : [])].map(([a, b]) => ({ a, b })); F.link = ['Escrever uma nota', () => this.abre('notas')]; }
+    if (s.folha === 'series') F.link = ['Mais uma série', () => this.maisUma()];
+    this._quadro.fotos = F.linhas.filter((r) => r.foto).map((r) => ({ cid: r.foto, e: r.e }));
     const total = k, seg = L.map((x) => ({ w: ((s.feitos[x.id] || []).length / x.n * 100).toFixed(0) + '%' })), numSerie = Math.min(conf ? s.conf : k, e.n - 1) + 1;
-    const rolagem = desc || (antes && s.resto != null), fSeries = s.folha === 'series' ? (degraus.length && !k ? passos.map((x) => ({ num: '', txt: x.txt, nota: 'aquecimento', classe: 'fila leve', pips: [], abrir: () => {}, parada: true })) : []).concat(series.map((x) => { const q = f[x.i]; return { num: String(x.i + 1), txt: x.txt, nota: q ? typeof q.sobra === 'number' ? '' : 'sem resposta' : x.i === k ? 'agora' : '', classe: 'fila' + (q ? '' : ' futura'), pips: q ? Array.from({ length: Math.floor(q.reps) + (typeof q.sobra === 'number' ? q.sobra : 0) }, (_, i) => ({ classe: 'pip ' + (i < Math.floor(q.reps) ? 'sim' : 'nao') })) : [], abrir: () => q && this.passa({ modo: 'conferir', conf: x.i, folha: null, kg: null }), parada: !q, aria: x.aria + (q ? '. Corrigir' : '') }; })) : [];
+    const rolagem = !digita && desc && !hora || (antes && s.resto != null), fSeries = s.folha === 'series' ? (degraus.length && !k ? passos.map((x) => ({ num: '', txt: x.txt, nota: 'aquecimento', classe: 'fila leve', pips: [], abrir: () => {}, parada: true })) : []).concat(series.map((x) => { const q = f[x.i]; return { num: String(x.i + 1), txt: x.txt, nota: q ? q.parc ? '+' + q.parc + (q.parc === 1 ? ' parcial' : ' parciais') : typeof q.sobra === 'number' ? '' : 'sem resposta' : x.i === k ? 'agora' : '', classe: 'fila' + (q ? '' : ' futura'), pips: q ? Array.from({ length: Math.floor(q.reps) + (typeof q.sobra === 'number' ? q.sobra : 0) }, (_, i) => ({ classe: 'pip ' + (i < Math.floor(q.reps) ? 'sim' : 'nao') })) : [], abrir: () => q && this.passa({ modo: 'conferir', conf: x.i, folha: null, kg: null }), parada: !q, aria: x.aria + (q ? '. Corrigir' : '') }; })) : [];
+    const marca = (v) => { const y = f.slice(); y[k - 1] = { ...y[k - 1], lenta: v }; return { ...s.feitos, [e.id]: y }; };
     const v = {
-      lugar: fim ? L.length + ' exercícios, ' + L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0) + ' séries' : 'Exercício ' + (s.ex + 1) + ' de ' + L.length + (e.n > 4 && !fecho ? ', série ' + numSerie + ' de ' + e.n : ''), passos: seg.map((g, i) => i < s.ex ? { w: '100%' } : g), passosRot: 'Exercício ' + (s.ex + 1) + ' de ' + L.length + ', ' + total + ' de ' + e.n + ' séries feitas',
-      temBarro: !fim, casas: this.casas(numero), resto: s.resto ?? 0, restoRot: this.rel(s.resto ?? 0) + ' de descanso', papelClasse: 'papel' + (fim ? ' so' : ''), reguaClasse: 'regua' + (rolagem ? ' fora' : ''), reguaTab: rolagem ? '0' : '-1', passoId: [s.ex, s.modo, k, j, s.lado, palpite ?? '', s.conf].join('.'), mioloClasse: 'miolo ' + (fim ? 'rola' : 'fixo'), guiaW: g.w, guiaX: g.x, guiaH: g.h,
+      lugar: fim ? L.filter((x) => (s.feitos[x.id] || []).length).length + ' exercícios, ' + L.reduce((t, x) => t + (s.feitos[x.id] || []).length, 0) + ' séries' : antes && !k && e.noLugar ? 'No lugar de ' + this.curto(this.ficha(e.noLugar)).toLowerCase() : antes && !k && (s.nota[e.id] ?? e.nota) ? s.nota[e.id] ?? e.nota : 'Exercício ' + (s.ex + 1) + ' de ' + L.length + (e.n > 4 && !fecho ? ', série ' + numSerie + ' de ' + e.n : ''), passos: seg.map((g, i) => i < s.ex && !s.plano ? { w: '100%' } : g), passosRot: 'Exercício ' + (s.ex + 1) + ' de ' + L.length + ', ' + total + ' de ' + e.n + ' séries feitas',
+      temBarro: !fim, casas: this.casas(numero), resto: s.resto ?? 0, restoRot: this.rel(s.resto ?? 0) + ' de descanso', papelClasse: 'papel' + (fim ? ' so' : ''), reguaClasse: 'regua' + (rolagem ? ' fora' : ''), reguaTab: rolagem ? '0' : '-1', passoId: [e.id, s.modo, k, j, s.lado, palpite ?? '', s.conf, digita, !!s.parc, hora, fadiga, falha, e.n, !!s.volta].join('.'), mioloClasse: 'miolo ' + (fim ? 'rola' : 'fixo'), guiaW: g.w, guiaX: g.x, guiaH: g.h,
       temPalco: palco, cid: this._id, contaClasse: 'conta' + ao + (this._vol?.mao || Date.now() < (this._salto || 0) || vale ? ' direto' : ''), temRetrato: !fim, retratoRot: 'Ver ' + e.nome, abrirRetrato: () => this.setState({ folha: 'figura' }), temFigura: s.folha === 'figura', barraRot: e.corpo2d ? e.nome + (e.cinto ? ' com ' + n(kgPalco) + ' kg' : '') : e.barra ? 'Barra com ' + this.placas(e, kgPalco) : e.halter ? 'Dois halteres de ' + n(kgPalco) + ' kg' : 'Pilha de pesos em ' + n(kgPalco) + ' kg',
       mostra: () => { const c = this._corpo; if (c && !this.props.parado && this._quadro.corpo === 'faz' && !longo && !tempo && c.t0 == null) { c.t0 = performance.now(); this.pinta(); } },
       linha: linhaD, futuro: futuroD, classe: 'foco' + (this.props.escuro ? ' escuro' : ''), largura: W + 'px', altura: (this.props.altura || 844) + 'px',
       nome: fim ? 'Sessão concluída' : e.nome, trilhoClasse: 'trilho' + (e.n === 1 ? ' unica' : '') + (antes && !k && !j && Date.now() < (this._salto || 0) ? ' novo' : ''), temTrilha: !fim, trilha, trilhaRot: 'Ver as séries', abrirSeries: () => this.setState({ folha: 'series' }),
       troca: 'troca' + (this._seq || 0) % 2, temSobre: !!sobre, sobre, numero, unidade, legenda, ajusta, menos, mais, menosTxt, maisTxt, menosRot, maisRot, sinal,
-      temReps: antes && !!tituloReps, reps: tituloReps, repsUn: dist ? ' m' : ' reps', temPips: pips.length > 0 && !conf, pips, pipsRot, temCaminho: fecho, caminho, caminhoRot: fecho ? 'Últimas sessões, hoje e a próxima' : '', temLista: fim, lista,
-      temVoz: !!voz, voz, base, temBase: !!base, temPorque: antes && !palpite && !montando, abrirPorque: () => this.setState({ folha: 'porque' }), pipsNoChao: conf, pipsGap: (pips.length > 14 ? 6 : 9) + 'px', tudo: vale,
+      temReps: antes && !!tituloReps, reps: tituloReps, repsUn: dist ? ' m' : ' reps', temPips: pips.length > 0 && (!conf || digita), pips, pipsRot, temCaminho: fecho, caminho, caminhoRot: fecho ? 'Últimas sessões, hoje e a próxima' : '', temLista: fim, lista,
+      temVoz: !!voz, voz, base, temBase: !!base, temElo: !!elo, eloTxt: elo ? elo[0] : '', elo: elo ? elo[1] : null, temToca: !!tocaNum, tocaNum, toca,
+      temSegunda2: !!segunda2, segunda2Txt: segunda2 ? segunda2[0] : '', segunda2: segunda2 ? segunda2[1] : null, temLinks: !!segundaTxt || !!segunda2, temLenta: lenta, lentaSim: () => { this.toque(8); this.setState({ feitos: marca(true) }); }, lentaNao: () => { this.toque(8); this.setState({ feitos: marca(false) }); },
+      temTeclado: digita, teclas: '123456789'.split('').concat([!conf || longo ? ',' : '', '0', 'apaga']).map((c) => ({ rot: c === 'apaga' ? '' : c, aria: c === 'apaga' ? 'Apagar' : c === ',' ? 'Vírgula' : c, apaga: c === 'apaga', classe: 'tecla toca' + (c ? '' : ' vazia'), bate: () => c && this.tecla(c) })), falar: () => this.avisa('Diga, por exemplo: 100 quilos, 8 reps.'),
+      resta: fim ? L.filter((x) => (s.feitos[x.id] || []).length < x.n).map((x) => this.curto(x).toLowerCase()).join(', ').replace(/, ([^,]*)$/, ' e $1') : '', temResta: fim && L.some((x) => (s.feitos[x.id] || []).length < x.n), pipsNoChao: conf && !digita, pipsGap: (pips.length > 14 ? 6 : 9) + 'px', tudo: vale,
       pergunta: !!opcoes, opcoes: opcoes || [], temBotao: !opcoes, botaoClasse, principal, principalTxt, temSegunda: !!segundaTxt, segundaTxt, segunda,
-      temFolha: !!s.folha, temSeries: s.folha === 'series', series: fSeries, fechar: () => this.setState({ folha: null }), folhaTitulo: s.folha === 'series' ? 'Suas séries' : s.folha === 'figura' ? e.nome : s.folha === 'porque' ? 'Por que ' + (aquece ? 'aquecer assim' : longo ? p.reps + ' minutos' : nua ? tx(p.reps).replace(/ s$/, ' segundos') : n(p.kg) + ' kg × ' + (dist ? tx(p.reps) : p.reps)) : 'Mais opções', folhaItens: s.folha === 'figura' || s.folha === 'series' ? [] : s.folha === 'porque' ? porque : ['Tabela completa, histórico e recordes', 'Substituir, pular ou adicionar série', 'Nota, dor ou desconforto', 'Timer e modo de registrar esforço', 'Sessão: exercícios, data, peso e notas'],
+      temFolha: !!s.folha, temSeries: s.folha === 'series', series: fSeries, fechar: () => { this.sai(); this.setState({ folha: null, min: null, joga: false }); }, folhaId: (s.folha || '') + '.' + (s.vez || 0), temTexto: !!F.texto, texto: F.texto, temTexto2: !!F.texto2, texto2: F.texto2 || '', temLinhas: F.linhas.length > 0, linhas: F.linhas.map((r) => ({ ...r, temGrupo: r.classe === 'grupo', temVai: r.classe !== 'grupo', temFoto: !!r.foto, temSub: !!r.sub, temPips: r.pips.length > 0, pegaClasse: 'pega' + (r.pega ? ' tem' : ''), abrirRot: r.nome + (r.sub ? ', ' + r.sub : '') })), temChips: F.chips.length > 0, chipsF: F.chips, unidadeF: F.unidade || '', temCampos: F.campos, temPesoCorpo: true, pesoRot: L.some((x) => x.corpo > 1) ? 'Seu peso hoje, que entra na carga de ' + L.filter((x) => x.corpo > 1).map((x) => this.curto(x).toLowerCase()).join(' e ') : 'Seu peso hoje, se quiser', temLinkF: !!F.link, linkF: F.link ? F.link[0] : '', vaiLinkF: F.link ? F.link[1] : null, temLinkF2: !!F.link2, linkF2: F.link2 ? F.link2[0] : '', vaiLinkF2: F.link2 ? F.link2[1] : null, temBotaoF: !!F.botao, botaoF: F.botao ? F.botao[0] : '', vaiBotaoF: F.botao ? F.botao[1] : null, temDados: !!F.dados, dados: F.dados || [], folhaTitulo: s.folha === 'series' ? 'Suas séries' : s.folha === 'figura' ? e.nome : s.folha === 'porque' ? 'Por que ' + (aquece ? 'aquecer assim' : longo ? p.reps + ' minutos' : nua ? tx(p.reps).replace(/ s$/, ' segundos') : n(p.kg) + ' kg × ' + (dist ? tx(p.reps) : p.reps)) : F.titulo, folhaItens: s.folha === 'porque' ? porque : [],
       abrirMais: () => this.setState({ folha: 'mais' }), voltar: () => this.avisa('Volta para Hoje. A sessão continua guardada.'), temAviso: !!s.aviso, aviso: s.aviso || ''
     };
     return { v };
@@ -991,7 +1274,7 @@ class Component extends DCLogic {
 const q = new URLSearchParams(location.search), props = { largura: Math.min(innerWidth, 430), altura: Math.min(innerHeight, 900) };
 for (const k of ['escuro', 'grande', 'palavras', 'parado']) if (q.get(k)) props[k] = true;
 for (const k of ['largura', 'altura']) if (+q.get(k)) props[k] = +q.get(k);
-if (["antes","maquina","halteres","carga","conferir","reacao","previsto","segunda","fecho","nova","aprendeu","fim","corpoConferir","corpoDescanso","corpoFecho","ajuda","ajudaFecho","cinto","tempoPronto","tempoValendo","tempoPassou","tempoConferir","tempoDescanso","lado","ladoOutro","dist","distConferir","corr","corrValendo","corrConferir","corpoFim","aquece2","aquece3","aquecePronto","testePalpite","testeVai","testeFez","muitas","muitasDescanso","muitasSeries","corpo","tempo","aquece","teste"].includes(q.get('inicio'))) props.inicio = q.get('inicio');
+if (["antes","maquina","halteres","carga","conferir","reacao","previsto","segunda","fecho","nova","aprendeu","fim","corpoConferir","corpoDescanso","corpoFecho","ajuda","ajudaFecho","cinto","tempoPronto","tempoValendo","tempoPassou","tempoConferir","tempoDescanso","lado","ladoOutro","dist","distConferir","corr","corrValendo","corrConferir","corpoFim","aquece2","aquece3","aquecePronto","testePalpite","testeVai","testeFez","muitas","muitasDescanso","muitasSeries","mais","ocupado","depois","trocado","dor","pouco","poucoEscolhe","poucoFeito","maisUma","treinoHoje","arrasta","notas","encerrar","encerrarSem","encerrado","parciais","parciaisQuantas","parciaisFeitas","teclado","tecladoReps","pausado","umaHora","naoSalvou","igual","fadiga","exercicio","leveDemais","palavras","corpo","tempo","aquece","teste"].includes(q.get('inicio'))) props.inicio = q.get('inicio');
 if (['base', 'corpo', 'longo'].includes(q.get('treino'))) props.treino = q.get('treino');
 const app = new Component(props), tela = document.getElementById('tela'), modelo = document.getElementById('modelo').content;
 const le = (c, e) => c.trim().split('.').reduce((o, k) => o?.[k], e);
@@ -1017,6 +1300,7 @@ function aplica(pai, lista) {
     for (const k in v.on) { el.removeAttribute(k); el[k] = v.on[k]; }
     aplica(el, v.filhos);
   });
+  if (pai.matches?.('.fantasmas,.saindo')) return;   /* things on their way out belong to the animation */
   while (pai.childNodes.length > lista.length) pai.lastChild.remove();
 }
 function desenha() { aplica(tela, monta(modelo.childNodes, { v: app.renderVals().v }, [])); }

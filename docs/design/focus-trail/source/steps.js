@@ -8,8 +8,8 @@ const Passagem = (() => {
   /* where a thing is laid out, whatever it is doing right now */
   const lugar = (el, raiz) => { let x = 0, y = 0; for (let e = el; e && e !== raiz; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
   const mede = (raiz, fixo) => { const r = raiz.getBoundingClientRect(), z = r.width / raiz.offsetWidth || 1, um = (s) => { const e = raiz.querySelector(s); return e && (fixo ? lugar(e, raiz) : caixa(e, r, z)); }, L = (s) => [...raiz.querySelectorAll(s)].map((e) => fixo ? lugar(e, raiz) : caixa(e, r, z)); return { papel: um('.papel'), botao: um('.principal'), chips: L('.chip'), pips: L('.papel .pip,.pips .pip'), um: (e) => caixa(e, r, z) }; };
-  const foto = (raiz, escolha) => { const f = mede(raiz); f.passo = raiz.dataset.passo; f.cor = f.botao && getComputedStyle(raiz.querySelector('.principal')).backgroundColor; f.escolha = escolha; if (escolha != null) { const el = raiz.querySelectorAll('.chip')[escolha]; f.mini = el ? [...el.querySelectorAll('.mini span')].map(f.um) : []; f.clones = [...raiz.querySelectorAll('.chip')].map((e) => e.cloneNode(true)); } const q = raiz.querySelector('.conta'); if (q) { f.num = q.getAttribute('aria-label'); f.conta = [q.cloneNode(true), f.um(q)]; } const c = raiz.querySelector('.palco .cena'); if (c && c.width) { const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; k.getContext('2d').drawImage(c, 0, 0); f.cena = [k, f.um(c)]; } return f; };
-  const anima = (raiz, f) => {
+  const foto = (raiz, escolha) => { const f = mede(raiz); f.passo = raiz.dataset.passo; f.teclado = !!raiz.querySelector('.teclado'); f.cor = f.botao && getComputedStyle(raiz.querySelector('.principal')).backgroundColor; f.escolha = escolha; if (escolha != null) { const el = raiz.querySelectorAll('.chip')[escolha]; f.mini = el ? [...el.querySelectorAll('.mini span')].map(f.um) : []; f.clones = [...raiz.querySelectorAll('.chip')].map((e) => e.cloneNode(true)); } const q = raiz.querySelector('.conta'); if (q) { f.num = q.getAttribute('aria-label'); f.conta = [q.cloneNode(true), f.um(q)]; } const c = raiz.querySelector('.palco .cena'); if (c && c.width) { const k = document.createElement('canvas'); k.width = c.width; k.height = c.height; k.getContext('2d').drawImage(c, 0, 0); f.cena = [k, f.um(c)]; } return f; };
+  const anima = (raiz, f, rumo = 1) => {
     const n = mede(raiz, true), E = suave(), T = 560, tinta = getComputedStyle(raiz).getPropertyValue('--tinta').trim(), sobra = raiz.querySelector('.fantasmas');
     if (f.papel && n.papel && Math.abs(f.papel.y - n.papel.y) > 0.5) raiz.querySelector('.papel').animate([{ top: f.papel.y - n.papel.y + 'px' }, { top: '0px' }], { duration: T, easing: E, pseudoElement: '::before' });
     if (!f.pips.length && f.papel && n.papel && f.papel.y - n.papel.y > 8) raiz.querySelector('.linhaPips')?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: 440 });   /* new dots wait for the sheet to reach them */
@@ -18,8 +18,9 @@ const Passagem = (() => {
     if (mesmo) feitas.forEach((el, i) => { const b = n.pips[i], a = i < f.pips.length ? f.pips[i] : f.mini?.[i - f.pips.length]; if (!a) return; el.animate([{ transform: `translate(${a.x + a.w / 2 - b.x - b.w / 2}px,${a.y + a.h / 2 - b.y - b.h / 2}px) scale(${a.w / b.w})` }, { transform: 'none' }], { duration: i < f.pips.length ? T : 460, delay: i < f.pips.length ? i * 9 : 0, easing: E, fill: 'backwards' }); });
     const some = (k, q, fim, ms) => { if (!sobra) return; k.style.cssText += `;position:absolute;box-sizing:border-box;left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px;flex:none;margin:0`; sobra.appendChild(k); k.animate([{ opacity: 1 }, { opacity: 0, ...fim }], { duration: ms, fill: 'forwards', easing: 'ease-out' }).onfinish = () => k.remove(); };
     const conta = raiz.querySelector('.conta');
-    if (conta && f.conta && conta.getAttribute('aria-label') !== f.num) { some(...f.conta, { transform: 'translateY(-22px)' }, 150); conta.animate([{ opacity: 0, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }], { duration: 480, delay: 40, easing: E, fill: 'backwards' }); }
-    const trilho = raiz.querySelector('.trilho'); if (trilho && !mesmo) trilho.animate([{ opacity: 0, transform: 'translateX(60px)' }, { opacity: 1, transform: 'none' }], { duration: T, easing: E, fill: 'backwards' });
+    if (conta && f.conta && conta.getAttribute('aria-label') !== f.num) { some(...f.conta, { transform: 'translateY(-22px)' }, 120); conta.animate([{ opacity: 0, transform: 'translateY(26px)' }, { opacity: 1, transform: 'none' }], { duration: 460, delay: 100, easing: E, fill: 'backwards' }); }
+    raiz.querySelectorAll('.teclado .tecla').forEach((el, i) => { if (!f.teclado) el.animate([{ opacity: 0 }, { opacity: 0, offset: 0.12 + Math.floor(i / 3) * 0.12 }, { opacity: 1 }], { duration: 420 }); });
+    const trilho = raiz.querySelector('.trilho'); if (trilho && !mesmo) trilho.animate([{ opacity: 0, transform: `translateX(${60 * rumo}px)` }, { opacity: 1, transform: 'none' }], { duration: T, easing: E, fill: 'backwards' });
     const chips = raiz.querySelectorAll('.chip'), botao = raiz.querySelector('.principal');
     if (chips.length && f.botao) chips.forEach((el, i) => {
       const b = n.chips[i], w = f.botao.w / chips.length, x = f.botao.x + w * i, r = '30px';
@@ -36,10 +37,14 @@ const Passagem = (() => {
       }
       botao.firstElementChild?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }], { duration: 400 });
     }
-    /* the load leaves when the exercise ends, and the next one comes in from the side you are walking to */
-    const palco = raiz.querySelector('.palco');
-    if (f.cena && (!palco || !mesmo) && sobra) { const [k, q] = f.cena; k.style.cssText = `position:absolute;left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px`; sobra.style.zIndex = 1; sobra.appendChild(k); k.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateX(-50px)' }], { duration: 260, fill: 'forwards', easing: 'ease-in' }).onfinish = () => { k.remove(); sobra.style.zIndex = ''; }; }
-    if (palco && (!f.cena || !mesmo)) palco.firstElementChild.animate([{ opacity: 0, transform: 'translateX(90px)' }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 60, easing: E, fill: 'backwards' });
+    /* the load leaves when the exercise ends, and the next one comes in from the side you are walking to. When both are there, the whole floor slides: they never cross */
+    const palco = raiz.querySelector('.palco'), troca = palco && f.cena && !mesmo;
+    if (f.cena && (!palco || !mesmo) && sobra) {
+      const [k, q] = f.cena; k.style.cssText = `position:absolute;left:${q.x}px;top:${q.y}px;width:${q.w}px;height:${q.h}px`; sobra.style.zIndex = 1; sobra.appendChild(k);
+      k.animate(troca ? [{ transform: 'none' }, { transform: `translateX(${-q.w * rumo}px)` }] : [{ opacity: 1 }, { opacity: 0, transform: `translateX(${-50 * rumo}px)` }], { duration: troca ? 700 : 260, fill: 'forwards', easing: troca ? E : 'ease-in' }).onfinish = () => { k.remove(); sobra.style.zIndex = ''; };
+    }
+    if (troca) palco.firstElementChild.animate([{ transform: `translateX(${f.cena[1].w * rumo}px)` }, { transform: 'none' }], { duration: 700, easing: E, fill: 'backwards' });
+    else if (palco && !f.cena) palco.firstElementChild.animate([{ opacity: 0, transform: `translateX(${90 * rumo}px)` }, { opacity: 1, transform: 'none' }], { duration: 620, delay: 60, easing: E, fill: 'backwards' });
   };
-  return { foto, anima };
+  return { foto, anima, mola: suave };
 })();
